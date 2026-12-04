@@ -21,3 +21,11 @@ Protection is the trigger guard_profile_activation. The column grant authenticat
 
 ## supabase_admin default privileges
 Cannot be changed from the migration role (permission denied). Functions created by supabase_admin are not covered by 20261204270000; migrations run as postgres.
+
+## approval_requests: final state (2026-12-04, after commits eab835d..3dd54c8)
+- Delete: only status = 'pending' with consumed_at null can be deleted. Any other status, or consumed_at set, is blocked for everyone, admin included (trigger guard_linked_delete). This is the final version after the two changes made today.
+- Insert: status must be 'pending', requested_by must equal auth.uid(), consumed_at must be null (restrictive policy approval_requests_insert_state, migration 20261204360000).
+- No foreign key points at approval_requests, so there is no ON DELETE CASCADE.
+- request_type and approval_chains.entity_type are free text. There is no CHECK, enum or FK. If a chain's entity_type is spelled differently from request_type, the chain never matches, approvers never see the request, and it stays pending with no error. Open item (P2): list the valid values from code, then add a CHECK on both columns.
+- Valid values in code today (chain screen, ApprovalChainsPage.tsx:38): invoice, expense, purchase_order, journal. request_type default is 'invoice'. No src/ code inserts into approval_requests; src/ only reads it (approvalRepository, financialApprovalRepository), so request_type writers outside src/ are not inventoried yet.
+- Audit: audit_trail has 0 rows for approval_requests and the table has no audit trigger, so deletes here are not logged.
