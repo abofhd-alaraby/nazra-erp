@@ -128,28 +128,19 @@ export default function UserPermissionsPage() {
     },
   });
 
-  const { data: rolePerms } = useQuery({
-    queryKey: ['role-section-perms', userRole?.custom_role_id],
-    enabled: Boolean(userRole?.custom_role_id),
+  const { data: matrix } = useQuery({
+    queryKey: ['user-permission-matrix', userId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('role_section_permissions')
-        .select('section, can_view, can_create, can_edit, can_delete')
-        .eq('role_id', userRole!.custom_role_id!);
+      const { data, error } = await supabase.rpc('user_permission_matrix', { _user_id: userId });
       if (error) throw error;
-      return (data ?? []) as RolePermRow[];
-    },
-  });
-
-  const { data: overrides } = useQuery({
-    queryKey: ['user-permission-overrides', userId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('user_permission_overrides')
-        .select('id, user_id, section, can_view, can_create, can_edit, can_delete')
-        .eq('user_id', userId);
-      if (error) throw error;
-      return (data ?? []) as OverrideRow[];
+      return (data ?? []) as Array<{
+        section: string;
+        action: ActionKey;
+        role_baseline: boolean;
+        section_permission: boolean;
+        override_value: boolean | null;
+        effective: boolean;
+      }>;
     },
   });
 
@@ -189,25 +180,38 @@ export default function UserPermissionsPage() {
     },
   });
 
+  // what the role grants today: the policy baseline OR the custom role's section row
   const roleBySection = useMemo(() => {
     const map: Record<string, RolePermRow> = {};
-    (rolePerms ?? []).forEach((r) => {
-      map[r.section] = r;
+    (matrix ?? []).forEach((m) => {
+      const row: RolePermRow =
+        map[m.section] ?? { section: m.section, can_view: false, can_create: false, can_edit: false, can_delete: false };
+      const value = Boolean(m.role_baseline || m.section_permission);
+      if (m.action === 'view') row.can_view = value;
+      else if (m.action === 'create') row.can_create = value;
+      else if (m.action === 'edit') row.can_edit = value;
+      else row.can_delete = value;
+      map[m.section] = row;
     });
     return map;
-  }, [rolePerms]);
+  }, [matrix]);
+
+  // stored override per section/action, used for both the draft and the save-bar counts
+  const storedOverride = useMemo(() => {
+    const map: Record<string, SectionFlags> = {};
+    SECTIONS.forEach((s) => {
+      map[s.key] = emptyFlags();
+    });
+    (matrix ?? []).forEach((m) => {
+      map[m.section] = { ...(map[m.section] ?? emptyFlags()), [m.action]: m.override_value };
+    });
+    return map;
+  }, [matrix]);
 
   const currentDraft: Draft = useMemo(() => {
     if (draft) return draft;
-    const base: Draft = {};
-    SECTIONS.forEach((s) => {
-      base[s.key] = emptyFlags();
-    });
-    (overrides ?? []).forEach((o) => {
-      base[o.section] = flagFromRow(o);
-    });
-    return base;
-  }, [draft, overrides]);
+    return storedOverride;
+  }, [draft, storedOverride]);
 
   const person = overview?.find((o) => o.user_id === userId);
   const roleName = userRole?.custom_roles?.name ?? userRole?.role ?? '—';
@@ -221,14 +225,14 @@ export default function UserPermissionsPage() {
     SECTIONS.forEach((s) => {
       ACTIONS.forEach((a) => {
         const value = currentDraft[s.key]?.[a] ?? null;
-        if (value === null) return;
-        const inherited = roleFlag(roleBySection[s.key], a);
-        if (value && !inherited) opened.push(`${s.key}.${a}`);
-        if (!value && inherited) closed.push(`${s.key}.${a}`);
+        const stored = storedOverride[s.key]?.[a] ?? null;
+        if (value === stored) return;
+        if (value === true) opened.push(`${s.key}.${a}`);
+        if (value === false) closed.push(`${s.key}.${a}`);
       });
     });
     return { opened, closed };
-  }, [currentDraft, roleBySection]);
+  }, [currentDraft, storedOverride]);
 
   const setFlag = (section: string, action: ActionKey, value: boolean | null) => {
     setDraft((prev) => {
@@ -315,7 +319,7 @@ export default function UserPermissionsPage() {
     },
     onSuccess: () => {
       setDraft(null);
-      queryClient.invalidateQueries({ queryKey: ['user-permission-overrides', userId] });
+      queryClient.invalidateQueries({ queryKey: ['user-permission-matrix', userId] });
       queryClient.invalidateQueries({ queryKey: ['user-activity-logs', userId] });
       toast.success('تم حفظ الصلاحيات');
     },
@@ -494,7 +498,7 @@ export default function UserPermissionsPage() {
             ))}
           </div>
 
-          <div className="flex overflow-hidden rounded-xl border bg-card">
+          <div dir="rtl" className="flex overflow-hidden rounded-xl border bg-card">
             {/* sections list */}
             <div className="w-[300px] border-e">
               <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -653,7 +657,8 @@ export default function UserPermissionsPage() {
             </div>
           </div>
 
-          {/* save bar */}
+          {/* save bar — the admin view is read-only, so no save bar there */}
+          {!isAdminUser && (
           <div className="flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-2.5 text-white">
             <div className="text-xs">
               لديك <b className="text-amber-400">{changes.opened.length + changes.closed.length}</b>{' '}
@@ -691,6 +696,7 @@ export default function UserPermissionsPage() {
               </Button>
             </div>
           </div>
+          )}
         </TabsContent>
 
         {/* log tab */}
