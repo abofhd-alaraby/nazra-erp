@@ -12,7 +12,14 @@ import { Loader2, Eye, EyeOff, Layers, ArrowRight, Shield } from 'lucide-react';
 import { logErrorSafely } from '@/lib/errorHandler';
 import { lovable } from '@/integrations/lovable';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { ACCOUNT_INACTIVE_MESSAGE, AUTH_REASON_KEY, SESSION_ENDED_MESSAGE } from '@/lib/accountInactive';
+import {
+  ACCOUNT_INACTIVE_MESSAGE,
+  SESSION_ENDED_MESSAGE,
+  consumeAuthReason,
+  onAuthReason,
+  peekAuthReason,
+  type AuthReason,
+} from '@/lib/accountInactive';
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -28,18 +35,15 @@ export default function Auth() {
   // recomputed value would send the user to /dashboard instead.
   const [safeNext] = useState(() => sanitizeNextPath(rawNext));
 
-  // Why the person is back at the sign-in page. The stop notice is raised on the
-  // page he was on, which the redirect destroys; this is the copy that survives
-  // to here. Read once, then cleared so a later normal visit shows nothing.
-  const [authReason] = useState<string | null>(() => {
-    try {
-      const stored = window.sessionStorage.getItem(AUTH_REASON_KEY);
-      if (stored) window.sessionStorage.removeItem(AUTH_REASON_KEY);
-      return stored;
-    } catch {
-      return null;
-    }
-  });
+  // Why the person is back at the sign-in page. The notice is raised on the page he
+  // was on, which the redirect destroys, and the sign-out event can arrive after this
+  // page mounts, so the reason is both read here and subscribed to.
+  const [authReason, setAuthReason] = useState<AuthReason | null>(() => peekAuthReason());
+
+  useEffect(() => {
+    setAuthReason(consumeAuthReason());
+    return onAuthReason(() => setAuthReason(consumeAuthReason()));
+  }, []);
 
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
