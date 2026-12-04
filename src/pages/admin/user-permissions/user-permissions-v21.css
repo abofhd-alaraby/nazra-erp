@@ -191,7 +191,7 @@
 .pv21 .pop{top:40px}
 .pv21 .bulk{margin-bottom:10px}
 .pv21 .tm{margin-bottom:8px}
-.pv21{padding-bottom:96px}
+.pv21{padding-bottom:108px} /* design: .main 96px + .cont 12px, merged into one element here */
 .pv21 .apb2{font-style:normal;font-size:15px;background:#6d28d9;color:#fff;border-radius:6px;padding:1px 12px;font-weight:500}
 .pv21 .info{background:#faf7ff;border:1px solid #e3d8fb;border-radius:10px;padding:14px 20px;display:flex;flex-direction:column;gap:4px}
 .pv21 .info b{font-size:18px;color:#5b21b6}

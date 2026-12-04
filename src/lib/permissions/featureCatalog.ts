@@ -31,6 +31,8 @@ export interface CatalogRow {
   sensitive: boolean;
   enforcement: Enforcement;
   sort_order: number;
+  /** optional description (a future column of permission_catalog); derived from the label when absent */
+  desc_ar?: string | null;
 }
 
 export interface CatalogItem {
@@ -110,7 +112,7 @@ export function buildItems(
           key: r.key,
           group: "extra",
           label: r.label_ar,
-          desc: `${r.label_ar} · ${SECTION_LABEL[section]}`,
+          desc: r.desc_ar || `${r.label_ar} · ${SECTION_LABEL[section]}`,
           level: itemLevel(r.enforcement),
           tables: [],
         };

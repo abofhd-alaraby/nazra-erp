@@ -704,9 +704,10 @@ export default function PermissionsV21View(p: V21Props) {
                   }}
                   data-testid="approval-unprotected"
                 >
-                  تنبيه: طلبات وسجلات الاعتماد (
-                  {tablesAr(m.docs[0]?.tables ?? [])}) مفتوحة لأي مستخدم في
-                  الشركة، فمنح الاعتماد هنا غير محمي بقاعدة البيانات حاليًا.
+                  تنبيه: الاعتماد هنا تخزين + واجهة، والإنفاذ في التطبيق لسه.
+                  طلبات وسجلات الاعتماد ({tablesAr(m.docs[0]?.tables ?? [])})
+                  مفتوحة لأي مستخدم في الشركة، فمنح الاعتماد غير محمي بقاعدة
+                  البيانات حاليًا.
                 </div>
                 <div className="dl dl3">
                   <div className="th">
@@ -723,7 +724,10 @@ export default function PermissionsV21View(p: V21Props) {
                         <b className="c1">{d.name}</b>
                         <span className="c2">{d.desc}</span>
                         <div className="c3">
-                          <span className={`bd ${granted ? "gr" : "of"}`}>
+                          <span
+                            className={`bd ${granted ? "gr" : "of"}`}
+                            title="تخزين + واجهة، والإنفاذ في التطبيق لسه"
+                          >
                             {granted ? "ممنوح" : "غير ممنوح"}
                           </span>
                           <small>
@@ -795,24 +799,39 @@ export default function PermissionsV21View(p: V21Props) {
                           <b>إجراءات إضافية</b>
                           <em>{extras.length + (hasApprovalRow ? 1 : 0)}</em>
                         </div>
-                        {extras.map((it) => (
-                          <Row key={it.id} it={it} />
-                        ))}
-                        {hasApprovalRow && (
-                          <div className="ur">
-                            <div className="ut">
-                              <b>الاعتماد</b>
-                              <span>بيتحدد من قسم اعتماد المستندات</span>
-                            </div>
-                            <em className="tg pu">🔒 من خارج الدور</em>
-                            <Switch
-                              unk={p.unknown}
-                              on={Boolean(docOf && m.approvals[docOf])}
-                              locked
-                              label="الاعتماد"
-                            />
-                          </div>
-                        )}
+                        {(() => {
+                          const at = Math.min(
+                            (sec && m.approveIndex[sec]) ?? extras.length,
+                            extras.length,
+                          );
+                          const rows = extras.map((it) => (
+                            <Row key={it.id} it={it} />
+                          ));
+                          if (hasApprovalRow)
+                            rows.splice(
+                              at,
+                              0,
+                              <div className="ur" key="approval-row">
+                                <div className="ut">
+                                  <b>الاعتماد</b>
+                                  <span>بيتحدد من قسم اعتماد المستندات</span>
+                                </div>
+                                <em
+                                  className="tg pu"
+                                  title="الاعتماد تخزين + واجهة، والإنفاذ في التطبيق لسه"
+                                >
+                                  🔒 من خارج الدور
+                                </em>
+                                <Switch
+                                  unk={p.unknown}
+                                  on={Boolean(docOf && m.approvals[docOf])}
+                                  locked
+                                  label="الاعتماد"
+                                />
+                              </div>,
+                            );
+                          return rows;
+                        })()}
                       </div>
                     )}
                     {sens.length > 0 && (

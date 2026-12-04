@@ -37,7 +37,25 @@ export type Draft = Record<string, boolean | null>;
 type Bucket = Record<string, Record<string, boolean | null>>;
 
 export function useV21Draft(raw: V21Raw, isAdminUser: boolean) {
-  const all = useMemo(() => buildItems(raw.catalog), [raw.catalog]);
+  const built = useMemo(() => buildItems(raw.catalog), [raw.catalog]);
+  // `.approve` stays out of the item lists (it is counted and edited through the approval table), but the
+  // section view needs its position among the extras: the number of extras that come before it.
+  const all = useMemo(() => {
+    const o = {} as typeof built;
+    (Object.keys(built) as SectionKey[]).forEach(
+      (k) => (o[k] = built[k].filter((i) => !i.approve)),
+    );
+    return o;
+  }, [built]);
+  const approveIndex = useMemo(() => {
+    const o: Partial<Record<SectionKey, number>> = {};
+    (Object.keys(built) as SectionKey[]).forEach((k) => {
+      const ex = built[k].filter((i) => i.group === "extra");
+      const at = ex.findIndex((i) => i.approve);
+      if (at >= 0) o[k] = at;
+    });
+    return o;
+  }, [built]);
   const docs = useMemo<DocType[]>(() => buildDocs(raw.catalog), [raw.catalog]);
   const docBySection = useMemo(() => {
     const m: Partial<Record<SectionKey, string>> = {};
@@ -183,6 +201,7 @@ export function useV21Draft(raw: V21Raw, isAdminUser: boolean) {
 
   return {
     all,
+    approveIndex,
     docs,
     docBySection,
     draft,
