@@ -31,6 +31,7 @@ import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
 import InvoiceApprovalDialog from "@/components/invoices/InvoiceApprovalDialog";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useDuplicateInvoice } from "@/hooks/useDuplicateInvoice";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useInvoiceDetails } from "@/hooks/invoices/useInvoiceDetails";
@@ -67,6 +68,9 @@ const InvoiceDetailsPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { userRole } = useAuth();
+  const { hasPermission } = usePermissions();
+  const canEditInvoice = hasPermission('invoices', 'edit');
+  const canCopyInvoice = hasPermission('invoices', 'create');
   const { duplicate, isDuplicating } = useDuplicateInvoice();
   const isMobile = useIsMobile();
 
@@ -166,8 +170,8 @@ const InvoiceDetailsPage = () => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>
+              {canCopyInvoice && <DropdownMenuItem onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</DropdownMenuItem>}
+              {canEditInvoice && <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>}
               {canApprove && (invoice.approval_status === 'draft' || invoice.approval_status === 'pending' || !invoice.approval_status) && (
                 <DropdownMenuItem onClick={() => setApprovalDialogOpen(true)}><Shield className="h-4 w-4 ms-2" />مراجعة الاعتماد</DropdownMenuItem>
               )}
@@ -220,8 +224,8 @@ const InvoiceDetailsPage = () => {
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
                 {canSeeInvoiceMoney && <WhatsAppShareButton customerPhone={invoice.customers?.phone} documentType="invoice" documentNumber={invoice.invoice_number} customerName={invoice.customers?.name || 'العميل'} totalAmount={totalAmount} dueDate={invoice.due_date} size="sm" />}
-                <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</Button>
-                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>
+                {canCopyInvoice && <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</Button>}
+                {canEditInvoice && <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>}
                 {canSeeInvoiceMoney && invoice.payment_status !== 'paid' && <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</Button>}
                 {canApprove && (invoice.approval_status === 'draft' || invoice.approval_status === 'pending' || !invoice.approval_status) && (
                   <Button size="sm" variant="default" onClick={() => setApprovalDialogOpen(true)}><Shield className="h-4 w-4 ms-2" />مراجعة الاعتماد</Button>
@@ -340,7 +344,7 @@ const InvoiceDetailsPage = () => {
           <ScrollArea className="w-full">
             <TabsList className="flex w-max md:w-auto h-auto gap-1 bg-muted/50 p-1">
               <TabsTrigger value="items" className="gap-1.5 text-xs md:text-sm"><Package className="h-3.5 w-3.5 md:h-4 md:w-4" />البنود ({invoiceItems.length})</TabsTrigger>
-              <TabsTrigger value="payments" className="gap-1.5 text-xs md:text-sm"><CreditCard className="h-3.5 w-3.5 md:h-4 md:w-4" />المدفوعات ({payments.length})</TabsTrigger>
+              {canSeeInvoiceMoney && <TabsTrigger value="payments" className="gap-1.5 text-xs md:text-sm"><CreditCard className="h-3.5 w-3.5 md:h-4 md:w-4" />المدفوعات ({payments.length})</TabsTrigger>}
               <TabsTrigger value="activity" className="gap-1.5 text-xs md:text-sm"><Activity className="h-3.5 w-3.5 md:h-4 md:w-4" />النشاط</TabsTrigger>
               <TabsTrigger value="attachments" className="gap-1.5 text-xs md:text-sm"><Paperclip className="h-3.5 w-3.5 md:h-4 md:w-4" />المرفقات</TabsTrigger>
             </TabsList>
@@ -395,7 +399,7 @@ const InvoiceDetailsPage = () => {
             </Card>
           </TabsContent>
 
-          <TabsContent value="payments" className="mt-4 md:mt-6">
+          {canSeeInvoiceMoney && <TabsContent value="payments" className="mt-4 md:mt-6">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
                 <div><CardTitle className="text-base md:text-lg">سجل المدفوعات</CardTitle><CardDescription>جميع المدفوعات المسجلة</CardDescription></div>
@@ -428,7 +432,7 @@ const InvoiceDetailsPage = () => {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
+          </TabsContent>}
 
           <TabsContent value="activity" className="mt-4 md:mt-6">
             <Card>
