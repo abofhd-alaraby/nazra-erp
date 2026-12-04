@@ -12,6 +12,10 @@
 --   allow                      only subtotal/total_amount changed on an unlocked document
 -- Identity: the trigger is SECURITY INVOKER so current_user is the real caller (user: authenticated, edge function: service_role,
 --   definer function: postgres). Only the insert into the log is done by a definer helper. The decision never relies on the postgres exemption.
+-- Reachability: private.state_log has no grant to anon/authenticated/service_role; only the definer helper writes to it. Whether the private schema is exposed by
+--   PostgREST is UNMEASURED (needs the new project's anon key); even if it were, the table has no grant for those roles.
+-- Restore: restore-backup cannot write today (its two contract RPCs do not exist). When the restore project lands its writer function must be added to
+--   private.writer_allowlist (a row) so its writes log as allow_flag; to silence the trigger entirely use ALTER TABLE ... DISABLE TRIGGER trg_state_log_parent.
 -- Does not touch the frozen guard family, public._has_posted_journal, trg_prevent_approved_invoice_mutation, trg_enforce_invoice_permissions.
 -- AFTER ROW trigger on purpose: it sees the final row and cannot interfere with the existing BEFORE triggers (numbering, tenant default, protect_*).
 -- Rollback: DROP TRIGGER trg_state_log_parent ON each table; DROP FUNCTION private.state_log_trg(), private.state_log_write(...); DROP TABLE private.state_log.
@@ -36,16 +40,33 @@ CREATE TABLE IF NOT EXISTS private.state_log (
 CREATE INDEX IF NOT EXISTS state_log_at_idx ON private.state_log (at);
 REVOKE ALL ON private.state_log FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION private.writer_allowlist() RETURNS text[]
-LANGUAGE sql IMMUTABLE SET search_path TO 'pg_catalog' AS $$
-  SELECT ARRAY['post_document_atomic','post_purchase_invoice','post_delivery_note','post_goods_receipt',
-               'cancel_delivery_note','cancel_goods_receipt','void_invoice','confirm_credit_note','cancel_credit_note',
-               'convert_invoice_to_delivery','convert_order_to_invoice','convert_quote_to_order',
-               'merge_customers_atomic','reverse_payment_on_delete']::text[]
-$$;
+-- Allow-list as a readable table (partner 14:14): one row per authorized writer function, with the reason.
+CREATE TABLE IF NOT EXISTS private.writer_allowlist (fn text PRIMARY KEY, note text);
+INSERT INTO private.writer_allowlist(fn, note) VALUES
+  ('post_document_atomic','journal posting, freezes the source document'),
+  ('post_purchase_invoice','posts a purchase invoice and its journal'),
+  ('post_delivery_note','draft/in_transit -> delivered'),
+  ('post_goods_receipt','draft -> posted'),
+  ('cancel_delivery_note','cancel with stock reversal'),
+  ('cancel_goods_receipt','cancel with stock reversal'),
+  ('void_invoice','void with reversal journal'),
+  ('confirm_credit_note','credit note confirm'),
+  ('cancel_credit_note','credit note cancel'),
+  ('convert_invoice_to_delivery','creates delivery note from invoice'),
+  ('convert_order_to_invoice','creates invoice from order'),
+  ('convert_quote_to_order','creates order from quote, marks quote converted'),
+  ('merge_customers_atomic','customer merge (admin only, separate fix)'),
+  ('reverse_payment_on_delete','payment delete reverses invoice paid_amount/payment_status')
+ON CONFLICT (fn) DO NOTHING;
+REVOKE ALL ON private.writer_allowlist FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON private.writer_allowlist TO authenticated, service_role;  -- the trigger is SECURITY INVOKER
 
-REVOKE ALL ON FUNCTION private.writer_allowlist() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.writer_allowlist() TO authenticated, service_role;
+-- Retention: state_log holds document values. Purge anything older than p_days (default 14). Call from a daily job after the review.
+CREATE OR REPLACE FUNCTION private.state_log_purge(p_days int DEFAULT 14) RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE n bigint;
+BEGIN DELETE FROM private.state_log WHERE at < now() - make_interval(days => p_days); GET DIAGNOSTICS n = ROW_COUNT; RETURN n; END $$;
+REVOKE ALL ON FUNCTION private.state_log_purge(int) FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION private.state_log_write(p_tbl text, p_op text, p_row uuid, p_tenant uuid, p_changed text[],
   p_old jsonb, p_new jsonb, p_uid uuid, p_user text, p_jwt text, p_writer text, p_locked boolean, p_verdict text)
@@ -94,19 +115,19 @@ BEGIN
       ELSE false END;
 
     IF TG_OP = 'INSERT' THEN
-      IF _writer = ANY (private.writer_allowlist()) THEN _verdict := 'allow_flag';
+      IF EXISTS (SELECT 1 FROM private.writer_allowlist w WHERE w.fn = _writer) THEN _verdict := 'allow_flag';
       ELSIF COALESCE(_n->>'status','draft') NOT IN ('draft','pending')
          OR COALESCE((_n->>'paid_amount')::numeric,0) <> 0
          OR COALESCE(_n->>'payment_status','pending') <> 'pending' THEN _verdict := 'would_reject_insert';
       ELSE RETURN NULL; END IF;
       _nv := jsonb_build_object('status',_n->'status','payment_status',_n->'payment_status','paid_amount',_n->'paid_amount','created_by',_n->'created_by');
     ELSIF TG_OP = 'DELETE' THEN
-      IF _writer = ANY (private.writer_allowlist()) THEN _verdict := 'allow_flag';
+      IF EXISTS (SELECT 1 FROM private.writer_allowlist w WHERE w.fn = _writer) THEN _verdict := 'allow_flag';
       ELSIF _locked THEN _verdict := 'would_reject_locked';
       ELSE RETURN NULL; END IF;
       _ov := jsonb_build_object('status', _o->'status');
     ELSE
-      IF _writer = ANY (private.writer_allowlist()) THEN _verdict := 'allow_flag';
+      IF EXISTS (SELECT 1 FROM private.writer_allowlist w WHERE w.fn = _writer) THEN _verdict := 'allow_flag';
       ELSIF _locked THEN _verdict := 'would_reject_locked';
       ELSIF _changed && _state THEN _verdict := 'would_reject_unflagged';
       ELSE _verdict := 'allow'; END IF;
