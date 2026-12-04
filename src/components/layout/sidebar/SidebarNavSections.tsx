@@ -98,7 +98,7 @@ export const defaultNavSections: NavSection[] = [
     bgColor: sectionIconColors.sales.bg,
     items: [
       { title: 'العملاء', icon: Users, href: '/customers', section: 'customers', roles: ['admin', 'sales'] },
-      { title: 'عروض الأسعار', icon: FileText, href: '/quotes', section: 'quotations', roles: ['admin', 'sales'], countKey: 'pendingQuotations', countColor: 'info' },
+      { title: 'عروض الأسعار', icon: FileText, href: '/quotes', section: 'sales_orders', roles: ['admin', 'sales'], countKey: 'pendingQuotations', countColor: 'info' },
       { title: 'أوامر البيع', icon: ShoppingCart, href: '/sales-orders', section: 'sales_orders', roles: ['admin', 'sales'], countKey: 'pendingSalesOrders', countColor: 'warning' },
       { title: 'الفواتير', icon: Receipt, href: '/invoices', section: 'invoices', roles: ['admin', 'sales', 'accountant'], countKey: 'pendingInvoices', countColor: 'destructive' },
       { title: 'المرتجعات', icon: RotateCcw, href: '/credit-notes', section: 'invoices', roles: ['admin', 'sales', 'accountant'] },

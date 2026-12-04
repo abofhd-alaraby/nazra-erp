@@ -23,7 +23,7 @@ export default function QuotesPage() {
   const { data: rows = [], isLoading, error, refetch } = useQuotesList(search);
   // /quotes rendered canCreate without ever defining it, so the page threw a
   // ReferenceError for every role. The permission is the same one the database checks.
-  const canCreate = hasPermission('quotations', 'create');
+  const canCreate = hasPermission('sales_orders', 'create');
   const updateStatus = useUpdateQuoteStatus();
   const convert = useConvertQuoteToOrder();
 

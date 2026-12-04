@@ -6,7 +6,7 @@
 export const PATH_SECTION_MAP: Array<{ prefix: string; section: string }> = [
   { prefix: '/dashboard', section: 'dashboard' },
   { prefix: '/customers', section: 'customers' },
-  { prefix: '/quotes', section: 'quotations' },
+  { prefix: '/quotes', section: 'sales_orders' },
   { prefix: '/sales-orders', section: 'sales_orders' },
   { prefix: '/sales-pipeline', section: 'sales_orders' },
   { prefix: '/invoices', section: 'invoices' },
