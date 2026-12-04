@@ -15,6 +15,17 @@
 -- same owner, same grants, same accounting/edit check). Cross-tenant users are still refused.
 -- Not in the frozen guard family.
 --
+-- TEMPORARY WORKAROUND (stated explicitly, per partner request 13:57):
+--   the 'auth.uid() IS NOT NULL' condition skips the tenant check for every caller that has no user
+--   (service_role, cron, migrations). It is not the permanent design. The permanent version derives the
+--   tenant from the account row itself (or takes it as an argument) instead of get_current_tenant(), and
+--   belongs in the redesign batch together with the other posting-path functions that call
+--   get_current_tenant(): create_journal_reversal, record_supplier_payment, emit_event (via
+--   emit_payment_received), set_tenant_id_default, track_changes, and public._has_posted_journal (frozen
+--   family; only reported, not edited).
+--   Correction to the 190000 header: it said nothing calls this function. Live catalog: two triggers do,
+--   trg_journal_entries_balance (journal_entries) and trg_journal_posted_balance (journals).
+--
 -- Rollback: re-run the previous definition from supabase/migrations/20261204300000_fix035_recalc_role_guard.sql.
 
 CREATE OR REPLACE FUNCTION public.recalc_account_balance(p_account_id uuid)
