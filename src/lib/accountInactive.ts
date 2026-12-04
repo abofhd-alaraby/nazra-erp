@@ -14,13 +14,37 @@ export const ACCOUNT_INACTIVE_MESSAGE =
  *  it survives the redirect and the reload, and dies with the tab. */
 export const AUTH_REASON_KEY = 'nazra_auth_reason';
 
-export function markAccountInactiveReason(): void {
+export type AuthReason = 'inactive' | 'expired';
+
+export function markAuthReason(reason: AuthReason): void {
   try {
-    window.sessionStorage.setItem(AUTH_REASON_KEY, 'inactive');
+    window.sessionStorage.setItem(AUTH_REASON_KEY, reason);
   } catch {
     // storage blocked (private mode): the sign-in page simply shows no banner
   }
 }
+
+/** Only records 'expired' when nothing more specific was recorded first, so an
+ *  involuntary sign-out never overwrites the stopped-account reason. */
+export function markAuthReasonIfAbsent(reason: AuthReason): void {
+  try {
+    if (!window.sessionStorage.getItem(AUTH_REASON_KEY)) {
+      window.sessionStorage.setItem(AUTH_REASON_KEY, reason);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function markAccountInactiveReason(): void {
+  markAuthReason('inactive');
+}
+
+/** The line a person sees when the app cannot say why the session ended. It
+ *  must not claim the account is suspended: a killed session and a revoked
+ *  login look identical from here. */
+export const SESSION_ENDED_MESSAGE =
+  'انتهت جلستك، سجّل الدخول من جديد، وإن تكرر فراجع المدير.';
 
 export function isAccountInactive(error: unknown): boolean {
   const e = error as { message?: string; details?: string; hint?: string; code?: string } | null;

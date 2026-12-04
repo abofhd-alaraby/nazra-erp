@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { toast } from '@/hooks/use-toast';
 import { emitTelemetry } from '@/lib/runtimeTelemetry';
-import { markAccountInactiveReason } from '@/lib/accountInactive';
+import { markAccountInactiveReason, markAuthReasonIfAbsent } from '@/lib/accountInactive';
 
 type AppRole = Database['public']['Enums']['app_role'];
 
@@ -107,6 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [initAttempt, setInitAttempt] = useState(0);
   // Whether we've already shown the offline/init toast in this session — prevents spam.
   const errorToastShownRef = useRef(false);
+  // Whether the current sign-out was the person's own click. Anything else
+  // (revoked session, banned login, refresh token rejected) is involuntary and
+  // gets the neutral "your session ended" line on the sign-in page.
+  const userInitiatedSignOutRef = useRef(false);
 
   const fetchUserRole = useCallback(async (userId: string) => {
     try {
@@ -169,6 +173,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, nextSession) => {
         if (cancelled) return;
+        if (_event === 'SIGNED_OUT' && !userInitiatedSignOutRef.current) {
+          markAuthReasonIfAbsent('expired');
+        }
         const token = nextSession?.access_token ?? null;
         // Skip work if this session is identical to the one we just bootstrapped.
         if (token && token === lastProcessedToken) {
@@ -293,7 +300,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    userInitiatedSignOutRef.current = true;
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      userInitiatedSignOutRef.current = false;
+    }
     setUser(null);
     setSession(null);
     setUserRole(null);

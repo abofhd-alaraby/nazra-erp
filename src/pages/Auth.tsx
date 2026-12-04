@@ -12,7 +12,7 @@ import { Loader2, Eye, EyeOff, Layers, ArrowRight, Shield } from 'lucide-react';
 import { logErrorSafely } from '@/lib/errorHandler';
 import { lovable } from '@/integrations/lovable';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { ACCOUNT_INACTIVE_MESSAGE, AUTH_REASON_KEY } from '@/lib/accountInactive';
+import { ACCOUNT_INACTIVE_MESSAGE, AUTH_REASON_KEY, SESSION_ENDED_MESSAGE } from '@/lib/accountInactive';
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -148,6 +148,14 @@ export default function Auth() {
             <Shield className="h-4 w-4" />
             <AlertTitle>الحساب موقوف</AlertTitle>
             <AlertDescription>{ACCOUNT_INACTIVE_MESSAGE}</AlertDescription>
+          </Alert>
+        )}
+
+        {authReason === 'expired' && (
+          <Alert className="mb-4" role="alert">
+            <Shield className="h-4 w-4" />
+            <AlertTitle>انتهت الجلسة</AlertTitle>
+            <AlertDescription>{SESSION_ENDED_MESSAGE}</AlertDescription>
           </Alert>
         )}
 
