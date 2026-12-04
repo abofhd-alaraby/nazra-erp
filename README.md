@@ -60,9 +60,16 @@ npm run dev
 - العمليات الحساسة (المدفوعات، الترحيل المحاسبي) تمر عبر Edge Functions أو RPCs ذرية.
 - مفتاح `VITE_SUPABASE_PUBLISHABLE_KEY` في الواجهة هو **publishable** بالتصميم — الحماية تأتي من RLS وليس من إخفاء المفتاح.
 
+## Function grants (FIX-051)
+
+The real protection is the default privileges set by `20261204270000_default_privileges_functions.sql`: a function
+created by postgres gets EXECUTE for `authenticated` and `service_role` only, never for anon or PUBLIC. Do not
+replace it with `ALTER DEFAULT PRIVILEGES ... IN SCHEMA public REVOKE ...`: measured, that form leaves PUBLIC's
+built-in EXECUTE in place. A function that must be service-role only still needs its own `revoke ... from authenticated`.
+
 ## After every migration (mandatory)
 
-Run `DB_URL="postgres://..." npm run check:grants`. It fails if any non-trigger function in `public`
+Second net, not the primary protection. Run `DB_URL="postgres://..." npm run check:grants`. It fails if any non-trigger function in `public`
 is callable with the anon key. New functions get PUBLIC execute by default, so every migration that
 creates one needs `revoke execute ... from public, anon; grant execute ... to authenticated` (or
 `service_role` when only edge functions call it). It is not wired into the Vercel build because the
