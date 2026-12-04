@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { RoleGuard } from '@/components/auth/RoleGuard';
 import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,8 +81,10 @@ const ACTION_COLUMN: Record<ActionKey, keyof RolePermRow> = {
   delete: 'can_delete',
 };
 
-export default function UserPermissionsPage() {
-  const { userId } = useParams({ from: '/_app/admin/user-permissions/$userId' });
+function UserPermissionsPageInner() {
+  const params = useParams({ from: '/_app/admin/user-permissions/$userId' });
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const userId = uuidPattern.test(params.userId) ? params.userId : '';
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -141,6 +144,15 @@ export default function UserPermissionsPage() {
         override_value: boolean | null;
         effective: boolean;
       }>;
+    },
+  });
+
+  const { data: sensitiveCount } = useQuery({
+    queryKey: ['sensitive-access-count'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('count_users_with_sensitive_access');
+      if (error) throw error;
+      return data as unknown as number;
     },
   });
 
@@ -276,52 +288,34 @@ export default function UserPermissionsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const { data: tenantData, error: tenantError } = await supabase.rpc('get_current_tenant');
-      if (tenantError) throw tenantError;
-      const tenantId = tenantData as unknown as string;
-      const { data: auth } = await supabase.auth.getUser();
-      const actor = auth?.user?.id ?? null;
-
-      const rows = SECTIONS.map((s) => {
+      // only sections whose stored override actually changed, and only changed actions
+      const payload: Record<string, Record<string, boolean | null>> = {};
+      SECTIONS.forEach((s) => {
         const flags = currentDraft[s.key] ?? emptyFlags();
-        return {
-          tenant_id: tenantId,
-          user_id: userId,
-          section: s.key,
-          can_view: flags.view,
-          can_create: flags.create,
-          can_edit: flags.edit,
-          can_delete: flags.delete,
-          created_by: actor,
-          updated_at: new Date().toISOString(),
-        };
+        const stored = storedOverride[s.key] ?? emptyFlags();
+        const changed: Record<string, boolean | null> = {};
+        ACTIONS.forEach((a) => {
+          if (flags[a] !== stored[a]) changed[a] = flags[a];
+        });
+        if (Object.keys(changed).length > 0) payload[s.key] = changed;
       });
 
-      const { error } = await supabase
-        .from('user_permission_overrides')
-        .upsert(rows, { onConflict: 'tenant_id,user_id,section' });
+      if (Object.keys(payload).length === 0) {
+        return { ok: true, changed: 0 };
+      }
+
+      const { data, error } = await supabase.rpc('save_user_permissions', {
+        _user_id: userId,
+        _changes: payload,
+      });
       if (error) throw error;
-
-      await supabase.from('activity_logs').insert({
-        tenant_id: tenantId,
-        user_id: actor,
-        action: 'permissions.update',
-        entity_type: 'user_permissions',
-        entity_id: userId,
-        entity_name: person?.full_name ?? person?.email ?? userId,
-        old_values: { opened: changes.closed, closed: changes.opened },
-        new_values: {
-          opened: changes.opened,
-          closed: changes.closed,
-          permissions: currentDraft,
-        },
-      });
+      return { ok: true, changed: Object.keys(payload).length, result: data };
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       setDraft(null);
       queryClient.invalidateQueries({ queryKey: ['user-permission-matrix', userId] });
       queryClient.invalidateQueries({ queryKey: ['user-activity-logs', userId] });
-      toast.success('تم حفظ الصلاحيات');
+      toast.success(res.changed === 0 ? 'مفيش تغييرات للحفظ' : 'تم حفظ الصلاحيات وتسجيلها');
     },
     onError: (error: unknown) => {
       logErrorSafely('UserPermissionsPage.save', error);
@@ -375,9 +369,8 @@ export default function UserPermissionsPage() {
   const selectedFlags = currentDraft[selectedDef.key] ?? emptyFlags();
   const selectedRoleRow = roleBySection[selectedDef.key];
 
-  const filteredSections = SECTIONS.filter(
-    (s) => !detailSearch || s.label.includes(detailSearch),
-  );
+  // the sections list always shows every section; the search filters permissions
+  const filteredSections = SECTIONS;
 
   const logsFiltered = (logs ?? []).filter((l) => {
     const typeOk =
@@ -443,14 +436,14 @@ export default function UserPermissionsPage() {
 
       {/* security banner */}
       {(() => {
-        const sensitiveHolders = (overview ?? []).length;
+        const sensitiveHolders = sensitiveCount ?? 0;
         return (
           <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
             <AlertTriangle className="h-4 w-4" />
             <span>
-              <b>تنبيه أمني:</b> الصلاحيات المالية الحساسة (المدفوعات، المحاسبة، المصروفات، الخزينة)
-              بتتفتح من تاب الصلاحيات لكل مستخدم على حدة — راجعها قبل الحفظ. عدد المستخدمين في
-              الشركة: {sensitiveHolders}
+              <b>تنبيه أمني:</b> {sensitiveHolders} مستخدم عندهم وصول للبيانات المالية الحساسة
+              (المدفوعات، المحاسبة، المصروفات، الخزينة). الصلاحيات دي بتتفتح لكل مستخدم على حدة من
+              تاب الصلاحيات — راجعها قبل الحفظ.
             </span>
           </div>
         );
@@ -527,7 +520,7 @@ export default function UserPermissionsPage() {
                         )}
                       </span>
                       <Switch
-                        checked={s.adminOnly || isAdminUser ? true : view}
+                        checked={s.adminOnly ? isAdminUser : isAdminUser ? true : view}
                         disabled={Boolean(s.adminOnly) || isAdminUser}
                         onCheckedChange={(checked) => {
                           setFlag(s.key, 'view', checked);
@@ -606,7 +599,7 @@ export default function UserPermissionsPage() {
                       </DropdownMenu>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      {g.actions.map((a) => {
+                      {(detailSearch ? g.actions.filter((a) => toggleLabel(selectedDef.key, a).includes(detailSearch)) : g.actions).map((a) => {
                         const override = selectedFlags[a];
                         const inherited = roleFlag(selectedRoleRow, a);
                         const effective = effectiveFlag(override, inherited);
@@ -810,5 +803,13 @@ export default function UserPermissionsPage() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+export default function UserPermissionsPage() {
+  return (
+    <RoleGuard allow={['admin']}>
+      <UserPermissionsPageInner />
+    </RoleGuard>
   );
 }
