@@ -1,6 +1,6 @@
--- FIX-079 part 2. NOT APPLIED. Waiting for Mohamed's decision.
--- (A) Freeze lines of approved/pending documents (behaviour change: needs approval).
---     Rule: lines can change only while the parent is draft. To edit an approved document, return it
+-- FIX-079 part 2. NOT APPLIED. Mohamed decided at 12:48 that editing lines of approved documents stays allowed:
+-- section (A) below is WITHDRAWN and must not be enabled. Only (B) deferred checks remain for review.
+-- (Posted-only freeze is part 1, migration 20261204370000.)
 --     to draft with an explicit action, or cancel it and create a new one.
 -- (B) Deferred commit-time checks (data integrity, no behaviour change for valid data).
 -- Both are written for review; test inside BEGIN ... ROLLBACK before applying.
