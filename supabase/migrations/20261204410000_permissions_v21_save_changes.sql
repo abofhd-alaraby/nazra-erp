@@ -11,7 +11,7 @@
 -- Contract
 --   save_user_permission_changes(_user_id uuid, _sections jsonb, _items jsonb) returns jsonb
 --   _sections: {"invoices": {"view": true, "create": null, "edit": false, "delete": null}}
---              true/false = explicit override, null = clear the override (inherit). Absent flag = untouched.
+--              true/false = explicit override, null = clear the override (inherit; when all four are null the row is deleted, audited as DELETE). Absent flag = untouched.
 --   _items:    {"invoices.print": true, "invoices.export": null}   key must exist in permission_catalog.
 --              true/false = explicit allow/deny, null = remove the user row (inherit from the role).
 --   Everything happens in one transaction: any exception rolls back every write.
@@ -117,11 +117,22 @@ begin
     v_delete := case when v_flags ? 'delete' then (v_flags->>'delete')::boolean else v_old.can_delete end;
 
     v_changed := array[]::text[];
-    if v_view   is distinct from v_old.can_view   then v_changed := v_changed || 'can_view';   end if;
-    if v_create is distinct from v_old.can_create then v_changed := v_changed || 'can_create'; end if;
-    if v_edit   is distinct from v_old.can_edit   then v_changed := v_changed || 'can_edit';   end if;
-    if v_delete is distinct from v_old.can_delete then v_changed := v_changed || 'can_delete'; end if;
+    if v_view   is distinct from v_old.can_view   then v_changed := v_changed || 'can_view'::text;   end if;
+    if v_create is distinct from v_old.can_create then v_changed := v_changed || 'can_create'::text; end if;
+    if v_edit   is distinct from v_old.can_edit   then v_changed := v_changed || 'can_edit'::text;   end if;
+    if v_delete is distinct from v_old.can_delete then v_changed := v_changed || 'can_delete'::text; end if;
     continue when cardinality(v_changed) = 0;
+
+    -- all four flags cleared: remove the empty override row instead of keeping it
+    if v_view is null and v_create is null and v_edit is null and v_delete is null then
+      delete from public.user_permission_overrides where id = v_old.id;
+      insert into public.audit_trail
+        (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
+      values (v_tenant, v_actor, 'user_permission_overrides', (to_jsonb(v_old)->>'id')::uuid,
+              'DELETE', to_jsonb(v_old), null, '{}'::text[]);
+      v_done := v_done + 1;
+      continue;
+    end if;
 
     insert into public.user_permission_overrides
       (tenant_id, user_id, section, can_view, can_create, can_edit, can_delete, created_by, updated_at)
