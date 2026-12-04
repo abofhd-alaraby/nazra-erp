@@ -2,7 +2,7 @@
 // Usage: const guard = await checkIdempotency(supabaseAdmin, { tenantId, userId, operation, key });
 //        if (guard.duplicate) return existingResponse(...);
 //        ... do work ...
-//        await markIdempotencyComplete(supabaseAdmin, guard.id, responseHash);
+//        await markIdempotencyComplete(supabaseAdmin, guard.id, { status: 200 });
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -61,24 +61,33 @@ export async function checkIdempotency(
 }
 
 /**
- * Mark an idempotency record as complete with the response data.
+ * Mark an idempotency record as complete. Writes only response_hash (the one completion column that exists):
+ * a hex sha256 of `${status}:${ref}`, where ref is the response code or the id of the resource that was created.
+ * Fixed length, no response body stored. Returns true only when exactly one row was updated; otherwise it logs an
+ * ALERT line, so a column mismatch or a missing row shows up as an error and never as a completion that "worked".
  */
 export async function markIdempotencyComplete(
   admin: SupabaseClient,
   id: string,
-  response: any,
-): Promise<void> {
-  await admin
+  completion: { status: number; ref?: string },
+): Promise<boolean> {
+  const bytes = new TextEncoder().encode(`${completion.status}:${completion.ref ?? ""}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const responseHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { data, error } = await admin
     .from("operation_idempotency")
-    .update({
-      status: "completed",
-      response,
-      completed_at: new Date().toISOString(),
-    })
+    .update({ response_hash: responseHash })
     .eq("id", id)
-    .then((r: { error?: { message?: string } | null }) => {
-      if (r?.error) console.error("[idempotency] complete failed", r.error.message);
-    });
+    .select("id");
+  if (error) {
+    console.error("[idempotency] ALERT completion write failed", error.message);
+    return false;
+  }
+  if (!data || data.length !== 1) {
+    console.error("[idempotency] ALERT completion touched", data?.length ?? 0, "rows for id", id);
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -109,7 +118,7 @@ export function getCorrelationId(req: Request): string {
 //  - 4xx: the key is always released (nothing was done, a corrected retry with the same key works).
 //  - 5xx or a thrown error WITHOUT the marker: released (no effect happened).
 //  - 5xx or a thrown error WITH the marker: the key stays, so a retry cannot repeat an effect that may have happened.
-//  - 2xx: marked completed (needs the FIX-094 columns; before that migration the update only logs an error).
+//  - 2xx: marked completed (writes response_hash, which exists; a failed or zero-row update logs an ALERT line).
 const pendingKeys = new WeakMap<Request, { admin: SupabaseClient; id: string }>();
 const keptKeys = new WeakSet<Request>();
 
