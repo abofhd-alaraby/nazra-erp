@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
-import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, releaseIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -279,31 +279,52 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       if (!approvedRows || approvedRows.length !== 1) return stateChangedResponse();
 
       // Auto-post to GL via atomic engine (idempotent at DB level).
+      // The approval and the posting are two separate writes. If the posting fails, the approval is rolled back by a
+      // conditional update (only a row still approved by THIS user), the failure is logged as an ALERT and the call
+      // returns 500, so an approved invoice without a journal is never left behind.
+      let postingError: unknown = null;
       try {
         const { postDocument } = await import('../_shared/posting.ts');
         const tenantId = (invoice as { tenant_id?: string }).tenant_id;
         if (!tenantId) {
-          console.warn('[approve-invoice] invoice has no tenant_id; skipping auto-posting');
-        } else {
-          const journalId = await postDocument(supabaseAdmin, {
-            event: 'invoice.approved',
-            sourceType: 'invoice',
-            sourceId: invoice_id,
-            tenantId,
-            ctx: {
-              total_amount: Number(invoice.total_amount) || 0,
-              subtotal: Number(invoice.subtotal ?? invoice.total_amount) || 0,
-              tax_amount: Number(invoice.tax_amount) || 0,
-            },
-            description: `فاتورة مبيعات رقم ${invoice.invoice_number} - ${invoice.customers?.name || 'عميل'}`,
-          });
-          console.log(`[approve-invoice] Auto-posted journal ${journalId} for invoice ${invoice_id}`);
+          throw new Error('invoice has no tenant_id; cannot post');
         }
+        const journalId = await postDocument(supabaseAdmin, {
+          event: 'invoice.approved',
+          sourceType: 'invoice',
+          sourceId: invoice_id,
+          tenantId,
+          ctx: {
+            total_amount: Number(invoice.total_amount) || 0,
+            subtotal: Number(invoice.subtotal ?? invoice.total_amount) || 0,
+            tax_amount: Number(invoice.tax_amount) || 0,
+          },
+          description: `فاتورة مبيعات رقم ${invoice.invoice_number} - ${invoice.customers?.name || 'عميل'}`,
+        });
+        console.log(`[approve-invoice] Auto-posted journal ${journalId} for invoice ${invoice_id}`);
       } catch (journalErr) {
-        // Failure already audited inside post_document_atomic's EXCEPTION block.
-        console.error('[approve-invoice] Auto-posting failed (non-fatal):', journalErr);
+        postingError = journalErr;
       }
 
+      if (postingError) {
+        console.error('[approve-invoice] ALERT auto_post_failed invoice=' + invoice_id + ' user=' + userId, postingError);
+        const { data: rolledBack, error: rollbackError } = await supabaseAdmin
+          .from('invoices')
+          .update({ approval_status: 'pending', approved_at: null, approved_by: null })
+          .eq('id', invoice_id)
+          .eq('approval_status', 'approved')
+          .eq('approved_by', userId)
+          .select('id');
+        if (rollbackError || !rolledBack || rolledBack.length !== 1) {
+          console.error('[approve-invoice] ALERT approval_rollback_failed invoice=' + invoice_id + ' rows=' + (rolledBack ? rolledBack.length : 'null'), rollbackError);
+        }
+        // The approval was undone (exactly one row), so nothing is left behind: release the key so the user can retry.
+        if (!rollbackError && rolledBack && rolledBack.length === 1) releaseIdempotency(req);
+        return new Response(
+          JSON.stringify({ success: false, error: 'فشل ترحيل القيد، لم يتم اعتماد الفاتورة', code: 'POSTING_FAILED', rolled_back: !rollbackError && rolledBack?.length === 1 }),
+          { status: 500, headers: respHeaders }
+        );
+      }
 
       console.log(`[approve-invoice] Invoice ${invoice_id} approved by ${userId}`);
 
