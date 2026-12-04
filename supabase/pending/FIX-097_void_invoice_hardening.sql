@@ -1,4 +1,4 @@
--- FIX-097 (PENDING, NOT APPLIED): void_invoice hardening. Supersedes FIX-093 (this file contains the FIX-093 balance block); apply 097 instead of 093.
+-- FIX-097 (PENDING, NOT APPLIED): void_invoice hardening. Supersedes the withdrawn FIX-093. It does NOT touch customers.current_balance: the balance follows the status-aware trigger of FIX-093b (cancelled contributes 0), so a balance block here would subtract twice.
 -- Live definition saved before this change: /downloads/void_invoice-LIVE-before-fix.txt (rollback = re-create it byte for byte).
 -- Does not touch the guard family (no edit to trg_prevent_approved_invoice_mutation or trg_enforce_invoice_permissions).
 -- NOT to be activated until source_type items (a) and (b) are shown from the real posting path (what the real approval writes into journals.source_type / source_id).
@@ -10,7 +10,8 @@
 --  4. A reversal already linked to the original journal raises ALREADY_REVERSED.
 --  5. The reversing journal carries reverses_journal_id = original journal.
 --  6. UPDATE invoices is conditional (status not cancelled, paid_amount = 0, same tenant), with GET DIAGNOSTICS and RAISE if it did not touch exactly one row.
---  7. FIX-093 block: the invoice total leaves customers.current_balance (advisory balance) in the same transaction.
+--  7. The original journal is marked reversed (reversed_by_journal_id), the same column create_journal_reversal writes, so the ALREADY_REVERSED check also sees voids.
+--     The customer balance is not touched here (see FIX-093b; without 093b the live behaviour stays: voiding does not change the balance).
 -- Also in this file: cancelled is final (new trigger, BEFORE UPDATE), and one reversal per invoice (partial unique index on journals).
 -- Decision 16 (cancellation permission, logged reopen) is NOT implemented here: a reopen needs its own design; until then cancelled cannot be left.
 
@@ -104,6 +105,8 @@ BEGIN
       auth.uid(), _orig_journal.id
     ) RETURNING id INTO _new_journal_id;
 
+    UPDATE public.journals SET reversed_by_journal_id = _new_journal_id WHERE id = _orig_journal.id;
+
     FOR _line IN
       SELECT account_id, debit_amount, credit_amount, memo
       FROM public.journal_entries
@@ -135,13 +138,6 @@ BEGIN
   IF _rows <> 1 THEN
     RAISE EXCEPTION 'VOID_STATE_CHANGED: invoice % was not updated (rows=%)', _invoice_id, _rows
       USING ERRCODE = 'P0001';
-  END IF;
-
-  -- (7) FIX-093: the invoice total leaves the advisory customer balance in the same transaction.
-  IF _inv.customer_id IS NOT NULL AND COALESCE(_inv.total_amount, 0) <> 0 THEN
-    UPDATE public.customers
-       SET current_balance = COALESCE(current_balance, 0) - _inv.total_amount
-     WHERE id = _inv.customer_id AND tenant_id = _tenant;
   END IF;
 
   RETURN jsonb_build_object(
