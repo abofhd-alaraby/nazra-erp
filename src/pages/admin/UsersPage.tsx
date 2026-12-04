@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -48,6 +49,7 @@ const legacyRoleColors: Record<string, string> = {
 
 export default function UsersPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
 
@@ -422,10 +424,12 @@ export default function UsersPage() {
                           size="sm"
                           variant="outline"
                           className="gap-1"
-                          onClick={() => setPermissionsUser({
-                            id: user.user_id,
-                            name: (profile?.full_name as string) || overviewById.get(user.user_id)?.email || 'مستخدم',
-                          })}
+                          onClick={() =>
+                            navigate({
+                              to: '/admin/users/$userId',
+                              params: { userId: user.user_id },
+                            })
+                          }
                         >
                           <SlidersHorizontal className="h-3.5 w-3.5" />
                           الصلاحيات
