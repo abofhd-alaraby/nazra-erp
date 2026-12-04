@@ -45,13 +45,11 @@ const TwoFactorSetup = () => {
   const { data: settings, isLoading: checkingSettings } = useQuery({
     queryKey: ["2fa-settings", user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("user_2fa_settings")
-        .select("id, user_id, is_enabled, enabled_at, last_used_at, created_at")
-        .eq("user_id", user!.id)
-        .maybeSingle();
+      // The table is not readable by the client any more: status comes from the edge function (no secrets in the answer).
+      const { data, error } = await supabase.functions.invoke("verify-totp", { body: { action: "status" } });
       if (error) throw error;
-      return data;
+      if (!data?.success) throw new Error("2FA status unavailable");
+      return { is_enabled: data.is_enabled === true, enabled_at: data.enabled_at, last_used_at: data.last_used_at };
     },
     enabled: !!user?.id,
   });
