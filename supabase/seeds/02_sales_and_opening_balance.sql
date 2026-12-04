@@ -13,6 +13,18 @@ declare
 begin
   select id into v_tenant from tenants order by created_at limit 1;
 
+  -- Idempotent: this seed moves balances by direct UPDATE as well as by journal, so a
+  -- second run used to double them (the test tenant ended up with bank 200000 against a
+  -- single 100000 opening journal). The opening journal is the marker: if it exists, the
+  -- stage has already run and nothing is written again.
+  if exists (
+    select 1 from journals j
+    where j.tenant_id = v_tenant and j.journal_number = 'TST-JV-OPENING'
+  ) then
+    raise notice 'stage2 skipped: already seeded';
+    return;
+  end if;
+
   select id into v_cash from chart_of_accounts where tenant_id=v_tenant and code='1110';
   select id into v_ar   from chart_of_accounts where tenant_id=v_tenant and code='1130';
   select id into v_rev  from chart_of_accounts where tenant_id=v_tenant and code='4100';
