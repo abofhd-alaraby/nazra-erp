@@ -5,6 +5,7 @@
  */
 
 import type { ReactNode } from 'react';
+import { ACCOUNT_INACTIVE_MESSAGE, isAccountInactive } from '@/lib/accountInactive';
 
 // Contextual error interface
 interface ContextualError {
@@ -232,6 +233,8 @@ function parseError(error: unknown): ContextualError {
  * Never exposes database schema, table names, or constraint details
  */
 export function getSafeErrorMessage(error: unknown): string {
+  // A stopped account is not a permission problem and not a network problem.
+  if (isAccountInactive(error)) return ACCOUNT_INACTIVE_MESSAGE;
   const contextError = parseError(error);
   return contextError.userMessage;
 }

@@ -1,6 +1,7 @@
 import { QueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
 import { emitTelemetry } from "@/lib/runtimeTelemetry";
 import { notifyMutationError, notifyMutationSuccess } from "@/lib/mutationFeedback";
+import { handleAccountInactive, isAccountInactive } from "@/lib/accountInactive";
 
 /**
  * App-wide QueryClient factory (ported verbatim from the Classic App.tsx).
@@ -14,6 +15,7 @@ import { notifyMutationError, notifyMutationSuccess } from "@/lib/mutationFeedba
 export function createAppQueryClient(): QueryClient {
   const queryCache = new QueryCache({
     onError: (error, query) => {
+      if (isAccountInactive(error)) { void handleAccountInactive(); return; }
       const msg = (error as Error)?.message || String(error);
       const status = (error as { status?: number })?.status;
       const code = (error as { code?: string })?.code;
@@ -35,6 +37,7 @@ export function createAppQueryClient(): QueryClient {
       notifyMutationSuccess(mutation);
     },
     onError: (error, _vars, _ctx, mutation) => {
+      if (isAccountInactive(error)) { void handleAccountInactive(); return; }
       const msg = (error as Error)?.message || String(error);
       const status = (error as { status?: number })?.status;
       notifyMutationError(error, mutation);
