@@ -81,7 +81,7 @@ const ACTION_COLUMN: Record<ActionKey, keyof RolePermRow> = {
 };
 
 export default function UserPermissionsPage() {
-  const { userId } = useParams({ from: '/_app/admin/users/$userId' });
+  const { userId } = useParams({ from: '/_app/admin/user-permissions/$userId' });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
