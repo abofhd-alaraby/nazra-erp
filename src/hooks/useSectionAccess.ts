@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { handleAccountInactive, isAccountInactive } from '@/lib/accountInactive';
 
 export interface SectionAccess {
   section: string;
@@ -27,6 +28,11 @@ export function useSectionAccess() {
       if (!user?.id) return [];
       const { data, error } = await supabase.rpc('my_section_access');
       if (error) {
+        // A stopped account is not a permission problem: say so and end the session.
+        if (isAccountInactive(error)) {
+          void handleAccountInactive();
+          return [];
+        }
         console.error('[useSectionAccess] rpc error:', error);
         return [];
       }
