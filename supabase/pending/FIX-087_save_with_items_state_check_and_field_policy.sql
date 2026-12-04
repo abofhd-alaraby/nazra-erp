@@ -1,4 +1,4 @@
--- FIX-087 (PENDING, NOT APPLIED): save_invoice_with_items / save_quotation_with_items state check + header field policy.
+-- FIX-087 (APPLIED 2026-12-04 14:11:42 Cairo; file content as of the commit that follows this note; kept in pending/ only as the record): save_invoice_with_items / save_quotation_with_items state check + header field policy.
 -- Replaces the earlier FIX-079c (which used public._has_posted_journal: blind to service_role). Uses private.has_posted_journal.
 -- Measured 2026-12-04 (ROLLBACK): a sales user saved an invoice with status=completed, payment_status=paid, paid_amount=total,
 -- created_by=admin; replaced the lines of posted-journal invoice e1e3 (quantity 99, total 0).
