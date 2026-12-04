@@ -4,6 +4,10 @@
 -- Step 3: only then run this file (REVOKE + drop policies).
 -- FORBIDDEN: running this file before step 2. The deployed old verify-totp reads user_2fa_settings as the user client; once the REVOKE lands
 -- the read is denied, settings?.is_enabled is falsy, and it returns verified=true for everyone (2FA looks on but is open) and the setup page breaks.
+-- GATE (a verifiable fact, not advice): this file may run only with evidence that verify-totp is undeployed AND no caller remains.
+--   Evidence 1: the deployed function list for project duturldzxmligtqhnzwx does not contain verify-totp (literal output of the list command).
+--   Evidence 2: git grep for verify-totp and user_2fa on the deployed commit shows no caller in src (only tests, docs, migrations, the function folder itself).
+--   Without both, do not run it.
 -- Not run, not applied. Needs the engineer's review and Mohamed's go, with a coordinated window.
 
 -- FIX-092 (PENDING, NOT APPLIED): lock user_2fa_settings so only the verify-totp edge function (service_role) can write it or read the secrets.
