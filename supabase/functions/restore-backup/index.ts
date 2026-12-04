@@ -214,7 +214,7 @@ serve(withIdempotencyRelease(async (req) => {
       console.error("[restore-backup] ALERT TENANT_AMBIGUOUS: more than one default tenant for user", userId, tenantRows?.length);
       return jsonResponse(
         { success: false, error: "Tenant is ambiguous", code: "TENANT_AMBIGUOUS" },
-        503,
+        409,
       );
     }
     const tenantRow = tenantRows?.[0];
