@@ -1,4 +1,5 @@
 import { WorkspaceTable, type WorkspaceColumn } from "@/components/table/WorkspaceTable";
+import { usePermissions } from '@/hooks/usePermissions';
 import { TableViewOptions } from "@/components/table/TableViewOptions";
 import { useTableLayout } from "@/hooks/useTableLayout";
 import { MobileExpandableCard } from "@/components/ui/data/MobileExpandableCard";
@@ -37,6 +38,7 @@ const ProductsPage = () => {
   const navigate = useNavigate();
   const { isMobile } = useResponsiveView();
   const list = useProductsList();
+  const { hasPermission } = usePermissions();
 
   // Quick-action links land on /products?action=new; open the create dialog for them.
   useEffect(() => {
@@ -44,6 +46,8 @@ const ProductsPage = () => {
     const params = new URLSearchParams(window.location.search);
     const action = params.get("action");
     if (action === "new" || action === "create") {
+      // A deep link must not open a form this person cannot submit.
+      if (!hasPermission('products', 'create')) return;
       list.handleAdd();
       params.delete("action");
       const qs = params.toString();

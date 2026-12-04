@@ -66,6 +66,7 @@ const SalesOrdersPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
+  const canCreate = hasPermission('sales_orders', 'create');
   const canEdit = hasPermission('sales_orders', 'edit');
   const canDelete = hasPermission('sales_orders', 'delete');
 
@@ -186,11 +187,11 @@ const SalesOrdersPage = () => {
               icon={ShoppingCart}
               title="لا توجد أوامر بيع"
               description="ابدأ بإضافة أمر بيع جديد"
-              action={{
+              action={canCreate ? {
                 label: "أمر بيع جديد",
                 onClick: handleNew,
                 icon: Plus,
-              }}
+              } : undefined}
             />
           ) : (
             <div className="space-y-3">
@@ -237,11 +238,11 @@ const SalesOrdersPage = () => {
           icon={ShoppingCart}
           title="لا توجد أوامر بيع"
           description="ابدأ بإضافة أمر بيع جديد"
-          action={{
+          action={canCreate ? {
             label: "أمر بيع جديد",
             onClick: handleNew,
             icon: Plus,
-          }}
+          } : undefined}
         />
       );
     }
@@ -368,10 +369,10 @@ const SalesOrdersPage = () => {
               ]}
             />
           )}
-          <Button onClick={handleNew} size={isMobile ? "sm" : "default"}>
+          {canCreate && <Button onClick={handleNew} size={isMobile ? "sm" : "default"}>
             <Plus className="h-4 w-4 ms-2" />
             {isMobile ? "جديد" : "أمر بيع جديد"}
-          </Button>
+          </Button>}
         </div>
       </div>
 
