@@ -16,6 +16,7 @@ DROP POLICY IF EXISTS user_2fa_self_status_select ON public.user_2fa_settings;
 ALTER TABLE public.user_2fa_settings ADD COLUMN IF NOT EXISTS pending_secret_key text, ADD COLUMN IF NOT EXISTS pending_backup_codes text[];
 
 -- 2) The decrypt function is not used by any code and lets any user (and any admin) read secrets: service_role only.
+--    (kept in FIX-092 per partner 14:47; its origin and the other findings are tracked as a separate catalog item.)
 REVOKE EXECUTE ON FUNCTION public.decrypt_totp_secret(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.decrypt_totp_secret(uuid) TO service_role;
 
@@ -69,5 +70,5 @@ END $$;
 REVOKE EXECUTE ON FUNCTION public.totp_check_lock(uuid), public.totp_register_failure(uuid), public.totp_clear_failures(uuid), public.totp_consume_counter(uuid, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.totp_check_lock(uuid), public.totp_register_failure(uuid), public.totp_clear_failures(uuid), public.totp_consume_counter(uuid, bigint) TO service_role;
 
--- Rollback (docs only): re-GRANT ALL ON public.user_2fa_settings TO authenticated; GRANT EXECUTE ON decrypt_totp_secret TO authenticated; DROP the four totp_* functions and user_2fa_state.
+-- Rollback (docs only): re-GRANT ALL ON public.user_2fa_settings TO authenticated; DROP the four totp_* functions and user_2fa_state.
 -- Rolling back reopens the secret read/write; do not roll back, go forward.
