@@ -142,15 +142,23 @@ export function keepIdempotency(req: Request): void {
  * Everything else keeps the key: 08xxx (connection exception, e.g. 08006 at commit), 57P01/57P02/57P03, 58xxx (system error) and XX (internal error)
  * leave the commit state unknown, so a retry must replay against the recorded key instead of risking a duplicate effect.
  */
-export function isRollbackSafeSqlState(code: string, constraintText = ""): boolean {
-  // Order matters: 23505 (unique_violation) is inside class 23, so it is decided FIRST.
-  // - 23505 from the idempotency table's own unique index (operation_idempotency_unique): a replay, the key stays (HTTP 409 upstream).
-  // - 23505 from any other unique constraint (duplicate invoice number, duplicate journal reference): the statement was rolled back,
-  //   nothing happened, so the key is released and the real error goes back to the user. Keeping it would turn an ordinary data error
-  //   into a permanent lock (the UI resends the same key, the table is never purged, the key never completes).
-  // The constraint name comes from the error object (PostgREST puts it in message/details).
-  if (code === "23505") return !constraintText.includes("operation_idempotency_unique");
+export function isRollbackSafeSqlState(code: string, errorText = ""): boolean {
+  // Order matters: 23505 (unique_violation) is inside class 23, so it is decided FIRST, by the constraint name in the error text.
+  //  - the idempotency table's own index (operation_idempotency_unique): the key row exists (a running or finished operation): the key stays.
+  //  - another, known constraint (duplicate invoice number, payment number, journal reference): the statement was rolled back,
+  //    nothing happened: the key is released and the real error goes back to the user.
+  //  - unknown (no name, truncated or missing text): the key stays. Keeping costs a stuck key; releasing could remove a live guard.
+  if (code === "23505") {
+    const name = uniqueConstraintName(errorText);
+    return name !== null && name !== "operation_idempotency_unique";
+  }
   return /^(22|23|42|53)/.test(code) || code === "40001" || code === "40P01" || code === "57014";
+}
+
+/** PostgREST gives no constraint field: read the whole quoted name from `unique constraint "<name>"`. Returns null when it is not there. */
+function uniqueConstraintName(text: string): string | null {
+  const m = /unique constraint "([A-Za-z0-9_]+)"/.exec(text);
+  return m ? m[1] : null;
 }
 
 /** Same decision from a Postgrest error object: reads code, message and details. Anything without a string code is ambiguous (false). */
