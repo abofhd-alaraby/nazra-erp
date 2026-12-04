@@ -1,7 +1,8 @@
--- FIX-079 part 2. NOT APPLIED. Mohamed decided at 12:48 that editing lines of approved documents stays allowed:
--- section (A) below is WITHDRAWN and must not be enabled. Only (B) deferred checks remain for review.
--- (Posted-only freeze is part 1, migration 20261204370000.)
---     to draft with an explicit action, or cancel it and create a new one.
+-- FIX-079 part 2. NOT APPLIED.
+-- Scope of Mohamed's decision (12:48, clarified 12:49): editing lines of APPROVED SALES INVOICES stays allowed.
+-- Freezing approved/pending lines for the OTHER document tables (purchase orders, sales orders, quotes,
+-- quotations, ...) is still prepared and undecided. Section (A) below is therefore NOT enabled for invoice_items,
+-- and stays open for the other tables. Posted-only freeze is part 1 (migration 20261204370000, applied).
 -- (B) Deferred commit-time checks (data integrity, no behaviour change for valid data).
 -- Both are written for review; test inside BEGIN ... ROLLBACK before applying.
 
