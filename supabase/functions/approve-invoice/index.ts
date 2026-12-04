@@ -349,4 +349,4 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       { status: 500, headers: respHeaders }
     );
   }
-}));
+}, corsHeaders));

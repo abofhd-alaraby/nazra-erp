@@ -122,7 +122,10 @@ export function keepIdempotency(req: Request): void {
   keptKeys.add(req);
 }
 
-export function withIdempotencyRelease(handler: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
+export function withIdempotencyRelease(
+  handler: (req: Request) => Promise<Response>,
+  headers: Record<string, string>,
+): (req: Request) => Promise<Response> {
   const finish = async (req: Request, status: number) => {
     const held = pendingKeys.get(req);
     pendingKeys.delete(req);
@@ -142,7 +145,7 @@ export function withIdempotencyRelease(handler: (req: Request) => Promise<Respon
     } catch (e) {
       await finish(req, 500);
       if (e instanceof IdempotencyStoreError) {
-        return idempotencyUnavailableResponse({ "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+        return idempotencyUnavailableResponse({ ...headers, "Content-Type": "application/json" });
       }
       throw e;
     }
