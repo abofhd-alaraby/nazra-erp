@@ -1,4 +1,4 @@
--- FIX-085 (PENDING, NOT APPLIED): tenant_id NOT NULL on the four item tables that still allow NULL.
+-- FIX-085 (APPLIED 2026-12-04 14:03:06 Cairo; file content as of commit 404de6d6; the file is kept in pending/ only as the record): tenant_id NOT NULL on the four item tables that still allow NULL.
 -- Measured 2026-12-04 13:39 / 13:59 (Cairo) on duturldz: invoice_items, purchase_order_items,
 -- quotation_items, sales_order_items have tenant_id nullable; rows with NULL tenant_id: 0 / 0 / 0 / 0;
 -- child/parent tenant mismatches: 0. The other four item tables are already NOT NULL.

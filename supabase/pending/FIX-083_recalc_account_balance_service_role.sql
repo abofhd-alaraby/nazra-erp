@@ -1,4 +1,4 @@
--- FIX-083 (PENDING, NOT APPLIED): recalc_account_balance rejects every service_role call.
+-- FIX-083 (APPLIED 2026-12-04 13:58:11 Cairo; file content as of commit dca88b76; the file is kept in pending/ only as the record): recalc_account_balance rejects every service_role call.
 --
 -- History (git + live definition):
 --   bdf5273a 06:47  20261204085000_definer_tenant_filters.sql added a tenant guard that read public.accounts

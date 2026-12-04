@@ -1,4 +1,4 @@
--- FIX-082 (PENDING, NOT APPLIED): post_document_atomic must not be callable by signed-in users.
+-- FIX-082 (APPLIED 2026-12-04 13:56:49 Cairo; file content as of commit 150d7a4f; the file is kept in pending/ only as the record): post_document_atomic must not be callable by signed-in users.
 --
 -- Measured 2026-12-04 13:50 (Cairo) on duturldzxmligtqhnzwx, inside BEGIN..ROLLBACK:
 --   a user with role 'sales' called

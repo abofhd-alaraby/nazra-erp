@@ -1,4 +1,6 @@
--- FIX-086 (PENDING, NOT APPLIED): apply_dn_stock_on_post writes to sync_logs columns that do not exist.
+-- FIX-086 (APPLIED 2026-12-04 14:01:48 Cairo; file content as of commit 85b4803f; the file is kept in pending/ only as the record): apply_dn_stock_on_post writes to sync_logs columns that do not exist.
+-- OPEN (partner 14:04): the "all three NULL" branch skips the sync_logs row and only RAISE WARNINGs, which is practically silent.
+-- When FIX-084 lands it must also write that case to the visible failure path (posting_failures / the error the user sees).
 -- Measured 2026-12-04 13:40 (ROLLBACK): posting a delivery note whose delivered_qty exceeds stock fails with
 -- 42703 (column "tenant_id" of relation "sync_logs" does not exist). The warning branch is meant to log and
 -- continue ("allow negative"), so the post must succeed and leave a log row.
