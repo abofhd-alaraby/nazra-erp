@@ -1,3 +1,11 @@
+-- ===== MANDATORY ORDER (do not reorder) =====
+-- Step 1: deploy the front end with the 2FA screen and its verify-totp calls removed (branch fix/remove-2fa-screen).
+-- Step 2: undeploy the verify-totp edge function (one function, explicit --project-ref duturldzxmligtqhnzwx).
+-- Step 3: only then run this file (REVOKE + drop policies).
+-- FORBIDDEN: running this file before step 2. The deployed old verify-totp reads user_2fa_settings as the user client; once the REVOKE lands
+-- the read is denied, settings?.is_enabled is falsy, and it returns verified=true for everyone (2FA looks on but is open) and the setup page breaks.
+-- Not run, not applied. Needs the engineer's review and Mohamed's go, with a coordinated window.
+
 -- FIX-092 (PENDING, NOT APPLIED): lock user_2fa_settings so only the verify-totp edge function (service_role) can write it or read the secrets.
 -- Before-state (measured 2026-12-04 14:42, /downloads/user_2fa_settings-catalog.txt): relacl = {postgres=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres};
 -- column ACLs: authenticated=r on id,user_id,is_enabled,enabled_at,last_used_at,created_at only; RLS on, 4 policies (own row insert/update/delete/select) which this file drops (restore text in the catalog file).
