@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
 import { useNavigate } from "@/lib/router-compat";
 import { Button } from "@/components/ui/button";
@@ -133,6 +134,7 @@ const InvoicesPage = () => {
   }, [list]);
 
 
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
   const builtInFinancialAccess = userRole === 'admin' || userRole === 'accountant';
   const canViewFinancialSummary = (customRole ? hasPermission('payments', 'view') : builtInFinancialAccess)
     && canViewField('invoices', 'total_amount')
@@ -230,7 +232,9 @@ const InvoicesPage = () => {
       }
     };
 
+    const moneyColumns = new Set(['total_amount', 'paid_amount', 'remaining']);
     const visibleColumns = layout.visibleKeys
+      .filter((key) => canSeeInvoiceMoney || !moneyColumns.has(key))
       .map((key) => INVOICE_FILTER_COLUMNS.find((c) => c.key === key))
       .filter(Boolean) as typeof INVOICE_FILTER_COLUMNS;
 

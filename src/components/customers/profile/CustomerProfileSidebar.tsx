@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronUp, ChevronLeft, Plus, MessageCircle, Printer, RotateCcw, SlidersHorizontal, PieChart, Clock, CalendarClock, CreditCard, Users, PanelLeft, Pencil, Check } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -9,6 +10,12 @@ import { Pill, TintedIcon, cardCls, type Tone } from "./ui";
 import { cn } from "@/lib/utils";
 
 type Width = 'narrow' | 'medium' | 'wide';
+
+/** The money cards exist only for a role that may see amounts. A storekeeper or a
+ *  read-only observer gets the contacts card and the documents, not the balances. */
+function MoneyCard({ show, children }: { show: boolean; children: ReactNode }) {
+  return show ? <>{children}</> : null;
+}
 const CARD_IDS = ['balance', 'aging', 'promise', 'payments', 'contacts'] as const;
 type CardId = typeof CARD_IDS[number];
 const CARD_META: Record<CardId, { icon: LucideIcon; tone: Tone; title: string }> = {
@@ -84,6 +91,8 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
   const isClosed = (id: CardId) => !forceOpen && !!closed[id];
   const toggle = (id: CardId) => setClosed((s) => ({ ...s, [id]: !s[id] }));
   const m = profile.metrics;
+  const { canSeeCustomerMoney } = useMoneyVisibility();
+
   const promise = profile.activePromise;
   const firstPay = profile.payments[0]?.id ?? null;
   const expandedPay = openPay === undefined ? firstPay : openPay;
@@ -94,7 +103,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
     return (
       <aside className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card p-2 lg:sticky lg:top-4" aria-label="ملخص جانبي">
         <button type="button" onClick={() => setIconBar(false)} aria-label="إظهار العمود كاملًا" className="rounded-lg p-1 hover:bg-muted"><TintedIcon icon={SlidersHorizontal} tone="primary" /></button>
-        {CARD_IDS.map((id) => (
+        {(canSeeCustomerMoney ? CARD_IDS : CARD_IDS.filter((i) => i === 'contacts')).map((id) => (
           <button key={id} type="button" title={CARD_META[id].title} aria-label={CARD_META[id].title} className="rounded-lg p-1 hover:bg-muted"
             onClick={() => { setIconBar(false); setClosed((s) => ({ ...s, [id]: false })); }}>
             <TintedIcon icon={CARD_META[id].icon} tone={CARD_META[id].tone} />
@@ -129,7 +138,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
         </div>
       </section>
 
-      <Card id="balance" closed={isClosed('balance')} toggle={toggle}>
+      <MoneyCard show={canSeeCustomerMoney}><Card id="balance" closed={isClosed('balance')} toggle={toggle}>
         <div className="flex items-center justify-between gap-3">
           <div className="relative shrink-0">
             <Donut paid={m.paid} overdue={m.overdueAmount} pending={pending} />
@@ -159,18 +168,18 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
             </>
           )}
         </div>
-      </Card>
+      </Card></MoneyCard>
 
-      <Card id="aging" closed={isClosed('aging')} toggle={toggle}
+      <MoneyCard show={canSeeCustomerMoney}><Card id="aging" closed={isClosed('aging')} toggle={toggle}
         extra={m.openCount > 0 ? <span className="font-bold">أقدم فاتورة: {m.oldestOpenAgeDays} يوم</span> : null}>
         {m.openCount === 0 ? <p className="text-xs text-muted-foreground">لا توجد ديون مفتوحة</p> : (
           <p className="rounded-lg border border-dashed border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">
             أقدم فاتورة {m.oldestOpenAgeDays} يوم · <b className="text-destructive">{formatEGP(m.over60Amount)}</b> فوق 60 يوم
           </p>
         )}
-      </Card>
+      </Card></MoneyCard>
 
-      <Card id="promise" closed={isClosed('promise')} toggle={toggle}
+      <MoneyCard show={canSeeCustomerMoney}><Card id="promise" closed={isClosed('promise')} toggle={toggle}
         extra={<Pill tone={promise ? 'warning' : 'muted'}>{promise ? 'وعد قائم' : 'لا يوجد وعد قائم'}</Pill>}>
         {promise ? (
           <div className="space-y-2 text-[13px]">
@@ -187,9 +196,9 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
           {canWritePromises && <button type="button" onClick={onAddPromise} className="inline-flex h-8 items-center gap-1 rounded-full border-2 border-warning px-3 text-xs font-bold text-warning hover:bg-warning/10"><Plus className="h-3 w-3" />تسجيل وعد</button>}
           <button type="button" onClick={onRemind} className="inline-flex h-8 items-center gap-1 rounded-full border-2 border-success px-3 text-xs font-bold text-success hover:bg-success/10"><MessageCircle className="h-3 w-3" />تذكير بالرسالة الجاهزة</button>
         </div>
-      </Card>
+      </Card></MoneyCard>
 
-      <Card id="payments" closed={isClosed('payments')} toggle={toggle}
+      <MoneyCard show={canSeeCustomerMoney}><Card id="payments" closed={isClosed('payments')} toggle={toggle}
         action={<button type="button" onClick={onViewPayments} className="font-bold text-primary hover:underline no-print">عرض الكل</button>}>
         {profile.payments.length === 0 ? <p className="text-xs text-muted-foreground">لا توجد مدفوعات</p> : (
           <ul className="space-y-2">
@@ -228,7 +237,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
             })}
           </ul>
         )}
-      </Card>
+      </Card></MoneyCard>
 
       <Card id="contacts" title={`جهات الاتصال (${profile.contacts.length})`} closed={isClosed('contacts')} toggle={toggle}
         action={canWriteContacts ? <button type="button" onClick={onAddContact} className="inline-flex items-center gap-0.5 font-bold text-primary hover:underline no-print"><Plus className="h-3 w-3" />إضافة</button> : undefined}>

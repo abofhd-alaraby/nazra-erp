@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -34,6 +35,8 @@ function look(d: Doc): { tone: Tone; bar: string; icon: LucideIcon; label: strin
 interface Props { profile: CustomerProfileV19; customerName: string; customerPhone?: string | null; onPay: (invoiceId?: string) => void; onPrintStatement: () => void; forceOpen?: boolean; onPrintInvoice: (id: string) => void; onEditInvoice: (inv: Invoice) => void; onReturn: (id: string) => void }
 
 export function CustomerPurchasesTab({ profile, customerName, customerPhone, onPay, onPrintStatement, forceOpen, onPrintInvoice, onEditInvoice, onReturn }: Props) {
+  // Totals and remainders are money; the document, its items and its status are not.
+  const { canSeeCustomerMoney } = useMoneyVisibility();
   const [q, setQ] = useState(''); const [status, setStatus] = useState('all'); const [kind, setKind] = useState<'all' | Kind>('all');
   const [last3, setLast3] = useState(true); const [showFilters, setShowFilters] = useState(false);
   const [open, setOpen] = useState<string | null>(null); const [sel, setSel] = useState<Set<string>>(new Set());
@@ -130,7 +133,7 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
 
       {sel.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-[13px] no-print">
-          <span className="flex items-center gap-2"><Check className="h-4 w-4 rounded bg-primary p-0.5 text-primary-foreground" />تم تحديد <b className="text-primary">{sel.size} فاتورة</b> · إجمالي المتبقي <b className="text-primary">{formatEGP(selRemaining)}</b></span>
+          <span className="flex items-center gap-2"><Check className="h-4 w-4 rounded bg-primary p-0.5 text-primary-foreground" />تم تحديد <b className="text-primary">{sel.size} فاتورة</b> {canSeeCustomerMoney && <>· إجمالي المتبقي <b className="text-primary">{formatEGP(selRemaining)}</b></>}</span>
           <span className="flex gap-2">
             <button type="button" onClick={() => onPay(sel.size === 1 ? [...sel][0] : undefined)} className="h-8 rounded-full bg-success px-4 text-xs font-bold text-success-foreground hover:bg-success/90">تسجيل دفعة واحدة للمحدد</button>
             <button type="button" onClick={onPrintStatement} className="h-8 rounded-full border border-border bg-card px-4 text-xs font-bold hover:bg-muted">طباعة كشف</button>
@@ -146,7 +149,7 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
             <tr className="border-b border-border">
               <th className="p-2.5 no-print"><Checkbox checked={allSel} onCheckedChange={() => setSel(allSel ? new Set() : new Set(selectable.map((d) => d.id)))} aria-label="تحديد الكل" /></th>
               <Th k="number">رقم المستند</Th><Th>النوع</Th><Th k="date">التاريخ</Th><Th>الأصناف</Th>
-              <Th k="total">الإجمالي</Th><Th k="remaining">المتبقي</Th><Th k="status">الحالة</Th>
+              {canSeeCustomerMoney && <><Th k="total">الإجمالي</Th><Th k="remaining">المتبقي</Th></>}<Th k="status">الحالة</Th>
               <th className="no-print"><span className="sr-only">توسيع</span></th>
             </tr>
           </thead>
@@ -168,13 +171,13 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
                     <td className="p-2.5">{KIND_AR[d.kind]}</td>
                     <td className="p-2.5">{fmtShort(d.date)}</td>
                     <td className="p-2.5">{items !== undefined ? `${items} ${items === 1 ? 'صنف' : 'أصناف'}` : '—'}</td>
-                    <td className="whitespace-nowrap p-2.5 text-[12.5px] font-bold tabular-nums">{formatEGP(d.total)}</td>
-                    <td className={cn("whitespace-nowrap p-2.5 text-[12.5px] font-bold tabular-nums", d.remaining > 0 ? (d.status === 'overdue' ? 'text-destructive' : 'text-warning') : '')}>
+                    {canSeeCustomerMoney && <td className="whitespace-nowrap p-2.5 text-[12.5px] font-bold tabular-nums">{formatEGP(d.total)}</td>}
+                    {canSeeCustomerMoney && <td className={cn("whitespace-nowrap p-2.5 text-[12.5px] font-bold tabular-nums", d.remaining > 0 ? (d.status === 'overdue' ? 'text-destructive' : 'text-warning') : '')}>
                       {d.kind === 'invoice' ? (d.remaining > 0 ? formatEGP(d.remaining) : '0') : '—'}
-                    </td>
+                    </td>}
                     <td className="p-2.5">
                       <Pill tone={lk.tone}><Icon className="h-3 w-3" />{lk.label}</Pill>
-                      {d.paidPct !== null ? (
+                      {canSeeCustomerMoney && d.paidPct !== null ? (
                         <div className="mt-1 w-20">
                           <div className="h-1 overflow-hidden rounded-full bg-muted"><div className={cn("h-full", lk.bar)} style={{ width: `${d.paidPct}%` }} /></div>
                           <div className="mt-0.5 text-[11px] text-muted-foreground">مدفوع {d.paidPct}%</div>

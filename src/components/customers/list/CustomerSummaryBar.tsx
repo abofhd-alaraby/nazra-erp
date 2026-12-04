@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { AlertTriangle, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Customer } from '@/lib/customerConstants';
@@ -40,6 +41,9 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
     };
   }, [customers]);
 
+  const { canSeeCustomerMoney } = useMoneyVisibility();
+
+  if (!canSeeCustomerMoney) return null;
   if (hidden || customers.length === 0) return null;
   if (summary.debtorCount === 0 && summary.nearLimitCount === 0) return null;
 

@@ -15,6 +15,7 @@ import { ColumnFilterHeader, type ColumnFilters, type FilterOption } from '@/com
 import { DENSITY_CLASS, type TableLayout } from '@/hooks/useTableLayout';
 import { DataTableHeader } from '@/components/ui/data-table-header';
 import { CUSTOMER_TABLE_COLUMNS } from './customerTableColumns';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
 /**
  * Customers workspace table (OPA-CUST-001).
@@ -66,7 +67,12 @@ function CustomerTableInner({
   onRowHover, onRowLeave, alertCountByCustomer, errorCustomerIds,
   headerTools, filterOptions = {}, filterOptionsLoading = false,
 }: CustomerTableProps) {
+  // Amounts are a field permission: a storekeeper or a read-only observer sees the
+  // customer, not his balance, credit limit or purchase totals.
+  const { canSeeCustomerMoney } = useMoneyVisibility();
+  const moneyColumns = new Set(['balance', 'credit_limit', 'purchases']);
   const columns = layout.visibleKeys
+    .filter((key) => canSeeCustomerMoney || !moneyColumns.has(key))
     .map((key) => CUSTOMER_TABLE_COLUMNS.find((column) => column.key === key))
     .filter((column): column is (typeof CUSTOMER_TABLE_COLUMNS)[number] => Boolean(column));
 

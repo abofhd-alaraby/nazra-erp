@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@/lib/router-compat";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -25,6 +26,9 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
   // FIX-001 chunk 2: posting a credit note needs invoices create/edit, so the button
   // follows the same rule instead of offering a write the database refuses.
   const { hasPermission } = usePermissions();
+  // Amounts on a document are a field permission: the storekeeper and the read-only
+  // observer keep the invoice, the quantities and the status, not the money.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
   const canReturn =
     hasPermission('invoices', 'create') || hasPermission('invoices', 'edit');
   const navigate = useNavigate();
@@ -59,9 +63,9 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
       <div className="rounded-xl bg-card">
         {tab === 'items' && (isLoading ? <p className="p-3 text-xs text-muted-foreground">جارٍ التحميل…</p> : lines.length === 0 ? <p className="p-3 text-xs text-muted-foreground">لا توجد أصناف</p> : (
           <table className="w-full text-[13px]"><thead className="border-b border-border"><tr>
-            <th className={th}>الصنف</th><th className={th}>الكمية</th><th className={th}>سعر الوحدة</th><th className={th}>الخصم</th><th className={th}>الإجمالي</th>
+            <th className={th}>الصنف</th><th className={th}>الكمية</th>{canSeeInvoiceMoney && <><th className={th}>سعر الوحدة</th><th className={th}>الخصم</th><th className={th}>الإجمالي</th></>}
           </tr></thead><tbody>
-            {lines.map((l) => <tr key={l.id} className="border-b border-border last:border-0"><td className="p-2">{l.product_name}</td><td className="p-2">{l.quantity}</td><td className="p-2">{formatEGP(l.unit_price)}</td><td className="p-2">{l.discount_percentage ? `${l.discount_percentage}%` : '—'}</td><td className="p-2">{formatEGP(l.total_price)}</td></tr>)}
+            {lines.map((l) => <tr key={l.id} className="border-b border-border last:border-0"><td className="p-2">{l.product_name}</td><td className="p-2">{l.quantity}</td>{canSeeInvoiceMoney && <><td className="p-2">{formatEGP(l.unit_price)}</td><td className="p-2">{l.discount_percentage ? `${l.discount_percentage}%` : '—'}</td><td className="p-2">{formatEGP(l.total_price)}</td></>}</tr>)}
           </tbody></table>
         ))}
         {tab === 'payments' && (payments.length === 0 ? <p className="p-3 text-xs text-muted-foreground">لا توجد مدفوعات على هذه الفاتورة</p> : (
@@ -91,7 +95,7 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
           <p className="mt-2 w-full rounded-lg border border-border px-3 py-2 text-xs"><b className="text-primary">ملاحظات الفاتورة</b> <span className="ms-2">{invoice.notes || '—'}</span></p>
         </section>
 
-        <section className="h-fit rounded-xl border border-border bg-card p-3 text-[13px] print-card">
+        {canSeeInvoiceMoney && <section className="h-fit rounded-xl border border-border bg-card p-3 text-[13px] print-card">
           <h4 className="mb-2 flex items-center gap-2 text-[15px] font-bold"><TintedIcon icon={Banknote} tone="success" />ملخص المبالغ</h4>
           <dl className="space-y-2">
             <div className="flex justify-between"><dt className="text-muted-foreground">الإجمالي الفرعي</dt><dd className="font-bold">{formatEGP(Number(invoice.subtotal))}</dd></div>
@@ -101,18 +105,20 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
             <div className="flex justify-between"><dt className="text-muted-foreground">مدفوع ({payments.length} دفعات)</dt><dd className="font-bold text-success">{formatEGP(paid)}</dd></div>
             <div className="flex justify-between font-bold"><dt>المتبقي{invoice.due_date && remaining > 0 ? ` · يستحق ${fmtDate(invoice.due_date)}` : ''}</dt><dd className={remaining > 0 ? 'text-warning' : ''}>{formatEGP(remaining)}</dd></div>
           </dl>
-        </section>
+        </section>}
       </div>
 
       <div className="sticky bottom-2 z-10 rounded-xl border border-border bg-card p-2.5 shadow-md no-print">
         <div dir="rtl" className="flex flex-nowrap items-center gap-1 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap">
           <span className="text-xs font-bold tabular-nums text-muted-foreground">{invoice.invoice_number}</span>
-          {remaining > 0 && <button type="button" onClick={onPay} className="h-7 rounded-full bg-success px-2.5 text-[11.5px] font-bold text-success-foreground hover:bg-success/90">تسجيل دفعة</button>}
+          {canSeeInvoiceMoney && remaining > 0 && <button type="button" onClick={onPay} className="h-7 rounded-full bg-success px-2.5 text-[11.5px] font-bold text-success-foreground hover:bg-success/90">تسجيل دفعة</button>}
           <button type="button" className={btn} onClick={onPrint}><Printer className="h-3.5 w-3.5" />طباعة</button>
           <button type="button" className={btn} onClick={onEdit}><Pencil className="h-3.5 w-3.5" />تعديل الفاتورة</button>
           {canReturn && <button type="button" className={btn} onClick={onReturn}>مرتجع جزئي</button>}
           <button type="button" className={cn(btn, "border-2 border-success text-success hover:bg-success/10")}
-            onClick={() => openWhatsApp(customerPhone, `السيد/ ${customerName}، فاتورة ${invoice.invoice_number} بقيمة ${formatEGP(Number(invoice.total_amount))}، المتبقي ${formatEGP(remaining)}.`)}>
+            onClick={() => openWhatsApp(customerPhone, canSeeInvoiceMoney
+              ? `السيد/ ${customerName}، فاتورة ${invoice.invoice_number} بقيمة ${formatEGP(Number(invoice.total_amount))}، المتبقي ${formatEGP(remaining)}.`
+              : `السيد/ ${customerName}، فاتورة ${invoice.invoice_number} رقم ${invoice.invoice_number}.`)}>
             <MessageCircle className="h-3.5 w-3.5" />إرسال للعميل
           </button>
           <button type="button" className={btn} onClick={onPrint}>PDF</button>

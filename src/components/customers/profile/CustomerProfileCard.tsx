@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronUp, Pencil, Phone, MessageCircle, Banknote, CalendarClock, FileText } from "lucide-react";
 import { formatEGP } from "@/lib/format/money";
@@ -21,6 +22,7 @@ interface Props {
 
 export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, onPay, onPromise, onNewInvoice, onWhatsApp,
   canEdit = true, canPay = true, canPromise = true, canNewInvoice = true }: Props) {
+  const { canSeeCustomerMoney } = useMoneyVisibility();
   const [open, setOpen] = useState(false);
   const expanded = !!(open || forceOpen);
   const address = [customer.governorate, customer.city].filter(Boolean).join(' · ') || '—';
@@ -119,7 +121,7 @@ export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, o
           {box('الهاتف', <span dir="ltr">{customer.phone || '—'}</span>, phoneExtra)}
           {box('الكود', customer.code || '—')}
           {box('البريد', customer.email || '—')}
-          {box('الحد الائتماني', Number(customer.credit_limit ?? 0) > 0 ? formatEGP(Number(customer.credit_limit)) : '—')}
+          {canSeeCustomerMoney && box('الحد الائتماني', Number(customer.credit_limit ?? 0) > 0 ? formatEGP(Number(customer.credit_limit)) : '—')}
           {box('العنوان', address)}
           {box('الرقم الضريبي', customer.tax_number || '—')}
         </dl>
