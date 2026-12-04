@@ -44,6 +44,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import NavItemWithBadge from '@/components/sidebar/NavItemWithBadge';
+import { useSectionAccess } from '@/hooks/useSectionAccess';
+import { sectionForPath } from '@/lib/navSectionMap';
 import DraggableNavSection from '@/components/sidebar/DraggableNavSection';
 import { prefetchGroup } from '@/lib/prefetch';
 
@@ -185,17 +187,22 @@ function SidebarNavSections({
   onSectionDragEnd,
 }: SidebarNavSectionsProps) {
   const { data: counts } = useSidebarCounts();
+  const { can: canSection } = useSectionAccess();
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  // Two independent filters: the legacy role list, and the effective section
+  // permission resolved by the database. A user only sees an item when both allow it.
   const filterItems = (items: NavItem[]) => {
     return items.filter(item => {
-      if (!item.roles) return true;
-      if (!userRole) return false;
-      return item.roles.includes(userRole);
+      if (item.roles) {
+        if (!userRole) return false;
+        if (!item.roles.includes(userRole)) return false;
+      }
+      return canSection(sectionForPath(item.href), 'view');
     });
   };
 

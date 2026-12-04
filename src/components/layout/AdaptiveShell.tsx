@@ -6,6 +6,7 @@
  */
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Outlet, useLocation } from '@/lib/router-compat';
+import SectionGuard from '@/components/shared/SectionGuard';
 import { cn } from '@/lib/utils';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import AppSidebar from './AppSidebar';
@@ -99,7 +100,9 @@ export function AdaptiveShell({
             <PageErrorBoundary>
               <Suspense fallback={<PageLoadingState />}>
                 <PageTransition direction="fade" duration="fast">
-                  <Outlet />
+                  <SectionGuard>
+                    <Outlet />
+                  </SectionGuard>
                 </PageTransition>
               </Suspense>
             </PageErrorBoundary>
