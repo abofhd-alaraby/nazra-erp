@@ -83,18 +83,33 @@ async function generateTOTP(secret: string, counter: number): Promise<string> {
   return code.toString().padStart(6, '0');
 }
 
-// Verify TOTP with time window tolerance
-async function verifyTOTP(secret: string, token: string, windowSize = 1): Promise<boolean> {
+// Verify TOTP with time window tolerance. Returns the matched time-step counter (or null), so the caller can refuse a replay.
+// Every candidate step is compared in constant time and all steps are always computed (no early return).
+async function verifyTOTP(secret: string, token: string, windowSize = 1): Promise<number | null> {
   const counter = Math.floor(Date.now() / 30000);
-  
+  let matched: number | null = null;
+
   for (let i = -windowSize; i <= windowSize; i++) {
     const expected = await generateTOTP(secret, counter + i);
-    if (expected === token) {
-      return true;
+    if (timingSafeEqualStr(expected, String(token ?? ''))) {
+      matched = counter + i;
     }
   }
-  
-  return false;
+
+  return matched;
+}
+
+// Constant-time string comparison (length is compared too, but only after both are padded to the same size).
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  const len = Math.max(ab.length, bb.length, 1);
+  let diff = ab.length ^ bb.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  }
+  return diff === 0;
 }
 
 // Generate backup codes
@@ -110,7 +125,7 @@ function generateBackupCodes(count = 8): string[] {
 }
 
 interface VerifyRequest {
-  action: 'setup' | 'verify' | 'enable' | 'disable';
+  action: 'setup' | 'verify' | 'enable' | 'disable' | 'status';
   totp_code?: string;
   backup_code?: string;
 }
@@ -131,14 +146,14 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Create Supabase client
+    // User-scoped client: used ONLY to verify the JWT (getClaims). It never touches user_2fa_settings.
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_ANON_KEY')!,
       { global: { headers: { Authorization: authHeader } } }
     );
 
-    // Create admin client for rate limit check
+    // Admin client: rate limit, lockout and all 2FA table access
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -187,215 +202,230 @@ Deno.serve(async (req) => {
 
     console.log(`[verify-totp] User ${userId} action: ${action}`);
 
+    const json = (status: number, payload: Record<string, unknown>, extra: Record<string, string> = {}) =>
+      new Response(JSON.stringify(payload), {
+        status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra },
+      });
+
+    // Everything below touches user_2fa_settings / user_2fa_state with the service-role client only.
+    // The user id comes from the verified JWT claim above, never from the request body.
+
+    // Independent failure lockout (separate from the request limiter): 5 wrong codes lock the user for 15 minutes.
+    const { data: lockedUntil, error: lockError } = await supabaseAdmin.rpc('totp_check_lock', { _user_id: userId });
+    if (lockError) {
+      console.error('[verify-totp] lock check failed:', lockError.message);
+      return json(503, { success: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
+    }
+    if (lockedUntil) {
+      return json(429, { success: false, error: 'Too many wrong codes, try later', code: 'TOTP_LOCKED', locked_until: lockedUntil });
+    }
+
+    const registerFailure = async () => {
+      const { error } = await supabaseAdmin.rpc('totp_register_failure', { _user_id: userId });
+      if (error) console.error('[verify-totp] register failure failed:', error.message);
+    };
+
+    // Reads the caller's settings; a read error is a 503, a missing row is { settings: null }.
+    const readSettings = async () => {
+      const { data, error } = await supabaseAdmin
+        .from('user_2fa_settings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+      return { settings: data, error };
+    };
+
+    // Checks a TOTP code or a backup code. Returns 'totp' | 'backup' | null. A TOTP step is accepted once only (replay refused).
+    const checkCode = async (
+      settings: { secret_key?: string | null; backup_codes?: string[] | null },
+    ): Promise<'totp' | 'backup' | 'replay' | null> => {
+      if (totp_code && settings.secret_key) {
+        const step = await verifyTOTP(settings.secret_key, String(totp_code));
+        if (step !== null) {
+          const { data: consumed, error } = await supabaseAdmin.rpc('totp_consume_counter', { _user_id: userId, _counter: step });
+          if (error) throw new Error('counter store failed');
+          return consumed === true ? 'totp' : 'replay';
+        }
+      }
+      if (backup_code) {
+        const codes = settings.backup_codes || [];
+        const candidate = String(backup_code).toUpperCase();
+        let found = -1;
+        for (let i = 0; i < codes.length; i++) {
+          if (timingSafeEqualStr(codes[i], candidate) && found === -1) found = i;
+        }
+        if (found !== -1) {
+          const remaining = codes.filter((_, i) => i !== found);
+          const { error } = await supabaseAdmin
+            .from('user_2fa_settings')
+            .update({ backup_codes: remaining, last_used_at: new Date().toISOString() })
+            .eq('user_id', userId);
+          if (error) throw new Error('backup store failed');
+          return 'backup';
+        }
+      }
+      return null;
+    };
+
+    if (action === 'status') {
+      // Read-only status for the UI (the table is no longer readable by the client). No secrets are returned.
+      const { settings, error: readError } = await readSettings();
+      if (readError) {
+        console.error('[verify-totp] status read error:', readError.message);
+        return json(503, { success: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
+      }
+      return json(200, {
+        success: true,
+        is_enabled: settings?.is_enabled === true,
+        enabled_at: settings?.enabled_at ?? null,
+        last_used_at: settings?.last_used_at ?? null,
+        has_pending_setup: !!settings?.pending_secret_key,
+      });
+    }
+
     if (action === 'setup') {
-      // Generate new secret and backup codes
+      const { settings, error: readError } = await readSettings();
+      if (readError) {
+        console.error('[verify-totp] setup read error:', readError.message);
+        return json(503, { success: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
+      }
+
+      // An already-enabled 2FA can only be re-set up with a current code (same bar as disable).
+      if (settings?.is_enabled) {
+        if (!totp_code && !backup_code) {
+          return json(400, { success: false, error: 'Current code required', code: 'CODE_REQUIRED' });
+        }
+        const ok = await checkCode(settings);
+        if (ok !== 'totp' && ok !== 'backup') {
+          await registerFailure();
+          return json(400, { success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
+        }
+      }
+
       const secret = generateSecret();
       const backupCodes = generateBackupCodes();
 
-      // Store pending setup (not enabled yet)
-      const { error } = await supabase
+      // The new secret is PENDING: the active secret and the enabled flag are untouched until enable proves a code computed from the new secret.
+      const { error } = await supabaseAdmin
         .from('user_2fa_settings')
-        .upsert({
-          user_id: userId,
-          secret_key: secret,
-          backup_codes: backupCodes,
-          is_enabled: false
-        });
-
+        .upsert({ user_id: userId, pending_secret_key: secret, pending_backup_codes: backupCodes }, { onConflict: 'user_id' });
       if (error) {
-        console.error('[verify-totp] Setup error:', error);
-        throw error;
+        console.error('[verify-totp] Setup error:', error.message);
+        return json(500, { success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' });
       }
 
-      // Generate otpauth URL for QR code
       const issuer = encodeURIComponent('ERP Smart Arabic');
       const account = encodeURIComponent(userEmail || userId);
       const otpauthUrl = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
 
-      return new Response(
-        JSON.stringify({
-          success: true,
-          secret,
-          otpauth_url: otpauthUrl,
-          backup_codes: backupCodes,
-          message: 'امسح رمز QR باستخدام تطبيق المصادقة'
-        }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return json(200, {
+        success: true,
+        secret,
+        otpauth_url: otpauthUrl,
+        backup_codes: backupCodes,
+        message: 'امسح رمز QR باستخدام تطبيق المصادقة',
+      });
     }
 
     if (action === 'enable') {
-      // Verify code and enable 2FA
       if (!totp_code) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'يجب إدخال رمز التحقق', code: 'MISSING_CODE' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+        return json(400, { success: false, error: 'يجب إدخال رمز التحقق', code: 'MISSING_CODE' });
+      }
+      const { settings, error: readError } = await readSettings();
+      if (readError) {
+        console.error('[verify-totp] enable read error:', readError.message);
+        return json(503, { success: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
+      }
+      if (!settings?.pending_secret_key) {
+        return json(400, { success: false, error: 'يجب إعداد 2FA أولاً', code: 'NOT_SETUP' });
+      }
+      // enable accepts a TOTP code computed from the PENDING secret only (backup codes are not valid for enabling)
+      const step = await verifyTOTP(settings.pending_secret_key, String(totp_code));
+      if (step === null) {
+        await registerFailure();
+        return json(400, { success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
+      }
+      const { data: consumed, error: counterError } = await supabaseAdmin.rpc('totp_consume_counter', { _user_id: userId, _counter: step });
+      if (counterError) throw new Error('counter store failed');
+      if (consumed !== true) {
+        return json(400, { success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
       }
 
-      // Get current settings
-      const { data: settings } = await supabase
-        .from('user_2fa_settings')
-        .select('*')
-        .eq('user_id', userId)
-        .single();
-
-      if (!settings?.secret_key) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'يجب إعداد 2FA أولاً', code: 'NOT_SETUP' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-      }
-
-      // Verify the code
-      const isValid = await verifyTOTP(settings.secret_key, totp_code);
-      if (!isValid) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-      }
-
-      // Enable 2FA
-      const { error } = await supabase
+      const { error } = await supabaseAdmin
         .from('user_2fa_settings')
         .update({
+          secret_key: settings.pending_secret_key,
+          backup_codes: settings.pending_backup_codes,
+          pending_secret_key: null,
+          pending_backup_codes: null,
           is_enabled: true,
-          enabled_at: new Date().toISOString()
+          enabled_at: new Date().toISOString(),
         })
         .eq('user_id', userId);
-
-      if (error) throw error;
-
-      console.log(`[verify-totp] 2FA enabled for user ${userId}`);
-
-      return new Response(
-        JSON.stringify({ success: true, message: 'تم تفعيل المصادقة الثنائية بنجاح' }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      if (error) {
+        console.error('[verify-totp] enable error:', error.message);
+        return json(500, { success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' });
+      }
+      await supabaseAdmin.rpc('totp_clear_failures', { _user_id: userId });
+      return json(200, { success: true, message: 'تم تفعيل المصادقة الثنائية بنجاح' });
     }
 
     if (action === 'verify') {
-      // Get user settings
-      const { data: settings } = await supabase
-        .from('user_2fa_settings')
-        .select('*')
-        .eq('user_id', userId)
-        .single();
-
-      if (!settings?.is_enabled) {
-        return new Response(
-          JSON.stringify({ success: true, verified: true, message: '2FA not enabled' }),
-          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+      const { settings, error: readError } = await readSettings();
+      // Fail closed: a read error, a missing row, or is_enabled=false never returns verified:true.
+      if (readError) {
+        console.error('[verify-totp] verify read error:', readError.message);
+        return json(503, { success: false, verified: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
+      }
+      if (!settings || settings.is_enabled !== true) {
+        // Read succeeded and no enabled 2FA exists: required:false. Never verified:true.
+        return json(200, { success: true, required: false, verified: false, code: 'TOTP_NOT_ENABLED' });
       }
 
-      // Try TOTP code first
-      if (totp_code) {
-        const isValid = await verifyTOTP(settings.secret_key, totp_code);
-        if (isValid) {
-          await supabase
-            .from('user_2fa_settings')
-            .update({ last_used_at: new Date().toISOString() })
-            .eq('user_id', userId);
-
-          return new Response(
-            JSON.stringify({ success: true, verified: true, message: 'تم التحقق بنجاح' }),
-            { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
+      const ok = await checkCode(settings);
+      if (ok === 'totp' || ok === 'backup') {
+        await supabaseAdmin.from('user_2fa_settings').update({ last_used_at: new Date().toISOString() }).eq('user_id', userId);
+        await supabaseAdmin.rpc('totp_clear_failures', { _user_id: userId });
+        return json(200, { success: true, verified: true, message: 'تم التحقق بنجاح' });
       }
-
-      // Try backup code
-      if (backup_code) {
-        const codes = settings.backup_codes || [];
-        const index = codes.indexOf(backup_code.toUpperCase());
-        if (index !== -1) {
-          // Remove used backup code
-          codes.splice(index, 1);
-          await supabase
-            .from('user_2fa_settings')
-            .update({ 
-              backup_codes: codes,
-              last_used_at: new Date().toISOString()
-            })
-            .eq('user_id', userId);
-
-          return new Response(
-            JSON.stringify({ 
-              success: true, 
-              verified: true, 
-              message: 'تم التحقق بنجاح',
-              remaining_backup_codes: codes.length
-            }),
-            { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
-      }
-
-      return new Response(
-        JSON.stringify({ success: false, verified: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      await registerFailure();
+      return json(400, { success: false, verified: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
     }
 
     if (action === 'disable') {
-      // Verify code first
       if (!totp_code) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'يجب إدخال رمز التحقق لإلغاء 2FA', code: 'MISSING_CODE' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+        return json(400, { success: false, error: 'يجب إدخال رمز التحقق لإلغاء 2FA', code: 'MISSING_CODE' });
       }
-
-      const { data: settings } = await supabase
-        .from('user_2fa_settings')
-        .select('*')
-        .eq('user_id', userId)
-        .single();
-
+      const { settings, error: readError } = await readSettings();
+      if (readError) {
+        console.error('[verify-totp] disable read error:', readError.message);
+        return json(503, { success: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
+      }
       if (!settings?.secret_key) {
-        return new Response(
-          JSON.stringify({ success: true, message: '2FA is not enabled' }),
-          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+        return json(200, { success: true, message: '2FA is not enabled' });
       }
-
-      const isValid = await verifyTOTP(settings.secret_key, totp_code);
-      if (!isValid) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+      const ok = await checkCode({ secret_key: settings.secret_key, backup_codes: null });
+      if (ok !== 'totp') {
+        if (ok === null) await registerFailure();
+        return json(400, { success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
       }
-
-      // Delete 2FA settings
-      await supabase
-        .from('user_2fa_settings')
-        .delete()
-        .eq('user_id', userId);
-
-      console.log(`[verify-totp] 2FA disabled for user ${userId}`);
-
-      return new Response(
-        JSON.stringify({ success: true, message: 'تم إلغاء المصادقة الثنائية' }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      const { error } = await supabaseAdmin.from('user_2fa_settings').delete().eq('user_id', userId);
+      if (error) {
+        console.error('[verify-totp] disable error:', error.message);
+        return json(500, { success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' });
+      }
+      await supabaseAdmin.rpc('totp_clear_failures', { _user_id: userId });
+      return json(200, { success: true, message: 'تم إلغاء المصادقة الثنائية' });
     }
 
-    return new Response(
-      JSON.stringify({ success: false, error: 'Invalid action', code: 'INVALID_ACTION' }),
-      { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return json(400, { success: false, error: 'Invalid action', code: 'INVALID_ACTION' });
 
   } catch (error) {
-    console.error('[verify-totp] Error:', error);
+    // The detail goes to the server log only; the client gets a generic message.
+    console.error('[verify-totp] Error:', error instanceof Error ? error.message : 'unknown');
     return new Response(
-      JSON.stringify({ 
-        success: false, 
-        error: error instanceof Error ? error.message : 'Internal server error',
-        code: 'INTERNAL_ERROR'
-      }),
+      JSON.stringify({ success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
