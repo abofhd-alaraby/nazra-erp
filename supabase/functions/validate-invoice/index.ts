@@ -81,12 +81,28 @@ serve(async (req) => {
 
     // Rate Limit Check
     console.log('[validate-invoice] Checking rate limit...');
-    const { data: rateLimitAllowed } = await supabaseAdmin.rpc('check_rate_limit', {
+    const { data: rateLimitAllowed, error: rateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
       _user_id: userId,
       _endpoint: 'validate-invoice'
     });
 
-    if (rateLimitAllowed === false) {
+    // Fail closed: an error from the limiter must not let the request through.
+
+    if (rateLimitError) {
+
+      console.error('[validate-invoice] Rate limit check failed:', rateLimitError.message);
+
+      return new Response(
+
+        JSON.stringify({ success: false, valid: false, error: 'خدمة التحقق من الحد غير متاحة، حاول لاحقاً', code: 'RATE_LIMIT_UNAVAILABLE' }),
+
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+
+      );
+
+    }
+
+    if (rateLimitAllowed !== true) {
       console.log('[validate-invoice] Rate limit exceeded for user:', userId);
       return new Response(
         JSON.stringify({ valid: false, error: 'تم تجاوز حد الطلبات المسموح، حاول لاحقاً', code: 'RATE_LIMITED' }),

@@ -36,53 +36,13 @@ Deno.serve(async (req) => {
 
     console.log('User authenticated:', user.id)
 
-    // Get tenant via service role (most reliable - bypasses RLS)
-    const adminClient = createClient(supabaseUrl, supabaseServiceKey)
-    
-    let tenantId: string | null = null
-
-    // Query user_tenants directly with service role
-    const { data: defaultTenant, error: dtError } = await adminClient
-      .from('user_tenants')
-      .select('tenant_id')
-      .eq('user_id', user.id)
-      .eq('is_default', true)
-      .limit(1)
-      .maybeSingle()
-
-    console.log('Default tenant query:', { data: defaultTenant, error: dtError?.message })
-
-    if (defaultTenant?.tenant_id) {
-      tenantId = defaultTenant.tenant_id
-    } else {
-      // Fallback: any tenant for this user
-      const { data: anyTenant } = await adminClient
-        .from('user_tenants')
-        .select('tenant_id')
-        .eq('user_id', user.id)
-        .limit(1)
-        .maybeSingle()
-
-      console.log('Any tenant fallback:', anyTenant)
-      if (anyTenant?.tenant_id) {
-        tenantId = anyTenant.tenant_id
-      }
-    }
-
-    if (!tenantId) {
-      console.error('No tenant found for user:', user.id)
-      return new Response(JSON.stringify({ error: 'No tenant found' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      })
-    }
-
-    console.log('Using tenant:', tenantId)
-
-    // Authorization: verify user has 'customers.view' permission (admin always allowed)
-    const { data: isAdmin } = await adminClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
+    // Authorization FIRST, with the caller's own verified session (userClient), before any admin read.
+    // has_role / check_section_permission are executable by `authenticated` only, and they evaluate the caller's tenant.
+    // Nothing here comes from the request body: user id and tenant are derived from the verified JWT and membership table.
+    const { data: isAdmin } = await userClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
     let allowed = isAdmin === true
     if (!allowed) {
-      const { data: hasPerm } = await adminClient.rpc('check_section_permission', {
+      const { data: hasPerm } = await userClient.rpc('check_section_permission', {
         _user_id: user.id,
         _section: 'customers',
         _action: 'view',
@@ -92,6 +52,28 @@ Deno.serve(async (req) => {
     if (!allowed) {
       return new Response(JSON.stringify({ error: 'Forbidden' }), {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
+    // Admin client: read-only use, only after the check passed, always filtered by the tenant below.
+    const adminClient = createClient(supabaseUrl, supabaseServiceKey)
+
+    // The ONE tenant variable: the verified user's default membership (the same tenant the permission check above evaluated).
+    // No "any tenant" fallback: the permission check is only meaningful for the default tenant.
+    const { data: defaultTenant, error: dtError } = await adminClient
+      .from('user_tenants')
+      .select('tenant_id')
+      .eq('user_id', user.id)
+      .eq('is_default', true)
+      .limit(1)
+      .maybeSingle()
+    if (dtError) console.error('Default tenant query:', dtError.message)
+    const tenantId: string | null = defaultTenant?.tenant_id ?? null
+
+    if (!tenantId) {
+      console.error('No default tenant for user:', user.id)
+      return new Response(JSON.stringify({ error: 'No tenant found' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
 
