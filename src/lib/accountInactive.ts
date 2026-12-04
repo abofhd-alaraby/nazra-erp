@@ -10,6 +10,18 @@ import { toast } from 'sonner';
 export const ACCOUNT_INACTIVE_MESSAGE =
   'حسابك موقوف. تم إنهاء الجلسة. راجع مدير النظام لإعادة التفعيل.';
 
+/** Where the sign-in page looks for the reason it was reached. Session-scoped:
+ *  it survives the redirect and the reload, and dies with the tab. */
+export const AUTH_REASON_KEY = 'nazra_auth_reason';
+
+export function markAccountInactiveReason(): void {
+  try {
+    window.sessionStorage.setItem(AUTH_REASON_KEY, 'inactive');
+  } catch {
+    // storage blocked (private mode): the sign-in page simply shows no banner
+  }
+}
+
 export function isAccountInactive(error: unknown): boolean {
   const e = error as { message?: string; details?: string; hint?: string; code?: string } | null;
   if (!e) return false;
@@ -24,6 +36,9 @@ export async function handleAccountInactive(): Promise<void> {
   if (handling) return;
   handling = true;
   try {
+    // The toast dies with the page it was raised on: the sign-in page reads
+    // this instead, so the person is told why he is back at the door.
+    markAccountInactiveReason();
     toast.error(ACCOUNT_INACTIVE_MESSAGE);
     try {
       await supabase.auth.signOut();

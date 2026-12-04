@@ -11,6 +11,8 @@ import { toast } from 'sonner';
 import { Loader2, Eye, EyeOff, Layers, ArrowRight, Shield } from 'lucide-react';
 import { logErrorSafely } from '@/lib/errorHandler';
 import { lovable } from '@/integrations/lovable';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ACCOUNT_INACTIVE_MESSAGE, AUTH_REASON_KEY } from '@/lib/accountInactive';
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -25,6 +27,19 @@ export default function Auth() {
   // page re-renders on the new URL (without `next`) before unmounting, and a
   // recomputed value would send the user to /dashboard instead.
   const [safeNext] = useState(() => sanitizeNextPath(rawNext));
+
+  // Why the person is back at the sign-in page. The stop notice is raised on the
+  // page he was on, which the redirect destroys; this is the copy that survives
+  // to here. Read once, then cleared so a later normal visit shows nothing.
+  const [authReason] = useState<string | null>(() => {
+    try {
+      const stored = window.sessionStorage.getItem(AUTH_REASON_KEY);
+      if (stored) window.sessionStorage.removeItem(AUTH_REASON_KEY);
+      return stored;
+    } catch {
+      return null;
+    }
+  });
 
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -127,6 +142,14 @@ export default function Auth() {
           <h1 className="text-3xl font-bold bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</h1>
           <p className="text-muted-foreground mt-2">نظام إدارة الأعمال الذكي</p>
         </div>
+
+        {authReason === 'inactive' && (
+          <Alert variant="destructive" className="mb-4" role="alert">
+            <Shield className="h-4 w-4" />
+            <AlertTitle>الحساب موقوف</AlertTitle>
+            <AlertDescription>{ACCOUNT_INACTIVE_MESSAGE}</AlertDescription>
+          </Alert>
+        )}
 
         <Card className="border-0 shadow-xl glass">
           <CardHeader className="text-center pb-2">

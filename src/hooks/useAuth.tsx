@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { toast } from '@/hooks/use-toast';
 import { emitTelemetry } from '@/lib/runtimeTelemetry';
+import { markAccountInactiveReason } from '@/lib/accountInactive';
 
 type AppRole = Database['public']['Enums']['app_role'];
 
@@ -141,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error || !profile) return;
     if (profile.is_active !== false) return;
 
+    markAccountInactiveReason();
     toast({
       variant: 'destructive',
       title: 'الحساب معطّل',
