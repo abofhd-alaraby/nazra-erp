@@ -145,8 +145,10 @@ const InvoiceDetailsPage = () => {
 
   const mobileStats = [
     ...(canSeeInvoiceMoney ? [{ icon: DollarSign, value: `${totalAmount.toLocaleString()}`, label: 'الإجمالي', color: 'text-primary' }] : []),
-    { icon: CheckCircle, value: `${paidAmount.toLocaleString()}`, label: 'المدفوع', color: 'text-success' },
-    { icon: Clock, value: `${remainingAmount.toLocaleString()}`, label: 'المتبقي', color: remainingAmount > 0 ? 'text-destructive' : 'text-success' },
+    ...(canSeeInvoiceMoney ? [
+      { icon: CheckCircle, value: `${paidAmount.toLocaleString()}`, label: 'المدفوع', color: 'text-success' },
+      { icon: Clock, value: `${remainingAmount.toLocaleString()}`, label: 'المتبقي', color: remainingAmount > 0 ? 'text-destructive' : 'text-success' },
+    ] : []),
     { icon: Package, value: invoiceItems.length, label: 'البنود', color: 'text-info' },
   ];
 
@@ -217,7 +219,7 @@ const InvoiceDetailsPage = () => {
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
-                <WhatsAppShareButton customerPhone={invoice.customers?.phone} documentType="invoice" documentNumber={invoice.invoice_number} customerName={invoice.customers?.name || 'العميل'} totalAmount={totalAmount} dueDate={invoice.due_date} size="sm" />
+                {canSeeInvoiceMoney && <WhatsAppShareButton customerPhone={invoice.customers?.phone} documentType="invoice" documentNumber={invoice.invoice_number} customerName={invoice.customers?.name || 'العميل'} totalAmount={totalAmount} dueDate={invoice.due_date} size="sm" />}
                 <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</Button>
                 <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>
                 {canSeeInvoiceMoney && invoice.payment_status !== 'paid' && <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</Button>}
@@ -228,7 +230,7 @@ const InvoiceDetailsPage = () => {
             )}
           </div>
 
-          <div className="mt-4 md:mt-6 p-3 md:p-4 rounded-xl bg-background/80 backdrop-blur">
+          {canSeeInvoiceMoney && <div className="mt-4 md:mt-6 p-3 md:p-4 rounded-xl bg-background/80 backdrop-blur">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs md:text-sm text-muted-foreground">نسبة السداد</span>
               <span className="text-xs md:text-sm font-medium">{Math.round(paymentProgress)}%</span>
@@ -238,9 +240,9 @@ const InvoiceDetailsPage = () => {
               <span className="text-success">المدفوع: {paidAmount.toLocaleString()} ج.م</span>
               <span className={remainingAmount > 0 ? "text-destructive" : "text-success"}>المتبقي: {remainingAmount.toLocaleString()} ج.م</span>
             </div>
-          </div>
+          </div>}
 
-          {isMobile && invoice.payment_status !== 'paid' && (
+          {isMobile && canSeeInvoiceMoney && invoice.payment_status !== 'paid' && (
             <Button className="w-full mt-3 min-h-11" onClick={() => setPaymentDialogOpen(true)}>
               <CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة
             </Button>
