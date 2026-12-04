@@ -179,6 +179,20 @@ export const APPROVAL_UNPROTECTED_TABLES = [
   "approval_records",
 ];
 
+/**
+ * Evidence for catalog keys whose `enforcement = 'rls'` is carried by a named policy, so the badge can be
+ * traced to a measurement instead of the column alone. Live measurement 2026-12-04: `invoices_hide_drafts`
+ * is a RESTRICTIVE SELECT policy on public.invoices. A restrictive policy is ANDed with the permissive
+ * ones, so it closes reads rather than opening anything: it is not a bypass, it adds no entry to
+ * BYPASS_TABLES, and it changes no badge. Keys not listed here keep their value from
+ * permission_catalog.enforcement only.
+ */
+export const KEY_POLICY_EVIDENCE: Record<string, string[]> = {
+  "invoices.view_drafts": [
+    "invoices_hide_drafts (RESTRICTIVE SELECT on public.invoices)",
+  ],
+};
+
 export function sectionActionEnf(
   section: string,
   action: ActionKey,
