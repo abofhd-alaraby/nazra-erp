@@ -106,3 +106,10 @@ Old function definitions before the apply: check_rate_limit (live, captured 14:2
 ## FIX-090 caveat 3 (old function definition)
 The live definition of atomic_customer_balance_update(uuid,numeric) was not saved before the drop. The only copy left is the migration file in the repository (supabase/migrations/20260616092639_*.sql), and it may differ from the live one. Supporting evidence: the ROLLBACK test before the drop matched the migration's behaviour. Any step forward restores the repository copy; if the live one differed, the difference is lost.
 Standing rule: save the live definition before every DROP or REPLACE, every time; whoever skips it stops and asks.
+
+## FIX-092 limits (written down, not fixed)
+- Lockout order in verify-totp is check lock, then verify, then register failure: not atomic. A parallel burst can get through up to the limiter's limit (10 requests per window) before the first failure is recorded. Bounded and accepted, but written here.
+- Backup-code use is read, filter, write: two parallel requests with the same backup code can both succeed. Not fixed. Needs hashed backup codes consumed atomically (catalog item).
+- user_2fa_status view (security_invoker=true) reads user_2fa_settings as the caller; after FIX-092 it returns permission denied to authenticated. Its is_enabled column means "a secret exists", so a pending setup counts as enabled. No code in src uses it (grep). Left alone.
+- decrypt_totp_secret and secret_encrypted are a separate item (REVOKE stays in FIX-092). Called as service_role (auth.uid() NULL) the permission check does not raise, because has_role(NULL) is NULL; measured in ROLLBACK, it returned NULL only because secret_encrypted is empty (0 rows).
+- Default grants on every public table (TRUNCATE, TRIGGER, REFERENCES for authenticated) are platform defaults and not part of this diff (batch 8).
