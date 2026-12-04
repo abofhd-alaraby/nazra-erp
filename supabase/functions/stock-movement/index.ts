@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { checkIdempotency, getIdempotencyKey, getCorrelationId } from "../_shared/idempotency.ts";
+import { checkIdempotency, getIdempotencyKey, getCorrelationId, idempotencyUnavailableResponse, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -31,7 +31,7 @@ interface MovementResult {
   details?: Record<string, unknown>;
 }
 
-serve(async (req) => {
+serve(withIdempotencyRelease(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -201,6 +201,10 @@ serve(async (req) => {
       const guard = await checkIdempotency(supabaseAdmin, {
         tenantId, userId, operation: 'stock-movement', key: idemKey,
       });
+      if (guard.unavailable) {
+        return idempotencyUnavailableResponse({ ...corsHeaders, 'Content-Type': 'application/json' });
+      }
+      rememberIdempotency(req, supabaseAdmin, guard.id);
       if (guard.duplicate) {
         console.log(`[stock-movement] [${correlationId}] Idempotent replay rejected`);
         return new Response(
@@ -375,4 +379,4 @@ serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
-});
+}));

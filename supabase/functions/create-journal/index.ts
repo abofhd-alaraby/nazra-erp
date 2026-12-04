@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
-import { checkIdempotency, getCorrelationId, getIdempotencyKey } from '../_shared/idempotency.ts';
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, idempotencyUnavailableResponse, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
 import { validateJournalDimensions } from '../_shared/journalDimensions.ts';
 
 const corsHeaders = {
@@ -28,7 +28,7 @@ interface CreateJournalRequest {
   source_id?: string;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withIdempotencyRelease(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -138,6 +138,10 @@ Deno.serve(async (req) => {
         operation: 'create-journal',
         key: idempotencyKey,
       });
+      if (guard.unavailable) {
+        return idempotencyUnavailableResponse(respHeaders);
+      }
+      rememberIdempotency(req, supabaseAdmin, guard.id);
       if (guard.duplicate) {
         return new Response(
           JSON.stringify({ success: false, error: 'Duplicate request (idempotency replay)', code: 'IDEMPOTENT_REPLAY' }),
@@ -323,4 +327,4 @@ Deno.serve(async (req) => {
       { status: 500, headers: respHeaders }
     );
   }
-});
+}));

@@ -29,7 +29,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { permissionFailureResponse } from "../_shared/permission-errors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { checkIdempotency, getIdempotencyKey, getCorrelationId } from "../_shared/idempotency.ts";
+import { checkIdempotency, getIdempotencyKey, getCorrelationId, idempotencyUnavailableResponse, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
 import {
   foreignIdIssues,
   referenceIssues,
@@ -160,7 +160,7 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-serve(async (req) => {
+serve(withIdempotencyRelease(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -236,6 +236,10 @@ serve(async (req) => {
       const guard = await checkIdempotency(supabaseAdmin, {
         tenantId, userId, operation: 'restore-backup', key: idemKey,
       });
+      if (guard.unavailable) {
+        return jsonResponse({ success: false, error: "Idempotency store unavailable", code: "IDEMPOTENCY_UNAVAILABLE" }, 503);
+      }
+      rememberIdempotency(req, supabaseAdmin, guard.id);
       if (guard.duplicate) {
         console.log(`[restore-backup] [${correlationId}] Idempotent replay rejected`);
         return jsonResponse(
@@ -573,4 +577,4 @@ serve(async (req) => {
     console.error("[restore-backup] unexpected:", message);
     return jsonResponse({ success: false, error: message, code: "UNEXPECTED" }, 500);
   }
-});
+}));
