@@ -46,20 +46,20 @@ export function useWhatsAppShare() {
     
     let message = `🧾 *${label} رقم: ${document.documentNumber}*\n\n`;
     message += `👤 العميل: ${document.customerName}\n`;
-    message += `💰 الإجمالي: ${document.totalAmount.toLocaleString('ar-EG')} ${currency}\n`;
+    message += `💰 الإجمالي: ${document.totalAmount.toLocaleString('ar-EG-u-nu-latn')} ${currency}\n`;
     
     if (document.dueDate) {
-      message += `📅 تاريخ الاستحقاق: ${new Date(document.dueDate).toLocaleDateString('ar-EG')}\n`;
+      message += `📅 تاريخ الاستحقاق: ${new Date(document.dueDate).toLocaleDateString('ar-EG-u-nu-latn')}\n`;
     }
     
     if (document.validUntil) {
-      message += `⏰ صالح حتى: ${new Date(document.validUntil).toLocaleDateString('ar-EG')}\n`;
+      message += `⏰ صالح حتى: ${new Date(document.validUntil).toLocaleDateString('ar-EG-u-nu-latn')}\n`;
     }
     
     if (document.items && document.items.length > 0) {
       message += `\n📦 *تفاصيل المنتجات:*\n`;
       document.items.slice(0, 5).forEach((item, index) => {
-        message += `${index + 1}. ${item.name} × ${item.quantity} = ${item.price.toLocaleString('ar-EG')} ${currency}\n`;
+        message += `${index + 1}. ${item.name} × ${item.quantity} = ${item.price.toLocaleString('ar-EG-u-nu-latn')} ${currency}\n`;
       });
       if (document.items.length > 5) {
         message += `... و${document.items.length - 5} منتجات أخرى\n`;

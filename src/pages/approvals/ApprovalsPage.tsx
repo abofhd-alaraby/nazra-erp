@@ -120,7 +120,7 @@ const ApprovalsPage = () => {
               <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  {new Date(record.created_at).toLocaleDateString('ar-EG', {
+                  {new Date(record.created_at).toLocaleDateString('ar-EG-u-nu-latn', {
                     year: 'numeric',
                     month: 'short',
                     day: 'numeric',

@@ -131,7 +131,7 @@ const SupplierDetailsPage = () => {
     try {
       const entries = await supplierRepository.getStatement(id!);
       const formatted = entries.map(e => ({
-        date: new Date(e.entry_date).toLocaleDateString('ar-EG'),
+        date: new Date(e.entry_date).toLocaleDateString('ar-EG-u-nu-latn'),
         type: e.entry_type, reference: e.reference,
         debit: e.debit > 0 ? e.debit.toLocaleString() : '-',
         credit: e.credit > 0 ? e.credit.toLocaleString() : '-',
@@ -195,7 +195,7 @@ const SupplierDetailsPage = () => {
               <div key={order.id} className="flex items-center justify-between py-3 border-b last:border-0 cursor-pointer" onClick={() => navigate(`/purchase-orders/${order.id}`)}>
                 <div>
                   <p className="font-mono text-sm font-medium">{order.order_number}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(order.created_at).toLocaleDateString('ar-EG')}</p>
+                  <p className="text-xs text-muted-foreground">{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</p>
                 </div>
                 <div className="text-left">
                   <p className="font-bold text-sm">{Number(order.total_amount).toLocaleString()} ج.م</p>
@@ -346,7 +346,7 @@ const SupplierDetailsPage = () => {
                             {ordersData.map(order => (
                               <TableRow key={order.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/purchase-orders/${order.id}`)}>
                                 <TableCell className="font-medium font-mono">{order.order_number}</TableCell>
-                                <TableCell>{new Date(order.created_at).toLocaleDateString('ar-EG')}</TableCell>
+                                <TableCell>{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
                                 <TableCell className="font-bold">{Number(order.total_amount).toLocaleString()} ج.م</TableCell>
                                 <TableCell>{getStatusBadge(order.status)}</TableCell>
                               </TableRow>

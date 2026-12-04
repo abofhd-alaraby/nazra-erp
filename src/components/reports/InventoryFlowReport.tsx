@@ -64,7 +64,7 @@ export function InventoryFlowReport({ startDate, endDate }: InventoryFlowReportP
     const dailyData: Record<string, { date: string; in: number; out: number }> = {};
 
     data.movements.forEach(m => {
-      const date = new Date(m.created_at).toLocaleDateString('ar-EG', { 
+      const date = new Date(m.created_at).toLocaleDateString('ar-EG-u-nu-latn', { 
         month: 'short', 
         day: 'numeric' 
       });
@@ -166,7 +166,7 @@ export function InventoryFlowReport({ startDate, endDate }: InventoryFlowReportP
                   <div>
                     <p className="text-sm text-muted-foreground">{stat.title}</p>
                     <p className="text-2xl font-bold mt-1">
-                      {stat.value.toLocaleString('ar-EG')} {stat.suffix || 'وحدة'}
+                      {stat.value.toLocaleString('ar-EG-u-nu-latn')} {stat.suffix || 'وحدة'}
                     </p>
                   </div>
                   <div className={`h-12 w-12 rounded-xl ${stat.bgColor} flex items-center justify-center`}>

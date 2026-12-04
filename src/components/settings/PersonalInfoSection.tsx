@@ -140,7 +140,7 @@ export function PersonalInfoSection({
                 )}
                 {profile?.last_login_at && (
                   <span className="text-sm text-muted-foreground">
-                    آخر دخول: {new Date(profile.last_login_at).toLocaleDateString('ar-EG')}
+                    آخر دخول: {new Date(profile.last_login_at).toLocaleDateString('ar-EG-u-nu-latn')}
                   </span>
                 )}
               </div>

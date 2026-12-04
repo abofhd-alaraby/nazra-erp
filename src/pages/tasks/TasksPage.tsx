@@ -145,8 +145,8 @@ const TasksPage = () => {
         badge={priorityBadge}
         className={task.is_completed ? 'opacity-60' : ''}
         fields={([
-          task.due_date ? { label: "الاستحقاق", value: new Date(task.due_date).toLocaleDateString('ar-EG'), icon: <Calendar className="h-3 w-3" /> } : null,
-          { label: "الإنشاء", value: new Date(task.created_at).toLocaleDateString('ar-EG'), icon: <Clock className="h-3 w-3" /> },
+          task.due_date ? { label: "الاستحقاق", value: new Date(task.due_date).toLocaleDateString('ar-EG-u-nu-latn'), icon: <Calendar className="h-3 w-3" /> } : null,
+          { label: "الإنشاء", value: new Date(task.created_at).toLocaleDateString('ar-EG-u-nu-latn'), icon: <Clock className="h-3 w-3" /> },
         ] as const).filter(Boolean) as Array<{ label: string; value: string | number | React.ReactNode; icon?: React.ReactNode }>}
         onClick={() => toggleTaskMutation.mutate({ id: task.id, is_completed: !task.is_completed })}
         rightContent={
@@ -376,12 +376,12 @@ const TasksPage = () => {
                       {task.due_date && (
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {new Date(task.due_date).toLocaleDateString('ar-EG')}
+                          {new Date(task.due_date).toLocaleDateString('ar-EG-u-nu-latn')}
                         </span>
                       )}
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        {new Date(task.created_at).toLocaleDateString('ar-EG')}
+                        {new Date(task.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
                       </span>
                     </div>
                   </div>

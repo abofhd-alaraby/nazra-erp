@@ -314,7 +314,7 @@ export default function TenantsManagementPage() {
                     </div>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {new Date(tenant.created_at).toLocaleDateString('ar-EG')}
+                    {new Date(tenant.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">

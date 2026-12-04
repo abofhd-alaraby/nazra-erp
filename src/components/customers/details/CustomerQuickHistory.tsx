@@ -61,7 +61,7 @@ const CustomerQuickHistory = ({ invoices, payments }: CustomerQuickHistoryProps)
           <span className="text-muted-foreground">آخر دفعة:</span>
           <span className="font-medium">{Number(lastPayment.amount).toLocaleString()} ج.م</span>
           <span className="text-muted-foreground">
-            {new Date(lastPayment.payment_date).toLocaleDateString('ar-EG')}
+            {new Date(lastPayment.payment_date).toLocaleDateString('ar-EG-u-nu-latn')}
           </span>
         </div>
       )}

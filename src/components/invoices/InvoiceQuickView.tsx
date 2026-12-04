@@ -44,7 +44,7 @@ export const InvoiceQuickView = ({
   const total = Number(invoice.total_amount || 0);
   const paid = Number(invoice.paid_amount || 0);
   const remaining = total - paid;
-  const issueDate = new Date(invoice.created_at).toLocaleDateString('ar-EG', {
+  const issueDate = new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

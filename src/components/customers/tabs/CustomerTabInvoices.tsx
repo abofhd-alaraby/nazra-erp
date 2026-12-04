@@ -234,11 +234,11 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                     </div>
 
                     <div className="flex items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-muted-foreground flex-wrap">
-                      <span>{new Date(invoice.created_at).toLocaleDateString('ar-EG')}</span>
+                      <span>{new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
                       {invoice.due_date && (
                         <>
                           <span>•</span>
-                          <span>استحقاق: {new Date(invoice.due_date).toLocaleDateString('ar-EG')}</span>
+                          <span>استحقاق: {new Date(invoice.due_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>
                         </>
                       )}
                       <span>•</span>
@@ -317,7 +317,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate">{cn.credit_note_number}</p>
                         <p className="text-[11px] text-muted-foreground">
-                          {new Date(cn.created_at).toLocaleDateString('ar-EG')}
+                          {new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
                           {cn.reason ? ` • ${cn.reason}` : ''}
                         </p>
                       </div>

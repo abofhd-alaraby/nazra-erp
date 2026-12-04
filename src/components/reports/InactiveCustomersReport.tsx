@@ -56,7 +56,7 @@ export function InactiveCustomersReport() {
           <Card className="px-4 py-2">
             <div>
               <p className="text-xl font-bold text-destructive">
-                {stats.totalBalance.toLocaleString('ar-EG')} ج.م
+                {stats.totalBalance.toLocaleString('ar-EG-u-nu-latn')} ج.م
               </p>
               <p className="text-xs text-muted-foreground">أرصدة معلقة</p>
             </div>
@@ -102,7 +102,7 @@ export function InactiveCustomersReport() {
                     </div>
                     <div className="text-left">
                       <p className="font-bold">
-                        {Number(c.current_balance || 0).toLocaleString('ar-EG')} ج.م
+                        {Number(c.current_balance || 0).toLocaleString('ar-EG-u-nu-latn')} ج.م
                       </p>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3 w-3" />

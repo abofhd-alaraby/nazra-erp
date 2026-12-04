@@ -202,7 +202,7 @@ const SalesOrdersPage = () => {
                   icon={<ShoppingCart className="h-5 w-5" />}
                   fields={[
                     { label: 'الإجمالي', value: `${Number(order.total_amount).toLocaleString()} ج.م` },
-                    { label: 'التاريخ', value: new Date(order.created_at).toLocaleDateString('ar-EG'), icon: <Calendar className="h-4 w-4" /> },
+                    { label: 'التاريخ', value: new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn'), icon: <Calendar className="h-4 w-4" /> },
                   ]}
                   onClick={() => navigate(`/sales-orders/${order.id}`)}
                   onView={() => navigate(`/sales-orders/${order.id}`)}
@@ -310,10 +310,10 @@ const SalesOrdersPage = () => {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  {order.delivery_date ? new Date(order.delivery_date).toLocaleDateString('ar-EG') : '-'}
+                  {order.delivery_date ? new Date(order.delivery_date).toLocaleDateString('ar-EG-u-nu-latn') : '-'}
                 </TableCell>
                 <TableCell>
-                  {new Date(order.created_at).toLocaleDateString('ar-EG')}
+                  {new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
                 </TableCell>
                 <TableCell>
                   <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>

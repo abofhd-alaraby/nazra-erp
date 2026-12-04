@@ -60,7 +60,7 @@ export function CreditNoteTable({ creditNotes, canManage, onConfirm, onCancel, p
                   {statusLabels[cn.status] || cn.status}
                 </Badge>
               </TableCell>
-              <TableCell>{new Date(cn.created_at).toLocaleDateString('ar-EG')}</TableCell>
+              <TableCell>{new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
               <TableCell>
                 <div className="flex gap-2">
                   <Button size="sm" variant="ghost" onClick={() => navigate(`/credit-notes/${cn.id}`)}>

@@ -48,19 +48,19 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
     const monthlyData: Record<string, { sales: number; purchases: number; expenses: number }> = {};
 
     data.invoices.forEach(inv => {
-      const month = new Date(inv.created_at).toLocaleDateString('ar-EG', { month: 'short' });
+      const month = new Date(inv.created_at).toLocaleDateString('ar-EG-u-nu-latn', { month: 'short' });
       if (!monthlyData[month]) monthlyData[month] = { sales: 0, purchases: 0, expenses: 0 };
       monthlyData[month].sales += inv.total_amount || 0;
     });
 
     data.purchases.forEach(po => {
-      const month = new Date(po.created_at).toLocaleDateString('ar-EG', { month: 'short' });
+      const month = new Date(po.created_at).toLocaleDateString('ar-EG-u-nu-latn', { month: 'short' });
       if (!monthlyData[month]) monthlyData[month] = { sales: 0, purchases: 0, expenses: 0 };
       monthlyData[month].purchases += po.total_amount || 0;
     });
 
     data.expenses.forEach(exp => {
-      const month = new Date(exp.expense_date).toLocaleDateString('ar-EG', { month: 'short' });
+      const month = new Date(exp.expense_date).toLocaleDateString('ar-EG-u-nu-latn', { month: 'short' });
       if (!monthlyData[month]) monthlyData[month] = { sales: 0, purchases: 0, expenses: 0 };
       monthlyData[month].expenses += exp.amount || 0;
     });
@@ -140,7 +140,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
                   <div>
                     <p className="text-sm text-muted-foreground">{stat.title}</p>
                     <p className="text-2xl font-bold mt-1">
-                      {stat.value.toLocaleString('ar-EG')} ج.م
+                      {stat.value.toLocaleString('ar-EG-u-nu-latn')} ج.م
                     </p>
                     {stat.suffix && (
                       <p className={`text-sm ${stat.color} mt-1`}>{stat.suffix}</p>
@@ -176,7 +176,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
                       border: '1px solid hsl(var(--border))',
                       borderRadius: '8px'
                     }}
-                    formatter={(value: number) => value.toLocaleString('ar-EG') + ' ج.م'}
+                    formatter={(value: number) => value.toLocaleString('ar-EG-u-nu-latn') + ' ج.م'}
                   />
                   <Bar dataKey="sales" name="المبيعات" fill="hsl(var(--primary))" radius={4} />
                   <Bar dataKey="purchases" name="المشتريات" fill="hsl(var(--destructive))" radius={4} />
@@ -210,7 +210,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
                     ))}
                   </Pie>
                   <Tooltip 
-                    formatter={(value: number) => value.toLocaleString('ar-EG') + ' ج.م'}
+                    formatter={(value: number) => value.toLocaleString('ar-EG-u-nu-latn') + ' ج.م'}
                     contentStyle={{ 
                       backgroundColor: 'hsl(var(--card))',
                       border: '1px solid hsl(var(--border))',

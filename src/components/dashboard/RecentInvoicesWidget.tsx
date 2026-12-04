@@ -58,7 +58,7 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
             <span className="truncate">{invoice.invoice_number}</span>
             <span aria-hidden>·</span>
             <span className="tabular-nums">
-              {new Date(invoice.created_at).toLocaleDateString('ar-EG')}
+              {new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
             </span>
           </>
         }

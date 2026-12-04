@@ -29,7 +29,7 @@ interface BatchRow {
   auth_mode: string | null;
 }
 
-const fmtTime = (iso: string) => new Date(iso).toLocaleString('ar-EG', { hour12: false });
+const fmtTime = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { hour12: false });
 
 export default function DispatcherBatchesPage() {
   usePageTitle('مقاييس Event Dispatcher');

@@ -241,7 +241,7 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
                 <TableBody>
                   {pagedData.map((entry, i) => (
                     <TableRow key={i}>
-                      <TableCell className="text-sm">{new Date(entry.entry_date).toLocaleDateString('ar-EG')}</TableCell>
+                      <TableCell className="text-sm">{new Date(entry.entry_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
                       <TableCell>
                         <Badge variant={getTypeBadgeVariant(entry.entry_type)}>{entry.entry_type}</Badge>
                       </TableCell>
@@ -273,7 +273,7 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
                       {entry.entry_type}
                     </Badge>
                     <span className="text-[11px] text-muted-foreground">
-                      {new Date(entry.entry_date).toLocaleDateString('ar-EG')}
+                      {new Date(entry.entry_date).toLocaleDateString('ar-EG-u-nu-latn')}
                     </span>
                   </div>
                   <div className="text-sm font-medium truncate">{entry.reference}</div>

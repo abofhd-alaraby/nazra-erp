@@ -162,9 +162,9 @@ export function TodayPerformanceWidget() {
       // Compact currency for chips
       const v = s.value;
       if (v >= 1000) return `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}ك`;
-      return v.toLocaleString('ar-EG');
+      return v.toLocaleString('ar-EG-u-nu-latn');
     }
-    return s.count.toLocaleString('ar-EG');
+    return s.count.toLocaleString('ar-EG-u-nu-latn');
   };
 
   return (
@@ -173,7 +173,7 @@ export function TodayPerformanceWidget() {
       <div className="sm:hidden flex items-center justify-between px-3 pt-2.5 pb-1.5">
         <h3 className="text-base font-bold">أداء اليوم</h3>
         <span className="text-[10px] text-muted-foreground">
-          {new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'short' })}
+          {new Date().toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'short' })}
         </span>
       </div>
 
@@ -181,7 +181,7 @@ export function TodayPerformanceWidget() {
       <CardHeader className="hidden sm:block px-6 pt-6 pb-1.5">
         <CardTitle className="text-lg">أداء اليوم</CardTitle>
         <CardDescription className="text-sm leading-tight">
-          {new Date().toLocaleDateString('ar-EG', {
+          {new Date().toLocaleDateString('ar-EG-u-nu-latn', {
             weekday: 'long',
             year: 'numeric',
             month: 'long',
@@ -231,7 +231,7 @@ export function TodayPerformanceWidget() {
                 <p className="text-xs text-muted-foreground leading-tight">{stat.title}</p>
                 {stat.value !== null ? (
                   <p className="text-lg font-bold mt-1 tabular-nums truncate leading-tight">
-                    {stat.value.toLocaleString('ar-EG')} ج.م
+                    {stat.value.toLocaleString('ar-EG-u-nu-latn')} ج.م
                   </p>
                 ) : (
                   <p className="text-lg font-bold mt-1 tabular-nums leading-tight">{stat.count}</p>

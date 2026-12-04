@@ -259,7 +259,7 @@ const AdminDashboard = () => {
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      {new Date(activity.created_at).toLocaleTimeString('ar-EG')}
+                      {new Date(activity.created_at).toLocaleTimeString('ar-EG-u-nu-latn')}
                     </div>
                   </div>
                 ))}

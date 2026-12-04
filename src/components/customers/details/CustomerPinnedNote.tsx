@@ -54,7 +54,7 @@ export const CustomerPinnedNote = memo(function CustomerPinnedNote({
             <p className="text-sm mt-2 text-foreground leading-relaxed line-clamp-3">{pinnedNote.content}</p>
             <div className="flex items-center justify-between mt-2">
               <span className="text-[10px] text-muted-foreground">
-                {new Date(pinnedNote.created_at).toLocaleDateString('ar-EG')}
+                {new Date(pinnedNote.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
               </span>
               <Button variant="link" size="sm" className="h-auto p-0 text-xs text-warning" onClick={onViewAllNotes}>
                 عرض الكل

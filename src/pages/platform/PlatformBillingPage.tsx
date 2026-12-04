@@ -42,7 +42,7 @@ export default function PlatformBillingPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إيرادات الشهر</p>
-                <p className="text-xl font-bold">{(stats?.monthly_revenue ?? 0).toLocaleString('ar-EG')} ج.م</p>
+                <p className="text-xl font-bold">{(stats?.monthly_revenue ?? 0).toLocaleString('ar-EG-u-nu-latn')} ج.م</p>
               </div>
             </div>
           </CardContent>

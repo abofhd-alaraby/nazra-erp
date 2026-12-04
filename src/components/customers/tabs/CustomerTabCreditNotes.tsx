@@ -67,7 +67,7 @@ export const CustomerTabCreditNotes = memo(function CustomerTabCreditNotes({
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm">{cn.credit_note_number}</p>
                 <p className="text-xs text-muted-foreground">
-                  {new Date(cn.created_at).toLocaleDateString('ar-EG')}
+                  {new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
                   {cn.reason && ` • ${cn.reason}`}
                 </p>
               </div>

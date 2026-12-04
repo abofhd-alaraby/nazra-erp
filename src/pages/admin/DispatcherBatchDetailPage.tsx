@@ -42,7 +42,7 @@ interface ExecRow {
   executed_at: string;
 }
 
-const fmtTime = (iso: string) => new Date(iso).toLocaleString('ar-EG', { hour12: false });
+const fmtTime = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { hour12: false });
 
 const statusBadge = (s: ExecRow['status']) => {
   if (s === 'processed') return <Badge className="bg-success text-success-foreground">ناجح</Badge>;

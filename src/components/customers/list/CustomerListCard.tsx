@@ -397,7 +397,7 @@ const CustomerListCardInner = ({
             {(customer.last_activity_at || customer.last_transaction_date) && (
               <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-muted/30 rounded-lg px-3 py-2">
                 <Calendar className="h-3 w-3 shrink-0" />
-                <span>آخر نشاط: {new Date(customer.last_activity_at || customer.last_transaction_date!).toLocaleDateString('ar-EG')}</span>
+                <span>آخر نشاط: {new Date(customer.last_activity_at || customer.last_transaction_date!).toLocaleDateString('ar-EG-u-nu-latn')}</span>
                 {invoiceCount > 0 && (
                    <span className="ms-auto flex items-center gap-1">
                     <FileText className="h-3 w-3" />

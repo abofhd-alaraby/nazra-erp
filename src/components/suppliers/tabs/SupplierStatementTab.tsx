@@ -116,7 +116,7 @@ const SupplierStatementTab = ({ supplierId, supplierName }: SupplierStatementTab
               <TableBody>
                 {entries.map((entry, i) => (
                   <TableRow key={i}>
-                    <TableCell className="text-xs">{new Date(entry.entry_date).toLocaleDateString('ar-EG')}</TableCell>
+                    <TableCell className="text-xs">{new Date(entry.entry_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
                     <TableCell>
                       <Badge variant={entry.entry_type === 'دفعة' ? 'default' : 'secondary'} className="text-[10px]">
                         {entry.entry_type}

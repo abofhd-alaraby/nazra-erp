@@ -82,7 +82,7 @@ export function TemplatePreviewDialog({ open, onOpenChange, template }: Template
               </div>
             )}
             {template.template_data.footer?.showDate && (
-              <div>التاريخ: {new Date().toLocaleDateString('ar-EG')}</div>
+              <div>التاريخ: {new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
             )}
           </div>
           {template.template_data.footer?.notes && (

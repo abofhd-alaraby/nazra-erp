@@ -511,12 +511,12 @@ export function toArabicNumerals(num: number | string): string {
 }
 
 export function formatArabicNumber(num: number): string {
-  return num.toLocaleString('ar-EG');
+  return num.toLocaleString('ar-EG-u-nu-latn');
 }
 
 export function formatArabicDate(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('ar-EG', {
+  return d.toLocaleDateString('ar-EG-u-nu-latn', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

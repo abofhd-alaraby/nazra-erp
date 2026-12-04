@@ -231,8 +231,8 @@ const QuotationDetailsPage = () => {
                   </div>
                 )}
                 <div className="flex items-center gap-3 md:gap-4 mt-2 text-sm text-muted-foreground flex-wrap">
-                  <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{new Date(quotation.created_at).toLocaleDateString('ar-EG')}</span>
-                  {quotation.valid_until && <span className="flex items-center gap-1"><Clock className="h-4 w-4" />صالح حتى: {new Date(quotation.valid_until).toLocaleDateString('ar-EG')}</span>}
+                  <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{new Date(quotation.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  {quotation.valid_until && <span className="flex items-center gap-1"><Clock className="h-4 w-4" />صالح حتى: {new Date(quotation.valid_until).toLocaleDateString('ar-EG-u-nu-latn')}</span>}
                 </div>
               </div>
             </div>
@@ -304,7 +304,7 @@ const QuotationDetailsPage = () => {
             <MobileDetailItems
               items={(salesOrders as Array<{id: string; order_number: string; created_at: string; total_amount: number; status: string}>).map(o => ({
                 id: o.id, title: o.order_number, value: `${Number(o.total_amount).toLocaleString()} ج.م`,
-                details: [{ label: 'التاريخ', value: new Date(o.created_at).toLocaleDateString('ar-EG') }],
+                details: [{ label: 'التاريخ', value: new Date(o.created_at).toLocaleDateString('ar-EG-u-nu-latn') }],
                 badge: <Badge className={statusColors[o.status]}>{statusLabels[o.status]}</Badge>,
               }))}
               emptyIcon={<ShoppingCart className="h-12 w-12 text-muted-foreground/50" />}
@@ -317,7 +317,7 @@ const QuotationDetailsPage = () => {
                 {(activities as Array<{id: string; action: string; created_at: string}>).map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
                     <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
-                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG')}</p></div>
+                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                   </div>
                 ))}
               </div>
@@ -405,7 +405,7 @@ const QuotationDetailsPage = () => {
                   <MobileDetailItems
                     items={(salesOrders as Array<{id: string; order_number: string; created_at: string; total_amount: number; status: string}>).map(o => ({
                       id: o.id, title: o.order_number, value: `${Number(o.total_amount).toLocaleString()} ج.م`,
-                      details: [{ label: 'التاريخ', value: new Date(o.created_at).toLocaleDateString('ar-EG') }],
+                      details: [{ label: 'التاريخ', value: new Date(o.created_at).toLocaleDateString('ar-EG-u-nu-latn') }],
                       badge: <Badge className={statusColors[o.status]}>{statusLabels[o.status]}</Badge>,
                     }))}
                   />
@@ -416,7 +416,7 @@ const QuotationDetailsPage = () => {
                       {(salesOrders as Array<{id: string; order_number: string; created_at: string; total_amount: number; status: string}>).map(order => (
                         <TableRow key={order.id}>
                           <TableCell><EntityLink type="sales-order" id={order.id}>{order.order_number}</EntityLink></TableCell>
-                          <TableCell>{new Date(order.created_at).toLocaleDateString('ar-EG')}</TableCell>
+                          <TableCell>{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
                           <TableCell className="font-bold">{Number(order.total_amount).toLocaleString()} ج.م</TableCell>
                           <TableCell><Badge className={statusColors[order.status]}>{statusLabels[order.status]}</Badge></TableCell>
                         </TableRow>
@@ -440,7 +440,7 @@ const QuotationDetailsPage = () => {
                   {(activities as Array<{id: string; action: string; created_at: string}>).map(a => (
                     <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
                       <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary" /></div>
-                      <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG')}</p></div>
+                      <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                     </div>
                   ))}
                 </div>

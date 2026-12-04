@@ -54,7 +54,7 @@ function formatValue(field: string, value: unknown): string {
   if (value === null || value === undefined) return '—';
   const mapped = valueDisplayMap[field]?.[String(value)];
   if (mapped) return mapped;
-  if (typeof value === 'number') return value.toLocaleString('ar-EG');
+  if (typeof value === 'number') return value.toLocaleString('ar-EG-u-nu-latn');
   if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
   return String(value);
 }

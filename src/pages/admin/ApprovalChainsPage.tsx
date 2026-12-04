@@ -189,7 +189,7 @@ const ApprovalChainsPage = () => {
                             {entityTypeLabels[chain.entity_type] || chain.entity_type}
                           </h3>
                           <Badge variant="outline">
-                            أكثر من {chain.amount_threshold.toLocaleString('ar-EG')} ج.م
+                            أكثر من {chain.amount_threshold.toLocaleString('ar-EG-u-nu-latn')} ج.م
                           </Badge>
                           {!chain.is_active && <Badge variant="secondary">معطل</Badge>}
                         </div>

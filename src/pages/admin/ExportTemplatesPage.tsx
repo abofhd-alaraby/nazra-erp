@@ -226,7 +226,7 @@ const ExportTemplatesPage = () => {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {new Date(template.created_at).toLocaleDateString('ar-EG')}
+                        {new Date(template.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">

@@ -68,7 +68,7 @@ export default function CreditNoteDetailsPage() {
           <div>
             <h1 className="text-2xl font-bold">مرتجع #{cn.credit_note_number}</h1>
             <p className="text-sm text-muted-foreground">
-              {new Date(cn.created_at).toLocaleDateString('ar-EG', { dateStyle: 'long' })}
+              {new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'long' })}
             </p>
           </div>
           <Badge variant={statusVariant} className="text-sm">
@@ -202,7 +202,7 @@ export default function CreditNoteDetailsPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">التاريخ</span>
-                <span>{new Date(journal.journal_date).toLocaleDateString('ar-EG')}</span>
+                <span>{new Date(journal.journal_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>
               </div>
               <p className="text-xs text-muted-foreground pt-2">{journal.description}</p>
             </div>

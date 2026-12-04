@@ -40,7 +40,7 @@ const StatCard = memo(function StatCard({ stat, compact }: { stat: StatItem; com
         </div>
         <div className="min-w-0 flex-1">
           <p className={cn('font-bold truncate', compact ? 'text-lg' : 'text-2xl')}>
-            {typeof value === 'number' ? value.toLocaleString('ar-EG') : value}
+            {typeof value === 'number' ? value.toLocaleString('ar-EG-u-nu-latn') : value}
           </p>
           <p className="text-xs text-muted-foreground truncate">{label}</p>
         </div>

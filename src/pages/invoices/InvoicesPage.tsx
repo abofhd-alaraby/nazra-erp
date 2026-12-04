@@ -207,7 +207,7 @@ const InvoicesPage = () => {
             )
             : '-';
         case 'created_at':
-          return new Date(invoice.created_at).toLocaleDateString('ar-EG');
+          return new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn');
         case 'total_amount':
           return <Amount value={Number(invoice.total_amount)} className="font-bold" />;
         case 'paid_amount':

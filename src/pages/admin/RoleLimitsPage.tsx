@@ -140,7 +140,7 @@ const RoleLimitsPage = () => {
 
   const formatNumber = (num: number) => {
     if (num >= 999999999) return 'غير محدود';
-    return num.toLocaleString('ar-EG');
+    return num.toLocaleString('ar-EG-u-nu-latn');
   };
 
   return (

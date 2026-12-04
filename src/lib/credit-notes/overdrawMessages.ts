@@ -18,8 +18,8 @@ export const fmtQty = (n: number): string => {
   const r = round2(n);
   // Whole numbers stay whole; otherwise show up to 2 decimals
   return Number.isInteger(r)
-    ? r.toLocaleString('ar-EG')
-    : r.toLocaleString('ar-EG', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+    ? r.toLocaleString('ar-EG-u-nu-latn')
+    : r.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
 };
 
 export interface OverdrawContext {

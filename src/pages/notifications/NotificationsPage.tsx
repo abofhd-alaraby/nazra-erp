@@ -146,7 +146,7 @@ const NotificationsPage = () => {
                   </div>
                   <p className="text-muted-foreground text-sm">{notification.message}</p>
                   <p className="text-xs text-muted-foreground mt-2">
-                    {new Date(notification.created_at).toLocaleString('ar-EG')}
+                    {new Date(notification.created_at).toLocaleString('ar-EG-u-nu-latn')}
                   </p>
                 </div>
                 {!notification.is_read && (

@@ -18,7 +18,7 @@ export async function createWorkspaceWorkbook({ data, columns, title, companyNam
   const worksheet = XLSX.utils.aoa_to_sheet([
     [companyName || title],
     [title],
-    [`تاريخ الاستخراج: ${date.toLocaleString('ar-EG')}`],
+    [`تاريخ الاستخراج: ${date.toLocaleString('ar-EG-u-nu-latn')}`],
     [], [], [],
     columns.map(column => column.label),
     ...exportMatrix(data, columns),

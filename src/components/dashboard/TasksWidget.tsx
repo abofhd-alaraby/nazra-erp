@@ -127,7 +127,7 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
               meta={task.due_date ? (
                 <span className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  {new Date(task.due_date).toLocaleDateString('ar-EG')}
+                  {new Date(task.due_date).toLocaleDateString('ar-EG-u-nu-latn')}
                 </span>
               ) : null}
               trailing={
@@ -155,7 +155,7 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
                 {task.due_date && (
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5 leading-tight">
                     <Clock className="h-3 w-3" />
-                    {new Date(task.due_date).toLocaleDateString('ar-EG')}
+                    {new Date(task.due_date).toLocaleDateString('ar-EG-u-nu-latn')}
                   </p>
                 )}
               </div>

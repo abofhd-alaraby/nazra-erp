@@ -24,7 +24,7 @@ export function AboutSystemCard() {
   const formatBuildTime = (iso: string) => {
     if (iso === 'unknown') return 'غير معروف';
     try {
-      return new Intl.DateTimeFormat('ar-EG', {
+      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
         dateStyle: 'medium',
         timeStyle: 'short',
       }).format(new Date(iso));

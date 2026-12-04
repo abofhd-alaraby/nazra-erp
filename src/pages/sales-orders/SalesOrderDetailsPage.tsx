@@ -115,8 +115,8 @@ const SalesOrderDetailsPage = () => {
                 </div>
                 {order.customers && <div className="flex items-center gap-2 text-muted-foreground"><User className="h-4 w-4" /><EntityLink type="customer" id={order.customers.id}>{order.customers.name}</EntityLink></div>}
                 <div className="flex items-center gap-3 md:gap-4 mt-2 text-sm text-muted-foreground flex-wrap">
-                  <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{new Date(order.created_at).toLocaleDateString('ar-EG')}</span>
-                  {order.delivery_date && <span className="flex items-center gap-1"><Truck className="h-4 w-4" />التسليم: {new Date(order.delivery_date).toLocaleDateString('ar-EG')}</span>}
+                  <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  {order.delivery_date && <span className="flex items-center gap-1"><Truck className="h-4 w-4" />التسليم: {new Date(order.delivery_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>}
                 </div>
                 {order.quotations && <div className="flex items-center gap-2 mt-2 text-sm"><FileText className="h-4 w-4 text-muted-foreground" /><span className="text-muted-foreground">من عرض سعر:</span><EntityLink type="quotation" id={order.quotations.id}>{order.quotations.quotation_number}</EntityLink></div>}
               </div>
@@ -174,7 +174,7 @@ const SalesOrderDetailsPage = () => {
             <MobileDetailItems
               items={(invoices as Array<{id: string; invoice_number: string; created_at: string; total_amount: number; payment_status: string}>).map(inv => ({
                 id: inv.id, title: inv.invoice_number, value: `${Number(inv.total_amount).toLocaleString()} ج.م`,
-                details: [{ label: 'التاريخ', value: new Date(inv.created_at).toLocaleDateString('ar-EG') }],
+                details: [{ label: 'التاريخ', value: new Date(inv.created_at).toLocaleDateString('ar-EG-u-nu-latn') }],
                 badge: <Badge variant={inv.payment_status === 'paid' ? 'default' : 'secondary'}>{inv.payment_status === 'paid' ? 'مدفوع' : inv.payment_status === 'partial' ? 'جزئي' : 'غير مدفوع'}</Badge>,
               }))}
               emptyIcon={<Receipt className="h-12 w-12 text-muted-foreground/50" />}
@@ -187,7 +187,7 @@ const SalesOrderDetailsPage = () => {
                 {(activities as Array<{id: string; action: string; created_at: string}>).map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
                     <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
-                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG')}</p></div>
+                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                   </div>
                 ))}
               </div>
@@ -273,7 +273,7 @@ const SalesOrderDetailsPage = () => {
                   <MobileDetailItems
                     items={(invoices as Array<{id: string; invoice_number: string; created_at: string; total_amount: number; payment_status: string}>).map(inv => ({
                       id: inv.id, title: inv.invoice_number, value: `${Number(inv.total_amount).toLocaleString()} ج.م`,
-                      details: [{ label: 'التاريخ', value: new Date(inv.created_at).toLocaleDateString('ar-EG') }],
+                      details: [{ label: 'التاريخ', value: new Date(inv.created_at).toLocaleDateString('ar-EG-u-nu-latn') }],
                       badge: <Badge variant={inv.payment_status === 'paid' ? 'default' : 'secondary'}>{inv.payment_status === 'paid' ? 'مدفوع' : inv.payment_status === 'partial' ? 'جزئي' : 'غير مدفوع'}</Badge>,
                     }))}
                   />
@@ -284,7 +284,7 @@ const SalesOrderDetailsPage = () => {
                       {(invoices as Array<{id: string; invoice_number: string; created_at: string; total_amount: number; payment_status: string}>).map(inv => (
                         <TableRow key={inv.id}>
                           <TableCell><EntityLink type="invoice" id={inv.id}>{inv.invoice_number}</EntityLink></TableCell>
-                          <TableCell>{new Date(inv.created_at).toLocaleDateString('ar-EG')}</TableCell>
+                          <TableCell>{new Date(inv.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
                           <TableCell className="font-bold">{Number(inv.total_amount).toLocaleString()} ج.م</TableCell>
                           <TableCell><Badge variant={inv.payment_status === 'paid' ? 'default' : 'secondary'}>{inv.payment_status === 'paid' ? 'مدفوع' : inv.payment_status === 'partial' ? 'جزئي' : 'غير مدفوع'}</Badge></TableCell>
                         </TableRow>
@@ -308,7 +308,7 @@ const SalesOrderDetailsPage = () => {
                   {(activities as Array<{id: string; action: string; created_at: string}>).map(a => (
                     <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
                       <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary" /></div>
-                      <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG')}</p></div>
+                      <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                     </div>
                   ))}
                 </div>

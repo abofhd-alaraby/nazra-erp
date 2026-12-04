@@ -198,7 +198,7 @@ export default function TenantDetailsPage() {
                   <div className="flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-sm">
-                      {new Date(tenant.created_at).toLocaleDateString('ar-EG')}
+                      {new Date(tenant.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
                     </span>
                   </div>
                 </div>
@@ -259,7 +259,7 @@ export default function TenantDetailsPage() {
                       )}
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {(log.created_at ? new Date(log.created_at).toLocaleString('ar-EG') : '—')}
+                      {(log.created_at ? new Date(log.created_at).toLocaleString('ar-EG-u-nu-latn') : '—')}
                     </span>
                   </div>
                 ))}

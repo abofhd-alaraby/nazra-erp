@@ -64,7 +64,7 @@ export const CustomerTabOrders = memo(function CustomerTabOrders({ salesOrders }
               <div key={order.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <div>
                   <EntityLink type="sales-order" id={order.id}>{order.order_number}</EntityLink>
-                  <span className="text-muted-foreground mr-4 text-sm">{new Date(order.created_at).toLocaleDateString('ar-EG')}</span>
+                  <span className="text-muted-foreground mr-4 text-sm">{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge variant={order.status === 'completed' ? 'default' : 'secondary'}>

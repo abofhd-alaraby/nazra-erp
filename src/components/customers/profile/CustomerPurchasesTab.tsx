@@ -21,7 +21,7 @@ type Doc = { key: string; kind: Kind; id: string; number: string; subtitle: stri
 type SortKey = 'number' | 'date' | 'total' | 'remaining' | 'status';
 const KIND_AR: Record<Kind, string> = { invoice: 'فاتورة بيع', return: 'مرتجع بيع', order: 'أمر بيع' };
 const STATUS_AR: Record<string, string> = { paid: 'مدفوعة', partial: 'سداد جزئي', pending: 'غير مدفوعة', overdue: 'متأخرة', cancelled: 'ملغاة', draft: 'مسودة', approved: 'معتمد', completed: 'مكتمل', confirmed: 'مؤكد', return: 'مرتجع' };
-const fmtShort = (d: string) => new Date(d).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
+const fmtShort = (d: string) => new Date(d).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' });
 
 function look(d: Doc): { tone: Tone; bar: string; icon: LucideIcon; label: string } {
   if (d.kind === 'return') return { tone: 'primary', bar: 'bg-primary', icon: RotateCcw, label: 'مرتجع' };

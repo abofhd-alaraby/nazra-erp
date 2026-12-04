@@ -55,7 +55,7 @@ const SupplierQuickHistory = ({ supplierId }: SupplierQuickHistoryProps) => {
           <CreditCard className="h-3 w-3 text-emerald-600" />
           <span className="text-muted-foreground">آخر دفعة:</span>
           <span className="font-medium">{Number(data.lastPayment.amount).toLocaleString()} ج.م</span>
-          <span className="text-muted-foreground">{new Date(data.lastPayment.payment_date).toLocaleDateString('ar-EG')}</span>
+          <span className="text-muted-foreground">{new Date(data.lastPayment.payment_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>
         </div>
       )}
     </div>

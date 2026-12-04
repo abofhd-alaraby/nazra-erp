@@ -43,7 +43,7 @@ interface AuditRow {
 
 function formatArabicDate(iso: string): string {
   try {
-    return new Intl.DateTimeFormat('ar-EG', {
+    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
       dateStyle: 'medium', timeStyle: 'short',
     }).format(new Date(iso));
   } catch {

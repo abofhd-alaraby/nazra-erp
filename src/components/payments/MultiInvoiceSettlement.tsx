@@ -192,7 +192,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
                         <p className="text-sm font-medium">{inv.invoice_number}</p>
                         <p className="text-xs text-muted-foreground">
                           متبقي: {balance.toLocaleString()} ج.م
-                          {inv.due_date && ` • استحقاق: ${new Date(inv.due_date).toLocaleDateString('ar-EG')}`}
+                          {inv.due_date && ` • استحقاق: ${new Date(inv.due_date).toLocaleDateString('ar-EG-u-nu-latn')}`}
                         </p>
                       </div>
                       {allocation && (

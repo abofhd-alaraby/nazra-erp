@@ -221,11 +221,11 @@ export function TenantSettings() {
             </div>
             <div>
               <span className="text-muted-foreground">تاريخ الإنشاء:</span>
-              <p className="mt-1">{new Date(tenant.created_at).toLocaleDateString('ar-EG')}</p>
+              <p className="mt-1">{new Date(tenant.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</p>
             </div>
             <div>
               <span className="text-muted-foreground">آخر تحديث:</span>
-              <p className="mt-1">{new Date(tenant.updated_at).toLocaleDateString('ar-EG')}</p>
+              <p className="mt-1">{new Date(tenant.updated_at).toLocaleDateString('ar-EG-u-nu-latn')}</p>
             </div>
             <div>
               <span className="text-muted-foreground">الحالة:</span>

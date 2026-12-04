@@ -96,8 +96,8 @@ export const PurchaseOrderTable = ({
               </TableCell>
               <TableCell><span className="font-bold">{Number(order.total_amount).toLocaleString()} ج.م</span></TableCell>
               <TableCell><Badge className={statusColors[order.status]}>{statusLabels[order.status]}</Badge></TableCell>
-              <TableCell>{order.expected_date ? new Date(order.expected_date).toLocaleDateString('ar-EG') : '-'}</TableCell>
-              <TableCell>{new Date(order.created_at).toLocaleDateString('ar-EG')}</TableCell>
+              <TableCell>{order.expected_date ? new Date(order.expected_date).toLocaleDateString('ar-EG-u-nu-latn') : '-'}</TableCell>
+              <TableCell>{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
               <TableCell>
                 <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <Button variant="ghost" size="icon" onClick={() => navigate(`/purchase-orders/${order.id}`)}>

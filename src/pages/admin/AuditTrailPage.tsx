@@ -108,7 +108,7 @@ const AuditTrailPage = () => {
               <TableBody>
                 {filtered.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="text-xs">{new Date(row.created_at).toLocaleString('ar-EG')}</TableCell>
+                    <TableCell className="text-xs">{new Date(row.created_at).toLocaleString('ar-EG-u-nu-latn')}</TableCell>
                     <TableCell><Badge variant="outline">{row.table_name}</Badge></TableCell>
                     <TableCell>
                       <Badge variant={row.operation === 'DELETE' ? 'destructive' : row.operation === 'INSERT' ? 'default' : 'secondary'}>

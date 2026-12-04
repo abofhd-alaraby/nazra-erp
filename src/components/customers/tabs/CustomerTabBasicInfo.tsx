@@ -122,7 +122,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
                         {commTypeLabels[comm.type] || comm.type}
                       </Badge>
                       <span className="text-[10px] text-muted-foreground">
-                        {new Date(comm.communication_date).toLocaleDateString('ar-EG')}
+                        {new Date(comm.communication_date).toLocaleDateString('ar-EG-u-nu-latn')}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2">{comm.note}</p>

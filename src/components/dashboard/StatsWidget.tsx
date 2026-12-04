@@ -39,7 +39,7 @@ const StatCard = memo(function StatCard({ stat }: { stat: StatItem }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted-foreground truncate leading-tight">{stat.title}</p>
           <p className="text-3xl font-bold mt-1 tabular-nums leading-none">
-            {new Intl.NumberFormat('ar-EG').format(stat.value)}
+            {new Intl.NumberFormat('ar-EG-u-nu-latn').format(stat.value)}
           </p>
           {stat.change && (
             <div className="flex items-center gap-1 mt-2">
@@ -98,7 +98,7 @@ export const StatsWidget = memo(function StatsWidget({ dashboardStats }: StatsWi
             <DashboardChip
               key={s.title}
               label={s.title}
-              value={new Intl.NumberFormat('ar-EG').format(s.value)}
+              value={new Intl.NumberFormat('ar-EG-u-nu-latn').format(s.value)}
               icon={s.icon}
               tone={s.chipTone}
               href={s.href}

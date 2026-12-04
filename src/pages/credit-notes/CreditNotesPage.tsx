@@ -141,7 +141,7 @@ export default function CreditNotesPage() {
                 fields={[
                   { label: 'المبلغ', value: <span className="font-bold text-destructive">{Number(cn.amount).toLocaleString()} ج.م</span> },
                   { label: 'الفاتورة', value: cn.invoices?.invoice_number || '-' },
-                  { label: 'التاريخ', value: new Date(cn.created_at).toLocaleDateString('ar-EG') },
+                  { label: 'التاريخ', value: new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn') },
                 ]}
               />
             ))}

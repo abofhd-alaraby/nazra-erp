@@ -140,7 +140,7 @@ export const CustomerTabNotes = memo(function CustomerTabNotes({ customerId }: C
                     )}
                     <p className="text-sm whitespace-pre-wrap">{note.content}</p>
                     <p className="text-[10px] text-muted-foreground mt-2">
-                      {new Date(note.created_at).toLocaleDateString('ar-EG', {
+                      {new Date(note.created_at).toLocaleDateString('ar-EG-u-nu-latn', {
                         year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                       })}
                     </p>

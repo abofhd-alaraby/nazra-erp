@@ -59,7 +59,7 @@ interface UseVoiceSearchReturn {
 
 export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSearchReturn {
   const {
-    lang = 'ar-EG', // اللغة العربية المصرية كافتراضي
+    lang = 'ar-EG-u-nu-latn', // اللغة العربية المصرية كافتراضي
     continuous = false,
     interimResults = true,
     onResult,

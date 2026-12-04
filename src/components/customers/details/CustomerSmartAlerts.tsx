@@ -90,7 +90,7 @@ export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
         list.push({
           id: 'inactive',
           icon: UserX,
-          message: `عميل خامل منذ ${daysSince} يوم — آخر نشاط ${new Date(lastActivity).toLocaleDateString('ar-EG')}`,
+          message: `عميل خامل منذ ${daysSince} يوم — آخر نشاط ${new Date(lastActivity).toLocaleDateString('ar-EG-u-nu-latn')}`,
           action: 'تواصل',
           variant: 'info',
           onAction: onContact,

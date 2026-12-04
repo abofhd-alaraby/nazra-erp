@@ -228,7 +228,7 @@ const QuotationsPage = () => {
                   icon={<FileText className="h-5 w-5" />}
                   fields={[
                     { label: 'الإجمالي', value: `${Number(quotation.total_amount).toLocaleString()} ج.م` },
-                    { label: 'صالح حتى', value: quotation.valid_until ? new Date(quotation.valid_until).toLocaleDateString('ar-EG') : '-', icon: <Calendar className="h-4 w-4" /> },
+                    { label: 'صالح حتى', value: quotation.valid_until ? new Date(quotation.valid_until).toLocaleDateString('ar-EG-u-nu-latn') : '-', icon: <Calendar className="h-4 w-4" /> },
                   ]}
                   onClick={() => navigate(`/quotations/${quotation.id}`)}
                   onView={() => navigate(`/quotations/${quotation.id}`)}
@@ -321,11 +321,11 @@ const QuotationsPage = () => {
                   ) : '-'}
                 </TableCell>
                 <TableCell>
-                  {new Date(quotation.created_at).toLocaleDateString('ar-EG')}
+                  {new Date(quotation.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
                 </TableCell>
                 <TableCell>
                   {quotation.valid_until 
-                    ? new Date(quotation.valid_until).toLocaleDateString('ar-EG')
+                    ? new Date(quotation.valid_until).toLocaleDateString('ar-EG-u-nu-latn')
                     : '-'}
                 </TableCell>
                 <TableCell>

@@ -146,7 +146,7 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
                   {isBalanced ? 'ميزان المراجعة متوازن' : 'ميزان المراجعة غير متوازن'}
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  حتى تاريخ: {asOfDate.toLocaleDateString('ar-EG')}
+                  حتى تاريخ: {asOfDate.toLocaleDateString('ar-EG-u-nu-latn')}
                 </p>
               </div>
             </div>

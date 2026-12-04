@@ -77,7 +77,7 @@ const SupplierTimelineDrawer = ({ supplierId, type, open, onClose }: SupplierTim
               >
                 <div>
                   <p className="font-mono text-sm font-medium">{item.title}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(item.date).toLocaleDateString('ar-EG')}</p>
+                  <p className="text-xs text-muted-foreground">{new Date(item.date).toLocaleDateString('ar-EG-u-nu-latn')}</p>
                 </div>
                 <div className="text-left">
                   <p className={`font-bold text-sm ${item.kind === 'payment' ? 'text-green-600' : ''}`}>{item.amount.toLocaleString()} ج.م</p>

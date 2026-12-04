@@ -54,7 +54,7 @@ export function CashFlowReport({ startDate, endDate }: Props) {
   const totalOutflow = totalExpenses + totalSupplier;
   const netFlow = totalInflow - totalOutflow;
 
-  const fmt = (n: number) => n.toLocaleString('ar-EG', { maximumFractionDigits: 0 }) + ' ج.م';
+  const fmt = (n: number) => n.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 0 }) + ' ج.م';
 
   return (
     <div className="space-y-6">

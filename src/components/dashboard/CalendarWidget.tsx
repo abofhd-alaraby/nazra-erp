@@ -202,7 +202,7 @@ export function CalendarWidget() {
                     <p className="font-medium text-sm truncate">{event.title}</p>
                     <p className="text-xs text-muted-foreground">
                       {format(event.date, 'd MMMM', { locale: ar })}
-                      {event.amount && ` • ${event.amount.toLocaleString('ar-EG')} ج.م`}
+                      {event.amount && ` • ${event.amount.toLocaleString('ar-EG-u-nu-latn')} ج.م`}
                     </p>
                   </div>
                   <Badge variant={getStatusColor(event.status)} className="text-xs shrink-0">

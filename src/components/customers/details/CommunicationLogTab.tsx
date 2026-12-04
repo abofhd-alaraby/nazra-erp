@@ -97,7 +97,7 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
           <div className="space-y-6">
             {grouped.map(([monthKey, items]) => {
               const [year, month] = monthKey.split('-');
-              const monthLabel = new Date(Number(year), Number(month) - 1).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long' });
+              const monthLabel = new Date(Number(year), Number(month) - 1).toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long' });
               return (
                 <div key={monthKey}>
                   <div className="flex items-center gap-2 mb-3">
@@ -125,7 +125,7 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
                                 <Badge variant="outline" className="text-[10px] h-5">{config.label}</Badge>
                                 {typeof comm.subject === 'string' && comm.subject && <span className="font-medium text-sm">{comm.subject as string}</span>}
                                 <span className="text-xs text-muted-foreground mr-auto">
-                                  {new Date(comm.communication_date).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}
+                                  {new Date(comm.communication_date).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' })}
                                 </span>
                               </div>
                               <p className="text-sm text-muted-foreground">{comm.note as string}</p>

@@ -65,7 +65,7 @@ const MetricsPage = () => {
     .slice(0, 20)
     .reverse()
     .map((m) => ({
-      time: new Date(m.recorded_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      time: new Date(m.recorded_at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
       latency: Math.round(m.metric_value),
     }));
 

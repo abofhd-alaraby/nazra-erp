@@ -104,7 +104,7 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
                           )}
                         </div>
                         <time className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
-                          {new Date(activity.created_at).toLocaleString('ar-EG', {
+                          {new Date(activity.created_at).toLocaleString('ar-EG-u-nu-latn', {
                             month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                           })}
                         </time>

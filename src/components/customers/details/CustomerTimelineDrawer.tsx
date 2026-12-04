@@ -142,7 +142,7 @@ export const CustomerTimelineDrawer = memo(function CustomerTimelineDrawer({
                     {event.type === 'payment' ? '+' : ''}{event.amount.toLocaleString()}
                   </span>
                   <span className="text-[10px] text-muted-foreground">
-                    {new Date(event.date).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}
+                    {new Date(event.date).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' })}
                   </span>
                 </div>
               </div>

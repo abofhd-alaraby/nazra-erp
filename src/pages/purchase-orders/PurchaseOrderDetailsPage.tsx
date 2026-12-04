@@ -85,7 +85,7 @@ const PurchaseOrderDetailsPage = () => {
 
   const paymentCards: DetailItemData[] = (payments as Array<{id: string; payment_number: string; payment_date: string; amount: number; payment_method: string; reference_number: string | null}>).map(p => ({
     id: p.id, title: p.payment_number, value: `${Number(p.amount).toLocaleString()} ج.م`,
-    details: [{ label: 'التاريخ', value: new Date(p.payment_date).toLocaleDateString('ar-EG') }, { label: 'الطريقة', value: paymentMethodLabels[p.payment_method] || p.payment_method }],
+    details: [{ label: 'التاريخ', value: new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn') }, { label: 'الطريقة', value: paymentMethodLabels[p.payment_method] || p.payment_method }],
   }));
 
   const mobileActions = (
@@ -117,8 +117,8 @@ const PurchaseOrderDetailsPage = () => {
                 </div>
                 {order.suppliers && <div className="flex items-center gap-2 text-muted-foreground"><Truck className="h-4 w-4" /><EntityLink type="supplier" id={order.suppliers.id}>{order.suppliers.name}</EntityLink></div>}
                 <div className="flex items-center gap-3 md:gap-4 mt-2 text-sm text-muted-foreground flex-wrap">
-                  <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{new Date(order.created_at).toLocaleDateString('ar-EG')}</span>
-                  {order.expected_date && <span className="flex items-center gap-1"><Package className="h-4 w-4" />التوريد: {new Date(order.expected_date).toLocaleDateString('ar-EG')}</span>}
+                  <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  {order.expected_date && <span className="flex items-center gap-1"><Package className="h-4 w-4" />التوريد: {new Date(order.expected_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>}
                 </div>
               </div>
             </div>
@@ -165,7 +165,7 @@ const PurchaseOrderDetailsPage = () => {
                 {(activities as Array<{id: string; action: string; created_at: string}>).map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
                     <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
-                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG')}</p></div>
+                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                   </div>
                 ))}
               </div>
@@ -253,7 +253,7 @@ const PurchaseOrderDetailsPage = () => {
                     {(payments as Array<{id: string; payment_number: string; payment_date: string; amount: number; payment_method: string; reference_number: string | null}>).map(p => (
                       <TableRow key={p.id}>
                         <TableCell className="font-mono">{p.payment_number}</TableCell>
-                        <TableCell>{new Date(p.payment_date).toLocaleDateString('ar-EG')}</TableCell>
+                        <TableCell>{new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
                         <TableCell className="font-bold text-success">{Number(p.amount).toLocaleString()} ج.م</TableCell>
                         <TableCell>{paymentMethodLabels[p.payment_method]}</TableCell>
                         <TableCell>{p.reference_number || '-'}</TableCell>
@@ -277,7 +277,7 @@ const PurchaseOrderDetailsPage = () => {
                   {(activities as Array<{id: string; action: string; created_at: string}>).map(a => (
                     <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
                       <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary" /></div>
-                      <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG')}</p></div>
+                      <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                     </div>
                   ))}
                 </div>

@@ -117,7 +117,7 @@ function renderInvoice(
 
   doc.setFontSize(10);
   doc.text(p('رقم: ' + inv.invoice_number), pageWidth - margin, y, { align: 'right' });
-  doc.text(p('التاريخ: ' + new Date(inv.created_at).toLocaleDateString('ar-EG')), margin, y, { align: 'left' });
+  doc.text(p('التاريخ: ' + new Date(inv.created_at).toLocaleDateString('ar-EG-u-nu-latn')), margin, y, { align: 'left' });
   y += 8;
 
   doc.setFillColor(248, 250, 252);

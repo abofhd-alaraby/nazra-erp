@@ -109,7 +109,7 @@ const ActivityLogPage = () => {
             action: actionLabels[log.action] || log.action,
             entity_type: entityLabels[log.entity_type] || log.entity_type,
             entity_name: log.entity_name || '-',
-            created_at: new Date(log.created_at).toLocaleString('ar-EG'),
+            created_at: new Date(log.created_at).toLocaleString('ar-EG-u-nu-latn'),
             ip_address: log.ip_address || '-',
           }))}
           filename="سجل_النشاطات"
@@ -221,7 +221,7 @@ const ActivityLogPage = () => {
                         <span className="font-medium">{log.entity_name || '-'}</span>
                       </TableCell>
                       <TableCell>
-                        {new Date(log.created_at).toLocaleString('ar-EG')}
+                        {new Date(log.created_at).toLocaleString('ar-EG-u-nu-latn')}
                       </TableCell>
                       <TableCell>
                         <code className="text-xs bg-muted px-2 py-1 rounded">
@@ -270,7 +270,7 @@ const ActivityLogPage = () => {
                 <div className="p-3 bg-muted rounded-lg">
                   <p className="text-xs text-muted-foreground mb-1">التاريخ والوقت</p>
                   <p className="font-medium">
-                    {new Date(selectedLog.created_at).toLocaleString('ar-EG')}
+                    {new Date(selectedLog.created_at).toLocaleString('ar-EG-u-nu-latn')}
                   </p>
                 </div>
                 <div className="p-3 bg-muted rounded-lg">

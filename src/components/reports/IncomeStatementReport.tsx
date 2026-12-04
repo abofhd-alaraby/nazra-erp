@@ -196,7 +196,7 @@ export function IncomeStatementReport({ startDate, endDate }: IncomeStatementRep
           <CardHeader>
             <CardTitle>قائمة الدخل</CardTitle>
             <CardDescription>
-              الفترة من {startDate.toLocaleDateString('ar-EG')} إلى {endDate.toLocaleDateString('ar-EG')}
+              الفترة من {startDate.toLocaleDateString('ar-EG-u-nu-latn')} إلى {endDate.toLocaleDateString('ar-EG-u-nu-latn')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-1">

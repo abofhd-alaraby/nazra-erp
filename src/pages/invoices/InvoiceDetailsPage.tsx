@@ -132,7 +132,7 @@ const InvoiceDetailsPage = () => {
   const mobilePaymentCards: DetailItemData[] = payments.map((p) => ({
     id: p.id,
     title: p.payment_number,
-    subtitle: new Date(p.payment_date).toLocaleDateString('ar-EG'),
+    subtitle: new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn'),
     value: `${Number(p.amount).toLocaleString()} ج.م`,
     details: [
       { label: 'الطريقة', value: paymentMethodLabels[p.payment_method] || p.payment_method },
@@ -202,8 +202,8 @@ const InvoiceDetailsPage = () => {
                   </div>
                 )}
                 <div className="flex items-center gap-3 mt-1 text-xs md:text-sm text-muted-foreground flex-wrap">
-                  <span className="flex items-center gap-1"><Calendar className="h-3 w-3 md:h-4 md:w-4" />{new Date(invoice.created_at).toLocaleDateString('ar-EG')}</span>
-                  {invoice.due_date && <span className="flex items-center gap-1"><Clock className="h-3 w-3 md:h-4 md:w-4" />{new Date(invoice.due_date).toLocaleDateString('ar-EG')}</span>}
+                  <span className="flex items-center gap-1"><Calendar className="h-3 w-3 md:h-4 md:w-4" />{new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  {invoice.due_date && <span className="flex items-center gap-1"><Clock className="h-3 w-3 md:h-4 md:w-4" />{new Date(invoice.due_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>}
                   {invoice.order_id && (
                     <span className="flex items-center gap-1"><FileText className="h-3 w-3 md:h-4 md:w-4" /><EntityLink type="sales-order" id={invoice.order_id}>أمر البيع المصدر</EntityLink></span>
                   )}
@@ -312,7 +312,7 @@ const InvoiceDetailsPage = () => {
                 {activities.map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
                     <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
-                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG')}</p></div>
+                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                   </div>
                 ))}
               </div>
@@ -400,7 +400,7 @@ const InvoiceDetailsPage = () => {
                       {payments.map((p) => (
                         <TableRow key={p.id}>
                           <TableCell className="font-mono">{p.payment_number}</TableCell>
-                          <TableCell>{new Date(p.payment_date).toLocaleDateString('ar-EG')}</TableCell>
+                          <TableCell>{new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
                           <TableCell className="font-bold text-success">{Number(p.amount).toLocaleString()} ج.م</TableCell>
                           <TableCell>{paymentMethodLabels[p.payment_method]}</TableCell>
                           <TableCell>{p.reference_number || '-'}</TableCell>
@@ -430,7 +430,7 @@ const InvoiceDetailsPage = () => {
                         <div className="p-2 rounded-full bg-primary/10 shrink-0"><Activity className="h-4 w-4 text-primary" /></div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium">{a.action}</p>
-                          <p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG')}</p>
+                          <p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p>
                         </div>
                       </div>
                     ))}
