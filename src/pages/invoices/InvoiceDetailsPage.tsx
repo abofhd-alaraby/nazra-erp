@@ -274,9 +274,11 @@ const InvoiceDetailsPage = () => {
       {isMobile ? <MobileStatsScroll stats={mobileStats} /> : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
+            ...(canSeeInvoiceMoney ? [
             { icon: DollarSign, value: totalAmount, label: 'إجمالي الفاتورة', bgColor: 'bg-primary/10', textColor: 'text-primary' },
             { icon: CheckCircle, value: paidAmount, label: 'المدفوع', bgColor: 'bg-success/10', textColor: 'text-success' },
             { icon: Clock, value: remainingAmount, label: 'المتبقي', bgColor: 'bg-warning/10', textColor: 'text-warning' },
+            ] : []),
             { icon: Package, value: invoiceItems.length, label: 'عدد البنود', bgColor: 'bg-info/10', textColor: 'text-info' },
           ].map((stat, i) => (
             <Card key={i}>
