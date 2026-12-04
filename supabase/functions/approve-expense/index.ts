@@ -75,19 +75,12 @@ serve(async (req) => {
     });
 
     // Fail closed: an error from the limiter must not let the request through.
-
     if (rateLimitError) {
-
       console.error('[approve-expense] Rate limit check failed:', rateLimitError.message);
-
       return new Response(
-
-        JSON.stringify({ success: false, valid: false, error: 'خدمة التحقق من الحد غير متاحة، حاول لاحقاً', code: 'RATE_LIMIT_UNAVAILABLE' }),
-
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-
+        JSON.stringify({ success: false, error: 'خدمة التحقق من الحد غير متاحة، حاول لاحقاً', code: 'RATE_LIMIT_UNAVAILABLE' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '30' } }
       );
-
     }
 
     if (rateLimitAllowed !== true) {
@@ -117,15 +110,24 @@ serve(async (req) => {
 
     // 1. Check if user has admin or accountant role
     console.log('[approve-expense] Checking user role...');
-    const { data: isAdmin } = await supabaseAuth.rpc('has_role', {
+    const { data: isAdmin, error: adminRoleError } = await supabaseAuth.rpc('has_role', {
       _user_id: userId,
       _role: 'admin'
     });
 
-    const { data: isAccountant } = await supabaseAuth.rpc('has_role', {
+    const { data: isAccountant, error: accountantRoleError } = await supabaseAuth.rpc('has_role', {
       _user_id: userId,
       _role: 'accountant'
     });
+
+    // A failed permission check is a server problem, not a "no permission" answer.
+    if (adminRoleError || accountantRoleError) {
+      console.error('[approve-expense] Role check failed:', (adminRoleError || accountantRoleError)?.message);
+      return new Response(
+        JSON.stringify({ success: false, error: 'Permission check unavailable', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '30' } }
+      );
+    }
 
     if (!isAdmin && !isAccountant) {
       return new Response(
@@ -139,6 +141,8 @@ serve(async (req) => {
       .from('user_tenants')
       .select('tenant_id')
       .eq('user_id', userId)
+      .eq('is_default', true)
+      .limit(1)
       .maybeSingle();
     const tenantId = tenantRow?.tenant_id;
     if (!tenantId) {

@@ -80,19 +80,12 @@ Deno.serve(async (req) => {
     });
 
     // Fail closed: an error from the limiter must not let the request through.
-
     if (rateLimitError) {
-
       console.error('[create-journal] Rate limit check failed:', rateLimitError.message);
-
       return new Response(
-
-        JSON.stringify({ success: false, valid: false, error: 'خدمة التحقق من الحد غير متاحة، حاول لاحقاً', code: 'RATE_LIMIT_UNAVAILABLE' }),
-
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-
+        JSON.stringify({ success: false, error: 'خدمة التحقق من الحد غير متاحة، حاول لاحقاً', code: 'RATE_LIMIT_UNAVAILABLE' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '30' } }
       );
-
     }
 
     if (rateLimitAllowed !== true) {
@@ -108,6 +101,7 @@ Deno.serve(async (req) => {
       .from('user_tenants')
       .select('tenant_id')
       .eq('user_id', userId)
+      .eq('is_default', true)
       .limit(1)
       .maybeSingle();
     const tenantId = (tenantRow as { tenant_id?: string } | null)?.tenant_id;
@@ -135,8 +129,17 @@ Deno.serve(async (req) => {
     }
 
     // Check permission - only admin or accountant
-    const { data: isAdmin } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+    const { data: isAdmin, error: adminRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
+    const { data: isAccountant, error: accountantRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+
+    // A failed permission check is a server problem, not a "no permission" answer.
+    if (adminRoleError || accountantRoleError) {
+      console.error('[create-journal] Role check failed:', (adminRoleError || accountantRoleError)?.message);
+      return new Response(
+        JSON.stringify({ success: false, error: 'Permission check unavailable', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
+        { status: 503, headers: { ...respHeaders, 'Retry-After': '30' } }
+      );
+    }
 
     if (!isAdmin && !isAccountant) {
       return new Response(
