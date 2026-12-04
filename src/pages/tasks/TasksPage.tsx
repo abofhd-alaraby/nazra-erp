@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "@/lib/router-compat";
 import { tasksRepository, type TaskRow } from "@/application/queries/tasks";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from '@/hooks/usePermissions';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +56,8 @@ const TasksPage = () => {
   useEffect(() => {
     const action = searchParams.get('action');
     if (action === 'new' || action === 'create') {
+      // A deep link must not open a form the person cannot submit.
+      if (!hasPermission('tasks', 'create')) return;
       setIsDialogOpen(true);
       setSearchParams({}, { replace: true });
     }

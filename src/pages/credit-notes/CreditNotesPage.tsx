@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Plus, Search, RotateCcw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useServerPagination } from '@/hooks/useServerPagination';
 import { useDebounce } from '@/hooks/useDebounce';
 import { ServerPagination } from '@/components/shared/ServerPagination';

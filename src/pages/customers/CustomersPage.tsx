@@ -94,6 +94,8 @@ const CustomersPage = () => {
   useEffect(() => {
     const action = filters.searchParams.get('action');
     if (action === 'new' || action === 'create') {
+      // A deep link must not open a form the person cannot submit.
+      if (!hasPermission('customers', 'create')) return;
       dialogRef.current?.openAdd();
       filters.patchUrl((next) => next.delete('action'));
     }

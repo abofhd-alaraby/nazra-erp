@@ -37,6 +37,8 @@ const InventoryPage = () => {
   useEffect(() => {
     const action = searchParams.get('action');
     if (action === 'new' || action === 'create') {
+      // A deep link must not open a form the person cannot submit.
+      if (!hasPermission('inventory', 'create')) return;
       setWarehouseDialogOpen(true);
       setSearchParams({}, { replace: true });
     }

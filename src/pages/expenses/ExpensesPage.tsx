@@ -116,6 +116,8 @@ export default function ExpensesPage() {
   useEffect(() => {
     const action = searchParams.get('action');
     if (action === 'new' || action === 'create') {
+      // A deep link must not open a form the person cannot submit.
+      if (!hasPermission('expenses', 'create')) return;
       setIsDialogOpen(true);
       setSearchParams({}, { replace: true });
     }

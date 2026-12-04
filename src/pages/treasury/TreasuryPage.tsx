@@ -21,6 +21,7 @@ import type { CashRegisterRow } from '@/application/queries/treasury';
 type CashRegister = CashRegisterRow;
 
 export default function TreasuryPage() {
+  const { hasPermission } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isRegisterDialogOpen, setIsRegisterDialogOpen] = useState(false);
   const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
@@ -33,6 +34,8 @@ export default function TreasuryPage() {
   useEffect(() => {
     const action = searchParams.get('action');
     if (action === 'new' || action === 'create') {
+      // A deep link must not open a form the person cannot submit.
+      if (!hasPermission('treasury', 'create')) return;
       setIsRegisterDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
