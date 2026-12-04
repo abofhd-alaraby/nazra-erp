@@ -365,7 +365,7 @@ export function SettingsExportImport() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Settings2 className="h-4 w-4 text-muted-foreground" />
-                  <span>التاريخ: {new Date(importPreview.exportedAt).toLocaleDateString("ar-EG")}</span>
+                  <span>التاريخ: {new Date(importPreview.exportedAt).toLocaleDateString("ar-EG-u-nu-latn")}</span>
                 </div>
               </div>
 

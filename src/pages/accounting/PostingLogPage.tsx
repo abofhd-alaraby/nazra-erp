@@ -102,7 +102,7 @@ export default function PostingLogPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b hover:bg-muted/30">
-                    <td className="p-2 text-xs">{new Date(r.created_at).toLocaleString("ar-EG")}</td>
+                    <td className="p-2 text-xs">{new Date(r.created_at).toLocaleString("ar-EG-u-nu-latn")}</td>
                     <td className="p-2">{TYPE_LABEL[r.document_type] ?? r.document_type}</td>
                     <td className="p-2">
                       <button

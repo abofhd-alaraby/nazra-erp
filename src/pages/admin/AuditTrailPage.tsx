@@ -32,8 +32,6 @@ const AuditTrailPage = () => {
   });
 
   const filtered = (data || []).filter((row) => {
-
-  const hasIp = filtered.some((r) => Boolean(r.ip_address));
     if (!search.trim()) return true;
     const s = search.toLowerCase();
     return (
@@ -42,6 +40,8 @@ const AuditTrailPage = () => {
       (row.changed_fields || []).some((f) => f.toLowerCase().includes(s))
     );
   });
+
+  const hasIp = (data || []).some((r) => Boolean(r.ip_address));
 
   return (
     <div className="space-y-6">

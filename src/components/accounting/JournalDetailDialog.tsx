@@ -71,7 +71,7 @@ const JournalDetailDialog = ({
             <div>
               <p className="text-sm text-muted-foreground">التاريخ</p>
               <p className="font-medium">
-                {new Date(journal.journal_date).toLocaleDateString("ar-EG")}
+                {new Date(journal.journal_date).toLocaleDateString("ar-EG-u-nu-latn")}
               </p>
             </div>
             <div>

@@ -35,6 +35,9 @@ const COLUMN_KEYS = ['name', 'category', 'price', 'stock', 'status', 'actions'];
 const ProductsPage = () => {
   const layout = useTableLayout('products', COLUMN_KEYS);
   const navigate = useNavigate();
+  const { isMobile } = useResponsiveView();
+  const list = useProductsList();
+
   // Quick-action links land on /products?action=new; open the create dialog for them.
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -47,9 +50,6 @@ const ProductsPage = () => {
       window.history.replaceState({}, "", `/products${qs ? `?${qs}` : ""}`);
     }
   }, [list]);
-
-  const { isMobile } = useResponsiveView();
-  const list = useProductsList();
 
   const renderProductCard = useCallback((product: Product) => {
     const stock = list.getProductStock(product.id);

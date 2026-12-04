@@ -298,7 +298,7 @@ const TwoFactorSetup = () => {
                 <p className="text-sm text-muted-foreground">
                   تم التفعيل في{" "}
                   {settings.enabled_at
-                    ? new Date(settings.enabled_at).toLocaleDateString("ar-EG")
+                    ? new Date(settings.enabled_at).toLocaleDateString("ar-EG-u-nu-latn")
                     : "-"}
                 </p>
               </div>

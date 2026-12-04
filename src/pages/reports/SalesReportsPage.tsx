@@ -40,7 +40,7 @@ const PRESETS: { key: PresetKey; label: string; resolve: () => Range }[] = [
 ];
 
 const fmtMoney = (n: number) =>
-  new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(
+  new Intl.NumberFormat("ar-EG-u-nu-latn", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(
     Math.round(n * 100) / 100,
   );
 
@@ -266,7 +266,7 @@ export default function SalesReportsPage() {
                 <BarChart data={data.daily} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                   <XAxis dataKey="date" fontSize={12} />
-                  <YAxis fontSize={12} tickFormatter={(v) => new Intl.NumberFormat("ar-EG", { notation: "compact" }).format(v)} />
+                  <YAxis fontSize={12} tickFormatter={(v) => new Intl.NumberFormat("ar-EG-u-nu-latn", { notation: "compact" }).format(v)} />
                   <Tooltip
                     formatter={(v: any) => fmtMoney(Number(v))}
                     contentStyle={{

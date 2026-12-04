@@ -90,7 +90,7 @@ function GRDetails({ id, navigate }: { id: string; navigate: ReturnType<typeof u
         <div><div className="text-xs text-muted-foreground">أمر الشراء</div><div className="font-medium">{h.purchase_orders?.order_number ?? "—"}</div></div>
         <div><div className="text-xs text-muted-foreground">التاريخ</div><div className="font-medium">{h.received_date}</div></div>
         <div><div className="text-xs text-muted-foreground">الحالة</div><GoodsReceiptStatusBadge status={h.status} /></div>
-        <div><div className="text-xs text-muted-foreground">تاريخ الترحيل</div><div className="font-medium">{h.posted_at ? new Date(h.posted_at).toLocaleString("ar-EG") : "—"}</div></div>
+        <div><div className="text-xs text-muted-foreground">تاريخ الترحيل</div><div className="font-medium">{h.posted_at ? new Date(h.posted_at).toLocaleString("ar-EG-u-nu-latn") : "—"}</div></div>
         {h.notes && <div className="col-span-full"><div className="text-xs text-muted-foreground">ملاحظات</div><div>{h.notes}</div></div>}
       </Card>
       <Card className="p-4">

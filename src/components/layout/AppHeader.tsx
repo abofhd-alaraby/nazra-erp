@@ -33,7 +33,10 @@ export default function AppHeader() {
 
           <OfflineIndicator />
           <BalancePrivacyToggle />
-          <QuickActions />
+          {/* Quick actions live in the sidebar on desktop; keep the header entry only where the sidebar is hidden. */}
+          <div className="lg:hidden">
+            <QuickActions />
+          </div>
           <AdminMenu />
           <NotificationsBell variant="desktop" count={3} />
           <UserMenu />

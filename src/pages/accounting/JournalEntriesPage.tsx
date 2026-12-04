@@ -45,6 +45,8 @@ const sourceTypeLabels: Record<string, string> = {
   goods_receipt: "إيصال استلام",
   delivery_note: "إذن تسليم",
   sales_invoice: "فاتورة مبيعات",
+  supplier_payment: "دفعة مورد",
+  supplier_payments: "دفعة مورد",
 };
 
 const JournalEntriesPage = () => {
@@ -215,7 +217,7 @@ const JournalEntriesPage = () => {
                       {journal.journal_number}
                     </TableCell>
                     <TableCell>
-                      {new Date(journal.journal_date).toLocaleDateString("ar-EG")}
+                      {new Date(journal.journal_date).toLocaleDateString("ar-EG-u-nu-latn")}
                     </TableCell>
                     <TableCell className="max-w-xs truncate">
                       {journal.description}

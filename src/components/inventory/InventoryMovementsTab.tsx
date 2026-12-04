@@ -72,7 +72,7 @@ export function InventoryMovementsTab({
         <DataCard
           key={m.id}
           title={m.product?.name || "منتج غير معروف"}
-          subtitle={new Date(m.created_at).toLocaleDateString("ar-EG")}
+          subtitle={new Date(m.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
           icon={<ArrowRightLeft className="h-5 w-5" />}
           badge={{ text: typeLabel[m.movement_type] || m.movement_type, variant: typeBadge[m.movement_type] || "default" }}
           fields={([
@@ -102,7 +102,7 @@ export function InventoryMovementsTab({
         <TableBody>
           {movements.map((m) => (
             <TableRow key={m.id}>
-              <TableCell>{new Date(m.created_at).toLocaleDateString("ar-EG")}</TableCell>
+              <TableCell>{new Date(m.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</TableCell>
               <TableCell className="font-medium">{m.product?.name}</TableCell>
               <TableCell><Badge variant={typeBadge[m.movement_type] || "default"}>{typeLabel[m.movement_type] || m.movement_type}</Badge></TableCell>
               <TableCell>{m.from_warehouse?.name || "-"}</TableCell>
