@@ -8,7 +8,7 @@
 --    is NULL for it). rate_limits has 0 rows: the limit never ran. Tenant now comes from the membership of _user_id. EXECUTE for service_role only:
 --    a signed-in user could previously pass any _user_id and drain that user's tokens.
 -- Edge function code (fail closed, user clients for has_role/check_section_permission) is in the branch fix/edge-function-rpc-fixes, not in this file.
--- Rollback: recreate the old 2-argument function from git history (it was SECURITY DEFINER, tenant from get_current_tenant()) and re-grant authenticated.
+-- Rollback: NOT RECOMMENDED. It would bring back the old OPEN functions (any signed-in user could change any customer balance or drain another user's rate-limit tokens). Move forward with a fix instead.
 
 DROP FUNCTION IF EXISTS public.atomic_customer_balance_update(uuid, numeric);
 
