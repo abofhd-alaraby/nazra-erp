@@ -55,6 +55,27 @@ export interface CatalogItem {
 
 /** counts as "granted" only when the database enforces it at least partly */
 export const isEnforced = (l: EnfLevel) => l !== "off";
+
+/**
+ * The one counter of the screen. Every "X من Y" for a section, a group or the whole user comes from here:
+ * Y = the rows the screen shows for that section (its items + its one approval row when the catalog has
+ * `<section>.approve`), X = how many of those rows are granted in the current draft.
+ * No second formula: the sidebar row, the group row, the card header, the filters, the row under the
+ * table and the user card all read this pair, so they cannot disagree.
+ */
+export function countRows(
+  items: CatalogItem[],
+  docKey: string | undefined,
+  isOn: (id: string) => boolean,
+): { on: number; total: number } {
+  const total = items.length + (docKey ? 1 : 0);
+  let on = 0;
+  items.forEach((it) => {
+    if (isOn(it.id)) on += 1;
+  });
+  if (docKey && isOn(docKey)) on += 1;
+  return { on, total };
+}
 const itemLevel = (e: Enforcement): EnfLevel => (e === "app" ? "off" : "on");
 
 export const itemId = (section: string, key: string) => `${section}.${key}`;

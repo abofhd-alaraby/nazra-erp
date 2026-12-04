@@ -36,3 +36,21 @@ Risks:
 6. `tsconfig.application.json` extends a missing `tsconfig.app.json`, so the repo's own type check does not run. I checked my files with a temporary config. Two type errors remain in UserPermissionsV21Page, identical to the legacy page (stale generated Supabase types).
 7. The legacy page is kept behind the flag, unchanged except function names. It still calls `save_user_permissions` and the old matrix RPC.
 8. The branch diff base is origin/main fetched fresh (see the report for the head and merge-base).
+
+## 3. Counters: one source
+Every "X من Y" on the screen comes from one function, `countRows` in `src/lib/permissions/featureCatalog.ts`:
+Y is the number of rows the section shows (its 4 section actions + its `permission_catalog` rows, with
+`<section>.approve` shown as the one approval row inside the section), and X is how many of those rows are
+granted in the current draft. The sidebar row, the group row, the card header, the filters, the row under the
+table and the user card all read that pair; there is no second formula.
+
+Measured catalog (43 rows in 11 sections, 2026-12-04): invoices has 14 rows, so 4 + 14 = 18, and the card
+header, the "الكل" filter, the row under the table and the sidebar row of الفواتير all read 18. All sections:
+4 × 18 + 43 = 115 rows in the user card. The approval page counts its own 5 document types (one per
+`<section>.approve` key), and the same 5 rows are the approval rows inside those five sections.
+
+Checked against the measured catalog itself, not a mock: `src/lib/permissions/__tests__/catalogLive43.ts` is
+the 43 rows as dumped, `featureCatalog.test.ts` checks the counts (18 for invoices, 4 + catalog rows for every
+section, 115 total) and `src/pages/admin/user-permissions/__tests__/counters.test.tsx` renders the screen and
+reads the four places. This replaces the earlier enforced-only counters, which divided by enforced rows only and
+made the card header read 17 while the filter read 18.

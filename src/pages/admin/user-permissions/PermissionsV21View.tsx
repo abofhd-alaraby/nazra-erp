@@ -6,6 +6,7 @@ import {
 } from "@/lib/permissions/sections";
 import {
   GROUP_ORDER,
+  countRows,
   isEnforced,
   type CatalogItem,
 } from "@/lib/permissions/featureCatalog";
@@ -163,24 +164,28 @@ export default function PermissionsV21View(p: V21Props) {
   const DOC_BY_SECTION = m.docBySection;
   const pageItems = (s: SectionKey): CatalogItem[] => m.all[s] ?? [];
 
-  // counters that mean "granted" only count what the database enforces today
-  const enforcedCount = (s: SectionKey) => {
-    const its = pageItems(s).filter((i) => isEnforced(i.level));
-    return {
-      n: its.filter(m.effective).length,
-      t: its.length,
-      app: pageItems(s).length - its.length,
-    };
+  // One counter for the whole screen (countRows): the rows the section shows and how many of them are
+  // granted. Every "X من Y" below — the section row, the group row, the card header, the filters, the row
+  // under the table and the user card — reads this pair, so no number is computed by a second formula.
+  const itemById = new Map<string, CatalogItem>();
+  SECTIONS.forEach((s) =>
+    pageItems(s.key).forEach((i) => itemById.set(i.id, i)),
+  );
+  const isOn = (id: string) => {
+    const it = itemById.get(id);
+    return it ? m.effective(it) : Boolean(m.approvals[id]);
   };
-  const groupCount = (sections: SectionKey[]) =>
+  const rowsOf = (s: SectionKey) =>
+    countRows(pageItems(s), DOC_BY_SECTION[s], isOn);
+  const groupRows = (sections: SectionKey[]) =>
     sections.reduce(
       (a, s) => {
-        const c = enforcedCount(s);
-        return { n: a.n + c.n, t: a.t + c.t, app: a.app + c.app };
+        const c = rowsOf(s);
+        return { on: a.on + c.on, total: a.total + c.total };
       },
-      { n: 0, t: 0, app: 0 },
+      { on: 0, total: 0 },
     );
-  const total = groupCount(SECTIONS.map((s) => s.key));
+  const total = groupRows(SECTIONS.map((s) => s.key));
   const diffCount = SECTIONS.reduce(
     (a, s) => a + pageItems(s.key).filter(m.differs).length,
     0,
@@ -252,10 +257,11 @@ export default function PermissionsV21View(p: V21Props) {
   const items = sec ? pageItems(sec) : [];
   const shown = items.filter(passes);
   const docOf = sec ? DOC_BY_SECTION[sec] : undefined;
-  const apprRow = docOf ? 1 : 0;
   const apprOn = docOf && m.approvals[docOf] ? 1 : 0;
-  const onCount = items.filter((i) => m.effective(i)).length + apprOn;
-  const rowTotal = items.length + apprRow;
+  // header, filters and the row under the table all take this one pair
+  const secRows = sec ? rowsOf(sec) : { on: 0, total: 0 };
+  const onCount = secRows.on;
+  const rowTotal = secRows.total;
 
   const basic = shown.filter((i) => i.group === "basic");
   const extras = shown.filter((i) => i.group === "extra");
@@ -350,8 +356,8 @@ export default function PermissionsV21View(p: V21Props) {
           <span className="badge">{p.roleName}</span>
           <div className="st2">
             <div className="s2">
-              <b>{total.n}</b>
-              <span>من {total.t} صلاحية</span>
+              <b>{total.on}</b>
+              <span>من {total.total} صلاحية</span>
             </div>
             <div className="s2 df">
               <b>{diffCount}</b>
@@ -476,7 +482,7 @@ export default function PermissionsV21View(p: V21Props) {
             </span>
           </div>
           {GROUP_ORDER.map((g) => {
-            const gc = groupCount(g.sections);
+            const gc = groupRows(g.sections);
             const gItems = g.sections.flatMap((s) => pageItems(s));
             const gOn = gItems.filter(m.effective).length;
             const gState =
@@ -492,7 +498,7 @@ export default function PermissionsV21View(p: V21Props) {
                   <span className="arw">{isOpen ? "⌄" : "›"}</span>
                   <span className="gnm">{g.label}</span>
                   <span className="gct">
-                    <b>{gc.n}</b> من {gc.t}
+                    <b>{gc.on}</b> من {gc.total}
                   </span>
                   <span
                     className={p.unknown ? "sw unk" : `sw${gState}`}
@@ -513,9 +519,11 @@ export default function PermissionsV21View(p: V21Props) {
                 </div>
                 {isOpen &&
                   g.sections.map((s) => {
-                    const c = enforcedCount(s);
+                    const c = rowsOf(s);
                     const st = m.sectionState(s);
-                    const pct = c.t ? Math.round((c.n / c.t) * 100) : 0;
+                    const pct = c.total
+                      ? Math.round((c.on / c.total) * 100)
+                      : 0;
                     return (
                       <div
                         key={s}
@@ -533,12 +541,12 @@ export default function PermissionsV21View(p: V21Props) {
                             {selected === s && <b className="cd" />}
                           </span>
                           <span className="cc">
-                            <b>{c.n}</b> من {c.t}
+                            <b>{c.on}</b> من {c.total}
                           </span>
                         </div>
                         <div className="bar">
                           <div
-                            className={`fill${c.n === 0 ? " empty" : c.n < c.t ? " part" : ""}`}
+                            className={`fill${c.on === 0 ? " empty" : c.on < c.total ? " part" : ""}`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -627,7 +635,7 @@ export default function PermissionsV21View(p: V21Props) {
                   <path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1 1-1.1 1.8M12 17.2v.1" />
                 </svg>
                 <span>
-                  {onCount} من {items.length} صلاحية
+                  {onCount} من {rowTotal} صلاحية
                   {items.some((i) => !isEnforced(i.level)) &&
                     ` · ممنوح، ومنهم ${items.filter((i) => !isEnforced(i.level) && m.effective(i)).length} واجهة فقط`}
                 </span>
