@@ -90,13 +90,25 @@ export default function QuoteNewPage() {
       toast({ title: "أضف بنداً واحداً على الأقل", variant: "destructive" });
       return;
     }
+    if (!quoteDate) {
+      toast({ title: "تاريخ العرض مطلوب", variant: "destructive" });
+      return;
+    }
+    if (!validUntil) {
+      toast({ title: "تاريخ انتهاء العرض مطلوب", variant: "destructive" });
+      return;
+    }
     const errors = validate();
     if (errors.length > 0) {
       toast({ title: "بيانات غير صحيحة", description: errors[0].message, variant: "destructive" });
       return;
     }
 
-    const created = await create.mutateAsync({
+    // A failed insert used to reject silently: no toast, no navigation, nothing created,
+    // which reads to the user as a save button that does nothing.
+    let created: { id?: string } | null = null;
+    try {
+      created = (await create.mutateAsync({
       customer_id: customerId,
       quote_date: quoteDate,
       valid_until: validUntil,
@@ -105,14 +117,23 @@ export default function QuoteNewPage() {
       discount_amount: discountAmount,
       tax_amount: taxAmount,
       total_amount: grandTotal,
-      items: items.map((it) => ({
-        product_id: it.product_id,
-        quantity: Number(it.quantity),
-        unit_price: Number(it.unit_price),
-        discount_percentage: Number(it.discount_percentage || 0),
-      })),
-    });
-    const newId = (created as { id?: string } | null)?.id ?? null;
+        items: items.map((it) => ({
+          product_id: it.product_id,
+          quantity: Number(it.quantity),
+          unit_price: Number(it.unit_price),
+          discount_percentage: Number(it.discount_percentage || 0),
+        })),
+      })) as { id?: string } | null;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      toast({
+        title: "فشل حفظ عرض السعر",
+        description: message,
+        variant: "destructive",
+      });
+      return;
+    }
+    const newId = created?.id ?? null;
     if (newId) {
       setLastSavedId(newId);
       toast({ title: "تم الحفظ", description: "يمكنك الآن طباعة PDF" });
