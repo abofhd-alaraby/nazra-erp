@@ -216,8 +216,11 @@ export default function PermissionsV21View(p: V21Props) {
   const sec = isApproval ? null : (selected as SectionKey);
   const items = sec ? pageItems(sec) : [];
   const shown = items.filter(passes);
-  const onCount = items.filter((i) => m.effective(i)).length;
   const docOf = sec ? DOC_BY_SECTION[sec] : undefined;
+  const apprRow = docOf ? 1 : 0;
+  const apprOn = docOf && m.approvals[docOf as DocType] ? 1 : 0;
+  const onCount = items.filter((i) => m.effective(i)).length + apprOn;
+  const rowTotal = items.length + apprRow;
 
   const basic = shown.filter((i) => i.group === "basic");
   const extras = shown.filter((i) => i.group === "extra");
@@ -228,9 +231,9 @@ export default function PermissionsV21View(p: V21Props) {
       label: "الاعتماد",
       desc: "بيتحدد من قسم اعتماد المستندات",
     } as CatalogItem) &&
-    filter !== "sensitive" &&
-    filter !== "off" &&
-    filter !== "on";
+    (filter === "all" ||
+      (filter === "on" && apprOn === 1) ||
+      (filter === "off" && apprOn === 0));
   const sensAll = items.filter((i) => i.group === "sensitive");
 
   const Row = ({ it }: { it: CatalogItem }) => (
@@ -279,17 +282,15 @@ export default function PermissionsV21View(p: V21Props) {
         ["off", "غير مفعّل", DOC_TYPES.length - apprGranted],
       ]
     : [
-        ["all", "الكل", items.length],
+        ["all", "الكل", rowTotal],
         ["on", "مفعّل", onCount],
-        ["off", "غير مفعّل", items.length - onCount],
+        ["off", "غير مفعّل", rowTotal - onCount],
         ["sensitive", "حساس", sensAll.length],
       ];
   const visibleCount = isApproval
     ? docRows.length
     : shown.length + (hasApprovalRow ? 1 : 0);
-  const totalCount = isApproval
-    ? DOC_TYPES.length
-    : items.length + (docOf ? 1 : 0);
+  const totalCount = isApproval ? DOC_TYPES.length : rowTotal;
 
   const pageSwitch = (s: SectionKey, v: boolean) =>
     m.setMany(pageItems(s), () => v);
