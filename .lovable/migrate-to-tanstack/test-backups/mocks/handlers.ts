@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 
-const SUPABASE_URL = 'https://npwofemokwddtutugmas.supabase.co';
+const SUPABASE_URL = 'https://duturldzxmligtqhnzwx.supabase.co';
 
 // Mock data
 export const mockCustomers = [

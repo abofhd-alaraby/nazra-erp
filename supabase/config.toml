@@ -1,4 +1,4 @@
-project_id = "npwofemokwddtutugmas"
+project_id = "duturldzxmligtqhnzwx"
 
 [functions.validate-invoice]
 verify_jwt = false
