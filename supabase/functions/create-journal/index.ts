@@ -100,6 +100,15 @@ Deno.serve(async (req) => {
     const { data: isAdmin, error: adminRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
     const { data: isAccountant, error: accountantRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
 
+    const roleErr = adminRoleError || accountantRoleError;
+    // 42501 / ACCOUNT_INACTIVE (raised by get_current_tenant for a suspended user) is an authorization answer, not an outage.
+    if (roleErr && ((roleErr as { code?: string }).code === '42501' || String(roleErr.message || '').includes('ACCOUNT_INACTIVE'))) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Account inactive', code: 'ACCOUNT_INACTIVE' }),
+        { status: 403, headers: respHeaders }
+      );
+    }
+
     // A failed permission check is a server problem, not a "no permission" answer.
     if (adminRoleError || accountantRoleError) {
       console.error('[create-journal] Role check failed:', (adminRoleError || accountantRoleError)?.message);

@@ -47,6 +47,11 @@ Deno.serve(async (req) => {
     }
     // An error from either check is a server problem (503), never a silent 403.
     const { data: isAdmin, error: roleError } = await userClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
+    if (roleError && ((roleError as { code?: string }).code === '42501' || String(roleError.message || '').includes('ACCOUNT_INACTIVE'))) {
+      return new Response(JSON.stringify({ error: 'Account inactive', code: 'ACCOUNT_INACTIVE' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
     if (roleError) return unavailable('has_role', roleError.message)
     let allowed = isAdmin === true
     if (!allowed) {
