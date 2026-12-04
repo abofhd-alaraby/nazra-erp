@@ -27,7 +27,7 @@ export interface PostingRule {
 export const ACCOUNTS = {
   CASH: '1010',
   BANK: '1020',
-  ACCOUNTS_RECEIVABLE: '1100',
+  ACCOUNTS_RECEIVABLE: '1130', // AR — 1100 is the parent "current assets" account in the chart
   INVENTORY: '1200',
   GR_IR_CLEARING: '1250',
   TAX_INPUT: '1290',
