@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
-import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, releaseIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
 import { validateJournalDimensions } from '../_shared/journalDimensions.ts';
 
 const corsHeaders = {
@@ -272,6 +272,8 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       .single();
 
     if (journalError) {
+      // A definite Postgres error code means the insert was rolled back: nothing written, the key is released.
+      if (typeof (journalError as { code?: unknown }).code === 'string' && /^[0-9A-Z]{5}$/.test((journalError as { code: string }).code)) releaseIdempotency(req);
       console.error('[create-journal] Journal insert error:', journalError);
       throw journalError;
     }

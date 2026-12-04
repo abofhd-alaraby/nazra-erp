@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, releaseIdempotency, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -245,6 +245,8 @@ serve(withIdempotencyRelease(async (req) => {
       .single();
 
     if (paymentError) {
+      // A definite Postgres error code means the insert was rolled back: nothing written, the key is released.
+      if (typeof (paymentError as { code?: unknown }).code === 'string' && /^[0-9A-Z]{5}$/.test((paymentError as { code: string }).code)) releaseIdempotency(req);
       console.error('[process-payment] Error creating payment:', paymentError);
       // Server-side duplicate guard that does not depend on the idempotency header: payments.payment_number is UNIQUE
       // (payments_payment_number_key). The same number means a retry of a payment that already exists (or a rare number collision).
