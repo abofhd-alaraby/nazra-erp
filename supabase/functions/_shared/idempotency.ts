@@ -123,8 +123,20 @@ export function keepIdempotency(req: Request): void {
 }
 
 /**
- * Call when the guarded write failed with a definite Postgres error code (a 5-character SQLSTATE): the statement was rolled back and nothing was written,
- * so the key may be released. Do NOT call it for a throw, a timeout or an error without a code: those are ambiguous and the key stays.
+ * SQLSTATEs where a failed statement is guaranteed to have been rolled back, so the idempotency key may be released:
+ * classes 22 (data exception), 23 (integrity constraint violation), 42 (syntax error / access rule violation), 53 (insufficient resources),
+ * plus 40001 (serialization_failure), 40P01 (deadlock_detected), 57014 (query_canceled).
+ * Everything else keeps the key: 08xxx (connection exception, e.g. 08006 at commit), 57P01/57P02/57P03, 58xxx (system error) and XX (internal error)
+ * leave the commit state unknown, so a retry must replay against the recorded key instead of risking a duplicate effect.
+ */
+export function isRollbackSafeSqlState(code: string): boolean {
+  return /^(22|23|42|53)/.test(code) || code === "40001" || code === "40P01" || code === "57014";
+}
+
+/**
+ * Call when the guarded write failed with a rollback-safe SQLSTATE (see isRollbackSafeSqlState): the statement was rolled back and nothing
+ * was written, so the key may be released. Do NOT call it for a throw, a timeout, an error without a code or any other SQLSTATE: those are
+ * ambiguous and the key stays.
  */
 export function releaseIdempotency(req: Request): void {
   keptKeys.delete(req);
