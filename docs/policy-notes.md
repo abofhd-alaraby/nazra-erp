@@ -1,10 +1,14 @@
 # Policy notes (decisions about access that look like gaps but are not, or are pending)
 
-## delivery_note_items: tenant-wide SELECT (dni_select)
-Stated reason (project owner side, 2026-12-04 12:18): the table holds quantities, products and notes only, no money columns,
-no cross-company access, and company-wide reads inside the tenant are an operating choice that makes the daily check easier for accountant and sales.
-Reopen this decision as soon as a money column is added to delivery_note_items. Same reasoning applies to delivery_notes if the reviewer reports it.
-Status in the repo: migration 20261204280000 (f56c9e0) added a RESTRICTIVE policy mirroring the parent delivery_notes (sales_orders/view OR inventory/view). It conflicts with this note and is awaiting a keep/revert decision. The table is empty, so nothing was lost either way.
+## delivery_note_items: company-wide SELECT with a ceiling that matches delivery_notes (final wording, decided 2026-12-04 12:21)
+Reads inside the tenant stay company-wide: the table holds quantities, products and notes only, no money columns, no cross-company access, and company-wide reads are an operating choice for the daily check by accountant and sales.
+A RESTRICTIVE ceiling (sales_orders/view OR inventory/view, migration 20261204280000) matches delivery_notes, so both tables behave the same. The ceiling affects hr only (measured: no effect on accountant, sales, warehouse, viewer).
+Reopen this decision as soon as a money column is added to delivery_note_items.
+
+## Section naming: quotations vs sales_orders (FIX-075, open, measured, nothing changed)
+Table `quotes` (7 rows, the sales-cycle table used by /quotes and save_quotation_with_items) is governed by section `sales_orders` in every policy and in the save guard.
+The UI route /quotes is mapped to section `quotations` (navSectionMap, sidebar), and table `quotations` (1 row) is governed by `quotations`. So the page gate and the data gate use different sections for the same screen.
+All six custom roles currently carry identical quotations and sales_orders flags, so nobody is affected today by role. See report for the 2 user-level overrides.
 
 ## warehouse reads purchase_invoices with amounts
 Tied to the money-masking decision (Mohamed). Not changed.
