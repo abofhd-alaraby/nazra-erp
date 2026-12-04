@@ -15,6 +15,7 @@
  * Body: { "snapshot_id": "<uuid>" }
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { permissionFailureResponse } from "../_shared/permission-errors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -98,10 +99,14 @@ serve(async (req) => {
     if (snapErr || !snap) return notFound();
 
     // Authorization: Admin OR Owner of the snapshot's tenant.
-    const { data: isAdminData } = await supabaseAuth.rpc("has_role", {
+    const { data: isAdminData, error: adminRoleError } = await supabaseAuth.rpc("has_role", {
       _user_id: userId,
       _role: "admin",
     });
+    if (adminRoleError) {
+      console.error("[rollback-restore] Role check failed:", adminRoleError.message);
+      return permissionFailureResponse(adminRoleError, { ...corsHeaders, "Content-Type": "application/json" });
+    }
     const isAdmin = isAdminData === true;
 
     let isOwner = false;
@@ -114,7 +119,11 @@ serve(async (req) => {
         .maybeSingle();
       isOwner = ut?.role === "owner";
     }
-    const { data: currentTenant } = await supabaseAuth.rpc("get_current_tenant");
+    const { data: currentTenant, error: currentTenantError } = await supabaseAuth.rpc("get_current_tenant");
+    if (currentTenantError) {
+      console.error("[rollback-restore] get_current_tenant failed:", currentTenantError.message);
+      return permissionFailureResponse(currentTenantError, { ...corsHeaders, "Content-Type": "application/json" });
+    }
     const adminOfSnapshotTenant = isAdmin && currentTenant === snap.tenant_id;
     // Same response for missing and unauthorized snapshots so existence/status is not disclosed.
     if (!adminOfSnapshotTenant && !isOwner) return notFound();

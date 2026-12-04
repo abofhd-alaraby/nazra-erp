@@ -27,6 +27,7 @@
  *   }
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { permissionFailureResponse } from "../_shared/permission-errors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkIdempotency, getIdempotencyKey, getCorrelationId } from "../_shared/idempotency.ts";
 import {
@@ -211,10 +212,14 @@ serve(async (req) => {
     const tenantId = tenantRow.tenant_id as string;
 
     // Authorization: Admin OR Owner of current tenant.
-    const { data: isAdminData } = await supabaseAuth.rpc("has_role", {
+    const { data: isAdminData, error: adminRoleError } = await supabaseAuth.rpc("has_role", {
       _user_id: userId,
       _role: "admin",
     });
+    if (adminRoleError) {
+      console.error("[restore-backup] Role check failed:", adminRoleError.message);
+      return permissionFailureResponse(adminRoleError, { ...corsHeaders, "Content-Type": "application/json" });
+    }
     const isAdmin = isAdminData === true;
     const isOwner = tenantRow.role === "owner";
     if (!isAdmin && !isOwner) {
