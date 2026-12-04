@@ -12,6 +12,7 @@ import { PAYMENT_METHOD_AR, fmtDate } from "./methods";
 import { openWhatsApp } from "./CustomerSummaryBanner";
 import { TintedIcon } from "./ui";
 import { cn } from "@/lib/utils";
+import { usePermissions } from '@/hooks/usePermissions';
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type Payment = Database['public']['Tables']['payments']['Row'];
@@ -21,6 +22,11 @@ const STATUS_AR: Record<string, string> = { paid: 'مدفوعة', partial: 'سد
 interface Props { invoice: Invoice; customerName: string; customerPhone?: string | null; payments: Payment[]; returns: CreditNote[]; onPay: () => void; onPrint: () => void; onEdit: () => void; onReturn: () => void }
 
 export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, payments, returns, onPay, onPrint, onEdit, onReturn }: Props) {
+  // FIX-001 chunk 2: posting a credit note needs invoices create/edit, so the button
+  // follows the same rule instead of offering a write the database refuses.
+  const { hasPermission } = usePermissions();
+  const canReturn =
+    hasPermission('invoices', 'create') || hasPermission('invoices', 'edit');
   const navigate = useNavigate();
   const [tab, setTab] = useState<'items' | 'payments' | 'returns' | 'notes' | 'attachments'>('items');
   const { data: lines = [], isLoading } = useQuery({ queryKey: ['invoice-lines', invoice.id], queryFn: () => customerProfileRepository.invoiceLines(invoice.id) });
@@ -104,7 +110,7 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
           {remaining > 0 && <button type="button" onClick={onPay} className="h-7 rounded-full bg-success px-2.5 text-[11.5px] font-bold text-success-foreground hover:bg-success/90">تسجيل دفعة</button>}
           <button type="button" className={btn} onClick={onPrint}><Printer className="h-3.5 w-3.5" />طباعة</button>
           <button type="button" className={btn} onClick={onEdit}><Pencil className="h-3.5 w-3.5" />تعديل الفاتورة</button>
-          <button type="button" className={btn} onClick={onReturn}>مرتجع جزئي</button>
+          {canReturn && <button type="button" className={btn} onClick={onReturn}>مرتجع جزئي</button>}
           <button type="button" className={cn(btn, "border-2 border-success text-success hover:bg-success/10")}
             onClick={() => openWhatsApp(customerPhone, `السيد/ ${customerName}، فاتورة ${invoice.invoice_number} بقيمة ${formatEGP(Number(invoice.total_amount))}، المتبقي ${formatEGP(remaining)}.`)}>
             <MessageCircle className="h-3.5 w-3.5" />إرسال للعميل

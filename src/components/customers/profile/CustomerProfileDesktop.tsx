@@ -47,6 +47,11 @@ export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTa
   const canWritePromises =
     canWriteContacts ||
     hasPermission('payments', 'create') || hasPermission('payments', 'edit');
+  // Every write button on this screen follows the section the database checks, so nobody
+  // is offered an action that will be refused after they fill the form.
+  const canEditCustomer = hasPermission('customers', 'edit');
+  const canPay = hasPermission('payments', 'create') || hasPermission('payments', 'edit');
+  const canNewInvoice = hasPermission('invoices', 'create');
   const [printing, setPrinting] = useState(false);
   const [promiseOpen, setPromiseOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -76,7 +81,8 @@ export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTa
       <CustomerSummaryBanner name={customer.name} phone={customer.phone} outstanding={m.outstanding} openCount={m.openCount}
         oldestOverdueDays={m.oldestOverdueDays} lastPayment={profile.lastPayment} />
       <CustomerProfileCard customer={customer} hasOverdue={m.overdueAmount > 0} forceOpen={printing}
-        onEdit={onEdit} onPay={() => onPay()} onPromise={() => setPromiseOpen(true)} onNewInvoice={onNewInvoice} onWhatsApp={onWhatsApp} />
+        onEdit={onEdit} onPay={() => onPay()} onPromise={() => setPromiseOpen(true)} onNewInvoice={onNewInvoice} onWhatsApp={onWhatsApp}
+        canEdit={canEditCustomer} canPay={canPay} canPromise={canWritePromises} canNewInvoice={canNewInvoice} />
 
       <div className="flex flex-col items-start gap-3 lg:flex-row">
         <div className="w-full min-w-0 flex-1 space-y-3">
@@ -89,7 +95,7 @@ export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTa
                     <I className="h-3.5 w-3.5" />{TAB_AR[t]}{c !== undefined && c > 0 ? ` (${c})` : ''}
                   </TabsTrigger>); })}
               </TabsList>
-              <Button variant="outline" size="sm" className="ms-auto h-8 shrink-0 rounded-lg bg-card font-bold" onClick={onEdit}><Pencil className="h-3.5 w-3.5" />تعديل</Button>
+              {canEditCustomer && <Button variant="outline" size="sm" className="ms-auto h-8 shrink-0 rounded-lg bg-card font-bold" onClick={onEdit}><Pencil className="h-3.5 w-3.5" />تعديل</Button>}
             </div>
             <Suspense fallback={<div className="h-40 animate-pulse rounded-lg bg-muted" />}>
               <TabsContent value="statement" className="mt-3"><StatementOfAccount customerName={customer.name} customerId={customerId} /></TabsContent>
@@ -120,9 +126,9 @@ export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTa
         </div>
       </div>
 
-      <PromiseDialog open={promiseOpen} onOpenChange={setPromiseOpen} defaultAmount={m.outstanding}
+      <PromiseDialog open={promiseOpen} onOpenChange={setPromiseOpen} defaultAmount={m.outstanding} allowed={canWritePromises}
         onSubmit={(v) => profile.addPromise.mutateAsync({ customer_id: customerId, ...v })} />
-      <ContactDialog open={contactOpen} onOpenChange={setContactOpen}
+      <ContactDialog open={contactOpen} onOpenChange={setContactOpen} allowed={canWriteContacts}
         onSubmit={(v) => profile.addContact.mutateAsync({ customer_id: customerId, ...v })} />
     </div>
   );

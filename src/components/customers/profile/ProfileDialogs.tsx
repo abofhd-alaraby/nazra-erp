@@ -8,11 +8,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage } from "@/lib/errorHandler";
 
+const NOT_ALLOWED = 'لا تملك صلاحية هذا الإجراء. اطلب من مدير النظام منحك الصلاحية.';
+
 interface PromiseProps {
   open: boolean; onOpenChange: (v: boolean) => void; defaultAmount: number;
   onSubmit: (v: { promised_date: string; amount: number; notes: string | null }) => Promise<unknown>;
+  allowed?: boolean;
 }
-export function PromiseDialog({ open, onOpenChange, defaultAmount, onSubmit }: PromiseProps) {
+export function PromiseDialog({ open, onOpenChange, defaultAmount, onSubmit, allowed = true }: PromiseProps) {
   const { toast } = useToast();
   const [date, setDate] = useState(''); const [amount, setAmount] = useState(''); const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,12 +31,14 @@ export function PromiseDialog({ open, onOpenChange, defaultAmount, onSubmit }: P
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl">
         <DialogHeader><DialogTitle>تسجيل وعد سداد</DialogTitle></DialogHeader>
+        {!allowed ? <p className="rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{NOT_ALLOWED}</p> : (
         <div className="space-y-3">
           <div><Label htmlFor="pp-date">تاريخ الوعد</Label><Input id="pp-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <div><Label htmlFor="pp-amount">المبلغ</Label><Input id="pp-amount" type="number" min="0" step="0.01" placeholder={String(defaultAmount)} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
           <div><Label htmlFor="pp-notes">ملاحظات</Label><Textarea id="pp-notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
-        <DialogFooter><Button onClick={submit} disabled={busy}>حفظ الوعد</Button></DialogFooter>
+        )}
+        <DialogFooter>{allowed && <Button onClick={submit} disabled={busy}>حفظ الوعد</Button>}</DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -42,8 +47,9 @@ export function PromiseDialog({ open, onOpenChange, defaultAmount, onSubmit }: P
 interface ContactProps {
   open: boolean; onOpenChange: (v: boolean) => void;
   onSubmit: (v: { name: string; role: string | null; phone: string | null; email: string | null; is_primary: boolean }) => Promise<unknown>;
+  allowed?: boolean;
 }
-export function ContactDialog({ open, onOpenChange, onSubmit }: ContactProps) {
+export function ContactDialog({ open, onOpenChange, onSubmit, allowed = true }: ContactProps) {
   const { toast } = useToast();
   const [f, setF] = useState({ name: '', role: '', phone: '', email: '', is_primary: false });
   const [busy, setBusy] = useState(false);
@@ -60,6 +66,7 @@ export function ContactDialog({ open, onOpenChange, onSubmit }: ContactProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl">
         <DialogHeader><DialogTitle>إضافة جهة اتصال</DialogTitle></DialogHeader>
+        {!allowed ? <p className="rounded-lg border border-border bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{NOT_ALLOWED}</p> : (
         <div className="space-y-3">
           {(['name', 'role', 'phone', 'email'] as const).map((k) => (
             <div key={k}><Label htmlFor={`cc-${k}`}>{{ name: 'الاسم', role: 'الصفة', phone: 'الهاتف', email: 'البريد' }[k]}</Label>
@@ -67,7 +74,8 @@ export function ContactDialog({ open, onOpenChange, onSubmit }: ContactProps) {
           ))}
           <label className="flex items-center gap-2 text-sm"><Checkbox checked={f.is_primary} onCheckedChange={(v) => setF({ ...f, is_primary: !!v })} />جهة الاتصال الرئيسية</label>
         </div>
-        <DialogFooter><Button onClick={submit} disabled={busy}>حفظ</Button></DialogFooter>
+        )}
+        <DialogFooter>{allowed && <Button onClick={submit} disabled={busy}>حفظ</Button>}</DialogFooter>
       </DialogContent>
     </Dialog>
   );

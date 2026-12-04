@@ -14,9 +14,13 @@ interface Props {
   hasOverdue: boolean;
   forceOpen?: boolean;
   onEdit: () => void; onPay: () => void; onPromise: () => void; onNewInvoice: () => void; onWhatsApp: () => void;
+  // A button that opens a write the database will refuse is worse than no button:
+  // the person fills the form and nothing happens. Each action follows its own section.
+  canEdit?: boolean; canPay?: boolean; canPromise?: boolean; canNewInvoice?: boolean;
 }
 
-export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, onPay, onPromise, onNewInvoice, onWhatsApp }: Props) {
+export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, onPay, onPromise, onNewInvoice, onWhatsApp,
+  canEdit = true, canPay = true, canPromise = true, canNewInvoice = true }: Props) {
   const [open, setOpen] = useState(false);
   const expanded = !!(open || forceOpen);
   const address = [customer.governorate, customer.city].filter(Boolean).join(' · ') || '—';
@@ -42,7 +46,7 @@ export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, o
   );
   const editFold = (
     <div className="flex flex-col items-center gap-1.5 no-print">
-      <Button variant="outline" size="icon" className="h-8 w-8" onClick={onEdit} aria-label="تعديل العميل"><Pencil className="h-3.5 w-3.5" /></Button>
+      {canEdit && <Button variant="outline" size="icon" className="h-8 w-8" onClick={onEdit} aria-label="تعديل العميل"><Pencil className="h-3.5 w-3.5" /></Button>}
       <Button variant="outline" size="sm" className="h-7 rounded-full px-3 text-xs" onClick={() => setOpen((v) => !v)} aria-expanded={expanded}>
         {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         {expanded ? 'طي التفاصيل' : 'عرض التفاصيل'}
@@ -51,11 +55,13 @@ export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, o
   );
   const actions = (
     <div className="flex flex-wrap gap-2 no-print">
-      <Button onClick={onPay} className="h-9 rounded-full bg-success px-4 text-success-foreground hover:bg-success/90">
-        <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-success-foreground/20"><Banknote className="h-3.5 w-3.5" /></span>تسجيل دفعة
-      </Button>
-      <Button variant="outline" onClick={onPromise} className="h-9 rounded-full px-4"><TintedIcon icon={CalendarClock} tone="warning" size="sm" />وعد سداد</Button>
-      <Button variant="outline" onClick={onNewInvoice} className="h-9 rounded-full px-4"><TintedIcon icon={FileText} tone="primary" size="sm" />فاتورة جديدة</Button>
+      {canPay && (
+        <Button onClick={onPay} className="h-9 rounded-full bg-success px-4 text-success-foreground hover:bg-success/90">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-success-foreground/20"><Banknote className="h-3.5 w-3.5" /></span>تسجيل دفعة
+        </Button>
+      )}
+      {canPromise && <Button variant="outline" onClick={onPromise} className="h-9 rounded-full px-4"><TintedIcon icon={CalendarClock} tone="warning" size="sm" />وعد سداد</Button>}
+      {canNewInvoice && <Button variant="outline" onClick={onNewInvoice} className="h-9 rounded-full px-4"><TintedIcon icon={FileText} tone="primary" size="sm" />فاتورة جديدة</Button>}
     </div>
   );
 
