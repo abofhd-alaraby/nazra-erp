@@ -86,19 +86,13 @@ serve(async (req) => {
       );
     }
 
-    // Load snapshot record.
-    const { data: snap, error: snapErr } = await supabaseAdmin
-      .from("restore_snapshots")
-      .select("*")
-      .eq("id", snapshotId)
-      .maybeSingle();
     const notFound = () => jsonResponse(
       { success: false, error: "النسخة الاحتياطية غير موجودة", code: "NOT_FOUND" },
       404,
     );
-    if (snapErr || !snap) return notFound();
 
-    // Authorization: Admin OR Owner of the snapshot's tenant.
+    // Authorization FIRST, before the snapshot row is read at all (the read below uses the service role).
+    // Continue only when every check is a definite yes: no RPC error, isAdmin === true exactly, tenant ids are non-empty strings.
     const { data: isAdminData, error: adminRoleError } = await supabaseAuth.rpc("has_role", {
       _user_id: userId,
       _role: "admin",
@@ -109,24 +103,40 @@ serve(async (req) => {
     }
     const isAdmin = isAdminData === true;
 
-    let isOwner = false;
-    if (!isAdmin) {
-      const { data: ut } = await supabaseAdmin
-        .from("user_tenants")
-        .select("role")
-        .eq("user_id", userId)
-        .eq("tenant_id", snap.tenant_id)
-        .maybeSingle();
-      isOwner = ut?.role === "owner";
-    }
     const { data: currentTenant, error: currentTenantError } = await supabaseAuth.rpc("get_current_tenant");
     if (currentTenantError) {
       console.error("[rollback-restore] get_current_tenant failed:", currentTenantError.message);
       return permissionFailureResponse(currentTenantError, { ...corsHeaders, "Content-Type": "application/json" });
     }
-    const adminOfSnapshotTenant = isAdmin && currentTenant === snap.tenant_id;
+
+    // Tenants this caller may roll back: the current tenant when admin, plus every tenant where the caller is owner.
+    const allowedTenants = new Set<string>();
+    if (isAdmin && typeof currentTenant === "string" && currentTenant.length > 0) {
+      allowedTenants.add(currentTenant);
+    }
+    const { data: ownedRows, error: ownedError } = await supabaseAdmin
+      .from("user_tenants")
+      .select("tenant_id")
+      .eq("user_id", userId)
+      .eq("role", "owner");
+    if (ownedError) {
+      console.error("[rollback-restore] owner lookup failed:", ownedError.message);
+      return jsonResponse({ success: false, error: "Permission check unavailable", code: "PERMISSION_CHECK_UNAVAILABLE" }, 503);
+    }
+    for (const row of ownedRows ?? []) {
+      if (typeof row.tenant_id === "string" && row.tenant_id.length > 0) allowedTenants.add(row.tenant_id);
+    }
     // Same response for missing and unauthorized snapshots so existence/status is not disclosed.
-    if (!adminOfSnapshotTenant && !isOwner) return notFound();
+    if (allowedTenants.size === 0) return notFound();
+
+    // Load the snapshot record, only inside the tenants the caller is allowed to act on.
+    const { data: snap, error: snapErr } = await supabaseAdmin
+      .from("restore_snapshots")
+      .select("*")
+      .eq("id", snapshotId)
+      .in("tenant_id", Array.from(allowedTenants))
+      .maybeSingle();
+    if (snapErr || !snap) return notFound();
 
     if (snap.status !== "active") {
       return jsonResponse(
