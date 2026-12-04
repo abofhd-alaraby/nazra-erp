@@ -48,3 +48,9 @@ FIX-070-071_accounting_guards.sql; FIX-079b (freeze approved/pending for non-sal
 ## Known facts
 - Repo .env still points at the LIVE project (ref npw...): do not use; replacing it is a proposed item for main (not done).
 - Reports to main in Arabic via agent_message; evidence packages as standalone Arabic .md files.
+
+## FREEZE (main, 12:58:53)
+Do NOT change anything in the guard family (guard_child_lines, _parent_doc_status, _has_posted_journal, private.doc_state, private.has_posted_journal) until the partner has read it. Emergency: disable the trigger on the table, do not edit the function. Partner verdict on 14ba85f: docs/review-verdict-14ba85f.md.
+
+## Outage window 12:4x to 12:57 (service_role writes to item tables)
+Cause (measured 12:55:17): after d021a1f, service_role had no EXECUTE on _has_posted_journal, so every service_role write to the 8 item tables failed 42501; fixed in 14ba85f at 12:56:04. Logs for that window: NOT AVAILABLE (no access to Postgres or Edge function logs); whether any restore-backup call hit it is غير مقاس.
