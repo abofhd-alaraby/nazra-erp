@@ -74,3 +74,14 @@ Do NOT change anything in the guard family (guard_child_lines, _parent_doc_statu
 
 ## Outage window 12:4x to 12:57 (service_role writes to item tables)
 Cause (measured 12:55:17): after d021a1f, service_role had no EXECUTE on _has_posted_journal, so every service_role write to the 8 item tables failed 42501; fixed in 14ba85f at 12:56:04. Logs for that window: NOT AVAILABLE (no access to Postgres or Edge function logs); whether any restore-backup call hit it is غير مقاس.
+
+
+## Limits of the text-based checks (2026-12-04)
+- The scans for "functions that write to sync_logs" and "SECURITY DEFINER writers" are text searches over pg_proc.prosrc (regex), plus catalog joins for triggers, views, policies and cron. They miss dynamic SQL (EXECUTE with built strings), names built at run time, and code outside the database. We rely on them anyway; re-run them after any new function.
+- docs/measurement/ui_paths_state_log.sql covers direct status changes and edits on DRAFT documents for 8 tables x 4 roles. It does not cover locked (posted-journal) documents, nor RPC paths (see regression_writers.sql for those).
+
+## Edge function deployment (measured from the repo 2026-12-04)
+- The repo has no workflow that deploys edge functions (.github/workflows: ci.yml, ux2a-exit-gate.yml, ux3a-wave1-gate.yml; no `functions deploy`, no SUPABASE_ACCESS_TOKEN). PROJECT_MAP.md section 6 says the 15 functions are deployed by hand with `npx supabase functions deploy`.
+- WARNING: supabase/config.toml has project_id = "npwofemokwddtutugmas" (the OLD live project). A `supabase functions deploy` from this repo without an explicit --project-ref for the new project would deploy to the old one. Nobody should run it without checking.
+- Whether the Supabase dashboard has a GitHub integration on duturldz is NOT measured (dashboard-only setting).
+- Vercel: every push to main deploys the front end to Production (measured earlier). Merging a code branch therefore deploys the front end, not the edge functions.

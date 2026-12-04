@@ -37,9 +37,10 @@ BEGIN
     SELECT * INTO _config FROM rate_limit_config
      WHERE endpoint = _endpoint AND is_active = true
      ORDER BY tier = 'default' ASC LIMIT 1;
-    IF NOT FOUND THEN RETURN true; END IF;
+    -- Fail closed: an endpoint with no active config is a setup error, not permission to run unlimited (edge functions answer 503).
+    IF NOT FOUND THEN RAISE EXCEPTION 'RATE_LIMIT_ENDPOINT_NOT_CONFIGURED: %', _endpoint USING ERRCODE = 'P0001'; END IF;
 
-    SELECT * INTO _current FROM rate_limits WHERE user_id = _user_id AND endpoint = _endpoint;
+    SELECT * INTO _current FROM rate_limits WHERE user_id = _user_id AND endpoint = _endpoint FOR UPDATE;
     IF NOT FOUND THEN
         SELECT ut.tenant_id INTO _tenant FROM public.user_tenants ut
          WHERE ut.user_id = _user_id AND ut.is_default = true LIMIT 1;
