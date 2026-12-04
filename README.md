@@ -59,3 +59,11 @@ npm run dev
 - جميع الجداول محمية بـ Row Level Security (RLS) مع عزل `tenant_id`.
 - العمليات الحساسة (المدفوعات، الترحيل المحاسبي) تمر عبر Edge Functions أو RPCs ذرية.
 - مفتاح `VITE_SUPABASE_PUBLISHABLE_KEY` في الواجهة هو **publishable** بالتصميم — الحماية تأتي من RLS وليس من إخفاء المفتاح.
+
+## After every migration (mandatory)
+
+Run `DB_URL="postgres://..." npm run check:grants`. It fails if any non-trigger function in `public`
+is callable with the anon key. New functions get PUBLIC execute by default, so every migration that
+creates one needs `revoke execute ... from public, anon; grant execute ... to authenticated` (or
+`service_role` when only edge functions call it). It is not wired into the Vercel build because the
+build has no database credentials; this is a manual step.
