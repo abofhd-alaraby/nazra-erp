@@ -830,3 +830,13 @@
   }
 }
 
+/* WCAG 2.5.5: icon-only controls keep a 44px hit area on touch screens
+   without changing desktop density. */
+@media (max-width: 767px) {
+  button[class*="h-9"][class*="w-9"],
+  button[class*="size-9"],
+  [role="button"][class*="h-9"][class*="w-9"] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}

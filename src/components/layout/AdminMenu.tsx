@@ -21,7 +21,7 @@ export default function AdminMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button variant="ghost" size="icon" className="relative" aria-label="قائمة الإدارة">
           <Shield className="h-5 w-5" />
         </Button>
       </DropdownMenuTrigger>
