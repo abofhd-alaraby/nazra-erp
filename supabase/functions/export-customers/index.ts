@@ -40,12 +40,6 @@ Deno.serve(async (req) => {
     // Authorization FIRST, with the caller's own verified session (userClient), before any admin read.
     // has_role / check_section_permission are executable by `authenticated` only, and they evaluate the caller's tenant.
     // Nothing here comes from the request body: user id and tenant are derived from the verified JWT and membership table.
-    const unavailable = (what: string, msg?: string) => {
-      console.error(what + ' failed:', msg)
-      return new Response(JSON.stringify({ error: 'Permission check unavailable', code: 'PERMISSION_CHECK_UNAVAILABLE' }), {
-        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '30' }
-      })
-    }
     // An error from either check is a server problem (503), never a silent 403.
     const { data: isAdmin, error: roleError } = await userClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
     if (roleError) return permissionFailureResponse(roleError, { ...corsHeaders, 'Content-Type': 'application/json' })
@@ -56,7 +50,7 @@ Deno.serve(async (req) => {
         _section: 'customers',
         _action: 'view',
       })
-      if (permError) return unavailable('check_section_permission', permError.message)
+      if (permError) return permissionFailureResponse(permError, { ...corsHeaders, 'Content-Type': 'application/json' })
       allowed = hasPerm === true
     }
     if (!allowed) {
