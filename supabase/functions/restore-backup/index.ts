@@ -29,7 +29,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { permissionFailureResponse } from "../_shared/permission-errors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { checkIdempotency, getIdempotencyKey, getCorrelationId, idempotencyUnavailableResponse, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
+import { checkIdempotency, getIdempotencyKey, getCorrelationId, keepIdempotency, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
 import {
   foreignIdIssues,
   referenceIssues,
@@ -236,9 +236,6 @@ serve(withIdempotencyRelease(async (req) => {
       const guard = await checkIdempotency(supabaseAdmin, {
         tenantId, userId, operation: 'restore-backup', key: idemKey,
       });
-      if (guard.unavailable) {
-        return jsonResponse({ success: false, error: "Idempotency store unavailable", code: "IDEMPOTENCY_UNAVAILABLE" }, 503);
-      }
       rememberIdempotency(req, supabaseAdmin, guard.id);
       if (guard.duplicate) {
         console.log(`[restore-backup] [${correlationId}] Idempotent replay rejected`);
@@ -423,6 +420,7 @@ serve(withIdempotencyRelease(async (req) => {
         snapshotTotal += arr.length;
       }
 
+      keepIdempotency(req); // point of no return: first write (snapshot upload, then the restore itself)
       const storagePath = `${tenantId}/${snapshotId}.json`;
       const blob = new Blob([JSON.stringify(snapshotData)], {
         type: "application/json",
