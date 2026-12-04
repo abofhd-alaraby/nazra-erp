@@ -138,15 +138,26 @@ export function keepIdempotency(req: Request): void {
 /**
  * SQLSTATEs where a failed statement is guaranteed to have been rolled back, so the idempotency key may be released:
  * classes 22 (data exception), 23 (integrity constraint violation), 42 (syntax error / access rule violation), 53 (insufficient resources),
- * (except 23505, see below) plus 40001 (serialization_failure), 40P01 (deadlock_detected), 57014 (query_canceled).
+ * plus 40001 (serialization_failure), 40P01 (deadlock_detected), 57014 (query_canceled). 23505 is decided by constraint name, see below.
  * Everything else keeps the key: 08xxx (connection exception, e.g. 08006 at commit), 57P01/57P02/57P03, 58xxx (system error) and XX (internal error)
  * leave the commit state unknown, so a retry must replay against the recorded key instead of risking a duplicate effect.
  */
-export function isRollbackSafeSqlState(code: string): boolean {
-  // Order matters: 23505 (unique_violation) is inside class 23 but must be matched FIRST and never released.
-  // A duplicate key means the work already happened (or is happening); releasing it would remove the replay protection.
-  if (code === "23505") return false;
+export function isRollbackSafeSqlState(code: string, constraintText = ""): boolean {
+  // Order matters: 23505 (unique_violation) is inside class 23, so it is decided FIRST.
+  // - 23505 from the idempotency table's own unique index (operation_idempotency_unique): a replay, the key stays (HTTP 409 upstream).
+  // - 23505 from any other unique constraint (duplicate invoice number, duplicate journal reference): the statement was rolled back,
+  //   nothing happened, so the key is released and the real error goes back to the user. Keeping it would turn an ordinary data error
+  //   into a permanent lock (the UI resends the same key, the table is never purged, the key never completes).
+  // The constraint name comes from the error object (PostgREST puts it in message/details).
+  if (code === "23505") return !constraintText.includes("operation_idempotency_unique");
   return /^(22|23|42|53)/.test(code) || code === "40001" || code === "40P01" || code === "57014";
+}
+
+/** Same decision from a Postgrest error object: reads code, message and details. Anything without a string code is ambiguous (false). */
+export function isRollbackSafeError(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown; details?: unknown } | null;
+  if (!e || typeof e.code !== "string") return false;
+  return isRollbackSafeSqlState(e.code, String(e.message ?? "") + " " + String(e.details ?? ""));
 }
 
 /**

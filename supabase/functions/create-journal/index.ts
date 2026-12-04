@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
-import { checkIdempotency, getCorrelationId, getIdempotencyKey, isRollbackSafeSqlState, keepIdempotency, releaseIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, isRollbackSafeError, keepIdempotency, releaseIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
 import { validateJournalDimensions } from '../_shared/journalDimensions.ts';
 
 const corsHeaders = {
@@ -272,8 +272,8 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       .single();
 
     if (journalError) {
-      // A rollback-safe SQLSTATE (see isRollbackSafeSqlState) means the insert was rolled back: nothing written, the key is released.
-      if (typeof (journalError as { code?: unknown }).code === 'string' && isRollbackSafeSqlState((journalError as { code: string }).code)) releaseIdempotency(req);
+      // A rollback-safe SQLSTATE (see isRollbackSafeError) means the insert was rolled back: nothing written, the key is released.
+      if (isRollbackSafeError(journalError)) releaseIdempotency(req);
       console.error('[create-journal] Journal insert error:', journalError);
       throw journalError;
     }
