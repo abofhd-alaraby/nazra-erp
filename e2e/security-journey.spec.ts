@@ -88,7 +88,7 @@ test.describe('Security Journey Tests', () => {
 
       for (const endpoint of endpoints) {
         try {
-          const response = await request.post(`https://npwofemokwddtutugmas.supabase.co${endpoint}`, {
+          const response = await request.post(`https://duturldzxmligtqhnzwx.supabase.co${endpoint}`, {
             data: { test: 'data' },
             headers: {
               'Content-Type': 'application/json',
