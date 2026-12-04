@@ -28,7 +28,18 @@ import {
 import { Users, Loader2, Shield, Search, Download, UserCheck, UserX } from 'lucide-react';
 import { AdminPageSkeleton } from '@/components/shared/AdminPageSkeleton';
 import { UserPermissionsDialog } from '@/components/admin/UserPermissionsDialog';
-import { KeyRound, SlidersHorizontal } from 'lucide-react';
+import { KeyRound, SlidersHorizontal, UserX as UserXIcon, UserCheck as UserCheckIcon } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useAuth } from '@/hooks/useAuth';
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
 const legacyRoleLabels: Record<string, string> = {
@@ -155,6 +166,34 @@ export default function UsersPage() {
   });
 
   const [permissionsUser, setPermissionsUser] = useState<{ id: string; name: string } | null>(null);
+
+  // FIX-050: deactivation from the list. The RPC bans the auth user, ends their
+  // sessions, flips profiles.is_active and writes the audit row in one call.
+  const { user: currentUser } = useAuth();
+  const [activationTarget, setActivationTarget] = useState<
+    { id: string; name: string; nextActive: boolean } | null
+  >(null);
+
+  const activationMutation = useMutation({
+    mutationFn: async (target: { id: string; nextActive: boolean }) => {
+      const { error } = await supabase.rpc('set_user_active', {
+        _user_id: target.id,
+        _active: target.nextActive,
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_data, target) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['all-users'] });
+      toast.success(target.nextActive ? 'تم تفعيل الحساب' : 'تم تعطيل الحساب وإنهاء جلساته');
+      setActivationTarget(null);
+    },
+    onError: (error: unknown) => {
+      logErrorSafely('UsersPage.setUserActive', error);
+      toast.error(getSafeErrorMessage(error));
+      setActivationTarget(null);
+    },
+  });
 
   const resetPassword = async (userId: string) => {
     const email = overviewById.get(userId)?.email;
@@ -443,6 +482,31 @@ export default function UsersPage() {
                           <KeyRound className="h-3.5 w-3.5" />
                           إعادة تعيين
                         </Button>
+                        {currentUser?.id !== user.user_id && (
+                          <Button
+                            size="sm"
+                            variant={overviewById.get(user.user_id)?.is_active === false ? 'outline' : 'ghost'}
+                            className={
+                              overviewById.get(user.user_id)?.is_active === false
+                                ? 'gap-1 text-success'
+                                : 'gap-1 text-destructive'
+                            }
+                            onClick={() =>
+                              setActivationTarget({
+                                id: user.user_id,
+                                name: overviewById.get(user.user_id)?.email || user.user_id,
+                                nextActive: overviewById.get(user.user_id)?.is_active === false,
+                              })
+                            }
+                          >
+                            {overviewById.get(user.user_id)?.is_active === false ? (
+                              <UserCheckIcon className="h-3.5 w-3.5" />
+                            ) : (
+                              <UserXIcon className="h-3.5 w-3.5" />
+                            )}
+                            {overviewById.get(user.user_id)?.is_active === false ? 'تفعيل' : 'تعطيل'}
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -452,6 +516,32 @@ export default function UsersPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!activationTarget} onOpenChange={(open) => !open && setActivationTarget(null)}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {activationTarget?.nextActive ? 'تفعيل الحساب' : 'تعطيل الحساب'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {activationTarget?.nextActive
+                ? `سيتم تفعيل ${activationTarget?.name} ويقدر يدخل النظام تاني.`
+                : `سيتم تعطيل ${activationTarget?.name}: ما يقدرش يسجّل دخول، وجلسته الحالية بتقفل حالاً. الاسم والصلاحيات والبيانات بتفضل زي ما هي، وتقدر ترجّعه في أي وقت.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() =>
+                activationTarget &&
+                activationMutation.mutate({ id: activationTarget.id, nextActive: activationTarget.nextActive })
+              }
+            >
+              تأكيد
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {permissionsUser && (
         <UserPermissionsDialog

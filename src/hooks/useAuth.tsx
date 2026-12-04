@@ -121,27 +121,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setUserRole(data?.role ?? null);
-
-      // Enforce activation: disabled users are signed out immediately.
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('is_active')
-        .eq('id', userId)
-        .maybeSingle();
-      if (profile && profile.is_active === false) {
-        toast({
-          variant: 'destructive',
-          title: 'الحساب معطّل',
-          description: 'تواصل مع المسؤول لإعادة تفعيل حسابك.',
-        });
-        await supabase.auth.signOut();
-        setUser(null);
-        setSession(null);
-        setUserRole(null);
-      }
     } catch (error) {
       if (import.meta.env.DEV) console.error('Error fetching user role:', error);
     }
+  }, []);
+
+  // FIX-050: the visible half of deactivation. It runs on its own, on every
+  // session (cold start and token refresh), and never depends on the role fetch
+  // succeeding — the previous version sat behind an early return there, so a
+  // deactivated account could load normally. The real gate is the auth ban
+  // enforced by set_user_active; this is what the person sees.
+  const enforceActivation = useCallback(async (userId: string) => {
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('is_active')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (error || !profile) return;
+    if (profile.is_active !== false) return;
+
+    toast({
+      variant: 'destructive',
+      title: 'الحساب معطّل',
+      description: 'تم إيقاف حسابك. تواصل مع المسؤول لإعادة تفعيله.',
+    });
+    await supabase.auth.signOut();
+    setUser(null);
+    setSession(null);
+    setUserRole(null);
   }, []);
 
 
@@ -171,7 +179,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         // Defer role fetching to avoid a Supabase auth-callback deadlock.
         if (nextSession?.user) {
-          setTimeout(() => fetchUserRole(nextSession.user.id), 0);
+          setTimeout(() => {
+            fetchUserRole(nextSession.user.id);
+            enforceActivation(nextSession.user.id);
+          }, 0);
         } else {
           setUserRole(null);
         }
@@ -219,7 +230,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Mark this token as processed so the upcoming INITIAL_SESSION event
         // (fired by onAuthStateChange right after) skips the redundant fetch.
         lastProcessedToken = nextSession?.access_token ?? null;
-        if (nextSession?.user) fetchUserRole(nextSession.user.id);
+        if (nextSession?.user) {
+          fetchUserRole(nextSession.user.id);
+          enforceActivation(nextSession.user.id);
+        }
       }
       setLoading(false);
     };
