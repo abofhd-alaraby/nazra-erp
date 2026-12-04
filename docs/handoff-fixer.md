@@ -91,3 +91,8 @@ Cause (measured 12:55:17): after d021a1f, service_role had no EXECUTE on _has_po
 - Rollback of FIX-090 restores the OLD open functions. Move forward with a fix instead of going back.
 - Customer balances: atomic_customer_balance_update was never effective (3-argument call against a 2-argument function), so payments never lowered balances. After FIX-090 every payment moves the balance. docs/measurement/balance_divergence.sql measures stored vs history. Invoice insert adds the total through trigger update_customer_balance_on_invoice (so no double move from payments: no trigger on payments touches current_balance; reverse_payment_on_delete ADDS back on payment delete).
 - process-payment swallows the error of the balance call ("Don't fail"). Decision pending.
+
+### FIX-090 verification status (2026-12-04 14:33)
+- The rate-limit protection rests on three mechanisms: the unique index rate_limits_user_id_endpoint_key (user_id, endpoint), INSERT ... ON CONFLICT DO NOTHING, and SELECT ... FOR UPDATE. Concurrency between two real sessions was NOT measured (all tests ran in one session inside ROLLBACK). Nothing in any release note should be read as "tested under concurrency".
+- Customer balances: no automatic change. The balance recompute is a separate explicit procedure for the test tenant only and needs the partner's and the owner's approval of the model; it has not been written as a runnable script and must not be run.
+- Catalog item: void_invoice does not touch customers.current_balance (measured in ROLLBACK 14:32: balance 37000.00 before and after voiding an 18500.00 invoice), while invoice INSERT adds the total and DELETE subtracts it. Proposed (not applied): void_invoice subtracts total_amount in the same transaction.
