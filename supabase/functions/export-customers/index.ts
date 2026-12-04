@@ -59,14 +59,6 @@ Deno.serve(async (req) => {
       allowed = hasPerm === true
     }
     if (!allowed) {
-      const { data: hasPerm } = await userClient.rpc('check_section_permission', {
-        _user_id: user.id,
-        _section: 'customers',
-        _action: 'view',
-      })
-      allowed = hasPerm === true
-    }
-    if (!allowed) {
       return new Response(JSON.stringify({ error: 'Forbidden' }), {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })

@@ -96,6 +96,26 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Check permission - only admin or accountant
+    const { data: isAdmin, error: adminRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
+    const { data: isAccountant, error: accountantRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+
+    // A failed permission check is a server problem, not a "no permission" answer.
+    if (adminRoleError || accountantRoleError) {
+      console.error('[create-journal] Role check failed:', (adminRoleError || accountantRoleError)?.message);
+      return new Response(
+        JSON.stringify({ success: false, error: 'Permission check unavailable', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
+        { status: 503, headers: { ...respHeaders, 'Retry-After': '30' } }
+      );
+    }
+
+    if (!isAdmin && !isAccountant) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'ليس لديك صلاحية لإنشاء قيود محاسبية', code: 'NO_PERMISSION' }),
+        { status: 403, headers: respHeaders }
+      );
+    }
+
     // Resolve tenantId once — required for idempotency AND every tenant-scoped query
     const { data: tenantRow } = await supabaseAdmin
       .from('user_tenants')
@@ -126,26 +146,6 @@ Deno.serve(async (req) => {
           { status: 409, headers: respHeaders }
         );
       }
-    }
-
-    // Check permission - only admin or accountant
-    const { data: isAdmin, error: adminRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant, error: accountantRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
-
-    // A failed permission check is a server problem, not a "no permission" answer.
-    if (adminRoleError || accountantRoleError) {
-      console.error('[create-journal] Role check failed:', (adminRoleError || accountantRoleError)?.message);
-      return new Response(
-        JSON.stringify({ success: false, error: 'Permission check unavailable', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
-        { status: 503, headers: { ...respHeaders, 'Retry-After': '30' } }
-      );
-    }
-
-    if (!isAdmin && !isAccountant) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'ليس لديك صلاحية لإنشاء قيود محاسبية', code: 'NO_PERMISSION' }),
-        { status: 403, headers: respHeaders }
-      );
     }
 
     // Parse request body
