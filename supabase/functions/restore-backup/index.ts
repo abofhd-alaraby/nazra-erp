@@ -201,8 +201,7 @@ serve(withIdempotencyRelease(async (req) => {
       .from("user_tenants")
       .select("tenant_id, is_default, role")
       .eq("user_id", userId)
-      .eq("is_default", true)
-      .order("tenant_id", { ascending: true });
+      .eq("is_default", true);
     if (tenantErr) {
       console.error("[restore-backup] tenant lookup failed:", tenantErr.message);
       return jsonResponse(
@@ -211,8 +210,12 @@ serve(withIdempotencyRelease(async (req) => {
       );
     }
     if ((tenantRows?.length ?? 0) > 1) {
-      // Data problem, reported but not a client error: the first row in tenant_id order is used.
-      console.warn("[restore-backup] more than one default tenant for user", userId, tenantRows?.length);
+      // Ambiguous tenant: refuse instead of guessing. Possible only if the unique partial index user_tenants_one_default_per_user is removed.
+      console.error("[restore-backup] ALERT TENANT_AMBIGUOUS: more than one default tenant for user", userId, tenantRows?.length);
+      return jsonResponse(
+        { success: false, error: "Tenant is ambiguous", code: "TENANT_AMBIGUOUS" },
+        503,
+      );
     }
     const tenantRow = tenantRows?.[0];
     if (!tenantRow?.tenant_id) {
