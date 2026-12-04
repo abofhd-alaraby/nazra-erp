@@ -14,6 +14,7 @@ import { ExportWithTemplateButton } from "@/components/export/ExportWithTemplate
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableFilter } from "@/hooks/useTableFilter";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from '@/hooks/usePermissions';
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PullToRefresh } from "@/components/mobile/PullToRefresh";
 import { MobileListSkeleton, MobileStatSkeleton } from "@/components/mobile/MobileListSkeleton";
@@ -62,11 +63,12 @@ const PurchaseOrdersPage = () => {
   const [printOrderId, setPrintOrderId] = useState<string | null>(null);
   const { toast } = useToast();
   const { userRole } = useAuth();
+  const { hasPermission } = usePermissions();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
-  const canEdit = userRole === 'admin' || userRole === 'warehouse';
-  const canDelete = userRole === 'admin';
+  const canEdit = hasPermission('purchase_orders', 'edit');
+  const canDelete = hasPermission('purchase_orders', 'delete');
 
   // URL action: open form dialog
   useEffect(() => {

@@ -215,16 +215,19 @@ export function FileUpload({
 
     const files = e.dataTransfer.files;
     if (files.length > 0) {
-      setSelectedFile(files[0]);
+      // One action: choosing the file uploads it. There is no second confirm step to miss.
+      void uploadFile(files[0]);
     }
-  }, [disabled]);
+  }, [disabled, uploadFile]);
 
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      setSelectedFile(files[0]);
+      // One action: choosing the file uploads it.
+      void uploadFile(files[0]);
     }
-  }, []);
+    e.target.value = '';
+  }, [uploadFile]);
 
   const handleUpload = useCallback(() => {
     if (selectedFile) {

@@ -36,6 +36,7 @@ import { Route as AppPaymentsRouteImport } from './routes/_app/payments'
 import { Route as AppPriceListsRouteImport } from './routes/_app/price-lists'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as AppProtocolRouteImport } from './routes/_app/protocol'
+import { Route as AppReturnsRouteImport } from './routes/_app/returns'
 import { Route as AppSalesPipelineRouteImport } from './routes/_app/sales-pipeline'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppShareTargetRouteImport } from './routes/_app/share-target'
@@ -251,6 +252,11 @@ const AppProfileRoute = AppProfileRouteImport.update({
 const AppProtocolRoute = AppProtocolRouteImport.update({
   id: '/protocol',
   path: '/protocol',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReturnsRoute = AppReturnsRouteImport.update({
+  id: '/returns',
+  path: '/returns',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSalesPipelineRoute = AppSalesPipelineRouteImport.update({
@@ -694,6 +700,7 @@ export interface FileRoutesByFullPath {
   '/price-lists': typeof AppPriceListsRoute
   '/profile': typeof AppProfileRoute
   '/protocol': typeof AppProtocolRoute
+  '/returns': typeof AppReturnsRoute
   '/sales-pipeline': typeof AppSalesPipelineRoute
   '/search': typeof AppSearchRoute
   '/share-target': typeof AppShareTargetRoute
@@ -801,6 +808,7 @@ export interface FileRoutesByTo {
   '/price-lists': typeof AppPriceListsRoute
   '/profile': typeof AppProfileRoute
   '/protocol': typeof AppProtocolRoute
+  '/returns': typeof AppReturnsRoute
   '/sales-pipeline': typeof AppSalesPipelineRoute
   '/search': typeof AppSearchRoute
   '/share-target': typeof AppShareTargetRoute
@@ -912,6 +920,7 @@ export interface FileRoutesById {
   '/_app/price-lists': typeof AppPriceListsRoute
   '/_app/profile': typeof AppProfileRoute
   '/_app/protocol': typeof AppProtocolRoute
+  '/_app/returns': typeof AppReturnsRoute
   '/_app/sales-pipeline': typeof AppSalesPipelineRoute
   '/_app/search': typeof AppSearchRoute
   '/_app/share-target': typeof AppShareTargetRoute
@@ -1023,6 +1032,7 @@ export interface FileRouteTypes {
     | '/price-lists'
     | '/profile'
     | '/protocol'
+    | '/returns'
     | '/sales-pipeline'
     | '/search'
     | '/share-target'
@@ -1130,6 +1140,7 @@ export interface FileRouteTypes {
     | '/price-lists'
     | '/profile'
     | '/protocol'
+    | '/returns'
     | '/sales-pipeline'
     | '/search'
     | '/share-target'
@@ -1240,6 +1251,7 @@ export interface FileRouteTypes {
     | '/_app/price-lists'
     | '/_app/profile'
     | '/_app/protocol'
+    | '/_app/returns'
     | '/_app/sales-pipeline'
     | '/_app/search'
     | '/_app/share-target'
@@ -1529,6 +1541,13 @@ declare module '@tanstack/react-router' {
       path: '/protocol'
       fullPath: '/protocol'
       preLoaderRoute: typeof AppProtocolRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/returns': {
+      id: '/_app/returns'
+      path: '/returns'
+      fullPath: '/returns'
+      preLoaderRoute: typeof AppReturnsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/sales-pipeline': {
@@ -2181,6 +2200,7 @@ interface AppRouteChildren {
   AppPriceListsRoute: typeof AppPriceListsRoute
   AppProfileRoute: typeof AppProfileRoute
   AppProtocolRoute: typeof AppProtocolRoute
+  AppReturnsRoute: typeof AppReturnsRoute
   AppSalesPipelineRoute: typeof AppSalesPipelineRoute
   AppSearchRoute: typeof AppSearchRoute
   AppShareTargetRoute: typeof AppShareTargetRoute
@@ -2246,6 +2266,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPriceListsRoute: AppPriceListsRoute,
   AppProfileRoute: AppProfileRoute,
   AppProtocolRoute: AppProtocolRoute,
+  AppReturnsRoute: AppReturnsRoute,
   AppSalesPipelineRoute: AppSalesPipelineRoute,
   AppSearchRoute: AppSearchRoute,
   AppShareTargetRoute: AppShareTargetRoute,

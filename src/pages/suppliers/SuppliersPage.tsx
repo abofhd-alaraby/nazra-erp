@@ -31,6 +31,7 @@ import { useSupplierList, useSupplierFilters, useSupplierMutations, useSupplierA
 import { useBulkSelection } from "@/hooks/customers";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from '@/hooks/usePermissions';
 import { useIsMobile } from "@/hooks/use-mobile";
 import { generatePDF } from "@/lib/pdfGeneratorLazy";
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
@@ -44,6 +45,7 @@ const COLUMN_KEYS = ['name', 'phone', 'governorate', 'balance', 'status', 'actio
 const SuppliersPage = () => {
   const navigate = useNavigate();
   const { userRole } = useAuth();
+  const { hasPermission } = usePermissions();
   const isMobile = useIsMobile();
   const { sortConfig, requestSort } = useTableSort([]);
   const layout = useTableLayout('suppliers', COLUMN_KEYS);
@@ -67,8 +69,9 @@ const SuppliersPage = () => {
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
-  const canEdit = userRole === 'admin' || userRole === 'warehouse';
-  const canDelete = userRole === 'admin';
+  const canCreate = hasPermission('suppliers', 'create');
+  const canEdit = hasPermission('suppliers', 'edit');
+  const canDelete = hasPermission('suppliers', 'delete');
 
   useEffect(() => { setCurrentPage(1); }, [debouncedSearch, governorateFilter, categoryFilter, statusFilter]);
 

@@ -38,6 +38,7 @@ import SupplierPaymentDialog from "@/components/suppliers/SupplierPaymentDialog"
 
 import { useSupplierDetail, useSupplierNavigation } from "@/hooks/suppliers";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from '@/hooks/usePermissions';
 import { useSeo } from "@/hooks/useSeo";
 import { buildOgImageUrl } from "@/lib/seo/ogImage";
 import { formatEGP } from '@/lib/format/money';
@@ -65,7 +66,8 @@ const SupplierDetailsPage = () => {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const { userRole } = useAuth();
-  const canEdit = userRole === 'admin' || userRole === 'warehouse';
+  const { hasPermission } = usePermissions();
+  const canEdit = hasPermission('suppliers', 'edit');
   const [searchParams, setSearchParams] = useSearchParams();
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);

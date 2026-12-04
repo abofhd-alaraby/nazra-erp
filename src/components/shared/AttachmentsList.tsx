@@ -182,9 +182,10 @@ export function AttachmentsList({
   });
 
   const canDeleteAttachment = (uploadedBy: string | null) => {
+    // Deletion is admin only, or the person who uploaded the file. The row itself is
+    // tenant-scoped, so this never reaches another company's file.
     if (userRole === 'admin') return true;
-    if (canDelete && uploadedBy === user?.id) return true;
-    return false;
+    return !!uploadedBy && uploadedBy === user?.id;
   };
 
   const handleDownload = async (url: string, fileName: string) => {

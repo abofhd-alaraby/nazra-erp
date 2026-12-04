@@ -30,14 +30,15 @@ const PAGE_SIZE = 25;
 export default function CreditNotesPage() {
   const { toast } = useToast();
   const isMobile = useIsMobile();
-  const { userRole } = useAuth();
+  const { hasPermission } = usePermissions();
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 300);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingId, setPendingId] = useState<string | undefined>();
 
-  const canCreate = userRole === 'admin' || userRole === 'sales' || userRole === 'accountant';
-  const canManage = userRole === 'admin' || userRole === 'accountant';
+  // Section permissions, not role names: a custom role named "sales" can be read-only.
+  const canCreate = hasPermission('invoices', 'create');
+  const canManage = hasPermission('invoices', 'edit') || hasPermission('invoices', 'delete');
 
   const filters = { search: debouncedSearch };
   const { data: totalCount = 0 } = useCreditNotesCount(filters);

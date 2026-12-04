@@ -60,6 +60,7 @@ import { Input } from '@/components/ui/input';
 import { approveExpense, getErrorMessage } from '@/lib/api/secureOperations';
 import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
 import { mapRepoError } from '@/lib/repositories/_base';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface Expense {
   id: string;
@@ -95,6 +96,7 @@ const paymentMethodLabels: Record<string, string> = {
 const COLUMN_KEYS = ['number', 'category', 'description', 'amount', 'method', 'date', 'status', 'actions'];
 
 export default function ExpensesPage() {
+  const { hasPermission } = usePermissions();
   const layout = useTableLayout('expenses', COLUMN_KEYS);
   const [visibleCount, setVisibleCount] = useState(25);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -224,10 +226,12 @@ export default function ExpensesPage() {
         title="المصروفات"
         description="إدارة ومتابعة المصروفات"
         actions={
-          <Button onClick={() => setIsDialogOpen(true)}>
-            <Plus className="h-4 w-4 ms-2" />
-            مصروف جديد
-          </Button>
+          canCreate ? (
+            <Button onClick={() => setIsDialogOpen(true)}>
+              <Plus className="h-4 w-4 ms-2" />
+              مصروف جديد
+            </Button>
+          ) : undefined
         }
       />
 

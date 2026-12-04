@@ -13,8 +13,10 @@ import { QuoteStatusBadge } from "@/components/sales-cycle/QuoteStatusBadge";
 import { ListErrorState } from "@/components/shared/ListErrorState";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { QuotePrintView } from "@/components/print/QuotePrintView";
+import { usePermissions } from '@/hooks/usePermissions';
 
 export default function QuotesPage() {
+  const { hasPermission } = usePermissions();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -38,9 +40,11 @@ export default function QuotesPage() {
             إدارة عروض الأسعار وتحويلها لأوامر بيع تلقائياً
           </p>
         </div>
-        <Button onClick={() => navigate("/quotes/new")}>
-          <Plus className="h-4 w-4 ms-1" /> عرض سعر جديد
-        </Button>
+        {canCreate && (
+          <Button onClick={() => navigate("/quotes/new")}>
+            <Plus className="h-4 w-4 ms-1" /> عرض سعر جديد
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -91,7 +95,7 @@ export default function QuotesPage() {
               icon={FileText}
               title="لا توجد عروض أسعار بعد"
               description="ابدأ بإنشاء أول عرض سعر لعميل."
-              action={{ label: 'عرض سعر جديد', onClick: () => navigate('/quotes/new'), icon: Plus }}
+              action={canCreate ? { label: 'عرض سعر جديد', onClick: () => navigate('/quotes/new'), icon: Plus } : undefined}
             />
           )
         ) : (

@@ -23,6 +23,7 @@ import { DataTableActions } from "@/components/ui/data-table-actions";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableFilter } from "@/hooks/useTableFilter";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from '@/hooks/usePermissions';
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
 import { PullToRefresh } from "@/components/mobile/PullToRefresh";
@@ -61,11 +62,12 @@ const SalesOrdersPage = () => {
   const [printOrderId, setPrintOrderId] = useState<string | null>(null);
   const { toast } = useToast();
   const { userRole } = useAuth();
+  const { hasPermission } = usePermissions();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
-  const canEdit = userRole === 'admin' || userRole === 'sales';
-  const canDelete = userRole === 'admin';
+  const canEdit = hasPermission('sales_orders', 'edit');
+  const canDelete = hasPermission('sales_orders', 'delete');
 
   // Handle action parameter from URL (FAB/QuickActions)
   useEffect(() => {

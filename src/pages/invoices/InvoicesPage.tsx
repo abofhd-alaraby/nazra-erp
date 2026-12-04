@@ -179,7 +179,7 @@ const InvoicesPage = () => {
 
   const renderTableView = () => {
     if (list.isLoading) return <TableSkeleton rows={5} columns={9} />;
-    if (list.sortedData.length === 0) return <EmptyState icon={Receipt} title="لا توجد فواتير" description="ابدأ بإضافة فاتورة جديدة" action={{ label: "فاتورة جديدة", onClick: list.handleAdd, icon: Plus }} />;
+    if (list.sortedData.length === 0) return <EmptyState icon={Receipt} title="لا توجد فواتير" description="ابدأ بإضافة فاتورة جديدة" action={hasPermission('invoices', 'create') ? { label: "فاتورة جديدة", onClick: list.handleAdd, icon: Plus } : undefined} />;
 
     const allSelected = list.sortedData.length > 0 && list.sortedData.every((i) => list.selectedIds.has(i.id));
     const someSelected = list.sortedData.some((i) => list.selectedIds.has(i.id));
@@ -544,10 +544,12 @@ const InvoicesPage = () => {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={list.handleAdd}>
-                  <Plus className="h-4 w-4 ms-2" />
-                  فاتورة جديدة
-                </Button>
+                {hasPermission('invoices', 'create') && (
+                  <Button onClick={list.handleAdd}>
+                    <Plus className="h-4 w-4 ms-2" />
+                    فاتورة جديدة
+                  </Button>
+                )}
                 <span className="h-6 w-px bg-border" aria-hidden="true" />
                 <ExportWithTemplateButton section="invoices" sectionLabel="الفواتير" data={list.sortedData} columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]} />
                 <Tooltip>

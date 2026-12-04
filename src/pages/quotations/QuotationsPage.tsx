@@ -27,6 +27,7 @@ import { DataTableActions } from "@/components/ui/data-table-actions";
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableFilter } from "@/hooks/useTableFilter";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
@@ -67,12 +68,13 @@ const QuotationsPage = () => {
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [printQuotationId, setPrintQuotationId] = useState<string | null>(null);
   const { userRole } = useAuth();
+  const { hasPermission } = usePermissions();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
-  const canEdit = userRole === 'admin' || userRole === 'sales';
+  const canEdit = hasPermission('quotations', 'edit');
   const canDelete = userRole === 'admin';
 
   // Handle action parameter from URL (FAB/QuickActions)

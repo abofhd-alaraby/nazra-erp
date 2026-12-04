@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Keyboard, Loader2, SlidersHorizontal, Trash2, Crown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from '@/hooks/usePermissions';
 import { useResponsiveView } from "@/hooks/useResponsiveView";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import { useCustomerFilters } from "@/hooks/customers";
@@ -70,6 +71,7 @@ const CUSTOMER_SHORTCUTS = [
 const CustomersPage = () => {
   const navigate = useNavigate();
   const { userRole, user } = useAuth();
+  const { hasPermission } = usePermissions();
   const { isMobile } = useResponsiveView();
   const [alertFilterType, setAlertFilterType] = useState<AlertType | null>(null);
   const { alerts, alertsByType, totalAlerts, alertCountByCustomer, errorCustomerIds } = useCustomerAlerts();
@@ -97,8 +99,9 @@ const CustomersPage = () => {
     }
   }, [filters.searchParams, filters.setSearchParams]);
 
-  const canEdit = userRole === 'admin' || userRole === 'sales';
-  const canDelete = userRole === 'admin';
+  const canCreate = hasPermission('customers', 'create');
+  const canEdit = hasPermission('customers', 'edit');
+  const canDelete = hasPermission('customers', 'delete');
 
   const [sortConfig, setSortConfig] = usePersistentState<{ key: string; direction: 'asc' | 'desc' | null }>('customers_sort', { key: '', direction: null });
   // B1 — URL sort wins over the persisted preference on first render (validated).
@@ -327,7 +330,7 @@ const CustomersPage = () => {
   }, [shortcutsOpen, filters.filterDrawerOpen, bulk]);
   useListShortcuts({
     onFocusSearch: focusSearch,
-    onNew: canEdit ? handleAdd : undefined,
+    onNew: canCreate ? handleAdd : undefined,
     onRefresh: () => { void list.refetch(); },
     onEscape: handleEscape,
     onToggleHelp: () => setShortcutsOpen(o => !o),
@@ -485,7 +488,7 @@ const CustomersPage = () => {
             onRefresh={handleRefresh}
             hasActiveFilters={filters.activeFiltersCount > 0 || !!filters.debouncedSearch}
             onClearFilters={handleClearAll}
-            onAdd={canEdit ? handleAdd : undefined}
+            onAdd={canCreate ? handleAdd : undefined}
             onImport={() => dialogRef.current?.openImport()}
             onNewInvoice={handleNewInvoice}
             onNewPayment={handleNewPayment}
@@ -600,7 +603,7 @@ const CustomersPage = () => {
             <CustomerEmptyState
               hasActiveFilters={filters.activeFiltersCount > 0 || !!filters.debouncedSearch}
               onClearFilters={handleClearAll}
-              onAdd={canEdit ? handleAdd : undefined}
+              onAdd={canCreate ? handleAdd : undefined}
               onImport={() => dialogRef.current?.openImport()}
             />
           ) : (
