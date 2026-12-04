@@ -18,7 +18,9 @@
 --   Errors: 42501 PERMISSION_DENIED / NO_TENANT, P0002 USER_NOT_IN_TENANT, 22023 invalid input,
 --           TARGET_IS_ADMIN (an admin is never blocked by overrides, so saving them would be misleading),
 --           54000 TOO_MANY_CHANGES.
---   Audit: audit_trail, one row per changed row (table_name, record_id, operation, before/after, changed_fields).
+--   Audit: audit_trail, one row per changed row, same shape as track_changes: record_id = (to_jsonb(row)->>'id')::uuid,
+--          before/after = to_jsonb(whole row), changed_fields = changed columns (never updated_at), '{}' for INSERT/DELETE.
+--          No actual change = no row.
 --   Cache: permission_matrix_cache rows of that user in that tenant are deleted in the same transaction.
 
 create or replace function public.save_user_permission_changes(
@@ -131,9 +133,10 @@ begin
 
     insert into public.audit_trail
       (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
-    values (v_tenant, v_actor, 'user_permission_overrides', v_new.id,
+    values (v_tenant, v_actor, 'user_permission_overrides', (to_jsonb(v_new)->>'id')::uuid,
             case when v_found then 'UPDATE' else 'INSERT' end,
-            case when v_found then to_jsonb(v_old) end, to_jsonb(v_new), v_changed);
+            case when v_found then to_jsonb(v_old) end, to_jsonb(v_new),
+            case when v_found then v_changed else '{}'::text[] end);
     v_done := v_done + 1;
   end loop;
 
@@ -153,7 +156,7 @@ begin
       delete from public.user_permission_items where id = v_iold.id;
       insert into public.audit_trail
         (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
-      values (v_tenant, v_actor, 'user_permission_items', v_iold.id, 'DELETE', to_jsonb(v_iold), null, array['allowed']);
+      values (v_tenant, v_actor, 'user_permission_items', (to_jsonb(v_iold)->>'id')::uuid, 'DELETE', to_jsonb(v_iold), null, '{}'::text[]);
       v_done := v_done + 1;
     else
       continue when v_found and v_iold.allowed = (v_val::text)::boolean;
@@ -164,9 +167,12 @@ begin
       returning * into v_inew;
       insert into public.audit_trail
         (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
-      values (v_tenant, v_actor, 'user_permission_items', v_inew.id,
+      values (v_tenant, v_actor, 'user_permission_items', (to_jsonb(v_inew)->>'id')::uuid,
               case when v_found then 'UPDATE' else 'INSERT' end,
-              case when v_found then to_jsonb(v_iold) end, to_jsonb(v_inew), array['allowed']);
+              case when v_found then to_jsonb(v_iold) end, to_jsonb(v_inew),
+              case when not v_found then '{}'::text[]
+                   when v_iold.created_by is distinct from v_inew.created_by then array['allowed','created_by']
+                   else array['allowed'] end);
       v_done := v_done + 1;
     end if;
   end loop;
