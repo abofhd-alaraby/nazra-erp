@@ -25,3 +25,8 @@ dist-ssr
 
 # nitro build output
 .output/
+
+# env files (never commit values)
+.env
+.env.*
+!.env.example
