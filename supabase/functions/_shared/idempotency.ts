@@ -16,6 +16,8 @@ export interface IdempotencyArgs {
 export interface IdempotencyResult {
   duplicate: boolean;
   id?: string;
+  /** true when the guard itself could not run (store error): callers must answer 503, never continue unguarded. */
+  unavailable?: boolean;
 }
 
 /**
@@ -44,9 +46,9 @@ export async function checkIdempotency(
     if ((error as { code?: string }).code === "23505") {
       return { duplicate: true };
     }
-    // Other errors: log but don't block (fail-open to avoid blocking valid traffic)
-    console.error("[idempotency] insert error", error);
-    return { duplicate: false };
+    // Fail closed: if the guard cannot record the key, the request must not run unguarded.
+    console.error("[idempotency] insert error", (error as { message?: string }).message);
+    return { duplicate: false, unavailable: true };
   }
 
   return { duplicate: false, id: data?.id };
@@ -89,5 +91,45 @@ export function getCorrelationId(req: Request): string {
     req.headers.get("x-correlation-id") ||
     req.headers.get("X-Correlation-Id") ||
     crypto.randomUUID()
+  );
+}
+
+// ---- Release on failure -------------------------------------------------------------------------------
+// The key is recorded before the work runs. If the request then fails (any status >= 400, or a thrown error), the key is
+// deleted so the client's retry with the same key is not refused as a replay of work that never happened.
+// Successful requests keep the key (a real replay is still refused). A 5xx AFTER a committed side effect also releases the key:
+// those paths must be protected by their own database-level uniqueness (process-payment: payments.payment_number).
+const pendingKeys = new WeakMap<Request, { admin: SupabaseClient; id: string }>();
+
+export function rememberIdempotency(req: Request, admin: SupabaseClient, id: string | undefined): void {
+  if (id) pendingKeys.set(req, { admin, id });
+}
+
+async function releaseIdempotency(req: Request): Promise<void> {
+  const held = pendingKeys.get(req);
+  if (!held) return;
+  pendingKeys.delete(req);
+  const { error } = await held.admin.from("operation_idempotency").delete().eq("id", held.id);
+  if (error) console.error("[idempotency] release failed", error.message);
+}
+
+export function withIdempotencyRelease(handler: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
+  return async (req: Request) => {
+    let res: Response;
+    try {
+      res = await handler(req);
+    } catch (e) {
+      await releaseIdempotency(req);
+      throw e;
+    }
+    if (res.status >= 400) await releaseIdempotency(req);
+    return res;
+  };
+}
+
+export function idempotencyUnavailableResponse(headers: Record<string, string>): Response {
+  return new Response(
+    JSON.stringify({ success: false, error: "Idempotency store unavailable", code: "IDEMPOTENCY_UNAVAILABLE" }),
+    { status: 503, headers: { ...headers, "Retry-After": "30" } },
   );
 }

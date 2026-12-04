@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { checkIdempotency, getCorrelationId, getIdempotencyKey } from "../_shared/idempotency.ts";
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, idempotencyUnavailableResponse, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -28,7 +28,7 @@ interface PaymentResult {
   details?: Record<string, unknown>;
 }
 
-serve(async (req) => {
+serve(withIdempotencyRelease(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -157,6 +157,10 @@ serve(async (req) => {
         operation: 'process-payment',
         key: idempotencyKey,
       });
+      if (guard.unavailable) {
+        return idempotencyUnavailableResponse(respHeaders);
+      }
+      rememberIdempotency(req, supabaseAdmin, guard.id);
       if (guard.duplicate) {
         console.log('[process-payment] Replay detected, rejecting', { correlationId, idempotencyKey });
         return new Response(
@@ -370,4 +374,4 @@ serve(async (req) => {
       { status: 500, headers: respHeaders }
     );
   }
-});
+}));
