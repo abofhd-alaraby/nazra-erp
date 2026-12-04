@@ -138,9 +138,9 @@ serve(async (req) => {
       );
     }
 
-    // total_amount must be a finite, non-negative number before it reaches the limit or credit checks (a string, NaN or a negative value would skip them).
+    // total_amount must be a finite number greater than zero (owner decision 14: a zero total is not allowed) before it reaches the limit or credit checks (a string, NaN or a negative value would skip them).
     const totalAmount = invoiceData.total_amount as unknown;
-    if (typeof totalAmount !== 'number' || !Number.isFinite(totalAmount) || totalAmount < 0) {
+    if (typeof totalAmount !== 'number' || !Number.isFinite(totalAmount) || totalAmount <= 0) {
       return new Response(
         JSON.stringify({ valid: false, error: 'Invalid total_amount', code: 'INVALID_TOTAL' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
