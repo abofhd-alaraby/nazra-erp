@@ -121,9 +121,11 @@ project (SQL kept alongside this file in the deployment workspace):
 12. RPC `save_quotation_with_items` casts the status to `document_status` while
     `quotations.status` is `quote_status`, so creating a quote always failed with
     a generic error. Fixed by casting to `quote_status`.
-13. `chart_of_accounts.current_balance` is never maintained: journal entries are
-    written correctly (1100 debit 2,200 / 4000 credit 2,200) but every account
-    balance still reads 0. No trigger and no posting code updates it.
+13. `chart_of_accounts.current_balance` was never maintained: journal entries
+    were written correctly but every balance read 0. Fixed with
+    `supabase/repairs/fix_account_balances.sql` — balances follow the account
+    nature (debit-normal: debits minus credits; credit-normal: credits minus
+    debits), kept by triggers and backfilled.
 
 Lovable-specific asset paths (`/__l5e/assets-v1/...`) 404 off Lovable; the Cairo
 font is bundled into `public/` at the same path so the PDF works elsewhere.
@@ -135,8 +137,11 @@ font is bundled into `public/` at the same path so the PDF works elsewhere.
   `src/pages/quotations` (route `/quotations`, table `quotations`, no convert
   button). Quote → sales order works on `/quotes` once item 12 above is fixed;
   it is unreachable from `/quotations`.
-- **Purchase invoices never hit the GL**: `post_purchase_invoice` does not write
-  `journals`, and no edge function covers purchases. Only sales invoices post.
+- **Purchase invoices now post to the GL** (fixed): `post_purchase_invoice`
+  calls `create_journal_for_purchase_invoice`, booking DR GR/IR (1250),
+  DR input VAT (1290) and CR AP (2110). Verified end to end: posting
+  PINV-20261204-0002 produced JRN-20261204-0004 (800/800) and moved the
+  account balances.
 - **`merge-customers`** was declared in `supabase/config.toml` with no source
   directory; removed so deploys stop failing.
 - **`mcp` and `og-image`** functions look like platform/Lovable extras.

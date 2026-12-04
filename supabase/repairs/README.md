@@ -20,3 +20,15 @@ Apply in this order on a fresh project:
 
 Also required, not in these files: `supplier_payments.payment_number` needs a
 default (`PAY-YYYYMMDD-NNNN` from `payment_seq`).
+
+## Added after the first end-to-end pass
+
+12. `fix_account_balances.sql` — maintains `chart_of_accounts.current_balance`
+    by account nature (debit-normal: debits minus credits; credit-normal:
+    credits minus debits) through triggers on `journal_entries` and on
+    `journals.is_posted`, plus a backfill.
+13. `create_journal_for_purchase_invoice.sql` — adds the `GR_IR` (1250) and
+    `VAT_RECEIVABLE` (1290) posting keys and the function that books
+    DR GR/IR (subtotal minus discount), DR input VAT, CR AP (total).
+14. `post_purchase_invoice_v2.sql` — replaces `post_purchase_invoice` so posting
+    a purchase invoice also creates its journal entry.
