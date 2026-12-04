@@ -243,6 +243,14 @@ serve(async (req) => {
 
     if (paymentError) {
       console.error('[process-payment] Error creating payment:', paymentError);
+      // Server-side duplicate guard that does not depend on the idempotency header: payments.payment_number is UNIQUE
+      // (payments_payment_number_key). The same number means a retry of a payment that already exists (or a rare number collision).
+      if ((paymentError as { code?: string }).code === '23505') {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Payment number already exists; check the payments list before retrying', code: 'DUPLICATE_PAYMENT' }),
+          { status: 409, headers: respHeaders }
+        );
+      }
       return new Response(
         JSON.stringify({ success: false, error: 'Failed to create payment', code: 'CREATE_FAILED' }),
         { status: 500, headers: respHeaders }
@@ -259,7 +267,35 @@ serve(async (req) => {
 
     if (balanceError) {
       console.error('[process-payment] Error updating balance:', balanceError);
-      // Don't fail - payment was created
+      // The payment row exists but the customer balance did not move: tell the people who can fix it (visible alert) and
+      // answer 500 so the cashier sees the failure. The payment is NOT deleted (deleting it would add the amount back to the balance
+      // through reverse_payment_on_delete). A retry with the same idempotency key is refused as a duplicate, so it cannot double-pay.
+      try {
+        const { data: staff } = await supabaseAdmin
+          .from('user_roles')
+          .select('user_id')
+          .eq('tenant_id', tenantId)
+          .in('role', ['admin', 'accountant']);
+        const rows = (staff ?? []).map((r: { user_id: string }) => ({
+          user_id: r.user_id,
+          tenant_id: tenantId,
+          type: 'error',
+          title: 'فشل تحديث رصيد العميل بعد دفعة',
+          message: `الدفعة ${payment.payment_number ?? payment.id} (${paymentData.amount}) سُجّلت لكن رصيد العميل لم يتحدّث. راجع الرصيد يدويًا.`,
+        }));
+        if (rows.length > 0) {
+          const { error: alertError } = await supabaseAdmin.from('notifications').insert(rows);
+          if (alertError) console.error('[process-payment] Alert insert failed:', alertError.message);
+        } else {
+          console.error('[process-payment] No admin/accountant to alert for tenant', tenantId);
+        }
+      } catch (alertErr) {
+        console.error('[process-payment] Alert failed:', alertErr);
+      }
+      return new Response(
+        JSON.stringify({ success: false, error: 'تم تسجيل الدفعة لكن تعذّر تحديث رصيد العميل', code: 'PAYMENT_BALANCE_FAILED', payment_id: payment.id }),
+        { status: 500, headers: respHeaders }
+      );
     }
 
     // Query the real balance after atomic update
