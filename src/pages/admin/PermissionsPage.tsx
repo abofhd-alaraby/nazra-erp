@@ -104,29 +104,26 @@ export default function PermissionsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      // Delete existing permissions for this role
-      await supabase
-        .from('role_section_permissions')
-        .delete()
-        .eq('role_id', selectedRoleId);
-      
-      // Insert new permissions
-      const newPermissions = Object.entries(permissions).map(([section, perms]) => ({
-        role_id: selectedRoleId,
-        section,
-        can_view: perms.can_view || false,
-        can_create: perms.can_create || false,
-        can_edit: perms.can_edit || false,
-        can_delete: perms.can_delete || false,
-      }));
-      
-      if (newPermissions.length > 0) {
-        const { error } = await supabase
-          .from('role_section_permissions')
-          .insert(newPermissions);
-        
-        if (error) throw error;
-      }
+      if (!selectedRoleId) throw new Error('اختر الدور أولاً');
+
+      // One atomic call: it never deletes, always writes the tenant, verifies the role
+      // belongs to this company and logs before/after. The old delete-then-insert lost
+      // any row the page could not read and wrote rows without a tenant.
+      const payload: Record<string, Record<string, boolean>> = {};
+      Object.entries(permissions).forEach(([section, perms]) => {
+        payload[section] = {
+          view: perms.can_view || false,
+          create: perms.can_create || false,
+          edit: perms.can_edit || false,
+          delete: perms.can_delete || false,
+        };
+      });
+
+      const { error } = await supabase.rpc('save_role_section_permissions', {
+        _role_id: selectedRoleId,
+        _changes: payload,
+      });
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['role-permissions'] });
@@ -241,7 +238,13 @@ export default function PermissionsPage() {
                 </div>
               ) : (
                 <ScrollArea className="h-[500px] pe-4">
-                  <Accordion type="multiple" className="space-y-2">
+                  <Accordion
+                    type="multiple"
+                    className="space-y-2"
+                    defaultValue={sections
+                      .filter((s) => actions.some((a) => permissions[s.id]?.[a.id]))
+                      .map((s) => s.id)}
+                  >
                     {sections.map((section) => {
                       const Icon = section.icon;
                       const sectionPerms = permissions[section.id] || {};
@@ -257,11 +260,12 @@ export default function PermissionsPage() {
                           <AccordionTrigger className="hover:no-underline">
                             <div className="flex items-center gap-3">
                               <Checkbox
-                                checked={allChecked}
+                                checked={allChecked ? true : someChecked ? 'indeterminate' : false}
                                 onCheckedChange={(checked) => {
-                                  toggleAllForSection(section.id, !!checked);
+                                  toggleAllForSection(section.id, checked === true);
                                 }}
                                 onClick={(e) => e.stopPropagation()}
+                                aria-label={`${section.name}: ${allChecked ? 'كل الصلاحيات' : someChecked ? 'بعض الصلاحيات' : 'بدون صلاحيات'}`}
                               />
                               <Icon className={`h-5 w-5 ${section.color}`} />
                               <span className="font-medium">{section.name}</span>
