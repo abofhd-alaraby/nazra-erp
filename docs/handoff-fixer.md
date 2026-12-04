@@ -96,3 +96,9 @@ Cause (measured 12:55:17): after d021a1f, service_role had no EXECUTE on _has_po
 - The rate-limit protection rests on three mechanisms: the unique index rate_limits_user_id_endpoint_key (user_id, endpoint), INSERT ... ON CONFLICT DO NOTHING, and SELECT ... FOR UPDATE. Concurrency between two real sessions was NOT measured (all tests ran in one session inside ROLLBACK). Nothing in any release note should be read as "tested under concurrency".
 - Customer balances: no automatic change. The balance recompute is a separate explicit procedure for the test tenant only and needs the partner's and the owner's approval of the model; it has not been written as a runnable script and must not be run.
 - Catalog item: void_invoice does not touch customers.current_balance (measured in ROLLBACK 14:32: balance 37000.00 before and after voiding an 18500.00 invoice), while invoice INSERT adds the total and DELETE subtracts it. Proposed (not applied): void_invoice subtracts total_amount in the same transaction.
+
+## FIX-090 status (applied to duturldz 2026-12-04 14:38:42, test project only)
+Applied and verified. Verified up to 13 concurrent sessions through the pooler; higher concurrency rests on the single-row INSERT ON CONFLICT plus SELECT FOR UPDATE argument, not on measurement.
+The pooler rejects more than 15 connections (EMAXCONNSESSION), so 30 truly concurrent sessions were not possible.
+The rate limiter is a token bucket: tokens added = floor(elapsed_seconds / window_seconds * max_requests), using clock_timestamp() at function entry, capped at max_requests.
+Old function definitions before the apply: check_rate_limit (live, captured 14:24) is in /downloads/rpc-defs-...-LIVE.txt; atomic_customer_balance_update(uuid,numeric) live body was NOT captured before the drop (only its grants are in definer-functions-153.txt, 13:43); the repo copy is supabase/migrations/20260616092639_*.sql and may differ from live.
