@@ -138,6 +138,15 @@ serve(async (req) => {
       );
     }
 
+    // total_amount must be a finite, non-negative number before it reaches the limit or credit checks (a string, NaN or a negative value would skip them).
+    const totalAmount = invoiceData.total_amount as unknown;
+    if (typeof totalAmount !== 'number' || !Number.isFinite(totalAmount) || totalAmount < 0) {
+      return new Response(
+        JSON.stringify({ valid: false, error: 'Invalid total_amount', code: 'INVALID_TOTAL' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     // 2. Check financial limit
     console.log('[validate-invoice] Checking financial limit...');
     const { data: withinLimit, error: limitError } = await supabaseAuth.rpc('check_financial_limit', {
@@ -165,11 +174,20 @@ serve(async (req) => {
     }
 
     // Resolve user's tenant for tenant-scoped queries
-    const { data: vTenantRow } = await supabaseAdmin
+    // Default membership only (the tenant the permission checks above evaluated); a lookup error is a server problem, not "no tenant".
+    const { data: vTenantRow, error: vTenantError } = await supabaseAdmin
       .from('user_tenants')
       .select('tenant_id')
       .eq('user_id', userId)
+      .eq('is_default', true)
       .maybeSingle();
+    if (vTenantError) {
+      console.error('[validate-invoice] Tenant lookup error:', vTenantError.message);
+      return new Response(
+        JSON.stringify({ valid: false, error: 'Tenant lookup unavailable', code: 'TENANT_LOOKUP_UNAVAILABLE' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '30' } }
+      );
+    }
     const tenantId = vTenantRow?.tenant_id;
     if (!tenantId) {
       return new Response(
@@ -186,10 +204,17 @@ serve(async (req) => {
         .select('credit_limit, current_balance, name')
         .eq('id', invoiceData.customer_id)
         .eq('tenant_id', tenantId)
-        .single();
+        .maybeSingle();
 
       if (customerError) {
-        console.error('[validate-invoice] Customer lookup error:', customerError);
+        // A real lookup failure is a server problem; "not found" is only the no-row case below.
+        console.error('[validate-invoice] Customer lookup error:', customerError.message);
+        return new Response(
+          JSON.stringify({ valid: false, error: 'Customer lookup unavailable', code: 'CUSTOMER_LOOKUP_UNAVAILABLE' }),
+          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '30' } }
+        );
+      }
+      if (!customer) {
         return new Response(
           JSON.stringify({ valid: false, error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
