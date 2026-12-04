@@ -2,12 +2,17 @@ import React from 'react';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import type { MonthlySalesPoint } from '@/hooks/useDashboardData';
+import { useSectionAccess } from '@/hooks/useSectionAccess';
 
 interface SalesChartWidgetProps {
   data: MonthlySalesPoint[] | undefined;
 }
 
 export function SalesChartWidget({ data }: SalesChartWidgetProps) {
+  // Revenue chart: accounting or reports view only.
+  const { can } = useSectionAccess();
+  if (!can('accounting', 'view') && !can('reports', 'view')) return null;
+
   return (
     <>
       <CardHeader>

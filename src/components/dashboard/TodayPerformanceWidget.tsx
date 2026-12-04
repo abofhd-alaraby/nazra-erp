@@ -5,9 +5,16 @@ import { CardContent, CardDescription, CardHeader, CardTitle } from '@/component
 import { Skeleton } from '@/components/ui/skeleton';
 import { TrendingUp, TrendingDown, Receipt, CreditCard, FileText, ShoppingCart } from 'lucide-react';
 import { DashboardChip, type ChipTone } from './_shared/DashboardChip';
+import { useSectionAccess } from '@/hooks/useSectionAccess';
 
 export function TodayPerformanceWidget() {
+  // Today's revenue, collections and document values are financial: accounting or
+  // reports view only. The query is not even issued for other roles.
+  const { can } = useSectionAccess();
+  const canFinancials = can('accounting', 'view') || can('reports', 'view');
+
   const { data: todayStats, isLoading } = useQuery({
+    enabled: canFinancials,
     queryKey: ['today-performance'],
     queryFn: async () => {
       const today = new Date();
@@ -166,6 +173,8 @@ export function TodayPerformanceWidget() {
     }
     return s.count.toLocaleString('ar-EG-u-nu-latn');
   };
+
+  if (!canFinancials) return null;
 
   return (
     <>

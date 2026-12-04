@@ -17,6 +17,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { prefetchByPath } from '@/lib/prefetch';
 import { DashboardChip } from './_shared/DashboardChip';
 import { formatCompactEGP, formatEGP } from '@/lib/format/money';
+import { useSectionAccess } from '@/hooks/useSectionAccess';
 
 export interface FinancialKPIData {
   todayRevenue: number;
@@ -101,6 +102,27 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   data,
   isLoading,
 }: FinancialKPIRowProps) {
+  // The dashboard used to show every money card to every role, which handed a sales
+  // user the treasury balance, revenue, receivables and the profit margin even after
+  // the treasury page itself was closed. Each card now follows the same effective
+  // permission source as the page guards.
+  const { can, isAdmin } = useSectionAccess();
+  const canFinancials = can('accounting', 'view') || can('reports', 'view');
+  const canTreasury = can('treasury', 'view');
+  const canMargin = isAdmin || can('accounting', 'view');
+  const FINANCIAL_LABELS = new Set([
+    'إيرادات اليوم',
+    'إيرادات الشهر',
+    'مستحقات العملاء',
+    'متأخرات',
+    'DSO (متوسط التحصيل)',
+  ]);
+  const cardAllowed = (label: string) => {
+    if (label === 'رصيد الخزينة') return canTreasury;
+    if (label === 'هامش الربح (شهري)') return canMargin;
+    if (FINANCIAL_LABELS.has(label)) return canFinancials;
+    return true;
+  };
   if (isLoading && !data) {
     return (
       <>
@@ -203,11 +225,13 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     'بانتظار الاعتماد': 'اعتمادات',
   };
 
+  const visibleCards = cards.filter((c) => cardAllowed(c.label));
+
   return (
     <>
       {/* Mobile: chip strip — matches CustomerStatsBar pattern */}
       <div className="md:hidden flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-2.5 px-2.5">
-        {cards.map((c) => (
+        {visibleCards.map((c) => (
           <DashboardChip
             key={c.label}
             label={mobileLabels[c.label] || c.label}
@@ -221,7 +245,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
 
       {/* Desktop: original card grid */}
       <div className="hidden md:grid md:grid-cols-4 lg:grid-cols-8 gap-3">
-        {cards.map((c) => (
+        {visibleCards.map((c) => (
           <KpiCardView key={c.label} card={c} />
         ))}
       </div>
