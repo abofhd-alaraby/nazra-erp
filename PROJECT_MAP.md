@@ -160,3 +160,28 @@ font is bundled into `public/` at the same path so the PDF works elsewhere.
 - Every new table needs `tenant_id`, RLS, the four policies, a
   `set_tenant_id_default` trigger, and sequence grants — the migrations are not a
   reliable template for this.
+
+## 10. Security/schema sync from the live database (Dec 4 2026)
+
+Applied on the preview project (additive only, no deletions):
+
+1. `supabase/repairs/fix_security_phase_a.sql` — RLS on `document_posting_log`
+   (the only public table without it), tenant-scoped the two wide-open SELECT
+   policies (`customers`, `customer_addresses`), tenant filter on
+   `dispatcher_event_executions`, and REVOKE EXECUTE from `anon`/`public` on five
+   SECURITY DEFINER functions (`create_journal_for_purchase_invoice`,
+   `recalc_account_balance`, `record_supplier_payment`, and the two journal
+   triggers), re-granted to `authenticated`/`service_role`.
+2. `supabase/repairs/policies_from_live.sql` — 351 policies copied from the live
+   schema dump (`nazra-live-schema-20261204`). Applied with errors logged; the
+   only hard failures were the six policies for the two tables that did not exist
+   yet. Policy count went 368 → 719 (live has ~730).
+3. `supabase/repairs/add_customer_contacts_payment_promises.sql` + `_policies.sql`
+   — the two tables that exist live but were missing here, with RLS enabled and
+   their six policies.
+4. `user_2fa_settings` stays (exists here, not in the live dump); 2FA is not
+   enabled and nothing was deleted.
+
+Verified after: zero public tables without RLS, and dashboard, customers,
+invoices, purchase invoices, journals, reports, admin users and settings all load
+with data and no permission errors.
