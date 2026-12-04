@@ -172,6 +172,46 @@ Deno.serve(async (req) => {
     const userId = claimsData.claims.sub as string;
     const userEmail = claimsData.claims.email as string;
 
+    // Parse request body
+    const body: VerifyRequest = await req.json();
+    const { action, totp_code, backup_code } = body;
+
+    console.log(`[verify-totp] User ${userId} action: ${action}`);
+
+    const json = (status: number, payload: Record<string, unknown>, extra: Record<string, string> = {}) =>
+      new Response(JSON.stringify(payload), {
+        status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra },
+      });
+
+    // Reads the caller's settings; a read error is a 503, a missing row is { settings: null }.
+    const readSettings = async () => {
+      const { data, error } = await supabaseAdmin
+        .from('user_2fa_settings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+      return { settings: data, error };
+    };
+
+    // status is read-only and carries no secret: it is answered before the limiter and the lockout, so a locked or throttled
+    // user can still see the state and UI refreshes cannot burn the limiter.
+    if (action === 'status') {
+      // Read-only status for the UI (the table is no longer readable by the client). No secrets are returned.
+      const { settings, error: readError } = await readSettings();
+      if (readError) {
+        console.error('[verify-totp] status read error:', readError.message);
+        return json(503, { success: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
+      }
+      return json(200, {
+        success: true,
+        is_enabled: settings?.is_enabled === true,
+        enabled_at: settings?.enabled_at ?? null,
+        last_used_at: settings?.last_used_at ?? null,
+        has_pending_setup: !!settings?.pending_secret_key,
+      });
+    }
+
     // Rate Limit Check
     console.log('[verify-totp] Checking rate limit...');
     const { data: rateLimitAllowed, error: rateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
@@ -196,18 +236,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Parse request body
-    const body: VerifyRequest = await req.json();
-    const { action, totp_code, backup_code } = body;
-
-    console.log(`[verify-totp] User ${userId} action: ${action}`);
-
-    const json = (status: number, payload: Record<string, unknown>, extra: Record<string, string> = {}) =>
-      new Response(JSON.stringify(payload), {
-        status,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra },
-      });
-
     // Everything below touches user_2fa_settings / user_2fa_state with the service-role client only.
     // The user id comes from the verified JWT claim above, never from the request body.
 
@@ -221,20 +249,16 @@ Deno.serve(async (req) => {
       return json(429, { success: false, error: 'Too many wrong codes, try later', code: 'TOTP_LOCKED', locked_until: lockedUntil });
     }
 
-    const registerFailure = async () => {
+    // If the failure cannot be recorded the lockout would silently stop working: answer 503 instead of a plain "wrong code".
+    const registerFailure = async (): Promise<Response | null> => {
       const { error } = await supabaseAdmin.rpc('totp_register_failure', { _user_id: userId });
-      if (error) console.error('[verify-totp] register failure failed:', error.message);
+      if (error) {
+        console.error('[verify-totp] register failure failed:', error.message);
+        return json(503, { success: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
+      }
+      return null;
     };
-
-    // Reads the caller's settings; a read error is a 503, a missing row is { settings: null }.
-    const readSettings = async () => {
-      const { data, error } = await supabaseAdmin
-        .from('user_2fa_settings')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
-      return { settings: data, error };
-    };
+    const replayResponse = () => json(400, { success: false, error: 'Code already used', code: 'CODE_ALREADY_USED' });
 
     // Checks a TOTP code or a backup code. Returns 'totp' | 'backup' | null. A TOTP step is accepted once only (replay refused).
     const checkCode = async (
@@ -268,22 +292,6 @@ Deno.serve(async (req) => {
       return null;
     };
 
-    if (action === 'status') {
-      // Read-only status for the UI (the table is no longer readable by the client). No secrets are returned.
-      const { settings, error: readError } = await readSettings();
-      if (readError) {
-        console.error('[verify-totp] status read error:', readError.message);
-        return json(503, { success: false, error: 'Service unavailable', code: 'TOTP_UNAVAILABLE' }, { 'Retry-After': '30' });
-      }
-      return json(200, {
-        success: true,
-        is_enabled: settings?.is_enabled === true,
-        enabled_at: settings?.enabled_at ?? null,
-        last_used_at: settings?.last_used_at ?? null,
-        has_pending_setup: !!settings?.pending_secret_key,
-      });
-    }
-
     if (action === 'setup') {
       const { settings, error: readError } = await readSettings();
       if (readError) {
@@ -297,8 +305,10 @@ Deno.serve(async (req) => {
           return json(400, { success: false, error: 'Current code required', code: 'CODE_REQUIRED' });
         }
         const ok = await checkCode(settings);
+        if (ok === 'replay') return replayResponse();
         if (ok !== 'totp' && ok !== 'backup') {
-          await registerFailure();
+          const failed = await registerFailure();
+          if (failed) return failed;
           return json(400, { success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
         }
       }
@@ -343,14 +353,13 @@ Deno.serve(async (req) => {
       // enable accepts a TOTP code computed from the PENDING secret only (backup codes are not valid for enabling)
       const step = await verifyTOTP(settings.pending_secret_key, String(totp_code));
       if (step === null) {
-        await registerFailure();
+        const failed = await registerFailure();
+        if (failed) return failed;
         return json(400, { success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
       }
       const { data: consumed, error: counterError } = await supabaseAdmin.rpc('totp_consume_counter', { _user_id: userId, _counter: step });
       if (counterError) throw new Error('counter store failed');
-      if (consumed !== true) {
-        return json(400, { success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
-      }
+      if (consumed !== true) return replayResponse();
 
       const { error } = await supabaseAdmin
         .from('user_2fa_settings')
@@ -384,12 +393,14 @@ Deno.serve(async (req) => {
       }
 
       const ok = await checkCode(settings);
+      if (ok === 'replay') return json(400, { success: false, verified: false, error: 'Code already used', code: 'CODE_ALREADY_USED' });
       if (ok === 'totp' || ok === 'backup') {
         await supabaseAdmin.from('user_2fa_settings').update({ last_used_at: new Date().toISOString() }).eq('user_id', userId);
         await supabaseAdmin.rpc('totp_clear_failures', { _user_id: userId });
         return json(200, { success: true, verified: true, message: 'تم التحقق بنجاح' });
       }
-      await registerFailure();
+      const failed = await registerFailure();
+      if (failed) return failed;
       return json(400, { success: false, verified: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
     }
 
@@ -406,8 +417,10 @@ Deno.serve(async (req) => {
         return json(200, { success: true, message: '2FA is not enabled' });
       }
       const ok = await checkCode({ secret_key: settings.secret_key, backup_codes: null });
+      if (ok === 'replay') return replayResponse();
       if (ok !== 'totp') {
-        if (ok === null) await registerFailure();
+        const failed = await registerFailure();
+        if (failed) return failed;
         return json(400, { success: false, error: 'رمز التحقق غير صحيح', code: 'INVALID_CODE' });
       }
       const { error } = await supabaseAdmin.from('user_2fa_settings').delete().eq('user_id', userId);
