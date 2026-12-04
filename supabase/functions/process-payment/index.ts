@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { checkIdempotency, getCorrelationId, getIdempotencyKey, idempotencyUnavailableResponse, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, rememberIdempotency, withIdempotencyRelease } from "../_shared/idempotency.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -157,9 +157,6 @@ serve(withIdempotencyRelease(async (req) => {
         operation: 'process-payment',
         key: idempotencyKey,
       });
-      if (guard.unavailable) {
-        return idempotencyUnavailableResponse(respHeaders);
-      }
       rememberIdempotency(req, supabaseAdmin, guard.id);
       if (guard.duplicate) {
         console.log('[process-payment] Replay detected, rejecting', { correlationId, idempotencyKey });
@@ -249,9 +246,11 @@ serve(withIdempotencyRelease(async (req) => {
       console.error('[process-payment] Error creating payment:', paymentError);
       // Server-side duplicate guard that does not depend on the idempotency header: payments.payment_number is UNIQUE
       // (payments_payment_number_key). The same number means a retry of a payment that already exists (or a rare number collision).
-      if ((paymentError as { code?: string }).code === '23505') {
+      // Only the payment_number constraint counts: any other unique violation on payments is a plain failure (500).
+      const dupMsg = String((paymentError as { message?: string }).message ?? '') + String((paymentError as { details?: string }).details ?? '');
+      if ((paymentError as { code?: string }).code === '23505' && dupMsg.includes('payments_payment_number_key')) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Payment number already exists; check the payments list before retrying', code: 'DUPLICATE_PAYMENT' }),
+          JSON.stringify({ success: false, error: 'Payment number already used', code: 'DUPLICATE_PAYMENT' }),
           { status: 409, headers: respHeaders }
         );
       }
@@ -260,6 +259,8 @@ serve(withIdempotencyRelease(async (req) => {
         { status: 500, headers: respHeaders }
       );
     }
+
+    keepIdempotency(req); // point of no return: the row exists
 
     // 5. Update customer balance atomically (SQL increment to prevent race conditions)
     console.log('[process-payment] Updating customer balance...');

@@ -16,8 +16,14 @@ export interface IdempotencyArgs {
 export interface IdempotencyResult {
   duplicate: boolean;
   id?: string;
-  /** true when the guard itself could not run (store error): callers must answer 503, never continue unguarded. */
-  unavailable?: boolean;
+}
+
+/** Thrown when the key store itself fails: the request must not run unguarded. */
+export class IdempotencyStoreError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "IdempotencyStoreError";
+  }
 }
 
 /**
@@ -48,7 +54,7 @@ export async function checkIdempotency(
     }
     // Fail closed: if the guard cannot record the key, the request must not run unguarded.
     console.error("[idempotency] insert error", (error as { message?: string }).message);
-    return { duplicate: false, unavailable: true };
+    throw new IdempotencyStoreError((error as { message?: string }).message ?? "idempotency store error");
   }
 
   return { duplicate: false, id: data?.id };
@@ -69,7 +75,10 @@ export async function markIdempotencyComplete(
       response,
       completed_at: new Date().toISOString(),
     })
-    .eq("id", id);
+    .eq("id", id)
+    .then((r: { error?: { message?: string } | null }) => {
+      if (r?.error) console.error("[idempotency] complete failed", r.error.message);
+    });
 }
 
 /**
@@ -94,35 +103,50 @@ export function getCorrelationId(req: Request): string {
   );
 }
 
-// ---- Release on failure -------------------------------------------------------------------------------
-// The key is recorded before the work runs. If the request then fails (any status >= 400, or a thrown error), the key is
-// deleted so the client's retry with the same key is not refused as a replay of work that never happened.
-// Successful requests keep the key (a real replay is still refused). A 5xx AFTER a committed side effect also releases the key:
-// those paths must be protected by their own database-level uniqueness (process-payment: payments.payment_number).
+// ---- Effect marker ------------------------------------------------------------------------------------------
+// The key is recorded before the work runs. The handler calls keepIdempotency(req) at its point of no return
+// (the first confirmed write). The wrapper then decides:
+//  - 4xx: the key is always released (nothing was done, a corrected retry with the same key works).
+//  - 5xx or a thrown error WITHOUT the marker: released (no effect happened).
+//  - 5xx or a thrown error WITH the marker: the key stays, so a retry cannot repeat an effect that may have happened.
+//  - 2xx: marked completed (needs the FIX-094 columns; before that migration the update only logs an error).
 const pendingKeys = new WeakMap<Request, { admin: SupabaseClient; id: string }>();
+const keptKeys = new WeakSet<Request>();
 
 export function rememberIdempotency(req: Request, admin: SupabaseClient, id: string | undefined): void {
   if (id) pendingKeys.set(req, { admin, id });
 }
 
-async function releaseIdempotency(req: Request): Promise<void> {
-  const held = pendingKeys.get(req);
-  if (!held) return;
-  pendingKeys.delete(req);
-  const { error } = await held.admin.from("operation_idempotency").delete().eq("id", held.id);
-  if (error) console.error("[idempotency] release failed", error.message);
+/** Call at the first confirmed write: from here a failure keeps the key. */
+export function keepIdempotency(req: Request): void {
+  keptKeys.add(req);
 }
 
 export function withIdempotencyRelease(handler: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
+  const finish = async (req: Request, status: number) => {
+    const held = pendingKeys.get(req);
+    pendingKeys.delete(req);
+    if (!held) return;
+    const kept = keptKeys.has(req);
+    if (status < 400) {
+      await markIdempotencyComplete(held.admin, held.id, { status });
+    } else if (status < 500 || !kept) {
+      const { error } = await held.admin.from("operation_idempotency").delete().eq("id", held.id);
+      if (error) console.error("[idempotency] release failed", error.message);
+    }
+  };
   return async (req: Request) => {
     let res: Response;
     try {
       res = await handler(req);
     } catch (e) {
-      await releaseIdempotency(req);
+      await finish(req, 500);
+      if (e instanceof IdempotencyStoreError) {
+        return idempotencyUnavailableResponse({ "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+      }
       throw e;
     }
-    if (res.status >= 400) await releaseIdempotency(req);
+    await finish(req, res.status);
     return res;
   };
 }

@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
-import { checkIdempotency, getCorrelationId, getIdempotencyKey, idempotencyUnavailableResponse, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -143,9 +143,6 @@ Deno.serve(withIdempotencyRelease(async (req) => {
           operation: `approve-invoice:${action}`,
           key: idempotencyKey,
         });
-        if (guard.unavailable) {
-          return idempotencyUnavailableResponse(respHeaders);
-        }
         rememberIdempotency(req, supabaseAdmin, guard.id);
         if (guard.duplicate) {
           return new Response(
@@ -192,6 +189,7 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       }
 
       // Submit for approval
+      keepIdempotency(req); // point of no return: first write
       const { error: updateError } = await supabase
         .from('invoices')
         .update({
@@ -250,6 +248,7 @@ Deno.serve(withIdempotencyRelease(async (req) => {
 
     if (action === 'approve') {
       // Approve the invoice
+      keepIdempotency(req); // point of no return: first write
       const { error: updateError } = await supabase
         .from('invoices')
         .update({
@@ -306,6 +305,7 @@ Deno.serve(withIdempotencyRelease(async (req) => {
 
     if (action === 'reject') {
       // Reject the invoice
+      keepIdempotency(req); // point of no return: first write
       const { error: updateError } = await supabase
         .from('invoices')
         .update({
