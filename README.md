@@ -1,5 +1,12 @@
 # نظرة (Nazra) — نظام إدارة الأعمال الذكي
 
+## قبل أي migration (Before any migration)
+
+شغّل اختبار الترحيل `docs/measurement/smoke_posting.sql` بعد كل migration (القاعدة في `docs/migration-smoke-test.md`).
+Run `docs/measurement/smoke_posting.sql` after every migration; a migration broke posting silently on 2026-12-04.
+لا تطبّق ملفات `supabase/pending/` قبل مراجعة الـdiff. Do not apply `supabase/pending/*` before the diff is reviewed.
+
+
 نظام ERP عربي متكامل لإدارة العملاء والمبيعات والمخزون والمحاسبة، مع دعم العمل بدون إنترنت وتعدد الشركات (Multi-tenant).
 
 ## المنصة

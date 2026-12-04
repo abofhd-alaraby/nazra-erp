@@ -1,5 +1,25 @@
 # Handoff: Nazra copy, DB fixer (written 2026-12-04 ~13:00 Cairo)
 
+## READ FIRST (updated 2026-12-04 14:05 Cairo by the second fixer)
+Two P0s, measured on duturldzxmligtqhnzwx (every number inside BEGIN..ROLLBACK):
+1. **Header authority hole.** `save_invoice_with_items` / `save_quotation_with_items` (SECURITY DEFINER, owner postgres) and direct
+   POST/PATCH on `invoices` let a sales user set status=completed, payment_status=paid, paid_amount=total, created_by=admin
+   (13:37 and 13:39). A sales user also replaced the lines of an invoice that has a posted journal (e1e3, 13:40: line 1 -> quantity 99, total 0).
+   `trg_prevent_approved_invoice_mutation` only compares subtotal/total/tax/discount/customer/number and only when a posted journal exists.
+2. **Privileged restore/owner path.** `guard_child_lines` exempts current_user postgres/supabase_admin, so every definer function and the RI
+   cascade bypass it: deleting a parent deletes its frozen lines (service_role deleted a posted-journal invoice and its lines, 13:38).
+   restore-backup itself runs as service_role (not postgres) and its two contract RPCs (`restore_table_contract`, `restore_reference_contract`)
+   do not exist in the database, so restore stops at "Restore contract unavailable".
+Other measured findings today: `post_document_atomic` let any signed-in user post a journal and freeze an invoice (13:50; FIX-082 applied 13:56:49,
+authenticated/anon/PUBLIC can no longer execute it). `recalc_account_balance` rejected every service_role call (NOT_FOUND) since migration
+20261204085000 (06:47): FIX-083 applied 13:58:11 (temporary: tenant check only when auth.uid() is not null). No real ledger was affected in this database
+(real tenant has 0 documents; all documents are test data from 02:19-02:20 UTC).
+**Still open and frozen on purpose:** `public._has_posted_journal` filters by `get_current_tenant()`, which is NULL for service_role, so
+`trg_prevent_approved_invoice_mutation` is blind for service_role/cron: service_role can still change totals on an invoice that has a posted journal
+(measured 13:57). Both are replaced by the single parent trigger in the plan, not edited. Use `private.has_posted_journal` in new designs.
+Rule: no push to main (every push to main deploys Production in about 30 seconds). Work in a branch, review, then merge.
+Rule: run `docs/measurement/smoke_posting.sql` after every migration (docs/migration-smoke-test.md).
+
 ## Rules (from Mohamed via main)
 - NEVER touch the live Nazra app, its Supabase project (the project in `.env` in this repo, ref starts `npw...`, is the LIVE one: do not call it, even with the public key), or Lovable.
 - Free tiers only. No payments. No 2FA. Do not message the user; report to main (Arabic).
@@ -15,7 +35,7 @@
 ## Connection
 - New Supabase project ref `duturldzxmligtqhnzwx` (eu-central-1 pooler). psql: host aws-1-eu-central-1.pooler.supabase.com port 5432 db postgres user postgres.duturldzxmligtqhnzwx sslmode=require. The DB password was kept in /tmp/dbpw in the previous agent's workspace; ask main for it (do not write it anywhere).
 - Role test pattern: `select set_config('request.jwt.claims','{"sub":"<uid>","role":"authenticated"}',true) \gset x` then `set local role authenticated;` ... `rollback;`. service_role: claims `{"role":"service_role"}`.
-- Push: the GitHub token is held by main; use `git push https://<token>@github.com/abofhd-alaraby/nazra-erp.git main`.
+- Push: to a branch only (never main). The token lives in the vault, never in a URL or chat.
 - Vercel: https://nazra-erp-abofhd-alaraby.vercel.app (Hobby; use the `?_vercel_share=` link).
 
 ## Test data
