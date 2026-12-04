@@ -23,6 +23,12 @@ Deno.serve(withIdempotencyRelease(async (req) => {
   const correlationId = getCorrelationId(req);
   const idempotencyKey = getIdempotencyKey(req);
   const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId };
+  // Compare-and-set: every state update above is conditional on the state the caller read, and must touch exactly one row.
+  // Zero rows means another request changed the invoice first (or it was cancelled): refuse with 409, write nothing more.
+  const stateChangedResponse = () => new Response(
+    JSON.stringify({ success: false, error: 'تغيرت حالة الفاتورة، حدّث الصفحة وحاول مرة أخرى', code: 'INVOICE_STATE_CHANGED' }),
+    { status: 409, headers: respHeaders }
+  );
 
   try {
     // Get authorization header
@@ -190,18 +196,22 @@ Deno.serve(withIdempotencyRelease(async (req) => {
 
       // Submit for approval
       keepIdempotency(req); // point of no return: first write
-      const { error: updateError } = await supabase
+      const { data: submitted, error: updateError } = await supabase
         .from('invoices')
         .update({
           approval_status: 'pending',
           submitted_at: new Date().toISOString()
         })
-        .eq('id', invoice_id);
+        .eq('id', invoice_id)
+        .eq('approval_status', 'draft')
+        .neq('status', 'cancelled')
+        .select('id');
 
       if (updateError) {
         console.error('[approve-invoice] Update error:', updateError);
         throw updateError;
       }
+      if (!submitted || submitted.length !== 1) return stateChangedResponse();
 
       console.log(`[approve-invoice] Invoice ${invoice_id} submitted for approval`);
 
@@ -249,7 +259,7 @@ Deno.serve(withIdempotencyRelease(async (req) => {
     if (action === 'approve') {
       // Approve the invoice
       keepIdempotency(req); // point of no return: first write
-      const { error: updateError } = await supabase
+      const { data: approvedRows, error: updateError } = await supabase
         .from('invoices')
         .update({
           approval_status: 'approved',
@@ -257,12 +267,16 @@ Deno.serve(withIdempotencyRelease(async (req) => {
           approved_by: userId,
           rejection_reason: null
         })
-        .eq('id', invoice_id);
+        .eq('id', invoice_id)
+        .eq('approval_status', 'pending')
+        .neq('status', 'cancelled')
+        .select('id');
 
       if (updateError) {
         console.error('[approve-invoice] Approval error:', updateError);
         throw updateError;
       }
+      if (!approvedRows || approvedRows.length !== 1) return stateChangedResponse();
 
       // Auto-post to GL via atomic engine (idempotent at DB level).
       try {
@@ -306,7 +320,7 @@ Deno.serve(withIdempotencyRelease(async (req) => {
     if (action === 'reject') {
       // Reject the invoice
       keepIdempotency(req); // point of no return: first write
-      const { error: updateError } = await supabase
+      const { data: rejectedRows, error: updateError } = await supabase
         .from('invoices')
         .update({
           approval_status: 'rejected',
@@ -314,12 +328,16 @@ Deno.serve(withIdempotencyRelease(async (req) => {
           approved_at: null,
           approved_by: null
         })
-        .eq('id', invoice_id);
+        .eq('id', invoice_id)
+        .eq('approval_status', 'pending')
+        .neq('status', 'cancelled')
+        .select('id');
 
       if (updateError) {
         console.error('[approve-invoice] Rejection error:', updateError);
         throw updateError;
       }
+      if (!rejectedRows || rejectedRows.length !== 1) return stateChangedResponse();
 
       console.log(`[approve-invoice] Invoice ${invoice_id} rejected by ${userId}: ${rejection_reason}`);
 
