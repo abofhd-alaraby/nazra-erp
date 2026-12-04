@@ -32,6 +32,8 @@ const AuditTrailPage = () => {
   });
 
   const filtered = (data || []).filter((row) => {
+
+  const hasIp = filtered.some((r) => Boolean(r.ip_address));
     if (!search.trim()) return true;
     const s = search.toLowerCase();
     return (
@@ -101,7 +103,7 @@ const AuditTrailPage = () => {
                   <TableHead>الجدول</TableHead>
                   <TableHead>العملية</TableHead>
                   <TableHead>الحقول المتغيرة</TableHead>
-                  <TableHead>IP</TableHead>
+                  {hasIp && <TableHead>IP</TableHead>}
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -119,7 +121,7 @@ const AuditTrailPage = () => {
                       {(row.changed_fields || []).slice(0, 3).join(', ') || '—'}
                       {(row.changed_fields || []).length > 3 && ` +${(row.changed_fields || []).length - 3}`}
                     </TableCell>
-                    <TableCell className="text-xs">{row.ip_address || '—'}</TableCell>
+                    {hasIp && <TableCell className="text-xs">{row.ip_address || '—'}</TableCell>}
                     <TableCell>
                       <Button size="sm" variant="ghost" onClick={() => setSelected(row)}>
                         <Eye className="w-4 h-4" />
