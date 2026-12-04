@@ -174,21 +174,14 @@ serve(async (req) => {
     }
 
     // Resolve user's tenant for tenant-scoped queries
-    // Default membership only (the tenant the permission checks above evaluated); a lookup error is a server problem, not "no tenant".
-    const { data: vTenantRow, error: vTenantError } = await supabaseAdmin
-      .from('user_tenants')
-      .select('tenant_id')
-      .eq('user_id', userId)
-      .eq('is_default', true)
-      .maybeSingle();
+    // The tenant the permission checks evaluated: get_current_tenant() through the caller's own session (the same auth.uid() resolution the checks use).
+    // A read error is a server problem (503), never "no tenant".
+    const { data: currentTenant, error: vTenantError } = await supabaseAuth.rpc('get_current_tenant');
     if (vTenantError) {
-      console.error('[validate-invoice] Tenant lookup error:', vTenantError.message);
-      return new Response(
-        JSON.stringify({ valid: false, error: 'Tenant lookup unavailable', code: 'TENANT_LOOKUP_UNAVAILABLE' }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '30' } }
-      );
+      console.error('[validate-invoice] get_current_tenant failed:', vTenantError.message);
+      return permissionFailureResponse(vTenantError, { ...corsHeaders, 'Content-Type': 'application/json' }, { valid: false });
     }
-    const tenantId = vTenantRow?.tenant_id;
+    const tenantId = typeof currentTenant === 'string' && currentTenant.length > 0 ? currentTenant : undefined;
     if (!tenantId) {
       return new Response(
         JSON.stringify({ valid: false, error: 'No tenant context', code: 'NO_TENANT' }),
@@ -198,6 +191,13 @@ serve(async (req) => {
 
     // 3. Validate customer credit limit — TENANT-SCOPED
     if (invoiceData.customer_id) {
+      // A malformed id is a client error (400), not a lookup failure.
+      if (typeof invoiceData.customer_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invoiceData.customer_id)) {
+        return new Response(
+          JSON.stringify({ valid: false, error: 'Invalid customer_id', code: 'INVALID_CUSTOMER_ID' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
       console.log('[validate-invoice] Checking customer credit limit...');
       const { data: customer, error: customerError } = await supabaseAdmin
         .from('customers')
