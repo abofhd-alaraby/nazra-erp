@@ -494,7 +494,7 @@ export default function UserPermissionsPage() {
             ))}
           </div>
 
-          <div className="flex overflow-hidden rounded-xl border bg-card">
+          <div dir="rtl" className="flex overflow-hidden rounded-xl border bg-card">
             {/* sections list */}
             <div className="w-[300px] border-e">
               <div className="flex items-center gap-2 border-b px-3 py-2">
