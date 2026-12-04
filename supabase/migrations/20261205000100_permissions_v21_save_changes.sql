@@ -1,7 +1,7 @@
 -- 2026-12-04  permissions screen v21: one atomic save RPC.
 --
 -- ADDITIVE ONLY: one new function. No table, column, policy, trigger or existing function is created,
--- changed or dropped. Rollback: supabase/rollbacks/20261204410000_permissions_v21_save_changes.rollback.sql
+-- changed or dropped. Rollback: supabase/rollbacks/20261205000100_permissions_v21_save_changes.rollback.sql
 -- Objects it relies on already exist in the live database (see docs/permissions-v21-live-model.md).
 --
 -- Deployment note: create it as owner `postgres` from the SQL editor. The function is SECURITY DEFINER with
@@ -174,16 +174,14 @@ begin
       insert into public.user_permission_items (tenant_id, user_id, item_key, allowed, created_by, updated_at)
       values (v_tenant, _user_id, v_key, (v_val::text)::boolean, v_actor, now())
       on conflict (tenant_id, user_id, item_key) do update
-        set allowed = excluded.allowed, created_by = v_actor, updated_at = now()
+        set allowed = excluded.allowed, updated_at = now()
       returning * into v_inew;
       insert into public.audit_trail
         (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
       values (v_tenant, v_actor, 'user_permission_items', (to_jsonb(v_inew)->>'id')::uuid,
               case when v_found then 'UPDATE' else 'INSERT' end,
               case when v_found then to_jsonb(v_iold) end, to_jsonb(v_inew),
-              case when not v_found then '{}'::text[]
-                   when v_iold.created_by is distinct from v_inew.created_by then array['allowed','created_by']
-                   else array['allowed'] end);
+              case when not v_found then '{}'::text[] else array['allowed'] end);
       v_done := v_done + 1;
     end if;
   end loop;

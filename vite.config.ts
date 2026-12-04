@@ -8,7 +8,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
 import path from "node:path";
 import fs from "node:fs";
-import type { Plugin } from "vite";
+import { loadEnv, type Plugin } from "vite";
 
 // Build stamp computed once per build (EnvironmentBadge / AboutSystemCard / update detection).
 const BUILD_TIME = new Date().toISOString();
@@ -34,6 +34,41 @@ function versionJsonPlugin(): Plugin {
   };
 }
 
+/**
+ * Fails a production build when VITE_SUPABASE_PROJECT_ID is missing, empty, not a 20-letter ref, or different from the current project. The MCP plugin writes this value
+ * into supabase/functions/mcp/index.ts (OAuth issuer) and the app head, so a silent "project-ref-unset" would ship.
+ */
+const EXPECTED_PROJECT_REF = "duturldzxmligtqhnzwx";
+
+function requireProjectRefPlugin(): Plugin {
+  return {
+    name: "require-supabase-project-ref",
+    apply: "build",
+    config(_c, { mode }) {
+      const v = (
+        process.env.VITE_SUPABASE_PROJECT_ID ??
+        loadEnv(mode, process.cwd(), "VITE_").VITE_SUPABASE_PROJECT_ID ??
+        ""
+      ).trim();
+      if (!v) {
+        throw new Error(
+          "Build stopped: VITE_SUPABASE_PROJECT_ID is missing or empty. Set it to the Supabase project ref (duturldzxmligtqhnzwx) in the build environment.",
+        );
+      }
+      if (!/^[a-z]{20}$/.test(v)) {
+        throw new Error(
+          "Build stopped: VITE_SUPABASE_PROJECT_ID is not a Supabase project ref (20 lowercase letters).",
+        );
+      }
+      if (v !== EXPECTED_PROJECT_REF) {
+        throw new Error(
+          `Build stopped: VITE_SUPABASE_PROJECT_ID does not match the current project ${EXPECTED_PROJECT_REF}. The old project is not allowed.`,
+        );
+      }
+    },
+  };
+}
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
@@ -45,6 +80,6 @@ export default defineConfig({
       __BUILD_TIME__: JSON.stringify(BUILD_TIME),
       __BUILD_ID__: JSON.stringify(BUILD_ID),
     },
-    plugins: [versionJsonPlugin(), mcpPlugin()],
+    plugins: [requireProjectRefPlugin(), versionJsonPlugin(), mcpPlugin()],
   },
 });

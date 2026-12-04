@@ -25,7 +25,7 @@ function UserPermissionsV21Inner() {
   const { data: overview } = useQuery({
     queryKey: ["admin-users-overview"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("admin_users_overview");
+      const { data, error } = await supabase.rpc("admin_users_overview" as never);
       if (error) throw error;
       return (data ?? []) as Array<{
         user_id: string;
@@ -117,7 +117,7 @@ function UserPermissionsV21Inner() {
       const { data: auth } = await supabase.auth.getUser();
       await supabase.from("activity_logs").insert({
         tenant_id: tenantData as unknown as string,
-        user_id: auth?.user?.id ?? null,
+        user_id: (auth?.user?.id ?? null) as string,
         action: active ? "user.unlock" : "user.lock",
         entity_type: "user",
         entity_id: userId,

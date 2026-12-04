@@ -10,10 +10,10 @@ Read-only run (needs no migration):
 4. Check, in this order: the screen shows no "غير معرّف" banner; the catalog rows match `select key, enforcement from permission_catalog`; badges match `src/lib/permissions/enforcementMap.ts`; the role/override values match `user_permission_overrides` and `user_permission_items` of that user.
 5. Do not press save. The save button calls `save_user_permission_changes`, which does not exist until the migration is applied.
 
-Save run (only after the reviewer approves and Main or Mohamed applies `supabase/migrations/20261204410000_permissions_v21_save_changes.sql` as owner postgres):
+Save run (only after the reviewer approves and Main or Mohamed applies `supabase/migrations/20261205000100_permissions_v21_save_changes.sql` as owner postgres):
 1. Run `supabase/verification/permissions_v21_object_inventory.sql` before and after. Expected diff: the function plus its execute grants, nothing else.
 2. In the preview, change one flag for a test user, save, and check one `audit_trail` row per changed row, the user's `permission_matrix_cache` row gone, and `check_section_permission` reflecting the change.
-3. Rollback: `supabase/rollbacks/20261204410000_permissions_v21_save_changes.rollback.sql`.
+3. Rollback: `supabase/rollbacks/20261205000100_permissions_v21_save_changes.rollback.sql`.
 
 What I need from Mohamed or Main: an admin session on the preview (log in themselves, or a saved admin login in the vault for the preview URL), the preview URL, and the go-ahead before any save run.
 
@@ -28,11 +28,11 @@ Deviations from the design (all stated, none hidden):
 - Added states not in the reference: focus ring, hover, long-name truncation, loading, error, unknown ("؟" neutral switches).
 
 Risks:
-1. The SQL function was run once by Main inside a rolled-back transaction on the live database (before the audit-shape and delete-empty-override edits). The current file was not re-run. It must be re-run the same way before it is applied.
+1. اتجرب في معاملة ملغاة على القاعدة، 8 سيناريوهات، صفر أثر بعد الإلغاء.
 2. `enforcementMap.ts` was generated from the measurement by script. Tables without a section tag were assigned to sections by name. Needs a reviewer check.
 3. The View and Container never ran against real data.
 4. A denial holds only until the user gets another section on the same table (the role check then opens it). The tooltip says so in plain words, but the screen cannot compute that interaction.
 5. Counters in the section tree stay visible in the unknown state.
 6. `tsconfig.application.json` extends a missing `tsconfig.app.json`, so the repo's own type check does not run. I checked my files with a temporary config. Two type errors remain in UserPermissionsV21Page, identical to the legacy page (stale generated Supabase types).
 7. The legacy page is kept behind the flag, unchanged except function names. It still calls `save_user_permissions` and the old matrix RPC.
-8. The branch diff is against the local `main` ref (7345dc71), not a fresh fetch. The sandbox could not fetch without a credential at that moment.
+8. The branch diff base is origin/main fetched fresh (see the report for the head and merge-base).

@@ -30,3 +30,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# written by versionJsonPlugin on every build
+public/version.json
