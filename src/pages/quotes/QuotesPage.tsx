@@ -12,10 +12,12 @@ import {
 import { QuoteStatusBadge } from "@/components/sales-cycle/QuoteStatusBadge";
 import { ListErrorState } from "@/components/shared/ListErrorState";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { QuotePrintView } from "@/components/print/QuotePrintView";
 
 export default function QuotesPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const { data: rows = [], isLoading, error, refetch } = useQuotesList(search);
   const updateStatus = useUpdateQuoteStatus();
   const convert = useConvertQuoteToOrder();
@@ -111,7 +113,7 @@ export default function QuotesPage() {
                   <tr
                     key={r.id}
                     className="border-b hover:bg-muted/30 cursor-pointer"
-                    onClick={() => navigate(`/quotations/${r.id}`)}
+                    onClick={() => setPreviewId(r.id)}
                   >
                     <td className="p-2 font-mono">{r.quote_number}</td>
                     <td className="p-2">{r.customers?.name ?? "—"}</td>
@@ -123,6 +125,9 @@ export default function QuotesPage() {
                     </td>
                     <td className="p-2" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-1">
+                        <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => setPreviewId(r.id)}>
+                          <FileText className="h-4 w-4 ml-1" /> معاينة
+                        </Button>
                         {r.status === "draft" && (
                           <Button
                             size="sm"
@@ -179,6 +184,9 @@ export default function QuotesPage() {
           </div>
         )}
       </Card>
+      {previewId && (
+        <QuotePrintView quoteId={previewId} open={!!previewId} onOpenChange={(o) => !o && setPreviewId(null)} />
+      )}
     </div>
   );
 }

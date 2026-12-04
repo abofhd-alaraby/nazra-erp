@@ -56,6 +56,7 @@ import { Route as AppAccountingIndexRouteImport } from './routes/_app/accounting
 import { Route as AppAccountingChartOfAccountsRouteImport } from './routes/_app/accounting/chart-of-accounts'
 import { Route as AppAccountingJournalsRouteImport } from './routes/_app/accounting/journals'
 import { Route as AppAccountingPostingLogRouteImport } from './routes/_app/accounting/posting-log'
+import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
 import { Route as AppAdminActivityLogRouteImport } from './routes/_app/admin/activity-log'
 import { Route as AppAdminApprovalChainsRouteImport } from './routes/_app/admin/approval-chains'
 import { Route as AppAdminAuditTrailRouteImport } from './routes/_app/admin/audit-trail'
@@ -351,6 +352,11 @@ const AppAccountingPostingLogRoute = AppAccountingPostingLogRouteImport.update({
   id: '/accounting/posting-log',
   path: '/accounting/posting-log',
   getParentRoute: () => AppRoute,
+} as any)
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminActivityLogRoute = AppAdminActivityLogRouteImport.update({
   id: '/activity-log',
@@ -736,6 +742,7 @@ export interface FileRoutesByFullPath {
   '/treasury/$id': typeof AppTreasuryIdRoute
   '/platform/tenants/$id': typeof PlatformTenantsIdRoute
   '/accounting/': typeof AppAccountingIndexRoute
+  '/admin/': typeof AppAdminIndexRoute
   '/credit-notes/': typeof AppCreditNotesIndexRoute
   '/customers/': typeof AppCustomersIndexRoute
   '/delivery-notes/': typeof AppDeliveryNotesIndexRoute
@@ -769,7 +776,6 @@ export interface FileRoutesByTo {
   '/landing': typeof LandingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/__integration__/ux1e': typeof Char91__integration__Char93Ux1eRoute
-  '/admin': typeof AppAdminRouteWithChildren
   '/approvals': typeof AppApprovalsRoute
   '/attachments': typeof AppAttachmentsRoute
   '/attendance': typeof AppAttendanceRoute
@@ -842,6 +848,7 @@ export interface FileRoutesByTo {
   '/treasury/$id': typeof AppTreasuryIdRoute
   '/platform/tenants/$id': typeof PlatformTenantsIdRoute
   '/accounting': typeof AppAccountingIndexRoute
+  '/admin': typeof AppAdminIndexRoute
   '/credit-notes': typeof AppCreditNotesIndexRoute
   '/customers': typeof AppCustomersIndexRoute
   '/delivery-notes': typeof AppDeliveryNotesIndexRoute
@@ -951,6 +958,7 @@ export interface FileRoutesById {
   '/_app/treasury/$id': typeof AppTreasuryIdRoute
   '/platform/tenants/$id': typeof PlatformTenantsIdRoute
   '/_app/accounting/': typeof AppAccountingIndexRoute
+  '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/credit-notes/': typeof AppCreditNotesIndexRoute
   '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/delivery-notes/': typeof AppDeliveryNotesIndexRoute
@@ -1060,6 +1068,7 @@ export interface FileRouteTypes {
     | '/treasury/$id'
     | '/platform/tenants/$id'
     | '/accounting/'
+    | '/admin/'
     | '/credit-notes/'
     | '/customers/'
     | '/delivery-notes/'
@@ -1093,7 +1102,6 @@ export interface FileRouteTypes {
     | '/landing'
     | '/reset-password'
     | '/__integration__/ux1e'
-    | '/admin'
     | '/approvals'
     | '/attachments'
     | '/attendance'
@@ -1166,6 +1174,7 @@ export interface FileRouteTypes {
     | '/treasury/$id'
     | '/platform/tenants/$id'
     | '/accounting'
+    | '/admin'
     | '/credit-notes'
     | '/customers'
     | '/delivery-notes'
@@ -1274,6 +1283,7 @@ export interface FileRouteTypes {
     | '/_app/treasury/$id'
     | '/platform/tenants/$id'
     | '/_app/accounting/'
+    | '/_app/admin/'
     | '/_app/credit-notes/'
     | '/_app/customers/'
     | '/_app/delivery-notes/'
@@ -1647,6 +1657,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/accounting/posting-log'
       preLoaderRoute: typeof AppAccountingPostingLogRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/admin/': {
+      id: '/_app/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppAdminRoute
     }
     '/_app/admin/activity-log': {
       id: '/_app/admin/activity-log'
@@ -2081,6 +2098,7 @@ interface AppAdminRouteChildren {
   AppAdminTenantsRoute: typeof AppAdminTenantsRoute
   AppAdminUserManagementRoute: typeof AppAdminUserManagementRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
   AppAdminDispatcherBatchesCorrelationIdRoute: typeof AppAdminDispatcherBatchesCorrelationIdRoute
   AppAdminKnowledgeKindRoute: typeof AppAdminKnowledgeKindRoute
   AppAdminKnowledgeIntegrityRoute: typeof AppAdminKnowledgeIntegrityRoute
@@ -2107,6 +2125,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminTenantsRoute: AppAdminTenantsRoute,
   AppAdminUserManagementRoute: AppAdminUserManagementRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
   AppAdminDispatcherBatchesCorrelationIdRoute:
     AppAdminDispatcherBatchesCorrelationIdRoute,
   AppAdminKnowledgeKindRoute: AppAdminKnowledgeKindRoute,
