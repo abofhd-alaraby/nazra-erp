@@ -88,8 +88,11 @@ it is idempotent (duplicate default rows previously broke `get_current_tenant()`
   `VITE_SUPABASE_PUBLISHABLE_KEY` (anon), and the project ref.
 - DB: 182 migrations replayed with `psql` (not `supabase db push` — the history
   table does not match the files).
-- Edge functions: `npx supabase functions deploy` for all 15, with
-  `SUPABASE_SERVICE_ROLE_KEY` set as a function secret.
+- Edge functions: deployed by hand, never by CI. Always pass the project explicitly, one function at a time:
+  `npx supabase functions deploy <name> --project-ref duturldzxmligtqhnzwx`
+  (supabase/config.toml also says duturldzxmligtqhnzwx now; it used to say the OLD live project npwofemokwddtutugmas, so a deploy
+  without --project-ref went to the wrong project). Never deploy without the partner's and the owner's approval of the exact diff.
+  `SUPABASE_SERVICE_ROLE_KEY` is a function secret. Checked 2026-12-04 14:26 (OPTIONS request, our project only): all 15 functions exist on duturldz.
 - Auth: Site URL + redirect URLs must be the deployment domain, otherwise
   sign-in links bounce to localhost.
 
