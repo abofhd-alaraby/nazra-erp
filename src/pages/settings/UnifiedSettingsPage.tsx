@@ -59,10 +59,13 @@ const UnifiedSettingsPage = forwardRef<HTMLDivElement, React.HTMLAttributes<HTML
   const isAdmin = userRole === 'admin';
   const rawTab = searchParams.get('tab') || 'profile';
   // Back-compat: redirect old tab ids to the new unified Export Center
+  // The two-factor tab was removed (decision 17): old links to ?tab=twofactor land on the security tab, not an empty panel.
   const activeTab =
     rawTab === 'pdf-engine' || rawTab === 'backup' || rawTab === 'export'
       ? 'export-center'
-      : rawTab;
+      : rawTab === 'twofactor'
+        ? 'security'
+        : rawTab;
   useEffect(() => {
     if (rawTab !== activeTab) setSearchParams({ tab: activeTab }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
