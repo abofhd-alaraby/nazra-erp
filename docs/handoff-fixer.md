@@ -85,3 +85,9 @@ Cause (measured 12:55:17): after d021a1f, service_role had no EXECUTE on _has_po
 - WARNING: supabase/config.toml has project_id = "npwofemokwddtutugmas" (the OLD live project). A `supabase functions deploy` from this repo without an explicit --project-ref for the new project would deploy to the old one. Nobody should run it without checking.
 - Whether the Supabase dashboard has a GitHub integration on duturldz is NOT measured (dashboard-only setting).
 - Vercel: every push to main deploys the front end to Production (measured earlier). Merging a code branch therefore deploys the front end, not the edge functions.
+
+## FIX-090 release notes (2026-12-04)
+- Order: FIX-090 applied and verified first (one real service_role call per endpoint must return true), then the edge code merge, then deploy of the 7 functions, then one UI pass on a payment and on a rate-limited endpoint. Deploying the new code before FIX-090 would make 7 endpoints answer 503 for everyone (service_role has no EXECUTE on check_rate_limit today).
+- Rollback of FIX-090 restores the OLD open functions. Move forward with a fix instead of going back.
+- Customer balances: atomic_customer_balance_update was never effective (3-argument call against a 2-argument function), so payments never lowered balances. After FIX-090 every payment moves the balance. docs/measurement/balance_divergence.sql measures stored vs history. Invoice insert adds the total through trigger update_customer_balance_on_invoice (so no double move from payments: no trigger on payments touches current_balance; reverse_payment_on_delete ADDS back on payment delete).
+- process-payment swallows the error of the balance call ("Don't fail"). Decision pending.
