@@ -26,6 +26,8 @@ import {
 } from '@/components/ui/table';
 import { Users, Loader2, Shield, Search, Download, UserCheck, UserX } from 'lucide-react';
 import { AdminPageSkeleton } from '@/components/shared/AdminPageSkeleton';
+import { UserPermissionsDialog } from '@/components/admin/UserPermissionsDialog';
+import { KeyRound, SlidersHorizontal } from 'lucide-react';
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
 const legacyRoleLabels: Record<string, string> = {
@@ -78,6 +80,26 @@ export default function UsersPage() {
     },
   });
 
+  const { data: overview } = useQuery({
+    queryKey: ['admin-users-overview'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_users_overview');
+      if (error) throw error;
+      return (data ?? []) as Array<{
+        user_id: string;
+        email: string | null;
+        full_name: string | null;
+        last_sign_in_at: string | null;
+        is_active: boolean | null;
+      }>;
+    },
+  });
+
+  const overviewById = useMemo(
+    () => new Map((overview ?? []).map((o) => [o.user_id, o])),
+    [overview],
+  );
+
   const { data: customRoles } = useQuery({
     queryKey: ['custom-roles'],
     queryFn: async () => {
@@ -129,6 +151,25 @@ export default function UsersPage() {
       toast.error(getSafeErrorMessage(error));
     },
   });
+
+  const [permissionsUser, setPermissionsUser] = useState<{ id: string; name: string } | null>(null);
+
+  const resetPassword = async (userId: string) => {
+    const email = overviewById.get(userId)?.email;
+    if (!email) {
+      toast.error('لا يوجد بريد إلكتروني لهذا المستخدم');
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) {
+      logErrorSafely('UsersPage.resetPassword', error);
+      toast.error(getSafeErrorMessage(error));
+      return;
+    }
+    toast.success(`تم إرسال رابط إعادة تعيين كلمة المرور إلى ${email}`);
+  };
 
   // Stats
   const roleStats = useMemo(() => {
@@ -263,7 +304,10 @@ export default function UsersPage() {
                 <TableHead>المستخدم</TableHead>
                 <TableHead>الدور الأساسي</TableHead>
                 <TableHead>الدور المخصص</TableHead>
-                <TableHead>الهاتف</TableHead>
+                <TableHead>البريد الإلكتروني</TableHead>
+                <TableHead>آخر دخول</TableHead>
+                <TableHead>الحالة</TableHead>
+                <TableHead>صلاحيات المستخدم</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -357,8 +401,45 @@ export default function UsersPage() {
                         </SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {profile?.phone || '-'}
+                    <TableCell className="text-muted-foreground" dir="ltr">
+                      {overviewById.get(user.user_id)?.email || '-'}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs">
+                      {overviewById.get(user.user_id)?.last_sign_in_at
+                        ? new Date(overviewById.get(user.user_id)!.last_sign_in_at as string).toLocaleString('ar-EG-u-nu-latn')
+                        : 'لم يدخل بعد'}
+                    </TableCell>
+                    <TableCell>
+                      {overviewById.get(user.user_id)?.is_active === false ? (
+                        <Badge variant="outline" className="bg-destructive/10 text-destructive">موقوف</Badge>
+                      ) : (
+                        <Badge variant="outline" className="bg-success/10 text-success">نشط</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1"
+                          onClick={() => setPermissionsUser({
+                            id: user.user_id,
+                            name: (profile?.full_name as string) || overviewById.get(user.user_id)?.email || 'مستخدم',
+                          })}
+                        >
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                          الصلاحيات
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="gap-1"
+                          onClick={() => resetPassword(user.user_id)}
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          إعادة تعيين
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -367,6 +448,15 @@ export default function UsersPage() {
           </Table>
         </CardContent>
       </Card>
+
+      {permissionsUser && (
+        <UserPermissionsDialog
+          open={!!permissionsUser}
+          onOpenChange={(open) => !open && setPermissionsUser(null)}
+          userId={permissionsUser.id}
+          userName={permissionsUser.name}
+        />
+      )}
     </div>
   );
 }
