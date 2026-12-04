@@ -1,0 +1,50 @@
+# Handoff: Nazra copy, DB fixer (written 2026-12-04 ~13:00 Cairo)
+
+## Rules (from Mohamed via main)
+- NEVER touch the live Nazra app, its Supabase project (the project in `.env` in this repo, ref starts `npw...`, is the LIVE one: do not call it, even with the public key), or Lovable.
+- Free tiers only. No payments. No 2FA. Do not message the user; report to main (Arabic).
+- Any migration, even a hotfix: show the diff to the partner (via main) BEFORE applying, or tell main the same minute and say why it could not wait.
+- Back up before DB changes. Additive only. No deletes without Mohamed's OK (only ZZ-CTRL rows in the test tenant were allowed).
+- Nothing may take working access from a real user; if a change would, stop and report the row.
+- Do not apply `supabase/pending/*`, do not change any role's access, do not touch FIX-035, do not create request_period_reopen/resolve_period_reopen (FIX-076), do not apply migration 0009.
+- Commit as abofhdalaraby@gmail.com / abofhd-alaraby (Vercel blocks other authors). Diffs to the partner: plain `git diff`, no From/Author/Date.
+- Every item: measurement + Cairo time + commit + control sample + definition from pg_policies/pg_trigger/pg_get_functiondef. Unmeasured = "غير مقاس". Verdicts: مقبول / مقبول بشرط / مرفوض / غير مؤكد. Unknown commit = "غير مربوط".
+- Run `scripts/check-function-grants.sh` after every migration (needs a local psql connection; it failed on a socket in this session, check proacl by hand then).
+- Rule: before any guard, inventory every writer (UI, definer functions, edge functions, cron) and test it first.
+
+## Connection
+- New Supabase project ref `duturldzxmligtqhnzwx` (eu-central-1 pooler). psql: host aws-1-eu-central-1.pooler.supabase.com port 5432 db postgres user postgres.duturldzxmligtqhnzwx sslmode=require. The DB password was kept in /tmp/dbpw in the previous agent's workspace; ask main for it (do not write it anywhere).
+- Role test pattern: `select set_config('request.jwt.claims','{"sub":"<uid>","role":"authenticated"}',true) \gset x` then `set local role authenticated;` ... `rollback;`. service_role: claims `{"role":"service_role"}`.
+- Push: the GitHub token is held by main; use `git push https://<token>@github.com/abofhd-alaraby/nazra-erp.git main`.
+- Vercel: https://nazra-erp-abofhd-alaraby.vercel.app (Hobby; use the `?_vercel_share=` link).
+
+## Test data
+Test tenant a0000000-0000-0000-0000-000000000001; second tenant b5e4cdad-474d-45a9-a1ff-16162da5a093; real tenant 9b59cbbf-36d6-498c-97bd-86f0d167ac48 (0 rows, never touch).
+Users: admin f8460ec5-42df-4b3e-822c-7e1acb9e1be2; accountant 61f80fbb-3081-4a56-8a67-5c246efb2721; sales (custom role) 342bf2d6-cc17-4fec-b27f-e83c767912ea; warehouse 40d32370-ce7b-40f4-86f4-392690e549bf; hr b0af4b0d-46f7-471b-9be1-54083efd707e; viewer c59020ca-e2ae-4f67-8f1a-5ed3cfb1da8f.
+Docs: invoice with posted journal e1e3047f-a687-4d34-b3bf-ef9106c9289b; approved invoice 3d1f43d3-f9c8-4630-98cf-008f47e6f924; posted purchase invoice 2860f261-a9b4-4922-b5f8-1e017cbd11e8; converted quote 68e218e4-8bf0-4b4a-9802-23914d14a0fe.
+
+## Applied migrations (this session, newest last; commits)
+- 20261204340000 / 350000 (ffb75c1); 360000 FIX-022 approval_requests insert check, user_roles tenant join, atomic post_purchase_invoice (3dd54c8)
+- 370000 FIX-079 part 1: trg_guard_child_lines_posted on 8 item tables (d021a1f)
+- 380000 FIX-081: _parent_doc_status whitelist + tenant filter (0d74c4a)
+- 390000 FIX-081b: grant _has_posted_journal to service_role, service context (14ba85f)
+- 400000 FIX-081c: private.doc_state / private.has_posted_journal, guard uses them, child-tenant check (3db9f3f)
+Note: 14ba85f was applied before approval; main accepted it as a regression fix.
+
+## Pending (NOT applied) in supabase/pending/
+FIX-070-071_accounting_guards.sql; FIX-079b (freeze approved/pending for non-sales-invoice tables + deferred totals check); FIX-079c (save_* guard, 19dc6db: superseded in part by 081c, partner wants one is_document_frozen(table,id) used everywhere).
+
+## Open items, in order (main's priority)
+1. Header-control hole (measured 12:56): save_invoice_with_items lets a sales user create status=completed, payment_status=paid, paid_amount=total with no journal/payment, and created_by from the header; save_quotation_with_items accepts status=converted and total from header (created_by is already auth.uid()). Design: reject protected fields with non-default values, created_by=auth.uid(), tenant=get_current_tenant(), quote total computed from items; completed/paid only through posting functions. Measure as non-admin: same payload fails, normal create works. Also measure effect on customer balance (trigger update_customer_balance_on_invoice, not measured). Pending file + diff first.
+2. restore-backup (edge function, service_role key via supabase-js, modes append/upsert/replace on item tables): design a narrow path (dedicated NOLOGIN role in the guard exemption, or a transaction-local flag set after admin check + company name confirmation), one transaction with integrity checks, no selective restore of a posted document, audit log in a separate transaction; runbook line: restore with a posted document fails (23514) until fixed; test restore after any migration on item tables. Real API restore of a small document: not measured.
+3. Numbering: quotes via gen_quote_number (MAX of digit-stripped text + 1, no lock, yields QT-2026-20261); quotations/invoices/sales_orders/purchase_orders numbered in the UI (random 3 digits; two invoice generators InvoiceFormDialog.tsx:53 and useDuplicateInvoice.ts:14). Design: counters table (tenant, type, year) with atomic increment, fixed prefix+year, unique(tenant_id, number) on all five (today quotations/invoices/sales_orders/purchase_orders are unique WITHOUT tenant). Measure cross-tenant duplicates first. Test: 5 consecutive quotes in one tenant. Check delivery_notes, purchase_invoices, goods_receipts, credit_notes generators (not read). Audit trigger on quotes like activity_logs.
+4. source_type/source_id on journals: 7 'sales_invoice' + 5 'payment' orphan journals (source_id NULL); create-journal edge function (index.ts:246) takes source_type from the request. Design enum/CHECK set by the creating code, source_id NOT NULL after linking orphans (accountant decision).
+5. TRUNCATE/TRIGGER/REFERENCES granted to authenticated on all 110 public tables: design the revoke and a default-privileges change, inventory other default grants (ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin is denied). Proposal only.
+6. _has_posted_journal filters tenant via get_current_tenant (public version); keep, internal private.* version is used by the guard.
+7. FIX-079 reviewer asks: allow-list for frozen states, single is_document_frozen(table,id), deferred commit check, parent delete / TRUNCATE / ledger-adjacent tables (credit note lines, supplier payment allocations, bank/treasury, stock movements).
+8. Queue from main: FIX-071 record_supplier_payment package; approval_records and invoices.approval_status; read 0009; UI-only checks inventory (discount limit is UI-only); 143-grant inventory; credit_notes pending migration; FIX-057 code read; snapshot v3; catalog rows FIX-075..080 + P2 naming; re-measure hr/warehouse FIX-035 rows; accountant inserting approval_requests with requested_by=admin (expect 42501).
+9. Undecided by Mohamed: who may post purchase invoices / record supplier payments; credit_notes section and money masking; viewer/warehouse reading invoices; warehouse editing price lists; accountant customers create/delete; FIX-076 build vs remove; is `cancelled` frozen; separation of duties.
+
+## Known facts
+- Repo .env still points at the LIVE project (ref npw...): do not use; replacing it is a proposed item for main (not done).
+- Reports to main in Arabic via agent_message; evidence packages as standalone Arabic .md files.
