@@ -115,7 +115,7 @@ var search_products_default = defineTool3({
 });
 
 // src/lib/mcp/index.ts
-var projectRef = "npwofemokwddtutugmas";
+var projectRef = "duturldzxmligtqhnzwx";
 var mcp_default = defineMcp({
   name: "nazra-erp-mcp",
   title: "Nazra ERP",
