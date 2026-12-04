@@ -21,7 +21,7 @@ function ServerPaginationInner({
   hasNextPage,
   hasPrevPage,
 }: ServerPaginationProps) {
-  const from = (currentPage - 1) * pageSize + 1;
+  const from = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const to = Math.min(currentPage * pageSize, totalCount);
 
   return (

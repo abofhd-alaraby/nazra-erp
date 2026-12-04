@@ -4,7 +4,7 @@ import { useTableLayout } from "@/hooks/useTableLayout";
 import { MobileExpandableCard } from "@/components/ui/data/MobileExpandableCard";
 import { LoadMoreFooter } from "@/components/ui/data/LoadMoreFooter";
 import { Amount } from "@/components/shared/amount/Amount";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,19 @@ const COLUMN_KEYS = ['name', 'category', 'price', 'stock', 'status', 'actions'];
 const ProductsPage = () => {
   const layout = useTableLayout('products', COLUMN_KEYS);
   const navigate = useNavigate();
+  // Quick-action links land on /products?action=new; open the create dialog for them.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("action");
+    if (action === "new" || action === "create") {
+      list.handleAdd();
+      params.delete("action");
+      const qs = params.toString();
+      window.history.replaceState({}, "", `/products${qs ? `?${qs}` : ""}`);
+    }
+  }, [list]);
+
   const { isMobile } = useResponsiveView();
   const list = useProductsList();
 
