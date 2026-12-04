@@ -27,7 +27,6 @@ import { ReportTemplateEditor } from '@/components/reports/ReportTemplateEditor'
 import { OfflineSettings } from '@/components/settings/OfflineSettings';
 import { AdaptivePerformanceSettings } from '@/components/settings/AdaptivePerformanceSettings';
 import { ExportCenterPage } from '@/components/settings/ExportCenter/ExportCenterPage';
-import TwoFactorSetup from '@/components/auth/TwoFactorSetup';
 import { TenantSettings } from '@/components/tenant/TenantSettings';
 import { AboutSystemCard } from '@/components/system/AboutSystemCard';
 
@@ -151,8 +150,6 @@ const UnifiedSettingsPage = forwardRef<HTMLDivElement, React.HTMLAttributes<HTML
         );
       case 'security':
         return <SecuritySection userId={user?.id || ''} />;
-      case 'twofactor':
-        return <TwoFactorSetup />;
       case 'appearance':
         return <ThemeCustomizer onDataChange={() => setHasUnsavedChanges(true)} />;
       case 'notifications':
