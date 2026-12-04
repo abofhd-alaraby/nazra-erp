@@ -61,17 +61,21 @@ export async function checkIdempotency(
 }
 
 /**
- * Mark an idempotency record as complete. Writes only response_hash (the one completion column that exists):
- * a hex sha256 of `${status}:${ref}`, where ref is the response code or the id of the resource that was created.
- * Fixed length, no response body stored. Returns true only when exactly one row was updated; otherwise it logs an
- * ALERT line, so a column mismatch or a missing row shows up as an error and never as a completion that "worked".
+ * Mark an idempotency record as complete. Writes only response_hash (the one completion column that exists, type text):
+ * a lowercase hex sha256 of the HTTP status code as a string (64 characters, fixed length).
+ * LIMIT: response_hash is a completion marker that distinguishes the outcome by status code only. It is not a payload check.
+ * Detecting the same key reused with a different payload needs a request hash, a separate and larger change.
+ * It returns true only when exactly one row was updated. On failure it logs a line starting with the fixed prefix
+ * "[idempotency] ALERT completion_failed" (grep it to build an alert) and returns false. It never throws, on purpose:
+ * a completion failure must not turn a successful 2xx into an error (the money already moved, and an error invites the retry
+ * that this guard exists to prevent). Do not "fix" this by throwing.
  */
 export async function markIdempotencyComplete(
   admin: SupabaseClient,
   id: string,
-  completion: { status: number; ref?: string },
+  completion: { status: number },
 ): Promise<boolean> {
-  const bytes = new TextEncoder().encode(`${completion.status}:${completion.ref ?? ""}`);
+  const bytes = new TextEncoder().encode(String(completion.status));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const responseHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
   const { data, error } = await admin
@@ -80,11 +84,11 @@ export async function markIdempotencyComplete(
     .eq("id", id)
     .select("id");
   if (error) {
-    console.error("[idempotency] ALERT completion write failed", error.message);
+    console.error("[idempotency] ALERT completion_failed", error.message);
     return false;
   }
   if (!data || data.length !== 1) {
-    console.error("[idempotency] ALERT completion touched", data?.length ?? 0, "rows for id", id);
+    console.error("[idempotency] ALERT completion_failed rows_touched=", data?.length ?? 0, "id=", id);
     return false;
   }
   return true;
@@ -164,6 +168,7 @@ export function withIdempotencyRelease(
     if (!held) return;
     const kept = keptKeys.has(req);
     if (status < 400) {
+      // The false result is ignored on purpose: the function already logged "ALERT completion_failed" and the 2xx response must stay as it is.
       await markIdempotencyComplete(held.admin, held.id, { status });
     } else if (status < 500 || !kept) {
       const { error } = await held.admin.from("operation_idempotency").delete().eq("id", held.id);
