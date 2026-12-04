@@ -150,6 +150,16 @@ Deno.serve(async (req) => {
     const body: CreateJournalRequest = await req.json();
     const { journal_date, description, entries, source_type, source_id } = body;
 
+    // Only manual journals can be created here. source_type and source_id from the body are never trusted:
+    // invoice, invoice_void, reversal and every other type are written only by the posting functions
+    // (post_document_atomic, create_journal_reversal, void_invoice).
+    if (source_type !== undefined && source_type !== null && source_type !== '' && source_type !== 'manual') {
+      return new Response(
+        JSON.stringify({ success: false, error: 'نوع المصدر غير مسموح في القيد اليدوي', code: 'RESERVED_SOURCE_TYPE' }),
+        { status: 400, headers: respHeaders }
+      );
+    }
+
     console.log(`[create-journal] User ${userId} creating journal with ${entries?.length || 0} entries`);
 
     // Validate required fields
@@ -260,8 +270,8 @@ Deno.serve(async (req) => {
         fiscal_period_id: period.id,
         journal_date,
         description,
-        source_type: source_type || 'manual',
-        source_id: source_id || null,
+        source_type: 'manual',
+        source_id: null,
         created_by: userId,
         is_posted: false
       })
