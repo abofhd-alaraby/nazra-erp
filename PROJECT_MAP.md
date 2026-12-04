@@ -116,16 +116,25 @@ project (SQL kept alongside this file in the deployment workspace):
    so any numbering trigger failed at insert.
 10. RPC `record_supplier_payment` is called by `src/lib/services/supplierService.ts`
     but exists in no migration; a working implementation was written.
+11. `supplier_payments.payment_number` is NOT NULL with no default and no trigger,
+    so every payment insert failed; a `payment_seq`-based default was added.
+12. RPC `save_quotation_with_items` casts the status to `document_status` while
+    `quotations.status` is `quote_status`, so creating a quote always failed with
+    a generic error. Fixed by casting to `quote_status`.
+13. `chart_of_accounts.current_balance` is never maintained: journal entries are
+    written correctly (1100 debit 2,200 / 4000 credit 2,200) but every account
+    balance still reads 0. No trigger and no posting code updates it.
 
 Lovable-specific asset paths (`/__l5e/assets-v1/...`) 404 off Lovable; the Cairo
 font is bundled into `public/` at the same path so the PDF works elsewhere.
 
 ## 8. Orphans and pending
 
-- **Two quotation stacks**: `src/pages/quotes` (legacy, has
-  `useConvertQuoteToOrder`) and `src/pages/quotations` (current UI, no convert
-  button). The deployed UI exposes `/quotations` only; quote → sales order is not
-  reachable from it.
+- **Two quotation stacks**: `src/pages/quotes` (route `/quotes`, legacy table
+  `quotes`, has the draft → sent → accept/reject → convert flow) and
+  `src/pages/quotations` (route `/quotations`, table `quotations`, no convert
+  button). Quote → sales order works on `/quotes` once item 12 above is fixed;
+  it is unreachable from `/quotations`.
 - **Purchase invoices never hit the GL**: `post_purchase_invoice` does not write
   `journals`, and no edge function covers purchases. Only sales invoices post.
 - **`merge-customers`** was declared in `supabase/config.toml` with no source
