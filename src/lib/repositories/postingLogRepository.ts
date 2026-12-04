@@ -27,6 +27,14 @@ export interface EnsureAccountsResult {
   error?: string;
 }
 
+/** DB rows carry `posted` (and legacy `error`); the UI speaks success/skipped/failed. */
+function normalizeStatus(raw: unknown): PostingLogRow["status"] {
+  const s = String(raw ?? "").toLowerCase();
+  if (s === "success" || s === "posted" || s === "ok") return "success";
+  if (s === "skipped") return "skipped";
+  return "failed";
+}
+
 const round2 = (n: number | null) =>
   n == null ? null : Math.round(Number(n) * 100) / 100;
 
@@ -40,6 +48,7 @@ export const postingLogRepository = {
     if (error) throw mapRepoError(error, "تعذّر تحميل سجل الترحيل.");
     return ((data ?? []) as unknown as PostingLogRow[]).map((r) => ({
       ...r,
+      status: normalizeStatus(r.status),
       total_amount: round2(r.total_amount),
     }));
   },

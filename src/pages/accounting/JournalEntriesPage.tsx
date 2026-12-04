@@ -41,6 +41,10 @@ const sourceTypeLabels: Record<string, string> = {
   expense: "مصروف",
   stock_movement: "حركة مخزون",
   reversal: "قيد عكسي",
+  purchase_invoice: "فاتورة مشتريات",
+  goods_receipt: "إيصال استلام",
+  delivery_note: "إذن تسليم",
+  sales_invoice: "فاتورة مبيعات",
 };
 
 const JournalEntriesPage = () => {
@@ -218,7 +222,7 @@ const JournalEntriesPage = () => {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">
-                        {sourceTypeLabels[journal.source_type || "manual"]}
+                        {sourceTypeLabels[journal.source_type || "manual"] ?? journal.source_type}
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono">
