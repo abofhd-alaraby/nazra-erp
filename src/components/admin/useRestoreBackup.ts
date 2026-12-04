@@ -276,6 +276,14 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
 
       const tenantId = typeof data?.tenant_id === 'string' ? data.tenant_id : undefined;
       const snapshotId = typeof data?.snapshot_id === 'string' ? data.snapshot_id : undefined;
+
+      // FIX-057: record which file was restored, so the log answers "من أي ملف".
+      if (snapshotId && file?.name) {
+        await supabase
+          .from('restore_snapshots')
+          .update({ source_file: file.name })
+          .eq('id', snapshotId);
+      }
       const snapshotTotalRows =
         typeof data?.snapshot_total_rows === 'number' ? data.snapshot_total_rows : undefined;
       const totalRejectedForeignTenant =
