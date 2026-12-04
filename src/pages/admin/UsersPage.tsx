@@ -426,7 +426,7 @@ export default function UsersPage() {
                           className="gap-1"
                           onClick={() =>
                             navigate({
-                              to: '/admin/users/$userId',
+                              to: '/admin/user-permissions/$userId',
                               params: { userId: user.user_id },
                             })
                           }

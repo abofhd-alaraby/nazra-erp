@@ -115,7 +115,7 @@ import { Route as AppAdminKnowledgeIndexRouteImport } from './routes/_app/admin/
 import { Route as AppAdminKnowledgeKindRouteImport } from './routes/_app/admin/knowledge/$kind'
 import { Route as AppAdminKnowledgeIntegrityRouteImport } from './routes/_app/admin/knowledge/integrity'
 import { Route as AppAdminKnowledgeMatrixRouteImport } from './routes/_app/admin/knowledge/matrix'
-import { Route as AppAdminUsersUserIdRouteImport } from './routes/_app/admin/users.$userId'
+import { Route as AppAdminUserPermissionsUserIdRouteImport } from './routes/_app/admin/user-permissions.$userId'
 import { Route as AppAdminKnowledgeDocSplatRouteImport } from './routes/_app/admin/knowledge/doc/$'
 
 const Char91indexChar93Route = Char91indexChar93RouteImport.update({
@@ -654,11 +654,12 @@ const AppAdminKnowledgeMatrixRoute = AppAdminKnowledgeMatrixRouteImport.update({
   path: '/knowledge/matrix',
   getParentRoute: () => AppAdminRoute,
 } as any)
-const AppAdminUsersUserIdRoute = AppAdminUsersUserIdRouteImport.update({
-  id: '/$userId',
-  path: '/$userId',
-  getParentRoute: () => AppAdminUsersRoute,
-} as any)
+const AppAdminUserPermissionsUserIdRoute =
+  AppAdminUserPermissionsUserIdRouteImport.update({
+    id: '/user-permissions/$userId',
+    path: '/user-permissions/$userId',
+    getParentRoute: () => AppAdminRoute,
+  } as any)
 const AppAdminKnowledgeDocSplatRoute =
   AppAdminKnowledgeDocSplatRouteImport.update({
     id: '/knowledge/doc/$',
@@ -727,7 +728,7 @@ export interface FileRoutesByFullPath {
   '/admin/sod-rules': typeof AppAdminSodRulesRoute
   '/admin/tenants': typeof AppAdminTenantsRoute
   '/admin/user-management': typeof AppAdminUserManagementRoute
-  '/admin/users': typeof AppAdminUsersRouteWithChildren
+  '/admin/users': typeof AppAdminUsersRoute
   '/credit-notes/$id': typeof AppCreditNotesIdRoute
   '/customers/$id': typeof AppCustomersIdRoute
   '/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
@@ -770,7 +771,7 @@ export interface FileRoutesByFullPath {
   '/admin/knowledge/$kind': typeof AppAdminKnowledgeKindRoute
   '/admin/knowledge/integrity': typeof AppAdminKnowledgeIntegrityRoute
   '/admin/knowledge/matrix': typeof AppAdminKnowledgeMatrixRoute
-  '/admin/users/$userId': typeof AppAdminUsersUserIdRoute
+  '/admin/user-permissions/$userId': typeof AppAdminUserPermissionsUserIdRoute
   '/admin/dispatcher-batches/': typeof AppAdminDispatcherBatchesIndexRoute
   '/admin/knowledge/': typeof AppAdminKnowledgeIndexRoute
   '/admin/knowledge/doc/$': typeof AppAdminKnowledgeDocSplatRoute
@@ -834,7 +835,7 @@ export interface FileRoutesByTo {
   '/admin/sod-rules': typeof AppAdminSodRulesRoute
   '/admin/tenants': typeof AppAdminTenantsRoute
   '/admin/user-management': typeof AppAdminUserManagementRoute
-  '/admin/users': typeof AppAdminUsersRouteWithChildren
+  '/admin/users': typeof AppAdminUsersRoute
   '/credit-notes/$id': typeof AppCreditNotesIdRoute
   '/customers/$id': typeof AppCustomersIdRoute
   '/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
@@ -877,7 +878,7 @@ export interface FileRoutesByTo {
   '/admin/knowledge/$kind': typeof AppAdminKnowledgeKindRoute
   '/admin/knowledge/integrity': typeof AppAdminKnowledgeIntegrityRoute
   '/admin/knowledge/matrix': typeof AppAdminKnowledgeMatrixRoute
-  '/admin/users/$userId': typeof AppAdminUsersUserIdRoute
+  '/admin/user-permissions/$userId': typeof AppAdminUserPermissionsUserIdRoute
   '/admin/dispatcher-batches': typeof AppAdminDispatcherBatchesIndexRoute
   '/admin/knowledge': typeof AppAdminKnowledgeIndexRoute
   '/admin/knowledge/doc/$': typeof AppAdminKnowledgeDocSplatRoute
@@ -945,7 +946,7 @@ export interface FileRoutesById {
   '/_app/admin/sod-rules': typeof AppAdminSodRulesRoute
   '/_app/admin/tenants': typeof AppAdminTenantsRoute
   '/_app/admin/user-management': typeof AppAdminUserManagementRoute
-  '/_app/admin/users': typeof AppAdminUsersRouteWithChildren
+  '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/credit-notes/$id': typeof AppCreditNotesIdRoute
   '/_app/customers/$id': typeof AppCustomersIdRoute
   '/_app/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
@@ -988,7 +989,7 @@ export interface FileRoutesById {
   '/_app/admin/knowledge/$kind': typeof AppAdminKnowledgeKindRoute
   '/_app/admin/knowledge/integrity': typeof AppAdminKnowledgeIntegrityRoute
   '/_app/admin/knowledge/matrix': typeof AppAdminKnowledgeMatrixRoute
-  '/_app/admin/users/$userId': typeof AppAdminUsersUserIdRoute
+  '/_app/admin/user-permissions/$userId': typeof AppAdminUserPermissionsUserIdRoute
   '/_app/admin/dispatcher-batches/': typeof AppAdminDispatcherBatchesIndexRoute
   '/_app/admin/knowledge/': typeof AppAdminKnowledgeIndexRoute
   '/_app/admin/knowledge/doc/$': typeof AppAdminKnowledgeDocSplatRoute
@@ -1099,7 +1100,7 @@ export interface FileRouteTypes {
     | '/admin/knowledge/$kind'
     | '/admin/knowledge/integrity'
     | '/admin/knowledge/matrix'
-    | '/admin/users/$userId'
+    | '/admin/user-permissions/$userId'
     | '/admin/dispatcher-batches/'
     | '/admin/knowledge/'
     | '/admin/knowledge/doc/$'
@@ -1206,7 +1207,7 @@ export interface FileRouteTypes {
     | '/admin/knowledge/$kind'
     | '/admin/knowledge/integrity'
     | '/admin/knowledge/matrix'
-    | '/admin/users/$userId'
+    | '/admin/user-permissions/$userId'
     | '/admin/dispatcher-batches'
     | '/admin/knowledge'
     | '/admin/knowledge/doc/$'
@@ -1316,7 +1317,7 @@ export interface FileRouteTypes {
     | '/_app/admin/knowledge/$kind'
     | '/_app/admin/knowledge/integrity'
     | '/_app/admin/knowledge/matrix'
-    | '/_app/admin/users/$userId'
+    | '/_app/admin/user-permissions/$userId'
     | '/_app/admin/dispatcher-batches/'
     | '/_app/admin/knowledge/'
     | '/_app/admin/knowledge/doc/$'
@@ -2083,12 +2084,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminKnowledgeMatrixRouteImport
       parentRoute: typeof AppAdminRoute
     }
-    '/_app/admin/users/$userId': {
-      id: '/_app/admin/users/$userId'
-      path: '/$userId'
-      fullPath: '/admin/users/$userId'
-      preLoaderRoute: typeof AppAdminUsersUserIdRouteImport
-      parentRoute: typeof AppAdminUsersRoute
+    '/_app/admin/user-permissions/$userId': {
+      id: '/_app/admin/user-permissions/$userId'
+      path: '/user-permissions/$userId'
+      fullPath: '/admin/user-permissions/$userId'
+      preLoaderRoute: typeof AppAdminUserPermissionsUserIdRouteImport
+      parentRoute: typeof AppAdminRoute
     }
     '/_app/admin/knowledge/doc/$': {
       id: '/_app/admin/knowledge/doc/$'
@@ -2099,18 +2100,6 @@ declare module '@tanstack/react-router' {
     }
   }
 }
-
-interface AppAdminUsersRouteChildren {
-  AppAdminUsersUserIdRoute: typeof AppAdminUsersUserIdRoute
-}
-
-const AppAdminUsersRouteChildren: AppAdminUsersRouteChildren = {
-  AppAdminUsersUserIdRoute: AppAdminUsersUserIdRoute,
-}
-
-const AppAdminUsersRouteWithChildren = AppAdminUsersRoute._addFileChildren(
-  AppAdminUsersRouteChildren,
-)
 
 interface AppAdminRouteChildren {
   AppAdminActivityLogRoute: typeof AppAdminActivityLogRoute
@@ -2128,12 +2117,13 @@ interface AppAdminRouteChildren {
   AppAdminSodRulesRoute: typeof AppAdminSodRulesRoute
   AppAdminTenantsRoute: typeof AppAdminTenantsRoute
   AppAdminUserManagementRoute: typeof AppAdminUserManagementRoute
-  AppAdminUsersRoute: typeof AppAdminUsersRouteWithChildren
+  AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminIndexRoute: typeof AppAdminIndexRoute
   AppAdminDispatcherBatchesCorrelationIdRoute: typeof AppAdminDispatcherBatchesCorrelationIdRoute
   AppAdminKnowledgeKindRoute: typeof AppAdminKnowledgeKindRoute
   AppAdminKnowledgeIntegrityRoute: typeof AppAdminKnowledgeIntegrityRoute
   AppAdminKnowledgeMatrixRoute: typeof AppAdminKnowledgeMatrixRoute
+  AppAdminUserPermissionsUserIdRoute: typeof AppAdminUserPermissionsUserIdRoute
   AppAdminDispatcherBatchesIndexRoute: typeof AppAdminDispatcherBatchesIndexRoute
   AppAdminKnowledgeIndexRoute: typeof AppAdminKnowledgeIndexRoute
   AppAdminKnowledgeDocSplatRoute: typeof AppAdminKnowledgeDocSplatRoute
@@ -2155,13 +2145,14 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminSodRulesRoute: AppAdminSodRulesRoute,
   AppAdminTenantsRoute: AppAdminTenantsRoute,
   AppAdminUserManagementRoute: AppAdminUserManagementRoute,
-  AppAdminUsersRoute: AppAdminUsersRouteWithChildren,
+  AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminIndexRoute: AppAdminIndexRoute,
   AppAdminDispatcherBatchesCorrelationIdRoute:
     AppAdminDispatcherBatchesCorrelationIdRoute,
   AppAdminKnowledgeKindRoute: AppAdminKnowledgeKindRoute,
   AppAdminKnowledgeIntegrityRoute: AppAdminKnowledgeIntegrityRoute,
   AppAdminKnowledgeMatrixRoute: AppAdminKnowledgeMatrixRoute,
+  AppAdminUserPermissionsUserIdRoute: AppAdminUserPermissionsUserIdRoute,
   AppAdminDispatcherBatchesIndexRoute: AppAdminDispatcherBatchesIndexRoute,
   AppAdminKnowledgeIndexRoute: AppAdminKnowledgeIndexRoute,
   AppAdminKnowledgeDocSplatRoute: AppAdminKnowledgeDocSplatRoute,
