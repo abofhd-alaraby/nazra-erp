@@ -1,103 +1,145 @@
-# PROJECT MAP — UX-2B (locked at Wave 2B)
+# PROJECT_MAP — Nazra ERP (نظرة)
 
-A one-page topographical index of the Finance-side runtime stack as of
-ADR-0012 acceptance. Layers and their boundaries:
+A map of what is in this repository, how the pieces fit, and what is known to be
+missing or drifting. Written from the code plus a full re-deploy of the app on a
+fresh Supabase project and Vercel (preview/test environment, December 2026).
 
-```text
-        ┌──────────────────────────────────────────────────┐
-        │  UI / App shell  (out of finance scope, untouched)│
-        └────────────────────────┬─────────────────────────┘
-                                 │ depends on
-                                 ▼
-        ┌──────────────────────────────────────────────────┐
-        │  Composition Root        src/composition/         │
-        │   • createFinanceModule(deps) — the ONLY file     │
-        │     allowed to import domain + application +      │
-        │     infrastructure in the same module.            │
-        └────────┬───────────────┬───────────────┬─────────┘
-                 │               │               │
-                 ▼               ▼               ▼
-   ┌──────────────────┐  ┌────────────────┐  ┌────────────────────────────┐
-   │ Domain           │  │ Application    │  │ Infrastructure             │
-   │ src/domain/      │  │ src/application/│ │ src/infrastructure/        │
-   │   finance/       │  │   finance/      │ │   finance/invoice/          │
-   │                  │  │                 │ │                             │
-   │ Invoice          │  │ IssueInvoice    │ │ SupabaseInvoiceRepository   │
-   │ Money / TaxRate  │  │ ApplyPayment    │ │ EventCodecRegistry          │
-   │ InvoiceLine      │  │ VoidInvoice     │ │ EventStreamRehydrator       │
-   │ Events (v1)      │  │ AppError union  │ │ pgErrorMap                  │
-   │ Ports            │  │ Surface manifest│ │ Codecs (Issued/Paid/Voided) │
-   └──────────────────┘  └────────────────┘  └────────────────────────────┘
-                                                         │
-                                                         ▼
-                                          ┌─────────────────────────────┐
-                                          │ DB     public.invoice_events │
-                                          │   RLS  tenant_id = current_tenant()│
-                                          │   Unique (aggregate_id, sequence)  │
-                                          └─────────────────────────────┘
+## 1. What it is
+
+A multi-tenant Arabic ERP SPA: customers, suppliers, products, inventory,
+quotations, sales orders, invoices, purchase orders, goods receipts, purchase
+invoices, payments/collections, expenses, treasury, chart of accounts, journal
+entries, approvals, reports, KPIs, roles/permissions, admin tools.
+
+Single-page app talking directly to Supabase (PostgREST + RPC) with a handful of
+Deno Edge Functions for work that needs the service role (posting, PDF, approvals).
+
+## 2. Stack
+
+| Layer | What |
+| --- | --- |
+| Frontend | React 18 + TypeScript + Vite, TanStack Router (file routes in `src/routes`), shadcn/ui over Radix, Tailwind, react-hook-form + zod, recharts, @dnd-kit |
+| Backend | Supabase: Postgres 17, RLS on every tenant table, PostgREST, RPC functions |
+| Edge | Deno functions in `supabase/functions` (15 active) |
+| Auth | Supabase Auth (email/password, Google via Lovable cloud auth), TOTP 2FA function |
+| Hosting | Vercel (static build), Supabase (DB + functions) |
+| PDF | client-side invoice rendering in `src/lib/pdf/invoiceV23`, font bundled under `public/__l5e/assets-v1/...` |
+
+## 3. Layout
+
+```
+src/
+  routes/            file-based routes; _app.* are the authenticated shell
+  pages/             page components (some legacy: pages/quotes vs pages/quotations)
+  components/        feature folders + ui/ (shadcn primitives)
+  lib/
+    repositories/    47 data-access modules (supabase queries, error mapping)
+    services/        invoice, customer, supplier, inventory, payment, backup
+    pdf/             invoice document builder + fonts
+    integrations/supabase/  client + generated types
+supabase/
+  migrations/        182 SQL files (NOT idempotent — see §7)
+  functions/         15 Deno edge functions + _shared (posting, cors, auth)
 ```
 
-## Dependency rules (enforced)
+## 4. Runtime architecture
 
-| Direction                                | Allowed? | Enforced by                                            |
-|------------------------------------------|----------|--------------------------------------------------------|
-| Domain → Application                     | No       | `check-domain-purity`                                  |
-| Domain → Infrastructure                  | No       | `check-ui-infrastructure-isolation`                    |
-| Domain → UI                              | No       | `check-ui-infrastructure-isolation`                    |
-| Application → Domain                     | Yes      | (via `@/domain/finance` barrel only)                   |
-| Application → Infrastructure             | No       | `check-adapter-error-boundary` (Direction 2)           |
-| Application → UI                         | No       | `check-ui-infrastructure-isolation`                    |
-| Infrastructure → Domain                  | Yes      | (via `@/domain/finance` barrel + own internals)        |
-| Infrastructure → Application             | No       | `check-adapter-error-boundary` (Direction 1)           |
-| Infrastructure → UI                      | No       | `check-adapter-error-boundary` Direction 1 + R4 UI bans|
-| Composition → Domain/App/Infra together  | Yes      | `check-composition-root-uniqueness` (exactly 1 root)   |
+```
+Browser (SPA)
+  ├─ PostgREST  ──► tables with RLS ──► tenant_id = get_current_tenant()
+  ├─ RPC        ──► post_*, record_*, check_section_permission, has_role
+  └─ Edge Fn    ──► validate-invoice, approve-invoice, create-journal,
+                    render-pdf, process-payment, stock-movement,
+                    verify-totp, event-dispatcher, export-customers,
+                    restore-backup, rollback-restore, log-event, og-image, mcp
+```
 
-## Active fitness checks (22)
+Tenancy: every business table carries `tenant_id`. `get_current_tenant()` reads
+`user_tenants` where `is_default = true` for `auth.uid()`. `has_role()` joins
+`user_roles` on the same tenant. Section-level permissions come from
+`role_section_permissions` via `check_section_permission()`; the `admin` role
+short-circuits to true.
 
-Read order (see `scripts/fitness/run-all.mjs`):
+Approval flow: documents move draft → pending → approved. `approve-invoice`
+blocks self-approval by design (the submitter cannot approve their own document),
+so any end-to-end test needs two admin users.
 
-1. check-temporal-authority      8. check-domain-purity            15. check-domain-api-stability
-2. check-identity-authority      9. check-domain-service-purity    16. check-domain-bigint-boundary
-3. check-retryability-single-source  10. check-error-mapping       17. check-domain-strictness
-4. check-no-deep-imports         11. check-repository-failure-taxonomy  18. check-application-purity
-5. check-aggregate-boundaries    12. check-handler-signature       19. check-application-surface
-6. check-domain-events-immutable 13. check-ui-infrastructure-isolation  20. check-adapter-error-boundary
-                                 14. check-composition-root-uniqueness  21. check-transaction-finality
-                                                                       22. **check-metadata-non-domain** (new, Wave 2B)
+## 5. Core flows
 
-## Key contracts at this lock
+**Sales invoice**
+1. `src/lib/services/invoiceService.ts` saves header + items.
+2. "تقديم للموافقة" → status `pending`; an `approval_requests` row is created.
+3. Second admin approves → `approve-invoice` edge function validates totals,
+   calls `create-journal` → `journals` + `journal_entries`, sets status `approved`.
+4. PDF preview/download is rendered client-side (`src/lib/pdf/invoiceV23`).
 
-* Events are ordered by `(aggregate_id, sequence)` and ONLY by sequence
-  (ADR-0012 §D-0012-08).
-* `metadata` is operational; domain code never reads it (ADR-0012
-  §D-0012-09; enforced by `check-metadata-non-domain`).
-* `RepositoryFailure` carries `CorruptedPersistenceData` for at-rest
-  invariant breaks (ADR-0012 §D-0012-01); `isRetryable` is the single
-  classifier (ADR-0010 R-0010-03).
-* `EventCodecRegistry` is the ONLY module that handles `schemaVersion`;
-  `SupabaseInvoiceRepository` is schema-version blind.
-* `current_tenant()` returns NULL for orphaned users; RLS filters them
-  out on SELECT and rejects them on INSERT (TenantOrphan scenario).
+**Purchase cycle (verified end to end)**
+`purchase_orders` → `goods_receipts` (post → `stock_movements`, stock in) →
+`purchase_invoices` (post → three-way match PO ↔ receipt ↔ invoice) →
+`supplier_payments` (RPC `record_supplier_payment`, updates `suppliers.current_balance`).
 
----
+**Auth / tenant bootstrap**
+`handle_new_user()` creates the profile, a default `user_tenants` row and a role;
+it is idempotent (duplicate default rows previously broke `get_current_tenant()`).
 
-## UX-3A Wave 1 — Frontend Platform (BASELINE-UX3A-001)
+## 6. Deployment (preview environment)
 
-- `src/kernel/**` — pure primitives (identity, clock, culture, i18n, env, flags, tenant, permissions).
-- `src/platform/**` — `runtime/`, `ports/` (+ `adapters/{browser,memory}/`), `shell/`, `registries/` (reserved), `modules/` (reserved), `ai/` (slot constants only).
-- `src/components/layout/AppLayout.tsx` imports `@/platform/shell` only. `AdaptiveShell.tsx` deprecated (composed by `PlatformShell` only).
-- Fitness: `check-platform-layering` (enforcing), `check-kernel-browser-globals`, `check-port-adapter-parity`, `check-port-registry-completeness`, `check-platform-shell-single-entry`, `check-no-new-adaptiveshell-imports`.
-- References: [DEPENDENCY_RULES](docs/architecture/DEPENDENCY_RULES.md), [UX3A reference](docs/architecture/reference/UX3A-FRONTEND-PLATFORM.md), ADR-0014/0015/0023/0024.
+- Frontend: Vercel project pointed at this repo; env `VITE_SUPABASE_URL`,
+  `VITE_SUPABASE_PUBLISHABLE_KEY` (anon), and the project ref.
+- DB: 182 migrations replayed with `psql` (not `supabase db push` — the history
+  table does not match the files).
+- Edge functions: `npx supabase functions deploy` for all 15, with
+  `SUPABASE_SERVICE_ROLE_KEY` set as a function secret.
+- Auth: Site URL + redirect URLs must be the deployment domain, otherwise
+  sign-in links bounce to localhost.
 
-## UX-3A Wave 2 — Design System Consolidation (in progress)
+## 7. Known drift: what the migrations do not give you
 
-- ADRs: 0027 (Roadmap Freeze), 0028 (DS v2 + `ui-kit` sunset), 0030 (Theme Registry).
-- Docs: `docs/architecture/UX3A-ROADMAP.md`, `DESIGN-TOKENS-V2.md`, `design-decisions/` (DS-001..003), `mcp/STATUS.md` (MCP paused until Wave 10).
-- Code:
-  - `src/ui/providers/themeRegistry.ts` — new registry (ADR-0030).
-  - `src/ui/providers/ThemeProvider.tsx` — resolves via registry.
-  - `src/index.css` — `[data-theme="high-contrast"]` stub (QA in Wave 8).
-  - `src/components/ui-kit/index.ts` — frozen with `@deprecated` + dev warn.
-- Discovery: `scripts/audits/{design-system-inventory,ui-kit-usage,component-duplication,ui-complexity,rendering-cost,ui-dep-graph,build-wave-scorecard}.mjs`.
-- Fitness (warn → enforcing at wave close): `check-no-raw-colors`, `check-typography-tokens`, `check-spacing-elevation`, `check-design-system-inventory`, `check-no-new-ui-kit-imports`.
-- Baseline: `BASELINE-UX3A-002` (pending seal). Wave 2.5 (UI API Standardization, ADR-0029) is scoped and planned; enforcing check `check-ui-api-uniformity` currently in warn mode.
+Replaying `supabase/migrations` from scratch does **not** reproduce the live
+database. Everything below was missing and had to be fixed by hand on the fresh
+project (SQL kept alongside this file in the deployment workspace):
+
+1. `get_customer_stats` returned nothing because the materialized view was empty.
+2. Duplicate default `user_tenants` rows → `get_current_tenant()` ambiguous;
+   fixed with a unique partial index + idempotent `handle_new_user`.
+3. 27 `chart_of_accounts` rows plus categories, warehouses, roles, fiscal periods
+   and company settings were created with `tenant_id = NULL` and were invisible.
+4. `approval_requests` table was missing entirely (the UI reads it).
+5. `fiscal_periods.status` column and its sync trigger were missing; duplicate
+   periods had to be removed.
+6. `prevent_posted_journal_mutation` blocked the derived totals update during
+   posting (deadlock); relaxed to allow total-only updates.
+7. `company_settings` had duplicates; unique index added.
+8. `purchase_order_items` had a SELECT policy only — inserts were denied
+   ("غير مصرّح بهذه العملية"). Added INSERT/UPDATE/DELETE policies.
+9. Sequences (`goods_receipt_seq`, …) had no `USAGE` grant for `authenticated`,
+   so any numbering trigger failed at insert.
+10. RPC `record_supplier_payment` is called by `src/lib/services/supplierService.ts`
+    but exists in no migration; a working implementation was written.
+
+Lovable-specific asset paths (`/__l5e/assets-v1/...`) 404 off Lovable; the Cairo
+font is bundled into `public/` at the same path so the PDF works elsewhere.
+
+## 8. Orphans and pending
+
+- **Two quotation stacks**: `src/pages/quotes` (legacy, has
+  `useConvertQuoteToOrder`) and `src/pages/quotations` (current UI, no convert
+  button). The deployed UI exposes `/quotations` only; quote → sales order is not
+  reachable from it.
+- **Purchase invoices never hit the GL**: `post_purchase_invoice` does not write
+  `journals`, and no edge function covers purchases. Only sales invoices post.
+- **`merge-customers`** was declared in `supabase/config.toml` with no source
+  directory; removed so deploys stop failing.
+- **`mcp` and `og-image`** functions look like platform/Lovable extras.
+- `src/pages/admin/BackupPage.tsx` + `backupExportService`/`restore-backup` exist
+  but are unverified.
+- 2FA (`verify-totp`) is deployed and unverified.
+
+## 9. Conventions
+
+- Errors: repositories map Postgres codes to Arabic messages in
+  `src/lib/repositories/_base.ts` (42501 → "غير مصرّح بهذه العملية").
+- Numbers/dates: Arabic UI, EGP currency, `Africa/Cairo` business time.
+- Every new table needs `tenant_id`, RLS, the four policies, a
+  `set_tenant_id_default` trigger, and sequence grants — the migrations are not a
+  reliable template for this.
