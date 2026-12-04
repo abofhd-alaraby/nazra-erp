@@ -304,6 +304,10 @@ function UserPermissionsPageInner() {
         return { ok: true, changed: 0 };
       }
 
+      if (!userId) {
+        throw new Error('معرّف المستخدم غير صالح');
+      }
+
       const { data, error } = await supabase.rpc('save_user_permissions', {
         _user_id: userId,
         _changes: payload,
@@ -558,7 +562,7 @@ function UserPermissionsPageInner() {
                   <Input
                     value={detailSearch}
                     onChange={(e) => setDetailSearch(e.target.value)}
-                    placeholder="ابحث في الأقسام..."
+                    placeholder="ابحث في الصلاحيات..."
                     className="h-6 border-0 p-0 text-[11px] shadow-none focus-visible:ring-0"
                   />
                 </div>
@@ -677,7 +681,7 @@ function UserPermissionsPageInner() {
               <Button
                 size="sm"
                 className="h-8 gap-1 text-xs"
-                disabled={saveMutation.isPending}
+                disabled={saveMutation.isPending || !userId}
                 onClick={() => saveMutation.mutate()}
               >
                 {saveMutation.isPending ? (
