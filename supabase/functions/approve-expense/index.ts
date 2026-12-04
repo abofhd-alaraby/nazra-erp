@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkIdempotency, getIdempotencyKey, getCorrelationId } from "../_shared/idempotency.ts";
 
@@ -120,22 +121,10 @@ serve(async (req) => {
       _role: 'accountant'
     });
 
-    const roleErr = adminRoleError || accountantRoleError;
-    // 42501 / ACCOUNT_INACTIVE (raised by get_current_tenant for a suspended user) is an authorization answer, not an outage.
-    if (roleErr && ((roleErr as { code?: string }).code === '42501' || String(roleErr.message || '').includes('ACCOUNT_INACTIVE'))) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Account inactive', code: 'ACCOUNT_INACTIVE' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // A failed permission check is a server problem, not a "no permission" answer.
+    // A failed permission check is a server problem (503), except ACCOUNT_INACTIVE which is a 403.
     if (adminRoleError || accountantRoleError) {
       console.error('[approve-expense] Role check failed:', (adminRoleError || accountantRoleError)?.message);
-      return new Response(
-        JSON.stringify({ success: false, error: 'Permission check unavailable', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': '30' } }
-      );
+      return permissionFailureResponse(adminRoleError || accountantRoleError, { ...corsHeaders, 'Content-Type': 'application/json' });
     }
 
     if (!isAdmin && !isAccountant) {

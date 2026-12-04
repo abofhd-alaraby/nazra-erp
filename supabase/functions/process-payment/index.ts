@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkIdempotency, getCorrelationId, getIdempotencyKey } from "../_shared/idempotency.ts";
 
@@ -115,11 +116,16 @@ serve(async (req) => {
 
     // 1. Check permission
     console.log('[process-payment] Checking section permission...');
-    const { data: hasPermission } = await supabaseAuth.rpc('check_section_permission', {
+    const { data: hasPermission, error: permissionError } = await supabaseAuth.rpc('check_section_permission', {
       _user_id: userId,
       _section: 'payments',
       _action: 'create'
     });
+
+    if (permissionError) {
+      console.error('[process-payment] Permission check failed:', permissionError.message);
+      return permissionFailureResponse(permissionError, respHeaders);
+    }
 
     if (!hasPermission) {
       return new Response(

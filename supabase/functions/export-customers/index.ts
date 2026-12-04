@@ -3,6 +3,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -47,12 +48,7 @@ Deno.serve(async (req) => {
     }
     // An error from either check is a server problem (503), never a silent 403.
     const { data: isAdmin, error: roleError } = await userClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
-    if (roleError && ((roleError as { code?: string }).code === '42501' || String(roleError.message || '').includes('ACCOUNT_INACTIVE'))) {
-      return new Response(JSON.stringify({ error: 'Account inactive', code: 'ACCOUNT_INACTIVE' }), {
-        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      })
-    }
-    if (roleError) return unavailable('has_role', roleError.message)
+    if (roleError) return permissionFailureResponse(roleError, { ...corsHeaders, 'Content-Type': 'application/json' })
     let allowed = isAdmin === true
     if (!allowed) {
       const { data: hasPerm, error: permError } = await userClient.rpc('check_section_permission', {

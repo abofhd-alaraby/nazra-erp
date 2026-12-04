@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { checkIdempotency, getCorrelationId, getIdempotencyKey } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
@@ -154,14 +155,22 @@ Deno.serve(async (req) => {
     // Check permissions based on action
     if (action === 'submit') {
       // Anyone with edit permission can submit for approval
-      const { data: canEdit } = await supabase.rpc('check_section_permission', {
+      const { data: canEdit, error: canEditError } = await supabase.rpc('check_section_permission', {
         _user_id: userId,
         _section: 'invoices',
         _action: 'edit'
       });
+      if (canEditError) {
+        console.error('[approve-invoice] Permission check failed:', canEditError.message);
+        return permissionFailureResponse(canEditError, respHeaders);
+      }
 
       if (!canEdit) {
-        const { data: isAdmin } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
+        const { data: isAdmin, error: submitRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
+        if (submitRoleError) {
+          console.error('[approve-invoice] Role check failed:', submitRoleError.message);
+          return permissionFailureResponse(submitRoleError, respHeaders);
+        }
         if (!isAdmin) {
           return new Response(
             JSON.stringify({ success: false, error: 'ليس لديك صلاحية لتقديم الفاتورة للموافقة', code: 'NO_PERMISSION' }),
@@ -205,8 +214,12 @@ Deno.serve(async (req) => {
     }
 
     // For approve/reject, need admin or accountant role
-    const { data: isAdmin } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+    const { data: isAdmin, error: adminRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
+    const { data: isAccountant, error: accountantRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+    if (adminRoleError || accountantRoleError) {
+      console.error('[approve-invoice] Role check failed:', (adminRoleError || accountantRoleError)?.message);
+      return permissionFailureResponse(adminRoleError || accountantRoleError, respHeaders);
+    }
 
     if (!isAdmin && !isAccountant) {
       return new Response(

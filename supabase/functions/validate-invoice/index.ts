@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -126,10 +127,7 @@ serve(async (req) => {
 
     if (permError) {
       console.error('[validate-invoice] Permission check error:', permError);
-      return new Response(
-        JSON.stringify({ valid: false, error: 'Permission check failed', code: 'PERMISSION_ERROR' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return permissionFailureResponse(permError, { ...corsHeaders, 'Content-Type': 'application/json' }, { valid: false });
     }
 
     if (!hasPermission) {
@@ -150,10 +148,7 @@ serve(async (req) => {
 
     if (limitError) {
       console.error('[validate-invoice] Limit check error:', limitError);
-      return new Response(
-        JSON.stringify({ valid: false, error: 'Limit check failed', code: 'LIMIT_ERROR' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return permissionFailureResponse(limitError, { ...corsHeaders, 'Content-Type': 'application/json' }, { valid: false });
     }
 
     if (!withinLimit) {

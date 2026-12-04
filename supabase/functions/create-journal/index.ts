@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { permissionFailureResponse } from '../_shared/permission-errors.ts';
 import { checkIdempotency, getCorrelationId, getIdempotencyKey } from '../_shared/idempotency.ts';
 import { validateJournalDimensions } from '../_shared/journalDimensions.ts';
 
@@ -100,22 +101,10 @@ Deno.serve(async (req) => {
     const { data: isAdmin, error: adminRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
     const { data: isAccountant, error: accountantRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
 
-    const roleErr = adminRoleError || accountantRoleError;
-    // 42501 / ACCOUNT_INACTIVE (raised by get_current_tenant for a suspended user) is an authorization answer, not an outage.
-    if (roleErr && ((roleErr as { code?: string }).code === '42501' || String(roleErr.message || '').includes('ACCOUNT_INACTIVE'))) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Account inactive', code: 'ACCOUNT_INACTIVE' }),
-        { status: 403, headers: respHeaders }
-      );
-    }
-
-    // A failed permission check is a server problem, not a "no permission" answer.
+    // A failed permission check is a server problem (503), except ACCOUNT_INACTIVE which is a 403.
     if (adminRoleError || accountantRoleError) {
       console.error('[create-journal] Role check failed:', (adminRoleError || accountantRoleError)?.message);
-      return new Response(
-        JSON.stringify({ success: false, error: 'Permission check unavailable', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
-        { status: 503, headers: { ...respHeaders, 'Retry-After': '30' } }
-      );
+      return permissionFailureResponse(adminRoleError || accountantRoleError, respHeaders);
     }
 
     if (!isAdmin && !isAccountant) {
