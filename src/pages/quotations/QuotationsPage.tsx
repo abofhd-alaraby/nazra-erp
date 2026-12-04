@@ -67,7 +67,6 @@ const QuotationsPage = () => {
   const [selectedQuotation, setSelectedQuotation] = useState<Quotation | null>(null);
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [printQuotationId, setPrintQuotationId] = useState<string | null>(null);
-  const { userRole } = useAuth();
   const { hasPermission } = usePermissions();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -75,7 +74,7 @@ const QuotationsPage = () => {
   const isMobile = useIsMobile();
 
   const canEdit = hasPermission('quotations', 'edit');
-  const canDelete = userRole === 'admin';
+  const canDelete = hasPermission('quotations', 'delete');
 
   // Handle action parameter from URL (FAB/QuickActions)
   useEffect(() => {
