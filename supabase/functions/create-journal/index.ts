@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
-import { checkIdempotency, getCorrelationId, getIdempotencyKey, idempotencyUnavailableResponse, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
+import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
 import { validateJournalDimensions } from '../_shared/journalDimensions.ts';
 
 const corsHeaders = {
@@ -138,9 +138,6 @@ Deno.serve(withIdempotencyRelease(async (req) => {
         operation: 'create-journal',
         key: idempotencyKey,
       });
-      if (guard.unavailable) {
-        return idempotencyUnavailableResponse(respHeaders);
-      }
       rememberIdempotency(req, supabaseAdmin, guard.id);
       if (guard.duplicate) {
         return new Response(
@@ -276,6 +273,8 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       console.error('[create-journal] Journal insert error:', journalError);
       throw journalError;
     }
+
+    keepIdempotency(req); // point of no return: the row exists
 
     // Create journal entries
     const entriesData = entries.map((entry, index) => ({
