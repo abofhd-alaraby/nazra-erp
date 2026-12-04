@@ -96,7 +96,10 @@ it is idempotent (duplicate default rows previously broke `get_current_tenant()`
 ## 7. Known drift: what the migrations do not give you
 
 Replaying `supabase/migrations` from scratch does **not** reproduce the live
-database. Everything below was missing and had to be fixed by hand on the fresh
+database. The files are not standalone either: applied to a plain Postgres
+database, 22 of the first 30 already fail because they expect Supabase's own
+`auth` schema and helper functions (`auth.users`, `has_role`, ...). A baseline
+has to be built on a real Supabase project, not an empty database. Everything below was missing and had to be fixed by hand on the fresh
 project (SQL kept alongside this file in the deployment workspace):
 
 1. `get_customer_stats` returned nothing because the materialized view was empty.
