@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { usePaymentCustomers, usePaymentInvoices } from "@/hooks/usePayments";
 import { useDocumentFormExperience } from "@/hooks/forms/useDocumentFormExperience";
 import { DraftRestoreBanner } from "@/components/shared/forms/DraftRestoreBanner";
@@ -75,6 +75,16 @@ const defaultValues = (
 const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoiceId }: PaymentFormDialogProps) => {
   const queryClient = useQueryClient();
 
+  // One idempotency key and one payment number per payload: a retry of the SAME payment (network error, timeout, double click)
+  // reuses both, so the server sees a replay and the unique payment_number blocks a second row. A changed payload gets a new pair.
+  const attemptRef = useRef<{ signature: string; key: string; paymentNumber: string } | null>(null);
+  const attemptFor = (signature: string) => {
+    if (!attemptRef.current || attemptRef.current.signature !== signature) {
+      attemptRef.current = { signature, key: crypto.randomUUID(), paymentNumber: generatePaymentNumber() };
+    }
+    return attemptRef.current;
+  };
+
   const { data: customers = [] } = usePaymentCustomers(open);
 
   const toast = useMutationToast({
@@ -94,20 +104,22 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
     toPayload: (v) => v,
     mutationFn: async (values) => {
       const data = values as PaymentFormData;
+      const attempt = attemptFor(JSON.stringify([data.customer_id, data.invoice_id || '', data.amount, data.payment_method, data.reference_number?.trim() || '', data.notes?.trim() || '']));
       const result = await processPayment({
         customer_id: data.customer_id,
         invoice_id: data.invoice_id || undefined,
         amount: data.amount,
         payment_method: data.payment_method as 'cash' | 'credit_card' | 'bank_transfer' | 'check',
-        payment_number: generatePaymentNumber(),
+        payment_number: attempt.paymentNumber,
         reference_number: data.reference_number?.trim() || undefined,
         notes: data.notes?.trim() || undefined,
-      });
+      }, { idempotencyKey: attempt.key });
       if (!result.success) {
         throw new Error(getErrorMessage(result.code || 'PAYMENT_ERROR', result.error));
       }
     },
     onSuccess: () => {
+      attemptRef.current = null; // a new payment after success gets a new key and number
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['customers'] });
