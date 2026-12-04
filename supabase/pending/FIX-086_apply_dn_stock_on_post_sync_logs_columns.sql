@@ -7,7 +7,11 @@
 -- schema change is proposed: the INSERT is rewritten to the real columns, user_id = posted_by (else created_by),
 -- details folded into error_message. If a tenant-scoped operational warning log is wanted, that is a design
 -- decision (new table), not part of this fix.
--- Only the INSERT changes. Nothing else in the function changes.
+-- user_id: COALESCE(posted_by, created_by, auth.uid()). If all three are NULL the log row is skipped with a
+-- RAISE WARNING, never a placeholder: user_id has FK sync_logs_user_id_fkey -> auth.users, so NEW.id would fail it.
+-- ON CONFLICT in the product_stock upsert matches the real unique index ux_product_stock_pvw
+-- (product_id, COALESCE(variant_id, zero-uuid), warehouse_id); checked in pg_indexes 14:01.
+-- Only the INSERT (and one variable) changes. Nothing else in the function changes.
 -- Rollback: previous definition (see live catalog before applying).
 
 CREATE OR REPLACE FUNCTION public.apply_dn_stock_on_post()
@@ -19,6 +23,7 @@ AS $function$
 DECLARE
   _it record;
   _current numeric;
+  _uid uuid;
 BEGIN
   IF NOT ((OLD.status IN ('draft','in_transit')) AND NEW.status = 'delivered') THEN
     RETURN NEW;
@@ -34,14 +39,23 @@ BEGIN
 
     -- Warn if would go negative
     IF COALESCE(_current, 0) < _it.delivered_qty THEN
-      INSERT INTO public.sync_logs (user_id, table_name, operation, record_id, status, error_message)
-      VALUES (
-        COALESCE(NEW.posted_by, NEW.created_by), 'delivery_notes', 'stock_warning', NEW.id, 'warning',
-        'Stock would go negative for product ' || _it.product_id::text
-          || ' (DN ' || NEW.delivery_number || ', warehouse ' || NEW.warehouse_id::text
-          || ', requested ' || _it.delivered_qty::text || ', available ' || COALESCE(_current, 0)::text
-          || ', deficit ' || (_it.delivered_qty - COALESCE(_current, 0))::text || ')'
-      );
+      _uid := COALESCE(NEW.posted_by, NEW.created_by, auth.uid());
+      IF _uid IS NOT NULL THEN
+        INSERT INTO public.sync_logs (user_id, table_name, operation, record_id, status, error_message)
+        VALUES (
+          _uid, 'delivery_notes', 'stock_warning', NEW.id, 'warning',
+          'Stock would go negative for product ' || _it.product_id::text
+            || ' (DN ' || NEW.delivery_number || ', warehouse ' || NEW.warehouse_id::text
+            || ', requested ' || _it.delivered_qty::text || ', available ' || COALESCE(_current, 0)::text
+            || ', deficit ' || (_it.delivered_qty - COALESCE(_current, 0))::text || ')'
+        );
+      ELSE
+        -- sync_logs.user_id is NOT NULL and has a foreign key to auth.users, so a placeholder id (for example the
+        -- delivery note id) would fail the FK and abort the post. With no user known the warning goes to the
+        -- server log instead; the post itself must never fail because of a warning.
+        RAISE WARNING 'Stock would go negative for product % (DN %, requested %, available %)',
+          _it.product_id, NEW.delivery_number, _it.delivered_qty, COALESCE(_current, 0);
+      END IF;
     END IF;
 
     -- Insert stock movement (out)
