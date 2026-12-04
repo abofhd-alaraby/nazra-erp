@@ -17,6 +17,7 @@ import { CustomerPurchasesTab } from "./CustomerPurchasesTab";
 import { PromiseDialog, ContactDialog } from "./ProfileDialogs";
 import { cn } from "@/lib/utils";
 import "./CustomerProfilePrint.css";
+import { usePermissions } from '@/hooks/usePermissions';
 
 const StatementOfAccount = lazy(() => import("@/components/customers/details/StatementOfAccount"));
 const CustomerTabActivity = lazy(() => import("@/components/customers/tabs/CustomerTabActivity").then((m) => ({ default: m.CustomerTabActivity })));
@@ -37,6 +38,15 @@ interface Props {
 
 export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTabChange, onEdit, onPay, onNewInvoice, onWhatsApp, onPrintInvoice, onEditInvoice, onReturn }: Props) {
   const profile = useCustomerProfileV19(customerId, customer.credit_limit);
+  // FIX-001 chunk 1: the contacts and payment-promise writes are now gated by the
+  // customers/payments sections in the database, so the buttons follow the same rule
+  // instead of offering a write that RLS will refuse.
+  const { hasPermission } = usePermissions();
+  const canWriteContacts =
+    hasPermission('customers', 'create') || hasPermission('customers', 'edit');
+  const canWritePromises =
+    canWriteContacts ||
+    hasPermission('payments', 'create') || hasPermission('payments', 'edit');
   const [printing, setPrinting] = useState(false);
   const [promiseOpen, setPromiseOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -105,6 +115,7 @@ export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTa
         <div className={cn("w-full shrink-0 lg:sticky lg:top-4", sideW)}>
           <CustomerProfileSidebar profile={profile} customerName={customer.name} creditLimit={Number(customer.credit_limit ?? 0)}
             forceOpen={printing} onWidth={onWidth} onAddPromise={() => setPromiseOpen(true)} onAddContact={() => setContactOpen(true)} onRemind={remind}
+            canWriteContacts={canWriteContacts} canWritePromises={canWritePromises}
             onViewPayments={() => onTabChange('payments')} onEditPayment={() => onTabChange('payments')} />
         </div>
       </div>

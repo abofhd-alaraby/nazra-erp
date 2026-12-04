@@ -73,9 +73,10 @@ interface Props {
   profile: CustomerProfileV19; customerName: string; creditLimit: number;
   forceOpen?: boolean; onWidth: (w: string) => void;
   onAddPromise: () => void; onAddContact: () => void; onRemind: () => void; onViewPayments: () => void; onEditPayment: () => void;
+  canWriteContacts?: boolean; canWritePromises?: boolean;
 }
 
-export function CustomerProfileSidebar({ profile, customerName, creditLimit, forceOpen, onWidth, onAddPromise, onAddContact, onRemind, onViewPayments, onEditPayment }: Props) {
+export function CustomerProfileSidebar({ profile, customerName, creditLimit, forceOpen, onWidth, onAddPromise, onAddContact, onRemind, onViewPayments, onEditPayment, canWriteContacts = true, canWritePromises = true }: Props) {
   const { width, setWidth, closed, setClosed, iconBar, setIconBar } = usePrefs();
   const [openPay, setOpenPay] = useState<string | null | undefined>(undefined);
   const icons = iconBar && !forceOpen;
@@ -175,7 +176,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
           <div className="space-y-2 text-[13px]">
             <p>وعد بسداد <b>{formatEGP(Number(promise.amount))}</b> يوم {fmtDate(promise.promised_date)}</p>
             {promise.notes && <p className="text-xs text-muted-foreground">{promise.notes}</p>}
-            <div className="flex flex-wrap gap-1 no-print">
+            <div className={canWritePromises ? "flex flex-wrap gap-1 no-print" : "hidden"}>
               <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => profile.setPromiseStatus.mutate({ id: promise.id, status: 'kept' })}>تم الوفاء</Button>
               <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => profile.setPromiseStatus.mutate({ id: promise.id, status: 'broken' })}>لم يُوفَ</Button>
               <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => profile.setPromiseStatus.mutate({ id: promise.id, status: 'cancelled' })}>إلغاء</Button>
@@ -183,7 +184,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
           </div>
         ) : <p className="text-[13px] text-muted-foreground">لا يوجد وعد سداد قائم لهذا العميل</p>}
         <div className="mt-2 flex flex-wrap gap-2 no-print">
-          <button type="button" onClick={onAddPromise} className="inline-flex h-8 items-center gap-1 rounded-full border-2 border-warning px-3 text-xs font-bold text-warning hover:bg-warning/10"><Plus className="h-3 w-3" />تسجيل وعد</button>
+          {canWritePromises && <button type="button" onClick={onAddPromise} className="inline-flex h-8 items-center gap-1 rounded-full border-2 border-warning px-3 text-xs font-bold text-warning hover:bg-warning/10"><Plus className="h-3 w-3" />تسجيل وعد</button>}
           <button type="button" onClick={onRemind} className="inline-flex h-8 items-center gap-1 rounded-full border-2 border-success px-3 text-xs font-bold text-success hover:bg-success/10"><MessageCircle className="h-3 w-3" />تذكير بالرسالة الجاهزة</button>
         </div>
       </Card>
@@ -230,7 +231,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
       </Card>
 
       <Card id="contacts" title={`جهات الاتصال (${profile.contacts.length})`} closed={isClosed('contacts')} toggle={toggle}
-        action={<button type="button" onClick={onAddContact} className="inline-flex items-center gap-0.5 font-bold text-primary hover:underline no-print"><Plus className="h-3 w-3" />إضافة</button>}>
+        action={canWriteContacts ? <button type="button" onClick={onAddContact} className="inline-flex items-center gap-0.5 font-bold text-primary hover:underline no-print"><Plus className="h-3 w-3" />إضافة</button> : undefined}>
         <p className="rounded-lg border border-dashed border-border-strong px-3 py-2 text-xs text-muted-foreground">
           {profile.contacts.length === 0 ? 'لا توجد جهات اتصال' : `${profile.contacts.length} جهات · الرئيسي: ${primary?.name ?? '—'}`}
         </p>
