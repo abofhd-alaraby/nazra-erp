@@ -74,7 +74,14 @@ export function buildSummarySentence(args: {
   name: string; outstanding: number; openCount: number;
   lastPayment?: { amount: number; date: string } | null; oldestOverdueDays: number;
   fmt: (n: number) => string;
+  hideMoney?: boolean;
 }): string {
+  // A role without the money field permission still gets the summary, without amounts.
+  if (args.hideMoney) {
+    const parts = [`${args.name}: ${args.openCount} فواتير مفتوحة.`];
+    if (args.oldestOverdueDays > 0) parts.push(`أقدم دين متأخر ${args.oldestOverdueDays} يوم.`);
+    return parts.join(' ');
+  }
   const parts = [`${args.name} مدين بـ ${args.fmt(args.outstanding)} على ${args.openCount} فواتير.`];
   if (args.lastPayment) parts.push(`آخر دفعة ${args.fmt(args.lastPayment.amount)} يوم ${args.lastPayment.date}.`);
   else parts.push('لا توجد دفعات مسجلة.');

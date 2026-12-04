@@ -136,7 +136,7 @@ const InvoiceDetailsPage = () => {
     id: p.id,
     title: p.payment_number,
     subtitle: new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn'),
-    value: `${Number(p.amount).toLocaleString()} ج.م`,
+    value: canSeeInvoiceMoney ? `${Number(p.amount).toLocaleString()} ج.م` : '—',
     details: [
       { label: 'الطريقة', value: paymentMethodLabels[p.payment_method] || p.payment_method },
       ...(p.reference_number ? [{ label: 'مرجع', value: p.reference_number }] : []),
@@ -220,7 +220,7 @@ const InvoiceDetailsPage = () => {
                 <WhatsAppShareButton customerPhone={invoice.customers?.phone} documentType="invoice" documentNumber={invoice.invoice_number} customerName={invoice.customers?.name || 'العميل'} totalAmount={totalAmount} dueDate={invoice.due_date} size="sm" />
                 <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</Button>
                 <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>
-                {invoice.payment_status !== 'paid' && <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</Button>}
+                {canSeeInvoiceMoney && invoice.payment_status !== 'paid' && <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</Button>}
                 {canApprove && (invoice.approval_status === 'draft' || invoice.approval_status === 'pending' || !invoice.approval_status) && (
                   <Button size="sm" variant="default" onClick={() => setApprovalDialogOpen(true)}><Shield className="h-4 w-4 ms-2" />مراجعة الاعتماد</Button>
                 )}
@@ -300,8 +300,8 @@ const InvoiceDetailsPage = () => {
             {invoiceItems.length > 0 && (
               <div className="mt-3 p-3 rounded-lg bg-muted/50 space-y-1 text-sm">
                 <div className="flex justify-between"><span>المجموع الفرعي</span><span>{Number(invoice.subtotal).toLocaleString()} ج.م</span></div>
-                {Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{Number(invoice.discount_amount).toLocaleString()} ج.م</span></div>}
-                {Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{Number(invoice.tax_amount).toLocaleString()} ج.م</span></div>}
+                {canSeeInvoiceMoney && Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{Number(invoice.discount_amount).toLocaleString()} ج.م</span></div>}
+                {canSeeInvoiceMoney && Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{Number(invoice.tax_amount).toLocaleString()} ج.م</span></div>}
                 {canSeeInvoiceMoney && <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>}
               </div>
             )}
@@ -353,7 +353,7 @@ const InvoiceDetailsPage = () => {
                 {invoiceItems.length > 0 ? (
                   <Table>
                     <TableHeader><TableRow>
-                      <TableHead>المنتج</TableHead><TableHead>الكمية</TableHead><TableHead>سعر الوحدة</TableHead><TableHead>الخصم</TableHead><TableHead>الإجمالي</TableHead>
+                      <TableHead>المنتج</TableHead><TableHead>الكمية</TableHead>{canSeeInvoiceMoney && <><TableHead>سعر الوحدة</TableHead><TableHead>الخصم</TableHead><TableHead>الإجمالي</TableHead></>}
                     </TableRow></TableHeader>
                     <TableBody>
                       {(invoiceItems as Array<{id: string; quantity: number; unit_price: number; discount_percentage: number | null; total_price: number; products: {id: string; name: string} | null; product_variants: {id: string; name: string} | null}>).map((item) => (
@@ -365,9 +365,11 @@ const InvoiceDetailsPage = () => {
                             </div>
                           </TableCell>
                           <TableCell>{item.quantity}</TableCell>
+                          {canSeeInvoiceMoney && <>
                           <TableCell>{Number(item.unit_price).toLocaleString()} ج.م</TableCell>
                           <TableCell>{Number(item.discount_percentage || 0)}%</TableCell>
                           <TableCell className="font-bold">{Number(item.total_price).toLocaleString()} ج.م</TableCell>
+                          </>}
                         </TableRow>
                       ))}
                     </TableBody>
@@ -377,9 +379,11 @@ const InvoiceDetailsPage = () => {
                 )}
                 <div className="mt-4 md:mt-6 p-3 md:p-4 rounded-lg bg-muted/50">
                   <div className="space-y-2 text-sm">
+                    {canSeeInvoiceMoney && <>
                     <div className="flex justify-between"><span>المجموع الفرعي</span><span>{Number(invoice.subtotal).toLocaleString()} ج.م</span></div>
                     {Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{Number(invoice.discount_amount).toLocaleString()} ج.م</span></div>}
                     {Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{Number(invoice.tax_amount).toLocaleString()} ج.م</span></div>}
+                    </>}
                     {canSeeInvoiceMoney && <div className="flex justify-between font-bold text-base md:text-lg pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>}
                   </div>
                 </div>
@@ -397,14 +401,14 @@ const InvoiceDetailsPage = () => {
                 {payments.length > 0 ? (
                   <Table>
                     <TableHeader><TableRow>
-                      <TableHead>رقم الدفعة</TableHead><TableHead>التاريخ</TableHead><TableHead>المبلغ</TableHead><TableHead>طريقة الدفع</TableHead><TableHead>رقم المرجع</TableHead>
+                      <TableHead>رقم الدفعة</TableHead><TableHead>التاريخ</TableHead>{canSeeInvoiceMoney && <TableHead>المبلغ</TableHead>}<TableHead>طريقة الدفع</TableHead><TableHead>رقم المرجع</TableHead>
                     </TableRow></TableHeader>
                     <TableBody>
                       {payments.map((p) => (
                         <TableRow key={p.id}>
                           <TableCell className="font-mono">{p.payment_number}</TableCell>
                           <TableCell>{new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
-                          <TableCell className="font-bold text-success">{Number(p.amount).toLocaleString()} ج.م</TableCell>
+                          {canSeeInvoiceMoney && <TableCell className="font-bold text-success">{Number(p.amount).toLocaleString()} ج.م</TableCell>}
                           <TableCell>{paymentMethodLabels[p.payment_method]}</TableCell>
                           <TableCell>{p.reference_number || '-'}</TableCell>
                         </TableRow>

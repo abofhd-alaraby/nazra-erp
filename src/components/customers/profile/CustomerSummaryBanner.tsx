@@ -22,7 +22,7 @@ export function openWhatsApp(phone: string | null | undefined, text: string) {
 export function CustomerSummaryBanner({ name, phone, outstanding, openCount, oldestOverdueDays, lastPayment }: Props) {
   const { canSeeCustomerMoney } = useMoneyVisibility();
   const sentence = buildSummarySentence({
-    name, outstanding, openCount, oldestOverdueDays, fmt: (n) => formatEGP(n),
+    name, outstanding, openCount, oldestOverdueDays, fmt: (n) => formatEGP(n), hideMoney: !canSeeCustomerMoney,
     lastPayment: lastPayment ? { amount: Number(lastPayment.amount), date: fmtDate(lastPayment.payment_date) } : null,
   });
   return (
