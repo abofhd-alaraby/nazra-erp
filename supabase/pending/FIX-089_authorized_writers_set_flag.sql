@@ -1,16 +1,12 @@
--- FIX-089 (PENDING, NOT APPLIED): the 14 authorized writers set the transaction-local flag app.writer as their FIRST statement.
--- Generated from pg_get_functiondef at 2026-12-04 14:14 Cairo; the only change per function is one added line after the first BEGIN:
+-- APPLIED 2026-12-04 14:20:26 Cairo (one batch with 089a,089b,089,088,091). Smoke + regression after: ok. Rollback: supabase/pending/rollback/
+-- FIX-089 (APPLIED): the 14 authorized writers set the transaction-local flag app.writer as their FIRST statement.
+-- Apply AFTER FIX-089a and FIX-089b (the bodies of post_delivery_note and reverse_payment_on_delete below already contain those two fixes).
+-- The only change per function versus the live body is one line after the first BEGIN:
 --   PERFORM set_config('app.writer', '<function name>', true);   -- true = transaction-local, gone at COMMIT/ROLLBACK
--- Behaviour of every function is otherwise unchanged. The flag has no effect until the parent trigger (FIX-088, log-only) is replaced by an enforcing one.
--- save_* functions are NOT on the list (saving never changes a locked document). The allow-list is the table private.writer_allowlist in FIX-088.
--- ONE FUNCTIONAL FIX besides the flag, in reverse_payment_on_delete: the CASE returned text for the enum column payment_status, so
--- deleting ANY payment linked to an invoice failed with 'column payment_status is of type payment_status but expression is of type text'
--- (measured 2026-12-04 14:14, ROLLBACK, before this change; the whole delete aborts, so no partial effect). Fixed with ::payment_status casts.
--- SECOND FUNCTIONAL FIX, in post_delivery_note: it counted warnings with columns sync_logs does not have (endpoint, tenant_id, metadata) and raised 42703
--- on every call (measured 2026-12-04 14:14: status stayed draft). Counts rows by table_name/operation/record_id instead.
+-- Behaviour is otherwise unchanged. The flag has no effect until the parent trigger (FIX-088, log-only) is replaced by an enforcing one.
+-- save_* functions are NOT on the list (saving never changes a locked document). The allow-list is the table private.writer_allowlist (FIX-088).
 -- Known property: any SECURITY DEFINER function of ours could set the same flag; the flag names who SHOULD be writing, it is not a secret.
--- Order: apply FIX-088 first or this one first, both are safe alone.
--- Rollback: re-apply the previous function bodies (git history: pg_get_functiondef at the parent of this commit).
+-- Rollback: supabase/pending/rollback/FIX-089_rollback.sql = the same 14 bodies without the flag line (the two live fixes stay).
 
 CREATE OR REPLACE FUNCTION public.post_document_atomic(p_event text, p_source_type text, p_source_id uuid, p_context jsonb)
  RETURNS uuid

@@ -1,4 +1,5 @@
--- FIX-088 (PENDING, NOT APPLIED): parent-document state trigger, LOG ONLY. It never raises, never changes a row.
+-- APPLIED 2026-12-04 14:20:26 Cairo (one batch with 089a,089b,089,088,091). Smoke + regression after: ok. Rollback: supabase/pending/rollback/
+-- FIX-088 (APPLIED): parent-document state trigger, LOG ONLY. It never raises, never changes a row.
 -- Purpose: run for a full working day on real payloads, then show private.state_log to the partner BEFORE any rejection is switched on.
 -- Tables (the 8 parents): invoices, purchase_invoices, goods_receipts, delivery_notes, sales_orders, purchase_orders, quotations, quotes.
 -- Protected columns (those that exist on the table): status, payment_status, paid_amount, created_by, tenant_id, subtotal, total_amount,

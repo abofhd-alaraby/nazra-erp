@@ -1,4 +1,5 @@
--- FIX-091 (PENDING, NOT APPLIED): compute_three_way_matching (trigger trg_pinv_matching on purchase_invoices) inserted into sync_logs columns that do not exist
+-- APPLIED 2026-12-04 14:20:26 Cairo (one batch with 089a,089b,089,088,091). Smoke + regression after: ok. Rollback: supabase/pending/rollback/
+-- FIX-091 (APPLIED): compute_three_way_matching (trigger trg_pinv_matching on purchase_invoices) inserted into sync_logs columns that do not exist
 -- (tenant_id, level, endpoint, message, metadata). Same defect family as FIX-086. The two warning branches (posted without any goods receipt; quantity
 -- over received) raised 42703, aborting the write. Rewritten to real columns; user_id = auth.uid(), and with no user (cron/service) the warning goes to
 -- RAISE WARNING because sync_logs.user_id is NOT NULL with an FK to auth.users. Matching logic is unchanged.
