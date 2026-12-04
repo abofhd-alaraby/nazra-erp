@@ -99,10 +99,10 @@ export function RenderProfileSection() {
             <div className="flex items-center gap-2">
               {dirty && <Badge variant="outline" className="text-amber-700 border-amber-500/40">تغييرات غير محفوظة</Badge>}
               <Button variant="outline" size="sm" onClick={handleReset}>
-                <RotateCcw className="h-4 w-4 ml-1" /> افتراضي
+                <RotateCcw className="h-4 w-4 ms-1" /> افتراضي
               </Button>
               <Button size="sm" onClick={handleSave} disabled={!dirty || isSaving || !validation.valid}>
-                <Save className="h-4 w-4 ml-1" /> {isSaving ? 'جارٍ الحفظ…' : 'حفظ'}
+                <Save className="h-4 w-4 ms-1" /> {isSaving ? 'جارٍ الحفظ…' : 'حفظ'}
               </Button>
             </div>
           </CardHeader>
@@ -372,7 +372,7 @@ export function RenderProfileSection() {
             {validation.errors.length > 0 && (
               <div className="mt-4 p-3 rounded border border-destructive/40 bg-destructive/10 text-sm text-destructive">
                 <p className="font-medium mb-1">أخطاء يجب إصلاحها قبل الحفظ:</p>
-                <ul className="list-disc pr-5 space-y-0.5">
+                <ul className="list-disc pe-5 space-y-0.5">
                   {validation.errors.map((e, i) => <li key={i}>{e}</li>)}
                 </ul>
               </div>
@@ -380,7 +380,7 @@ export function RenderProfileSection() {
             {validation.warnings.length > 0 && (
               <div className="mt-3 p-3 rounded border border-amber-500/40 bg-amber-500/10 text-sm text-amber-800 dark:text-amber-200">
                 <p className="font-medium mb-1">تنبيهات:</p>
-                <ul className="list-disc pr-5 space-y-0.5">
+                <ul className="list-disc pe-5 space-y-0.5">
                   {validation.warnings.map((w, i) => <li key={i}>{w}</li>)}
                 </ul>
               </div>

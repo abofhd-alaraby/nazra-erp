@@ -130,7 +130,7 @@ export function SecuritySection({ userId }: SecuritySectionProps) {
                   value={passwordData.newPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
                   placeholder="أدخل كلمة المرور الجديدة"
-                  className="pl-10"
+                  className="ps-10"
                 />
                 <button
                   type="button"
@@ -149,7 +149,7 @@ export function SecuritySection({ userId }: SecuritySectionProps) {
                   value={passwordData.confirmPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
                   placeholder="أعد إدخال كلمة المرور"
-                  className="pl-10"
+                  className="ps-10"
                 />
                 <button
                   type="button"

@@ -93,7 +93,7 @@ export default function DispatcherBatchesPage() {
           disabled={isFetching}
           className="self-start sm:self-auto"
         >
-          <RefreshCw className={`h-4 w-4 ml-2 ${isFetching ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ms-2 ${isFetching ? 'animate-spin' : ''}`} />
           تحديث
         </Button>
       </div>
@@ -114,7 +114,7 @@ export default function DispatcherBatchesPage() {
           placeholder="بحث بمعرّف الترابط أو طريقة المصادقة..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="pr-9"
+          className="pe-9"
         />
       </div>
 

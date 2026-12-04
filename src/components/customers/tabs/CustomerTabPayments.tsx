@@ -67,7 +67,7 @@ export const CustomerTabPayments = memo(function CustomerTabPayments({
           <CardDescription>سجل مدفوعات العميل ({totalCount})</CardDescription>
         </div>
         <Button size="sm" onClick={() => setDialogOpen(true)}>
-          <Plus className="h-4 w-4 ml-2" />تسجيل دفعة
+          <Plus className="h-4 w-4 ms-2" />تسجيل دفعة
         </Button>
       </CardHeader>
 
@@ -77,7 +77,7 @@ export const CustomerTabPayments = memo(function CustomerTabPayments({
             <CreditCard className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
             <p className="text-muted-foreground mb-2">لا توجد مدفوعات لهذا العميل</p>
             <Button size="sm" onClick={() => setDialogOpen(true)}>
-              <CreditCard className="h-4 w-4 ml-2" />تسجيل أول دفعة
+              <CreditCard className="h-4 w-4 ms-2" />تسجيل أول دفعة
             </Button>
           </div>
         ) : (

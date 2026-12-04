@@ -145,7 +145,7 @@ export default function PdfJobsPage() {
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={refresh} disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 ml-1 animate-spin" /> : <RefreshCw className="h-4 w-4 ml-1" />}
+              {loading ? <Loader2 className="h-4 w-4 ms-1 animate-spin" /> : <RefreshCw className="h-4 w-4 ms-1" />}
               تحديث
             </Button>
             <Button
@@ -153,7 +153,7 @@ export default function PdfJobsPage() {
               onClick={() => enqueue.mutate({ docType: 'invoice', data: { sample: true } })}
               disabled={enqueue.isPending}
             >
-              {enqueue.isPending ? <Loader2 className="h-4 w-4 ml-1 animate-spin" /> : <Send className="h-4 w-4 ml-1" />}
+              {enqueue.isPending ? <Loader2 className="h-4 w-4 ms-1 animate-spin" /> : <Send className="h-4 w-4 ms-1" />}
               مهمة تجريبية
             </Button>
           </div>

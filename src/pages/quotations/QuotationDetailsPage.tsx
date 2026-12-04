@@ -151,7 +151,7 @@ const QuotationDetailsPage = () => {
       <div className="flex flex-col items-center justify-center py-12">
         <FileText className="h-12 w-12 text-muted-foreground/50 mb-4" />
         <p className="text-muted-foreground mb-4">لم يتم العثور على عرض السعر</p>
-        <Button onClick={() => navigate('/quotations')}><ArrowRight className="h-4 w-4 ml-2" />العودة لعروض الأسعار</Button>
+        <Button onClick={() => navigate('/quotations')}><ArrowRight className="h-4 w-4 ms-2" />العودة لعروض الأسعار</Button>
       </div>
     );
   }
@@ -186,13 +186,13 @@ const QuotationDetailsPage = () => {
         <Button variant="outline" size="icon" className="min-h-11 min-w-11"><MoreVertical className="h-5 w-5" /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ml-2" />طباعة</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ml-2" />تعديل</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => duplicateMutation.mutate()} disabled={duplicateMutation.isPending}><Copy className="h-4 w-4 ml-2" />نسخ</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => duplicateMutation.mutate()} disabled={duplicateMutation.isPending}><Copy className="h-4 w-4 ms-2" />نسخ</DropdownMenuItem>
         {quotation.status === 'approved' && !isExpired && (
           <>
-            <DropdownMenuItem onClick={handleCreateSalesOrder} disabled={isConverting}><ShoppingCart className="h-4 w-4 ml-2" />تحويل لأمر بيع</DropdownMenuItem>
-            <DropdownMenuItem onClick={handleCreateInvoice} disabled={isConverting}><Receipt className="h-4 w-4 ml-2" />تحويل لفاتورة</DropdownMenuItem>
+            <DropdownMenuItem onClick={handleCreateSalesOrder} disabled={isConverting}><ShoppingCart className="h-4 w-4 ms-2" />تحويل لأمر بيع</DropdownMenuItem>
+            <DropdownMenuItem onClick={handleCreateInvoice} disabled={isConverting}><Receipt className="h-4 w-4 ms-2" />تحويل لفاتورة</DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>
@@ -206,7 +206,7 @@ const QuotationDetailsPage = () => {
       {/* Desktop back button */}
       {!isMobile && (
         <Button variant="ghost" onClick={() => navigate('/quotations')} className="mb-2">
-          <ArrowRight className="h-4 w-4 ml-2" />العودة لعروض الأسعار
+          <ArrowRight className="h-4 w-4 ms-2" />العودة لعروض الأسعار
         </Button>
       )}
 
@@ -239,14 +239,14 @@ const QuotationDetailsPage = () => {
             {/* Desktop actions */}
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ml-2" />طباعة</Button>
+                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
                 <WhatsAppShareButton customerPhone={quotation.customers?.phone} documentType="quotation" documentNumber={quotation.quotation_number} customerName={quotation.customers?.name || 'العميل'} totalAmount={totalAmount} validUntil={quotation.valid_until} size="sm" />
-                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ml-2" />تعديل</Button>
-                <Button variant="outline" size="sm" onClick={() => duplicateMutation.mutate()} disabled={duplicateMutation.isPending}><Copy className="h-4 w-4 ml-2" />نسخ</Button>
+                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>
+                <Button variant="outline" size="sm" onClick={() => duplicateMutation.mutate()} disabled={duplicateMutation.isPending}><Copy className="h-4 w-4 ms-2" />نسخ</Button>
                 {quotation.status === 'approved' && !isExpired && (
                   <>
-                    <Button size="sm" onClick={handleCreateSalesOrder} disabled={isConverting}><ShoppingCart className="h-4 w-4 ml-2" />تحويل لأمر بيع</Button>
-                    <Button size="sm" variant="outline" onClick={handleCreateInvoice} disabled={isConverting}><Receipt className="h-4 w-4 ml-2" />تحويل لفاتورة</Button>
+                    <Button size="sm" onClick={handleCreateSalesOrder} disabled={isConverting}><ShoppingCart className="h-4 w-4 ms-2" />تحويل لأمر بيع</Button>
+                    <Button size="sm" variant="outline" onClick={handleCreateInvoice} disabled={isConverting}><Receipt className="h-4 w-4 ms-2" />تحويل لفاتورة</Button>
                   </>
                 )}
               </div>
@@ -397,7 +397,7 @@ const QuotationDetailsPage = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div><CardTitle>أوامر البيع المرتبطة</CardTitle><CardDescription>أوامر البيع المنشأة من هذا العرض</CardDescription></div>
-              {quotation.status === 'approved' && !isExpired && <Button size="sm" onClick={handleCreateSalesOrder}><ShoppingCart className="h-4 w-4 ml-2" />تحويل لأمر بيع</Button>}
+              {quotation.status === 'approved' && !isExpired && <Button size="sm" onClick={handleCreateSalesOrder}><ShoppingCart className="h-4 w-4 ms-2" />تحويل لأمر بيع</Button>}
             </CardHeader>
             <CardContent>
               {salesOrders.length > 0 ? (

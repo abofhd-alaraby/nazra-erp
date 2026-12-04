@@ -68,7 +68,7 @@ const SupplierActivityTab = ({ supplierId }: SupplierActivityTabProps) => {
                 const Icon = actionInfo.icon;
                 
                 return (
-                  <div key={activity.id} className="relative flex gap-4 pr-8">
+                  <div key={activity.id} className="relative flex gap-4 pe-8">
                     {/* Timeline dot */}
                     <div className={`absolute right-2 w-4 h-4 rounded-full border-2 border-background ${actionInfo.color.replace('text-', 'bg-').replace('/10', '')}`} />
                     
@@ -76,11 +76,11 @@ const SupplierActivityTab = ({ supplierId }: SupplierActivityTabProps) => {
                       <div className="flex items-start justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
                           <Badge variant="outline" className={actionInfo.color}>
-                            <Icon className="h-3 w-3 ml-1" />
+                            <Icon className="h-3 w-3 ms-1" />
                             {actionInfo.label}
                           </Badge>
                           <Badge variant="secondary">
-                            <entityInfo.icon className="h-3 w-3 ml-1" />
+                            <entityInfo.icon className="h-3 w-3 ms-1" />
                             {entityInfo.label}
                           </Badge>
                         </div>

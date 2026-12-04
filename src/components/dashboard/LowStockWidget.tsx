@@ -110,7 +110,7 @@ export function LowStockWidget() {
         {lowStockProducts && lowStockProducts.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => navigate('/inventory')}>
             عرض الكل
-            <ArrowLeft className="mr-2 h-4 w-4" />
+            <ArrowLeft className="me-2 h-4 w-4" />
           </Button>
         )}
       </CardHeader>

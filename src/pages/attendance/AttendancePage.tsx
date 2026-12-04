@@ -124,7 +124,7 @@ const AttendancePage = () => {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setLeaveDialogOpen(true)}>
-            <Calendar className="h-4 w-4 ml-2" />
+            <Calendar className="h-4 w-4 ms-2" />
             طلب إجازة
           </Button>
         </div>
@@ -203,12 +203,12 @@ const AttendancePage = () => {
                       {isActive ? (
                         <Button size="sm" variant="destructive" onClick={() => checkOutMutation.mutate(activeSession!.id)}
                           disabled={checkOutMutation.isPending}>
-                          <LogOut className="h-3 w-3 ml-1" /> انصراف
+                          <LogOut className="h-3 w-3 ms-1" /> انصراف
                         </Button>
                       ) : (
                         <Button size="sm" onClick={() => checkInMutation.mutate(emp.id)}
                           disabled={checkInMutation.isPending}>
-                          <LogIn className="h-3 w-3 ml-1" /> حضور
+                          <LogIn className="h-3 w-3 ms-1" /> حضور
                         </Button>
                       )}
                     </div>
@@ -230,7 +230,7 @@ const AttendancePage = () => {
             <Input type="month" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} className="w-auto" />
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="بحث بالاسم..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pr-9" />
+              <Input placeholder="بحث بالاسم..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pe-9" />
             </div>
             <Select value={selectedEmployeeFilter} onValueChange={setSelectedEmployeeFilter}>
               <SelectTrigger className="w-48"><SelectValue placeholder="كل الموظفين" /></SelectTrigger>

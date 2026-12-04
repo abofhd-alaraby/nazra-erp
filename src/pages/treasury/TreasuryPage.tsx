@@ -60,7 +60,7 @@ export default function TreasuryPage() {
         description="إدارة صناديق النقدية والحركات المالية"
         actions={
           <Button onClick={() => setIsRegisterDialogOpen(true)}>
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             صندوق جديد
           </Button>
         }
@@ -151,7 +151,7 @@ export default function TreasuryPage() {
               <Building2 className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground mb-4">لا توجد صناديق نقدية</p>
               <Button onClick={() => setIsRegisterDialogOpen(true)}>
-                <Plus className="h-4 w-4 ml-2" />
+                <Plus className="h-4 w-4 ms-2" />
                 إضافة صندوق جديد
               </Button>
             </CardContent>
@@ -186,7 +186,7 @@ export default function TreasuryPage() {
                       className="flex-1 text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                       onClick={() => handleAddTransaction(register, 'income')}
                     >
-                      <ArrowDownCircle className="h-4 w-4 ml-1" />
+                      <ArrowDownCircle className="h-4 w-4 ms-1" />
                       إيداع
                     </Button>
                     <Button 
@@ -195,7 +195,7 @@ export default function TreasuryPage() {
                       className="flex-1 text-destructive border-destructive hover:bg-destructive/10"
                       onClick={() => handleAddTransaction(register, 'expense')}
                     >
-                      <ArrowUpCircle className="h-4 w-4 ml-1" />
+                      <ArrowUpCircle className="h-4 w-4 ms-1" />
                       سحب
                     </Button>
                   </div>

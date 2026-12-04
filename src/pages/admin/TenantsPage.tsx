@@ -195,7 +195,7 @@ const TenantsPage = () => {
           placeholder="البحث في الشركات..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pr-10"
+          className="pe-10"
         />
       </div>
 
@@ -229,7 +229,7 @@ const TenantsPage = () => {
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-semibold">{tenant.name}</h3>
                           <Badge className={tierColors[tenant.subscription_tier]}>
-                            <TierIcon className="h-3 w-3 ml-1" />
+                            <TierIcon className="h-3 w-3 ms-1" />
                             {tierLabels[tenant.subscription_tier] || tenant.subscription_tier}
                           </Badge>
                           {!tenant.is_active && <Badge variant="secondary">معلقة</Badge>}

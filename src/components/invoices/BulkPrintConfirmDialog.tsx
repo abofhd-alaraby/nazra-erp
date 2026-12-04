@@ -229,7 +229,7 @@ export function BulkPrintConfirmDialog({
             onClick={handleDownload}
             disabled={building || !docHandle || !!error}
           >
-            <Download className="h-4 w-4 ml-2" />
+            <Download className="h-4 w-4 ms-2" />
             تنزيل PDF ({pageCount || selectedIds.length} صفحة)
           </Button>
         </DialogFooter>

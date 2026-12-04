@@ -179,9 +179,9 @@ export default function PermissionsPage() {
           selectedRoleId && (
             <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
               {saveMutation.isPending ? (
-                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                <Loader2 className="h-4 w-4 ms-2 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 ml-2" />
+                <Save className="h-4 w-4 ms-2" />
               )}
               حفظ الصلاحيات
             </Button>
@@ -240,7 +240,7 @@ export default function PermissionsPage() {
                   <Loader2 className="h-6 w-6 animate-spin" />
                 </div>
               ) : (
-                <ScrollArea className="h-[500px] pr-4">
+                <ScrollArea className="h-[500px] pe-4">
                   <Accordion type="multiple" className="space-y-2">
                     {sections.map((section) => {
                       const Icon = section.icon;

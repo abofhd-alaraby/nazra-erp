@@ -61,7 +61,7 @@ export function InfiniteScrollContainer<T>({
       {isFetchingNextPage && (
         <div className="flex items-center justify-center py-4">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          <span className="mr-2 text-sm text-muted-foreground">جاري تحميل المزيد...</span>
+          <span className="me-2 text-sm text-muted-foreground">جاري تحميل المزيد...</span>
         </div>
       )}
       

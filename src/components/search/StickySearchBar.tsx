@@ -70,7 +70,7 @@ export function StickySearchBar({
             placeholder={placeholder}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="pr-10 pl-10 h-11 bg-muted/50"
+            className="pe-10 ps-10 h-11 bg-muted/50"
           />
           {value && (
             <Button

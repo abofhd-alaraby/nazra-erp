@@ -83,12 +83,12 @@ const SupplierProfileHeader = ({
               <h1 className="text-2xl font-bold text-foreground">{supplier.name}</h1>
               {supplier.is_active ? (
                 <Badge variant="default" className="bg-green-500/10 text-green-600 border-green-500/20">
-                  <CheckCircle className="h-3 w-3 ml-1" />
+                  <CheckCircle className="h-3 w-3 ms-1" />
                   نشط
                 </Badge>
               ) : (
                 <Badge variant="secondary" className="bg-red-500/10 text-red-600 border-red-500/20">
-                  <XCircle className="h-3 w-3 ml-1" />
+                  <XCircle className="h-3 w-3 ms-1" />
                   غير نشط
                 </Badge>
               )}
@@ -98,7 +98,7 @@ const SupplierProfileHeader = ({
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               {supplier.supplier_type && (
                 <Badge variant="outline" className="bg-background">
-                  <Building2 className="h-3 w-3 ml-1" />
+                  <Building2 className="h-3 w-3 ms-1" />
                   {supplierTypeLabels[supplier.supplier_type] || supplier.supplier_type}
                 </Badge>
               )}
@@ -157,7 +157,7 @@ const SupplierProfileHeader = ({
         </div>
 
         {/* Quick Actions */}
-        <div className="flex flex-wrap gap-2 lg:mr-auto lg:self-start">
+        <div className="flex flex-wrap gap-2 lg:me-auto lg:self-start">
           <Button onClick={onCreatePurchaseOrder} size="sm" className="gap-2">
             <ShoppingCart className="h-4 w-4" />
             أمر شراء

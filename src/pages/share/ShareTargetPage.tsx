@@ -178,7 +178,7 @@ export default function ShareTargetPage() {
                 className="w-full justify-start h-auto py-4"
                 onClick={handleCreateInvoice}
               >
-                <FileText className="w-5 h-5 ml-3" />
+                <FileText className="w-5 h-5 ms-3" />
                 <div className="text-right">
                   <p className="font-medium">إنشاء فاتورة جديدة</p>
                   <p className="text-sm text-muted-foreground">إضافة المحتوى كملاحظات للفاتورة</p>
@@ -190,7 +190,7 @@ export default function ShareTargetPage() {
                 className="w-full justify-start h-auto py-4"
                 onClick={handleCreateCustomer}
               >
-                <CheckCircle2 className="w-5 h-5 ml-3" />
+                <CheckCircle2 className="w-5 h-5 ms-3" />
                 <div className="text-right">
                   <p className="font-medium">إضافة عميل جديد</p>
                   <p className="text-sm text-muted-foreground">استخدام المحتوى لإنشاء سجل عميل</p>
@@ -203,7 +203,7 @@ export default function ShareTargetPage() {
                   className="w-full justify-start h-auto py-4"
                   onClick={handleUploadAttachment}
                 >
-                  <Image className="w-5 h-5 ml-3" />
+                  <Image className="w-5 h-5 ms-3" />
                   <div className="text-right">
                     <p className="font-medium">حفظ كمرفق</p>
                     <p className="text-sm text-muted-foreground">إضافة للمرفقات العامة</p>

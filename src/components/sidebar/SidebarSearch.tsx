@@ -51,7 +51,7 @@ function SidebarSearch({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         className={cn(
-          'pr-9 pl-16 h-9 text-sm bg-muted/50 border-transparent',
+          'pe-9 ps-16 h-9 text-sm bg-muted/50 border-transparent',
           'focus:bg-background focus:border-border',
           'transition-colors duration-200'
         )}

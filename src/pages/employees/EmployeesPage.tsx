@@ -105,7 +105,7 @@ export default function EmployeesPage() {
 
           <div className="relative">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="بحث بالاسم أو الرقم..." value={search} onChange={(e) => setSearch(e.target.value)} className="pr-10" />
+            <Input placeholder="بحث بالاسم أو الرقم..." value={search} onChange={(e) => setSearch(e.target.value)} className="pe-10" />
           </div>
 
           {filteredEmployees.length === 0 ? (
@@ -169,9 +169,9 @@ export default function EmployeesPage() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => navigate(`/employees/${employee.id}`)}><Eye className="h-4 w-4 ml-2" />عرض التفاصيل</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleEdit(employee)}><Edit className="h-4 w-4 ml-2" />تعديل</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleDelete(employee.id)} className="text-destructive"><Trash2 className="h-4 w-4 ml-2" />حذف</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate(`/employees/${employee.id}`)}><Eye className="h-4 w-4 ms-2" />عرض التفاصيل</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleEdit(employee)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleDelete(employee.id)} className="text-destructive"><Trash2 className="h-4 w-4 ms-2" />حذف</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </TableCell>
@@ -194,7 +194,7 @@ export default function EmployeesPage() {
             <ExportWithTemplateButton section="employees" sectionLabel="الموظفين" data={filteredEmployees} columns={exportColumns} />
           )}
           <Button onClick={handleAdd} size={isMobile ? "sm" : "default"}>
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             {isMobile ? "جديد" : "إضافة موظف"}
           </Button>
         </div>
@@ -223,7 +223,7 @@ export default function EmployeesPage() {
           <div className="flex flex-col md:flex-row gap-4">
             <div className="relative flex-1">
               <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="بحث بالاسم أو الرقم أو البريد..." value={search} onChange={(e) => setSearch(e.target.value)} className="pr-10" />
+              <Input placeholder="بحث بالاسم أو الرقم أو البريد..." value={search} onChange={(e) => setSearch(e.target.value)} className="pe-10" />
             </div>
             <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
               <SelectTrigger className="w-[180px]"><SelectValue placeholder="القسم" /></SelectTrigger>

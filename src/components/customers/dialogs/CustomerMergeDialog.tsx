@@ -86,20 +86,20 @@ const CustomerMergeDialog = ({ open, onOpenChange }: CustomerMergeDialogProps) =
           <div className="space-y-4">
             <div className="relative">
               <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="ابحث بالاسم أو الهاتف..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pr-10" />
+              <Input placeholder="ابحث بالاسم أو الهاتف..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pe-10" />
             </div>
             {primaryId && (
               <div className="flex items-center gap-2 p-2 rounded-md bg-primary/5 border border-primary/20">
                 <Badge>الأساسي</Badge>
                 <span className="text-sm font-medium">{primaryCustomer?.name}</span>
-                <Button variant="ghost" size="sm" className="mr-auto h-6 text-xs" onClick={() => { setPrimaryId(null); setDuplicateId(null); }}>تغيير</Button>
+                <Button variant="ghost" size="sm" className="me-auto h-6 text-xs" onClick={() => { setPrimaryId(null); setDuplicateId(null); }}>تغيير</Button>
               </div>
             )}
             {duplicateId && (
               <div className="flex items-center gap-2 p-2 rounded-md bg-destructive/5 border border-destructive/20">
                 <Badge variant="destructive">مكرر</Badge>
                 <span className="text-sm font-medium">{duplicateCustomer?.name}</span>
-                <Button variant="ghost" size="sm" className="mr-auto h-6 text-xs" onClick={() => setDuplicateId(null)}>تغيير</Button>
+                <Button variant="ghost" size="sm" className="me-auto h-6 text-xs" onClick={() => setDuplicateId(null)}>تغيير</Button>
               </div>
             )}
             <ScrollArea className="max-h-60">
@@ -162,7 +162,7 @@ const CustomerMergeDialog = ({ open, onOpenChange }: CustomerMergeDialogProps) =
             <Button onClick={() => setStep('confirm')} disabled={!primaryId || !duplicateId}>متابعة</Button>
           ) : (
             <Button variant="destructive" onClick={() => mergeMutation.mutate()} disabled={mergeMutation.isPending}>
-              {mergeMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin ml-2" /> جاري الدمج...</> : 'تأكيد الدمج'}
+              {mergeMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin ms-2" /> جاري الدمج...</> : 'تأكيد الدمج'}
             </Button>
           )}
         </DialogFooter>

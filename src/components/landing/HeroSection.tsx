@@ -24,7 +24,7 @@ export function HeroSection() {
         <div className="text-center max-w-4xl mx-auto">
           {/* Badge */}
           <Badge variant="outline" className="mb-6 py-2 px-4 border-primary/30 bg-primary/5">
-            <Sparkles className="h-4 w-4 ml-2 text-primary" />
+            <Sparkles className="h-4 w-4 ms-2 text-primary" />
             الإصدار 2.0 - تعدد الشركات والأمان المؤسسي
           </Badge>
 
@@ -80,7 +80,7 @@ export function HeroSection() {
               variant="outline"
               className="text-lg px-8 py-6 group"
             >
-              <Play className="h-5 w-5 ml-2 group-hover:text-primary transition-colors" />
+              <Play className="h-5 w-5 ms-2 group-hover:text-primary transition-colors" />
               شاهد العرض التوضيحي
             </Button>
           </div>

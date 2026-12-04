@@ -188,7 +188,7 @@ export default function UsersPage() {
         showBack
         actions={
           <Button variant="outline" onClick={exportToExcel}>
-            <Download className="h-4 w-4 ml-2" />
+            <Download className="h-4 w-4 ms-2" />
             تصدير Excel
           </Button>
         }
@@ -230,7 +230,7 @@ export default function UsersPage() {
             placeholder="بحث بالاسم أو الهاتف..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pr-10"
+            className="pe-10"
           />
         </div>
         <Select value={roleFilter} onValueChange={setRoleFilter}>

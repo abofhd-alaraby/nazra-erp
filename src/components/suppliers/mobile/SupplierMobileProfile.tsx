@@ -56,7 +56,7 @@ export const SupplierMobileProfile = memo(function SupplierMobileProfile({
             <h1 className="text-xl font-bold">{supplier.name}</h1>
             {supplier.contact_person && <p className="text-sm text-muted-foreground">{supplier.contact_person}</p>}
             <Badge variant={isActive ? "default" : "secondary"} className="mt-1 text-[10px]">
-              {isActive ? <><UserCheck className="h-2.5 w-2.5 ml-0.5" />نشط</> : <><UserX className="h-2.5 w-2.5 ml-0.5" />غير نشط</>}
+              {isActive ? <><UserCheck className="h-2.5 w-2.5 ms-0.5" />نشط</> : <><UserX className="h-2.5 w-2.5 ms-0.5" />غير نشط</>}
             </Badge>
           </div>
           {(supplier.governorate || supplier.city) && (
@@ -83,11 +83,11 @@ export const SupplierMobileProfile = memo(function SupplierMobileProfile({
         <div className="flex gap-2 mb-4">
           {supplier.phone ? (
             <Button variant="outline" size="sm" className="flex-1 min-h-11 text-xs" asChild>
-              <a href={`tel:${supplier.phone}`}><Phone className="h-3.5 w-3.5 ml-1 text-emerald-600 dark:text-emerald-400" />اتصال</a>
+              <a href={`tel:${supplier.phone}`}><Phone className="h-3.5 w-3.5 ms-1 text-emerald-600 dark:text-emerald-400" />اتصال</a>
             </Button>
           ) : (
             <Button variant="outline" size="sm" className="flex-1 min-h-11 text-xs" onClick={onEdit}>
-              <Phone className="h-3.5 w-3.5 ml-1 text-muted-foreground" />إضافة رقم هاتف
+              <Phone className="h-3.5 w-3.5 ms-1 text-muted-foreground" />إضافة رقم هاتف
             </Button>
           )}
         </div>
@@ -95,10 +95,10 @@ export const SupplierMobileProfile = memo(function SupplierMobileProfile({
         {/* Actions */}
         <div className="flex gap-2">
           <Button size="sm" className="flex-1 min-h-11" onClick={onCreatePurchaseOrder}>
-            <ShoppingCart className="h-4 w-4 ml-1.5" />أمر شراء
+            <ShoppingCart className="h-4 w-4 ms-1.5" />أمر شراء
           </Button>
           <Button variant="outline" size="sm" className="flex-1 min-h-11" onClick={onPrintStatement}>
-            <Printer className="h-4 w-4 ml-1.5" />كشف حساب
+            <Printer className="h-4 w-4 ms-1.5" />كشف حساب
           </Button>
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
             <SheetTrigger asChild>

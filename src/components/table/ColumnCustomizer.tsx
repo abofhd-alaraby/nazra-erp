@@ -106,7 +106,7 @@ export function ColumnCustomizer({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm">
-          <Settings2 className="h-4 w-4 ml-2" />
+          <Settings2 className="h-4 w-4 ms-2" />
           الأعمدة
         </Button>
       </PopoverTrigger>
@@ -115,7 +115,7 @@ export function ColumnCustomizer({
           <div className="flex items-center justify-between">
             <h4 className="font-medium">تخصيص الأعمدة</h4>
             <Button variant="ghost" size="sm" onClick={onReset}>
-              <RotateCcw className="h-3 w-3 ml-1" />
+              <RotateCcw className="h-3 w-3 ms-1" />
               إعادة
             </Button>
           </div>

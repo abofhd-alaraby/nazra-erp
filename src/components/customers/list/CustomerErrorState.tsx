@@ -32,7 +32,7 @@ export const CustomerErrorState = memo(function CustomerErrorState({
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={onRetry} disabled={isRetrying} className="min-h-[44px] sm:min-h-0">
-          <RefreshCw className={`h-3.5 w-3.5 ml-1 ${isRetrying ? "animate-spin" : ""}`} aria-hidden />
+          <RefreshCw className={`h-3.5 w-3.5 ms-1 ${isRetrying ? "animate-spin" : ""}`} aria-hidden />
           إعادة المحاولة
         </Button>
       </CardContent>

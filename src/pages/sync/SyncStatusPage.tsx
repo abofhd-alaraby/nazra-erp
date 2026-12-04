@@ -241,15 +241,15 @@ export default function SyncStatusPage() {
       <Tabs defaultValue="overview" className="space-y-4">
         <TabsList>
           <TabsTrigger value="overview">
-            <Database className="h-4 w-4 ml-2" />
+            <Database className="h-4 w-4 ms-2" />
             نظرة عامة
           </TabsTrigger>
           <TabsTrigger value="queue">
-            <Upload className="h-4 w-4 ml-2" />
+            <Upload className="h-4 w-4 ms-2" />
             قائمة الانتظار
           </TabsTrigger>
           <TabsTrigger value="history">
-            <Clock className="h-4 w-4 ml-2" />
+            <Clock className="h-4 w-4 ms-2" />
             السجل
           </TabsTrigger>
         </TabsList>
@@ -280,7 +280,7 @@ export default function SyncStatusPage() {
                   onClick={handleRefreshCache}
                   disabled={isSyncing || !isOnline}
                 >
-                  <Download className="h-4 w-4 ml-2" />
+                  <Download className="h-4 w-4 ms-2" />
                   تحديث البيانات من السيرفر
                 </Button>
               </CardContent>
@@ -303,7 +303,7 @@ export default function SyncStatusPage() {
                   onClick={handleSync}
                   disabled={isSyncing || !isOnline}
                 >
-                  <Upload className="h-4 w-4 ml-2" />
+                  <Upload className="h-4 w-4 ms-2" />
                   رفع التغييرات المحلية
                 </Button>
                 <Button
@@ -312,7 +312,7 @@ export default function SyncStatusPage() {
                   onClick={handleRefreshCache}
                   disabled={isSyncing || !isOnline}
                 >
-                  <Download className="h-4 w-4 ml-2" />
+                  <Download className="h-4 w-4 ms-2" />
                   تنزيل البيانات من السيرفر
                 </Button>
                 <Button
@@ -321,7 +321,7 @@ export default function SyncStatusPage() {
                   onClick={handleClearQueue}
                   disabled={pendingCount === 0}
                 >
-                  <Trash2 className="h-4 w-4 ml-2" />
+                  <Trash2 className="h-4 w-4 ms-2" />
                   مسح قائمة الانتظار ({pendingCount})
                 </Button>
               </CardContent>
@@ -351,7 +351,7 @@ export default function SyncStatusPage() {
                     <span>هناك {pendingCount} عملية تنتظر المزامنة</span>
                   </div>
                   <Button onClick={handleSync} disabled={!isOnline || isSyncing}>
-                    <RefreshCw className={`h-4 w-4 ml-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`h-4 w-4 ms-2 ${isSyncing ? 'animate-spin' : ''}`} />
                     مزامنة الآن
                   </Button>
                 </div>

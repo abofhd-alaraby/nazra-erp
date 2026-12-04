@@ -113,8 +113,8 @@ const ProductsPage = () => {
         <div><h1 className="text-xl md:text-2xl font-bold">إدارة المنتجات</h1><p className="text-sm text-muted-foreground">إدارة المنتجات والمخزون</p></div>
         <div className="flex gap-2">
           {!isMobile && <ExportWithTemplateButton section="products" sectionLabel="المنتجات" data={list.products} columns={[{ key: 'name', label: 'اسم المنتج' }, { key: 'sku', label: 'الكود' }, { key: 'cost_price', label: 'سعر التكلفة' }, { key: 'selling_price', label: 'سعر البيع' }, { key: 'min_stock', label: 'الحد الأدنى' }, { key: 'is_active', label: 'الحالة' }]} />}
-          {list.canEdit && <Button variant="outline" size={isMobile ? "sm" : "default"} onClick={() => list.setImportDialogOpen(true)}><Upload className="h-4 w-4 ml-2" />{isMobile ? "استيراد" : "استيراد من Excel"}</Button>}
-          {list.canEdit && <Button onClick={list.handleAdd} size={isMobile ? "sm" : "default"}><Plus className="h-4 w-4 ml-2" />{isMobile ? "جديد" : "إضافة منتج"}</Button>}
+          {list.canEdit && <Button variant="outline" size={isMobile ? "sm" : "default"} onClick={() => list.setImportDialogOpen(true)}><Upload className="h-4 w-4 ms-2" />{isMobile ? "استيراد" : "استيراد من Excel"}</Button>}
+          {list.canEdit && <Button onClick={list.handleAdd} size={isMobile ? "sm" : "default"}><Plus className="h-4 w-4 ms-2" />{isMobile ? "جديد" : "إضافة منتج"}</Button>}
         </div>
       </div>
 
@@ -127,7 +127,7 @@ const ProductsPage = () => {
               placeholder="بحث بالاسم أو الكود..."
               value={list.searchQuery}
               onChange={(e) => list.setSearchQuery(e.target.value)}
-              className="pr-10 h-11"
+              className="pe-10 h-11"
               inputMode="search"
             />
           </div>
@@ -182,7 +182,7 @@ const ProductsPage = () => {
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
                 <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="بحث بالاسم أو الكود..." value={list.searchQuery} onChange={(e) => list.setSearchQuery(e.target.value)} className="pr-10" />
+                <Input placeholder="بحث بالاسم أو الكود..." value={list.searchQuery} onChange={(e) => list.setSearchQuery(e.target.value)} className="pe-10" />
               </div>
               <Select value={list.categoryFilter} onValueChange={list.setCategoryFilter}>
                 <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="التصنيف" /></SelectTrigger>

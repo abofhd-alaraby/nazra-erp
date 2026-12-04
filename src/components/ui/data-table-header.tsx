@@ -105,7 +105,7 @@ export function DataTableHeader({
                     className="h-6 px-2"
                     onClick={handleClearFilter}
                   >
-                    <X className="h-3 w-3 ml-1" />
+                    <X className="h-3 w-3 ms-1" />
                     مسح
                   </Button>
                 )}

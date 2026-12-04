@@ -305,7 +305,7 @@ export function AttachmentsList({
                       <>
                         <span>•</span>
                         <Badge variant="outline" className="text-xs h-5">
-                          <Tag className="h-3 w-3 ml-1" />
+                          <Tag className="h-3 w-3 ms-1" />
                           {getCategoryLabel(attachment.category)}
                         </Badge>
                       </>

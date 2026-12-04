@@ -40,10 +40,10 @@ export const SupplierCompressedHeader = memo(function SupplierCompressedHeader({
       </div>
       <div className="flex items-center gap-1.5">
         <Button size="sm" className="flex-1 min-h-9 text-xs" onClick={onCreateOrder}>
-          <ShoppingCart className="h-3.5 w-3.5 ml-1" />أمر شراء
+          <ShoppingCart className="h-3.5 w-3.5 ms-1" />أمر شراء
         </Button>
         <Button size="sm" variant="outline" className="flex-1 min-h-9 text-xs" onClick={onRecordPayment}>
-          <CreditCard className="h-3.5 w-3.5 ml-1" />دفعة
+          <CreditCard className="h-3.5 w-3.5 ms-1" />دفعة
         </Button>
         {supplier.phone && (
           <Button size="icon" variant="outline" className="min-h-9 min-w-9 shrink-0" asChild>

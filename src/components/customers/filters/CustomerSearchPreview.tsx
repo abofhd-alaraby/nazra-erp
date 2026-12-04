@@ -96,7 +96,7 @@ export function CustomerSearchPreview({ value, onChange, className, mobileStyle,
         aria-expanded={isOpen}
         aria-autocomplete="list"
         className={cn(
-          "pr-10 pl-10",
+          "pe-10 ps-10",
           mobileStyle && "h-11 rounded-xl bg-muted/50 border-transparent shadow-inner focus-visible:bg-background focus-visible:border-input",
         )}
       />

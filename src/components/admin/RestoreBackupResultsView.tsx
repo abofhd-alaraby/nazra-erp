@@ -169,7 +169,7 @@ export function RestoreBackupResultsView({
                   <span className="flex-1 font-medium">{label}</span>
                   {r.is_sensitive && (
                     <Badge variant="outline" className="text-[10px] border-warning text-warning">
-                      <ShieldAlert className="h-3 w-3 ml-1" />
+                      <ShieldAlert className="h-3 w-3 ms-1" />
                       حساس
                     </Badge>
                   )}
@@ -192,13 +192,13 @@ export function RestoreBackupResultsView({
                   )}
                 </div>
                 {(r.rejected_foreign_tenant ?? 0) > 0 && r.foreign_tenant_ids?.length ? (
-                  <div className="text-[11px] text-muted-foreground mr-6">
+                  <div className="text-[11px] text-muted-foreground me-6">
                     المعرّفات المرفوضة: {r.foreign_tenant_ids.slice(0, 3).join(', ')}
                     {r.foreign_tenant_ids.length > 3 ? '…' : ''}
                   </div>
                 ) : null}
                 {messages.length > 0 && (
-                  <div className="space-y-1 mr-6">
+                  <div className="space-y-1 me-6">
                     {messages.map((msg, i) => {
                       const kind = classifyError(msg);
                       const tagText =
@@ -241,7 +241,7 @@ export function RestoreBackupResultsView({
           <div className="flex items-center gap-2 text-sm font-medium">
             <History className="h-4 w-4" />
             نسخة احتياطية تلقائية
-            <Badge variant="outline" className="text-[10px] font-mono mr-auto">
+            <Badge variant="outline" className="text-[10px] font-mono me-auto">
               {reportMeta.snapshotId.slice(0, 8)}
             </Badge>
           </div>
@@ -257,9 +257,9 @@ export function RestoreBackupResultsView({
           ) : (
             <Button size="sm" variant="destructive" onClick={onRollback} disabled={isRollingBack}>
               {isRollingBack ? (
-                <Loader2 className="h-3.5 w-3.5 ml-2 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 ms-2 animate-spin" />
               ) : (
-                <RotateCcw className="h-3.5 w-3.5 ml-2" />
+                <RotateCcw className="h-3.5 w-3.5 ms-2" />
               )}
               تراجع واسترجاع الحالة السابقة
             </Button>
@@ -279,11 +279,11 @@ export function RestoreBackupResultsView({
         </p>
         <div className="flex gap-2 flex-wrap">
           <Button size="sm" variant="outline" onClick={onDownloadLog}>
-            <Download className="h-3.5 w-3.5 ml-2" />
+            <Download className="h-3.5 w-3.5 ms-2" />
             تنزيل سجل نصي (.txt)
           </Button>
           <Button size="sm" variant="outline" onClick={onDownloadJson}>
-            <Download className="h-3.5 w-3.5 ml-2" />
+            <Download className="h-3.5 w-3.5 ms-2" />
             تنزيل تقرير JSON
           </Button>
         </div>

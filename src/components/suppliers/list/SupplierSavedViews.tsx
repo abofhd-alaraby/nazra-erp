@@ -69,7 +69,7 @@ const SupplierSavedViews = ({ onApply, currentFilters }: SupplierSavedViewsProps
           <Star className="h-3 w-3" />
           {view.name}
           <button
-            className="mr-1 hover:text-destructive"
+            className="me-1 hover:text-destructive"
             onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(view.id); }}
           >
             <Trash2 className="h-3 w-3" />

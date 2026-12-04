@@ -239,7 +239,7 @@ const InvoiceApprovalDialog = ({
 
           {isDraft && (
             <Button onClick={handleSubmit} disabled={approvalMutation.isPending}>
-              <Send className="h-4 w-4 ml-2" />
+              <Send className="h-4 w-4 ms-2" />
               تقديم للموافقة
             </Button>
           )}
@@ -251,11 +251,11 @@ const InvoiceApprovalDialog = ({
                 onClick={() => setShowRejectForm(true)}
                 disabled={approvalMutation.isPending}
               >
-                <XCircle className="h-4 w-4 ml-2" />
+                <XCircle className="h-4 w-4 ms-2" />
                 رفض
               </Button>
               <Button onClick={handleApprove} disabled={approvalMutation.isPending}>
-                <CheckCircle className="h-4 w-4 ml-2" />
+                <CheckCircle className="h-4 w-4 ms-2" />
                 اعتماد
               </Button>
             </>
@@ -275,7 +275,7 @@ const InvoiceApprovalDialog = ({
                 onClick={handleReject}
                 disabled={approvalMutation.isPending || !rejectionReason.trim()}
               >
-                <XCircle className="h-4 w-4 ml-2" />
+                <XCircle className="h-4 w-4 ms-2" />
                 تأكيد الرفض
               </Button>
             </>

@@ -120,7 +120,7 @@ export default function ExpenseCategoriesPage() {
         description="إدارة تصنيفات المصروفات"
         actions={
           <Button onClick={() => setIsDialogOpen(true)}>
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             تصنيف جديد
           </Button>
         }

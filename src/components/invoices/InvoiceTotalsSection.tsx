@@ -42,7 +42,7 @@ export function InvoiceTotalsSection({
         </div>
       </div>
       
-      <div className="space-y-3 bg-muted p-4 rounded-lg max-w-md mr-auto">
+      <div className="space-y-3 bg-muted p-4 rounded-lg max-w-md me-auto">
         <div className="flex justify-between">
           <span>المجموع الفرعي:</span>
           <span className="font-bold">{subtotal.toLocaleString()} ج.م</span>

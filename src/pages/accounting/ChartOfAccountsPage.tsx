@@ -242,7 +242,7 @@ const ChartOfAccountsPage = () => {
         </div>
         {canManage && (
           <Button onClick={() => handleAdd()}>
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             حساب جديد
           </Button>
         )}
@@ -326,7 +326,7 @@ const ChartOfAccountsPage = () => {
               placeholder="بحث بالكود أو الاسم..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pr-10"
+              className="pe-10"
             />
           </div>
         </CardContent>

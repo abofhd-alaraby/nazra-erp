@@ -66,7 +66,7 @@ const AuditTrailPage = () => {
               placeholder="بحث (جدول، حقل، معرّف)"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pr-9"
+              className="pe-9"
             />
           </div>
           <Select value={tableFilter} onValueChange={setTableFilter}>

@@ -188,11 +188,11 @@ const PaymentsPage = () => {
             />
           )}
           <Button variant="outline" onClick={() => setSettlementOpen(true)} className="flex-1 sm:flex-none">
-            <ArrowLeftRight className="h-4 w-4 ml-2" />
+            <ArrowLeftRight className="h-4 w-4 ms-2" />
             تسوية فواتير
           </Button>
           <Button onClick={() => setDialogOpen(true)} className="flex-1 sm:flex-none">
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             تسجيل دفعة
           </Button>
         </div>
@@ -265,7 +265,7 @@ const PaymentsPage = () => {
               placeholder="بحث برقم الدفعة أو اسم العميل..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pr-10"
+              className="pe-10"
             />
           </div>
         </CardContent>

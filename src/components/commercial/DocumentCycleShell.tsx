@@ -84,7 +84,7 @@ export function DocumentCycleShell({
           <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
         </CollapsibleTrigger>
         <CollapsibleContent className="px-3 pb-3">
-          <ol className="relative border-r-2 border-border/60 pr-4 space-y-3 mt-2">
+          <ol className="relative border-r-2 border-border/60 pe-4 space-y-3 mt-2">
             {rendered.map((r) => (
               <li key={r.stage} className="relative">
                 <span

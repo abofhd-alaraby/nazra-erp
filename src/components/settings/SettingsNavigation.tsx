@@ -103,7 +103,7 @@ export function DesktopSidebar({
             placeholder="البحث في الإعدادات..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pr-10"
+            className="pe-10"
           />
         </div>
 
@@ -238,7 +238,7 @@ export const MobileSettingsList = forwardRef<HTMLDivElement, MobileSettingsListP
           placeholder="البحث في الإعدادات..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pr-10"
+          className="pe-10"
         />
       </div>
 

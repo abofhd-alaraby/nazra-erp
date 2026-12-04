@@ -402,7 +402,7 @@ const InvoicesPage = () => {
                   placeholder="بحث برقم الفاتورة أو اسم العميل... (اضغط /)"
                   value={list.searchQuery}
                   onChange={(e) => list.setSearchQuery(e.target.value)}
-                  className="pr-10 pl-9"
+                  className="pe-10 ps-9"
                 />
                 {list.searchQuery && (
                   <Button
@@ -495,7 +495,7 @@ const InvoicesPage = () => {
                     المحدد: <strong className="text-foreground">{list.selectedIds.size}</strong> من <span className="font-medium">{list.totalCount}</span>
                   </span>
                   {list.selectedIds.size > 0 && (
-                    <span className="flex items-center gap-2 border-r pr-3 text-sm text-muted-foreground">
+                    <span className="flex items-center gap-2 border-r pe-3 text-sm text-muted-foreground">
                       إجمالي المحدد: <strong className="text-success">{selectedTotal.toLocaleString()} ج.م</strong>
                     </span>
                   )}
@@ -511,7 +511,7 @@ const InvoicesPage = () => {
                     disabled={list.isSelectingAll || list.totalCount === 0}
                     title={list.debouncedSearch ? 'تحديد كل الفواتير المطابقة للبحث' : 'تحديد كل الفواتير المعروضة'}
                   >
-                    {list.isSelectingAll && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                    {list.isSelectingAll && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                     تحديد كل المعروض ({list.totalCount})
                   </Button>
                   <Button
@@ -520,12 +520,12 @@ const InvoicesPage = () => {
                     onClick={() => setBulkPreviewOpen(true)}
                     disabled={list.isBulkPrinting || list.selectedIds.size === 0}
                   >
-                    {list.isBulkPrinting ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <FileText className="h-4 w-4 ml-2" />}
+                    {list.isBulkPrinting ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <FileText className="h-4 w-4 ms-2" />}
                     معاينة وطباعة PDF
                   </Button>
                   {list.selectedIds.size > 0 && (
                     <Button size="sm" variant="ghost" onClick={list.clearSelection}>
-                      <X className="h-4 w-4 ml-1" />إلغاء التحديد
+                      <X className="h-4 w-4 ms-1" />إلغاء التحديد
                     </Button>
                   )}
                 </div>
@@ -545,7 +545,7 @@ const InvoicesPage = () => {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button onClick={list.handleAdd}>
-                  <Plus className="h-4 w-4 ml-2" />
+                  <Plus className="h-4 w-4 ms-2" />
                   فاتورة جديدة
                 </Button>
                 <span className="h-6 w-px bg-border" aria-hidden="true" />

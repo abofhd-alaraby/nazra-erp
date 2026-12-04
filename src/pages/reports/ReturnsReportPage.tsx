@@ -275,7 +275,7 @@ export default function ReturnsReportPage() {
         <CardContent className="p-0">
           {isLoading ? (
             <div className="p-10 text-center text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin inline ml-2" />
+              <Loader2 className="h-6 w-6 animate-spin inline ms-2" />
               جارِ التحميل…
             </div>
           ) : filtered.length === 0 ? (
@@ -437,7 +437,7 @@ export default function ReturnsReportPage() {
                                 <Button asChild size="sm" variant="outline">
                                   <Link to={`/invoices/${s.invoice_id}`}>
                                     فتح الفاتورة
-                                    <ExternalLink className="h-3 w-3 mr-1" />
+                                    <ExternalLink className="h-3 w-3 me-1" />
                                   </Link>
                                 </Button>
                               </div>

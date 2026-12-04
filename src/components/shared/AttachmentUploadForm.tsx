@@ -363,7 +363,7 @@ export function AttachmentUploadForm({
                         !expiryDate && 'text-muted-foreground'
                       )}
                     >
-                      <Calendar className="ml-2 h-4 w-4" />
+                      <Calendar className="ms-2 h-4 w-4" />
                       {expiryDate ? format(expiryDate, 'dd MMMM yyyy', { locale: ar }) : 'اختر تاريخ'}
                     </Button>
                   </PopoverTrigger>
@@ -396,7 +396,7 @@ export function AttachmentUploadForm({
 
           <div className="flex gap-2">
             <Button onClick={handleUpload} className="flex-1">
-              <Upload className="h-4 w-4 ml-2" />
+              <Upload className="h-4 w-4 ms-2" />
               رفع الملف
             </Button>
             <Button variant="outline" onClick={handleClear}>

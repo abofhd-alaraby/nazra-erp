@@ -74,11 +74,11 @@ export function QuotationPrintView({ quotationId, open, onOpenChange }: Quotatio
             <span>معاينة عرض السعر</span>
             <div className="flex gap-2">
               <Button variant="outline" onClick={handleDownloadPDF} disabled={downloading}>
-                {downloading ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <Download className="h-4 w-4 ml-2" />}
+                {downloading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
                 تحميل PDF
               </Button>
               <Button onClick={handlePrint}>
-                <Printer className="h-4 w-4 ml-2" />
+                <Printer className="h-4 w-4 ms-2" />
                 طباعة
               </Button>
             </div>

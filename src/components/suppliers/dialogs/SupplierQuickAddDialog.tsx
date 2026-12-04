@@ -127,13 +127,13 @@ export function SupplierQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: S
                 onClick={() => { onOpenChange(false); onOpenAdvanced(); }}
               >
                 إضافة متقدمة
-                <ArrowLeft className="h-3 w-3 mr-1" />
+                <ArrowLeft className="h-3 w-3 me-1" />
               </Button>
             )}
             <div className="flex gap-2 flex-1 justify-end">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
               <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                {mutation.isPending && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                 إضافة
               </Button>
             </div>

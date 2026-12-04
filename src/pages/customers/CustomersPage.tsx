@@ -458,7 +458,7 @@ const CustomersPage = () => {
             variant="ghost" size="sm" className="h-8 text-xs"
             onClick={() => setAlertFilterType(null)}
           >
-            <X className="h-3.5 w-3.5 ml-1" aria-hidden />
+            <X className="h-3.5 w-3.5 ms-1" aria-hidden />
             إلغاء التصفية
           </Button>
         </div>

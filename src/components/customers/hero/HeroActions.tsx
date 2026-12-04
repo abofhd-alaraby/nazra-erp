@@ -43,7 +43,7 @@ export const HeroActions = memo(function HeroActions({
         <Tooltip>
           <TooltipTrigger asChild>
             <Button size="sm" onClick={onNewInvoice} aria-label={tooltips.newInvoice}>
-              <FileText className="h-4 w-4 ml-2" />فاتورة جديدة
+              <FileText className="h-4 w-4 ms-2" />فاتورة جديدة
             </Button>
           </TooltipTrigger>
           <TooltipContent side="top">{tooltips.newInvoice}</TooltipContent>
@@ -51,7 +51,7 @@ export const HeroActions = memo(function HeroActions({
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="outline" size="sm" onClick={onStatement} aria-label={tooltips.printCustomerStatement}>
-              <Printer className="h-4 w-4 ml-2" />كشف حساب
+              <Printer className="h-4 w-4 ms-2" />كشف حساب
             </Button>
           </TooltipTrigger>
           <TooltipContent side="top">{tooltips.printCustomerStatement}</TooltipContent>
@@ -60,7 +60,7 @@ export const HeroActions = memo(function HeroActions({
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="outline" size="sm" onClick={onNewPayment} aria-label={tooltips.newPayment}>
-                <Wallet className="h-4 w-4 ml-2" />تسجيل دفعة
+                <Wallet className="h-4 w-4 ms-2" />تسجيل دفعة
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top">{tooltips.newPayment}</TooltipContent>
@@ -71,26 +71,26 @@ export const HeroActions = memo(function HeroActions({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" aria-label={tooltips.moreActions}>
-              <MoreVertical className="h-4 w-4 ml-2" />المزيد
+              <MoreVertical className="h-4 w-4 ms-2" />المزيد
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuItem onClick={onEdit} aria-label={tooltips.editCustomer}>
-              <Edit className="h-4 w-4 ml-2" />تعديل البيانات
+              <Edit className="h-4 w-4 ms-2" />تعديل البيانات
             </DropdownMenuItem>
             {onNewQuotation && (
               <DropdownMenuItem onClick={onNewQuotation} aria-label={tooltips.newQuotation}>
-                <Globe className="h-4 w-4 ml-2" />عرض سعر جديد
+                <Globe className="h-4 w-4 ms-2" />عرض سعر جديد
               </DropdownMenuItem>
             )}
             {onNewOrder && (
               <DropdownMenuItem onClick={onNewOrder} aria-label={tooltips.newSalesOrder}>
-                <ShoppingCart className="h-4 w-4 ml-2" />أمر بيع جديد
+                <ShoppingCart className="h-4 w-4 ms-2" />أمر بيع جديد
               </DropdownMenuItem>
             )}
             {onNewCreditNote && (
               <DropdownMenuItem onClick={onNewCreditNote} aria-label={tooltips.newCreditNote}>
-                <Receipt className="h-4 w-4 ml-2" />إشعار دائن
+                <Receipt className="h-4 w-4 ms-2" />إشعار دائن
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
@@ -99,7 +99,7 @@ export const HeroActions = memo(function HeroActions({
                 m.exportCustomerToExcel({ customer, invoices, payments, creditNotes: [] });
               });
             }} aria-label={tooltips.exportCustomerExcel}>
-              <Download className="h-4 w-4 ml-2" />تصدير Excel
+              <Download className="h-4 w-4 ms-2" />تصدير Excel
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

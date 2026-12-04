@@ -68,7 +68,7 @@ export const CustomerHealthBadge = memo(function CustomerHealthBadge({
         <TooltipContent side="top" className="max-w-[250px]">
           <p className="font-medium mb-1">التقييم الائتماني: {config.label} ({health.score}/100)</p>
           {health.recommendations?.length > 0 && (
-            <ul className="text-xs space-y-0.5 list-disc pr-3">
+            <ul className="text-xs space-y-0.5 list-disc pe-3">
               {health.recommendations.map((r, i) => <li key={i}>{r}</li>)}
             </ul>
           )}
@@ -82,7 +82,7 @@ export const CustomerHealthBadge = memo(function CustomerHealthBadge({
       <Icon className="h-4 w-4 shrink-0" />
       <div className="flex-1 min-w-0">
         <span className="font-medium">{config.label}</span>
-        <span className="text-xs mr-1">({health.score}/100)</span>
+        <span className="text-xs me-1">({health.score}/100)</span>
       </div>
     </div>
   );

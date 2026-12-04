@@ -76,7 +76,7 @@ export default function DeliveryNotesPage() {
           <p className="text-sm text-muted-foreground">إدارة تسليمات العملاء وخصم المخزون</p>
         </div>
         <Button onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4 ml-1" /> إذن جديد
+          <Plus className="h-4 w-4 ms-1" /> إذن جديد
         </Button>
       </div>
 
@@ -90,7 +90,7 @@ export default function DeliveryNotesPage() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-3"><div className="relative flex-1 min-w-40">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input className="pr-9" placeholder="ابحث برقم الإذن…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pe-9" placeholder="ابحث برقم الإذن…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {!isMobile && <TableViewOptions layout={layout} columns={columns} />}</div>
         {listState === "loading" ? (

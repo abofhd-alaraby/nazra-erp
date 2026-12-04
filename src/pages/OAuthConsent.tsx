@@ -115,7 +115,7 @@ export default function OAuthConsent() {
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <Button disabled={busy} onClick={() => decide(true)} className="w-full">
-            {busy ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : null}
+            {busy ? <Loader2 className="ms-2 h-4 w-4 animate-spin" /> : null}
             الموافقة والربط
           </Button>
           <Button

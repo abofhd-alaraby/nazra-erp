@@ -90,7 +90,7 @@ export default function CreditNotesPage() {
         </div>
         {canCreate && (
           <Button onClick={() => setDialogOpen(true)}>
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             إشعار إرجاع جديد
           </Button>
         )}
@@ -104,7 +104,7 @@ export default function CreditNotesPage() {
           placeholder="بحث في المرتجعات..."
           value={searchQuery}
           onChange={(e) => { setSearchQuery(e.target.value); pagination.resetPage(); }}
-          className="pr-10"
+          className="pe-10"
         />
       </div>
 

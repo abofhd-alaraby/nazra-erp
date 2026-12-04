@@ -143,7 +143,7 @@ export default function SupplierPaymentsPage() {
                 placeholder="بحث برقم الدفعة أو اسم المورد..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pr-10"
+                className="pe-10"
               />
             </div>
             <Select value={selectedSupplier} onValueChange={setSelectedSupplier}>

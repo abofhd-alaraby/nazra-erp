@@ -64,7 +64,7 @@ export default function LogisticsItemsTable({ value, onChange, columns, newRow }
       <div className="flex items-center justify-between">
         <Label>البنود ({rows.length})</Label>
         <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={addRow}>
-          <Plus className="h-4 w-4 ml-1" />
+          <Plus className="h-4 w-4 ms-1" />
           إضافة بند
         </Button>
       </div>

@@ -126,7 +126,7 @@ export default function QuoteNewPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">عرض سعر جديد</h1>
         <Button variant="outline" onClick={() => navigate("/quotes")}>
-          <ArrowRight className="h-4 w-4 ml-1" /> رجوع
+          <ArrowRight className="h-4 w-4 ms-1" /> رجوع
         </Button>
       </div>
 
@@ -167,7 +167,7 @@ export default function QuoteNewPage() {
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">البنود</h2>
           <Button type="button" variant="outline" size="sm" onClick={addItem}>
-            <Plus className="h-4 w-4 ml-2" /> إضافة منتج
+            <Plus className="h-4 w-4 ms-2" /> إضافة منتج
           </Button>
         </div>
 
@@ -226,14 +226,14 @@ export default function QuoteNewPage() {
         <div className="flex justify-end gap-2">
           {lastSavedId && (
             <Button type="button" variant="outline" onClick={() => setPrintOpen(true)}>
-              <Printer className="h-4 w-4 ml-1" /> طباعة PDF
+              <Printer className="h-4 w-4 ms-1" /> طباعة PDF
             </Button>
           )}
           <Button
             onClick={submit}
             disabled={create.isPending || !customerId || items.length === 0 || !!lastSavedId}
           >
-            <Save className="h-4 w-4 ml-1" /> حفظ عرض السعر
+            <Save className="h-4 w-4 ms-1" /> حفظ عرض السعر
           </Button>
         </div>
       </Card>

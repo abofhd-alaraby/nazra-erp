@@ -257,7 +257,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="ابحث في القائمة..."
-                  className="pr-8 pl-8 h-9 bg-background text-sm"
+                  className="pe-8 ps-8 h-9 bg-background text-sm"
                   autoFocus
                   onBlur={() => {
                     if (!searchQuery.trim()) {
@@ -481,7 +481,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
             className="w-full h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
             onClick={() => setSignOutConfirmOpen(true)}
           >
-            <LogOut className="h-3.5 w-3.5 ml-1.5" />
+            <LogOut className="h-3.5 w-3.5 ms-1.5" />
             تسجيل الخروج
           </Button>
         </div>

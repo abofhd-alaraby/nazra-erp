@@ -187,7 +187,7 @@ const NotificationsPage = () => {
             onClick={() => markAllAsReadMutation.mutate()}
             disabled={markAllAsReadMutation.isPending}
           >
-            <CheckCheck className="h-4 w-4 ml-2" />
+            <CheckCheck className="h-4 w-4 ms-2" />
             {isMobile ? "تحديد الكل" : "تحديد الكل كمقروء"}
           </Button>
         )}

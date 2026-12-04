@@ -62,16 +62,16 @@ export const HeroIdentity = memo(function HeroIdentity({
               <DropdownMenuContent align="start">
                 {vipOptions.map(opt => (
                   <DropdownMenuItem key={opt.value} onClick={() => onChangeVip(opt.value)}>
-                    <Crown className={cn("h-3 w-3 ml-2", vipColors[opt.value]?.split(' ')[1])} />
+                    <Crown className={cn("h-3 w-3 ms-2", vipColors[opt.value]?.split(' ')[1])} />
                     {opt.label}
-                    {customer.vip_level === opt.value && <span className="mr-auto text-primary">✓</span>}
+                    {customer.vip_level === opt.value && <span className="me-auto text-primary">✓</span>}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
             <Badge className={vipColors[customer.vip_level] || vipColors.regular}>
-              <Crown className="h-3 w-3 ml-1" />
+              <Crown className="h-3 w-3 ms-1" />
               {vipLabels[customer.vip_level] || vipLabels.regular}
             </Badge>
           )}
@@ -98,7 +98,7 @@ export const HeroIdentity = memo(function HeroIdentity({
 
           {customer.price_list_id && (
             <Badge variant="outline" className="border-primary/30 text-primary">
-              <Tag className="h-3 w-3 ml-1" />قائمة أسعار مخصصة
+              <Tag className="h-3 w-3 ms-1" />قائمة أسعار مخصصة
             </Badge>
           )}
         </div>
@@ -129,26 +129,26 @@ export const HeroIdentity = memo(function HeroIdentity({
           {customer.phone && (
             <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
               <a href={`tel:${customer.phone}`}>
-                <Phone className="h-3.5 w-3.5 ml-1.5 text-emerald-600 dark:text-emerald-400" />{customer.phone}
+                <Phone className="h-3.5 w-3.5 ms-1.5 text-emerald-600 dark:text-emerald-400" />{customer.phone}
               </a>
             </Button>
           )}
           {customer.phone && (
             <Button variant="outline" size="sm" className="h-8 text-xs border-emerald-200 hover:bg-emerald-50 dark:border-emerald-800 dark:hover:bg-emerald-950" onClick={onWhatsApp}>
-              <MessageSquare className="h-3.5 w-3.5 ml-1.5 text-emerald-600 dark:text-emerald-400" />واتساب
+              <MessageSquare className="h-3.5 w-3.5 ms-1.5 text-emerald-600 dark:text-emerald-400" />واتساب
             </Button>
           )}
           {customer.email && (
             <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
               <a href={`mailto:${customer.email}`}>
-                <Mail className="h-3.5 w-3.5 ml-1.5 text-info" />{customer.email}
+                <Mail className="h-3.5 w-3.5 ms-1.5 text-info" />{customer.email}
               </a>
             </Button>
           )}
           {customer.facebook_url && (
             <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
               <a href={customer.facebook_url} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="h-3.5 w-3.5 ml-1.5" />فيسبوك
+                <ExternalLink className="h-3.5 w-3.5 ms-1.5" />فيسبوك
               </a>
             </Button>
           )}

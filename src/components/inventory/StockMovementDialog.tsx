@@ -261,7 +261,7 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
             <Button type="submit" disabled={mutation.isPending || isProcessing}>
               {isProcessing ? (
                 <>
-                  <ShieldCheck className="h-4 w-4 ml-2 animate-pulse" />
+                  <ShieldCheck className="h-4 w-4 ms-2 animate-pulse" />
                   جاري المعالجة...
                 </>
               ) : mutation.isPending ? (

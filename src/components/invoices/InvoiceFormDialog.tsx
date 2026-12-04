@@ -255,7 +255,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
       onClick={() => setPrintOpen(true)}
       title={canPrint ? 'طباعة PDF بعد الحفظ' : 'احفظ الفاتورة أولاً'}
     >
-      <Printer className="h-4 w-4 ml-2" />
+      <Printer className="h-4 w-4 ms-2" />
       طباعة PDF
     </Button>
   );

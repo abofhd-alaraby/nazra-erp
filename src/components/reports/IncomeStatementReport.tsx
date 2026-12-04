@@ -117,7 +117,7 @@ export function IncomeStatementReport({ startDate, endDate }: IncomeStatementRep
     isPositive?: boolean;
   }) => (
     <div className={`flex items-center justify-between py-2 ${isTotal ? 'font-bold text-lg' : ''} ${isSubtotal ? 'font-medium border-t border-dashed pt-3' : ''}`}>
-      <span className={isSubtotal || isTotal ? '' : 'pr-4'}>{label}</span>
+      <span className={isSubtotal || isTotal ? '' : 'pe-4'}>{label}</span>
       <span className={`font-mono ${isTotal && amount >= 0 ? 'text-success' : ''} ${isTotal && amount < 0 ? 'text-destructive' : ''}`}>
         {!isPositive && amount > 0 && '('}{formatCurrency(Math.abs(amount))}{!isPositive && amount > 0 && ')'} ج.م
       </span>

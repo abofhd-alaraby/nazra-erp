@@ -118,7 +118,7 @@ const PriceListsPage = () => {
           <h1 className="text-2xl font-bold">قوائم الأسعار</h1>
           <p className="text-muted-foreground">إدارة مستويات التسعير المتعددة (جملة، تجزئة، موزع)</p>
         </div>
-        <Button onClick={() => openForm()}><Plus className="h-4 w-4 ml-2" /> قائمة جديدة</Button>
+        <Button onClick={() => openForm()}><Plus className="h-4 w-4 ms-2" /> قائمة جديدة</Button>
       </div>
 
       {isLoading ? (
@@ -146,7 +146,7 @@ const PriceListsPage = () => {
                 {list.description && <p className="text-sm text-muted-foreground mb-4">{list.description}</p>}
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => openItems(list)}>
-                    <Package className="h-3 w-3 ml-1" /> المنتجات
+                    <Package className="h-3 w-3 ms-1" /> المنتجات
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => openForm(list)}>
                     <Edit className="h-3 w-3" />
@@ -178,7 +178,7 @@ const PriceListsPage = () => {
           <DialogFooter>
             <Button variant="outline" onClick={closeForm}>إلغاء</Button>
             <Button onClick={() => saveMutation.mutate()} disabled={!name || saveMutation.isPending}>
-              {saveMutation.isPending && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+              {saveMutation.isPending && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
               {editingList ? 'تحديث' : 'إنشاء'}
             </Button>
           </DialogFooter>
@@ -206,7 +206,7 @@ const PriceListsPage = () => {
                   <div><Label>السعر</Label><Input type="number" value={itemPrice} onChange={e => setItemPrice(e.target.value)} /></div>
                   <div><Label>الحد الأدنى</Label><Input type="number" value={minQty} onChange={e => setMinQty(e.target.value)} min={1} /></div>
                   <Button onClick={() => addItemMutation.mutate()} disabled={!productId || !itemPrice || addItemMutation.isPending}>
-                    <Plus className="h-4 w-4 ml-1" /> إضافة
+                    <Plus className="h-4 w-4 ms-1" /> إضافة
                   </Button>
                 </div>
               </CardContent>

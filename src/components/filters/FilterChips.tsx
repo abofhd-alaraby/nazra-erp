@@ -40,7 +40,7 @@ export const FilterChips = forwardRef<HTMLDivElement, FilterChipsProps>(function
               className="shrink-0 h-8 text-xs text-muted-foreground"
               onClick={onClearAll}
             >
-              <X className="h-3 w-3 ml-1" />
+              <X className="h-3 w-3 ms-1" />
               مسح الكل
             </Button>
           )}
@@ -61,7 +61,7 @@ export const FilterChips = forwardRef<HTMLDivElement, FilterChipsProps>(function
               >
                 {chip.label}
                 {isActive && (
-                  <X className="h-3 w-3 mr-1" />
+                  <X className="h-3 w-3 me-1" />
                 )}
               </Badge>
             );

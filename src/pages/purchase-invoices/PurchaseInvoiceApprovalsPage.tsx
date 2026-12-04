@@ -18,7 +18,7 @@ export default function PurchaseInvoiceApprovalsPage() {
           فواتير مشتريات تتطلب موافقة
         </h1>
         <Button variant="outline" onClick={() => navigate("/purchase-invoices")}>
-          <ArrowLeft className="h-4 w-4 ml-1" /> كل الفواتير
+          <ArrowLeft className="h-4 w-4 ms-1" /> كل الفواتير
         </Button>
       </div>
 

@@ -316,7 +316,7 @@ export function TemplateEditorDialog({
             إلغاء
           </Button>
           <Button onClick={onSave} disabled={isSaving}>
-            <Save className="h-4 w-4 ml-2" />
+            <Save className="h-4 w-4 ms-2" />
             حفظ
           </Button>
         </div>

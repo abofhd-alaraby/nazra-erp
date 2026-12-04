@@ -107,7 +107,7 @@ export default function SalesPipelinePage() {
                               onClick={() => convertOI.mutate(o.id)}
                               disabled={convertOI.isPending}
                             >
-                              <ArrowLeft className="h-4 w-4 ml-1" /> تحويل لفاتورة
+                              <ArrowLeft className="h-4 w-4 ms-1" /> تحويل لفاتورة
                             </Button>
                           )}
                         </td>
@@ -154,7 +154,7 @@ export default function SalesPipelinePage() {
                             onClick={() => convertID.mutate({ invoiceId: i.id })}
                             disabled={convertID.isPending}
                           >
-                            <ArrowLeft className="h-4 w-4 ml-1" /> إنشاء إذن تسليم
+                            <ArrowLeft className="h-4 w-4 ms-1" /> إنشاء إذن تسليم
                           </Button>
                         </td>
                       </tr>

@@ -261,7 +261,7 @@ export const ResponsiveItemsTable = memo(function ResponsiveItemsTable({
         <div className="flex justify-between items-center">
           <Label className="font-medium">المنتجات ({items.length})</Label>
           <Button type="button" variant="outline" size="sm" onClick={onAddItem}>
-            <Plus className="h-4 w-4 ml-1" />
+            <Plus className="h-4 w-4 ms-1" />
             إضافة
           </Button>
         </div>
@@ -293,7 +293,7 @@ export const ResponsiveItemsTable = memo(function ResponsiveItemsTable({
       <div className="flex items-center justify-between mb-3">
         <Label className="font-medium">المنتجات</Label>
         <Button type="button" variant="outline" size="sm" onClick={onAddItem}>
-          <Plus className="h-4 w-4 ml-2" />
+          <Plus className="h-4 w-4 ms-2" />
           إضافة منتج
         </Button>
       </div>

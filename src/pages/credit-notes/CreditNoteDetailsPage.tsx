@@ -79,14 +79,14 @@ export default function CreditNoteDetailsPage() {
         {canManage && cn.status === 'draft' && (
           <div className="flex gap-2">
             <Button onClick={handleConfirm} disabled={confirmMut.isPending}>
-              {confirmMut.isPending ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <CheckCircle className="h-4 w-4 ml-2" />}
+              {confirmMut.isPending ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <CheckCircle className="h-4 w-4 ms-2" />}
               تأكيد المرتجع
             </Button>
           </div>
         )}
         {canManage && cn.status !== 'cancelled' && (
           <Button variant="outline" onClick={handleCancel} disabled={cancelMut.isPending}>
-            {cancelMut.isPending ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <XCircle className="h-4 w-4 ml-2" />}
+            {cancelMut.isPending ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <XCircle className="h-4 w-4 ms-2" />}
             إلغاء المرتجع
           </Button>
         )}

@@ -167,7 +167,7 @@ export function CustomerExportDialog({ open, onOpenChange, onExport, totalCount,
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
           <Button onClick={handleExport} disabled={loading}>
-            {loading ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <Download className="h-4 w-4 ml-2" />}
+            {loading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
             تصدير
           </Button>
         </DialogFooter>

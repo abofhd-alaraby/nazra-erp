@@ -94,7 +94,7 @@ export default function PlatformAuth() {
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="text-left pl-10"
+                    className="text-left ps-10"
                     dir="ltr"
                   />
                   <button
@@ -110,12 +110,12 @@ export default function PlatformAuth() {
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? (
                   <>
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="ms-2 h-4 w-4 animate-spin" />
                     جاري التحقق...
                   </>
                 ) : (
                   <>
-                    <Shield className="ml-2 h-4 w-4" />
+                    <Shield className="ms-2 h-4 w-4" />
                     دخول كمسؤول منصة
                   </>
                 )}
@@ -135,7 +135,7 @@ export default function PlatformAuth() {
             onClick={() => navigate('/auth')}
             className="text-muted-foreground hover:text-foreground"
           >
-            <ArrowRight className="ml-2 h-4 w-4" />
+            <ArrowRight className="ms-2 h-4 w-4" />
             الدخول كمستخدم عادي
           </Button>
         </div>

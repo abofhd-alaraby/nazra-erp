@@ -81,7 +81,7 @@ export function LivePreviewCard({
               style={{ backgroundColor: primaryColor }}
               className="text-white hover:opacity-90"
             >
-              <Check className="h-3 w-3 ml-1" />
+              <Check className="h-3 w-3 ms-1" />
               تأكيد
             </Button>
             <Button
@@ -93,7 +93,7 @@ export function LivePreviewCard({
               }}
               className="hover:opacity-80"
             >
-              <X className="h-3 w-3 ml-1" />
+              <X className="h-3 w-3 ms-1" />
               إلغاء
             </Button>
             <Button
@@ -101,7 +101,7 @@ export function LivePreviewCard({
               variant="ghost"
               className="text-muted-foreground"
             >
-              <Bell className="h-3 w-3 ml-1" />
+              <Bell className="h-3 w-3 ms-1" />
               تذكير
             </Button>
           </div>

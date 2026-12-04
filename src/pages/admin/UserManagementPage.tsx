@@ -183,8 +183,8 @@ export default function UserManagementPage() {
 
       <Tabs defaultValue="users">
         <TabsList>
-          <TabsTrigger value="users"><Users className="h-4 w-4 ml-2" />المستخدمون</TabsTrigger>
-          <TabsTrigger value="matrix"><KeyRound className="h-4 w-4 ml-2" />مصفوفة الصلاحيات</TabsTrigger>
+          <TabsTrigger value="users"><Users className="h-4 w-4 ms-2" />المستخدمون</TabsTrigger>
+          <TabsTrigger value="matrix"><KeyRound className="h-4 w-4 ms-2" />مصفوفة الصلاحيات</TabsTrigger>
         </TabsList>
 
         <TabsContent value="users" className="space-y-3 mt-4">
@@ -195,7 +195,7 @@ export default function UserManagementPage() {
                 placeholder="بحث بالاسم أو الهاتف..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pr-10"
+                className="pe-10"
               />
             </div>
             <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>

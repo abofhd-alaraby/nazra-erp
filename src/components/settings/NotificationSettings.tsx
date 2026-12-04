@@ -139,7 +139,7 @@ export function NotificationSettings() {
             {settings.types.map((type) => (
               <AccordionItem key={type.id} value={type.id}>
                 <AccordionTrigger className="hover:no-underline">
-                  <div className="flex items-center justify-between w-full pl-4">
+                  <div className="flex items-center justify-between w-full ps-4">
                     <span className="font-medium">{type.label}</span>
                     <Switch
                       checked={type.enabled}
@@ -150,7 +150,7 @@ export function NotificationSettings() {
                 </AccordionTrigger>
                 <AccordionContent>
                   <div className={cn(
-                    'space-y-3 pr-4 transition-opacity',
+                    'space-y-3 pe-4 transition-opacity',
                     !type.enabled && 'opacity-50 pointer-events-none'
                   )}>
                     <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">

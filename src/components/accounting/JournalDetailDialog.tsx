@@ -85,12 +85,12 @@ const JournalDetailDialog = ({
               >
                 {journal.is_posted ? (
                   <>
-                    <CheckCircle className="h-4 w-4 ml-1" />
+                    <CheckCircle className="h-4 w-4 ms-1" />
                     مرحّل
                   </>
                 ) : (
                   <>
-                    <Clock className="h-4 w-4 ml-1" />
+                    <Clock className="h-4 w-4 ms-1" />
                     مسودة
                   </>
                 )}
@@ -120,7 +120,7 @@ const JournalDetailDialog = ({
                       <span className="font-mono text-sm">
                         {entry.chart_of_accounts?.code}
                       </span>
-                      <span className="mr-2">{entry.chart_of_accounts?.name}</span>
+                      <span className="me-2">{entry.chart_of_accounts?.name}</span>
                     </TableCell>
                     <TableCell className="font-mono">
                       {Number(entry.debit_amount) > 0
@@ -145,13 +145,13 @@ const JournalDetailDialog = ({
           <div className="flex justify-end gap-8 p-4 rounded-lg bg-muted">
             <div>
               <span className="text-sm text-muted-foreground">إجمالي المدين:</span>
-              <span className="font-bold font-mono mr-2">
+              <span className="font-bold font-mono me-2">
                 {Number(journal.total_debit).toLocaleString()} ج.م
               </span>
             </div>
             <div>
               <span className="text-sm text-muted-foreground">إجمالي الدائن:</span>
-              <span className="font-bold font-mono mr-2">
+              <span className="font-bold font-mono me-2">
                 {Number(journal.total_credit).toLocaleString()} ج.م
               </span>
             </div>
@@ -164,7 +164,7 @@ const JournalDetailDialog = ({
           </Button>
           {canPost && !journal.is_posted && (
             <Button onClick={handlePost} disabled={postMutation.isPending}>
-              <Send className="h-4 w-4 ml-2" />
+              <Send className="h-4 w-4 ms-2" />
               ترحيل القيد
             </Button>
           )}

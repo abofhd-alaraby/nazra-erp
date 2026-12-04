@@ -95,7 +95,7 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
             onClick={onOpen}
           >
             فتح الفاتورة
-            <ArrowLeft className="mr-1 h-3 w-3" />
+            <ArrowLeft className="me-1 h-3 w-3" />
           </Button>
           <InvoiceQuickActions
             invoiceId={invoice.id}
@@ -134,7 +134,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
         onClick={() => navigate('/invoices')}
       >
         عرض الكل
-        <ArrowLeft className="mr-1 h-3 w-3" />
+        <ArrowLeft className="me-1 h-3 w-3" />
       </Button>
     </div>
   );
@@ -147,7 +147,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
       </div>
       <Button variant="ghost" size="sm" className="h-8 text-xs shrink-0 px-2" onClick={() => navigate('/invoices')}>
         عرض الكل
-        <ArrowLeft className="mr-1 h-3.5 w-3.5" />
+        <ArrowLeft className="me-1 h-3.5 w-3.5" />
       </Button>
     </CardHeader>
   );

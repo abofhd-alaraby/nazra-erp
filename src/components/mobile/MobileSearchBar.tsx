@@ -34,7 +34,7 @@ export function MobileSearchBar({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="pr-10 pl-10"
+          className="pe-10 ps-10"
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
         />

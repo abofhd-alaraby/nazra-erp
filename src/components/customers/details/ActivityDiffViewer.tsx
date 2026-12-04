@@ -112,7 +112,7 @@ export const ActivityDiffViewer = memo(function ActivityDiffViewer({
         );
       })}
       {remaining > 0 && (
-        <p className="text-[10px] text-muted-foreground pr-1">+{remaining} تغييرات أخرى</p>
+        <p className="text-[10px] text-muted-foreground pe-1">+{remaining} تغييرات أخرى</p>
       )}
     </div>
   );

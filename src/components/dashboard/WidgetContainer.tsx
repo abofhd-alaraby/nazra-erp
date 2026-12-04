@@ -104,17 +104,17 @@ export function WidgetContainer({
           {isCustomizing ? (
             <>
               <Button variant="outline" size="sm" onClick={handleCancel} disabled={isSaving}>
-                <X className="h-4 w-4 ml-2" />
+                <X className="h-4 w-4 ms-2" />
                 إلغاء
               </Button>
               <Button size="sm" onClick={handleSave} disabled={isSaving}>
-                <Check className="h-4 w-4 ml-2" />
+                <Check className="h-4 w-4 ms-2" />
                 {isSaving ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </Button>
             </>
           ) : (
             <Button variant="outline" size="sm" onClick={handleStartCustomizing}>
-              <Settings2 className="h-4 w-4 ml-2" />
+              <Settings2 className="h-4 w-4 ms-2" />
               تخصيص لوحة التحكم
             </Button>
           )}

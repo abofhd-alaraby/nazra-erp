@@ -53,7 +53,7 @@ function MobileDrawerHeader({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="ابحث في القائمة..."
-              className="pr-8 pl-8 h-9 bg-background text-sm"
+              className="pe-8 ps-8 h-9 bg-background text-sm"
               autoFocus
               onBlur={() => {
                 if (!searchQuery.trim()) {

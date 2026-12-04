@@ -86,8 +86,8 @@ export function AboutSystemCard() {
           <span className="text-muted-foreground">البيئة الحالية</span>
           <Badge variant={envColor} className="font-medium">
             {info.isProduction
-              ? <CheckCircle2 className="h-3 w-3 ml-1 inline" />
-              : <AlertCircle className="h-3 w-3 ml-1 inline" />
+              ? <CheckCircle2 className="h-3 w-3 ms-1 inline" />
+              : <AlertCircle className="h-3 w-3 ms-1 inline" />
             }
             {getEnvironmentLabel(info.environment)}
           </Badge>
@@ -120,7 +120,7 @@ export function AboutSystemCard() {
               ⚠️ أنت تستخدم نسخة غير منشورة. للوصول إلى البيانات الفعلية افتح:
               <a
                 href="https://erpsmartarabic.lovable.app"
-                className="text-primary hover:underline mr-1"
+                className="text-primary hover:underline me-1"
               >
                 erpsmartarabic.lovable.app
               </a>

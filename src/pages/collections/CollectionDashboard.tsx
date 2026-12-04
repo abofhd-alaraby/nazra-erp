@@ -81,7 +81,7 @@ const CollectionDashboard = () => {
           <p className="text-muted-foreground">متابعة الفواتير المستحقة وإدارة التحصيل</p>
         </div>
         <Button variant="outline" onClick={() => navigate('/payments')}>
-          <CreditCard className="h-4 w-4 ml-2" /> تسجيل دفعة
+          <CreditCard className="h-4 w-4 ms-2" /> تسجيل دفعة
         </Button>
       </div>
 

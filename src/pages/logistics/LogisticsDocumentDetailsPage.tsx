@@ -41,7 +41,7 @@ function Header({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <Button variant="ghost" size="sm" onClick={onBack}>
-        <ArrowRight className="h-4 w-4 ml-1" /> رجوع
+        <ArrowRight className="h-4 w-4 ms-1" /> رجوع
       </Button>
       <h1 className="text-xl font-bold">{title}</h1>
       <div />
@@ -103,10 +103,10 @@ function GRDetails({ id, navigate }: { id: string; navigate: ReturnType<typeof u
       </Card>
       {h.status === "draft" && (
         <div className="flex gap-2">
-          <Button onClick={() => post.mutate(id)} disabled={post.isPending}><CheckCircle2 className="h-4 w-4 ml-1" /> ترحيل وتحديث المخزون</Button>
+          <Button onClick={() => post.mutate(id)} disabled={post.isPending}><CheckCircle2 className="h-4 w-4 ms-1" /> ترحيل وتحديث المخزون</Button>
           <Button variant="outline" className="text-destructive" onClick={() => {
             const r = prompt("سبب الإلغاء؟"); if (r !== null) cancel.mutate({ id, reason: r || undefined });
-          }}><XCircle className="h-4 w-4 ml-1" /> إلغاء</Button>
+          }}><XCircle className="h-4 w-4 ms-1" /> إلغاء</Button>
         </div>
       )}
     </div>
@@ -141,10 +141,10 @@ function DNDetails({ id, navigate }: { id: string; navigate: ReturnType<typeof u
       </Card>
       {h.status === "draft" && (
         <div className="flex gap-2">
-          <Button onClick={() => post.mutate(id)} disabled={post.isPending}><CheckCircle2 className="h-4 w-4 ml-1" /> تسليم وخصم المخزون</Button>
+          <Button onClick={() => post.mutate(id)} disabled={post.isPending}><CheckCircle2 className="h-4 w-4 ms-1" /> تسليم وخصم المخزون</Button>
           <Button variant="outline" className="text-destructive" onClick={() => {
             const r = prompt("سبب الإلغاء؟"); if (r !== null) cancel.mutate({ id, reason: r || undefined });
-          }}><XCircle className="h-4 w-4 ml-1" /> إلغاء</Button>
+          }}><XCircle className="h-4 w-4 ms-1" /> إلغاء</Button>
         </div>
       )}
     </div>
@@ -186,7 +186,7 @@ function PIDetails({ id, navigate }: { id: string; navigate: ReturnType<typeof u
       </Card>
       {h.status === "draft" && (
         <div className="flex gap-2">
-          <Button onClick={() => post.mutate(id)} disabled={post.isPending}><CheckCircle2 className="h-4 w-4 ml-1" /> ترحيل (يُشغّل المطابقة الثلاثية)</Button>
+          <Button onClick={() => post.mutate(id)} disabled={post.isPending}><CheckCircle2 className="h-4 w-4 ms-1" /> ترحيل (يُشغّل المطابقة الثلاثية)</Button>
         </div>
       )}
     </div>

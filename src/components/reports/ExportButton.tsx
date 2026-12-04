@@ -118,16 +118,16 @@ export function ExportButton({ data, filename, headers }: ExportButtonProps) {
           ) : (
             <Download className="h-4 w-4" />
           )}
-          <span className="mr-2">تصدير</span>
+          <span className="me-2">تصدير</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={exportToExcel}>
-          <FileSpreadsheet className="h-4 w-4 ml-2" />
+          <FileSpreadsheet className="h-4 w-4 ms-2" />
           Excel (.xlsx)
         </DropdownMenuItem>
         <DropdownMenuItem onClick={exportToCSV}>
-          <FileSpreadsheet className="h-4 w-4 ml-2" />
+          <FileSpreadsheet className="h-4 w-4 ms-2" />
           CSV
         </DropdownMenuItem>
       </DropdownMenuContent>

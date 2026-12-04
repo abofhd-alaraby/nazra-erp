@@ -107,7 +107,7 @@ const InvoiceDetailsPage = () => {
         <Receipt className="h-12 w-12 text-muted-foreground/50 mb-4" />
         <p className="text-muted-foreground mb-4">لم يتم العثور على الفاتورة</p>
         <Button onClick={() => navigate('/invoices')}>
-          <ArrowRight className="h-4 w-4 ml-2" />العودة للفواتير
+          <ArrowRight className="h-4 w-4 ms-2" />العودة للفواتير
         </Button>
       </div>
     );
@@ -160,11 +160,11 @@ const InvoiceDetailsPage = () => {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ml-2" />طباعة</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ml-2" />نسخ</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ml-2" />تعديل</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>
               {canApprove && (invoice.approval_status === 'draft' || invoice.approval_status === 'pending' || !invoice.approval_status) && (
-                <DropdownMenuItem onClick={() => setApprovalDialogOpen(true)}><Shield className="h-4 w-4 ml-2" />مراجعة الاعتماد</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setApprovalDialogOpen(true)}><Shield className="h-4 w-4 ms-2" />مراجعة الاعتماد</DropdownMenuItem>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -173,7 +173,7 @@ const InvoiceDetailsPage = () => {
 
       {!isMobile && (
         <Button variant="ghost" onClick={() => navigate('/invoices')} className="mb-2">
-          <ArrowRight className="h-4 w-4 ml-2" />العودة للفواتير
+          <ArrowRight className="h-4 w-4 ms-2" />العودة للفواتير
         </Button>
       )}
 
@@ -191,7 +191,7 @@ const InvoiceDetailsPage = () => {
                   <Badge className={paymentStatusColors[invoice.payment_status]}>{paymentStatusLabels[invoice.payment_status]}</Badge>
                   {!isMobile && (
                     <Badge className={approvalStatusColors[invoice.approval_status || 'draft']}>
-                      <Shield className="h-3 w-3 ml-1" />{approvalStatusLabels[invoice.approval_status || 'draft']}
+                      <Shield className="h-3 w-3 ms-1" />{approvalStatusLabels[invoice.approval_status || 'draft']}
                     </Badge>
                   )}
                 </div>
@@ -213,13 +213,13 @@ const InvoiceDetailsPage = () => {
 
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ml-2" />طباعة</Button>
+                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
                 <WhatsAppShareButton customerPhone={invoice.customers?.phone} documentType="invoice" documentNumber={invoice.invoice_number} customerName={invoice.customers?.name || 'العميل'} totalAmount={totalAmount} dueDate={invoice.due_date} size="sm" />
-                <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ml-2" />نسخ</Button>
-                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ml-2" />تعديل</Button>
-                {invoice.payment_status !== 'paid' && <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ml-2" />تسجيل دفعة</Button>}
+                <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</Button>
+                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>
+                {invoice.payment_status !== 'paid' && <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</Button>}
                 {canApprove && (invoice.approval_status === 'draft' || invoice.approval_status === 'pending' || !invoice.approval_status) && (
-                  <Button size="sm" variant="default" onClick={() => setApprovalDialogOpen(true)}><Shield className="h-4 w-4 ml-2" />مراجعة الاعتماد</Button>
+                  <Button size="sm" variant="default" onClick={() => setApprovalDialogOpen(true)}><Shield className="h-4 w-4 ms-2" />مراجعة الاعتماد</Button>
                 )}
               </div>
             )}
@@ -239,7 +239,7 @@ const InvoiceDetailsPage = () => {
 
           {isMobile && invoice.payment_status !== 'paid' && (
             <Button className="w-full mt-3 min-h-11" onClick={() => setPaymentDialogOpen(true)}>
-              <CreditCard className="h-4 w-4 ml-2" />تسجيل دفعة
+              <CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة
             </Button>
           )}
         </CardContent>
@@ -388,7 +388,7 @@ const InvoiceDetailsPage = () => {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
                 <div><CardTitle className="text-base md:text-lg">سجل المدفوعات</CardTitle><CardDescription>جميع المدفوعات المسجلة</CardDescription></div>
-                {invoice.payment_status !== 'paid' && <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ml-2" />تسجيل دفعة</Button>}
+                {invoice.payment_status !== 'paid' && <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</Button>}
               </CardHeader>
               <CardContent className="p-4 md:p-6 pt-0 md:pt-0">
                 {payments.length > 0 ? (

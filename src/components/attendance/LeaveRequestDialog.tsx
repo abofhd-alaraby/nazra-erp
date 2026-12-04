@@ -98,7 +98,7 @@ export default function LeaveRequestDialog({ open, onOpenChange, onSuccess }: Pr
           <Button variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
           <Button onClick={() => mutation.mutate()}
             disabled={!employeeId || !startDate || !endDate || mutation.isPending}>
-            {mutation.isPending && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+            {mutation.isPending && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
             تقديم الطلب
           </Button>
         </DialogFooter>

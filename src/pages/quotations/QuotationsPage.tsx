@@ -178,7 +178,7 @@ const QuotationsPage = () => {
               placeholder="بحث برقم العرض أو اسم العميل..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pr-10 h-11"
+              className="pe-10 h-11"
               inputMode="search"
             />
           </div>
@@ -388,7 +388,7 @@ const QuotationsPage = () => {
             />
           )}
           <Button onClick={handleAdd} size={isMobile ? "sm" : "default"}>
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             {isMobile ? "جديد" : "عرض سعر جديد"}
           </Button>
         </div>
@@ -425,7 +425,7 @@ const QuotationsPage = () => {
                   placeholder="بحث برقم العرض أو اسم العميل..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pr-10"
+                  className="pe-10"
                 />
               </div>
             </CardContent>

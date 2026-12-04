@@ -373,21 +373,21 @@ export function BackupTab() {
               variant={exportFormat === 'excel' ? 'default' : 'outline'}
               onClick={() => setExportFormat('excel')}
             >
-              <FileSpreadsheet className="h-4 w-4 ml-2" />
+              <FileSpreadsheet className="h-4 w-4 ms-2" />
               Excel
             </Button>
             <Button
               variant={exportFormat === 'json' ? 'default' : 'outline'}
               onClick={() => setExportFormat('json')}
             >
-              <FileJson className="h-4 w-4 ml-2" />
+              <FileJson className="h-4 w-4 ms-2" />
               JSON
             </Button>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
             <Button onClick={handleExport} disabled={isExporting || selectedTables.length === 0} className="flex-1">
-              {isExporting ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <Download className="h-4 w-4 ml-2" />}
+              {isExporting ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
               تصدير النسخة الاحتياطية
             </Button>
             
@@ -404,7 +404,7 @@ export function BackupTab() {
               disabled={isImporting}
               className="flex-1"
             >
-              {isImporting ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <Upload className="h-4 w-4 ml-2" />}
+              {isImporting ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Upload className="h-4 w-4 ms-2" />}
               استيراد نسخة احتياطية
             </Button>
           </div>

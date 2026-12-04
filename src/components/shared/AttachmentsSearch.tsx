@@ -104,7 +104,7 @@ export function AttachmentsSearch({
             placeholder="ابحث في المرفقات..."
             value={filters.search}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="pr-10"
+            className="pe-10"
           />
         </div>
         {showAdvanced && (
@@ -175,7 +175,7 @@ export function AttachmentsSearch({
                       !filters.dateFrom && 'text-muted-foreground'
                     )}
                   >
-                    <Calendar className="ml-2 h-4 w-4" />
+                    <Calendar className="ms-2 h-4 w-4" />
                     {filters.dateFrom
                       ? format(filters.dateFrom, 'dd MMM yyyy', { locale: ar })
                       : 'اختر تاريخ'}
@@ -204,7 +204,7 @@ export function AttachmentsSearch({
                       !filters.dateTo && 'text-muted-foreground'
                     )}
                   >
-                    <Calendar className="ml-2 h-4 w-4" />
+                    <Calendar className="ms-2 h-4 w-4" />
                     {filters.dateTo
                       ? format(filters.dateTo, 'dd MMM yyyy', { locale: ar })
                       : 'اختر تاريخ'}

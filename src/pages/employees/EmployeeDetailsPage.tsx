@@ -146,7 +146,7 @@ export default function EmployeeDetailsPage() {
           <p className="text-muted-foreground">{employee.employee_number}</p>
         </div>
         <Button onClick={() => setEditDialogOpen(true)}>
-          <Edit className="h-4 w-4 ml-2" />
+          <Edit className="h-4 w-4 ms-2" />
           تعديل
         </Button>
       </div>

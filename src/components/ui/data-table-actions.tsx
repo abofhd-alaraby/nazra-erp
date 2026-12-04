@@ -68,13 +68,13 @@ export function DataTableActions({
           <DropdownMenuContent align="end">
             {canView && onView && (
               <DropdownMenuItem onClick={onView}>
-                <Eye className="h-4 w-4 ml-2" />
+                <Eye className="h-4 w-4 ms-2" />
                 عرض
               </DropdownMenuItem>
             )}
             {canEdit && onEdit && (
               <DropdownMenuItem onClick={onEdit}>
-                <Pencil className="h-4 w-4 ml-2" />
+                <Pencil className="h-4 w-4 ms-2" />
                 تعديل
               </DropdownMenuItem>
             )}
@@ -85,7 +85,7 @@ export function DataTableActions({
                   onClick={() => setShowDeleteDialog(true)}
                   className="text-destructive focus:text-destructive"
                 >
-                  <Trash2 className="h-4 w-4 ml-2" />
+                  <Trash2 className="h-4 w-4 ms-2" />
                   حذف
                 </DropdownMenuItem>
               </>

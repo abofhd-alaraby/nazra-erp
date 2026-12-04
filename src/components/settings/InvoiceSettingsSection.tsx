@@ -105,9 +105,9 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
             </div>
             <Button onClick={handleSave} disabled={updateMutation.isPending}>
               {updateMutation.isPending ? (
-                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                <Loader2 className="h-4 w-4 ms-2 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 ml-2" />
+                <Save className="h-4 w-4 ms-2" />
               )}
               حفظ
             </Button>
@@ -278,7 +278,7 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
                 toast({ title: 'تم مسح ذاكرة الخطوط' });
               }}
             >
-              <Trash2 className="h-4 w-4 ml-2" />
+              <Trash2 className="h-4 w-4 ms-2" />
               مسح
             </Button>
           </div>

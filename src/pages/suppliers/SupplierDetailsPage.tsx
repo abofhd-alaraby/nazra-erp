@@ -173,7 +173,7 @@ const SupplierDetailsPage = () => {
       <div className="flex flex-col items-center justify-center py-12">
         <Truck className="h-12 w-12 text-muted-foreground/50 mb-4" />
         <p className="text-muted-foreground mb-4">لم يتم العثور على المورد</p>
-        <Button onClick={() => navigate('/suppliers')}><ArrowRight className="h-4 w-4 ml-2" />العودة للموردين</Button>
+        <Button onClick={() => navigate('/suppliers')}><ArrowRight className="h-4 w-4 ms-2" />العودة للموردين</Button>
       </div>
     );
   }
@@ -234,7 +234,7 @@ const SupplierDetailsPage = () => {
       <div className="space-y-4">
         {!isMobile && (
           <Button variant="ghost" onClick={() => navigate('/suppliers')} className="mb-2">
-            <ArrowRight className="h-4 w-4 ml-2" />العودة للموردين
+            <ArrowRight className="h-4 w-4 ms-2" />العودة للموردين
           </Button>
         )}
 

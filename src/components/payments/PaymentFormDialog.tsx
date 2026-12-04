@@ -155,7 +155,7 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
 
   const submitBtn = (
     <Button disabled={isSubmitting} onClick={() => void experience.save()} className="flex-1 min-h-11">
-      {isSubmitting ? (<><ShieldCheck className="h-4 w-4 ml-2 animate-pulse" />جاري المعالجة...</>) : 'تسجيل الدفعة'}
+      {isSubmitting ? (<><ShieldCheck className="h-4 w-4 ms-2 animate-pulse" />جاري المعالجة...</>) : 'تسجيل الدفعة'}
     </Button>
   );
 

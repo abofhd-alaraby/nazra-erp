@@ -111,7 +111,7 @@ export default function InstallPage() {
             </p>
             {isWindowControlsOverlay && (
               <div className="p-3 bg-primary/10 rounded-lg text-sm">
-                <Shield className="w-4 h-4 inline ml-2" />
+                <Shield className="w-4 h-4 inline ms-2" />
                 وضع Window Controls Overlay نشط
               </div>
             )}

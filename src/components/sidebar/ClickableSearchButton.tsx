@@ -87,7 +87,7 @@ function ClickableSearchButton({
         onBlur={handleBlur}
         placeholder={placeholder}
         className={cn(
-          'pr-9 pl-9 h-9 text-sm bg-background border-border',
+          'pe-9 ps-9 h-9 text-sm bg-background border-border',
           'focus:ring-2 focus:ring-primary/20',
           'transition-all duration-200'
         )}

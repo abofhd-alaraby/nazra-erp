@@ -30,7 +30,7 @@ export function DateRangePicker({ from, to, onSelect }: DateRangePickerProps) {
             !from && !to && 'text-muted-foreground'
           )}
         >
-          <CalendarIcon className="ml-2 h-4 w-4" />
+          <CalendarIcon className="ms-2 h-4 w-4" />
           {from && to ? (
             <>
               {format(from, 'dd/MM/yyyy', { locale: ar })} -{' '}

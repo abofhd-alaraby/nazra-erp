@@ -208,7 +208,7 @@ export function ExportWithTemplateButton({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <Download className="h-4 w-4 ml-2" />
+          <Download className="h-4 w-4 ms-2" />
           تصدير
         </Button>
       </DialogTrigger>
@@ -337,12 +337,12 @@ export function ExportWithTemplateButton({
             >
               {isExporting ? (
                 <>
-                  <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                   جاري التصدير...
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 ml-2" />
+                  <Download className="h-4 w-4 ms-2" />
                   تصدير الآن
                 </>
               )}
@@ -377,12 +377,12 @@ export function ExportWithTemplateButton({
             >
               {saveTemplateMutation.isPending ? (
                 <>
-                  <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                   جاري الحفظ...
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4 ml-2" />
+                  <Save className="h-4 w-4 ms-2" />
                   حفظ القالب
                 </>
               )}

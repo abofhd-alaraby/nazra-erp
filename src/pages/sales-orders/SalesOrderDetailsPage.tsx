@@ -66,7 +66,7 @@ const SalesOrderDetailsPage = () => {
       <div className="flex flex-col items-center justify-center py-12">
         <ShoppingCart className="h-12 w-12 text-muted-foreground/50 mb-4" />
         <p className="text-muted-foreground mb-4">لم يتم العثور على أمر البيع</p>
-        <Button onClick={() => navigate('/sales-orders')}><ArrowRight className="h-4 w-4 ml-2" />العودة لأوامر البيع</Button>
+        <Button onClick={() => navigate('/sales-orders')}><ArrowRight className="h-4 w-4 ms-2" />العودة لأوامر البيع</Button>
       </div>
     );
   }
@@ -90,9 +90,9 @@ const SalesOrderDetailsPage = () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="min-h-11 min-w-11"><MoreVertical className="h-5 w-5" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ml-2" />طباعة</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ml-2" />تعديل</DropdownMenuItem>
-        {order.status === 'approved' && <DropdownMenuItem onClick={handleCreateInvoice} disabled={isConverting}><Receipt className="h-4 w-4 ml-2" />إنشاء فاتورة</DropdownMenuItem>}
+        <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>
+        {order.status === 'approved' && <DropdownMenuItem onClick={handleCreateInvoice} disabled={isConverting}><Receipt className="h-4 w-4 ms-2" />إنشاء فاتورة</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -100,7 +100,7 @@ const SalesOrderDetailsPage = () => {
   return (
     <div className="space-y-6">
       <MobileDetailHeader title={order.order_number} backTo="/sales-orders" action={mobileActions} />
-      {!isMobile && <Button variant="ghost" onClick={() => navigate('/sales-orders')} className="mb-2"><ArrowRight className="h-4 w-4 ml-2" />العودة لأوامر البيع</Button>}
+      {!isMobile && <Button variant="ghost" onClick={() => navigate('/sales-orders')} className="mb-2"><ArrowRight className="h-4 w-4 ms-2" />العودة لأوامر البيع</Button>}
 
       {/* Hero */}
       <Card className="overflow-hidden border-0 shadow-lg bg-gradient-to-br from-primary/5 via-background to-primary/10">
@@ -123,10 +123,10 @@ const SalesOrderDetailsPage = () => {
             </div>
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ml-2" />طباعة</Button>
+                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
                 <WhatsAppShareButton customerPhone={order.customers?.phone} documentType="sales_order" documentNumber={order.order_number} customerName={order.customers?.name || 'العميل'} totalAmount={totalAmount} size="sm" />
-                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ml-2" />تعديل</Button>
-                {order.status === 'approved' && <Button size="sm" onClick={handleCreateInvoice} disabled={isConverting}><Receipt className="h-4 w-4 ml-2" />إنشاء فاتورة</Button>}
+                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>
+                {order.status === 'approved' && <Button size="sm" onClick={handleCreateInvoice} disabled={isConverting}><Receipt className="h-4 w-4 ms-2" />إنشاء فاتورة</Button>}
               </div>
             )}
           </div>
@@ -265,7 +265,7 @@ const SalesOrderDetailsPage = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div><CardTitle>الفواتير المرتبطة</CardTitle><CardDescription>الفواتير المنشأة من هذا الأمر</CardDescription></div>
-              {order.status === 'approved' && <Button size="sm" onClick={handleCreateInvoice}><Receipt className="h-4 w-4 ml-2" />إنشاء فاتورة</Button>}
+              {order.status === 'approved' && <Button size="sm" onClick={handleCreateInvoice}><Receipt className="h-4 w-4 ms-2" />إنشاء فاتورة</Button>}
             </CardHeader>
             <CardContent>
               {invoices.length > 0 ? (

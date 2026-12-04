@@ -207,7 +207,7 @@ const QuotationFormDialog = ({ open, onOpenChange, quotation }: QuotationFormDia
     <div>
       <div className="flex items-center justify-between mb-3">
         <Label>المنتجات</Label>
-        <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4 ml-2" />إضافة منتج</Button>
+        <Button type="button" variant="outline" size="sm" onClick={addItem}><Plus className="h-4 w-4 ms-2" />إضافة منتج</Button>
       </div>
       <QuotationItemsTable items={items} products={products} onAddItem={addItem} onUpdateItem={updateItem} onRemoveItem={removeItem} />
     </div>
@@ -223,7 +223,7 @@ const QuotationFormDialog = ({ open, onOpenChange, quotation }: QuotationFormDia
       onClick={() => setPrintOpen(true)}
       title={canPrint ? 'طباعة PDF بعد الحفظ' : 'احفظ عرض السعر أولاً'}
     >
-      <Printer className="h-4 w-4 ml-2" />
+      <Printer className="h-4 w-4 ms-2" />
       طباعة PDF
     </Button>
   );

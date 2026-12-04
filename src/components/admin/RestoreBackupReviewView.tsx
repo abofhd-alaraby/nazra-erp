@@ -131,7 +131,7 @@ export function RestoreBackupReviewView({
                   {t.count} / {t.totalInFile} سجل
                 </Badge>
               </div>
-              <div className="flex items-center gap-2 mr-6">
+              <div className="flex items-center gap-2 me-6">
                 <Label htmlFor={`limit-${t.name}`} className="text-[11px] text-muted-foreground">
                   حد أقصى:
                 </Label>

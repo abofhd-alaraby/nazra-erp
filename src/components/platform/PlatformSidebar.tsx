@@ -92,7 +92,7 @@ export default function PlatformSidebar() {
           className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10"
           onClick={signOut}
         >
-          <LogOut className="h-4 w-4 ml-2" />
+          <LogOut className="h-4 w-4 ms-2" />
           تسجيل الخروج
         </Button>
         <p className="text-[10px] text-muted-foreground text-center mt-2">نظرة v2.0 - إدارة المنصة</p>

@@ -40,7 +40,7 @@ export const DuplicateDetectionDialog = ({ open, onOpenChange }: DuplicateDetect
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              <span className="mr-2 text-sm text-muted-foreground">جاري البحث عن المكررين...</span>
+              <span className="me-2 text-sm text-muted-foreground">جاري البحث عن المكررين...</span>
             </div>
           ) : duplicates.length === 0 ? (
             <div className="text-center py-12">
@@ -93,7 +93,7 @@ export const DuplicateDetectionDialog = ({ open, onOpenChange }: DuplicateDetect
             <Button variant="outline" onClick={() => onOpenChange(false)}>إغلاق</Button>
             {duplicates.length > 0 && (
               <Button onClick={() => { onOpenChange(false); setMergeOpen(true); }}>
-                <Merge className="h-4 w-4 ml-2" />فتح أداة الدمج
+                <Merge className="h-4 w-4 ms-2" />فتح أداة الدمج
               </Button>
             )}
           </div>

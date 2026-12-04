@@ -208,7 +208,7 @@ export function AgingReport() {
                     <h4 className="font-medium">{bucket.label}</h4>
                     <Badge variant="outline">{bucket.count}</Badge>
                   </div>
-                  <div className="space-y-2 pr-5">
+                  <div className="space-y-2 pe-5">
                     {bucket.invoices.slice(0, 5).map((invoice) => (
                       <div 
                         key={invoice.id}

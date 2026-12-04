@@ -195,9 +195,9 @@ export function AssetUploader({ kind, label, description, value, onChange, disab
               disabled={disabled || uploading}
             >
               {uploading ? (
-                <><Loader2 className="h-4 w-4 ml-1 animate-spin" /> جارٍ الرفع…</>
+                <><Loader2 className="h-4 w-4 ms-1 animate-spin" /> جارٍ الرفع…</>
               ) : (
-                <><Upload className="h-4 w-4 ml-1" /> {value ? 'استبدال' : 'رفع'}</>
+                <><Upload className="h-4 w-4 ms-1" /> {value ? 'استبدال' : 'رفع'}</>
               )}
             </Button>
             {value && !uploading && (
@@ -208,7 +208,7 @@ export function AssetUploader({ kind, label, description, value, onChange, disab
                 onClick={handleRemove}
                 disabled={disabled}
               >
-                <X className="h-4 w-4 ml-1" /> إزالة
+                <X className="h-4 w-4 ms-1" /> إزالة
               </Button>
             )}
           </div>

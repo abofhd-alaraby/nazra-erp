@@ -66,7 +66,7 @@ export default function PurchaseInvoicesPage() {
           <p className="text-sm text-muted-foreground">المطابقة الثلاثية: أمر شراء ↔ استلام ↔ فاتورة</p>
         </div>
         <Button onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4 ml-1" /> فاتورة جديدة
+          <Plus className="h-4 w-4 ms-1" /> فاتورة جديدة
         </Button>
       </div>
 
@@ -80,7 +80,7 @@ export default function PurchaseInvoicesPage() {
       <Card className="p-4">
         <div className="relative mb-4">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input className="pr-9" placeholder="ابحث برقم الفاتورة…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pe-9" placeholder="ابحث برقم الفاتورة…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {isLoading ? (
           <div className="text-center py-8 text-muted-foreground">جارٍ التحميل…</div>

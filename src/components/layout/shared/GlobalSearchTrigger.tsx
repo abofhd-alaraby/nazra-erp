@@ -55,7 +55,7 @@ export function GlobalSearchTrigger({
           placeholder="بحث..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="pr-10 w-full bg-muted/50 border-transparent focus:border-primary/50 focus:bg-background transition-all"
+          className="pe-10 w-full bg-muted/50 border-transparent focus:border-primary/50 focus:bg-background transition-all"
           aria-label="بحث شامل"
         />
       </div>

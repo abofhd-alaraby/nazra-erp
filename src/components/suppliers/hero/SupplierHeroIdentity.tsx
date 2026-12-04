@@ -29,7 +29,7 @@ const SupplierHeroIdentity = ({ supplier }: SupplierHeroIdentityProps) => {
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-bold text-foreground truncate">{supplier.name}</h1>
           <Badge variant={supplier.is_active ? "default" : "secondary"} className={supplier.is_active ? "bg-green-500/10 text-green-600 border-green-500/20" : "bg-red-500/10 text-red-600 border-red-500/20"}>
-            {supplier.is_active ? <><CheckCircle className="h-3 w-3 ml-1" />نشط</> : <><XCircle className="h-3 w-3 ml-1" />غير نشط</>}
+            {supplier.is_active ? <><CheckCircle className="h-3 w-3 ms-1" />نشط</> : <><XCircle className="h-3 w-3 ms-1" />غير نشط</>}
           </Badge>
           <SupplierHealthBadge supplierId={supplier.id} />
         </div>

@@ -119,11 +119,11 @@ export default function CashRegisterDetailsPage() {
         actions={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => navigate('/treasury')}>
-              <ArrowLeft className="h-4 w-4 ml-2" />
+              <ArrowLeft className="h-4 w-4 ms-2" />
               رجوع
             </Button>
             <Button variant="outline" onClick={() => setIsEditDialogOpen(true)}>
-              <Edit className="h-4 w-4 ml-2" />
+              <Edit className="h-4 w-4 ms-2" />
               تعديل
             </Button>
           </div>
@@ -151,7 +151,7 @@ export default function CashRegisterDetailsPage() {
                 className="text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                 onClick={() => handleAddTransaction('income')}
               >
-                <ArrowDownCircle className="h-4 w-4 ml-2" />
+                <ArrowDownCircle className="h-4 w-4 ms-2" />
                 إيداع
               </Button>
               <Button 
@@ -159,7 +159,7 @@ export default function CashRegisterDetailsPage() {
                 className="text-destructive border-destructive hover:bg-destructive/10"
                 onClick={() => handleAddTransaction('expense')}
               >
-                <ArrowUpCircle className="h-4 w-4 ml-2" />
+                <ArrowUpCircle className="h-4 w-4 ms-2" />
                 سحب
               </Button>
             </div>

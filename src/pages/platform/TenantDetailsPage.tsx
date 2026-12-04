@@ -123,7 +123,7 @@ export default function TenantDetailsPage() {
     <div className="space-y-6">
       {/* Back Button */}
       <Button variant="ghost" size="sm" onClick={() => navigate('/platform/tenants')}>
-        <ArrowRight className="h-4 w-4 ml-2" />
+        <ArrowRight className="h-4 w-4 ms-2" />
         العودة لقائمة الشركات
       </Button>
 
@@ -149,12 +149,12 @@ export default function TenantDetailsPage() {
           >
             {tenant.is_active ? (
               <>
-                <Pause className="h-4 w-4 ml-2" />
+                <Pause className="h-4 w-4 ms-2" />
                 تعليق
               </>
             ) : (
               <>
-                <Play className="h-4 w-4 ml-2" />
+                <Play className="h-4 w-4 ms-2" />
                 تفعيل
               </>
             )}

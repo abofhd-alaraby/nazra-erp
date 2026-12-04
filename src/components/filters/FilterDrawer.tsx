@@ -93,7 +93,7 @@ export function FilterDrawer({
                 onReset();
               }}
             >
-              <RotateCcw className="h-4 w-4 ml-2" />
+              <RotateCcw className="h-4 w-4 ms-2" />
               إعادة تعيين
             </Button>
             <Button
@@ -103,7 +103,7 @@ export function FilterDrawer({
                 onOpenChange(false);
               }}
             >
-              <Check className="h-4 w-4 ml-2" />
+              <Check className="h-4 w-4 ms-2" />
               تطبيق
             </Button>
           </div>

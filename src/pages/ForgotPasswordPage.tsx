@@ -66,7 +66,7 @@ export default function ForgotPasswordPage() {
                 <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? (
                     <>
-                      <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                      <Loader2 className="ms-2 h-4 w-4 animate-spin" />
                       جاري الإرسال...
                     </>
                   ) : (
@@ -81,7 +81,7 @@ export default function ForgotPasswordPage() {
               onClick={() => navigate('/auth')}
               className="w-full mt-4 text-primary hover:text-primary/80"
             >
-              <ArrowRight className="ml-2 h-4 w-4" />
+              <ArrowRight className="ms-2 h-4 w-4" />
               العودة إلى تسجيل الدخول
             </Button>
           </CardContent>

@@ -262,7 +262,7 @@ export function OfflineSettings() {
             className="w-full text-destructive hover:text-destructive"
             onClick={handleClearLocalData}
           >
-            <Trash2 className="h-4 w-4 ml-2" />
+            <Trash2 className="h-4 w-4 ms-2" />
             مسح جميع البيانات المحلية
           </Button>
         </CardContent>
@@ -270,7 +270,7 @@ export function OfflineSettings() {
 
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={mutation.isPending}>
-          <Save className="h-4 w-4 ml-2" />
+          <Save className="h-4 w-4 ms-2" />
           {mutation.isPending ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
         </Button>
       </div>

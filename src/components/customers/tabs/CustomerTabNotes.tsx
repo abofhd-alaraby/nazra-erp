@@ -105,7 +105,7 @@ export const CustomerTabNotes = memo(function CustomerTabNotes({ customerId }: C
               onClick={handleSubmit}
               disabled={!newNote.trim() || addMutation.isPending}
             >
-              <Send className="h-4 w-4 ml-1.5" />
+              <Send className="h-4 w-4 ms-1.5" />
               {addMutation.isPending ? 'جاري الإضافة...' : 'إضافة ملاحظة'}
             </Button>
           </div>
@@ -135,7 +135,7 @@ export const CustomerTabNotes = memo(function CustomerTabNotes({ customerId }: C
                   <div className="flex-1 min-w-0">
                     {note.is_pinned && (
                       <Badge variant="outline" className="text-[10px] mb-1.5 border-amber-500/30 text-amber-600 dark:text-amber-400">
-                        <Pin className="h-2.5 w-2.5 ml-0.5" />مثبتة
+                        <Pin className="h-2.5 w-2.5 ms-0.5" />مثبتة
                       </Badge>
                     )}
                     <p className="text-sm whitespace-pre-wrap">{note.content}</p>

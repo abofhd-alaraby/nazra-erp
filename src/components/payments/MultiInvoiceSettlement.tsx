@@ -222,7 +222,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
             onClick={() => settleMutation.mutate()}
             disabled={!customerId || distribution.allocations.length === 0 || settleMutation.isPending}
           >
-            {settleMutation.isPending && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+            {settleMutation.isPending && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
             تسوية {distribution.allocations.length} فاتورة
           </Button>
         </DialogFooter>

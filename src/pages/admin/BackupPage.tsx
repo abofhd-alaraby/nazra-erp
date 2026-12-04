@@ -185,7 +185,7 @@ const BackupPage = () => {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setRestoreOpen(true)}>
-            <Upload className="h-4 w-4 ml-2" />
+            <Upload className="h-4 w-4 ms-2" />
             استعادة من ملف
           </Button>
         </div>
@@ -194,11 +194,11 @@ const BackupPage = () => {
       <Tabs defaultValue="export" className="space-y-4">
         <TabsList>
           <TabsTrigger value="export">
-            <Download className="h-4 w-4 ml-2" />
+            <Download className="h-4 w-4 ms-2" />
             تصدير البيانات
           </TabsTrigger>
           <TabsTrigger value="info">
-            <HardDrive className="h-4 w-4 ml-2" />
+            <HardDrive className="h-4 w-4 ms-2" />
             معلومات النظام
           </TabsTrigger>
         </TabsList>
@@ -324,12 +324,12 @@ const BackupPage = () => {
               >
                 {isExporting ? (
                   <>
-                    <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                    <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                     جاري التصدير...
                   </>
                 ) : (
                   <>
-                    <Download className="h-4 w-4 ml-2" />
+                    <Download className="h-4 w-4 ms-2" />
                     تصدير النسخة الاحتياطية
                   </>
                 )}
@@ -384,7 +384,7 @@ const BackupPage = () => {
                 </div>
                 <div className="p-4 bg-muted rounded-lg">
                   <p className="text-sm text-muted-foreground">
-                    <AlertTriangle className="h-4 w-4 inline ml-1 text-yellow-500" />
+                    <AlertTriangle className="h-4 w-4 inline ms-1 text-yellow-500" />
                     ننصح بتصدير نسخة احتياطية يدوية بشكل دوري للحفظ خارج النظام
                   </p>
                 </div>

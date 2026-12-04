@@ -49,7 +49,7 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
         onClick={() => navigate('/tasks')}
       >
         عرض الكل
-        <ArrowLeft className="mr-1 h-3 w-3" />
+        <ArrowLeft className="me-1 h-3 w-3" />
       </Button>
     </div>
   );
@@ -63,7 +63,7 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
       </div>
       <Button variant="ghost" size="sm" className="h-8 text-xs shrink-0 px-2" onClick={() => navigate('/tasks')}>
         عرض الكل
-        <ArrowLeft className="mr-1 h-3.5 w-3.5" />
+        <ArrowLeft className="me-1 h-3.5 w-3.5" />
       </Button>
     </CardHeader>
   );

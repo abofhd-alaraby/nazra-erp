@@ -161,7 +161,7 @@ export default function TenantsManagementPage() {
         <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
           <DialogTrigger asChild>
             <Button>
-              <Plus className="h-4 w-4 ml-2" />
+              <Plus className="h-4 w-4 ms-2" />
               إنشاء شركة جديدة
             </Button>
           </DialogTrigger>
@@ -226,7 +226,7 @@ export default function TenantsManagementPage() {
                 placeholder="بحث بالاسم أو المعرف..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pr-9"
+                className="pe-9"
               />
             </div>
             <Select value={filterTier} onValueChange={setFilterTier}>

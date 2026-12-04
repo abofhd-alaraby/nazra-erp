@@ -78,7 +78,7 @@ export const StandardPageHeader = memo(function StandardPageHeader({
                 value={searchValue || ''}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="pr-9"
+                className="pe-9"
               />
             </div>
           )}

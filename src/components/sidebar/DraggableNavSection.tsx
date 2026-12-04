@@ -109,7 +109,7 @@ function DraggableNavSection({
             />
           </Button>
         </CollapsibleTrigger>
-        <CollapsibleContent className="space-y-0.5 pt-1 pr-3">
+        <CollapsibleContent className="space-y-0.5 pt-1 pe-3">
           {children}
         </CollapsibleContent>
       </Collapsible>

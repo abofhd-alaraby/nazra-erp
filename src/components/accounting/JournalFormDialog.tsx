@@ -199,7 +199,7 @@ const JournalFormDialog = ({ open, onOpenChange }: JournalFormDialogProps) => {
             <div className="flex items-center justify-between mb-3">
               <Label>بنود القيد</Label>
               <Button type="button" variant="outline" size="sm" onClick={addEntry}>
-                <Plus className="h-4 w-4 ml-1" />
+                <Plus className="h-4 w-4 ms-1" />
                 إضافة سطر
               </Button>
             </div>
@@ -278,15 +278,15 @@ const JournalFormDialog = ({ open, onOpenChange }: JournalFormDialogProps) => {
             <div className="flex items-center gap-4">
               <div>
                 <span className="text-sm text-muted-foreground">إجمالي المدين:</span>
-                <span className="font-bold font-mono mr-2">{totalDebit.toLocaleString()} ج.م</span>
+                <span className="font-bold font-mono me-2">{totalDebit.toLocaleString()} ج.م</span>
               </div>
               <div>
                 <span className="text-sm text-muted-foreground">إجمالي الدائن:</span>
-                <span className="font-bold font-mono mr-2">{totalCredit.toLocaleString()} ج.م</span>
+                <span className="font-bold font-mono me-2">{totalCredit.toLocaleString()} ج.م</span>
               </div>
             </div>
             <Badge className={isBalanced && hasAmount ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}>
-              {isBalanced && hasAmount ? (<><CheckCircle className="h-4 w-4 ml-1" />متوازن</>) : (<><AlertCircle className="h-4 w-4 ml-1" />غير متوازن</>)}
+              {isBalanced && hasAmount ? (<><CheckCircle className="h-4 w-4 ms-1" />متوازن</>) : (<><AlertCircle className="h-4 w-4 ms-1" />غير متوازن</>)}
             </Badge>
           </div>
 

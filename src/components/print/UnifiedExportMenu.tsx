@@ -240,9 +240,9 @@ export function UnifiedExportMenu({
       <DropdownMenuTrigger asChild>
         <Button variant={variant} size={size} disabled={disabled || isBusy}>
           {isBusy ? (
-            <Loader2 className="h-4 w-4 animate-spin ml-2" />
+            <Loader2 className="h-4 w-4 animate-spin ms-2" />
           ) : (
-            <Share2 className="h-4 w-4 ml-2" />
+            <Share2 className="h-4 w-4 ms-2" />
           )}
           {label}
         </Button>
@@ -251,30 +251,30 @@ export function UnifiedExportMenu({
         <DropdownMenuLabel>طباعة وتصدير</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handlePrint} disabled={isBusy}>
-          <Printer className="h-4 w-4 ml-2" />
+          <Printer className="h-4 w-4 ms-2" />
           طباعة مباشرة
         </DropdownMenuItem>
         <DropdownMenuItem onClick={handlePdf} disabled={isBusy}>
           {busy === "pdf" ? (
-            <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+            <Loader2 className="h-4 w-4 ms-2 animate-spin" />
           ) : (
-            <FileText className="h-4 w-4 ml-2" />
+            <FileText className="h-4 w-4 ms-2" />
           )}
           تحميل PDF
         </DropdownMenuItem>
         <DropdownMenuItem onClick={handleExcel} disabled={isBusy}>
           {busy === "xlsx" ? (
-            <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+            <Loader2 className="h-4 w-4 ms-2 animate-spin" />
           ) : (
-            <FileSpreadsheet className="h-4 w-4 ml-2" />
+            <FileSpreadsheet className="h-4 w-4 ms-2" />
           )}
           Excel (.xlsx)
         </DropdownMenuItem>
         <DropdownMenuItem onClick={handleCsv} disabled={isBusy}>
           {busy === "csv" ? (
-            <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+            <Loader2 className="h-4 w-4 ms-2 animate-spin" />
           ) : (
-            <Download className="h-4 w-4 ml-2" />
+            <Download className="h-4 w-4 ms-2" />
           )}
           CSV
         </DropdownMenuItem>

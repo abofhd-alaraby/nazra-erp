@@ -107,7 +107,7 @@ const JournalEntriesPage = () => {
         </div>
         {canCreate && (
           <Button onClick={handleAdd}>
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             قيد جديد
           </Button>
         )}
@@ -248,7 +248,7 @@ const JournalEntriesPage = () => {
                         size="sm"
                         onClick={() => handleView(journal)}
                       >
-                        <Eye className="h-4 w-4 ml-1" />
+                        <Eye className="h-4 w-4 ms-1" />
                         عرض
                       </Button>
                     </TableCell>

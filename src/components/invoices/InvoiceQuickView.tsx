@@ -130,14 +130,14 @@ export const InvoiceQuickView = ({
         <DialogFooter className="gap-2 border-t border-border/60 bg-muted/20 px-5 py-4 sm:px-6">
           {invoice.payment_status !== 'paid' && (
             <Button className="min-h-11 sm:ms-auto" onClick={() => onRecordPayment(invoice)}>
-              <CreditCard className="h-4 w-4 ml-2" />تسجيل دفعة
+              <CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة
             </Button>
           )}
           <Button variant="outline" className="min-h-11" onClick={() => onPrint(invoice.id)}>
-            <Printer className="h-4 w-4 ml-2" />طباعة الفاتورة
+            <Printer className="h-4 w-4 ms-2" />طباعة الفاتورة
           </Button>
           <Button variant="outline" className="min-h-11" onClick={() => onOpenFull(invoice.id)}>
-            <ExternalLink className="h-4 w-4 ml-2" />عرض وتعديل التفاصيل
+            <ExternalLink className="h-4 w-4 ms-2" />عرض وتعديل التفاصيل
           </Button>
         </DialogFooter>
       </DialogContent>

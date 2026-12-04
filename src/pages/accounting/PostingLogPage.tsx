@@ -30,10 +30,10 @@ const TYPE_ROUTE: Record<string, string> = {
 
 function StatusBadge({ s }: { s: LogRow["status"] }) {
   if (s === "success")
-    return <Badge className="bg-success/10 text-success border-success/30"><CheckCircle2 className="h-3 w-3 ml-1" /> نجح</Badge>;
+    return <Badge className="bg-success/10 text-success border-success/30"><CheckCircle2 className="h-3 w-3 ms-1" /> نجح</Badge>;
   if (s === "skipped")
-    return <Badge variant="outline"><MinusCircle className="h-3 w-3 ml-1" /> متخطّى</Badge>;
-  return <Badge variant="destructive"><AlertCircle className="h-3 w-3 ml-1" /> فشل</Badge>;
+    return <Badge variant="outline"><MinusCircle className="h-3 w-3 ms-1" /> متخطّى</Badge>;
+  return <Badge variant="destructive"><AlertCircle className="h-3 w-3 ms-1" /> فشل</Badge>;
 }
 
 export default function PostingLogPage() {
@@ -59,7 +59,7 @@ export default function PostingLogPage() {
           </div>
         </div>
         <Button variant="outline" onClick={() => ensureAccounts.mutate()} disabled={ensureAccounts.isPending}>
-          <Wand2 className="h-4 w-4 ml-1" />
+          <Wand2 className="h-4 w-4 ms-1" />
           {ensureAccounts.isPending ? "جارٍ الإعداد…" : "إعداد حسابات الترحيل"}
         </Button>
       </div>

@@ -86,7 +86,7 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
                 const colorClass = getActionColor(activity.action);
 
                 return (
-                  <div key={activity.id} className="relative flex gap-4 pr-1">
+                  <div key={activity.id} className="relative flex gap-4 pe-1">
                     {/* Timeline dot */}
                     <div className={`relative z-10 p-2 rounded-full shrink-0 ${colorClass}`}>
                       <Icon className="h-4 w-4" />

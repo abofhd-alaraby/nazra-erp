@@ -139,7 +139,7 @@ export function PdfEngineSettings() {
               onClick={() => apply('auto')}
               disabled={mode === 'auto'}
             >
-              <RotateCcw className="h-4 w-4 ml-1" />
+              <RotateCcw className="h-4 w-4 ms-1" />
               إعادة للتلقائي
             </Button>
           </div>

@@ -281,7 +281,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
 
               {readsBusy ? (
                 <div className="p-6 text-center text-muted-foreground text-sm">
-                  <Loader2 className="h-5 w-5 animate-spin inline ml-2" />
+                  <Loader2 className="h-5 w-5 animate-spin inline ms-2" />
                   جارِ التحميل…
                 </div>
               ) : readsFailed ? (
@@ -305,7 +305,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
                             <span className="font-medium text-sm">
                               {l.product_name}
                               {l.product_sku && (
-                                <span className="text-xs text-muted-foreground font-normal mr-1">({l.product_sku})</span>
+                                <span className="text-xs text-muted-foreground font-normal me-1">({l.product_sku})</span>
                               )}
                             </span>
                             <span className="text-xs text-muted-foreground">
@@ -414,7 +414,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
                 <div className="font-medium">
                   لا يمكن الحفظ — يوجد {linesWithErrors.length} بند(بنود) بكمية غير صالحة:
                 </div>
-                <ul className="list-disc pr-4 space-y-0.5">
+                <ul className="list-disc pe-4 space-y-0.5">
                   {linesWithErrors.map(l => (
                     <li key={l.invoice_item_id} className="text-xs">
                       <span className="font-medium">{l.product_name}</span>: {l.error}
@@ -433,7 +433,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
             onClick={() => void experience.save()}
             disabled={busy || readsBusy || readsFailed}
           >
-            {busy && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+            {busy && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
             {busy ? 'جارٍ الحفظ…' : 'إنشاء إشعار إرجاع'}
           </Button>
         </DialogFooter>

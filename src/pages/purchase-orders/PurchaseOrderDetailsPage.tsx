@@ -61,7 +61,7 @@ const PurchaseOrderDetailsPage = () => {
       <div className="flex flex-col items-center justify-center py-12">
         <ClipboardList className="h-12 w-12 text-muted-foreground/50 mb-4" />
         <p className="text-muted-foreground mb-4">لم يتم العثور على أمر الشراء</p>
-        <Button onClick={() => navigate('/purchase-orders')}><ArrowRight className="h-4 w-4 ml-2" />العودة لأوامر الشراء</Button>
+        <Button onClick={() => navigate('/purchase-orders')}><ArrowRight className="h-4 w-4 ms-2" />العودة لأوامر الشراء</Button>
       </div>
     );
   }
@@ -92,9 +92,9 @@ const PurchaseOrderDetailsPage = () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="min-h-11 min-w-11"><MoreVertical className="h-5 w-5" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ml-2" />طباعة</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ml-2" />تعديل</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ml-2" />تسجيل دفعة</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -102,7 +102,7 @@ const PurchaseOrderDetailsPage = () => {
   return (
     <div className="space-y-6">
       <MobileDetailHeader title={order.order_number} backTo="/purchase-orders" action={mobileActions} />
-      {!isMobile && <Button variant="ghost" onClick={() => navigate('/purchase-orders')} className="mb-2"><ArrowRight className="h-4 w-4 ml-2" />العودة لأوامر الشراء</Button>}
+      {!isMobile && <Button variant="ghost" onClick={() => navigate('/purchase-orders')} className="mb-2"><ArrowRight className="h-4 w-4 ms-2" />العودة لأوامر الشراء</Button>}
 
       {/* Hero */}
       <Card className="overflow-hidden border-0 shadow-lg bg-gradient-to-br from-primary/5 via-background to-primary/10">
@@ -124,9 +124,9 @@ const PurchaseOrderDetailsPage = () => {
             </div>
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ml-2" />طباعة</Button>
-                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ml-2" />تعديل</Button>
-                <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ml-2" />تسجيل دفعة</Button>
+                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
+                <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>
+                <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</Button>
               </div>
             )}
           </div>
@@ -241,7 +241,7 @@ const PurchaseOrderDetailsPage = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div><CardTitle>سجل المدفوعات</CardTitle><CardDescription>المدفوعات المسجلة على هذا الأمر</CardDescription></div>
-              <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ml-2" />تسجيل دفعة</Button>
+              <Button size="sm" onClick={() => setPaymentDialogOpen(true)}><CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة</Button>
             </CardHeader>
             <CardContent>
               {isMobile ? (

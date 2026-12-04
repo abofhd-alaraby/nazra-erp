@@ -73,7 +73,7 @@ export const CustomerTabQuotations = memo(function CustomerTabQuotations({ quota
               <div key={q.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <div>
                   <EntityLink type="quotation" id={q.id}>{q.quotation_number}</EntityLink>
-                  <span className="text-muted-foreground mr-4 text-sm">{new Date(q.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  <span className="text-muted-foreground me-4 text-sm">{new Date(q.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge variant={q.status === 'completed' ? 'default' : 'secondary'}>

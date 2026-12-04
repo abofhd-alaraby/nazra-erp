@@ -131,12 +131,12 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
                     vipColors[customer.vip_level] || vipColors.regular,
                   )}
                 >
-                  <Crown className="h-2.5 w-2.5 ml-0.5" aria-hidden />
+                  <Crown className="h-2.5 w-2.5 ms-0.5" aria-hidden />
                   {vipLabels[customer.vip_level] || vipLabels.regular}
                 </button>
               ) : (
                 <Badge className={cn("text-[9px] px-1.5 py-0.5", vipColors[customer.vip_level] || vipColors.regular)}>
-                  <Crown className="h-2.5 w-2.5 ml-0.5" aria-hidden />
+                  <Crown className="h-2.5 w-2.5 ms-0.5" aria-hidden />
                   {vipLabels[customer.vip_level] || vipLabels.regular}
                 </Badge>
               )}
@@ -251,15 +251,15 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
         {/* === Single action row (4 buttons max) === */}
         <div className="flex gap-1.5 mt-3">
           <Button size="sm" className="flex-1 min-h-11 px-2 text-xs" onClick={onNewInvoice} aria-label={tooltips.newInvoice}>
-            <FileText className="h-4 w-4 ml-1" aria-hidden />فاتورة
+            <FileText className="h-4 w-4 ms-1" aria-hidden />فاتورة
           </Button>
           {onNewPayment && (
             <Button size="sm" variant="secondary" className="flex-1 min-h-11 px-2 text-xs" onClick={onNewPayment} aria-label={tooltips.newPayment}>
-              <Wallet className="h-4 w-4 ml-1" aria-hidden />دفعة
+              <Wallet className="h-4 w-4 ms-1" aria-hidden />دفعة
             </Button>
           )}
           <Button variant="outline" size="sm" className="flex-1 min-h-11 px-2 text-xs" onClick={onStatement} aria-label={tooltips.viewCustomerStatement}>
-            <Printer className="h-4 w-4 ml-1" aria-hidden />كشف
+            <Printer className="h-4 w-4 ms-1" aria-hidden />كشف
           </Button>
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
             <SheetTrigger asChild>
@@ -306,7 +306,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
                   className="h-12"
                   onClick={() => { onChangeVip(level); setVipSheetOpen(false); toast.success(`تم تغيير المستوى إلى ${vipLabels[level]}`); }}
                 >
-                  <Crown className="h-4 w-4 ml-2" aria-hidden />
+                  <Crown className="h-4 w-4 ms-2" aria-hidden />
                   {vipLabels[level]}
                 </Button>
               ))}

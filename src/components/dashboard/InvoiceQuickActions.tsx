@@ -290,7 +290,7 @@ export const InvoiceQuickActions = memo(function InvoiceQuickActions(props: Prop
               إلغاء
             </Button>
             <Button size="sm" onClick={handleSaveReminder} disabled={savingReminder}>
-              {savingReminder && <Loader2 className="h-4 w-4 animate-spin ml-1.5" />}
+              {savingReminder && <Loader2 className="h-4 w-4 animate-spin ms-1.5" />}
               حفظ التذكير
             </Button>
           </DialogFooter>

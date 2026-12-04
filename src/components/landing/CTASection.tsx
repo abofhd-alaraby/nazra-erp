@@ -35,7 +35,7 @@ export function CTASection() {
             className="bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90 text-lg px-10 py-7 shadow-lg shadow-primary/25 group"
           >
             ابدأ تجربتك المجانية اليوم
-            <ArrowLeft className="mr-2 h-5 w-5 group-hover:-translate-x-1 transition-transform" />
+            <ArrowLeft className="me-2 h-5 w-5 group-hover:-translate-x-1 transition-transform" />
           </Button>
 
           {/* Trust */}

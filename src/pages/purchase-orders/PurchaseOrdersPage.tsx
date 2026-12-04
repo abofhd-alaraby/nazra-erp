@@ -163,7 +163,7 @@ const PurchaseOrdersPage = () => {
             />
           )}
           <Button onClick={handleNew} size={isMobile ? "sm" : "default"}>
-            <Plus className="h-4 w-4 ml-2" />
+            <Plus className="h-4 w-4 ms-2" />
             {isMobile ? "جديد" : "أمر شراء جديد"}
           </Button>
         </div>
@@ -189,7 +189,7 @@ const PurchaseOrdersPage = () => {
                   placeholder="بحث برقم الأمر أو اسم المورد..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pr-10"
+                  className="pe-10"
                 />
               </div>
 
@@ -219,7 +219,7 @@ const PurchaseOrdersPage = () => {
                   placeholder="بحث برقم الأمر أو اسم المورد..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pr-10"
+                  className="pe-10"
                 />
               </div>
             </CardContent>

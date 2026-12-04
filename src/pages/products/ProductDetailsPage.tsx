@@ -131,7 +131,7 @@ const ProductDetailsPage = () => {
             {category && <p className="text-muted-foreground">{category.name}</p>}
           </div>
           <Button variant="outline" onClick={() => setEditDialogOpen(true)}>
-            <Edit className="h-4 w-4 ml-2" />تعديل
+            <Edit className="h-4 w-4 ms-2" />تعديل
           </Button>
         </div>
       )}
@@ -178,10 +178,10 @@ const ProductDetailsPage = () => {
             <span>المخزون الحالي ({totalStock}) أقل من الحد الأدنى ({product.min_stock || 0})</span>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" className="min-h-9" onClick={() => setStockMovementOpen(true)}>
-                <Plus className="h-3.5 w-3.5 ml-1" />إضافة مخزون
+                <Plus className="h-3.5 w-3.5 ms-1" />إضافة مخزون
               </Button>
               <Button size="sm" variant="outline" className="min-h-9" onClick={() => navigate('/purchase-orders', { state: { prefillProductId: id } })}>
-                <ShoppingCart className="h-3.5 w-3.5 ml-1" />أمر شراء
+                <ShoppingCart className="h-3.5 w-3.5 ms-1" />أمر شراء
               </Button>
             </div>
           </AlertDescription>
@@ -192,10 +192,10 @@ const ProductDetailsPage = () => {
       {!isMobile && product && (
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => setStockMovementOpen(true)}>
-            <Plus className="h-4 w-4 ml-2" />إضافة للمخزون
+            <Plus className="h-4 w-4 ms-2" />إضافة للمخزون
           </Button>
           <Button size="sm" variant="outline" onClick={() => navigate('/purchase-orders', { state: { prefillProductId: id } })}>
-            <ShoppingCart className="h-4 w-4 ml-2" />إنشاء أمر شراء
+            <ShoppingCart className="h-4 w-4 ms-2" />إنشاء أمر شراء
           </Button>
         </div>
       )}
@@ -235,7 +235,7 @@ const ProductDetailsPage = () => {
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="flex items-center gap-2"><Layers className="h-5 w-5" />متغيرات المنتج</CardTitle>
               <Button size="sm" onClick={() => { setSelectedVariant(null); setVariantDialogOpen(true); }}>
-                <Plus className="h-4 w-4 ml-2" />إضافة متغير
+                <Plus className="h-4 w-4 ms-2" />إضافة متغير
               </Button>
             </CardHeader>
             <CardContent>

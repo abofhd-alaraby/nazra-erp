@@ -80,7 +80,7 @@ export default function ResetPasswordPage() {
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="text-left pl-10"
+                      className="text-left ps-10"
                       dir="ltr"
                     />
                     <button
@@ -106,7 +106,7 @@ export default function ResetPasswordPage() {
                 <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? (
                     <>
-                      <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                      <Loader2 className="ms-2 h-4 w-4 animate-spin" />
                       جاري التحديث...
                     </>
                   ) : (

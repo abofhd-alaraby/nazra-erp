@@ -32,7 +32,7 @@ export function PdfPreflightAlert({
       <AlertDescription>
         {message ? <p className="mb-2">{message}</p> : null}
         {hasErrors ? (
-          <ul className="list-disc pr-5 space-y-1 text-sm">
+          <ul className="list-disc pe-5 space-y-1 text-sm">
             {errors!.slice(0, 8).map((e, i) => (
               <li key={`${e.field}-${i}`}>
                 <span className="font-mono text-xs opacity-80">{e.field}</span>

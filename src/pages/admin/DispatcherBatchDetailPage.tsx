@@ -100,7 +100,7 @@ export default function DispatcherBatchDetailPage() {
       <div className="flex items-center gap-2">
         <Button asChild variant="ghost" size="sm">
           <Link to="/admin/dispatcher-batches">
-            <ArrowRight className="h-4 w-4 ml-1" />
+            <ArrowRight className="h-4 w-4 ms-1" />
             رجوع للقائمة
           </Link>
         </Button>

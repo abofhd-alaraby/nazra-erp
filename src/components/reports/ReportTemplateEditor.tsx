@@ -106,7 +106,7 @@ export function ReportTemplateEditor() {
           </p>
         </div>
         <Button onClick={createNewTemplate}>
-          <Plus className="h-4 w-4 ml-2" />
+          <Plus className="h-4 w-4 ms-2" />
           قالب جديد
         </Button>
       </div>

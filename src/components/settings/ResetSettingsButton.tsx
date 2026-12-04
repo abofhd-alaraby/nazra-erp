@@ -88,7 +88,7 @@ export const ResetSettingsButton = forwardRef<HTMLButtonElement, ResetSettingsBu
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             disabled={requireConfirmation && confirmText !== 'RESET'}
           >
-            <RotateCcw className="h-4 w-4 ml-2" />
+            <RotateCcw className="h-4 w-4 ms-2" />
             إعادة التعيين
           </AlertDialogAction>
         </AlertDialogFooter>

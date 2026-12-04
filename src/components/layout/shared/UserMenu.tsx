@@ -80,16 +80,16 @@ export function UserMenu({ compact = false, className }: UserMenuProps) {
         <DropdownMenuLabel>حسابي</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate('/settings?tab=profile')} className="cursor-pointer">
-          <User className="ml-2 h-4 w-4" />
+          <User className="ms-2 h-4 w-4" />
           الملف الشخصي
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate('/settings?tab=appearance')} className="cursor-pointer">
-          <Settings className="ml-2 h-4 w-4" />
+          <Settings className="ms-2 h-4 w-4" />
           الإعدادات
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => setConfirmOpen(true)} className="text-destructive focus:text-destructive cursor-pointer">
-          <LogOut className="ml-2 h-4 w-4" />
+          <LogOut className="ms-2 h-4 w-4" />
           تسجيل الخروج
         </DropdownMenuItem>
       </DropdownMenuContent>

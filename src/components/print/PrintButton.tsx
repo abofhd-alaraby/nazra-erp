@@ -16,7 +16,7 @@ export function PrintButton({
 }: PrintButtonProps) {
   return (
     <Button variant={variant} size={size} onClick={onClick}>
-      <Printer className="h-4 w-4 ml-2" />
+      <Printer className="h-4 w-4 ms-2" />
       {label}
     </Button>
   );

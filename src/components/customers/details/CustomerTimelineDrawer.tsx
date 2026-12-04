@@ -103,7 +103,7 @@ export const CustomerTimelineDrawer = memo(function CustomerTimelineDrawer({
       {events.length === 0 ? (
         <p className="text-center text-muted-foreground py-8 text-sm">لا توجد بيانات</p>
       ) : (
-        <div className="relative pr-6">
+        <div className="relative pe-6">
           {/* Timeline line */}
           <div className="absolute right-2 top-0 bottom-0 w-0.5 bg-border" />
 

@@ -102,7 +102,7 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
           كشف الحساب
         </CardTitle>
         <Button variant="outline" size="sm" onClick={handlePrint} disabled={isPrinting || isPending}>
-          {isPrinting ? <span className="h-4 w-4 ml-2 animate-spin border-2 border-current border-t-transparent rounded-full" /> : <Printer className="h-4 w-4 ml-2" />}
+          {isPrinting ? <span className="h-4 w-4 ms-2 animate-spin border-2 border-current border-t-transparent rounded-full" /> : <Printer className="h-4 w-4 ms-2" />}
           تصدير PDF
         </Button>
       </CardHeader>

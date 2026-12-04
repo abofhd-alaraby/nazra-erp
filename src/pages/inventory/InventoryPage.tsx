@@ -80,10 +80,10 @@ const InventoryPage = () => {
         <h1 className="text-2xl font-bold">إدارة المخزون</h1>
         <div className="flex gap-2 w-full sm:w-auto">
           <Button onClick={() => setMovementDialogOpen(true)} className="flex-1 sm:flex-none">
-            <ArrowRightLeft className="h-4 w-4 ml-2" />{!isMobile && "حركة مخزون"}
+            <ArrowRightLeft className="h-4 w-4 ms-2" />{!isMobile && "حركة مخزون"}
           </Button>
           <Button onClick={() => { setSelectedWarehouse(null); setWarehouseDialogOpen(true); }} className="flex-1 sm:flex-none">
-            <Plus className="h-4 w-4 ml-2" />{!isMobile && "مستودع جديد"}
+            <Plus className="h-4 w-4 ms-2" />{!isMobile && "مستودع جديد"}
           </Button>
         </div>
       </div>

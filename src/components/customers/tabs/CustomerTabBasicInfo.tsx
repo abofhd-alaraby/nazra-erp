@@ -39,7 +39,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
             {customer.phone && (
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`tel:${customer.phone}`}>
-                  <Phone className="h-4 w-4 ml-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <Phone className="h-4 w-4 ms-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">الهاتف الأساسي</p>
                     <p className="font-medium text-sm">{customer.phone}</p>
@@ -50,7 +50,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
             {customer.phone2 && (
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`tel:${customer.phone2}`}>
-                  <Phone className="h-4 w-4 ml-3 text-muted-foreground shrink-0" />
+                  <Phone className="h-4 w-4 ms-3 text-muted-foreground shrink-0" />
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">هاتف ثاني</p>
                     <p className="font-medium text-sm">{customer.phone2}</p>
@@ -60,7 +60,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
             )}
             {customer.phone && (
               <Button variant="outline" className="justify-start h-auto py-3 border-emerald-200 dark:border-emerald-800" onClick={onWhatsApp}>
-                <MessageSquare className="h-4 w-4 ml-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <MessageSquare className="h-4 w-4 ms-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <div className="text-right">
                   <p className="text-xs text-muted-foreground">واتساب</p>
                   <p className="font-medium text-sm">إرسال رسالة</p>
@@ -70,7 +70,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
             {customer.email && (
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`mailto:${customer.email}`}>
-                  <Mail className="h-4 w-4 ml-3 text-info shrink-0" />
+                  <Mail className="h-4 w-4 ms-3 text-info shrink-0" />
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">البريد الإلكتروني</p>
                     <p className="font-medium text-sm truncate">{customer.email}</p>
@@ -81,7 +81,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
             {customer.facebook_url && (
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={customer.facebook_url} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-4 w-4 ml-3 shrink-0" />
+                  <ExternalLink className="h-4 w-4 ms-3 shrink-0" />
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">فيسبوك</p>
                     <p className="font-medium text-sm">زيارة الصفحة</p>
@@ -139,7 +139,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">العناوين</CardTitle>
           <Button size="sm" variant="outline" onClick={onAddAddress}>
-            <Plus className="h-4 w-4 ml-1" />إضافة عنوان
+            <Plus className="h-4 w-4 ms-1" />إضافة عنوان
           </Button>
         </CardHeader>
         <CardContent>
@@ -157,7 +157,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
                       <Badge variant="outline" className="text-xs">{addr.label}</Badge>
                       {addr.is_default && (
                         <Badge className="bg-primary/10 text-primary text-[10px]">
-                          <Star className="h-2.5 w-2.5 ml-0.5" />افتراضي
+                          <Star className="h-2.5 w-2.5 ms-0.5" />افتراضي
                         </Badge>
                       )}
                     </div>

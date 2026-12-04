@@ -33,7 +33,7 @@ export const SupplierPageHeader = memo(function SupplierPageHeader({
               placeholder="بحث بالاسم أو الهاتف..."
               value={searchQuery || ''}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="pr-10"
+              className="pe-10"
             />
           </div>
         )}
@@ -50,13 +50,13 @@ export const SupplierPageHeader = memo(function SupplierPageHeader({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={onImport}><Upload className="h-4 w-4 ml-2" />استيراد</DropdownMenuItem>
-                {onExport && <DropdownMenuItem onClick={onExport}><Download className="h-4 w-4 ml-2" />تصدير</DropdownMenuItem>}
+                <DropdownMenuItem onClick={onImport}><Upload className="h-4 w-4 ms-2" />استيراد</DropdownMenuItem>
+                {onExport && <DropdownMenuItem onClick={onExport}><Download className="h-4 w-4 ms-2" />تصدير</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
             {canEdit && (
               <Button onClick={onAdd} size="sm" className="h-10 px-4 rounded-xl shadow-sm shadow-primary/20">
-                <Plus className="h-4 w-4 ml-1.5" />إضافة
+                <Plus className="h-4 w-4 ms-1.5" />إضافة
               </Button>
             )}
           </div>
@@ -81,16 +81,16 @@ export const SupplierPageHeader = memo(function SupplierPageHeader({
       <div className="flex items-center gap-2 w-full sm:w-auto">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm"><MoreVertical className="h-4 w-4 ml-2" />أدوات</Button>
+            <Button variant="outline" size="sm"><MoreVertical className="h-4 w-4 ms-2" />أدوات</Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem onClick={onImport}><Upload className="h-4 w-4 ml-2" />استيراد</DropdownMenuItem>
-            {onExport && <DropdownMenuItem onClick={onExport}><Download className="h-4 w-4 ml-2" />تصدير</DropdownMenuItem>}
+            <DropdownMenuItem onClick={onImport}><Upload className="h-4 w-4 ms-2" />استيراد</DropdownMenuItem>
+            {onExport && <DropdownMenuItem onClick={onExport}><Download className="h-4 w-4 ms-2" />تصدير</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
         {canEdit && (
           <Button onClick={onAdd} className="flex-1 sm:flex-none">
-            <Plus className="h-4 w-4 ml-2" />إضافة مورد
+            <Plus className="h-4 w-4 ms-2" />إضافة مورد
           </Button>
         )}
       </div>

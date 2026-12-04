@@ -49,7 +49,7 @@ export function InvoiceItemsTable({
       <div className="flex items-center justify-between mb-3">
         <span className="text-sm font-medium">المنتجات</span>
         <Button type="button" variant="outline" size="sm" onClick={onAddItem}>
-          <Plus className="h-4 w-4 ml-2" />
+          <Plus className="h-4 w-4 ms-2" />
           إضافة منتج
         </Button>
       </div>

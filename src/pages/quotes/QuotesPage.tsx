@@ -39,7 +39,7 @@ export default function QuotesPage() {
           </p>
         </div>
         <Button onClick={() => navigate("/quotes/new")}>
-          <Plus className="h-4 w-4 ml-1" /> عرض سعر جديد
+          <Plus className="h-4 w-4 ms-1" /> عرض سعر جديد
         </Button>
       </div>
 
@@ -66,7 +66,7 @@ export default function QuotesPage() {
         <div className="relative mb-4">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            className="pr-9"
+            className="pe-9"
             placeholder="ابحث برقم العرض…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -126,7 +126,7 @@ export default function QuotesPage() {
                     <td className="p-2" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-1">
                         <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => setPreviewId(r.id)}>
-                          <FileText className="h-4 w-4 ml-1" /> معاينة
+                          <FileText className="h-4 w-4 ms-1" /> معاينة
                         </Button>
                         {r.status === "draft" && (
                           <Button
@@ -137,7 +137,7 @@ export default function QuotesPage() {
                               updateStatus.mutate({ id: r.id, status: "sent" })
                             }
                           >
-                            <Send className="h-4 w-4 ml-1" /> إرسال
+                            <Send className="h-4 w-4 ms-1" /> إرسال
                           </Button>
                         )}
                         {r.status === "sent" && (
@@ -150,7 +150,7 @@ export default function QuotesPage() {
                                 updateStatus.mutate({ id: r.id, status: "accepted" })
                               }
                             >
-                              <CheckCircle2 className="h-4 w-4 ml-1" /> قبول
+                              <CheckCircle2 className="h-4 w-4 ms-1" /> قبول
                             </Button>
                             <Button
                               size="sm"
@@ -160,7 +160,7 @@ export default function QuotesPage() {
                                 updateStatus.mutate({ id: r.id, status: "rejected" })
                               }
                             >
-                              <XCircle className="h-4 w-4 ml-1" /> رفض
+                              <XCircle className="h-4 w-4 ms-1" /> رفض
                             </Button>
                           </>
                         )}
@@ -172,7 +172,7 @@ export default function QuotesPage() {
                             onClick={() => convert.mutate(r.id)}
                             disabled={convert.isPending}
                           >
-                            <ArrowRight className="h-4 w-4 ml-1" /> تحويل لأمر بيع
+                            <ArrowRight className="h-4 w-4 ms-1" /> تحويل لأمر بيع
                           </Button>
                         )}
                       </div>

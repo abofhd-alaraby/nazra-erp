@@ -175,9 +175,9 @@ const TwoFactorSetup = () => {
 
             <Button onClick={() => setupMutation.mutate()} disabled={setupMutation.isPending}>
               {setupMutation.isPending ? (
-                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                <Loader2 className="h-4 w-4 ms-2 animate-spin" />
               ) : (
-                <Shield className="h-4 w-4 ml-2" />
+                <Shield className="h-4 w-4 ms-2" />
               )}
               تفعيل المصادقة الثنائية
             </Button>
@@ -244,7 +244,7 @@ const TwoFactorSetup = () => {
                 className="w-full mt-2"
                 onClick={() => copyToClipboard(backupCodes.join("\n"))}
               >
-                <Copy className="h-4 w-4 ml-2" />
+                <Copy className="h-4 w-4 ms-2" />
                 نسخ جميع الأكواد
               </Button>
             </div>
@@ -279,9 +279,9 @@ const TwoFactorSetup = () => {
                 disabled={verifyCode.length !== 6 || enableMutation.isPending}
               >
                 {enableMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                 ) : (
-                  <CheckCircle className="h-4 w-4 ml-2" />
+                  <CheckCircle className="h-4 w-4 ms-2" />
                 )}
                 تفعيل المصادقة الثنائية
               </Button>

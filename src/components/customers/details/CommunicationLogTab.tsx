@@ -81,7 +81,7 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
           سجل التواصل ({communications.length})
         </CardTitle>
         <Button size="sm" onClick={() => setDialogOpen(true)}>
-          <Plus className="h-4 w-4 ml-2" />
+          <Plus className="h-4 w-4 ms-2" />
           إضافة
         </Button>
       </CardHeader>
@@ -104,7 +104,7 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
                     <Badge variant="outline" className="text-xs">{monthLabel}</Badge>
                     <div className="flex-1 h-px bg-border" />
                   </div>
-                  <div className="relative pr-6">
+                  <div className="relative pe-6">
                     <div className="absolute right-2.5 top-2 bottom-2 w-px bg-border" />
                     <div className="space-y-4">
                       {items.map((comm) => {
@@ -124,7 +124,7 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
                                 </div>
                                 <Badge variant="outline" className="text-[10px] h-5">{config.label}</Badge>
                                 {typeof comm.subject === 'string' && comm.subject && <span className="font-medium text-sm">{comm.subject as string}</span>}
-                                <span className="text-xs text-muted-foreground mr-auto">
+                                <span className="text-xs text-muted-foreground me-auto">
                                   {new Date(comm.communication_date).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' })}
                                 </span>
                               </div>

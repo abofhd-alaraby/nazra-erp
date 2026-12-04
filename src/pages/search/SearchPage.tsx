@@ -250,7 +250,7 @@ export default function SearchPage() {
           }}
           onFocus={() => query.length === 0 && setShowHistory(true)}
           onBlur={() => setTimeout(() => setShowHistory(false), 200)}
-          className="pr-12 pl-24 h-12 text-lg"
+          className="pe-12 ps-24 h-12 text-lg"
           autoFocus
         />
         
@@ -311,7 +311,7 @@ export default function SearchPage() {
                 className="h-6 text-xs"
                 onClick={clearHistory}
               >
-                <Trash2 className="h-3 w-3 ml-1" />
+                <Trash2 className="h-3 w-3 ms-1" />
                 مسح
               </Button>
             </div>

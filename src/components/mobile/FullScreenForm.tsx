@@ -82,7 +82,7 @@ export function FullScreenForm({
             className="flex-1 min-h-11"
             onClick={onPrev}
           >
-            <ArrowLeft className="h-4 w-4 ml-2" />
+            <ArrowLeft className="h-4 w-4 ms-2" />
             السابق
           </Button>
         )}
@@ -104,7 +104,7 @@ export function FullScreenForm({
             onClick={onSubmit}
           >
             {isSubmitting ? 'جاري الحفظ...' : submitLabel}
-            <Check className="h-4 w-4 mr-2" />
+            <Check className="h-4 w-4 me-2" />
           </Button>
         ) : (
           <Button
@@ -113,7 +113,7 @@ export function FullScreenForm({
             onClick={onNext}
           >
             التالي
-            <ArrowRight className="h-4 w-4 mr-2" />
+            <ArrowRight className="h-4 w-4 me-2" />
           </Button>
         )}
       </div>

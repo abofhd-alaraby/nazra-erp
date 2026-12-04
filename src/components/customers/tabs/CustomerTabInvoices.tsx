@@ -111,7 +111,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
           <CardDescription>سجل فواتير العميل ({useServerPagination ? paginatedData.count : invoices.length})</CardDescription>
         </div>
         <Button size="sm" onClick={() => navigate('/invoices', { state: { prefillCustomerId: customerId } })}>
-          <Plus className="h-4 w-4 ml-2" />فاتورة جديدة
+          <Plus className="h-4 w-4 ms-2" />فاتورة جديدة
         </Button>
       </CardHeader>
 
@@ -121,7 +121,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
             <FileText className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
             <p className="text-muted-foreground mb-2">لا توجد فواتير لهذا العميل</p>
             <Button size="sm" onClick={() => navigate('/invoices', { state: { prefillCustomerId: customerId } })}>
-              <FileText className="h-4 w-4 ml-2" />إنشاء أول فاتورة
+              <FileText className="h-4 w-4 ms-2" />إنشاء أول فاتورة
             </Button>
           </div>
         ) : (
@@ -184,7 +184,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                   placeholder="بحث برقم الفاتورة..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pr-9 min-h-11 sm:h-9"
+                  className="pe-9 min-h-11 sm:h-9"
                 />
               </div>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -225,7 +225,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                             className="min-h-9 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                             onClick={() => onQuickPay(invoice.id)}
                           >
-                            <CreditCard className="h-3.5 w-3.5 ml-1" />
+                            <CreditCard className="h-3.5 w-3.5 ms-1" />
                             سداد
                           </Button>
                         )}
@@ -302,7 +302,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                   {onViewAllReturns && creditNotes.length > recentReturns.length && (
                     <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onViewAllReturns}>
                       عرض الكل
-                      <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+                      <ArrowLeft className="h-3.5 w-3.5 me-1" />
                     </Button>
                   )}
                 </div>

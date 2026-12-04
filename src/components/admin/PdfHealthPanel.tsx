@@ -62,14 +62,14 @@ export function PdfHealthPanel() {
             variant="outline"
             onClick={() => { resetPdfMetrics(); toast.message('تمت إعادة التعيين'); }}
           >
-            <RefreshCw className="h-4 w-4 ml-1" />
+            <RefreshCw className="h-4 w-4 ms-1" />
             تصفير
           </Button>
           <Button size="sm" onClick={handleFlush} disabled={flushing || snapshot.length === 0}>
             {flushing ? (
-              <Loader2 className="h-4 w-4 ml-1 animate-spin" />
+              <Loader2 className="h-4 w-4 ms-1 animate-spin" />
             ) : (
-              <Upload className="h-4 w-4 ml-1" />
+              <Upload className="h-4 w-4 ms-1" />
             )}
             إرسال إلى السجل
           </Button>

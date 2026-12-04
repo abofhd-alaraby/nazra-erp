@@ -94,7 +94,7 @@ export function ExportCenterPage() {
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={handleReset}>
-          <RotateCcw className="h-4 w-4 ml-1" />
+          <RotateCcw className="h-4 w-4 ms-1" />
           إعادة للإعدادات الافتراضية
         </Button>
       </div>
@@ -180,7 +180,7 @@ export function ExportCenterPage() {
               </div>
               <Button asChild variant="ghost" size="sm">
                 <Link to="/dev/pdf-jobs">
-                  <ExternalLink className="h-4 w-4 ml-1" />
+                  <ExternalLink className="h-4 w-4 ms-1" />
                   اللوحة الكاملة
                 </Link>
               </Button>

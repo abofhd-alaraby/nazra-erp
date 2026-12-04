@@ -280,7 +280,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                     <Shield className="h-4 w-4 text-purple-600 dark:text-purple-400" />
                   </div>
                   <span>إدارة النظام</span>
-                  <ChevronLeft className="mr-auto h-4 w-4" />
+                  <ChevronLeft className="me-auto h-4 w-4" />
                 </Button>
               </>
             )}

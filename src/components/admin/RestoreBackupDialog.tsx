@@ -38,12 +38,12 @@ export function RestoreBackupDialog({ open, onOpenChange, knownTables }: Props) 
             <Upload className="h-5 w-5" />
             استعادة نسخة احتياطية
             {r.step === 'review' && (
-              <Badge variant="outline" className="mr-2 text-xs">
+              <Badge variant="outline" className="me-2 text-xs">
                 خطوة المراجعة 2/3
               </Badge>
             )}
             {r.step === 'results' && (
-              <Badge variant="outline" className="mr-2 text-xs">
+              <Badge variant="outline" className="me-2 text-xs">
                 النتائج 3/3
               </Badge>
             )}
@@ -55,7 +55,7 @@ export function RestoreBackupDialog({ open, onOpenChange, knownTables }: Props) 
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 pr-2">
+        <ScrollArea className="flex-1 pe-2">
           <div className="space-y-4">
             {r.step === 'configure' && (
               <RestoreBackupConfigureView
@@ -131,7 +131,7 @@ export function RestoreBackupDialog({ open, onOpenChange, knownTables }: Props) 
                 }
               >
                 مراجعة قبل التنفيذ
-                <ArrowRight className="h-4 w-4 mr-2 rtl:rotate-180" />
+                <ArrowRight className="h-4 w-4 me-2 rtl:rotate-180" />
               </Button>
             </>
           )}
@@ -150,7 +150,7 @@ export function RestoreBackupDialog({ open, onOpenChange, knownTables }: Props) 
                 disabled={r.isRestoring || !r.finalConfirmValid}
                 variant={r.mode === 'replace' ? 'destructive' : 'default'}
               >
-                {r.isRestoring && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                {r.isRestoring && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                 تأكيد وتنفيذ الاستعادة
               </Button>
             </>

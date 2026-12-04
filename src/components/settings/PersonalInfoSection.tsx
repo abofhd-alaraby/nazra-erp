@@ -268,7 +268,7 @@ export function PersonalInfoSection({
           </div>
           <div className="flex justify-end">
             <Button onClick={handleSave} disabled={updateProfileMutation.isPending}>
-              <Save className="h-4 w-4 ml-2" />
+              <Save className="h-4 w-4 ms-2" />
               {updateProfileMutation.isPending ? 'جاري الحفظ...' : 'حفظ التغييرات'}
             </Button>
           </div>

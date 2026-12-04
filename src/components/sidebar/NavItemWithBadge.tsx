@@ -117,7 +117,7 @@ function NavItemWithBadge({
       <Button
         variant={isActive ? 'secondary' : 'ghost'}
         className={cn(
-          'w-full justify-start gap-3 h-10 text-sm pr-3 transition-all duration-200',
+          'w-full justify-start gap-3 h-10 text-sm pe-3 transition-all duration-200',
           isActive && sectionBgColor && `${sectionBgColor}`,
           'hover:translate-x-1'
         )}
@@ -147,7 +147,7 @@ function NavItemWithBadge({
           <Badge
             variant="secondary"
             className={cn(
-              'ml-auto text-[10px] h-5 min-w-[20px] justify-center shadow-sm',
+              'ms-auto text-[10px] h-5 min-w-[20px] justify-center shadow-sm',
               countColors[countColor]
             )}
           >

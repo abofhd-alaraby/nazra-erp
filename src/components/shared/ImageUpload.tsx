@@ -210,7 +210,7 @@ export default function ImageUpload({
               إلغاء
             </Button>
             <Button onClick={handleCropAndUpload} disabled={uploading || !crop}>
-              {uploading ? <><Loader2 className="h-4 w-4 animate-spin ml-2" /> جاري الرفع...</> : 'رفع الصورة'}
+              {uploading ? <><Loader2 className="h-4 w-4 animate-spin ms-2" /> جاري الرفع...</> : 'رفع الصورة'}
             </Button>
           </DialogFooter>
         </DialogContent>

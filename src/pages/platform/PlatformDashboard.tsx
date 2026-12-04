@@ -117,7 +117,7 @@ export default function PlatformDashboard() {
           <p className="text-muted-foreground text-sm">نظرة عامة على أداء المنصة والشركات</p>
         </div>
         <Button onClick={() => navigate('/platform/tenants')}>
-          <Building2 className="h-4 w-4 ml-2" />
+          <Building2 className="h-4 w-4 ms-2" />
           إدارة الشركات
         </Button>
       </div>
@@ -216,7 +216,7 @@ export default function PlatformDashboard() {
           <CardTitle className="text-base">آخر الشركات المسجلة</CardTitle>
           <Button variant="ghost" size="sm" onClick={() => navigate('/platform/tenants')}>
             عرض الكل
-            <ArrowUpLeft className="h-4 w-4 mr-1" />
+            <ArrowUpLeft className="h-4 w-4 me-1" />
           </Button>
         </CardHeader>
         <CardContent>

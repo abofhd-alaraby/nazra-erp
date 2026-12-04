@@ -223,7 +223,7 @@ export default function RolesPage() {
           }}>
             <DialogTrigger asChild>
               <Button>
-                <Plus className="h-4 w-4 ml-2" />
+                <Plus className="h-4 w-4 ms-2" />
                 دور جديد
               </Button>
             </DialogTrigger>
@@ -273,7 +273,7 @@ export default function RolesPage() {
                   </Button>
                   <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
                     {(createMutation.isPending || updateMutation.isPending) && (
-                      <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                      <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                     )}
                     {editingRole ? 'تحديث' : 'إنشاء'}
                   </Button>
