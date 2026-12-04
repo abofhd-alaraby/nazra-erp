@@ -11,7 +11,7 @@ function labelFor(pathname: string): string {
   const base = routeLabels[segs[0]] || segs[0];
   if (segs.length === 1) return base;
   const last = segs[segs.length - 1];
-  return `${base} · ${routeLabels[last] || last.slice(0, 8)}`;
+  return `${base} · ${routeLabels[last] || last}`;
 }
 
 /** Top bar of open screens; switching keeps each screen's URL state (decision 327). */
