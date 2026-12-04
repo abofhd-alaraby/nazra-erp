@@ -122,6 +122,14 @@ export function keepIdempotency(req: Request): void {
   keptKeys.add(req);
 }
 
+/**
+ * Call when the guarded write failed with a definite Postgres error code (a 5-character SQLSTATE): the statement was rolled back and nothing was written,
+ * so the key may be released. Do NOT call it for a throw, a timeout or an error without a code: those are ambiguous and the key stays.
+ */
+export function releaseIdempotency(req: Request): void {
+  keptKeys.delete(req);
+}
+
 export function withIdempotencyRelease(
   handler: (req: Request) => Promise<Response>,
   headers: Record<string, string>,
