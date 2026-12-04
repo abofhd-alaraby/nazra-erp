@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { useParams, useNavigate } from "@/lib/router-compat";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,8 @@ const paymentMethodLabels: Record<string, string> = {
 };
 
 const InvoiceDetailsPage = () => {
+  // Amounts are a field permission: the storekeeper keeps the invoice and its quantities.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -141,7 +144,7 @@ const InvoiceDetailsPage = () => {
   }));
 
   const mobileStats = [
-    { icon: DollarSign, value: `${totalAmount.toLocaleString()}`, label: 'الإجمالي', color: 'text-primary' },
+    ...(canSeeInvoiceMoney ? [{ icon: DollarSign, value: `${totalAmount.toLocaleString()}`, label: 'الإجمالي', color: 'text-primary' }] : []),
     { icon: CheckCircle, value: `${paidAmount.toLocaleString()}`, label: 'المدفوع', color: 'text-success' },
     { icon: Clock, value: `${remainingAmount.toLocaleString()}`, label: 'المتبقي', color: remainingAmount > 0 ? 'text-destructive' : 'text-success' },
     { icon: Package, value: invoiceItems.length, label: 'البنود', color: 'text-info' },
@@ -299,7 +302,7 @@ const InvoiceDetailsPage = () => {
                 <div className="flex justify-between"><span>المجموع الفرعي</span><span>{Number(invoice.subtotal).toLocaleString()} ج.م</span></div>
                 {Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{Number(invoice.discount_amount).toLocaleString()} ج.م</span></div>}
                 {Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{Number(invoice.tax_amount).toLocaleString()} ج.م</span></div>}
-                <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>
+                {canSeeInvoiceMoney && <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>}
               </div>
             )}
           </MobileDetailSection>
@@ -377,7 +380,7 @@ const InvoiceDetailsPage = () => {
                     <div className="flex justify-between"><span>المجموع الفرعي</span><span>{Number(invoice.subtotal).toLocaleString()} ج.م</span></div>
                     {Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{Number(invoice.discount_amount).toLocaleString()} ج.م</span></div>}
                     {Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{Number(invoice.tax_amount).toLocaleString()} ج.م</span></div>}
-                    <div className="flex justify-between font-bold text-base md:text-lg pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>
+                    {canSeeInvoiceMoney && <div className="flex justify-between font-bold text-base md:text-lg pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>}
                   </div>
                 </div>
               </CardContent>
