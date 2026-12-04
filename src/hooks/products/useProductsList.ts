@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { usePermissions } from '@/hooks/usePermissions';
 import { useSearchParams } from "@/lib/router-compat";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,16 +31,20 @@ export function useProductsList() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
 
-  const canEdit = userRole === 'admin' || userRole === 'warehouse';
-  const canDelete = userRole === 'admin';
+  // Section permissions, not role names: a role named "sales" can be read-only.
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission('products', 'create');
+  const canEdit = hasPermission('products', 'edit');
+  const canDelete = hasPermission('products', 'delete');
 
   useEffect(() => {
     const action = searchParams.get('action');
     if (action === 'new' || action === 'create') {
+      if (!canCreate) { setSearchParams({}, { replace: true }); return; }
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, canCreate]);
 
   const repoFilters = {
     search: debouncedSearch,
@@ -131,7 +136,7 @@ export function useProductsList() {
 
   return {
     searchQuery, setSearchQuery, categoryFilter, setCategoryFilter,
-    dialogOpen, setDialogOpen, selectedProduct, deletingId,
+    dialogOpen, setDialogOpen, selectedProduct, deletingId, canCreate,
     importDialogOpen, setImportDialogOpen,
     canEdit, canDelete, products, isLoading, error: error as Error | null, refetch, sortedData, sortConfig, requestSort,
     filters, setFilter, deleteMutation, handleEdit, handleAdd, handleDelete, handleRefresh,
