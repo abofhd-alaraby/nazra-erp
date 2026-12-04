@@ -526,7 +526,7 @@ export default function UsersPage() {
             <AlertDialogDescription>
               {activationTarget?.nextActive
                 ? `سيتم تفعيل ${activationTarget?.name} ويقدر يدخل النظام تاني.`
-                : `سيتم تعطيل ${activationTarget?.name}: ما يقدرش يسجّل دخول، وجلسته الحالية بتقفل حالاً. الاسم والصلاحيات والبيانات بتفضل زي ما هي، وتقدر ترجّعه في أي وقت.`}
+                : `سيتم تعطيل ${activationTarget?.name}: ما يقدرش يسجّل دخول، وأي طلب يبعته من الجلسة المفتوحة هُيترفض فورًا حتى لو معاه توكن صالح. الاسم والصلاحيات والبيانات بتفضل زي ما هي، وتقدر ترجّعه في أي وقت.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
