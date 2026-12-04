@@ -60,24 +60,32 @@ function Switch({
   mix,
   locked,
   label,
+  unk,
   onChange,
 }: {
+  unk?: boolean;
   on: boolean;
   mix?: boolean;
   locked?: boolean;
   label: string;
   onChange?: () => void;
 }) {
-  const cls = ["sw", on ? "on" : "", mix ? "mix" : "", locked ? "lockd" : ""]
+  const cls = [
+    "sw",
+    on && !unk ? "on" : "",
+    mix ? "mix" : "",
+    locked || unk ? "lockd" : "",
+    unk ? "unk" : "",
+  ]
     .filter(Boolean)
     .join(" ");
   return (
     <span
       className={cls}
       role="switch"
-      aria-checked={mix ? "mixed" : on}
+      aria-checked={mix || unk ? "mixed" : on}
       aria-disabled={locked || undefined}
-      aria-label={label}
+      aria-label={unk ? `${label}: غير معرّف` : label}
       tabIndex={locked ? -1 : 0}
       onClick={locked ? undefined : onChange}
       onKeyDown={(e) => {
@@ -275,6 +283,7 @@ export default function PermissionsV21View(p: V21Props) {
       {it.danger && <em className="tg rd">▲ خطر عالي</em>}
       <Enf level={it.level} tables={it.tables} />
       <Switch
+        unk={p.unknown}
         on={m.effective(it)}
         locked={disabledFor(it)}
         label={it.label}
@@ -486,7 +495,7 @@ export default function PermissionsV21View(p: V21Props) {
                     <b>{gc.n}</b> من {gc.t}
                   </span>
                   <span
-                    className={`sw${gState}`}
+                    className={p.unknown ? "sw unk" : `sw${gState}`}
                     role="switch"
                     aria-checked={
                       gState.includes("mix") ? "mixed" : gState !== ""
@@ -534,7 +543,11 @@ export default function PermissionsV21View(p: V21Props) {
                           />
                         </div>
                         <span
-                          className={`sw${st === "off" ? "" : st === "on" ? " on" : " on mix"}`}
+                          className={
+                            p.unknown
+                              ? "sw unk"
+                              : `sw${st === "off" ? "" : st === "on" ? " on" : " on mix"}`
+                          }
                           role="switch"
                           aria-checked={st === "mix" ? "mixed" : st === "on"}
                           aria-label={SECTION_LABEL[s]}
@@ -565,7 +578,13 @@ export default function PermissionsV21View(p: V21Props) {
                         <b>{apprGranted}</b> من {DOC_TYPES.length}
                       </span>
                     </div>
-                    <span className={`sw${apprGranted === 0 ? "" : " on mix"}`}>
+                    <span
+                      className={
+                        p.unknown
+                          ? "sw unk"
+                          : `sw${apprGranted === 0 ? "" : " on mix"}`
+                      }
+                    >
                       <i />
                     </span>
                   </div>
@@ -717,6 +736,7 @@ export default function PermissionsV21View(p: V21Props) {
                         </div>
                         <div className="c4">
                           <Switch
+                            unk={p.unknown}
                             on={granted}
                             locked={apprOff}
                             label={d.name}
@@ -751,6 +771,7 @@ export default function PermissionsV21View(p: V21Props) {
                               {m.differs(it) && <b className="cd" />}
                             </span>
                             <Switch
+                              unk={p.unknown}
                               on={m.effective(it)}
                               locked={disabledFor(it)}
                               label={it.label}
@@ -785,6 +806,7 @@ export default function PermissionsV21View(p: V21Props) {
                             </div>
                             <em className="tg pu">🔒 من خارج الدور</em>
                             <Switch
+                              unk={p.unknown}
                               on={Boolean(docOf && m.approvals[docOf])}
                               locked
                               label="الاعتماد"
