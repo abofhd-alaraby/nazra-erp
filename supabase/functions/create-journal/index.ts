@@ -253,6 +253,8 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       );
     }
 
+    // Point of no return: marked BEFORE the insert, because the insert can commit and still return an error.
+    keepIdempotency(req);
     // Create journal
     const { data: journal, error: journalError } = await supabaseAdmin
       .from('journals')
@@ -273,8 +275,6 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       console.error('[create-journal] Journal insert error:', journalError);
       throw journalError;
     }
-
-    keepIdempotency(req); // point of no return: the row exists
 
     // Create journal entries
     const entriesData = entries.map((entry, index) => ({
@@ -326,4 +326,4 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       { status: 500, headers: respHeaders }
     );
   }
-}));
+}, corsHeaders));

@@ -196,14 +196,26 @@ serve(withIdempotencyRelease(async (req) => {
     // We compensate by manually enforcing tenant scoping below.
     const supabaseAdmin = createClient(supabaseUrl, serviceKey);
 
-    // Resolve current tenant for this user.
-    const { data: tenantRow, error: tenantErr } = await supabaseAdmin
+    // Resolve current tenant for this user. A read error is a server problem (503); 400 only when the read worked and found nothing.
+    const { data: tenantRows, error: tenantErr } = await supabaseAdmin
       .from("user_tenants")
       .select("tenant_id, is_default, role")
       .eq("user_id", userId)
       .eq("is_default", true)
-      .maybeSingle();
-    if (tenantErr || !tenantRow?.tenant_id) {
+      .order("tenant_id", { ascending: true });
+    if (tenantErr) {
+      console.error("[restore-backup] tenant lookup failed:", tenantErr.message);
+      return jsonResponse(
+        { success: false, error: "Permission check unavailable", code: "PERMISSION_CHECK_UNAVAILABLE" },
+        503,
+      );
+    }
+    if ((tenantRows?.length ?? 0) > 1) {
+      // Data problem, reported but not a client error: the first row in tenant_id order is used.
+      console.warn("[restore-backup] more than one default tenant for user", userId, tenantRows?.length);
+    }
+    const tenantRow = tenantRows?.[0];
+    if (!tenantRow?.tenant_id) {
       return jsonResponse(
         { success: false, error: "لم يتم تحديد المستأجر الحالي", code: "NO_TENANT" },
         400,
@@ -575,4 +587,4 @@ serve(withIdempotencyRelease(async (req) => {
     console.error("[restore-backup] unexpected:", message);
     return jsonResponse({ success: false, error: message, code: "UNEXPECTED" }, 500);
   }
-}));
+}, corsHeaders));

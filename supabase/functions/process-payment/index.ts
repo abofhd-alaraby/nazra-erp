@@ -225,6 +225,8 @@ serve(withIdempotencyRelease(async (req) => {
 
     // 4. Create payment record
     console.log('[process-payment] Creating payment record...');
+    // Point of no return: marked BEFORE the insert, because the insert can commit and still return an error.
+    keepIdempotency(req);
     const { data: payment, error: paymentError } = await supabaseAdmin
       .from('payments')
       .insert({
@@ -259,8 +261,6 @@ serve(withIdempotencyRelease(async (req) => {
         { status: 500, headers: respHeaders }
       );
     }
-
-    keepIdempotency(req); // point of no return: the row exists
 
     // 5. Update customer balance atomically (SQL increment to prevent race conditions)
     console.log('[process-payment] Updating customer balance...');
@@ -375,4 +375,4 @@ serve(withIdempotencyRelease(async (req) => {
       { status: 500, headers: respHeaders }
     );
   }
-}));
+}, corsHeaders));
