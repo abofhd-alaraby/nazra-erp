@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { permissionFailureResponse } from '../_shared/permission-errors.ts';
-import { checkIdempotency, getCorrelationId, getIdempotencyKey, keepIdempotency, releaseIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
+import { checkIdempotency, idempotencyUnavailableResponse, getCorrelationId, getIdempotencyKey, keepIdempotency, releaseIdempotency, rememberIdempotency, withIdempotencyRelease } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -135,14 +135,20 @@ Deno.serve(withIdempotencyRelease(async (req) => {
 
     // Idempotency guard — prevent double approval/submit on retry
     if (idempotencyKey) {
+      // The user's default tenant (is_default = true), the same rule get_current_tenant() uses. No tenant: fail closed (503), never skip the guard.
       const { data: tenantRow } = await supabaseAdmin
         .from('user_tenants')
         .select('tenant_id')
         .eq('user_id', userId)
+        .eq('is_default', true)
         .limit(1)
         .maybeSingle();
       const tenantId = (tenantRow as { tenant_id?: string } | null)?.tenant_id;
-      if (tenantId) {
+      if (!tenantId) {
+        console.error('[approve-invoice] ALERT idempotency_tenant_missing user=' + userId);
+        return idempotencyUnavailableResponse(respHeaders);
+      }
+      {
         const guard = await checkIdempotency(supabaseAdmin, {
           tenantId,
           userId,
@@ -307,21 +313,77 @@ Deno.serve(withIdempotencyRelease(async (req) => {
       }
 
       if (postingError) {
-        console.error('[approve-invoice] ALERT auto_post_failed invoice=' + invoice_id + ' user=' + userId, postingError);
-        const { data: rolledBack, error: rollbackError } = await supabaseAdmin
-          .from('invoices')
-          .update({ approval_status: 'pending', approved_at: null, approved_by: null })
-          .eq('id', invoice_id)
-          .eq('approval_status', 'approved')
-          .eq('approved_by', userId)
-          .select('id');
-        if (rollbackError || !rolledBack || rolledBack.length !== 1) {
-          console.error('[approve-invoice] ALERT approval_rollback_failed invoice=' + invoice_id + ' rows=' + (rolledBack ? rolledBack.length : 'null'), rollbackError);
+        const pe = postingError as { code?: string; message?: string };
+        const failCode = String(pe?.code ?? 'unknown');
+        console.error('[approve-invoice] ALERT auto_post_failed invoice=' + invoice_id + ' user=' + userId + ' sqlstate=' + failCode, postingError);
+        const tenantForRollback = (invoice as { tenant_id?: string }).tenant_id ?? null;
+
+        // The posting may have succeeded before the error reached us (lost reply, timeout). If a posted journal exists for the invoice, do NOT undo the approval.
+        const { data: alreadyPosted } = await supabaseAdmin
+          .from('document_posting_log')
+          .select('journal_id')
+          .eq('document_type', 'invoice')
+          .eq('document_id', invoice_id)
+          .eq('status', 'posted')
+          .limit(1);
+        if (alreadyPosted && alreadyPosted.length > 0) {
+          console.error('[approve-invoice] ALERT auto_post_error_but_journal_exists invoice=' + invoice_id);
+          return new Response(
+            JSON.stringify({ success: true, message: 'تم اعتماد الفاتورة بنجاح', new_status: 'approved' }),
+            { status: 200, headers: respHeaders }
+          );
         }
-        // The approval was undone (exactly one row), so nothing is left behind: release the key so the user can retry.
-        if (!rollbackError && rolledBack && rolledBack.length === 1) releaseIdempotency(req);
+
+        let rolledBackOk = false;
+        if (tenantForRollback) {
+          const { data: rolledBack, error: rollbackError } = await supabaseAdmin
+            .from('invoices')
+            .update({ approval_status: 'pending', approved_at: null, approved_by: null })
+            .eq('id', invoice_id)
+            .eq('tenant_id', tenantForRollback)
+            .eq('approval_status', 'approved')
+            .eq('approved_by', userId)
+            .select('id');
+          rolledBackOk = !rollbackError && !!rolledBack && rolledBack.length === 1;
+          if (!rolledBackOk) {
+            console.error('[approve-invoice] ALERT approval_rollback_failed invoice=' + invoice_id + ' rows=' + (rolledBack ? rolledBack.length : 'null'), rollbackError);
+          }
+        }
+
+        if (rolledBackOk) {
+          // The approval was undone (exactly one row), so nothing is left behind: release the key so the user can retry.
+          releaseIdempotency(req);
+          return new Response(
+            JSON.stringify({ success: false, error: 'فشل ترحيل القيد، لم يتم اعتماد الفاتورة', code: 'POSTING_FAILED', reason: failCode, rolled_back: true }),
+            { status: 500, headers: respHeaders }
+          );
+        }
+
+        // The approval stands but there is no journal: tell the admins/accountants with a visible notification (same path as process-payment).
+        try {
+          const { data: staff } = await supabaseAdmin
+            .from('user_roles')
+            .select('user_id')
+            .eq('tenant_id', tenantForRollback ?? '')
+            .in('role', ['admin', 'accountant']);
+          const rows = (staff ?? []).map((r: { user_id: string }) => ({
+            user_id: r.user_id,
+            tenant_id: tenantForRollback,
+            type: 'error',
+            title: 'فاتورة معتمدة بدون قيد محاسبي',
+            message: `الفاتورة ${invoice.invoice_number ?? invoice_id} اعتُمدت لكن فشل ترحيل القيد وتعذّر التراجع عن الاعتماد. راجع الفاتورة قبل أي إجراء.`,
+          }));
+          if (rows.length > 0) {
+            const { error: alertError } = await supabaseAdmin.from('notifications').insert(rows);
+            if (alertError) console.error('[approve-invoice] notification insert failed:', alertError.message);
+          } else {
+            console.error('[approve-invoice] No admin/accountant to alert for tenant', tenantForRollback);
+          }
+        } catch (alertErr) {
+          console.error('[approve-invoice] notification failed:', alertErr);
+        }
         return new Response(
-          JSON.stringify({ success: false, error: 'فشل ترحيل القيد، لم يتم اعتماد الفاتورة', code: 'POSTING_FAILED', rolled_back: !rollbackError && rolledBack?.length === 1 }),
+          JSON.stringify({ success: false, error: 'الاعتماد قائم لكن لم يُرحَّل قيد الفاتورة. تم تنبيه المسؤولين.', code: 'APPROVAL_ROLLBACK_FAILED', reason: failCode, rolled_back: false }),
           { status: 500, headers: respHeaders }
         );
       }
