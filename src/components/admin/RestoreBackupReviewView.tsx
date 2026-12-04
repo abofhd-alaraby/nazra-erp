@@ -32,6 +32,7 @@ interface Props {
   setRowLimit: (table: string, value: string) => void;
   finalConfirmRequired: boolean;
   finalConfirmText: string;
+  expectedConfirmText: string;
   setFinalConfirmText: (v: string) => void;
 }
 
@@ -49,6 +50,7 @@ export function RestoreBackupReviewView({
   setRowLimit,
   finalConfirmRequired,
   finalConfirmText,
+  expectedConfirmText,
   setFinalConfirmText,
 }: Props) {
   const modeMeta = MODE_LABELS[mode];
@@ -212,13 +214,13 @@ export function RestoreBackupReviewView({
       {finalConfirmRequired && (
         <div className="space-y-2">
           <Label htmlFor="final-confirm" className="text-destructive">
-            للتأكيد النهائي، اكتب كلمة <span className="font-mono">استعادة</span>
+            للتأكيد النهائي، اكتب اسم الشركة كما هو: <span className="font-mono">{expectedConfirmText}</span>
           </Label>
           <Input
             id="final-confirm"
             value={finalConfirmText}
             onChange={(e) => setFinalConfirmText(e.target.value)}
-            placeholder="استعادة"
+            placeholder={expectedConfirmText}
             autoComplete="off"
             dir="rtl"
           />

@@ -93,6 +93,7 @@ export function RestoreBackupDialog({ open, onOpenChange, knownTables }: Props) 
                 setRowLimit={r.setRowLimit}
                 finalConfirmRequired={r.finalConfirmRequired}
                 finalConfirmText={r.finalConfirmText}
+                expectedConfirmText={r.expectedConfirmText}
                 setFinalConfirmText={r.setFinalConfirmText}
               />
             )}

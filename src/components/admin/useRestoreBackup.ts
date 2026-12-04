@@ -1,7 +1,8 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { getSafeErrorMessage } from '@/lib/errorHandler';
+import { settingsRepository } from '@/lib/repositories/settingsRepository';
 import { parseBackupFile, type ParsedBackup } from '@/lib/services/backupRestoreParser';
 import {
   buildLogText,
@@ -36,6 +37,18 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
   const [mode, setMode] = useState<RestoreMode>('append');
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [finalConfirmText, setFinalConfirmText] = useState('');
+  const [companyName, setCompanyName] = useState('');
+
+  // FIX-057: the last confirmation asks for the company name, not a generic word,
+  // so a hurried click cannot land a full replace on the wrong company.
+  useEffect(() => {
+    let alive = true;
+    settingsRepository
+      .getCompany()
+      .then((c) => { if (alive) setCompanyName((c?.company_name ?? '').trim()); })
+      .catch(() => { /* fall back to the generic word */ });
+    return () => { alive = false; };
+  }, []);
   const [isParsing, setIsParsing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [results, setResults] = useState<RestoreResult[] | null>(null);
@@ -383,8 +396,12 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
     }
   };
 
-  const finalConfirmRequired = mode === 'replace';
-  const finalConfirmValid = !finalConfirmRequired || finalConfirmText.trim() === 'استعادة';
+  // Restore is the most dangerous action in the app: every mode asks for the
+  // company name before it runs, not only the destructive one.
+  const finalConfirmRequired = true;
+  const expectedConfirmText = companyName || 'استعادة';
+  const finalConfirmValid =
+    !finalConfirmRequired || finalConfirmText.trim() === expectedConfirmText;
 
   return {
     // state
@@ -398,6 +415,7 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
     confirmReplace,
     setConfirmReplace,
     finalConfirmText,
+    expectedConfirmText,
     setFinalConfirmText,
     isParsing,
     isRestoring,
