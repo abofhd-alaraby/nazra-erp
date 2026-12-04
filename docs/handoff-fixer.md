@@ -102,3 +102,7 @@ Applied and verified. Verified up to 13 concurrent sessions through the pooler; 
 The pooler rejects more than 15 connections (EMAXCONNSESSION), so 30 truly concurrent sessions were not possible.
 The rate limiter is a token bucket: tokens added = floor(elapsed_seconds / window_seconds * max_requests), using clock_timestamp() at function entry, capped at max_requests.
 Old function definitions before the apply: check_rate_limit (live, captured 14:24) is in /downloads/rpc-defs-...-LIVE.txt; atomic_customer_balance_update(uuid,numeric) live body was NOT captured before the drop (only its grants are in definer-functions-153.txt, 13:43); the repo copy is supabase/migrations/20260616092639_*.sql and may differ from live.
+
+## FIX-090 caveat 3 (old function definition)
+The live definition of atomic_customer_balance_update(uuid,numeric) was not saved before the drop. The only copy left is the migration file in the repository (supabase/migrations/20260616092639_*.sql), and it may differ from the live one. Supporting evidence: the ROLLBACK test before the drop matched the migration's behaviour. Any step forward restores the repository copy; if the live one differed, the difference is lost.
+Standing rule: save the live definition before every DROP or REPLACE, every time; whoever skips it stops and asks.

@@ -1,0 +1,139 @@
+### pg_policies user_2fa_settings
+policyname | permissive | roles | cmd | qual | with_check
+Users delete own 2fa rows | PERMISSIVE | {authenticated} | DELETE | (user_id = auth.uid()) | 
+Users insert own 2fa rows | PERMISSIVE | {authenticated} | INSERT |  | (user_id = auth.uid())
+Users update own 2fa rows | PERMISSIVE | {authenticated} | UPDATE | (user_id = auth.uid()) | (user_id = auth.uid())
+user_2fa_self_status_select | PERMISSIVE | {authenticated} | SELECT | (user_id = auth.uid()) | 
+(4 rows)
+### columns
+column_name | data_type | is_nullable | column_default
+id | uuid | NO | gen_random_uuid()
+user_id | uuid | NO | 
+is_enabled | boolean | YES | false
+secret_key | text | YES | 
+backup_codes | ARRAY | YES | 
+enabled_at | timestamp with time zone | YES | 
+last_used_at | timestamp with time zone | YES | 
+created_at | timestamp with time zone | YES | now()
+secret_encrypted | bytea | YES | 
+(9 rows)
+### table grants (authenticated, anon, service_role)
+grantee | privilege_type
+authenticated | DELETE
+authenticated | INSERT
+authenticated | REFERENCES
+authenticated | SELECT
+authenticated | TRIGGER
+authenticated | TRUNCATE
+authenticated | UPDATE
+service_role | DELETE
+service_role | INSERT
+service_role | REFERENCES
+service_role | SELECT
+service_role | TRIGGER
+service_role | TRUNCATE
+service_role | UPDATE
+(14 rows)
+### role_column_grants (only column-level grants rows)
+grantee | column_name | privilege_type
+authenticated | backup_codes | INSERT
+authenticated | backup_codes | REFERENCES
+authenticated | backup_codes | SELECT
+authenticated | backup_codes | UPDATE
+authenticated | created_at | INSERT
+authenticated | created_at | REFERENCES
+authenticated | created_at | SELECT
+authenticated | created_at | UPDATE
+authenticated | enabled_at | INSERT
+authenticated | enabled_at | REFERENCES
+authenticated | enabled_at | SELECT
+authenticated | enabled_at | UPDATE
+authenticated | id | INSERT
+authenticated | id | REFERENCES
+authenticated | id | SELECT
+authenticated | id | UPDATE
+authenticated | is_enabled | INSERT
+authenticated | is_enabled | REFERENCES
+authenticated | is_enabled | SELECT
+authenticated | is_enabled | UPDATE
+authenticated | last_used_at | INSERT
+authenticated | last_used_at | REFERENCES
+authenticated | last_used_at | SELECT
+authenticated | last_used_at | UPDATE
+authenticated | secret_encrypted | INSERT
+authenticated | secret_encrypted | REFERENCES
+authenticated | secret_encrypted | SELECT
+authenticated | secret_encrypted | UPDATE
+authenticated | secret_key | INSERT
+authenticated | secret_key | REFERENCES
+authenticated | secret_key | SELECT
+authenticated | secret_key | UPDATE
+authenticated | user_id | INSERT
+authenticated | user_id | REFERENCES
+authenticated | user_id | SELECT
+authenticated | user_id | UPDATE
+service_role | backup_codes | INSERT
+service_role | backup_codes | REFERENCES
+service_role | backup_codes | SELECT
+service_role | backup_codes | UPDATE
+service_role | created_at | INSERT
+service_role | created_at | REFERENCES
+service_role | created_at | SELECT
+service_role | created_at | UPDATE
+service_role | enabled_at | INSERT
+service_role | enabled_at | REFERENCES
+service_role | enabled_at | SELECT
+service_role | enabled_at | UPDATE
+service_role | id | INSERT
+service_role | id | REFERENCES
+service_role | id | SELECT
+service_role | id | UPDATE
+service_role | is_enabled | INSERT
+service_role | is_enabled | REFERENCES
+service_role | is_enabled | SELECT
+service_role | is_enabled | UPDATE
+service_role | last_used_at | INSERT
+service_role | last_used_at | REFERENCES
+service_role | last_used_at | SELECT
+service_role | last_used_at | UPDATE
+service_role | secret_encrypted | INSERT
+service_role | secret_encrypted | REFERENCES
+service_role | secret_encrypted | SELECT
+service_role | secret_encrypted | UPDATE
+service_role | secret_key | INSERT
+service_role | secret_key | REFERENCES
+service_role | secret_key | SELECT
+service_role | secret_key | UPDATE
+service_role | user_id | INSERT
+service_role | user_id | REFERENCES
+service_role | user_id | SELECT
+service_role | user_id | UPDATE
+(72 rows)
+### pg_attribute.attacl (real column-level ACLs)
+attname | attacl
+id | {authenticated=r/postgres}
+user_id | {authenticated=r/postgres}
+is_enabled | {authenticated=r/postgres}
+enabled_at | {authenticated=r/postgres}
+last_used_at | {authenticated=r/postgres}
+created_at | {authenticated=r/postgres}
+(6 rows)
+### relacl
+{postgres=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}|t|f
+### triggers/constraints
+tgname
+(0 rows)
+conname | pg_get_constraintdef
+user_2fa_settings_pkey | PRIMARY KEY (id)
+user_2fa_settings_user_id_key | UNIQUE (user_id)
+(2 rows)
+### functions referencing user_2fa_settings
+decrypt_totp_secret
+?column? | secret_key | backup_codes
+select secret_key by owner | ZZCTRLSECRET | {ZZ1}
+?column? | is_enabled
+after owner direct update is_enabled | f
+?column? | count
+rows after owner direct delete | 0
+?column? | count
+left after rollback | 0
