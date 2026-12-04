@@ -2,7 +2,7 @@
 
 **Generated:** $(date -u +"%Y-%m-%dT%H:%M:%SZ")  
 **Severity:** Medium (noisy logs, failed event dispatch every ~60 s, Auth API load)  
-**Project:** erpsmartarabic1 (`npwofemokwddtutugmas`)
+**Project:** erpsmartarabic1 (`duturldzxmligtqhnzwx`)
 
 ---
 
@@ -61,14 +61,14 @@ EXCEPTION WHEN OTHERS THEN NULL;
 END $$;
 
 -- 3. Schedule event-dispatcher every 60 seconds using the DISPATCHER_SECRET
---    Replace <PROJECT_REF> with npwofemokwddtutugmas
+--    Replace <PROJECT_REF> with duturldzxmligtqhnzwx
 --    DISPATCHER_SECRET must be set as an Edge Function secret in the Supabase Dashboard.
 SELECT cron.schedule(
   'invoke-event-dispatcher',
   '* * * * *',    -- every 60 seconds (pg_cron minimum granularity is 1 minute)
   $$
     SELECT extensions.http_post(
-      url       := 'https://npwofemokwddtutugmas.supabase.co/functions/v1/event-dispatcher',
+      url       := 'https://duturldzxmligtqhnzwx.supabase.co/functions/v1/event-dispatcher',
       headers   := jsonb_build_object(
                      'Content-Type',       'application/json',
                      'x-dispatcher-secret', current_setting('app.dispatcher_secret', true)

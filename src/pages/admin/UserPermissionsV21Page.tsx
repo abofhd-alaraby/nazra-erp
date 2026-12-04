@@ -58,24 +58,6 @@ function UserPermissionsV21Inner() {
     },
   });
 
-  const { data: matrix } = useQuery({
-    queryKey: ["user-permission-matrix", userId],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("user_permission_matrix", {
-        _user_id: userId,
-      });
-      if (error) throw error;
-      return (data ?? []) as Array<{
-        section: string;
-        action: ActionKey;
-        role_baseline: boolean;
-        section_permission: boolean;
-        override_value: boolean | null;
-        effective: boolean;
-      }>;
-    },
-  });
-
   const { data: customRoles } = useQuery({
     queryKey: ["custom-roles-active"],
     queryFn: async () => {
@@ -199,7 +181,8 @@ function UserPermissionsV21Inner() {
         roleName={roleName}
         isSystemRole={!userRole?.custom_role_id}
         isAdminUser={isAdminUser}
-        matrix={matrix}
+        customRoleId={userRole?.custom_role_id ?? null}
+        appRole={userRole?.role ?? null}
         templates={(customRoles ?? []).map((r) => ({ id: r.id, name: r.name }))}
         loading={roleLoading}
       />

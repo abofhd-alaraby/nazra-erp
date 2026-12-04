@@ -5,14 +5,12 @@ import {
   type SectionKey,
 } from "@/lib/permissions/sections";
 import {
-  ALL_ITEMS,
-  DOC_BY_SECTION,
-  DOC_TYPES,
   GROUP_ORDER,
+  isEnforced,
   type CatalogItem,
-  type DocType,
 } from "@/lib/permissions/featureCatalog";
-import { useV21Draft, isTogglable, type V21Raw } from "./useV21Draft";
+import { tablesAr, type EnfLevel } from "@/lib/permissions/enforcementMap";
+import { useV21Draft, type V21Raw } from "./useV21Draft";
 import "./user-permissions-v21.css";
 
 export interface V21Props {
@@ -24,21 +22,21 @@ export interface V21Props {
   isAdminUser: boolean;
   templates: Array<{ id: string; name: string }>;
   raw: V21Raw;
-  /** true when the new tables are not deployed yet: extras and approval are shown disabled */
-  featuresUnavailable: boolean;
-  approvalsUnavailable: boolean;
+  /** the catalog or a permission table could not be read: every control is disabled and shows "غير معرّف" */
+  unknown: boolean;
   saving: boolean;
   onSavePermissions: (d: {
     matrix: Record<string, Record<string, boolean | null>>;
-    features: Record<string, Record<string, boolean | null>>;
+    features: Record<string, boolean | null>;
   }) => void;
-  onSaveApprovals: (changes: Record<string, boolean>) => void;
-  onLoadTemplate: (
-    id: string,
-  ) => Promise<Record<
-    string,
-    Partial<Record<"view" | "create" | "edit" | "delete", boolean | null>>
-  > | null>;
+  onSaveApprovals: (changes: Record<string, boolean | null>) => void;
+  onLoadTemplate: (id: string) => Promise<{
+    sections: Record<
+      string,
+      Partial<Record<"view" | "create" | "edit" | "delete", boolean | null>>
+    >;
+    items: Record<string, boolean>;
+  } | null>;
   /** initial UI state, used by the visual harness */
   initialSelected?: SectionKey | "approval";
   initialTemplatesOpen?: boolean;
@@ -94,6 +92,32 @@ function Switch({
   );
 }
 
+const ENF_TEXT: Record<EnfLevel, string> = {
+  on: "مطبّق",
+  partial: "جزئي",
+  off: "واجهة فقط — غير مطبّق",
+};
+const ENF_CLASS: Record<EnfLevel, string> = {
+  on: "gr",
+  partial: "am",
+  off: "gy",
+};
+
+/** one badge per row, from the measured enforcement map; partial shows the open tables in plain Arabic */
+function Enf({ level, tables }: { level: EnfLevel; tables: string[] }) {
+  const tip =
+    level === "partial"
+      ? `المنع لا يوقف التعديل في: ${tablesAr(tables)}. أي مستخدم له دور مناسب يقدر يعدّل فيها حتى لو الصلاحية مقفولة هنا.`
+      : level === "off"
+        ? "الزر يغيّر الشاشة فقط، وقاعدة البيانات لا تمنع شيئًا بسببه."
+        : "قاعدة البيانات تمنع فعليًا عند قفل هذه الصلاحية.";
+  return (
+    <em className={`tg ${ENF_CLASS[level]}`} title={tip} data-enf={level}>
+      {ENF_TEXT[level]}
+    </em>
+  );
+}
+
 const Mag = () => (
   <svg className="mg" viewBox="0 0 24 24">
     <circle cx="11" cy="11" r="7" />
@@ -125,25 +149,28 @@ export default function PermissionsV21View(p: V21Props) {
     return { admin: true, ...(g ? { [g.id]: true } : { finance: true }) };
   });
 
-  const locked = p.isAdminUser;
-  const featOff = p.featuresUnavailable;
-  const apprOff = p.approvalsUnavailable;
-  const pageItems = (s: SectionKey): CatalogItem[] => ALL_ITEMS[s];
+  const locked = p.isAdminUser || p.unknown;
+  const apprOff = p.unknown;
+  const DOC_TYPES = m.docs;
+  const DOC_BY_SECTION = m.docBySection;
+  const pageItems = (s: SectionKey): CatalogItem[] => m.all[s] ?? [];
 
   // counters that mean "granted" only count what the database enforces today
   const enforcedCount = (s: SectionKey) => {
-    const its = pageItems(s).filter(
-      (i) => i.enforcement === "enforced_in_db" && isTogglable(i),
-    );
-    return { n: its.filter(m.effective).length, t: its.length };
+    const its = pageItems(s).filter((i) => isEnforced(i.level));
+    return {
+      n: its.filter(m.effective).length,
+      t: its.length,
+      app: pageItems(s).length - its.length,
+    };
   };
   const groupCount = (sections: SectionKey[]) =>
     sections.reduce(
       (a, s) => {
         const c = enforcedCount(s);
-        return { n: a.n + c.n, t: a.t + c.t };
+        return { n: a.n + c.n, t: a.t + c.t, app: a.app + c.app };
       },
-      { n: 0, t: 0 },
+      { n: 0, t: 0, app: 0 },
     );
   const total = groupCount(SECTIONS.map((s) => s.key));
   const diffCount = SECTIONS.reduce(
@@ -152,8 +179,7 @@ export default function PermissionsV21View(p: V21Props) {
   );
   const apprGranted = DOC_TYPES.filter((d) => m.approvals[d.key]).length;
 
-  const disabledFor = (it: CatalogItem) =>
-    locked || (it.kind === "feature" && featOff) || it.lockedHere === true;
+  const disabledFor = (_it: CatalogItem) => locked;
 
   const bulk = (kind: "open" | "close" | "view" | "reset") => {
     const all = SECTIONS.flatMap((s) => pageItems(s.key));
@@ -206,7 +232,8 @@ export default function PermissionsV21View(p: V21Props) {
           style={{ padding: 48, textAlign: "center", color: "#b91c1c" }}
           role="alert"
         >
-          تعذّر تحميل الصلاحيات{p.errorMessage ? `: ${p.errorMessage}` : ""}
+          غير معرّف: تعذّر تحميل الصلاحيات
+          {p.errorMessage ? `: ${p.errorMessage}` : ""}
         </div>
       </div>
     );
@@ -218,7 +245,7 @@ export default function PermissionsV21View(p: V21Props) {
   const shown = items.filter(passes);
   const docOf = sec ? DOC_BY_SECTION[sec] : undefined;
   const apprRow = docOf ? 1 : 0;
-  const apprOn = docOf && m.approvals[docOf as DocType] ? 1 : 0;
+  const apprOn = docOf && m.approvals[docOf] ? 1 : 0;
   const onCount = items.filter((i) => m.effective(i)).length + apprOn;
   const rowTotal = items.length + apprRow;
 
@@ -246,7 +273,7 @@ export default function PermissionsV21View(p: V21Props) {
         <span>{it.desc}</span>
       </div>
       {it.danger && <em className="tg rd">▲ خطر عالي</em>}
-      {it.lockedHere && <em className="tg am">مقفول هنا</em>}
+      <Enf level={it.level} tables={it.tables} />
       <Switch
         on={m.effective(it)}
         locked={disabledFor(it)}
@@ -388,6 +415,22 @@ export default function PermissionsV21View(p: V21Props) {
         )}
       </div>
 
+      {p.unknown && (
+        <div
+          className="tg rd"
+          role="alert"
+          style={{
+            display: "block",
+            margin: "0 0 12px",
+            whiteSpace: "normal",
+            padding: "10px 14px",
+          }}
+          data-testid="permissions-unknown"
+        >
+          غير معرّف: تعذّر تحديد قائمة الصلاحيات من قاعدة البيانات، لذلك كل
+          الأزرار مقفولة والحفظ متوقف.
+        </div>
+      )}
       <div className="cols">
         <div className="card sp">
           <div className="sph">
@@ -425,9 +468,7 @@ export default function PermissionsV21View(p: V21Props) {
           </div>
           {GROUP_ORDER.map((g) => {
             const gc = groupCount(g.sections);
-            const gItems = g.sections.flatMap((s) =>
-              pageItems(s).filter(isTogglable),
-            );
+            const gItems = g.sections.flatMap((s) => pageItems(s));
             const gOn = gItems.filter(m.effective).length;
             const gState =
               gOn === 0 ? "" : gOn === gItems.length ? " on" : " on mix";
@@ -568,6 +609,8 @@ export default function PermissionsV21View(p: V21Props) {
                 </svg>
                 <span>
                   {onCount} من {items.length} صلاحية
+                  {items.some((i) => !isEnforced(i.level)) &&
+                    ` · ممنوح، ومنهم ${items.filter((i) => !isEnforced(i.level) && m.effective(i)).length} واجهة فقط`}
                 </span>
                 <span
                   className="sa"
@@ -631,6 +674,21 @@ export default function PermissionsV21View(p: V21Props) {
                     {apprGranted} من {DOC_TYPES.length}
                   </em>
                 </div>
+                <div
+                  className="tg am"
+                  role="note"
+                  style={{
+                    display: "block",
+                    margin: "0 0 10px",
+                    whiteSpace: "normal",
+                    padding: "8px 12px",
+                  }}
+                  data-testid="approval-unprotected"
+                >
+                  تنبيه: طلبات وسجلات الاعتماد (
+                  {tablesAr(m.docs[0]?.tables ?? [])}) مفتوحة لأي مستخدم في
+                  الشركة، فمنح الاعتماد هنا غير محمي بقاعدة البيانات حاليًا.
+                </div>
                 <div className="dl dl3">
                   <div className="th">
                     <span className="c1">المستند</span>
@@ -640,7 +698,7 @@ export default function PermissionsV21View(p: V21Props) {
                   </div>
                   {docRows.map((d) => {
                     const granted = m.approvals[d.key];
-                    const g = p.raw.approvals?.[d.key];
+                    const g = p.raw.itemRows.find((r) => r.key === d.key);
                     return (
                       <div className="tr" key={d.key}>
                         <b className="c1">{d.name}</b>
@@ -699,7 +757,10 @@ export default function PermissionsV21View(p: V21Props) {
                               onChange={() => m.toggle(it)}
                             />
                           </div>
-                          <div className="ad">{it.desc}</div>
+                          <div className="ad">
+                            {it.desc}{" "}
+                            <Enf level={it.level} tables={it.tables} />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -724,9 +785,7 @@ export default function PermissionsV21View(p: V21Props) {
                             </div>
                             <em className="tg pu">🔒 من خارج الدور</em>
                             <Switch
-                              on={Boolean(
-                                docOf && m.approvals[docOf as DocType],
-                              )}
+                              on={Boolean(docOf && m.approvals[docOf])}
                               locked
                               label="الاعتماد"
                             />
