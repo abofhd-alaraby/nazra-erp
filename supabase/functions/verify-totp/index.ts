@@ -197,6 +197,18 @@ Deno.serve(async (req) => {
     // status is read-only and carries no secret: it is answered before the limiter and the lockout, so a locked or throttled
     // user can still see the state and UI refreshes cannot burn the limiter.
     if (action === 'status') {
+      // Separate, generous limit (endpoint verify-totp-status, 120 per 60 s; FIX-095 adds the config row). A missing config or limiter error is a 503.
+      const { data: statusAllowed, error: statusLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
+        _user_id: userId,
+        _endpoint: 'verify-totp-status',
+      });
+      if (statusLimitError) {
+        console.error('[verify-totp] status limiter failed:', statusLimitError.message);
+        return json(503, { success: false, error: 'Service unavailable', code: 'RATE_LIMIT_UNAVAILABLE' }, { 'Retry-After': '30' });
+      }
+      if (statusAllowed !== true) {
+        return json(429, { success: false, error: 'Too many requests', code: 'RATE_LIMITED' });
+      }
       // Read-only status for the UI (the table is no longer readable by the client). No secrets are returned.
       const { settings, error: readError } = await readSettings();
       if (readError) {
