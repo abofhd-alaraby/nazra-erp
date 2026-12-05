@@ -311,16 +311,6 @@ export default function PermissionsV21View(p: V21Props) {
 
   return (
     <div className="pv21" dir="rtl" data-testid="permissions-v21">
-      <div className="pcr">
-        <span>الرئيسية</span>›<span>الإدارة</span>›<span>إدارة الصلاحيات</span>
-      </div>
-      <div className="ph">
-        <div>
-          <h1>إدارة الصلاحيات</h1>
-          <div className="sub">حدد صلاحيات كل دور على الأقسام المختلفة</div>
-        </div>
-      </div>
-
       <div className="card uc2">
         <div className="u1">
           <div className="ava">{initials}</div>

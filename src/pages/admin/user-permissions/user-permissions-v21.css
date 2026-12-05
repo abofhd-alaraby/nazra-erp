@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap');
 /* v21 permissions screen. Scoped copy of the approved design CSS (nazra-permissions-v21), cascade order preserved. */
 .pv21 .pa{display:flex;align-items:center;gap:10px;padding:6px 20px 8px;padding-inline-start:44px;background:#f4f8ff;border-inline-start:3px solid var(--b)}
 .pv21 .pat{flex:1;font-size:14px;color:var(--mut)}
@@ -65,7 +64,7 @@
 .pv21 .chg{background:#f59e0b;color:#0f172a;border-radius:6px;padding:1px 8px}
 .pv21{--b:#2f6bff;--bl:#eaf1ff;--bd:#1d4ed8;--ink:#0f172a;--mut:#64748b;--ln:#e5e9f0;--bg:#f8fafc;--am:#d97706;--aml:#fff7e6;--gr:#cbd5e1}
 .pv21 *{box-sizing:border-box;margin:0;padding:0}
-.pv21{font-family:'Noto Sans Arabic',sans-serif;color:var(--ink);font-size:16px;}
+.pv21{color:var(--ink);font-size:16px;}
 .pv21 .ic2{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
 .pv21 .si.on{background:var(--bl);color:var(--bd);font-weight:700}
 .pv21 .si.on .ico svg{stroke:var(--b)}
