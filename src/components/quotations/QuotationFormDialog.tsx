@@ -53,11 +53,6 @@ const quotationFormSchema = z.object({
 });
 type FormData = z.infer<typeof quotationFormSchema>;
 
-const generateQuotationNumber = () => {
-  const d = new Date();
-  return `QT-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
-};
-
 const QuotationFormDialog = ({ open, onOpenChange, quotation }: QuotationFormDialogProps) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -132,7 +127,7 @@ const QuotationFormDialog = ({ open, onOpenChange, quotation }: QuotationFormDia
       // 4. TRANSFORM
       const header = {
         customer_id: data.customer_id,
-        quotation_number: quotation?.quotation_number || generateQuotationNumber(),
+        quotation_number: quotation?.quotation_number, // assigned by the DB: next_doc_number()
         valid_until: data.valid_until || null,
         notes: data.notes || null,
         subtotal,

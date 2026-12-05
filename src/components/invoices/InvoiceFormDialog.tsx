@@ -50,11 +50,6 @@ interface InvoiceFormDialogProps {
   prefillCustomerId?: string;
 }
 
-const generateInvoiceNumber = () => {
-  const date = new Date();
-  return `INV-${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
-};
-
 const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: InvoiceFormDialogProps) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -142,7 +137,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
       // 3. TRANSFORM
       const headerData = {
         customer_id: data.customer_id,
-        invoice_number: invoice?.invoice_number || generateInvoiceNumber(),
+        invoice_number: invoice?.invoice_number, // assigned by the DB: next_doc_number()
         payment_method: data.payment_method,
         due_date: data.due_date || null,
         notes: data.notes?.trim() || null,
