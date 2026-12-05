@@ -84,6 +84,8 @@ export type ProductFormData = z.infer<typeof productSchema>;
 export const invoiceFormSchema = z.object({
   customer_id: z.string().uuid('يجب اختيار العميل'),
   payment_method: z.enum(['cash', 'bank_transfer', 'credit', 'advance_payment', 'installment']),
+  // the drawer that takes a cash receipt; empty means "the only active register, or refuse"
+  cash_register_id: z.string().uuid().optional().or(z.literal('')),
   due_date: z.string().optional().or(z.literal('')),
   notes: z.string().max(2000).optional().or(z.literal('')),
   internal_notes: z.string().max(2000).optional().or(z.literal('')),

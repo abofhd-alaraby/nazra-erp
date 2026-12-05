@@ -16,6 +16,9 @@ type Customer = Database['public']['Tables']['customers']['Row'];
 
 interface InvoiceFormHeaderProps {
   customers: Customer[];
+  registers?: Array<{ id: string; name: string; is_active: boolean | null }>;
+  /** the register is chosen when the receipt is created, so it is not shown on an edit */
+  isEditing?: boolean;
   watch: UseFormWatch<InvoiceFormData>;
   setValue: UseFormSetValue<InvoiceFormData>;
   register: ReturnType<typeof import('react-hook-form').useForm<InvoiceFormData>>['register'];
@@ -32,11 +35,15 @@ const paymentMethods = [
 
 function InvoiceFormHeader({
   customers,
+  registers = [],
+  isEditing = false,
   watch,
   setValue,
   register,
   errors,
 }: InvoiceFormHeaderProps) {
+  const activeRegisters = registers.filter((r) => r.is_active);
+  const showRegister = !isEditing && watch('payment_method') === 'cash';
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div>
@@ -81,6 +88,34 @@ function InvoiceFormHeader({
           </SelectContent>
         </Select>
       </div>
+
+      {showRegister && (
+        <div>
+          <Label>الخزينة</Label>
+          <Select
+            value={watch('cash_register_id') || ''}
+            onValueChange={(value) => setValue('cash_register_id', value)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder={activeRegisters.length === 1 ? 'تلقائي' : 'اختر الخزنة'} />
+            </SelectTrigger>
+            <SelectContent>
+              {activeRegisters.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground mt-1">
+            {activeRegisters.length === 1
+              ? 'خزنة واحدة نشطة، التحصيل هيتسجل عليها تلقائي'
+              : activeRegisters.length === 0
+                ? 'مفيش خزنة نشطة، لازم تضيف خزنة قبل الفاتورة النقدية'
+                : 'اختر الخزنة اللي استلمت الفلوس'}
+          </p>
+        </div>
+      )}
 
       <div>
         <Label htmlFor="due_date">تاريخ الاستحقاق</Label>
