@@ -8,12 +8,13 @@ Read-only run (needs no migration):
 2. Turn the new screen on: build env `VITE_PERMISSIONS_V21=true`, or in the browser console `localStorage.setItem('permissions_v21','1')` and reload. Without it the legacy page opens, unchanged.
 3. Log in as an admin of the tenant, open Admin > Users > a non-admin user > Permissions.
 4. Check, in this order: the screen shows no "غير معرّف" banner; the catalog rows match `select key, enforcement from permission_catalog`; badges match `src/lib/permissions/enforcementMap.ts`; the role/override values match `user_permission_overrides` and `user_permission_items` of that user.
-5. Do not press save. The save button calls `save_user_permission_changes`, which does not exist until the migration is applied.
+5. Saving works on production today: `save_user_permission_changes` exists and `authenticated` has EXECUTE on it (measured 2026-12-05 11:14 EET, `pg_proc`, oid 33765, owner postgres, proacl postgres/service_role/authenticated). Any admin who presses save writes for real. What has not been tested is saving from the screen: `audit_trail` has no row for `user_permission_overrides` or `user_permission_items`.
 
-Save run (only after the reviewer approves and Main or Mohamed applies `supabase/migrations/20261205000100_permissions_v21_save_changes.sql` as owner postgres):
-1. Run `supabase/verification/permissions_v21_object_inventory.sql` before and after. Expected diff: the function plus its execute grants, nothing else.
-2. In the preview, change one flag for a test user, save, and check one `audit_trail` row per changed row, the user's `permission_matrix_cache` row gone, and `check_section_permission` reflecting the change.
-3. Rollback: `supabase/rollbacks/20261205000100_permissions_v21_save_changes.rollback.sql`.
+Save run (the function is already applied; this is a check of the existing state, not an apply plan):
+1. Applied state: the live function body has md5 `521c377d2bd7d4c50fa79e3ad63a5139` and equals the function body in `supabase/migrations/20261205000100_permissions_v21_save_changes.sql` (8056 characters). Who applied it and when cannot be proven: the database has no migration log table and `track_commit_timestamp` is off. Measured bounds: after 2026-12-03 20:30 UTC (the `pg_stat_statements` reset) and before 2026-12-05 09:06 Africa/Cairo (its oid 33765 is lower than `document_counters`, oid 34906, which was applied then). `pg_stat_statements` shows the create statement run as postgres.
+2. Run `supabase/verification/permissions_v21_object_inventory.sql` now and compare with the expected state: the function plus its execute grants. The comparison is against an existing state, not a before/after of an apply.
+3. In the preview, change one flag for a test user, save, and check one `audit_trail` row per changed row, the user's `permission_matrix_cache` row gone, and `check_section_permission` reflecting the change. This writes to production, so it needs the go-ahead first.
+4. Rollback: `supabase/rollbacks/20261205000100_permissions_v21_save_changes.rollback.sql` (drops the function; the screen's save button then fails).
 
 What I need from Mohamed or Main: an admin session on the preview (log in themselves, or a saved admin login in the vault for the preview URL), the preview URL, and the go-ahead before any save run.
 
