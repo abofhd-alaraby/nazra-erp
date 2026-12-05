@@ -11,6 +11,7 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import type { InsertOf } from '@/integrations/supabase/insertTypes';
 import type { Database } from "@/integrations/supabase/types";
 import { mapRepoError } from "./_base";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
@@ -93,13 +94,14 @@ export const legacyQuotationsRepository = {
   },
 
   // -------- Writes --------
+  // tenant_id / quotation_number are filled by BEFORE INSERT triggers, so callers may omit them.
   async create(
-    header: Omit<QuotationInsert, "id" | "created_at" | "updated_at">,
-    items: Array<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>,
+    header: InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>,
+    items: Array<InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>>,
   ): Promise<QuotationRow> {
     const { data: newQuotation, error: hErr } = await supabase
       .from("quotations")
-      .insert(header)
+      .insert(header as Omit<QuotationInsert, "id" | "created_at" | "updated_at">)
       .select()
       .single();
     if (hErr || !newQuotation)
@@ -132,12 +134,12 @@ export const legacyQuotationsRepository = {
 
   async updateWithItems(
     id: string,
-    header: Omit<QuotationInsert, "id" | "created_at" | "updated_at">,
-    items: Array<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>,
+    header: InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>,
+    items: Array<InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>>,
   ): Promise<string> {
     const { error: hErr } = await supabase
       .from("quotations")
-      .update(header)
+      .update(header as Omit<QuotationInsert, "id" | "created_at" | "updated_at">)
       .eq("id", id);
     if (hErr) throw mapRepoError(hErr, "تعذّر تحديث عرض السعر.");
 
@@ -171,5 +173,5 @@ export const legacyQuotationsRepository = {
   },
 };
 
-export type LegacyQuotationHeaderPayload = Omit<QuotationInsert, "id" | "created_at" | "updated_at">;
-export type LegacyQuotationItemInputPayload = Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">;
+export type LegacyQuotationHeaderPayload = InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>;
+export type LegacyQuotationItemInputPayload = InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>;

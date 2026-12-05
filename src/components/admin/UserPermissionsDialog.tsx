@@ -112,7 +112,8 @@ export function UserPermissionsDialog({ open, onOpenChange, userId, userName }: 
   };
 
   const cycle = (section: string, action: ActionKey) => {
-    const next: TriState = { inherit: 'allow', allow: 'deny', deny: 'inherit' }[stateOf(section, action)];
+    // `as const` keeps this a TriState literal: the plain lookup widens to `string`.
+    const next: TriState = ({ inherit: 'allow', allow: 'deny', deny: 'inherit' } as const)[stateOf(section, action)];
     setDraft((prev) => ({ ...prev, [section]: { ...prev[section], [action]: next } }));
   };
 

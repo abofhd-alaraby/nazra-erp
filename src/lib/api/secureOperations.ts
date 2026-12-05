@@ -45,7 +45,8 @@ export interface PaymentData {
   invoice_id?: string;
   amount: number;
   payment_method: 'cash' | 'credit_card' | 'bank_transfer' | 'check';
-  payment_number: string;
+  // Generated server-side by the trg_generate_payment_number BEFORE INSERT trigger.
+  payment_number?: string;
   reference_number?: string;
   notes?: string;
 }

@@ -4,6 +4,7 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import type { InsertOf } from '@/integrations/supabase/insertTypes';
 import { verifyPermissionOnServer } from "@/lib/api/secureOperations";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -17,8 +18,9 @@ type InvoiceItemInsert = Database['public']['Tables']['invoice_items']['Insert']
 
 export interface SaveInvoiceInput {
   id?: string; // undefined = create
-  header: InvoiceInsert;
-  items: Omit<InvoiceItemInsert, 'invoice_id'>[];
+  // tenant_id / invoice_number are filled by BEFORE INSERT triggers, so they are optional here.
+  header: InsertOf<InvoiceInsert>;
+  items: Array<InsertOf<Omit<InvoiceItemInsert, 'invoice_id'>>>;
 }
 
 /**

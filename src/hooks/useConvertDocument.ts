@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import type { Database } from '@/integrations/supabase/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
@@ -37,7 +38,7 @@ export function useConvertDocument() {
         // Create sales order
         const { data: order, error: oErr } = await supabase
           .from('sales_orders')
-          .insert({
+          .insert(({
             customer_id: quotation.customer_id,
             quotation_id: sourceId,
             status: 'draft',
@@ -47,7 +48,8 @@ export function useConvertDocument() {
             total_amount: quotation.total_amount,
             notes: quotation.notes,
             created_by: user?.id || null,
-          })
+            // tenant_id / order_number are filled by BEFORE INSERT triggers.
+          }) as unknown as Database['public']['Tables']['sales_orders']['Insert'])
           .select()
           .single();
         if (oErr) throw oErr;
@@ -139,7 +141,7 @@ export function useConvertDocument() {
         // Create invoice
         const { data: invoice, error: invErr } = await supabase
           .from('invoices')
-          .insert({
+          .insert(({
             customer_id: customerId,
             payment_method: 'cash',
             subtotal,
@@ -151,7 +153,8 @@ export function useConvertDocument() {
             payment_status: 'pending',
             approval_status: 'draft',
             created_by: user?.id || null,
-          })
+            // tenant_id / invoice_number are filled by BEFORE INSERT triggers.
+          }) as unknown as Database['public']['Tables']['invoices']['Insert'])
           .select()
           .single();
         if (invErr) throw invErr;
