@@ -23,8 +23,10 @@ import {
   useDeleteWarehouse,
 } from "@/hooks/inventory";
 import type { WarehouseRow } from "@/lib/repositories/inventoryRepository";
+import { usePermissions } from '@/hooks/usePermissions';
 
 const InventoryPage = () => {
+  const { hasPermission } = usePermissions();
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState("");
