@@ -5634,6 +5634,7 @@ export type Database = {
           last_transaction_date: string | null
           name: string
           notes: string | null
+          opening_balance: number
           payment_terms_days: number | null
           phone: string | null
           phone2: string | null
@@ -5666,6 +5667,7 @@ export type Database = {
           last_transaction_date?: string | null
           name: string
           notes?: string | null
+          opening_balance?: number
           payment_terms_days?: number | null
           phone?: string | null
           phone2?: string | null
@@ -5697,6 +5699,7 @@ export type Database = {
           last_transaction_date?: string | null
           name?: string
           notes?: string | null
+          opening_balance?: number
           payment_terms_days?: number | null
           phone?: string | null
           phone2?: string | null
@@ -7181,10 +7184,6 @@ export type Database = {
         Args: { _amount: number; _customer_id: string; _tenant_id: string }
         Returns: undefined
       }
-      atomic_supplier_balance_update: {
-        Args: { _amount: number; _supplier_id: string }
-        Returns: undefined
-      }
       batch_validate_delete: {
         Args: { p_ids: string[] }
         Returns: {
@@ -7618,6 +7617,10 @@ export type Database = {
       }
       recompute_register_balance: {
         Args: { p_register_id: string }
+        Returns: number
+      }
+      recompute_supplier_balance: {
+        Args: { p_supplier_id: string }
         Returns: number
       }
       record_dispatcher_batch: {
