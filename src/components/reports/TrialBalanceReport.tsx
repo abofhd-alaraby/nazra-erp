@@ -73,23 +73,6 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
         } else if (netDebit < 0) {
           creditBalance = Math.abs(netDebit);
         }
-        
-        // Add current_balance from account if no journal entries
-        if (balance.debit === 0 && balance.credit === 0 && account.current_balance) {
-          const currentBal = Number(account.current_balance);
-          if (account.normal_balance === 'debit' && currentBal > 0) {
-            debitBalance = currentBal;
-          } else if (account.normal_balance === 'credit' && currentBal > 0) {
-            creditBalance = currentBal;
-          } else if (currentBal < 0) {
-            // Negative balance goes to opposite side
-            if (account.normal_balance === 'debit') {
-              creditBalance = Math.abs(currentBal);
-            } else {
-              debitBalance = Math.abs(currentBal);
-            }
-          }
-        }
 
         return {
           accountCode: account.code,
