@@ -69,6 +69,8 @@ interface NavItem {
   roles?: string[];
   countKey?: string;
   countColor?: 'default' | 'destructive' | 'warning' | 'success' | 'info';
+  /** Sidebar group this item belongs to; used for permission-aware grouping. */
+  section?: string;
 }
 
 export interface NavSection {

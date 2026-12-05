@@ -17,6 +17,7 @@ import {
 } from '@/hooks/treasury';
 import { ListErrorState } from '@/components/shared/ListErrorState';
 import type { CashRegisterRow } from '@/application/queries/treasury';
+import { usePermissions } from '@/hooks/usePermissions';
 
 type CashRegister = CashRegisterRow;
 
