@@ -233,14 +233,14 @@ isOneToOne: false
                   ]
                 },"cash_registers": {
                   Row: {
-                    "assigned_to": string | null,"created_at": string | null,"current_balance": number | null,"id": string,"is_active": boolean | null,"location": string | null,"name": string,"tenant_id": string | null,"updated_at": string | null
+                    "assigned_to": string | null,"created_at": string | null,"current_balance": number | null,"id": string,"is_active": boolean | null,"location": string | null,"name": string,"opening_balance": number,"tenant_id": string | null,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "assigned_to"?: string | null,"created_at"?: string | null,"current_balance"?: number | null,"id"?: string,"is_active"?: boolean | null,"location"?: string | null,"name": string,"tenant_id"?: string | null,"updated_at"?: string | null
+                    "assigned_to"?: string | null,"created_at"?: string | null,"current_balance"?: number | null,"id"?: string,"is_active"?: boolean | null,"location"?: string | null,"name": string,"opening_balance"?: number,"tenant_id"?: string | null,"updated_at"?: string | null
                   }
                   Update: {
-                    "assigned_to"?: string | null,"created_at"?: string | null,"current_balance"?: number | null,"id"?: string,"is_active"?: boolean | null,"location"?: string | null,"name"?: string,"tenant_id"?: string | null,"updated_at"?: string | null
+                    "assigned_to"?: string | null,"created_at"?: string | null,"current_balance"?: number | null,"id"?: string,"is_active"?: boolean | null,"location"?: string | null,"name"?: string,"opening_balance"?: number,"tenant_id"?: string | null,"updated_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -3324,6 +3324,18 @@ isOneToOne: false
                            },
 "_parent_doc_status":
 { Args: { "_id": string,"_parent": string }; Returns: string
+                           },
+"create_tenant_notification":
+{ Args: { "target_user_id": string,"title": string,"message": string,"notification_type": string,"link"?: string }; Returns: string
+                           },
+"recompute_register_balance":
+{ Args: { "p_register_id": string }; Returns: number
+                           },
+"request_period_reopen":
+{ Args: { "_period_id": string,"_reason": string }; Returns: string
+                           },
+"resolve_period_reopen":
+{ Args: { "_request_id": string,"_approve": boolean,"_reason"?: string }; Returns: undefined
                            },
 "admin_requeue_event":
 { Args: { "_event_id": string }; Returns: undefined
