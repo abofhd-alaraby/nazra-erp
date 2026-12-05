@@ -23,14 +23,14 @@ Deviations from the design (all stated, none hidden):
 - The reference shows the illustrative numbers (133 permissions, 15 invoice rows, "مقفول هنا" cost/margin rows). The screen shows the real catalog, so row counts and heights differ by data. Those rows are replaced by the real catalog rows.
 - Save button says "حفظ الصلاحيات" (the user's wording), the reference says "حفظ الدور".
 - The role select is display-only.
-- Every row has an enforcement badge (مطبّق / جزئي / واجهة فقط). The reference has none; this was required later by Main.
+- Every row carried an enforcement badge (مطبّق / جزئي / واجهة فقط), added later by Main against the reference, then removed on 2026-12-05 on Mohamed's decision. The badge column, its CSS and the `enforcement` field in the catalog are gone; the sensitive filter, the sensitive box and the approval-table notice stay.
 - A notice above the approval table says approval requests and records are open to the whole company.
 - Catalog descriptions are derived ("label · section") because permission_catalog has no description column.
 - Added states not in the reference: focus ring, hover, long-name truncation, loading, error, unknown ("؟" neutral switches).
 
 Risks:
 1. اتجرب في معاملة ملغاة على القاعدة، 8 سيناريوهات، صفر أثر بعد الإلغاء.
-2. `enforcementMap.ts` was generated from the measurement by script. Tables without a section tag were assigned to sections by name. Needs a reviewer check.
+2. `enforcementMap.ts` was generated from the measurement by script. Tables without a section tag were assigned to sections by name. Needs a reviewer check. After the badge removal it no longer drives any row: only `tablesAr` and `APPROVAL_UNPROTECTED_TABLES` are still imported. `BYPASS_TABLES`, `NOT_ENFORCED_SECTIONS` and `sectionActionEnf` are now exported and never imported (about 140 lines); deleting them needs a decision because the file is the reviewer's measured reference.
 3. The View and Container never ran against real data.
 4. A denial holds only until the user gets another section on the same table (the role check then opens it). The tooltip says so in plain words, but the screen cannot compute that interaction.
 5. Counters in the section tree stay visible in the unknown state.
