@@ -51,14 +51,6 @@ const paymentMethods = [
   { value: 'installment', label: 'تقسيط' },
 ];
 
-const generatePaymentNumber = () => {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-  return `PAY-${year}${month}-${random}`;
-};
-
 const defaultValues = (
   prefillCustomerId?: string,
   prefillInvoiceId?: string,
@@ -99,7 +91,6 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
         invoice_id: data.invoice_id || undefined,
         amount: data.amount,
         payment_method: data.payment_method as 'cash' | 'credit_card' | 'bank_transfer' | 'check',
-        payment_number: generatePaymentNumber(),
         reference_number: data.reference_number?.trim() || undefined,
         notes: data.notes?.trim() || undefined,
       });

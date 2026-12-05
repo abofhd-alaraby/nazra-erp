@@ -11,14 +11,6 @@ export function useDuplicateInvoice() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const generateInvoiceNumber = () => {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `INV-${year}${month}-${random}`;
-  };
-
   const mutation = useMutation({
     mutationFn: async (invoiceId: string) => {
       const original = await invoiceRepository.findById(invoiceId);
@@ -28,7 +20,6 @@ export function useDuplicateInvoice() {
 
       const newInvoice = await invoiceRepository.create({
         customer_id: original.customer_id,
-        invoice_number: generateInvoiceNumber(),
         payment_method: original.payment_method,
         notes: original.notes
           ? `نسخة من ${original.invoice_number} - ${original.notes}`

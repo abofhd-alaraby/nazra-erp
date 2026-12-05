@@ -17,14 +17,6 @@ export function useConvertDocument() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const generateNumber = (prefix: string) => {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `${prefix}-${year}${month}-${random}`;
-  };
-
   const mutation = useMutation({
     mutationFn: async ({ type, sourceId }: { type: ConvertType; sourceId: string }) => {
       if (type === 'quotation-to-order') {
@@ -47,7 +39,6 @@ export function useConvertDocument() {
           .from('sales_orders')
           .insert({
             customer_id: quotation.customer_id,
-            order_number: generateNumber('SO'),
             quotation_id: sourceId,
             status: 'draft',
             subtotal: quotation.subtotal,
@@ -150,7 +141,6 @@ export function useConvertDocument() {
           .from('invoices')
           .insert({
             customer_id: customerId,
-            invoice_number: generateNumber('INV'),
             payment_method: 'cash',
             subtotal,
             discount_amount: discountAmount,
