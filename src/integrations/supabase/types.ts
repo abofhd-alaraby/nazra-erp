@@ -1419,6 +1419,7 @@ export type Database = {
           last_transaction_date: string | null
           name: string
           notes: string | null
+          opening_balance: number
           payment_terms_days: number | null
           phone: string | null
           phone2: string | null
@@ -1454,6 +1455,7 @@ export type Database = {
           last_transaction_date?: string | null
           name: string
           notes?: string | null
+          opening_balance?: number
           payment_terms_days?: number | null
           phone?: string | null
           phone2?: string | null
@@ -1488,6 +1490,7 @@ export type Database = {
           last_transaction_date?: string | null
           name?: string
           notes?: string | null
+          opening_balance?: number
           payment_terms_days?: number | null
           phone?: string | null
           phone2?: string | null
@@ -7390,6 +7393,20 @@ export type Database = {
       }
       get_current_tenant: { Args: Record<PropertyKey, never>; Returns: string }
       get_customer_aging: { Args: { _customer_id: string }; Returns: Json }
+      get_customer_balance_discrepancies: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          credit_notes_total: number
+          customer_id: string
+          customer_name: string
+          discrepancy: number
+          expected_balance: number
+          invoiced_total: number
+          opening_balance: number
+          paid_total: number
+          recorded_balance: number
+        }[]
+      }
       get_customer_chart_data: { Args: { _customer_id: string }; Returns: Json }
       get_customer_financial_summary: {
         Args: { _customer_id: string }
@@ -7594,6 +7611,10 @@ export type Database = {
       recalc_account_balance: {
         Args: { p_account_id: string }
         Returns: undefined
+      }
+      recompute_customer_balance: {
+        Args: { p_customer_id: string }
+        Returns: number
       }
       recompute_register_balance: {
         Args: { p_register_id: string }

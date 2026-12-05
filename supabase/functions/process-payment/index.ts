@@ -234,20 +234,8 @@ serve(async (req) => {
       );
     }
 
-    // 5. Update customer balance atomically (SQL increment to prevent race conditions)
-    console.log('[process-payment] Updating customer balance...');
-    const { error: balanceError } = await supabaseAdmin.rpc('atomic_customer_balance_update', {
-      _customer_id: paymentData.customer_id,
-      _amount: paymentData.amount,
-      _tenant_id: tenantId,
-    });
-
-    if (balanceError) {
-      console.error('[process-payment] Error updating balance:', balanceError);
-      // Don't fail - payment was created
-    }
-
-    // Query the real balance after atomic update
+    // 5. The customer balance is recomputed by database triggers on payments (same transaction as the insert).
+    // Read the balance the triggers computed
     const { data: updatedCustomer } = await supabaseAdmin
       .from('customers')
       .select('current_balance')
