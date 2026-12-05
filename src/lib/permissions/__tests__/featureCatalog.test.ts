@@ -9,33 +9,28 @@ import {
 import { SECTIONS, type SectionKey } from "../sections";
 import { LIVE_CATALOG_43 } from "./catalogLive43";
 
-const row = (
-  key: string,
-  enforcement: CatalogRow["enforcement"],
-  sort_order = 1,
-): CatalogRow => ({
+const row = (key: string, sort_order = 1): CatalogRow => ({
   key,
   section: key.split(".")[0],
   label_ar: key,
   group_key: "extra",
   sensitive: false,
-  enforcement,
   sort_order,
 });
 
-describe("catalog badges come from each row's own enforcement, by key", () => {
+describe("catalog rows carry no enforcement badge data", () => {
   const cat = [
-    row("invoices.export", "app", 1),
-    row("invoices.apply_discount", "trigger", 2),
-    row("invoices.print", "app", 3),
-    row("invoices.approve", "trigger", 4),
+    row("invoices.export", 1),
+    row("invoices.apply_discount", 2),
+    row("invoices.print", 3),
+    row("invoices.approve", 4),
   ];
   const items = buildItems(cat).invoices;
-  const lvl = (k: string) => items.find((i) => i.id === k)?.level;
-  it("maps each key", () => {
-    expect(lvl("invoices.print")).toBe("off");
-    expect(lvl("invoices.export")).toBe("off");
-    expect(lvl("invoices.apply_discount")).toBe("on");
+  it("items have no level or tables field", () => {
+    items.forEach((i) => {
+      expect("level" in i).toBe(false);
+      expect("tables" in i).toBe(false);
+    });
   });
   it("keeps approve out of the section list and in the approval table", () => {
     expect(items.find((i) => i.id === "invoices.approve")).toBeUndefined();
@@ -43,10 +38,7 @@ describe("catalog badges come from each row's own enforcement, by key", () => {
   });
   it("is independent of row order", () => {
     const rev = buildItems([...cat].reverse()).invoices;
-    expect(rev.find((i) => i.id === "invoices.print")?.level).toBe("off");
-    expect(rev.find((i) => i.id === "invoices.apply_discount")?.level).toBe(
-      "on",
-    );
+    expect(rev.map((i) => i.id).sort()).toEqual(items.map((i) => i.id).sort());
   });
 });
 

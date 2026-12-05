@@ -12,7 +12,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "إقفال الفترة",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 10,
   },
   {
@@ -21,7 +20,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "التصدير",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 10,
   },
   {
@@ -30,7 +28,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الاعتماد",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 10,
   },
   {
@@ -39,7 +36,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تحويل المخزن",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 10,
   },
   {
@@ -48,7 +44,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "يشوف المسودات",
     group_key: "view",
     sensitive: false,
-    enforcement: "rls",
     sort_order: 10,
   },
   {
@@ -57,7 +52,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الاعتماد",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 10,
   },
   {
@@ -66,7 +60,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "سعر التكلفة",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 10,
   },
   {
@@ -75,7 +68,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "يشوف المسودات",
     group_key: "view",
     sensitive: false,
-    enforcement: "rls",
     sort_order: 10,
   },
   {
@@ -84,7 +76,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "يشوف المسودات",
     group_key: "view",
     sensitive: false,
-    enforcement: "rls",
     sort_order: 10,
   },
   {
@@ -93,7 +84,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "هامش الربح",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 10,
   },
   {
@@ -102,7 +92,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "يشوف المسودات",
     group_key: "view",
     sensitive: false,
-    enforcement: "rls",
     sort_order: 10,
   },
   {
@@ -111,7 +100,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "هامش الربح",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 20,
   },
   {
@@ -120,7 +108,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "كشف الحساب",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 20,
   },
   {
@@ -129,7 +116,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "يشوف الملغاة",
     group_key: "view",
     sensitive: false,
-    enforcement: "rls",
     sort_order: 20,
   },
   {
@@ -138,7 +124,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "سعر الشراء",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 20,
   },
   {
@@ -147,7 +132,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "حذف بند",
     group_key: "delete",
     sensitive: false,
-    enforcement: "app",
     sort_order: 20,
   },
   {
@@ -156,7 +140,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "حذف بند",
     group_key: "delete",
     sensitive: false,
-    enforcement: "app",
     sort_order: 20,
   },
   {
@@ -165,7 +148,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "التصدير",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 20,
   },
   {
@@ -174,7 +156,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "حذف بند",
     group_key: "delete",
     sensitive: false,
-    enforcement: "app",
     sort_order: 20,
   },
   {
@@ -183,7 +164,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تعديل بعد الطباعة/الاعتماد",
     group_key: "write",
     sensitive: false,
-    enforcement: "rls",
     sort_order: 30,
   },
   {
@@ -192,7 +172,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تغيير السعر",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 30,
   },
   {
@@ -201,7 +180,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تغيير سعر الشراء",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 30,
   },
   {
@@ -210,7 +188,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تطبيق خصم",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 30,
   },
   {
@@ -219,7 +196,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "كشف الحساب",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 30,
   },
   {
@@ -228,7 +204,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تطبيق خصم",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 30,
   },
   {
@@ -237,7 +212,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "حذف بند",
     group_key: "delete",
     sensitive: false,
-    enforcement: "rls",
     sort_order: 40,
   },
   {
@@ -246,7 +220,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الاعتماد",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 40,
   },
   {
@@ -255,7 +228,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تغيير السعر",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 40,
   },
   {
@@ -264,7 +236,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تغيير السعر",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 40,
   },
   {
@@ -273,7 +244,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "سعر التكلفة",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 50,
   },
   {
@@ -282,7 +252,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الطباعة",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 50,
   },
   {
@@ -291,7 +260,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الطباعة",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 50,
   },
   {
@@ -300,7 +268,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الطباعة",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 50,
   },
   {
@@ -309,7 +276,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "هامش الربح",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "app",
     sort_order: 60,
   },
   {
@@ -318,7 +284,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الاعتماد",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 60,
   },
   {
@@ -327,7 +292,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تطبيق خصم",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "trigger",
     sort_order: 70,
   },
   {
@@ -336,7 +300,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تغيير السعر",
     group_key: "sensitive",
     sensitive: true,
-    enforcement: "trigger",
     sort_order: 80,
   },
   {
@@ -345,7 +308,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الطباعة",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 90,
   },
   {
@@ -354,7 +316,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "التصدير",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 100,
   },
   {
@@ -363,7 +324,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "الاعتماد",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 110,
   },
   {
@@ -372,7 +332,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "إقفال الفترة",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 120,
   },
   {
@@ -381,7 +340,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "كشف الحساب",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 130,
   },
   {
@@ -390,7 +348,6 @@ export const LIVE_CATALOG_43: CatalogRow[] = [
     label_ar: "تحويل المخزن",
     group_key: "extra",
     sensitive: false,
-    enforcement: "app",
     sort_order: 140,
   },
 ];

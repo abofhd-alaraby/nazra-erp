@@ -1,17 +1,12 @@
 /**
  * Permission catalogue for the v21 screen, built from the live table public.permission_catalog
- * (key, section, label_ar, group_key, sensitive, enforcement, sort_order). Nothing here lists permissions
+ * (key, section, label_ar, group_key, sensitive, sort_order). Nothing here lists permissions
  * by hand except the four section actions (view / create / edit / delete), which are the columns of
  * user_permission_overrides.
  *
- * enforcement: 'rls' | 'trigger' = the database enforces it. 'app' = UI only, NOT enforced.
- * Counters that mean "granted" count enforced rows only.
+ * Rows carry no enforcement badge (removed by decision, 2026-12-05); every row counts the same in the counters.
  */
-import {
-  sectionActionEnf,
-  APPROVAL_UNPROTECTED_TABLES,
-  type EnfLevel,
-} from "./enforcementMap";
+import { APPROVAL_UNPROTECTED_TABLES } from "./enforcementMap";
 import {
   SECTIONS,
   SECTION_LABEL,
@@ -20,7 +15,6 @@ import {
   type SectionKey,
 } from "./sections";
 
-export type Enforcement = "rls" | "trigger" | "app";
 export type ItemGroup = "basic" | "extra" | "sensitive";
 
 export interface CatalogRow {
@@ -29,7 +23,6 @@ export interface CatalogRow {
   label_ar: string;
   group_key: "view" | "write" | "delete" | "sensitive" | "extra";
   sensitive: boolean;
-  enforcement: Enforcement;
   sort_order: number;
   /** optional description (a future column of permission_catalog); derived from the label when absent */
   desc_ar?: string | null;
@@ -47,14 +40,7 @@ export interface CatalogItem {
   danger?: boolean;
   /** `<section>.approve`: edited from the document-approval table, shown locked inside the section */
   approve?: boolean;
-  /** badge: on = enforced, partial = some tables still open by role, off = screen only */
-  level: EnfLevel;
-  /** tables that a denial does not stop (for level partial) */
-  tables: string[];
 }
-
-/** counts as "granted" only when the database enforces it at least partly */
-export const isEnforced = (l: EnfLevel) => l !== "off";
 
 /**
  * The one counter of the screen. Every "X من Y" for a section, a group or the whole user comes from here:
@@ -76,7 +62,6 @@ export function countRows(
   if (docKey && isOn(docKey)) on += 1;
   return { on, total };
 }
-const itemLevel = (e: Enforcement): EnfLevel => (e === "app" ? "off" : "on");
 
 export const itemId = (section: string, key: string) => `${section}.${key}`;
 /** id of a section action; catalog items use their own key as id */
@@ -113,7 +98,6 @@ export function buildItems(
           ? `يحذف ${SECTION_LABEL[section]} نهائيًا`
           : toggleLabel(section, a),
       danger,
-      ...sectionActionEnf(section, a),
     });
     const basic: CatalogItem[] = (
       ["view", "create", "edit"] as ActionKey[]
@@ -134,8 +118,6 @@ export function buildItems(
           group: "extra",
           label: r.label_ar,
           desc: r.desc_ar || `${r.label_ar} · ${SECTION_LABEL[section]}`,
-          level: itemLevel(r.enforcement),
-          tables: [],
         };
         if (r.key.endsWith(".approve")) return; // shown in the document-approval table, see buildDocs
         if (r.key.endsWith(".print")) basic.push({ ...item, group: "basic" });
@@ -189,7 +171,7 @@ export interface DocType {
   section: SectionKey;
   name: string;
   desc: string;
-  level: EnfLevel;
+  /** tables where approval requests and records stay open to the whole company (feeds the notice above the table) */
   tables: string[];
 }
 
@@ -209,7 +191,6 @@ export function buildDocs(catalog: CatalogRow[]): DocType[] {
         : `${r.label_ar} ${SECTION_LABEL[r.section as SectionKey]}`,
       desc: `اعتماد ${SECTION_LABEL[r.section as SectionKey]}`,
       // approval requests and records are open to every user of the company (measured), whatever the grant
-      level: "partial" as EnfLevel,
       tables: APPROVAL_UNPROTECTED_TABLES,
     }));
 }

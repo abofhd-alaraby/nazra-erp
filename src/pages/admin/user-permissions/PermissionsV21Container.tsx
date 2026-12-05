@@ -57,7 +57,7 @@ export default function PermissionsV21Container(p: Props) {
             db
               .from("permission_catalog")
               .select(
-                "key, section, label_ar, group_key, sensitive, enforcement, sort_order",
+                "key, section, label_ar, group_key, sensitive, sort_order",
               )
               .order("sort_order"),
           ),

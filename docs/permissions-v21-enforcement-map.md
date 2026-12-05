@@ -1,7 +1,7 @@
 # Permissions v21: measured enforcement map
 
 Source: live measurement, build mx8tpxum-aoo3, 2026-12-04 ~18:22 EET (read-only probes, transaction rolled back).
-The code copy is `src/lib/permissions/enforcementMap.ts`. It drives the row badges. Regenerate it when policies change.
+The code copy is `src/lib/permissions/enforcementMap.ts`. The row badges it used to drive were removed on Mohamed's decision (2026-12-05); it now only supplies the table list for the approval notice. Regenerate it when policies change.
 
 Badge per row:
 - **مطبّق**: the database denies the action when the permission is off.

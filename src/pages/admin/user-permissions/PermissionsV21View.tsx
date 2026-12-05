@@ -7,10 +7,9 @@ import {
 import {
   GROUP_ORDER,
   countRows,
-  isEnforced,
   type CatalogItem,
 } from "@/lib/permissions/featureCatalog";
-import { tablesAr, type EnfLevel } from "@/lib/permissions/enforcementMap";
+import { tablesAr } from "@/lib/permissions/enforcementMap";
 import { useV21Draft, type V21Raw } from "./useV21Draft";
 import "./user-permissions-v21.css";
 
@@ -98,32 +97,6 @@ function Switch({
     >
       <i />
     </span>
-  );
-}
-
-const ENF_TEXT: Record<EnfLevel, string> = {
-  on: "مطبّق",
-  partial: "جزئي",
-  off: "واجهة فقط — غير مطبّق",
-};
-const ENF_CLASS: Record<EnfLevel, string> = {
-  on: "gr",
-  partial: "am",
-  off: "gy",
-};
-
-/** one badge per row, from the measured enforcement map; partial shows the open tables in plain Arabic */
-function Enf({ level, tables }: { level: EnfLevel; tables: string[] }) {
-  const tip =
-    level === "partial"
-      ? `المنع لا يوقف التعديل في: ${tablesAr(tables)}. أي مستخدم له دور مناسب يقدر يعدّل فيها حتى لو الصلاحية مقفولة هنا.`
-      : level === "off"
-        ? "الزر يغيّر الشاشة فقط، وقاعدة البيانات لا تمنع شيئًا بسببه."
-        : "قاعدة البيانات تمنع فعليًا عند قفل هذه الصلاحية.";
-  return (
-    <em className={`tg ${ENF_CLASS[level]}`} title={tip} data-enf={level}>
-      {ENF_TEXT[level]}
-    </em>
   );
 }
 
@@ -287,7 +260,6 @@ export default function PermissionsV21View(p: V21Props) {
         <span>{it.desc}</span>
       </div>
       {it.danger && <em className="tg rd">▲ خطر عالي</em>}
-      <Enf level={it.level} tables={it.tables} />
       <Switch
         unk={p.unknown}
         on={m.effective(it)}
@@ -636,8 +608,6 @@ export default function PermissionsV21View(p: V21Props) {
                 </svg>
                 <span>
                   {onCount} من {rowTotal} صلاحية
-                  {items.some((i) => !isEnforced(i.level)) &&
-                    ` · ممنوح، ومنهم ${items.filter((i) => !isEnforced(i.level) && m.effective(i)).length} واجهة فقط`}
                 </span>
                 <span
                   className="sa"
@@ -791,8 +761,7 @@ export default function PermissionsV21View(p: V21Props) {
                             />
                           </div>
                           <div className="ad">
-                            {it.desc}{" "}
-                            <Enf level={it.level} tables={it.tables} />
+                            {it.desc}
                           </div>
                         </div>
                       ))}
