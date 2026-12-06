@@ -65,7 +65,6 @@ export function CashTransactionDialog({
     recordMutation.mutate(
       {
         registerId: register.id,
-        currentBalance: Number(register.current_balance),
         transactionType,
         amount: Number(data.amount),
         description: data.description || null,

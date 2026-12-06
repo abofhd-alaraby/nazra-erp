@@ -80,7 +80,9 @@ function buildItemRows(orderId: string, items: SalesOrderItemInput[]) {
     discount_percentage: round2(Number(it.discount_percentage ?? 0)),
     total_price: lineTotal(it),
     notes: it.notes ?? null,
-  }));
+    // tenant_id is NOT NULL in the database but filled by the set_tenant_id_default
+    // BEFORE INSERT trigger, so it is omitted here and asserted to the insert shape.
+  })) as unknown as Database["public"]["Tables"]["sales_order_items"]["Insert"][];
 }
 
 export const salesOrderRepository = {

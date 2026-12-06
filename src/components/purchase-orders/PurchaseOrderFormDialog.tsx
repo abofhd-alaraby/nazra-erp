@@ -87,15 +87,6 @@ type FormValues = z.infer<typeof schema>;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-const generateOrderNumber = () => {
-  const d = new Date();
-  return `PO-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}-${Math.floor(
-    Math.random() * 1000,
-  )
-    .toString()
-    .padStart(3, "0")}`;
-};
-
 const PurchaseOrderFormDialog = ({
   open,
   onOpenChange,
@@ -158,7 +149,7 @@ const PurchaseOrderFormDialog = ({
 
       const header = {
         supplier_id: values.supplier_id,
-        order_number: order?.order_number || generateOrderNumber(),
+        order_number: order?.order_number, // assigned by the DB: next_doc_number()
         expected_date: values.expected_date || null,
         notes: values.notes || null,
         subtotal,

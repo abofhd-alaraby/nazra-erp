@@ -34,7 +34,10 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
   const navigate = useNavigate();
   const [tab, setTab] = useState<'items' | 'payments' | 'returns' | 'notes' | 'attachments'>('items');
   const { data: lines = [], isLoading } = useQuery({ queryKey: ['invoice-lines', invoice.id], queryFn: () => customerProfileRepository.invoiceLines(invoice.id) });
-  const { data: warehouse } = useQuery({ queryKey: ['warehouse-name', invoice.warehouse_id], queryFn: () => customerProfileRepository.warehouseName(invoice.warehouse_id!), enabled: !!invoice.warehouse_id });
+  // `warehouse_id` is not on the generated invoices type (the column is absent from the database
+  // today), so it is read defensively; the query stays disabled while it is undefined.
+  const warehouseId = (invoice as { warehouse_id?: string | null }).warehouse_id;
+  const { data: warehouse } = useQuery({ queryKey: ['warehouse-name', warehouseId], queryFn: () => customerProfileRepository.warehouseName(warehouseId!), enabled: !!warehouseId });
   const remaining = invoiceRemaining(invoice);
   const paid = Math.round((Number(invoice.total_amount) - remaining) * 100) / 100;
   const days = invoice.due_date ? Math.round((new Date(invoice.due_date).getTime() - new Date(invoice.created_at).getTime()) / 86400000) : null;

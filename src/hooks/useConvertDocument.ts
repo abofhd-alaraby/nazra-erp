@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import type { Database } from '@/integrations/supabase/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
@@ -16,14 +17,6 @@ export function useConvertDocument() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-
-  const generateNumber = (prefix: string) => {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `${prefix}-${year}${month}-${random}`;
-  };
 
   const mutation = useMutation({
     mutationFn: async ({ type, sourceId }: { type: ConvertType; sourceId: string }) => {
@@ -45,9 +38,8 @@ export function useConvertDocument() {
         // Create sales order
         const { data: order, error: oErr } = await supabase
           .from('sales_orders')
-          .insert({
+          .insert(({
             customer_id: quotation.customer_id,
-            order_number: generateNumber('SO'),
             quotation_id: sourceId,
             status: 'draft',
             subtotal: quotation.subtotal,
@@ -56,7 +48,8 @@ export function useConvertDocument() {
             total_amount: quotation.total_amount,
             notes: quotation.notes,
             created_by: user?.id || null,
-          })
+            // tenant_id / order_number are filled by BEFORE INSERT triggers.
+          }) as unknown as Database['public']['Tables']['sales_orders']['Insert'])
           .select()
           .single();
         if (oErr) throw oErr;
@@ -148,9 +141,8 @@ export function useConvertDocument() {
         // Create invoice
         const { data: invoice, error: invErr } = await supabase
           .from('invoices')
-          .insert({
+          .insert(({
             customer_id: customerId,
-            invoice_number: generateNumber('INV'),
             payment_method: 'cash',
             subtotal,
             discount_amount: discountAmount,
@@ -161,7 +153,8 @@ export function useConvertDocument() {
             payment_status: 'pending',
             approval_status: 'draft',
             created_by: user?.id || null,
-          })
+            // tenant_id / invoice_number are filled by BEFORE INSERT triggers.
+          }) as unknown as Database['public']['Tables']['invoices']['Insert'])
           .select()
           .single();
         if (invErr) throw invErr;

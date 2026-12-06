@@ -72,7 +72,9 @@ function buildItemRows(orderId: string, items: PurchaseOrderItemInput[]) {
     unit_price: round2(Number(it.unit_price)),
     total_price: lineTotal(it),
     notes: it.notes ?? null,
-  }));
+    // tenant_id is NOT NULL in the database but filled by the set_tenant_id_default
+    // BEFORE INSERT trigger, so it is omitted here and asserted to the insert shape.
+  })) as unknown as Database["public"]["Tables"]["purchase_order_items"]["Insert"][];
 }
 
 export const purchaseOrderRepository = {

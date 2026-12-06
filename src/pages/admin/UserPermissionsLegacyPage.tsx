@@ -335,7 +335,8 @@ function UserPermissionsLegacyInner() {
       const { data: auth } = await supabase.auth.getUser();
       await supabase.from('activity_logs').insert({
         tenant_id: tenantData as unknown as string,
-        user_id: auth?.user?.id ?? null,
+        // activity_logs.user_id is NOT NULL; this action always runs with a signed-in admin.
+        user_id: (auth?.user?.id ?? null) as unknown as string,
         action: active ? 'user.unlock' : 'user.lock',
         entity_type: 'user',
         entity_id: userId,

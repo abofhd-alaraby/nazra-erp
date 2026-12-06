@@ -101,7 +101,7 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('success', false, 'error', 'exception', 'message', SQLERRM, 'sqlstate', SQLSTATE);
 END
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.create_journal_for_supplier_payment(_payment_id uuid)
  RETURNS jsonb

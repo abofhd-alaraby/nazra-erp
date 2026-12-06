@@ -38,6 +38,7 @@ import { useListState } from "@/hooks/useListState";
 type Task = TaskRow;
 
 const TasksPage = () => {
+  const { hasPermission } = usePermissions();
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();

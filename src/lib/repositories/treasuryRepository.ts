@@ -117,10 +117,14 @@ export const treasuryRepository = {
     current_balance?: number;
     is_active?: boolean;
   }): Promise<void> {
+    const opening = input.current_balance ?? 0;
+    // opening_balance is the register's starting amount and the base the balance triggers add to;
+    // current_balance is only a mirror of opening_balance + movements, so it is seeded here once.
     const { error } = await supabase.from("cash_registers").insert({
       name: input.name,
       location: input.location ?? null,
-      current_balance: input.current_balance ?? 0,
+      opening_balance: opening,
+      current_balance: opening,
       is_active: input.is_active ?? true,
     });
     if (error) throw mapRepoError(error, "تعذّر إضافة الصندوق.");
@@ -147,36 +151,32 @@ export const treasuryRepository = {
 
   async recordCashTransaction(input: {
     registerId: string;
-    currentBalance: number;
     transactionType: "income" | "expense";
     amount: number;
     description?: string | null;
     userId?: string | null;
   }): Promise<void> {
     const amt = Number(input.amount);
-    const newBalance =
-      input.transactionType === "income"
-        ? Number(input.currentBalance) + amt
-        : Number(input.currentBalance) - amt;
-    if (input.transactionType === "expense" && newBalance < 0) {
-      throw new Error("الرصيد غير كافي لإتمام عملية السحب");
-    }
     const txnNumber = `TXN-${Date.now()}`;
+    // The database owns the balance. `balance_after` and `cash_registers.current_balance` are
+    // written by the triggers added in 20261205170000_cash_register_balance_single_source, so
+    // nothing is computed or written back here: two concurrent movements can no longer overwrite
+    // each other. balance_after is a placeholder that the BEFORE trigger always overwrites.
     const { error: txnErr } = await supabase.from("cash_transactions").insert({
       transaction_number: txnNumber,
       register_id: input.registerId,
       transaction_type: input.transactionType,
       amount: amt,
-      balance_after: newBalance,
+      balance_after: 0,
       description: input.description ?? null,
       reference_type: "manual",
       created_by: input.userId ?? null,
     });
-    if (txnErr) throw mapRepoError(txnErr, "تعذّر تسجيل الحركة.");
-    const { error: regErr } = await supabase
-      .from("cash_registers")
-      .update({ current_balance: newBalance })
-      .eq("id", input.registerId);
-    if (regErr) throw mapRepoError(regErr, "تعذّر تحديث رصيد الصندوق.");
+    if (txnErr) {
+      if ((txnErr.message ?? "").includes("INSUFFICIENT_FUNDS")) {
+        throw new Error("الرصيد غير كافي لإتمام عملية السحب");
+      }
+      throw mapRepoError(txnErr, "تعذّر تسجيل الحركة.");
+    }
   },
 };

@@ -16,6 +16,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
+import type { TablesInsert as LooseInsert } from '@/integrations/supabase/insertTypes';
 import { sanitizeSearch } from '@/lib/utils/sanitize';
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
@@ -96,10 +97,11 @@ export const invoiceRepository = {
     return data;
   },
 
-  async create(payload: InvoiceInsert): Promise<Invoice> {
+  // tenant_id / invoice_number are filled by BEFORE INSERT triggers, so callers may omit them.
+  async create(payload: LooseInsert<'invoices'>): Promise<Invoice> {
     const { data, error } = await supabase
       .from('invoices')
-      .insert(payload)
+      .insert(payload as InvoiceInsert)
       .select()
       .single();
     if (error) throw error;
@@ -129,14 +131,14 @@ export const invoiceRepository = {
     return (data || []) as InvoiceItem[];
   },
 
-  async addItem(payload: InvoiceItemInsert): Promise<void> {
-    const { error } = await supabase.from('invoice_items').insert(payload);
+  async addItem(payload: LooseInsert<'invoice_items'>): Promise<void> {
+    const { error } = await supabase.from('invoice_items').insert(payload as InvoiceItemInsert);
     if (error) throw error;
   },
 
-  async bulkInsertItems(items: InvoiceItemInsert[]): Promise<void> {
+  async bulkInsertItems(items: LooseInsert<'invoice_items'>[]): Promise<void> {
     if (items.length === 0) return;
-    const { error } = await supabase.from('invoice_items').insert(items);
+    const { error } = await supabase.from('invoice_items').insert(items as InvoiceItemInsert[]);
     if (error) throw error;
   },
 

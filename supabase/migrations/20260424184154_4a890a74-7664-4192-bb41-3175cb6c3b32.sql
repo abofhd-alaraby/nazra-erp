@@ -30,6 +30,7 @@ DECLARE
     'stock_movements','cash_transactions','company_settings','warehouses'
   ];
   _t text;
+  _has_nulls boolean;
 BEGIN
   FOREACH _t IN ARRAY _tables LOOP
     -- DEFAULT
@@ -38,10 +39,15 @@ BEGIN
       _t
     );
     -- NOT NULL (only when no nulls remain)
-    EXECUTE format(
-      'ALTER TABLE public.%I ALTER COLUMN tenant_id SET NOT NULL',
-      _t
-    );
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I WHERE tenant_id IS NULL)', _t) INTO _has_nulls;
+    IF _has_nulls THEN
+      RAISE NOTICE 'tenant_id left nullable on %: rows without a tenant exist', _t;
+    ELSE
+      EXECUTE format(
+        'ALTER TABLE public.%I ALTER COLUMN tenant_id SET NOT NULL',
+        _t
+      );
+    END IF;
     -- Auto-fill trigger
     EXECUTE format('DROP TRIGGER IF EXISTS trg_set_tenant_id ON public.%I', _t);
     EXECUTE format(

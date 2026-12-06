@@ -80,19 +80,13 @@ export const coaRepository = {
 
   /**
    * Insert OR update an account. The caller decides by presence of `id`.
-   * Numeric fields are rounded to 2 decimals.
+   * The balance is not part of the payload: the database computes it from posted journals.
    */
   async upsertAccount(
-    payload: (AccountInsert | AccountUpdate) & { id?: string },
+    payload: (Omit<AccountInsert, "current_balance"> | Omit<AccountUpdate, "current_balance">) & { id?: string },
   ): Promise<AccountRow> {
-    const clean = {
-      ...payload,
-      current_balance:
-        payload.current_balance != null ? round2(Number(payload.current_balance)) : undefined,
-    };
-
     if (payload.id) {
-      const { id, ...update } = clean as AccountUpdate & { id: string };
+      const { id, ...update } = payload as Omit<AccountUpdate, "current_balance"> & { id: string };
       const { data, error } = await supabase
         .from("chart_of_accounts")
         .update(update)
@@ -105,7 +99,7 @@ export const coaRepository = {
 
     const { data, error } = await supabase
       .from("chart_of_accounts")
-      .insert(clean as AccountInsert)
+      .insert(payload as Omit<AccountInsert, "current_balance">)
       .select("*")
       .single();
     if (error) throw mapRepoError(error, "تعذّر إنشاء الحساب.");

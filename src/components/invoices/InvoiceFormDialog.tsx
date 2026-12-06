@@ -38,6 +38,7 @@ import { LivePreviewPanel } from "@/components/settings/ExportCenter/LivePreview
 import { useLivePreviewProfile } from "@/components/settings/ExportCenter/useLivePreviewProfile";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
 import { useFormDialog } from "@/hooks/useFormDialog";
+import { useCashRegisters } from "@/hooks/treasury";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -49,11 +50,6 @@ interface InvoiceFormDialogProps {
   invoice?: Invoice | null;
   prefillCustomerId?: string;
 }
-
-const generateInvoiceNumber = () => {
-  const date = new Date();
-  return `INV-${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
-};
 
 const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: InvoiceFormDialogProps) => {
   const { user } = useAuth();
@@ -72,6 +68,9 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
     queryKey: queryKeys.products.list({ active: true }),
     queryFn: () => productRepository.findActive(),
   });
+
+  // a cash invoice records its receipt in a drawer, so the header offers the active ones
+  const { data: registers = [] } = useCashRegisters();
 
   const { data: companySettings } = useQuery({
     queryKey: ["company-settings"],
@@ -93,6 +92,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
       ? {
           customer_id: e.customer_id,
           payment_method: e.payment_method as InvoiceFormData['payment_method'],
+          cash_register_id: '',
           due_date: e.due_date || '',
           notes: e.notes || '',
           internal_notes: (e as Record<string, unknown>).internal_notes as string || '',
@@ -102,6 +102,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
       : {
           customer_id: prefillCustomerId || '',
           payment_method: 'cash',
+          cash_register_id: '',
           due_date: '',
           notes: '',
           internal_notes: '',
@@ -142,8 +143,9 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
       // 3. TRANSFORM
       const headerData = {
         customer_id: data.customer_id,
-        invoice_number: invoice?.invoice_number || generateInvoiceNumber(),
+        invoice_number: invoice?.invoice_number, // assigned by the DB: next_doc_number()
         payment_method: data.payment_method,
+        cash_register_id: data.cash_register_id || null,
         due_date: data.due_date || null,
         notes: data.notes?.trim() || null,
         subtotal,
@@ -240,7 +242,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
 
   // ─── Wizard steps ────
   const Step1Header = (
-    <InvoiceFormHeader customers={customers} watch={watch} setValue={setValue} register={register} errors={errors} />
+    <InvoiceFormHeader customers={customers} registers={registers} isEditing={isEditing} watch={watch} setValue={setValue} register={register} errors={errors} />
   );
   const Step2Items = (
     <InvoiceItemsTable items={items} products={products} onAddItem={addItem} onUpdateItem={updateItem} onRemoveItem={removeItem} />

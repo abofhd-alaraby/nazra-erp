@@ -69,6 +69,27 @@ function requireProjectRefPlugin(): Plugin {
   };
 }
 
+/**
+ * Production build only: swap the doc-glob module for an empty stub so internal
+ * docs (docs/**, scripts/audits/output/**, e2e/**, tests) never become public assets.
+ */
+function prodKnowledgeStubPlugin(): Plugin {
+  return {
+    name: "prod-knowledge-stub",
+    apply: "build",
+    enforce: "pre",
+    load(id) {
+      if (id.replace(/\\/g, "/").endsWith("/src/lib/knowledge/sources.ts")) {
+        return fs.readFileSync(
+          path.resolve(process.cwd(), "src/lib/knowledge/sources.prod.ts"),
+          "utf-8",
+        );
+      }
+      return null;
+    },
+  };
+}
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
@@ -80,6 +101,6 @@ export default defineConfig({
       __BUILD_TIME__: JSON.stringify(BUILD_TIME),
       __BUILD_ID__: JSON.stringify(BUILD_ID),
     },
-    plugins: [requireProjectRefPlugin(), versionJsonPlugin(), mcpPlugin()],
+    plugins: [requireProjectRefPlugin(), prodKnowledgeStubPlugin(), versionJsonPlugin(), mcpPlugin()],
   },
 });
