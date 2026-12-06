@@ -6,6 +6,7 @@
  * المخزون/القيد المحاسبي تلقائياً.
  */
 
+import { onlyCountedInvoices } from "@/lib/queries/invoiceFilters";
 import { supabase } from "@/integrations/supabase/client";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import { buildRange, mapRepoError } from "./_base";
@@ -130,12 +131,13 @@ export const creditNoteRepository = {
   },
 
   async listInvoicesForCustomer(customerId: string) {
-    const { data, error } = await supabase
-      .from("invoices")
-      .select("id, invoice_number, total_amount, paid_amount")
-      .eq("customer_id", customerId)
-      .neq("status", "cancelled")
-      .order("created_at", { ascending: false });
+    const { data, error } = await onlyCountedInvoices(
+      supabase
+        .from("invoices")
+        .select("id, invoice_number, total_amount, paid_amount")
+        .eq("customer_id", customerId)
+        .order("created_at", { ascending: false })
+    );
     if (error) throw mapRepoError(error, "تعذّر تحميل الفواتير.");
     return data ?? [];
   },

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkIdempotency, getCorrelationId, getIdempotencyKey } from "../_shared/idempotency.ts";
+import { paymentBlockedReason } from "../_shared/invoicePaymentGuard.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -173,7 +174,7 @@ serve(async (req) => {
       console.log('[process-payment] Validating invoice...');
       const { data: invoiceData, error: invoiceError } = await supabaseAdmin
         .from('invoices')
-        .select('id, invoice_number, total_amount, paid_amount, payment_status')
+        .select('id, invoice_number, total_amount, paid_amount, payment_status, status, approval_status')
         .eq('id', paymentData.invoice_id)
         .eq('tenant_id', tenantId)
         .single();
@@ -182,6 +183,16 @@ serve(async (req) => {
         return new Response(
           JSON.stringify({ success: false, error: 'Invoice not found', code: 'INVOICE_NOT_FOUND' }),
           { status: 400, headers: respHeaders }
+        );
+      }
+
+      // A payment belongs to an approved invoice only: money recorded against a
+      // draft has no accounting document behind it.
+      const blocked = paymentBlockedReason(invoiceData);
+      if (blocked) {
+        return new Response(
+          JSON.stringify({ success: false, error: blocked, code: 'INVOICE_NOT_APPROVED' }),
+          { status: 403, headers: respHeaders }
         );
       }
 
