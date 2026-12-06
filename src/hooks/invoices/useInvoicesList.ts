@@ -1,3 +1,4 @@
+import { isCountedInvoice } from '@/lib/queries/invoiceFilters';
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams, useLocation } from "@/lib/router-compat";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -236,16 +237,20 @@ export function useInvoicesList() {
   const { data: stats } = useQuery({
     queryKey: ['invoices-stats'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('invoices').select('total_amount, paid_amount, payment_status');
+      const { data, error } = await supabase
+        .from('invoices')
+        .select('total_amount, paid_amount, payment_status, status, approval_status');
       if (error) throw error;
       const all = data || [];
+      // Counts describe the list (drafts included); money values count approved invoices only.
+      const counted = all.filter(isCountedInvoice);
       return {
         total: all.length,
         unpaid: all.filter((i) => i.payment_status === 'pending').length,
         partial: all.filter((i) => i.payment_status === 'partial').length,
         paid: all.filter((i) => i.payment_status === 'paid').length,
-        totalValue: all.reduce((sum, i) => sum + Number(i.total_amount), 0),
-        unpaidValue: all.filter((i) => i.payment_status !== 'paid')
+        totalValue: counted.reduce((sum, i) => sum + Number(i.total_amount), 0),
+        unpaidValue: counted.filter((i) => i.payment_status !== 'paid')
           .reduce((sum, i) => sum + (Number(i.total_amount) - Number(i.paid_amount || 0)), 0),
       };
     },

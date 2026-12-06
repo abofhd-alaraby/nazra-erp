@@ -4,6 +4,7 @@
  * rate limits, role permissions, dashboard counters). Kept in a
  * sibling file to avoid bloating `adminRepository`.
  */
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { supabase } from "@/integrations/supabase/client";
 import { mapRepoError } from "./_base";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
@@ -144,11 +145,13 @@ export const adminMetricsRepository = {
         .select("id, name, min_stock")
         .eq("is_active", true),
       supabase.from("product_stock").select("product_id, quantity"),
-      supabase
-        .from("invoices")
-        .select("id")
-        .eq("payment_status", "pending")
-        .lt("due_date", today),
+      onlyCountedInvoices(
+        supabase
+          .from("invoices")
+          .select("id")
+          .eq("payment_status", "pending")
+          .lt("due_date", today)
+      ),
     ]);
     if (pErr) throw mapRepoError(pErr, "تعذّر تحميل المستخدمين.");
     if (rErr) throw mapRepoError(rErr, "تعذّر تحميل الأدوار.");

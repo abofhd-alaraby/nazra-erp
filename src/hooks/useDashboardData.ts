@@ -3,6 +3,7 @@
  * Centralizes all dashboard queries into one place.
  */
 
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { markPhase } from '@/lib/bootMarks';
@@ -70,11 +71,12 @@ export function useDashboardData() {
       if (error) throw error;
       markPhase('first_rpc_done');
       const since = new Date(Date.now() - DSO_PERIOD_DAYS * 86400000).toISOString();
-      const { data: periodRows, error: salesError } = await supabase
-        .from('invoices')
-        .select('total_amount')
-        .gte('created_at', since)
-        .neq('status', 'cancelled');
+      const { data: periodRows, error: salesError } = await onlyCountedInvoices(
+        supabase
+          .from('invoices')
+          .select('total_amount')
+          .gte('created_at', since)
+      );
       if (salesError) throw salesError;
       const periodSales = Math.round((periodRows ?? []).reduce((s, r) => s + Number(r.total_amount ?? 0), 0) * 100) / 100;
       return { ...(data as object), period_sales_90: periodSales } as {

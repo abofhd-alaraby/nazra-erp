@@ -1,3 +1,4 @@
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -44,12 +45,14 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
   const { data: openInvoices = [] } = useQuery({
     queryKey: ['open-invoices-settlement', customerId],
     queryFn: async () => {
-      const { data } = await supabase
-        .from('invoices')
-        .select('id, invoice_number, total_amount, paid_amount, payment_status, due_date')
-        .eq('customer_id', customerId)
-        .in('payment_status', ['pending', 'partial'])
-        .order('due_date', { ascending: true, nullsFirst: false });
+      const { data } = await onlyCountedInvoices(
+        supabase
+          .from('invoices')
+          .select('id, invoice_number, total_amount, paid_amount, payment_status, due_date')
+          .eq('customer_id', customerId)
+          .in('payment_status', ['pending', 'partial'])
+          .order('due_date', { ascending: true, nullsFirst: false })
+      );
       return data || [];
     },
     enabled: !!customerId && open,

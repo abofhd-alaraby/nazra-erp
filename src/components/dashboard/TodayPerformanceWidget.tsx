@@ -1,3 +1,4 @@
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -33,15 +34,19 @@ export function TodayPerformanceWidget() {
         todayQuotationsRes,
         todayOrdersRes,
       ] = await Promise.all([
-        supabase
-          .from('invoices')
-          .select('total_amount')
-          .gte('created_at', todayStr),
-        supabase
-          .from('invoices')
-          .select('total_amount')
-          .gte('created_at', yesterdayStr)
-          .lt('created_at', todayStr),
+        onlyCountedInvoices(
+          supabase
+            .from('invoices')
+            .select('total_amount')
+            .gte('created_at', todayStr)
+        ),
+        onlyCountedInvoices(
+          supabase
+            .from('invoices')
+            .select('total_amount')
+            .gte('created_at', yesterdayStr)
+            .lt('created_at', todayStr)
+        ),
         supabase
           .from('payments')
           .select('amount')

@@ -1,3 +1,4 @@
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -25,14 +26,16 @@ export function CalendarWidget() {
       const nextWeek = addDays(today, 7);
 
       const [invoicesRes, quotationsRes, tasksRes, ordersRes] = await Promise.all([
-        supabase
-          .from('invoices')
-          .select('id, invoice_number, due_date, total_amount, payment_status')
-          .neq('payment_status', 'paid')
-          .not('due_date', 'is', null)
-          .lte('due_date', nextWeek.toISOString().split('T')[0])
-          .order('due_date', { ascending: true })
-          .limit(10),
+        onlyCountedInvoices(
+          supabase
+            .from('invoices')
+            .select('id, invoice_number, due_date, total_amount, payment_status')
+            .neq('payment_status', 'paid')
+            .not('due_date', 'is', null)
+            .lte('due_date', nextWeek.toISOString().split('T')[0])
+            .order('due_date', { ascending: true })
+            .limit(10)
+        ),
         supabase
           .from('quotations')
           .select('id, quotation_number, valid_until, total_amount, status')

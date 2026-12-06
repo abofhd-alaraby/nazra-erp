@@ -1,3 +1,4 @@
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -69,12 +70,14 @@ export function useCustomerAlerts(enabled = true) {
   const { data: overdueInvoices } = useQuery({
     queryKey: ['overdue-invoices-alerts'],
     queryFn: async () => {
-      const { data } = await supabase
-        .from('invoices')
-        .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
-        .neq('payment_status', 'paid')
-        .not('due_date', 'is', null)
-        .lt('due_date', new Date().toISOString());
+      const { data } = await onlyCountedInvoices(
+        supabase
+          .from('invoices')
+          .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
+          .neq('payment_status', 'paid')
+          .not('due_date', 'is', null)
+          .lt('due_date', new Date().toISOString())
+      );
       return (data || []) as unknown as InvoiceWithCustomer[];
     },
     staleTime: 300000,
@@ -86,13 +89,15 @@ export function useCustomerAlerts(enabled = true) {
     queryFn: async () => {
       const now = new Date();
       const futureDate = new Date(now.getTime() + settings.upcomingDueDays * 86400000);
-      const { data } = await supabase
-        .from('invoices')
-        .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
-        .neq('payment_status', 'paid')
-        .not('due_date', 'is', null)
-        .gte('due_date', now.toISOString())
-        .lte('due_date', futureDate.toISOString());
+      const { data } = await onlyCountedInvoices(
+        supabase
+          .from('invoices')
+          .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
+          .neq('payment_status', 'paid')
+          .not('due_date', 'is', null)
+          .gte('due_date', now.toISOString())
+          .lte('due_date', futureDate.toISOString())
+      );
       return (data || []) as unknown as InvoiceWithCustomer[];
     },
     staleTime: 300000,

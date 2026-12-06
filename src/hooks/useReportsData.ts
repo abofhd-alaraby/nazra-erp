@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { onlyCountedInvoices } from "@/lib/queries/invoiceFilters";
 import { subDays, startOfMonth, endOfMonth, subMonths, format } from "date-fns";
 import { ar } from "date-fns/locale";
 
@@ -12,11 +13,13 @@ export function useReportsData(startDate: Date, endDate: Date) {
   const { data: salesData, isLoading: loadingSales } = useQuery({
     queryKey: ["sales-report", startDate.toISOString(), endDate.toISOString()],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await onlyCountedInvoices(
+        supabase
         .from("invoices")
         .select("total_amount, created_at, payment_status")
         .gte("created_at", startDate.toISOString())
-        .lte("created_at", endDate.toISOString());
+        .lte("created_at", endDate.toISOString())
+      );
       if (error) throw error;
       return data;
     },
@@ -26,11 +29,13 @@ export function useReportsData(startDate: Date, endDate: Date) {
   const { data: prevSalesData } = useQuery({
     queryKey: ["prev-sales-report", previousStartDate.toISOString(), startDate.toISOString()],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await onlyCountedInvoices(
+        supabase
         .from("invoices")
         .select("total_amount, payment_status")
         .gte("created_at", previousStartDate.toISOString())
-        .lt("created_at", startDate.toISOString());
+        .lt("created_at", startDate.toISOString())
+      );
       if (error) throw error;
       return data;
     },
@@ -40,10 +45,13 @@ export function useReportsData(startDate: Date, endDate: Date) {
   const { data: topProducts } = useQuery({
     queryKey: ["top-products", startDate.toISOString()],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("invoice_items")
-        .select(`quantity, total_price, products (name), invoices!inner (created_at)`)
-        .gte("invoices.created_at", startDate.toISOString());
+      const { data, error } = await onlyCountedInvoices(
+        supabase
+          .from("invoice_items")
+          .select(`quantity, total_price, products (name), invoices!inner (created_at)`)
+          .gte("invoices.created_at", startDate.toISOString()),
+        "invoices."
+      );
       if (error) throw error;
 
       const productMap = new Map<string, { name: string; quantity: number; revenue: number }>();
@@ -62,10 +70,12 @@ export function useReportsData(startDate: Date, endDate: Date) {
   const { data: topCustomers } = useQuery({
     queryKey: ["top-customers", startDate.toISOString()],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await onlyCountedInvoices(
+        supabase
         .from("invoices")
         .select(`total_amount, customers (name)`)
-        .gte("created_at", startDate.toISOString());
+        .gte("created_at", startDate.toISOString())
+      );
       if (error) throw error;
 
       const customerMap = new Map<string, { name: string; total: number; count: number }>();
@@ -105,10 +115,12 @@ export function useReportsData(startDate: Date, endDate: Date) {
   const { data: paymentDistribution } = useQuery({
     queryKey: ["payment-distribution", startDate.toISOString()],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await onlyCountedInvoices(
+        supabase
         .from("invoices")
         .select("payment_status, total_amount")
-        .gte("created_at", startDate.toISOString());
+        .gte("created_at", startDate.toISOString())
+      );
       if (error) throw error;
 
       const statusMap = new Map<string, number>();
@@ -132,7 +144,7 @@ export function useReportsData(startDate: Date, endDate: Date) {
 
       // Batch: 2 queries instead of 12
       const [{ data: invoices }, { data: purchases }] = await Promise.all([
-        supabase.from("invoices").select("total_amount, created_at").gte("created_at", months[0].start).lte("created_at", months[5].end),
+        onlyCountedInvoices(supabase.from("invoices").select("total_amount, created_at").gte("created_at", months[0].start).lte("created_at", months[5].end)),
         supabase.from("purchase_orders").select("total_amount, created_at").gte("created_at", months[0].start).lte("created_at", months[5].end),
       ]);
 

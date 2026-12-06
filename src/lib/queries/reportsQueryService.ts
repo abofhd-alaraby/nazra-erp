@@ -16,6 +16,7 @@
  *     rows shaped for the view.
  */
 
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -119,19 +120,21 @@ export const reportsQueryService = {
    * Drives the aging buckets in `AgingReport`.
    */
   async listUnpaidInvoicesWithCustomer(): Promise<AgingUnpaidInvoiceView[]> {
-    const { data, error } = await supabase
-      .from('invoices')
-      .select(`
-        id,
-        invoice_number,
-        total_amount,
-        paid_amount,
-        created_at,
-        due_date,
-        payment_status,
-        customers(id, name, phone)
-      `)
-      .neq('payment_status', 'paid')
+    const { data, error } = await onlyCountedInvoices(
+      supabase
+        .from('invoices')
+        .select(`
+          id,
+          invoice_number,
+          total_amount,
+          paid_amount,
+          created_at,
+          due_date,
+          payment_status,
+          customers(id, name, phone)
+        `)
+        .neq('payment_status', 'paid')
+    )
       .order('created_at', { ascending: true });
     if (error) throw error;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -146,7 +149,7 @@ export const reportsQueryService = {
   async getGeographicReportInputs(): Promise<GeographicReportInputs> {
     const [customersRes, invoicesRes] = await Promise.all([
       supabase.from('customers').select('id, name, governorate, current_balance, is_active'),
-      supabase.from('invoices').select('total_amount, customer_id, customers(governorate)'),
+      onlyCountedInvoices(supabase.from('invoices').select('total_amount, customer_id, customers(governorate)')),
     ]);
     if (customersRes.error) throw customersRes.error;
     if (invoicesRes.error) throw invoicesRes.error;
@@ -167,13 +170,13 @@ export const reportsQueryService = {
     const startStr = startDate.toISOString().split('T')[0];
     const endStr = endDate.toISOString().split('T')[0];
     const [invoicesRes, purchasesRes, expensesRes, paymentsRes] = await Promise.all([
-      supabase
-        .from('invoices')
-        .select('total_amount, subtotal, tax_amount, discount_amount, status')
-        .gte('created_at', startStr)
-        .lte('created_at', endStr)
-        .neq('status', 'draft')
-        .neq('status', 'cancelled'),
+      onlyCountedInvoices(
+        supabase
+          .from('invoices')
+          .select('total_amount, subtotal, tax_amount, discount_amount, status')
+          .gte('created_at', startStr)
+          .lte('created_at', endStr)
+      ),
       supabase
         .from('purchase_orders')
         .select('total_amount, subtotal, tax_amount, status')
@@ -245,11 +248,13 @@ export const reportsQueryService = {
     const startStr = startDate.toISOString();
     const endStr = endDate.toISOString();
     const [invoicesRes, purchasesRes, expensesRes] = await Promise.all([
-      supabase
-        .from('invoices')
-        .select('total_amount, created_at, payment_status')
-        .gte('created_at', startStr)
-        .lte('created_at', endStr),
+      onlyCountedInvoices(
+        supabase
+          .from('invoices')
+          .select('total_amount, created_at, payment_status')
+          .gte('created_at', startStr)
+          .lte('created_at', endStr)
+      ),
       supabase
         .from('purchase_orders')
         .select('total_amount, created_at, status')

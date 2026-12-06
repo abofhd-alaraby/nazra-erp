@@ -3,6 +3,7 @@
  * Handles: Search, Duplicates, Export, Prefetch, Import
  */
 
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
@@ -157,11 +158,13 @@ export const customerSearchRepo = {
   },
 
   async countOpenInvoices(customerId: string): Promise<number> {
-    const { count, error } = await supabase
-      .from('invoices')
-      .select('*', { count: 'exact', head: true })
-      .eq('customer_id', customerId)
-      .in('payment_status', ['pending', 'partial']);
+    const { count, error } = await onlyCountedInvoices(
+      supabase
+        .from('invoices')
+        .select('*', { count: 'exact', head: true })
+        .eq('customer_id', customerId)
+        .in('payment_status', ['pending', 'partial'])
+    );
     if (error) throw error;
     return count || 0;
   },

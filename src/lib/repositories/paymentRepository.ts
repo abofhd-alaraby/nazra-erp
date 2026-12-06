@@ -6,6 +6,7 @@
  * deleteById للاستخدام الداخلي من الـ service.
  */
 
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
@@ -48,7 +49,9 @@ export const paymentRepository = {
     return data ?? [];
   },
   async listUnpaidInvoices(customerId: string) {
-    const { data, error } = await supabase.from('invoices').select('*').eq('customer_id', customerId).neq('payment_status', 'paid').order('created_at', { ascending: false });
+    const { data, error } = await onlyCountedInvoices(
+      supabase.from('invoices').select('*').eq('customer_id', customerId).neq('payment_status', 'paid').order('created_at', { ascending: false })
+    );
     if (error) throw mapRepoError(error);
     return data ?? [];
   },

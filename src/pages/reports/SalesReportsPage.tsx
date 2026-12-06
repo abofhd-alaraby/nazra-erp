@@ -1,3 +1,4 @@
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, parseISO } from "date-fns";
@@ -72,11 +73,13 @@ async function fetchSalesMetrics(from: Date, to: Date): Promise<SalesMetrics> {
       .select("id,total_amount,created_at,status")
       .gte("created_at", fromIso)
       .lte("created_at", toIso),
-    supabase
-      .from("invoices")
-      .select("id,total_amount,created_at,status")
-      .gte("created_at", fromIso)
-      .lte("created_at", toIso),
+    onlyCountedInvoices(
+      supabase
+        .from("invoices")
+        .select("id,total_amount,created_at,status")
+        .gte("created_at", fromIso)
+        .lte("created_at", toIso)
+    ),
   ]);
 
   if (quotesRes.error) throw quotesRes.error;

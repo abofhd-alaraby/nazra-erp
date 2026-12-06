@@ -1,3 +1,4 @@
+import { onlyCountedInvoices } from '@/lib/queries/invoiceFilters';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -33,12 +34,13 @@ const KPIDashboard = () => {
   const { data: invoices = [] } = useQuery({
     queryKey: ['kpi-invoices', monthsCount],
     queryFn: async () => {
-      const { data } = await supabase
-        .from('invoices')
-        .select('total_amount, paid_amount, payment_status, created_at, subtotal, discount_amount, tax_amount')
-        .gte('created_at', months[0].start)
-        .neq('status', 'cancelled')
-        .order('created_at');
+      const { data } = await onlyCountedInvoices(
+        supabase
+          .from('invoices')
+          .select('total_amount, paid_amount, payment_status, created_at, subtotal, discount_amount, tax_amount')
+          .gte('created_at', months[0].start)
+          .order('created_at')
+      );
       return data || [];
     },
   });
