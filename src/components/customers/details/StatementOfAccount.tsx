@@ -26,6 +26,9 @@ interface StatementRow {
   debit: number;
   credit: number;
   running_balance: number;
+  balance_before?: number;
+  balance_after?: number;
+  in_balance?: boolean;
   status: string;
 }
 
@@ -234,13 +237,14 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
                     <TableHead>المرجع</TableHead>
                     <TableHead>مدين</TableHead>
                     <TableHead>دائن</TableHead>
-                    <TableHead>الرصيد</TableHead>
+                    <TableHead>الرصيد قبل</TableHead>
+                    <TableHead>الرصيد بعد</TableHead>
                     <TableHead>الحالة</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {pagedData.map((entry, i) => (
-                    <TableRow key={i}>
+                    <TableRow key={i} className={entry.in_balance === false ? 'opacity-60' : undefined}>
                       <TableCell className="text-sm">{new Date(entry.entry_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
                       <TableCell>
                         <Badge variant={getTypeBadgeVariant(entry.entry_type)}>{entry.entry_type}</Badge>
@@ -252,8 +256,11 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
                       <TableCell className={entry.credit > 0 ? 'text-success font-medium' : 'text-muted-foreground'}>
                         {entry.credit > 0 ? entry.credit.toLocaleString() : '-'}
                       </TableCell>
-                      <TableCell className={`font-bold ${entry.running_balance > 0 ? 'text-destructive' : 'text-success'}`}>
-                        {entry.running_balance.toLocaleString()}
+                      <TableCell className="text-muted-foreground">
+                        {(entry.balance_before ?? entry.running_balance).toLocaleString()}
+                      </TableCell>
+                      <TableCell className={`font-bold ${(entry.balance_after ?? entry.running_balance) > 0 ? 'text-destructive' : 'text-success'}`}>
+                        {(entry.balance_after ?? entry.running_balance).toLocaleString()}
                       </TableCell>
                       <TableCell>
                         <Badge variant={entry.status === 'مسدد' || entry.status === 'معتمد' ? 'default' : 'secondary'}>{entry.status}</Badge>
@@ -290,8 +297,8 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
                         </span>
                       )}
                     </div>
-                    <span className={`font-bold ${entry.running_balance > 0 ? 'text-destructive' : 'text-success'}`}>
-                      {entry.running_balance.toLocaleString()}
+                    <span className={`font-bold ${(entry.balance_after ?? entry.running_balance) > 0 ? 'text-destructive' : 'text-success'}`}>
+                      {(entry.balance_before ?? entry.running_balance).toLocaleString()} ← {(entry.balance_after ?? entry.running_balance).toLocaleString()}
                     </span>
                   </div>
                 </div>

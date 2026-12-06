@@ -374,6 +374,9 @@ export const customerRepository = {
       debit: Number(row.debit ?? 0),
       credit: Number(row.credit ?? 0),
       running_balance: Number(row.running_balance ?? 0),
+      balance_before: Number(row.balance_before ?? row.running_balance ?? 0),
+      balance_after: Number(row.balance_after ?? row.running_balance ?? 0),
+      in_balance: row.in_balance === undefined || row.in_balance === null ? true : Boolean(row.in_balance),
       status: String(row.status ?? ''),
     }));
   },
@@ -409,5 +412,9 @@ export interface StatementRow {
   debit: number;
   credit: number;
   running_balance: number;
+  balance_before: number;
+  balance_after: number;
+  /** false for payments sitting on unapproved documents: shown, never counted in the balance */
+  in_balance: boolean;
   status: string;
 }
