@@ -1,5 +1,7 @@
 /**
- * Reconciliation Service — verifies financial integrity across modules.
+ * Reconciliation Service — reads the customer balance discrepancies computed by the database.
+ * customers.current_balance is maintained by triggers; a row here means the stored value
+ * differs from opening balance + invoices - payments - confirmed credit notes.
  */
 import { supabase } from '@/integrations/supabase/client';
 
@@ -8,45 +10,23 @@ export interface ReconciliationReport {
   customer_name: string;
   invoiced_total: number;
   paid_total: number;
+  credit_notes_total: number;
   expected_balance: number;
   recorded_balance: number;
   discrepancy: number;
 }
 
 export async function reconcileCustomerBalances(): Promise<ReconciliationReport[]> {
-  // Pull all customers with their cached balance and recompute from raw transactions
-  const { data: customers, error } = await supabase
-    .from('customers')
-    .select('id, name, current_balance');
-
+  const { data, error } = await supabase.rpc('get_customer_balance_discrepancies');
   if (error) throw error;
-
-  const reports: ReconciliationReport[] = [];
-
-  for (const c of customers || []) {
-    const [{ data: invs }, { data: pays }] = await Promise.all([
-      supabase.from('invoices').select('total_amount').eq('customer_id', c.id),
-      supabase.from('payments').select('amount').eq('customer_id', c.id),
-    ]);
-
-    const invoiced = (invs || []).reduce((s, i) => s + Number(i.total_amount || 0), 0);
-    const paid = (pays || []).reduce((s, p) => s + Number(p.amount || 0), 0);
-    const expected = invoiced - paid;
-    const recorded = Number(c.current_balance || 0);
-    const discrepancy = expected - recorded;
-
-    if (Math.abs(discrepancy) > 0.01) {
-      reports.push({
-        customer_id: c.id,
-        customer_name: c.name,
-        invoiced_total: invoiced,
-        paid_total: paid,
-        expected_balance: expected,
-        recorded_balance: recorded,
-        discrepancy,
-      });
-    }
-  }
-
-  return reports;
+  return (data || []).map((r) => ({
+    customer_id: r.customer_id,
+    customer_name: r.customer_name,
+    invoiced_total: Number(r.invoiced_total),
+    paid_total: Number(r.paid_total),
+    credit_notes_total: Number(r.credit_notes_total),
+    expected_balance: Number(r.expected_balance),
+    recorded_balance: Number(r.recorded_balance),
+    discrepancy: Number(r.discrepancy),
+  }));
 }

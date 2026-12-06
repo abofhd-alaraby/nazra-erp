@@ -19,11 +19,20 @@ update public.role_section_permissions rsp
    and rsp.tenant_id is null
    and cr.tenant_id is not null;
 
-alter policy role_section_permissions_tenant_restrict_select on public.role_section_permissions
-  using (
-    tenant_id = public.get_current_tenant()
-    or role_id in (select cr.id from public.custom_roles cr where cr.tenant_id = public.get_current_tenant())
-  );
+-- The policy was created by hand on the live database (supabase/repairs/policies_from_live.sql) and
+-- no migration creates it, so a database built only from migrations does not have it yet.
+do $$
+begin
+  if exists (select 1 from pg_policies
+              where schemaname = 'public' and tablename = 'role_section_permissions'
+                and policyname = 'role_section_permissions_tenant_restrict_select') then
+    alter policy role_section_permissions_tenant_restrict_select on public.role_section_permissions
+      using (
+        tenant_id = public.get_current_tenant()
+        or role_id in (select cr.id from public.custom_roles cr where cr.tenant_id = public.get_current_tenant())
+      );
+  end if;
+end $$;
 
 commit;
 
