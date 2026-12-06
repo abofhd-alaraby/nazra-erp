@@ -206,14 +206,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Prevent self-approval
-    if (invoice.created_by === userId && action === 'approve') {
-      return new Response(
-        JSON.stringify({ success: false, error: 'لا يمكنك الموافقة على فاتورتك الخاصة', code: 'SELF_APPROVAL' }),
-        { status: 403, headers: respHeaders }
-      );
-    }
-
     // Validate current status
     if (invoice.approval_status !== 'pending') {
       return new Response(
@@ -223,48 +215,28 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'approve') {
-      // Approve the invoice
-      const { error: updateError } = await supabase
-        .from('invoices')
-        .update({
-          approval_status: 'approved',
-          approved_at: new Date().toISOString(),
-          approved_by: userId,
-          rejection_reason: null
-        })
-        .eq('id', invoice_id);
+      // Approval and journal posting run in one DB transaction (approve_invoice_posted).
+      // Self-approval is allowed; the database trigger logs it in activity_logs.
+      const { error: approveError } = await supabase.rpc('approve_invoice_posted', {
+        _invoice_id: invoice_id,
+      });
 
-      if (updateError) {
-        console.error('[approve-invoice] Approval error:', updateError);
-        throw updateError;
-      }
-
-      // Auto-post to GL via atomic engine (idempotent at DB level).
-      try {
-        const { postDocument } = await import('../_shared/posting.ts');
-        const tenantId = (invoice as { tenant_id?: string }).tenant_id;
-        if (!tenantId) {
-          console.warn('[approve-invoice] invoice has no tenant_id; skipping auto-posting');
-        } else {
-          const journalId = await postDocument(supabaseAdmin, {
-            event: 'invoice.approved',
-            sourceType: 'invoice',
-            sourceId: invoice_id,
-            tenantId,
-            ctx: {
-              total_amount: Number(invoice.total_amount) || 0,
-              subtotal: Number(invoice.subtotal ?? invoice.total_amount) || 0,
-              tax_amount: Number(invoice.tax_amount) || 0,
-            },
-            description: `فاتورة مبيعات رقم ${invoice.invoice_number} - ${invoice.customers?.name || 'عميل'}`,
-          });
-          console.log(`[approve-invoice] Auto-posted journal ${journalId} for invoice ${invoice_id}`);
+      if (approveError) {
+        console.error('[approve-invoice] Approval error:', approveError);
+        if (approveError.code === '42501') {
+          return new Response(
+            JSON.stringify({ success: false, error: approveError.message, code: 'NO_PERMISSION' }),
+            { status: 403, headers: respHeaders }
+          );
         }
-      } catch (journalErr) {
-        // Failure already audited inside post_document_atomic's EXCEPTION block.
-        console.error('[approve-invoice] Auto-posting failed (non-fatal):', journalErr);
+        if (approveError.code === '23514') {
+          return new Response(
+            JSON.stringify({ success: false, error: approveError.message, code: 'APPROVAL_REJECTED' }),
+            { status: 400, headers: respHeaders }
+          );
+        }
+        throw approveError;
       }
-
 
       console.log(`[approve-invoice] Invoice ${invoice_id} approved by ${userId}`);
 
