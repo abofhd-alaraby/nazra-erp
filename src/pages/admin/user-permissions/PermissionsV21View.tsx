@@ -12,6 +12,7 @@ import {
 import { tablesAr } from "@/lib/permissions/enforcementMap";
 import { useV21Draft, type V21Raw } from "./useV21Draft";
 import "./user-permissions-v21.css";
+import LimitsPanel, { type LimitsView } from "./LimitsPanel";
 
 export interface V21Props {
   status: "ready" | "loading" | "error";
@@ -37,8 +38,13 @@ export interface V21Props {
     >;
     items: Record<string, boolean>;
   } | null>;
+  /** per-user financial ceilings; undefined = the panel is not wired */
+  limits?: LimitsView | null;
+  limitsStatus?: "ready" | "loading" | "error";
+  limitsSaving?: boolean;
+  onSaveLimits?: (v: Record<"invoice" | "credit" | "discount", number | null>) => void;
   /** initial UI state, used by the visual harness */
-  initialSelected?: SectionKey | "approval";
+  initialSelected?: SectionKey | "approval" | "limits";
   initialTemplatesOpen?: boolean;
   initialCollapsedAll?: boolean;
 }
@@ -116,7 +122,7 @@ type Filter = "all" | "on" | "off" | "sensitive";
 
 export default function PermissionsV21View(p: V21Props) {
   const m = useV21Draft(p.raw, p.isAdminUser);
-  const [selected, setSelected] = useState<SectionKey | "approval">(
+  const [selected, setSelected] = useState<SectionKey | "approval" | "limits">(
     p.initialSelected ?? "invoices",
   );
   const [search, setSearch] = useState("");
@@ -226,7 +232,12 @@ export default function PermissionsV21View(p: V21Props) {
   }
 
   const isApproval = selected === "approval";
-  const sec = isApproval ? null : (selected as SectionKey);
+  const isLimits = selected === "limits";
+  const limitsOn = p.limits
+    ? [p.limits.invoice.override, p.limits.credit.override, p.limits.discount.override]
+        .filter((v) => v !== null).length
+    : 0;
+  const sec = isApproval || isLimits ? null : (selected as SectionKey);
   const items = sec ? pageItems(sec) : [];
   const shown = items.filter(passes);
   const docOf = sec ? DOC_BY_SECTION[sec] : undefined;
@@ -559,13 +570,46 @@ export default function PermissionsV21View(p: V21Props) {
                     </span>
                   </div>
                 )}
+                {isOpen && g.id === "admin" && (
+                  <div
+                    className={`crow${isLimits ? " act" : ""}`}
+                    {...act(() => {
+                      setSelected("limits");
+                      setFilter("all");
+                      setSearch("");
+                    })}
+                    aria-current={isLimits}
+                  >
+                    <div className="cr1">
+                      <span className="cn">
+                        السقوف المالية
+                        {isLimits && <b className="cd" />}
+                      </span>
+                      <span className="cc">
+                        <b>{limitsOn}</b> من 3
+                      </span>
+                    </div>
+                    <span className={`sw${limitsOn === 0 ? "" : " on mix"}`}>
+                      <i />
+                    </span>
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
 
-        <div className="card dp">
-          {isApproval ? (
+        <div className={isLimits ? "card dp limwrap" : "card dp"}>
+          {isLimits ? (
+            <LimitsPanel
+              userName={p.userName}
+              isAdminUser={p.isAdminUser}
+              status={p.limitsStatus ?? "loading"}
+              values={p.limits ?? null}
+              saving={Boolean(p.limitsSaving)}
+              onSave={(v) => p.onSaveLimits?.(v)}
+            />
+          ) : isApproval ? (
             <div className="dh">
               <h2>
                 اعتماد المستندات

@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 import PermissionsV21View from "./PermissionsV21View";
+import { useUserLimits } from "./useUserLimits";
 import type { ItemRow, SectionRow, V21Raw } from "./useV21Draft";
 import { SECTIONS, ACTIONS, type ActionKey } from "@/lib/permissions/sections";
 import type { CatalogRow } from "@/lib/permissions/featureCatalog";
@@ -41,6 +42,7 @@ async function must<T>(
 
 export default function PermissionsV21Container(p: Props) {
   const qc = useQueryClient();
+  const limits = useUserLimits(p.userId);
   const [resetKey, setResetKey] = useState(0);
 
   const model = useQuery({
@@ -296,6 +298,10 @@ export default function PermissionsV21Container(p: Props) {
       }
       onSaveApprovals={(c) => save.mutate({ sections: {}, items: c })}
       onLoadTemplate={loadTemplate}
+      limits={limits.view}
+      limitsStatus={limits.status}
+      limitsSaving={limits.save.isPending}
+      onSaveLimits={(v) => limits.save.mutate(v)}
     />
   );
 }
