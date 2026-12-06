@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
     // Fetch invoice
     const { data: invoice, error: invoiceError } = await supabase
       .from('invoices')
-      .select('*, customers(name)')
+      .select('*')
       .eq('id', invoice_id)
       .single();
 
