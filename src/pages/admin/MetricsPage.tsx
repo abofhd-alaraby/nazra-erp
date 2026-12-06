@@ -1,27 +1,11 @@
 import { useAuth } from '@/hooks/useAuth';
 import { EventDispatcherCard } from '@/components/admin/EventDispatcherCard';
 import { PdfHealthPanel } from '@/components/admin/PdfHealthPanel';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Activity,
-  Gauge,
-  Timer,
-  MonitorSmartphone,
-  Shield,
-  TrendingUp,
-} from 'lucide-react';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from 'recharts';
+import { Gauge, Timer, Shield } from 'lucide-react';
 import { useSystemMetrics } from '@/hooks/admin';
 
 const MetricsPage = () => {
@@ -32,42 +16,8 @@ const MetricsPage = () => {
   const rateLimitConfigs = data?.rateLimitConfigs ?? [];
   const rateLimitUsage = data?.rateLimitUsage ?? [];
 
-  // Process metrics for charts
+  // API latency rows still feed the average-response summary card
   const apiMetrics = metrics.filter((m) => m.metric_name === 'api_latency');
-  const webVitalMetrics = metrics.filter((m) =>
-    ['LCP', 'FID', 'CLS', 'FCP', 'TTFB'].includes(m.metric_name)
-  );
-
-  // Get latest web vitals
-  const latestVitals: Record<string, number> = {};
-  webVitalMetrics.forEach((m) => {
-    if (!latestVitals[m.metric_name]) {
-      latestVitals[m.metric_name] = m.metric_value;
-    }
-  });
-
-  const getVitalStatus = (name: string, value: number) => {
-    const thresholds: Record<string, [number, number]> = {
-      LCP: [2500, 4000],
-      FID: [100, 300],
-      CLS: [0.1, 0.25],
-      FCP: [1800, 3000],
-      TTFB: [800, 1800],
-    };
-    const [good, poor] = thresholds[name] || [0, 0];
-    if (value <= good) return { label: 'جيد', color: 'bg-emerald-500/10 text-emerald-600' };
-    if (value <= poor) return { label: 'متوسط', color: 'bg-amber-500/10 text-amber-600' };
-    return { label: 'ضعيف', color: 'bg-destructive/10 text-destructive' };
-  };
-
-  // Format API metrics for chart
-  const chartData = apiMetrics
-    .slice(0, 20)
-    .reverse()
-    .map((m) => ({
-      time: new Date(m.recorded_at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
-      latency: Math.round(m.metric_value),
-    }));
 
   const endpointLabels: Record<string, string> = {
     'validate-invoice': 'التحقق من الفاتورة',
@@ -89,80 +39,13 @@ const MetricsPage = () => {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}
         </div>
       ) : (
         <>
-          {/* Web Vitals */}
-          <div>
-            <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
-              <MonitorSmartphone className="h-5 w-5 text-primary" />
-              مؤشرات أداء الويب (Core Web Vitals)
-            </h2>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              {['LCP', 'FID', 'CLS', 'FCP', 'TTFB'].map((vital) => {
-                const value = latestVitals[vital];
-                const status = value !== undefined ? getVitalStatus(vital, value) : null;
-                return (
-                  <Card key={vital}>
-                    <CardContent className="p-4 text-center">
-                      <p className="text-xs text-muted-foreground mb-1">{vital}</p>
-                      <p className="text-2xl font-bold">
-                        {value !== undefined
-                          ? vital === 'CLS'
-                            ? value.toFixed(3)
-                            : `${Math.round(value)}ms`
-                          : '--'}
-                      </p>
-                      {status && (
-                        <Badge className={`mt-1 ${status.color}`}>{status.label}</Badge>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Event Dispatcher Pipeline */}
           <EventDispatcherCard />
-
-          {/* API Latency Chart */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <TrendingUp className="h-5 w-5" />
-                زمن استجابة الـ API (آخر 20 طلب)
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {chartData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                    <XAxis dataKey="time" fontSize={12} />
-                    <YAxis fontSize={12} />
-                    <Tooltip
-                      contentStyle={{ direction: 'rtl' }}
-                      formatter={(value: number) => [`${value}ms`, 'زمن الاستجابة']}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="latency"
-                      stroke="hsl(var(--primary))"
-                      strokeWidth={2}
-                      dot={{ r: 3 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex items-center justify-center h-[300px] text-muted-foreground">
-                  <p>لا توجد بيانات أداء مسجلة بعد</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
 
           {/* Rate Limits */}
           <div>
@@ -216,14 +99,7 @@ const MetricsPage = () => {
           </div>
 
           {/* System Stats Summary */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card>
-              <CardContent className="p-4 text-center">
-                <Activity className="h-6 w-6 mx-auto mb-2 text-primary" />
-                <p className="text-2xl font-bold">{metrics.length}</p>
-                <p className="text-xs text-muted-foreground">مقاييس مسجلة</p>
-              </CardContent>
-            </Card>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             <Card>
               <CardContent className="p-4 text-center">
                 <Timer className="h-6 w-6 mx-auto mb-2 text-emerald-500" />
