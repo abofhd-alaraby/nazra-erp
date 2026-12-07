@@ -13,7 +13,7 @@
 - Rule: before any guard, inventory every writer (UI, definer functions, edge functions, cron) and test it first.
 
 ## Connection
-- New Supabase project ref `duturldzxmligtqhnzwx` (eu-central-1 pooler). psql: host aws-1-eu-central-1.pooler.supabase.com port 5432 db postgres user postgres.duturldzxmligtqhnzwx sslmode=require. The DB password was kept in /tmp/dbpw in the previous agent's workspace; ask main for it (do not write it anywhere).
+- New Supabase project ref `<PROJECT_REF>` (eu-central-1 pooler). psql: host `<POOLER_HOST>` port 5432 db postgres user postgres.<PROJECT_REF> sslmode=require. The DB password comes from the vault, not from this file.
 - Role test pattern: `select set_config('request.jwt.claims','{"sub":"<uid>","role":"authenticated"}',true) \gset x` then `set local role authenticated;` ... `rollback;`. service_role: claims `{"role":"service_role"}`.
 - Push: the GitHub token is held by main; use `git push https://<token>@github.com/abofhd-alaraby/nazra-erp.git main`.
 - Vercel: https://nazra-erp-abofhd-alaraby.vercel.app (Hobby; use the `?_vercel_share=` link).
