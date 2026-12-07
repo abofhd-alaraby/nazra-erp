@@ -47,7 +47,7 @@ export interface V21Props {
   } | null>;
   /** per-user financial ceilings; undefined = the panel is not wired */
   limits?: LimitsView | null;
-  limitsStatus?: "ready" | "loading" | "error";
+  limitsStatus?: "ready" | "loading" | "error" | "unavailable";
   limitsSaving?: boolean;
   /** what the database said when it refused the last ceilings save */
   limitsError?: string | null;
@@ -298,6 +298,8 @@ export default function PermissionsV21View(p: V21Props) {
     ? [p.limits.invoice.override, p.limits.credit.override, p.limits.discount.override]
         .filter((v) => v !== null).length
     : 0;
+  // the ceilings migration is not applied on this database: say so instead of showing "0 من 3"
+  const limitsOff = (p.limitsStatus ?? "") === "unavailable";
   const sec = isApproval || isLimits ? null : (selected as SectionKey);
   const items = sec ? pageItems(sec) : [];
   const shown = items.filter(passes);
@@ -659,10 +661,16 @@ export default function PermissionsV21View(p: V21Props) {
                 {isLimits && <b className="cd" />}
               </span>
               <span className="cc">
-                <b>{limitsOn}</b> من 3
+                {limitsOff ? (
+                  <i className="limchip">مش متفعّلة</i>
+                ) : (
+                  <>
+                    <b>{limitsOn}</b> من 3
+                  </>
+                )}
               </span>
             </div>
-            <span className={`sw${limitsOn === 0 ? "" : " on mix"}`}>
+            <span className={`sw${limitsOff || limitsOn === 0 ? "" : " on mix"}`}>
               <i />
             </span>
           </div>

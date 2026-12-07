@@ -83,7 +83,8 @@ const savedOf = (v: LimitsView): Record<Key, number | null> => ({
 export interface LimitsPanelProps {
   userName: string;
   isAdminUser: boolean;
-  status: "ready" | "loading" | "error";
+  /** "unavailable" = the ceilings migration is not applied on this database yet */
+  status: "ready" | "loading" | "error" | "unavailable";
   values: LimitsView | null;
   saving: boolean;
   /** what the database said when it refused the last save */
@@ -121,6 +122,20 @@ export default function LimitsPanel(p: LimitsPanelProps) {
           <b>السقوف المالية</b>
         </div>
         <div className="limempty">جارٍ تحميل السقوف...</div>
+      </div>
+    );
+  }
+  if (p.status === "unavailable") {
+    return (
+      <div className="lim" role="status">
+        <div className="limh">
+          <b>السقوف المالية</b>
+          <span className="tag">مش متفعّلة</span>
+        </div>
+        <div className="limempty">
+          السقوف المالية لسه مش متفعّلة على قاعدة البيانات — ميجريشن السقوف محتاج يتطبّق الأول.
+          مفيش حاجة اتغيّرت، والصلاحيات فوق شغالة عادي وحفظها مستقل عن السقوف.
+        </div>
       </div>
     );
   }

@@ -32,6 +32,27 @@ export function limitErrorMessage(err: unknown): string {
   return "تعذّر حفظ السقوف. جرّب تاني.";
 }
 
+export type LimitsStatus = "ready" | "loading" | "error" | "unavailable";
+
+/**
+ * The ceilings feature is not on the database yet.
+ *
+ * get_user_limits arrives with the user_limit_overrides migration. Until that is applied, the
+ * function does not exist and PostgREST answers PGRST202 ("Could not find the function … in the
+ * schema cache") or Postgres answers 42883 (undefined_function). That is not a load failure the
+ * admin can fix, so the panel says the feature is not enabled instead of showing an error.
+ */
+export function limitsFeatureMissing(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null;
+  const code = String(e?.code ?? "");
+  if (code === "PGRST202" || code === "42883") return true;
+  const message = String(e?.message ?? "");
+  return (
+    message.includes("get_user_limits") &&
+    /(does not exist|Could not find the function|schema cache)/i.test(message)
+  );
+}
+
 /** reads get_user_limits and writes through save_user_limits (audited in the database) */
 export function useUserLimits(userId: string) {
   const qc = useQueryClient();
@@ -77,11 +98,13 @@ export function useUserLimits(userId: string) {
       }
     : null;
 
-  const status: "ready" | "loading" | "error" = q.isLoading
+  const status: LimitsStatus = q.isLoading
     ? "loading"
-    : q.isError || !q.data
-      ? "error"
-      : "ready";
+    : q.isError && limitsFeatureMissing(q.error)
+      ? "unavailable"
+      : q.isError || !q.data
+        ? "error"
+        : "ready";
 
   const saveError = save.isError ? limitErrorMessage(save.error) : null;
 
