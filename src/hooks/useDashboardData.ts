@@ -21,16 +21,17 @@ export interface DashboardStats {
 }
 
 export interface FinancialKPIs {
-  todayRevenue: number;
-  mtdRevenue: number;
-  outstandingAR: number;
-  overdueAR: number;
-  cashBalance: number;
-  pendingApprovals: number;
+  /** null = the figure could not be measured; the card renders "—" instead of a fake zero */
+  todayRevenue: number | null;
+  mtdRevenue: number | null;
+  outstandingAR: number | null;
+  overdueAR: number | null;
+  cashBalance: number | null;
+  pendingApprovals: number | null;
   /** null = not enough sales in the period to compute a meaningful DSO */
   dsoDays: number | null;
-  grossMarginValue: number;
-  grossMarginPct: number;
+  grossMarginValue: number | null;
+  grossMarginPct: number | null;
 }
 
 export interface MonthlySalesPoint {
@@ -70,11 +71,16 @@ export function useDashboardData() {
       if (error) throw error;
       markPhase('first_rpc_done');
       const since = new Date(Date.now() - DSO_PERIOD_DAYS * 86400000).toISOString();
+      // DSO denominator: approved CREDIT sales in the same 90-day window the
+      // receivables belong to. Cash invoices are not receivables and would only
+      // shrink the ratio, and drafts are not sales yet.
       const { data: periodRows, error: salesError } = await supabase
         .from('invoices')
         .select('total_amount')
         .gte('created_at', since)
-        .neq('status', 'cancelled');
+        .eq('payment_method', 'credit')
+        .eq('status', 'approved')
+        .eq('approval_status', 'approved');
       if (salesError) throw salesError;
       const periodSales = Math.round((periodRows ?? []).reduce((s, r) => s + Number(r.total_amount ?? 0), 0) * 100) / 100;
       return { ...(data as object), period_sales_90: periodSales } as {
@@ -103,6 +109,8 @@ export function useDashboardData() {
     retryDelay: (i) => Math.min(1000 * 2 ** i, 4000),
   });
 
+  const numOrNull = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v));
+
   const dashboardStats: DashboardStats | undefined = overview
     ? {
         customersCount: overview.customers_count || 0,
@@ -120,15 +128,20 @@ export function useDashboardData() {
 
   const financialKPIs: FinancialKPIs | undefined = overview
     ? {
-        todayRevenue: Number(overview.today_revenue ?? 0),
-        mtdRevenue: Number(overview.mtd_revenue ?? 0),
-        outstandingAR: Number(overview.outstanding_ar ?? 0),
-        overdueAR: Number(overview.overdue_ar ?? 0),
-        cashBalance: Number(overview.cash_balance ?? 0),
-        pendingApprovals: Number(overview.pending_approvals ?? 0),
-        dsoDays: computeDso({ openReceivables: Number(overview.outstanding_ar ?? 0), periodSales: overview.period_sales_90, periodDays: DSO_PERIOD_DAYS }),
-        grossMarginValue: Number(overview.gross_margin_value ?? 0),
-        grossMarginPct: Number(overview.gross_margin_pct ?? 0),
+        // The server returns JSON null for a key the caller's role may not see.
+        // Keep it null: the KPI cards render a dash, and 0 would read as a real number.
+        todayRevenue: numOrNull(overview.today_revenue),
+        mtdRevenue: numOrNull(overview.mtd_revenue),
+        outstandingAR: numOrNull(overview.outstanding_ar),
+        overdueAR: numOrNull(overview.overdue_ar),
+        cashBalance: numOrNull(overview.cash_balance),
+        pendingApprovals: numOrNull(overview.pending_approvals),
+        dsoDays:
+          overview.outstanding_ar == null
+            ? null
+            : computeDso({ openReceivables: Number(overview.outstanding_ar), periodSales: overview.period_sales_90, periodDays: DSO_PERIOD_DAYS }),
+        grossMarginValue: numOrNull(overview.gross_margin_value),
+        grossMarginPct: numOrNull(overview.gross_margin_pct),
       }
     : undefined;
 
