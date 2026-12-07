@@ -485,3 +485,47 @@
     display: none;
   }
 }
+
+@media (max-width: 640px) {
+  /* the customer field grows with its content instead of holding 38px, so the
+     name/balance block cannot spill over the label above it */
+  .nzv5 .field:has(.cust) {
+    height: auto;
+    min-height: 38px;
+    padding-block: 6px;
+  }
+
+  .nzv5 .cust {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .nzv5 .cust .cu-av {
+    margin-top: 2px;
+  }
+
+  .nzv5 .cust .chg {
+    margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  /* the customer block is taller than the mockup's fixed 42px field; let it
+     grow and stay in normal flow so it cannot overlap the label above it */
+  .nzv5 .field:has(.cust) {
+    height: auto !important;
+    min-height: 42px;
+    padding-block: 8px;
+  }
+
+  .nzv5 .cust {
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+    align-items: flex-start;
+  }
+
+  .nzv5 .cust .cu-av {
+    margin-top: 1px;
+  }
+}

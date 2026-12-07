@@ -95,7 +95,7 @@ export function StickyBar(props: StickyBarProps) {
               placeholder={
                 reasonPersistenceAvailable
                   ? 'سبب التجاوز أو رقم الموافقة...'
-                  : 'غير متاح — العمود لسه مش موجود — العمود لسه مش موجود'
+                  : 'غير متاح — العمود لسه مش موجود'
               }
               value={reason}
               onChange={(event) => onReasonChange(event.target.value)}
