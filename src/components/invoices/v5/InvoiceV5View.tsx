@@ -136,9 +136,10 @@ export function InvoiceV5View(props: InvoiceV5ViewProps) {
               {suggestedNumber && <span className="chip blue">رقم مقترح: {suggestedNumber}</span>}
             </div>
             <div className="ph-sub">
-              <span>يُحفظ تلقائيًا أثناء الكتابة — الحقول المعلّمة بـ</span>
-              <span className="req">*</span>
-              <span>إجبارية للإصدار.</span>
+              <span>
+                يُحفظ تلقائيًا أثناء الكتابة — الحقول المعلّمة بـ&nbsp;
+                <span className="req">*</span> إجبارية للإصدار.
+              </span>
             </div>
           </div>
           <div className="ph-actions">

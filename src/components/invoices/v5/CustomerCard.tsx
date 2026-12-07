@@ -96,7 +96,7 @@ export function CustomerCard(props: CustomerCardProps) {
         <span className="n">1</span>
         <h2>بيانات الفاتورة</h2>
         <span className="end">
-          الحقول المعلّمة بـ <span className="req">*</span> إجبارية
+          الحقول المعلّمة بـ&nbsp;<span className="req">*</span> إجبارية
         </span>
       </div>
       <div className="card-b">
