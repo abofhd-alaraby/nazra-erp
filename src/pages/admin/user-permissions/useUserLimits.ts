@@ -1,0 +1,89 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { LimitsView } from "./LimitsPanel";
+import type { LimitKey } from "./limitInput";
+import type { LimitsPayload } from "./LimitsPanel";
+
+// the generated Supabase types do not know these functions yet
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabase as any;
+
+const num = (v: unknown): number | null =>
+  v === null || v === undefined ? null : Number(v);
+
+/** what the database refuses with, said in the panel's own words */
+const REFUSALS: Array<[string, string]> = [
+  ["NEGATIVE_LIMIT", "السقف مينفعش يكون أقل من صفر."],
+  ["INVALID_LIMIT_VALUE", "قيمة السقف غير صالحة."],
+  ["INVALID_LIMITS", "الصيغة المرسلة غير صالحة."],
+  ["DISCOUNT_ABOVE_100", "نسبة الخصم مينفعش تعدّي 100%."],
+  ["USER_NOT_IN_TENANT", "المستخدم مش تابع للمستأجر ده."],
+  ["USER_REQUIRED", "اختار مستخدم الأول."],
+  ["PERMISSION_DENIED", "مش من حقك تعدّل سقوف المستخدم ده."],
+  ["AUTH_REQUIRED", "الجلسة انتهت. سجّل دخول تاني."],
+  ["NO_TENANT", "مفيش مستأجر محدد للحساب."],
+];
+
+export function limitErrorMessage(err: unknown): string {
+  const raw = String((err as { message?: string } | null)?.message ?? "");
+  for (const [code, text] of REFUSALS) {
+    if (raw.includes(code)) return text;
+  }
+  return "تعذّر حفظ السقوف. جرّب تاني.";
+}
+
+/** reads get_user_limits and writes through save_user_limits (audited in the database) */
+export function useUserLimits(userId: string) {
+  const qc = useQueryClient();
+
+  const q = useQuery({
+    queryKey: ["user_limits", userId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const { data, error } = await db.rpc("get_user_limits", {
+        _user_id: userId,
+      });
+      if (error) throw error;
+      return data as Record<string, { override: unknown; role: unknown }>;
+    },
+  });
+
+  // the panel sends all three ceilings every time; nothing depends on a missing key meaning
+  // "leave this alone", because the body deployed on the published database is an older one
+  const save = useMutation({
+    mutationFn: async (v: LimitsPayload) => {
+      const { data, error } = await db.rpc("save_user_limits", {
+        _user_id: userId,
+        _limits: v,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["user_limits", userId] });
+    },
+  });
+
+  const raw = q.data as
+    | (Record<string, { override?: unknown; role?: unknown }> & { suspended?: unknown })
+    | undefined;
+
+  const view: LimitsView | null = raw
+    ? {
+        invoice: { override: num(raw.invoice?.override), role: num(raw.invoice?.role) },
+        credit: { override: num(raw.credit?.override), role: num(raw.credit?.role) },
+        discount: { override: num(raw.discount?.override), role: num(raw.discount?.role) },
+        suspended: Boolean(raw.suspended),
+      }
+    : null;
+
+  const status: "ready" | "loading" | "error" = q.isLoading
+    ? "loading"
+    : q.isError || !q.data
+      ? "error"
+      : "ready";
+
+  const saveError = save.isError ? limitErrorMessage(save.error) : null;
+
+  return { status, view, save, saveError };
+}

@@ -1,0 +1,598 @@
+-- 2026-12-06  per-user financial ceilings (user_limit_overrides).
+--
+-- Model: a user's ceiling beats the role's ceiling, always, higher or lower.
+--   NULL column  = inherit the role's value (same column in role_limits)
+--   0            = block: nothing above zero is allowed for that limit
+--   value        = the ceiling for that user
+-- Precedence: user_limit_overrides -> role_limits -> no limit.
+-- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
+--
+-- Rollback: supabase/rollbacks/20261206090000_user_limit_overrides.rollback.sql
+--
+-- Contract
+--   get_user_limits(_user_id uuid) returns jsonb
+--     {"user_id":..,"invoice":{"override":num|null,"role":num|null,"effective":num|null,"blocked":bool},
+--      "credit":{..},"discount":{..},"has_override":bool}
+--     "role" is the role's raw value (null or 0 = no role limit). "effective" is the ceiling that
+--     check_financial_limit applies; null means no ceiling.
+--   save_user_limits(_user_id uuid, _limits jsonb) returns jsonb
+--     _limits: {"invoice": num|null, "credit": num|null, "discount": num|null, "suspended": bool|null}
+--              absent key = untouched, null = clear the override (inherit), number = the ceiling.
+--              "suspended": true stops the user: check_financial_limit refuses every value above
+--              zero for all three limits, and the ceilings themselves are left exactly as they are,
+--              so lifting the stop restores them. One switch, one write, nothing to forget.
+--     Admin only, same tenant. Writes one audit_trail row per change (INSERT/UPDATE).
+--     When all three columns end up NULL the row is KEPT with cleared_at set (no DELETE anywhere):
+--     an all-NULL row already means "inherit everything", so clearing is a value change, not a
+--     removal. One row per tenant+user is enforced by the unique constraint, so this cannot grow.
+--     Errors: 42501 AUTH_REQUIRED / PERMISSION_DENIED / NO_TENANT, P0002 USER_NOT_IN_TENANT,
+--             22023 invalid input.
+--   Callers: a signed-in user (JWT present, own row unless admin) or the server (request carries
+--   the service role). A call with no session and no service role is refused with AUTH_REQUIRED,
+--   so an empty auth.uid() never reads as "server". See public.ulim_is_service_call().
+--   check_financial_limit (3-arg and 4-arg) consult the user override before the role and before the
+--   "no custom role -> allow" shortcut, so a limit works for a user with no custom role.
+
+create table if not exists public.user_limit_overrides (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null,
+  user_id uuid not null,
+  max_invoice_amount numeric,
+  max_credit_limit numeric,
+  max_discount_percentage numeric,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid,
+  cleared_at timestamptz,
+  constraint user_limit_overrides_tenant_id_user_id_key unique (tenant_id, user_id),
+  constraint user_limit_overrides_non_negative check (
+    (max_invoice_amount is null or max_invoice_amount >= 0)
+    and (max_credit_limit is null or max_credit_limit >= 0)
+    and (max_discount_percentage is null
+         or (max_discount_percentage >= 0 and max_discount_percentage <= 100))
+  )
+);
+
+comment on table public.user_limit_overrides is
+  'Per-user financial ceilings. NULL = inherit the role ceiling, 0 = block, number = the ceiling.';
+
+alter table public.user_limit_overrides add column if not exists cleared_at timestamptz;
+
+alter table public.user_limit_overrides add column if not exists suspended_at timestamptz;
+comment on column public.user_limit_overrides.suspended_at is
+  'Set while the user is stopped. Blocks every limit at once and keeps the ceilings intact, so lifting the stop restores them.';
+
+comment on column public.user_limit_overrides.cleared_at is
+  'Set when the last remaining ceiling was cleared. All three columns are NULL then; the row is kept, never deleted.';
+
+alter table public.user_limit_overrides enable row level security;
+
+drop policy if exists ulo_select_self_or_admin on public.user_limit_overrides;
+create policy ulo_select_self_or_admin on public.user_limit_overrides
+  for select using ((user_id = auth.uid()) or public.has_role(auth.uid(), 'admin'::public.app_role));
+
+-- kept as a second belt: with no write grant on the table this policy never fires, and if a
+-- default privilege ever re-grants a write it still holds the line
+drop policy if exists ulo_write_admin on public.user_limit_overrides;
+create policy ulo_write_admin on public.user_limit_overrides
+  for all
+  using (public.has_role(auth.uid(), 'admin'::public.app_role) and tenant_id = public.get_current_tenant())
+  with check (public.has_role(auth.uid(), 'admin'::public.app_role) and tenant_id = public.get_current_tenant());
+
+-- One write path. The app may read the table, never write it: every write goes through
+-- save_user_limits (security definer, admin-guarded, audited). TRUNCATE is revoked explicitly
+-- because it can arrive through default privileges, and row level security does not apply to it.
+-- The admin's full ability stays in the app; it lives in the function now, not in a table grant.
+revoke all on public.user_limit_overrides from public;
+revoke all on public.user_limit_overrides from anon;
+revoke all on public.user_limit_overrides from authenticated;
+revoke truncate on public.user_limit_overrides from authenticated;
+grant select on public.user_limit_overrides to authenticated;
+
+create or replace function public.touch_user_limit_overrides() returns trigger
+language plpgsql as $f$
+begin
+  new.updated_at := now();
+  return new;
+end $f$;
+
+drop trigger if exists trg_touch_user_limit_overrides on public.user_limit_overrides;
+create trigger trg_touch_user_limit_overrides before update on public.user_limit_overrides
+  for each row execute function public.touch_user_limit_overrides();
+
+-- one place that answers "is this request coming from the server (service role)?"
+-- The server path is recognised by the request itself, never by auth.uid() being empty:
+--   * PostgREST sets request.jwt.claims per request, so a service-key request carries role=service_role
+--   * a direct connection that did `set role service_role` is caught by the role GUC
+-- Not security definer on purpose: it only reads request settings and returns a boolean.
+create or replace function public.ulim_is_service_call() returns boolean
+language plpgsql
+stable
+set search_path to 'public'
+as $function$
+declare
+  v_claims text;
+begin
+  if current_setting('role', true) = 'service_role' then
+    return true;
+  end if;
+  v_claims := nullif(current_setting('request.jwt.claims', true), '');
+  if v_claims is null then
+    return false;
+  end if;
+  begin
+    return coalesce(v_claims::jsonb ->> 'role', '') = 'service_role';
+  exception when others then
+    -- claims present but unreadable: not a service call, and not a usable session either.
+    -- Raising here keeps the refusal an explicit auth error instead of a jsonb cast error
+    -- escaping later from auth.uid().
+    raise exception 'AUTH_REQUIRED' using errcode = '42501',
+      hint = 'request.jwt.claims is not valid JSON';
+  end;
+end $function$;
+
+revoke all on function public.ulim_is_service_call() from public;
+revoke all on function public.ulim_is_service_call() from anon;
+revoke all on function public.ulim_is_service_call() from service_role;
+grant execute on function public.ulim_is_service_call() to authenticated;
+
+-- The three states a ceiling can be in, decided in one place so the screen and the checker
+-- cannot disagree:
+--   'blocked'   the user's own override is 0 -> nothing above zero passes (check_financial_limit
+--               returns _value <= 0 for a non-null override, so 0 blocks)
+--   'unlimited' no override, and the role carries no ceiling (NULL or 0) -> check_financial_limit
+--               falls through to "IS NULL OR = 0 THEN return true", so everything passes
+--   'limited'   anything else
+-- Role 0 means "no ceiling" in the checker, so it must read as unlimited, never as blocked.
+create or replace function public.ulim_state(_override numeric, _role numeric)
+returns text
+language sql
+immutable
+set search_path to 'public'
+as $function$
+  select case
+    when _override is not null and _override = 0 then 'blocked'
+    when _override is not null then 'limited'
+    when coalesce(_role, 0) = 0 then 'unlimited'
+    else 'limited'
+  end;
+$function$;
+
+revoke all on function public.ulim_state(numeric, numeric) from public;
+revoke all on function public.ulim_state(numeric, numeric) from anon;
+revoke all on function public.ulim_state(numeric, numeric) from service_role;
+grant execute on function public.ulim_state(numeric, numeric) to authenticated;
+
+-- one place that answers "what ceiling applies to this user, and what does the role say"
+create or replace function public.get_user_limits(_user_id uuid)
+returns jsonb
+language plpgsql
+stable security definer
+set search_path to 'public'
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_tenant uuid;
+  v_role_id uuid;
+  v_role_inv numeric;
+  v_role_cred numeric;
+  v_role_disc numeric;
+  v_o_inv numeric;
+  v_o_cred numeric;
+  v_o_disc numeric;
+  v_has boolean := false;
+  v_suspended timestamptz;
+  v_eff_inv numeric;
+  v_eff_cred numeric;
+  v_eff_disc numeric;
+begin
+  -- Guard, explicit and in this order:
+  --   (a) server path: the request carries the service role -> the caller picks the target user;
+  --   (b) no session at all -> AUTH_REQUIRED, refused outright (not "anonymous, so allow");
+  --   (c) signed-in user -> own row, or admin.
+  -- current_user is NOT usable for (a): inside a security definer function it is the function
+  -- owner, not the caller, so the check would always answer "owner".
+  if public.ulim_is_service_call() then
+    null;
+  elsif v_actor is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  elsif _user_id is distinct from v_actor
+        and not public.has_role(v_actor, 'admin'::public.app_role) then
+    raise exception 'PERMISSION_DENIED' using errcode = '42501';
+  end if;
+  v_tenant := public.get_current_tenant();
+
+  select custom_role_id into v_role_id
+  from public.user_roles
+  where user_id = _user_id and (v_tenant is null or tenant_id = v_tenant)
+  order by created_at desc limit 1;
+
+  if v_role_id is not null then
+    select max_invoice_amount, max_credit_limit, max_discount_percentage
+      into v_role_inv, v_role_cred, v_role_disc
+    from public.role_limits
+    where role_id = v_role_id and (v_tenant is null or tenant_id = v_tenant)
+    limit 1;
+  end if;
+
+  select max_invoice_amount, max_credit_limit, max_discount_percentage, suspended_at
+    into v_o_inv, v_o_cred, v_o_disc, v_suspended
+  from public.user_limit_overrides
+  where user_id = _user_id and (v_tenant is null or tenant_id = v_tenant)
+  limit 1;
+  -- a kept-but-cleared row (all three NULL) is not an override
+  v_has := found and (v_o_inv is not null or v_o_cred is not null or v_o_disc is not null);
+
+  v_eff_inv  := coalesce(v_o_inv,  v_role_inv);
+  v_eff_cred := coalesce(v_o_cred, v_role_cred);
+  v_eff_disc := coalesce(v_o_disc, v_role_disc);
+
+  return jsonb_build_object(
+    'user_id', _user_id,
+    'has_override', v_has,
+    'suspended', v_suspended is not null,
+    -- blocked is the override being 0, never a role ceiling of 0: the role's 0 means "no ceiling"
+    -- to check_financial_limit, and a kept-but-cleared row inherits (state 'limited'/'unlimited',
+    -- never 'blocked').
+    'invoice', jsonb_build_object('override', v_o_inv,  'role', v_role_inv,
+                                  'effective', v_eff_inv,
+                                  'state', public.ulim_state(v_o_inv,  v_role_inv),
+                                  'blocked', public.ulim_state(v_o_inv,  v_role_inv) = 'blocked',
+                                  'unlimited', public.ulim_state(v_o_inv,  v_role_inv) = 'unlimited'),
+    'credit',  jsonb_build_object('override', v_o_cred, 'role', v_role_cred,
+                                  'effective', v_eff_cred,
+                                  'state', public.ulim_state(v_o_cred, v_role_cred),
+                                  'blocked', public.ulim_state(v_o_cred, v_role_cred) = 'blocked',
+                                  'unlimited', public.ulim_state(v_o_cred, v_role_cred) = 'unlimited'),
+    'discount',jsonb_build_object('override', v_o_disc, 'role', v_role_disc,
+                                  'effective', v_eff_disc,
+                                  'state', public.ulim_state(v_o_disc, v_role_disc),
+                                  'blocked', public.ulim_state(v_o_disc, v_role_disc) = 'blocked',
+                                  'unlimited', public.ulim_state(v_o_disc, v_role_disc) = 'unlimited')
+  );
+end;
+$function$;
+
+revoke all on function public.get_user_limits(uuid) from public;
+revoke all on function public.get_user_limits(uuid) from anon;
+revoke all on function public.get_user_limits(uuid) from service_role;
+grant execute on function public.get_user_limits(uuid) to authenticated;
+
+-- 3-arg: the user override is consulted before the role and before the no-custom-role shortcut
+create or replace function public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)
+returns boolean
+language plpgsql
+stable security definer
+set search_path to 'public'
+as $function$
+declare
+  _tenant uuid;
+  _role_id uuid;
+  _max_amount numeric;
+  _norm text;
+  _o_inv numeric;
+  _o_cred numeric;
+  _o_disc numeric;
+  _o_susp timestamptz;
+  _has_override boolean := false;
+begin
+  -- Guard, explicit and in this order: service-role request -> allowed (server path);
+  -- no session at all -> AUTH_REQUIRED; signed-in user -> own id, or admin. auth.uid() being
+  -- empty is never read as "the server". current_user would answer the function owner here.
+  if public.ulim_is_service_call() then
+    null;
+  elsif auth.uid() is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  elsif _user_id is distinct from auth.uid()
+        and not public.has_role(auth.uid(), 'admin'::public.app_role) then
+    raise exception 'PERMISSION_DENIED' using errcode = '42501';
+  end if;
+  if _user_id is null then
+    return false;
+  end if;
+
+  _tenant := public.get_current_tenant();
+
+  _norm := case
+    when _limit_type in ('invoice', 'invoice_amount') then 'invoice'
+    when _limit_type in ('credit', 'credit_limit')   then 'credit'
+    when _limit_type in ('discount')                 then 'discount'
+    else null
+  end;
+  if _norm is null then
+    return true;
+  end if;
+
+  -- 1) the user's own ceiling wins, whether it is higher or lower than the role's
+  select max_invoice_amount, max_credit_limit, max_discount_percentage, suspended_at
+    into _o_inv, _o_cred, _o_disc, _o_susp
+  from public.user_limit_overrides
+  where user_id = _user_id and (_tenant is null or tenant_id = _tenant)
+  limit 1;
+  _has_override := found;
+
+  -- a stopped user passes nothing above zero, whatever the three ceilings say
+  if _o_susp is not null then
+    return _value <= 0;
+  end if;
+
+  if _has_override then
+    _max_amount := case _norm
+      when 'invoice'  then _o_inv
+      when 'credit'   then _o_cred
+      else _o_disc
+    end;
+    if _max_amount is not null then
+      return _value <= _max_amount;   -- 0 means nothing above zero passes
+    end if;
+  end if;
+
+  -- 2) otherwise the role's ceiling, exactly as before
+  select custom_role_id into _role_id
+  from public.user_roles
+  where user_id = _user_id and (_tenant is null or tenant_id = _tenant)
+  order by created_at desc
+  limit 1;
+
+  if _role_id is null then
+    return true;
+  end if;
+
+  select
+    case _norm
+      when 'invoice'  then max_invoice_amount
+      when 'credit'   then max_credit_limit
+      when 'discount' then max_discount_percentage
+    end
+  into _max_amount
+  from public.role_limits
+  where role_id = _role_id and (_tenant is null or tenant_id = _tenant)
+  limit 1;
+
+  if _max_amount is null or _max_amount = 0 then
+    return true;
+  end if;
+
+  return _value <= _max_amount;
+end;
+$function$;
+
+-- 4-arg tenant variant: same override-first rule
+create or replace function public.check_financial_limit(_user_id uuid, _tenant uuid, _limit_type text, _amount numeric)
+returns boolean
+language plpgsql
+stable security definer
+set search_path to 'public'
+as $function$
+declare
+  _role_id uuid;
+  _max_value numeric;
+  _o_inv numeric;
+  _o_cred numeric;
+  _o_disc numeric;
+  _o_susp timestamptz;
+  _has_override boolean := false;
+begin
+  -- Guard, explicit and in this order: service-role request -> allowed (server path);
+  -- no session at all -> AUTH_REQUIRED; signed-in user -> own id, or admin. auth.uid() being
+  -- empty is never read as "the server". current_user would answer the function owner here.
+  if public.ulim_is_service_call() then
+    null;
+  elsif auth.uid() is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  elsif _user_id is distinct from auth.uid()
+        and not public.has_role(auth.uid(), 'admin'::public.app_role) then
+    raise exception 'PERMISSION_DENIED' using errcode = '42501';
+  end if;
+  if _user_id is null or _tenant is null then return false; end if;
+
+  select max_invoice_amount, max_credit_limit, max_discount_percentage, suspended_at
+    into _o_inv, _o_cred, _o_disc, _o_susp
+  from public.user_limit_overrides
+  where user_id = _user_id and tenant_id = _tenant
+  limit 1;
+  _has_override := found;
+
+  if _o_susp is not null then
+    return _amount <= 0;
+  end if;
+
+  if _has_override then
+    _max_value := case _limit_type
+      when 'invoice'  then _o_inv
+      when 'credit'   then _o_cred
+      when 'discount' then _o_disc
+      else null
+    end;
+    if _max_value is not null then
+      return _amount <= _max_value;
+    end if;
+  end if;
+
+  select custom_role_id into _role_id
+  from public.user_roles
+  where user_id = _user_id and tenant_id = _tenant
+  order by created_at desc limit 1;
+
+  if _role_id is null then return true; end if;
+
+  select
+    case _limit_type
+      when 'discount' then max_discount_percentage
+      when 'credit'   then max_credit_limit
+      when 'invoice'  then max_invoice_amount
+      else null
+    end
+  into _max_value
+  from public.role_limits
+  where role_id = _role_id and tenant_id = _tenant
+  limit 1;
+
+  if _max_value is null or _max_value = 0 then return true; end if;
+  return _amount <= _max_value;
+end;
+$function$;
+
+-- explicit ACLs for the two check_financial_limit variants: security definer, so nothing is
+-- inherited. Public/anon get nothing; service_role is revoked on purpose (no server path today --
+-- the service-role branch in the guard is about how the caller is recognised, not a grant).
+revoke all on function public.check_financial_limit(uuid, text, numeric) from public;
+revoke all on function public.check_financial_limit(uuid, text, numeric) from anon;
+revoke all on function public.check_financial_limit(uuid, text, numeric) from service_role;
+grant execute on function public.check_financial_limit(uuid, text, numeric) to authenticated;
+
+revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from public;
+revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from anon;
+revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from service_role;
+grant execute on function public.check_financial_limit(uuid, uuid, text, numeric) to authenticated;
+
+-- one save RPC for the panel; writes and audits in the same transaction
+create or replace function public.save_user_limits(_user_id uuid, _limits jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_tenant uuid;
+  v_old public.user_limit_overrides%rowtype;
+  v_new public.user_limit_overrides%rowtype;
+  v_existed boolean := false;
+  v_after_inv numeric;
+  v_after_cred numeric;
+  v_after_disc numeric;
+  v_key text;
+  v_val jsonb;
+  v_suspended timestamptz;
+begin
+  -- Guard: a write must be attributable to a real signed-in admin, because v_actor is what the
+  -- audit_trail rows name. No session -> AUTH_REQUIRED. There is deliberately no service-role
+  -- write path here: a server job would leave the audit trail with no human actor. If the server
+  -- ever needs to write limits, that is a decision to take first, not a silent branch.
+  if v_actor is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  end if;
+  if not public.has_role(v_actor, 'admin'::public.app_role) then
+    raise exception 'PERMISSION_DENIED' using errcode = '42501';
+  end if;
+  v_tenant := public.get_current_tenant();
+  if v_tenant is null then
+    raise exception 'NO_TENANT' using errcode = '42501';
+  end if;
+  if _user_id is null then
+    raise exception 'USER_REQUIRED' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.user_tenants ut where ut.user_id = _user_id and ut.tenant_id = v_tenant)
+     and not exists (select 1 from public.user_roles ur where ur.user_id = _user_id and ur.tenant_id = v_tenant) then
+    raise exception 'USER_NOT_IN_TENANT' using errcode = 'P0002';
+  end if;
+  if _limits is null or jsonb_typeof(_limits) <> 'object' then
+    raise exception 'INVALID_LIMITS' using errcode = '22023';
+  end if;
+
+  select * into v_old from public.user_limit_overrides
+  where tenant_id = v_tenant and user_id = _user_id for update;
+  v_existed := found;
+
+  v_after_inv  := case when v_existed then v_old.max_invoice_amount end;
+  v_after_cred := case when v_existed then v_old.max_credit_limit end;
+  v_after_disc := case when v_existed then v_old.max_discount_percentage end;
+  v_suspended  := case when v_existed then v_old.suspended_at end;
+
+  foreach v_key in array array['invoice','credit','discount'] loop
+    if _limits ? v_key then
+      v_val := _limits -> v_key;
+      if v_val is not null and jsonb_typeof(v_val) = 'null' then v_val := null; end if;
+      if v_val is not null then
+        if jsonb_typeof(v_val) <> 'number' then
+          raise exception 'INVALID_LIMIT_VALUE' using errcode = '22023';
+        end if;
+        if (v_val::text)::numeric < 0 then
+          raise exception 'NEGATIVE_LIMIT' using errcode = '22023';
+        end if;
+        if v_key = 'discount' and (v_val::text)::numeric > 100 then
+          raise exception 'DISCOUNT_ABOVE_100' using errcode = '22023';
+        end if;
+      end if;
+      if v_key = 'invoice'  then v_after_inv  := case when v_val is null then null else (v_val::text)::numeric end; end if;
+      if v_key = 'credit'   then v_after_cred := case when v_val is null then null else (v_val::text)::numeric end; end if;
+      if v_key = 'discount' then v_after_disc := case when v_val is null then null else (v_val::text)::numeric end; end if;
+    end if;
+  end loop;
+
+  -- the stop switch: one boolean, one write, and the ceilings are never touched by it
+  if _limits ? 'suspended' then
+    v_val := _limits -> 'suspended';
+    if jsonb_typeof(v_val) = 'null' then
+      v_suspended := null;
+    elsif jsonb_typeof(v_val) = 'boolean' then
+      v_suspended := case when (v_val)::text::boolean then coalesce(v_suspended, now()) else null end;
+    else
+      raise exception 'INVALID_LIMIT_VALUE' using errcode = '22023';
+    end if;
+  end if;
+
+  if v_after_inv is null and v_after_cred is null and v_after_disc is null then
+    -- No DELETE. All three NULL already means "inherit every ceiling", so clearing is a value
+    -- change on the existing row: the three columns go NULL, cleared_at marks when, and the
+    -- change is audited as UPDATE with the columns listed. The unique (tenant_id, user_id) key
+    -- keeps this at one row per user, so clearing cannot accumulate rows.
+    if not v_existed and v_suspended is not null then
+      insert into public.user_limit_overrides (tenant_id, user_id, created_by, suspended_at)
+      values (v_tenant, _user_id, v_actor, v_suspended)
+      returning * into v_new;
+      insert into public.audit_trail (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
+      values (v_tenant, v_actor, 'user_limit_overrides', v_new.id, 'INSERT', null, to_jsonb(v_new), '{}');
+    end if;
+    if v_existed then
+      update public.user_limit_overrides
+         set max_invoice_amount = null,
+             max_credit_limit = null,
+             max_discount_percentage = null,
+             cleared_at = now(),
+             suspended_at = v_suspended
+       where id = v_old.id
+       returning * into v_new;
+      if to_jsonb(v_new) - 'updated_at' is distinct from to_jsonb(v_old) - 'updated_at' then
+        insert into public.audit_trail (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
+        values (v_tenant, v_actor, 'user_limit_overrides', v_new.id, 'UPDATE', to_jsonb(v_old), to_jsonb(v_new),
+                (select array_agg(k) from jsonb_object_keys(to_jsonb(v_new)) k
+                  where k <> 'updated_at' and to_jsonb(v_new)->k is distinct from to_jsonb(v_old)->k));
+      end if;
+    end if;
+    return public.get_user_limits(_user_id);
+  end if;
+
+  if v_existed then
+    update public.user_limit_overrides
+       set max_invoice_amount = v_after_inv,
+           max_credit_limit = v_after_cred,
+           max_discount_percentage = v_after_disc,
+           cleared_at = null,
+           suspended_at = v_suspended
+     where id = v_old.id
+     returning * into v_new;
+    if to_jsonb(v_new) - 'updated_at' is distinct from to_jsonb(v_old) - 'updated_at' then
+      insert into public.audit_trail (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
+      values (v_tenant, v_actor, 'user_limit_overrides', v_new.id, 'UPDATE', to_jsonb(v_old), to_jsonb(v_new),
+              (select array_agg(k) from jsonb_object_keys(to_jsonb(v_new)) k
+                where k <> 'updated_at' and to_jsonb(v_new)->k is distinct from to_jsonb(v_old)->k));
+    end if;
+  else
+    insert into public.user_limit_overrides
+      (tenant_id, user_id, max_invoice_amount, max_credit_limit, max_discount_percentage, created_by, cleared_at, suspended_at)
+    values (v_tenant, _user_id, v_after_inv, v_after_cred, v_after_disc, v_actor, null, v_suspended)
+    returning * into v_new;
+    insert into public.audit_trail (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
+    values (v_tenant, v_actor, 'user_limit_overrides', v_new.id, 'INSERT', null, to_jsonb(v_new), '{}');
+  end if;
+
+  return public.get_user_limits(_user_id);
+end;
+$function$;
+
+revoke all on function public.save_user_limits(uuid, jsonb) from public;
+revoke all on function public.save_user_limits(uuid, jsonb) from anon;
+revoke all on function public.save_user_limits(uuid, jsonb) from service_role;
+grant execute on function public.save_user_limits(uuid, jsonb) to authenticated;
