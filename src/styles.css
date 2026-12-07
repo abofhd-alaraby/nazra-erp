@@ -1,4 +1,8 @@
 @import "./styles/invoice-v5-tokens.css";
+/* Invoice screen v5: the approved mockup's CSS, scoped under .nzv5, then the
+   small app-integration layer. See src/pages/invoices/InvoiceV5Page.tsx. */
+@import "./styles/v5/invoice-v5-mockup.css";
+@import "./styles/v5/invoice-v5-app.css";
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
