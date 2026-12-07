@@ -67,6 +67,13 @@ created by postgres gets EXECUTE for `authenticated` and `service_role` only, ne
 replace it with `ALTER DEFAULT PRIVILEGES ... IN SCHEMA public REVOKE ...`: measured, that form leaves PUBLIC's
 built-in EXECUTE in place. A function that must be service-role only still needs its own `revoke ... from authenticated`.
 
+## قاعدة البيانات: ممنوع `supabase db push` (إجباري)
+
+- الـmigrations بتتطبق بالـrunner الموجود في `supabase/runner/` مع `psql`. **مفيش `supabase db push` من الريبو**، ومفيش `supabase link`.
+- `supabase/config.toml` مثبَّت على مشروع واحد بس (المنشور). أي ref مختلف = وقف.
+- `supabase/.temp/` **مش متتبَّع**. الملفات دي بتتكتب محليًا بأمر `supabase link`، ووجودها في الريبو بيخلّي الـCLI يقصد مشروع من غير ما حد يقصد.
+- الفحص: `bash scripts/guard-project-ref.sh` — بيرجع 1 لو الـref مش المتوقع، أو `.temp` متتبَّع، أو `SUPABASE_PROJECT_ID` في البيئة بيشاور على مشروع تاني.
+
 ## After every migration (mandatory)
 
 Second net, not the primary protection. Run `DB_URL="postgres://..." npm run check:grants`. It fails if any non-trigger function in `public`
