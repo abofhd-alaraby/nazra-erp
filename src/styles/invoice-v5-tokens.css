@@ -1,0 +1,76 @@
+/* invoice-v5 tokens — scoped to the invoice screen only.
+   Map (mockup name -> nearest system token, once the generated system tokens land):
+     --nz-primary        -> system color brand/primary
+     --nz-primary-soft   -> system color brand/primary-soft
+     --nz-success/warning/danger (+ -soft, -line, -ink) -> system status colors
+     --nz-radius-table/button/card/modal -> system radius scale (4/6/8/12)
+     --nz-v5-radius-control (9px), --nz-v5-radius-card (12px) -> v5-only, mockup values
+     --nz-num-table (13px), --nz-num-table-lg (14px), --nz-label (11px) -> system type scale
+   When src/styles/tokens.generated.css exists, drop every token that has a system
+   counterpart and keep only the documented v5 exceptions. The mockup wins on looks.
+*/
+/* ============================================================================
+   v5 design tokens — the single source for the invoice screen v5 work.
+
+   Two kinds of values live here:
+   1. Values transcribed from the approved v5 mockup (nazra-base.css :root and
+      nazra-v5.css). The approved screen must keep looking exactly like the
+      mockup, so these are the mockup's numbers, not the system scale.
+   2. The design-system scale agreed on 2026-12-06, for new work only:
+      radius table 4 / button 6 / card 8 / modal 12, status colours separate
+      from the brand colour, every status carried by an icon or a word as well
+      as the colour, table numbers 13-14px, labels and badges under 12px.
+
+   When the shared design-system file lands (tokens + themeManager from the
+   parallel agent), this file is what gets replaced: the mapping below is the
+   contract, and no screen should hard-code a colour or a radius of its own.
+   ========================================================================== */
+:root {
+  /* --- brand (mockup) --- */
+  --nz-primary: #2463EB;
+  --nz-primary-600: #1D4FD8;
+  --nz-primary-soft: #EEF3FF;
+  --nz-primary-line: #C9D9FD;
+  --nz-accent: #895AF6;
+  --nz-accent-soft: #F2EDFF;
+  --nz-accent-line: #DDD0FE;
+
+  /* --- surfaces and text (mockup) --- */
+  --nz-bg: #F5F7FB;
+  --nz-card: #FFFFFF;
+  --nz-border: #E1E7EF;
+  --nz-border-2: #EDF1F7;
+  --nz-text: #0F172A;
+  --nz-text-2: #334155;
+  --nz-muted: #64748B;
+  --nz-muted-2: #94A3B8;
+
+  /* --- status: never the brand colour, always with an icon or a word --- */
+  --nz-success: #0F9D58;
+  --nz-success-ink: #0B7A45;
+  --nz-success-soft: #ECFDF3;
+  --nz-success-line: #BBF7D0;
+  --nz-warning: #B45309;
+  --nz-warning-soft: #FFFAEB;
+  --nz-warning-line: #FDE68A;
+  --nz-danger: #DC2626;
+  --nz-danger-soft: #FEF2F2;
+  --nz-danger-line: #FECACA;
+
+  /* --- radii: system scale for new work --- */
+  --nz-radius-table: 4px;
+  --nz-radius-button: 6px;
+  --nz-radius-card: 8px;
+  --nz-radius-modal: 12px;
+  /* the approved v5 mockup uses these; keep them until the screen is migrated */
+  --nz-v5-radius-control: 9px;
+  --nz-v5-radius-card: 12px;
+
+  /* --- type: numbers in tables, labels and badges --- */
+  --nz-num-table: 13px;
+  --nz-num-table-lg: 14px;
+  --nz-label: 11px;
+  --nz-font-sans: 'Cairo', system-ui, sans-serif;
+
+  --nz-shadow-card: 0 1px 2px rgba(15, 23, 42, .05);
+}
