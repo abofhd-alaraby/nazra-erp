@@ -152,16 +152,34 @@ end $function$;
 revoke all on function public.ulim_is_service_call() from public;
 revoke all on function public.ulim_is_service_call() from anon;
 revoke all on function public.ulim_is_service_call() from service_role;
-grant execute on function public.ulim_is_service_call() to authenticated;
+-- internal too: only the guarded functions below call it, and they run as the owner
+revoke all on function public.ulim_is_service_call() from authenticated;
 
--- The three states a ceiling can be in, decided in one place so the screen and the checker
--- cannot disagree:
---   'blocked'   the user's own override is 0 -> nothing above zero passes (check_financial_limit
---               returns _value <= 0 for a non-null override, so 0 blocks)
---   'unlimited' no override, and the role carries no ceiling (NULL or 0) -> check_financial_limit
---               falls through to "IS NULL OR = 0 THEN return true", so everything passes
+-- One place decides the number, one place names the state.
+--
+-- ulim_effective(override, role) is the ceiling that actually applies:
+--   no override  -> the role's, and a role NULL or 0 means no ceiling at all
+--   override = 0 -> 0, so nothing above zero passes
+--   override > 0 -> least(override, role) when the role carries a ceiling, else the override
+-- get_user_limits reports it as 'effective' and check_financial_limit compares against it, so the
+-- screen and the checker cannot drift apart.
+create or replace function public.ulim_effective(_override numeric, _role numeric)
+returns numeric
+language sql
+immutable
+set search_path to 'public', 'pg_temp'
+as $function$
+  select case
+    when _override is null then nullif(_role, 0)
+    when coalesce(_role, 0) = 0 then _override
+    else least(_override, _role)
+  end;
+$function$;
+
+-- The label for the panel, derived from the same number:
+--   'blocked'   the override is 0
+--   'unlimited' neither side sets a ceiling
 --   'limited'   anything else
--- Role 0 means "no ceiling" in the checker, so it must read as unlimited, never as blocked.
 create or replace function public.ulim_state(_override numeric, _role numeric)
 returns text
 language sql
@@ -170,16 +188,22 @@ set search_path to 'public', 'pg_temp'
 as $function$
   select case
     when _override is not null and _override = 0 then 'blocked'
-    when _override is not null then 'limited'
-    when coalesce(_role, 0) = 0 then 'unlimited'
+    when public.ulim_effective(_override, _role) is null then 'unlimited'
     else 'limited'
   end;
 $function$;
 
+-- internal: the only callers are the SECURITY DEFINER functions below, so no outside role needs
+-- EXECUTE. anon in particular gets nothing.
+revoke all on function public.ulim_effective(numeric, numeric) from public;
+revoke all on function public.ulim_effective(numeric, numeric) from anon;
+revoke all on function public.ulim_effective(numeric, numeric) from service_role;
+revoke all on function public.ulim_effective(numeric, numeric) from authenticated;
+
 revoke all on function public.ulim_state(numeric, numeric) from public;
 revoke all on function public.ulim_state(numeric, numeric) from anon;
 revoke all on function public.ulim_state(numeric, numeric) from service_role;
-grant execute on function public.ulim_state(numeric, numeric) to authenticated;
+revoke all on function public.ulim_state(numeric, numeric) from authenticated;
 
 -- one place that answers "what ceiling applies to this user, and what does the role say"
 create or replace function public.get_user_limits(_user_id uuid)
@@ -249,16 +273,10 @@ begin
   -- a kept-but-cleared row (all three NULL) is not an override
   v_has := found and (v_o_inv is not null or v_o_cred is not null or v_o_disc is not null);
 
-  -- an override can only lower the role's ceiling; a role NULL or 0 sets no ceiling
-  v_eff_inv  := case when v_o_inv  is null then nullif(v_role_inv,  0)
-                     when coalesce(v_role_inv,  0) = 0 then v_o_inv
-                     else least(v_o_inv,  v_role_inv)  end;
-  v_eff_cred := case when v_o_cred is null then nullif(v_role_cred, 0)
-                     when coalesce(v_role_cred, 0) = 0 then v_o_cred
-                     else least(v_o_cred, v_role_cred) end;
-  v_eff_disc := case when v_o_disc is null then nullif(v_role_disc, 0)
-                     when coalesce(v_role_disc, 0) = 0 then v_o_disc
-                     else least(v_o_disc, v_role_disc) end;
+  -- the same function the checker uses, so what is shown is what is enforced
+  v_eff_inv  := public.ulim_effective(v_o_inv,  v_role_inv);
+  v_eff_cred := public.ulim_effective(v_o_cred, v_role_cred);
+  v_eff_disc := public.ulim_effective(v_o_disc, v_role_disc);
 
   return jsonb_build_object(
     'user_id', _user_id,
@@ -303,12 +321,12 @@ declare
   _role_id uuid;
   _max_amount numeric;
   _role_amount numeric;
+  _override_amount numeric;
   _norm text;
   _o_inv numeric;
   _o_cred numeric;
   _o_disc numeric;
   _o_susp timestamptz;
-  _has_override boolean := false;
 begin
   -- Guard, explicit and in this order: service-role request -> allowed (server path);
   -- no session at all -> AUTH_REQUIRED; signed-in user -> own id, or admin. auth.uid() being
@@ -342,7 +360,6 @@ begin
   from public.user_limit_overrides
   where user_id = _user_id and (_tenant is null or tenant_id = _tenant)
   limit 1;
-  _has_override := found;
 
   -- a stopped user passes nothing above zero, whatever the three ceilings say
   if _o_susp is not null then
@@ -369,26 +386,16 @@ begin
     limit 1;
   end if;
 
-  if _has_override then
-    _max_amount := case _norm
-      when 'invoice'  then _o_inv
-      when 'credit'   then _o_cred
-      else _o_disc
-    end;
-    -- override 0 means nothing above zero passes; role 0 means the role sets no ceiling
-    if _max_amount is not null and coalesce(_role_amount, 0) <> 0 then
-      _max_amount := least(_max_amount, _role_amount);
-    end if;
-    if _max_amount is not null then
-      return _value <= _max_amount;
-    end if;
+  _override_amount := case _norm
+    when 'invoice'  then _o_inv
+    when 'credit'   then _o_cred
+    else _o_disc
+  end;
+  _max_amount := public.ulim_effective(_override_amount, _role_amount);
+  if _max_amount is null then
+    return true;                 -- neither side sets a ceiling
   end if;
-
-  if _role_amount is null or _role_amount = 0 then
-    return true;
-  end if;
-
-  return _value <= _role_amount;
+  return _value <= _max_amount;  -- 0 means nothing above zero passes
 end;
 $function$;
 
@@ -403,11 +410,11 @@ declare
   _role_id uuid;
   _max_value numeric;
   _role_value numeric;
+  _override_amount numeric;
   _o_inv numeric;
   _o_cred numeric;
   _o_disc numeric;
   _o_susp timestamptz;
-  _has_override boolean := false;
 begin
   -- Guard, explicit and in this order: service-role request -> allowed (server path);
   -- no session at all -> AUTH_REQUIRED; signed-in user -> own id, or admin. auth.uid() being
@@ -427,7 +434,6 @@ begin
   from public.user_limit_overrides
   where user_id = _user_id and tenant_id = _tenant
   limit 1;
-  _has_override := found;
 
   if _o_susp is not null then
     return _amount <= 0;
@@ -452,24 +458,17 @@ begin
     limit 1;
   end if;
 
-  if _has_override then
-    _max_value := case _limit_type
-      when 'invoice'  then _o_inv
-      when 'credit'   then _o_cred
-      when 'discount' then _o_disc
-      else null
-    end;
-    -- the override lowers the role ceiling, never raises it; role 0 = no role ceiling
-    if _max_value is not null and coalesce(_role_value, 0) <> 0 then
-      _max_value := least(_max_value, _role_value);
-    end if;
-    if _max_value is not null then
-      return _amount <= _max_value;
-    end if;
+  _override_amount := case _limit_type
+    when 'invoice'  then _o_inv
+    when 'credit'   then _o_cred
+    when 'discount' then _o_disc
+    else null
+  end;
+  _max_value := public.ulim_effective(_override_amount, _role_value);
+  if _max_value is null then
+    return true;               -- neither side sets a ceiling
   end if;
-
-  if _role_value is null or _role_value = 0 then return true; end if;
-  return _amount <= _role_value;
+  return _amount <= _max_value;
 end;
 $function$;
 

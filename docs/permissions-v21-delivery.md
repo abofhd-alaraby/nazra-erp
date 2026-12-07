@@ -62,9 +62,15 @@ The panel always sends all three fields; the value it sends is what decides the 
 documented meaning: blocked. A new user is therefore not blocked by default; with no row the
 effective ceiling is the role's, and a role ceiling of `0` means unlimited.
 
-**An override can only lower the role's ceiling.** Both `check_financial_limit` variants apply
-`least(override, role)` (role `NULL` or `0` = the role sets no ceiling), and `get_user_limits`
-reports the same number as `effective`, so what the panel shows is what gets enforced. A ceiling
+**An override can only lower the role's ceiling, and one function decides that number.**
+`ulim_effective(override, role)` returns the ceiling that applies: `least(override, role)`, with a
+role `NULL` or `0` meaning no ceiling and an override of `0` meaning blocked. `get_user_limits`
+reports it as `effective`, both `check_financial_limit` variants compare against it, and
+`ulim_state` derives its label (`blocked` / `unlimited` / `limited`) from it. One implementation,
+so the panel cannot show a number the checker would not use. The three helpers
+(`ulim_is_service_call`, `ulim_effective`, `ulim_state`) are `SECURITY INVOKER` and internal: EXECUTE
+is revoked from `public`, `anon`, `service_role` and `authenticated`, and no grant is made, because
+the only callers are the `SECURITY DEFINER` functions. A ceiling
 typed above the role's is stored as typed and the row says what will actually apply. Letting an
 admin raise a user above the role is a separate decision for Mohamed, not something this file does.
 
