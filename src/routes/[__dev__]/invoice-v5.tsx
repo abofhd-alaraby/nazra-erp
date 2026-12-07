@@ -10,7 +10,7 @@
  *   /[__dev__]/invoice-v5?state=warn            cash over the limit (warning only)
  *
  * The two new invoice fields (credit-override reason, invoice warehouse) are
- * only persistable after migration v6, so by default the harness renders them
+ * only persistable once the migration adds the columns, so by default the harness renders them
  * in their not-available-yet state, the same as the real page does against the
  * current database. Add `&db=ready` to render them as they will look once the
  * migration is applied.
@@ -108,7 +108,8 @@ function InvoiceV5Preview() {
   if (!isDev) return null;
 
   return (
-    <InvoiceV5View
+    <>
+      <InvoiceV5View
       customers={FIXTURE_CUSTOMERS}
       customer={customer}
       onCustomerChange={() => undefined}
@@ -166,10 +167,53 @@ function InvoiceV5Preview() {
       onIssue={() => undefined}
       suggestedNumber="INV-202612-497"
       onCancel={() => undefined}
-    />
+      />
+      {new URLSearchParams(window.location.search).get('probe') === '1' ? <WidthProbe /> : null}
+    </>
   );
 }
 
 export const Route = createFileRoute('/__dev__/invoice-v5')({
   component: InvoiceV5Preview,
 });
+
+/** Shows the page's scrollWidth against its clientWidth, so a screenshot proves
+ *  there is no sideways scroll at phone width. Dev-only, like the rest. */
+function WidthProbe() {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const doc = document.documentElement;
+      const root = document.querySelector('.nzv5') as HTMLElement | null;
+      const all = [...document.querySelectorAll<HTMLElement>('.nzv5 *')];
+      const overflows = (el: HTMLElement) => el.getBoundingClientRect().right > doc.clientWidth + 1;
+      const leaves = all
+        .filter((el) => overflows(el) && ![...el.children].some((child) => overflows(child as HTMLElement)))
+        .slice(0, 4)
+        .map((el) => `${el.tagName.toLowerCase()}.${el.className.toString().split(' ')[0] || '-'}@${Math.round(el.getBoundingClientRect().width)}`);
+      setText(
+        `doc ${doc.scrollWidth}/${doc.clientWidth} · root ${root?.scrollWidth ?? 0}/${root?.clientWidth ?? 0}` +
+          (leaves.length ? ` · wide: ${leaves.join(' ')}` : ' · no overflow'),
+      );
+    }, 800);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        bottom: 0,
+        left: 0,
+        zIndex: 9999,
+        background: '#0f172a',
+        color: '#fff',
+        fontSize: 10,
+        padding: '2px 6px',
+        fontFamily: 'monospace',
+        direction: 'ltr',
+      }}
+    >
+      {text}
+    </div>
+  );
+}

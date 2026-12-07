@@ -84,7 +84,7 @@ export function buildReadiness(input: ReadinessInput): ReadyCheck[] {
       label: 'بيانات البائع والفرع',
       state: sellerMissing ? 'miss' : sellerPending ? 'warn' : 'ok',
       marker: sellerPending
-        ? 'الافتراضي — بعد ميجريشن v6'
+        ? 'الافتراضي — العمود لسه مش موجود'
         : input.salesRepName ?? input.warehouseName ?? undefined,
       target: 'nzv5-warehouse',
     },

@@ -146,6 +146,7 @@ export function ItemsCard(props: ItemsCardProps) {
         </span>
       </div>
 
+      <div className="nzv5-items-scroll">
       <table>
         <thead>
           <tr>
@@ -276,6 +277,7 @@ export function ItemsCard(props: ItemsCardProps) {
           )}
         </tbody>
       </table>
+      </div>
 
       <div className="tbl-foot">
         <button type="button" className="dash" onClick={onRepeatLast} disabled={!lines.length}>

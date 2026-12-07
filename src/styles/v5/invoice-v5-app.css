@@ -11,7 +11,7 @@
 
 .nzv5 {
   /* the mockup's page padding, minus what the app shell already adds */
-  margin: -8px -4px 0;
+  margin: -8px 0 0;
 }
 
 /* the bar sits at the bottom of the page content, not at fixed viewport edges */
@@ -265,5 +265,223 @@
 
   .nzv5 .sb-reason .rf {
     width: 100%;
+  }
+}
+
+/* ---- 390: one stacked column -------------------------------------------
+   The mockup has a separate mobile screen; this keeps the same components in
+   one column at phone width, with the items table trimmed to the four columns
+   that matter so the page never scrolls sideways. */
+@media (max-width: 640px) {
+  .nzv5 {
+    margin: 0;
+    margin-inline: 0;
+  }
+
+  .nzv5 .page {
+    padding: 10px 12px 120px;
+  }
+
+  .nzv5 .crumbs {
+    display: none;
+  }
+
+  .nzv5 .page-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .nzv5 .ph-actions {
+    margin-inline-start: 0;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .nzv5 .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .nzv5 .col-main {
+    gap: 10px;
+  }
+
+  .nzv5 .col-rail {
+    position: static;
+    order: 2;
+  }
+
+  .nzv5 .row2,
+  .nzv5 .row-hdr {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .nzv5 .cust {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .nzv5 .card-h,
+  .nzv5 .card-b,
+  .nzv5 .tools,
+  .nzv5 .tbl-foot,
+  .nzv5 .keysbar {
+    padding-inline: 12px;
+  }
+
+  /* items table: item, available, quantity, total */
+  .nzv5 thead th:nth-child(2),
+  .nzv5 tbody td:nth-child(2),
+  .nzv5 thead th:nth-child(6),
+  .nzv5 tbody td:nth-child(6) {
+    display: none;
+  }
+
+  .nzv5 thead th,
+  .nzv5 tbody td {
+    padding-inline: 5px;
+  }
+
+  .nzv5 .it-sub,
+  .nzv5 .plist {
+    display: none;
+  }
+
+  .nzv5 .search .ph,
+  .nzv5 .keysbar {
+    display: none;
+  }
+
+  .nzv5 .stickybar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 6px;
+    margin: 0;
+    margin-inline: 0;
+    width: 100%;
+  }
+
+  .nzv5 .stickybar .sb-total .v {
+    font-size: 17px;
+  }
+
+  .nzv5 .stickybar .sb-total {
+    min-width: 0;
+  }
+
+  .nzv5 .stickybar .sb-cust,
+  .nzv5 .stickybar .sb-note {
+    display: none;
+  }
+
+  .nzv5 .stickybar .sb-total {
+    flex: 1 1 auto;
+  }
+
+  .nzv5 .stickybar .sb-actions {
+    width: 100%;
+    justify-content: stretch;
+    gap: 6px;
+  }
+
+  .nzv5 .stickybar .sb-actions .btn-lg {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .nzv5 .stickybar .sb-reason {
+    width: 100%;
+  }
+
+  .nzv5 .stickybar .sb-reason .rf {
+    width: 100%;
+  }
+}
+
+/* the items table scrolls inside its card instead of widening the page */
+.nzv5 .nzv5-items-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nzv5 .nzv5-items-scroll table {
+  min-width: 100%;
+}
+
+@media (max-width: 640px) {
+  /* give the item name room and keep the quantity control reachable */
+  .nzv5 thead th:nth-child(1),
+  .nzv5 tbody td:nth-child(1) {
+    width: 34% !important;
+  }
+
+  .nzv5 thead th:nth-child(3),
+  .nzv5 tbody td:nth-child(3) {
+    width: 12% !important;
+  }
+
+  .nzv5 thead th:nth-child(4),
+  .nzv5 tbody td:nth-child(4) {
+    width: 26% !important;
+  }
+
+  .nzv5 thead th:nth-child(5),
+  .nzv5 tbody td:nth-child(5) {
+    width: 20% !important;
+  }
+
+  .nzv5 thead th:nth-child(7),
+  .nzv5 tbody td:nth-child(7) {
+    width: 16% !important;
+  }
+
+  .nzv5 tbody td:nth-child(8) {
+    width: 4% !important;
+  }
+
+  .nzv5 .qty {
+    height: 26px;
+  }
+
+  .nzv5 .qty b {
+    width: 24px;
+    font-size: 11.5px;
+  }
+
+  .nzv5 .qty span {
+    width: 18px;
+    height: 26px;
+    font-size: 12px;
+  }
+
+  .nzv5 .it-name {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+
+  .nzv5 .nzv5-num-input {
+    width: 100%;
+    min-width: 0;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 640px) {
+  .nzv5 tbody td {
+    white-space: normal;
+  }
+
+  .nzv5 .it-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .nzv5 .it-name svg {
+    display: none;
   }
 }

@@ -198,7 +198,7 @@ export function CustomerCard(props: CustomerCardProps) {
             <label className="lbl" htmlFor="nzv5-warehouse-select">
               المخزن
               <span className="inline-hint">
-                {warehouseAvailable ? 'اختياري' : 'غير متاح قبل ميجريشن v6'}
+                {warehouseAvailable ? 'اختياري' : 'غير متاح — العمود لسه مش موجود'}
               </span>
             </label>
             <div className={`field sm${warehouseAvailable ? '' : ' nzv5-field-locked'}`}>
@@ -208,7 +208,7 @@ export function CustomerCard(props: CustomerCardProps) {
                 value={warehouseAvailable ? selectedWarehouse?.id ?? '' : ''}
                 onChange={(event) => onWarehouseChange(event.target.value)}
                 disabled={!warehouseAvailable}
-                title={warehouseAvailable ? undefined : 'العمود warehouse_id لسه مش موجود — الميجريشن v6 هيضيفه'}
+                title={warehouseAvailable ? undefined : 'العمود warehouse_id لسه مش موجود'}
               >
                 <option value="">{warehouseAvailable ? 'الافتراضي' : 'الافتراضي (مش بيتحفظ)'}</option>
                 {activeWarehouses.map((store) => (
@@ -224,7 +224,7 @@ export function CustomerCard(props: CustomerCardProps) {
             <label className="lbl" htmlFor="nzv5-rep">
               مندوب المبيعات
               <span className="inline-hint">
-                {salesRepAvailable ? 'اختياري' : 'غير متاح قبل ميجريشن v6'}
+                {salesRepAvailable ? 'اختياري' : 'غير متاح — العمود لسه مش موجود'}
               </span>
             </label>
             <div className={`field sm${salesRepAvailable ? '' : ' nzv5-field-locked'}`}>
@@ -234,7 +234,7 @@ export function CustomerCard(props: CustomerCardProps) {
                 value={salesRepAvailable ? salesRepId : ''}
                 onChange={(event) => onSalesRepChange(event.target.value)}
                 disabled={!salesRepAvailable}
-                title={salesRepAvailable ? undefined : 'العمود sales_rep_id لسه مش موجود — الميجريشن v6 هيضيفه'}
+                title={salesRepAvailable ? undefined : 'العمود sales_rep_id لسه مش موجود'}
               >
                 <option value="">{salesRepAvailable ? 'اختر المندوب' : 'غير محدد (مش بيتحفظ)'}</option>
                 {salesReps.map((rep) => (
@@ -250,7 +250,7 @@ export function CustomerCard(props: CustomerCardProps) {
             <label className="lbl" htmlFor="nzv5-ref">
               رقم مرجع العميل / أمر شراء
               <span className="inline-hint">
-                {customerRefAvailable ? 'اختياري' : 'غير متاح قبل ميجريشن v6'}
+                {customerRefAvailable ? 'اختياري' : 'غير متاح — العمود لسه مش موجود'}
               </span>
             </label>
             <div className={`field sm${customerRefAvailable ? '' : ' nzv5-field-locked'}`}>
@@ -261,7 +261,7 @@ export function CustomerCard(props: CustomerCardProps) {
                 value={customerRefAvailable ? customerRef : ''}
                 onChange={(event) => onCustomerRefChange(event.target.value)}
                 disabled={!customerRefAvailable}
-                title={customerRefAvailable ? undefined : 'العمود customer_reference لسه مش موجود — الميجريشن v6 هيضيفه'}
+                title={customerRefAvailable ? undefined : 'العمود customer_reference لسه مش موجود'}
               />
             </div>
           </div>

@@ -268,7 +268,7 @@ export default function InvoiceV5Page() {
     if (credit.blocked && !persistence.creditOverrideReason) {
       toast({
         title: 'السبب لسه مش بيتحفظ',
-        description: 'عمود credit_override_reason مش موجود — ميجريشن v6 لازم يتطبق الأول',
+        description: 'عمود credit_override_reason لسه مش موجود — السبب مش هيتحفظ',
         variant: 'destructive',
       });
       return;
