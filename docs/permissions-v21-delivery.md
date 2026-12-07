@@ -36,22 +36,41 @@ Role decisions read `user_roles.role` (the `app_role` column `has_role` reads), 
 | Check | Command | Result |
 | --- | --- | --- |
 | Types | `NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit` | exit 0 (the default heap OOMs on this repo) |
-| Unit tests | `npx vitest run src/lib/permissions src/pages/admin/user-permissions` | 3 files, 52 tests, all green |
+| Unit tests | `npx vitest run src/lib/permissions src/pages/admin/user-permissions` | 4 files, 54 tests, all green |
 | Production build | `npx vite build` | exit 0 |
 | Render 1440 | real component, measured 43-row catalog as fixtures | 1440 wide, `scrollWidth == clientWidth` (no horizontal overflow), page 1186 tall |
 | Render 390 | same fixtures | 390 wide, `scrollWidth == clientWidth`, page 2125 tall |
+| Render, ceilings not enabled | `?sel=limits&limits=off` at 1440 and 390 | panel and sidebar row read "not enabled", no error text, `scrollWidth == clientWidth` at both widths |
 
 The counter test crashed on mount before this branch (`ResizeObserver` does not exist in jsdom,
 and the screen watches its two horizontal strips with one); the stub is now in the test, following
 the convention of the other component tests. That is the only change made to the inherited code.
 
+## Ceilings: what the screen writes
+
+The panel always sends all three fields; the value it sends is what decides the outcome.
+
+| Case | What is sent | What `save_user_limits` writes |
+| --- | --- | --- |
+| Field never touched | `null` (the toggle stays on "inherit" and the input carries no custom value) | the column is set `NULL`, which means inherit the role ceiling |
+| Field emptied after holding a value | `null`, after a confirm dialog ("you are removing an existing ceiling") | `NULL`, plus `cleared_at = now()` so the removal is recorded |
+| User with no override row | nothing is sent until an admin saves; `get_user_limits` finds no row and returns all three as `NULL` | a row is created on save (`20261206090000…:583-586`) |
+
+`0` is written only when an admin types `0` into a custom field and confirms it, which is the
+documented meaning: blocked. A new user is therefore not blocked by default; with no row the
+effective ceiling is the role's, and a role ceiling of `0` means unlimited (`…:352, 431`).
+
 ## What is missing, and who decides
 
 1. **The ceilings migration is not applied.** `20261206090000_user_limit_overrides.sql` (with
-   `suspended_at`, the guards and `get_user_limits` / `save_user_limits`) exists as a file. Until it
-   is applied, the panel fails closed: `get_user_limits` is missing, the panel shows its error
-   state, and the stop switch cannot work. An earlier revision of this migration may be applied on
-   the published database; which revision is there has not been verified from here.
+   `suspended_at`, the guards and `get_user_limits` / `save_user_limits`) exists as a file. Because
+   the screen is already the default route, the ceilings path is **hidden as "not enabled"** while
+   `get_user_limits` is missing: the panel and the sidebar row say the feature is not active yet and
+   name the pending migration. It is deliberately not shown as a load error, because the cause is a
+   migration that has not been applied, not a fault in the screen. A missing function
+   (`PGRST202` / `42883`) maps to that state; any other failure still shows the error state. The
+   stop switch and the save button are inactive in that state. An earlier revision of this migration
+   may be applied on the published database; which revision is there has not been verified from here.
 2. **Real-data run.** The view and the container have never run against the published database
    (the renders above use the measured catalog as fixtures, not live rows).
 3. **The save paths are untested on the live database.** `save_user_permission_changes` is applied;
