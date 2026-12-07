@@ -56,6 +56,13 @@ npm run dev
 
 ## الأمان
 
+### حارس الأسرار قبل الكوميت
+
+- **التنصيب مرة واحدة لكل نسخة من الريبو:** `git config core.hooksPath .githooks`
+- الحارس بيرفض الكوميت لو: ملف `.env` أو `.env.*` (ما عدا `.env.example`)، أو `*.pem` / `*.key` / مفاتيح SSH، أو سطر جديد شكله مفتاح — JWT (`eyJ…`) · `sb_secret_…` · `sk-…` · connection string فيه باسورد · أو إسناد قيمة لمتغير زي `SERVICE_ROLE_KEY` / `JWT_SECRET` / `DB_PASSWORD`.
+- بيرفض **من غير ما يطبع القيمة** — بيقول الملف بس.
+- تجاوز للإنذار الكاذب المؤكد فقط: `ALLOW_SECRET_COMMIT=1 git commit …`
+
 - جميع الجداول محمية بـ Row Level Security (RLS) مع عزل `tenant_id`.
 - العمليات الحساسة (المدفوعات، الترحيل المحاسبي) تمر عبر Edge Functions أو RPCs ذرية.
 - مفتاح `VITE_SUPABASE_PUBLISHABLE_KEY` في الواجهة هو **publishable** بالتصميم — الحماية تأتي من RLS وليس من إخفاء المفتاح.

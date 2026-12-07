@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# .githooks/pre-commit — يمنع أي كوميت فيه سر.
+# التنصيب مرة واحدة: git config core.hooksPath .githooks
+# تجاوز للإنذار الكاذب المؤكد فقط: ALLOW_SECRET_COMMIT=1 git commit ...
+set -u
+
+if [ "${ALLOW_SECRET_COMMIT:-}" = "1" ]; then
+  echo "!! ALLOW_SECRET_COMMIT=1 — تم تجاوز حارس الأسرار يدويًا لهذا الكوميت." >&2
+  exit 0
+fi
+
+fail=0
+
+# ١) أسماء ملفات ممنوعة
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  case "$f" in
+    .env.example) continue ;;
+    .env|.env.*|*.pem|*.key|id_rsa|id_rsa.*|id_ed25519|id_ed25519.*)
+      echo "BLOCKED: ملف سر متجهّز للكوميت: $f" >&2
+      fail=1
+      ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACM 2>/dev/null)
+
+# ٢) سطور جديدة شكلها سر (المحتوى نفسه مايتطبعش)
+PAT='eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.|sb_secret_[A-Za-z0-9_-]{10,}|sbp_[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{20,}|postgres(ql)?://[^ :/@]+:[^@/ ]{3,}@|(SUPABASE_SERVICE_ROLE_KEY|SERVICE_ROLE_KEY|JWT_SECRET|SUPABASE_JWT_SECRET|DB_PASSWORD|PGPASSWORD)[[:space:]]*[=:][[:space:]]*["'"'"']?[A-Za-z0-9._/+=-]{16,}'
+hits="$(git diff --cached --unified=0 --diff-filter=ACM 2>/dev/null \
+  | awk '/^\+\+\+ /{f=$2; next} /^\+/ && !/^\+\+\+/ {print f"\t"$0}' \
+  | grep -E "$PAT" | cut -f1 | sort -u)"
+
+if [ -n "$hits" ]; then
+  echo "BLOCKED: سطور في التغييرات المتجهزة شكلها مفتاح/سر (القيمة مااتطبعتش):" >&2
+  echo "$hits" | sed 's/^/  - /' >&2
+  fail=1
+fi
+
+if [ "$fail" -ne 0 ]; then
+  echo "" >&2
+  echo "الأسرار مابتتكومّتش: شيل السطر، أو خزّنه في الفولت/متغير بيئة." >&2
+  echo "لو ده إنذار كاذب مؤكد: ALLOW_SECRET_COMMIT=1 git commit ..." >&2
+  exit 1
+fi
+exit 0
