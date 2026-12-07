@@ -74,3 +74,13 @@ is callable with the anon key. New functions get PUBLIC execute by default, so e
 creates one needs `revoke execute ... from public, anon; grant execute ... to authenticated` (or
 `service_role` when only edge functions call it). It is not wired into the Vercel build because the
 build has no database credentials; this is a manual step.
+
+## حارس الأسرار (CI) — إجباري
+
+`.github/workflows/secret-scan.yml` بيشتغل على **أي دفع لأي فرع**، وبيفحص **الشجرة الكاملة لكل كوميت** في النطاق، مش الفروق.
+السكانر: `scripts/secret_scan.py`. **فشل مقفول**: أي خطأ في تشغيل السكانر = فشل الـjob (`exit 2`)، مش نجاح.
+
+بيطبع الكوميت والملف ونوع المطابقة بس — **مفيش أي قيمة سر في اللوج**.
+مفتاح `anon` / `publishable` مش سر (عام بالتصميم) — بيتحسب كـinfo ومش بيفشّل.
+استثناء سطر واحد لو محتاج: علّق `secret-scan:allow` على نفس السطر.
+
