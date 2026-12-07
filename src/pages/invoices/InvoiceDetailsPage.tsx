@@ -30,8 +30,8 @@ import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
 import InvoiceApprovalDialog from "@/components/invoices/InvoiceApprovalDialog";
-import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useItemPermission } from "@/hooks/useItemPermission";
 import { useDuplicateInvoice } from "@/hooks/useDuplicateInvoice";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useInvoiceDetails } from "@/hooks/invoices/useInvoiceDetails";
@@ -67,7 +67,6 @@ const InvoiceDetailsPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { userRole } = useAuth();
   const { hasPermission } = usePermissions();
   const canEditInvoice = hasPermission('invoices', 'edit');
   const canCopyInvoice = hasPermission('invoices', 'create');
@@ -79,7 +78,9 @@ const InvoiceDetailsPage = () => {
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [approvalDialogOpen, setApprovalDialogOpen] = useState(false);
 
-  const canApprove = userRole === 'admin' || userRole === 'accountant';
+  // Approval is its own per-user permission ("اعتماد الفواتير"), not a role: read the same item
+  // the database checks in approve_invoice_posted, so the button and the rule cannot drift.
+  const { allowed: canApprove } = useItemPermission('invoices.approve');
 
   const {
     invoice, loadingInvoice, invoiceItems, payments, activities,

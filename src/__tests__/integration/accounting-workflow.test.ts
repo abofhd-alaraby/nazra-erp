@@ -179,11 +179,18 @@ describe('Accounting Integration Tests', () => {
       expect(result.data?.new_status).toBe('rejected');
     });
 
-    it('should prevent self-approval', async () => {
+    // قرار محمد 2026-12-04 15:15 (ومؤكد 2026-12-06 11:28): الاعتماد الذاتي مسموح ومتسجل.
+    // الدالة مابترفضوش؛ صف السجل بيتكتب في القاعدة (guard_invoice_self_approval).
+    it('should allow self-approval (the database logs it in activity_logs)', async () => {
       const mockInvoke = vi.mocked(supabase.functions.invoke);
       mockInvoke.mockResolvedValue({
-        data: null,
-        error: { message: 'Cannot approve your own invoice' },
+        data: {
+          success: true,
+          invoice_id: 'own-invoice-id',
+          new_status: 'approved',
+          journal_id: 'auto-generated-journal',
+        },
+        error: null,
       });
 
       const result = await supabase.functions.invoke('approve-invoice', {
@@ -193,8 +200,8 @@ describe('Accounting Integration Tests', () => {
         },
       });
 
-      expect(result.error).toBeDefined();
-      expect(result.error?.message).toContain('Cannot approve');
+      expect(result.error).toBeNull();
+      expect(result.data?.new_status).toBe('approved');
     });
 
     it('should require rejection reason when rejecting', async () => {

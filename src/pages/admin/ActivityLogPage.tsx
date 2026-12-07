@@ -57,11 +57,13 @@ const ActivityLogPage = () => {
     login: 'تسجيل دخول',
     logout: 'تسجيل خروج',
     export: 'تصدير',
+    self_approval: 'اعتماد ذاتي',
   };
 
   const entityLabels: Record<string, string> = {
     customer: 'عميل',
     invoice: 'فاتورة',
+    invoices: 'فاتورة',
     product: 'منتج',
     supplier: 'مورد',
     quotation: 'عرض سعر',
@@ -78,6 +80,7 @@ const ActivityLogPage = () => {
     login: 'bg-purple-500/10 text-purple-600',
     logout: 'bg-gray-500/10 text-gray-600',
     export: 'bg-cyan-500/10 text-cyan-600',
+    self_approval: 'bg-amber-500/10 text-amber-600',
   };
 
   const handleViewDetails = (log: ActivityLog) => {
@@ -141,6 +144,7 @@ const ActivityLogPage = () => {
                 <SelectItem value="delete">حذف</SelectItem>
                 <SelectItem value="login">تسجيل دخول</SelectItem>
                 <SelectItem value="export">تصدير</SelectItem>
+                <SelectItem value="self_approval">اعتماد ذاتي</SelectItem>
               </SelectContent>
             </Select>
             <Select value={entityFilter} onValueChange={setEntityFilter}>

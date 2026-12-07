@@ -195,21 +195,16 @@ Deno.serve(async (req) => {
       );
     }
 
-    // For approve/reject, need admin or accountant role
-    const { data: isAdmin } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+    // اعتماد/رفض الفاتورة صلاحية مستقلة («اعتماد الفواتير»)، مش دور: نفس البند اللي
+    // approve_invoice_posted بيفحصه في القاعدة. الاعتماد الذاتي مسموح ومتسجل (قرار محمد
+    // 2026-12-04 15:15، ومؤكد 2026-12-06 11:28)، فمفيش فحص للمنشئ هنا.
+    const { data: canApproveInvoice, error: approvePermError } = await supabase.rpc('check_permission_item', {
+      _item_key: 'invoices.approve',
+    });
 
-    if (!isAdmin && !isAccountant) {
+    if (approvePermError || canApproveInvoice !== true) {
       return new Response(
-        JSON.stringify({ success: false, error: 'ليس لديك صلاحية للموافقة على الفواتير', code: 'NO_PERMISSION' }),
-        { status: 403, headers: respHeaders }
-      );
-    }
-
-    // Prevent self-approval
-    if (invoice.created_by === userId && action === 'approve') {
-      return new Response(
-        JSON.stringify({ success: false, error: 'لا يمكنك الموافقة على فاتورتك الخاصة', code: 'SELF_APPROVAL' }),
+        JSON.stringify({ success: false, error: 'ليس لديك صلاحية «اعتماد الفواتير»', code: 'NO_PERMISSION' }),
         { status: 403, headers: respHeaders }
       );
     }
