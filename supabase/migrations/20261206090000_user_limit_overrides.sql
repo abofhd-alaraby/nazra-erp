@@ -1,10 +1,12 @@
 -- 2026-12-06  per-user financial ceilings (user_limit_overrides).
 --
--- Model: a user's ceiling beats the role's ceiling, always, higher or lower.
+-- Model: an override can only lower the role's ceiling, never raise it (approver ruling 2026-12-07).
 --   NULL column  = inherit the role's value (same column in role_limits)
 --   0            = block: nothing above zero is allowed for that limit
---   value        = the ceiling for that user
--- Precedence: user_limit_overrides -> role_limits -> no limit.
+--   value        = the ceiling for that user, applied as least(value, role value)
+-- Effective ceiling: least(override, role); a role NULL or 0 means the role sets no ceiling.
+-- A value typed above the role's ceiling is stored as typed and never takes effect.
+-- Letting an admin raise a user above the role is a separate decision, not a branch of this file.
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
 -- Rollback: supabase/rollbacks/20261206090000_user_limit_overrides.rollback.sql
@@ -27,9 +29,10 @@
 --     removal. One row per tenant+user is enforced by the unique constraint, so this cannot grow.
 --     Errors: 42501 AUTH_REQUIRED / PERMISSION_DENIED / NO_TENANT, P0002 USER_NOT_IN_TENANT,
 --             22023 invalid input.
---   Callers: a signed-in user (JWT present, own row unless admin) or the server (request carries
---   the service role). A call with no session and no service role is refused with AUTH_REQUIRED,
---   so an empty auth.uid() never reads as "server". See public.ulim_is_service_call().
+--   Callers: a signed-in admin, or the server (request carries the service role). A call with no
+--   session and no service role is refused with AUTH_REQUIRED, so an empty auth.uid() never reads
+--   as "server"; a signed-in non-admin is refused with PERMISSION_DENIED, its own row included.
+--   See public.ulim_is_service_call().
 --   check_financial_limit (3-arg and 4-arg) consult the user override before the role and before the
 --   "no custom role -> allow" shortcut, so a limit works for a user with no custom role.
 
@@ -54,7 +57,7 @@ create table if not exists public.user_limit_overrides (
 );
 
 comment on table public.user_limit_overrides is
-  'Per-user financial ceilings. NULL = inherit the role ceiling, 0 = block, number = the ceiling.';
+  'Per-user financial ceilings. NULL = inherit the role ceiling, 0 = block, number = the ceiling, applied as least(number, role ceiling).';
 
 alter table public.user_limit_overrides add column if not exists cleared_at timestamptz;
 
@@ -189,18 +192,26 @@ begin
   -- Guard, explicit and in this order:
   --   (a) server path: the request carries the service role -> the caller picks the target user;
   --   (b) no session at all -> AUTH_REQUIRED, refused outright (not "anonymous, so allow");
-  --   (c) signed-in user -> own row, or admin.
+  --   (c) signed-in caller -> admin only, and the tenant must be known.
+  -- A ceiling read takes a user id, so it is an admin read: a normal account cannot ask for
+  -- anyone's ceilings, its own included. A user's own row stays reachable through the table's
+  -- RLS policy (ulo_select_self_or_admin) if a "my ceilings" view is ever built.
   -- current_user is NOT usable for (a): inside a security definer function it is the function
   -- owner, not the caller, so the check would always answer "owner".
   if public.ulim_is_service_call() then
-    null;
-  elsif v_actor is null then
-    raise exception 'AUTH_REQUIRED' using errcode = '42501';
-  elsif _user_id is distinct from v_actor
-        and not public.has_role(v_actor, 'admin'::public.app_role) then
-    raise exception 'PERMISSION_DENIED' using errcode = '42501';
+    v_tenant := public.get_current_tenant();
+  else
+    if v_actor is null then
+      raise exception 'AUTH_REQUIRED' using errcode = '42501';
+    end if;
+    if not public.has_role(v_actor, 'admin'::public.app_role) then
+      raise exception 'PERMISSION_DENIED' using errcode = '42501';
+    end if;
+    v_tenant := public.get_current_tenant();
+    if v_tenant is null then
+      raise exception 'NO_TENANT' using errcode = '42501';
+    end if;
   end if;
-  v_tenant := public.get_current_tenant();
 
   select custom_role_id into v_role_id
   from public.user_roles
@@ -223,9 +234,16 @@ begin
   -- a kept-but-cleared row (all three NULL) is not an override
   v_has := found and (v_o_inv is not null or v_o_cred is not null or v_o_disc is not null);
 
-  v_eff_inv  := coalesce(v_o_inv,  v_role_inv);
-  v_eff_cred := coalesce(v_o_cred, v_role_cred);
-  v_eff_disc := coalesce(v_o_disc, v_role_disc);
+  -- an override can only lower the role's ceiling; a role NULL or 0 sets no ceiling
+  v_eff_inv  := case when v_o_inv  is null then nullif(v_role_inv,  0)
+                     when coalesce(v_role_inv,  0) = 0 then v_o_inv
+                     else least(v_o_inv,  v_role_inv)  end;
+  v_eff_cred := case when v_o_cred is null then nullif(v_role_cred, 0)
+                     when coalesce(v_role_cred, 0) = 0 then v_o_cred
+                     else least(v_o_cred, v_role_cred) end;
+  v_eff_disc := case when v_o_disc is null then nullif(v_role_disc, 0)
+                     when coalesce(v_role_disc, 0) = 0 then v_o_disc
+                     else least(v_o_disc, v_role_disc) end;
 
   return jsonb_build_object(
     'user_id', _user_id,
@@ -258,7 +276,7 @@ revoke all on function public.get_user_limits(uuid) from anon;
 revoke all on function public.get_user_limits(uuid) from service_role;
 grant execute on function public.get_user_limits(uuid) to authenticated;
 
--- 3-arg: the user override is consulted before the role and before the no-custom-role shortcut
+-- 3-arg: the effective ceiling is the lower of the user's override and the role's ceiling
 create or replace function public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)
 returns boolean
 language plpgsql
@@ -269,6 +287,7 @@ declare
   _tenant uuid;
   _role_id uuid;
   _max_amount numeric;
+  _role_amount numeric;
   _norm text;
   _o_inv numeric;
   _o_cred numeric;
@@ -303,7 +322,6 @@ begin
     return true;
   end if;
 
-  -- 1) the user's own ceiling wins, whether it is higher or lower than the role's
   select max_invoice_amount, max_credit_limit, max_discount_percentage, suspended_at
     into _o_inv, _o_cred, _o_disc, _o_susp
   from public.user_limit_overrides
@@ -316,48 +334,50 @@ begin
     return _value <= 0;
   end if;
 
-  if _has_override then
-    _max_amount := case _norm
-      when 'invoice'  then _o_inv
-      when 'credit'   then _o_cred
-      else _o_disc
-    end;
-    if _max_amount is not null then
-      return _value <= _max_amount;   -- 0 means nothing above zero passes
-    end if;
-  end if;
-
-  -- 2) otherwise the role's ceiling, exactly as before
+  -- the role's ceiling, read first: the override can only lower it
   select custom_role_id into _role_id
   from public.user_roles
   where user_id = _user_id and (_tenant is null or tenant_id = _tenant)
   order by created_at desc
   limit 1;
 
-  if _role_id is null then
+  if _role_id is not null then
+    select
+      case _norm
+        when 'invoice'  then max_invoice_amount
+        when 'credit'   then max_credit_limit
+        when 'discount' then max_discount_percentage
+      end
+    into _role_amount
+    from public.role_limits
+    where role_id = _role_id and (_tenant is null or tenant_id = _tenant)
+    limit 1;
+  end if;
+
+  if _has_override then
+    _max_amount := case _norm
+      when 'invoice'  then _o_inv
+      when 'credit'   then _o_cred
+      else _o_disc
+    end;
+    -- override 0 means nothing above zero passes; role 0 means the role sets no ceiling
+    if _max_amount is not null and coalesce(_role_amount, 0) <> 0 then
+      _max_amount := least(_max_amount, _role_amount);
+    end if;
+    if _max_amount is not null then
+      return _value <= _max_amount;
+    end if;
+  end if;
+
+  if _role_amount is null or _role_amount = 0 then
     return true;
   end if;
 
-  select
-    case _norm
-      when 'invoice'  then max_invoice_amount
-      when 'credit'   then max_credit_limit
-      when 'discount' then max_discount_percentage
-    end
-  into _max_amount
-  from public.role_limits
-  where role_id = _role_id and (_tenant is null or tenant_id = _tenant)
-  limit 1;
-
-  if _max_amount is null or _max_amount = 0 then
-    return true;
-  end if;
-
-  return _value <= _max_amount;
+  return _value <= _role_amount;
 end;
 $function$;
 
--- 4-arg tenant variant: same override-first rule
+-- 4-arg tenant variant: same rule, the effective ceiling is the lower of the two
 create or replace function public.check_financial_limit(_user_id uuid, _tenant uuid, _limit_type text, _amount numeric)
 returns boolean
 language plpgsql
@@ -367,6 +387,7 @@ as $function$
 declare
   _role_id uuid;
   _max_value numeric;
+  _role_value numeric;
   _o_inv numeric;
   _o_cred numeric;
   _o_disc numeric;
@@ -397,6 +418,25 @@ begin
     return _amount <= 0;
   end if;
 
+  select custom_role_id into _role_id
+  from public.user_roles
+  where user_id = _user_id and tenant_id = _tenant
+  order by created_at desc limit 1;
+
+  if _role_id is not null then
+    select
+      case _limit_type
+        when 'discount' then max_discount_percentage
+        when 'credit'   then max_credit_limit
+        when 'invoice'  then max_invoice_amount
+        else null
+      end
+    into _role_value
+    from public.role_limits
+    where role_id = _role_id and tenant_id = _tenant
+    limit 1;
+  end if;
+
   if _has_override then
     _max_value := case _limit_type
       when 'invoice'  then _o_inv
@@ -404,32 +444,17 @@ begin
       when 'discount' then _o_disc
       else null
     end;
+    -- the override lowers the role ceiling, never raises it; role 0 = no role ceiling
+    if _max_value is not null and coalesce(_role_value, 0) <> 0 then
+      _max_value := least(_max_value, _role_value);
+    end if;
     if _max_value is not null then
       return _amount <= _max_value;
     end if;
   end if;
 
-  select custom_role_id into _role_id
-  from public.user_roles
-  where user_id = _user_id and tenant_id = _tenant
-  order by created_at desc limit 1;
-
-  if _role_id is null then return true; end if;
-
-  select
-    case _limit_type
-      when 'discount' then max_discount_percentage
-      when 'credit'   then max_credit_limit
-      when 'invoice'  then max_invoice_amount
-      else null
-    end
-  into _max_value
-  from public.role_limits
-  where role_id = _role_id and tenant_id = _tenant
-  limit 1;
-
-  if _max_value is null or _max_value = 0 then return true; end if;
-  return _amount <= _max_value;
+  if _role_value is null or _role_value = 0 then return true; end if;
+  return _amount <= _role_value;
 end;
 $function$;
 
@@ -541,6 +566,9 @@ begin
     if not v_existed and v_suspended is not null then
       insert into public.user_limit_overrides (tenant_id, user_id, created_by, suspended_at)
       values (v_tenant, _user_id, v_actor, v_suspended)
+      on conflict (tenant_id, user_id) do update
+         set suspended_at = excluded.suspended_at,
+             updated_at = now()
       returning * into v_new;
       insert into public.audit_trail (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
       values (v_tenant, v_actor, 'user_limit_overrides', v_new.id, 'INSERT', null, to_jsonb(v_new), '{}');
@@ -580,9 +608,19 @@ begin
                 where k <> 'updated_at' and to_jsonb(v_new)->k is distinct from to_jsonb(v_old)->k));
     end if;
   else
+    -- Two admins saving the same user at the same instant both miss the row in the SELECT above;
+    -- the unique (tenant_id, user_id) key turns the second insert into an update instead of a
+    -- 23505. The last write wins, and the first admin's values stay in its own audit row.
     insert into public.user_limit_overrides
       (tenant_id, user_id, max_invoice_amount, max_credit_limit, max_discount_percentage, created_by, cleared_at, suspended_at)
     values (v_tenant, _user_id, v_after_inv, v_after_cred, v_after_disc, v_actor, null, v_suspended)
+    on conflict (tenant_id, user_id) do update
+       set max_invoice_amount = excluded.max_invoice_amount,
+           max_credit_limit = excluded.max_credit_limit,
+           max_discount_percentage = excluded.max_discount_percentage,
+           cleared_at = null,
+           suspended_at = excluded.suspended_at,
+           updated_at = now()
     returning * into v_new;
     insert into public.audit_trail (tenant_id, user_id, table_name, record_id, operation, before_value, after_value, changed_fields)
     values (v_tenant, v_actor, 'user_limit_overrides', v_new.id, 'INSERT', null, to_jsonb(v_new), '{}');

@@ -20,6 +20,8 @@ export interface LimitsView {
   discount: LimitCell;
   /** the whole user is stopped: every financial operation above zero is refused */
   suspended: boolean;
+  /** false when the deployed get_user_limits is an older revision that cannot store a stop */
+  supportsSuspend: boolean;
 }
 
 /** what the panel sends: the ceilings that changed, and the stop switch when it moved */
@@ -94,7 +96,9 @@ export interface LimitsPanelProps {
 }
 
 /**
- * Per-user financial ceilings. A ceiling here beats the role's ceiling, higher or lower.
+ * Per-user financial ceilings. A ceiling here can only lower the role's ceiling, never raise it:
+ * the database applies least(override, role), and a value typed above the role's is shown as
+ * stored but flagged with what will actually be enforced.
  * Empty = inherit the role, 0 = block. Nothing is ever written as 999999999.
  */
 export default function LimitsPanel(p: LimitsPanelProps) {
@@ -159,6 +163,15 @@ export default function LimitsPanel(p: LimitsPanelProps) {
       ? { ok: true as const, value: null }
       : resolveLimit("limit", draft[k].text, ROWS.find((r) => r.key === k)!.kind);
 
+  /** the role's value when the typed ceiling is above it, so the panel can say what will apply */
+  const cappedTo = (k: Key): number | null => {
+    const res = resolvedOf(k);
+    const role = values[k].role;
+    if (!res.ok || res.value === null || res.value <= 0) return null;
+    if (role === null || role <= 0) return null;
+    return res.value > role ? role : null;
+  };
+
   const errorOf = (k: Key): string | null => {
     const r = resolvedOf(k);
     return r.ok ? null : r.error;
@@ -214,35 +227,41 @@ export default function LimitsPanel(p: LimitsPanelProps) {
           «حد مخصص» مقفول = زي الدور · رقم = سقف مخصص · 0 = ممنوع
         </span>
       </div>
-      <div className={stopDraft ? "limstop on" : "limstop"}>
+      <div className={stopDraft && values.supportsSuspend ? "limstop on" : "limstop"}>
         <div className="limstopl">
           <b>إيقاف المستخدم</b>
           <span>
-            {stopDraft
-              ? "موقوف: كل العمليات المالية فوق الصفر مرفوضة، وسقوفه محفوظة زي ما هي وترجع بمجرد إلغاء الإيقاف."
-              : "مفتوح: بيشتغل بسقوفه العادية. الإيقاف بيمنعه كله مرة واحدة من غير ما يلمس السقوف."}
+            {!values.supportsSuspend
+              ? "الإيقاف لسه مش متفعّل — النسخة المنشورة من الدالة مش بتخزّنه. محتاج ميجريشن السقوف يتطبّق الأول."
+              : stopDraft
+                ? "موقوف: كل العمليات المالية فوق الصفر مرفوضة، وسقوفه محفوظة زي ما هي وترجع بمجرد إلغاء الإيقاف."
+                : "مفتوح: بيشتغل بسقوفه العادية. الإيقاف بيمنعه كله مرة واحدة من غير ما يلمس السقوف."}
           </span>
         </div>
-        <span
-          className={`sw${stopDraft ? " on" : ""}`}
-          role="switch"
-          aria-checked={stopDraft}
-          aria-label="إيقاف المستخدم"
-          tabIndex={0}
-          onClick={() => {
-            setPending(null);
-            setStopDraft((v) => !v);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
+        {values.supportsSuspend ? (
+          <span
+            className={`sw${stopDraft ? " on" : ""}`}
+            role="switch"
+            aria-checked={stopDraft}
+            aria-label="إيقاف المستخدم"
+            tabIndex={0}
+            onClick={() => {
               setPending(null);
               setStopDraft((v) => !v);
-            }
-          }}
-        >
-          <i />
-        </span>
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setPending(null);
+                setStopDraft((v) => !v);
+              }
+            }}
+          >
+            <i />
+          </span>
+        ) : (
+          <span className="tag">مش متفعّلة</span>
+        )}
       </div>
       {p.isAdminUser && (
         <div className="limwarn">
@@ -327,6 +346,11 @@ export default function LimitsPanel(p: LimitsPanelProps) {
             {res.ok && res.value === 0 && (
               <div className="limzero" role="alert">
                 0 = ممنوع تمامًا، مش بلا حد. لو عايزه زي الدور اقفل «حد مخصص».
+              </div>
+            )}
+            {cappedTo(r.key) !== null && (
+              <div className="limhint">
+                الفعلي: {asText(cappedTo(r.key) as number, r.kind)} — الأعلى من سقف الدور مش بيتنفّذ.
               </div>
             )}
           </Fragment>

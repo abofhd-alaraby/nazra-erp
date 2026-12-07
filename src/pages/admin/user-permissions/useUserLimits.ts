@@ -95,6 +95,9 @@ export function useUserLimits(userId: string) {
         credit: { override: num(raw.credit?.override), role: num(raw.credit?.role) },
         discount: { override: num(raw.discount?.override), role: num(raw.discount?.role) },
         suspended: Boolean(raw.suspended),
+        // an older revision of get_user_limits has no 'suspended' key at all, and that revision
+        // cannot store a stop either: the panel must not offer a switch that would be a no-op
+        supportsSuspend: raw.suspended !== undefined,
       }
     : null;
 

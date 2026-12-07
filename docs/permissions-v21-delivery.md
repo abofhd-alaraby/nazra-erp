@@ -1,6 +1,6 @@
 # Permissions v21 + per-user ceilings: delivery note
 
-Branch: `feat/permissions-v21-limits`, cut from `main` at `de8cfbb8`.
+Branch: `feat/permissions-v21-limits`, rebased onto `main` at `8beebe23` (it was cut from `de8cfbb8`).
 Nothing merged, nothing deployed. No database write and no DDL: the migrations below are files only.
 
 ## What is on the branch
@@ -36,11 +36,13 @@ Role decisions read `user_roles.role` (the `app_role` column `has_role` reads), 
 | Check | Command | Result |
 | --- | --- | --- |
 | Types | `NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit` | exit 0 (the default heap OOMs on this repo) |
-| Unit tests | `npx vitest run src/lib/permissions src/pages/admin/user-permissions` | 4 files, 54 tests, all green |
+| Unit tests | `npx vitest run src/lib/permissions src/pages/admin/user-permissions` | 5 files, 58 tests, all green |
 | Production build | `npx vite build` | exit 0 |
 | Render 1440 | real component, measured 43-row catalog as fixtures | 1440 wide, `scrollWidth == clientWidth` (no horizontal overflow), page 1186 tall |
 | Render 390 | same fixtures | 390 wide, `scrollWidth == clientWidth`, page 2125 tall |
 | Render, ceilings not enabled | `?sel=limits&limits=off` at 1440 and 390 | panel and sidebar row read "not enabled", no error text, `scrollWidth == clientWidth` at both widths |
+| Render, older `get_user_limits` | `?sel=limits&suspend=old` at 1440 | the stop switch is replaced by a "not enabled" tag and the row says why; the three ceilings still work |
+| Render, ceiling above the role's | `?sel=limits&cap=1` at 1440 and 390 | one hint line per capped row: "الفعلي: … — الأعلى من سقف الدور مش بيتنفّذ" |
 
 The counter test crashed on mount before this branch (`ResizeObserver` does not exist in jsdom,
 and the screen watches its two horizontal strips with one); the stub is now in the test, following
@@ -58,7 +60,32 @@ The panel always sends all three fields; the value it sends is what decides the 
 
 `0` is written only when an admin types `0` into a custom field and confirms it, which is the
 documented meaning: blocked. A new user is therefore not blocked by default; with no row the
-effective ceiling is the role's, and a role ceiling of `0` means unlimited (`…:352, 431`).
+effective ceiling is the role's, and a role ceiling of `0` means unlimited.
+
+**An override can only lower the role's ceiling.** Both `check_financial_limit` variants apply
+`least(override, role)` (role `NULL` or `0` = the role sets no ceiling), and `get_user_limits`
+reports the same number as `effective`, so what the panel shows is what gets enforced. A ceiling
+typed above the role's is stored as typed and the row says what will actually apply. Letting an
+admin raise a user above the role is a separate decision for Mohamed, not something this file does.
+
+Two states the panel handles rather than pretending:
+
+- **The stop switch** is offered only when the deployed `get_user_limits` returns a `suspended` key.
+  The revision applied on the published database does not (the column does not exist there) and
+  cannot store a stop, so the switch shows "not enabled" instead of accepting a click that would be
+  a silent no-op.
+- **The whole ceilings path** reads "not enabled" when `get_user_limits` itself is missing (below).
+
+## Approver rulings applied to the migration (2026-12-07)
+
+| Ruling | Where it lives in `20261206090000_user_limit_overrides.sql` |
+| --- | --- |
+| `save_user_limits` writes for an admin only, no self-write | guard is `has_role(auth.uid(),'admin')`, no self branch |
+| the target user must be in the caller's tenant | `NO_TENANT` + `USER_NOT_IN_TENANT`, every read and write filtered by `tenant_id`; `get_user_limits` now refuses a signed-in call with no tenant instead of reading across tenants |
+| one audit row per change, who changed whose ceiling, before and after | `audit_trail` INSERT/UPDATE with `before_value`/`after_value`/`changed_fields`, same transaction |
+| `get_user_limits` is an admin read | admin only; a user's own row stays reachable through the table's RLS policy |
+| `least(override, role)` for now | both `check_financial_limit` variants and `effective` in `get_user_limits` |
+| `suspended_at` / `cleared_at` are added by this file, never assumed | `add column if not exists` before the functions are created |
 
 ## What is missing, and who decides
 
@@ -69,12 +96,18 @@ effective ceiling is the role's, and a role ceiling of `0` means unlimited (`…
    name the pending migration. It is deliberately not shown as a load error, because the cause is a
    migration that has not been applied, not a fault in the screen. A missing function
    (`PGRST202` / `42883`) maps to that state; any other failure still shows the error state. The
-   stop switch and the save button are inactive in that state. An earlier revision of this migration
-   may be applied on the published database; which revision is there has not been verified from here.
+   stop switch and the save button are inactive in that state. **Measured 2026-12-07:** an earlier
+   revision of this migration *is* applied on the published database — `user_limit_overrides` exists
+   with 9 columns and no `suspended_at`/`cleared_at`, it holds 0 rows, and `get_user_limits`,
+   `save_user_limits` and both `check_financial_limit` variants exist with `anon` in no ACL. So on the
+   published database the panel loads instead of showing "not enabled", the three ceilings work
+   against the older functions, and the stop switch is the one control that stays off until this file
+   is applied.
 2. **Real-data run.** The view and the container have never run against the published database
    (the renders above use the measured catalog as fixtures, not live rows).
 3. **The save paths are untested on the live database.** `save_user_permission_changes` is applied;
-   `save_user_limits` is not. No save has been made from the screen.
+   `save_user_limits` exists only as the older revision described above. No save has been made from
+   the screen.
 4. **Partner review** of this branch, then Mohamed's decision, before any merge or deploy.
 5. **The account-lock toggle writes from the client.** `toggleActive` in `UserPermissionsV21Page.tsx`
    updates `profiles.is_active` and inserts the `activity_logs` row from the browser, not through an

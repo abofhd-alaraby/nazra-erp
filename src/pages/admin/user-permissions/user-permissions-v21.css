@@ -521,6 +521,7 @@
   .pv21 .lim .swi{order:3;flex:0 0 auto}
   .pv21 .lim .val{order:4;flex:0 0 auto;width:150px}
   .pv21 .lim .limzero{margin:0 16px 12px}
+  .pv21 .lim .limhint{margin:0 16px 12px}
   .pv21 .lim .limlegend{margin:12px 16px 0}
   .pv21 .lim .limstop{padding:12px 16px;gap:12px}
   .pv21 .lim .lerr{margin:0 16px 12px}
@@ -554,6 +555,7 @@
 .pv21 .edgehint.start::before{transform:rotate(-135deg);margin-inline-start:-1px}
 .pv21 .lim .limchip{font-style:normal;font-size:13px;background:#eef2f7;color:#475569;border-radius:6px;padding:1px 8px;display:inline-block}
 .pv21 .lim .limzero{margin:0 24px 12px;padding:8px 12px;border-radius:8px;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;font-size:14px;font-weight:600}
+.pv21 .lim .limhint{margin:0 24px 12px;font-size:13.5px;color:#64748b}
 .pv21 .lim .limlegend{margin:12px 24px 0;padding:8px 12px;border-radius:8px;background:#f4f8ff;border:1px solid #d6e4ff;color:#334155;font-size:13.5px}
 .pv21 .lim .limstop{display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid #eef3fb}
 .pv21 .lim .limstop.on{background:#fff7e6;border-bottom-color:#fde68a}
