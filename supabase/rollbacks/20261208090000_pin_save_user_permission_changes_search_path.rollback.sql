@@ -1,48 +1,50 @@
--- Undo 20261208090000: drop the pinned search_path from save_user_permission_changes.
+-- Undo 20261208090000: remove the search_path that this migration pinned on
+-- public.save_user_permission_changes(uuid, jsonb, jsonb).
 --
--- Conditional on purpose: a rollback must never undo work that a later migration owns. Same guard
--- shape as the v6 acl package's rollback, so the two behave the same way under the same conditions.
+-- The value alone does not say who wrote it. What keeps the dangerous case from happening is the
+-- order of execution: this file only ever runs while it is still the newest word on the function,
+-- and it acts on exactly one value, the one it pinned. Anything else is a state this file did not
+-- create, and it stops instead of guessing. (In Arabic, as agreed: «القيمة لوحدها مش بتوضّح مين
+-- كتبها. اللي بيمسك الحالة الخطر هو ترتيب التنفيذ.»)
 --
---   * supabase_migrations.schema_migrations is absent        -> SKIPPED, no ALTER
---   * the function itself is absent                          -> SKIPPED, no ALTER
---   * the highest applied version is above 20261208090000    -> SKIPPED, no ALTER
---   * otherwise                                              -> reset search_path
+-- No migration history is consulted, by design: the guard reads the function itself.
 --
--- btrim() and the 1-18 digit filter are load-bearing, not decoration: a version stored with padding
--- would otherwise be skipped by the comparison and a newer migration's work wiped, and a 19-digit
--- value would raise "bigint out of range" instead of being skipped.
+--   function absent                                   -> SKIPPED, no ALTER
+--   proconfig null or empty (nothing pinned)          -> nothing to do, no ALTER
+--   proconfig = {search_path=public, pg_temp}          -> RESET search_path
+--   any other proconfig                                -> STOP with an error, no ALTER
 --
--- The SELECT at the end prints proconfig on every path, the skipped ones included, so what this
--- file did is visible in the result instead of assumed.
+-- The SELECT at the end prints proconfig on every path that gets that far, so the state after
+-- running this file is visible rather than assumed.
 
 do $rollback$
 declare
-  v_max bigint;
+  v_oid oid;
+  v_cfg text[];
 begin
-  if to_regclass('supabase_migrations.schema_migrations') is null then
-    raise notice 'SKIPPED: supabase_migrations.schema_migrations is absent, nothing to compare against';
-    return;
-  end if;
+  v_oid := to_regprocedure('public.save_user_permission_changes(uuid, jsonb, jsonb)');
 
-  if to_regprocedure('public.save_user_permission_changes(uuid, jsonb, jsonb)') is null then
+  if v_oid is null then
     raise notice 'SKIPPED: public.save_user_permission_changes(uuid, jsonb, jsonb) does not exist';
     return;
   end if;
 
-  select max(btrim(version)::bigint)
-    into v_max
-    from supabase_migrations.schema_migrations
-   where btrim(version) ~ '^[0-9]{1,18}$';
+  select p.proconfig into v_cfg from pg_proc p where p.oid = v_oid;
 
-  if v_max is not null and v_max > 20261208090000 then
-    raise notice 'SKIPPED: applied version % is newer than 20261208090000, leaving search_path alone', v_max;
+  if v_cfg is null or cardinality(v_cfg) = 0 then
+    raise notice 'NOTHING TO DO: search_path is not set on this function, so nothing is pinned';
     return;
   end if;
 
-  alter function public.save_user_permission_changes(uuid, jsonb, jsonb)
-    reset search_path;
+  if v_cfg = array['search_path=public, pg_temp'] then
+    alter function public.save_user_permission_changes(uuid, jsonb, jsonb)
+      reset search_path;
+    raise notice 'RESET: removed the search_path pinned by 20261208090000';
+    return;
+  end if;
 
-  raise notice 'RESET: search_path removed from public.save_user_permission_changes';
+  raise exception 'STOPPED: unexpected proconfig on public.save_user_permission_changes(uuid, jsonb, jsonb): %', v_cfg
+    using hint = 'This is not the value 20261208090000 pinned. Inspect the function before rolling anything back.';
 end
 $rollback$;
 
