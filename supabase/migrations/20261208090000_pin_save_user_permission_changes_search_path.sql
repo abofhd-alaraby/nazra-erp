@@ -28,7 +28,10 @@
 -- The branch-before-v6 order is still the required one for the four ceilings functions, which that
 -- package ALTERs and this branch defines.
 --
--- Rollback: supabase/rollbacks/20261208090000_pin_save_user_permission_changes_search_path.rollback.sql
+-- Rollback: none, on purpose. No automatic rollback file exists for this statement, because the value
+-- alone does not say who wrote it and the acl package pins the same value, so any value-based guard
+-- would remove this branch's own pin. The manual way back, under review and never automatically:
+--   alter function public.save_user_permission_changes(uuid, jsonb, jsonb) reset search_path;
 
 alter function public.save_user_permission_changes(uuid, jsonb, jsonb)
   set search_path to 'public', 'pg_temp';
