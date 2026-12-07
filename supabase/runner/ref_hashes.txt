@@ -1,0 +1,5 @@
+# FILE TYPE : reference values for the runner. Plain text, one key and one value per line.
+#             The runner refuses to run when the shipping file does not match these.
+shipping_sha256 e4da5f01f22c9b96ce10fc2a2dea5c0b4faf7ea448922f7f2c0eb8833297d240
+shipping_md5 2b6c4148dc533b743beee13c2c5e0003
+shipping_lines 280
