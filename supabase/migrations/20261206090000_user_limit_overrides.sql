@@ -9,6 +9,12 @@
 -- Letting an admin raise a user above the role is a separate decision, not a branch of this file.
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
+-- search_path: every function here sets it explicitly, and 'pg_temp' is named last.
+-- CREATE OR REPLACE FUNCTION returns every attribute it does not mention to its default, so a
+-- definition without the clause silently drops whatever ALTER FUNCTION ... SET search_path another
+-- migration put there (the ACL hardening does exactly that for save_user_limits). Naming pg_temp
+-- last is also what keeps a temporary table from shadowing a table the function reads.
+--
 -- Rollback: supabase/rollbacks/20261206090000_user_limit_overrides.rollback.sql
 --
 -- Contract
@@ -100,7 +106,9 @@ revoke truncate on public.user_limit_overrides from authenticated;
 grant select on public.user_limit_overrides to authenticated;
 
 create or replace function public.touch_user_limit_overrides() returns trigger
-language plpgsql as $f$
+language plpgsql
+set search_path to 'public', 'pg_temp'
+as $f$
 begin
   new.updated_at := now();
   return new;
@@ -118,7 +126,7 @@ create trigger trg_touch_user_limit_overrides before update on public.user_limit
 create or replace function public.ulim_is_service_call() returns boolean
 language plpgsql
 stable
-set search_path to 'public'
+set search_path to 'public', 'pg_temp'
 as $function$
 declare
   v_claims text;
@@ -158,7 +166,7 @@ create or replace function public.ulim_state(_override numeric, _role numeric)
 returns text
 language sql
 immutable
-set search_path to 'public'
+set search_path to 'public', 'pg_temp'
 as $function$
   select case
     when _override is not null and _override = 0 then 'blocked'
@@ -178,7 +186,7 @@ create or replace function public.get_user_limits(_user_id uuid)
 returns jsonb
 language plpgsql
 stable security definer
-set search_path to 'public'
+set search_path to 'public', 'pg_temp'
 as $function$
 declare
   v_actor uuid := auth.uid();
@@ -288,7 +296,7 @@ create or replace function public.check_financial_limit(_user_id uuid, _limit_ty
 returns boolean
 language plpgsql
 stable security definer
-set search_path to 'public'
+set search_path to 'public', 'pg_temp'
 as $function$
 declare
   _tenant uuid;
@@ -389,7 +397,7 @@ create or replace function public.check_financial_limit(_user_id uuid, _tenant u
 returns boolean
 language plpgsql
 stable security definer
-set search_path to 'public'
+set search_path to 'public', 'pg_temp'
 as $function$
 declare
   _role_id uuid;
@@ -483,7 +491,7 @@ create or replace function public.save_user_limits(_user_id uuid, _limits jsonb)
 returns jsonb
 language plpgsql
 security definer
-set search_path to 'public'
+set search_path to 'public', 'pg_temp'
 as $function$
 declare
   v_actor uuid := auth.uid();
@@ -526,9 +534,13 @@ begin
   -- Serialise two admins saving the same user. Without this, SELECT ... FOR UPDATE locks nothing
   -- when the row does not exist yet: both transactions insert, and the audit row of the one that
   -- loses says INSERT with before = null over a row that was already there. The audit trail is the
-  -- deliverable here, so the row has to be true. The lock is per (tenant, user), taken once per
-  -- save, and released at commit.
-  perform pg_advisory_xact_lock(hashtextextended(v_tenant::text || ':' || _user_id::text, 0));
+  -- deliverable here, so the row has to be true.
+  -- The key is the pair, not a constant: the table name as a namespace, then tenant and user, so two
+  -- different users never wait on each other and this cannot collide with another feature's lock.
+  -- One lock per save, released at commit.
+  perform pg_advisory_xact_lock(
+    hashtextextended('user_limit_overrides:' || v_tenant::text || ':' || _user_id::text, 0)
+  );
 
   select * into v_old from public.user_limit_overrides
   where tenant_id = v_tenant and user_id = _user_id for update;

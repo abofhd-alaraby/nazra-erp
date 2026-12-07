@@ -86,6 +86,7 @@ Two states the panel handles rather than pretending:
 | `get_user_limits` is an admin read | admin only; a user's own row stays reachable through the table's RLS policy |
 | `least(override, role)` for now | both `check_financial_limit` variants and `effective` in `get_user_limits` |
 | `suspended_at` / `cleared_at` are added by this file, never assumed | `add column if not exists` before the functions are created |
+| the ACL hardening on these functions survives | all seven functions set `search_path to 'public', 'pg_temp'` explicitly, because `CREATE OR REPLACE FUNCTION` returns an unmentioned attribute to its default and would silently drop an `ALTER FUNCTION … SET search_path` |
 
 ## What is missing, and who decides
 
