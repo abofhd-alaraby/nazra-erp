@@ -29,6 +29,7 @@ import { evaluateCreditLimit } from '@/lib/invoices/creditLimit';
 import { addDaysIso, dateSlash, round2, todayIso } from '@/lib/invoices/v5/format';
 import { buildReadiness, isInvoiceReady } from '@/lib/invoices/v5/readiness';
 import { appendTemplate, loadNoteTemplates } from '@/lib/invoices/v5/noteTemplates';
+import { probeV5Persistence, V5_PERSISTENCE_MISSING } from '@/lib/invoices/v5/capabilities';
 import {
   listInvoiceCustomers,
   listInvoicePriceLists,
@@ -98,6 +99,11 @@ export default function InvoiceV5Page() {
   const { data: suggestedNumber = null } = useQuery({
     queryKey: ['invoice-v5', 'next-number'],
     queryFn: peekNextInvoiceNumber,
+  });
+  const { data: persistence = V5_PERSISTENCE_MISSING } = useQuery({
+    queryKey: ['invoice-v5', 'persistence'],
+    queryFn: probeV5Persistence,
+    staleTime: 5 * 60 * 1000,
   });
 
   const customer = customers.find((option) => option.id === customerId) ?? null;
@@ -176,6 +182,8 @@ export default function InvoiceV5Page() {
         overStockLines,
         warehouseName: warehouses.find((store) => store.id === effectiveWarehouseId)?.name ?? null,
         salesRepName: salesReps.find((rep) => rep.id === salesRepId)?.full_name ?? null,
+        warehousePersistable: persistence.invoiceWarehouse,
+        salesRepPersistable: persistence.salesRep,
       }),
     [
       customer?.name,
@@ -187,6 +195,8 @@ export default function InvoiceV5Page() {
       effectiveWarehouseId,
       salesReps,
       salesRepId,
+      persistence.invoiceWarehouse,
+      persistence.salesRep,
     ],
   );
 
@@ -255,6 +265,14 @@ export default function InvoiceV5Page() {
       return;
     }
     // item 1: a credit or installment invoice over the limit cannot be issued
+    if (credit.blocked && !persistence.creditOverrideReason) {
+      toast({
+        title: 'السبب لسه مش بيتحفظ',
+        description: 'عمود credit_override_reason مش موجود — ميجريشن v6 لازم يتطبق الأول',
+        variant: 'destructive',
+      });
+      return;
+    }
     if (credit.blocked && !creditReason.trim()) {
       toast({
         title: 'الفاتورة تتجاوز حد الائتمان',
@@ -273,10 +291,10 @@ export default function InvoiceV5Page() {
           due_date: dueDate,
           notes: notes.trim() || null,
           internal_notes: internalNotes.trim() || null,
-          credit_override_reason: creditReason.trim() || null,
-          warehouse_id: effectiveWarehouseId || null,
-          sales_rep_id: salesRepId || null,
-          customer_reference: customerRef.trim() || null,
+          credit_override_reason: persistence.creditOverrideReason ? creditReason.trim() || null : null,
+          warehouse_id: persistence.invoiceWarehouse ? effectiveWarehouseId || null : null,
+          sales_rep_id: persistence.salesRep ? salesRepId || null : null,
+          customer_reference: persistence.customerReference ? customerRef.trim() || null : null,
           subtotal: round2(finalTotals.subtotal - finalTotals.itemsDiscount),
           discount_amount: round2(finalTotals.itemsDiscount + extraDiscount),
           tax_amount: finalTotals.tax,
@@ -308,6 +326,8 @@ export default function InvoiceV5Page() {
     dueDate,
     credit.blocked,
     creditReason,
+    persistence.creditOverrideReason,
+    persistence.invoiceWarehouse,
     paymentMethod,
     notes,
     internalNotes,
@@ -396,6 +416,10 @@ export default function InvoiceV5Page() {
       ready={ready}
       creditReason={creditReason}
       onReasonChange={setCreditReason}
+      reasonPersistenceAvailable={persistence.creditOverrideReason}
+      warehousePersistenceAvailable={persistence.invoiceWarehouse}
+      salesRepPersistenceAvailable={persistence.salesRep}
+      customerReferencePersistenceAvailable={persistence.customerReference}
       onWhatsApp={handleWhatsApp}
       onPreview={() => setPreviewOpen(true)}
       onIssue={handleIssue}

@@ -29,12 +29,24 @@ export interface ReadinessInput {
   overStockLines: Array<{ name: string; available: number; quantity: number }>;
   warehouseName: string | null;
   salesRepName: string | null;
+  /** false when invoices.warehouse_id does not exist yet: the value cannot be saved, so it must not block */
+  warehousePersistable?: boolean;
+  /** false when invoices.sales_rep_id does not exist yet */
+  salesRepPersistable?: boolean;
 }
 
 export function buildReadiness(input: ReadinessInput): ReadyCheck[] {
   const stockLabel = input.overStockLines.length
     ? input.overStockLines.map((line) => line.name).slice(0, 2).join('، ')
     : undefined;
+
+  // A seller datum that the database cannot store yet cannot block issuing:
+  // the field is shown as not-available and the invoice goes out with the
+  // default, so the row reads as a warning instead of a missing requirement.
+  const sellerPending = input.warehousePersistable === false || input.salesRepPersistable === false;
+  const sellerMissing =
+    (input.warehousePersistable !== false && !input.warehouseName) ||
+    (input.salesRepPersistable !== false && !input.salesRepName);
 
   return [
     {
@@ -70,8 +82,10 @@ export function buildReadiness(input: ReadinessInput): ReadyCheck[] {
     {
       id: 'seller',
       label: 'بيانات البائع والفرع',
-      state: input.warehouseName ? 'ok' : 'miss',
-      marker: input.salesRepName ?? input.warehouseName ?? undefined,
+      state: sellerMissing ? 'miss' : sellerPending ? 'warn' : 'ok',
+      marker: sellerPending
+        ? 'الافتراضي — بعد ميجريشن v6'
+        : input.salesRepName ?? input.warehouseName ?? undefined,
       target: 'nzv5-warehouse',
     },
   ];

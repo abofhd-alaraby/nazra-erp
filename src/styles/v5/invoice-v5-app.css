@@ -17,12 +17,45 @@
 /* the bar sits at the bottom of the page content, not at fixed viewport edges */
 .nzv5 .stickybar {
   position: sticky;
-  inset-inline: 0;
   bottom: 0;
-  right: auto;
+  /* the mockup positions its bar with fixed left/right offsets; in the app it
+     is sticky, so those offsets would push it off the viewport edge */
   left: auto;
-  margin: 0 -20px -74px;
+  right: auto;
+  inset-inline: auto;
+  top: auto;
+  margin: 0 0 -74px;
+  margin-inline: 0;
+  width: 100%;
+  box-sizing: border-box;
   border-radius: 12px 12px 0 0;
+  flex-wrap: nowrap;
+}
+
+.nzv5 .stickybar .sb-total {
+  flex: 0 0 auto;
+}
+
+.nzv5 .stickybar .sb-actions {
+  flex: 0 0 auto;
+}
+
+/* the middle pieces give way before the total or the buttons do */
+.nzv5 .stickybar > * {
+  min-width: 0;
+}
+
+.nzv5 .stickybar .sb-note,
+.nzv5 .stickybar .sb-warn,
+.nzv5 .stickybar .sb-reason {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nzv5 .stickybar .sb-cust {
+  flex: 0 1 auto;
+  overflow: hidden;
 }
 
 .nzv5 .page {
@@ -150,6 +183,22 @@
 .nzv5 .btn:disabled {
   opacity: 0.75;
   cursor: not-allowed;
+}
+
+/* a field the database cannot store yet: visible, labelled, and refusing input */
+.nzv5 .nzv5-field-locked {
+  background: #F8FAFC;
+  border-style: dashed;
+}
+
+.nzv5 .nzv5-field-locked .nzv5-select {
+  color: var(--muted-2);
+  cursor: not-allowed;
+}
+
+.nzv5 .nzv5-reason-input:disabled {
+  cursor: not-allowed;
+  color: var(--muted-2);
 }
 
 /* the search suggestions panel is absolutely placed inside the search box */

@@ -8,8 +8,14 @@
  *   /[__dev__]/invoice-v5                       cash, inside the limit
  *   /[__dev__]/invoice-v5?state=block           credit over the limit (issuing blocked)
  *   /[__dev__]/invoice-v5?state=warn            cash over the limit (warning only)
+ *
+ * The two new invoice fields (credit-override reason, invoice warehouse) are
+ * only persistable after migration v6, so by default the harness renders them
+ * in their not-available-yet state, the same as the real page does against the
+ * current database. Add `&db=ready` to render them as they will look once the
+ * migration is applied.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { evaluateCreditLimit } from '@/lib/invoices/creditLimit';
 import { buildReadiness, isInvoiceReady } from '@/lib/invoices/v5/readiness';
@@ -31,6 +37,7 @@ import {
 function InvoiceV5Preview() {
   const isDev = import.meta.env.DEV;
   const state = typeof window === 'undefined' ? 'ok' : new URLSearchParams(window.location.search).get('state') ?? 'ok';
+  const dbReady = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('db') === 'ready';
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>(
     state === 'block' ? 'credit' : 'cash',
@@ -47,7 +54,10 @@ function InvoiceV5Preview() {
     useInvoiceV5Items();
 
   // three lines, exactly the shapes the approved mockup shows
+  const seeded = useRef(false);
   useEffect(() => {
+    if (seeded.current) return;
+    seeded.current = true;
     const add = (productId: string, quantity: number) => {
       const product = FIXTURE_PRODUCTS.find((item) => item.id === productId)!;
       const entry = FIXTURE_PRICE_LIST_ENTRIES.find((item) => item.product_id === productId);
@@ -62,6 +72,7 @@ function InvoiceV5Preview() {
 
   useEffect(() => {
     if (lines.length !== 3) return;
+    if (lines[0].quantity === 10 && lines[1].quantity === 5 && lines[2].quantity === 8) return;
     updateLine(lines[0].key, { quantity: 10 });
     updateLine(lines[1].key, { quantity: 5 });
     updateLine(lines[2].key, { quantity: 8 });
@@ -146,6 +157,10 @@ function InvoiceV5Preview() {
       ready={isInvoiceReady(checks)}
       creditReason=""
       onReasonChange={() => undefined}
+      reasonPersistenceAvailable={dbReady}
+      warehousePersistenceAvailable={dbReady}
+      salesRepPersistenceAvailable={dbReady}
+      customerReferencePersistenceAvailable={dbReady}
       onWhatsApp={() => undefined}
       onPreview={() => undefined}
       onIssue={() => undefined}

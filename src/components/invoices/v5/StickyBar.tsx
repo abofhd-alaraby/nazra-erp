@@ -19,6 +19,8 @@ export interface StickyBarProps {
   credit: CreditLimitResult;
   reason: string;
   onReasonChange: (value: string) => void;
+  /** false until invoices.credit_override_reason exists; the field then refuses input */
+  reasonPersistenceAvailable?: boolean;
   onWhatsApp: () => void;
   onPreview: () => void;
   onIssue: () => void;
@@ -35,13 +37,14 @@ export function StickyBar(props: StickyBarProps) {
     credit,
     reason,
     onReasonChange,
+    reasonPersistenceAvailable = true,
     onWhatsApp,
     onPreview,
     onIssue,
     issuing = false,
   } = props;
 
-  const blocked = credit.blocked && !reason.trim();
+  const blocked = (credit.blocked && !reason.trim()) || (credit.blocked && !reasonPersistenceAvailable);
 
   return (
     <div className="stickybar">
@@ -89,10 +92,20 @@ export function StickyBar(props: StickyBarProps) {
             <span className="req">*</span>
             <input
               className="nzv5-reason-input"
-              placeholder="سبب التجاوز أو رقم الموافقة..."
+              placeholder={
+                reasonPersistenceAvailable
+                  ? 'سبب التجاوز أو رقم الموافقة...'
+                  : 'غير متاح قبل ميجريشن v6 — العمود لسه مش موجود'
+              }
               value={reason}
               onChange={(event) => onReasonChange(event.target.value)}
               aria-label="سبب تجاوز حد الائتمان"
+              disabled={!reasonPersistenceAvailable}
+              title={
+                reasonPersistenceAvailable
+                  ? undefined
+                  : 'العمود credit_override_reason لسه مش موجود — السبب هيضيع لو اتكتب'
+              }
             />
           </span>
         </div>

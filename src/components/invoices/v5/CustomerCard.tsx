@@ -46,6 +46,12 @@ export interface CustomerCardProps {
   credit: CreditLimitResult;
   balanceAfter: number;
   lastPaymentLabel: string | null;
+  /** false until invoices.warehouse_id exists; the field then refuses input */
+  warehousePersistenceAvailable?: boolean;
+  /** false until invoices.sales_rep_id exists; the field then refuses input */
+  salesRepPersistenceAvailable?: boolean;
+  /** false until invoices.customer_reference exists; the field then refuses input */
+  customerReferencePersistenceAvailable?: boolean;
 }
 
 export function CustomerCard(props: CustomerCardProps) {
@@ -73,6 +79,9 @@ export function CustomerCard(props: CustomerCardProps) {
     lastPaymentLabel,
   } = props;
 
+  const warehouseAvailable = props.warehousePersistenceAvailable !== false;
+  const salesRepAvailable = props.salesRepPersistenceAvailable !== false;
+  const customerRefAvailable = props.customerReferencePersistenceAvailable !== false;
   const activeWarehouses = warehouses.filter((store) => store.is_active !== false);
   const defaultWarehouse = activeWarehouses[0] ?? null;
   const selectedWarehouse = warehouses.find((store) => store.id === warehouseId) ?? defaultWarehouse;
@@ -187,16 +196,21 @@ export function CustomerCard(props: CustomerCardProps) {
           </div>
           <div id="nzv5-warehouse">
             <label className="lbl" htmlFor="nzv5-warehouse-select">
-              المخزن<span className="inline-hint">اختياري</span>
+              المخزن
+              <span className="inline-hint">
+                {warehouseAvailable ? 'اختياري' : 'غير متاح قبل ميجريشن v6'}
+              </span>
             </label>
-            <div className="field sm">
+            <div className={`field sm${warehouseAvailable ? '' : ' nzv5-field-locked'}`}>
               <select
                 id="nzv5-warehouse-select"
                 className="nzv5-select"
-                value={selectedWarehouse?.id ?? ''}
+                value={warehouseAvailable ? selectedWarehouse?.id ?? '' : ''}
                 onChange={(event) => onWarehouseChange(event.target.value)}
+                disabled={!warehouseAvailable}
+                title={warehouseAvailable ? undefined : 'العمود warehouse_id لسه مش موجود — الميجريشن v6 هيضيفه'}
               >
-                <option value="">الافتراضي</option>
+                <option value="">{warehouseAvailable ? 'الافتراضي' : 'الافتراضي (مش بيتحفظ)'}</option>
                 {activeWarehouses.map((store) => (
                   <option key={store.id} value={store.id}>
                     {store.name}
@@ -208,16 +222,21 @@ export function CustomerCard(props: CustomerCardProps) {
           </div>
           <div>
             <label className="lbl" htmlFor="nzv5-rep">
-              مندوب المبيعات<span className="inline-hint">اختياري</span>
+              مندوب المبيعات
+              <span className="inline-hint">
+                {salesRepAvailable ? 'اختياري' : 'غير متاح قبل ميجريشن v6'}
+              </span>
             </label>
-            <div className="field sm">
+            <div className={`field sm${salesRepAvailable ? '' : ' nzv5-field-locked'}`}>
               <select
                 id="nzv5-rep"
                 className="nzv5-select"
-                value={salesRepId}
+                value={salesRepAvailable ? salesRepId : ''}
                 onChange={(event) => onSalesRepChange(event.target.value)}
+                disabled={!salesRepAvailable}
+                title={salesRepAvailable ? undefined : 'العمود sales_rep_id لسه مش موجود — الميجريشن v6 هيضيفه'}
               >
-                <option value="">اختر المندوب</option>
+                <option value="">{salesRepAvailable ? 'اختر المندوب' : 'غير محدد (مش بيتحفظ)'}</option>
                 {salesReps.map((rep) => (
                   <option key={rep.id} value={rep.id}>
                     {rep.full_name}
@@ -229,15 +248,20 @@ export function CustomerCard(props: CustomerCardProps) {
           </div>
           <div>
             <label className="lbl" htmlFor="nzv5-ref">
-              رقم مرجع العميل / أمر شراء<span className="inline-hint">اختياري</span>
+              رقم مرجع العميل / أمر شراء
+              <span className="inline-hint">
+                {customerRefAvailable ? 'اختياري' : 'غير متاح قبل ميجريشن v6'}
+              </span>
             </label>
-            <div className="field sm">
+            <div className={`field sm${customerRefAvailable ? '' : ' nzv5-field-locked'}`}>
               <input
                 id="nzv5-ref"
                 className="nzv5-input"
-                placeholder="PO-"
-                value={customerRef}
+                placeholder={customerRefAvailable ? 'PO-' : 'مش بيتحفظ'}
+                value={customerRefAvailable ? customerRef : ''}
                 onChange={(event) => onCustomerRefChange(event.target.value)}
+                disabled={!customerRefAvailable}
+                title={customerRefAvailable ? undefined : 'العمود customer_reference لسه مش موجود — الميجريشن v6 هيضيفه'}
               />
             </div>
           </div>

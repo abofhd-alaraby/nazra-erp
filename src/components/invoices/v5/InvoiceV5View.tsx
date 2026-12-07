@@ -77,6 +77,14 @@ export interface InvoiceV5ViewProps {
   ready: boolean;
   creditReason: string;
   onReasonChange: (value: string) => void;
+  /** false until the database can store the credit-override reason */
+  reasonPersistenceAvailable?: boolean;
+  /** false until the database can store the invoice-level warehouse */
+  warehousePersistenceAvailable?: boolean;
+  /** false until the database can store the sales rep */
+  salesRepPersistenceAvailable?: boolean;
+  /** false until the database can store the customer reference */
+  customerReferencePersistenceAvailable?: boolean;
   onWhatsApp: () => void;
   onPreview: () => void;
   onIssue: () => void;
@@ -168,6 +176,9 @@ export function InvoiceV5View(props: InvoiceV5ViewProps) {
               credit={credit}
               balanceAfter={props.balanceAfter}
               lastPaymentLabel={props.lastPaymentLabel}
+              warehousePersistenceAvailable={props.warehousePersistenceAvailable}
+              salesRepPersistenceAvailable={props.salesRepPersistenceAvailable}
+              customerReferencePersistenceAvailable={props.customerReferencePersistenceAvailable}
             />
 
             <ItemsCard
@@ -221,6 +232,7 @@ export function InvoiceV5View(props: InvoiceV5ViewProps) {
         credit={credit}
         reason={props.creditReason}
         onReasonChange={props.onReasonChange}
+        reasonPersistenceAvailable={props.reasonPersistenceAvailable}
         onWhatsApp={props.onWhatsApp}
         onPreview={props.onPreview}
         onIssue={props.onIssue}
