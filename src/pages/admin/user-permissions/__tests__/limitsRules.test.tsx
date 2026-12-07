@@ -72,6 +72,9 @@ describe("the stop switch against an older get_user_limits", () => {
     const text = screen.getByTestId("permissions-v21").textContent ?? "";
     expect(text).toContain("الإيقاف لسه مش متفعّل");
     expect(text).toContain("ميجريشن السقوف يتطبّق الأول");
+    // the tag describes the control, not the user: "not available now", never "not enabled",
+    // which reads as a state of the user rather than of the switch
+    expect(text).toContain("مش متاح دلوقتي");
   });
 
   it("is offered, and reads as a real switch, when the function supports it", () => {

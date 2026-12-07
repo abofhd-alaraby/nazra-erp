@@ -260,7 +260,7 @@ export default function LimitsPanel(p: LimitsPanelProps) {
             <i />
           </span>
         ) : (
-          <span className="tag">مش متفعّلة</span>
+          <span className="tag">مش متاح دلوقتي</span>
         )}
       </div>
       {p.isAdminUser && (

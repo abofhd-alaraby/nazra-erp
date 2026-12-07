@@ -70,9 +70,16 @@ comment on column public.user_limit_overrides.cleared_at is
 
 alter table public.user_limit_overrides enable row level security;
 
+-- The select policy carries the tenant as well: without it an admin in one tenant could read
+-- another tenant's rows, and the only thing standing between them would be the filter inside the
+-- function. get_current_tenant() NULL (no tenant on the session) matches nothing, which is the
+-- right answer: no tenant, no rows.
 drop policy if exists ulo_select_self_or_admin on public.user_limit_overrides;
 create policy ulo_select_self_or_admin on public.user_limit_overrides
-  for select using ((user_id = auth.uid()) or public.has_role(auth.uid(), 'admin'::public.app_role));
+  for select using (
+    tenant_id = public.get_current_tenant()
+    and ((user_id = auth.uid()) or public.has_role(auth.uid(), 'admin'::public.app_role))
+  );
 
 -- kept as a second belt: with no write grant on the table this policy never fires, and if a
 -- default privilege ever re-grants a write it still holds the line
@@ -516,6 +523,13 @@ begin
     raise exception 'INVALID_LIMITS' using errcode = '22023';
   end if;
 
+  -- Serialise two admins saving the same user. Without this, SELECT ... FOR UPDATE locks nothing
+  -- when the row does not exist yet: both transactions insert, and the audit row of the one that
+  -- loses says INSERT with before = null over a row that was already there. The audit trail is the
+  -- deliverable here, so the row has to be true. The lock is per (tenant, user), taken once per
+  -- save, and released at commit.
+  perform pg_advisory_xact_lock(hashtextextended(v_tenant::text || ':' || _user_id::text, 0));
+
   select * into v_old from public.user_limit_overrides
   where tenant_id = v_tenant and user_id = _user_id for update;
   v_existed := found;
@@ -608,9 +622,9 @@ begin
                 where k <> 'updated_at' and to_jsonb(v_new)->k is distinct from to_jsonb(v_old)->k));
     end if;
   else
-    -- Two admins saving the same user at the same instant both miss the row in the SELECT above;
-    -- the unique (tenant_id, user_id) key turns the second insert into an update instead of a
-    -- 23505. The last write wins, and the first admin's values stay in its own audit row.
+    -- Second belt: the advisory lock above already serialises two admins saving the same user, so
+    -- this clause should never fire. It stays so that a write arriving from any other path turns
+    -- into an update instead of a 23505.
     insert into public.user_limit_overrides
       (tenant_id, user_id, max_invoice_amount, max_credit_limit, max_discount_percentage, created_by, cleared_at, suspended_at)
     values (v_tenant, _user_id, v_after_inv, v_after_cred, v_after_disc, v_actor, null, v_suspended)

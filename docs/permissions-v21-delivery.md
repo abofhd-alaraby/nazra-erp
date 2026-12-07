@@ -72,8 +72,8 @@ Two states the panel handles rather than pretending:
 
 - **The stop switch** is offered only when the deployed `get_user_limits` returns a `suspended` key.
   The revision applied on the published database does not (the column does not exist there) and
-  cannot store a stop, so the switch shows "not enabled" instead of accepting a click that would be
-  a silent no-op.
+  cannot store a stop, so the switch is replaced by a "not available now" tag (مش متاح دلوقتي) and
+  the row says why, instead of accepting a click that would be a silent no-op.
 - **The whole ceilings path** reads "not enabled" when `get_user_limits` itself is missing (below).
 
 ## Approver rulings applied to the migration (2026-12-07)
