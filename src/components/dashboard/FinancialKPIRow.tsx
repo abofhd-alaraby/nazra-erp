@@ -20,15 +20,16 @@ import { formatCompactEGP, formatEGP } from '@/lib/format/money';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
 
 export interface FinancialKPIData {
-  todayRevenue: number;
-  mtdRevenue: number;
-  outstandingAR: number;
-  overdueAR: number;
-  cashBalance: number;
-  pendingApprovals: number;
+  /** null = the server withheld this value for the caller's role; render a dash */
+  todayRevenue: number | null;
+  mtdRevenue: number | null;
+  outstandingAR: number | null;
+  overdueAR: number | null;
+  cashBalance: number | null;
+  pendingApprovals: number | null;
   dsoDays: number | null;
-  grossMarginValue: number;
-  grossMarginPct: number;
+  grossMarginValue: number | null;
+  grossMarginPct: number | null;
 }
 
 interface FinancialKPIRowProps {
@@ -47,8 +48,8 @@ interface KpiCard {
   hint?: string;
 }
 
-const fmtCurrency = (n: number) =>
-  formatCompactEGP(n);
+const fmtCurrency = (n: number | null) => (n == null ? '—' : formatCompactEGP(n));
+const fmtExact = (n: number | null) => (n == null ? undefined : formatEGP(n));
 
 const toneClasses: Record<KpiCard['tone'], { ring: string; icon: string; bg: string }> = {
   primary: { ring: 'border-primary/20', icon: 'text-primary', bg: 'bg-primary/10' },
@@ -148,7 +149,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     {
       label: 'إيرادات اليوم',
       value: fmtCurrency(data.todayRevenue),
-      exact: formatEGP(data.todayRevenue),
+      exact: fmtExact(data.todayRevenue),
       icon: TrendingUp,
       tone: 'primary',
       href: '/invoices',
@@ -156,23 +157,30 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     {
       label: 'إيرادات الشهر',
       value: fmtCurrency(data.mtdRevenue),
-      exact: formatEGP(data.mtdRevenue),
+      exact: fmtExact(data.mtdRevenue),
       icon: Banknote,
       tone: 'success',
       href: '/reports',
     },
     {
       label: 'هامش الربح (شهري)',
-      value: `${data.grossMarginPct}%`,
+      value: data.grossMarginPct == null ? '—' : `${data.grossMarginPct}%`,
       icon: Percent,
-      tone: data.grossMarginPct >= 20 ? 'success' : data.grossMarginPct >= 10 ? 'warning' : 'destructive',
+      tone:
+        data.grossMarginPct == null
+          ? 'info'
+          : data.grossMarginPct >= 20
+            ? 'success'
+            : data.grossMarginPct >= 10
+              ? 'warning'
+              : 'destructive',
       href: '/reports',
       hint: fmtCurrency(data.grossMarginValue),
     },
     {
       label: 'مستحقات العملاء',
       value: fmtCurrency(data.outstandingAR),
-      exact: formatEGP(data.outstandingAR),
+      exact: fmtExact(data.outstandingAR),
       icon: Wallet,
       tone: 'info',
       href: '/invoices?filter=unpaid',
@@ -180,11 +188,11 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     {
       label: 'متأخرات',
       value: fmtCurrency(data.overdueAR),
-      exact: formatEGP(data.overdueAR),
+      exact: data.overdueAR == null ? '—' : formatEGP(data.overdueAR),
       icon: AlertTriangle,
-      tone: data.overdueAR > 0 ? 'destructive' : 'success',
+      tone: data.overdueAR == null ? 'info' : data.overdueAR > 0 ? 'destructive' : 'success',
       href: '/invoices?filter=overdue',
-      hint: data.overdueAR > 0 ? 'يحتاج متابعة' : 'لا توجد متأخرات',
+      hint: data.overdueAR == null ? undefined : data.overdueAR > 0 ? 'يحتاج متابعة' : 'لا توجد متأخرات',
     },
     {
       label: 'DSO (متوسط التحصيل)',
@@ -193,23 +201,23 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
       icon: Hourglass,
       tone: data.dsoDays == null ? 'info' : data.dsoDays <= 30 ? 'success' : data.dsoDays <= 60 ? 'warning' : 'destructive',
       href: '/reports',
-      hint: 'آخر 90 يوم',
+      hint: 'الذمم المدينة ÷ مبيعات الآجل المعتمدة في آخر 90 يوم × 90',
     },
     {
       label: 'رصيد الخزينة',
       value: fmtCurrency(data.cashBalance),
-      exact: formatEGP(data.cashBalance),
+      exact: fmtExact(data.cashBalance),
       icon: Wallet,
       tone: 'success',
       href: '/treasury',
     },
     {
       label: 'بانتظار الاعتماد',
-      value: String(data.pendingApprovals),
-      icon: data.pendingApprovals > 0 ? Clock : CheckCircle2,
-      tone: data.pendingApprovals > 0 ? 'warning' : 'success',
+      value: data.pendingApprovals == null ? '—' : String(data.pendingApprovals),
+      icon: data.pendingApprovals != null && data.pendingApprovals > 0 ? Clock : CheckCircle2,
+      tone: data.pendingApprovals == null ? 'info' : data.pendingApprovals > 0 ? 'warning' : 'success',
       href: '/invoices?approval=pending',
-      hint: data.pendingApprovals > 0 ? 'فواتير تنتظر' : 'كل شيء معتمد',
+      hint: data.pendingApprovals == null ? undefined : data.pendingApprovals > 0 ? 'فواتير تنتظر' : 'كل شيء معتمد',
     },
   ];
 
