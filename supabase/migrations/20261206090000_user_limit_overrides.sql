@@ -9,11 +9,20 @@
 -- Letting an admin raise a user above the role is a separate decision, not a branch of this file.
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
--- search_path: every function here sets it explicitly, and 'pg_temp' is named last.
--- CREATE OR REPLACE FUNCTION returns every attribute it does not mention to its default, so a
--- definition without the clause silently drops whatever ALTER FUNCTION ... SET search_path another
--- migration put there (the ACL hardening does exactly that for save_user_limits). Naming pg_temp
--- last is also what keeps a temporary table from shadowing a table the function reads.
+-- Attributes: every function here is written out in full - volatility, security definer/invoker,
+-- strictness, leakproof, parallel safety, cost and search_path - and none of it is left to an earlier
+-- ALTER FUNCTION. CREATE OR REPLACE FUNCTION returns every attribute it does not mention to its
+-- default, so a definition that omits one silently drops whatever another migration set (the ACL
+-- hardening does exactly that for save_user_limits). A later package that redefines one of these
+-- functions therefore cannot inherit a half-defined version, and re-applying this file reproduces
+-- the same function byte for byte.
+-- search_path: every function here sets it explicitly, and 'pg_temp' is named last, which keeps a
+-- temporary table from shadowing a table the function reads.
+-- Every value written is the PostgreSQL default for its attribute (volatile, invoker, called on null
+-- input, not leakproof, parallel unsafe, cost 100), so spelling them out changes no behaviour: the
+-- bodies are untouched, and the md5(length) fingerprints of prosrc are the ones already published.
+-- Strictness is deliberately NOT strict: ulim_effective(null, x) has to be callable and return the
+-- role's value, which a strict function would skip.
 --
 -- Rollback: supabase/rollbacks/20261206090000_user_limit_overrides.rollback.sql
 --
@@ -107,6 +116,12 @@ grant select on public.user_limit_overrides to authenticated;
 
 create or replace function public.touch_user_limit_overrides() returns trigger
 language plpgsql
+volatile
+called on null input
+not leakproof
+parallel unsafe
+cost 100
+security invoker
 set search_path to 'public', 'pg_temp'
 as $f$
 begin
@@ -126,6 +141,11 @@ create trigger trg_touch_user_limit_overrides before update on public.user_limit
 create or replace function public.ulim_is_service_call() returns boolean
 language plpgsql
 stable
+called on null input
+not leakproof
+parallel unsafe
+cost 100
+security invoker
 set search_path to 'public', 'pg_temp'
 as $function$
 declare
@@ -167,6 +187,11 @@ create or replace function public.ulim_effective(_override numeric, _role numeri
 returns numeric
 language sql
 immutable
+called on null input
+not leakproof
+parallel unsafe
+cost 100
+security invoker
 set search_path to 'public', 'pg_temp'
 as $function$
   select case
@@ -184,6 +209,11 @@ create or replace function public.ulim_state(_override numeric, _role numeric)
 returns text
 language sql
 immutable
+called on null input
+not leakproof
+parallel unsafe
+cost 100
+security invoker
 set search_path to 'public', 'pg_temp'
 as $function$
   select case
@@ -210,6 +240,10 @@ create or replace function public.get_user_limits(_user_id uuid)
 returns jsonb
 language plpgsql
 stable security definer
+called on null input
+not leakproof
+parallel unsafe
+cost 100
 set search_path to 'public', 'pg_temp'
 as $function$
 declare
@@ -314,6 +348,10 @@ create or replace function public.check_financial_limit(_user_id uuid, _limit_ty
 returns boolean
 language plpgsql
 stable security definer
+called on null input
+not leakproof
+parallel unsafe
+cost 100
 set search_path to 'public', 'pg_temp'
 as $function$
 declare
@@ -404,6 +442,10 @@ create or replace function public.check_financial_limit(_user_id uuid, _tenant u
 returns boolean
 language plpgsql
 stable security definer
+called on null input
+not leakproof
+parallel unsafe
+cost 100
 set search_path to 'public', 'pg_temp'
 as $function$
 declare
@@ -490,6 +532,11 @@ create or replace function public.save_user_limits(_user_id uuid, _limits jsonb)
 returns jsonb
 language plpgsql
 security definer
+volatile
+called on null input
+not leakproof
+parallel unsafe
+cost 100
 set search_path to 'public', 'pg_temp'
 as $function$
 declare
