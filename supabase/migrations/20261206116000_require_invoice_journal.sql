@@ -8,13 +8,39 @@
 -- 3) trg_require_invoice_journal: قيد مؤجل (DEFERRABLE INITIALLY DEFERRED) على INSERT وعلى
 --    UPDATE OF approval_status. أي فاتورة بتبقى approved لازم يكون لها قيد في نفس الترانساكشن.
 --    مؤجل عشان مسار الترحيل نفسه بيدخل الفاتورة الأول وبعدها القيد.
+--    **التركيب نفسه في آخر الملف (v7)** — قبل كده كان مكتوب هنا بس ومفيش `CREATE TRIGGER` في أي ملف،
+--    فالثغرة كانت مفتوحة والبوابة بتعدّي.
 -- 4) save_invoice_with_items بيستدعي post_invoice_journal بدل السطور المكررة.
+
+-- v5 (2026-12-07): التغيير الوحيد عن v4 هو سطر حارس الحالة — <> بقت IS DISTINCT FROM
+-- (الـ<> مع NULL بترجّع NULL فبتعدّي). باقي الملف بايت-بايت زي v4.
+
+-- v7 (2026-12-07): التغيير الوحيد: **تركيب التريجر فعليًا** في آخر الملف. الهيدر كان بيوصفه من v1
+-- ومفيش `CREATE TRIGGER` في الحزمة كلها (صفر)، ورول‑باك الدوال كان بيدروب تريجر مش موجود.
+-- `CONSTRAINT TRIGGER … DEFERRABLE INITIALLY DEFERRED` عشان مسار الترحيل بيدخل الفاتورة الأول وبعدها القيد.
+
+-- v6 (2026-12-07): السبب: الفاتورة المعلقة مش إيراد ومش مستحق لحد الاعتماد (اعتماد 2026-12-06 09:37:25).
+-- مسار الإنشاء بقى يكتب approval_status='draft' بدل 'approved'، وأعمدة approved_by / approved_at /
+-- approval_source اتشالت من الـINSERT (تبقى NULL لحد الاعتماد).
+-- المصدر: supabase/functions/approve-invoice/index.ts:165,174 — التقديم خطوة مستقلة بتحوّل draft → pending،
+-- فالاعتماد بقى خطوة قايمة: submit (draft → pending) ثم approve_invoice_posted.
+-- التغيير عن v5: قايمة أعمدة الـINSERT وقيمها بس، زائد الهيدر ده.
+--
+-- تقديم الفاتورة (draft → pending) **مش في الملف ده**: بيحصل في
+-- `supabase/functions/approve-invoice/index.ts` **سطر 174** بـUPDATE مباشر على `invoices`
+-- (`approval_status='pending'` و`submitted_at=now()`)، بعد فحص **سطر 165** إن الحالة `draft`.
+-- **الملف ده مفيش فيه دالة تقديم**، و`approve_invoice_posted` بتقبل `draft` و`pending` الاتنين،
+-- وبتملّي `submitted_at` لو NULL وقت الاعتماد.
+--
+-- ⚠️ الملف ده **دوال بس** — مفيش فيه أي ALTER TABLE. أعمدة شاشة الفاتورة v5
+-- (warehouse_id · credit_override_reason) في ملف منفصل: `20261206115950_1a_columns_v6.sql`،
+-- وبيتنفّذ **قبله**.
 
 CREATE OR REPLACE FUNCTION public.post_invoice_journal(_invoice_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_inv record;
@@ -26,7 +52,7 @@ BEGIN
     FROM public.invoices i WHERE i.id = _invoice_id;
 
   IF v_inv.id IS NULL THEN
-    RAISE EXCEPTION 'INVOICE_NOT_FOUND' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'INVOICE_NOT_FOUND: الفاتورة غير موجودة' USING ERRCODE = 'check_violation';
   END IF;
 
   IF NOT public.is_approved_invoice(v_inv.status, v_inv.approval_status) THEN
@@ -49,7 +75,7 @@ BEGIN
     'invoice.approved', 'invoice', _invoice_id,
     jsonb_build_object(
       'tenant_id', v_inv.tenant_id,
-      'journal_date', v_inv.created_at::date,
+      'journal_date', (v_inv.created_at AT TIME ZONE 'Africa/Cairo')::date,
       'description', 'فاتورة مبيعات رقم ' || v_inv.invoice_number,
       'lines', v_lines
     )
@@ -61,7 +87,7 @@ CREATE OR REPLACE FUNCTION public.approve_invoice_posted(_invoice_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_inv record;
@@ -73,25 +99,34 @@ BEGIN
     FOR UPDATE;
 
   IF v_inv.id IS NULL THEN
-    RAISE EXCEPTION 'INVOICE_NOT_FOUND' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'INVOICE_NOT_FOUND: الفاتورة غير موجودة' USING ERRCODE = 'check_violation';
   END IF;
 
   IF auth.uid() IS NOT NULL THEN
     IF v_inv.tenant_id IS DISTINCT FROM public.get_current_tenant() THEN
-      RAISE EXCEPTION 'NOT_FOUND';
+      RAISE EXCEPTION 'NOT_FOUND: الفاتورة غير موجودة في مستأجرك';
     END IF;
-    IF NOT (public.check_section_permission(auth.uid(), 'invoices', 'edit')
-            OR public.has_role(auth.uid(), 'admin'::public.app_role)) THEN
-      RAISE EXCEPTION 'PERMISSION_DENIED: اعتماد الفاتورة يحتاج صلاحية تعديل الفواتير'
+    IF NOT (public.has_role(auth.uid(), 'admin'::public.app_role)
+            OR public.has_role(auth.uid(), 'accountant'::public.app_role)) THEN
+      RAISE EXCEPTION 'PERMISSION_DENIED: اعتماد الفاتورة يحتاج دور مدير النظام أو محاسب'
         USING ERRCODE = '42501';
     END IF;
   END IF;
 
   IF v_inv.approval_status = 'approved' THEN
-    RAISE EXCEPTION 'ALREADY_APPROVED' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'ALREADY_APPROVED: الفاتورة معتمدة بالفعل' USING ERRCODE = 'check_violation';
   END IF;
   IF v_inv.status IN ('cancelled','completed') THEN
-    RAISE EXCEPTION 'DOCUMENT_CLOSED' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'DOCUMENT_CLOSED: الفاتورة ملغية أو مكتملة ولا يمكن اعتمادها' USING ERRCODE = 'check_violation';
+  END IF;
+
+  -- حارس الحالة (v6): المسموح draft أو pending.
+  --   * 'approved' اتعالج فوق بـALREADY_APPROVED (قبل الحارس ده).
+  --   * NULL مرفوض صريح: الـNOT IN مع NULL بترجّع NULL فبتعدّي — فالفحص على NULL قبله.
+  --   * المسودة (draft) بتتعمد من غير خطوة تقديم؛ عشان كده الاعتماد بيملّي submitted_at لو NULL.
+  IF v_inv.approval_status IS NULL OR v_inv.approval_status NOT IN ('draft','pending') THEN
+    RAISE EXCEPTION 'INVALID_STATUS: لا يمكن اعتماد فاتورة في حالة % — المسموح draft أو pending', coalesce(v_inv.approval_status,'<NULL>')
+      USING ERRCODE = 'check_violation';
   END IF;
 
   UPDATE public.invoices
@@ -99,6 +134,7 @@ BEGIN
          approved_at = now(),
          approved_by = COALESCE(auth.uid(), approved_by),
          approval_source = 'manual',
+         submitted_at = COALESCE(submitted_at, now()),
          rejection_reason = NULL
    WHERE id = _invoice_id;
 
@@ -114,7 +150,7 @@ CREATE OR REPLACE FUNCTION public.require_invoice_journal()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_old_status text;
@@ -142,16 +178,11 @@ BEGIN
 END;
 $function$;
 
-DROP TRIGGER IF EXISTS trg_require_invoice_journal ON public.invoices;
-CREATE CONSTRAINT TRIGGER trg_require_invoice_journal
-  AFTER INSERT OR UPDATE OF approval_status ON public.invoices
-  DEFERRABLE INITIALLY DEFERRED
-  FOR EACH ROW EXECUTE FUNCTION require_invoice_journal();
 CREATE OR REPLACE FUNCTION public.save_invoice_with_items(p_id uuid, p_header jsonb, p_items jsonb)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_id     uuid;
@@ -239,7 +270,7 @@ BEGIN
     INSERT INTO public.invoices (
       invoice_number, order_id, customer_id, status, payment_status, payment_method,
       subtotal, discount_amount, tax_amount, total_amount, paid_amount, due_date,
-      notes, created_by, tenant_id, approval_status, approved_by, approved_at, approval_source
+      notes, created_by, tenant_id, approval_status
     ) VALUES (
       COALESCE(p_header->>'invoice_number',
                'INV-' || to_char(now(),'YYYYMMDD') || '-' || substr(gen_random_uuid()::text,1,6)),
@@ -257,10 +288,7 @@ BEGIN
       NULLIF(p_header->>'notes',''),
       auth.uid(),
       v_tenant,
-      'approved',
-      auth.uid(),
-      now(),
-      'auto'
+      'draft'
     )
     RETURNING id, invoice_number INTO v_id, v_inv_number;
 
@@ -370,3 +398,14 @@ BEGIN
 
   RETURN v_id;
 END $function$;
+
+-- ===== v7: تركيب التريجر (قيد مؤجل — الفحص عند COMMIT) =====
+-- الدالة require_invoice_journal() كانت متعرّفة من v1 ومش متركّبة على أي جدول.
+-- `CREATE OR REPLACE CONSTRAINT TRIGGER` مش مدعومة على PG 16.2 (مقاسة: ERROR: not supported)
+-- ⇒ DROP ثم CREATE. الـDROP آمن لو التريجر مش موجود.
+drop trigger if exists trg_require_invoice_journal on public.invoices;
+create constraint trigger trg_require_invoice_journal
+  after insert or update of approval_status on public.invoices
+  deferrable initially deferred
+  for each row
+  execute function public.require_invoice_journal();

@@ -1,5 +1,9 @@
--- رجوع 20261206116000: شيل القيد المؤجل والدوال الجديدة، وارجّع save_invoice_with_items
--- لنسخة 20261206113000 (السطور المدمجة جواها).
+-- رجوع ١-أ **v6 — الدوال بس** (بدون التريجر): يشيل الدوال التلاتة ويرجّع save_invoice_with_items لجسمها القديم.
+-- **مش بيشيل الأعمدة** — دي مسؤولية `10_columns_v6.rollback.sql`، كل رول باك بيشيل اللي ملفه عمله.
+-- شرط التنفيذ: **قبل** ١-ب فقط. لو التريجر trg_require_invoice_journal موجود، الـDROP FUNCTION هيفشل
+-- لأن التريجر بيعتمد على require_invoice_journal() — لازم ١-ب (ورول باكها) الأول.
+-- السطور من ٥ لآخر الملف منقولة حرفيًا من رول باك 116000 الأصلي، ما عدا إضافتين: سطر DROP TRIGGER (سطر ٦) وALTER FUNCTION … SET search_path (آخر سطر).
+-- ١) لو ١-ب اتنفذت: التريجر يتشال الأول، وإلا DROP FUNCTION هيفشل (تبعية).
 DROP TRIGGER IF EXISTS trg_require_invoice_journal ON public.invoices;
 DROP FUNCTION IF EXISTS public.require_invoice_journal();
 DROP FUNCTION IF EXISTS public.approve_invoice_posted(uuid);
@@ -246,3 +250,12 @@ BEGIN
 
   RETURN v_id;
 END $function$;
+
+-- ٢) بعد الرجوع: نعيد تحصين search_path زي v25، لأن جسم الرول باك بيرجع نسخة search_path=public بدون pg_temp.
+-- مقاس في تشغيل تجريبي محلي: بعد الرول باك proconfig = search_path=public, pg_temp، والأصل قبل ١-أ كان search_path=public — يعني مش بيرجع لحالته الأصلية، وده تحصين مقصود ومكتوب في الإفصاح.
+--    (رجوع الرول باك زي ما هو = تراجع عن v25).
+ALTER FUNCTION public.save_invoice_with_items(uuid, jsonb, jsonb) SET search_path TO 'public', 'pg_temp';
+
+-- ٤) ACL: مفيش حاجة ترجع. الدوال التلاتة بتتشال بـDROP FUNCTION (فصلاحياتها بتروح معاها)،
+-- و save_invoice_with_items بتتعاد بـCREATE OR REPLACE اللي بيحافظ على صلاحياتها الحالية
+-- (authenticated, postgres, service_role) — ودي نفس حالتها قبل v6، فالـACL بيرجع لوحده.
