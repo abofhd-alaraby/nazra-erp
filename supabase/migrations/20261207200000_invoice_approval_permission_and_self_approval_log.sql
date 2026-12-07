@@ -22,6 +22,29 @@
 -- (بيرجّع جسم 20261206115000 اللي فيه المنع، وجسم approve_invoice_posted بشرط الدور.)
 
 -- ---------------------------------------------------------------------------
+-- ٠) بوابات التبعية: الميجريشن يفشل مقفول لو أي تبعية ناقصة
+-- ---------------------------------------------------------------------------
+-- القاعدة بتتبنى من الصفر من الميجريشنات، والترتيب هو اللي بيضمن التبعيات. الفشل هنا أرخص
+-- بكتير من ميجريشن "بينجح" وبيسيب المحاسبين مقفولين أو بيعمل دالة بصلاحيات افتراضية.
+do $dep$
+begin
+  if to_regprocedure('public.post_invoice_journal(uuid)') is null then
+    raise exception 'DEPENDENCY_MISSING: public.post_invoice_journal(uuid) — 20261206116000 مش متطبق';
+  end if;
+
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'custom_roles'
+                    and column_name = 'base_role') then
+    raise exception 'DEPENDENCY_MISSING: public.custom_roles.base_role — 20261206102000 مش متطبق';
+  end if;
+
+  if not exists (select 1 from public.permission_catalog where key = 'invoices.approve') then
+    raise exception 'DEPENDENCY_MISSING: permission_catalog مفيهوش invoices.approve — المنح هيمر بصفر صفوف والمحاسبين هيقفوا مقفولين';
+  end if;
+end
+$dep$;
+
+-- ---------------------------------------------------------------------------
 -- ١) منح «invoices.approve» لروح المحاسب — قبل تبديل الفحص، مش بعده
 -- ---------------------------------------------------------------------------
 -- effective_permission_item بترجع false لأي حد مش admin إلا لو فيه صف في user_permission_items
@@ -226,3 +249,16 @@ BEGIN
                             'journal_id', v_journal, 'new_status', 'approved');
 END;
 $function$;
+
+-- ---------------------------------------------------------------------------
+-- ٤) الصلاحيات على الدالتين (حارس FIX-051)
+-- ---------------------------------------------------------------------------
+-- CREATE OR REPLACE بيحافظ على الصلاحيات لو الدالة موجودة، لكن لو الدالة اتعملت هنا لأول مرة
+-- (قاعدة مبنية من الصفر) بتاخد pg_default_acl، و20261204270000 بتمنح anon. والفرع
+-- IF auth.uid() IS NOT NULL جوّه approve_invoice_posted بيتخطى فحص المستأجر والصلاحية لما uid فاضي،
+-- يعني anon كان يقدر يعتمد أي فاتورة بالـuuid ويترحّل قيدها. الإعداد الصريح ده بيقفل الباب في الحالتين.
+revoke all on function public.approve_invoice_posted(uuid) from public, anon;
+grant execute on function public.approve_invoice_posted(uuid) to authenticated, service_role;
+
+-- دالة تريجر: مش بتتنادى من بره، ومحتاجة صفر صلاحيات
+revoke all on function public.guard_invoice_self_approval() from public, anon, authenticated, service_role;

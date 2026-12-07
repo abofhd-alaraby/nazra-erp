@@ -180,8 +180,9 @@ describe('Accounting Integration Tests', () => {
     });
 
     // قرار محمد 2026-12-04 15:15 (ومؤكد 2026-12-06 11:28): الاعتماد الذاتي مسموح ومتسجل.
-    // الدالة مابترفضوش؛ صف السجل بيتكتب في القاعدة (guard_invoice_self_approval).
-    it('should allow self-approval (the database logs it in activity_logs)', async () => {
+    // الاختبار ده بيغطي حاجة واحدة بس: الدالة الحافة بتمرر نتيجة الـRPC زي ما هي. صف السجل
+    // نفسه بيتقاس على قاعدة حقيقية في supabase/tests/invoice_approval_permission/ (الحالة ٣).
+    it('passes the approve result through unchanged for a self-approval', async () => {
       const mockInvoke = vi.mocked(supabase.functions.invoke);
       mockInvoke.mockResolvedValue({
         data: {
