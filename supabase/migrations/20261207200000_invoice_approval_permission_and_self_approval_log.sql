@@ -22,11 +22,13 @@
 -- (بيرجّع جسم 20261206115000 اللي فيه المنع، وجسم approve_invoice_posted بشرط الدور.)
 
 -- ---------------------------------------------------------------------------
--- ٠) بوابات التبعية: الميجريشن يفشل مقفول لو أي تبعية ناقصة
+-- ٠) بوابات التبعية: الميجريشن يفشل مقفول لو أي تبعية ناقصة أو فيه محاسب مش ممكن توصله الصلاحية
 -- ---------------------------------------------------------------------------
 -- القاعدة بتتبنى من الصفر من الميجريشنات، والترتيب هو اللي بيضمن التبعيات. الفشل هنا أرخص
 -- بكتير من ميجريشن "بينجح" وبيسيب المحاسبين مقفولين أو بيعمل دالة بصلاحيات افتراضية.
 do $dep$
+declare
+  v_no_role int;
 begin
   if to_regprocedure('public.post_invoice_journal(uuid)') is null then
     raise exception 'DEPENDENCY_MISSING: public.post_invoice_journal(uuid) — 20261206116000 مش متطبق';
@@ -40,6 +42,19 @@ begin
 
   if not exists (select 1 from public.permission_catalog where key = 'invoices.approve') then
     raise exception 'DEPENDENCY_MISSING: permission_catalog مفيهوش invoices.approve — المنح هيمر بصفر صفوف والمحاسبين هيقفوا مقفولين';
+  end if;
+
+  -- الصلاحية المستقلة بتتحل عن طريق user_roles.custom_role_id. مستخدم بدور محاسب وcustom_role_id
+  -- فاضي: effective_permission_item بترجع false ليه، والمنح فوق بتبدأ من custom_roles فمش بتوصله.
+  -- قبل الميجريشن ده كان بيعتمد من باب has_role(accountant)، فتبديل الفحص لوحده بيقفله — بس بكلام
+  -- ملوش أثر في الشاشة. العدّاد هنا بيحوّل ده لفشل واضح بدل قفل صامت لمستخدم بعينه.
+  select count(*) into v_no_role
+    from public.user_roles
+   where role = 'accountant'::public.app_role
+     and custom_role_id is null;
+
+  if v_no_role > 0 then
+    raise exception 'ACCOUNTANT_WITHOUT_CUSTOM_ROLE: % صف بدور محاسب من غير custom_role_id. الصلاحية المستقلة مش ممكن توصلهم، فتبديل الفحص هيقفلهم. امنحهم دور مخصص من شاشة الصلاحيات قبل التطبيق. القائمة: select user_id, tenant_id from public.user_roles where role = ''accountant'' and custom_role_id is null;', v_no_role;
   end if;
 end
 $dep$;

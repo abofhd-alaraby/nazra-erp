@@ -10,10 +10,11 @@
 --   * public.post_invoice_journal — this package does not change posting, so it returns a uuid.
 --   * auth.uid(), has_role, is_platform_admin, get_current_tenant — thin stand-ins for the
 --     Supabase runtime, reading the same GUCs the real ones read.
--- Everything else is only what the migration touches.
+-- Everything else is only what the migration touches: a SIMPLIFIED schema. There are no RLS
+-- policies, no other invoice triggers and no journals table here, so a green run proves the logic
+-- of these two functions and of the grant rule — not the behaviour of the production schema.
 
--- Supabase roles: created only when missing, so the same fixture runs on a scratch database and on
--- a real one.
+-- Supabase roles, created only when missing so the script is re-runnable on a scratch database.
 do $roles$
 begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;

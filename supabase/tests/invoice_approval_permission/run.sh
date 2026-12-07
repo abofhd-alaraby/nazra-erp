@@ -50,6 +50,20 @@ fi
 grep -q 'DEPENDENCY_MISSING' "$TMP/gate.log" || { echo "FAIL: expected DEPENDENCY_MISSING"; cat "$TMP/gate.log"; exit 1; }
 echo "OK: migration refused (transaction rolled back, catalog row restored)"
 
+say "dependency gate: the migration must refuse while an accountant has no custom role"
+if "$PSQL" "$DB_URL" -q -v ON_ERROR_STOP=1 >"$TMP/gate2.log" 2>&1 <<EOSQL
+begin;
+insert into public.user_roles (user_id, role, tenant_id, custom_role_id)
+values ('88888888-8888-8888-8888-888888888888','accountant','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',null);
+\i $MIG
+commit;
+EOSQL
+then
+  echo "FAIL: the migration applied while an accountant had no custom role"; cat "$TMP/gate2.log"; exit 1
+fi
+grep -q 'ACCOUNTANT_WITHOUT_CUSTOM_ROLE' "$TMP/gate2.log" || { echo "FAIL: expected ACCOUNTANT_WITHOUT_CUSTOM_ROLE"; cat "$TMP/gate2.log"; exit 1; }
+echo "OK: migration refused (transaction rolled back, the user_roles row is gone)"
+
 say "migration"
 q -f "$MIG"
 
