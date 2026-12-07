@@ -32,6 +32,19 @@
 -- alone does not say who wrote it and the acl package pins the same value, so any value-based guard
 -- would remove this branch's own pin. The manual way back, under review and never automatically:
 --   alter function public.save_user_permission_changes(uuid, jsonb, jsonb) reset search_path;
+--
+-- Guard: public.save_user_permission_changes is defined outside this package, so a package applied on
+-- a database that does not have it would run to the end and then fail here, with no rollback to undo
+-- the rest. The guard aborts first, and says so, so nothing in the package is left half applied.
+
+do $pin$
+begin
+  if to_regprocedure('public.save_user_permission_changes(uuid, jsonb, jsonb)') is null then
+    raise exception 'PIN ABORTED: public.save_user_permission_changes(uuid, jsonb, jsonb) does not exist'
+      using hint = 'This migration pins a function defined outside this package. Nothing was changed.';
+  end if;
+end
+$pin$;
 
 alter function public.save_user_permission_changes(uuid, jsonb, jsonb)
   set search_path to 'public', 'pg_temp';
