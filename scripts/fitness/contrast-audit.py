@@ -108,7 +108,7 @@ def fill_sites(base):
             capture_output=True, text=True).stdout.splitlines()
     except Exception:
         return None
-    for ln in lines:
+    for idx, ln in enumerate(lines):
         parts = ln.split(':', 2)
         if len(parts) < 3:
             continue
@@ -121,8 +121,14 @@ def fill_sites(base):
         fill = 'translucent' if m.group(1) else 'solid'
         tag = re.search(r'<([A-Z][A-Za-z]*)', body)
         label = re.search(r'>\s*([^<>{}]{2,40}?)\s*<', body)
-        size = re.search(r'text-\[(\d+(?:\.\d+)?)px\]|text-(xs|sm|base|lg|xl)', body)
-        weight = re.search(r'font-(bold|semibold|medium|normal)', body)
+        # the element's className can sit on the following lines too; read up to 3 ahead
+        scope = body
+        if not re.search(r'text-\[(\d+(?:\.\d+)?)px\]|text-(xs|sm|base|lg|xl)', body):
+            for j in range(1, 4):
+                if idx + j < len(lines):
+                    scope = scope + ' ' + lines[idx + j].split(':', 2)[-1]
+        size = re.search(r'text-\[(\d+(?:\.\d+)?)px\]|text-(xs|sm|base|lg|xl)', scope)
+        weight = re.search(r'font-(bold|semibold|medium|normal)', scope)
         px = None
         if size:
             if size.group(1):
