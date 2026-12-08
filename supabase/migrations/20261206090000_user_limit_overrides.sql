@@ -35,6 +35,11 @@
 -- model stated above. Nothing on the database reads a different number because of it today, because
 -- ulim_effective does not exist there yet: the ceiling arithmetic the database does now is whatever
 -- its live bodies do, and after this file that arithmetic is the same model written once.
+-- What this control covers, and what it does not: the ceiling is a control on a signed-in person,
+-- not on the server. A service-role call, and any path with no auth.uid() at all, are exempt by
+-- design - see the guard triggers at the end of this file. service_role carries rolbypassrls and is
+-- the path every server-side write takes, so it is not something this file can bound. Read those two
+-- exemptions as the limit of the control, not as a footnote and not as a test result.
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
 -- Attributes: every function here is written out in full - volatility, security definer/invoker,
