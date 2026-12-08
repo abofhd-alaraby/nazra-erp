@@ -124,5 +124,5 @@ BEGIN
     'reversing_journal_number', _new_journal_no
   );
 END;
-$function$
+$function$;
 
