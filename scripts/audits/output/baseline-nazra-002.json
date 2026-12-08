@@ -4,7 +4,7 @@
   "phase": "NAZRA",
   "seq": "002",
   "builtAt": "2026-08-28T01:29:31.825Z",
-  "composite": "1b4fafd5d784c0b28daa3fb25653368adc11745b38e5523852b563d4e24cdf87",
+  "composite": "760e5668fe51c993a2bc5e6ce7da7fd035ff8f4c136543dd10e51f3487e1602a",
   "entryCount": 28,
   "entries": [
     {
@@ -81,7 +81,7 @@
     },
     {
       "path": "PROJECT_MAP.md",
-      "sha256": "10acbd707701f85ebea4313a109a86d9db3ef0b15f87a125097d44b2cf0486c7"
+      "sha256": "885159008b6f46c7e0777aa4a2d5e318abdf1473a0672ea07b9284ae319a05c7"
     },
     {
       "path": "scripts/audits/output/ux2a-wave8-lock.json",
