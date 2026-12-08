@@ -183,10 +183,10 @@
     --info-foreground: 0 0% 100%;
 
     /* Text-safe status colours: same hue and saturation, lightness lowered to reach >=4.5:1 as text on --card. */
-    --success-text: 142 76% 30.4%;
-    --destructive-text: 0 84% 50.4%;
-    --warning-text: 38 92% 33.5%;
-    --info-text: 199 89% 37.4%;
+    --success-text: 142 76% 28%;
+    --destructive-text: 0 84% 45.5%;
+    --warning-text: 38 92% 31.5%;
+    --info-text: 199 89% 34.5%;
     --violet: 262 83% 58%;
     --border: 214 32% 91%;
     --border-strong: 214 28% 84%;
@@ -250,7 +250,7 @@
 
     /* Text-safe status colours on the dark card: success/warning/info already pass, destructive needs a lighter step. */
     --success-text: 142 71% 45%;
-    --destructive-text: 0 62% 61.4%;
+    --destructive-text: 0 62% 63.5%;
     --warning-text: 38 92% 50%;
     --info-text: 199 89% 48%;
     --violet: 262 83% 58%;

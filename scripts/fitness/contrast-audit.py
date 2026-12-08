@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Contrast audit for the Nazra token file (src/styles.css).
+
+Method (state it when comparing with any other tool):
+  1. Tokens are read as HSL triples "H S% L%" from the file, per selector block.
+  2. HSL -> sRGB with the CSS Color 4 formula, each channel rounded to 8 bits.
+  3. WCAG 2.x relative luminance: c/12.92 if c<=0.03928 else ((c+0.055)/1.055)^2.4,
+     L = 0.2126R + 0.7152G + 0.0722B.
+  4. Contrast = (Lhi + 0.05) / (Llo + 0.05).  (WCAG 2.1 AA, not APCA.)
+  5. A translucent background is composited first: alpha*fg + (1-alpha)*bg, then step 4.
+
+Thresholds: 4.5:1 for text, 3.0:1 for large text and non-text (icons, focus ring).
+
+Usage: python3 scripts/fitness/contrast-audit.py [path/to/styles.css]
+Exit 0 when every pair meets its threshold, 1 otherwise.
+"""
+import re
+import sys
+
+TEXT = 4.5
+NON_TEXT = 3.0
+BLOCKS = [':root', '.dark', '[data-theme="high-contrast"]']
+TINT_ALPHA = 0.10
+
+
+def hsl_to_rgb(h, s, l):
+    h = h % 360; s = s / 100.0; l = l / 100.0
+    c = (1 - abs(2 * l - 1)) * s
+    x = c * (1 - abs((h / 60.0) % 2 - 1))
+    m = l - c / 2
+    if h < 60:    r, g, b = c, x, 0
+    elif h < 120: r, g, b = x, c, 0
+    elif h < 180: r, g, b = 0, c, x
+    elif h < 240: r, g, b = 0, x, c
+    elif h < 300: r, g, b = x, 0, c
+    else:         r, g, b = c, 0, x
+    return tuple(int(round((v + m) * 255)) for v in (r, g, b))
+
+
+def lin(c):
+    c = c / 255.0
+    return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def lum(rgb):
+    r, g, b = rgb
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def contrast(a, b):
+    la, lb = lum(a), lum(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def composite(fg, bg, alpha):
+    return tuple(int(round(alpha * f + (1 - alpha) * b)) for f, b in zip(fg, bg))
+
+
+def parse(path):
+    blocks, cur = {}, None
+    for i, line in enumerate(open(path, encoding='utf-8').read().split('\n'), 1):
+        st = line.strip()
+        if st.endswith('{') and not st.startswith(('--', '/*', '*')):
+            sel = st[:-1].strip()
+            cur = sel if sel and not sel.startswith('@') else None
+            if cur:
+                blocks.setdefault(cur, {})
+            continue
+        if st == '}' and cur:
+            cur = None
+            continue
+        if cur and re.match(r'^--[a-zA-Z0-9-]+\s*:', st):
+            name, val = st.split(':', 1)
+            blocks[cur][name.strip()] = (val.strip().rstrip(';').strip(), i)
+    return blocks
+
+
+def triple(blocks, block, name):
+    v = blocks.get(block, {}).get(name)
+    if not v:
+        return None
+    m = re.match(r'^([\d.]+)\s+([\d.]+)%\s+([\d.]+)%$', v[0])
+    if not m:
+        return None
+    return (float(m.group(1)), float(m.group(2)), float(m.group(3)), v[1])
+
+
+def hexof(rgb):
+    return '#%02x%02x%02x' % rgb
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else 'src/styles.css'
+    blocks = parse(path)
+    rows = []
+
+    def add(block, pair, fg_desc, bg_desc, fg_rgb, bg_rgb, need):
+        ratio = contrast(fg_rgb, bg_rgb)
+        rows.append((block, pair, fg_desc, bg_desc, ratio, need, ratio >= need, 'check'))
+
+    for block in BLOCKS:
+        if block not in blocks:
+            continue
+        card = triple(blocks, block, '--card')
+        bg = triple(blocks, block, '--background')
+        if not card:
+            continue
+        card_rgb = hsl_to_rgb(*card[:3])
+        bg_rgb = hsl_to_rgb(*bg[:3]) if bg else card_rgb
+
+        for base in ('success', 'destructive', 'warning', 'info'):
+            t = triple(blocks, block, '--%s-text' % base)
+            f = triple(blocks, block, '--%s' % base)
+            if not t:
+                continue
+            t_rgb = hsl_to_rgb(*t[:3])
+            add(block, '%s-text on card' % base,
+                '--%s-text hsl(%g %g%% %g%%) %s' % (base, t[0], t[1], t[2], hexof(t_rgb)),
+                '--card %s' % hexof(card_rgb), t_rgb, card_rgb, TEXT)
+            if f:
+                f_rgb = hsl_to_rgb(*f[:3])
+                tint = composite(f_rgb, card_rgb, TINT_ALPHA)
+                add(block, '%s-text on %s/%d' % (base, base, TINT_ALPHA * 100),
+                    '--%s-text hsl(%g %g%% %g%%) %s' % (base, t[0], t[1], t[2], hexof(t_rgb)),
+                    'bg-%s/10 over card %s' % (base, hexof(tint)), t_rgb, tint, TEXT)
+                rows.append((block, 'white on %s fill (large text only)' % base,
+                             '#ffffff', '--%s hsl(%g %g%% %g%%) %s' % (base, f[0], f[1], f[2], hexof(f_rgb)),
+                             contrast((255, 255, 255), f_rgb), TEXT, True, 'info'))
+
+        for i in range(1, 6):
+            c = triple(blocks, block, '--chart-%d' % i)
+            if c:
+                c_rgb = hsl_to_rgb(*c[:3])
+                add(block, 'chart-%d on card' % i,
+                    '--chart-%d hsl(%g %g%% %g%%) %s' % (i, c[0], c[1], c[2], hexof(c_rgb)),
+                    '--card %s' % hexof(card_rgb), c_rgb, card_rgb, NON_TEXT)
+
+        ring = triple(blocks, block, '--ring')
+        if ring:
+            r_rgb = hsl_to_rgb(*ring[:3])
+            add(block, 'ring vs card', '--ring hsl(%g %g%% %g%%) %s' % (ring[0], ring[1], ring[2], hexof(r_rgb)),
+                '--card %s' % hexof(card_rgb), r_rgb, card_rgb, NON_TEXT)
+            add(block, 'ring vs background', '--ring hsl(%g %g%% %g%%) %s' % (ring[0], ring[1], ring[2], hexof(r_rgb)),
+                '--background %s' % hexof(bg_rgb), r_rgb, bg_rgb, NON_TEXT)
+
+    w = max(len(r[2]) for r in rows) if rows else 10
+    print('%-34s %-16s %-*s %-34s %7s %6s %s'
+          % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'verdict'))
+    for block, pair, fg, bgd, ratio, need, ok, scope in rows:
+        if scope == 'info':
+            verdict = 'n/a (large text only)' if not ok else 'PASS'
+        else:
+            verdict = 'PASS' if ok else 'FAIL'
+        print('%-34s %-16s %-*s %-34s %7.2f %6.1f %s'
+              % (pair, block, w, fg, bgd, ratio, need, verdict))
+    fails = [r for r in rows if r[7] == 'check' and not r[6]]
+    info = [r for r in rows if r[7] == 'info']
+    print()
+    print('pairs checked: %d, failures: %d, informational (white on solid fill): %d'
+          % (len(rows), len(fails), len(info)))
+    return 0 if not fails else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

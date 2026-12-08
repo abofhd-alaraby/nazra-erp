@@ -53,9 +53,9 @@ const SHORTCUTS = [
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 
 const paymentStatusLabels: Record<string, string> = { pending: "غير مدفوع", partial: "جزئي", paid: "مدفوع" };
-const paymentStatusColors: Record<string, string> = { pending: "bg-destructive/10 text-destructive", partial: "bg-warning/10 text-warning", paid: "bg-success/10 text-success" };
+const paymentStatusColors: Record<string, string> = { pending: "bg-destructive/10 text-destructive-text", partial: "bg-warning/10 text-warning-text", paid: "bg-success/10 text-success-text" };
 const approvalStatusLabels: Record<string, string> = { draft: "مسودة", pending: "في انتظار الموافقة", approved: "معتمدة", rejected: "مرفوضة" };
-const approvalStatusColors: Record<string, string> = { draft: "bg-muted text-muted-foreground", pending: "bg-warning/10 text-warning", approved: "bg-success/10 text-success", rejected: "bg-destructive/10 text-destructive" };
+const approvalStatusColors: Record<string, string> = { draft: "bg-muted text-muted-foreground", pending: "bg-warning/10 text-warning-text", approved: "bg-success/10 text-success-text", rejected: "bg-destructive/10 text-destructive-text" };
 const approvalStatusIcons: Record<string, React.ElementType> = { draft: Clock, pending: Send, approved: CheckCircle, rejected: XCircle };
 
 const toOptions = (labels: Record<string, string>): FilterOption[] =>

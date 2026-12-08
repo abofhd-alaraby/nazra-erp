@@ -30,3 +30,5 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# preview harness build output (local screenshot rig)
+preview/dist/
