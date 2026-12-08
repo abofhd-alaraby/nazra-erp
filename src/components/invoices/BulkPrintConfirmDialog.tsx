@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -137,7 +138,7 @@ export function BulkPrintConfirmDialog({
           <div className="rounded-lg border bg-success/5 p-3 text-center">
             <p className="text-xs text-muted-foreground">القيمة الإجمالية</p>
             <p className="text-base font-bold text-success">
-              {totalAmount.toLocaleString()} ج.م
+              {formatCurrency(totalAmount)}
             </p>
           </div>
           <div className="rounded-lg border bg-muted/30 p-3 text-center flex items-center justify-center">
@@ -179,7 +180,7 @@ export function BulkPrintConfirmDialog({
                       </div>
                     </div>
                     <span className="shrink-0 font-bold text-xs">
-                      {Number(inv.total_amount).toLocaleString()} ج.م
+                      {formatCurrency(inv.total_amount)}
                     </span>
                   </li>
                 ))}

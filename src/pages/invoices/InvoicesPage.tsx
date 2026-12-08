@@ -1,3 +1,4 @@
+import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
@@ -148,8 +149,8 @@ const InvoicesPage = () => {
     if (canViewFinancialSummary) {
       return [
         ...common,
-        { label: 'إجمالي المبيعات', value: `${list.invoiceStats.totalValue.toLocaleString()} ج.م`, icon: CreditCard, tone: 'success', statuses: undefined },
-        { label: 'مستحق التحصيل', value: `${list.invoiceStats.unpaidValue.toLocaleString()} ج.م`, icon: CreditCard, tone: 'warning', statuses: ['pending', 'partial'] },
+        { label: 'إجمالي المبيعات', value: `${formatCurrency(list.invoiceStats.totalValue)}`, icon: CreditCard, tone: 'success', statuses: undefined },
+        { label: 'مستحق التحصيل', value: `${formatCurrency(list.invoiceStats.unpaidValue)}`, icon: CreditCard, tone: 'warning', statuses: ['pending', 'partial'] },
       ];
     }
     return [
@@ -209,7 +210,7 @@ const InvoicesPage = () => {
             )
             : '-';
         case 'created_at':
-          return new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn');
+          return formatDate(invoice.created_at);
         case 'total_amount':
           return <Amount value={Number(invoice.total_amount)} className="font-bold" />;
         case 'paid_amount':
@@ -352,7 +353,7 @@ const InvoicesPage = () => {
           </div>
         </div>
         <Badge variant="secondary" className="h-8 px-3 text-sm font-medium">
-          {list.totalCount.toLocaleString()} فاتورة
+          {formatNumber(list.totalCount)} فاتورة
         </Badge>
       </div>
 
@@ -500,7 +501,7 @@ const InvoicesPage = () => {
                   </span>
                   {list.selectedIds.size > 0 && (
                     <span className="flex items-center gap-2 border-r pe-3 text-sm text-muted-foreground">
-                      إجمالي المحدد: <strong className="text-success">{selectedTotal.toLocaleString()} ج.م</strong>
+                      إجمالي المحدد: <strong className="text-success">{formatCurrency(selectedTotal)}</strong>
                     </span>
                   )}
                 </div>
@@ -544,7 +545,7 @@ const InvoicesPage = () => {
                 </span>
                 <div>
                   <CardTitle className="text-lg">قائمة الفواتير</CardTitle>
-                  <p className="text-xs text-muted-foreground">{list.totalCount.toLocaleString()} فاتورة مطابقة</p>
+                  <p className="text-xs text-muted-foreground">{formatNumber(list.totalCount)} فاتورة مطابقة</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">

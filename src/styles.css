@@ -91,6 +91,12 @@
   --color-info: hsl(var(--info));
   --color-violet: hsl(var(--violet));
   --color-info-foreground: hsl(var(--info-foreground));
+
+  /* Text-safe status colours (>=4.5:1 as text on the card). The fills above are unchanged. */
+  --color-success-text: hsl(var(--success-text));
+  --color-destructive-text: hsl(var(--destructive-text));
+  --color-warning-text: hsl(var(--warning-text));
+  --color-info-text: hsl(var(--info-text));
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
@@ -111,7 +117,10 @@
   --shadow-md: 0 2px 4px -1px hsl(var(--shadow-color) / 0.06), 0 4px 8px -2px hsl(var(--shadow-color) / 0.08);
   --shadow-lg: 0 4px 8px -2px hsl(var(--shadow-color) / 0.06), 0 12px 24px -4px hsl(var(--shadow-color) / 0.1);
   --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.08), 0 24px 48px -12px hsl(var(--shadow-color) / 0.18);
-  --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.18);
+  /* One step above xl. Geometry continues the xs..xl progression (y 1/2/4/8/16, blur 2/4/8/16/32, spread 0/-1/-2/-4/-8 on the first layer); alphas step up so 2xl reads as a level above xl. */
+  --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.1), 0 40px 80px -24px hsl(var(--shadow-color) / 0.24);
+  /* Focus indicator is the solid 2px ring (4.84:1 on background, light). The 5px halo is decoration only. */
+  --shadow-focus: 0 0 0 2px hsl(var(--ring)), 0 0 0 5px hsl(var(--ring) / 0.18);
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
@@ -142,10 +151,10 @@
 @layer base {
   :root {
     --chart-1: 217 91% 50%;
-    --chart-2: 142 76% 36%;
-    --chart-3: 38 92% 50%;
+    --chart-2: 142 76% 38%;
+    --chart-3: 38 92% 42%;
     --chart-4: 280 65% 60%;
-    --chart-5: 199 89% 48%;
+    --chart-5: 199 89% 46%;
     direction: rtl;
     --font-sans: 'Cairo', sans-serif;
     
@@ -172,6 +181,12 @@
     --warning-foreground: 0 0% 100%;
     --info: 199 89% 48%;
     --info-foreground: 0 0% 100%;
+
+    /* Text-safe status colours: same hue and saturation, lightness lowered to reach >=4.5:1 as text on --card. */
+    --success-text: 142 76% 30.4%;
+    --destructive-text: 0 84% 50.4%;
+    --warning-text: 38 92% 33.5%;
+    --info-text: 199 89% 37.4%;
     --violet: 262 83% 58%;
     --border: 214 32% 91%;
     --border-strong: 214 28% 84%;
@@ -192,7 +207,8 @@
     --shadow-md: 0 2px 4px -1px hsl(var(--shadow-color) / 0.06), 0 4px 8px -2px hsl(var(--shadow-color) / 0.08);
     --shadow-lg: 0 4px 8px -2px hsl(var(--shadow-color) / 0.06), 0 12px 24px -4px hsl(var(--shadow-color) / 0.1);
     --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.08), 0 24px 48px -12px hsl(var(--shadow-color) / 0.18);
-    --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.18);
+    --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.1), 0 40px 80px -24px hsl(var(--shadow-color) / 0.24);
+    --shadow-focus: 0 0 0 2px hsl(var(--ring)), 0 0 0 5px hsl(var(--ring) / 0.18);
 
     /* Easing & motion */
     --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -231,6 +247,12 @@
     --warning-foreground: 0 0% 100%;
     --info: 199 89% 48%;
     --info-foreground: 0 0% 100%;
+
+    /* Text-safe status colours on the dark card: success/warning/info already pass, destructive needs a lighter step. */
+    --success-text: 142 71% 45%;
+    --destructive-text: 0 62% 61.4%;
+    --warning-text: 38 92% 50%;
+    --info-text: 199 89% 48%;
     --violet: 262 83% 58%;
     --border: 217 33% 25%;
     --border-strong: 217 33% 32%;
@@ -258,7 +280,8 @@
     --shadow-md: 0 2px 4px -1px hsl(var(--shadow-color) / 0.3), 0 4px 8px -2px hsl(var(--shadow-color) / 0.35);
     --shadow-lg: 0 4px 8px -2px hsl(var(--shadow-color) / 0.35), 0 12px 24px -4px hsl(var(--shadow-color) / 0.4);
     --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.4), 0 24px 48px -12px hsl(var(--shadow-color) / 0.55);
-    --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.35);
+    --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.45), 0 40px 80px -24px hsl(var(--shadow-color) / 0.65);
+    --shadow-focus: 0 0 0 2px hsl(var(--ring)), 0 0 0 5px hsl(var(--ring) / 0.35);
   }
 
   /**
@@ -292,6 +315,12 @@
     --warning-foreground: 0 0% 100%;
     --info: 210 100% 28%;
     --info-foreground: 0 0% 100%;
+
+    /* High contrast: the fills already reach 6.3-9.1:1 as text on the card, so the text tokens mirror them. */
+    --success-text: 142 100% 22%;
+    --destructive-text: 0 100% 30%;
+    --warning-text: 30 100% 28%;
+    --info-text: 210 100% 28%;
     --border: 0 0% 20%;
     --border-strong: 0 0% 0%;
     --input: 0 0% 20%;
@@ -301,7 +330,9 @@
     --surface-3: 0 0% 96%;
     --surface-sunken: 0 0% 92%;
     --shadow-color: 0 0% 0%;
-    --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.6);
+    /* High contrast carries no xs..xl overrides, so its ladder comes from @theme; 2xl is spelled out here with stronger alphas. */
+    --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.35), 0 40px 80px -24px hsl(var(--shadow-color) / 0.5);
+    --shadow-focus: 0 0 0 2px hsl(var(--ring)), 0 0 0 5px hsl(var(--ring) / 0.6);
   }
 
   
