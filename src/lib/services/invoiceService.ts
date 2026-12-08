@@ -84,9 +84,10 @@ export async function deleteInvoice(id: string): Promise<void> {
   const hasPermission = await canDeleteInvoice();
   if (!hasPermission) throw new Error('UNAUTHORIZED');
 
-  // Delete child items first
-  await supabase.from('invoice_items').delete().eq('invoice_id', id);
-
+  // invoice_items.invoice_id is ON DELETE CASCADE, so deleting the invoice is a
+  // single atomic statement. Deleting the items first (as this used to do) left a
+  // window where the items were gone and the invoice survived, e.g. whenever a
+  // payment row blocked the parent delete.
   const { error } = await supabase.from('invoices').delete().eq('id', id);
   if (error) throw error;
 }

@@ -182,6 +182,32 @@ export function useInvoicesList() {
     enabled: !normalizedSearch || customerSearchResolved,
   });
 
+  /**
+   * Money totals over EVERY filtered row, not just the page on screen — the
+   * partner asked for this so the accountant never adds by hand. Same search and
+   * column filters as the list and count queries; no range, so the whole filtered
+   * set is read. NOTE: like the existing stats query this is bounded by the
+   * PostgREST row cap, so a server-side aggregate is the durable answer once the
+   * invoice count grows past it.
+   */
+  const { data: filteredTotals } = useQuery({
+    queryKey: ['invoices-filtered-totals', debouncedSearch, filtersKey],
+    queryFn: async () => {
+      let query = supabase.from('invoices').select('total_amount, paid_amount');
+      if (globalSearchExpression) query = query.or(globalSearchExpression);
+      query = applyColumnFilters(query, columnFilters.filters, INVOICE_FILTER_COLUMNS);
+      const { data, error } = await query;
+      if (error) throw error;
+      const rows = data || [];
+      const total = rows.reduce((sum, r) => sum + Number(r.total_amount || 0), 0);
+      const paid = rows.reduce((sum, r) => sum + Number(r.paid_amount || 0), 0);
+      return { count: rows.length, total, paid, remaining: total - paid };
+    },
+    enabled: !normalizedSearch || customerSearchResolved,
+  });
+
+  const totals = filteredTotals ?? { count: 0, total: 0, paid: 0, remaining: 0 };
+
   const pagination = useServerPagination({ pageSize: PAGE_SIZE, totalCount });
 
   useEffect(() => { pagination.resetPage(); }, [debouncedSearch, filtersKey]);
@@ -294,7 +320,7 @@ export function useInvoicesList() {
     dialogOpen, setDialogOpen, selectedInvoice, prefillCustomerId, setPrefillCustomerId,
     printDialogOpen, setPrintDialogOpen, printInvoiceId, setPrintInvoiceId,
     canEdit, canDelete, invoices, isLoading, error: error as Error | null, refetch, sortedData, sortConfig, requestSort,
-    columnFilters, deleteMutation, handleEdit, handleAdd, handleRefresh,
+    columnFilters, totals, deleteMutation, handleEdit, handleAdd, handleRefresh,
     customerOptions, customerOptionsLoading, invoiceNumberOptions, invoiceNumberOptionsLoading,
     statItems, invoiceStats, pagination, totalCount, duplicate, isDuplicating,
     selectedIds, toggleSelect, clearSelection, bulkPrint, isBulkPrinting,

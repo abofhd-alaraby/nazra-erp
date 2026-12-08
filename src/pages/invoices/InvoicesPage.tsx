@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, Search, Receipt, Printer, Eye, CreditCard, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard } from "lucide-react";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
@@ -295,6 +295,24 @@ const InvoicesPage = () => {
                 );
               })}
             </TableBody>
+            {list.sortedData.length > 0 && (
+              <TableFooter>
+                <TableRow className="bg-muted/60 hover:bg-muted/60">
+                  <TableCell />
+                  {visibleColumns.map((col, index) => (
+                    <TableCell key={col.key} className="whitespace-nowrap font-semibold">
+                      {index === 0 && (
+                        <span className="text-sm">الإجمالي · {invoiceCountLabel(list.totals.count)}</span>
+                      )}
+                      {col.key === 'total_amount' && <Amount value={list.totals.total} variant="full" />}
+                      {col.key === 'paid_amount' && <Amount value={list.totals.paid} variant="full" />}
+                      {col.key === 'remaining' && <Amount value={list.totals.remaining} variant="full" />}
+                    </TableCell>
+                  ))}
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
+            )}
           </Table>
         </div>
         <ServerPagination currentPage={list.pagination.currentPage} totalPages={list.pagination.totalPages} totalCount={list.totalCount} pageSize={list.PAGE_SIZE} onPageChange={list.pagination.goToPage} hasNextPage={list.pagination.hasNextPage} hasPrevPage={list.pagination.hasPrevPage} />
