@@ -42,22 +42,39 @@
 -- limit), not a customer's total outstanding exposure. It is a control on a signed-in person, not on
 -- the server: service_role and any path with no auth.uid() are exempt by design.
 --
--- prosrc bytes, published database -> this file, measured on both sides so a reader checks it
+-- The access change, on the front page because it is bigger than either revoke already executed:
+-- this file takes every privilege on public.user_limit_overrides away from authenticated and leaves
+-- SELECT. Before it, a signed-in user could INSERT, UPDATE, DELETE and TRUNCATE rows in that table
+-- (measured: authenticated held 7 of 8 privileges, and DELETE was reachable through ulo_write_admin,
+-- cmd=*). After it, every write to the table has to go through save_user_limits.
+-- Caveat, and it is the condition the whole change rests on: this is safe today only because every
+-- write to that table already goes through the RPC (measured: the application performs zero inserts,
+-- zero updates and zero upserts on it, and its only direct writes anywhere are two deletes). The
+-- first screen that writes this table directly will break on this revoke, and that is the trade.
+-- Not measured yet: whether the ceiling actually bites on the path the application takes. The three
+-- cases against save_invoice_with_items and convert_order_to_invoice have not been run, and this
+-- header claims nothing about them beyond the fact that the triggers exist and are installed.
+---- prosrc bytes, published database -> this file, measured on both sides so a reader checks it
 -- instead of trusting it:
 --   touch_user_limit_overrides()                          52 -> 52   (unchanged; the only one)
 --   ulim_is_service_call()                              absent -> 695
---   ulim_effective(numeric, numeric)                    absent -> 90
+--   ulim_effective(numeric, numeric)                    absent -> 79
 --   ulim_state(numeric, numeric)                        absent -> 179
---   get_user_limits(uuid)                                2023 -> 4316
+--   get_user_limits(uuid)                                2023 -> 4366
 --   check_financial_limit(uuid, text, numeric)           2103 -> 2923
 --   check_financial_limit(uuid, uuid, text, numeric)     1547 -> 3904
 --   save_user_limits(uuid, jsonb)                        4380 -> 9458
+--   ulim_guard_invoice_ceiling()                        absent -> 819
+--   ulim_guard_customer_credit_ceiling()                absent -> 748
 --
--- One arithmetic change lands here and only one: ulim_effective no longer caps the override with
--- least(). The user's own value wins whether it is higher or lower than the role's, which is the
--- model stated above. Nothing on the database reads a different number because of it today, because
--- ulim_effective does not exist there yet: the ceiling arithmetic the database does now is whatever
--- its live bodies do, and after this file that arithmetic is the same model written once.
+-- Two arithmetic changes land here, and the zero rule above is the second of them:
+--   (1) ulim_effective no longer caps the override with least(): the user's own value wins whether it
+--       is higher or lower than the role's, which is the model stated above;
+--   (2) a role ceiling of 0 now blocks, where it used to mean "no role ceiling". That is the reading
+--       the override path already had, and it is what makes the two paths one model.
+-- Nothing on the database reads a different number because of either today, because ulim_effective
+-- and ulim_state do not exist there yet: the ceiling arithmetic the database does now is whatever its
+-- live bodies do, and after this file that arithmetic is the same model written once.
 -- What this control covers, and what it does not: the ceiling is a control on a signed-in person,
 -- not on the server. A service-role call, and any path with no auth.uid() at all, are exempt by
 -- design - see the guard triggers at the end of this file. service_role carries rolbypassrls and is
@@ -824,10 +841,12 @@ grant execute on function public.save_user_limits(uuid, jsonb) to authenticated;
 -- customers. Two holes, both measured on the published database on 2026-12-08:
 --   (a) invoices_update_policy checks tenant_id only, so an invoice could be created inside the
 --       ceiling and then raised above it;
---   (b) twelve SECURITY DEFINER functions write to these tables and not one of them mentions
+--   (b) thirteen SECURITY DEFINER functions write to these tables on the live database, and not
+--       one of them mentions
 --       check_financial_limit or user_limit_overrides - including save_invoice_with_items, the
 --       function the application itself calls to save an invoice. Inside a definer function RLS
---       does not apply, so the ceiling was never compared on the path real users take.
+--       does not apply, so the ceiling was never compared on the path real users take. Across the repo the count is fifteen; the two
+--       this file adds are the two guard functions at the end, and those two do call the checker.
 --
 -- What these triggers do: on INSERT, and on UPDATE only when the new value is greater than the old
 -- one, they call check_financial_limit with the same normalised name the policies use
