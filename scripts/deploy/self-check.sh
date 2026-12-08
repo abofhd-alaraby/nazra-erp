@@ -12,8 +12,11 @@
 #   3. no project ref, host, or connection string in a file that ships
 #      the matched text is never printed — only file:line and the category
 #   4. migration filenames: 14-digit prefix, no duplicates
+#   6. a file that replaces public.save_invoice_with_items must name the live body md5 in its own
+#      text, and the check prints that file's body md5 and length next to the live one.
 #   5. one transaction per file: DDL ships only between BEGIN; and a closing COMMIT;/ROLLBACK; ,
-#      nothing changes after that closer, and a read script carries the closer too.
+#      nothing changes after that closer. A read script (no DDL) opens BEGIN; , carries
+#      SET TRANSACTION READ ONLY; and closes with ROLLBACK;.
 #      sql-wrap-baseline.txt grandfathers the files that predate the rule, keyed by sha256.
 #
 # exit: 0 clean · 1 issues found · 2 nothing to check
@@ -102,11 +105,18 @@ kept=$(mktemp) || exit 2
 for f in "${files[@]}"; do
   is_sql "$f" || continue; [ -f "$f" ] || continue
   has_ddl=0; grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$f" && has_ddl=1
-  first=$(grep -vE '^[[:space:]]*(--|$)' "$f" | head -1 | tr -d '[:space:]')
+  first=$(grep -vE '^[[:space:]]*(--|\\|$)' "$f" | head -1 | tr -d '[:space:]')
   closer_line=$(grep -nE '^[[:space:]]*(COMMIT|ROLLBACK);[[:space:]]*$' "$f" | tail -1 | cut -d: -f1)
   bad=0
   [ "$has_ddl" = 1 ] && [ "$first" != "BEGIN;" ] && bad=1
   [ -z "$closer_line" ] && bad=1
+  # a read script: no DDL, so it opens BEGIN; , sets the transaction read only before any query,
+  # and closes with ROLLBACK;
+  if [ "$has_ddl" = 0 ]; then
+    [ "$first" = "BEGIN;" ] || bad=1
+    grep -qE '^[[:space:]]*SET[[:space:]]+TRANSACTION[[:space:]]+READ[[:space:]]+ONLY;[[:space:]]*$' "$f" || bad=1
+    [ -n "$closer_line" ] && grep -qE '^[[:space:]]*ROLLBACK;[[:space:]]*$' "$f" || bad=1
+  fi
   if [ -n "$closer_line" ]; then
     tail_from=$((closer_line + 1))
     if tail -n +"$tail_from" "$f" | grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]'; then bad=1; fi
@@ -119,6 +129,13 @@ for f in "${files[@]}"; do
   [ "$bad" = 1 ] || continue
   if [ "$has_ddl" = 1 ] && [ "$first" != "BEGIN;" ]; then
     printf 'FAIL %s:1 ships DDL but does not open with BEGIN;\n' "$f" >> "$out"
+  fi
+  if [ "$has_ddl" = 0 ]; then
+    [ "$first" = "BEGIN;" ] || printf 'FAIL %s:1 a read script must open with BEGIN;\n' "$f" >> "$out"
+    grep -qE '^[[:space:]]*SET[[:space:]]+TRANSACTION[[:space:]]+READ[[:space:]]+ONLY;[[:space:]]*$' "$f" \
+      || printf 'FAIL %s:%s a read script must carry SET TRANSACTION READ ONLY; right after BEGIN;\n' "$f" "$(wc -l < "$f")" >> "$out"
+    grep -qE '^[[:space:]]*ROLLBACK;[[:space:]]*$' "$f" \
+      || printf 'FAIL %s:%s a read script must close with ROLLBACK;\n' "$f" "$(wc -l < "$f")" >> "$out"
   fi
   if [ -z "$closer_line" ]; then
     printf 'FAIL %s:%s no closing COMMIT; or ROLLBACK; anywhere in the file\n' "$f" "$(wc -l < "$f")" >> "$out"
@@ -137,6 +154,36 @@ if [ "$prune" = 1 ]; then
   fi
 fi
 rm -f "$kept"
+
+# 6) a file that replaces public.save_invoice_with_items must say which live body it started from
+live_ref="$(dirname "$0")/live-save-invoice-with-items.reference.sql"
+live_md5=$(sed -n '2s/.*md5=\([0-9a-f]\{32\}\).*/\1/p' "$live_ref" 2>/dev/null)
+live_len=$(sed -n '2s/.*len=\([0-9][0-9]*\).*/\1/p' "$live_ref" 2>/dev/null)
+if [ -n "${live_md5:-}" ]; then
+  for f in "${files[@]}"; do
+    is_sql "$f" || continue; [ -f "$f" ] || continue
+    grep -q 'CREATE OR REPLACE FUNCTION public\.save_invoice_with_items' "$f" || continue
+    h=$(sha256sum "$f" | cut -d' ' -f1)
+    [ "${waived[$f]:-}" = "$h" ] && continue
+    read -r bmd5 blen < <(python3 - "$f" <<'PYEOF'
+import hashlib, sys
+t = open(sys.argv[1], encoding='utf-8').read()
+try:
+    i = t.index('CREATE OR REPLACE FUNCTION public.save_invoice_with_items')
+    k = t.index('AS $function$', i) + len('AS $function$')
+    j = t.index('$function$', k)
+    b = t[k:j]
+    print(hashlib.md5(b.encode()).hexdigest(), len(b))
+except ValueError:
+    print('-', '-')
+PYEOF
+)
+    printf 'INFO %s save_invoice_with_items md5=%s len=%s | live md5=%s len=%s\n' \
+      "$f" "$bmd5" "$blen" "$live_md5" "$live_len" >> "$out"
+    grep -q "$live_md5" "$f" \
+      || printf 'FAIL %s:1 replaces save_invoice_with_items without naming the live body md5 %s it was built from\n' "$f" "$live_md5" >> "$out"
+  done
+fi
 
 issues=$(grep -c '^FAIL' "$out" || true)
 cat "$out"
