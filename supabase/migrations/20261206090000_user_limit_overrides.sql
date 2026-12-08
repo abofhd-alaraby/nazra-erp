@@ -468,6 +468,12 @@ begin
     null;
   elsif auth.uid() is null then
     raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  -- The tenant is bound to the caller before the user is. Without this line a signed-in user can
+  -- pass any tenant that is not theirs: every lookup below filters on it, every lookup misses, no
+  -- ceiling is found, and the function returns true. The comparison is against the caller's own
+  -- tenant, so it holds for admins too -- an admin may act on another user, never another tenant.
+  elsif _tenant is distinct from public.get_current_tenant() then
+    raise exception 'PERMISSION_DENIED' using errcode = '42501';
   elsif _user_id is distinct from auth.uid()
         and not public.has_role(auth.uid(), 'admin'::public.app_role) then
     raise exception 'PERMISSION_DENIED' using errcode = '42501';
