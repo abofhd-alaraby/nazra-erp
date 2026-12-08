@@ -15,6 +15,7 @@ Usage: python3 scripts/fitness/contrast-audit.py [path/to/styles.css]
 Exit 0 when every pair meets its threshold, 1 otherwise.
 """
 import re
+import subprocess
 import sys
 
 TEXT = 4.5
@@ -96,6 +97,22 @@ def sha256_of(path):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
+def ui_usage(base):
+    """Measured from the repo, not typed by hand: does any class pair put
+    text-<base>-foreground on a solid bg-<base> fill?"""
+    try:
+        out = subprocess.run(
+            ['grep', '-rn', 'bg-%s[^-]' % base, 'src', '--include=*.tsx', '--include=*.ts'],
+            capture_output=True, text=True).stdout.splitlines()
+    except Exception:
+        return 'not verified', ''
+    hits = [ln for ln in out if 'text-%s-foreground' % base in ln]
+    if not hits:
+        return 'no', '0 sites'
+    file, line = hits[0].split(':')[:2]
+    return 'yes', '%d sites, first %s:%s' % (len(hits), file, line)
+
+
 def verdict(ratio, need, scope):
     """Three states only. A row under its normal-text limit is never PASS."""
     if ratio >= need:
@@ -107,10 +124,13 @@ def verdict(ratio, need, scope):
 
 def main():
     commit = 'unknown (working tree)'
+    expect = None
     positional = []
     for arg in sys.argv[1:]:
         if arg.startswith('--commit='):
             commit = arg.split('=', 1)[1]
+        elif arg.startswith('--expect-sha256='):
+            expect = arg.split('=', 1)[1]
         else:
             positional.append(arg)
     path = positional[0] if positional else 'src/styles.css'
@@ -183,6 +203,10 @@ def main():
     print('# contrast audit — Nazra design tokens')
     print('# file under test : %s' % path)
     print('# sha256(file)    : %s' % sha256_of(path))
+    actual_sha = sha256_of(path)
+    if expect:
+        print('# sha256 expected : %s' % expect)
+        print('# sha256 matches src/styles.css at %s : %s' % (commit, 'yes' if actual_sha == expect else 'NO'))
     print('# commit          : %s' % commit)
     print('# command         : python3 scripts/fitness/contrast-audit.py %s --commit=%s' % (path, commit))
     print('# method          : WCAG 2.1 AA relative luminance, HSL->sRGB 8-bit,')
@@ -198,18 +222,44 @@ def main():
               % (pair, block, w, fg, bgd, ratio, need, verdict(ratio, need, scope)))
     print()
     print('== informational, not verdicts ==')
-    print('# white text on a solid semantic fill: large text only, never a PASS verdict.')
-    print('%-34s %-16s %-*s %-34s %7s %6s %s'
-          % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'reading'))
+    print('# white text on a solid semantic fill. Reading: PASS >= 4.5 · LARGE-ONLY 3.0-4.5 · BELOW 3.0.')
+    print('# used in UI? is measured by: grep -rn "bg-<base>[^-]" src --include=*.tsx --include=*.ts')
+    print('#                            | grep "text-<base>-foreground"')
+    print('%-34s %-16s %-*s %-34s %7s %6s %-12s %s'
+          % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'reading', 'used in UI?'))
+    cache = {}
     for block, pair, fg, bgd, ratio, need, ok, scope in infos:
-        reading = 'LARGE-ONLY' if ratio >= NON_TEXT else 'BELOW 3.0'
-        print('%-34s %-16s %-*s %-34s %7.2f %6.1f %s'
-              % (pair, block, w, fg, bgd, ratio, need, reading))
+        if ratio >= TEXT:
+            reading = 'PASS'
+        elif ratio >= NON_TEXT:
+            reading = 'LARGE-ONLY'
+        else:
+            reading = 'BELOW 3.0'
+        base = pair.split()[2]
+        if base not in cache:
+            cache[base] = ui_usage(base)
+        used, detail = cache[base]
+        print('%-34s %-16s %-*s %-34s %7.2f %6.1f %-12s %s %s'
+              % (pair, block, w, fg, bgd, ratio, need, reading, used, detail))
+    print()
+    print('== needs a decision: below 3.0 ==')
+    print('# rows a reader cannot resolve at any text size. Used in UI? decides whether it is a FAIL.')
+    print('%-34s %-16s %7s %-12s %s' % ('pair', 'theme', 'ratio', 'used in UI?', 'detail'))
+    for block, pair, fg, bgd, ratio, need, ok, scope in infos:
+        if ratio < NON_TEXT:
+            base = pair.split()[2]
+            used, detail = cache.get(base, ui_usage(base))
+            print('%-34s %-16s %7.2f %-12s %s' % (pair, block, ratio, used, detail))
     print()
     fails = [r for r in checks if not r[6]]
-    under = [r for r in rows if r[4] < TEXT]
-    print('%d pairs · %d under the limit for normal text · %d failures in what was asked'
-          % (len(rows), len(under), len(fails)))
+    print('== counts (computed from the rows above) ==')
+    print('%d pairs checked: %d verdict rows + %d informational rows' % (len(rows), len(checks), len(infos)))
+    print('%d verdict rows PASS · %d FAIL' % (len([r for r in checks if r[6]]), len(fails)))
+    print('%d rows under 4.5: %d non-text pairs that meet their own 3.0 limit + %d informational rows'
+          % (len([r for r in rows if r[4] < TEXT]),
+             len([r for r in checks if r[4] < TEXT]),
+             len([r for r in infos if r[4] < TEXT])))
+    print('%d informational rows below 3.0 (need a decision)' % len([r for r in infos if r[4] < NON_TEXT]))
     return 0 if not fails else 1
 
 
