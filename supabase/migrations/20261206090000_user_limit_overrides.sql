@@ -472,6 +472,9 @@ begin
   -- pass any tenant that is not theirs: every lookup below filters on it, every lookup misses, no
   -- ceiling is found, and the function returns true. The comparison is against the caller's own
   -- tenant, so it holds for admins too -- an admin may act on another user, never another tenant.
+  -- Behaviour change, written down rather than discovered by a reviewer: a null _tenant used to fall
+  -- through to "return false" below; it now raises PERMISSION_DENIED, because null is distinct from a
+  -- non-null get_current_tenant(). A null tenant is a malformed call, not an answer.
   elsif _tenant is distinct from public.get_current_tenant() then
     raise exception 'PERMISSION_DENIED' using errcode = '42501';
   elsif _user_id is distinct from auth.uid()
@@ -535,8 +538,13 @@ end;
 $function$;
 
 -- explicit ACLs for the two check_financial_limit variants: security definer, so nothing is
--- inherited. Public/anon get nothing; service_role is revoked on purpose (no server path today --
--- the service-role branch in the guard is about how the caller is recognised, not a grant).
+-- inherited. The 3-argument variant keeps its grant to authenticated: it is the one the application
+-- calls, and it derives the tenant itself, so it cannot be aimed at another tenant.
+-- The 4-argument variant takes a tenant as an argument, so it is not granted to authenticated at all.
+-- Nothing in the repository calls it (measured: zero call sites on every local and remote ref; the
+-- only application path is validate-invoice/index.ts, which calls the 3-argument signature). Leaving
+-- it reachable from PostgREST would make the tenant guard the only lock on a door nobody uses.
+-- service_role keeps execute: that is the server path the guard deliberately exempts.
 revoke all on function public.check_financial_limit(uuid, text, numeric) from public;
 revoke all on function public.check_financial_limit(uuid, text, numeric) from anon;
 revoke all on function public.check_financial_limit(uuid, text, numeric) from service_role;
@@ -544,8 +552,8 @@ grant execute on function public.check_financial_limit(uuid, text, numeric) to a
 
 revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from public;
 revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from anon;
-revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from service_role;
-grant execute on function public.check_financial_limit(uuid, uuid, text, numeric) to authenticated;
+revoke execute on function public.check_financial_limit(uuid, uuid, text, numeric) from public, anon, authenticated;
+grant execute on function public.check_financial_limit(uuid, uuid, text, numeric) to service_role;
 
 -- one save RPC for the panel; writes and audits in the same transaction
 create or replace function public.save_user_limits(_user_id uuid, _limits jsonb)
