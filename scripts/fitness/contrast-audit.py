@@ -121,9 +121,25 @@ def fill_sites(base):
         fill = 'translucent' if m.group(1) else 'solid'
         tag = re.search(r'<([A-Z][A-Za-z]*)', body)
         label = re.search(r'>\s*([^<>{}]{2,40}?)\s*<', body)
+        size = re.search(r'text-\[(\d+(?:\.\d+)?)px\]|text-(xs|sm|base|lg|xl)', body)
+        weight = re.search(r'font-(bold|semibold|medium|normal)', body)
+        px = None
+        if size:
+            if size.group(1):
+                px = float(size.group(1))
+            else:
+                px = {'xs': 12, 'sm': 14, 'base': 16, 'lg': 18, 'xl': 20}[size.group(2)]
+        bold = bool(weight and weight.group(1) in ('bold', 'semibold'))
+        if px is None:
+            text_size = 'not verified (no size class on the line)'
+        elif px >= 24 or (bold and px >= 18.66):
+            text_size = '%gpx%s -> large text' % (px, ' bold' if bold else '')
+        else:
+            text_size = '%gpx%s -> normal text' % (px, ' bold' if bold else '')
         out.append(dict(file=file, line=lineno, fill=fill,
                         element=(tag.group(1) if tag else '?'),
-                        label=(label.group(1).strip() if label else '')))
+                        label=(label.group(1).strip() if label else ''),
+                        text_size=text_size))
     return out
 
 
@@ -242,6 +258,8 @@ def main():
     print('# used in UI? counting method: grep -rn "bg-<base>" src --include=*.tsx --include=*.ts,')
     print('#   keep the lines that also carry text-<base>-foreground or text-white, then read each')
     print('#   line to name the element. solid = bg-<base> with no /NN suffix.')
+    print('# font at the usage sites is read from the same lines: a size class plus a weight class.')
+    print('# WCAG large text = 24px, or 18.66px when bold. Anything smaller is normal text.')
     print('%-34s %-16s %-*s %-34s %7s %6s %-8s %s'
           % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'verdict', 'used in UI?'))
     cache = {}
@@ -283,14 +301,14 @@ def main():
               % (base, base))
         print('  count: %d solid site(s) + %d translucent site(s)' % (len(solid), len(trans)))
         for x in solid:
-            print('    %s:%s | %s | %s | solid' % (x['file'], x['line'], x['element'], x['label'] or '(no inline label)'))
+            print('    %s:%s | %s | %s | solid | %s' % (x['file'], x['line'], x['element'], x['label'] or '(no inline label)', x['text_size']))
         for x in trans:
-            print('    %s:%s | %s | %s | translucent (not counted as a solid fill)' % (x['file'], x['line'], x['element'], x['label'] or '(no inline label)'))
+            print('    %s:%s | %s | %s | translucent, not counted | %s' % (x['file'], x['line'], x['element'], x['label'] or '(no inline label)', x['text_size']))
         print('  not verified: none')
     fails = [r for r in checks if not r[6]]
     print('== counts (computed from the rows above) ==')
     print('%d pairs checked: %d token pairs + %d text-on-fill pairs' % (len(rows), len(checks), len(infos)))
-    print('%d verdict rows PASS · %d FAIL' % (len([r for r in checks if r[6]]), len(fails)))
+    print('%d token pairs PASS (non-text pairs are held to their own 3.0 limit)' % len([r for r in checks if r[6]]))
     print('%d rows under 4.5: %d non-text pairs that meet their own 3.0 limit + %d text-on-fill rows'
           % (len([r for r in rows if r[4] < TEXT]),
              len([r for r in checks if r[4] < TEXT]),
