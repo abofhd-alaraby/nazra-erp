@@ -17,8 +17,12 @@
 -- functions, so the file brings the five it already has up to the repository revision, and adds the
 -- three helpers the repository already contains and the database does not. Everything else it adds
 -- changes behaviour, so here is the whole list rather than the ones a reviewer happens to notice:
---   * three guard triggers that make the ceiling real on the paths RLS does not cover: the invoice
---     total, the customer credit limit, and the invoice discount percentage;
+--   * two guard triggers that make the ceiling real on the paths RLS does not cover: the invoice
+--     total and the customer credit limit. The discount ceiling is NOT enforced by this file and is
+--     named here so nobody assumes otherwise: max_discount_percentage is a percentage, invoices
+--     carries only discount_amount (a sum of money), and the percentage lives per line in
+--     invoice_items.discount_percentage. A row trigger on the invoice would compare money against a
+--     percentage, so the discount ceiling needs a line-level check that this file does not add;
 --   * the tenant guard in the 4-argument checker, which refuses a tenant that is not the caller's;
 --   * the strict unknown-key rejection in save_user_limits, which refuses a key it does not know
 --     instead of ignoring it silently;
@@ -29,6 +33,11 @@
 --     admin could read another tenant's rows;
 --   * zero now means block on the role path as well as the override path, where a role 0 used to
 --     mean "no ceiling".
+-- Why these two triggers are the whole enforcement and not a belt: measured on 2026-12-08, the
+-- application performs zero inserts, zero updates and zero upserts on invoices and customers. Its
+-- only direct writes are two deletes, and every other write goes through an RPC (measured:
+-- save_invoice_with_items, convert_order_to_invoice, post_document_atomic). The trigger is therefore
+-- the only thing between a signed-in user and an unbounded invoice.
 -- Scope of the ceiling, stated once: it bounds a single row (one invoice total, one customer credit
 -- limit), not a customer's total outstanding exposure. It is a control on a signed-in person, not on
 -- the server: service_role and any path with no auth.uid() are exempt by design.
@@ -910,48 +919,6 @@ drop trigger if exists zzz_guard_invoice_ceiling on public.invoices;
 create trigger zzz_guard_invoice_ceiling
   before insert or update of total_amount on public.invoices
   for each row execute function public.ulim_guard_invoice_ceiling();
-
-create or replace function public.ulim_guard_invoice_discount_ceiling() returns trigger
-language plpgsql
-called on null input
-not leakproof
-parallel unsafe
-cost 100
-security definer
-set search_path to 'public', 'pg_temp'
-as $function$
-begin
-  if new.discount_amount is null then
-    return new;
-  end if;
-  if tg_op = 'UPDATE' then
-    if old.discount_amount is not null and new.discount_amount <= old.discount_amount then
-      return new;                      -- lowering or correcting is not a raise
-    end if;
-  end if;
-  if public.ulim_is_service_call() then
-    return new;
-  end if;
-  if auth.uid() is null then
-    return new;
-  end if;
-  if not public.check_financial_limit(auth.uid(), 'discount', new.discount_amount) then
-    raise exception 'LIMIT_EXCEEDED: invoice discount % is above the ceiling for user %',
-      new.discount_amount, auth.uid() using errcode = '42501';
-  end if;
-  return new;
-end
-$function$;
-
-revoke all on function public.ulim_guard_invoice_discount_ceiling() from public;
-revoke all on function public.ulim_guard_invoice_discount_ceiling() from anon;
-revoke all on function public.ulim_guard_invoice_discount_ceiling() from authenticated;
-revoke all on function public.ulim_guard_invoice_discount_ceiling() from service_role;
-
-drop trigger if exists zzz_guard_invoice_discount_ceiling on public.invoices;
-create trigger zzz_guard_invoice_discount_ceiling
-  before insert or update of discount_amount on public.invoices
-  for each row execute function public.ulim_guard_invoice_discount_ceiling();
 
 drop trigger if exists zzz_guard_customer_credit_ceiling on public.customers;
 create trigger zzz_guard_customer_credit_ceiling
