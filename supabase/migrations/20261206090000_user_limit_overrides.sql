@@ -6,7 +6,7 @@
 --   value        = the ceiling for that user; it wins over the role's, higher or lower
 -- Effective ceiling: the override when one is set, otherwise the role's; a role NULL or 0 means no ceiling.
 -- A value typed above the role's ceiling takes effect as typed (decision 2026-12-08 reversed the earlier
--- 'override can only lower' rule; the published function already behaved this way, measured 2026-12-08).
+-- 'override can only lower' rule; the function on the database read in P3-R12 already behaved this way).
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
 -- Attributes: every function here is written out in full - volatility, security definer/invoker,
@@ -20,7 +20,7 @@
 -- temporary table from shadowing a table the function reads.
 -- Every value written is the PostgreSQL default for its attribute (volatile, invoker, called on null
 -- input, not leakproof, parallel unsafe, cost 100), so spelling them out changes no behaviour: the
--- bodies are untouched, and the md5(length) fingerprints of prosrc are the ones already published.
+-- bodies are untouched, and the md5(length) fingerprints of prosrc are the ones measured in P3-R12.
 -- Strictness is deliberately NOT strict: ulim_effective(null, x) has to be callable and return the
 -- role's value, which a strict function would skip.
 --
