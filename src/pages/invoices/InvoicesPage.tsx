@@ -58,6 +58,15 @@ const toOptions = (labels: Record<string, string>): FilterOption[] =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 /** Column definitions driving both the header cells and the active-filter chips. */
+/** Arabic counted-noun forms for «فاتورة»: 0 / 1 / 2 / 3-10 / 11+. */
+function invoiceCountLabel(count: number): string {
+  if (count === 0) return 'لا فواتير';
+  if (count === 1) return 'فاتورة واحدة';
+  if (count === 2) return 'فاتورتين';
+  if (count <= 10) return `${formatNumber(count)} فواتير`;
+  return `${formatNumber(count)} فاتورة`;
+}
+
 const INVOICE_FILTER_COLUMNS: {
   key: string;
   label: string;
@@ -170,7 +179,9 @@ const InvoicesPage = () => {
         case 'paid_amount':
           return <Amount value={Number(invoice.paid_amount || 0)} />;
         case 'remaining':
-          return <Amount value={remaining} />;
+          // Owner decision 2026-12-08: a settled remainder shows 0.00, not the
+          // table-cell dash (money.ts §9 rule 310 keeps the dash elsewhere).
+          return <Amount value={remaining} variant="full" />;
         case 'payment_status':
           return <Badge className={`${paymentStatusColors[invoice.payment_status]} whitespace-nowrap`}>{paymentStatusLabels[invoice.payment_status]}</Badge>;
         case 'approval_status': {
@@ -307,7 +318,7 @@ const InvoicesPage = () => {
           </div>
         </div>
         <Badge variant="secondary" className="h-8 px-3 text-sm font-medium">
-          {formatNumber(list.totalCount)} فاتورة
+          {invoiceCountLabel(list.totalCount)}
         </Badge>
       </div>
 
