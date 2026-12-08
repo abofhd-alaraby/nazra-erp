@@ -5,17 +5,17 @@
  */
 
 const CUSTOMERS = [
-  { id: "c1", name: "شركة النيل للتجارة" },
-  { id: "c2", name: "مؤسسة الدلتا للمقاولات" },
-  { id: "c3", name: "مطاعم الأهرام" },
+  { id: "c1", name: "عميل تجريبي ١" },
+  { id: "c2", name: "عميل تجريبي ٢" },
+  { id: "c3", name: "عميل تجريبي ٣" },
 ];
 
 const INVOICES = [
   {
     id: "inv-1",
-    invoice_number: "INV-2026-0001",
+    invoice_number: "INV-TEST-0001",
     customer_id: "c1",
-    customers: { name: "شركة النيل للتجارة" },
+    customers: { name: "عميل تجريبي ١" },
     total_amount: 25000,
     paid_amount: 25000,
     discount_amount: 0,
@@ -28,9 +28,9 @@ const INVOICES = [
   },
   {
     id: "inv-2",
-    invoice_number: "INV-2026-0002",
+    invoice_number: "INV-TEST-0002",
     customer_id: "c2",
-    customers: { name: "مؤسسة الدلتا للمقاولات" },
+    customers: { name: "عميل تجريبي ٢" },
     total_amount: 48000,
     paid_amount: 18000,
     discount_amount: 0,
@@ -43,9 +43,9 @@ const INVOICES = [
   },
   {
     id: "inv-3",
-    invoice_number: "INV-2026-0003",
+    invoice_number: "INV-TEST-0003",
     customer_id: "c3",
-    customers: { name: "مطاعم الأهرام" },
+    customers: { name: "عميل تجريبي ٣" },
     total_amount: 12500,
     paid_amount: 0,
     discount_amount: 0,
