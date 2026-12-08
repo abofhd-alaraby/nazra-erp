@@ -97,6 +97,22 @@ def sha256_of(path):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
+def prev_line_is_key(path, lineno):
+    """True when the line above `lineno` is a bare map key such as `destructive:`."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            rows = fh.read().splitlines()
+    except OSError:
+        return False
+    i = lineno - 2
+    while i >= 0:
+        text = rows[i].strip()
+        if text:
+            return bool(re.match(r'^[A-Za-z0-9_-]+:$', text))
+        i -= 1
+    return False
+
+
 def fill_sites(base):
     """Measured from the repo: every line that puts white text on a solid or
     translucent bg-<base> fill. White means text-<base>-foreground (the token is
@@ -121,7 +137,16 @@ def fill_sites(base):
         fill = 'translucent' if m.group(1) else 'solid'
         tag = re.search(r'<([A-Z][A-Za-z]*)', body)
         label = re.search(r'>\s*([^<>{}&]{2,40}?)\s*<', body)
-        is_definition = ('<' not in body) and (': "' in body or ": '" in body)
+        # A variant map entry is not a render site. Two shapes count as a definition:
+        # `key: "classes"` on one line, or the key alone on the previous line with the
+        # class string on this one (multi-line cva). A bare class string inside cn(...)
+        # is still a render site, so the previous line must be a bare key.
+        is_definition = False
+        if '<' not in body:
+            if ': "' in body or ": '" in body:
+                is_definition = True
+            elif body.strip().startswith(('"', "'")):
+                is_definition = prev_line_is_key(file, int(lineno))
         # the element's className can sit on the following lines too; read up to 3 ahead
         scope = body
         if not re.search(r'text-\[(\d+(?:\.\d+)?)px\]|text-(xs|sm|base|lg|xl)', body):
