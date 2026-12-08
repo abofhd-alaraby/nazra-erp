@@ -97,28 +97,40 @@ def sha256_of(path):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
-def ui_usage(base):
-    """Measured from the repo, not typed by hand: does any class pair put
-    text-<base>-foreground on a solid bg-<base> fill?"""
+def fill_sites(base):
+    """Measured from the repo: every line that puts white text on a solid or
+    translucent bg-<base> fill. White means text-<base>-foreground (the token is
+    white at the audited commit) or an explicit text-white."""
+    out = []
     try:
-        out = subprocess.run(
-            ['grep', '-rn', 'bg-%s[^-]' % base, 'src', '--include=*.tsx', '--include=*.ts'],
+        lines = subprocess.run(
+            ['grep', '-rn', 'bg-%s' % base, 'src', '--include=*.tsx', '--include=*.ts'],
             capture_output=True, text=True).stdout.splitlines()
     except Exception:
-        return 'not verified', ''
-    hits = [ln for ln in out if 'text-%s-foreground' % base in ln]
-    if not hits:
-        return 'no', '0 sites'
-    file, line = hits[0].split(':')[:2]
-    return 'yes', '%d sites, first %s:%s' % (len(hits), file, line)
+        return None
+    for ln in lines:
+        parts = ln.split(':', 2)
+        if len(parts) < 3:
+            continue
+        file, lineno, body = parts
+        if not re.search(r'text-%s-foreground|text-white' % base, body):
+            continue
+        m = re.search(r'bg-%s(/\d+)?' % base, body)
+        if not m:
+            continue
+        fill = 'translucent' if m.group(1) else 'solid'
+        tag = re.search(r'<([A-Z][A-Za-z]*)', body)
+        label = re.search(r'>\s*([^<>{}]{2,40}?)\s*<', body)
+        out.append(dict(file=file, line=lineno, fill=fill,
+                        element=(tag.group(1) if tag else '?'),
+                        label=(label.group(1).strip() if label else '')))
+    return out
 
 
 def verdict(ratio, need, scope):
     """Three states only. A row under its normal-text limit is never PASS."""
     if ratio >= need:
         return 'PASS'
-    if scope == 'info' and ratio >= NON_TEXT:
-        return 'LARGE-ONLY'
     return 'FAIL'
 
 
@@ -166,9 +178,13 @@ def main():
                 add(block, '%s-text on %s/%d' % (base, base, TINT_ALPHA * 100),
                     '--%s-text hsl(%g %g%% %g%%) %s' % (base, t[0], t[1], t[2], hexof(t_rgb)),
                     'bg-%s/10 over card %s' % (base, hexof(tint)), t_rgb, tint, TEXT)
-                rows.append((block, 'white on %s fill (large text only)' % base,
-                             '#ffffff', '--%s hsl(%g %g%% %g%%) %s' % (base, f[0], f[1], f[2], hexof(f_rgb)),
-                             contrast((255, 255, 255), f_rgb), TEXT, None, 'info'))
+                fg = triple(blocks, block, '--%s-foreground' % base)
+                if fg:
+                    fg_rgb = hsl_to_rgb(*fg[:3])
+                    rows.append((block, '%s-foreground on %s fill' % (base, base),
+                                 '--%s-foreground hsl(%g %g%% %g%%) %s' % (base, fg[0], fg[1], fg[2], hexof(fg_rgb)),
+                                 '--%s hsl(%g %g%% %g%%) %s' % (base, f[0], f[1], f[2], hexof(f_rgb)),
+                                 contrast(fg_rgb, f_rgb), TEXT, None, 'fill'))
 
         muted = triple(blocks, block, '--muted-foreground')
         if muted:
@@ -197,7 +213,7 @@ def main():
                 '--background %s' % hexof(bg_rgb), r_rgb, bg_rgb, NON_TEXT)
 
     checks = [r for r in rows if r[7] == 'check']
-    infos = [r for r in rows if r[7] == 'info']
+    infos = [r for r in rows if r[7] == 'fill']
     w = max(len(r[2]) for r in rows) if rows else 10
 
     print('# contrast audit — Nazra design tokens')
@@ -221,55 +237,69 @@ def main():
         print('%-34s %-16s %-*s %-34s %7.2f %6.1f %s'
               % (pair, block, w, fg, bgd, ratio, need, verdict(ratio, need, scope)))
     print()
-    print('== informational, not verdicts ==')
-    print('# white text on a solid semantic fill. Reading: PASS >= 4.5 · LARGE-ONLY 3.0-4.5 · BELOW 3.0.')
-    print('# used in UI? is measured by: grep -rn "bg-<base>[^-]" src --include=*.tsx --include=*.ts')
-    print('#                            | grep "text-<base>-foreground"')
-    print('%-34s %-16s %-*s %-34s %7s %6s %-12s %s'
-          % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'reading', 'used in UI?'))
+    print('== text on a state fill ==')
+    print('# Every row is the real token pair the app renders: --<base>-foreground on --<base>.')
+    print('# used in UI? counting method: grep -rn "bg-<base>" src --include=*.tsx --include=*.ts,')
+    print('#   keep the lines that also carry text-<base>-foreground or text-white, then read each')
+    print('#   line to name the element. solid = bg-<base> with no /NN suffix.')
+    print('%-34s %-16s %-*s %-34s %7s %6s %-8s %s'
+          % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'verdict', 'used in UI?'))
     cache = {}
-    info_fails = []
+    fill_fails = []
     for block, pair, fg, bgd, ratio, need, ok, scope in infos:
-        base = pair.split()[2]
+        base = pair.split('-foreground')[0]
         if base not in cache:
-            cache[base] = ui_usage(base)
-        used, detail = cache[base]
+            cache[base] = fill_sites(base)
+        sites = cache[base]
+        if sites is None:
+            used = 'not verified'
+        elif not sites:
+            used = 'no (0 sites)'
+        else:
+            solid = len([x for x in sites if x['fill'] == 'solid'])
+            trans = len([x for x in sites if x['fill'] == 'translucent'])
+            used = 'yes (%d solid, %d translucent)' % (solid, trans)
         if ratio >= TEXT:
             reading = 'PASS'
-        elif ratio >= NON_TEXT:
-            reading = 'LARGE-ONLY'
-        elif used == 'yes':
+        elif sites:
             reading = 'FAIL'
-            info_fails.append((pair, block, ratio))
+            fill_fails.append((pair, block, ratio, base))
         else:
-            reading = 'BELOW 3.0 (unused)'
-        print('%-34s %-16s %-*s %-34s %7.2f %6.1f %-12s %s %s'
-              % (pair, block, w, fg, bgd, ratio, need, reading, used, detail))
+            reading = 'BELOW 4.5 (unused)'
+        print('%-34s %-16s %-*s %-34s %7.2f %6.1f %-8s %s'
+              % (pair, block, w, fg, bgd, ratio, need, reading, used))
     print()
-    print('== needs a decision: below 3.0 ==')
-    print('# rows a reader cannot resolve at any text size. Used in UI? decides whether it is a FAIL.')
-    print('%-34s %-16s %7s %-12s %s' % ('pair', 'theme', 'ratio', 'used in UI?', 'detail'))
-    for block, pair, fg, bgd, ratio, need, ok, scope in infos:
-        if ratio < NON_TEXT:
-            base = pair.split()[2]
-            used, detail = cache.get(base, ui_usage(base))
-            print('%-34s %-16s %7.2f %-12s %s' % (pair, block, ratio, used, detail))
-    print()
+    print('== sites behind each failing pair ==')
+    if not fill_fails:
+        print('# none')
+    for pair, block, ratio, base in fill_fails:
+        sites = cache.get(base) or []
+        solid = [x for x in sites if x['fill'] == 'solid']
+        trans = [x for x in sites if x['fill'] == 'translucent']
+        print()
+        print('%s [%s] ratio %.2f' % (pair, block, ratio))
+        print('  counting method: grep -rn "bg-%s" src --include=*.tsx --include=*.ts, keep lines that also'
+              ' carry text-%s-foreground or text-white, read each line for the element; solid = no /NN suffix.'
+              % (base, base))
+        print('  count: %d solid site(s) + %d translucent site(s)' % (len(solid), len(trans)))
+        for x in solid:
+            print('    %s:%s | %s | %s | solid' % (x['file'], x['line'], x['element'], x['label'] or '(no inline label)'))
+        for x in trans:
+            print('    %s:%s | %s | %s | translucent (not counted as a solid fill)' % (x['file'], x['line'], x['element'], x['label'] or '(no inline label)'))
+        print('  not verified: none')
     fails = [r for r in checks if not r[6]]
     print('== counts (computed from the rows above) ==')
-    print('%d pairs checked: %d verdict rows + %d informational rows' % (len(rows), len(checks), len(infos)))
+    print('%d pairs checked: %d token pairs + %d text-on-fill pairs' % (len(rows), len(checks), len(infos)))
     print('%d verdict rows PASS · %d FAIL' % (len([r for r in checks if r[6]]), len(fails)))
-    print('%d rows under 4.5: %d non-text pairs that meet their own 3.0 limit + %d informational rows'
+    print('%d rows under 4.5: %d non-text pairs that meet their own 3.0 limit + %d text-on-fill rows'
           % (len([r for r in rows if r[4] < TEXT]),
              len([r for r in checks if r[4] < TEXT]),
              len([r for r in infos if r[4] < TEXT])))
-    print('%d informational rows below 3.0: %d FAIL (used in the UI) + %d unused'
-          % (len([r for r in infos if r[4] < NON_TEXT]),
-             len(info_fails),
-             len([r for r in infos if r[4] < NON_TEXT]) - len(info_fails)))
-    print('%d FAIL in total (%d verdict rows + %d informational rows used in the UI)'
-          % (len(fails) + len(info_fails), len(fails), len(info_fails)))
-    return 0 if not (fails or info_fails) else 1
+    print('%d fill rows under 4.5 that the UI uses (FAIL): %s'
+          % (len(fill_fails), ', '.join('%s [%s]' % (f[0], f[1]) for f in fill_fails) or 'none'))
+    print('%d FAIL in total (%d token pairs + %d fill pairs used in the UI)'
+          % (len(fails) + len(fill_fails), len(fails), len(fill_fails)))
+    return 0 if not (fails or fill_fails) else 1
 
 
 if __name__ == '__main__':
