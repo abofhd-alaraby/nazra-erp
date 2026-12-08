@@ -14,10 +14,24 @@
 -- and is not carried here.
 --
 -- This file is an upgrade, not a restore. The published database runs an older revision of these
--- functions, so the file brings the five it already has up to the repository revision, adds the
--- three helpers the repository already contains and the database does not, and adds two things that
--- are in neither: the tenant guard in the 4-argument checker, and the strict unknown-key rejection
--- in save_user_limits.
+-- functions, so the file brings the five it already has up to the repository revision, and adds the
+-- three helpers the repository already contains and the database does not. Everything else it adds
+-- changes behaviour, so here is the whole list rather than the ones a reviewer happens to notice:
+--   * three guard triggers that make the ceiling real on the paths RLS does not cover: the invoice
+--     total, the customer credit limit, and the invoice discount percentage;
+--   * the tenant guard in the 4-argument checker, which refuses a tenant that is not the caller's;
+--   * the strict unknown-key rejection in save_user_limits, which refuses a key it does not know
+--     instead of ignoring it silently;
+--   * the stop switch. This is a NEW FEATURE, not a repair: the published revision has no
+--     suspended_at column at all, so nothing on the database today can stop a user;
+--   * a cleared row is now kept with cleared_at set instead of being deleted;
+--   * ulo_select_self_or_admin is narrowed to the caller's tenant; it had no tenant condition, so an
+--     admin could read another tenant's rows;
+--   * zero now means block on the role path as well as the override path, where a role 0 used to
+--     mean "no ceiling".
+-- Scope of the ceiling, stated once: it bounds a single row (one invoice total, one customer credit
+-- limit), not a customer's total outstanding exposure. It is a control on a signed-in person, not on
+-- the server: service_role and any path with no auth.uid() are exempt by design.
 --
 -- prosrc bytes, published database -> this file, measured on both sides so a reader checks it
 -- instead of trusting it:
@@ -63,8 +77,9 @@
 --   get_user_limits(_user_id uuid) returns jsonb
 --     {"user_id":..,"invoice":{"override":num|null,"role":num|null,"effective":num|null,"blocked":bool},
 --      "credit":{..},"discount":{..},"has_override":bool}
---     "role" is the role's raw value (null or 0 = no role limit). "effective" is the ceiling that
---     check_financial_limit applies; null means no ceiling.
+--     "role" is the role's raw value. NULL means the role sets no ceiling; 0 is a ceiling of zero,
+--     which blocks every value above zero exactly like an override of 0. "effective" is the ceiling
+--     that check_financial_limit applies; null means no ceiling on either side.
 --   save_user_limits(_user_id uuid, _limits jsonb) returns jsonb
 --     _limits: {"invoice": num|null, "credit": num|null, "discount": num|null, "suspended": bool|null}
 --              absent key = untouched, null = clear the override (inherit), number = the ceiling.
@@ -211,7 +226,7 @@ revoke all on function public.ulim_is_service_call() from authenticated;
 -- One place decides the number, one place names the state.
 --
 -- ulim_effective(override, role) is the ceiling that actually applies:
---   no override  -> the role's, and a role NULL or 0 means no ceiling at all
+--   no override  -> the role's value: a role NULL means no ceiling, a role 0 blocks
 --   override = 0 -> 0, so nothing above zero passes
 --   override > 0 -> the override itself, higher or lower than the role's
 -- get_user_limits reports it as 'effective' and check_financial_limit compares against it, so the
@@ -348,7 +363,8 @@ begin
     'user_id', _user_id,
     'has_override', v_has,
     'suspended', v_suspended is not null,
-    -- blocked is the override being 0, never a role ceiling of 0: the role's 0 means "no ceiling"
+    -- blocked is the effective ceiling being 0, from either side: an override of 0 and a role
+    -- ceiling of 0 both block every value above zero
     -- to check_financial_limit, and a kept-but-cleared row inherits (state 'limited'/'unlimited',
     -- never 'blocked').
     'invoice', jsonb_build_object('override', v_o_inv,  'role', v_role_inv,
@@ -894,6 +910,48 @@ drop trigger if exists zzz_guard_invoice_ceiling on public.invoices;
 create trigger zzz_guard_invoice_ceiling
   before insert or update of total_amount on public.invoices
   for each row execute function public.ulim_guard_invoice_ceiling();
+
+create or replace function public.ulim_guard_invoice_discount_ceiling() returns trigger
+language plpgsql
+called on null input
+not leakproof
+parallel unsafe
+cost 100
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+begin
+  if new.discount_amount is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    if old.discount_amount is not null and new.discount_amount <= old.discount_amount then
+      return new;                      -- lowering or correcting is not a raise
+    end if;
+  end if;
+  if public.ulim_is_service_call() then
+    return new;
+  end if;
+  if auth.uid() is null then
+    return new;
+  end if;
+  if not public.check_financial_limit(auth.uid(), 'discount', new.discount_amount) then
+    raise exception 'LIMIT_EXCEEDED: invoice discount % is above the ceiling for user %',
+      new.discount_amount, auth.uid() using errcode = '42501';
+  end if;
+  return new;
+end
+$function$;
+
+revoke all on function public.ulim_guard_invoice_discount_ceiling() from public;
+revoke all on function public.ulim_guard_invoice_discount_ceiling() from anon;
+revoke all on function public.ulim_guard_invoice_discount_ceiling() from authenticated;
+revoke all on function public.ulim_guard_invoice_discount_ceiling() from service_role;
+
+drop trigger if exists zzz_guard_invoice_discount_ceiling on public.invoices;
+create trigger zzz_guard_invoice_discount_ceiling
+  before insert or update of discount_amount on public.invoices
+  for each row execute function public.ulim_guard_invoice_discount_ceiling();
 
 drop trigger if exists zzz_guard_customer_credit_ceiling on public.customers;
 create trigger zzz_guard_customer_credit_ceiling
