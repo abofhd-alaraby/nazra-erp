@@ -228,17 +228,21 @@ def main():
     print('%-34s %-16s %-*s %-34s %7s %6s %-12s %s'
           % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'reading', 'used in UI?'))
     cache = {}
+    info_fails = []
     for block, pair, fg, bgd, ratio, need, ok, scope in infos:
-        if ratio >= TEXT:
-            reading = 'PASS'
-        elif ratio >= NON_TEXT:
-            reading = 'LARGE-ONLY'
-        else:
-            reading = 'BELOW 3.0'
         base = pair.split()[2]
         if base not in cache:
             cache[base] = ui_usage(base)
         used, detail = cache[base]
+        if ratio >= TEXT:
+            reading = 'PASS'
+        elif ratio >= NON_TEXT:
+            reading = 'LARGE-ONLY'
+        elif used == 'yes':
+            reading = 'FAIL'
+            info_fails.append((pair, block, ratio))
+        else:
+            reading = 'BELOW 3.0 (unused)'
         print('%-34s %-16s %-*s %-34s %7.2f %6.1f %-12s %s %s'
               % (pair, block, w, fg, bgd, ratio, need, reading, used, detail))
     print()
@@ -259,8 +263,13 @@ def main():
           % (len([r for r in rows if r[4] < TEXT]),
              len([r for r in checks if r[4] < TEXT]),
              len([r for r in infos if r[4] < TEXT])))
-    print('%d informational rows below 3.0 (need a decision)' % len([r for r in infos if r[4] < NON_TEXT]))
-    return 0 if not fails else 1
+    print('%d informational rows below 3.0: %d FAIL (used in the UI) + %d unused'
+          % (len([r for r in infos if r[4] < NON_TEXT]),
+             len(info_fails),
+             len([r for r in infos if r[4] < NON_TEXT]) - len(info_fails)))
+    print('%d FAIL in total (%d verdict rows + %d informational rows used in the UI)'
+          % (len(fails) + len(info_fails), len(fails), len(info_fails)))
+    return 0 if not (fails or info_fails) else 1
 
 
 if __name__ == '__main__':
