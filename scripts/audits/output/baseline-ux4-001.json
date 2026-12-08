@@ -4,7 +4,7 @@
   "phase": "UX4",
   "seq": "001",
   "builtAt": "2026-08-30T22:39:43.726Z",
-  "composite": "e8f506d113e785015fca864a823990bda09f5878e76eb8166305edc4e403f392",
+  "composite": "d767532f1f63e155cf8277c7e0fa09a2475b4f484e9f42dd819724e3c551d6e1",
   "entryCount": 30,
   "entries": [
     {
@@ -89,7 +89,7 @@
     },
     {
       "path": "PROJECT_MAP.md",
-      "sha256": "10acbd707701f85ebea4313a109a86d9db3ef0b15f87a125097d44b2cf0486c7"
+      "sha256": "885159008b6f46c7e0777aa4a2d5e318abdf1473a0672ea07b9284ae319a05c7"
     },
     {
       "path": "scripts/audits/output/ux2a-wave8-lock.json",

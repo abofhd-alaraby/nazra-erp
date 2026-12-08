@@ -8,6 +8,25 @@ on:
 jobs:
   gate:
     runs-on: ubuntu-latest
+    # ---------------------------------------------------------------------
+    # SKIP_ENV_CHECK=1 — DELIBERATE DECISION, NOT AN OVERSIGHT.
+    #
+    # This is a FITNESS gate, not a deployment gate. It proves that the code
+    # builds and that the architecture fitness checks pass. Environment
+    # readiness (real VITE_SUPABASE_* connection values) is Vercel's job at
+    # deploy time; CI has no repository secrets for those values and must
+    # not need them.
+    #
+    # Effect: scripts/generate-sitemap.ts still runs during `prebuild`, but
+    # scripts/check-env.ts does not abort the build when the VITE_SUPABASE_*
+    # variables are empty. The build is therefore a compile/type check of the
+    # app, NOT a check that the environment is correctly configured.
+    # If a future gate genuinely needs a real Supabase connection (e.g. tests
+    # that touch the database), this skip must be revisited and real secrets
+    # added instead. Scoped to this job only.
+    # ---------------------------------------------------------------------
+    env:
+      SKIP_ENV_CHECK: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
