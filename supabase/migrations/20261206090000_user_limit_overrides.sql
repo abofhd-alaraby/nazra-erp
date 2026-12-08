@@ -1,12 +1,15 @@
 -- 2026-12-06  per-user financial ceilings (user_limit_overrides).
 --
--- Model: the user's own ceiling wins over the role's, whether it is higher or lower (decision 2026-12-08).
+-- Model: the user's own ceiling wins over the role's, whether it is higher or lower.
 --   NULL column  = inherit the role's value (same column in role_limits)
 --   0            = block: nothing above zero is allowed for that limit
 --   value        = the ceiling for that user; it wins over the role's, higher or lower
 -- Effective ceiling: the override when one is set, otherwise the role's; a role NULL or 0 means no ceiling.
--- A value typed above the role's ceiling takes effect as typed (decision 2026-12-08 reversed the earlier
--- 'override can only lower' rule; the function on the database read in P3-R12 already behaved this way).
+-- A value typed above the role's ceiling takes effect as typed. That is what the functions on the
+-- database read in P3-R12 already do; this file restores the same behaviour, it does not change it.
+-- Confirmed by the owner on 2026-12-08 08:59 EET: the confirmation records the model, it does not
+-- change it. The branch's earlier 'override can only lower' rule was never applied to the database
+-- and is not carried here.
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
 -- Attributes: every function here is written out in full - volatility, security definer/invoker,
