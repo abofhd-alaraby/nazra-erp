@@ -1,4 +1,4 @@
-project_id = "npwofemokwddtutugmas"
+project_id = "nazra-erp"
 
 [functions.validate-invoice]
 verify_jwt = false
