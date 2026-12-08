@@ -12,6 +12,9 @@
 #   3. no project ref, host, or connection string in a file that ships
 #      the matched text is never printed — only file:line and the category
 #   4. migration filenames: 14-digit prefix, no duplicates
+#   5. a .sql file that ships DDL (CREATE/DROP/ALTER) opens with BEGIN; and closes with
+#      COMMIT; (or ROLLBACK; for a read). Files listed with their current sha256 in
+#      sql-wrap-baseline.txt are grandfathered: editing one re-arms the check for it.
 #
 # exit: 0 clean · 1 issues found · 2 nothing to check
 set -uo pipefail
@@ -83,6 +86,26 @@ if [ -n "$mig" ]; then
     printf 'FAIL migration filename without a 14-digit prefix: %s\n' "$b"
   done >> "$out"
 fi
+
+# 5) transaction wrapper around shipped DDL
+basefile="$(dirname "$0")/sql-wrap-baseline.txt"
+declare -A waived=()
+if [ -f "$basefile" ]; then
+  while read -r h p; do [ -n "${h:-}" ] && [ -n "${p:-}" ] && waived["$p"]="$h"; done < "$basefile"
+fi
+for f in "${files[@]}"; do
+  is_sql "$f" || continue; [ -f "$f" ] || continue
+  grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$f" || continue
+  h=$(sha256sum "$f" | cut -d' ' -f1)
+  [ "${waived[$f]:-}" = "$h" ] && continue
+  first=$(grep -vE '^[[:space:]]*(--|$)' "$f" | head -1 | tr -d '[:space:]')
+  last=$(grep -vE '^[[:space:]]*(--|$)' "$f" | tail -1 | tr -d '[:space:]')
+  [ "$first" = "BEGIN;" ] || printf 'FAIL %s:1 ships DDL but does not open with BEGIN;\n' "$f" >> "$out"
+  case "$last" in
+    'COMMIT;'|'ROLLBACK;') ;;
+    *) printf 'FAIL %s:%s ships DDL but does not close with COMMIT; (or ROLLBACK;)\n' "$f" "$(wc -l < "$f")" >> "$out" ;;
+  esac
+done
 
 issues=$(grep -c '^FAIL' "$out" || true)
 cat "$out"
