@@ -4,7 +4,10 @@
 --   NULL column  = inherit the role's value (same column in role_limits)
 --   0            = block: nothing above zero is allowed for that limit
 --   value        = the ceiling for that user; it wins over the role's, higher or lower
--- Effective ceiling: the override when one is set, otherwise the role's; a role NULL or 0 means no ceiling.
+-- Effective ceiling: the override when one is set, otherwise the role's. NULL means no ceiling on
+-- either side; 0 means block on either side, so the role path and the override path read zero the
+-- same way. role_limits held no rows when this was written, so no user was relying on the old
+-- reading of zero as "no ceiling".
 -- A value typed above the role's ceiling takes effect as typed.
 -- Confirmed by the owner on 2026-12-08 08:59 EET: the confirmation records the model, it does not
 -- change it. The branch's earlier 'override can only lower' rule was never applied to the database
@@ -220,7 +223,7 @@ security invoker
 set search_path to 'public', 'pg_temp'
 as $function$
   select case
-    when _override is null then nullif(_role, 0)
+    when _override is null then _role
     else _override
   end;
 $function$;
@@ -783,3 +786,111 @@ revoke all on function public.save_user_limits(uuid, jsonb) from public;
 revoke all on function public.save_user_limits(uuid, jsonb) from anon;
 revoke all on function public.save_user_limits(uuid, jsonb) from service_role;
 grant execute on function public.save_user_limits(uuid, jsonb) to authenticated;
+
+-- ============================================================================================
+-- The ceiling on the write paths RLS does not cover.
+--
+-- Why this exists: the ceiling was only ever checked by the INSERT policies on invoices and
+-- customers. Two holes, both measured on the published database on 2026-12-08:
+--   (a) invoices_update_policy checks tenant_id only, so an invoice could be created inside the
+--       ceiling and then raised above it;
+--   (b) twelve SECURITY DEFINER functions write to these tables and not one of them mentions
+--       check_financial_limit or user_limit_overrides - including save_invoice_with_items, the
+--       function the application itself calls to save an invoice. Inside a definer function RLS
+--       does not apply, so the ceiling was never compared on the path real users take.
+--
+-- What these triggers do: on INSERT, and on UPDATE only when the new value is greater than the old
+-- one, they call check_financial_limit with the same normalised name the policies use
+-- ('invoice_amount', 'credit_limit'), so there is one ceiling and not two. Lowering, correcting and
+-- unrelated edits pass untouched, which is deliberate: a user whose ceiling was lowered after an
+-- invoice was written must still be able to edit that invoice.
+--
+-- Who is exempt, and why: a service-role call, and any path with no auth.uid() at all (the database
+-- itself, a definer-owned internal job). check_financial_limit answers false when the user is null,
+-- so without this exemption every internal write would fail. Measured on a local definer function
+-- called as authenticated: auth.uid() still returns the real user and ulim_is_service_call() still
+-- returns false inside it, so the application's own RPC path is covered, not skipped.
+-- ============================================================================================
+create or replace function public.ulim_guard_invoice_ceiling() returns trigger
+language plpgsql
+called on null input
+not leakproof
+parallel unsafe
+cost 100
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+begin
+  if new.total_amount is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    if old.total_amount is not null and new.total_amount <= old.total_amount then
+      return new;                      -- lowering or correcting is not a raise
+    end if;
+  end if;
+  if public.ulim_is_service_call() then
+    return new;                        -- the server path, deliberately exempt
+  end if;
+  if auth.uid() is null then
+    return new;                        -- internal/definer path with no session: nothing to check against
+  end if;
+  if not public.check_financial_limit(auth.uid(), 'invoice_amount', new.total_amount) then
+    raise exception 'LIMIT_EXCEEDED: invoice total % is above the ceiling for user %',
+      new.total_amount, auth.uid() using errcode = '42501';
+  end if;
+  return new;
+end
+$function$;
+
+create or replace function public.ulim_guard_customer_credit_ceiling() returns trigger
+language plpgsql
+called on null input
+not leakproof
+parallel unsafe
+cost 100
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+begin
+  if new.credit_limit is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    if old.credit_limit is not null and new.credit_limit <= old.credit_limit then
+      return new;                      -- lowering or correcting is not a raise
+    end if;
+    -- old null -> a value is a raise too, so it falls through to the check
+  end if;
+  if public.ulim_is_service_call() then
+    return new;
+  end if;
+  if auth.uid() is null then
+    return new;
+  end if;
+  if not public.check_financial_limit(auth.uid(), 'credit_limit', new.credit_limit) then
+    raise exception 'LIMIT_EXCEEDED: customer credit limit % is above the ceiling for user %',
+      new.credit_limit, auth.uid() using errcode = '42501';
+  end if;
+  return new;
+end
+$function$;
+
+revoke all on function public.ulim_guard_invoice_ceiling() from public;
+revoke all on function public.ulim_guard_invoice_ceiling() from anon;
+revoke all on function public.ulim_guard_invoice_ceiling() from authenticated;
+revoke all on function public.ulim_guard_invoice_ceiling() from service_role;
+revoke all on function public.ulim_guard_customer_credit_ceiling() from public;
+revoke all on function public.ulim_guard_customer_credit_ceiling() from anon;
+revoke all on function public.ulim_guard_customer_credit_ceiling() from authenticated;
+revoke all on function public.ulim_guard_customer_credit_ceiling() from service_role;
+
+drop trigger if exists zzz_guard_invoice_ceiling on public.invoices;
+create trigger zzz_guard_invoice_ceiling
+  before insert or update of total_amount on public.invoices
+  for each row execute function public.ulim_guard_invoice_ceiling();
+
+drop trigger if exists zzz_guard_customer_credit_ceiling on public.customers;
+create trigger zzz_guard_customer_credit_ceiling
+  before insert or update of credit_limit on public.customers
+  for each row execute function public.ulim_guard_customer_credit_ceiling();
