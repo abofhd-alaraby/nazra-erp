@@ -77,7 +77,7 @@ export async function validateBeforeDelete(invoiceId: string): Promise<{ safe: b
 // ============================================
 
 /**
- * Delete an invoice: verify permission → delete items → delete invoice
+ * Delete an invoice: verify permission → delete the invoice (items cascade).
  * Triggers in DB automatically reverse customer balance/stats.
  */
 export async function deleteInvoice(id: string): Promise<void> {
