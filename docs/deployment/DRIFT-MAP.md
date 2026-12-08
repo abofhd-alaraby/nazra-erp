@@ -74,6 +74,8 @@
 | `check_financial_limit(uuid,uuid,text,numeric)` | `6edc2379b8f41f65dd36eec7c150f75c` | `3f2ea377d26c04b5377efc9eb829b005` | `…20261204260000_definer_user_id_helpers_self_only.sql:72` | نفس البلوك |
 | `void_invoice(uuid,text)` | `b7be48295f26723e5df3dd081d1600ba` | `e53550b4f2f024fb3466f434c47a2f80` | `…20261204200000_fix034_void_invoice_tenant_and_role.sql:14` | الحيّ فيه `PERFORM set_config('app.writer', 'void_invoice', true);` و`_reason text DEFAULT NULL::text`؛ الريبو مفيهوش الاتنين |
 
+**و`check_financial_limit` نسخة الـ٣ معاملات الحيّة مفيهاش معامل `_tenant` أصلاً** — بتعمله بنفسها (`_tenant := public.get_current_tenant();`) وبتستخدمه في ثلاث جمل `WHERE` بالشكل `(_tenant is null or tenant_id = _tenant)`. **فصف ٣ب في `tenant-check-lines-20261208-v2.md` خاص بالنسخة الرباعية بس**، لأنها هي الوحيدة اللي بتاخد `_tenant` من المنادي.
+
 **القاعدة اللي بتطلع من الجدول:** أي `CREATE OR REPLACE` لدالة من الريبو لازم يتبنى من الجسم الحيّ. التلاتة دول لو اتعملوا من الريبو هترجّع الدالة لنسخة أقدم — وده بالظبط اللي حصل في `package-D`.
 
 **ميزة سقوف المستخدم — كلها غايبة من الريبو:**
