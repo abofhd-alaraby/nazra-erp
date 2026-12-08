@@ -90,8 +90,30 @@ def hexof(rgb):
     return '#%02x%02x%02x' % rgb
 
 
+def sha256_of(path):
+    import hashlib
+    with open(path, 'rb') as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def verdict(ratio, need, scope):
+    """Three states only. A row under its normal-text limit is never PASS."""
+    if ratio >= need:
+        return 'PASS'
+    if scope == 'info' and ratio >= NON_TEXT:
+        return 'LARGE-ONLY'
+    return 'FAIL'
+
+
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else 'src/styles.css'
+    commit = 'unknown (working tree)'
+    positional = []
+    for arg in sys.argv[1:]:
+        if arg.startswith('--commit='):
+            commit = arg.split('=', 1)[1]
+        else:
+            positional.append(arg)
+    path = positional[0] if positional else 'src/styles.css'
     blocks = parse(path)
     rows = []
 
@@ -126,7 +148,7 @@ def main():
                     'bg-%s/10 over card %s' % (base, hexof(tint)), t_rgb, tint, TEXT)
                 rows.append((block, 'white on %s fill (large text only)' % base,
                              '#ffffff', '--%s hsl(%g %g%% %g%%) %s' % (base, f[0], f[1], f[2], hexof(f_rgb)),
-                             contrast((255, 255, 255), f_rgb), TEXT, True, 'info'))
+                             contrast((255, 255, 255), f_rgb), TEXT, None, 'info'))
 
         muted = triple(blocks, block, '--muted-foreground')
         if muted:
@@ -154,21 +176,40 @@ def main():
             add(block, 'ring vs background', '--ring hsl(%g %g%% %g%%) %s' % (ring[0], ring[1], ring[2], hexof(r_rgb)),
                 '--background %s' % hexof(bg_rgb), r_rgb, bg_rgb, NON_TEXT)
 
+    checks = [r for r in rows if r[7] == 'check']
+    infos = [r for r in rows if r[7] == 'info']
     w = max(len(r[2]) for r in rows) if rows else 10
+
+    print('# contrast audit — Nazra design tokens')
+    print('# file under test : %s' % path)
+    print('# sha256(file)    : %s' % sha256_of(path))
+    print('# commit          : %s' % commit)
+    print('# command         : python3 scripts/fitness/contrast-audit.py %s --commit=%s' % (path, commit))
+    print('# method          : WCAG 2.1 AA relative luminance, HSL->sRGB 8-bit,')
+    print('#                   alpha composite for tints. Not APCA.')
+    print('# limits          : 4.5:1 normal text, 3.0:1 large text and non-text.')
+    print('# verdicts        : PASS · LARGE-ONLY · FAIL. Nothing under its limit is PASS.')
+    print()
+    print('== VERDICTS ==')
     print('%-34s %-16s %-*s %-34s %7s %6s %s'
           % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'verdict'))
-    for block, pair, fg, bgd, ratio, need, ok, scope in rows:
-        if scope == 'info':
-            verdict = 'n/a (large text only)' if not ok else 'PASS'
-        else:
-            verdict = 'PASS' if ok else 'FAIL'
+    for block, pair, fg, bgd, ratio, need, ok, scope in checks:
         print('%-34s %-16s %-*s %-34s %7.2f %6.1f %s'
-              % (pair, block, w, fg, bgd, ratio, need, verdict))
-    fails = [r for r in rows if r[7] == 'check' and not r[6]]
-    info = [r for r in rows if r[7] == 'info']
+              % (pair, block, w, fg, bgd, ratio, need, verdict(ratio, need, scope)))
     print()
-    print('pairs checked: %d, failures: %d, informational (white on solid fill): %d'
-          % (len(rows), len(fails), len(info)))
+    print('== informational, not verdicts ==')
+    print('# white text on a solid semantic fill: large text only, never a PASS verdict.')
+    print('%-34s %-16s %-*s %-34s %7s %6s %s'
+          % ('pair', 'theme', w, 'text', 'background', 'ratio', 'need', 'reading'))
+    for block, pair, fg, bgd, ratio, need, ok, scope in infos:
+        reading = 'LARGE-ONLY' if ratio >= NON_TEXT else 'BELOW 3.0'
+        print('%-34s %-16s %-*s %-34s %7.2f %6.1f %s'
+              % (pair, block, w, fg, bgd, ratio, need, reading))
+    print()
+    fails = [r for r in checks if not r[6]]
+    under = [r for r in rows if r[4] < TEXT]
+    print('%d pairs · %d under the limit for normal text · %d failures in what was asked'
+          % (len(rows), len(under), len(fails)))
     return 0 if not fails else 1
 
 
