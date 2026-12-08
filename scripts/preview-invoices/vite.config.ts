@@ -36,5 +36,15 @@ export default defineConfig({
       { find: /^@\//, replacement: SRC + "/" },
     ],
   },
-  build: { outDir: path.resolve(HERE, "dist"), emptyOutDir: true, target: "esnext" },
+  build: {
+    outDir: path.resolve(HERE, "dist"),
+    emptyOutDir: true,
+    target: "esnext",
+    rollupOptions: {
+      input: {
+        invoices: path.resolve(HERE, "index.html"),
+        details: path.resolve(HERE, "mockup-details.html"),
+      },
+    },
+  },
 });
