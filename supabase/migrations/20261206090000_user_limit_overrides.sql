@@ -34,10 +34,15 @@
 --   * zero now means block on the role path as well as the override path, where a role 0 used to
 --     mean "no ceiling".
 -- Why these two triggers are the whole enforcement and not a belt: measured on 2026-12-08, the
--- application performs zero inserts, zero updates and zero upserts on invoices and customers. Its
--- only direct writes are two deletes, and every other write goes through an RPC (measured:
--- save_invoice_with_items, convert_order_to_invoice, post_document_atomic). The trigger is therefore
--- the only thing between a signed-in user and an unbounded invoice.
+-- application writes these tables directly from eighteen call sites (invoices, invoice_items and
+-- customers), and the RPC paths save_invoice_with_items, convert_order_to_invoice and
+-- post_document_atomic are three more ways in, not the only ones. The trigger is therefore the only
+-- thing between a signed-in user and an unbounded invoice on every one of those paths.
+-- Known limit, stated rather than hidden: the invoice guard lets a value through when it is not
+-- higher than the value already stored, so re-saving a row that is already above the ceiling keeps
+-- it. Tightening that to a strict comparison would also make an old invoice above its writer's
+-- ceiling unsavable by that writer, which is the worse trade; the rows that are already above get
+-- closed when the total is recomputed on the server.
 -- Scope of the ceiling, stated once: it bounds a single row (one invoice total, one customer credit
 -- limit), not a customer's total outstanding exposure. It is a control on a signed-in person, not on
 -- the server: service_role and any path with no auth.uid() are exempt by design.
@@ -47,14 +52,19 @@
 -- SELECT. Before it, a signed-in user could INSERT, UPDATE, DELETE and TRUNCATE rows in that table
 -- (measured: authenticated held 7 of 8 privileges, and DELETE was reachable through ulo_write_admin,
 -- cmd=*). After it, every write to the table has to go through save_user_limits.
--- Caveat, and it is the condition the whole change rests on: this is safe today only because every
--- write to that table already goes through the RPC (measured: the application performs zero inserts,
--- zero updates and zero upserts on it, and its only direct writes anywhere are two deletes). The
--- first screen that writes this table directly will break on this revoke, and that is the trade.
--- Not measured yet: whether the ceiling actually bites on the path the application takes. The three
--- cases against save_invoice_with_items and convert_order_to_invoice have not been run, and this
--- header claims nothing about them beyond the fact that the triggers exist and are installed.
----- prosrc bytes, published database -> this file, measured on both sides so a reader checks it
+-- Caveat, and it is the condition the whole change rests on: this is safe today only because the
+-- application never writes public.user_limit_overrides directly (measured: zero insert, update,
+-- upsert or delete call sites on that table in the application source; the only writes to it are
+-- inside save_user_limits). The first screen that writes this table directly will break on this
+-- revoke, and that is the trade.
+-- Measured on 2026-12-08 against the real schema, on the path the application takes: a control
+-- invoice of 50 passed; create at 500, edit 50 -> 500 and convert_order_to_invoice at 500 were all
+-- refused with LIMIT_EXCEEDED while the override was set, and passed once it was removed.
+-- The discount ceiling is NOT enforced on any path: an invoice of 120 with a 24 discount (20%) passed
+-- while the override carried max_discount_percentage = 10, because nothing compares discount_amount
+-- with that ceiling - the percentage guard that used to exist compared money against a percentage and
+-- was removed. That gap is open, and this file does not close it.
+-- prosrc bytes, published database -> this file, measured on both sides so a reader checks it
 -- instead of trusting it:
 --   touch_user_limit_overrides()                          52 -> 52   (unchanged; the only one)
 --   ulim_is_service_call()                              absent -> 695
@@ -67,9 +77,13 @@
 --   ulim_guard_invoice_ceiling()                        absent -> 819
 --   ulim_guard_customer_credit_ceiling()                absent -> 748
 --
--- Two arithmetic changes land here, and the zero rule above is the second of them:
---   (1) ulim_effective no longer caps the override with least(): the user's own value wins whether it
---       is higher or lower than the role's, which is the model stated above;
+-- Two arithmetic rules land here, and the zero rule above is the second of them:
+--   (1) the override wins over the role's ceiling in both directions: the user's own value is the
+--       effective ceiling whether it is higher or lower than the role's, and neither least() nor
+--       greatest() is applied. The live bodies never applied one either; this file states the model,
+--       it does not change it.
+--   (2) a role ceiling of 0 now blocks, where it used to mean "no role ceiling". That is the reading
+--       the override path already had, and it is what makes the two paths one model.
 --   (2) a role ceiling of 0 now blocks, where it used to mean "no role ceiling". That is the reading
 --       the override path already had, and it is what makes the two paths one model.
 -- Nothing on the database reads a different number because of either today, because ulim_effective
@@ -78,8 +92,14 @@
 -- What this control covers, and what it does not: the ceiling is a control on a signed-in person,
 -- not on the server. A service-role call, and any path with no auth.uid() at all, are exempt by
 -- design - see the guard triggers at the end of this file. service_role carries rolbypassrls and is
--- the path every server-side write takes, so it is not something this file can bound. Read those two
--- exemptions as the limit of the control, not as a footnote and not as a test result.
+-- the path every server-side write takes, so it is not something this file can bound. Anon is not
+-- a way in: the anonymous role has no session, so get_current_tenant() returns NULL and the tenant
+-- predicate of every policy fails before the exemption is reached (measured: anon insert refused by
+-- the policy, anon SELECT refused by table privileges).
+-- Read those two exemptions as the limit of the control, not as a footnote and not as a test result.
+-- The guard compares the value against the ceiling of the user who is writing (auth.uid()), not
+-- against the owner of the row: an admin saving another user's invoice is bounded by the admin's own
+-- ceiling, and a user with no override is bounded by their role's.
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
 -- Attributes: every function here is written out in full - volatility, security definer/invoker,
@@ -91,21 +111,25 @@
 -- the same function byte for byte.
 -- search_path: every function here sets it explicitly, and 'pg_temp' is named last, which keeps a
 -- temporary table from shadowing a table the function reads.
--- Every value written is the PostgreSQL default for its attribute (volatile, invoker, called on null
--- input, not leakproof, parallel unsafe, cost 100), so spelling them out changes no behaviour: the
--- bodies are untouched, and the md5(length) fingerprints of prosrc are the ones measured in P3-R12.
+-- Attributes are set explicitly and are not all defaults: every function here is SECURITY DEFINER
+-- unless it says otherwise, sets search_path explicitly with 'pg_temp' named last, and the pure
+-- arithmetic helpers are declared IMMUTABLE (ulim_effective, ulim_state) or STABLE where they read a
+-- table. Nothing is left to an earlier ALTER FUNCTION: CREATE OR REPLACE returns every attribute it
+-- does not mention to its default, so each definition is written out in full.
 -- Strictness is deliberately NOT strict: ulim_effective(null, x) has to be callable and return the
 -- role's value, which a strict function would skip.
 --
 -- Rollback: supabase/rollbacks/20261206090000_user_limit_overrides.rollback.sql
 --
--- Contract
 --   get_user_limits(_user_id uuid) returns jsonb
---     {"user_id":..,"invoice":{"override":num|null,"role":num|null,"effective":num|null,"blocked":bool},
---      "credit":{..},"discount":{..},"has_override":bool}
---     "role" is the role's raw value. NULL means the role sets no ceiling; 0 is a ceiling of zero,
---     which blocks every value above zero exactly like an override of 0. "effective" is the ceiling
---     that check_financial_limit applies; null means no ceiling on either side.
+--     {"user_id":..,"invoice":{"override":num|null,"role":num|null,"effective":num|null,
+--      "blocked":bool,"state":text,"unlimited":bool},"credit":{..},"discount":{..},
+--      "has_override":bool,"suspended":bool}
+--     "blocked" is true only when the override is 0. A role ceiling of 0 blocks as well, but it
+--     reports through "state" = 'blocked' with "blocked" = false, so a screen that reads "blocked"
+--     alone shows "limited" for a user the ceiling is in fact stopping.
+--     "state" is 'blocked' | 'limited' | 'unlimited'; "unlimited" is true when no ceiling applies on
+--     either side; "suspended" mirrors suspended_at is not null.
 --   save_user_limits(_user_id uuid, _limits jsonb) returns jsonb
 --     _limits: {"invoice": num|null, "credit": num|null, "discount": num|null, "suspended": bool|null}
 --              absent key = untouched, null = clear the override (inherit), number = the ceiling.
@@ -118,9 +142,11 @@
 --     removal. One row per tenant+user is enforced by the unique constraint, so this cannot grow.
 --     Errors: 42501 AUTH_REQUIRED / PERMISSION_DENIED / NO_TENANT, P0002 USER_NOT_IN_TENANT,
 --             22023 invalid input.
---   Callers: a signed-in admin, or the server (request carries the service role). A call with no
---   session and no service role is refused with AUTH_REQUIRED, so an empty auth.uid() never reads
---   as "server"; a signed-in non-admin is refused with PERMISSION_DENIED, its own row included.
+--   Callers: a signed-in admin only. This file revokes EXECUTE on save_user_limits and on
+--   get_user_limits from service_role, so the server is not a caller of either once this file runs.
+--   A call with no session, and a service-role call that reaches the body through another definer
+--   function, are both refused with AUTH_REQUIRED, so an empty auth.uid() never reads as "server"; a
+--   signed-in non-admin is refused with PERMISSION_DENIED, its own row included.
 --   See public.ulim_is_service_call().
 --   check_financial_limit (3-arg and 4-arg) consult the user override before the role and before the
 --   "no custom role -> allow" shortcut, so a limit works for a user with no custom role.
@@ -901,22 +927,57 @@ cost 100
 security definer
 set search_path to 'public', 'pg_temp'
 as $function$
+declare
+  v_tenant    uuid;
+  v_role_id   uuid;
+  v_role_cred numeric;
+  v_o_cred    numeric;
+  v_eff       numeric;
 begin
-  if new.credit_limit is null then
-    return new;
-  end if;
-  if tg_op = 'UPDATE' then
-    if old.credit_limit is not null and new.credit_limit <= old.credit_limit then
-      return new;                      -- lowering or correcting is not a raise
-    end if;
-    -- old null -> a value is a raise too, so it falls through to the check
-  end if;
+  -- The rule is on the value written, not on the movement: a bounded user may not set a limit
+  -- above their own ceiling, and may not set one to 0 or null at all, because 0 and null mean
+  -- "no limit" - which is above every ceiling. A user with no ceiling of their own may grant any
+  -- value. service_role and a session with no auth.uid() stay exempt (the server path).
   if public.ulim_is_service_call() then
-    return new;
+    return new;                        -- the server path, deliberately exempt
   end if;
   if auth.uid() is null then
+    return new;                        -- internal/definer path with no session: nothing to check
+  end if;
+
+  -- the writer's own credit ceiling, read the way check_financial_limit reads it
+  v_tenant := public.get_current_tenant();
+
+  select custom_role_id into v_role_id
+    from public.user_roles
+   where user_id = auth.uid() and (v_tenant is null or tenant_id = v_tenant)
+   order by created_at desc limit 1;
+
+  if v_role_id is not null then
+    select max_credit_limit into v_role_cred
+      from public.role_limits
+     where role_id = v_role_id and (v_tenant is null or tenant_id = v_tenant)
+     limit 1;
+  end if;
+
+  select max_credit_limit into v_o_cred
+    from public.user_limit_overrides
+   where user_id = auth.uid() and (v_tenant is null or tenant_id = v_tenant)
+   limit 1;
+
+  v_eff := public.ulim_effective(v_o_cred, v_role_cred);
+
+  -- no ceiling of their own: any value is grantable
+  if v_eff is null then
     return new;
   end if;
+
+  -- 0 and null mean "no limit", which is above every ceiling: refused for a bounded writer
+  if new.credit_limit is null or new.credit_limit <= 0 then
+    raise exception 'LIMIT_EXCEEDED: customer credit limit % is not a value a bounded user may set for %',
+      coalesce(new.credit_limit::text, 'NULL'), auth.uid() using errcode = '42501';
+  end if;
+
   if not public.check_financial_limit(auth.uid(), 'credit_limit', new.credit_limit) then
     raise exception 'LIMIT_EXCEEDED: customer credit limit % is above the ceiling for user %',
       new.credit_limit, auth.uid() using errcode = '42501';
