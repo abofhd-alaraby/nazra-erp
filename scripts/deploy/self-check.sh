@@ -12,9 +12,9 @@
 #   3. no project ref, host, or connection string in a file that ships
 #      the matched text is never printed — only file:line and the category
 #   4. migration filenames: 14-digit prefix, no duplicates
-#   5. a .sql file that ships DDL (CREATE/DROP/ALTER) opens with BEGIN; and closes with
-#      COMMIT; (or ROLLBACK; for a read). Files listed with their current sha256 in
-#      sql-wrap-baseline.txt are grandfathered: editing one re-arms the check for it.
+#   5. one transaction per file: DDL ships only between BEGIN; and a closing COMMIT;/ROLLBACK; ,
+#      nothing changes after that closer, and a read script carries the closer too.
+#      sql-wrap-baseline.txt grandfathers the files that predate the rule, keyed by sha256.
 #
 # exit: 0 clean · 1 issues found · 2 nothing to check
 set -uo pipefail
@@ -87,25 +87,56 @@ if [ -n "$mig" ]; then
   done >> "$out"
 fi
 
-# 5) transaction wrapper around shipped DDL
+# 5) one transaction around shipped SQL
+#    a .sql that ships DDL opens with BEGIN; , has a closing COMMIT; or ROLLBACK; , and runs no
+#    DDL after that closer. A read script has no DDL and only needs the closer. Lines after the
+#    closer may only read: a marker select or a psql meta-command. Files listed with their current
+#    sha256 in sql-wrap-baseline.txt are grandfathered, and an edited file loses the exemption.
 basefile="$(dirname "$0")/sql-wrap-baseline.txt"
 declare -A waived=()
 if [ -f "$basefile" ]; then
   while read -r h p; do [ -n "${h:-}" ] && [ -n "${p:-}" ] && waived["$p"]="$h"; done < "$basefile"
 fi
+prune=0; [ $# -eq 0 ] && [ -f "$basefile" ] && prune=1
+kept=$(mktemp) || exit 2
 for f in "${files[@]}"; do
   is_sql "$f" || continue; [ -f "$f" ] || continue
-  grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$f" || continue
-  h=$(sha256sum "$f" | cut -d' ' -f1)
-  [ "${waived[$f]:-}" = "$h" ] && continue
+  has_ddl=0; grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$f" && has_ddl=1
   first=$(grep -vE '^[[:space:]]*(--|$)' "$f" | head -1 | tr -d '[:space:]')
-  last=$(grep -vE '^[[:space:]]*(--|$)' "$f" | tail -1 | tr -d '[:space:]')
-  [ "$first" = "BEGIN;" ] || printf 'FAIL %s:1 ships DDL but does not open with BEGIN;\n' "$f" >> "$out"
-  case "$last" in
-    'COMMIT;'|'ROLLBACK;') ;;
-    *) printf 'FAIL %s:%s ships DDL but does not close with COMMIT; (or ROLLBACK;)\n' "$f" "$(wc -l < "$f")" >> "$out" ;;
-  esac
+  closer_line=$(grep -nE '^[[:space:]]*(COMMIT|ROLLBACK);[[:space:]]*$' "$f" | tail -1 | cut -d: -f1)
+  bad=0
+  [ "$has_ddl" = 1 ] && [ "$first" != "BEGIN;" ] && bad=1
+  [ -z "$closer_line" ] && bad=1
+  if [ -n "$closer_line" ]; then
+    tail_from=$((closer_line + 1))
+    if tail -n +"$tail_from" "$f" | grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]'; then bad=1; fi
+  fi
+  h=$(sha256sum "$f" | cut -d' ' -f1)
+  if [ "${waived[$f]:-}" = "$h" ]; then
+    [ "$bad" = 1 ] && printf '%s  %s\n' "$h" "$f" >> "$kept"
+    continue
+  fi
+  [ "$bad" = 1 ] || continue
+  if [ "$has_ddl" = 1 ] && [ "$first" != "BEGIN;" ]; then
+    printf 'FAIL %s:1 ships DDL but does not open with BEGIN;\n' "$f" >> "$out"
+  fi
+  if [ -z "$closer_line" ]; then
+    printf 'FAIL %s:%s no closing COMMIT; or ROLLBACK; anywhere in the file\n' "$f" "$(wc -l < "$f")" >> "$out"
+  else
+    tail -n +"$((closer_line + 1))" "$f" | grep -nE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' | while IFS=: read -r n _; do
+      printf 'FAIL %s:%s DDL after the closing statement at line %s\n' "$f" "$((closer_line + n))" "$closer_line"
+    done >> "$out"
+  fi
 done
+if [ "$prune" = 1 ]; then
+  before=$(grep -c . "$basefile" || true); after=$(grep -c . "$kept" || true)
+  if [ "${before:-0}" != "${after:-0}" ]; then
+    cp "$kept" "$basefile"
+    printf 'BASELINE pruned=%d remaining=%d (files that now pass left the list)\n' \
+      "$(( ${before:-0} - ${after:-0} ))" "${after:-0}" >> "$out"
+  fi
+fi
+rm -f "$kept"
 
 issues=$(grep -c '^FAIL' "$out" || true)
 cat "$out"
