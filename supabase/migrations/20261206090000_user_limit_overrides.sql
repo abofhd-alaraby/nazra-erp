@@ -1,12 +1,12 @@
 -- 2026-12-06  per-user financial ceilings (user_limit_overrides).
 --
--- Model: an override can only lower the role's ceiling, never raise it (approver ruling 2026-12-07).
+-- Model: the user's own ceiling wins over the role's, whether it is higher or lower (decision 2026-12-08).
 --   NULL column  = inherit the role's value (same column in role_limits)
 --   0            = block: nothing above zero is allowed for that limit
---   value        = the ceiling for that user, applied as least(value, role value)
--- Effective ceiling: least(override, role); a role NULL or 0 means the role sets no ceiling.
--- A value typed above the role's ceiling is stored as typed and never takes effect.
--- Letting an admin raise a user above the role is a separate decision, not a branch of this file.
+--   value        = the ceiling for that user; it wins over the role's, higher or lower
+-- Effective ceiling: the override when one is set, otherwise the role's; a role NULL or 0 means no ceiling.
+-- A value typed above the role's ceiling takes effect as typed (decision 2026-12-08 reversed the earlier
+-- 'override can only lower' rule; the published function already behaved this way, measured 2026-12-08).
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
 -- Attributes: every function here is written out in full - volatility, security definer/invoker,
@@ -72,7 +72,7 @@ create table if not exists public.user_limit_overrides (
 );
 
 comment on table public.user_limit_overrides is
-  'Per-user financial ceilings. NULL = inherit the role ceiling, 0 = block, number = the ceiling, applied as least(number, role ceiling).';
+  'Per-user financial ceilings. NULL = inherit the role ceiling, 0 = block, number = the ceiling, and it wins over the role ceiling, higher or lower.';
 
 alter table public.user_limit_overrides add column if not exists cleared_at timestamptz;
 
@@ -180,7 +180,7 @@ revoke all on function public.ulim_is_service_call() from authenticated;
 -- ulim_effective(override, role) is the ceiling that actually applies:
 --   no override  -> the role's, and a role NULL or 0 means no ceiling at all
 --   override = 0 -> 0, so nothing above zero passes
---   override > 0 -> least(override, role) when the role carries a ceiling, else the override
+--   override > 0 -> the override itself, higher or lower than the role's
 -- get_user_limits reports it as 'effective' and check_financial_limit compares against it, so the
 -- screen and the checker cannot drift apart.
 create or replace function public.ulim_effective(_override numeric, _role numeric)
@@ -196,8 +196,7 @@ set search_path to 'public', 'pg_temp'
 as $function$
   select case
     when _override is null then nullif(_role, 0)
-    when coalesce(_role, 0) = 0 then _override
-    else least(_override, _role)
+    else _override
   end;
 $function$;
 
@@ -343,7 +342,7 @@ revoke all on function public.get_user_limits(uuid) from anon;
 revoke all on function public.get_user_limits(uuid) from service_role;
 grant execute on function public.get_user_limits(uuid) to authenticated;
 
--- 3-arg: the effective ceiling is the lower of the user's override and the role's ceiling
+-- 3-arg: the effective ceiling is the user's override when set, otherwise the role's
 create or replace function public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)
 returns boolean
 language plpgsql
@@ -389,8 +388,11 @@ begin
     when _limit_type in ('discount')                 then 'discount'
     else null
   end;
+  -- An unknown metric name is a refusal, not a pass. Until 2026-12-08 this returned true, so a
+  -- caller that mistyped the name was told "no limit" instead of getting an error.
   if _norm is null then
-    return true;
+    raise exception 'UNKNOWN_LIMIT_TYPE: % (known: invoice, invoice_amount, credit, credit_limit, discount)',
+      _limit_type using errcode = '22023';
   end if;
 
   select max_invoice_amount, max_credit_limit, max_discount_percentage, suspended_at
@@ -404,7 +406,7 @@ begin
     return _value <= 0;
   end if;
 
-  -- the role's ceiling, read first: the override can only lower it
+  -- the role's ceiling, read first; an override, when set, wins over it either way
   select custom_role_id into _role_id
   from public.user_roles
   where user_id = _user_id and (_tenant is null or tenant_id = _tenant)
@@ -437,7 +439,7 @@ begin
 end;
 $function$;
 
--- 4-arg tenant variant: same rule, the effective ceiling is the lower of the two
+-- 4-arg tenant variant: same rule, the user's own ceiling wins over the role's
 create or replace function public.check_financial_limit(_user_id uuid, _tenant uuid, _limit_type text, _amount numeric)
 returns boolean
 language plpgsql
@@ -457,6 +459,7 @@ declare
   _o_cred numeric;
   _o_disc numeric;
   _o_susp timestamptz;
+  _norm text;
 begin
   -- Guard, explicit and in this order: service-role request -> allowed (server path);
   -- no session at all -> AUTH_REQUIRED; signed-in user -> own id, or admin. auth.uid() being
@@ -470,6 +473,17 @@ begin
     raise exception 'PERMISSION_DENIED' using errcode = '42501';
   end if;
   if _user_id is null or _tenant is null then return false; end if;
+
+  _norm := case
+    when _limit_type in ('invoice', 'invoice_amount') then 'invoice'
+    when _limit_type in ('credit', 'credit_limit')   then 'credit'
+    when _limit_type in ('discount')                 then 'discount'
+    else null
+  end;
+  if _norm is null then
+    raise exception 'UNKNOWN_LIMIT_TYPE: % (known: invoice, invoice_amount, credit, credit_limit, discount)',
+      _limit_type using errcode = '22023';
+  end if;
 
   select max_invoice_amount, max_credit_limit, max_discount_percentage, suspended_at
     into _o_inv, _o_cred, _o_disc, _o_susp
@@ -488,7 +502,7 @@ begin
 
   if _role_id is not null then
     select
-      case _limit_type
+      case _norm
         when 'discount' then max_discount_percentage
         when 'credit'   then max_credit_limit
         when 'invoice'  then max_invoice_amount
@@ -500,7 +514,7 @@ begin
     limit 1;
   end if;
 
-  _override_amount := case _limit_type
+  _override_amount := case _norm
     when 'invoice'  then _o_inv
     when 'credit'   then _o_cred
     when 'discount' then _o_disc
@@ -596,6 +610,15 @@ begin
   v_after_cred := case when v_existed then v_old.max_credit_limit end;
   v_after_disc := case when v_existed then v_old.max_discount_percentage end;
   v_suspended  := case when v_existed then v_old.suspended_at end;
+
+  -- Any key outside the three known ones is refused, not skipped. Until 2026-12-08 the loop below
+  -- ignored it silently, so a caller that sent 'invoices' or 'creditLimit' got a success with nothing
+  -- written for that key.
+  for v_key in select jsonb_object_keys(_limits) loop
+    if v_key not in ('invoice', 'credit', 'discount') then
+      raise exception 'UNKNOWN_LIMIT_KEY: % (known: invoice, credit, discount)', v_key using errcode = '22023';
+    end if;
+  end loop;
 
   foreach v_key in array array['invoice','credit','discount'] loop
     if _limits ? v_key then
