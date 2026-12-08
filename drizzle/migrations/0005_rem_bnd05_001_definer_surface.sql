@@ -295,4 +295,8 @@ GRANT EXECUTE ON FUNCTION public.get_user_tenant_id(uuid) TO authenticated, serv
 GRANT EXECUTE ON FUNCTION public.get_user_tenants(uuid) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.is_period_closed(uuid, date) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.is_admin_equivalent_custom_role(uuid, uuid) TO authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.check_financial_limit(uuid, uuid, text, numeric) TO authenticated, service_role;
+-- The 4-argument overload takes the tenant as an argument, so it is the server path only. Granting
+-- it to authenticated here would hand back what the ceilings migration (20261206090000) takes
+-- away, and a fresh build applies this file first, so the grant would silently win and nobody
+-- would read the result. service_role only.
+GRANT EXECUTE ON FUNCTION public.check_financial_limit(uuid, uuid, text, numeric) TO service_role;

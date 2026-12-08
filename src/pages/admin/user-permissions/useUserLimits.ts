@@ -17,6 +17,7 @@ const REFUSALS: Array<[string, string]> = [
   ["INVALID_LIMIT_VALUE", "قيمة السقف غير صالحة."],
   ["INVALID_LIMITS", "الصيغة المرسلة غير صالحة."],
   ["DISCOUNT_ABOVE_100", "نسبة الخصم مينفعش تعدّي 100%."],
+  ["UNKNOWN_LIMIT_KEY", "فيه حقل مش معروف في الطلب، والحفظ اترفض. الحقول المسموحة: السقوف التلاتة ومفتاح الإيقاف."],
   ["USER_NOT_IN_TENANT", "المستخدم مش تابع للمستأجر ده."],
   ["USER_REQUIRED", "اختار مستخدم الأول."],
   ["PERMISSION_DENIED", "مش من حقك تعدّل سقوف المستخدم ده."],

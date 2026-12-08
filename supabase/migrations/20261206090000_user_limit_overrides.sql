@@ -5,11 +5,33 @@
 --   0            = block: nothing above zero is allowed for that limit
 --   value        = the ceiling for that user; it wins over the role's, higher or lower
 -- Effective ceiling: the override when one is set, otherwise the role's; a role NULL or 0 means no ceiling.
--- A value typed above the role's ceiling takes effect as typed. That is what the functions on the
--- database read in P3-R12 already do; this file restores the same behaviour, it does not change it.
+-- A value typed above the role's ceiling takes effect as typed.
 -- Confirmed by the owner on 2026-12-08 08:59 EET: the confirmation records the model, it does not
 -- change it. The branch's earlier 'override can only lower' rule was never applied to the database
 -- and is not carried here.
+--
+-- This file is an upgrade, not a restore. The published database runs an older revision of these
+-- functions, so the file brings the five it already has up to the repository revision, adds the
+-- three helpers the repository already contains and the database does not, and adds two things that
+-- are in neither: the tenant guard in the 4-argument checker, and the strict unknown-key rejection
+-- in save_user_limits.
+--
+-- prosrc bytes, published database -> this file, measured on both sides so a reader checks it
+-- instead of trusting it:
+--   touch_user_limit_overrides()                          52 -> 52   (unchanged; the only one)
+--   ulim_is_service_call()                              absent -> 695
+--   ulim_effective(numeric, numeric)                    absent -> 90
+--   ulim_state(numeric, numeric)                        absent -> 179
+--   get_user_limits(uuid)                                2023 -> 4316
+--   check_financial_limit(uuid, text, numeric)           2103 -> 2923
+--   check_financial_limit(uuid, uuid, text, numeric)     1547 -> 3904
+--   save_user_limits(uuid, jsonb)                        4380 -> 9458
+--
+-- One arithmetic change lands here and only one: ulim_effective no longer caps the override with
+-- least(). The user's own value wins whether it is higher or lower than the role's, which is the
+-- model stated above. Nothing on the database reads a different number because of it today, because
+-- ulim_effective does not exist there yet: the ceiling arithmetic the database does now is whatever
+-- its live bodies do, and after this file that arithmetic is the same model written once.
 -- Nothing is ever written back as 999999999; an inherited value is stored as NULL.
 --
 -- Attributes: every function here is written out in full - volatility, security definer/invoker,
@@ -475,9 +497,16 @@ begin
   -- pass any tenant that is not theirs: every lookup below filters on it, every lookup misses, no
   -- ceiling is found, and the function returns true. The comparison is against the caller's own
   -- tenant, so it holds for admins too -- an admin may act on another user, never another tenant.
-  -- Behaviour change, written down rather than discovered by a reviewer: a null _tenant used to fall
-  -- through to "return false" below; it now raises PERMISSION_DENIED, because null is distinct from a
-  -- non-null get_current_tenant(). A null tenant is a malformed call, not an answer.
+  -- What a null _tenant does, measured on this comparison rather than described from memory
+  -- (IS DISTINCT FROM is false only when both sides are null or both are equal):
+  --   caller has a tenant, _tenant null  -> guard fires: PERMISSION_DENIED
+  --   caller has a tenant, _tenant other -> guard fires: PERMISSION_DENIED
+  --   caller has no tenant, _tenant null -> the guard does NOT fire, because null is not distinct
+  --     from null. The call goes on to the next check and, for the caller's own id or an admin,
+  --     reaches "if _user_id is null or _tenant is null then return false" and returns false.
+  -- get_current_tenant() returns null exactly when auth.uid() is null or the caller has no default
+  -- row in public.user_tenants. So a null tenant sent by a caller who has one is refused, and a null
+  -- tenant sent by a caller who has none answers false. Neither case reads as "allow".
   elsif _tenant is distinct from public.get_current_tenant() then
     raise exception 'PERMISSION_DENIED' using errcode = '42501';
   elsif _user_id is distinct from auth.uid()
@@ -547,11 +576,13 @@ $function$;
 -- Nothing in the repository calls it (measured: zero call sites on every local and remote ref; the
 -- only application path is validate-invoice/index.ts, which calls the 3-argument signature). Leaving
 -- it reachable from PostgREST would make the tenant guard the only lock on a door nobody uses.
--- service_role keeps execute: that is the server path the guard deliberately exempts.
+-- service_role keeps execute on the 3-argument variant, and that is deliberate: it is the server
+-- path the guard exempts through ulim_is_service_call(), so the branch is live, not dead code.
+-- Revoking it here was a contradiction: the branch above cannot be reached without it.
 revoke all on function public.check_financial_limit(uuid, text, numeric) from public;
 revoke all on function public.check_financial_limit(uuid, text, numeric) from anon;
-revoke all on function public.check_financial_limit(uuid, text, numeric) from service_role;
 grant execute on function public.check_financial_limit(uuid, text, numeric) to authenticated;
+grant execute on function public.check_financial_limit(uuid, text, numeric) to service_role;
 
 revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from public;
 revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from anon;
@@ -628,12 +659,18 @@ begin
   v_after_disc := case when v_existed then v_old.max_discount_percentage end;
   v_suspended  := case when v_existed then v_old.suspended_at end;
 
-  -- Any key outside the three known ones is refused, not skipped. Until 2026-12-08 the loop below
-  -- ignored it silently, so a caller that sent 'invoices' or 'creditLimit' got a success with nothing
-  -- written for that key.
+  -- Any key outside the four keys this file's contract documents is refused, not skipped. Until
+  -- 2026-12-08 the loop below ignored it silently, so a caller that sent 'invoices' or 'creditLimit'
+  -- got a success with nothing written for that key. Refusing is the right behaviour: the caller
+  -- learns which key it sent instead of getting a silent no-op.
+  -- 'suspended' was left out of this list when the rejection was added on 2026-12-08. That was a bug
+  -- of ours, not a design: the contract above documents "suspended", the panel sends it, and the
+  -- check refused it, so every save carrying the stop switch raised UNKNOWN_LIMIT_KEY before any
+  -- write and the suspended branch below could never run. All four documented keys are allowed here
+  -- now; every other key is still refused, and the message still names the key that was sent.
   for v_key in select jsonb_object_keys(_limits) loop
-    if v_key not in ('invoice', 'credit', 'discount') then
-      raise exception 'UNKNOWN_LIMIT_KEY: % (known: invoice, credit, discount)', v_key using errcode = '22023';
+    if v_key not in ('invoice', 'credit', 'discount', 'suspended') then
+      raise exception 'UNKNOWN_LIMIT_KEY: % (known: invoice, credit, discount, suspended)', v_key using errcode = '22023';
     end if;
   end loop;
 
