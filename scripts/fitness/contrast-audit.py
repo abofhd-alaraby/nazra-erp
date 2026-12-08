@@ -120,7 +120,8 @@ def fill_sites(base):
             continue
         fill = 'translucent' if m.group(1) else 'solid'
         tag = re.search(r'<([A-Z][A-Za-z]*)', body)
-        label = re.search(r'>\s*([^<>{}]{2,40}?)\s*<', body)
+        label = re.search(r'>\s*([^<>{}&]{2,40}?)\s*<', body)
+        is_definition = ('<' not in body) and (': "' in body or ": '" in body)
         # the element's className can sit on the following lines too; read up to 3 ahead
         scope = body
         if not re.search(r'text-\[(\d+(?:\.\d+)?)px\]|text-(xs|sm|base|lg|xl)', body):
@@ -143,7 +144,8 @@ def fill_sites(base):
         else:
             text_size = '%gpx%s -> normal text' % (px, ' bold' if bold else '')
         out.append(dict(file=file, line=lineno, fill=fill,
-                        element=(tag.group(1) if tag else '?'),
+                        definition=is_definition,
+                        element=(tag.group(1) if tag else 'unknown'),
                         label=(label.group(1).strip() if label else ''),
                         text_size=text_size))
     return out
@@ -251,6 +253,8 @@ def main():
     print('#                   alpha composite for tints. Not APCA.')
     print('# limits          : 4.5:1 normal text, 3.0:1 large text and non-text.')
     print('# verdicts        : PASS · LARGE-ONLY · FAIL. Nothing under its limit is PASS.')
+    print('# state           : this audit is on %s, BEFORE the --*-foreground fix (21150ea6);' % commit)
+    print('#                   post-fix numbers are in contrast-audit-after-foreground-20261208.txt')
     print()
     print('== VERDICTS ==')
     print('%-34s %-16s %-*s %-34s %7s %6s %s'
@@ -280,9 +284,10 @@ def main():
         elif not sites:
             used = 'no (0 sites)'
         else:
-            solid = len([x for x in sites if x['fill'] == 'solid'])
-            trans = len([x for x in sites if x['fill'] == 'translucent'])
-            used = 'yes (%d solid, %d translucent)' % (solid, trans)
+            solid = len([x for x in sites if x['fill'] == 'solid' and not x['definition']])
+            trans = len([x for x in sites if x['fill'] == 'translucent' and not x['definition']])
+            defs = len([x for x in sites if x['definition']])
+            used = 'yes (%d solid, %d translucent, %d variant definitions)' % (solid, trans, defs)
         if ratio >= TEXT:
             reading = 'PASS'
         elif sites:
@@ -298,8 +303,10 @@ def main():
         print('# none')
     for pair, block, ratio, base in fill_fails:
         sites = cache.get(base) or []
-        solid = [x for x in sites if x['fill'] == 'solid']
-        trans = [x for x in sites if x['fill'] == 'translucent']
+        solid = [x for x in sites if x['fill'] == 'solid' and not x['definition']]
+        trans = [x for x in sites if x['fill'] == 'translucent' and not x['definition']]
+        defs = [x for x in sites if x['definition']]
+        unverified = len([x for x in solid + trans if x['text_size'].startswith('not verified')])
         print()
         print('%s [%s] ratio %.2f' % (pair, block, ratio))
         print('  counting method: grep -rn "bg-%s" src --include=*.tsx --include=*.ts, keep lines that also'
@@ -310,7 +317,11 @@ def main():
             print('    %s:%s | %s | %s | solid | %s' % (x['file'], x['line'], x['element'], x['label'] or '(no inline label)', x['text_size']))
         for x in trans:
             print('    %s:%s | %s | %s | translucent, not counted | %s' % (x['file'], x['line'], x['element'], x['label'] or '(no inline label)', x['text_size']))
-        print('  not verified: none')
+        print('  not verified: %d of %d site(s) carry no size class on the line or the three after it'
+              % (unverified, len(solid) + len(trans)))
+        print('  variant definitions (size comes from the size prop, not from the line): %d' % len(defs))
+        for x in defs:
+            print('    %s:%s | %s' % (x['file'], x['line'], x['element']))
     fails = [r for r in checks if not r[6]]
     print('== counts (computed from the rows above) ==')
     print('%d pairs checked: %d token pairs + %d text-on-fill pairs' % (len(rows), len(checks), len(infos)))
