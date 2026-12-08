@@ -38,10 +38,6 @@ import { HighlightText } from "@/components/shared/HighlightText";
 import { InvoiceQuickView } from "@/components/invoices/InvoiceQuickView";
 import type { Database } from "@/integrations/supabase/types";
 
-// Legacy standalone key from the ungated M1 execution; cleaned up on mount so
-// presentation preferences live only in the approved table-layout contract.
-const LEGACY_SUMMARY_KEY = 'invoices:summary-strip';
-
 const SHORTCUTS = [
   { keys: '/', description: 'الانتقال إلى حقل البحث' },
   { keys: 'N', description: 'فاتورة جديدة' },
@@ -102,11 +98,6 @@ const InvoicesPage = () => {
   // Per-user table presentation (widths, density, visible columns, height,
   // summary collapse). Presentation preferences only — no business filters.
   const layout = useTableLayout('invoices', INVOICE_COLUMN_KEYS);
-  const summaryOpen = !layout.summaryCollapsed;
-
-  useEffect(() => {
-    try { window.localStorage.removeItem(LEGACY_SUMMARY_KEY); } catch { /* storage unavailable */ }
-  }, []);
 
   // Escape closes the highest-priority transient UI first, then clears selection.
   const shortcutHandlers = useMemo(() => ({
@@ -141,43 +132,6 @@ const InvoicesPage = () => {
     && canViewField('invoices', 'total_amount')
     && canViewField('invoices', 'paid_amount');
 
-  const statItems = useMemo(() => {
-    const common = [
-      { label: 'إجمالي الفواتير', value: list.invoiceStats.total, icon: Receipt, tone: 'primary', statuses: undefined },
-      { label: 'غير مدفوعة', value: list.invoiceStats.unpaid, icon: Clock, tone: 'destructive', statuses: ['pending'] },
-    ];
-    if (canViewFinancialSummary) {
-      return [
-        ...common,
-        { label: 'إجمالي المبيعات', value: `${formatCurrency(list.invoiceStats.totalValue)}`, icon: CreditCard, tone: 'success', statuses: undefined },
-        { label: 'مستحق التحصيل', value: `${formatCurrency(list.invoiceStats.unpaidValue)}`, icon: CreditCard, tone: 'warning', statuses: ['pending', 'partial'] },
-      ];
-    }
-    return [
-      ...common,
-      { label: 'مدفوعة جزئيًا', value: list.invoiceStats.partial, icon: CreditCard, tone: 'warning', statuses: ['partial'] },
-      { label: 'مكتملة السداد', value: list.invoiceStats.paid, icon: CheckCircle, tone: 'success', statuses: ['paid'] },
-    ];
-  }, [canViewFinancialSummary, list.invoiceStats]);
-
-  const applySummaryFilter = useCallback((statuses?: string[]) => {
-    list.columnFilters.setFilter('payment_status', statuses
-      ? { kind: 'options', values: statuses }
-      : undefined);
-  }, [list.columnFilters]);
-
-  const isSummaryActive = useCallback((statuses?: string[]) => {
-    const active = list.columnFilters.filters.payment_status?.values ?? [];
-    if (!statuses) return active.length === 0;
-    return active.length === statuses.length && statuses.every((status) => active.includes(status));
-  }, [list.columnFilters.filters.payment_status]);
-
-  const statToneClasses: Record<string, string> = {
-    primary: 'text-primary bg-primary/10',
-    destructive: 'text-destructive bg-destructive/10',
-    success: 'text-success bg-success/10',
-    warning: 'text-warning bg-warning/10',
-  };
 
 
   const renderTableView = () => {
@@ -359,44 +313,6 @@ const InvoicesPage = () => {
 
       {/* Unified layout: identical structure on mobile and desktop. */}
       <>
-          <section aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => layout.setSummaryCollapsed(summaryOpen)}
-                aria-expanded={summaryOpen}
-                className="flex items-center gap-2 rounded-md px-1 py-1 text-sm font-medium hover:text-primary"
-              >
-                <ChevronDown className={`h-4 w-4 transition-transform ${summaryOpen ? '' : '-rotate-90'}`} />
-                {canViewFinancialSummary ? 'الملخص المالي' : 'متابعة حالات السداد'}
-              </button>
-              <p className="text-xs text-muted-foreground">
-                {summaryOpen ? 'اختر بطاقة لتصفية القائمة' : 'الملخص مطوي — اضغط لعرضه'}
-              </p>
-            </div>
-            {summaryOpen && (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {statItems.map((stat, i) => (
-              <Button
-                key={i}
-                type="button"
-                variant="outline"
-                aria-pressed={isSummaryActive(stat.statuses)}
-                onClick={() => applySummaryFilter(stat.statuses)}
-                className="h-auto min-h-20 justify-start border-border/70 p-3 text-start shadow-xs transition-colors aria-pressed:border-primary aria-pressed:bg-primary/5"
-              >
-                <span className="flex w-full items-center gap-3">
-                  <span className={`rounded-md p-2 ${statToneClasses[stat.tone]}`}><stat.icon className="h-5 w-5" /></span>
-                  <span className="min-w-0">
-                    <span className="block text-xl font-bold tabular-nums">{stat.value}</span>
-                    <span className="block text-sm font-normal text-muted-foreground">{stat.label}</span>
-                  </span>
-                </span>
-              </Button>
-            ))}
-            </div>
-            )}
-          </section>
           <Card className="sticky top-0 z-20 shadow-sm"><CardContent className="p-4">
             <DataTableToolbar
               search={(
