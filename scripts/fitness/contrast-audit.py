@@ -128,6 +128,16 @@ def main():
                              '#ffffff', '--%s hsl(%g %g%% %g%%) %s' % (base, f[0], f[1], f[2], hexof(f_rgb)),
                              contrast((255, 255, 255), f_rgb), TEXT, True, 'info'))
 
+        muted = triple(blocks, block, '--muted-foreground')
+        if muted:
+            m_rgb = hsl_to_rgb(*muted[:3])
+            add(block, 'muted-foreground on card',
+                '--muted-foreground hsl(%g %g%% %g%%) %s' % (muted[0], muted[1], muted[2], hexof(m_rgb)),
+                '--card %s' % hexof(card_rgb), m_rgb, card_rgb, TEXT)
+            add(block, 'muted-foreground on background',
+                '--muted-foreground hsl(%g %g%% %g%%) %s' % (muted[0], muted[1], muted[2], hexof(m_rgb)),
+                '--background %s' % hexof(bg_rgb), m_rgb, bg_rgb, TEXT)
+
         for i in range(1, 6):
             c = triple(blocks, block, '--chart-%d' % i)
             if c:
