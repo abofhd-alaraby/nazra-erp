@@ -678,9 +678,9 @@ begin
     join public.custom_roles cr on cr.id = i.role_id where cr.tenant_id = p_tenant;
   select count(*) into v_sections from public.role_section_permissions s
     join public.custom_roles cr on cr.id = s.role_id where cr.tenant_id = p_tenant;
-  -- Reported, not fixed: the migrations create user_limit_overrides without RLS and without
-  -- its two policies (live has both). A separate fix package covers that table, so this
-  -- bundle only surfaces the state instead of shipping a second version of the same change.
+  -- The migrations create user_limit_overrides without RLS and without its two policies.
+  -- Section 4b below turns both on and revokes anon, so these two keys report the state this
+  -- bundle leaves behind (live: RLS on, two policies, no anon grants).
   select c.relrowsecurity into v_ulo_rls from pg_class c
    where c.oid = to_regclass('public.user_limit_overrides');
   select count(*) into v_ulo_pol from pg_policy
@@ -730,6 +730,10 @@ select 'مشاهد', 'دور للقراءة فقط للمستخدمين الجد
 --     RLS on and two policies, both on PUBLIC. Without them any authenticated user can read
 --     and rewrite anyone's limits (grants on the table are SELECT/INSERT/UPDATE/DELETE).
 alter table public.user_limit_overrides enable row level security;
+-- anon gets nothing on this table. The migrations' default privileges already revoke anon on
+-- every new public table (20260609065518: alter default privileges ... revoke all on tables
+-- from anon); this line holds even on a build where that migration is skipped.
+revoke all on table public.user_limit_overrides from anon;
 
 drop policy if exists ulo_select_self_or_admin on public.user_limit_overrides;
 create policy ulo_select_self_or_admin on public.user_limit_overrides

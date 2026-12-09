@@ -145,6 +145,12 @@ begin
   end if;
   select count(*) into v_n from pg_policy where polrelid = to_regclass('public.user_limit_overrides');
   if v_n <> 2 then raise exception 'CHECK C9 FAILED: سياسات user_limit_overrides = % بدل ٢', v_n; end if;
+  if has_table_privilege('anon','public.user_limit_overrides','select')
+     or has_table_privilege('anon','public.user_limit_overrides','insert')
+     or has_table_privilege('anon','public.user_limit_overrides','update')
+     or has_table_privilege('anon','public.user_limit_overrides','delete') then
+    raise exception 'CHECK C9 FAILED: anon عنده صلاحية على user_limit_overrides';
+  end if;
 
   -- C10: no duplicate tenant trigger survives.
   select count(*) into v_n from pg_trigger where tgname = 'trg_set_tenant_id';
