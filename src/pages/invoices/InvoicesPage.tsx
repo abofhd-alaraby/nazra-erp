@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { CURRENCY_SUFFIX, formatDate, formatMoney, formatNumber } from '@/lib/format';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
@@ -127,10 +127,10 @@ const INVOICE_FILTER_COLUMNS: {
   { key: 'invoice_number', label: 'رقم الفاتورة', kind: 'text', sortable: true },
   { key: 'customer_name', label: 'العميل', kind: 'text' },
   { key: 'created_at', label: 'التاريخ', kind: 'date', sortable: true },
-  { key: 'total_amount', label: 'الإجمالي', kind: 'number', sortable: true },
-  { key: 'paid_amount', label: 'المدفوع', kind: 'number', sortable: true },
+  { key: 'total_amount', label: `الإجمالي (${CURRENCY_SUFFIX})`, kind: 'number', sortable: true },
+  { key: 'paid_amount', label: `المدفوع (${CURRENCY_SUFFIX})`, kind: 'number', sortable: true },
   // Remaining is derived (total - paid), so it is displayed but not filterable.
-  { key: 'remaining', label: 'المتبقي', kind: 'number', filterable: false },
+  { key: 'remaining', label: `المتبقي (${CURRENCY_SUFFIX})`, kind: 'number', filterable: false },
   { key: 'payment_status', label: 'حالة الدفع', kind: 'options', options: toOptions(paymentStatusLabels) },
   { key: 'approval_status', label: 'حالة الاعتماد', kind: 'options', options: toOptions(approvalStatusLabels) },
 ];
@@ -141,6 +141,27 @@ const FILTER_COLUMN_META = Object.fromEntries(
 
 /** Columns whose values must never be truncated (contract C14). */
 const MONEY_COLUMNS = new Set(['total_amount', 'paid_amount', 'remaining']);
+
+/**
+ * Fixed layout budget, in px, for the default (un-resized) table.
+ *
+ * Money columns are sized to the widest value the table can format. Measured by
+ * rendering the strings in the app's own Cairo file at 14px: "9,999,999.99" is
+ * 85.6px, "161,750.00" is 74.6px, "61,750.00" is 61.1px. With 2 x 8px cell
+ * padding that is 101.6px, so 108px leaves headroom.
+ * The customer name is the only column without a width: it absorbs the rest and
+ * truncates instead of pushing the table wider than its container.
+ * Fixed total = 860px, so any container >= 860px renders every number whole.
+ */
+const COL_WIDTH_PX: Record<string, number> = {
+  invoice_number: 120,
+  created_at: 96,
+  total_amount: 108,
+  paid_amount: 108,
+  remaining: 108,
+  payment_status: 104,
+  approval_status: 104,
+};
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 const INVOICE_COLUMN_LABELS = INVOICE_FILTER_COLUMNS.map((c) => ({ key: c.key, label: c.label }));
@@ -160,6 +181,9 @@ const InvoicesPage = () => {
   // summary collapse). Presentation preferences only — no business filters.
   const layout = useTableLayout('invoices', INVOICE_COLUMN_KEYS);
   const summaryOpen = !layout.summaryCollapsed;
+  // Once the user has resized a column their px widths rule; until then the
+  // table is fixed to its container so no column can be clipped.
+  const hasCustomWidths = Object.keys(layout.widths).length > 0;
 
   useEffect(() => {
     try { window.localStorage.removeItem(LEGACY_SUMMARY_KEY); } catch { /* storage unavailable */ }
@@ -261,26 +285,32 @@ const InvoicesPage = () => {
       switch (key) {
         case 'invoice_number':
           return (
-            <EntityLink type="invoice" id={invoice.id}>
-              <HighlightText text={invoice.invoice_number} query={list.searchQuery} />
-            </EntityLink>
+            <div className="max-w-[120px] truncate">
+              <EntityLink type="invoice" id={invoice.id}>
+                <HighlightText text={invoice.invoice_number} query={list.searchQuery} />
+              </EntityLink>
+            </div>
           );
         case 'customer_name':
           return invoice.customers?.name
             ? (
-              <EntityLink type="customer" id={invoice.customer_id}>
-                <HighlightText text={invoice.customers.name} query={list.searchQuery} />
-              </EntityLink>
+              <div className="max-w-[160px] truncate" title={invoice.customers.name}>
+                <EntityLink type="customer" id={invoice.customer_id}>
+                  <HighlightText text={invoice.customers.name} query={list.searchQuery} />
+                </EntityLink>
+              </div>
             )
             : '-';
         case 'created_at':
           return formatDate(invoice.created_at);
         case 'total_amount':
-          return <Amount value={Number(invoice.total_amount)} className="font-bold" />;
+          // C14: a money value is never truncated. The unit lives in the column
+          // header, so the cell carries digits only and the column stays narrow.
+          return <Amount value={Number(invoice.total_amount)} withSymbol={false} className="font-bold" />;
         case 'paid_amount':
-          return <Amount value={Number(invoice.paid_amount || 0)} />;
+          return <Amount value={Number(invoice.paid_amount || 0)} withSymbol={false} />;
         case 'remaining':
-          return <Amount value={remaining} />;
+          return <Amount value={remaining} withSymbol={false} />;
         case 'payment_status': {
           const state = PAYMENT_STATE[invoice.payment_status];
           return state ? renderStateChip(state) : <span className="text-muted-foreground">-</span>;
@@ -306,7 +336,16 @@ const InvoicesPage = () => {
           className="w-full overflow-auto rounded-md border border-border"
           style={layout.bodyHeight ? { maxHeight: layout.bodyHeight } : undefined}
         >
-          <Table>
+          <Table className={hasCustomWidths ? undefined : 'w-full table-fixed [&_td]:px-2 [&_th]:px-2'}>
+            {!hasCustomWidths && (
+              <colgroup>
+                <col style={{ width: 40 }} />
+                {visibleColumns.map((col) => (
+                  <col key={col.key} style={COL_WIDTH_PX[col.key] ? { width: COL_WIDTH_PX[col.key] } : undefined} />
+                ))}
+                <col style={{ width: 72 }} />
+              </colgroup>
+            )}
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
               <TableRow style={densityRowStyle(layout.density)}>
                 <TableHead className="w-10">
@@ -439,29 +478,26 @@ const InvoicesPage = () => {
                 {canViewFinancialSummary ? 'الملخص المالي' : 'متابعة حالات السداد'}
               </button>
               <p className="text-xs text-muted-foreground">
-                {summaryOpen ? 'اختر بطاقة لتصفية القائمة' : 'الملخص مطوي — اضغط لعرضه'}
+                {summaryOpen ? 'اختر رقمًا لتصفية القائمة' : 'الملخص مطوي — اضغط لعرضه'}
               </p>
             </div>
             {summaryOpen && (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {statItems.map((stat, i) => (
-              <Button
-                key={i}
-                type="button"
-                variant="outline"
-                aria-pressed={isSummaryActive(stat.statuses)}
-                onClick={() => applySummaryFilter(stat.statuses)}
-                className="h-auto min-h-20 justify-start border-border/70 p-3 text-start shadow-xs transition-colors aria-pressed:border-primary aria-pressed:bg-primary/5"
-              >
-                <span className="flex w-full items-center gap-3">
-                  <span className={`rounded-md p-2 ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].soft}`}><stat.icon className="h-5 w-5" /></span>
-                  <span className="min-w-0">
-                    <span className="block text-xl font-bold tabular-nums">{stat.value}</span>
-                    <span className="block text-sm font-normal text-muted-foreground">{stat.label}</span>
-                  </span>
-                </span>
-              </Button>
-            ))}
+            // One line, not KPI cards: every number stays visible, the strip is
+            // still clickable to filter, and it costs ~36px of vertical space.
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border/70 bg-card px-3 py-1.5 text-sm">
+              {statItems.map((stat, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-pressed={isSummaryActive(stat.statuses)}
+                  onClick={() => applySummaryFilter(stat.statuses)}
+                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-start transition-colors hover:bg-muted aria-pressed:bg-primary/5 aria-pressed:text-primary"
+                >
+                  <stat.icon className={`h-3.5 w-3.5 shrink-0 ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].text}`} />
+                  <span className="text-muted-foreground">{stat.label}</span>
+                  <span className="font-bold tabular-nums">{stat.value}</span>
+                </button>
+              ))}
             </div>
             )}
           </section>
