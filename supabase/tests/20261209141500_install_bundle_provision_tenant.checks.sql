@@ -1,10 +1,14 @@
 -- 20261209141500_install_bundle_provision_tenant.checks.sql
 -- ---------------------------------------------------------------------------
--- Checks for the install bundle. Read-only: no INSERT, no UPDATE, no DDL.
+-- Checks for the install bundle. Read-only except C9b, which seeds rows inside one
+-- transaction and rolls the whole thing back before the script ends.
 --
 -- It must pass in two shapes:
---   * fresh install   : 269 migrations + bundle + provision_install_tenant -> 190 item rows
---   * published copy  : the real database with the bundle applied          -> 258 item rows
+--   * fresh install   : the migrations (which now include the bundle) + provision_install_tenant -> 190 item rows
+--   * published copy  : the real database with the bundle applied                               -> 258 item rows
+-- C9b (cross-tenant read isolation) is the exception: it fails on a database whose
+-- ulo_select_self_or_admin policy still lacks the tenant condition, i.e. on the published
+-- copy until the same policy shape is applied there.
 -- The bundle seeds a tenant only when it provisions one, so the seed assertions run in
 -- "fresh install" mode and are reported as skipped on a tenant that predates the bundle.
 --
@@ -198,3 +202,75 @@ begin
   raise notice 'CHECKS PASSED: الحزمة مطبقة صح على المستأجر %', v_tenant;
 end
 $checks$;
+
+
+-- ---------------------------------------------------------------------------
+-- C9b: cross-tenant read isolation on user_limit_overrides
+-- ---------------------------------------------------------------------------
+-- Seeds a second tenant and three override rows inside a transaction, reads as an admin of
+-- tenant A and as a normal user of tenant A, then rolls everything back.
+-- Plain SQL rather than a DO block: switching roles twice inside one plpgsql block leaves
+-- the policy evaluating with a stale identity, which is a property of this harness.
+-- Expected: admin A sees 2 rows and 0 from tenant B; user C sees his own row only.
+-- Fails on purpose on a database whose policy predates the tenant condition.
+select ur.user_id as c9b_admin, ur.tenant_id as c9b_tenant_a
+  from public.user_roles ur where ur.role = 'admin' order by ur.user_id limit 1 \gset
+
+\if :{?c9b_admin}
+begin;
+create temp table c9b_res(scope text primary key, total int, other_rows int) on commit drop;
+grant all on c9b_res to authenticated;
+
+insert into public.tenants(name, slug)
+values ('C9b tenant B', 'c9b-' || left(md5(random()::text), 8))
+returning id as c9b_tenant_b \gset
+
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000c1', 'c9b.user.c@example.test');
+insert into public.profiles(id, full_name, is_active)
+values ('00000000-0000-0000-0000-0000000000c1', 'C9b normal user', true)
+on conflict (id) do update set is_active = true;
+delete from public.user_tenants where user_id = '00000000-0000-0000-0000-0000000000c1';
+insert into public.user_tenants(user_id, tenant_id, is_default)
+values ('00000000-0000-0000-0000-0000000000c1', :'c9b_tenant_a', true);
+
+insert into public.user_limit_overrides(tenant_id, user_id, max_invoice_amount) values
+  (:'c9b_tenant_a', :'c9b_admin', 100),
+  (:'c9b_tenant_a', '00000000-0000-0000-0000-0000000000c1', 200),
+  (:'c9b_tenant_b', '00000000-0000-0000-0000-0000000000b1', 300);
+
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', :'c9b_admin', 'role', 'authenticated')::text, true) is not null as c9b_admin_claims;
+insert into c9b_res
+select 'admin', count(*), count(*) filter (where tenant_id = :'c9b_tenant_b')
+  from public.user_limit_overrides;
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000000c1', 'role', 'authenticated')::text, true) is not null as c9b_user_claims;
+insert into c9b_res
+select 'user', count(*), count(*) filter (where user_id <> '00000000-0000-0000-0000-0000000000c1')
+  from public.user_limit_overrides;
+reset role;
+
+do $c9b$
+declare r record;
+begin
+  select * into r from c9b_res where scope = 'admin';
+  if r.other_rows > 0 then
+    raise exception 'CHECK C9b FAILED: أدمن مستأجر بيشوف % صف من مستأجر تاني — السياسة ناقصة شرط المستأجر', r.other_rows;
+  end if;
+  if r.total <> 2 then
+    raise exception 'CHECK C9b FAILED: أدمن المستأجر شايف % صف بدل ٢', r.total;
+  end if;
+  select * into r from c9b_res where scope = 'user';
+  if r.total <> 1 then
+    raise exception 'CHECK C9b FAILED: المستخدم العادي شايف % صف بدل صفه بس', r.total;
+  end if;
+  if r.other_rows > 0 then
+    raise exception 'CHECK C9b FAILED: المستخدم العادي شايف % صف مش بتاعه', r.other_rows;
+  end if;
+  raise notice 'CHECK C9b PASSED: أدمن مستأجر A شاف ٢ صف وصفر من مستأجر B · مستخدم عادي شاف صفه بس';
+end
+$c9b$;
+rollback;
+\endif

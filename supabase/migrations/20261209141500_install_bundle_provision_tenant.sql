@@ -735,9 +735,14 @@ alter table public.user_limit_overrides enable row level security;
 -- from anon); this line holds even on a build where that migration is skipped.
 revoke all on table public.user_limit_overrides from anon;
 
+-- Read: your own row, or an admin of THIS tenant. has_role() is already tenant-scoped; the
+-- row side was not, so an admin of one tenant could read every tenant's limits.
 drop policy if exists ulo_select_self_or_admin on public.user_limit_overrides;
 create policy ulo_select_self_or_admin on public.user_limit_overrides
-  for select using ((user_id = auth.uid()) or has_role(auth.uid(), 'admin'::public.app_role));
+  for select using (
+    tenant_id = get_current_tenant()
+    and ((user_id = auth.uid()) or has_role(auth.uid(), 'admin'::public.app_role))
+  );
 
 drop policy if exists ulo_write_admin on public.user_limit_overrides;
 create policy ulo_write_admin on public.user_limit_overrides
