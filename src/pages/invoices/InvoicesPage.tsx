@@ -155,9 +155,12 @@ const MONEY_COLUMNS = new Set(['total_amount', 'paid_amount', 'remaining']);
 /**
  * Layout budget, in px, for the default (un-resized) table.
  *
- * Money columns are sized for the widest value the table can format with the
- * screen's whole-number display: "9,999,999" measured 72.4px in the app's own
- * Cairo at 14px, plus 2 x 8px cell padding, so 80px keeps every digit inside.
+ * Every width below was measured on the rendered screen, not estimated:
+ * the longest invoice number ("TEST-APPROVAL-4110-001") is 165px at 14px in
+ * Cairo, the longest customer name 198px, the payment chip 87px at 13px and
+ * the row actions 200px; each column adds 2 x 8px cell padding plus slack for
+ * the 14px density. Money columns are sized for a seven-digit whole number
+ * ("9,999,999" = 72.4px + padding = 80px).
  * The customer name is the column that absorbs spare width; it never drops
  * below CUSTOMER_COL_MIN_PX.
  *
@@ -167,19 +170,19 @@ const MONEY_COLUMNS = new Set(['total_amount', 'paid_amount', 'remaining']);
  * off) keep their full width at every viewport.
  */
 const COL_WIDTH_PX: Record<string, number> = {
-  invoice_number: 176,
+  invoice_number: 184,
   created_at: 92,
   total_amount: 80,
   paid_amount: 80,
   remaining: 80,
-  payment_status: 116,
+  payment_status: 112,
   approval_status: 100,
 };
 
 const SELECT_COL_PX = 40;
 /** Holds the "تحصيل" label plus the four icon actions without clipping. */
-const ACTIONS_COL_PX = 216;
-const CUSTOMER_COL_MIN_PX = 170;
+const ACTIONS_COL_PX = 232;
+const CUSTOMER_COL_MIN_PX = 220;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 const INVOICE_COLUMN_LABELS = INVOICE_FILTER_COLUMNS.map((c) => ({ key: c.key, label: c.label }));
