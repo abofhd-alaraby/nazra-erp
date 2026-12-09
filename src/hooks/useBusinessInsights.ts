@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useCustomerAlerts } from './useCustomerAlerts';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { formatNumber } from '@/lib/format';
+
 
 export interface BusinessInsight {
   id: string;
@@ -89,7 +91,7 @@ export function useBusinessInsights() {
         type: 'cash_flow_risk',
         severity: 'warning',
         title: 'مخاطر تدفق نقدي',
-        message: `${cashFlowData.totalUnpaid.toLocaleString()} ج.م مستحقات غير محصلة (${cashFlowData.count} فاتورة)`,
+        message: `${formatNumber(cashFlowData.totalUnpaid)} ج.م مستحقات غير محصلة (${cashFlowData.count} فاتورة)`,
         action: { label: 'عرض المدفوعات', href: '/payments' },
       });
     }

@@ -1,5 +1,7 @@
 import React, { memo } from 'react';
 import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/format';
+
 
 /** Arabic field name map */
 const fieldLabelMap: Record<string, string> = {
@@ -54,7 +56,7 @@ function formatValue(field: string, value: unknown): string {
   if (value === null || value === undefined) return '—';
   const mapped = valueDisplayMap[field]?.[String(value)];
   if (mapped) return mapped;
-  if (typeof value === 'number') return value.toLocaleString('ar-EG-u-nu-latn');
+  if (typeof value === 'number') return formatNumber(value);
   if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
   return String(value);
 }

@@ -11,6 +11,8 @@ import { useTenant } from '@/hooks/useTenant';
 import { logErrorSafely } from '@/lib/errorHandler';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { formatDate } from '@/lib/format';
+
 
 export function TenantSettings() {
   const { tenant, refreshTenant, isLoading } = useTenant();
@@ -221,11 +223,11 @@ export function TenantSettings() {
             </div>
             <div>
               <span className="text-muted-foreground">تاريخ الإنشاء:</span>
-              <p className="mt-1">{new Date(tenant.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</p>
+              <p className="mt-1">{formatDate(new Date(tenant.created_at))}</p>
             </div>
             <div>
               <span className="text-muted-foreground">آخر تحديث:</span>
-              <p className="mt-1">{new Date(tenant.updated_at).toLocaleDateString('ar-EG-u-nu-latn')}</p>
+              <p className="mt-1">{formatDate(new Date(tenant.updated_at))}</p>
             </div>
             <div>
               <span className="text-muted-foreground">الحالة:</span>

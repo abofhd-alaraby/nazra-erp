@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { logErrorSafely } from "@/lib/errorHandler";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
+import { formatNumber } from '@/lib/format';
+
 
 interface BulkPrintConfirmDialogProps {
   open: boolean;
@@ -137,7 +139,7 @@ export function BulkPrintConfirmDialog({
           <div className="rounded-lg border bg-success/5 p-3 text-center">
             <p className="text-xs text-muted-foreground">القيمة الإجمالية</p>
             <p className="text-base font-bold text-success">
-              {totalAmount.toLocaleString()} ج.م
+              {formatNumber(totalAmount)} ج.م
             </p>
           </div>
           <div className="rounded-lg border bg-muted/30 p-3 text-center flex items-center justify-center">
@@ -179,7 +181,7 @@ export function BulkPrintConfirmDialog({
                       </div>
                     </div>
                     <span className="shrink-0 font-bold text-xs">
-                      {Number(inv.total_amount).toLocaleString()} ج.م
+                      {formatNumber(Number(inv.total_amount))} ج.م
                     </span>
                   </li>
                 ))}

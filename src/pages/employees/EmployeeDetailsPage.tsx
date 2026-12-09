@@ -29,6 +29,8 @@ import EmployeeFormDialog from '@/components/employees/EmployeeFormDialog';
 import { FileUpload } from '@/components/shared/FileUpload';
 import { AttachmentsList } from '@/components/shared/AttachmentsList';
 import { DetailPageSkeleton } from '@/components/shared/DetailPageSkeleton';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface Employee {
   id: string;
@@ -185,7 +187,7 @@ export default function EmployeeDetailsPage() {
                 {employee.hire_date && (
                   <div className="flex items-center gap-2 text-sm">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <span>منذ {new Date(employee.hire_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                    <span>منذ {formatDate(new Date(employee.hire_date))}</span>
                   </div>
                 )}
                 {employee.contract_type && (
@@ -248,7 +250,7 @@ export default function EmployeeDetailsPage() {
                   <div>
                     <p className="text-sm text-muted-foreground">تاريخ الميلاد</p>
                     <p className="font-medium">
-                      {employee.birth_date ? new Date(employee.birth_date).toLocaleDateString('ar-EG-u-nu-latn') : '-'}
+                      {employee.birth_date ? formatDate(new Date(employee.birth_date)) : '-'}
                     </p>
                   </div>
                   <div>
@@ -328,7 +330,7 @@ export default function EmployeeDetailsPage() {
                   <div>
                     <p className="text-sm text-muted-foreground">تاريخ التعيين</p>
                     <p className="font-medium">
-                      {employee.hire_date ? new Date(employee.hire_date).toLocaleDateString('ar-EG-u-nu-latn') : '-'}
+                      {employee.hire_date ? formatDate(new Date(employee.hire_date)) : '-'}
                     </p>
                   </div>
                   <div>
@@ -362,7 +364,7 @@ export default function EmployeeDetailsPage() {
                   <div>
                     <p className="text-sm text-muted-foreground">الراتب الأساسي</p>
                     <p className="text-2xl font-bold">
-                      {employee.base_salary ? `${Number(employee.base_salary).toLocaleString()} ج.م` : '-'}
+                      {employee.base_salary ? `${formatNumber(Number(employee.base_salary))} ج.م` : '-'}
                     </p>
                   </div>
                 </div>
@@ -417,7 +419,7 @@ export default function EmployeeDetailsPage() {
                       <div className="flex-1">
                         <p className="font-medium">{activity.action}</p>
                         <p className="text-sm text-muted-foreground">
-                          {new Date(activity.created_at).toLocaleDateString('ar-EG-u-nu-latn', {
+                          {formatDate(new Date(activity.created_at), {
                             year: 'numeric',
                             month: 'long',
                             day: 'numeric',

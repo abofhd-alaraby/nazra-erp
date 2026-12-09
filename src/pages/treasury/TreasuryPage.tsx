@@ -18,6 +18,8 @@ import {
 import { ListErrorState } from '@/components/shared/ListErrorState';
 import type { CashRegisterRow } from '@/application/queries/treasury';
 import { usePermissions } from '@/hooks/usePermissions';
+import { formatNumber } from '@/lib/format';
+
 
 type CashRegister = CashRegisterRow;
 
@@ -80,7 +82,7 @@ export default function TreasuryPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي الرصيد</p>
-                <p className="text-xl font-bold">{totalBalance.toLocaleString()} ج.م</p>
+                <p className="text-xl font-bold">{formatNumber(totalBalance)} ج.م</p>
               </div>
             </div>
           </CardContent>
@@ -94,7 +96,7 @@ export default function TreasuryPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إيرادات اليوم</p>
-                <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{(todayStats?.income || 0).toLocaleString()} ج.م</p>
+                <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{formatNumber((todayStats?.income || 0))} ج.م</p>
               </div>
             </div>
           </CardContent>
@@ -108,7 +110,7 @@ export default function TreasuryPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">مصروفات اليوم</p>
-                <p className="text-xl font-bold text-destructive">{(todayStats?.expense || 0).toLocaleString()} ج.م</p>
+                <p className="text-xl font-bold text-destructive">{formatNumber((todayStats?.expense || 0))} ج.م</p>
               </div>
             </div>
           </CardContent>
@@ -123,7 +125,7 @@ export default function TreasuryPage() {
               <div>
                 <p className="text-sm text-muted-foreground">صافي اليوم</p>
                 <p className={`text-xl font-bold ${(todayStats?.net || 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>
-                  {(todayStats?.net || 0).toLocaleString()} ج.م
+                  {formatNumber((todayStats?.net || 0))} ج.م
                 </p>
               </div>
             </div>
@@ -181,7 +183,7 @@ export default function TreasuryPage() {
                 </CardHeader>
                 <CardContent>
                   <p className={`text-2xl font-bold mb-4 ${Number(register.current_balance) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>
-                    {Number(register.current_balance).toLocaleString()} ج.م
+                    {formatNumber(Number(register.current_balance))} ج.م
                   </p>
                   <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                     <Button 

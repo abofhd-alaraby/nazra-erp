@@ -1,6 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { TrendingUp, TrendingDown, CreditCard, Percent, Clock, Wallet, Star, Timer } from "lucide-react";
+import { formatNumber, formatPercent } from '@/lib/format';
+
 
 interface CustomerFinancialSummaryProps {
   totalPurchases: number;
@@ -37,28 +39,28 @@ const CustomerFinancialSummary = ({
     {
       icon: TrendingUp,
       label: 'إجمالي المشتريات',
-      value: `${totalPurchases.toLocaleString()} ج.م`,
+      value: `${formatNumber(totalPurchases)} ج.م`,
       color: 'text-primary',
       bgColor: 'bg-primary/10',
     },
     {
       icon: TrendingDown,
       label: 'إجمالي المدفوعات',
-      value: `${totalPayments.toLocaleString()} ج.م`,
+      value: `${formatNumber(totalPayments)} ج.م`,
       color: 'text-success',
       bgColor: 'bg-success/10',
     },
     {
       icon: Wallet,
       label: 'المستحق',
-      value: `${totalOutstanding.toLocaleString()} ج.م`,
+      value: `${formatNumber(totalOutstanding)} ج.م`,
       color: totalOutstanding > 0 ? 'text-destructive' : 'text-success',
       bgColor: totalOutstanding > 0 ? 'bg-destructive/10' : 'bg-success/10',
     },
     {
       icon: CreditCard,
       label: 'متوسط قيمة الفاتورة',
-      value: `${avgInvoice.toLocaleString()} ج.م`,
+      value: `${formatNumber(avgInvoice)} ج.م`,
       color: 'text-primary',
       bgColor: 'bg-primary/10',
     },
@@ -86,7 +88,7 @@ const CustomerFinancialSummary = ({
     ...(clv !== undefined ? [{
       icon: Star,
       label: 'قيمة العميل (CLV)',
-      value: `${clv.toLocaleString()} ج.م`,
+      value: `${formatNumber(clv)} ج.م`,
       color: 'text-warning',
       bgColor: 'bg-warning/10',
     }] : []),
@@ -117,7 +119,7 @@ const CustomerFinancialSummary = ({
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="text-muted-foreground">نسبة السداد</span>
-              <span className="font-medium">{paymentRatio.toFixed(0)}%</span>
+              <span className="font-medium">{formatPercent(paymentRatio / 100, 0)}</span>
             </div>
             <Progress value={Math.min(paymentRatio, 100)} className="h-2" />
           </div>
@@ -127,7 +129,7 @@ const CustomerFinancialSummary = ({
               <div className="flex justify-between text-sm mb-1">
                 <span className="text-muted-foreground">استخدام حد الائتمان</span>
                 <span className="font-medium">
-                  {currentBalance.toLocaleString()} / {creditLimit.toLocaleString()} ج.م
+                  {formatNumber(currentBalance)} / {formatNumber(creditLimit)} ج.م
                 </span>
               </div>
               <Progress

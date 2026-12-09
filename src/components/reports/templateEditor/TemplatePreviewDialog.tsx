@@ -1,5 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { ReportTemplate } from './types';
+import { formatDate } from '@/lib/format';
+
 
 interface TemplatePreviewDialogProps {
   open: boolean;
@@ -82,7 +84,7 @@ export function TemplatePreviewDialog({ open, onOpenChange, template }: Template
               </div>
             )}
             {template.template_data.footer?.showDate && (
-              <div>التاريخ: {new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
+              <div>التاريخ: {formatDate(new Date())}</div>
             )}
           </div>
           {template.template_data.footer?.notes && (

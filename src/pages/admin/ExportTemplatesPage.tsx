@@ -25,6 +25,8 @@ import {
 import { Download, Trash2, Star, StarOff, FileSpreadsheet, FileText, FileJson, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatDate } from '@/lib/format';
+
 
 const ExportTemplatesPage = () => {
   const queryClient = useQueryClient();
@@ -226,7 +228,7 @@ const ExportTemplatesPage = () => {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {new Date(template.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                        {formatDate(new Date(template.created_at))}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">

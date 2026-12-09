@@ -36,6 +36,8 @@ import { QuotationPrintView } from "@/components/print/QuotationPrintView";
 import { useFormDialog } from "@/hooks/useFormDialog";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Quotation = Database['public']['Tables']['quotations']['Row'];
 type Product = Database['public']['Tables']['products']['Row'];
@@ -228,7 +230,7 @@ const QuotationFormDialog = ({ open, onOpenChange, quotation }: QuotationFormDia
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div><Label htmlFor="notes">ملاحظات</Label><Textarea id="notes" {...register('notes')} placeholder="ملاحظات إضافية..." rows={3} /></div>
         <div className="space-y-3 bg-muted p-4 rounded-lg">
-          <div className="flex justify-between"><span>المجموع الفرعي:</span><span className="font-bold">{subtotal.toLocaleString()} ج.م</span></div>
+          <div className="flex justify-between"><span>المجموع الفرعي:</span><span className="font-bold">{formatNumber(subtotal)} ج.م</span></div>
           <div className="flex items-center justify-between gap-2">
             <span>الخصم:</span>
             <Input type="number" step="0.01" className="w-32" value={discountAmount}
@@ -238,10 +240,10 @@ const QuotationFormDialog = ({ open, onOpenChange, quotation }: QuotationFormDia
             <span>ضريبة القيمة المضافة (14%):</span>
             <label className="inline-flex items-center cursor-pointer gap-2">
               <input type="checkbox" checked={vatEnabled} onChange={(e) => setVatEnabled(e.target.checked)} className="h-4 w-4" />
-              <span className="text-sm text-muted-foreground">{vatEnabled ? `مفعّل (${taxAmount.toLocaleString()} ج.م)` : 'معطّل'}</span>
+              <span className="text-sm text-muted-foreground">{vatEnabled ? `مفعّل (${formatNumber(taxAmount)} ج.م)` : 'معطّل'}</span>
             </label>
           </div>
-          <div className="flex justify-between text-lg border-t pt-3"><span className="font-bold">الإجمالي:</span><span className="font-bold text-primary">{grandTotal.toLocaleString()} ج.م</span></div>
+          <div className="flex justify-between text-lg border-t pt-3"><span className="font-bold">الإجمالي:</span><span className="font-bold text-primary">{formatNumber(grandTotal)} ج.م</span></div>
         </div>
       </div>
       <div className="hidden lg:block">

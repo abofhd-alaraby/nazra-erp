@@ -9,6 +9,8 @@ import { TrendingUp, TrendingDown, DollarSign, Percent, RotateCcw, Clock, ArrowU
 import { format, subMonths, startOfMonth, endOfMonth, parseISO } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LineChart, Line, Legend } from 'recharts';
+import { formatNumber } from '@/lib/format';
+
 
 const KPIDashboard = () => {
   const [comparisonMonths, setComparisonMonths] = useState('6');
@@ -160,7 +162,7 @@ const KPIDashboard = () => {
       bgColor: (current?.grossMargin || 0) >= 30 ? 'bg-emerald-500/10' : 'bg-destructive/10',
     },
     {
-      title: 'صافي الربح', value: `${(current?.netProfit || 0).toLocaleString()} ج.م`, icon: DollarSign,
+      title: 'صافي الربح', value: `${formatNumber((current?.netProfit || 0))} ج.م`, icon: DollarSign,
       change: getChange(current?.netProfit || 0, previous?.netProfit || null),
       color: (current?.netProfit || 0) >= 0 ? 'text-emerald-600' : 'text-destructive',
       bgColor: (current?.netProfit || 0) >= 0 ? 'bg-emerald-500/10' : 'bg-destructive/10',
@@ -172,7 +174,7 @@ const KPIDashboard = () => {
       bgColor: inventoryTurnover >= 4 ? 'bg-emerald-500/10' : 'bg-amber-500/10',
     },
     {
-      title: 'متوسط الفاتورة', value: `${(current?.avgInvoice || 0).toLocaleString()} ج.م`, icon: BarChart3,
+      title: 'متوسط الفاتورة', value: `${formatNumber((current?.avgInvoice || 0))} ج.م`, icon: BarChart3,
       change: getChange(current?.avgInvoice || 0, previous?.avgInvoice || null),
       color: 'text-primary-text', bgColor: 'bg-primary/10',
     },
@@ -239,7 +241,7 @@ const KPIDashboard = () => {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="month" />
                   <YAxis />
-                  <Tooltip formatter={(v: number) => v.toLocaleString() + ' ج.م'} />
+                  <Tooltip formatter={(v: number) => formatNumber(v) + ' ج.م'} />
                   <Legend />
                   <Bar dataKey="revenue" name="الإيرادات" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="expenses" name="المصروفات" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
@@ -312,13 +314,13 @@ const KPIDashboard = () => {
             </thead>
             <tbody>
               {[
-                { label: 'الإيرادات', key: 'revenue', format: (v: number) => v.toLocaleString() },
-                { label: 'المصروفات', key: 'expenses', format: (v: number) => v.toLocaleString() },
-                { label: 'صافي الربح', key: 'netProfit', format: (v: number) => v.toLocaleString() },
+                { label: 'الإيرادات', key: 'revenue', format: (v: number) => formatNumber(v) },
+                { label: 'المصروفات', key: 'expenses', format: (v: number) => formatNumber(v) },
+                { label: 'صافي الربح', key: 'netProfit', format: (v: number) => formatNumber(v) },
                 { label: 'هامش الربح %', key: 'grossMargin', format: (v: number) => v + '%' },
                 { label: 'معدل التحصيل %', key: 'collectionRate', format: (v: number) => v + '%' },
                 { label: 'عدد الفواتير', key: 'invoiceCount', format: (v: number) => String(v) },
-                { label: 'متوسط الفاتورة', key: 'avgInvoice', format: (v: number) => v.toLocaleString() },
+                { label: 'متوسط الفاتورة', key: 'avgInvoice', format: (v: number) => formatNumber(v) },
               ].map((row, ri) => (
                 <tr key={ri} className="border-b last:border-0 hover:bg-muted/50">
                   <td className="py-2 px-3 font-medium">{row.label}</td>

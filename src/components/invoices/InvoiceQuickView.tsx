@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CreditCard, Printer, ExternalLink, CalendarDays, UserRound, PencilLine } from "lucide-react";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface InvoiceQuickViewProps {
   invoice: InvoiceWithCustomer | null;
@@ -44,7 +46,7 @@ export const InvoiceQuickView = ({
   const total = Number(invoice.total_amount || 0);
   const paid = Number(invoice.paid_amount || 0);
   const remaining = total - paid;
-  const issueDate = new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn', {
+  const issueDate = formatDate(new Date(invoice.created_at), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -99,16 +101,16 @@ export const InvoiceQuickView = ({
             <dl className="grid overflow-hidden rounded-lg border border-border/60 sm:grid-cols-3">
               <div className="border-b border-border/60 px-4 py-4 sm:border-b-0 sm:border-l">
                 <dt className="text-xs text-muted-foreground">الإجمالي</dt>
-                <dd className="mt-1 text-lg font-bold tabular-nums">{total.toLocaleString()} ج.م</dd>
+                <dd className="mt-1 text-lg font-bold tabular-nums">{formatNumber(total)} ج.م</dd>
               </div>
               <div className="border-b border-border/60 px-4 py-4 sm:border-b-0 sm:border-l">
                 <dt className="text-xs text-muted-foreground">المدفوع</dt>
-                <dd className="mt-1 text-lg font-bold tabular-nums text-success">{paid.toLocaleString()} ج.م</dd>
+                <dd className="mt-1 text-lg font-bold tabular-nums text-success">{formatNumber(paid)} ج.م</dd>
               </div>
               <div className="bg-primary/5 px-4 py-4">
                 <dt className="text-xs text-muted-foreground">المتبقي</dt>
                 <dd className={`mt-1 text-xl font-bold tabular-nums ${remaining > 0 ? 'text-destructive' : 'text-success'}`}>
-                  {remaining.toLocaleString()} ج.م
+                  {formatNumber(remaining)} ج.م
                 </dd>
               </div>
             </dl>

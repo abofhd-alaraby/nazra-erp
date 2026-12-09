@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime, formatMoney, formatNumber } from '@/lib/format';
+import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatMoney, formatNumber } from '@/lib/format';
 import { useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { useParams, useNavigate } from "@/lib/router-compat";
@@ -324,7 +324,7 @@ const InvoiceDetailsPage = () => {
                 {activities.map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
                     <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary-text" /></div>
-                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{formatDateTime(a.created_at)}</p></div>
+                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{formatDateTimeWithSeconds(a.created_at)}</p></div>
                   </div>
                 ))}
               </div>
@@ -446,7 +446,7 @@ const InvoiceDetailsPage = () => {
                         <div className="p-2 rounded-full bg-primary/10 shrink-0"><Activity className="h-4 w-4 text-primary-text" /></div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium">{a.action}</p>
-                          <p className="text-xs text-muted-foreground">{formatDateTime(a.created_at)}</p>
+                          <p className="text-xs text-muted-foreground">{formatDateTimeWithSeconds(a.created_at)}</p>
                         </div>
                       </div>
                     ))}

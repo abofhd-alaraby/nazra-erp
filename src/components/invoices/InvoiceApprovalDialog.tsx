@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 import { CheckCircle, XCircle, Send, AlertTriangle } from "lucide-react";
+import { formatNumber } from '@/lib/format';
+
 
 interface InvoiceApprovalDialogProps {
   open: boolean;
@@ -139,7 +141,7 @@ const InvoiceApprovalDialog = ({
             <div>
               <p className="font-medium">{invoice.customers?.name || "بدون عميل"}</p>
               <p className="text-sm text-muted-foreground">
-                {Number(invoice.total_amount).toLocaleString()} ج.م
+                {formatNumber(Number(invoice.total_amount))} ج.م
               </p>
             </div>
             <Badge className={approvalStatusColors[invoice.approval_status]}>

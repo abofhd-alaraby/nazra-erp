@@ -31,6 +31,8 @@ import {
 } from "lucide-react";
 import JournalFormDialog from "@/components/accounting/JournalFormDialog";
 import JournalDetailDialog from "@/components/accounting/JournalDetailDialog";
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 type Journal = JournalRow;
 
@@ -163,7 +165,7 @@ const JournalEntriesPage = () => {
                 <FileText className="h-5 w-5 text-info" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{stats.totalAmount.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{formatNumber(stats.totalAmount)}</p>
                 <p className="text-sm text-muted-foreground">إجمالي المبالغ</p>
               </div>
             </div>
@@ -217,7 +219,7 @@ const JournalEntriesPage = () => {
                       {journal.journal_number}
                     </TableCell>
                     <TableCell>
-                      {new Date(journal.journal_date).toLocaleDateString("ar-EG-u-nu-latn")}
+                      {formatDate(new Date(journal.journal_date))}
                     </TableCell>
                     <TableCell className="max-w-xs truncate">
                       {journal.description}
@@ -228,10 +230,10 @@ const JournalEntriesPage = () => {
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono">
-                      {Number(journal.total_debit).toLocaleString()}
+                      {formatNumber(Number(journal.total_debit))}
                     </TableCell>
                     <TableCell className="font-mono">
-                      {Number(journal.total_credit).toLocaleString()}
+                      {formatNumber(Number(journal.total_credit))}
                     </TableCell>
                     <TableCell>
                       <Badge

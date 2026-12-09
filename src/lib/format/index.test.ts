@@ -1,17 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  LOCALE,
-  CURRENCY_SUFFIX,
-  formatNumber,
-  formatMoney,
-  formatTableAmount,
-  formatCompactMoney,
-  formatPercent,
-  formatDate,
-  formatLongDate,
-  formatDateTime,
-  formatTime,
-} from './index';
+import { CURRENCY_SUFFIX, LOCALE, formatCompactMoney, formatCompactNumber, formatDate, formatDateTime, formatDateTimeWithSeconds, formatLongDate, formatMoney, formatNumber, formatPercent, formatTableAmount, formatTime, formatTimeWithSeconds } from './index';
 
 describe('format module — one locale for numbers, dates and money', () => {
   it('uses one locale with Latin digits and Latin separators', () => {
@@ -39,6 +27,20 @@ describe('format module — one locale for numbers, dates and money', () => {
     expect(formatDateTime('2026-12-09T14:30:00')).toBe('09/12/2026، 02:30 م');
     expect(formatTime('2026-12-09T14:30:00')).toBe('02:30 م');
     expect(formatDate('2026-12-09')).not.toMatch(/[\u200e\u200f]/);
+  });
+
+  it('keeps seconds on immutable records', () => {
+    expect(formatDateTimeWithSeconds('2026-12-09T14:30:05')).toBe('09/12/2026، 02:30:05 م');
+    expect(formatTimeWithSeconds('2026-12-09T14:30:05')).toBe('02:30:05 م');
+    expect(formatDateTime('2026-12-09T14:30:05')).toBe('09/12/2026، 02:30 م');
+  });
+
+  it('never prints 1000K', () => {
+    expect(formatCompactNumber(999499)).toBe('999.5K');
+    expect(formatCompactNumber(999500)).toBe('1M');
+    expect(formatCompactNumber(999999)).toBe('1M');
+    expect(formatCompactNumber(999500000)).toBe('1B');
+    expect(formatCompactNumber(1450000)).toBe('1.45M');
   });
 
   it('keeps the table and KPI conventions', () => {

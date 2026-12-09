@@ -18,6 +18,8 @@ import {
   ArrowUpLeft,
 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
+import { formatNumber } from '@/lib/format';
+
 
 interface PlatformStats {
   total_tenants: number;
@@ -130,7 +132,7 @@ export default function PlatformDashboard() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">{card.label}</p>
-                  <p className="text-2xl font-bold mt-1">{card.value.toLocaleString('ar-EG-u-nu-latn')}</p>
+                  <p className="text-2xl font-bold mt-1">{formatNumber(card.value)}</p>
                 </div>
                 <div className={`h-10 w-10 rounded-lg ${card.bg} flex items-center justify-center`}>
                   <card.icon className={`h-5 w-5 ${card.color}`} />
@@ -198,7 +200,7 @@ export default function PlatformDashboard() {
               <div className="flex items-center justify-center gap-2 mb-2">
                 <TrendingUp className="h-5 w-5 text-emerald-500" />
                 <span className="text-3xl font-bold">
-                  {(stats?.monthly_revenue ?? 0).toLocaleString('ar-EG-u-nu-latn')}
+                  {formatNumber((stats?.monthly_revenue ?? 0))}
                 </span>
               </div>
               <p className="text-sm text-muted-foreground">ج.م - آخر 30 يوم</p>

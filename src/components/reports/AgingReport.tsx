@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle, Clock, AlertCircle, CheckCircle } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { formatNumber, formatPercent } from '@/lib/format';
+
 
 interface AgingBucket {
   label: string;
@@ -121,14 +123,14 @@ export function AgingReport() {
                   <div className="flex-1">
                     <p className="text-sm text-muted-foreground">{bucket.label}</p>
                     <p className="text-2xl font-bold mt-1">
-                      {bucket.totalAmount.toLocaleString('ar-EG-u-nu-latn')} ج.م
+                      {formatNumber(bucket.totalAmount)} ج.م
                     </p>
                     <div className="flex items-center gap-2 mt-2">
                       <Badge variant="secondary" className="text-xs">
                         {bucket.count} فاتورة
                       </Badge>
                       <span className="text-xs text-muted-foreground">
-                        ({percentage.toFixed(1)}%)
+                        ({formatPercent(percentage / 100, 1)})
                       </span>
                     </div>
                   </div>
@@ -157,7 +159,7 @@ export function AgingReport() {
         <CardHeader>
           <CardTitle>توزيع أعمار الديون</CardTitle>
           <CardDescription>
-            إجمالي المستحقات: {totalOutstanding.toLocaleString('ar-EG-u-nu-latn')} ج.م
+            إجمالي المستحقات: {formatNumber(totalOutstanding)} ج.م
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -174,7 +176,7 @@ export function AgingReport() {
                     borderRadius: '8px'
                   }}
                   formatter={(value: number, name: string) => [
-                    value.toLocaleString('ar-EG-u-nu-latn') + ' ج.م',
+                    formatNumber(value) + ' ج.م',
                     'المبلغ'
                   ]}
                 />
@@ -222,7 +224,7 @@ export function AgingReport() {
                         </div>
                         <div className="text-left">
                           <p className="font-bold">
-                            {invoice.remainingAmount.toLocaleString('ar-EG-u-nu-latn')} ج.م
+                            {formatNumber(invoice.remainingAmount)} ج.م
                           </p>
                           <p className="text-xs text-muted-foreground">
                             متأخر {invoice.daysPastDue} يوم

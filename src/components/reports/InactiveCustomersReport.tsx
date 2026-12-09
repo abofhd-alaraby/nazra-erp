@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useState } from 'react';
 import { UserX, Clock } from 'lucide-react';
+import { formatNumber } from '@/lib/format';
+
 
 export function InactiveCustomersReport() {
   const [period, setPeriod] = useState('90');
@@ -56,7 +58,7 @@ export function InactiveCustomersReport() {
           <Card className="px-4 py-2">
             <div>
               <p className="text-xl font-bold text-destructive">
-                {stats.totalBalance.toLocaleString('ar-EG-u-nu-latn')} ج.م
+                {formatNumber(stats.totalBalance)} ج.م
               </p>
               <p className="text-xs text-muted-foreground">أرصدة معلقة</p>
             </div>
@@ -102,7 +104,7 @@ export function InactiveCustomersReport() {
                     </div>
                     <div className="text-left">
                       <p className="font-bold">
-                        {Number(c.current_balance || 0).toLocaleString('ar-EG-u-nu-latn')} ج.م
+                        {formatNumber(Number(c.current_balance || 0))} ج.م
                       </p>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3 w-3" />

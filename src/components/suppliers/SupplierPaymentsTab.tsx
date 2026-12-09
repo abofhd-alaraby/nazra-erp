@@ -9,6 +9,8 @@ import { Plus, CreditCard } from "lucide-react";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 import { ServerPagination } from "@/components/shared/ServerPagination";
+import { formatNumber } from '@/lib/format';
+
 
 interface PaymentRow {
   id: string;
@@ -103,7 +105,7 @@ const SupplierPaymentsTab = ({
                       {format(new Date(payment.payment_date), "d MMM yyyy", { locale: ar })}
                     </TableCell>
                     <TableCell className="font-bold text-primary">
-                      {Number(payment.amount).toLocaleString()} ج.م
+                      {formatNumber(Number(payment.amount))} ج.م
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">

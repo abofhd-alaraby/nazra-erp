@@ -1,5 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertTriangle, Info, Clock, TrendingDown } from "lucide-react";
+import { formatNumber } from '@/lib/format';
+
 
 interface SupplierAlertsBannerProps {
   currentBalance: number;
@@ -22,7 +24,7 @@ const SupplierAlertsBanner = ({
       variant: 'destructive',
       icon: <AlertTriangle className="h-4 w-4" />,
       title: 'رصيد مرتفع',
-      description: `الرصيد الحالي (${currentBalance.toLocaleString()} ج.م) يتجاوز الحد المسموح.`,
+      description: `الرصيد الحالي (${formatNumber(currentBalance)} ج.م) يتجاوز الحد المسموح.`,
     });
   }
 
@@ -32,7 +34,7 @@ const SupplierAlertsBanner = ({
       variant: 'destructive',
       icon: <TrendingDown className="h-4 w-4" />,
       title: 'تجاوز حد الائتمان',
-      description: `الرصيد (${currentBalance.toLocaleString()}) تجاوز حد الائتمان (${creditLimit.toLocaleString()} ج.م).`,
+      description: `الرصيد (${formatNumber(currentBalance)}) تجاوز حد الائتمان (${formatNumber(creditLimit)} ج.م).`,
     });
   }
 

@@ -1,4 +1,4 @@
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
 import React, { memo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -106,7 +106,7 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
                           )}
                         </div>
                         <time className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
-                          {formatDateTime(activity.created_at, {
+                          {formatDateTimeWithSeconds(activity.created_at, {
                             month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                           })}
                         </time>

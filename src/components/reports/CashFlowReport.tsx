@@ -6,6 +6,8 @@ import { TrendingUp, TrendingDown, DollarSign, ArrowUpDown } from 'lucide-react'
 import { format, eachDayOfInterval } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { formatCompactNumber, formatNumber } from '@/lib/format';
+
 
 interface Props {
   startDate: Date;
@@ -54,7 +56,7 @@ export function CashFlowReport({ startDate, endDate }: Props) {
   const totalOutflow = totalExpenses + totalSupplier;
   const netFlow = totalInflow - totalOutflow;
 
-  const fmt = (n: number) => n.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 0 }) + ' ج.م';
+  const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 0 }) + ' ج.م';
 
   return (
     <div className="space-y-6">
@@ -112,7 +114,7 @@ export function CashFlowReport({ startDate, endDate }: Props) {
               <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
                 <XAxis dataKey="date" fontSize={12} />
-                <YAxis fontSize={12} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+                <YAxis fontSize={12} tickFormatter={v => formatCompactNumber(v)} />
                 <Tooltip
                   formatter={(value: number, name: string) => [fmt(value), name]}
                   labelFormatter={(label) => `التاريخ: ${label}`}

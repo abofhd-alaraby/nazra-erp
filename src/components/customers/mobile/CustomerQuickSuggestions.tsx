@@ -4,6 +4,8 @@ import { FileText, Printer, Bell, ArrowLeft, MessageCircle, Wallet, RefreshCw, H
 import { cn } from "@/lib/utils";
 import { useSuggestionHistory } from "@/hooks/customers/useSuggestionHistory";
 import { tooltips } from "@/lib/uiCopy";
+import { formatNumber } from '@/lib/format';
+
 
 export type SuggestionId =
   | 'invoices' | 'statement' | 'reminders' | 'payments' | 'sales' | 'whatsapp';
@@ -65,7 +67,7 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
       list.push({
         id: 'payments',
         label: 'حصِّل دفعة عاجلاً',
-        hint: `تجاوز حد الائتمان بـ ${Math.round(creditOverflow).toLocaleString()} ج.م`,
+        hint: `تجاوز حد الائتمان بـ ${formatNumber(Math.round(creditOverflow))} ج.م`,
         icon: Wallet, tone: 'destructive',
       });
     }

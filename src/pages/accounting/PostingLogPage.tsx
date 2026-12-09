@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "@/lib/router-compat";
 import { BookOpen, AlertCircle, CheckCircle2, MinusCircle, Wand2 } from "lucide-react";
 import { usePostingLog, useEnsureLogisticsAccounts } from "@/hooks/accounting";
+import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 interface LogRow {
   id: string;
@@ -102,7 +104,7 @@ export default function PostingLogPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b hover:bg-muted/30">
-                    <td className="p-2 text-xs">{new Date(r.created_at).toLocaleString("ar-EG-u-nu-latn")}</td>
+                    <td className="p-2 text-xs">{formatDateTimeWithSeconds(new Date(r.created_at))}</td>
                     <td className="p-2">{TYPE_LABEL[r.document_type] ?? r.document_type}</td>
                     <td className="p-2">
                       <button
@@ -113,7 +115,7 @@ export default function PostingLogPage() {
                       </button>
                     </td>
                     <td className="p-2 font-semibold">
-                      {r.total_amount != null ? Number(r.total_amount).toLocaleString() : "—"}
+                      {r.total_amount != null ? formatNumber(Number(r.total_amount)) : "—"}
                     </td>
                     <td className="p-2"><StatusBadge s={r.status} /></td>
                     <td className="p-2 text-xs text-muted-foreground max-w-[280px] truncate">{r.reason ?? "—"}</td>

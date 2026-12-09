@@ -3,6 +3,8 @@ import { ClipboardList, Plus, Calendar } from "lucide-react";
 import { DataCard } from "@/components/mobile/DataCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import type { Database } from "@/integrations/supabase/types";
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 type PurchaseOrder = Database['public']['Tables']['purchase_orders']['Row'] & {
   suppliers: { name: string } | null;
@@ -47,8 +49,8 @@ export const PurchaseOrderMobileList = ({
           }}
           icon={<ClipboardList className="h-5 w-5" />}
           fields={[
-            { label: 'الإجمالي', value: `${Number(order.total_amount).toLocaleString()} ج.م` },
-            { label: 'التاريخ', value: new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn'), icon: <Calendar className="h-4 w-4" /> },
+            { label: 'الإجمالي', value: `${formatNumber(Number(order.total_amount))} ج.م` },
+            { label: 'التاريخ', value: formatDate(new Date(order.created_at)), icon: <Calendar className="h-4 w-4" /> },
           ]}
           onClick={() => navigate(`/purchase-orders/${order.id}`)}
           onView={() => navigate(`/purchase-orders/${order.id}`)}

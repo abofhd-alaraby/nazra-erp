@@ -40,6 +40,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/hooks/useAuth';
+import { formatDateTime, formatNumber } from '@/lib/format';
+
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
 const legacyRoleLabels: Record<string, string> = {
@@ -447,7 +449,7 @@ export default function UsersPage() {
                     </TableCell>
                     <TableCell className="text-muted-foreground text-xs">
                       {overviewById.get(user.user_id)?.last_sign_in_at
-                        ? new Date(overviewById.get(user.user_id)!.last_sign_in_at as string).toLocaleString('ar-EG-u-nu-latn')
+                        ? formatDateTime(new Date(overviewById.get(user.user_id)!.last_sign_in_at as string))
                         : 'لم يدخل بعد'}
                     </TableCell>
                     <TableCell>

@@ -7,6 +7,8 @@ import {
 import { CheckCircle2, XCircle, Loader2, Eye } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import type { CreditNoteWithRelations } from '../types';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 const statusLabels: Record<string, string> = {
   draft: 'مسودة',
@@ -52,7 +54,7 @@ export function CreditNoteTable({ creditNotes, canManage, onConfirm, onCancel, p
               <TableCell>{cn.customers?.name || '-'}</TableCell>
               <TableCell>{cn.invoices?.invoice_number || '-'}</TableCell>
               <TableCell className="font-bold text-destructive">
-                {Number(cn.amount).toLocaleString()} ج.م
+                {formatNumber(Number(cn.amount))} ج.م
               </TableCell>
               <TableCell className="max-w-[200px] truncate">{cn.reason || '-'}</TableCell>
               <TableCell>
@@ -60,7 +62,7 @@ export function CreditNoteTable({ creditNotes, canManage, onConfirm, onCancel, p
                   {statusLabels[cn.status] || cn.status}
                 </Badge>
               </TableCell>
-              <TableCell>{new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
+              <TableCell>{formatDate(new Date(cn.created_at))}</TableCell>
               <TableCell>
                 <div className="flex gap-2">
                   <Button size="sm" variant="ghost" onClick={() => navigate(`/credit-notes/${cn.id}`)}>

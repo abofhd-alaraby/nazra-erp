@@ -4,6 +4,8 @@ import { AlertTriangle, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Customer } from '@/lib/customerConstants';
 import { regions } from '@/lib/uiCopy';
+import { formatNumber } from '@/lib/format';
+
 
 interface CustomerSummaryBarProps {
   customers: Customer[];
@@ -53,7 +55,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
     {
       id: 'debtors',
       label: 'إجمالي المستحق',
-      value: `${summary.totalDebt.toLocaleString()} ج.م`,
+      value: `${formatNumber(summary.totalDebt)} ج.م`,
       sub: `${summary.debtorCount} عميل · اضغط للتصفية`,
       icon: Wallet,
       tone: 'destructive' as const,

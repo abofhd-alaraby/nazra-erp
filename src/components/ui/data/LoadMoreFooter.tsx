@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
+import { formatNumber } from '@/lib/format';
 interface Props {
   shown: number;
   total?: number;
@@ -14,7 +15,7 @@ export function LoadMoreFooter({ shown, total, hasMore, loading, onLoadMore }: P
   return (
     <div className="flex flex-col items-center gap-2 py-4 text-sm text-muted-foreground">
       <span className="tabular-nums">
-        {total !== undefined ? `عرض ${shown.toLocaleString('en-US')} من ${total.toLocaleString('en-US')}` : `عرض ${shown.toLocaleString('en-US')}`}
+        {total !== undefined ? `عرض ${formatNumber(shown)} من ${formatNumber(total)}` : `عرض ${formatNumber(shown)}`}
       </span>
       {hasMore && (
         <Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={onLoadMore}>

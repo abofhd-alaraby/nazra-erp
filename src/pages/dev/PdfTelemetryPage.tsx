@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
+import { formatPercent } from '@/lib/format';
 /**
  * DEV-only telemetry inspector for the PDF canary rollout (Phase 2).
  * Lives at `/dev/pdf-telemetry`. Shows v1 vs v2 counts, success rate,
@@ -49,17 +50,17 @@ export default function PdfTelemetryPage() {
         <Stat label="إجمالي النجاحات" value={agg.totalSuccesses} tone="success" />
         <Stat label="إجمالي الإخفاقات" value={agg.totalFailures} tone={agg.totalFailures ? 'danger' : 'muted'} />
         <Stat label="متوسط الزمن" value={`${agg.avgDurationMs} ms`} />
-        <Stat label="معدل الخطأ الكلي" value={`${(agg.errorRate * 100).toFixed(2)}%`} />
+        <Stat label="معدل الخطأ الكلي" value={`${formatPercent(agg.errorRate, 2)}`} />
         <Stat label="استدعاءات v1" value={totalV1} />
         <Stat label="استدعاءات v2" value={totalV2} />
         <Stat
           label="معدل خطأ v1"
-          value={`${(v1ErrRate * 100).toFixed(2)}%`}
+          value={`${formatPercent(v1ErrRate, 2)}`}
           tone={v1ErrRate > 0.005 ? 'danger' : 'success'}
         />
         <Stat
           label="معدل خطأ v2"
-          value={`${(v2ErrRate * 100).toFixed(2)}%`}
+          value={`${formatPercent(v2ErrRate, 2)}`}
           tone={v2ErrRate > 0.005 ? 'danger' : 'success'}
         />
       </div>

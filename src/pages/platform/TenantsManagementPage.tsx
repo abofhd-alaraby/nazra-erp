@@ -32,6 +32,8 @@ import {
   Briefcase,
   Zap,
 } from 'lucide-react';
+import { formatDate } from '@/lib/format';
+
 
 interface TenantRow {
   id: string;
@@ -314,7 +316,7 @@ export default function TenantsManagementPage() {
                     </div>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {new Date(tenant.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                    {formatDate(new Date(tenant.created_at))}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">

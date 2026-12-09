@@ -1,3 +1,4 @@
+import { formatDate, formatNumber } from '@/lib/format';
 // Arabic font support for PDF generation
 // Supports multiple fonts: Cairo, Amiri, Noto Sans Arabic, Tajawal
 
@@ -511,12 +512,12 @@ export function toArabicNumerals(num: number | string): string {
 }
 
 export function formatArabicNumber(num: number): string {
-  return num.toLocaleString('ar-EG-u-nu-latn');
+  return formatNumber(num);
 }
 
 export function formatArabicDate(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('ar-EG-u-nu-latn', {
+  return formatDate(d, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

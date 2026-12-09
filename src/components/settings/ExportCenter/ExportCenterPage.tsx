@@ -16,6 +16,7 @@ import { RenderProfileSection } from './RenderProfileSection';
 import { AuditTimelinePanel } from './AuditTimelinePanel';
 import { useExportSettings } from '@/hooks/useExportSettings';
 
+import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
 interface JobRow {
   id: string;
   doc_type: string;
@@ -207,7 +208,7 @@ export function ExportCenterPage() {
                           <td className="py-2 px-2 font-medium">{j.doc_type}</td>
                           <td className="py-2 px-2">{statusBadge(j.status)}</td>
                           <td className="py-2 px-2 text-muted-foreground" dir="ltr">
-                            {new Date(j.created_at).toLocaleString('ar')}
+                            {formatDateTimeWithSeconds(new Date(j.created_at))}
                           </td>
                           <td className="py-2 px-2">
                             {j.file_url ? (

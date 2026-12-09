@@ -6,6 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { MapPin, Users, TrendingUp } from 'lucide-react';
+import { formatNumber } from '@/lib/format';
+
 
 export function GeographicReport() {
   const { data, isLoading } = useQuery({
@@ -81,7 +83,7 @@ export function GeographicReport() {
               <TrendingUp className="h-8 w-8 text-primary" />
               <div>
                 <p className="text-2xl font-bold">
-                  {chartData.reduce((s, d) => s + d.sales, 0).toLocaleString('ar-EG-u-nu-latn')} ج.م
+                  {formatNumber(chartData.reduce((s, d) => s + d.sales, 0))} ج.م
                 </p>
                 <p className="text-sm text-muted-foreground">إجمالي المبيعات</p>
               </div>
@@ -110,7 +112,7 @@ export function GeographicReport() {
                   }}
                   formatter={(value: number, name: string) => {
                     if (name === 'count') return [value, 'العملاء'];
-                    return [value.toLocaleString('ar-EG-u-nu-latn') + ' ج.م', 'المبيعات'];
+                    return [formatNumber(value) + ' ج.م', 'المبيعات'];
                   }}
                 />
                 <Bar dataKey="count" name="count" fill="hsl(var(--primary))" radius={4} />
@@ -137,7 +139,7 @@ export function GeographicReport() {
                     border: '1px solid hsl(var(--border))',
                     borderRadius: '8px',
                   }}
-                  formatter={(value: number) => [value.toLocaleString('ar-EG-u-nu-latn') + ' ج.م', 'المبيعات']}
+                  formatter={(value: number) => [formatNumber(value) + ' ج.م', 'المبيعات']}
                 />
                 <Bar dataKey="sales" name="المبيعات" fill="hsl(var(--chart-2))" radius={4} />
               </BarChart>

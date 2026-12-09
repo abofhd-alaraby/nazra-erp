@@ -23,6 +23,8 @@ import { FloatingActionButton } from "@/components/mobile/FloatingActionButton";
 import StockMovementDialog from "@/components/inventory/StockMovementDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Product = Database['public']['Tables']['products']['Row'];
 type ProductVariant = Database['public']['Tables']['product_variants']['Row'];
@@ -85,7 +87,7 @@ const ProductDetailsPage = () => {
   }
 
   const mobileStats = [
-    { icon: Package, value: `${Number(product.selling_price).toLocaleString()}`, label: 'سعر البيع', color: 'text-primary' },
+    { icon: Package, value: `${formatNumber(Number(product.selling_price))}`, label: 'سعر البيع', color: 'text-primary' },
     { icon: Box, value: totalStock, label: 'المخزون', color: totalStock <= (product.min_stock || 0) ? 'text-destructive' : 'text-success' },
     { icon: Layers, value: variants.length, label: 'المتغيرات', color: 'text-info' },
   ];
@@ -94,7 +96,7 @@ const ProductDetailsPage = () => {
     id: v.id,
     title: v.name,
     subtitle: v.sku || undefined,
-    value: Number(v.additional_price) > 0 ? `+${Number(v.additional_price).toLocaleString()} ج.م` : '-',
+    value: Number(v.additional_price) > 0 ? `+${formatNumber(Number(v.additional_price))} ج.م` : '-',
     badge: <Badge variant={v.is_active ? "default" : "secondary"} className="text-[10px]">{v.is_active ? "نشط" : "غير نشط"}</Badge>,
   }));
 
@@ -156,9 +158,9 @@ const ProductDetailsPage = () => {
             <CardHeader><CardTitle>معلومات المنتج</CardTitle></CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <div><p className="text-sm text-muted-foreground">سعر التكلفة</p><p className="text-lg font-bold">{Number(product.cost_price).toLocaleString()} ج.م</p></div>
-                <div><p className="text-sm text-muted-foreground">سعر البيع</p><p className="text-lg font-bold text-primary">{Number(product.selling_price).toLocaleString()} ج.م</p></div>
-                <div><p className="text-sm text-muted-foreground">هامش الربح</p><p className="text-lg font-bold text-success">{(Number(product.selling_price) - Number(product.cost_price)).toLocaleString()} ج.م</p></div>
+                <div><p className="text-sm text-muted-foreground">سعر التكلفة</p><p className="text-lg font-bold">{formatNumber(Number(product.cost_price))} ج.م</p></div>
+                <div><p className="text-sm text-muted-foreground">سعر البيع</p><p className="text-lg font-bold text-primary">{formatNumber(Number(product.selling_price))} ج.م</p></div>
+                <div><p className="text-sm text-muted-foreground">هامش الربح</p><p className="text-lg font-bold text-success">{formatNumber((Number(product.selling_price) - Number(product.cost_price)))} ج.م</p></div>
                 <div><p className="text-sm text-muted-foreground">المخزون الكلي</p><p className="text-lg font-bold">{totalStock}</p></div>
                 <div><p className="text-sm text-muted-foreground">الحد الأدنى</p><p className="text-lg font-bold">{product.min_stock || 0}</p></div>
                 <div><p className="text-sm text-muted-foreground">المتغيرات</p><p className="text-lg font-bold">{variants.length}</p></div>
@@ -258,7 +260,7 @@ const ProductDetailsPage = () => {
                             {variant.sku && <code className="text-xs bg-muted px-2 py-1 rounded">{variant.sku}</code>}
                             <Badge variant={variant.is_active ? "default" : "secondary"}>{variant.is_active ? "نشط" : "غير نشط"}</Badge>
                           </div>
-                          {Number(variant.additional_price) > 0 && <p className="text-sm text-muted-foreground">سعر إضافي: +{Number(variant.additional_price).toLocaleString()} ج.م</p>}
+                          {Number(variant.additional_price) > 0 && <p className="text-sm text-muted-foreground">سعر إضافي: +{formatNumber(Number(variant.additional_price))} ج.م</p>}
                         </div>
                         <div className="flex gap-2">
                           <Button variant="ghost" size="icon" onClick={() => { setSelectedVariant(variant); setVariantDialogOpen(true); }}><Edit className="h-4 w-4" /></Button>

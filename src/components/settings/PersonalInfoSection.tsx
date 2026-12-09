@@ -11,6 +11,8 @@ import { Badge } from '@/components/ui/badge';
 import ImageUpload from '@/components/shared/ImageUpload';
 import { Save, Receipt, FileText, Package, Clock } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { formatDate } from '@/lib/format';
+
 
 const roleLabels: Record<string, string> = {
   admin: 'مدير النظام',
@@ -140,7 +142,7 @@ export function PersonalInfoSection({
                 )}
                 {profile?.last_login_at && (
                   <span className="text-sm text-muted-foreground">
-                    آخر دخول: {new Date(profile.last_login_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                    آخر دخول: {formatDate(new Date(profile.last_login_at))}
                   </span>
                 )}
               </div>

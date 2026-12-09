@@ -23,6 +23,8 @@ import {
   ShoppingCart,
   BookOpenCheck,
 } from 'lucide-react';
+import { formatNumber } from '@/lib/format';
+
 
 interface ApprovalChain {
   id: string;
@@ -189,7 +191,7 @@ const ApprovalChainsPage = () => {
                             {entityTypeLabels[chain.entity_type] || chain.entity_type}
                           </h3>
                           <Badge variant="outline">
-                            أكثر من {chain.amount_threshold.toLocaleString('ar-EG-u-nu-latn')} ج.م
+                            أكثر من {formatNumber(chain.amount_threshold)} ج.م
                           </Badge>
                           {!chain.is_active && <Badge variant="secondary">معطل</Badge>}
                         </div>

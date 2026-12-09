@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format';
 export interface StatementBalanceEntry {
   debit: number;
   credit: number;
@@ -20,5 +21,5 @@ export function statementBalances(entries: readonly StatementBalanceEntry[]) {
 
 export function formatStatementNumber(value: number) {
   const amount = round2(Number.isFinite(value) ? value : 0);
-  return amount === 0 ? '—' : amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return amount === 0 ? '—' : formatNumber(amount, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

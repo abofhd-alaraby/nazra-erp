@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { DollarSign, TrendingUp, CreditCard, Clock, Percent, BarChart3, Timer } from "lucide-react";
-import { formatMoney, formatNumber } from '@/lib/format';
+import { formatMoney, formatNumber, formatPercent } from '@/lib/format';
 
 interface SupplierFinancialSummaryProps {
   totalPurchases: number;
@@ -59,7 +59,7 @@ const SupplierFinancialSummary = ({
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
             <span className="flex items-center gap-1"><BarChart3 className="h-3.5 w-3.5" /> نسبة السداد</span>
-            <span className="font-medium">{paymentRate.toFixed(1)}%</span>
+            <span className="font-medium">{formatPercent(paymentRate / 100, 1)}</span>
           </div>
           <Progress value={Math.min(paymentRate, 100)} className="h-2" />
         </div>
@@ -69,7 +69,7 @@ const SupplierFinancialSummary = ({
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
               <span>استخدام حد الائتمان</span>
-              <span className="font-medium">{creditUsage.toFixed(1)}%</span>
+              <span className="font-medium">{formatPercent(creditUsage / 100, 1)}</span>
             </div>
             <Progress
               value={Math.min(creditUsage, 100)}

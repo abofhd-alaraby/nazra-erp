@@ -41,6 +41,8 @@ import FormFieldError from "@/components/shared/FormFieldError";
 import { logErrorSafely } from "@/lib/errorHandler";
 
 import { Plus, Trash2, AlertCircle, CheckCircle } from "lucide-react";
+import { formatNumber } from '@/lib/format';
+
 
 interface JournalEntry {
   account_id: string;
@@ -278,11 +280,11 @@ const JournalFormDialog = ({ open, onOpenChange }: JournalFormDialogProps) => {
             <div className="flex items-center gap-4">
               <div>
                 <span className="text-sm text-muted-foreground">إجمالي المدين:</span>
-                <span className="font-bold font-mono me-2">{totalDebit.toLocaleString()} ج.م</span>
+                <span className="font-bold font-mono me-2">{formatNumber(totalDebit)} ج.م</span>
               </div>
               <div>
                 <span className="text-sm text-muted-foreground">إجمالي الدائن:</span>
-                <span className="font-bold font-mono me-2">{totalCredit.toLocaleString()} ج.م</span>
+                <span className="font-bold font-mono me-2">{formatNumber(totalCredit)} ج.م</span>
               </div>
             </div>
             <Badge className={isBalanced && hasAmount ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}>

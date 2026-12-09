@@ -15,6 +15,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, CreditCard, Receipt } from 'lucide-react';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface Props {
   open: boolean;
@@ -175,7 +177,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
             <div>
               <div className="flex items-center justify-between mb-2">
                 <Label>الفواتير المفتوحة ({openInvoices.length})</Label>
-                <Badge variant="outline">إجمالي: {totalBalance.toLocaleString()} ج.م</Badge>
+                <Badge variant="outline">إجمالي: {formatNumber(totalBalance)} ج.م</Badge>
               </div>
               <div className="space-y-2 max-h-[250px] overflow-y-auto border rounded-lg p-2">
                 {openInvoices.map(inv => {
@@ -191,13 +193,13 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium">{inv.invoice_number}</p>
                         <p className="text-xs text-muted-foreground">
-                          متبقي: {balance.toLocaleString()} ج.م
-                          {inv.due_date && ` • استحقاق: ${new Date(inv.due_date).toLocaleDateString('ar-EG-u-nu-latn')}`}
+                          متبقي: {formatNumber(balance)} ج.م
+                          {inv.due_date && ` • استحقاق: ${formatDate(new Date(inv.due_date))}`}
                         </p>
                       </div>
                       {allocation && (
                         <Badge variant="default" className="bg-success/10 text-success shrink-0">
-                          {allocation.allocated.toLocaleString()} ج.م
+                          {formatNumber(allocation.allocated)} ج.م
                         </Badge>
                       )}
                     </div>
@@ -206,7 +208,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
               </div>
               {distribution.remaining > 0 && parseFloat(totalAmount) > 0 && (
                 <p className="text-xs text-warning mt-2">
-                  متبقي غير موزع: {distribution.remaining.toLocaleString()} ج.م (سيُسجل كرصيد للعميل)
+                  متبقي غير موزع: {formatNumber(distribution.remaining)} ج.م (سيُسجل كرصيد للعميل)
                 </p>
               )}
             </div>

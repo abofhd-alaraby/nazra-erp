@@ -14,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Activity, AlertTriangle, CheckCircle2, Clock, RefreshCw, Search, SkipForward } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { formatDateTime, formatNumber } from '@/lib/format';
+
 
 interface BatchRow {
   id: string;
@@ -29,7 +31,7 @@ interface BatchRow {
   auth_mode: string | null;
 }
 
-const fmtTime = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { hour12: false });
+const fmtTime = (iso: string) => formatDateTime(new Date(iso), { hour12: false });
 
 export default function DispatcherBatchesPage() {
   usePageTitle('مقاييس Event Dispatcher');

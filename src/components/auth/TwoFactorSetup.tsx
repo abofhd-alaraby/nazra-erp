@@ -27,6 +27,8 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
+import { formatDate } from '@/lib/format';
+
 
 const TwoFactorSetup = () => {
   const { toast } = useToast();
@@ -298,7 +300,7 @@ const TwoFactorSetup = () => {
                 <p className="text-sm text-muted-foreground">
                   تم التفعيل في{" "}
                   {settings.enabled_at
-                    ? new Date(settings.enabled_at).toLocaleDateString("ar-EG-u-nu-latn")
+                    ? formatDate(new Date(settings.enabled_at))
                     : "-"}
                 </p>
               </div>

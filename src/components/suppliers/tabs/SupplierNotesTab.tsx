@@ -9,6 +9,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Pin, PinOff, Trash2, Plus, StickyNote, Loader2 } from 'lucide-react';
+import { formatDate } from '@/lib/format';
+
 
 interface SupplierNotesTabProps {
   supplierId: string;
@@ -101,7 +103,7 @@ const SupplierNotesTab = ({ supplierId }: SupplierNotesTabProps) => {
                 <div className="flex-1">
                   {note.is_pinned && <Badge variant="outline" className="mb-1 text-[10px] bg-primary/10 text-primary-text border-primary/20">مثبتة</Badge>}
                   <p className="text-sm whitespace-pre-wrap">{note.note}</p>
-                  <p className="text-xs text-muted-foreground mt-2">{new Date(note.created_at).toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                  <p className="text-xs text-muted-foreground mt-2">{formatDate(new Date(note.created_at), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                 </div>
                 <div className="flex gap-1 shrink-0">
                   <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => togglePinMutation.mutate({ id: note.id, pinned: !note.is_pinned })}>

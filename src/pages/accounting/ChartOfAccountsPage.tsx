@@ -34,6 +34,8 @@ import {
   TrendingDown,
 } from "lucide-react";
 import AccountFormDialog from "@/components/accounting/AccountFormDialog";
+import { formatNumber } from '@/lib/format';
+
 
 type Account = {
   id: string;
@@ -191,7 +193,7 @@ const ChartOfAccountsPage = () => {
               account.current_balance < 0 ? "text-destructive" : ""
             }`}
           >
-            {Number(account.current_balance).toLocaleString()} ج.م
+            {formatNumber(Number(account.current_balance))} ج.م
           </TableCell>
           <TableCell>
             <Badge variant={account.is_active ? "default" : "secondary"}>

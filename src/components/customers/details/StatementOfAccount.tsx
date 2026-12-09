@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import { customerRepository } from "@/application/queries/customers";
 import { statementBalances } from '@/lib/finance/statementPresentation';
 import { useAuth } from '@/hooks/useAuth';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface StatementOfAccountProps {
   customerName: string;
@@ -111,15 +113,15 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
         <div className="grid grid-cols-3 gap-4">
           <div className="text-center p-3 rounded-lg bg-destructive/10">
             <p className="text-sm text-muted-foreground">إجمالي مدين</p>
-            <p className="text-lg font-bold text-destructive">{totalDebit.toLocaleString()} ج.م</p>
+            <p className="text-lg font-bold text-destructive">{formatNumber(totalDebit)} ج.م</p>
           </div>
           <div className="text-center p-3 rounded-lg bg-success/10">
             <p className="text-sm text-muted-foreground">إجمالي دائن</p>
-            <p className="text-lg font-bold text-success">{totalCredit.toLocaleString()} ج.م</p>
+            <p className="text-lg font-bold text-success">{formatNumber(totalCredit)} ج.م</p>
           </div>
           <div className={`text-center p-3 rounded-lg ${finalBalance > 0 ? 'bg-destructive/10' : 'bg-success/10'}`}>
             <p className="text-sm text-muted-foreground">الرصيد النهائي</p>
-            <p className={`text-lg font-bold ${finalBalance > 0 ? 'text-destructive' : 'text-success'}`}>{finalBalance.toLocaleString()} ج.م</p>
+            <p className={`text-lg font-bold ${finalBalance > 0 ? 'text-destructive' : 'text-success'}`}>{formatNumber(finalBalance)} ج.م</p>
           </div>
         </div>
 
@@ -241,19 +243,19 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
                 <TableBody>
                   {pagedData.map((entry, i) => (
                     <TableRow key={i}>
-                      <TableCell className="text-sm">{new Date(entry.entry_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
+                      <TableCell className="text-sm">{formatDate(new Date(entry.entry_date))}</TableCell>
                       <TableCell>
                         <Badge variant={getTypeBadgeVariant(entry.entry_type)}>{entry.entry_type}</Badge>
                       </TableCell>
                       <TableCell className="font-medium">{entry.reference}</TableCell>
                       <TableCell className={entry.debit > 0 ? 'text-destructive font-medium' : 'text-muted-foreground'}>
-                        {entry.debit > 0 ? entry.debit.toLocaleString() : '-'}
+                        {entry.debit > 0 ? formatNumber(entry.debit) : '-'}
                       </TableCell>
                       <TableCell className={entry.credit > 0 ? 'text-success font-medium' : 'text-muted-foreground'}>
-                        {entry.credit > 0 ? entry.credit.toLocaleString() : '-'}
+                        {entry.credit > 0 ? formatNumber(entry.credit) : '-'}
                       </TableCell>
                       <TableCell className={`font-bold ${entry.running_balance > 0 ? 'text-destructive' : 'text-success'}`}>
-                        {entry.running_balance.toLocaleString()}
+                        {formatNumber(entry.running_balance)}
                       </TableCell>
                       <TableCell>
                         <Badge variant={entry.status === 'مسدد' || entry.status === 'معتمد' ? 'default' : 'secondary'}>{entry.status}</Badge>
@@ -273,7 +275,7 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
                       {entry.entry_type}
                     </Badge>
                     <span className="text-[11px] text-muted-foreground">
-                      {new Date(entry.entry_date).toLocaleDateString('ar-EG-u-nu-latn')}
+                      {formatDate(new Date(entry.entry_date))}
                     </span>
                   </div>
                   <div className="text-sm font-medium truncate">{entry.reference}</div>
@@ -281,17 +283,17 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
                     <div className="flex gap-3">
                       {entry.debit > 0 && (
                         <span className="text-destructive font-semibold">
-                          مدين {entry.debit.toLocaleString()}
+                          مدين {formatNumber(entry.debit)}
                         </span>
                       )}
                       {entry.credit > 0 && (
                         <span className="text-success font-semibold">
-                          دائن {entry.credit.toLocaleString()}
+                          دائن {formatNumber(entry.credit)}
                         </span>
                       )}
                     </div>
                     <span className={`font-bold ${entry.running_balance > 0 ? 'text-destructive' : 'text-success'}`}>
-                      {entry.running_balance.toLocaleString()}
+                      {formatNumber(entry.running_balance)}
                     </span>
                   </div>
                 </div>

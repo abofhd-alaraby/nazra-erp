@@ -21,6 +21,8 @@ import { useLongPress } from "@/hooks/useLongPress";
 import { haptics } from "@/lib/haptics";
 import { toast } from "sonner";
 import { tooltips, regions } from "@/lib/uiCopy";
+import { formatNumber, formatPercent } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type Payment = Database['public']['Tables']['payments']['Row'];
@@ -185,7 +187,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
             type="button"
             onClick={() => setCreditSheetOpen(true)}
             className="mt-3 w-full text-right group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded"
-            aria-label={`حد الائتمان مستخدَم بنسبة ${creditUsagePercent.toFixed(0)} بالمئة من ${creditLimit.toLocaleString()} جنيه — اضغط للتفاصيل`}
+            aria-label={`حد الائتمان مستخدَم بنسبة ${formatPercent(creditUsagePercent / 100, 0)} من ${formatNumber(creditLimit)} جنيه — اضغط للتفاصيل`}
           >
             <div className="flex items-center justify-between text-[11px] text-foreground/75 mb-1">
               <span className="inline-flex items-center gap-1">
@@ -197,7 +199,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
                 creditUsagePercent > 90 ? "text-destructive" :
                 creditUsagePercent > 70 ? "text-warning" : "text-success",
               )}>
-                {creditUsagePercent.toFixed(0)}%
+                {formatPercent(creditUsagePercent / 100, 0)}
               </span>
             </div>
             <div
@@ -323,8 +325,8 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
               <SheetTitle>تفاصيل حد الائتمان</SheetTitle>
             </SheetHeader>
             <div className="space-y-3 mt-4 pb-4 text-sm">
-              <Row label="الحد الكلي" value={`${creditLimit.toLocaleString()} ج.م`} />
-              <Row label="الرصيد الحالي" value={`${currentBalance.toLocaleString()} ج.م`} valueClass={balanceIsDebit ? "text-destructive" : "text-success"} />
+              <Row label="الحد الكلي" value={`${formatNumber(creditLimit)} ج.م`} />
+              <Row label="الرصيد الحالي" value={`${formatNumber(currentBalance)} ج.م`} valueClass={balanceIsDebit ? "text-destructive" : "text-success"} />
               <Row
                 label="المتاح للسحب"
                 value={`${Math.round((creditLimit - currentBalance) * 100) / 100} ج.م`}

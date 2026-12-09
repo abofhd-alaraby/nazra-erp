@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowRight, CheckCircle2, AlertTriangle, SkipForward, Clock } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { formatDateTime, formatNumber } from '@/lib/format';
+
 
 interface BatchRow {
   id: string;
@@ -42,7 +44,7 @@ interface ExecRow {
   executed_at: string;
 }
 
-const fmtTime = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { hour12: false });
+const fmtTime = (iso: string) => formatDateTime(new Date(iso), { hour12: false });
 
 const statusBadge = (s: ExecRow['status']) => {
   if (s === 'processed') return <Badge className="bg-success text-success-foreground">ناجح</Badge>;

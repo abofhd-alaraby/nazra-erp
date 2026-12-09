@@ -43,6 +43,8 @@ import {
   type SectionFlags,
   type SectionKey,
 } from '@/lib/permissions/sections';
+import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 type Draft = Record<string, SectionFlags>;
 
@@ -415,7 +417,7 @@ function UserPermissionsPageInner() {
           <div className="text-xs text-muted-foreground">
             {person?.email ?? '—'}
             {person?.last_sign_in_at
-              ? ` · آخر دخول ${new Date(person.last_sign_in_at).toLocaleString('ar-EG-u-nu-latn')}`
+              ? ` · آخر دخول ${formatDateTime(new Date(person.last_sign_in_at))}`
               : ''}
           </div>
         </div>
@@ -751,7 +753,7 @@ function UserPermissionsPageInner() {
                   </div>
                 </div>
                 <div className="text-[10px] text-muted-foreground">
-                  {new Date(l.created_at).toLocaleString('ar-EG-u-nu-latn')}
+                  {formatDateTimeWithSeconds(new Date(l.created_at))}
                 </div>
               </div>
             ))}
@@ -771,7 +773,7 @@ function UserPermissionsPageInner() {
                 <div className="text-[11px] text-muted-foreground">آخر دخول</div>
                 <div className="text-sm font-semibold">
                   {person?.last_sign_in_at
-                    ? new Date(person.last_sign_in_at).toLocaleString('ar-EG-u-nu-latn')
+                    ? formatDateTime(new Date(person.last_sign_in_at))
                     : 'لم يسجل الدخول بعد'}
                 </div>
               </div>

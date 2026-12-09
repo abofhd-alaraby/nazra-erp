@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAlertSettings } from './useAlertSettings';
+import { formatNumber } from '@/lib/format';
+
 
 export type AlertType =
   | 'credit_exceeded'
@@ -138,7 +140,7 @@ export function useCustomerAlerts(enabled = true) {
             type: 'credit_exceeded', severity: 'error', priority: PRIORITY.credit_exceeded,
             customerId: c.id, customerName: c.name, customerPhone: c.phone,
             amount: balance,
-            message: `العميل "${c.name}" تجاوز حد الائتمان (${balance.toLocaleString()} / ${limit.toLocaleString()} ج.م)`,
+            message: `العميل "${c.name}" تجاوز حد الائتمان (${formatNumber(balance)} / ${formatNumber(limit)} ج.م)`,
           });
         }
       });
@@ -174,7 +176,7 @@ export function useCustomerAlerts(enabled = true) {
             type: 'credit_approaching', severity: 'warning', priority: PRIORITY.credit_approaching,
             customerId: c.id, customerName: c.name, customerPhone: c.phone,
             amount: balance,
-            message: `العميل "${c.name}" وصل ${pct}% من حد الائتمان (${balance.toLocaleString()} / ${limit.toLocaleString()} ج.م)`,
+            message: `العميل "${c.name}" وصل ${pct}% من حد الائتمان (${formatNumber(balance)} / ${formatNumber(limit)} ج.م)`,
           });
         }
       });

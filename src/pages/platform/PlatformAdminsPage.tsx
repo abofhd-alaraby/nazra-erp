@@ -13,6 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatDate } from '@/lib/format';
+
 
 type PlatformAdmin = Database['public']['Tables']['platform_admins']['Row'];
 
@@ -94,7 +96,7 @@ export default function PlatformAdminsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {(admin.created_at ? new Date(admin.created_at).toLocaleDateString('ar-EG-u-nu-latn') : '—')}
+                    {(admin.created_at ? formatDate(new Date(admin.created_at)) : '—')}
                   </TableCell>
                 </TableRow>
               ))}

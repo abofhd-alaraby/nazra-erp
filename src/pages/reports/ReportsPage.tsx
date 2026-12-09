@@ -78,7 +78,7 @@ export default function ReportsPage() {
     return (
       <p className={`text-[10px] flex items-center gap-0.5 ${isPositive ? 'text-success-text' : 'text-destructive-text'}`}>
         {isPositive ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
-        {isPositive ? '+' : ''}{value.toFixed(1)}%
+        {isPositive ? '+' : ''}{formatPercent(value / 100, 1)}
       </p>
     );
   };

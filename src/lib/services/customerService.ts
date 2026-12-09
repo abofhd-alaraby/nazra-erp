@@ -8,6 +8,8 @@ import { customerRepository } from "@/lib/repositories/customerRepository";
 import { customerSearchRepo } from "@/lib/repositories/customerSearchRepo";
 import { verifyPermissionOnServer } from "@/lib/api/secureOperations";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type Payment = Database['public']['Tables']['payments']['Row'];
@@ -79,7 +81,7 @@ export async function exportCustomersToExcel(): Promise<void> {
     sonnerToast.loading('جاري تحميل بيانات جميع العملاء...', { id: toastId });
 
     const result = await customerSearchRepo.exportAll((loaded) => {
-      sonnerToast.loading(`جاري تحميل ${loaded.toLocaleString()} عميل...`, { id: toastId });
+      sonnerToast.loading(`جاري تحميل ${formatNumber(loaded)} عميل...`, { id: toastId });
     });
     const data = result.data;
     if (!data || data.length === 0) {
@@ -88,7 +90,7 @@ export async function exportCustomersToExcel(): Promise<void> {
     }
 
     if (result.isPartial) {
-      sonnerToast.warning(`تم تصدير أول ${data.length.toLocaleString()} عميل فقط. للتصدير الكامل تواصل مع المسؤول.`, { id: toastId, duration: 8000 });
+      sonnerToast.warning(`تم تصدير أول ${formatNumber(data.length)} عميل فقط. للتصدير الكامل تواصل مع المسؤول.`, { id: toastId, duration: 8000 });
     }
 
     sonnerToast.loading(`جاري تصدير ${data.length} عميل...`, { id: toastId });

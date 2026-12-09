@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileText, ShoppingCart, Receipt, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Database } from '@/integrations/supabase/types';
+import { formatNumber } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type SalesOrder = Database['public']['Tables']['sales_orders']['Row'];
@@ -82,7 +84,7 @@ export const CustomerSalesPipeline = memo(function CustomerSalesPipeline({
                   <p className="text-[10px] text-muted-foreground">{stage.label}</p>
                   {stage.count > 0 && (
                     <p className={cn('text-[10px] font-medium mt-0.5', stage.color)}>
-                      {stage.amount.toLocaleString()} ج.م
+                      {formatNumber(stage.amount)} ج.م
                     </p>
                   )}
                 </div>

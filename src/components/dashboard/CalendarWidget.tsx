@@ -7,6 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { CalendarDays, Receipt, FileText, ClipboardList, AlertCircle } from 'lucide-react';
 import { format, addDays, isToday, isTomorrow, isPast } from 'date-fns';
 import { ar } from 'date-fns/locale';
+import { formatNumber } from '@/lib/format';
+
 
 interface CalendarEvent {
   id: string;
@@ -202,7 +204,7 @@ export function CalendarWidget() {
                     <p className="font-medium text-sm truncate">{event.title}</p>
                     <p className="text-xs text-muted-foreground">
                       {format(event.date, 'd MMMM', { locale: ar })}
-                      {event.amount && ` • ${event.amount.toLocaleString('ar-EG-u-nu-latn')} ج.م`}
+                      {event.amount && ` • ${formatNumber(event.amount)} ج.م`}
                     </p>
                   </div>
                   <Badge variant={getStatusColor(event.status)} className="text-xs shrink-0">

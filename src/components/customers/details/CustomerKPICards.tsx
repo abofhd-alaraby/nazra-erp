@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { CustomerTimelineDrawer } from "./CustomerTimelineDrawer";
 import type { KPIFilter } from "./types";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type Payment = Database['public']['Tables']['payments']['Row'];
@@ -54,7 +56,7 @@ export const CustomerKPICards = memo(function CustomerKPICards({
     {
       key: 'balance',
       label: balanceAndOutstandingMatch ? 'الرصيد / المستحق' : 'الرصيد الحالي',
-      value: currentBalance.toLocaleString(),
+      value: formatNumber(currentBalance),
       icon: CreditCard,
       tone: balanceTone,
       trend: balanceIsDebit ? 'up' : 'down',
@@ -62,14 +64,14 @@ export const CustomerKPICards = memo(function CustomerKPICards({
     {
       key: 'outstanding',
       label: 'إجمالي المستحق',
-      value: totalOutstanding.toLocaleString(),
+      value: formatNumber(totalOutstanding),
       icon: Target,
       tone: totalOutstanding > 0 ? 'warning' : 'success',
     },
     {
       key: 'purchases',
       label: 'إجمالي المشتريات',
-      value: totalPurchases.toLocaleString(),
+      value: formatNumber(totalPurchases),
       icon: TrendingUp,
       tone: 'primary',
     },

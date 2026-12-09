@@ -5,6 +5,8 @@ import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import { cn } from "@/lib/utils";
 import { tooltips, regions } from "@/lib/uiCopy";
 import type { Customer } from "@/lib/customerConstants";
+import { formatNumber } from '@/lib/format';
+
 
 interface CustomerCompressedHeaderProps {
   customer: Customer;
@@ -30,7 +32,7 @@ export const CustomerCompressedHeader = memo(function CustomerCompressedHeader({
   onPrevCustomer, onNextCustomer, hasPrevCustomer, hasNextCustomer,
 }: CustomerCompressedHeaderProps) {
   const hasCustomerNav = (hasPrevCustomer || hasNextCustomer) && (onPrevCustomer || onNextCustomer);
-  const balanceLabel = `${currentBalance.toLocaleString()} جنيه — ${balanceIsDebit ? 'مدين' : 'دائن'}`;
+  const balanceLabel = `${formatNumber(currentBalance)} جنيه — ${balanceIsDebit ? 'مدين' : 'دائن'}`;
   return (
     <div
       className="bg-card/85 backdrop-blur-md border rounded-xl shadow-sm p-2 flex items-center gap-1.5"
@@ -57,7 +59,7 @@ export const CustomerCompressedHeader = memo(function CustomerCompressedHeader({
             className={cn("text-[11px] font-semibold tabular-nums", balanceIsDebit ? "text-destructive" : "text-success")}
             aria-label={`الرصيد الحالي ${balanceLabel}`}
           >
-            {currentBalance.toLocaleString()} <span className="text-[9px] text-foreground/70 font-normal">ج.م</span>
+            {formatNumber(currentBalance)} <span className="text-[9px] text-foreground/70 font-normal">ج.م</span>
           </p>
           {sectionLabel && (
             <>

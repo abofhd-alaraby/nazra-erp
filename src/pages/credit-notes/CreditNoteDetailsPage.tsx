@@ -14,6 +14,8 @@ import {
   useConfirmCreditNote,
   useCancelCreditNote,
 } from '@/hooks/useCreditNotes';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 export default function CreditNoteDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -68,7 +70,7 @@ export default function CreditNoteDetailsPage() {
           <div>
             <h1 className="text-2xl font-bold">مرتجع #{cn.credit_note_number}</h1>
             <p className="text-sm text-muted-foreground">
-              {new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn', { dateStyle: 'long' })}
+              {formatDate(new Date(cn.created_at), { dateStyle: 'long' })}
             </p>
           </div>
           <Badge variant={statusVariant} className="text-sm">
@@ -115,7 +117,7 @@ export default function CreditNoteDetailsPage() {
             ) : '—'}
             {cn.invoices?.total_amount != null && (
               <p className="text-xs text-muted-foreground mt-1">
-                إجمالي: {Number(cn.invoices.total_amount).toLocaleString()} ج.م
+                إجمالي: {formatNumber(Number(cn.invoices.total_amount))} ج.م
               </p>
             )}
           </CardContent>
@@ -124,7 +126,7 @@ export default function CreditNoteDetailsPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">قيمة المرتجع</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold text-destructive">{Number(cn.amount).toLocaleString()} ج.م</p>
+            <p className="text-2xl font-bold text-destructive">{formatNumber(Number(cn.amount))} ج.م</p>
           </CardContent>
         </Card>
       </div>
@@ -172,8 +174,8 @@ export default function CreditNoteDetailsPage() {
                       </div>
                     </div>
                     <div className="text-left shrink-0">
-                      <p>{it.quantity} × {Number(it.unit_price).toLocaleString()}</p>
-                      <p className="font-bold">{Number(it.total_price).toLocaleString()} ج.م</p>
+                      <p>{it.quantity} × {formatNumber(Number(it.unit_price))}</p>
+                      <p className="font-bold">{formatNumber(Number(it.total_price))} ج.م</p>
                     </div>
                   </div>
                 );
@@ -202,7 +204,7 @@ export default function CreditNoteDetailsPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">التاريخ</span>
-                <span>{new Date(journal.journal_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                <span>{formatDate(new Date(journal.journal_date))}</span>
               </div>
               <p className="text-xs text-muted-foreground pt-2">{journal.description}</p>
             </div>

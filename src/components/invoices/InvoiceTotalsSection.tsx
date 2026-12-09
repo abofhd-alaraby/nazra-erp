@@ -3,6 +3,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { UseFormRegister } from "react-hook-form";
 import type { InvoiceFormData } from "@/lib/validations";
+import { formatNumber } from '@/lib/format';
+
 
 interface InvoiceTotalsSectionProps {
   subtotal: number;
@@ -45,7 +47,7 @@ export function InvoiceTotalsSection({
       <div className="space-y-3 bg-muted p-4 rounded-lg max-w-md me-auto">
         <div className="flex justify-between">
           <span>المجموع الفرعي:</span>
-          <span className="font-bold">{subtotal.toLocaleString()} ج.م</span>
+          <span className="font-bold">{formatNumber(subtotal)} ج.م</span>
         </div>
         <div className="flex items-center justify-between gap-2">
           <span>الخصم:</span>
@@ -67,7 +69,7 @@ export function InvoiceTotalsSection({
         </div>
         <div className="flex justify-between text-lg border-t pt-3">
           <span className="font-bold">الإجمالي:</span>
-          <span className="font-bold text-primary">{total.toLocaleString()} ج.م</span>
+          <span className="font-bold text-primary">{formatNumber(total)} ج.م</span>
         </div>
       </div>
     </div>

@@ -12,6 +12,8 @@ import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { customerSearchRepo } from "@/application/queries/customer-search";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 
@@ -113,7 +115,7 @@ const CustomerMergeDialog = ({ open, onOpenChange }: CustomerMergeDialogProps) =
                         <p className="font-medium text-sm truncate">{customer.name}</p>
                         <p className="text-xs text-muted-foreground">{customer.phone || 'بدون هاتف'}</p>
                       </div>
-                      <span className="text-xs text-muted-foreground">{Number(customer.current_balance || 0).toLocaleString()} ج.م</span>
+                      <span className="text-xs text-muted-foreground">{formatNumber(Number(customer.current_balance || 0))} ج.م</span>
                     </CardContent>
                   </Card>
                 ))}

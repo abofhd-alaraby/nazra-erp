@@ -4,6 +4,8 @@ import { FileText, Wallet, Undo2, Scale, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { regions } from "@/lib/uiCopy";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type CreditNote = Database['public']['Tables']['credit_notes']['Row'];
@@ -77,7 +79,7 @@ export const InvoicesReturnsSummary = memo(function InvoicesReturnsSummary({
       icon: Scale,
       label: 'الصافي المستحق',
       value: stats.outstanding,
-      sub: balanceMatches ? 'مطابق للرصيد' : `الرصيد المحفوظ: ${currentBalance.toLocaleString()}`,
+      sub: balanceMatches ? 'مطابق للرصيد' : `الرصيد المحفوظ: ${formatNumber(currentBalance)}`,
       tone: stats.outstanding > 0 ? 'text-destructive' : 'text-success',
       bg: stats.outstanding > 0 ? 'from-destructive/5 to-destructive/10' : 'from-success/5 to-success/10',
       iconColor: stats.outstanding > 0 ? 'text-destructive' : 'text-success',
@@ -99,7 +101,7 @@ export const InvoicesReturnsSummary = memo(function InvoicesReturnsSummary({
                 <span className="truncate">{t.label}</span>
               </div>
               <div className={cn('text-base sm:text-lg font-bold tabular-nums mt-1', t.tone)}>
-                {t.value.toLocaleString()}{' '}
+                {formatNumber(t.value)}{' '}
                 <span className="text-[10px] font-normal text-muted-foreground">ج.م</span>
               </div>
               <div className="text-[10px] text-muted-foreground mt-0.5 truncate">{t.sub}</div>
@@ -111,8 +113,8 @@ export const InvoicesReturnsSummary = memo(function InvoicesReturnsSummary({
         <div className="flex items-center gap-1.5 px-3 py-1.5 bg-warning/10 text-warning text-[11px] border-t border-warning/20">
           <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>
-            فرق بين الصافي المحسوب ({stats.outstanding.toLocaleString()}) والرصيد المحفوظ
-            ({currentBalance.toLocaleString()}) — قد تحتاج إعادة احتساب الرصيد.
+            فرق بين الصافي المحسوب ({formatNumber(stats.outstanding)}) والرصيد المحفوظ
+            ({formatNumber(currentBalance)}) — قد تحتاج إعادة احتساب الرصيد.
           </span>
         </div>
       )}

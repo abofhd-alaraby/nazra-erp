@@ -9,6 +9,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { formatNumber } from '@/lib/format';
+
 
 interface ProductStock {
   id: string;
@@ -63,7 +65,7 @@ export function InventoryStockTab({ stock, isLoading, searchTerm, onSearchChange
                 avatarFallback={item.product?.name?.charAt(0) || "م"}
                 badge={isLowStock ? { text: "نقص مخزون", variant: "destructive" } : { text: "متوفر", variant: "default" }}
                 fields={[
-                  { label: "الكمية", value: item.quantity.toLocaleString() },
+                  { label: "الكمية", value: formatNumber(item.quantity) },
                   { label: "الحد الأدنى", value: item.product?.min_stock || "-" },
                   { label: "SKU", value: item.product?.sku || "-" },
                 ]}
@@ -94,7 +96,7 @@ export function InventoryStockTab({ stock, isLoading, searchTerm, onSearchChange
                     <TableCell>{item.product?.sku || "-"}</TableCell>
                     <TableCell>{item.variant?.name || "-"}</TableCell>
                     <TableCell>{item.warehouse?.name}</TableCell>
-                    <TableCell>{item.quantity.toLocaleString()}</TableCell>
+                    <TableCell>{formatNumber(item.quantity)}</TableCell>
                     <TableCell>{item.product?.min_stock || "-"}</TableCell>
                     <TableCell>
                       {isLowStock ? <Badge variant="destructive">نقص مخزون</Badge> : <Badge variant="default">متوفر</Badge>}

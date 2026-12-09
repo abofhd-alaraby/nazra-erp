@@ -1,5 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { ClipboardList, RefreshCw, type LucideIcon } from "lucide-react";
+import { formatNumber } from '@/lib/format';
+
 
 export interface StatItem {
   label: string;
@@ -23,7 +25,7 @@ export const buildPurchaseOrderStatItems = (s: {
   { label: 'إجمالي الأوامر', value: s.total, icon: ClipboardList, color: 'text-primary-text', bgColor: 'bg-primary/10' },
   { label: 'قيد الانتظار', value: s.pending, icon: RefreshCw, color: 'text-warning', bgColor: 'bg-warning/10' },
   { label: 'مكتملة', value: s.completed, icon: ClipboardList, color: 'text-success', bgColor: 'bg-success/10' },
-  { label: 'إجمالي القيمة', value: s.totalValue.toLocaleString(), icon: ClipboardList, color: 'text-info', bgColor: 'bg-info/10' },
+  { label: 'إجمالي القيمة', value: formatNumber(s.totalValue), icon: ClipboardList, color: 'text-info', bgColor: 'bg-info/10' },
 ];
 
 export const PurchaseOrderStats = ({ total, pending, completed, totalValue, variant = 'desktop' }: PurchaseOrderStatsProps) => {

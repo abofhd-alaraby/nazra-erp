@@ -7,6 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Scale, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { formatEGP } from '@/lib/format/money';
+import { formatDate } from '@/lib/format';
+
 
 interface TrialBalanceReportProps {
   asOfDate: Date;
@@ -129,7 +131,7 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
                   {isBalanced ? 'ميزان المراجعة متوازن' : 'ميزان المراجعة غير متوازن'}
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  حتى تاريخ: {asOfDate.toLocaleDateString('ar-EG-u-nu-latn')}
+                  حتى تاريخ: {formatDate(asOfDate)}
                 </p>
               </div>
             </div>

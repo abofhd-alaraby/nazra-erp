@@ -7,6 +7,8 @@ import { ArrowLeft, Receipt, ChevronDown } from 'lucide-react';
 import { InvoiceQuickActions } from './InvoiceQuickActions';
 import { DashboardListCard, type AccentTone } from './_shared/DashboardListCard';
 import { cn } from '@/lib/utils';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface InvoiceWithCustomer {
   id: string;
@@ -58,14 +60,14 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
             <span className="truncate">{invoice.invoice_number}</span>
             <span aria-hidden>·</span>
             <span className="tabular-nums">
-              {new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+              {formatDate(new Date(invoice.created_at))}
             </span>
           </>
         }
         trailing={
           <>
             <p className="font-bold text-sm tabular-nums leading-tight">
-              {invoice.total_amount.toLocaleString()} ج.م
+              {formatNumber(invoice.total_amount)} ج.م
             </p>
             <div className="flex items-center gap-1">
               <Badge variant={statusVariant(invoice.payment_status)} className="text-[10px] px-1.5 py-0 h-4">
@@ -230,7 +232,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
 
               <div className="flex flex-col items-end shrink-0 min-w-0">
                 <p className="font-bold text-sm tabular-nums truncate leading-tight">
-                  {invoice.total_amount.toLocaleString()} ج.م
+                  {formatNumber(invoice.total_amount)} ج.م
                 </p>
                 <Badge variant={statusVariant(invoice.payment_status)} className="text-xs mt-0.5 px-1.5 py-0 h-5">
                   {statusLabel(invoice.payment_status)}

@@ -9,6 +9,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { differenceInDays, parseISO } from 'date-fns';
 import { AlertTriangle, Clock, DollarSign, Users, TrendingDown, CreditCard } from 'lucide-react';
 import { DataCard } from '@/components/mobile/DataCard';
+import { formatNumber } from '@/lib/format';
+
 
 const CollectionDashboard = () => {
   const navigate = useNavigate();
@@ -93,7 +95,7 @@ const CollectionDashboard = () => {
               <div>
                 <p className="text-sm text-muted-foreground">متأخرة</p>
                 <p className="text-xl font-bold text-destructive">{stats.overdue}</p>
-                <p className="text-xs text-muted-foreground">{stats.overdueAmount.toLocaleString()} ج.م</p>
+                <p className="text-xs text-muted-foreground">{formatNumber(stats.overdueAmount)} ج.م</p>
               </div>
             </div>
           </CardContent>
@@ -105,7 +107,7 @@ const CollectionDashboard = () => {
               <div>
                 <p className="text-sm text-muted-foreground">تستحق قريباً</p>
                 <p className="text-xl font-bold text-amber-600">{stats.dueSoon}</p>
-                <p className="text-xs text-muted-foreground">{stats.dueSoonAmount.toLocaleString()} ج.م</p>
+                <p className="text-xs text-muted-foreground">{formatNumber(stats.dueSoonAmount)} ج.م</p>
               </div>
             </div>
           </CardContent>
@@ -116,7 +118,7 @@ const CollectionDashboard = () => {
               <div className="p-2 rounded-lg bg-primary/10"><DollarSign className="h-5 w-5 text-primary-text" /></div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي المستحق</p>
-                <p className="text-xl font-bold">{stats.totalUnpaid.toLocaleString()}</p>
+                <p className="text-xl font-bold">{formatNumber(stats.totalUnpaid)}</p>
                 <p className="text-xs text-muted-foreground">ج.م</p>
               </div>
             </div>
@@ -149,7 +151,7 @@ const CollectionDashboard = () => {
                     <p className="text-xs text-muted-foreground">{debtor.count} فاتورة</p>
                   </div>
                 </div>
-                <span className="font-bold text-destructive">{debtor.total.toLocaleString()} ج.م</span>
+                <span className="font-bold text-destructive">{formatNumber(debtor.total)} ج.م</span>
               </div>
             ))}
             {topDebtors.length === 0 && <p className="text-center text-muted-foreground py-4">لا توجد ديون مستحقة</p>}
@@ -168,7 +170,7 @@ const CollectionDashboard = () => {
               <div key={bucket.label} className="space-y-1">
                 <div className="flex justify-between text-sm">
                   <span>{bucket.label}</span>
-                  <span className="font-medium">{bucket.value.toLocaleString()} ج.م</span>
+                  <span className="font-medium">{formatNumber(bucket.value)} ج.م</span>
                 </div>
                 <div className="h-2 rounded-full bg-muted overflow-hidden">
                   <div className={`h-full rounded-full ${bucket.color}`}
@@ -190,7 +192,7 @@ const CollectionDashboard = () => {
                 const remaining = Number(inv.total_amount) - Number(inv.paid_amount || 0);
                 return (
                   <DataCard key={inv.id} title={cust?.name || ''} subtitle={inv.invoice_number}
-                    badge={{ text: `${remaining.toLocaleString()} ج.م`, variant: 'destructive' }}
+                    badge={{ text: `${formatNumber(remaining)} ج.م`, variant: 'destructive' }}
                     fields={[
                       { label: 'الاستحقاق', value: inv.due_date || '—' },
                     ]}
@@ -219,9 +221,9 @@ const CollectionDashboard = () => {
                     <TableRow key={inv.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/invoices/${inv.id}`)}>
                       <TableCell className="font-medium">{inv.invoice_number}</TableCell>
                       <TableCell>{cust?.name}</TableCell>
-                      <TableCell>{Number(inv.total_amount).toLocaleString()}</TableCell>
-                      <TableCell>{Number(inv.paid_amount || 0).toLocaleString()}</TableCell>
-                      <TableCell className="font-bold text-destructive">{remaining.toLocaleString()}</TableCell>
+                      <TableCell>{formatNumber(Number(inv.total_amount))}</TableCell>
+                      <TableCell>{formatNumber(Number(inv.paid_amount || 0))}</TableCell>
+                      <TableCell className="font-bold text-destructive">{formatNumber(remaining)}</TableCell>
                       <TableCell>{inv.due_date || '—'}</TableCell>
                       <TableCell>{getAgeBadge(inv.due_date)}</TableCell>
                     </TableRow>

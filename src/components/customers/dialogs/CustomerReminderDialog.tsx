@@ -15,6 +15,8 @@ import { customerRelationsRepo } from "@/application/queries/customer-relations"
 import SharedEmptyState from "@/components/shared/SharedEmptyState";
 import { cn } from "@/lib/utils";
 import { tooltips } from "@/lib/uiCopy";
+import { formatDate } from '@/lib/format';
+
 
 interface CustomerReminderDialogProps {
   customerId: string;
@@ -154,7 +156,7 @@ export default function CustomerReminderSection({ customerId }: CustomerReminder
           <div className="flex items-center flex-wrap gap-2 mt-1">
             <Clock className="h-3 w-3 text-muted-foreground" />
             <span className={cn("text-xs", dateClass)}>
-              {date.toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric' })}
+              {formatDate(date, { year: 'numeric', month: 'short', day: 'numeric' })}
             </span>
             {group === 'overdue' && <Badge variant="destructive" className="text-[10px] h-4">متأخر</Badge>}
             {group === 'today' && <Badge className="text-[10px] h-4 bg-warning text-warning-foreground hover:bg-warning">اليوم</Badge>}
@@ -296,7 +298,7 @@ export default function CustomerReminderSection({ customerId }: CustomerReminder
                     <p className="text-sm line-through break-words">{r.note}</p>
                     <span className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                       <Check className="h-3 w-3" />
-                      {new Date(r.reminder_date).toLocaleDateString('ar-EG-u-nu-latn')}
+                      {formatDate(new Date(r.reminder_date))}
                     </span>
                   </div>
                 </div>

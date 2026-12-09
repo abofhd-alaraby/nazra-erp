@@ -13,6 +13,8 @@ import { useDuplicateInvoice } from "@/hooks/useDuplicateInvoice";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 export type InvoiceWithCustomer = Invoice & { customers: { name: string } | null };
@@ -285,8 +287,8 @@ export function useInvoicesList() {
   const statItems = useMemo(() => [
     { label: 'إجمالي الفواتير', value: invoiceStats.total, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'غير مدفوعة', value: invoiceStats.unpaid, color: 'text-destructive', bgColor: 'bg-destructive/10' },
-    { label: 'إجمالي المبيعات', value: `${invoiceStats.totalValue.toLocaleString()}`, color: 'text-success', bgColor: 'bg-success/10' },
-    { label: 'مستحق التحصيل', value: `${invoiceStats.unpaidValue.toLocaleString()}`, color: 'text-warning', bgColor: 'bg-warning/10' },
+    { label: 'إجمالي المبيعات', value: `${formatNumber(invoiceStats.totalValue)}`, color: 'text-success', bgColor: 'bg-success/10' },
+    { label: 'مستحق التحصيل', value: `${formatNumber(invoiceStats.unpaidValue)}`, color: 'text-warning', bgColor: 'bg-warning/10' },
   ], [invoiceStats]);
 
   return {

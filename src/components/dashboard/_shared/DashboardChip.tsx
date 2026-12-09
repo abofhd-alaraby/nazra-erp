@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { TrendingUp, TrendingDown, type LucideIcon } from 'lucide-react';
 import { prefetchByPath } from '@/lib/prefetch';
 
+import { formatPercent } from '@/lib/format';
 export type ChipTone = 'primary' | 'success' | 'warning' | 'destructive' | 'info' | 'muted';
 
 const toneClasses: Record<ChipTone, { icon: string; count: string; bg: string }> = {
@@ -72,7 +73,7 @@ export const DashboardChip = memo(function DashboardChip({
           )}
         >
           {trend >= 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
-          {Math.abs(trend).toFixed(0)}%
+          {formatPercent(Math.abs(trend) / 100, 0)}
         </span>
       )}
     </button>

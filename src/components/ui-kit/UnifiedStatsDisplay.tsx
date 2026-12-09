@@ -4,6 +4,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/format';
+
 
 export interface StatItem {
   icon: LucideIcon;
@@ -40,7 +42,7 @@ const StatCard = memo(function StatCard({ stat, compact }: { stat: StatItem; com
         </div>
         <div className="min-w-0 flex-1">
           <p className={cn('font-bold truncate', compact ? 'text-lg' : 'text-2xl')}>
-            {typeof value === 'number' ? value.toLocaleString('ar-EG-u-nu-latn') : value}
+            {typeof value === 'number' ? formatNumber(value) : value}
           </p>
           <p className="text-xs text-muted-foreground truncate">{label}</p>
         </div>

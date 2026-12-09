@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import type { DashboardStats } from '@/hooks/useDashboardData';
 import { DashboardChip, type ChipTone } from './_shared/DashboardChip';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatPercent } from '@/lib/format';
 
 interface StatsWidgetProps {
   dashboardStats: DashboardStats | undefined;
@@ -67,7 +67,7 @@ export const StatsWidget = memo(function StatsWidget({ dashboardStats }: StatsWi
   const invoiceTrend = dashboardStats?.invoiceTrend;
   const trendLabel =
     invoiceTrend !== null && invoiceTrend !== undefined
-      ? `${invoiceTrend >= 0 ? '+' : ''}${invoiceTrend.toFixed(0)}%`
+      ? `${invoiceTrend >= 0 ? '+' : ''}${formatPercent(invoiceTrend / 100, 0)}`
       : undefined;
 
   const stats: StatItem[] = [

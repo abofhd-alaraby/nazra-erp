@@ -174,8 +174,9 @@ export function formatCompactNumber(value: number | string | null | undefined): 
   const sign = v < 0 ? "-" : "";
   const trim = (n: number) => n.toFixed(2).replace(/\.?0+$/, "");
   let body: string;
-  if (abs >= 1_000_000_000) body = `${trim(abs / 1_000_000_000)}B`;
-  else if (abs >= 1_000_000) body = `${trim(abs / 1_000_000)}M`;
+  // 999,500 and up rounds to the next unit: 999,999 prints "1M", never "1000K".
+  if (abs >= 999_500_000) body = `${trim(abs / 1_000_000_000)}B`;
+  else if (abs >= 999_500) body = `${trim(abs / 1_000_000)}M`;
   else if (abs >= 1_000) body = `${trim(abs / 1_000)}K`;
   else {
     // Byte-for-byte parity with the legacy implementation: whole values print
@@ -240,6 +241,31 @@ export function formatDateTime(
 /** 14:30 → "02:30 م". */
 export function formatTime(value: Date | string | number | null | undefined): string {
   return formatDate(value, { hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * 2026-12-09 14:30:05 → "09/12/2026، 02:30:05 م". Seconds belong on immutable
+ * records: audit trails, posting timestamps, activity feeds, and the "printed
+ * at" stamp on a document that leaves the app.
+ */
+export function formatDateTimeWithSeconds(
+  value: Date | string | number | null | undefined,
+  options?: Intl.DateTimeFormatOptions,
+): string {
+  return formatDate(value, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    ...options,
+  });
+}
+
+/** 14:30:05 → "02:30:05 م". */
+export function formatTimeWithSeconds(value: Date | string | number | null | undefined): string {
+  return formatDate(value, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 /** 2026-12-09 14:30 → "9 ديسمبر 2026، 02:30 م". For audit and login logs. */

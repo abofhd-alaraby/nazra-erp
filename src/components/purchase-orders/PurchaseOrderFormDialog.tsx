@@ -58,6 +58,8 @@ import {
   useUpdatePurchaseOrder,
 } from "@/hooks/usePurchaseOrders";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type PurchaseOrder = Database["public"]["Tables"]["purchase_orders"]["Row"];
 
@@ -309,7 +311,7 @@ const PurchaseOrderFormDialog = ({
                     />
                   </TableCell>
                   <TableCell>
-                    <span className="font-bold">{item.total_price.toLocaleString()}</span>
+                    <span className="font-bold">{formatNumber(item.total_price)}</span>
                   </TableCell>
                   <TableCell>
                     <Button
@@ -374,7 +376,7 @@ const PurchaseOrderFormDialog = ({
       <div className="space-y-3 bg-muted p-4 rounded-lg">
         <div className="flex justify-between">
           <span>المجموع الفرعي:</span>
-          <span className="font-bold">{subtotal.toLocaleString()} ج.م</span>
+          <span className="font-bold">{formatNumber(subtotal)} ج.م</span>
         </div>
         <div className="flex items-center justify-between gap-2">
           <span>الضريبة:</span>
@@ -388,7 +390,7 @@ const PurchaseOrderFormDialog = ({
         <FormFieldError error={form.formState.errors.tax_amount} />
         <div className="flex justify-between text-lg border-t pt-3">
           <span className="font-bold">الإجمالي:</span>
-          <span className="font-bold text-primary">{total.toLocaleString()} ج.م</span>
+          <span className="font-bold text-primary">{formatNumber(total)} ج.م</span>
         </div>
       </div>
     </div>

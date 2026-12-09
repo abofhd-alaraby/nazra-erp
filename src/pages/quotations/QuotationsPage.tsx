@@ -35,6 +35,8 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { MobileListSkeleton, MobileStatSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { Database } from "@/integrations/supabase/types";
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 type Quotation = Database['public']['Tables']['quotations']['Row'];
 
@@ -153,7 +155,7 @@ const QuotationsPage = () => {
     { label: 'إجمالي العروض', value: stats.total, icon: FileText, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'قيد الانتظار', value: stats.pending, icon: FileText, color: 'text-warning', bgColor: 'bg-warning/10' },
     { label: 'معتمدة', value: stats.approved, icon: CheckCircle, color: 'text-success', bgColor: 'bg-success/10' },
-    { label: 'إجمالي القيمة', value: `${stats.totalValue.toLocaleString()}`, icon: FileText, color: 'text-info', bgColor: 'bg-info/10' },
+    { label: 'إجمالي القيمة', value: `${formatNumber(stats.totalValue)}`, icon: FileText, color: 'text-info', bgColor: 'bg-info/10' },
   ];
 
   // Mobile View
@@ -227,8 +229,8 @@ const QuotationsPage = () => {
                   }}
                   icon={<FileText className="h-5 w-5" />}
                   fields={[
-                    { label: 'الإجمالي', value: `${Number(quotation.total_amount).toLocaleString()} ج.م` },
-                    { label: 'صالح حتى', value: quotation.valid_until ? new Date(quotation.valid_until).toLocaleDateString('ar-EG-u-nu-latn') : '-', icon: <Calendar className="h-4 w-4" /> },
+                    { label: 'الإجمالي', value: `${formatNumber(Number(quotation.total_amount))} ج.م` },
+                    { label: 'صالح حتى', value: quotation.valid_until ? formatDate(new Date(quotation.valid_until)) : '-', icon: <Calendar className="h-4 w-4" /> },
                   ]}
                   onClick={() => navigate(`/quotations/${quotation.id}`)}
                   onView={() => navigate(`/quotations/${quotation.id}`)}
@@ -321,16 +323,16 @@ const QuotationsPage = () => {
                   ) : '-'}
                 </TableCell>
                 <TableCell>
-                  {new Date(quotation.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                  {formatDate(new Date(quotation.created_at))}
                 </TableCell>
                 <TableCell>
                   {quotation.valid_until 
-                    ? new Date(quotation.valid_until).toLocaleDateString('ar-EG-u-nu-latn')
+                    ? formatDate(new Date(quotation.valid_until))
                     : '-'}
                 </TableCell>
                 <TableCell>
                   <span className="font-bold">
-                    {Number(quotation.total_amount).toLocaleString()} ج.م
+                    {formatNumber(Number(quotation.total_amount))} ج.م
                   </span>
                 </TableCell>
                 <TableCell>

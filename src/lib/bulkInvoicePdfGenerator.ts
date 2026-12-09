@@ -18,6 +18,8 @@ import {
   type PdfFontKey,
 } from './arabicFont';
 import { getCompanySettings } from './pdfGenerator';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface InvoiceFull {
   id: string;
@@ -117,7 +119,7 @@ function renderInvoice(
 
   doc.setFontSize(10);
   doc.text(p('رقم: ' + inv.invoice_number), pageWidth - margin, y, { align: 'right' });
-  doc.text(p('التاريخ: ' + new Date(inv.created_at).toLocaleDateString('ar-EG-u-nu-latn')), margin, y, { align: 'left' });
+  doc.text(p('التاريخ: ' + formatDate(new Date(inv.created_at))), margin, y, { align: 'left' });
   y += 8;
 
   doc.setFillColor(248, 250, 252);
@@ -133,8 +135,8 @@ function renderInvoice(
       body: inv.invoice_items.map((it) => [
         p(it.products?.name || '-'),
         String(it.quantity ?? 0),
-        p(Number(it.unit_price).toLocaleString() + ' ' + (company?.currency || 'ج.م')),
-        p(Number(it.total_price).toLocaleString() + ' ' + (company?.currency || 'ج.م')),
+        p(formatNumber(Number(it.unit_price)) + ' ' + (company?.currency || 'ج.م')),
+        p(formatNumber(Number(it.total_price)) + ' ' + (company?.currency || 'ج.م')),
       ]),
       startY: y,
       theme: 'grid',
@@ -156,7 +158,7 @@ function renderInvoice(
   totals.forEach(([label, val]) => {
     if (val) {
       doc.text(p(label), pageWidth - margin, y, { align: 'right' });
-      doc.text(p(Number(val).toLocaleString() + ' ' + (company?.currency || 'ج.م')), margin + 50, y, { align: 'left' });
+      doc.text(p(formatNumber(Number(val)) + ' ' + (company?.currency || 'ج.م')), margin + 50, y, { align: 'left' });
       y += 6;
     }
   });
@@ -166,7 +168,7 @@ function renderInvoice(
   doc.setTextColor(primary.r, primary.g, primary.b);
   doc.text(p('الإجمالي'), pageWidth - margin, y + 2, { align: 'right' });
   doc.text(
-    p(Number(inv.total_amount).toLocaleString() + ' ' + (company?.currency || 'ج.م')),
+    p(formatNumber(Number(inv.total_amount)) + ' ' + (company?.currency || 'ج.م')),
     margin + 50,
     y + 2,
     { align: 'left' },

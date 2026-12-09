@@ -20,6 +20,8 @@ import {
   Calendar,
   Globe,
 } from 'lucide-react';
+import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 export default function TenantDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -198,7 +200,7 @@ export default function TenantDetailsPage() {
                   <div className="flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-sm">
-                      {new Date(tenant.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                      {formatDate(new Date(tenant.created_at))}
                     </span>
                   </div>
                 </div>
@@ -259,7 +261,7 @@ export default function TenantDetailsPage() {
                       )}
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {(log.created_at ? new Date(log.created_at).toLocaleString('ar-EG-u-nu-latn') : '—')}
+                      {(log.created_at ? formatDateTimeWithSeconds(new Date(log.created_at)) : '—')}
                     </span>
                   </div>
                 ))}

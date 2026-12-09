@@ -29,7 +29,7 @@ import { pdfProfilesRepository } from '@/application/queries/pdf-profiles';
 import { labelForPath, type ProfileDiff } from '@/domain/pdf/services/ProfileDiff';
 import { nextVersion } from '@/domain/pdf/value-objects/ProfileVersion';
 import type { DocumentRenderProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
 
 const AUDIT_QUERY_KEY = 'pdf-profile-audit';
 const PAGE_SIZE = 20;
@@ -43,7 +43,7 @@ interface AuditRow {
 }
 
 function formatArabicDate(iso: string): string {
-  return formatDateTime(iso);
+  return formatDateTimeWithSeconds(iso);
 }
 
 function formatValue(v: unknown): string {

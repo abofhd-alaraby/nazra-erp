@@ -22,6 +22,8 @@ import { useTenant } from '@/hooks/useTenant';
 import { useQuickActionSize, getQuickActionClasses } from '@/hooks/useQuickActionSize';
 import { cn } from '@/lib/utils';
 import { tooltips } from '@/lib/uiCopy';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface Props {
   invoiceId: string;
@@ -35,7 +37,7 @@ interface Props {
   createdAt: string;
 }
 
-const fmt = (n: number) => `${n.toLocaleString('ar-EG-u-nu-latn')} ج.م`;
+const fmt = (n: number) => `${formatNumber(n)} ج.م`;
 
 function statusMeta(status: string) {
   if (status === 'paid') return { label: 'مدفوع', variant: 'default' as const };
@@ -232,10 +234,10 @@ export const InvoiceQuickActions = memo(function InvoiceQuickActions(props: Prop
             <div className="rounded-lg border bg-muted/40 p-3">
               <p className="text-[11px] text-muted-foreground">الاستحقاق</p>
               <p className="text-sm font-semibold mt-1">
-                {dueDate ? new Date(dueDate).toLocaleDateString('ar-EG-u-nu-latn') : '—'}
+                {dueDate ? formatDate(new Date(dueDate)) : '—'}
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">
-                أُنشئت {new Date(createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
+                أُنشئت {formatDate(new Date(createdAt))}
               </p>
             </div>
           </div>

@@ -22,6 +22,8 @@ import {
   Gauge,
 } from 'lucide-react';
 import { useAdminDashboardCounters } from '@/hooks/admin';
+import { formatTime, formatTimeWithSeconds } from '@/lib/format';
+
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -259,7 +261,7 @@ const AdminDashboard = () => {
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      {new Date(activity.created_at).toLocaleTimeString('ar-EG-u-nu-latn')}
+                      {formatTimeWithSeconds(new Date(activity.created_at))}
                     </div>
                   </div>
                 ))}

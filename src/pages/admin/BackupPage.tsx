@@ -33,6 +33,8 @@ import {
   exportBackupToCsv,
   exportBackupToSql,
 } from '@/lib/services/backupExportService';
+import { formatNumber } from '@/lib/format';
+
 
 interface TableInfo {
   name: string;
@@ -217,11 +219,11 @@ const BackupPage = () => {
                 </div>
                 <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <span className="text-sm">إجمالي السجلات</span>
-                  <span className="font-bold">{totalRecords.toLocaleString()}</span>
+                  <span className="font-bold">{formatNumber(totalRecords)}</span>
                 </div>
                 <div className="flex items-center justify-between p-3 bg-primary/10 rounded-lg">
                   <span className="text-sm">السجلات المحددة</span>
-                  <span className="font-bold text-primary">{selectedRecords.toLocaleString()}</span>
+                  <span className="font-bold text-primary">{formatNumber(selectedRecords)}</span>
                 </div>
               </CardContent>
             </Card>
@@ -275,7 +277,7 @@ const BackupPage = () => {
                             </div>
                           </div>
                           <span className="text-xs text-muted-foreground">
-                            {(tableCounts[table.name] || 0).toLocaleString()} سجل
+                            {formatNumber((tableCounts[table.name] || 0))} سجل
                           </span>
                         </div>
                       ))}
@@ -354,7 +356,7 @@ const BackupPage = () => {
                 </div>
                 <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <span className="text-sm">إجمالي البيانات</span>
-                  <span className="font-bold">{totalRecords.toLocaleString()} سجل</span>
+                  <span className="font-bold">{formatNumber(totalRecords)} سجل</span>
                 </div>
                 <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <span className="text-sm">عدد الجداول</span>

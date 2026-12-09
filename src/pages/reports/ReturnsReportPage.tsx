@@ -15,6 +15,8 @@ import {
   ChevronDown, ChevronLeft, ExternalLink, Loader2, RotateCcw, FileX,
   Receipt, TrendingDown,
 } from 'lucide-react';
+import { formatNumber } from '@/lib/format';
+
 
 type CreditNoteRow = {
   id: string;
@@ -243,7 +245,7 @@ export default function ReturnsReportPage() {
         <KpiCard
           icon={TrendingDown}
           label="قيمة المرتجعات المؤكدة"
-          value={`${totals.confirmedReturns.toLocaleString()} ج.م`}
+          value={`${formatNumber(totals.confirmedReturns)} ج.م`}
           tone="destructive"
         />
         <KpiCard icon={FileX} label="فواتير مُرجَعة بالكامل" value={totals.fullyReturned} tone="warning" />
@@ -331,10 +333,10 @@ export default function ReturnsReportPage() {
                             </Link>
                           </TableCell>
                           <TableCell className="text-left tabular-nums">
-                            {s.invoice_total.toLocaleString()} ج.م
+                            {formatNumber(s.invoice_total)} ج.م
                           </TableCell>
                           <TableCell className="text-left tabular-nums text-destructive font-medium">
-                            {s.total_returned.toLocaleString()} ج.م
+                            {formatNumber(s.total_returned)} ج.م
                           </TableCell>
                           <TableCell className="text-left">
                             <Badge variant={pct >= 100 ? 'destructive' : pct >= 50 ? 'secondary' : 'outline'}>
@@ -372,7 +374,7 @@ export default function ReturnsReportPage() {
                                         {c.status === 'confirmed' ? 'مؤكد' : c.status === 'cancelled' ? 'ملغى' : 'مسودة'}
                                       </Badge>
                                       <span className="text-muted-foreground tabular-nums">
-                                        {Number(c.amount).toLocaleString()} ج.م
+                                        {formatNumber(Number(c.amount))} ج.م
                                       </span>
                                       <ExternalLink className="h-3 w-3 text-muted-foreground" />
                                     </Link>
@@ -414,7 +416,7 @@ export default function ReturnsReportPage() {
                                               </span>
                                             </TableCell>
                                             <TableCell className="text-left tabular-nums">
-                                              {i.unit_price.toLocaleString()} ج.م
+                                              {formatNumber(i.unit_price)} ج.م
                                             </TableCell>
                                             <TableCell className="text-center">
                                               {fully ? (

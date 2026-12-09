@@ -2,6 +2,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CreditCard, TrendingUp, Building2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { formatNumber } from '@/lib/format';
+
 
 export default function PlatformBillingPage() {
   const { data: stats } = useQuery({
@@ -42,7 +44,7 @@ export default function PlatformBillingPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إيرادات الشهر</p>
-                <p className="text-xl font-bold">{(stats?.monthly_revenue ?? 0).toLocaleString('ar-EG-u-nu-latn')} ج.م</p>
+                <p className="text-xl font-bold">{formatNumber((stats?.monthly_revenue ?? 0))} ج.م</p>
               </div>
             </div>
           </CardContent>

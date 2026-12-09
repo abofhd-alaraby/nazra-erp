@@ -1,5 +1,6 @@
 import { resolveUnit } from './settings';
 
+import { formatNumber } from '@/lib/format';
 export interface InvoiceV23Item {
   name: string;
   unit: string;
@@ -46,7 +47,7 @@ export function formatDate(value?: string | null): string {
 }
 
 export function formatMoney(v: number): string {
-  return round2(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatNumber(round2(v), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 const PAYMENT_LABELS: Record<string, string> = {
