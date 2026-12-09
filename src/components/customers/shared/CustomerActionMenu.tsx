@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { FileText, MessageSquare, Edit, Trash2, Eye } from "lucide-react";
 import { DataTableActions } from "@/components/ui/data-table-actions";
 import type { Customer } from "@/lib/customerConstants";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface CustomerActionMenuProps {
   customer: Customer;
@@ -40,7 +41,7 @@ export const CustomerActionMenu = memo(function CustomerActionMenu({
         )}
         {customer.phone && onWhatsApp && (
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onWhatsApp} title="واتساب">
-            <MessageSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <MessageSquare className={`h-4 w-4 ${SURFACE_TONE_CLASS.success.text}`} />
           </Button>
         )}
       </div>
@@ -57,7 +58,7 @@ export const CustomerActionMenu = memo(function CustomerActionMenu({
         )}
         {onWhatsApp && customer.phone && (
           <Button variant="ghost" size="icon" className="h-8 w-8 min-h-[44px] min-w-[44px] md:h-7 md:w-7 md:min-h-0 md:min-w-0" onClick={onWhatsApp} title="واتساب">
-            <MessageSquare className="h-4 w-4 md:h-3.5 md:w-3.5 text-emerald-600" />
+            <MessageSquare className={`h-4 w-4 md:h-3.5 md:w-3.5 ${SURFACE_TONE_CLASS.success.text}`} />
           </Button>
         )}
         {canEdit && (
@@ -67,7 +68,7 @@ export const CustomerActionMenu = memo(function CustomerActionMenu({
         )}
         {canDelete && (
           <Button variant="ghost" size="icon" className="h-8 w-8 min-h-[44px] min-w-[44px] md:h-7 md:w-7 md:min-h-0 md:min-w-0" onClick={onDelete} title="حذف">
-            <Trash2 className="h-4 w-4 md:h-3.5 md:w-3.5 text-destructive" />
+            <Trash2 className="h-4 w-4 md:h-3.5 md:w-3.5 text-destructive-text" />
           </Button>
         )}
       </div>
@@ -84,7 +85,7 @@ export const CustomerActionMenu = memo(function CustomerActionMenu({
       )}
       {onWhatsApp && customer.phone && (
         <Button variant="ghost" size="icon" className="h-11 w-11" onClick={onWhatsApp} title="واتساب">
-          <MessageSquare className="h-4 w-4 text-emerald-600" />
+          <MessageSquare className={`h-4 w-4 ${SURFACE_TONE_CLASS.success.text}`} />
         </Button>
       )}
       {canEdit && (
@@ -97,7 +98,7 @@ export const CustomerActionMenu = memo(function CustomerActionMenu({
       </Button>
       {canDelete && (
         <Button variant="ghost" size="icon" className="h-11 w-11" onClick={onDelete} title="حذف">
-          <Trash2 className="h-4 w-4 text-destructive" />
+          <Trash2 className="h-4 w-4 text-destructive-text" />
         </Button>
       )}
     </div>

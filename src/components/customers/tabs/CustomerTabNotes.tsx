@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format';
 import { memo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +9,7 @@ import { Pin, PinOff, Send, StickyNote } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface CustomerTabNotesProps {
   customerId: string;
@@ -128,19 +130,19 @@ export const CustomerTabNotes = memo(function CustomerTabNotes({ customerId }: C
                 key={note.id}
                 className={cn(
                   "p-3 rounded-lg border transition-colors",
-                  note.is_pinned && "bg-amber-500/5 border-amber-500/30"
+                  note.is_pinned && "bg-warning/5 border-warning/30"
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
                     {note.is_pinned && (
-                      <Badge variant="outline" className="text-[10px] mb-1.5 border-amber-500/30 text-amber-600 dark:text-amber-400">
+                      <Badge variant="outline" className={`text-[10px] mb-1.5 border-warning/30 ${SURFACE_TONE_CLASS.warning.text}`}>
                         <Pin className="h-2.5 w-2.5 ms-0.5" />مثبتة
                       </Badge>
                     )}
                     <p className="text-sm whitespace-pre-wrap">{note.content}</p>
                     <p className="text-[10px] text-muted-foreground mt-2">
-                      {new Date(note.created_at).toLocaleDateString('ar-EG-u-nu-latn', {
+                      {formatDate(note.created_at, {
                         year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                       })}
                     </p>

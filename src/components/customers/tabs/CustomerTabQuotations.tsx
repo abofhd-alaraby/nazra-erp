@@ -1,9 +1,11 @@
+import { formatDate, formatMoney } from '@/lib/format';
 import React, { memo, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Globe, TrendingUp, Clock as ClockIcon, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { EntityLink } from "@/components/shared/EntityLink";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 const Q_PAGE_SIZE = 20;
 
@@ -43,15 +45,15 @@ export const CustomerTabQuotations = memo(function CustomerTabQuotations({ quota
               <p className="text-[10px] text-muted-foreground">إجمالي العروض</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{summary.pending}</p>
+              <p className={`text-lg font-bold ${SURFACE_TONE_CLASS.warning.text}`}>{summary.pending}</p>
               <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><ClockIcon className="h-3 w-3" />معلقة</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{summary.accepted}</p>
+              <p className={`text-lg font-bold ${SURFACE_TONE_CLASS.success.text}`}>{summary.accepted}</p>
               <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><CheckCircle className="h-3 w-3" />مقبولة</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-bold text-destructive">{summary.rejected}</p>
+              <p className="text-lg font-bold text-destructive-text">{summary.rejected}</p>
               <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><XCircle className="h-3 w-3" />مرفوضة</p>
             </div>
             <div className="text-center">
@@ -73,13 +75,13 @@ export const CustomerTabQuotations = memo(function CustomerTabQuotations({ quota
               <div key={q.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <div>
                   <EntityLink type="quotation" id={q.id}>{q.quotation_number}</EntityLink>
-                  <span className="text-muted-foreground me-4 text-sm">{new Date(q.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  <span className="text-muted-foreground me-4 text-sm">{formatDate(q.created_at)}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge variant={q.status === 'completed' ? 'default' : 'secondary'}>
                     {q.status === 'completed' ? 'مكتمل' : q.status === 'pending' ? 'معلق' : q.status === 'draft' ? 'مسودة' : q.status === 'rejected' ? 'مرفوض' : q.status}
                   </Badge>
-                  <span className="font-bold">{Number(q.total_amount).toLocaleString()} ج.م</span>
+                  <span className="font-bold">{formatMoney(Number(q.total_amount))}</span>
                 </div>
               </div>
             ))}

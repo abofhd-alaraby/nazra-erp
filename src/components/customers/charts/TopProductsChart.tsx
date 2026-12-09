@@ -1,3 +1,4 @@
+import { CURRENCY_SUFFIX, formatNumber } from '@/lib/format';
 import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -38,7 +39,7 @@ export function TopProductsChart({ topProducts = [] }: TopProductsChartProps) {
           <BarChart data={chartData} layout="vertical" margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
             <XAxis type="number" tick={{ fontSize: 10 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
             <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={120} />
-            <Tooltip formatter={(v: number, name: string) => [`${v.toLocaleString()}${name === 'المبلغ' ? ' ج.م' : ''}`, name]} contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: 12 }} />
+            <Tooltip formatter={(v: number, name: string) => [`${formatNumber(v)}${name === 'المبلغ' ? ' ' + CURRENCY_SUFFIX : ''}`, name]} contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: 12 }} />
             <Bar dataKey="المبلغ" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
           </BarChart>
         </ResponsiveContainer>

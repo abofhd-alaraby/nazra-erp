@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/format';
 import { memo, useCallback, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { useLongPress } from "@/hooks/useLongPress";
 import { haptics } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface Props {
   invoiceId: string;
@@ -84,7 +86,7 @@ export const InvoiceLongPressSheet = memo(function InvoiceLongPressSheet({
               >
                 <CreditCard className="h-4 w-4" aria-hidden />
                 سداد سريع
-                <span className="ms-auto text-xs opacity-80">{remaining.toLocaleString()} ج.م</span>
+                <span className="ms-auto text-xs opacity-80">{formatMoney(remaining)}</span>
               </Button>
             )}
             <Button
@@ -110,7 +112,7 @@ export const InvoiceLongPressSheet = memo(function InvoiceLongPressSheet({
             </Button>
             <Button
               variant="outline"
-              className="justify-start gap-2 min-h-12 text-amber-600 dark:text-amber-400"
+              className={`justify-start gap-2 min-h-12 ${SURFACE_TONE_CLASS.warning.text}`}
               onClick={() => {
                 navigate(`/credit-notes`, { state: { prefillInvoiceId: invoiceId } });
                 close();

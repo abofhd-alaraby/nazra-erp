@@ -7,7 +7,13 @@
  * no rgb, no arbitrary values.
  */
 
-export type SurfaceTone = "primary" | "success" | "warning" | "destructive" | "neutral";
+export type SurfaceTone =
+  | "primary"
+  | "success"
+  | "warning"
+  | "destructive"
+  | "violet"
+  | "neutral";
 
 export const SURFACE_TONE_CLASS: Readonly<
   Record<SurfaceTone, { readonly soft: string; readonly badge: string; readonly text: string }>
@@ -34,6 +40,13 @@ export const SURFACE_TONE_CLASS: Readonly<
     soft: "bg-destructive/10 text-destructive-text",
     badge: "bg-destructive/10 text-destructive-text border-destructive/30",
     text: "text-destructive-text",
+  },
+  violet: {
+    // Measured: --violet-text on --violet/10 over --card is 7.38 light /
+    // 6.46 dark, so it carries text (the platinum membership pill).
+    soft: "bg-violet/10 text-violet-text",
+    badge: "bg-violet/10 text-violet-text border-violet/30",
+    text: "text-violet-text",
   },
   neutral: {
     // `--muted-foreground` on `--muted` measures 4.30:1 in light, below the

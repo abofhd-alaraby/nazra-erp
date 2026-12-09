@@ -1,9 +1,11 @@
+import { formatDate, formatMoney } from '@/lib/format';
 import { memo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FileText } from "lucide-react";
 import { useNavigate } from "@/lib/router-compat";
 import type { Database } from "@/integrations/supabase/types";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 type CreditNote = Database['public']['Tables']['credit_notes']['Row'];
 
@@ -21,8 +23,8 @@ const statusLabels: Record<string, string> = {
 const statusColors: Record<string, string> = {
   draft: 'bg-muted text-muted-foreground',
   approved: 'bg-primary/10 text-primary',
-  applied: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
-  cancelled: 'bg-destructive/10 text-destructive',
+  applied: `${SURFACE_TONE_CLASS.success.badge}`,
+  cancelled: 'bg-destructive/10 text-destructive-text',
 };
 
 export const CustomerTabCreditNotes = memo(function CustomerTabCreditNotes({
@@ -54,7 +56,7 @@ export const CustomerTabCreditNotes = memo(function CustomerTabCreditNotes({
         <div className="flex items-center justify-between bg-muted/50 rounded-lg px-4 py-2.5 mb-4 text-sm">
           <div className="flex items-center gap-4">
             <span className="text-muted-foreground">العدد: <span className="font-bold text-foreground">{creditNotes.length}</span></span>
-            <span className="text-muted-foreground">إجمالي المرتجعات: <span className="font-bold text-destructive">{totalReturns.toLocaleString()} ج.م</span></span>
+            <span className="text-muted-foreground">إجمالي المرتجعات: <span className="font-bold text-destructive-text">{formatMoney(totalReturns)}</span></span>
           </div>
         </div>
         <div className="divide-y">
@@ -67,7 +69,7 @@ export const CustomerTabCreditNotes = memo(function CustomerTabCreditNotes({
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm">{cn.credit_note_number}</p>
                 <p className="text-xs text-muted-foreground">
-                  {new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                  {formatDate(cn.created_at)}
                   {cn.reason && ` • ${cn.reason}`}
                 </p>
               </div>
@@ -75,7 +77,7 @@ export const CustomerTabCreditNotes = memo(function CustomerTabCreditNotes({
                 <Badge className={statusColors[cn.status] || statusColors.draft}>
                   {statusLabels[cn.status] || cn.status}
                 </Badge>
-                <span className="font-bold text-sm">{cn.amount.toLocaleString()} ج.م</span>
+                <span className="font-bold text-sm">{formatMoney(cn.amount)}</span>
               </div>
             </div>
           ))}

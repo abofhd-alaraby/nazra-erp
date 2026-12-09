@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format';
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@/lib/router-compat";
@@ -8,6 +9,7 @@ import { Search, X, Phone, MapPin, Loader2 } from "lucide-react";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import { cn } from "@/lib/utils";
 import { customerSearchRepo } from "@/application/queries/customer-search";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface CustomerSearchPreviewProps {
   value: string;
@@ -171,9 +173,9 @@ export function CustomerSearchPreview({ value, onChange, className, mobileStyle,
                 </div>
                 <span className={cn(
                   "text-sm font-bold",
-                  Number(customer.current_balance) > 0 ? 'text-destructive' : 'text-emerald-600'
+                  Number(customer.current_balance) > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text
                 )}>
-                  {Number(customer.current_balance || 0).toLocaleString()}
+                  {formatNumber(Number(customer.current_balance || 0))}
                 </span>
               </button>
             ))

@@ -7,6 +7,7 @@ import { customerRepository } from '@/application/queries/customers';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import type { CustomerAlert } from '@/hooks/useCustomerAlerts';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface AlertItemActionsProps {
   alert: CustomerAlert;
@@ -63,7 +64,7 @@ export const AlertItemActions = ({ alert, onDismiss }: AlertItemActionsProps) =>
           <Eye className="h-3 w-3" /> عرض
         </Button>
         {alert.customerPhone && (
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1 text-emerald-600 hover:text-emerald-700" onClick={handleWhatsApp}>
+          <Button variant="ghost" size="sm" className={`h-7 px-2 text-xs gap-1 ${SURFACE_TONE_CLASS.success.text} hover:opacity-80`} onClick={handleWhatsApp}>
             <MessageCircle className="h-3 w-3" /> واتساب
           </Button>
         )}

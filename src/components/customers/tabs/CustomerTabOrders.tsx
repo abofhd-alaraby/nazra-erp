@@ -1,9 +1,11 @@
+import { CURRENCY_SUFFIX, formatDate, formatMoney, formatNumber } from '@/lib/format';
 import React, { memo, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ShoppingCart, CheckCircle, Clock as ClockIcon } from "lucide-react";
 import { EntityLink } from "@/components/shared/EntityLink";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 const O_PAGE_SIZE = 20;
 
@@ -41,16 +43,16 @@ export const CustomerTabOrders = memo(function CustomerTabOrders({ salesOrders }
               <p className="text-[10px] text-muted-foreground">إجمالي الأوامر</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{summary.completed}</p>
+              <p className={`text-lg font-bold ${SURFACE_TONE_CLASS.success.text}`}>{summary.completed}</p>
               <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><CheckCircle className="h-3 w-3" />مكتملة</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{summary.pending}</p>
+              <p className={`text-lg font-bold ${SURFACE_TONE_CLASS.warning.text}`}>{summary.pending}</p>
               <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><ClockIcon className="h-3 w-3" />معلقة</p>
             </div>
             <div className="text-center">
-              <p className="text-lg font-bold">{summary.totalAmount.toLocaleString()}</p>
-              <p className="text-[10px] text-muted-foreground">إجمالي المبالغ (ج.م)</p>
+              <p className="text-lg font-bold">{formatNumber(summary.totalAmount)}</p>
+              <p className="text-[10px] text-muted-foreground">إجمالي المبالغ ({CURRENCY_SUFFIX})</p>
             </div>
           </div>
         )}
@@ -64,13 +66,13 @@ export const CustomerTabOrders = memo(function CustomerTabOrders({ salesOrders }
               <div key={order.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <div>
                   <EntityLink type="sales-order" id={order.id}>{order.order_number}</EntityLink>
-                  <span className="text-muted-foreground me-4 text-sm">{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                  <span className="text-muted-foreground me-4 text-sm">{formatDate(order.created_at)}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge variant={order.status === 'completed' ? 'default' : 'secondary'}>
                     {order.status === 'completed' ? 'مكتمل' : order.status === 'pending' ? 'معلق' : order.status}
                   </Badge>
-                  <span className="font-bold">{Number(order.total_amount).toLocaleString()} ج.م</span>
+                  <span className="font-bold">{formatMoney(Number(order.total_amount))}</span>
                 </div>
               </div>
             ))}

@@ -1,4 +1,19 @@
 import type { AlertType, AlertSeverity } from '@/hooks/useCustomerAlerts';
+import { SURFACE_TONE_CLASS, type SurfaceTone } from '@/ui/composites';
+
+/**
+ * Alert severity borrows a surface tone. It is not a financial state: the
+ * twelve document states stay in `financialStates`. Tailwind needs literal
+ * class strings, so the tint map is written out rather than interpolated.
+ */
+const ALERT_TONE: Record<SurfaceTone, { color: string; tint: string }> = {
+  destructive: { color: SURFACE_TONE_CLASS.destructive.text, tint: 'bg-destructive/10' },
+  warning: { color: SURFACE_TONE_CLASS.warning.text, tint: 'bg-warning/10' },
+  violet: { color: SURFACE_TONE_CLASS.violet.text, tint: 'bg-violet/10' },
+  primary: { color: SURFACE_TONE_CLASS.primary.text, tint: 'bg-primary/10' },
+  success: { color: SURFACE_TONE_CLASS.success.text, tint: 'bg-success/10' },
+  neutral: { color: SURFACE_TONE_CLASS.neutral.text, tint: 'bg-muted' },
+};
 
 export interface AlertTypeInfo {
   type: AlertType;
@@ -14,64 +29,64 @@ export const ALERT_TYPE_CONFIG: Record<AlertType, AlertTypeInfo> = {
     type: 'credit_exceeded',
     label: 'تجاوز ائتمان',
     icon: 'AlertOctagon',
-    color: 'text-red-500',
-    bgColor: 'bg-red-50 dark:bg-red-950/30',
+    color: ALERT_TONE.destructive.color,
+    bgColor: ALERT_TONE.destructive.tint,
     severity: 'error',
   },
   overdue_payment: {
     type: 'overdue_payment',
     label: 'فواتير متأخرة',
     icon: 'Clock',
-    color: 'text-orange-500',
-    bgColor: 'bg-orange-50 dark:bg-orange-950/30',
+    color: ALERT_TONE.destructive.color,
+    bgColor: ALERT_TONE.destructive.tint,
     severity: 'error',
   },
   credit_approaching: {
     type: 'credit_approaching',
     label: 'اقتراب ائتمان',
     icon: 'TrendingUp',
-    color: 'text-amber-500',
-    bgColor: 'bg-amber-50 dark:bg-amber-950/30',
+    color: ALERT_TONE.warning.color,
+    bgColor: ALERT_TONE.warning.tint,
     severity: 'warning',
   },
   upcoming_due: {
     type: 'upcoming_due',
     label: 'دفعات قريبة',
     icon: 'CalendarClock',
-    color: 'text-yellow-500',
-    bgColor: 'bg-yellow-50 dark:bg-yellow-950/30',
+    color: ALERT_TONE.warning.color,
+    bgColor: ALERT_TONE.warning.tint,
     severity: 'warning',
   },
   vip_no_contact: {
     type: 'vip_no_contact',
     label: 'VIP بدون تواصل',
     icon: 'Crown',
-    color: 'text-purple-500',
-    bgColor: 'bg-purple-50 dark:bg-purple-950/30',
+    color: ALERT_TONE.violet.color,
+    bgColor: ALERT_TONE.violet.tint,
     severity: 'warning',
   },
   sales_decline: {
     type: 'sales_decline',
     label: 'انخفاض مبيعات',
     icon: 'TrendingDown',
-    color: 'text-blue-500',
-    bgColor: 'bg-blue-50 dark:bg-blue-950/30',
+    color: ALERT_TONE.primary.color,
+    bgColor: ALERT_TONE.primary.tint,
     severity: 'info',
   },
   inactive: {
     type: 'inactive',
     label: 'عملاء خاملون',
     icon: 'UserMinus',
-    color: 'text-muted-foreground',
-    bgColor: 'bg-muted/50',
+    color: ALERT_TONE.neutral.color,
+    bgColor: ALERT_TONE.neutral.tint,
     severity: 'info',
   },
   new_customer: {
     type: 'new_customer',
     label: 'عملاء جدد',
     icon: 'UserPlus',
-    color: 'text-emerald-500',
-    bgColor: 'bg-emerald-50 dark:bg-emerald-950/30',
+    color: ALERT_TONE.success.color,
+    bgColor: ALERT_TONE.success.tint,
     severity: 'success',
   },
 };

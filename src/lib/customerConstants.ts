@@ -1,14 +1,20 @@
 import { Users, Building2 } from "lucide-react";
+import { SURFACE_TONE_CLASS } from "@/ui/composites";
 import type { Database } from "@/integrations/supabase/types";
 
 export type Customer = Database['public']['Tables']['customers']['Row'];
 export type CustomerAddress = Database['public']['Tables']['customer_addresses']['Row'];
 
+/**
+ * Membership tiers are not financial states: they borrow a surface tone.
+ * Measured contrast of the tone text on its own /10 tint: neutral 16.31 /
+ * 12.86, warning 6.21 / 8.02, violet 7.38 / 6.46 (light / dark).
+ */
 export const vipColors: Record<string, string> = {
-  regular: "bg-muted text-muted-foreground",
-  silver: "bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200",
-  gold: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-  platinum: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
+  regular: SURFACE_TONE_CLASS.neutral.badge,
+  silver: SURFACE_TONE_CLASS.neutral.badge,
+  gold: SURFACE_TONE_CLASS.warning.badge,
+  platinum: SURFACE_TONE_CLASS.violet.badge,
 };
 
 export const vipLabels: Record<string, string> = {
@@ -30,12 +36,13 @@ export const typeIcons = {
   farm: Users,
 };
 
-export const getBalanceColor = (balance: number, creditLimit: number): string => {
-  if (balance <= 0) return 'text-emerald-600 dark:text-emerald-400';
-  if (creditLimit > 0 && balance >= creditLimit * 0.5) return 'text-destructive';
-  if (balance > 0) return 'text-amber-600 dark:text-amber-400';
-  return 'text-emerald-600 dark:text-emerald-400';
-};
+/**
+ * A positive balance is money owed to us, so it carries the warning tone.
+ * Zero and credit balances are neutral. This is a tone use, not a financial
+ * state: documents own the twelve states, a customer row owns one tone.
+ */
+export const getBalanceColor = (balance: number): string =>
+  balance > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text;
 
 export const vipOptions = [
   { value: 'regular', label: 'عادي' },

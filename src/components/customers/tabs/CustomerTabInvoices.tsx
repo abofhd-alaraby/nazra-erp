@@ -1,3 +1,4 @@
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import React, { memo, useState, useMemo } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -13,17 +14,25 @@ import { InvoiceLongPressSheet } from "@/components/customers/mobile/InvoiceLong
 import { tooltips } from "@/lib/uiCopy";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { Database } from "@/integrations/supabase/types";
+import { SURFACE_TONE_CLASS, FINANCIAL_TONE_CLASS, FINANCIAL_STATES, financialStateLabel } from '@/ui/composites';
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type CreditNote = Database['public']['Tables']['credit_notes']['Row'];
 
-const statusConfig: Record<string, { label: string; className: string }> = {
-  paid: { label: 'مدفوع', className: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' },
-  partial: { label: 'جزئي', className: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
-  pending: { label: 'معلق', className: 'bg-destructive/10 text-destructive' },
-  unpaid: { label: 'غير مدفوع', className: 'bg-destructive/10 text-destructive' },
-  overdue: { label: 'متأخر', className: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300' },
-};
+const INVOICE_STATES = ['paid', 'partial', 'pending', 'unpaid', 'overdue'] as const;
+
+// Label and colour both come from the single source in the design system: a
+// state owns its tone and a screen never re-colours it. `unpaid` renders in the
+// warning tone here now; it used to be red on this screen only.
+const statusConfig: Record<string, { label: string; className: string }> = Object.fromEntries(
+  INVOICE_STATES.map((state) => [
+    state,
+    {
+      label: financialStateLabel(state),
+      className: FINANCIAL_TONE_CLASS[FINANCIAL_STATES[state].tone].chip,
+    },
+  ]),
+);
 
 interface CustomerTabInvoicesProps {
   invoices: Invoice[];
@@ -134,8 +143,8 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                 currentBalance={currentBalance}
               />
               {unlinkedPayments > 0 && (
-                <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 px-1">
-                  <span className="font-medium">{unlinkedPayments.toLocaleString()} ج.م</span>
+                <div className={`flex items-center gap-1.5 text-xs ${SURFACE_TONE_CLASS.warning.text} px-1`}>
+                  <span className="font-medium">{formatMoney(unlinkedPayments)}</span>
                   <span className="text-muted-foreground">دفعات غير مرتبطة بفواتير</span>
                 </div>
               )}
@@ -222,34 +231,34 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="min-h-9 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                            className={`min-h-9 text-xs ${SURFACE_TONE_CLASS.success.text} hover:bg-success/10`}
                             onClick={() => onQuickPay(invoice.id)}
                           >
                             <CreditCard className="h-3.5 w-3.5 ms-1" />
                             سداد
                           </Button>
                         )}
-                        <span className="font-bold">{total.toLocaleString()} ج.م</span>
+                        <span className="font-bold">{formatMoney(total)}</span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-muted-foreground flex-wrap">
-                      <span>{new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                      <span>{formatDate(invoice.created_at)}</span>
                       {invoice.due_date && (
                         <>
                           <span>•</span>
-                          <span>استحقاق: {new Date(invoice.due_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                          <span>استحقاق: {formatDate(invoice.due_date)}</span>
                         </>
                       )}
                       <span>•</span>
                       <span>
-                        مدفوع: <span className="text-emerald-600 dark:text-emerald-400 font-medium">{paid.toLocaleString()}</span>
+                        مدفوع: <span className={`${SURFACE_TONE_CLASS.success.text} font-medium`}>{formatNumber(paid)}</span>
                       </span>
                       {remaining > 0 && (
                         <>
                           <span>•</span>
                           <span>
-                            متبقي: <span className="text-destructive font-medium">{remaining.toLocaleString()}</span>
+                            متبقي: <span className="text-destructive-text font-medium">{formatNumber(remaining)}</span>
                           </span>
                         </>
                       )}
@@ -295,7 +304,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
               <div className="mt-6 pt-4 border-t">
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="text-sm font-semibold flex items-center gap-1.5">
-                    <Undo2 className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <Undo2 className={`h-4 w-4 ${SURFACE_TONE_CLASS.warning.text}`} />
                     المرتجعات المرتبطة
                     <span className="text-xs text-muted-foreground font-normal">({creditNotes.length})</span>
                   </h4>
@@ -317,12 +326,12 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate">{cn.credit_note_number}</p>
                         <p className="text-[11px] text-muted-foreground">
-                          {new Date(cn.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                          {formatDate(cn.created_at)}
                           {cn.reason ? ` • ${cn.reason}` : ''}
                         </p>
                       </div>
-                      <span className="text-sm font-bold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">
-                        −{Number(cn.amount).toLocaleString()} ج.م
+                      <span className={`text-sm font-bold ${SURFACE_TONE_CLASS.warning.text} tabular-nums shrink-0`}>
+                        −{formatMoney(Number(cn.amount))}
                       </span>
                     </button>
                   ))}
