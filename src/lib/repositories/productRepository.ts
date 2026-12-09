@@ -15,6 +15,58 @@ type ProductUpdate = Database['public']['Tables']['products']['Update'];
 type ProductVariant = Database['public']['Tables']['product_variants']['Row'];
 type ProductCategory = Database['public']['Tables']['product_categories']['Row'];
 
+export interface ProductCostRow {
+  product_id: string;
+  cost_price: number | null;
+}
+
+/**
+ * Cost lives in `product_costs`, not in `products` (column split).
+ * Every read and write of the cost goes through the three helpers below, so no
+ * caller can see a stale column and no caller needs to know where it moved.
+ */
+async function fetchCostMap(ids: string[]): Promise<Map<string, number | null>> {
+  const map = new Map<string, number | null>();
+  if (ids.length === 0) return map;
+  const { data, error } = await supabase
+    .from('product_costs' as never)
+    .select('product_id, cost_price')
+    .in('product_id', ids);
+  if (error) throw error;
+  for (const row of (data ?? []) as unknown as ProductCostRow[]) {
+    map.set(row.product_id, row.cost_price);
+  }
+  return map;
+}
+
+function mergeCost<T extends { id: string }>(row: T, costs: Map<string, number | null>): T & { cost_price: number | null } {
+  return { ...row, cost_price: costs.get(row.id) ?? null };
+}
+
+async function writeCost(productId: string, cost: number | null | undefined): Promise<void> {
+  if (cost === undefined) return;
+  const { data: product, error: readError } = await supabase
+    .from('products')
+    .select('tenant_id')
+    .eq('id', productId)
+    .maybeSingle();
+  if (readError) throw readError;
+  const tenantId = (product as { tenant_id?: string } | null)?.tenant_id;
+  if (!tenantId) throw new Error('تعذّر تحديد الشركة لحفظ سعر التكلفة.');
+  const { error } = await supabase
+    .from('product_costs' as never)
+    .upsert(
+      {
+        product_id: productId,
+        tenant_id: tenantId,
+        cost_price: cost,
+        updated_at: new Date().toISOString(),
+      } as never,
+      { onConflict: 'product_id' }
+    );
+  if (error) throw error;
+}
+
 export interface ProductFilters {
   search?: string;
   categoryId?: string;
@@ -55,7 +107,9 @@ export const productRepository = {
       .eq('is_active', true)
       .order('name');
     if (error) throw error;
-    return (data || []) as Product[];
+    const rows = (data || []) as Product[];
+    const costs = await fetchCostMap(rows.map((r) => r.id));
+    return rows.map((r) => mergeCost(r, costs));
   },
 
   /**
@@ -67,12 +121,14 @@ export const productRepository = {
   > {
     const { data, error } = await supabase
       .from('products')
-      .select('id, name, sku, cost_price, selling_price')
+      .select('id, name, sku, selling_price')
       .eq('is_active', true)
       .order('name')
       .limit(limit);
     if (error) throw error;
-    return (data || []) as Array<
+    const rows = (data || []) as Array<Pick<Product, 'id' | 'name' | 'sku' | 'selling_price'>>;
+    const costs = await fetchCostMap(rows.map((r) => r.id));
+    return rows.map((r) => mergeCost(r, costs)) as Array<
       Pick<Product, 'id' | 'name' | 'sku' | 'cost_price' | 'selling_price'>
     >;
   },
@@ -97,7 +153,9 @@ export const productRepository = {
 
     const { data, count, error } = await query;
     if (error) throw error;
-    return { data: (data || []) as Product[], count: count || 0 };
+    const rows = (data || []) as Product[];
+    const costs = await fetchCostMap(rows.map((r) => r.id));
+    return { data: rows.map((r) => mergeCost(r, costs)), count: count || 0 };
   },
 
   async findById(id: string): Promise<Product | null> {
@@ -107,22 +165,30 @@ export const productRepository = {
       .eq('id', id)
       .maybeSingle();
     if (error) throw error;
-    return data;
+    if (!data) return null;
+    const costs = await fetchCostMap([id]);
+    return mergeCost(data as Product, costs);
   },
 
   async create(payload: ProductInsert): Promise<Product> {
+    const { cost_price: cost, ...rest } = payload;
     const { data, error } = await supabase
       .from('products')
-      .insert(payload)
+      .insert(rest as ProductInsert)
       .select()
       .single();
     if (error) throw error;
-    return data;
+    await writeCost((data as Product).id, cost);
+    return mergeCost(data as Product, new Map([[(data as Product).id, cost ?? null]]));
   },
 
   async update(id: string, payload: ProductUpdate): Promise<void> {
-    const { error } = await supabase.from('products').update(payload).eq('id', id);
-    if (error) throw error;
+    const { cost_price: cost, ...rest } = payload;
+    if (Object.keys(rest).length > 0) {
+      const { error } = await supabase.from('products').update(rest as ProductUpdate).eq('id', id);
+      if (error) throw error;
+    }
+    await writeCost(id, cost);
   },
 
   async delete(id: string): Promise<void> {
@@ -238,5 +304,7 @@ export async function listActiveProductsForSelect(
     .order('name')
     .limit(limit);
   if (error) throw error;
-  return (data || []) as Product[];
+  const rows = (data || []) as Product[];
+  const costs = await fetchCostMap(rows.map((r) => r.id));
+  return rows.map((r) => mergeCost(r, costs));
 }
