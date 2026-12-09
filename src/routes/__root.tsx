@@ -20,6 +20,7 @@ import { useSeo } from "@/hooks/useSeo";
 import NotFound from "@/pages/NotFound";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { runClientBoot } from "@/lib/clientBoot";
+import { getBuildInfo } from "@/lib/buildInfo";
 import appCss from "../styles.css?url";
 
 const SITE_TITLE = "نظرة - نظام إدارة الأعمال الذكي";
@@ -73,6 +74,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
+      { name: "commit-sha", content: getBuildInfo().commitSha },
       {
         name: "viewport",
         content: "width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes",
