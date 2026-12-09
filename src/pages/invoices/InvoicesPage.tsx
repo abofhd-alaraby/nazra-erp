@@ -154,7 +154,7 @@ const MONEY_COLUMNS = new Set(['total_amount', 'paid_amount', 'remaining']);
  * Fixed total = 860px, so any container >= 860px renders every number whole.
  */
 const COL_WIDTH_PX: Record<string, number> = {
-  invoice_number: 120,
+  invoice_number: 180,
   created_at: 96,
   total_amount: 108,
   paid_amount: 108,
@@ -285,7 +285,7 @@ const InvoicesPage = () => {
       switch (key) {
         case 'invoice_number':
           return (
-            <div className="max-w-[120px] truncate">
+            <div className="whitespace-nowrap">
               <EntityLink type="invoice" id={invoice.id}>
                 <HighlightText text={invoice.invoice_number} query={list.searchQuery} />
               </EntityLink>
