@@ -172,7 +172,7 @@ const COL_WIDTH_PX: Record<string, number> = {
   total_amount: 80,
   paid_amount: 80,
   remaining: 80,
-  payment_status: 104,
+  payment_status: 116,
   approval_status: 100,
 };
 
