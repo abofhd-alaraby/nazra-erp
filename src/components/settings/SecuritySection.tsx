@@ -21,6 +21,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
+import { formatDateTimeLong } from '@/lib/format';
 
 interface SecuritySectionProps {
   userId: string;
@@ -94,16 +95,7 @@ export function SecuritySection({ userId }: SecuritySectionProps) {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(date);
-  };
+  const formatDate = (dateString: string) => formatDateTimeLong(dateString);
 
   return (
     <div className="space-y-6">
@@ -167,7 +159,7 @@ export function SecuritySection({ userId }: SecuritySectionProps) {
           
           {/* Password Match Indicator */}
           {passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword && (
-            <p className="text-sm text-destructive flex items-center gap-1">
+            <p className="text-sm text-destructive-text flex items-center gap-1">
               كلمة المرور غير متطابقة
             </p>
           )}

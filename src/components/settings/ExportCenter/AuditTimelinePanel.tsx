@@ -29,6 +29,7 @@ import { pdfProfilesRepository } from '@/application/queries/pdf-profiles';
 import { labelForPath, type ProfileDiff } from '@/domain/pdf/services/ProfileDiff';
 import { nextVersion } from '@/domain/pdf/value-objects/ProfileVersion';
 import type { DocumentRenderProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
+import { formatDateTime } from '@/lib/format';
 
 const AUDIT_QUERY_KEY = 'pdf-profile-audit';
 const PAGE_SIZE = 20;
@@ -42,13 +43,7 @@ interface AuditRow {
 }
 
 function formatArabicDate(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-      dateStyle: 'medium', timeStyle: 'short',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
+  return formatDateTime(iso);
 }
 
 function formatValue(v: unknown): string {
@@ -260,7 +255,7 @@ export function AuditTimelinePanel() {
                               </span>
                               <Badge
                                 variant="outline"
-                                className="line-through bg-destructive/10 text-destructive border-destructive/30"
+                                className="line-through bg-destructive/10 text-destructive-text border-destructive/30"
                               >
                                 {formatValue(c.before)}
                               </Badge>

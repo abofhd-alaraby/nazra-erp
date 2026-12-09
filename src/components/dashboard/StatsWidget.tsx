@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import type { DashboardStats } from '@/hooks/useDashboardData';
 import { DashboardChip, type ChipTone } from './_shared/DashboardChip';
+import { formatNumber } from '@/lib/format';
 
 interface StatsWidgetProps {
   dashboardStats: DashboardStats | undefined;
@@ -39,16 +40,16 @@ const StatCard = memo(function StatCard({ stat }: { stat: StatItem }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted-foreground truncate leading-tight">{stat.title}</p>
           <p className="text-3xl font-bold mt-1 tabular-nums leading-none">
-            {new Intl.NumberFormat('ar-EG-u-nu-latn').format(stat.value)}
+            {formatNumber(stat.value)}
           </p>
           {stat.change && (
             <div className="flex items-center gap-1 mt-2">
               {stat.positive ? (
-                <TrendingUp className="h-3.5 w-3.5 text-success" />
+                <TrendingUp className="h-3.5 w-3.5 text-success-text" />
               ) : (
-                <TrendingDown className="h-3.5 w-3.5 text-destructive" />
+                <TrendingDown className="h-3.5 w-3.5 text-destructive-text" />
               )}
-              <span className={cn('text-xs font-medium', stat.positive ? 'text-success' : 'text-destructive')}>
+              <span className={cn('text-xs font-medium', stat.positive ? 'text-success-text' : 'text-destructive-text')}>
                 {stat.change}
               </span>
             </div>
@@ -71,14 +72,14 @@ export const StatsWidget = memo(function StatsWidget({ dashboardStats }: StatsWi
 
   const stats: StatItem[] = [
     { title: 'العملاء', value: dashboardStats?.customersCount || 0, icon: Users, href: '/customers', tone: 'bg-primary/10 text-primary-text', chipTone: 'primary' },
-    { title: 'المنتجات', value: dashboardStats?.productsCount || 0, icon: Package, href: '/products', tone: 'bg-success/10 text-success', chipTone: 'success' },
+    { title: 'المنتجات', value: dashboardStats?.productsCount || 0, icon: Package, href: '/products', tone: 'bg-success/10 text-success-text', chipTone: 'success' },
     { title: 'عروض الأسعار', value: dashboardStats?.quotationsCount || 0, icon: FileText, href: '/quotations', tone: 'bg-accent text-accent-foreground', chipTone: 'info' },
     {
       title: 'إجمالي الفواتير',
       value: dashboardStats?.invoicesCount || 0,
       icon: Receipt,
       href: '/invoices',
-      tone: 'bg-warning/10 text-warning',
+      tone: 'bg-warning/10 text-warning-text',
       chipTone: 'warning',
       change: trendLabel,
       positive: invoiceTrend !== null && invoiceTrend !== undefined ? invoiceTrend >= 0 : true,
@@ -98,7 +99,7 @@ export const StatsWidget = memo(function StatsWidget({ dashboardStats }: StatsWi
             <DashboardChip
               key={s.title}
               label={s.title}
-              value={new Intl.NumberFormat('ar-EG-u-nu-latn').format(s.value)}
+              value={formatNumber(s.value)}
               icon={s.icon}
               tone={s.chipTone}
               href={s.href}

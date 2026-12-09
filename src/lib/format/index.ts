@@ -24,6 +24,61 @@ export const LOCALE = "ar-EG-u-nu-latn";
 /** Currency suffix used everywhere money is displayed. */
 export const CURRENCY_SUFFIX = "ج.م";
 
+/**
+ * Display symbols for the ISO currencies a document may carry. The default is
+ * EGP; a document with its own `currency` renders that symbol instead, so the
+ * screen and the printed PDF say the same thing.
+ */
+export const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = Object.freeze({
+  EGP: CURRENCY_SUFFIX,
+});
+
+/** Minor-unit exponent per currency, matching the domain Currency value object. */
+const CURRENCY_EXPONENT: Readonly<Record<string, number>> = Object.freeze({
+  EGP: 2, USD: 2, EUR: 2, SAR: 2, AED: 2, QAR: 2,
+  KWD: 3, BHD: 3, JOD: 3, OMR: 3,
+  JPY: 0,
+});
+
+function normaliseCurrency(currency?: string | null): string {
+  const code = (currency ?? "").trim().toUpperCase();
+  // No currency at all means the app default; a currency we do not have a
+  // symbol for keeps its ISO code rather than silently becoming EGP.
+  return code || "EGP";
+}
+
+/**
+ * "EGP" → "ج.م". Any other currency prints its ISO code, which is what the
+ * printed documents already carried (the tests pin "1,345.50 SAR"), so screen
+ * and print stay identical without inventing a symbol for a currency nobody
+ * specified.
+ */
+export function currencySymbol(currency?: string | null): string {
+  const code = normaliseCurrency(currency);
+  return CURRENCY_SYMBOLS[code] ?? code;
+}
+
+/** 2 for EGP/USD/SAR…, 3 for KWD/BHD/JOD/OMR, 0 for JPY. */
+export function currencyExponent(currency?: string | null): number {
+  return CURRENCY_EXPONENT[normaliseCurrency(currency)] ?? 2;
+}
+
+/**
+ * The app-wide display currency. Set once at boot by `CurrencyProvider` from
+ * `company_settings.currency`, so the 241 existing `formatMoney(value)` call
+ * sites render the company's currency without threading a prop through the
+ * tree. Unset (or unreadable settings) means EGP.
+ */
+let activeCurrency: string | undefined;
+
+export function setDisplayCurrency(currency?: string | null): void {
+  activeCurrency = currency ? normaliseCurrency(currency) : undefined;
+}
+
+export function displayCurrency(): string {
+  return activeCurrency ?? "EGP";
+}
+
 const BIDI_MARKS = /[\u200e\u200f\u061c]/g;
 
 const numberFormatters = new Map<string, Intl.NumberFormat>();
@@ -74,23 +129,25 @@ export function formatNumber(
 /** 125450.5 → "125,450.50 ج.م"; -1500 → "-1,500.00 ج.م". */
 export function formatMoney(
   value: number | string | null | undefined,
-  options: { withSuffix?: boolean } = {},
+  options: { withSuffix?: boolean; currency?: string | null } = {},
 ): string {
   const amount = roundMoney(value);
+  const code = options.currency ?? activeCurrency;
+  const digits = currencyExponent(code);
   // Sign is written by hand: Intl renders some locales with U+2212, and the
   // accounting rule is a plain minus sign.
   const text = numberFormatter({
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   }).format(Math.abs(amount)).replace(BIDI_MARKS, "");
   const signed = amount < 0 ? `-${text}` : text;
-  return options.withSuffix === false ? signed : `${signed} ${CURRENCY_SUFFIX}`;
+  return options.withSuffix === false ? signed : `${signed} ${currencySymbol(code)}`;
 }
 
 /** Table cell: zero (or empty) renders as "-". */
 export function formatTableAmount(
   value: number | string | null | undefined,
-  options: { withSuffix?: boolean } = {},
+  options: { withSuffix?: boolean; currency?: string | null } = {},
 ): string {
   if (value === null || value === undefined) return "-";
   const n = roundMoney(value);
@@ -99,7 +156,19 @@ export function formatTableAmount(
 }
 
 /** KPI card: 1452380.5 → "1.45M ج.م", 850000 → "850K ج.م". */
-export function formatCompactMoney(value: number | string | null | undefined): string {
+export function formatCompactMoney(
+  value: number | string | null | undefined,
+  options: { currency?: string | null } = {},
+): string {
+  return `${formatCompactNumber(value)} ${currencySymbol(options.currency ?? activeCurrency)}`;
+}
+
+/**
+ * Compact magnitude with no currency: 1452380.5 → "1.45M", 850000 → "850K".
+ * Intl's own compact notation renders Arabic words ("1.5 مليون"), so the
+ * magnitude is written here to keep charts and KPI cards byte-identical.
+ */
+export function formatCompactNumber(value: number | string | null | undefined): string {
   const v = roundMoney(value);
   const abs = Math.abs(v);
   const sign = v < 0 ? "-" : "";
@@ -114,7 +183,7 @@ export function formatCompactMoney(value: number | string | null | undefined): s
     const digits = abs % 1 === 0 ? 0 : 2;
     body = formatNumber(abs, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
-  return `${sign}${body} ${CURRENCY_SUFFIX}`;
+  return `${sign}${body}`;
 }
 
 /** Rounding rule for money: Math.round(v * 100) / 100. */
@@ -171,4 +240,15 @@ export function formatDateTime(
 /** 14:30 → "02:30 م". */
 export function formatTime(value: Date | string | number | null | undefined): string {
   return formatDate(value, { hour: "2-digit", minute: "2-digit" });
+}
+
+/** 2026-12-09 14:30 → "9 ديسمبر 2026، 02:30 م". For audit and login logs. */
+export function formatDateTimeLong(value: Date | string | number | null | undefined): string {
+  return formatDate(value, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }

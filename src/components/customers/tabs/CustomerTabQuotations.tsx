@@ -1,4 +1,4 @@
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney, formatPercent } from '@/lib/format';
 import React, { memo, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ export const CustomerTabQuotations = memo(function CustomerTabQuotations({ quota
     const accepted = quotations.filter(q => q.status === 'completed' || q.status === 'accepted').length;
     const rejected = quotations.filter(q => q.status === 'rejected' || q.status === 'cancelled').length;
     const totalAmount = quotations.reduce((s, q) => s + Number(q.total_amount || 0), 0);
-    const conversionRate = total > 0 ? ((accepted / total) * 100).toFixed(0) : '0';
+    const conversionRate = total > 0 ? formatPercent(accepted / total, 0) : '0%';
     return { total, pending, accepted, rejected, totalAmount, conversionRate };
   }, [quotations]);
 

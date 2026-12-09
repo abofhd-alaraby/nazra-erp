@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, parseISO } from "date-fns";
-import { ar } from "date-fns/locale";
 import {
   CalendarIcon,
   FileText,
@@ -20,6 +19,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { formatCompactNumber, formatDate, formatMoney, formatPercent } from "@/lib/format";
 
 type PresetKey = "last7" | "last30" | "thisMonth" | "lastMonth" | "thisYear" | "custom";
 
@@ -39,12 +39,9 @@ const PRESETS: { key: PresetKey; label: string; resolve: () => Range }[] = [
   { key: "thisYear",  label: "هذا العام",   resolve: () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) }) },
 ];
 
-const fmtMoney = (n: number) =>
-  new Intl.NumberFormat("ar-EG-u-nu-latn", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(
-    Math.round(n * 100) / 100,
-  );
+const fmtMoney = (n: number) => formatMoney(n);
 
-const fmtPct = (n: number) => `${(Math.round(n * 10) / 10).toFixed(1)}%`;
+const fmtPct = (n: number) => formatPercent(n / 100);
 
 interface SalesMetrics {
   quotesCount: number;
@@ -101,7 +98,7 @@ async function fetchSalesMetrics(from: Date, to: Date): Promise<SalesMetrics> {
 
   const daily = Array.from(dailyMap.entries())
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([date, v]) => ({ date: format(parseISO(date), "dd MMM", { locale: ar }), ...v }));
+    .map(([date, v]) => ({ date: formatDate(parseISO(date)), ...v }));
 
   return {
     quotesCount:     quotes.length,
@@ -126,8 +123,8 @@ interface KpiCardProps {
 function KpiCard({ label, value, hint, Icon, tone = "primary" }: KpiCardProps) {
   const toneClasses = {
     primary: "bg-primary/10  text-primary-text",
-    success: "bg-success/10  text-success",
-    warning: "bg-warning/10  text-warning",
+    success: "bg-success/10  text-success-text",
+    warning: "bg-warning/10  text-warning-text",
     info:    "bg-accent/10   text-accent-foreground",
   } as const;
   return (
@@ -206,7 +203,7 @@ export default function SalesReportsPage() {
                 className="gap-2"
               >
                 <CalendarIcon className="h-4 w-4" />
-                {format(range.from, "dd MMM", { locale: ar })} – {format(range.to, "dd MMM yyyy", { locale: ar })}
+                {formatDate(range.from)} – {formatDate(range.to)}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="end">
@@ -229,7 +226,7 @@ export default function SalesReportsPage() {
       </Card>
 
       {isError && (
-        <Card><CardContent className="p-6 text-center text-destructive">تعذّر تحميل البيانات</CardContent></Card>
+        <Card><CardContent className="p-6 text-center text-destructive-text">تعذّر تحميل البيانات</CardContent></Card>
       )}
 
       {/* KPI Grid */}
@@ -266,7 +263,7 @@ export default function SalesReportsPage() {
                 <BarChart data={data.daily} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                   <XAxis dataKey="date" fontSize={12} />
-                  <YAxis fontSize={12} tickFormatter={(v) => new Intl.NumberFormat("ar-EG-u-nu-latn", { notation: "compact" }).format(v)} />
+                  <YAxis fontSize={12} tickFormatter={(v) => formatCompactNumber(Number(v))} />
                   <Tooltip
                     formatter={(v: any) => fmtMoney(Number(v))}
                     contentStyle={{

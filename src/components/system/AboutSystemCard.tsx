@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Info, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
 import { getBuildInfo, getEnvironmentLabel } from '@/lib/buildInfo';
 import { useToast } from '@/hooks/use-toast';
+import { formatDateTime } from '@/lib/format';
 
 /**
  * AboutSystemCard — surfaces the build stamp + environment so the user (and
@@ -23,14 +24,7 @@ export function AboutSystemCard() {
 
   const formatBuildTime = (iso: string) => {
     if (iso === 'unknown') return 'غير معروف';
-    try {
-      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(new Date(iso));
-    } catch {
-      return iso;
-    }
+    return formatDateTime(iso);
   };
 
   const checkForUpdate = async () => {

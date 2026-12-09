@@ -13,12 +13,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
+import { CurrencyProvider } from "@/hooks/useCurrency";
 import { ReloadPrompt } from "@/components/offline/ReloadPrompt";
 import { AppErrorBoundary } from "@/components/errors/AppErrorBoundary";
 import { useSeo } from "@/hooks/useSeo";
 import NotFound from "@/pages/NotFound";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
-import { getBuildInfo } from "@/lib/buildInfo";
 import { runClientBoot } from "@/lib/clientBoot";
 import appCss from "../styles.css?url";
 
@@ -90,8 +90,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "نظرة" },
       { name: "application-name", content: "نظرة" },
-      // Which commit this deployment was built from — proof for screenshots and QA.
-      { name: "commit-sha", content: getBuildInfo().commitSha },
       { name: "msapplication-TileColor", content: "#3b82f6" },
       { name: "msapplication-TileImage", content: "/icons/icon-144x144.png" },
       { name: "msapplication-config", content: "none" },
@@ -180,13 +178,15 @@ function RootComponent() {
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <TooltipProvider>
+          <CurrencyProvider>
+            <TooltipProvider>
             <Toaster />
             <Sonner />
             <ReloadPrompt />
             <RouteSeo />
-            <Outlet />
-          </TooltipProvider>
+              <Outlet />
+            </TooltipProvider>
+          </CurrencyProvider>
         </AuthProvider>
       </QueryClientProvider>
     </AppErrorBoundary>

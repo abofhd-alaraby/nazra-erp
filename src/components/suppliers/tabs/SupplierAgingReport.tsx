@@ -1,3 +1,4 @@
+import { CURRENCY_SUFFIX, formatMoney, formatNumber, formatPercent } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { supplierRepository, type SupplierAgingResult } from '@/application/queries/suppliers';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -5,7 +6,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Loader2, Clock } from 'lucide-react';
-import { CURRENCY_SUFFIX, formatMoney, formatNumber } from '@/lib/format';
 import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierAgingReportProps {
@@ -90,7 +90,7 @@ const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
               const d = aging[bucket.key as keyof AgingData] as AgingBucket;
               const amount = Number(d?.amount) || 0;
               const count = Number(d?.count) || 0;
-              const pct = total > 0 ? ((amount / total) * 100).toFixed(1) : '0';
+              const pct = total > 0 ? formatPercent(amount / total, 1) : '0%';
               return (
                 <TableRow key={bucket.key}>
                   <TableCell className="flex items-center gap-2">
