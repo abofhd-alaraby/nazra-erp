@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
+import { CURRENCY_SUFFIX, formatNumber } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'];
 
@@ -37,10 +39,10 @@ export const SupplierMobileProfile = memo(function SupplierMobileProfile({
   const isActive = supplier.is_active !== false;
 
   const kpis = [
-    { label: 'المشتريات', value: totalPurchases.toLocaleString(), icon: TrendingUp, color: 'text-primary' },
-    { label: 'المدفوعات', value: totalPayments.toLocaleString(), icon: CreditCardIcon, color: 'text-emerald-600 dark:text-emerald-400' },
-    { label: 'المستحق', value: totalOutstanding.toLocaleString(), icon: Wallet, color: totalOutstanding > 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400' },
-    { label: 'الطلبات', value: orderCount.toString(), icon: ShoppingCart, color: 'text-blue-600 dark:text-blue-400' },
+    { label: 'المشتريات', value: formatNumber(totalPurchases), icon: TrendingUp, color: 'text-primary' },
+    { label: 'المدفوعات', value: formatNumber(totalPayments), icon: CreditCardIcon, color: SURFACE_TONE_CLASS.success.text },
+    { label: 'المستحق', value: formatNumber(totalOutstanding), icon: Wallet, color: totalOutstanding > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text },
+    { label: 'الطلبات', value: orderCount.toString(), icon: ShoppingCart, color: SURFACE_TONE_CLASS.primary.text },
   ];
 
   return (
@@ -74,7 +76,7 @@ export const SupplierMobileProfile = memo(function SupplierMobileProfile({
                 <kpi.icon className={cn("h-3.5 w-3.5", kpi.color)} />
                 <span className="text-[10px] text-muted-foreground">{kpi.label}</span>
               </div>
-              <p className={cn("text-sm font-bold mt-0.5 tabular-nums", kpi.color)}>{kpi.value} <span className="text-[10px] text-muted-foreground">ج.م</span></p>
+              <p className={cn("text-sm font-bold mt-0.5 tabular-nums", kpi.color)}>{kpi.value} <span className="text-[10px] text-muted-foreground">{CURRENCY_SUFFIX}</span></p>
             </div>
           ))}
         </div>
@@ -83,7 +85,7 @@ export const SupplierMobileProfile = memo(function SupplierMobileProfile({
         <div className="flex gap-2 mb-4">
           {supplier.phone ? (
             <Button variant="outline" size="sm" className="flex-1 min-h-11 text-xs" asChild>
-              <a href={`tel:${supplier.phone}`}><Phone className="h-3.5 w-3.5 ms-1 text-emerald-600 dark:text-emerald-400" />اتصال</a>
+              <a href={`tel:${supplier.phone}`}><Phone className={`h-3.5 w-3.5 ms-1 ${SURFACE_TONE_CLASS.success.text}`} />اتصال</a>
             </Button>
           ) : (
             <Button variant="outline" size="sm" className="flex-1 min-h-11 text-xs" onClick={onEdit}>

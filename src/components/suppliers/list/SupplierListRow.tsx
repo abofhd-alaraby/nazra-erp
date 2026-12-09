@@ -5,6 +5,8 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { Database } from '@/integrations/supabase/types';
+import { CURRENCY_SUFFIX, formatNumber } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'];
 
@@ -13,12 +15,14 @@ const categoryLabels: Record<string, string> = {
   equipment: 'معدات', packaging: 'تغليف', logistics: 'لوجستية', other: 'أخرى',
 };
 
-const getBalanceColor = (balance: number, creditLimit: number) => {
-  if (balance <= 0) return 'text-emerald-600 dark:text-emerald-400';
-  if (creditLimit > 0 && balance >= creditLimit * 0.5) return 'text-destructive';
-  if (balance > 0) return 'text-amber-600 dark:text-amber-400';
-  return '';
-};
+/**
+ * One balance rule for the whole app (owner decision, 2026-12-09): a positive
+ * balance is the warning tone, zero and credit are neutral, and a balance is
+ * never destructive. This replaces the local green / destructive / amber rule
+ * that lived here. The credit limit played no part in it, so it is not read.
+ */
+const getBalanceColor = (balance: number) =>
+  balance > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text;
 
 interface SupplierListRowProps {
   supplier: Supplier;
@@ -36,9 +40,9 @@ const SupplierListRowInner = ({
 }: SupplierListRowProps) => {
   const [hovered, setHovered] = useState(false);
   const balance = Number(supplier.current_balance || 0);
-  const creditLimit = Number(supplier.credit_limit || 0);
+
   const isActive = supplier.is_active !== false;
-  const balanceColor = getBalanceColor(balance, creditLimit);
+  const balanceColor = getBalanceColor(balance);
   const initials = supplier.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
   return (
@@ -63,13 +67,13 @@ const SupplierListRowInner = ({
       )}
 
       <Avatar className="h-9 w-9 shrink-0">
-        <AvatarFallback className="text-xs font-bold bg-primary/10 text-primary">{initials}</AvatarFallback>
+        <AvatarFallback className="text-xs font-bold bg-primary/10 text-primary-text">{initials}</AvatarFallback>
       </Avatar>
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
           <h3 className="font-semibold text-sm truncate">{supplier.name}</h3>
-          <span className={cn('h-2 w-2 rounded-full shrink-0', isActive ? 'bg-emerald-500' : 'bg-muted-foreground/40')} />
+          <span className={cn('h-2 w-2 rounded-full shrink-0', isActive ? 'bg-success' : 'bg-muted-foreground/40')} />
         </div>
         <div className="flex items-center gap-1.5 mt-0.5">
           {supplier.contact_person && <span className="text-[11px] text-muted-foreground truncate">{supplier.contact_person}</span>}
@@ -92,23 +96,23 @@ const SupplierListRowInner = ({
       )}
 
       <div className="text-left shrink-0 w-24">
-        <p className={cn('font-bold text-sm tabular-nums', balanceColor)}>{balance.toLocaleString()}</p>
-        <p className="text-[10px] text-muted-foreground">ج.م</p>
+        <p className={cn('font-bold text-sm tabular-nums', balanceColor)}>{formatNumber(balance)}</p>
+        <p className="text-[10px] text-muted-foreground">{CURRENCY_SUFFIX}</p>
       </div>
 
       <div className={cn('flex items-center gap-1 transition-opacity duration-150', hovered ? 'opacity-100' : 'opacity-0')}>
         {onNewOrder && (
-          <button onClick={(e) => { e.stopPropagation(); onNewOrder(supplier.id); }} className="p-1.5 rounded-md hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors" title="أمر شراء">
+          <button onClick={(e) => { e.stopPropagation(); onNewOrder(supplier.id); }} className="p-1.5 rounded-md hover:bg-primary/10 text-muted-foreground hover:text-primary-text transition-colors" title="أمر شراء">
             <ShoppingCart className="h-3.5 w-3.5" />
           </button>
         )}
         {onNewPayment && (
-          <button onClick={(e) => { e.stopPropagation(); onNewPayment(supplier.id); }} className="p-1.5 rounded-md hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors" title="دفعة">
+          <button onClick={(e) => { e.stopPropagation(); onNewPayment(supplier.id); }} className="p-1.5 rounded-md hover:bg-primary/10 text-muted-foreground hover:text-primary-text transition-colors" title="دفعة">
             <CreditCard className="h-3.5 w-3.5" />
           </button>
         )}
         {onEdit && (
-          <button onClick={(e) => { e.stopPropagation(); onEdit(supplier); }} className="p-1.5 rounded-md hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors" title="تعديل">
+          <button onClick={(e) => { e.stopPropagation(); onEdit(supplier); }} className="p-1.5 rounded-md hover:bg-primary/10 text-muted-foreground hover:text-primary-text transition-colors" title="تعديل">
             <Edit2 className="h-3.5 w-3.5" />
           </button>
         )}

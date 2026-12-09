@@ -5,6 +5,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Loader2, Clock } from 'lucide-react';
+import { CURRENCY_SUFFIX, formatMoney, formatNumber } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierAgingReportProps {
   supplierId: string;
@@ -25,10 +27,10 @@ interface AgingData {
 }
 
 const bucketConfig = [
-  { key: 'bucket_0_30', label: '0 - 30 يوم', color: 'bg-green-500', textColor: 'text-green-600' },
-  { key: 'bucket_31_60', label: '31 - 60 يوم', color: 'bg-yellow-500', textColor: 'text-yellow-600' },
-  { key: 'bucket_61_90', label: '61 - 90 يوم', color: 'bg-orange-500', textColor: 'text-orange-600' },
-  { key: 'bucket_90_plus', label: '+90 يوم', color: 'bg-destructive', textColor: 'text-destructive' },
+  { key: 'bucket_0_30', label: '0 - 30 يوم', color: 'bg-success', textColor: SURFACE_TONE_CLASS.success.text },
+  { key: 'bucket_31_60', label: '31 - 60 يوم', color: 'bg-warning', textColor: SURFACE_TONE_CLASS.warning.text },
+  { key: 'bucket_61_90', label: '61 - 90 يوم', color: 'bg-destructive/60', textColor: SURFACE_TONE_CLASS.destructive.text },
+  { key: 'bucket_90_plus', label: '+90 يوم', color: 'bg-destructive', textColor: 'text-destructive-text' },
 ] as const;
 
 const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
@@ -62,7 +64,7 @@ const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
                   <div className={`w-3 h-3 rounded-full ${bucket.color}`} />
                   <span className="text-xs text-muted-foreground">{bucket.label}</span>
                 </div>
-                <p className={`text-lg font-bold ${bucket.textColor}`}>{amount.toLocaleString()} <span className="text-xs font-normal">ج.م</span></p>
+                <p className={`text-lg font-bold ${bucket.textColor}`}>{formatNumber(amount)} <span className="text-xs font-normal">{CURRENCY_SUFFIX}</span></p>
                 <div className="flex items-center justify-between mt-1">
                   <Badge variant="outline" className="text-[10px]">{count} طلب</Badge>
                   <span className="text-[10px] text-muted-foreground">{pct.toFixed(1)}%</span>
@@ -95,7 +97,7 @@ const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
                     <div className={`w-2.5 h-2.5 rounded-full ${bucket.color}`} />
                     {bucket.label}
                   </TableCell>
-                  <TableCell className={`text-left font-medium ${bucket.textColor}`}>{amount.toLocaleString()} ج.م</TableCell>
+                  <TableCell className={`text-left font-medium ${bucket.textColor}`}>{formatMoney(amount)}</TableCell>
                   <TableCell className="text-left">{count}</TableCell>
                   <TableCell className="text-left">{pct}%</TableCell>
                 </TableRow>
@@ -105,7 +107,7 @@ const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
           <TableFooter>
             <TableRow className="font-bold">
               <TableCell>الإجمالي</TableCell>
-              <TableCell className="text-left text-destructive">{total.toLocaleString()} ج.م</TableCell>
+              <TableCell className="text-left text-destructive-text">{formatMoney(total)}</TableCell>
               <TableCell className="text-left">{aging.total_count || 0}</TableCell>
               <TableCell className="text-left">100%</TableCell>
             </TableRow>

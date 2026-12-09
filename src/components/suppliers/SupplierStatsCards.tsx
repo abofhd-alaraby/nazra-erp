@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
+import { formatMoney } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierStatsCardsProps {
   totalOrders: number;
@@ -32,30 +34,33 @@ const SupplierStatsCards = ({
       title: "إجمالي الطلبات",
       value: totalOrders.toString(),
       icon: ShoppingCart,
-      color: "text-blue-600",
-      bgColor: "bg-blue-500/10",
+      color: SURFACE_TONE_CLASS.primary.text,
+      bgColor: "bg-primary/10",
     },
     {
       title: "إجمالي المشتريات",
-      value: `${totalPurchases.toLocaleString()} ج.م`,
+      value: `${formatMoney(totalPurchases)}`,
       icon: TrendingUp,
-      color: "text-green-600",
-      bgColor: "bg-green-500/10",
+      color: SURFACE_TONE_CLASS.success.text,
+      bgColor: "bg-success/10",
     },
     {
       title: "الرصيد الحالي",
-      value: `${currentBalance.toLocaleString()} ج.م`,
+      value: `${formatMoney(currentBalance)}`,
       icon: Wallet,
-      color: hasHighBalance ? "text-red-600" : "text-orange-600",
-      bgColor: hasHighBalance ? "bg-red-500/10" : "bg-orange-500/10",
+      // The balance number follows the one balance rule (positive = warning,
+      // never destructive). `hasHighBalance` still drives the alert glyph, so
+      // the card keeps its escalation signal without colouring a balance red.
+      color: SURFACE_TONE_CLASS.warning.text,
+      bgColor: "bg-warning/10",
       alert: hasHighBalance,
     },
     {
       title: "متوسط قيمة الطلب",
-      value: `${averageOrderValue.toLocaleString()} ج.م`,
+      value: `${formatMoney(averageOrderValue)}`,
       icon: Calculator,
-      color: "text-purple-600",
-      bgColor: "bg-purple-500/10",
+      color: SURFACE_TONE_CLASS.violet.text,
+      bgColor: "bg-violet/10",
     },
     {
       title: "آخر طلب",
@@ -63,8 +68,8 @@ const SupplierStatsCards = ({
         ? format(new Date(lastOrderDate), "d MMM yyyy", { locale: ar })
         : "لا يوجد",
       icon: Calendar,
-      color: "text-indigo-600",
-      bgColor: "bg-indigo-500/10",
+      color: SURFACE_TONE_CLASS.neutral.text,
+      bgColor: "bg-muted",
     },
   ];
 
@@ -78,12 +83,12 @@ const SupplierStatsCards = ({
                 <stat.icon className={`h-5 w-5 ${stat.color}`} />
               </div>
               {stat.alert && (
-                <AlertTriangle className="h-4 w-4 text-red-500 animate-pulse" />
+                <AlertTriangle className={`h-4 w-4 animate-pulse ${SURFACE_TONE_CLASS.destructive.text}`} />
               )}
             </div>
             <div className="mt-3">
               <p className="text-xs text-muted-foreground">{stat.title}</p>
-              <p className={`text-lg font-bold mt-1 ${stat.alert ? 'text-red-600' : ''}`}>
+              <p className={`text-lg font-bold mt-1 ${stat.alert ? SURFACE_TONE_CLASS.warning.text : ''}`}>
                 {stat.value}
               </p>
             </div>

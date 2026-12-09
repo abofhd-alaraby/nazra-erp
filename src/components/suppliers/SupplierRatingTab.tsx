@@ -83,7 +83,7 @@ const SupplierRatingTab = ({ supplierId, currentRating, onRatingChange }: Suppli
                   <Star
                     className={`h-8 w-8 ${
                       star <= (hoveredRating || currentRating)
-                        ? 'fill-yellow-400 text-yellow-400'
+                        ? 'fill-warning text-warning-text'
                         : 'text-muted-foreground'
                     }`}
                   />

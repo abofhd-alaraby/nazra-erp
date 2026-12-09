@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, ShoppingCart, CreditCard, Wallet, TrendingUp } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { ResponsiveSheetContent } from '@/components/shared/ResponsiveSheetContent';
+import { formatDate, formatMoney } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierTimelineDrawerProps {
   supplierId: string;
@@ -77,10 +79,10 @@ const SupplierTimelineDrawer = ({ supplierId, type, open, onClose }: SupplierTim
               >
                 <div>
                   <p className="font-mono text-sm font-medium">{item.title}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(item.date).toLocaleDateString('ar-EG-u-nu-latn')}</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(item.date)}</p>
                 </div>
                 <div className="text-left">
-                  <p className={`font-bold text-sm ${item.kind === 'payment' ? 'text-green-600' : ''}`}>{item.amount.toLocaleString()} ج.م</p>
+                  <p className={`font-bold text-sm ${item.kind === 'payment' ? SURFACE_TONE_CLASS.success.text : ''}`}>{formatMoney(item.amount)}</p>
                   <Badge variant="outline" className="text-[10px]">{item.status}</Badge>
                 </div>
               </div>

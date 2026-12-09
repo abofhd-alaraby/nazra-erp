@@ -13,15 +13,16 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierActivityTabProps {
   supplierId: string;
 }
 
 const actionLabels: Record<string, { label: string; icon: any; color: string }> = {
-  create: { label: 'إنشاء', icon: Plus, color: 'bg-green-500/10 text-green-600' },
-  update: { label: 'تحديث', icon: Edit, color: 'bg-blue-500/10 text-blue-600' },
-  delete: { label: 'حذف', icon: Trash2, color: 'bg-red-500/10 text-red-600' },
+  create: { label: 'إنشاء', icon: Plus, color: SURFACE_TONE_CLASS.success.soft },
+  update: { label: 'تحديث', icon: Edit, color: SURFACE_TONE_CLASS.primary.soft },
+  delete: { label: 'حذف', icon: Trash2, color: 'bg-destructive/10 text-destructive-text' },
 };
 
 const entityLabels: Record<string, { label: string; icon: any }> = {

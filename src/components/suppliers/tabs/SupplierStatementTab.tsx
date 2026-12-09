@@ -11,6 +11,8 @@ import { generateStatementPdf } from '@/lib/statementPdfGenerator';
 import { useToast } from '@/hooks/use-toast';
 import { statementBalances } from '@/lib/finance/statementPresentation';
 import { useAuth } from '@/hooks/useAuth';
+import { formatDate, formatNumber } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierStatementTabProps {
   supplierId: string;
@@ -116,21 +118,21 @@ const SupplierStatementTab = ({ supplierId, supplierName }: SupplierStatementTab
               <TableBody>
                 {entries.map((entry, i) => (
                   <TableRow key={i}>
-                    <TableCell className="text-xs">{new Date(entry.entry_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
+                    <TableCell className="text-xs">{formatDate(entry.entry_date)}</TableCell>
                     <TableCell>
                       <Badge variant={entry.entry_type === 'دفعة' ? 'default' : 'secondary'} className="text-[10px]">
                         {entry.entry_type}
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono text-xs">{entry.reference}</TableCell>
-                    <TableCell className={`text-left font-medium ${Number(entry.debit) > 0 ? 'text-destructive' : ''}`}>
-                      {Number(entry.debit) > 0 ? Number(entry.debit).toLocaleString() : '-'}
+                    <TableCell className={`text-left font-medium ${Number(entry.debit) > 0 ? 'text-destructive-text' : ''}`}>
+                      {Number(entry.debit) > 0 ? formatNumber(Number(entry.debit)) : '-'}
                     </TableCell>
-                    <TableCell className={`text-left font-medium ${Number(entry.credit) > 0 ? 'text-green-600' : ''}`}>
-                      {Number(entry.credit) > 0 ? Number(entry.credit).toLocaleString() : '-'}
+                    <TableCell className={`text-left font-medium ${Number(entry.credit) > 0 ? SURFACE_TONE_CLASS.success.text : ''}`}>
+                      {Number(entry.credit) > 0 ? formatNumber(Number(entry.credit)) : '-'}
                     </TableCell>
-                    <TableCell className={`text-left font-bold ${Number(entry.running_balance) > 0 ? 'text-destructive' : 'text-green-600'}`}>
-                      {Number(entry.running_balance).toLocaleString()}
+                    <TableCell className={`text-left font-bold ${Number(entry.running_balance) > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text}`}>
+                      {formatNumber(Number(entry.running_balance))}
                     </TableCell>
                     <TableCell className="text-xs">{entry.status}</TableCell>
                   </TableRow>
@@ -139,9 +141,9 @@ const SupplierStatementTab = ({ supplierId, supplierName }: SupplierStatementTab
               <TableFooter>
                 <TableRow className="font-bold">
                   <TableCell colSpan={3}>الإجمالي</TableCell>
-                  <TableCell className="text-left text-destructive">{totalDebit.toLocaleString()}</TableCell>
-                  <TableCell className="text-left text-green-600">{totalCredit.toLocaleString()}</TableCell>
-                  <TableCell className={`text-left ${finalBalance > 0 ? 'text-destructive' : 'text-green-600'}`}>{finalBalance.toLocaleString()}</TableCell>
+                  <TableCell className="text-left text-destructive-text">{formatNumber(totalDebit)}</TableCell>
+                  <TableCell className={`text-left ${SURFACE_TONE_CLASS.success.text}`}>{formatNumber(totalCredit)}</TableCell>
+                  <TableCell className={`text-left ${finalBalance > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text}`}>{formatNumber(finalBalance)}</TableCell>
                   <TableCell />
                 </TableRow>
               </TableFooter>
