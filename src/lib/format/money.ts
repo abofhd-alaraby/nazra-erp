@@ -1,49 +1,39 @@
 /**
- * EGP money display rules (PRB-NAZRA-002 §9):
- *  - Egyptian Pound only, suffix "ج.م", thousands separator, 2 decimals (290).
- *  - Negative values use a plain minus sign: -1,500.00 ج.م (333).
- *  - Table cells show zero as "-" (310).
- *  - KPI cards use compact form 1.45M / 850K with full value in a tooltip (335).
- * Rounding follows Math.round(v * 100) / 100.
+ * Legacy entry point for the EGP money rules (PRB-NAZRA-002 §9).
+ *
+ * The implementation lives in `src/lib/format/index.ts` — the single
+ * formatting module for numbers, dates and money. These wrappers stay so
+ * existing imports keep working; new code should import from `@/lib/format`.
  */
-export const EGP_SUFFIX = 'ج.م';
+import {
+  CURRENCY_SUFFIX,
+  formatCompactMoney,
+  formatMoney,
+  formatTableAmount as formatTableAmountBase,
+  roundMoney,
+} from './index';
 
-export function roundMoney(value: number): number {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 0;
-  return Math.round(n * 100) / 100;
-}
+export const EGP_SUFFIX = CURRENCY_SUFFIX;
 
-function grouped(value: number, digits = 2): string {
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value);
-}
-
-/** 125450.5 → "125,450.50 ج.م" ; -1500 → "-1,500.00 ج.م" */
-export function formatEGP(value: number, opts: { withSymbol?: boolean } = {}): string {
-  const v = roundMoney(value);
-  const text = (v < 0 ? '-' : '') + grouped(Math.abs(v));
-  return opts.withSymbol === false ? text : `${text} ${EGP_SUFFIX}`;
+/** 125450.5 → "125,450.50 ج.م"; -1500 → "-1,500.00 ج.م" */
+export function formatEGP(
+  value: number | string | null | undefined,
+  opts: { withSymbol?: boolean } = {},
+): string {
+  return formatMoney(value, { withSuffix: opts.withSymbol });
 }
 
 /** Table cell: zero (or empty) renders as "-". */
-export function formatTableAmount(value: number | null | undefined, opts: { withSymbol?: boolean } = {}): string {
-  if (value === null || value === undefined || roundMoney(value) === 0) return '-';
-  return formatEGP(value, opts);
+export function formatTableAmount(
+  value: number | string | null | undefined,
+  opts: { withSymbol?: boolean } = {},
+): string {
+  return formatTableAmountBase(value, { withSuffix: opts.withSymbol });
 }
 
 /** KPI card: 1452380.5 → "1.45M ج.م", 850000 → "850K ج.م". */
-export function formatCompactEGP(value: number): string {
-  const v = roundMoney(value);
-  const abs = Math.abs(v);
-  const sign = v < 0 ? '-' : '';
-  const trim = (n: number) => n.toFixed(2).replace(/\.?0+$/, '');
-  let body: string;
-  if (abs >= 1_000_000_000) body = `${trim(abs / 1_000_000_000)}B`;
-  else if (abs >= 1_000_000) body = `${trim(abs / 1_000_000)}M`;
-  else if (abs >= 1_000) body = `${trim(abs / 1_000)}K`;
-  else body = grouped(abs, abs % 1 === 0 ? 0 : 2);
-  return `${sign}${body} ${EGP_SUFFIX}`;
+export function formatCompactEGP(value: number | string | null | undefined): string {
+  return formatCompactMoney(value);
 }
+
+export { roundMoney };

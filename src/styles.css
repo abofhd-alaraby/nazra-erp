@@ -85,12 +85,17 @@
   --color-sidebar-border: hsl(var(--sidebar-border));
   --color-sidebar-ring: hsl(var(--sidebar-ring));
   --color-success: hsl(var(--success));
+  --color-success-text: hsl(var(--success-text));
   --color-success-foreground: hsl(var(--success-foreground));
   --color-warning: hsl(var(--warning));
+  --color-warning-text: hsl(var(--warning-text));
   --color-warning-foreground: hsl(var(--warning-foreground));
   --color-info: hsl(var(--info));
+  --color-info-text: hsl(var(--info-text));
   --color-violet: hsl(var(--violet));
+  --color-violet-text: hsl(var(--violet-text));
   --color-info-foreground: hsl(var(--info-foreground));
+  --color-destructive-text: hsl(var(--destructive-text));
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
@@ -111,7 +116,7 @@
   --shadow-md: 0 2px 4px -1px hsl(var(--shadow-color) / 0.06), 0 4px 8px -2px hsl(var(--shadow-color) / 0.08);
   --shadow-lg: 0 4px 8px -2px hsl(var(--shadow-color) / 0.06), 0 12px 24px -4px hsl(var(--shadow-color) / 0.1);
   --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.08), 0 24px 48px -12px hsl(var(--shadow-color) / 0.18);
-  --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.18);
+  --shadow-focus: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
@@ -164,15 +169,26 @@
     --muted-foreground: 215 16% 47%;
     --accent: 210 40% 96%;
     --accent-foreground: 222 47% 11%;
+    /* Status colours, two roles each (WCAG 1.4.3 / 1.4.11):
+       -text      = the status colour as TEXT on the page, on cards and on the
+                    status tints (bg-<status>/5 … /30).  >= 4.75:1 on every surface.
+       -foreground= text ON the solid fill (bg-<status>).  The fill value is
+                    unchanged; only the text tone moves.  Violet keeps white.
+       Ratios and the backgrounds they were measured on are in the design notes. */
     --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive-text: 0 84% 34%;
+    --destructive-foreground: 0 84% 10%;
     --success: 142 76% 36%;
-    --success-foreground: 0 0% 100%;
+    --success-text: 142 76% 21%;
+    --success-foreground: 142 76% 8%;
     --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
+    --warning-text: 38 92% 26%;
+    --warning-foreground: 38 92% 18%;
     --info: 199 89% 48%;
-    --info-foreground: 0 0% 100%;
+    --info-text: 199 89% 27%;
+    --info-foreground: 199 89% 14%;
     --violet: 262 83% 58%;
+    --violet-text: 262 83% 45%;
     --border: 214 32% 91%;
     --border-strong: 214 28% 84%;
     --input: 214 32% 91%;
@@ -192,7 +208,7 @@
     --shadow-md: 0 2px 4px -1px hsl(var(--shadow-color) / 0.06), 0 4px 8px -2px hsl(var(--shadow-color) / 0.08);
     --shadow-lg: 0 4px 8px -2px hsl(var(--shadow-color) / 0.06), 0 12px 24px -4px hsl(var(--shadow-color) / 0.1);
     --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.08), 0 24px 48px -12px hsl(var(--shadow-color) / 0.18);
-    --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.18);
+    --shadow-focus: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
 
     /* Easing & motion */
     --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -224,14 +240,19 @@
     --accent: 217 33% 20%;
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62% 50%;
+    --destructive-text: 0 62% 72%;
     --destructive-foreground: 0 0% 100%;
     --success: 142 71% 45%;
-    --success-foreground: 0 0% 100%;
+    --success-text: 142 71% 56%;
+    --success-foreground: 142 71% 10%;
     --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
+    --warning-text: 38 92% 64%;
+    --warning-foreground: 38 92% 18%;
     --info: 199 89% 48%;
-    --info-foreground: 0 0% 100%;
+    --info-text: 199 89% 68%;
+    --info-foreground: 199 89% 14%;
     --violet: 262 83% 58%;
+    --violet-text: 262 83% 78%;
     --border: 217 33% 25%;
     --border-strong: 217 33% 32%;
     --input: 217 33% 25%;
@@ -258,7 +279,7 @@
     --shadow-md: 0 2px 4px -1px hsl(var(--shadow-color) / 0.3), 0 4px 8px -2px hsl(var(--shadow-color) / 0.35);
     --shadow-lg: 0 4px 8px -2px hsl(var(--shadow-color) / 0.35), 0 12px 24px -4px hsl(var(--shadow-color) / 0.4);
     --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.4), 0 24px 48px -12px hsl(var(--shadow-color) / 0.55);
-    --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.35);
+    --shadow-focus: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
   }
 
   /**
@@ -285,12 +306,16 @@
     --accent: 0 0% 92%;
     --accent-foreground: 0 0% 0%;
     --destructive: 0 100% 30%;
+    --destructive-text: 0 100% 26%;
     --destructive-foreground: 0 0% 100%;
     --success: 142 100% 22%;
+    --success-text: 142 100% 17%;
     --success-foreground: 0 0% 100%;
     --warning: 30 100% 28%;
+    --warning-text: 30 100% 22%;
     --warning-foreground: 0 0% 100%;
     --info: 210 100% 28%;
+    --info-text: 210 100% 26%;
     --info-foreground: 0 0% 100%;
     --border: 0 0% 20%;
     --border-strong: 0 0% 0%;
@@ -301,7 +326,7 @@
     --surface-3: 0 0% 96%;
     --surface-sunken: 0 0% 92%;
     --shadow-color: 0 0% 0%;
-    --shadow-focus: 0 0 0 3px hsl(var(--ring) / 0.6);
+    --shadow-focus: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
   }
 
   
@@ -336,10 +361,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Cleaner focus-visible ring across the app */
+  /* Focus indicator: solid ring, 2px offset. The 2px gap shows the real
+     surface instead of a painted halo, and the ring itself clears 4.5:1
+     against the page, cards and the muted surfaces in light and dark. */
   :where(button, a, input, textarea, select, [role="button"], [tabindex]):focus-visible {
-    outline: none;
-    box-shadow: var(--shadow-focus);
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+    box-shadow: none;
     border-radius: calc(var(--radius) - 2px);
   }
 

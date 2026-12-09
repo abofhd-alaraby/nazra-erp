@@ -1,3 +1,4 @@
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
@@ -8,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Receipt, Printer, Eye, CreditCard, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard } from "lucide-react";
+import { Plus, Search, Receipt, Printer, Eye, CreditCard, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check } from "lucide-react";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
@@ -19,7 +20,7 @@ import { ColumnFilterHeader, type ColumnFilterKind, type FilterOption } from "@/
 import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
 import { TableViewOptions } from "@/components/table/TableViewOptions";
 import { DataTableToolbar } from "@/components/table/DataTableToolbar";
-import { DENSITY_CLASS, useTableLayout } from "@/hooks/useTableLayout";
+import { useTableLayout } from "@/hooks/useTableLayout";
 import { DataTableActions } from "@/components/ui/data-table-actions";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -36,6 +37,17 @@ import { ShortcutsHelp } from "@/components/shared/ShortcutsHelp";
 import { HighlightText } from "@/components/shared/HighlightText";
 import { InvoiceQuickView } from "@/components/invoices/InvoiceQuickView";
 import type { Database } from "@/integrations/supabase/types";
+import type { FinancialGlyph, FinancialStateName } from "@/ui/contracts";
+import {
+  FINANCIAL_STATES,
+  FINANCIAL_TONE_CLASS,
+  SELECTION_TONE,
+  SURFACE_TONE_CLASS,
+  densityCellStyle,
+  densityRowStyle,
+  financialStateLabel,
+  type SurfaceTone,
+} from "@/ui/composites";
 
 // Legacy standalone key from the ungated M1 execution; cleaned up on mount so
 // presentation preferences live only in the approved table-layout contract.
@@ -51,11 +63,54 @@ const SHORTCUTS = [
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 
-const paymentStatusLabels: Record<string, string> = { pending: "غير مدفوع", partial: "جزئي", paid: "مدفوع" };
-const paymentStatusColors: Record<string, string> = { pending: "bg-destructive/10 text-destructive", partial: "bg-warning/10 text-warning", paid: "bg-success/10 text-success" };
-const approvalStatusLabels: Record<string, string> = { draft: "مسودة", pending: "في انتظار الموافقة", approved: "معتمدة", rejected: "مرفوضة" };
-const approvalStatusColors: Record<string, string> = { draft: "bg-muted text-muted-foreground", pending: "bg-warning/10 text-warning", approved: "bg-success/10 text-success", rejected: "bg-destructive/10 text-destructive" };
-const approvalStatusIcons: Record<string, React.ElementType> = { draft: Clock, pending: Send, approved: CheckCircle, rejected: XCircle };
+/**
+ * Status vocabulary of this screen -> the shared financial state contract.
+ * `pending` means different things in the two columns, so the mapping lives
+ * here (application layer), and the label exception is attached to the screen.
+ */
+const PAYMENT_STATE: Record<string, FinancialStateName> = {
+  pending: "unpaid",
+  partial: "partial",
+  paid: "paid",
+};
+const APPROVAL_STATE: Record<string, FinancialStateName> = {
+  draft: "draft",
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+};
+const INVOICE_APPROVAL_SCREEN = "invoices.approval";
+
+const STATE_GLYPHS: Record<FinancialGlyph, React.ComponentType<{ className?: string }>> = {
+  check: Check,
+  clock: Clock,
+  alert: TriangleAlert,
+  ban: Ban,
+  pencil: Pencil,
+  send: Send,
+};
+
+const paymentStatusLabels: Record<string, string> = Object.fromEntries(
+  Object.entries(PAYMENT_STATE).map(([value, state]) => [value, financialStateLabel(state)]),
+);
+const approvalStatusLabels: Record<string, string> = Object.fromEntries(
+  Object.entries(APPROVAL_STATE).map(([value, state]) => [
+    value,
+    financialStateLabel(state, INVOICE_APPROVAL_SCREEN),
+  ]),
+);
+
+/**
+ * The quick-view sheet takes a className map. It is derived from the contract
+ * tone, not a second hand-written palette, so the sheet and the table chips
+ * cannot drift apart.
+ */
+const paymentStatusColors: Record<string, string> = Object.fromEntries(
+  Object.entries(PAYMENT_STATE).map(([value, state]) => [
+    value,
+    FINANCIAL_TONE_CLASS[FINANCIAL_STATES[state].tone].chip,
+  ]),
+);
 
 const toOptions = (labels: Record<string, string>): FilterOption[] =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
@@ -83,6 +138,9 @@ const INVOICE_FILTER_COLUMNS: {
 const FILTER_COLUMN_META = Object.fromEntries(
   INVOICE_FILTER_COLUMNS.map((c) => [c.key, { label: c.label, options: c.options }]),
 );
+
+/** Columns whose values must never be truncated (contract C14). */
+const MONEY_COLUMNS = new Set(['total_amount', 'paid_amount', 'remaining']);
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 const INVOICE_COLUMN_LABELS = INVOICE_FILTER_COLUMNS.map((c) => ({ key: c.key, label: c.label }));
@@ -148,8 +206,8 @@ const InvoicesPage = () => {
     if (canViewFinancialSummary) {
       return [
         ...common,
-        { label: 'إجمالي المبيعات', value: `${list.invoiceStats.totalValue.toLocaleString()} ج.م`, icon: CreditCard, tone: 'success', statuses: undefined },
-        { label: 'مستحق التحصيل', value: `${list.invoiceStats.unpaidValue.toLocaleString()} ج.م`, icon: CreditCard, tone: 'warning', statuses: ['pending', 'partial'] },
+        { label: 'إجمالي المبيعات', value: `${formatMoney(list.invoiceStats.totalValue)}`, icon: CreditCard, tone: 'success', statuses: undefined },
+        { label: 'مستحق التحصيل', value: `${formatMoney(list.invoiceStats.unpaidValue)}`, icon: CreditCard, tone: 'warning', statuses: ['pending', 'partial'] },
       ];
     }
     return [
@@ -171,13 +229,20 @@ const InvoicesPage = () => {
     return active.length === statuses.length && statuses.every((status) => active.includes(status));
   }, [list.columnFilters.filters.payment_status]);
 
-  const statToneClasses: Record<string, string> = {
-    primary: 'text-primary bg-primary/10',
-    destructive: 'text-destructive bg-destructive/10',
-    success: 'text-success bg-success/10',
-    warning: 'text-warning bg-warning/10',
-  };
 
+  /** One state chip for the whole screen: label + tone + glyph, never colour alone. */
+  const renderStateChip = (state: FinancialStateName, screenId?: string) => {
+    const spec = FINANCIAL_STATES[state];
+    const Glyph = spec.glyph ? STATE_GLYPHS[spec.glyph] : null;
+    return (
+      <span
+        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs ${FINANCIAL_TONE_CLASS[spec.tone].chip}${spec.urgent ? ' font-semibold' : ''}`}
+      >
+        {Glyph ? <Glyph className="h-3 w-3 shrink-0" aria-hidden /> : null}
+        {financialStateLabel(state, screenId)}
+      </span>
+    );
+  };
 
   const renderTableView = () => {
     if (list.isLoading) return <TableSkeleton rows={5} columns={9} />;
@@ -209,23 +274,20 @@ const InvoicesPage = () => {
             )
             : '-';
         case 'created_at':
-          return new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn');
+          return formatDate(invoice.created_at);
         case 'total_amount':
           return <Amount value={Number(invoice.total_amount)} className="font-bold" />;
         case 'paid_amount':
           return <Amount value={Number(invoice.paid_amount || 0)} />;
         case 'remaining':
           return <Amount value={remaining} />;
-        case 'payment_status':
-          return <Badge className={`${paymentStatusColors[invoice.payment_status]} whitespace-nowrap`}>{paymentStatusLabels[invoice.payment_status]}</Badge>;
+        case 'payment_status': {
+          const state = PAYMENT_STATE[invoice.payment_status];
+          return state ? renderStateChip(state) : <span className="text-muted-foreground">-</span>;
+        }
         case 'approval_status': {
-          const status = invoice.approval_status || 'draft';
-          const StatusIcon = approvalStatusIcons[status];
-          return (
-            <Badge className={`${approvalStatusColors[status]} gap-1 whitespace-nowrap`}>
-              <StatusIcon className="h-3 w-3" />{approvalStatusLabels[status]}
-            </Badge>
-          );
+          const state = APPROVAL_STATE[invoice.approval_status || 'draft'];
+          return state ? renderStateChip(state, INVOICE_APPROVAL_SCREEN) : <span className="text-muted-foreground">-</span>;
         }
         default:
           return null;
@@ -244,9 +306,9 @@ const InvoicesPage = () => {
           className="w-full overflow-auto rounded-md border border-border"
           style={layout.bodyHeight ? { maxHeight: layout.bodyHeight } : undefined}
         >
-          <Table className={DENSITY_CLASS[layout.density]}>
+          <Table>
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
-              <TableRow>
+              <TableRow style={densityRowStyle(layout.density)}>
                 <TableHead className="w-10">
                   <Checkbox
                     checked={allSelected}
@@ -288,21 +350,28 @@ const InvoicesPage = () => {
                     key={invoice.id}
                     data-state={isSelected ? 'selected' : undefined}
                     className="cursor-pointer hover:bg-muted/50"
+                    style={densityRowStyle(layout.density)}
                     // Row activation contract: interactive children keep their own behaviour.
                     onClick={(e) => { if (isRowActivationTarget(e.target)) setQuickInvoice(invoice); }}
                   >
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Checkbox checked={isSelected} onCheckedChange={() => list.toggleSelect(invoice.id)} aria-label={`تحديد فاتورة ${invoice.invoice_number}`} />
                     </TableCell>
-                    {visibleColumns.map((col) => (
-                      <TableCell
-                        key={col.key}
-                        className="truncate whitespace-nowrap"
-                        style={layout.widths[col.key] ? { width: layout.widths[col.key], maxWidth: layout.widths[col.key] } : undefined}
-                      >
-                        {renderCell(col.key, invoice)}
-                      </TableCell>
-                    ))}
+                    {visibleColumns.map((col) => {
+                      const numeric = MONEY_COLUMNS.has(col.key) || col.key === 'created_at';
+                      return (
+                        <TableCell
+                          key={col.key}
+                          className={numeric ? 'whitespace-nowrap tabular-nums' : 'truncate whitespace-nowrap'}
+                          style={{
+                            ...densityCellStyle(layout.density),
+                            ...(layout.widths[col.key] ? { width: layout.widths[col.key], maxWidth: layout.widths[col.key] } : {}),
+                          }}
+                        >
+                          {renderCell(col.key, invoice)}
+                        </TableCell>
+                      );
+                    })}
                     <TableCell>
                       <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                         <Button variant="ghost" size="icon" onClick={() => navigate(`/invoices/${invoice.id}`)}><Eye className="h-4 w-4" /></Button>
@@ -343,7 +412,7 @@ const InvoicesPage = () => {
     <div className={`space-y-6 animate-fade-in ${list.selectedIds.size > 0 ? 'pb-28' : ''}`}>
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border/60">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm">
+          <span className={`flex h-10 w-10 items-center justify-center rounded-xl shadow-sm ${SURFACE_TONE_CLASS.primary.soft}`}>
             <Receipt className="h-5 w-5" />
           </span>
           <div>
@@ -352,7 +421,7 @@ const InvoicesPage = () => {
           </div>
         </div>
         <Badge variant="secondary" className="h-8 px-3 text-sm font-medium">
-          {list.totalCount.toLocaleString()} فاتورة
+          {formatNumber(list.totalCount)} فاتورة
         </Badge>
       </div>
 
@@ -385,7 +454,7 @@ const InvoicesPage = () => {
                 className="h-auto min-h-20 justify-start border-border/70 p-3 text-start shadow-xs transition-colors aria-pressed:border-primary aria-pressed:bg-primary/5"
               >
                 <span className="flex w-full items-center gap-3">
-                  <span className={`rounded-md p-2 ${statToneClasses[stat.tone]}`}><stat.icon className="h-5 w-5" /></span>
+                  <span className={`rounded-md p-2 ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].soft}`}><stat.icon className="h-5 w-5" /></span>
                   <span className="min-w-0">
                     <span className="block text-xl font-bold tabular-nums">{stat.value}</span>
                     <span className="block text-sm font-normal text-muted-foreground">{stat.label}</span>
@@ -470,11 +539,6 @@ const InvoicesPage = () => {
               partial: 'تحديد جزئي',
               none: 'لم يتم تحديد أي فاتورة',
             };
-            const stateBadgeClass: Record<typeof selectionState, string> = {
-              all: 'bg-success/10 text-success border-success/30',
-              partial: 'bg-warning/10 text-warning border-warning/30',
-              none: 'bg-muted text-muted-foreground border-border',
-            };
             // The bar only exists while something is selected, so it never
             // steals vertical space from the table in the default state.
             if (list.selectedIds.size === 0) return null;
@@ -492,7 +556,7 @@ const InvoicesPage = () => {
                     onCheckedChange={toggleAllOnPage}
                     {...(someOnPageSelected && !allOnPageSelected ? { 'data-state': 'indeterminate' as const } : {})}
                   />
-                  <Badge variant="outline" className={`font-bold ${stateBadgeClass[selectionState]}`}>
+                  <Badge variant="outline" className={`font-bold ${SURFACE_TONE_CLASS[SELECTION_TONE[selectionState]].badge}`}>
                     {stateLabel[selectionState]}
                   </Badge>
                   <span className="text-sm text-muted-foreground">
@@ -500,7 +564,7 @@ const InvoicesPage = () => {
                   </span>
                   {list.selectedIds.size > 0 && (
                     <span className="flex items-center gap-2 border-r pe-3 text-sm text-muted-foreground">
-                      إجمالي المحدد: <strong className="text-success">{selectedTotal.toLocaleString()} ج.م</strong>
+                      إجمالي المحدد: <strong className="text-success-text">{formatMoney(selectedTotal)}</strong>
                     </span>
                   )}
                 </div>
@@ -539,12 +603,12 @@ const InvoicesPage = () => {
           <Card>
             <CardHeader className="flex flex-col gap-4 space-y-0 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${SURFACE_TONE_CLASS.primary.soft}`}>
                   <FileText className="h-4 w-4" />
                 </span>
                 <div>
                   <CardTitle className="text-lg">قائمة الفواتير</CardTitle>
-                  <p className="text-xs text-muted-foreground">{list.totalCount.toLocaleString()} فاتورة مطابقة</p>
+                  <p className="text-xs text-muted-foreground">{formatNumber(list.totalCount)} فاتورة مطابقة</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
