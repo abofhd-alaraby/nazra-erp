@@ -48,7 +48,7 @@ type Tone = typeof stripIcons[number]['tone'];
 
 // Higher contrast bg (/15) + bold fg for the active tab — meets WCAG AA on light/dark
 const toneClass: Record<Tone, { fg: string; bg: string }> = {
-  primary:     { fg: 'text-primary',     bg: 'bg-primary/15'     },
+  primary:     { fg: 'text-primary-text',     bg: 'bg-primary/15'     },
   success:     { fg: 'text-success',     bg: 'bg-success/15'     },
   warning:     { fg: 'text-warning',     bg: 'bg-warning/15'     },
   destructive: { fg: 'text-destructive', bg: 'bg-destructive/15' },

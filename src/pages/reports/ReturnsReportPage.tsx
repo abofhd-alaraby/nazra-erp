@@ -466,7 +466,7 @@ function KpiCard({
   tone?: 'primary' | 'destructive' | 'warning' | 'success';
 }) {
   const toneMap: Record<string, string> = {
-    primary: 'text-primary bg-primary/10',
+    primary: 'text-primary-text bg-primary/10',
     destructive: 'text-destructive bg-destructive/10',
     warning: 'text-warning bg-warning/10',
     success: 'text-success bg-success/10',

@@ -7,7 +7,7 @@ const labels: Record<QuoteStatus, { label: string; cls: string }> = {
   accepted: { label: "مقبول", cls: "bg-success/15 text-success border-success/30" },
   rejected: { label: "مرفوض", cls: "bg-destructive/15 text-destructive border-destructive/30" },
   expired: { label: "منتهي", cls: "bg-warning/15 text-warning border-warning/30" },
-  converted: { label: "محوَّل", cls: "bg-primary/15 text-primary border-primary/30" },
+  converted: { label: "محوَّل", cls: "bg-primary/15 text-primary-text border-primary/30" },
 };
 
 export function QuoteStatusBadge({ status }: { status: QuoteStatus }) {

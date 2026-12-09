@@ -367,7 +367,7 @@ export default function UsersPage() {
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9">
                           <AvatarImage src={profile?.avatar_url} />
-                          <AvatarFallback className="bg-primary/10 text-primary text-sm">
+                          <AvatarFallback className="bg-primary/10 text-primary-text text-sm">
                             {initials}
                           </AvatarFallback>
                         </Avatar>

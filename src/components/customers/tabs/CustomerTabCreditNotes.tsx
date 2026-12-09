@@ -22,7 +22,7 @@ const statusLabels: Record<string, string> = {
 
 const statusColors: Record<string, string> = {
   draft: 'bg-muted text-muted-foreground',
-  approved: 'bg-primary/10 text-primary',
+  approved: 'bg-primary/10 text-primary-text',
   applied: `${SURFACE_TONE_CLASS.success.badge}`,
   cancelled: 'bg-destructive/10 text-destructive-text',
 };

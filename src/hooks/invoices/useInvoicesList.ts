@@ -283,7 +283,7 @@ export function useInvoicesList() {
   const handleRefresh = useCallback(async () => { await refetch(); }, [refetch]);
 
   const statItems = useMemo(() => [
-    { label: 'إجمالي الفواتير', value: invoiceStats.total, color: 'text-primary', bgColor: 'bg-primary/10' },
+    { label: 'إجمالي الفواتير', value: invoiceStats.total, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'غير مدفوعة', value: invoiceStats.unpaid, color: 'text-destructive', bgColor: 'bg-destructive/10' },
     { label: 'إجمالي المبيعات', value: `${invoiceStats.totalValue.toLocaleString()}`, color: 'text-success', bgColor: 'bg-success/10' },
     { label: 'مستحق التحصيل', value: `${invoiceStats.unpaidValue.toLocaleString()}`, color: 'text-warning', bgColor: 'bg-warning/10' },

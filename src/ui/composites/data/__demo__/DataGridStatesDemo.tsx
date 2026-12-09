@@ -83,7 +83,7 @@ export function DataGridStatesDemo() {
 
   const button = (active: boolean) =>
     `rounded-md border px-2.5 py-1 text-xs font-medium ${
-      active ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground"
+      active ? "border-primary bg-primary/10 text-primary-text" : "border-border bg-background text-muted-foreground"
     }`;
 
   return (

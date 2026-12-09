@@ -76,7 +76,7 @@ function SortableField({ field, onToggleVisibility, onLabelChange }: SortableFie
       <span className="text-xs text-muted-foreground font-mono">{field.key}</span>
       
       {field.required && (
-        <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded">
+        <span className="text-xs bg-primary/10 text-primary-text px-2 py-0.5 rounded">
           مطلوب
         </span>
       )}

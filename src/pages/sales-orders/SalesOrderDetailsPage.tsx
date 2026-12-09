@@ -107,7 +107,7 @@ const SalesOrderDetailsPage = () => {
         <CardContent className="p-4 md:p-6">
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 md:gap-6">
             <div className="flex items-start gap-3 md:gap-4">
-              <div className="p-3 md:p-4 rounded-2xl bg-primary/10"><ShoppingCart className="h-8 w-8 md:h-10 md:w-10 text-primary" /></div>
+              <div className="p-3 md:p-4 rounded-2xl bg-primary/10"><ShoppingCart className="h-8 w-8 md:h-10 md:w-10 text-primary-text" /></div>
               <div>
                 <div className="flex items-center gap-2 md:gap-3 mb-2 flex-wrap">
                   <h1 className="text-xl md:text-2xl font-bold font-mono">{order.order_number}</h1>
@@ -149,7 +149,7 @@ const SalesOrderDetailsPage = () => {
       {/* Stats */}
       {isMobile ? <MobileStatsScroll stats={mobileStats} /> : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-primary/10"><DollarSign className="h-5 w-5 text-primary" /></div><div><p className="text-2xl font-bold">{totalAmount.toLocaleString()}</p><p className="text-sm text-muted-foreground">إجمالي الأمر</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-primary/10"><DollarSign className="h-5 w-5 text-primary-text" /></div><div><p className="text-2xl font-bold">{totalAmount.toLocaleString()}</p><p className="text-sm text-muted-foreground">إجمالي الأمر</p></div></div></CardContent></Card>
           <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-info/10"><Package className="h-5 w-5 text-info" /></div><div><p className="text-2xl font-bold">{orderItems.length}</p><p className="text-sm text-muted-foreground">عدد البنود</p></div></div></CardContent></Card>
           <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-success/10"><Receipt className="h-5 w-5 text-success" /></div><div><p className="text-2xl font-bold">{invoices.length}</p><p className="text-sm text-muted-foreground">الفواتير</p></div></div></CardContent></Card>
           <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-warning/10"><MapPin className="h-5 w-5 text-warning" /></div><div><p className="text-sm font-medium truncate max-w-[150px]">{order.delivery_address || 'غير محدد'}</p><p className="text-sm text-muted-foreground">عنوان التسليم</p></div></div></CardContent></Card>
@@ -186,7 +186,7 @@ const SalesOrderDetailsPage = () => {
               <div className="space-y-2">
                 {(activities as Array<{id: string; action: string; created_at: string}>).map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
-                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
+                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary-text" /></div>
                     <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                   </div>
                 ))}
@@ -307,7 +307,7 @@ const SalesOrderDetailsPage = () => {
                 <div className="space-y-4">
                   {(activities as Array<{id: string; action: string; created_at: string}>).map(a => (
                     <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-                      <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary" /></div>
+                      <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary-text" /></div>
                       <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                     </div>
                   ))}

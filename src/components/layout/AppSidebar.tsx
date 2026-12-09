@@ -222,7 +222,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                       size="icon"
                       className={cn(
                         'w-full h-10',
-                        isItemActive('/dashboard') && 'bg-primary/10 text-primary hover:bg-primary/15'
+                        isItemActive('/dashboard') && 'bg-primary/10 text-primary-text hover:bg-primary/15'
                       )}
                       onClick={() => handleNavigation('/dashboard')}
                     >
@@ -236,7 +236,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   variant={isItemActive('/dashboard') ? 'secondary' : 'ghost'}
                   className={cn(
                     'w-full justify-start gap-3 h-10',
-                    isItemActive('/dashboard') && 'bg-primary/10 text-primary hover:bg-primary/15'
+                    isItemActive('/dashboard') && 'bg-primary/10 text-primary-text hover:bg-primary/15'
                   )}
                   onClick={() => handleNavigation('/dashboard')}
                 >

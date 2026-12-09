@@ -174,7 +174,7 @@ const KPIDashboard = () => {
     {
       title: 'متوسط الفاتورة', value: `${(current?.avgInvoice || 0).toLocaleString()} ج.م`, icon: BarChart3,
       change: getChange(current?.avgInvoice || 0, previous?.avgInvoice || null),
-      color: 'text-primary', bgColor: 'bg-primary/10',
+      color: 'text-primary-text', bgColor: 'bg-primary/10',
     },
     {
       title: 'عدد الفواتير', value: current?.invoiceCount || 0, icon: Clock,

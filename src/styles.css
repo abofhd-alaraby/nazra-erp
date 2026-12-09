@@ -58,6 +58,7 @@
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-primary: hsl(var(--primary));
+  --color-primary-text: hsl(var(--primary-text));
   --color-primary-foreground: hsl(var(--primary-foreground));
   --color-primary-soft: hsl(var(--primary-soft));
   --color-secondary: hsl(var(--secondary));
@@ -162,6 +163,7 @@
     --popover-foreground: 222 47% 11%;
     --primary: 217 91% 50%;
     --primary-foreground: 0 0% 100%;
+    --primary-text: 217 91% 40%;
     --primary-soft: 217 91% 96%;
     --secondary: 210 40% 96%;
     --secondary-foreground: 222 47% 11%;
@@ -208,6 +210,7 @@
     --shadow-md: 0 2px 4px -1px hsl(var(--shadow-color) / 0.06), 0 4px 8px -2px hsl(var(--shadow-color) / 0.08);
     --shadow-lg: 0 4px 8px -2px hsl(var(--shadow-color) / 0.06), 0 12px 24px -4px hsl(var(--shadow-color) / 0.1);
     --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.08), 0 24px 48px -12px hsl(var(--shadow-color) / 0.18);
+    --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.10), 0 40px 80px -20px hsl(var(--shadow-color) / 0.22);
     --shadow-focus: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
 
     /* Easing & motion */
@@ -232,6 +235,7 @@
     --popover-foreground: 210 40% 98%;
     --primary: 217 91% 60%;
     --primary-foreground: 222 47% 11%;
+    --primary-text: 217 91% 76%;
     --primary-soft: 217 50% 22%;
     --secondary: 217 33% 20%;
     --secondary-foreground: 210 40% 98%;
@@ -279,6 +283,7 @@
     --shadow-md: 0 2px 4px -1px hsl(var(--shadow-color) / 0.3), 0 4px 8px -2px hsl(var(--shadow-color) / 0.35);
     --shadow-lg: 0 4px 8px -2px hsl(var(--shadow-color) / 0.35), 0 12px 24px -4px hsl(var(--shadow-color) / 0.4);
     --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.4), 0 24px 48px -12px hsl(var(--shadow-color) / 0.55);
+    --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.45), 0 40px 80px -20px hsl(var(--shadow-color) / 0.60);
     --shadow-focus: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
   }
 
@@ -298,6 +303,7 @@
     --popover-foreground: 0 0% 0%;
     --primary: 217 100% 30%;
     --primary-foreground: 0 0% 100%;
+    --primary-text: 217 100% 24%;
     --primary-soft: 217 100% 92%;
     --secondary: 0 0% 92%;
     --secondary-foreground: 0 0% 0%;
@@ -317,6 +323,8 @@
     --info: 210 100% 28%;
     --info-text: 210 100% 26%;
     --info-foreground: 0 0% 100%;
+    --violet: 262 100% 30%;
+    --violet-text: 262 100% 24%;
     --border: 0 0% 20%;
     --border-strong: 0 0% 0%;
     --input: 0 0% 20%;
@@ -326,6 +334,7 @@
     --surface-3: 0 0% 96%;
     --surface-sunken: 0 0% 92%;
     --shadow-color: 0 0% 0%;
+    --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.50), 0 40px 80px -20px hsl(var(--shadow-color) / 0.65);
     --shadow-focus: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
   }
 

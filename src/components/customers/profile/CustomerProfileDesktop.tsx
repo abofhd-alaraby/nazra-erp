@@ -82,7 +82,7 @@ export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTa
         <nav aria-label="مسار التنقل" className="text-sm text-muted-foreground">
           <button type="button" onClick={() => navigate('/customers')} className="hover:text-foreground">العملاء</button> / <b className="text-foreground">{customer.name}</b>
         </nav>
-        <Button variant="outline" onClick={printPage} className="h-9 rounded-lg border-2 border-primary bg-card font-bold text-primary hover:bg-primary/5 hover:text-primary"><Printer className="h-4 w-4" />طباعة الصفحة PDF</Button>
+        <Button variant="outline" onClick={printPage} className="h-9 rounded-lg border-2 border-primary bg-card font-bold text-primary-text hover:bg-primary/5 hover:text-primary-text"><Printer className="h-4 w-4" />طباعة الصفحة PDF</Button>
       </div>
       <CustomerSummaryBanner name={customer.name} phone={customer.phone} outstanding={m.outstanding} openCount={m.openCount}
         oldestOverdueDays={m.oldestOverdueDays} lastPayment={profile.lastPayment} />

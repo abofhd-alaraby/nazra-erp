@@ -22,8 +22,8 @@ export const SURFACE_TONE_CLASS: Readonly<
     // Measured: --primary text on --primary/10 over --card is 4.39 light /
     // 3.96 dark, so this tone carries icons and borders, not body text. For
     // text on a tinted surface use a state tone (7.62 to 8.68 measured).
-    soft: "bg-primary/10 text-primary",
-    badge: "bg-primary/10 text-primary border-primary/30",
+    soft: "bg-primary/10 text-primary-text",
+    badge: "bg-primary/10 text-primary-text border-primary/30",
     text: "text-primary",
   },
   success: {

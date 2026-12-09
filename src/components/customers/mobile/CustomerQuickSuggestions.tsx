@@ -35,7 +35,7 @@ interface CustomerQuickSuggestionsProps {
 }
 
 const toneClass: Record<QuickSuggestion['tone'], { bg: string; ring: string; icon: string }> = {
-  primary: { bg: 'bg-primary/5 hover:bg-primary/10', ring: 'border-primary/20', icon: 'text-primary bg-primary/10' },
+  primary: { bg: 'bg-primary/5 hover:bg-primary/10', ring: 'border-primary/20', icon: 'text-primary-text bg-primary/10' },
   success: { bg: 'bg-success/5 hover:bg-success/10', ring: 'border-success/20', icon: 'text-success bg-success/10' },
   warning: { bg: 'bg-warning/5 hover:bg-warning/10', ring: 'border-warning/20', icon: 'text-warning bg-warning/10' },
   destructive: { bg: 'bg-destructive/5 hover:bg-destructive/10', ring: 'border-destructive/20', icon: 'text-destructive bg-destructive/10' },

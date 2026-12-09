@@ -70,7 +70,7 @@ export const StatsWidget = memo(function StatsWidget({ dashboardStats }: StatsWi
       : undefined;
 
   const stats: StatItem[] = [
-    { title: 'العملاء', value: dashboardStats?.customersCount || 0, icon: Users, href: '/customers', tone: 'bg-primary/10 text-primary', chipTone: 'primary' },
+    { title: 'العملاء', value: dashboardStats?.customersCount || 0, icon: Users, href: '/customers', tone: 'bg-primary/10 text-primary-text', chipTone: 'primary' },
     { title: 'المنتجات', value: dashboardStats?.productsCount || 0, icon: Package, href: '/products', tone: 'bg-success/10 text-success', chipTone: 'success' },
     { title: 'عروض الأسعار', value: dashboardStats?.quotationsCount || 0, icon: FileText, href: '/quotations', tone: 'bg-accent text-accent-foreground', chipTone: 'info' },
     {

@@ -28,7 +28,7 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
     >
       {children}
       {required ? (
-        <span aria-hidden="true" className="ms-1 text-destructive">
+        <span aria-hidden="true" className="ms-1 text-destructive-text">
           *
         </span>
       ) : null}

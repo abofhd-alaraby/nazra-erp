@@ -20,7 +20,7 @@ interface AlertItem {
 const variantStyles = {
   destructive: 'bg-destructive/10 border-destructive/30 text-destructive',
   warning: 'bg-warning/10 border-warning/30 text-warning',
-  info: 'bg-primary/10 border-primary/30 text-primary',
+  info: 'bg-primary/10 border-primary/30 text-primary-text',
   success: 'bg-success/10 border-success/30 text-success',
 };
 

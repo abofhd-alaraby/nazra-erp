@@ -25,7 +25,7 @@ export const ErrorState = React.forwardRef<HTMLDivElement, ErrorStateProps>(
       )}
       {...props}
     >
-      <h3 className="text-base font-semibold text-destructive">{title}</h3>
+      <h3 className="text-base font-semibold text-destructive-text">{title}</h3>
       {description ? (
         <p className="text-sm text-muted-foreground">{description}</p>
       ) : null}

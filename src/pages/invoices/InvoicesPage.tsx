@@ -491,7 +491,7 @@ const InvoicesPage = () => {
                   type="button"
                   aria-pressed={isSummaryActive(stat.statuses)}
                   onClick={() => applySummaryFilter(stat.statuses)}
-                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-start transition-colors hover:bg-muted aria-pressed:bg-primary/5 aria-pressed:text-primary"
+                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-start transition-colors hover:bg-muted aria-pressed:bg-primary/5 aria-pressed:text-primary-text"
                 >
                   <stat.icon className={`h-3.5 w-3.5 shrink-0 ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].text}`} />
                   <span className="text-muted-foreground">{stat.label}</span>

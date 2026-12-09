@@ -150,7 +150,7 @@ const QuotationsPage = () => {
   };
 
   const statItems = [
-    { label: 'إجمالي العروض', value: stats.total, icon: FileText, color: 'text-primary', bgColor: 'bg-primary/10' },
+    { label: 'إجمالي العروض', value: stats.total, icon: FileText, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'قيد الانتظار', value: stats.pending, icon: FileText, color: 'text-warning', bgColor: 'bg-warning/10' },
     { label: 'معتمدة', value: stats.approved, icon: CheckCircle, color: 'text-success', bgColor: 'bg-success/10' },
     { label: 'إجمالي القيمة', value: `${stats.totalValue.toLocaleString()}`, icon: FileText, color: 'text-info', bgColor: 'bg-info/10' },

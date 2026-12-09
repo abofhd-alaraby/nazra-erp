@@ -148,7 +148,7 @@ export const InvoiceQuickActions = memo(function InvoiceQuickActions(props: Prop
                 onClick={(e) => { stop(e); setDetailsOpen(true); }}
                 aria-label={tooltips.viewInvoiceDetails}
                 className={cn(
-                  'inline-flex items-center justify-center rounded-full bg-primary/10 text-primary active:scale-90 transition-transform hover:bg-primary/15',
+                  'inline-flex items-center justify-center rounded-full bg-primary/10 text-primary-text active:scale-90 transition-transform hover:bg-primary/15',
                   qa.button,
                 )}
               >

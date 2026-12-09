@@ -20,7 +20,7 @@ interface PurchaseOrderStatsProps {
 export const buildPurchaseOrderStatItems = (s: {
   total: number; pending: number; completed: number; totalValue: number;
 }): StatItem[] => [
-  { label: 'إجمالي الأوامر', value: s.total, icon: ClipboardList, color: 'text-primary', bgColor: 'bg-primary/10' },
+  { label: 'إجمالي الأوامر', value: s.total, icon: ClipboardList, color: 'text-primary-text', bgColor: 'bg-primary/10' },
   { label: 'قيد الانتظار', value: s.pending, icon: RefreshCw, color: 'text-warning', bgColor: 'bg-warning/10' },
   { label: 'مكتملة', value: s.completed, icon: ClipboardList, color: 'text-success', bgColor: 'bg-success/10' },
   { label: 'إجمالي القيمة', value: s.totalValue.toLocaleString(), icon: ClipboardList, color: 'text-info', bgColor: 'bg-info/10' },

@@ -515,7 +515,7 @@ function UserPermissionsPageInner() {
                       key={s.key}
                       onClick={() => setSelected(s.key)}
                       className={`flex cursor-pointer items-center gap-2 border-b px-3 py-2 text-xs last:border-b-0 ${
-                        selected === s.key ? 'bg-primary/5 font-bold text-primary' : ''
+                        selected === s.key ? 'bg-primary/5 font-bold text-primary-text' : ''
                       } ${s.adminOnly ? 'text-muted-foreground' : ''}`}
                     >
                       <span className="flex-1">

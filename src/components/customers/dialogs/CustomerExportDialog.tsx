@@ -104,7 +104,7 @@ export function CustomerExportDialog({ open, onOpenChange, onExport, totalCount,
                   onClick={() => setFormat(opt.value)}
                   className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border text-xs transition-all ${
                     format === opt.value
-                      ? 'border-primary bg-primary/5 text-primary'
+                      ? 'border-primary bg-primary/5 text-primary-text'
                       : 'border-border hover:bg-accent text-muted-foreground'
                   }`}
                 >

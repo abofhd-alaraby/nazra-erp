@@ -279,7 +279,7 @@ const QuotationDetailsPage = () => {
         <MobileStatsScroll stats={mobileStats} />
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-primary/10"><DollarSign className="h-5 w-5 text-primary" /></div><div><p className="text-2xl font-bold">{totalAmount.toLocaleString()}</p><p className="text-sm text-muted-foreground">إجمالي العرض</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-primary/10"><DollarSign className="h-5 w-5 text-primary-text" /></div><div><p className="text-2xl font-bold">{totalAmount.toLocaleString()}</p><p className="text-sm text-muted-foreground">إجمالي العرض</p></div></div></CardContent></Card>
           <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-info/10"><Package className="h-5 w-5 text-info" /></div><div><p className="text-2xl font-bold">{quotationItems.length}</p><p className="text-sm text-muted-foreground">عدد البنود</p></div></div></CardContent></Card>
           <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-success/10"><ShoppingCart className="h-5 w-5 text-success" /></div><div><p className="text-2xl font-bold">{salesOrders.length}</p><p className="text-sm text-muted-foreground">أوامر البيع</p></div></div></CardContent></Card>
           <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className={`p-2 rounded-lg ${isExpired ? 'bg-destructive/10' : 'bg-warning/10'}`}><Clock className={`h-5 w-5 ${isExpired ? 'text-destructive' : 'text-warning'}`} /></div><div><p className="text-sm font-medium">{isExpired ? 'منتهي' : daysUntilExpiry !== null ? `${daysUntilExpiry} يوم` : 'غير محدد'}</p><p className="text-sm text-muted-foreground">الصلاحية</p></div></div></CardContent></Card>
@@ -316,7 +316,7 @@ const QuotationDetailsPage = () => {
               <div className="space-y-2">
                 {(activities as Array<{id: string; action: string; created_at: string}>).map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
-                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
+                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary-text" /></div>
                     <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                   </div>
                 ))}
@@ -439,7 +439,7 @@ const QuotationDetailsPage = () => {
                 <div className="space-y-4">
                   {(activities as Array<{id: string; action: string; created_at: string}>).map(a => (
                     <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-                      <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary" /></div>
+                      <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary-text" /></div>
                       <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
                     </div>
                   ))}

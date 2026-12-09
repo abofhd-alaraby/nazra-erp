@@ -7,7 +7,7 @@ import { prefetchByPath } from '@/lib/prefetch';
 export type ChipTone = 'primary' | 'success' | 'warning' | 'destructive' | 'info' | 'muted';
 
 const toneClasses: Record<ChipTone, { icon: string; count: string; bg: string }> = {
-  primary: { icon: 'text-primary', count: 'bg-primary/15 text-primary', bg: 'bg-primary/5 border-primary/20 hover:bg-primary/10' },
+  primary: { icon: 'text-primary-text', count: 'bg-primary/15 text-primary-text', bg: 'bg-primary/5 border-primary/20 hover:bg-primary/10' },
   success: { icon: 'text-success', count: 'bg-success/15 text-success', bg: 'bg-success/5 border-success/20 hover:bg-success/10' },
   warning: { icon: 'text-warning', count: 'bg-warning/15 text-warning', bg: 'bg-warning/5 border-warning/20 hover:bg-warning/10' },
   destructive: { icon: 'text-destructive', count: 'bg-destructive/15 text-destructive', bg: 'bg-destructive/5 border-destructive/25 hover:bg-destructive/10' },

@@ -17,7 +17,7 @@ const gradeConfig = {
   good: {
     label: 'جيد',
     icon: Shield,
-    className: 'bg-primary/10 text-primary border-primary/30',
+    className: 'bg-primary/10 text-primary-text border-primary/30',
   },
   warning: {
     label: 'تحذير',

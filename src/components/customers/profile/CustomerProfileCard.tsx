@@ -42,7 +42,7 @@ export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, o
     </p>
   );
   const avatar = (big: boolean) => (
-    <div className={cn("flex shrink-0 items-center justify-center rounded-2xl bg-primary/10 font-bold text-primary", big ? "h-16 w-16 text-3xl" : "h-12 w-12 text-2xl")}>
+    <div className={cn("flex shrink-0 items-center justify-center rounded-2xl bg-primary/10 font-bold text-primary-text", big ? "h-16 w-16 text-3xl" : "h-12 w-12 text-2xl")}>
       {customer.name?.trim().charAt(0) || '؟'}
     </div>
   );
@@ -96,7 +96,7 @@ export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, o
   );
   const phoneExtra = customer.phone ? (
     <span className="flex shrink-0 gap-1 no-print">
-      <a href={`tel:${customer.phone}`} aria-label="اتصال" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-primary/30 text-primary hover:bg-primary/10"><Phone className="h-3.5 w-3.5" /></a>
+      <a href={`tel:${customer.phone}`} aria-label="اتصال" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-primary/30 text-primary-text hover:bg-primary/10"><Phone className="h-3.5 w-3.5" /></a>
       <button type="button" onClick={onWhatsApp} aria-label="واتساب" className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-success text-success-foreground hover:bg-success/90"><MessageCircle className="h-3.5 w-3.5" /></button>
     </span>
   ) : undefined;

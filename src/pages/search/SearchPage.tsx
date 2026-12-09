@@ -203,7 +203,7 @@ export default function SearchPage() {
     switch (type) {
       case 'customer': return 'bg-info/10 text-info';
       case 'product': return 'bg-success/10 text-success';
-      case 'invoice': return 'bg-primary/10 text-primary';
+      case 'invoice': return 'bg-primary/10 text-primary-text';
       case 'quotation': return 'bg-warning/10 text-warning';
       case 'supplier': return 'bg-muted text-muted-foreground';
       default: return 'bg-muted text-muted-foreground';

@@ -78,7 +78,7 @@ export const CustomerSectionsSheet = memo(function CustomerSectionsSheet({
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-1.5 h-20 rounded-xl border transition-all min-h-16",
                   "active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active ? "bg-primary/10 border-primary/30 text-primary" : "bg-card hover:bg-muted text-foreground",
+                  active ? "bg-primary/10 border-primary/30 text-primary-text" : "bg-card hover:bg-muted text-foreground",
                 )}
               >
                 <Icon className="h-5 w-5" aria-hidden />

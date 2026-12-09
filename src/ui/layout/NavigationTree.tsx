@@ -138,7 +138,7 @@ function NavNodeItem({
           <>
             <span className="flex-1 truncate">{node.title}</span>
             {node.badge !== undefined && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary-text">
                 {node.badge}
               </span>
             )}

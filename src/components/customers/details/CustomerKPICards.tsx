@@ -36,7 +36,7 @@ const toneStyles: Record<CardSpec['tone'], { text: string; bg: string; border: s
   destructive: { text: 'text-destructive', bg: 'bg-destructive/5',  border: 'border-destructive/30', iconBg: 'bg-destructive/15' },
   success:     { text: 'text-success',     bg: 'bg-success/5',      border: 'border-success/30',     iconBg: 'bg-success/15'     },
   warning:     { text: 'text-warning',     bg: 'bg-warning/5',      border: 'border-warning/30',     iconBg: 'bg-warning/15'     },
-  primary:     { text: 'text-primary',     bg: 'bg-primary/5',      border: 'border-primary/30',     iconBg: 'bg-primary/15'     },
+  primary:     { text: 'text-primary-text',     bg: 'bg-primary/5',      border: 'border-primary/30',     iconBg: 'bg-primary/15'     },
 };
 
 export const CustomerKPICards = memo(function CustomerKPICards({

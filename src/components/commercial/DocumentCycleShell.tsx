@@ -71,7 +71,7 @@ export function DocumentCycleShell({
       <Collapsible open={open} onOpenChange={setOpen} className={cn('rounded-xl border bg-card', className)}>
         <CollapsibleTrigger className="w-full flex items-center justify-between p-3 gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center shrink-0">
               <currentMeta.icon className="h-4 w-4" />
             </div>
             <div className="text-right min-w-0">
@@ -140,7 +140,7 @@ export function DocumentCycleShell({
                   className={cn(
                     'h-11 w-11 rounded-full flex items-center justify-center border-2 transition-all',
                     r.status === 'completed' && 'bg-success/10 border-success text-success',
-                    r.status === 'current' && 'bg-primary/10 border-primary text-primary ring-4 ring-primary/20 shadow-lg shadow-primary/20',
+                    r.status === 'current' && 'bg-primary/10 border-primary text-primary-text ring-4 ring-primary/20 shadow-lg shadow-primary/20',
                     r.status === 'upcoming' && 'bg-muted/40 border-border text-muted-foreground',
                   )}
                 >

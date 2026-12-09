@@ -84,7 +84,7 @@ export const HeroIdentity = memo(function HeroIdentity({
               className={cn(
                 "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity border",
                 customer.is_active
-                  ? "bg-primary/10 text-primary border-primary/30"
+                  ? "bg-primary/10 text-primary-text border-primary/30"
                   : "bg-muted text-muted-foreground border-border"
               )}
             >

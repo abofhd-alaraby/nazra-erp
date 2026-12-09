@@ -45,7 +45,7 @@ export default function EmployeesPage() {
   } = useEmployeesList();
 
   const statItems = useMemo(() => [
-    { label: 'الإجمالي', value: totalEmployees, icon: Users, color: 'text-primary', bgColor: 'bg-primary/10' },
+    { label: 'الإجمالي', value: totalEmployees, icon: Users, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'النشطين', value: activeEmployees, icon: UserCheck, color: 'text-success', bgColor: 'bg-success/10' },
     { label: 'في إجازة', value: onLeaveEmployees, icon: UserX, color: 'text-warning', bgColor: 'bg-warning/10' },
     { label: 'هذا الشهر', value: thisMonthHires, icon: Calendar, color: 'text-info', bgColor: 'bg-info/10' },

@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 export type Tone = 'primary' | 'success' | 'warning' | 'destructive' | 'violet' | 'muted';
 const TONE: Record<Tone, string> = {
-  primary: 'bg-primary/10 text-primary',
+  primary: 'bg-primary/10 text-primary-text',
   success: 'bg-success/10 text-success',
   warning: 'bg-warning/15 text-warning',
   destructive: 'bg-destructive/10 text-destructive',
@@ -11,7 +11,7 @@ const TONE: Record<Tone, string> = {
   muted: 'bg-muted text-muted-foreground',
 };
 const PILL: Record<Tone, string> = {
-  primary: 'border-primary/20 bg-primary/10 text-primary',
+  primary: 'border-primary/20 bg-primary/10 text-primary-text',
   success: 'border-success/20 bg-success/10 text-success',
   warning: 'border-warning/30 bg-warning/10 text-warning',
   destructive: 'border-destructive/20 bg-destructive/10 text-destructive',

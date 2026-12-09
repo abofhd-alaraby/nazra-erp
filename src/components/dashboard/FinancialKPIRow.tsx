@@ -51,7 +51,7 @@ const fmtCurrency = (n: number) =>
   formatCompactEGP(n);
 
 const toneClasses: Record<KpiCard['tone'], { ring: string; icon: string; bg: string }> = {
-  primary: { ring: 'border-primary/20', icon: 'text-primary', bg: 'bg-primary/10' },
+  primary: { ring: 'border-primary/20', icon: 'text-primary-text', bg: 'bg-primary/10' },
   success: { ring: 'border-success/20', icon: 'text-success', bg: 'bg-success/10' },
   warning: { ring: 'border-warning/20', icon: 'text-warning', bg: 'bg-warning/10' },
   destructive: {

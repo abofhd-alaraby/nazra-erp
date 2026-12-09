@@ -99,13 +99,13 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
             </SelectContent>
           </Select>
           <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border-2 border-primary px-3 text-[13px] font-bold text-primary hover:bg-primary/5">
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border-2 border-primary px-3 text-[13px] font-bold text-primary-text hover:bg-primary/5">
             <Filter className="h-3.5 w-3.5" />تصفية
           </button>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{last3 ? 'يعرض آخر 3 شهور' : 'يعرض كل الفترات'} · {shown.length} من {docs.length} مستند</span>
-          <button type="button" onClick={() => setLast3(false)} className="h-8 rounded-full border border-primary/40 px-3 text-xs font-bold text-primary hover:bg-primary/5">عرض الكل ({docs.length})</button>
+          <button type="button" onClick={() => setLast3(false)} className="h-8 rounded-full border border-primary/40 px-3 text-xs font-bold text-primary-text hover:bg-primary/5">عرض الكل ({docs.length})</button>
         </div>
       </div>
 
@@ -114,7 +114,7 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
           <span className="text-muted-foreground">النوع:</span>
           {(['all', 'invoice', 'return', 'order'] as const).map((k) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-              className={cn("h-7 rounded-full border px-3 font-semibold", kind === k ? "border-primary bg-primary/10 text-primary" : "border-border")}>
+              className={cn("h-7 rounded-full border px-3 font-semibold", kind === k ? "border-primary bg-primary/10 text-primary-text" : "border-border")}>
               {k === 'all' ? 'الكل' : KIND_AR[k]}
             </button>
           ))}

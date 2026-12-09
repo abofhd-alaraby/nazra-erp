@@ -140,7 +140,7 @@ const ProductsPage = () => {
           <ScrollArea className="w-full">
             <div className="flex gap-2.5 pb-1">
               {[
-                { icon: Package, value: list.stats.total, label: 'الإجمالي', color: 'text-primary', bgColor: 'bg-primary/10' },
+                { icon: Package, value: list.stats.total, label: 'الإجمالي', color: 'text-primary-text', bgColor: 'bg-primary/10' },
                 { icon: Package, value: list.stats.active, label: 'نشط', color: 'text-success', bgColor: 'bg-success/10' },
                 { icon: AlertTriangle, value: list.stats.lowStock, label: 'مخزون منخفض', color: 'text-warning', bgColor: 'bg-warning/10' },
                 { icon: Layers, value: list.stats.categories, label: 'التصنيفات', color: 'text-info', bgColor: 'bg-info/10' },
@@ -168,7 +168,7 @@ const ProductsPage = () => {
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { icon: Package, value: list.stats.total, label: 'إجمالي المنتجات', bgColor: 'bg-primary/10', color: 'text-primary' },
+              { icon: Package, value: list.stats.total, label: 'إجمالي المنتجات', bgColor: 'bg-primary/10', color: 'text-primary-text' },
               { icon: Package, value: list.stats.active, label: 'منتجات نشطة', bgColor: 'bg-success/10', color: 'text-success' },
               { icon: AlertTriangle, value: list.stats.lowStock, label: 'مخزون منخفض', bgColor: 'bg-warning/10', color: 'text-warning' },
               { icon: Layers, value: list.stats.categories, label: 'التصنيفات', bgColor: 'bg-info/10', color: 'text-info' },

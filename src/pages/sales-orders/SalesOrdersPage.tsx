@@ -125,7 +125,7 @@ const SalesOrdersPage = () => {
   };
 
   const statItems = [
-    { label: 'إجمالي الأوامر', value: stats.total, icon: ShoppingCart, color: 'text-primary', bgColor: 'bg-primary/10' },
+    { label: 'إجمالي الأوامر', value: stats.total, icon: ShoppingCart, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'قيد الانتظار', value: stats.pending, icon: RefreshCw, color: 'text-warning', bgColor: 'bg-warning/10' },
     { label: 'مكتملة', value: stats.completed, icon: ShoppingCart, color: 'text-success', bgColor: 'bg-success/10' },
     { label: 'إجمالي القيمة', value: `${stats.totalValue.toLocaleString()} ج.م`, icon: ShoppingCart, color: 'text-info', bgColor: 'bg-info/10' },

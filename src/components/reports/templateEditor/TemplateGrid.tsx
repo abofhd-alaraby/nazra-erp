@@ -42,7 +42,7 @@ export function TemplateGrid({ templates, isLoading, onEdit, onPreview, onDelete
                 {template.name}
               </CardTitle>
               {template.is_default && (
-                <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded">
+                <span className="text-xs bg-primary/10 text-primary-text px-2 py-1 rounded">
                   افتراضي
                 </span>
               )}

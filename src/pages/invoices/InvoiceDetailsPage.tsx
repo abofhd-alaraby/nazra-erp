@@ -280,7 +280,7 @@ const InvoiceDetailsPage = () => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             ...(canSeeInvoiceMoney ? [
-            { icon: DollarSign, value: totalAmount, label: 'إجمالي الفاتورة', bgColor: 'bg-primary/10', textColor: 'text-primary' },
+            { icon: DollarSign, value: totalAmount, label: 'إجمالي الفاتورة', bgColor: 'bg-primary/10', textColor: 'text-primary-text' },
             { icon: CheckCircle, value: paidAmount, label: 'المدفوع', bgColor: 'bg-success/10', textColor: 'text-success-text' },
             { icon: Clock, value: remainingAmount, label: 'المتبقي', bgColor: 'bg-warning/10', textColor: 'text-warning-text' },
             ] : []),
@@ -323,7 +323,7 @@ const InvoiceDetailsPage = () => {
               <div className="space-y-2">
                 {activities.map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
-                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
+                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary-text" /></div>
                     <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{formatDateTime(a.created_at)}</p></div>
                   </div>
                 ))}
@@ -443,7 +443,7 @@ const InvoiceDetailsPage = () => {
                   <div className="space-y-3">
                     {activities.map((a) => (
                       <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-                        <div className="p-2 rounded-full bg-primary/10 shrink-0"><Activity className="h-4 w-4 text-primary" /></div>
+                        <div className="p-2 rounded-full bg-primary/10 shrink-0"><Activity className="h-4 w-4 text-primary-text" /></div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium">{a.action}</p>
                           <p className="text-xs text-muted-foreground">{formatDateTime(a.created_at)}</p>

@@ -347,7 +347,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                 variant={isActive('/dashboard') ? 'secondary' : 'ghost'}
                 className={cn(
                   'w-full justify-start gap-3 h-11',
-                  isActive('/dashboard') && 'bg-primary/10 text-primary'
+                  isActive('/dashboard') && 'bg-primary/10 text-primary-text'
                 )}
                 onClick={() => handleNavigation('/dashboard')}
               >

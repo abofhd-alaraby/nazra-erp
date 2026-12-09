@@ -158,7 +158,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="text-xs">{addr.label}</Badge>
                       {addr.is_default && (
-                        <Badge className="bg-primary/10 text-primary text-[10px]">
+                        <Badge className="bg-primary/10 text-primary-text text-[10px]">
                           <Star className="h-2.5 w-2.5 ms-0.5" />افتراضي
                         </Badge>
                       )}

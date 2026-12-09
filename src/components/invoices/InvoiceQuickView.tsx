@@ -115,7 +115,7 @@ export const InvoiceQuickView = ({
           </section>
 
           <div className="flex items-start gap-3 border-t border-border/60 pt-5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
               <PencilLine className="h-4 w-4" />
             </span>
             <div>

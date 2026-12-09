@@ -326,13 +326,13 @@ export function ColumnFilterHeader({
                 size="sm"
                 className={cn(
                   'h-7 shrink-0 gap-1 px-1.5',
-                  active && 'bg-primary/10 text-primary hover:bg-primary/15',
+                  active && 'bg-primary/10 text-primary-text hover:bg-primary/15',
                 )}
                 aria-label={`تصفية ${label}`}
               >
                 <Filter className={cn('h-3.5 w-3.5', active && 'fill-current')} />
                 {activeCount > 1 && (
-                  <span className="rounded-sm bg-primary/15 px-1 text-[10px] font-semibold tabular-nums text-primary">
+                  <span className="rounded-sm bg-primary/15 px-1 text-[10px] font-semibold tabular-nums text-primary-text">
                     {activeCount}
                   </span>
                 )}

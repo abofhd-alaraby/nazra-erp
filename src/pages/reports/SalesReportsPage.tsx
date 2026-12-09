@@ -125,7 +125,7 @@ interface KpiCardProps {
 
 function KpiCard({ label, value, hint, Icon, tone = "primary" }: KpiCardProps) {
   const toneClasses = {
-    primary: "bg-primary/10  text-primary",
+    primary: "bg-primary/10  text-primary-text",
     success: "bg-success/10  text-success",
     warning: "bg-warning/10  text-warning",
     info:    "bg-accent/10   text-accent-foreground",

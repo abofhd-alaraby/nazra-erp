@@ -47,7 +47,7 @@ const vipBorderAccent: Record<string, string> = {
 const vipPillStyle: Record<string, string> = {
   silver: 'bg-muted text-muted-foreground',
   gold: 'bg-warning/15 text-warning-text',
-  platinum: 'bg-primary/15 text-primary',
+  platinum: 'bg-primary/15 text-primary-text',
 };
 
 const CustomerListCardInner = ({

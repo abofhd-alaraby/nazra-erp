@@ -43,7 +43,7 @@ const actionColorMap: Record<string, string> = {
   remove: 'bg-destructive/10 text-destructive-text',
   payment: `${SURFACE_TONE_CLASS.warning.soft}`,
   pay: `${SURFACE_TONE_CLASS.warning.soft}`,
-  invoice: 'bg-primary/10 text-primary',
+  invoice: 'bg-primary/10 text-primary-text',
 };
 
 function getActionIcon(action: string): React.ElementType {
@@ -59,7 +59,7 @@ function getActionColor(action: string): string {
   for (const [key, color] of Object.entries(actionColorMap)) {
     if (lowerAction.includes(key)) return color;
   }
-  return 'bg-primary/10 text-primary';
+  return 'bg-primary/10 text-primary-text';
 }
 
 // renderChanges replaced by ActivityDiffViewer component
