@@ -68,12 +68,22 @@ const KPIDashboard = () => {
     },
   });
 
-  // Fetch products for inventory turnover
+  // Cost lives in `product_costs`, not in `products` (column split).
   const { data: products = [] } = useQuery({
     queryKey: ['kpi-products'],
     queryFn: async () => {
-      const { data } = await supabase.from('products').select('id, cost_price, selling_price');
-      return data || [];
+      const { data: rows } = await supabase.from('products').select('id, selling_price');
+      const ids = (rows ?? []).map((p) => p.id);
+      let costRows: { product_id: string; cost_price: number | null }[] = [];
+      if (ids.length > 0) {
+        const { data: costs } = await supabase
+          .from('product_costs' as never)
+          .select('product_id, cost_price')
+          .in('product_id', ids);
+        costRows = (costs ?? []) as unknown as { product_id: string; cost_price: number | null }[];
+      }
+      const costMap = new Map(costRows.map((c) => [c.product_id, c.cost_price]));
+      return (rows ?? []).map((p) => ({ ...p, cost_price: costMap.get(p.id) ?? null }));
     },
   });
 
@@ -83,9 +93,26 @@ const KPIDashboard = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from('invoice_items')
-        .select('quantity, unit_price, total_price, created_at, products(cost_price)')
+        .select('quantity, unit_price, total_price, created_at, product_id')
         .gte('created_at', months[0].start);
-      return data || [];
+      const rows = (data ?? []) as unknown as Array<{
+        quantity: number;
+        unit_price: number;
+        total_price: number;
+        created_at: string;
+        product_id: string | null;
+      }>;
+      const ids = Array.from(new Set(rows.map((r) => r.product_id).filter((v): v is string => Boolean(v))));
+      let costRows: { product_id: string; cost_price: number | null }[] = [];
+      if (ids.length > 0) {
+        const { data: costs } = await supabase
+          .from('product_costs' as never)
+          .select('product_id, cost_price')
+          .in('product_id', ids);
+        costRows = (costs ?? []) as unknown as { product_id: string; cost_price: number | null }[];
+      }
+      const costMap = new Map(costRows.map((c) => [c.product_id, c.cost_price]));
+      return rows.map((r) => ({ ...r, cost_price: r.product_id ? costMap.get(r.product_id) ?? null : null }));
     },
   });
 
@@ -103,7 +130,7 @@ const KPIDashboard = () => {
 
       // COGS from invoice items
       const cogs = monthItems.reduce((s, item) => {
-        const costPrice = (item.products as { cost_price: number } | null)?.cost_price || 0;
+        const costPrice = item.cost_price || 0;
         return s + (costPrice * item.quantity);
       }, 0);
 
