@@ -238,10 +238,13 @@ export function useInvoicesList() {
   const { data: stats } = useQuery({
     queryKey: ['invoices-stats'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('invoices').select('total_amount, paid_amount, payment_status');
+      // due_date rides along with the amounts: the aging strip needs it for
+      // every invoice, not only for the rows on the current page.
+      const { data, error } = await supabase.from('invoices').select('total_amount, paid_amount, payment_status, due_date');
       if (error) throw error;
       const all = data || [];
       return {
+        rows: all,
         total: all.length,
         unpaid: all.filter((i) => i.payment_status === 'pending').length,
         partial: all.filter((i) => i.payment_status === 'partial').length,
@@ -255,6 +258,8 @@ export function useInvoicesList() {
   });
 
   const invoiceStats = stats || { total: 0, unpaid: 0, partial: 0, paid: 0, totalValue: 0, unpaidValue: 0 };
+  /** Every invoice's amounts + due date, for the aging buckets. */
+  const agingRows = stats?.rows ?? [];
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -298,7 +303,7 @@ export function useInvoicesList() {
     canEdit, canDelete, invoices, isLoading, error: error as Error | null, refetch, sortedData, sortConfig, requestSort,
     columnFilters, deleteMutation, handleEdit, handleAdd, handleRefresh,
     customerOptions, customerOptionsLoading, invoiceNumberOptions, invoiceNumberOptionsLoading,
-    statItems, invoiceStats, pagination, totalCount, duplicate, isDuplicating,
+    statItems, invoiceStats, agingRows, pagination, totalCount, duplicate, isDuplicating,
     selectedIds, toggleSelect, clearSelection, bulkPrint, isBulkPrinting,
     selectAllFiltered, isSelectingAll,
     PAGE_SIZE,

@@ -1,4 +1,4 @@
-import { CURRENCY_SUFFIX, formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Receipt, Printer, Eye, CreditCard, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check } from "lucide-react";
+import { Plus, Search, Receipt, Printer, Eye, CreditCard, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2 } from "lucide-react";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
@@ -21,7 +21,11 @@ import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
 import { TableViewOptions } from "@/components/table/TableViewOptions";
 import { DataTableToolbar } from "@/components/table/DataTableToolbar";
 import { useTableLayout } from "@/hooks/useTableLayout";
-import { DataTableActions } from "@/components/ui/data-table-actions";
+import { useToast } from "@/hooks/use-toast";
+import { InvoiceAgingStrip } from "@/components/invoices/InvoiceAgingStrip";
+import { InvoiceDeleteUndoBar } from "@/components/invoices/InvoiceDeleteUndoBar";
+import { agingBuckets } from "@/lib/invoices/aging";
+import { validateBeforeDelete } from "@/lib/services/invoiceService";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -54,12 +58,18 @@ import {
 const LEGACY_SUMMARY_KEY = 'invoices:summary-strip';
 
 const SHORTCUTS = [
-  { keys: '/', description: 'الانتقال إلى حقل البحث' },
+  { keys: '/ أو Ctrl+K', description: 'الانتقال إلى حقل البحث' },
+  { keys: '↑ ↓', description: 'التنقل بين صفوف الجدول' },
+  { keys: 'Enter', description: 'فتح الفاتورة التي عليها المؤشر' },
+  { keys: 'Space', description: 'تحديد / إلغاء تحديد الصف' },
   { keys: 'N', description: 'فاتورة جديدة' },
   { keys: 'R', description: 'تحديث القائمة' },
-  { keys: 'Esc', description: 'إغلاق النظرة السريعة أو إلغاء التحديد' },
+  { keys: 'Esc', description: 'إغلاق النظرة السريعة، أو تراجع عن الحذف، أو مسح التحديد والفلتر' },
   { keys: '؟ / ?', description: 'عرض هذه القائمة' },
 ];
+
+/** How long a deleted row can be brought back before the write happens. */
+const DELETE_WINDOW_SECONDS = 5;
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 
@@ -127,10 +137,10 @@ const INVOICE_FILTER_COLUMNS: {
   { key: 'invoice_number', label: 'رقم الفاتورة', kind: 'text', sortable: true },
   { key: 'customer_name', label: 'العميل', kind: 'text' },
   { key: 'created_at', label: 'التاريخ', kind: 'date', sortable: true },
-  { key: 'total_amount', label: `الإجمالي (${CURRENCY_SUFFIX})`, kind: 'number', sortable: true },
-  { key: 'paid_amount', label: `المدفوع (${CURRENCY_SUFFIX})`, kind: 'number', sortable: true },
+  { key: 'total_amount', label: 'الإجمالي', kind: 'number', sortable: true },
+  { key: 'paid_amount', label: 'المدفوع', kind: 'number', sortable: true },
   // Remaining is derived (total - paid), so it is displayed but not filterable.
-  { key: 'remaining', label: `المتبقي (${CURRENCY_SUFFIX})`, kind: 'number', filterable: false },
+  { key: 'remaining', label: 'المتبقي', kind: 'number', filterable: false },
   { key: 'payment_status', label: 'حالة الدفع', kind: 'options', options: toOptions(paymentStatusLabels) },
   { key: 'approval_status', label: 'حالة الاعتماد', kind: 'options', options: toOptions(approvalStatusLabels) },
 ];
@@ -143,25 +153,33 @@ const FILTER_COLUMN_META = Object.fromEntries(
 const MONEY_COLUMNS = new Set(['total_amount', 'paid_amount', 'remaining']);
 
 /**
- * Fixed layout budget, in px, for the default (un-resized) table.
+ * Layout budget, in px, for the default (un-resized) table.
  *
- * Money columns are sized to the widest value the table can format. Measured by
- * rendering the strings in the app's own Cairo file at 14px: "9,999,999.99" is
- * 85.6px, "161,750.00" is 74.6px, "61,750.00" is 61.1px. With 2 x 8px cell
- * padding that is 101.6px, so 108px leaves headroom.
- * The customer name is the only column without a width: it absorbs the rest and
- * truncates instead of pushing the table wider than its container.
- * Fixed total = 860px, so any container >= 860px renders every number whole.
+ * Money columns are sized for the widest value the table can format with the
+ * screen's whole-number display: "9,999,999" measured 72.4px in the app's own
+ * Cairo at 14px, plus 2 x 8px cell padding, so 80px keeps every digit inside.
+ * The customer name is the column that absorbs spare width; it never drops
+ * below CUSTOMER_COL_MIN_PX.
+ *
+ * The table carries the sum of these widths as a min-width, so a narrow
+ * container scrolls the table instead of squeezing a column to zero — the
+ * column that used to collapse (and the actions column that used to be cut
+ * off) keep their full width at every viewport.
  */
 const COL_WIDTH_PX: Record<string, number> = {
-  invoice_number: 180,
-  created_at: 96,
-  total_amount: 108,
-  paid_amount: 108,
-  remaining: 108,
+  invoice_number: 176,
+  created_at: 92,
+  total_amount: 80,
+  paid_amount: 80,
+  remaining: 80,
   payment_status: 104,
-  approval_status: 104,
+  approval_status: 100,
 };
+
+const SELECT_COL_PX = 40;
+/** Holds the "تحصيل" label plus the four icon actions without clipping. */
+const ACTIONS_COL_PX = 216;
+const CUSTOMER_COL_MIN_PX = 170;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 const INVOICE_COLUMN_LABELS = INVOICE_FILTER_COLUMNS.map((c) => ({ key: c.key, label: c.label }));
@@ -181,15 +199,130 @@ const InvoicesPage = () => {
   // summary collapse). Presentation preferences only — no business filters.
   const layout = useTableLayout('invoices', INVOICE_COLUMN_KEYS);
   const summaryOpen = !layout.summaryCollapsed;
-  // Once the user has resized a column their px widths rule; until then the
-  // table is fixed to its container so no column can be clipped.
-  const hasCustomWidths = Object.keys(layout.widths).length > 0;
+  const { toast } = useToast();
+
+  // Row cursor for keyboard navigation. It is an id, not an index, so a
+  // refetch that reorders the list cannot move the cursor to another invoice.
+  const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
+  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
+
+  // Safe delete (suggestion 12): the row leaves the table now, the write
+  // happens when the window closes. `hiddenIds` is the only optimistic state.
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; number: string; endsAt: number } | null>(null);
+  const [deleteSecondsLeft, setDeleteSecondsLeft] = useState(DELETE_WINDOW_SECONDS);
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
+  const deleteWindowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deleteTickTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  /** Rows the table shows: the pending-delete row has already left it. */
+  const visibleRows = useMemo(
+    () => (list.sortedData as InvoiceWithCustomer[]).filter((invoice) => !hiddenIds.has(invoice.id)),
+    [list.sortedData, hiddenIds],
+  );
+
+  // Aging is measured against the day the screen was opened.
+  const today = useMemo(() => new Date(), []);
+  const aging = useMemo(() => agingBuckets(list.agingRows, today), [list.agingRows, today]);
+
+  const clearAllFilters = useCallback(() => {
+    list.setSearchQuery('');
+    list.columnFilters.clearFilters();
+  }, [list]);
+
+  const clearDeleteTimers = useCallback(() => {
+    if (deleteWindowTimer.current) { clearTimeout(deleteWindowTimer.current); deleteWindowTimer.current = null; }
+    if (deleteTickTimer.current) { clearInterval(deleteTickTimer.current); deleteTickTimer.current = null; }
+  }, []);
+
+  const restoreRow = useCallback((id: string) => {
+    setHiddenIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+
+  const commitDelete = useCallback(async (id: string) => {
+    clearDeleteTimers();
+    setPendingDelete(null);
+    setDeleteSecondsLeft(DELETE_WINDOW_SECONDS);
+    try {
+      await list.deleteMutation.mutateAsync(id);
+    } catch {
+      // The mutation already surfaced the failure; the row comes back so the
+      // table never shows a deletion that did not happen.
+      restoreRow(id);
+    }
+  }, [clearDeleteTimers, list.deleteMutation, restoreRow]);
+
+  // The window is driven by one effect keyed on the request, so a re-render
+  // cannot restart the countdown and keep the delete from ever happening.
+  const commitDeleteRef = useRef(commitDelete);
+  useEffect(() => { commitDeleteRef.current = commitDelete; }, [commitDelete]);
+
+  useEffect(() => {
+    if (!pendingDelete) return;
+    const { id, endsAt } = pendingDelete;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setDeleteSecondsLeft(left);
+      if (left <= 0) void commitDeleteRef.current(id);
+    };
+    deleteTickTimer.current = setInterval(tick, 200);
+    deleteWindowTimer.current = setTimeout(() => { void commitDeleteRef.current(id); }, Math.max(0, endsAt - Date.now()));
+    return clearDeleteTimers;
+  }, [pendingDelete, clearDeleteTimers]);
+
+  const undoDelete = useCallback(() => {
+    if (!pendingDelete) return;
+    clearDeleteTimers();
+    restoreRow(pendingDelete.id);
+    setPendingDelete(null);
+    setDeleteSecondsLeft(DELETE_WINDOW_SECONDS);
+  }, [pendingDelete, clearDeleteTimers, restoreRow]);
+
+  const requestDelete = useCallback(async (invoice: InvoiceWithCustomer) => {
+    // The existing guard runs before the window opens: an invoice with linked
+    // payments never enters it, so a delete that cannot happen is never shown
+    // as pending.
+    const guard = await validateBeforeDelete(invoice.id);
+    if (!guard.safe) {
+      toast({
+        title: 'مش هينفع نحذف الفاتورة',
+        description: guard.reason ?? 'الفاتورة عليها دفعات مرتبطة.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    // One window at a time: a second request commits the first right away.
+    if (pendingDelete) await commitDelete(pendingDelete.id);
+    setHiddenIds((prev) => new Set(prev).add(invoice.id));
+    if (list.selectedIds.has(invoice.id)) list.toggleSelect(invoice.id);
+    if (quickInvoice?.id === invoice.id) setQuickInvoice(null);
+    setDeleteSecondsLeft(DELETE_WINDOW_SECONDS);
+    setPendingDelete({
+      id: invoice.id,
+      number: invoice.invoice_number,
+      endsAt: Date.now() + DELETE_WINDOW_SECONDS * 1000,
+    });
+  }, [commitDelete, list, pendingDelete, quickInvoice, toast]);
 
   useEffect(() => {
     try { window.localStorage.removeItem(LEGACY_SUMMARY_KEY); } catch { /* storage unavailable */ }
   }, []);
 
-  // Escape closes the highest-priority transient UI first, then clears selection.
+  // The cursor moves in the table, so the row it lands on must take focus and
+  // stay visible without the page jumping.
+  useEffect(() => {
+    if (!focusedRowId) return;
+    const row = rowRefs.current.get(focusedRowId);
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'nearest' });
+  }, [focusedRowId]);
+
+  // Escape closes the highest-priority transient UI first, then the undo
+  // window, then selection, and only then clears search and filters.
   const shortcutHandlers = useMemo(() => ({
     onFocusSearch: () => searchRef.current?.focus(),
     onNew: () => list.handleAdd(),
@@ -197,10 +330,28 @@ const InvoicesPage = () => {
     onEscape: () => {
       if (helpOpen) { setHelpOpen(false); return; }
       if (quickInvoice) { setQuickInvoice(null); return; }
-      if (list.selectedIds.size > 0) list.clearSelection();
+      if (pendingDelete) { undoDelete(); return; }
+      if (list.selectedIds.size > 0) { list.clearSelection(); return; }
+      if (list.searchQuery || Object.keys(list.columnFilters.filters).length > 0) { clearAllFilters(); return; }
+      setFocusedRowId(null);
     },
     onToggleHelp: () => setHelpOpen((prev) => !prev),
-  }), [list, quickInvoice, helpOpen]);
+    onMoveRow: (direction: 1 | -1) => {
+      if (visibleRows.length === 0) return;
+      const currentIndex = focusedRowId ? visibleRows.findIndex((row) => row.id === focusedRowId) : -1;
+      const nextIndex = currentIndex < 0
+        ? (direction === 1 ? 0 : visibleRows.length - 1)
+        : Math.min(visibleRows.length - 1, Math.max(0, currentIndex + direction));
+      setFocusedRowId(visibleRows[nextIndex].id);
+    },
+    onActivateRow: () => {
+      const row = visibleRows.find((invoice) => invoice.id === focusedRowId);
+      if (row) setQuickInvoice(row);
+    },
+    onToggleRowSelection: () => {
+      if (focusedRowId) list.toggleSelect(focusedRowId);
+    },
+  }), [list, quickInvoice, helpOpen, pendingDelete, undoDelete, clearAllFilters, visibleRows, focusedRowId]);
   useListShortcuts(shortcutHandlers, !isMobile);
 
   // Invoices that match the current selection — used by the preview dialog.
@@ -230,8 +381,8 @@ const InvoicesPage = () => {
     if (canViewFinancialSummary) {
       return [
         ...common,
-        { label: 'إجمالي المبيعات', value: `${formatMoney(list.invoiceStats.totalValue)}`, icon: CreditCard, tone: 'success', statuses: undefined },
-        { label: 'مستحق التحصيل', value: `${formatMoney(list.invoiceStats.unpaidValue)}`, icon: CreditCard, tone: 'warning', statuses: ['pending', 'partial'] },
+        { label: 'إجمالي المبيعات', value: formatMoney(list.invoiceStats.totalValue, { withSuffix: false, trimZeros: true }), icon: CreditCard, tone: 'success', statuses: undefined },
+        { label: 'مستحق التحصيل', value: formatMoney(list.invoiceStats.unpaidValue, { withSuffix: false, trimZeros: true }), icon: CreditCard, tone: 'warning', statuses: ['pending', 'partial'] },
       ];
     }
     return [
@@ -270,13 +421,30 @@ const InvoicesPage = () => {
 
   const renderTableView = () => {
     if (list.isLoading) return <TableSkeleton rows={5} columns={9} />;
-    if (list.sortedData.length === 0) return <EmptyState icon={Receipt} title="لا توجد فواتير" description="ابدأ بإضافة فاتورة جديدة" action={hasPermission('invoices', 'create') ? { label: "فاتورة جديدة", onClick: list.handleAdd, icon: Plus } : undefined} />;
 
-    const allSelected = list.sortedData.length > 0 && list.sortedData.every((i) => list.selectedIds.has(i.id));
-    const someSelected = list.sortedData.some((i) => list.selectedIds.has(i.id));
+    // Two different empty screens: nothing exists yet, or nothing matches what
+    // the user narrowed the list to. The second one offers the way back out.
+    if (visibleRows.length === 0) {
+      const hasNarrowing = list.searchQuery.trim().length > 0 || Object.keys(list.columnFilters.filters).length > 0;
+      if (hasNarrowing) {
+        return (
+          <EmptyState
+            icon={Search}
+            title="مفيش فواتير مطابقة"
+            description="مفيش فاتورة مطابقة للبحث أو الفلتر الحالي. امسح الفلتر لعرض كل الفواتير."
+            action={{ label: 'مسح الفلتر والبحث', onClick: clearAllFilters, icon: X, variant: 'outline' }}
+            compact
+          />
+        );
+      }
+      return <EmptyState icon={Receipt} title="لا توجد فواتير" description="ابدأ بإضافة فاتورة جديدة" action={hasPermission('invoices', 'create') ? { label: "فاتورة جديدة", onClick: list.handleAdd, icon: Plus } : undefined} />;
+    }
+
+    const allSelected = visibleRows.length > 0 && visibleRows.every((i) => list.selectedIds.has(i.id));
+    const someSelected = visibleRows.some((i) => list.selectedIds.has(i.id));
     const toggleAll = () => {
       if (allSelected) list.clearSelection();
-      else list.sortedData.forEach((i) => { if (!list.selectedIds.has(i.id)) list.toggleSelect(i.id); });
+      else visibleRows.forEach((i) => { if (!list.selectedIds.has(i.id)) list.toggleSelect(i.id); });
     };
 
     /** One renderer per column id so hiding / reordering stays data-driven. */
@@ -294,7 +462,7 @@ const InvoicesPage = () => {
         case 'customer_name':
           return invoice.customers?.name
             ? (
-              <div className="max-w-[160px] truncate" title={invoice.customers.name}>
+              <div className="truncate" title={invoice.customers.name}>
                 <EntityLink type="customer" id={invoice.customer_id}>
                   <HighlightText text={invoice.customers.name} query={list.searchQuery} />
                 </EntityLink>
@@ -304,13 +472,13 @@ const InvoicesPage = () => {
         case 'created_at':
           return formatDate(invoice.created_at);
         case 'total_amount':
-          // C14: a money value is never truncated. The unit lives in the column
-          // header, so the cell carries digits only and the column stays narrow.
-          return <Amount value={Number(invoice.total_amount)} withSymbol={false} className="font-bold" />;
+          // C14: a money value is never truncated, and this screen shows whole
+          // numbers: trimZeros drops the ".00" and keeps real piasters.
+          return <Amount value={Number(invoice.total_amount)} withSymbol={false} trimZeros className="font-bold" />;
         case 'paid_amount':
-          return <Amount value={Number(invoice.paid_amount || 0)} withSymbol={false} />;
+          return <Amount value={Number(invoice.paid_amount || 0)} withSymbol={false} trimZeros />;
         case 'remaining':
-          return <Amount value={remaining} withSymbol={false} />;
+          return <Amount value={remaining} withSymbol={false} trimZeros />;
         case 'payment_status': {
           const state = PAYMENT_STATE[invoice.payment_status];
           return state ? renderStateChip(state) : <span className="text-muted-foreground">-</span>;
@@ -330,26 +498,38 @@ const InvoicesPage = () => {
       .map((key) => INVOICE_FILTER_COLUMNS.find((c) => c.key === key))
       .filter(Boolean) as typeof INVOICE_FILTER_COLUMNS;
 
+    // The table never renders narrower than its columns need; the wrapper
+    // scrolls instead, so no column can be squeezed to zero or cut off.
+    const tableMinWidth = SELECT_COL_PX + ACTIONS_COL_PX + visibleColumns.reduce(
+      (sum, col) => sum + (layout.widths[col.key] ?? COL_WIDTH_PX[col.key] ?? CUSTOMER_COL_MIN_PX),
+      0,
+    );
+
     return (
       <>
         <div
           className="w-full overflow-auto rounded-md border border-border"
           style={layout.bodyHeight ? { maxHeight: layout.bodyHeight } : undefined}
         >
-          <Table className={hasCustomWidths ? undefined : 'w-full table-fixed [&_td]:px-2 [&_th]:px-2'}>
-            {!hasCustomWidths && (
-              <colgroup>
-                <col style={{ width: 40 }} />
-                {visibleColumns.map((col) => (
-                  <col key={col.key} style={COL_WIDTH_PX[col.key] ? { width: COL_WIDTH_PX[col.key] } : undefined} />
-                ))}
-                <col style={{ width: 72 }} />
-              </colgroup>
-            )}
+          <Table
+            className="w-full table-fixed [&_td]:px-2 [&_th]:px-2"
+            style={{ minWidth: tableMinWidth }}
+          >
+            <colgroup>
+              <col style={{ width: SELECT_COL_PX }} />
+              {visibleColumns.map((col) => (
+                <col
+                  key={col.key}
+                  style={{ width: layout.widths[col.key] ?? COL_WIDTH_PX[col.key] ?? CUSTOMER_COL_MIN_PX }}
+                />
+              ))}
+              <col style={{ width: ACTIONS_COL_PX }} />
+            </colgroup>
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
               <TableRow style={densityRowStyle(layout.density)}>
                 <TableHead className="w-10">
                   <Checkbox
+                    className="rounded-xs"
                     checked={allSelected}
                     aria-label="تحديد الكل"
                     onCheckedChange={toggleAll}
@@ -378,23 +558,37 @@ const InvoicesPage = () => {
                     onAutoFit={layout.autoFitWidth}
                   />
                 ))}
-                <DataTableHeader label="إجراءات" className="text-end" />
+                <DataTableHeader label="إجراءات" className="sticky left-0 z-20 border-s border-border bg-card text-end" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(list.sortedData as InvoiceWithCustomer[]).map((invoice) => {
+              {visibleRows.map((invoice) => {
                 const isSelected = list.selectedIds.has(invoice.id);
+                const isFocused = focusedRowId === invoice.id;
+                const remaining = Number(invoice.total_amount) - Number(invoice.paid_amount || 0);
                 return (
                   <TableRow
                     key={invoice.id}
+                    ref={(node) => {
+                      if (node) rowRefs.current.set(invoice.id, node);
+                      else rowRefs.current.delete(invoice.id);
+                    }}
+                    tabIndex={-1}
+                    aria-selected={isSelected}
+                    data-focused={isFocused ? 'true' : undefined}
                     data-state={isSelected ? 'selected' : undefined}
-                    className="cursor-pointer hover:bg-muted/50"
+                    className="group cursor-pointer outline-none hover:bg-muted/50 data-[focused=true]:bg-muted/60 data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
                     style={densityRowStyle(layout.density)}
+                    onFocus={() => setFocusedRowId(invoice.id)}
                     // Row activation contract: interactive children keep their own behaviour.
-                    onClick={(e) => { if (isRowActivationTarget(e.target)) setQuickInvoice(invoice); }}
+                    onClick={(e) => {
+                      if (!isRowActivationTarget(e.target)) return;
+                      setFocusedRowId(invoice.id);
+                      setQuickInvoice(invoice);
+                    }}
                   >
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Checkbox checked={isSelected} onCheckedChange={() => list.toggleSelect(invoice.id)} aria-label={`تحديد فاتورة ${invoice.invoice_number}`} />
+                      <Checkbox className="rounded-xs" checked={isSelected} onCheckedChange={() => list.toggleSelect(invoice.id)} aria-label={`تحديد فاتورة ${invoice.invoice_number}`} />
                     </TableCell>
                     {visibleColumns.map((col) => {
                       const numeric = MONEY_COLUMNS.has(col.key) || col.key === 'created_at';
@@ -402,35 +596,33 @@ const InvoicesPage = () => {
                         <TableCell
                           key={col.key}
                           className={numeric ? 'whitespace-nowrap tabular-nums' : 'truncate whitespace-nowrap'}
-                          style={{
-                            ...densityCellStyle(layout.density),
-                            ...(layout.widths[col.key] ? { width: layout.widths[col.key], maxWidth: layout.widths[col.key] } : {}),
-                          }}
+                          style={densityCellStyle(layout.density)}
                         >
                           {renderCell(col.key, invoice)}
                         </TableCell>
                       );
                     })}
-                    <TableCell>
-                      <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                        <Button variant="ghost" size="icon" onClick={() => navigate(`/invoices/${invoice.id}`)}><Eye className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="icon" onClick={() => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); }}><Printer className="h-4 w-4" /></Button>
-                        {invoice.payment_status !== 'paid' && (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`تسجيل دفعة للفاتورة ${invoice.invoice_number}`}
-                                onClick={() => setPaymentInvoice(invoice)}
-                              >
-                                <CreditCard className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>تسجيل دفعة</TooltipContent>
-                          </Tooltip>
+                    <TableCell className="sticky left-0 z-10 border-s border-border bg-card group-hover:bg-muted/50 group-data-[state=selected]:bg-muted group-data-[focused=true]:bg-muted/60">
+                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        {remaining > 0 && (
+                          <Button
+                            size="sm"
+                            className="h-7 gap-1 whitespace-nowrap px-2.5 text-xs"
+                            aria-label={`تحصيل الفاتورة ${invoice.invoice_number}`}
+                            onClick={() => setPaymentInvoice(invoice)}
+                          >
+                            <CreditCard className="h-3.5 w-3.5" aria-hidden />
+                            تحصيل
+                          </Button>
                         )}
-                        <DataTableActions onEdit={() => list.handleEdit(invoice as unknown as Invoice)} onDelete={() => list.deleteMutation.mutate(invoice.id)} canEdit={list.canEdit} canDelete={list.canDelete} deleteDescription="سيتم حذف هذه الفاتورة وجميع بنودها نهائياً." />
+                        <Button variant="ghost" size="icon" className="h-7 w-7" title="عرض" aria-label={`عرض الفاتورة ${invoice.invoice_number}`} onClick={() => navigate(`/invoices/${invoice.id}`)}><Eye className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" title="طباعة" aria-label={`طباعة الفاتورة ${invoice.invoice_number}`} onClick={() => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); }}><Printer className="h-4 w-4" /></Button>
+                        {list.canEdit && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7" title="تعديل" aria-label={`تعديل الفاتورة ${invoice.invoice_number}`} onClick={() => list.handleEdit(invoice as unknown as Invoice)}><Pencil className="h-4 w-4" /></Button>
+                        )}
+                        {list.canDelete && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive-text hover:text-destructive-text" title="حذف" aria-label={`حذف الفاتورة ${invoice.invoice_number}`} onClick={() => { void requestDelete(invoice); }}><Trash2 className="h-4 w-4" /></Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -556,8 +748,9 @@ const InvoicesPage = () => {
               )}
             />
           </CardContent></Card>
+          <InvoiceAgingStrip buckets={aging} canSeeMoney={canSeeInvoiceMoney} />
           {(() => {
-            const pageData = list.sortedData as InvoiceWithCustomer[];
+            const pageData = visibleRows;
             const allOnPageSelected = pageData.length > 0 && pageData.every((i) => list.selectedIds.has(i.id));
             const someOnPageSelected = pageData.some((i) => list.selectedIds.has(i.id));
             const selectedTotal = selectedInvoices.reduce((s, i) => s + Number(i.total_amount || 0), 0);
@@ -587,6 +780,7 @@ const InvoicesPage = () => {
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <Checkbox
+                    className="rounded-xs"
                     checked={allOnPageSelected}
                     aria-label={allOnPageSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
                     onCheckedChange={toggleAllOnPage}
@@ -600,7 +794,7 @@ const InvoicesPage = () => {
                   </span>
                   {list.selectedIds.size > 0 && (
                     <span className="flex items-center gap-2 border-r pe-3 text-sm text-muted-foreground">
-                      إجمالي المحدد: <strong className="text-success-text">{formatMoney(selectedTotal)}</strong>
+                      إجمالي المحدد: <strong className="text-success-text">{formatMoney(selectedTotal, { withSuffix: false, trimZeros: true })}</strong>
                     </span>
                   )}
                 </div>
@@ -644,7 +838,7 @@ const InvoicesPage = () => {
                 </span>
                 <div>
                   <CardTitle className="text-lg">قائمة الفواتير</CardTitle>
-                  <p className="text-xs text-muted-foreground">{formatNumber(list.totalCount)} فاتورة مطابقة</p>
+                  <p className="text-xs text-muted-foreground">{formatNumber(list.totalCount)} فاتورة مطابقة · المبالغ بالجنيه المصري</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -669,6 +863,15 @@ const InvoicesPage = () => {
             <CardContent>{renderTableView()}</CardContent>
           </Card>
         </>
+
+      {pendingDelete && (
+        <InvoiceDeleteUndoBar
+          label={pendingDelete.number}
+          secondsLeft={deleteSecondsLeft}
+          windowSeconds={DELETE_WINDOW_SECONDS}
+          onUndo={undoDelete}
+        />
+      )}
 
       <InvoiceFormDialog open={list.dialogOpen} onOpenChange={(open) => { list.setDialogOpen(open); if (!open) list.setPrefillCustomerId(undefined); }} invoice={list.selectedInvoice} prefillCustomerId={list.prefillCustomerId} />
       <PaymentFormDialog

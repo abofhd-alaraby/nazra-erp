@@ -26,9 +26,9 @@ export function formatEGP(
 /** Table cell: zero (or empty) renders as "-". */
 export function formatTableAmount(
   value: number | string | null | undefined,
-  opts: { withSymbol?: boolean } = {},
+  opts: { withSymbol?: boolean; trimZeros?: boolean } = {},
 ): string {
-  return formatTableAmountBase(value, { withSuffix: opts.withSymbol });
+  return formatTableAmountBase(value, { withSuffix: opts.withSymbol, trimZeros: opts.trimZeros });
 }
 
 /** KPI card: 1452380.5 → "1.45M ج.م", 850000 → "850K ج.م". */

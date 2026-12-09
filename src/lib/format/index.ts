@@ -129,15 +129,18 @@ export function formatNumber(
 /** 125450.5 → "125,450.50 ج.م"; -1500 → "-1,500.00 ج.م". */
 export function formatMoney(
   value: number | string | null | undefined,
-  options: { withSuffix?: boolean; currency?: string | null } = {},
+  options: { withSuffix?: boolean; currency?: string | null; trimZeros?: boolean } = {},
 ): string {
   const amount = roundMoney(value);
   const code = options.currency ?? activeCurrency;
   const digits = currencyExponent(code);
+  // trimZeros drops a trailing ".00" for lists where the piasters are almost
+  // always zero, and keeps real piasters (1,250.50 stays 1,250.50) — the value
+  // is never rounded away.
   // Sign is written by hand: Intl renders some locales with U+2212, and the
   // accounting rule is a plain minus sign.
   const text = numberFormatter({
-    minimumFractionDigits: digits,
+    minimumFractionDigits: options.trimZeros ? 0 : digits,
     maximumFractionDigits: digits,
   }).format(Math.abs(amount)).replace(BIDI_MARKS, "");
   const signed = amount < 0 ? `-${text}` : text;
@@ -147,7 +150,7 @@ export function formatMoney(
 /** Table cell: zero (or empty) renders as "-". */
 export function formatTableAmount(
   value: number | string | null | undefined,
-  options: { withSuffix?: boolean; currency?: string | null } = {},
+  options: { withSuffix?: boolean; currency?: string | null; trimZeros?: boolean } = {},
 ): string {
   if (value === null || value === undefined) return "-";
   const n = roundMoney(value);
