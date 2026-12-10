@@ -1,4 +1,4 @@
--- 20261210310000_add_cogs_posting_key.sql · sha256(lines 2..N) = e3b5da2349339065aa66964e42b29629bb6841b2e97e6d663aefe4a56e1f2a22
+-- 20261210310000_add_cogs_posting_key.sql · sha256(lines 2..N) = 9e7671d630aa960edccb4a88af3be6d145864a2a9cff31bfd733c3784c385fb6
 --
 -- add_cogs_posting_key — ensure_logistics_posting_accounts كانت بتعمل ٤ مفاتيح ومفيهاش COGS.
 --
@@ -6,8 +6,8 @@
 --   ('COGS', '5.1.1', 'تكلفة المبيعات', 'expense', 'debit')
 -- التغيير السلوكي: المستأجر اللي ملوش مفتاح COGS بقى يتعمله حساب ومفتاح بدل ما الترحيل
 -- يرجع missing_account_mapping. المستأجر اللي عنده COGS أصلاً بيتخطّى (فحص posting_key موجود).
--- كود الحساب 5.1.1 ماشي على نفس نمط أكواد الدالة (1.1.4 · 2.1.5 · 1.1.6 · 4.2.2).
--- قرار للمراجعة: الكود ده مش بالضرورة كود الحساب اللي الشركة بتستخدمه (مستأجر واحد عنده COGS على 5100).
+-- كود الحساب 5100: نفس كود حساب تكلفة المبيعات المستخدم على المنشورة، عشان تقارير المقارنة بين الشركات تشوف نفس الكود.
+-- نمط الدالة نفسه بيستخدم أكواد منقّطة (1.1.4 · 2.1.5 · 1.1.6 · 4.2.2) — الانحراف مقصود ومكتوب هنا.
 
 BEGIN;
 
@@ -43,7 +43,7 @@ BEGIN
       ('GR_IR',             '2.1.5', 'بضاعة في الطريق (وسيط)',   'liability', 'credit'),
       ('VAT_RECEIVABLE',    '1.1.6', 'ضريبة قيمة مضافة (مدخلات)','asset',     'debit'),
       ('PURCHASE_DISCOUNT', '4.2.2', 'خصم المشتريات المكتسب',    'revenue',   'credit'),
-      ('COGS',              '5.1.1', 'تكلفة المبيعات',            'expense',   'debit')
+      ('COGS',              '5100',  'تكلفة المبيعات',            'expense',   'debit')
     ) AS t(key, code, name, atype, nbalance)
   LOOP
     _key := _row.key; _code := _row.code; _name := _row.name; _type := _row.atype; _normal := _row.nbalance;
