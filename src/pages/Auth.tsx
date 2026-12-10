@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { Loader2, Eye, EyeOff, Layers, ArrowRight, Shield } from 'lucide-react';
 import { logErrorSafely } from '@/lib/errorHandler';
-import { lovable } from '@/integrations/lovable';
+import { supabase } from '@/integrations/supabase/client';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   ACCOUNT_INACTIVE_MESSAGE,
@@ -116,15 +116,20 @@ export default function Auth() {
     setIsLoading(true);
     // Route the Google callback back through /auth so the same `next` handoff
     // applies (a bare origin drops the user on `/` and loses the MCP consent URL).
-    const redirectUri = `${window.location.origin}/auth?next=${encodeURIComponent(safeNext)}`;
-    const result = await lovable.auth.signInWithOAuth('google', {
-      redirect_uri: redirectUri,
+    // Same-origin only: no hardcoded localhost, the redirect stays on whatever
+    // domain the app is served from.
+    const redirectTo = `${window.location.origin}/auth?next=${encodeURIComponent(safeNext)}`;
+    // Direct Supabase OAuth: no broker hop, so nothing depends on a server route.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo },
     });
-    if (result.error) {
+    if (error) {
       setIsLoading(false);
-      logErrorSafely('Auth.handleGoogle', result.error);
+      logErrorSafely('Auth.handleGoogle', error);
       toast.error('تعذّر تسجيل الدخول عبر Google. حاول مرة أخرى.');
     }
+    // On success the browser leaves the page for Google, so nothing to reset.
   };
 
   if (authLoading) {
