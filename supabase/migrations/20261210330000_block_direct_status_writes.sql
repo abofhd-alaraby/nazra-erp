@@ -1,4 +1,4 @@
--- 20261210330000_block_direct_status_writes.sql · sha256(lines 2..N) = 330c0b64402e7ece9f90bb71ec97e556c23e7af8fe280e5535a31c9cd2c7dcf5
+-- 20261210330000_block_direct_status_writes.sql · sha256(lines 2..N) = 2ae6660eb25c0062b89c05d66b60e6291014279db3fb9c5e7663733fb25c409d
 --
 -- block_direct_status_writes — منع تغيير status مباشرة على مستندي المخزون.
 --
@@ -14,9 +14,12 @@
 --
 -- **ليه الحارس مابيعتمدش على app.writer لوحده:** أي عميل يقدر ينادي
 -- set_config('app.writer', 'post_delivery_note', true) بنفسه، فالشرط ده قابل للتزوير.
+-- الشرط الفعلي هو current_user، والحارس **SECURITY INVOKER** عن قصد: جوّه دالة
+-- SECURITY DEFINER الـcurrent_user بيبقى المالك، فالحارس كان هيعدّي كل حاجة (اتقاس وفشل كده أول مرة).
 -- الشرط الفعلي هو current_user: الدوال الأربع اللي بتغيّر الحالة كلها SECURITY DEFINER
 -- (post_delivery_note · post_goods_receipt · cancel_delivery_note · cancel_goods_receipt)
--- فبتشتغل بصلاحية المالك، والعميل بيشتغل كـauthenticated.
+-- فبتشتغل بصلاحية المالك، والعميل بيشتغل كـauthenticated. service_role داخل كمان
+-- لأن مفيش أي edge function بتكتب الحالة مباشرة (جرد supabase/functions = صفر).
 --
 -- كاشف للمستندات اللي عدّت من غير ترحيل (يشتغل كاستعلام فحص، مش جزء من التريجر):
 --   select id, delivery_number, status, posted_at from public.delivery_notes
@@ -104,14 +107,13 @@ END $function$;
 create or replace function private.guard_posting_status()
 returns trigger
 language plpgsql
-security definer
 set search_path = pg_catalog, public, pg_temp
 as $g$
 declare
   v_role text := current_user;
 begin
   if new.status is distinct from old.status
-     and v_role in ('authenticated', 'anon') then
+     and v_role in ('authenticated', 'anon', 'service_role') then
     raise exception 'DIRECT_STATUS_WRITE: تغيير حالة % من % لـ% ممنوع من غير دالة الترحيل',
       tg_table_name, old.status, new.status
       using errcode = '42501',
