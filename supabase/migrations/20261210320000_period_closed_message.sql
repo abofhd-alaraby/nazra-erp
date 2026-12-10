@@ -1,12 +1,14 @@
--- 20261210320000_period_closed_message.sql · sha256(lines 2..N) = 91d7abe9817a981d6b013f2bd6e8fd9fa99ff96dc1fe0c698d9fb44a8a240733
+-- 20261210320000_period_closed_message.sql · sha256(lines 2..N) = c10a119e378f164c303f4623ed8f112ebae7542064c340f3f5512cba5cd9f1b5
 --
--- period_closed_message — نفس جسم المنشورة، والتغيير الوحيد رسالة period_closed.
+-- period_closed_message — نفس أجسام المنشورة، والتغيير الوحيد: رسالة الفشل بقت توصل مع التاريخ.
 --
 -- قبل: {'success': false, 'error': 'period_closed'}
 -- بعد : {'success': false, 'error': 'period_closed', 'message': '<التاريخ + مفيش فترة مفتوحة بتغطيه>', 'document_date': <التاريخ>, 'sqlstate': 'P0001'}
 -- كود الخطأ زي ما هو (error = period_closed) عشان التطبيق اللي بيفحص الكود مايتكسرش؛
 -- الإضافة حقول message وdocument_date وsqlstate بس (sqlstate='P0001' لأن ده كود الرفض المقاس).
--- الجسمان منقولان من المنشورة بايت ببايت ما عدا سطر الإرجاع ده.
+-- الأجسام التلاتة منقولة من المنشورة بايت ببايت ما عدا أسطر الإرجاع دي.
+-- التالت (`create_journal_for_purchase_invoice`) كان بيرجّع `no_open_fiscal_period` بلا رسالة وبلا تاريخ —
+-- نفس العيب بشكل تاني: رسالة فشل لازم تقول إيه المشكلة وإيه التاريخ اللي سببها.
 
 BEGIN;
 
@@ -213,16 +215,123 @@ END;
 END 
 $function$;
 
+-- المولّد التالت: فاتورة المشتريات. نفس القاعدة — رسالة بتقول المشكلة والتاريخ.
+CREATE OR REPLACE FUNCTION public.create_journal_for_purchase_invoice(_invoice_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  _inv RECORD;
+  _period_id uuid;
+  _journal_id uuid;
+  _ap_acct uuid; _grir_acct uuid; _vat_acct uuid;
+  _subtotal numeric; _tax numeric; _total numeric; _discount numeric;
+  _net numeric;
+  _line_no int := 1;
+BEGIN
+  -- FIX-036: this function posts journals and is executable by any signed-in member.
+  -- The edge functions' own check is bypassed by calling the RPC directly, so the
+  -- role check lives here. Service-role callers have no auth.uid() and pass.
+  IF auth.uid() IS NOT NULL
+     AND NOT (public.has_role(auth.uid(), 'admin'::public.app_role)
+              OR public.has_role(auth.uid(), 'accountant'::public.app_role)) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'forbidden');
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.journals
+             WHERE source_type = 'purchase_invoice' AND source_id = _invoice_id) THEN
+    RETURN jsonb_build_object('success', true, 'skipped', true, 'reason', 'journal_exists');
+  END IF;
+
+  SELECT id, tenant_id, invoice_number, supplier_id, subtotal, tax_amount, total_amount,
+         discount_amount, invoice_date, created_by, status
+  INTO _inv FROM public.purchase_invoices WHERE id = _invoice_id;
+
+  IF _inv.id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'invoice_not_found');
+  END IF;
+  IF _inv.status <> 'posted' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'invoice_not_posted');
+  END IF;
+
+  SELECT id INTO _period_id
+  FROM public.fiscal_periods
+  WHERE tenant_id IS NOT DISTINCT FROM _inv.tenant_id
+    AND is_closed = false
+    AND _inv.invoice_date BETWEEN start_date AND end_date
+  LIMIT 1;
+
+  IF _period_id IS NULL THEN
+    SELECT id INTO _period_id FROM public.fiscal_periods
+    WHERE tenant_id IS NOT DISTINCT FROM _inv.tenant_id AND is_closed = false
+    ORDER BY end_date DESC LIMIT 1;
+  END IF;
+  IF _period_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'no_open_fiscal_period',
+      'message', format('مفيش فترة مالية مفتوحة بتغطي تاريخ %s. افتح فترة تشمل التاريخ ده أو غيّر تاريخ الفاتورة.', _inv.invoice_date),
+      'document_date', _inv.invoice_date,
+      'sqlstate', 'P0001');
+  END IF;
+
+  _ap_acct    := public.resolve_posting_account(_inv.tenant_id, 'AP');
+  _grir_acct  := public.resolve_posting_account(_inv.tenant_id, 'GR_IR');
+  _vat_acct   := public.resolve_posting_account(_inv.tenant_id, 'VAT_RECEIVABLE');
+
+  IF _ap_acct IS NULL OR _grir_acct IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'missing_account_mapping',
+      'detail', jsonb_build_object('AP', _ap_acct, 'GR_IR', _grir_acct, 'VAT_RECEIVABLE', _vat_acct));
+  END IF;
+
+  _subtotal := COALESCE(_inv.subtotal, 0);
+  _tax      := COALESCE(_inv.tax_amount, 0);
+  _total    := COALESCE(_inv.total_amount, 0);
+  _discount := COALESCE(_inv.discount_amount, 0);
+  _net      := _subtotal - _discount;
+
+  INSERT INTO public.journals (tenant_id, fiscal_period_id, journal_date, description,
+                               source_type, source_id, created_by, is_posted)
+  VALUES (_inv.tenant_id, _period_id, _inv.invoice_date,
+          'فاتورة مشتريات مرحّلة: ' || _inv.invoice_number,
+          'purchase_invoice', _invoice_id, _inv.created_by, false)
+  RETURNING id INTO _journal_id;
+
+  IF _net <> 0 THEN
+    INSERT INTO public.journal_entries (tenant_id, journal_id, account_id, line_number, debit_amount, credit_amount, memo)
+    VALUES (_inv.tenant_id, _journal_id, _grir_acct, _line_no, _net, 0, 'GR/IR — ' || _inv.invoice_number);
+    _line_no := _line_no + 1;
+  END IF;
+
+  IF _tax > 0 AND _vat_acct IS NOT NULL THEN
+    INSERT INTO public.journal_entries (tenant_id, journal_id, account_id, line_number, debit_amount, credit_amount, memo)
+    VALUES (_inv.tenant_id, _journal_id, _vat_acct, _line_no, _tax, 0, 'VAT input — ' || _inv.invoice_number);
+    _line_no := _line_no + 1;
+  END IF;
+
+  INSERT INTO public.journal_entries (tenant_id, journal_id, account_id, line_number, debit_amount, credit_amount, memo)
+  VALUES (_inv.tenant_id, _journal_id, _ap_acct, _line_no, 0, _total, 'AP — ' || _inv.invoice_number);
+
+  UPDATE public.journals SET is_posted = true WHERE id = _journal_id;
+
+  RETURN jsonb_build_object('success', true, 'journal_id', _journal_id, 'total', _total);
+EXCEPTION WHEN OTHERS THEN
+  RETURN jsonb_build_object('success', false, 'error', 'exception', 'message', SQLERRM, 'sqlstate', SQLSTATE);
+END
+$function$;
+
 do $v$
-declare n1 int; n2 int;
+declare n1 int; n2 int; n3 int;
 begin
   select position('مفيش فترة مالية مفتوحة بتغطي تاريخ' in p.prosrc) into n1
     from pg_proc p where p.oid='public.create_journal_for_delivery_note(uuid)'::regprocedure;
   select position('مفيش فترة مالية مفتوحة بتغطي تاريخ' in p.prosrc) into n2
     from pg_proc p where p.oid='public.create_journal_for_goods_receipt(uuid)'::regprocedure;
-  raise notice 'ACL: current_user=% delivery_msg_at=% goods_msg_at=%', current_user, n1, n2;
-  if coalesce(n1,0) = 0 or coalesce(n2,0) = 0 then
-    raise exception 'VERIFY: message missing (delivery=%, goods=%)', n1, n2;
+  select position('مفيش فترة مالية مفتوحة بتغطي تاريخ' in p.prosrc) into n3
+    from pg_proc p where p.oid='public.create_journal_for_purchase_invoice(uuid)'::regprocedure;
+  raise notice 'ACL: current_user=% delivery_msg_at=% goods_msg_at=% purchase_inv_msg_at=%', current_user, n1, n2, n3;
+  if coalesce(n1,0) = 0 or coalesce(n2,0) = 0 or coalesce(n3,0) = 0 then
+    raise exception 'VERIFY: message missing (delivery=%, goods=%, purchase_invoice=%)', n1, n2, n3;
   end if;
 end
 $v$;
