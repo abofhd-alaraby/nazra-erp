@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -135,7 +136,7 @@ export function InvoiceItemsTable({
                     />
                   </TableCell>
                   <TableCell>
-                    <span className="font-bold">{item.total_price.toLocaleString()}</span>
+                    <span className="font-bold">{formatNumber(item.total_price, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </TableCell>
                   <TableCell>
                     <Button

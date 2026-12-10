@@ -106,5 +106,5 @@ BEGIN
     'journal', v_journal_result
   );
 END;
-$function$
+$function$;
 

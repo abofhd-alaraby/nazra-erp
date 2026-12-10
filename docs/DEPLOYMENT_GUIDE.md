@@ -2,221 +2,132 @@
 
 ## نظرة عامة
 
-هذا الدليل يشرح كيفية نشر النظام على بيئة الإنتاج باستخدام Lovable Cloud.
+النشر هنا مش زر. المسار اللي بيعيد بناء النظام من الريبو:
+
+1. **قاعدة البيانات** بتتبني من ملفات الريبو بترتيب إجباري: `supabase/migrations` ثم `supabase/repairs` ثم `supabase/pending` (المعلّقة بكلمة صاحب القرار).
+2. **الدوال** (`supabase/functions`) بتنشر من نفس الكوميت.
+3. **الواجهة** بتتبني من نفس الكوميت.
+
+كل خطوة بتتسجل في [`docs/deployment/DEPLOYMENT-LOG.md`](./deployment/DEPLOYMENT-LOG.md). **اللي مش مسجّل، مش حاصل.**
 
 ---
 
-## متطلبات النظام
+## ١) قبل ما تبدأ
 
-### البيئة التطويرية
-- Node.js 18+
-- Bun (مدير الحزم)
-- متصفح حديث (Chrome, Firefox, Safari, Edge)
-
-### البيئة الإنتاجية
-- Lovable Cloud (يتضمن Supabase)
-- HTTPS (مُوفّر تلقائياً)
-
----
-
-## إعداد البيئة
-
-### 1. المتغيرات البيئية
-
-الملف `.env` يُنشأ تلقائياً ويحتوي:
-
-```env
-VITE_SUPABASE_URL=https://[project-id].supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=eyJhbGc...
-VITE_SUPABASE_PROJECT_ID=[project-id]
+```bash
+npm run test && npm run typecheck
+bash scripts/deploy/self-check.sh          # فحص ثابت، بلا قاعدة
 ```
 
-> ⚠️ **لا تعدّل هذا الملف يدوياً** - يُدار تلقائياً بواسطة Lovable Cloud
-
-### 2. Edge Functions
-
-تُنشر تلقائياً عند الحفظ:
-
-| الوظيفة | المسار | الوصف |
-|---------|--------|-------|
-| `validate-invoice` | `/functions/v1/validate-invoice` | التحقق من الفواتير |
-| `process-payment` | `/functions/v1/process-payment` | معالجة الدفعات |
-| `approve-expense` | `/functions/v1/approve-expense` | الموافقة على المصروفات |
-| `stock-movement` | `/functions/v1/stock-movement` | حركات المخزون |
-| `approve-invoice` | `/functions/v1/approve-invoice` | الموافقة على الفواتير |
-| `create-journal` | `/functions/v1/create-journal` | إنشاء القيود المحاسبية |
-| `verify-totp` | `/functions/v1/verify-totp` | المصادقة الثنائية |
+- **`self-check.sh` لازم يخرج بصفر.** بيفشل على: تعريف دالة مقفول بـ`$function$` من غير `;` · أي `NOT VALID` · بادئة ترحيل مكرّرة · أي مرجع مشروع أو هوست أو connection string في ملف بيتشحن.
+- **نسخة احتياطية قبل أي كتابة** — البند ٦.
+- **`DB_URL` في متغير بيئة، مش في ملف ولا في أمر متسجّل في الريبو.**
 
 ---
 
-## النشر للإنتاج
+## ٢) قاعدة البيانات — الترتيب إجباري
 
-### الخطوات
+### ٢.١ الترحيلات
 
-1. **التحقق من الاختبارات**
-   ```bash
-   npm run test
-   ```
-   يجب أن تنجح جميع الاختبارات (850+)
-
-2. **التحقق من TypeScript**
-   ```bash
-   npm run typecheck
-   ```
-   لا يجب أن تكون هناك أخطاء
-
-3. **البناء المحلي (اختياري)**
-   ```bash
-   npm run build
-   ```
-
-4. **النشر**
-   - اضغط على زر **"Publish"** في واجهة Lovable
-   - أو من القائمة: **Settings → Publish**
-
-### بعد النشر
-
-- الرابط الإنتاجي: `https://[project-name].lovable.app`
-- يمكن ربط نطاق مخصص من الإعدادات
-
----
-
-## قائمة التحقق قبل النشر
-
-### الأمان ✅
-
-- [ ] RLS مفعّل على جميع الجداول الحساسة
-- [ ] Edge Functions تعمل بشكل صحيح
-- [ ] لا يوجد `console.log` أو `console.error` في الكود الإنتاجي
-- [ ] لا يتم كشف `error.message` للمستخدم (يستخدم `getSafeErrorMessage`)
-- [ ] Audit Triggers مفعّلة على الجداول الحرجة
-
-### الأداء ✅
-
-- [ ] Virtual Scrolling مفعّل للقوائم الطويلة
-- [ ] الصور محسّنة (lazy loading)
-- [ ] المكونات مُحسّنة بـ `memo` حيث مطلوب
-
-### الوظائف ✅
-
-- [ ] تسجيل الدخول والخروج يعمل
-- [ ] الصلاحيات تعمل بشكل صحيح
-- [ ] الإشعارات تعمل
-- [ ] PWA يعمل (offline, install)
-
-### التوثيق ✅
-
-- [ ] API_DOCUMENTATION.md محدّث
-- [ ] DATABASE_SCHEMA.md محدّث
-- [ ] PROJECT_PROGRESS.md محدّث
-
----
-
-## النسخ الاحتياطي والاسترداد
-
-### النسخ الاحتياطي
-
-1. افتح **Cloud View** في Lovable
-2. انتقل إلى **Database → Backup**
-3. اضغط **Create Backup**
-
-> النسخ الاحتياطي التلقائي يعمل يومياً
-
-### الاسترداد
-
-1. افتح **Cloud View** في Lovable
-2. انتقل إلى **Database → Restore**
-3. اختر النسخة المطلوبة
-4. اضغط **Restore**
-
-> ⚠️ الاسترداد يحل محل البيانات الحالية
-
----
-
-## المراقبة والصيانة
-
-### مراقبة الأداء
-
-- **Cloud View → Analytics**: إحصائيات الاستخدام
-- **Cloud View → Logs**: سجلات الأخطاء والطلبات
-
-### سجلات Edge Functions
-
-```sql
--- استعلام سجلات Edge Functions
-SELECT * FROM function_edge_logs
-ORDER BY timestamp DESC
-LIMIT 100;
+```bash
+for f in $(ls supabase/migrations/*.sql | sort); do
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$f" || { echo "STOPPED at $f"; break; }
+done
 ```
 
-### سجلات قاعدة البيانات
+- **الترتيب بالاسم.** الأسماء `YYYYMMDDHHMMSS_…` فترتيبها الأبجدي هو الزمني.
+- **`-v ON_ERROR_STOP=1` مش اختياري.** من غيره `psql` بيكمّل بعد الخطأ وانت فاكر إن النشر نجح.
+- ملفات `*_live_baseline.sql` هي جسم دالة كان شغّال على القاعدة الحقيقية واتنسخ كترحيل. **مش تصميم** — خدها كما هي.
 
-```sql
--- استعلام سجلات PostgreSQL
-SELECT * FROM postgres_logs
-ORDER BY timestamp DESC
-LIMIT 100;
+### ٢.٢ الإصلاحات — بعد الترحيلات، مش قبلها
+
+```bash
+cat supabase/repairs/README.md     # الترتيب: ١٤ بند، واحد ورا التاني
 ```
 
----
+الترحيلات لوحدها **مش** بتعيد بناء قاعدة شغّالة. راجع [`docs/deployment/DRIFT-MAP.md`](./deployment/DRIFT-MAP.md): فيه بند واحد على الأقل (`supplier_payments.payment_number`) لسه **مفيش له ملف** في الريبو، فأي إعادة بناء لازم تتعامل معاه صراحة.
 
-## استكشاف الأخطاء
+### ٢.٣ المعلّقة
 
-### مشاكل شائعة
+`supabase/pending/` **ممنوع تتشغّل** غير بكلمة صاحب القرار، ملف باسمه. مش جزء من المسار.
 
-#### 1. خطأ RLS
-**المشكلة:** `new row violates row-level security policy`
+### ٢.٤ الصلاحيات بعد أي ترحيل
 
-**الحل:**
-- تأكد من وجود `user_id` في البيانات المُرسلة
-- تأكد من أن المستخدم مسجّل الدخول
+```bash
+DB_URL="$DB_URL" npm run check:grants
+```
 
-#### 2. Edge Function لا تعمل
-**المشكلة:** `Function not found` أو `500 error`
+بيفشل لو أي دالة غير تريجر في `public` بقت قابلة للنداء بمفتاح `anon`. أي دالة جديدة محتاجة `revoke execute … from public, anon` و`grant execute` للدور الصح في نفس الترحيل.
 
-**الحل:**
-1. تحقق من وجود الملف في `supabase/functions/[name]/index.ts`
-2. تحقق من سجلات Edge Functions
-3. أعد نشر الوظيفة
+### ٢.٥ ليه مفيش `db push`
 
-#### 3. الصور لا تظهر
-**المشكلة:** صور Storage لا تُحمّل
+جدول تاريخ الترحيلات مش متطابق مع الملفات، فالأمر بيحاول يعيد تطبيق اللي اتطبّق أو يتخطى اللي لسه. وكمان الترحيلات مش standalone: أول دفعة منها بتفترض `auth.users` ودوال مساعدة موجودة، فقاعدة Postgres فاضية عادية مش هتشتغل. المسار هو `psql` بالترتيب.
 
-**الحل:**
-- تحقق من RLS على `storage.objects`
-- تحقق من صلاحيات الـ bucket
+### ٢.٦ `supabase/config.toml`
+
+فيه `project_id`، وده **مش بالضرورة** نفس القاعدة اللي بتنشر عليها. **متعتمدش عليه كوجهة** — مرّر الوجهة بنفسك واتأكد منها قبل أي كتابة.
 
 ---
 
-## التحديثات
+## ٣) الدوال (`supabase/functions`)
 
-### تحديث الكود
+```bash
+npx supabase functions deploy <name> --project-ref "$PROJECT_REF"
+```
 
-1. أجرِ التعديلات في Lovable
-2. اختبر في Preview
-3. اضغط **Publish**
-
-### تحديث قاعدة البيانات (Migrations)
-
-1. استخدم أداة Migration في Lovable
-2. اكتب SQL للتغييرات
-3. اضغط **Apply Migration**
-
-> ⚠️ دائماً خذ نسخة احتياطية قبل تشغيل migrations
+- **كل دالة معلنة في `supabase/config.toml` لازم يكون لها مجلد في `supabase/functions/`.** دالة معلنة بلا مجلد بتفشّل النشر كله.
+- `SUPABASE_SERVICE_ROLE_KEY` بيتظبط كسر للدالة على البيئة، **مبيتحطش في الكود ولا في الريبو**.
 
 ---
 
-## الموارد
+## ٤) الواجهة
 
-- [توثيق Lovable](https://docs.lovable.dev)
-- [توثيق Supabase](https://supabase.com/docs)
-- [API Documentation](./API_DOCUMENTATION.md)
-- [Database Schema](./DATABASE_SCHEMA.md)
+```bash
+npm run build      # من نفس الكوميت اللي في السجل
+```
+
+- المتغيرات `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` بتتقرا من بيئة النشر، **مش من الريبو**.
+- المفتاح اللي في الواجهة publishable بالتصميم. الحماية من RLS مش من إخفاء المفتاح.
 
 ---
 
-## الدعم
+## ٥) بعد النشر
 
-للمساعدة التقنية:
-1. راجع [الأسئلة الشائعة](https://docs.lovable.dev/faq)
-2. تواصل مع فريق الدعم عبر Lovable
+- **صف في `docs/deployment/DEPLOYMENT-LOG.md`** قبل ما تقفل التذكرة.
+- تحقق سريع: الدوال اللي المفروض تكون متاحة، `check:grants` نضيف، RLS موجود على أي جدول جديد.
+
+---
+
+## ٦) النسخ الاحتياطي والاسترداد
+
+```bash
+pg_dump "$DB_URL" -Fc -f "backup-$(date +%Y%m%d-%H%M).dump"
+pg_restore --clean --if-exists -d "$DB_URL" backup-YYYYMMDD-HHMM.dump
+```
+
+- **نسخة قبل أي ترحيل، دايماً.**
+- الاسترداد بيمسح اللي بعده. متشغّلوش وانت مش متأكد من النسخة.
+- العميل لازم يكون بنفس النسخة الرئيسية للسيرفر أو أحدث؛ عميل أقدم بيرمي أخطاء على أوامر الفحص.
+
+---
+
+## ٧) استكشاف الأخطاء
+
+| الأعراض | السبب | الحل |
+|---|---|---|
+| `syntax error at or near "DROP"` بعد تعريف دالة | `$function$` القافل مش متبوع بـ`;` | ضيف `;` — و`self-check.sh` بيلقطه |
+| `cannot use "NOT VALID"` أو تحذير قيد | محاولة تمرير قيد غير متحقق | ممنوع في الريبو. القيد يتصلح في الترحيل نفسه |
+| `new row violates row-level security policy` | RLS أو `tenant_id` ناقص | راجع السياسة والصف |
+| `Function not found` | المجلد ناقص أو الدالة مش منشورة | راجع `config.toml` × `functions/` |
+| `permission denied for function` | drift في الصلاحيات | `npm run check:grants` |
+| `relation "auth.users" does not exist` | بتشغّل على Postgres فاضي | المسار بيفترض قاعدة فيها مخطط `auth` |
+
+---
+
+## ٨) الموارد
+
+- [`docs/deployment/DEPLOYMENT-LOG.md`](./deployment/DEPLOYMENT-LOG.md) — سجل النشر
+- [`docs/deployment/DRIFT-MAP.md`](./deployment/DRIFT-MAP.md) — الفرق بين الوثيقة والريبو
+- [`supabase/repairs/README.md`](../supabase/repairs/README.md) — ترتيب الإصلاحات
+- [`PROJECT_MAP.md`](../PROJECT_MAP.md) §6 و§7
+- [`docs/API_DOCUMENTATION.md`](./API_DOCUMENTATION.md) · [`docs/DATABASE_SCHEMA.md`](./DATABASE_SCHEMA.md)
