@@ -14,7 +14,7 @@ Apply in this order on a fresh project:
 6. `fix_guard.sql` — allow derived total updates on posted journals
 7. `fix_company.sql` — dedupe `company_settings`, unique index
 8. `fix_po_items_policies.sql` — INSERT/UPDATE/DELETE policies on `purchase_order_items`
-9. `fix_sequence_grants.sql` — USAGE on all sequences for authenticated/service_role/anon
+9. `fix_sequence_grants.sql` — USAGE on all sequences for authenticated/service_role. `anon` is deliberately excluded: the older version of this file granted it, and that was withdrawn on 2026-12-10. `supabase/migrations/20261210400000_revoke_anon_on_public_sequences.sql` revokes the grant from any database that ran the older version.
 10. `create_record_supplier_payment.sql` — RPC called by the app, absent from migrations
 11. `sq_fixed.sql` — `save_quotation_with_items` with the correct enum cast
 
@@ -32,10 +32,3 @@ default (`PAY-YYYYMMDD-NNNN` from `payment_seq`).
     DR GR/IR (subtotal minus discount), DR input VAT, CR AP (total).
 14. `post_purchase_invoice_v2.sql` — replaces `post_purchase_invoice` so posting
     a purchase invoice also creates its journal entry.
-15. `20261210_revoke_anon_on_sequences.sql` — revokes USAGE/SELECT on every
-    `public` sequence from `anon`, and removes `anon` from the default privileges
-    for new sequences in `public`. Item 9 above grants `anon` that access on
-    purpose; this file takes it back, so on a rebuild the net result is that
-    `anon` holds nothing. Idempotent, and it refuses to run if one of the eight
-    numbering sequences is missing. The decision and the reason are in the header
-    of `supabase/migrations/20261210400000_revoke_anon_on_public_sequences.sql`.
