@@ -1,23 +1,28 @@
--- 20261210310000_add_cogs_posting_key.sql · sha256(lines 2..N) = 3e7b611925a98e5ed058251421db6264bdffef06b0eaae2c10e265b7cf510414
+-- 20261210310000_add_cogs_posting_key.sql · sha256(lines 2..N) = e5afd6909e7a617bc263cce9e40f9736eee4e2ee40971b2cb79596222838f005
 --
--- add_cogs_posting_key (v2) — ensure_logistics_posting_accounts: مسارين، ومفيش حساب جديد لمستأجر عنده دليل حسابات.
+-- add_cogs_posting_key (v3) — ensure_logistics_posting_accounts: مسارين، ومفيش حساب جديد لمستأجر عنده دليل حسابات.
 --
 -- القاعدة (مكتوبة هنا عن قصد عشان اللي يقرا الملف بعدين يفهم ليه فيه مسارين):
 --   * مستأجر عنده صفوف في chart_of_accounts: الحزمة **تربط** المفاتيح بحساباته الموجودة بكوده،
 --     ومتضيفش أي حساب جديد خالص. لو مفتاح لقى أكتر من مرشح → raise استثناء ومتختارش لوحدها.
 --     حسابين مخزون في شركة واحدة أسوأ من رسالة خطأ. لو مفتاح ملوش مرشح → يفضل غير مربوط ويتقال في الرد.
---   * مستأجر بصفر صفوف في chart_of_accounts: هو الوحيد اللي ياخد الترقيم الموحّد.
---     COGS = 5100 (نفس كود حساب تكلفة المبيعات المستخدم على المنشورة) · INVENTORY 1.1.4 ·
---     GR_IR 2.1.5 · VAT_RECEIVABLE 1.1.6 · PURCHASE_DISCOUNT 4.2.2.
+--   * مستأجر بصفر صفوف في chart_of_accounts: هو الوحيد اللي ياخد الترقيم الموحّد (أربع مفاتيح):
+--     COGS 5100 (نفس كود حساب تكلفة المبيعات المستخدم على المنشورة) · INVENTORY 1.1.4 ·
+--     GR_IR 2.1.5 · VAT_RECEIVABLE 1.1.6.
 --
--- مطابقات المسار الأول (بالاسم والنوع، مقاسة على المنشورة):
---   COGS              → account_type='expense' و name like '%تكلفة%'
---   INVENTORY         → account_type='asset'   و name like '%مخزون%'
---   GR_IR             → name like '%تسوية استلام%'
---   VAT_RECEIVABLE    → account_type='asset'   و name like '%ضريبة المدخلات%'
---   PURCHASE_DISCOUNT → name like '%خصم المشتريات%'
+-- **PURCHASE_DISCOUNT مش في الحزمة عن قصد، ومتحطّش تاني:**
+--   قياس على المنشورة: صفر دالة حيّة بتقرا المفتاح ده. الدالة الوحيدة اللي فيها النص هي الدالة دي نفسها.
+--   خصم فاتورة المشتريات في الحيّ بيتخصم من الصافي (GR/IR) ومش بيتسجل على حساب خصم.
+--   مفتاح في الخريطة محدش بيقراه بيوهم إن الحاجة متظبطة. لو ظهر مسار بيقراه، يتضاف ساعتها
+--   بحساب حقيقي نوعه مصروف مقابل (contra-expense) وبكود من دليل الشركة — مش بكود من هنا.
 --
--- التغيير عن الجسم الحيّ: المفاتيح بقت خمسة (زاد COGS)، وزاد مسار الربط بالحسابات الموجودة.
+-- مطابقات مسار الربط (بالاسم والنوع، مقاسة على المنشورة):
+--   COGS           → account_type='expense' و name like '%تكلفة%'
+--   INVENTORY      → account_type='asset'   و name like '%مخزون%'
+--   GR_IR          → name like '%تسوية استلام%'
+--   VAT_RECEIVABLE → account_type='asset'   و name like '%ضريبة المدخلات%'
+--
+-- التغيير عن الجسم الحيّ: زاد COGS (المفاتيح بقت أربعة)، وزاد مسار الربط بالحسابات الموجودة.
 -- باقي الجسم (فحص المصادقة، فحص المستأجر، شكل الرد) زي ما هو.
 
 BEGIN;
@@ -35,7 +40,7 @@ DECLARE
   _unmapped jsonb := '[]'::jsonb;
   _existing int;
   _id uuid;
-  _key text; _code text; _name text; _type text; _normal text; _match text; _n int;
+  _key text; _code text; _name text; _type text; _normal text; _n int;
   _row record;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
@@ -47,11 +52,10 @@ BEGIN
   IF _existing > 0 THEN
     FOR _row IN
       SELECT * FROM (VALUES
-        ('COGS',              'account_type = ''expense'' AND name LIKE ''%تكلفة%''',           'expense'),
-        ('INVENTORY',         'account_type = ''asset''   AND name LIKE ''%مخزون%''',           'asset'),
-        ('GR_IR',             'name LIKE ''%تسوية استلام%''',                                    'liability'),
-        ('VAT_RECEIVABLE',    'account_type = ''asset''   AND name LIKE ''%ضريبة المدخلات%''',  'asset'),
-        ('PURCHASE_DISCOUNT', 'name LIKE ''%خصم المشتريات%''',                                   'revenue')
+        ('COGS',           'account_type = ''expense'' AND name LIKE ''%تكلفة%''',           'expense'),
+        ('INVENTORY',      'account_type = ''asset''   AND name LIKE ''%مخزون%''',           'asset'),
+        ('GR_IR',          'name LIKE ''%تسوية استلام%''',                                    'liability'),
+        ('VAT_RECEIVABLE', 'account_type = ''asset''   AND name LIKE ''%ضريبة المدخلات%''',  'asset')
       ) AS t(key, matcher, atype)
     LOOP
       _key := _row.key;
@@ -82,14 +86,13 @@ BEGIN
                               'created', _created, 'linked', _linked, 'unmapped', _unmapped);
   END IF;
 
-  -- مسار ب: مستأجر بلا أي حسابات → الترقيم الموحّد
+  -- مسار ب: مستأجر بلا أي حسابات → الترقيم الموحّد (أربع مفاتيح)
   FOR _row IN
     SELECT * FROM (VALUES
-      ('INVENTORY',         '1.1.4', 'المخزون',                  'asset',     'debit'),
-      ('GR_IR',             '2.1.5', 'بضاعة في الطريق (وسيط)',   'liability', 'credit'),
-      ('VAT_RECEIVABLE',    '1.1.6', 'ضريبة قيمة مضافة (مدخلات)','asset',     'debit'),
-      ('PURCHASE_DISCOUNT', '4.2.2', 'خصم المشتريات المكتسب',    'revenue',   'credit'),
-      ('COGS',              '5100',  'تكلفة المبيعات',           'expense',   'debit')
+      ('INVENTORY',      '1.1.4', 'المخزون',                  'asset',     'debit'),
+      ('GR_IR',          '2.1.5', 'بضاعة في الطريق (وسيط)',   'liability', 'credit'),
+      ('VAT_RECEIVABLE', '1.1.6', 'ضريبة قيمة مضافة (مدخلات)','asset',     'debit'),
+      ('COGS',           '5100',  'تكلفة المبيعات',           'expense',   'debit')
     ) AS t(key, code, name, atype, nbalance)
   LOOP
     _key := _row.key; _code := _row.code; _name := _row.name; _type := _row.atype; _normal := _row.nbalance;
@@ -122,13 +125,18 @@ END
 $function$;
 
 do $v$
-declare m text;
+declare m text; k int;
 begin
-  select position('link_existing' in p.prosrc)::text into m from pg_proc p
-   where p.oid='public.ensure_logistics_posting_accounts()'::regprocedure;
-  raise notice 'ACL ensure_logistics_posting_accounts: current_user=% proacl=% link_existing_at=%',
-    current_user, (select coalesce(array_to_string(proacl,' '),'<default>') from pg_proc where oid='public.ensure_logistics_posting_accounts()'::regprocedure), m;
+  select position('link_existing' in p.prosrc)::text,
+         (length(p.prosrc) - length(replace(p.prosrc, 'PURCHASE_DISCOUNT', ''))) / 16
+    into m, k
+    from pg_proc p where p.oid = 'public.ensure_logistics_posting_accounts()'::regprocedure;
+  raise notice 'VERIFY ensure_logistics_posting_accounts: current_user=% proacl=% link_existing_at=% purchase_discount_mentions=%',
+    current_user,
+    (select coalesce(array_to_string(proacl,' '),'<default>') from pg_proc where oid='public.ensure_logistics_posting_accounts()'::regprocedure),
+    m, k;
   if coalesce(m,'0') = '0' then raise exception 'VERIFY: link_existing path missing'; end if;
+  if coalesce(k,0) <> 0 then raise exception 'VERIFY: PURCHASE_DISCOUNT still present in body'; end if;
 end
 $v$;
 
