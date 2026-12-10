@@ -1,11 +1,11 @@
--- 20261210320000_period_closed_message.sql · sha256(lines 2..N) = a0fb3488490f78bfbcf93b5e736bb6dd945fd4929334631dcf5dc08abb348e7d
+-- 20261210320000_period_closed_message.sql · sha256(lines 2..N) = 91d7abe9817a981d6b013f2bd6e8fd9fa99ff96dc1fe0c698d9fb44a8a240733
 --
 -- period_closed_message — نفس جسم المنشورة، والتغيير الوحيد رسالة period_closed.
 --
 -- قبل: {'success': false, 'error': 'period_closed'}
--- بعد : {'success': false, 'error': 'period_closed', 'message': '<التاريخ + مفيش فترة مفتوحة بتغطيه>', 'document_date': <التاريخ>}
+-- بعد : {'success': false, 'error': 'period_closed', 'message': '<التاريخ + مفيش فترة مفتوحة بتغطيه>', 'document_date': <التاريخ>, 'sqlstate': 'P0001'}
 -- كود الخطأ زي ما هو (error = period_closed) عشان التطبيق اللي بيفحص الكود مايتكسرش؛
--- الإضافة حقول message وdocument_date بس.
+-- الإضافة حقول message وdocument_date وsqlstate بس (sqlstate='P0001' لأن ده كود الرفض المقاس).
 -- الجسمان منقولان من المنشورة بايت ببايت ما عدا سطر الإرجاع ده.
 
 BEGIN;
@@ -88,7 +88,8 @@ BEGIN
   IF _period_id IS NULL THEN
     RETURN jsonb_build_object('success', false, 'error', 'period_closed',
       'message', format('مفيش فترة مالية مفتوحة بتغطي تاريخ %s. افتح فترة تشمل التاريخ ده أو غيّر تاريخ المستند.', _dn.delivery_date),
-      'document_date', _dn.delivery_date);
+      'document_date', _dn.delivery_date,
+      'sqlstate', 'P0001');
   END IF;
 
   INSERT INTO public.journals (tenant_id, fiscal_period_id, journal_date, description,
@@ -186,7 +187,8 @@ BEGIN
   IF _period_id IS NULL THEN
     RETURN jsonb_build_object('success', false, 'error', 'period_closed',
       'message', format('مفيش فترة مالية مفتوحة بتغطي تاريخ %s. افتح فترة تشمل التاريخ ده أو غيّر تاريخ المستند.', _gr.received_date),
-      'document_date', _gr.received_date);
+      'document_date', _gr.received_date,
+      'sqlstate', 'P0001');
   END IF;
 
   INSERT INTO public.journals (tenant_id, fiscal_period_id, journal_date, description,
