@@ -62,25 +62,14 @@ grant execute on function public.update_updated_at_column() to authenticated;
 grant execute on function public.validate_journal_balance() to authenticated;
 
 -- Guard: fail the migration if a function PostgREST can actually call is still
--- reachable with the anon key. Two exclusions, both deliberate:
---   * trigger functions: PostgREST never exposes a function that returns trigger, and a
---     later migration that adds one must not fail here for that reason.
---   * extension member functions (pg_depend.deptype = 'e'): they belong to an extension, not
---     to the application surface. Without this exclusion the guard also counts pgcrypto /
---     pg_trgm / uuid-ossp when a project installs them into schema public, and it fails a
---     build that is fine. Measured 2026-12-10: 77 extension functions in public on a local
---     build, 0 application functions. Every application function is still counted below.
+-- reachable with the anon key. Trigger functions are excluded on purpose: PostgREST
+-- never exposes a function that returns trigger, and a later migration that adds one
+-- must not fail here for that reason.
 do $do$ declare n int; begin
   select count(*) into n
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
   where ns.nspname = 'public' and p.prokind = 'f'
     and p.prorettype <> 'pg_catalog.trigger'::regtype
-    and not exists (
-      select 1 from pg_depend d
-       where d.classid = 'pg_proc'::regclass
-         and d.objid = p.oid
-         and d.deptype = 'e'
-    )
     and has_function_privilege('anon', p.oid, 'EXECUTE');
   if n > 0 then
     raise exception 'still anon-executable through the API in public: % function(s)', n;
