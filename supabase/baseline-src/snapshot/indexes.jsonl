@@ -1,0 +1,366 @@
+{"table" : "_backfill_20261205_sales_role", "name" : "_backfill_20261205_sales_role_pkey", "def" : "CREATE UNIQUE INDEX _backfill_20261205_sales_role_pkey ON public._backfill_20261205_sales_role USING btree (user_role_id)"}
+{"table" : "activity_logs", "name" : "activity_logs_pkey", "def" : "CREATE UNIQUE INDEX activity_logs_pkey ON public.activity_logs USING btree (id)"}
+{"table" : "activity_logs", "name" : "idx_activity_logs_correlation", "def" : "CREATE INDEX idx_activity_logs_correlation ON public.activity_logs USING btree (correlation_id) WHERE (correlation_id IS NOT NULL)"}
+{"table" : "activity_logs", "name" : "idx_activity_logs_entity_lookup", "def" : "CREATE INDEX idx_activity_logs_entity_lookup ON public.activity_logs USING btree (entity_type, entity_id)"}
+{"table" : "activity_logs", "name" : "idx_activity_logs_tenant", "def" : "CREATE INDEX idx_activity_logs_tenant ON public.activity_logs USING btree (tenant_id)"}
+{"table" : "activity_logs", "name" : "idx_activity_logs_tenant_user_date", "def" : "CREATE INDEX idx_activity_logs_tenant_user_date ON public.activity_logs USING btree (tenant_id, user_id, created_at DESC)"}
+{"table" : "approval_chains", "name" : "approval_chains_pkey", "def" : "CREATE UNIQUE INDEX approval_chains_pkey ON public.approval_chains USING btree (id)"}
+{"table" : "approval_chains", "name" : "idx_approval_chains_entity", "def" : "CREATE INDEX idx_approval_chains_entity ON public.approval_chains USING btree (entity_type, tenant_id)"}
+{"table" : "approval_chains", "name" : "idx_approval_chains_tenant", "def" : "CREATE INDEX idx_approval_chains_tenant ON public.approval_chains USING btree (tenant_id)"}
+{"table" : "approval_records", "name" : "approval_records_pkey", "def" : "CREATE UNIQUE INDEX approval_records_pkey ON public.approval_records USING btree (id)"}
+{"table" : "approval_records", "name" : "idx_approval_records_entity", "def" : "CREATE INDEX idx_approval_records_entity ON public.approval_records USING btree (entity_type, entity_id)"}
+{"table" : "approval_records", "name" : "idx_approval_records_status", "def" : "CREATE INDEX idx_approval_records_status ON public.approval_records USING btree (status) WHERE (status = 'pending'::text)"}
+{"table" : "approval_records", "name" : "idx_approval_records_tenant", "def" : "CREATE INDEX idx_approval_records_tenant ON public.approval_records USING btree (tenant_id)"}
+{"table" : "approval_requests", "name" : "approval_requests_pkey", "def" : "CREATE UNIQUE INDEX approval_requests_pkey ON public.approval_requests USING btree (id)"}
+{"table" : "approval_requests", "name" : "approval_requests_tenant_status_idx", "def" : "CREATE INDEX approval_requests_tenant_status_idx ON public.approval_requests USING btree (tenant_id, status)"}
+{"table" : "attachments", "name" : "attachments_pkey", "def" : "CREATE UNIQUE INDEX attachments_pkey ON public.attachments USING btree (id)"}
+{"table" : "attachments", "name" : "idx_attachments_category", "def" : "CREATE INDEX idx_attachments_category ON public.attachments USING btree (category)"}
+{"table" : "attachments", "name" : "idx_attachments_entity", "def" : "CREATE INDEX idx_attachments_entity ON public.attachments USING btree (entity_type, entity_id)"}
+{"table" : "attachments", "name" : "idx_attachments_expiry_date", "def" : "CREATE INDEX idx_attachments_expiry_date ON public.attachments USING btree (expiry_date)"}
+{"table" : "attachments", "name" : "idx_attachments_tenant_id", "def" : "CREATE INDEX idx_attachments_tenant_id ON public.attachments USING btree (tenant_id)"}
+{"table" : "attachments", "name" : "idx_attachments_uploaded_by", "def" : "CREATE INDEX idx_attachments_uploaded_by ON public.attachments USING btree (uploaded_by)"}
+{"table" : "attendance_records", "name" : "attendance_records_pkey", "def" : "CREATE UNIQUE INDEX attendance_records_pkey ON public.attendance_records USING btree (id)"}
+{"table" : "attendance_records", "name" : "idx_attendance_checkin", "def" : "CREATE INDEX idx_attendance_checkin ON public.attendance_records USING btree (check_in)"}
+{"table" : "attendance_records", "name" : "idx_attendance_employee", "def" : "CREATE INDEX idx_attendance_employee ON public.attendance_records USING btree (employee_id)"}
+{"table" : "attendance_records", "name" : "idx_attendance_tenant", "def" : "CREATE INDEX idx_attendance_tenant ON public.attendance_records USING btree (tenant_id)"}
+{"table" : "audit_trail", "name" : "audit_trail_pkey", "def" : "CREATE UNIQUE INDEX audit_trail_pkey ON public.audit_trail USING btree (id)"}
+{"table" : "audit_trail", "name" : "idx_audit_trail_record", "def" : "CREATE INDEX idx_audit_trail_record ON public.audit_trail USING btree (table_name, record_id, created_at DESC)"}
+{"table" : "audit_trail", "name" : "idx_audit_trail_tenant_table_date", "def" : "CREATE INDEX idx_audit_trail_tenant_table_date ON public.audit_trail USING btree (tenant_id, table_name, created_at DESC)"}
+{"table" : "audit_trail", "name" : "idx_audit_trail_user_date", "def" : "CREATE INDEX idx_audit_trail_user_date ON public.audit_trail USING btree (user_id, created_at DESC)"}
+{"table" : "bank_accounts", "name" : "bank_accounts_pkey", "def" : "CREATE UNIQUE INDEX bank_accounts_pkey ON public.bank_accounts USING btree (id)"}
+{"table" : "bank_accounts", "name" : "idx_bank_accounts_tenant_id", "def" : "CREATE INDEX idx_bank_accounts_tenant_id ON public.bank_accounts USING btree (tenant_id)"}
+{"table" : "cash_registers", "name" : "cash_registers_pkey", "def" : "CREATE UNIQUE INDEX cash_registers_pkey ON public.cash_registers USING btree (id)"}
+{"table" : "cash_registers", "name" : "idx_cash_registers_tenant", "def" : "CREATE INDEX idx_cash_registers_tenant ON public.cash_registers USING btree (tenant_id)"}
+{"table" : "cash_transactions", "name" : "cash_transactions_pkey", "def" : "CREATE UNIQUE INDEX cash_transactions_pkey ON public.cash_transactions USING btree (id)"}
+{"table" : "cash_transactions", "name" : "cash_transactions_tenant_id_transaction_number_key", "def" : "CREATE UNIQUE INDEX cash_transactions_tenant_id_transaction_number_key ON public.cash_transactions USING btree (tenant_id, transaction_number)"}
+{"table" : "cash_transactions", "name" : "idx_cash_transactions_tenant", "def" : "CREATE INDEX idx_cash_transactions_tenant ON public.cash_transactions USING btree (tenant_id)"}
+{"table" : "cash_transactions", "name" : "ux_cash_transactions_expense_reference", "def" : "CREATE UNIQUE INDEX ux_cash_transactions_expense_reference ON public.cash_transactions USING btree (reference_type, reference_id) WHERE (reference_type = 'expense'::text)"}
+{"table" : "chart_of_accounts", "name" : "chart_of_accounts_code_key", "def" : "CREATE UNIQUE INDEX chart_of_accounts_code_key ON public.chart_of_accounts USING btree (tenant_id, code)"}
+{"table" : "chart_of_accounts", "name" : "chart_of_accounts_pkey", "def" : "CREATE UNIQUE INDEX chart_of_accounts_pkey ON public.chart_of_accounts USING btree (id)"}
+{"table" : "chart_of_accounts", "name" : "idx_chart_of_accounts_parent", "def" : "CREATE INDEX idx_chart_of_accounts_parent ON public.chart_of_accounts USING btree (parent_id)"}
+{"table" : "chart_of_accounts", "name" : "idx_chart_of_accounts_tenant", "def" : "CREATE INDEX idx_chart_of_accounts_tenant ON public.chart_of_accounts USING btree (tenant_id)"}
+{"table" : "chart_of_accounts", "name" : "idx_chart_of_accounts_type", "def" : "CREATE INDEX idx_chart_of_accounts_type ON public.chart_of_accounts USING btree (account_type)"}
+{"table" : "company_settings", "name" : "company_settings_one_per_tenant", "def" : "CREATE UNIQUE INDEX company_settings_one_per_tenant ON public.company_settings USING btree (tenant_id)"}
+{"table" : "company_settings", "name" : "company_settings_pkey", "def" : "CREATE UNIQUE INDEX company_settings_pkey ON public.company_settings USING btree (id)"}
+{"table" : "company_settings", "name" : "idx_company_settings_tenant_id", "def" : "CREATE INDEX idx_company_settings_tenant_id ON public.company_settings USING btree (tenant_id)"}
+{"table" : "credit_note_items", "name" : "credit_note_items_pkey", "def" : "CREATE UNIQUE INDEX credit_note_items_pkey ON public.credit_note_items USING btree (id)"}
+{"table" : "credit_note_items", "name" : "idx_credit_note_items_credit_note", "def" : "CREATE INDEX idx_credit_note_items_credit_note ON public.credit_note_items USING btree (credit_note_id)"}
+{"table" : "credit_note_items", "name" : "idx_credit_note_items_invoice_item_id", "def" : "CREATE INDEX idx_credit_note_items_invoice_item_id ON public.credit_note_items USING btree (invoice_item_id)"}
+{"table" : "credit_note_items", "name" : "idx_credit_note_items_tenant_id", "def" : "CREATE INDEX idx_credit_note_items_tenant_id ON public.credit_note_items USING btree (tenant_id)"}
+{"table" : "credit_notes", "name" : "credit_notes_pkey", "def" : "CREATE UNIQUE INDEX credit_notes_pkey ON public.credit_notes USING btree (id)"}
+{"table" : "credit_notes", "name" : "credit_notes_tenant_id_credit_note_number_key", "def" : "CREATE UNIQUE INDEX credit_notes_tenant_id_credit_note_number_key ON public.credit_notes USING btree (tenant_id, credit_note_number)"}
+{"table" : "credit_notes", "name" : "idx_credit_notes_customer", "def" : "CREATE INDEX idx_credit_notes_customer ON public.credit_notes USING btree (customer_id)"}
+{"table" : "credit_notes", "name" : "idx_credit_notes_tenant_id", "def" : "CREATE INDEX idx_credit_notes_tenant_id ON public.credit_notes USING btree (tenant_id)"}
+{"table" : "custom_roles", "name" : "custom_roles_name_key", "def" : "CREATE UNIQUE INDEX custom_roles_name_key ON public.custom_roles USING btree (name)"}
+{"table" : "custom_roles", "name" : "custom_roles_pkey", "def" : "CREATE UNIQUE INDEX custom_roles_pkey ON public.custom_roles USING btree (id)"}
+{"table" : "custom_roles", "name" : "idx_custom_roles_tenant_id", "def" : "CREATE INDEX idx_custom_roles_tenant_id ON public.custom_roles USING btree (tenant_id)"}
+{"table" : "customer_addresses", "name" : "customer_addresses_pkey", "def" : "CREATE UNIQUE INDEX customer_addresses_pkey ON public.customer_addresses USING btree (id)"}
+{"table" : "customer_addresses", "name" : "idx_customer_addresses_tenant_id", "def" : "CREATE INDEX idx_customer_addresses_tenant_id ON public.customer_addresses USING btree (tenant_id)"}
+{"table" : "customer_categories", "name" : "customer_categories_pkey", "def" : "CREATE UNIQUE INDEX customer_categories_pkey ON public.customer_categories USING btree (id)"}
+{"table" : "customer_categories", "name" : "idx_customer_categories_tenant_id", "def" : "CREATE INDEX idx_customer_categories_tenant_id ON public.customer_categories USING btree (tenant_id)"}
+{"table" : "customer_communications", "name" : "customer_communications_pkey", "def" : "CREATE UNIQUE INDEX customer_communications_pkey ON public.customer_communications USING btree (id)"}
+{"table" : "customer_communications", "name" : "idx_customer_comms_customer", "def" : "CREATE INDEX idx_customer_comms_customer ON public.customer_communications USING btree (customer_id)"}
+{"table" : "customer_communications", "name" : "idx_customer_communications_customer_id", "def" : "CREATE INDEX idx_customer_communications_customer_id ON public.customer_communications USING btree (customer_id)"}
+{"table" : "customer_communications", "name" : "idx_customer_communications_date", "def" : "CREATE INDEX idx_customer_communications_date ON public.customer_communications USING btree (communication_date DESC)"}
+{"table" : "customer_communications", "name" : "idx_customer_communications_tenant_id", "def" : "CREATE INDEX idx_customer_communications_tenant_id ON public.customer_communications USING btree (tenant_id)"}
+{"table" : "customer_contacts", "name" : "customer_contacts_customer_idx", "def" : "CREATE INDEX customer_contacts_customer_idx ON public.customer_contacts USING btree (customer_id)"}
+{"table" : "customer_contacts", "name" : "customer_contacts_pkey", "def" : "CREATE UNIQUE INDEX customer_contacts_pkey ON public.customer_contacts USING btree (id)"}
+{"table" : "customer_contacts", "name" : "customer_contacts_tenant_customer_idx", "def" : "CREATE INDEX customer_contacts_tenant_customer_idx ON public.customer_contacts USING btree (tenant_id, customer_id)"}
+{"table" : "customer_notes", "name" : "customer_notes_pkey", "def" : "CREATE UNIQUE INDEX customer_notes_pkey ON public.customer_notes USING btree (id)"}
+{"table" : "customer_notes", "name" : "idx_customer_notes_customer_id", "def" : "CREATE INDEX idx_customer_notes_customer_id ON public.customer_notes USING btree (customer_id)"}
+{"table" : "customer_notes", "name" : "idx_customer_notes_tenant_id", "def" : "CREATE INDEX idx_customer_notes_tenant_id ON public.customer_notes USING btree (tenant_id)"}
+{"table" : "customer_reminders", "name" : "customer_reminders_pkey", "def" : "CREATE UNIQUE INDEX customer_reminders_pkey ON public.customer_reminders USING btree (id)"}
+{"table" : "customer_reminders", "name" : "idx_customer_reminders_customer", "def" : "CREATE INDEX idx_customer_reminders_customer ON public.customer_reminders USING btree (customer_id)"}
+{"table" : "customer_reminders", "name" : "idx_customer_reminders_date", "def" : "CREATE INDEX idx_customer_reminders_date ON public.customer_reminders USING btree (reminder_date) WHERE (NOT is_completed)"}
+{"table" : "customer_reminders", "name" : "idx_customer_reminders_tenant_id", "def" : "CREATE INDEX idx_customer_reminders_tenant_id ON public.customer_reminders USING btree (tenant_id)"}
+{"table" : "customers", "name" : "customers_pkey", "def" : "CREATE UNIQUE INDEX customers_pkey ON public.customers USING btree (id)"}
+{"table" : "customers", "name" : "idx_customers_phone", "def" : "CREATE INDEX idx_customers_phone ON public.customers USING btree (phone)"}
+{"table" : "customers", "name" : "idx_customers_price_list", "def" : "CREATE INDEX idx_customers_price_list ON public.customers USING btree (price_list_id)"}
+{"table" : "customers", "name" : "idx_customers_tenant", "def" : "CREATE INDEX idx_customers_tenant ON public.customers USING btree (tenant_id)"}
+{"table" : "customers", "name" : "idx_customers_tenant_active", "def" : "CREATE INDEX idx_customers_tenant_active ON public.customers USING btree (tenant_id, is_active)"}
+{"table" : "customers", "name" : "idx_customers_tenant_active_balance", "def" : "CREATE INDEX idx_customers_tenant_active_balance ON public.customers USING btree (tenant_id, is_active, current_balance) WHERE (current_balance > (0)::numeric)"}
+{"table" : "customers", "name" : "idx_customers_type_vip", "def" : "CREATE INDEX idx_customers_type_vip ON public.customers USING btree (customer_type, vip_level)"}
+{"table" : "delivery_note_items", "name" : "delivery_note_items_pkey", "def" : "CREATE UNIQUE INDEX delivery_note_items_pkey ON public.delivery_note_items USING btree (id)"}
+{"table" : "delivery_note_items", "name" : "idx_dni_delivery", "def" : "CREATE INDEX idx_dni_delivery ON public.delivery_note_items USING btree (delivery_id)"}
+{"table" : "delivery_note_items", "name" : "idx_dni_product", "def" : "CREATE INDEX idx_dni_product ON public.delivery_note_items USING btree (product_id)"}
+{"table" : "delivery_notes", "name" : "delivery_notes_pkey", "def" : "CREATE UNIQUE INDEX delivery_notes_pkey ON public.delivery_notes USING btree (id)"}
+{"table" : "delivery_notes", "name" : "delivery_notes_tenant_id_delivery_number_key", "def" : "CREATE UNIQUE INDEX delivery_notes_tenant_id_delivery_number_key ON public.delivery_notes USING btree (tenant_id, delivery_number)"}
+{"table" : "delivery_notes", "name" : "idx_dn_customer_date", "def" : "CREATE INDEX idx_dn_customer_date ON public.delivery_notes USING btree (customer_id, delivery_date DESC)"}
+{"table" : "delivery_notes", "name" : "idx_dn_so", "def" : "CREATE INDEX idx_dn_so ON public.delivery_notes USING btree (sales_order_id)"}
+{"table" : "delivery_notes", "name" : "idx_dn_tenant_status", "def" : "CREATE INDEX idx_dn_tenant_status ON public.delivery_notes USING btree (tenant_id, status)"}
+{"table" : "dispatcher_batch_runs", "name" : "dispatcher_batch_runs_pkey", "def" : "CREATE UNIQUE INDEX dispatcher_batch_runs_pkey ON public.dispatcher_batch_runs USING btree (id)"}
+{"table" : "dispatcher_batch_runs", "name" : "idx_dispatcher_batch_runs_corr", "def" : "CREATE INDEX idx_dispatcher_batch_runs_corr ON public.dispatcher_batch_runs USING btree (correlation_id)"}
+{"table" : "dispatcher_batch_runs", "name" : "idx_dispatcher_batch_runs_started", "def" : "CREATE INDEX idx_dispatcher_batch_runs_started ON public.dispatcher_batch_runs USING btree (started_at DESC)"}
+{"table" : "dispatcher_event_executions", "name" : "dispatcher_event_executions_correlation_id_event_id_key", "def" : "CREATE UNIQUE INDEX dispatcher_event_executions_correlation_id_event_id_key ON public.dispatcher_event_executions USING btree (correlation_id, event_id)"}
+{"table" : "dispatcher_event_executions", "name" : "dispatcher_event_executions_pkey", "def" : "CREATE UNIQUE INDEX dispatcher_event_executions_pkey ON public.dispatcher_event_executions USING btree (id)"}
+{"table" : "dispatcher_event_executions", "name" : "idx_dispatcher_event_exec_corr", "def" : "CREATE INDEX idx_dispatcher_event_exec_corr ON public.dispatcher_event_executions USING btree (correlation_id, executed_at DESC)"}
+{"table" : "dispatcher_event_executions", "name" : "idx_dispatcher_event_exec_executed", "def" : "CREATE INDEX idx_dispatcher_event_exec_executed ON public.dispatcher_event_executions USING btree (executed_at DESC)"}
+{"table" : "document_counters", "name" : "document_counters_pkey", "def" : "CREATE UNIQUE INDEX document_counters_pkey ON public.document_counters USING btree (tenant_id, prefix, doc_year)"}
+{"table" : "document_posting_log", "name" : "document_posting_log_pkey", "def" : "CREATE UNIQUE INDEX document_posting_log_pkey ON public.document_posting_log USING btree (id)"}
+{"table" : "document_posting_log", "name" : "idx_dpl_journal", "def" : "CREATE INDEX idx_dpl_journal ON public.document_posting_log USING btree (journal_id) WHERE (journal_id IS NOT NULL)"}
+{"table" : "document_posting_log", "name" : "idx_dpl_tenant_doc", "def" : "CREATE INDEX idx_dpl_tenant_doc ON public.document_posting_log USING btree (tenant_id, document_type, document_id)"}
+{"table" : "document_posting_log", "name" : "uq_dpl_source_event", "def" : "CREATE UNIQUE INDEX uq_dpl_source_event ON public.document_posting_log USING btree (tenant_id, document_type, document_id, COALESCE(reason, ''::text)) WHERE (status = 'posted'::text)"}
+{"table" : "domain_events", "name" : "domain_events_pkey", "def" : "CREATE UNIQUE INDEX domain_events_pkey ON public.domain_events USING btree (id)"}
+{"table" : "domain_events", "name" : "idx_domain_events_aggregate", "def" : "CREATE INDEX idx_domain_events_aggregate ON public.domain_events USING btree (aggregate_type, aggregate_id)"}
+{"table" : "domain_events", "name" : "idx_domain_events_status_created", "def" : "CREATE INDEX idx_domain_events_status_created ON public.domain_events USING btree (status, created_at) WHERE (status = ANY (ARRAY['pending'::text, 'failed'::text]))"}
+{"table" : "domain_events", "name" : "idx_domain_events_tenant_type_date", "def" : "CREATE INDEX idx_domain_events_tenant_type_date ON public.domain_events USING btree (tenant_id, event_type, created_at DESC)"}
+{"table" : "domain_events", "name" : "idx_events_retry_ready", "def" : "CREATE INDEX idx_events_retry_ready ON public.domain_events USING btree (next_retry_at, status) WHERE (status = ANY (ARRAY['pending'::text, 'failed'::text]))"}
+{"table" : "employees", "name" : "employees_employee_number_key", "def" : "CREATE UNIQUE INDEX employees_employee_number_key ON public.employees USING btree (employee_number)"}
+{"table" : "employees", "name" : "employees_pkey", "def" : "CREATE UNIQUE INDEX employees_pkey ON public.employees USING btree (id)"}
+{"table" : "employees", "name" : "idx_employees_tenant", "def" : "CREATE INDEX idx_employees_tenant ON public.employees USING btree (tenant_id)"}
+{"table" : "event_metrics", "name" : "event_metrics_event_type_hour_bucket_key", "def" : "CREATE UNIQUE INDEX event_metrics_event_type_hour_bucket_key ON public.event_metrics USING btree (event_type, hour_bucket)"}
+{"table" : "event_metrics", "name" : "event_metrics_pkey", "def" : "CREATE UNIQUE INDEX event_metrics_pkey ON public.event_metrics USING btree (id)"}
+{"table" : "event_metrics", "name" : "idx_event_metrics_hour", "def" : "CREATE INDEX idx_event_metrics_hour ON public.event_metrics USING btree (hour_bucket DESC)"}
+{"table" : "expense_categories", "name" : "expense_categories_pkey", "def" : "CREATE UNIQUE INDEX expense_categories_pkey ON public.expense_categories USING btree (id)"}
+{"table" : "expense_categories", "name" : "idx_expense_categories_account", "def" : "CREATE INDEX idx_expense_categories_account ON public.expense_categories USING btree (tenant_id, account_id) WHERE (account_id IS NOT NULL)"}
+{"table" : "expenses", "name" : "expenses_pkey", "def" : "CREATE UNIQUE INDEX expenses_pkey ON public.expenses USING btree (id)"}
+{"table" : "expenses", "name" : "expenses_tenant_id_expense_number_key", "def" : "CREATE UNIQUE INDEX expenses_tenant_id_expense_number_key ON public.expenses USING btree (tenant_id, expense_number)"}
+{"table" : "expenses", "name" : "idx_expenses_tenant", "def" : "CREATE INDEX idx_expenses_tenant ON public.expenses USING btree (tenant_id)"}
+{"table" : "expenses", "name" : "idx_expenses_tenant_date_status", "def" : "CREATE INDEX idx_expenses_tenant_date_status ON public.expenses USING btree (tenant_id, expense_date DESC, status)"}
+{"table" : "export_templates", "name" : "export_templates_pkey", "def" : "CREATE UNIQUE INDEX export_templates_pkey ON public.export_templates USING btree (id)"}
+{"table" : "export_templates", "name" : "idx_export_templates_tenant_id", "def" : "CREATE INDEX idx_export_templates_tenant_id ON public.export_templates USING btree (tenant_id)"}
+{"table" : "fiscal_periods", "name" : "fiscal_periods_pkey", "def" : "CREATE UNIQUE INDEX fiscal_periods_pkey ON public.fiscal_periods USING btree (id)"}
+{"table" : "fiscal_periods", "name" : "idx_fiscal_periods_tenant_id", "def" : "CREATE INDEX idx_fiscal_periods_tenant_id ON public.fiscal_periods USING btree (tenant_id)"}
+{"table" : "goods_receipt_items", "name" : "goods_receipt_items_pkey", "def" : "CREATE UNIQUE INDEX goods_receipt_items_pkey ON public.goods_receipt_items USING btree (id)"}
+{"table" : "goods_receipt_items", "name" : "idx_gri_product", "def" : "CREATE INDEX idx_gri_product ON public.goods_receipt_items USING btree (product_id)"}
+{"table" : "goods_receipt_items", "name" : "idx_gri_receipt", "def" : "CREATE INDEX idx_gri_receipt ON public.goods_receipt_items USING btree (receipt_id)"}
+{"table" : "goods_receipts", "name" : "goods_receipts_pkey", "def" : "CREATE UNIQUE INDEX goods_receipts_pkey ON public.goods_receipts USING btree (id)"}
+{"table" : "goods_receipts", "name" : "goods_receipts_tenant_id_receipt_number_key", "def" : "CREATE UNIQUE INDEX goods_receipts_tenant_id_receipt_number_key ON public.goods_receipts USING btree (tenant_id, receipt_number)"}
+{"table" : "goods_receipts", "name" : "idx_gr_po", "def" : "CREATE INDEX idx_gr_po ON public.goods_receipts USING btree (purchase_order_id)"}
+{"table" : "goods_receipts", "name" : "idx_gr_supplier_date", "def" : "CREATE INDEX idx_gr_supplier_date ON public.goods_receipts USING btree (supplier_id, received_date DESC)"}
+{"table" : "goods_receipts", "name" : "idx_gr_tenant_status", "def" : "CREATE INDEX idx_gr_tenant_status ON public.goods_receipts USING btree (tenant_id, status)"}
+{"table" : "invoice_events", "name" : "invoice_events_aggregate_sequence_idx", "def" : "CREATE INDEX invoice_events_aggregate_sequence_idx ON public.invoice_events USING btree (aggregate_id, sequence)"}
+{"table" : "invoice_events", "name" : "invoice_events_aggregate_sequence_unique", "def" : "CREATE UNIQUE INDEX invoice_events_aggregate_sequence_unique ON public.invoice_events USING btree (aggregate_id, sequence)"}
+{"table" : "invoice_events", "name" : "invoice_events_pk", "def" : "CREATE UNIQUE INDEX invoice_events_pk ON public.invoice_events USING btree (event_id)"}
+{"table" : "invoice_events", "name" : "invoice_events_tenant_idx", "def" : "CREATE INDEX invoice_events_tenant_idx ON public.invoice_events USING btree (tenant_id)"}
+{"table" : "invoice_items", "name" : "idx_invoice_items_invoice_id", "def" : "CREATE INDEX idx_invoice_items_invoice_id ON public.invoice_items USING btree (invoice_id)"}
+{"table" : "invoice_items", "name" : "idx_invoice_items_tenant_id", "def" : "CREATE INDEX idx_invoice_items_tenant_id ON public.invoice_items USING btree (tenant_id)"}
+{"table" : "invoice_items", "name" : "invoice_items_pkey", "def" : "CREATE UNIQUE INDEX invoice_items_pkey ON public.invoice_items USING btree (id)"}
+{"table" : "invoices", "name" : "idx_invoices_approval", "def" : "CREATE INDEX idx_invoices_approval ON public.invoices USING btree (approval_status)"}
+{"table" : "invoices", "name" : "idx_invoices_customer_payment", "def" : "CREATE INDEX idx_invoices_customer_payment ON public.invoices USING btree (customer_id, payment_status)"}
+{"table" : "invoices", "name" : "idx_invoices_customer_status", "def" : "CREATE INDEX idx_invoices_customer_status ON public.invoices USING btree (customer_id, payment_status)"}
+{"table" : "invoices", "name" : "idx_invoices_tenant", "def" : "CREATE INDEX idx_invoices_tenant ON public.invoices USING btree (tenant_id)"}
+{"table" : "invoices", "name" : "idx_invoices_tenant_customer_date", "def" : "CREATE INDEX idx_invoices_tenant_customer_date ON public.invoices USING btree (tenant_id, customer_id, created_at DESC)"}
+{"table" : "invoices", "name" : "idx_invoices_tenant_due_date", "def" : "CREATE INDEX idx_invoices_tenant_due_date ON public.invoices USING btree (tenant_id, due_date) WHERE (payment_status = ANY (ARRAY['pending'::payment_status, 'partial'::payment_status]))"}
+{"table" : "invoices", "name" : "idx_invoices_tenant_status_date", "def" : "CREATE INDEX idx_invoices_tenant_status_date ON public.invoices USING btree (tenant_id, payment_status, created_at DESC)"}
+{"table" : "invoices", "name" : "idx_invoices_warehouse", "def" : "CREATE INDEX idx_invoices_warehouse ON public.invoices USING btree (warehouse_id)"}
+{"table" : "invoices", "name" : "invoices_pkey", "def" : "CREATE UNIQUE INDEX invoices_pkey ON public.invoices USING btree (id)"}
+{"table" : "invoices", "name" : "invoices_tenant_id_invoice_number_key", "def" : "CREATE UNIQUE INDEX invoices_tenant_id_invoice_number_key ON public.invoices USING btree (tenant_id, invoice_number)"}
+{"table" : "journal_entries", "name" : "idx_je_tenant_cc", "def" : "CREATE INDEX idx_je_tenant_cc ON public.journal_entries USING btree (tenant_id, cost_center_id) WHERE (cost_center_id IS NOT NULL)"}
+{"table" : "journal_entries", "name" : "idx_je_tenant_dept", "def" : "CREATE INDEX idx_je_tenant_dept ON public.journal_entries USING btree (tenant_id, department_id) WHERE (department_id IS NOT NULL)"}
+{"table" : "journal_entries", "name" : "idx_je_tenant_project", "def" : "CREATE INDEX idx_je_tenant_project ON public.journal_entries USING btree (tenant_id, project_id) WHERE (project_id IS NOT NULL)"}
+{"table" : "journal_entries", "name" : "idx_journal_entries_account", "def" : "CREATE INDEX idx_journal_entries_account ON public.journal_entries USING btree (account_id)"}
+{"table" : "journal_entries", "name" : "idx_journal_entries_journal", "def" : "CREATE INDEX idx_journal_entries_journal ON public.journal_entries USING btree (journal_id)"}
+{"table" : "journal_entries", "name" : "idx_journal_entries_tenant_journal", "def" : "CREATE INDEX idx_journal_entries_tenant_journal ON public.journal_entries USING btree (tenant_id, journal_id)"}
+{"table" : "journal_entries", "name" : "journal_entries_pkey", "def" : "CREATE UNIQUE INDEX journal_entries_pkey ON public.journal_entries USING btree (id)"}
+{"table" : "journal_reversals", "name" : "idx_journal_reversals_reversal", "def" : "CREATE INDEX idx_journal_reversals_reversal ON public.journal_reversals USING btree (reversal_journal_id)"}
+{"table" : "journal_reversals", "name" : "idx_journal_reversals_tenant", "def" : "CREATE INDEX idx_journal_reversals_tenant ON public.journal_reversals USING btree (tenant_id)"}
+{"table" : "journal_reversals", "name" : "journal_reversals_pkey", "def" : "CREATE UNIQUE INDEX journal_reversals_pkey ON public.journal_reversals USING btree (id)"}
+{"table" : "journal_reversals", "name" : "journal_reversals_unique_original", "def" : "CREATE UNIQUE INDEX journal_reversals_unique_original ON public.journal_reversals USING btree (original_journal_id)"}
+{"table" : "journals", "name" : "idx_journals_date", "def" : "CREATE INDEX idx_journals_date ON public.journals USING btree (journal_date)"}
+{"table" : "journals", "name" : "idx_journals_period", "def" : "CREATE INDEX idx_journals_period ON public.journals USING btree (fiscal_period_id)"}
+{"table" : "journals", "name" : "idx_journals_reversed_by", "def" : "CREATE INDEX idx_journals_reversed_by ON public.journals USING btree (reversed_by_journal_id)"}
+{"table" : "journals", "name" : "idx_journals_reverses", "def" : "CREATE INDEX idx_journals_reverses ON public.journals USING btree (reverses_journal_id)"}
+{"table" : "journals", "name" : "idx_journals_source", "def" : "CREATE INDEX idx_journals_source ON public.journals USING btree (source_type, source_id)"}
+{"table" : "journals", "name" : "idx_journals_tenant", "def" : "CREATE INDEX idx_journals_tenant ON public.journals USING btree (tenant_id)"}
+{"table" : "journals", "name" : "journals_pkey", "def" : "CREATE UNIQUE INDEX journals_pkey ON public.journals USING btree (id)"}
+{"table" : "journals", "name" : "journals_tenant_id_journal_number_key", "def" : "CREATE UNIQUE INDEX journals_tenant_id_journal_number_key ON public.journals USING btree (tenant_id, journal_number)"}
+{"table" : "leave_requests", "name" : "idx_leave_employee", "def" : "CREATE INDEX idx_leave_employee ON public.leave_requests USING btree (employee_id)"}
+{"table" : "leave_requests", "name" : "idx_leave_tenant", "def" : "CREATE INDEX idx_leave_tenant ON public.leave_requests USING btree (tenant_id)"}
+{"table" : "leave_requests", "name" : "leave_requests_pkey", "def" : "CREATE UNIQUE INDEX leave_requests_pkey ON public.leave_requests USING btree (id)"}
+{"table" : "migration_log", "name" : "migration_log_filename_sha_key", "def" : "CREATE UNIQUE INDEX migration_log_filename_sha_key ON public.migration_log USING btree (filename, file_sha256)"}
+{"table" : "migration_log", "name" : "migration_log_pkey", "def" : "CREATE UNIQUE INDEX migration_log_pkey ON public.migration_log USING btree (id)"}
+{"table" : "mv_dashboard_counts", "name" : "mv_dashboard_counts_tenant_idx", "def" : "CREATE UNIQUE INDEX mv_dashboard_counts_tenant_idx ON public.mv_dashboard_counts USING btree (tenant_id)"}
+{"table" : "notifications", "name" : "idx_notifications_tenant", "def" : "CREATE INDEX idx_notifications_tenant ON public.notifications USING btree (tenant_id)"}
+{"table" : "notifications", "name" : "idx_notifications_user_unread", "def" : "CREATE INDEX idx_notifications_user_unread ON public.notifications USING btree (user_id, is_read, created_at DESC) WHERE (is_read = false)"}
+{"table" : "notifications", "name" : "notifications_pkey", "def" : "CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)"}
+{"table" : "operation_idempotency", "name" : "operation_idempotency_expires_idx", "def" : "CREATE INDEX operation_idempotency_expires_idx ON public.operation_idempotency USING btree (expires_at)"}
+{"table" : "operation_idempotency", "name" : "operation_idempotency_pkey", "def" : "CREATE UNIQUE INDEX operation_idempotency_pkey ON public.operation_idempotency USING btree (id)"}
+{"table" : "operation_idempotency", "name" : "operation_idempotency_unique", "def" : "CREATE UNIQUE INDEX operation_idempotency_unique ON public.operation_idempotency USING btree (tenant_id, operation, idempotency_key)"}
+{"table" : "operation_idempotency", "name" : "operation_idempotency_user_idx", "def" : "CREATE INDEX operation_idempotency_user_idx ON public.operation_idempotency USING btree (user_id)"}
+{"table" : "payment_promises", "name" : "payment_promises_customer_idx", "def" : "CREATE INDEX payment_promises_customer_idx ON public.payment_promises USING btree (customer_id)"}
+{"table" : "payment_promises", "name" : "payment_promises_invoice_idx", "def" : "CREATE INDEX payment_promises_invoice_idx ON public.payment_promises USING btree (invoice_id)"}
+{"table" : "payment_promises", "name" : "payment_promises_pkey", "def" : "CREATE UNIQUE INDEX payment_promises_pkey ON public.payment_promises USING btree (id)"}
+{"table" : "payment_promises", "name" : "payment_promises_tenant_customer_idx", "def" : "CREATE INDEX payment_promises_tenant_customer_idx ON public.payment_promises USING btree (tenant_id, customer_id, created_at DESC)"}
+{"table" : "payments", "name" : "idx_payments_cash_register", "def" : "CREATE INDEX idx_payments_cash_register ON public.payments USING btree (cash_register_id)"}
+{"table" : "payments", "name" : "idx_payments_customer", "def" : "CREATE INDEX idx_payments_customer ON public.payments USING btree (customer_id)"}
+{"table" : "payments", "name" : "idx_payments_tenant", "def" : "CREATE INDEX idx_payments_tenant ON public.payments USING btree (tenant_id)"}
+{"table" : "payments", "name" : "idx_payments_tenant_customer", "def" : "CREATE INDEX idx_payments_tenant_customer ON public.payments USING btree (tenant_id, customer_id, payment_date DESC)"}
+{"table" : "payments", "name" : "idx_payments_tenant_date", "def" : "CREATE INDEX idx_payments_tenant_date ON public.payments USING btree (tenant_id, payment_date DESC)"}
+{"table" : "payments", "name" : "idx_payments_tenant_invoice", "def" : "CREATE INDEX idx_payments_tenant_invoice ON public.payments USING btree (tenant_id, invoice_id) WHERE (invoice_id IS NOT NULL)"}
+{"table" : "payments", "name" : "payments_pkey", "def" : "CREATE UNIQUE INDEX payments_pkey ON public.payments USING btree (id)"}
+{"table" : "payments", "name" : "payments_tenant_id_payment_number_key", "def" : "CREATE UNIQUE INDEX payments_tenant_id_payment_number_key ON public.payments USING btree (tenant_id, payment_number)"}
+{"table" : "pdf_export_jobs", "name" : "idx_pdf_export_jobs_status", "def" : "CREATE INDEX idx_pdf_export_jobs_status ON public.pdf_export_jobs USING btree (status) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]))"}
+{"table" : "pdf_export_jobs", "name" : "idx_pdf_export_jobs_tenant", "def" : "CREATE INDEX idx_pdf_export_jobs_tenant ON public.pdf_export_jobs USING btree (tenant_id, created_at DESC)"}
+{"table" : "pdf_export_jobs", "name" : "pdf_export_jobs_pkey", "def" : "CREATE UNIQUE INDEX pdf_export_jobs_pkey ON public.pdf_export_jobs USING btree (id)"}
+{"table" : "permission_catalog", "name" : "permission_catalog_pkey", "def" : "CREATE UNIQUE INDEX permission_catalog_pkey ON public.permission_catalog USING btree (key)"}
+{"table" : "permission_matrix_cache", "name" : "idx_perm_cache_user", "def" : "CREATE INDEX idx_perm_cache_user ON public.permission_matrix_cache USING btree (user_id, tenant_id)"}
+{"table" : "permission_matrix_cache", "name" : "permission_matrix_cache_pkey", "def" : "CREATE UNIQUE INDEX permission_matrix_cache_pkey ON public.permission_matrix_cache USING btree (id)"}
+{"table" : "permission_matrix_cache", "name" : "permission_matrix_cache_user_id_tenant_id_key", "def" : "CREATE UNIQUE INDEX permission_matrix_cache_user_id_tenant_id_key ON public.permission_matrix_cache USING btree (user_id, tenant_id)"}
+{"table" : "platform_admins", "name" : "platform_admins_pkey", "def" : "CREATE UNIQUE INDEX platform_admins_pkey ON public.platform_admins USING btree (id)"}
+{"table" : "platform_admins", "name" : "platform_admins_user_id_key", "def" : "CREATE UNIQUE INDEX platform_admins_user_id_key ON public.platform_admins USING btree (user_id)"}
+{"table" : "platform_audit_logs", "name" : "platform_audit_logs_pkey", "def" : "CREATE UNIQUE INDEX platform_audit_logs_pkey ON public.platform_audit_logs USING btree (id)"}
+{"table" : "posting_account_map", "name" : "idx_posting_account_map_tenant_key", "def" : "CREATE INDEX idx_posting_account_map_tenant_key ON public.posting_account_map USING btree (tenant_id, posting_key)"}
+{"table" : "posting_account_map", "name" : "posting_account_map_pkey", "def" : "CREATE UNIQUE INDEX posting_account_map_pkey ON public.posting_account_map USING btree (id)"}
+{"table" : "posting_account_map", "name" : "posting_account_map_tenant_id_posting_key_key", "def" : "CREATE UNIQUE INDEX posting_account_map_tenant_id_posting_key_key ON public.posting_account_map USING btree (tenant_id, posting_key)"}
+{"table" : "price_list_items", "name" : "idx_price_list_items_list", "def" : "CREATE INDEX idx_price_list_items_list ON public.price_list_items USING btree (price_list_id)"}
+{"table" : "price_list_items", "name" : "idx_price_list_items_product", "def" : "CREATE INDEX idx_price_list_items_product ON public.price_list_items USING btree (product_id)"}
+{"table" : "price_list_items", "name" : "idx_price_list_items_tenant_id", "def" : "CREATE INDEX idx_price_list_items_tenant_id ON public.price_list_items USING btree (tenant_id)"}
+{"table" : "price_list_items", "name" : "price_list_items_pkey", "def" : "CREATE UNIQUE INDEX price_list_items_pkey ON public.price_list_items USING btree (id)"}
+{"table" : "price_list_items", "name" : "price_list_items_price_list_id_product_id_min_quantity_key", "def" : "CREATE UNIQUE INDEX price_list_items_price_list_id_product_id_min_quantity_key ON public.price_list_items USING btree (price_list_id, product_id, min_quantity)"}
+{"table" : "price_lists", "name" : "idx_price_lists_tenant", "def" : "CREATE INDEX idx_price_lists_tenant ON public.price_lists USING btree (tenant_id)"}
+{"table" : "price_lists", "name" : "price_lists_pkey", "def" : "CREATE UNIQUE INDEX price_lists_pkey ON public.price_lists USING btree (id)"}
+{"table" : "product_categories", "name" : "idx_product_categories_tenant_id", "def" : "CREATE INDEX idx_product_categories_tenant_id ON public.product_categories USING btree (tenant_id)"}
+{"table" : "product_categories", "name" : "product_categories_pkey", "def" : "CREATE UNIQUE INDEX product_categories_pkey ON public.product_categories USING btree (id)"}
+{"table" : "product_stock", "name" : "idx_product_stock_tenant", "def" : "CREATE INDEX idx_product_stock_tenant ON public.product_stock USING btree (tenant_id)"}
+{"table" : "product_stock", "name" : "product_stock_pkey", "def" : "CREATE UNIQUE INDEX product_stock_pkey ON public.product_stock USING btree (id)"}
+{"table" : "product_stock", "name" : "product_stock_product_id_variant_id_warehouse_id_key", "def" : "CREATE UNIQUE INDEX product_stock_product_id_variant_id_warehouse_id_key ON public.product_stock USING btree (product_id, variant_id, warehouse_id)"}
+{"table" : "product_stock", "name" : "ux_product_stock_pvw", "def" : "CREATE UNIQUE INDEX ux_product_stock_pvw ON public.product_stock USING btree (product_id, COALESCE(variant_id, '00000000-0000-0000-0000-000000000000'::uuid), warehouse_id)"}
+{"table" : "product_variants", "name" : "idx_product_variants_tenant_id", "def" : "CREATE INDEX idx_product_variants_tenant_id ON public.product_variants USING btree (tenant_id)"}
+{"table" : "product_variants", "name" : "product_variants_pkey", "def" : "CREATE UNIQUE INDEX product_variants_pkey ON public.product_variants USING btree (id)"}
+{"table" : "products", "name" : "idx_products_tenant", "def" : "CREATE INDEX idx_products_tenant ON public.products USING btree (tenant_id)"}
+{"table" : "products", "name" : "products_pkey", "def" : "CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)"}
+{"table" : "products", "name" : "products_sku_key", "def" : "CREATE UNIQUE INDEX products_sku_key ON public.products USING btree (sku)"}
+{"table" : "profiles", "name" : "idx_profiles_is_active", "def" : "CREATE INDEX idx_profiles_is_active ON public.profiles USING btree (is_active)"}
+{"table" : "profiles", "name" : "profiles_pkey", "def" : "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"}
+{"table" : "purchase_invoice_items", "name" : "idx_pini_invoice", "def" : "CREATE INDEX idx_pini_invoice ON public.purchase_invoice_items USING btree (invoice_id)"}
+{"table" : "purchase_invoice_items", "name" : "idx_pini_product", "def" : "CREATE INDEX idx_pini_product ON public.purchase_invoice_items USING btree (product_id)"}
+{"table" : "purchase_invoice_items", "name" : "purchase_invoice_items_pkey", "def" : "CREATE UNIQUE INDEX purchase_invoice_items_pkey ON public.purchase_invoice_items USING btree (id)"}
+{"table" : "purchase_invoices", "name" : "idx_pinv_matching", "def" : "CREATE INDEX idx_pinv_matching ON public.purchase_invoices USING btree (matching_status)"}
+{"table" : "purchase_invoices", "name" : "idx_pinv_po", "def" : "CREATE INDEX idx_pinv_po ON public.purchase_invoices USING btree (purchase_order_id)"}
+{"table" : "purchase_invoices", "name" : "idx_pinv_supplier_date", "def" : "CREATE INDEX idx_pinv_supplier_date ON public.purchase_invoices USING btree (supplier_id, invoice_date DESC)"}
+{"table" : "purchase_invoices", "name" : "idx_pinv_tenant_status", "def" : "CREATE INDEX idx_pinv_tenant_status ON public.purchase_invoices USING btree (tenant_id, status)"}
+{"table" : "purchase_invoices", "name" : "purchase_invoices_pkey", "def" : "CREATE UNIQUE INDEX purchase_invoices_pkey ON public.purchase_invoices USING btree (id)"}
+{"table" : "purchase_invoices", "name" : "purchase_invoices_tenant_id_invoice_number_key", "def" : "CREATE UNIQUE INDEX purchase_invoices_tenant_id_invoice_number_key ON public.purchase_invoices USING btree (tenant_id, invoice_number)"}
+{"table" : "purchase_order_items", "name" : "idx_purchase_order_items_tenant_id", "def" : "CREATE INDEX idx_purchase_order_items_tenant_id ON public.purchase_order_items USING btree (tenant_id)"}
+{"table" : "purchase_order_items", "name" : "purchase_order_items_pkey", "def" : "CREATE UNIQUE INDEX purchase_order_items_pkey ON public.purchase_order_items USING btree (id)"}
+{"table" : "purchase_orders", "name" : "idx_purchase_orders_tenant", "def" : "CREATE INDEX idx_purchase_orders_tenant ON public.purchase_orders USING btree (tenant_id)"}
+{"table" : "purchase_orders", "name" : "purchase_orders_pkey", "def" : "CREATE UNIQUE INDEX purchase_orders_pkey ON public.purchase_orders USING btree (id)"}
+{"table" : "purchase_orders", "name" : "purchase_orders_tenant_id_order_number_key", "def" : "CREATE UNIQUE INDEX purchase_orders_tenant_id_order_number_key ON public.purchase_orders USING btree (tenant_id, order_number)"}
+{"table" : "push_subscriptions", "name" : "idx_push_subscriptions_tenant_id", "def" : "CREATE INDEX idx_push_subscriptions_tenant_id ON public.push_subscriptions USING btree (tenant_id)"}
+{"table" : "push_subscriptions", "name" : "idx_push_subscriptions_user_endpoint", "def" : "CREATE UNIQUE INDEX idx_push_subscriptions_user_endpoint ON public.push_subscriptions USING btree (user_id, ((subscription ->> 'endpoint'::text)))"}
+{"table" : "push_subscriptions", "name" : "push_subscriptions_pkey", "def" : "CREATE UNIQUE INDEX push_subscriptions_pkey ON public.push_subscriptions USING btree (id)"}
+{"table" : "quotation_items", "name" : "idx_quotation_items_tenant_id", "def" : "CREATE INDEX idx_quotation_items_tenant_id ON public.quotation_items USING btree (tenant_id)"}
+{"table" : "quotation_items", "name" : "quotation_items_pkey", "def" : "CREATE UNIQUE INDEX quotation_items_pkey ON public.quotation_items USING btree (id)"}
+{"table" : "quotations", "name" : "idx_quotations_tenant", "def" : "CREATE INDEX idx_quotations_tenant ON public.quotations USING btree (tenant_id)"}
+{"table" : "quotations", "name" : "quotations_pkey", "def" : "CREATE UNIQUE INDEX quotations_pkey ON public.quotations USING btree (id)"}
+{"table" : "quotations", "name" : "quotations_tenant_id_quotation_number_key", "def" : "CREATE UNIQUE INDEX quotations_tenant_id_quotation_number_key ON public.quotations USING btree (tenant_id, quotation_number)"}
+{"table" : "quote_items", "name" : "idx_quote_items_quote", "def" : "CREATE INDEX idx_quote_items_quote ON public.quote_items USING btree (quote_id)"}
+{"table" : "quote_items", "name" : "idx_quote_items_tenant", "def" : "CREATE INDEX idx_quote_items_tenant ON public.quote_items USING btree (tenant_id)"}
+{"table" : "quote_items", "name" : "quote_items_pkey", "def" : "CREATE UNIQUE INDEX quote_items_pkey ON public.quote_items USING btree (id)"}
+{"table" : "quotes", "name" : "idx_quotes_customer", "def" : "CREATE INDEX idx_quotes_customer ON public.quotes USING btree (customer_id)"}
+{"table" : "quotes", "name" : "idx_quotes_tenant_status", "def" : "CREATE INDEX idx_quotes_tenant_status ON public.quotes USING btree (tenant_id, status)"}
+{"table" : "quotes", "name" : "quotes_pkey", "def" : "CREATE UNIQUE INDEX quotes_pkey ON public.quotes USING btree (id)"}
+{"table" : "quotes", "name" : "quotes_tenant_id_quote_number_key", "def" : "CREATE UNIQUE INDEX quotes_tenant_id_quote_number_key ON public.quotes USING btree (tenant_id, quote_number)"}
+{"table" : "rate_limit_config", "name" : "idx_rate_limit_config_endpoint", "def" : "CREATE INDEX idx_rate_limit_config_endpoint ON public.rate_limit_config USING btree (endpoint)"}
+{"table" : "rate_limit_config", "name" : "rate_limit_config_endpoint_tier_key", "def" : "CREATE UNIQUE INDEX rate_limit_config_endpoint_tier_key ON public.rate_limit_config USING btree (endpoint, tier)"}
+{"table" : "rate_limit_config", "name" : "rate_limit_config_pkey", "def" : "CREATE UNIQUE INDEX rate_limit_config_pkey ON public.rate_limit_config USING btree (id)"}
+{"table" : "rate_limits", "name" : "idx_rate_limits_tenant", "def" : "CREATE INDEX idx_rate_limits_tenant ON public.rate_limits USING btree (tenant_id)"}
+{"table" : "rate_limits", "name" : "idx_rate_limits_user_endpoint", "def" : "CREATE INDEX idx_rate_limits_user_endpoint ON public.rate_limits USING btree (user_id, endpoint)"}
+{"table" : "rate_limits", "name" : "rate_limits_pkey", "def" : "CREATE UNIQUE INDEX rate_limits_pkey ON public.rate_limits USING btree (id)"}
+{"table" : "rate_limits", "name" : "rate_limits_user_id_endpoint_key", "def" : "CREATE UNIQUE INDEX rate_limits_user_id_endpoint_key ON public.rate_limits USING btree (user_id, endpoint)"}
+{"table" : "report_templates", "name" : "idx_report_templates_tenant", "def" : "CREATE INDEX idx_report_templates_tenant ON public.report_templates USING btree (tenant_id)"}
+{"table" : "report_templates", "name" : "report_templates_pkey", "def" : "CREATE UNIQUE INDEX report_templates_pkey ON public.report_templates USING btree (id)"}
+{"table" : "restore_snapshots", "name" : "idx_restore_snapshots_status", "def" : "CREATE INDEX idx_restore_snapshots_status ON public.restore_snapshots USING btree (status) WHERE (status = 'active'::text)"}
+{"table" : "restore_snapshots", "name" : "idx_restore_snapshots_tenant", "def" : "CREATE INDEX idx_restore_snapshots_tenant ON public.restore_snapshots USING btree (tenant_id, created_at DESC)"}
+{"table" : "restore_snapshots", "name" : "restore_snapshots_pkey", "def" : "CREATE UNIQUE INDEX restore_snapshots_pkey ON public.restore_snapshots USING btree (id)"}
+{"table" : "role_field_permissions", "name" : "idx_role_field_permissions_tenant", "def" : "CREATE INDEX idx_role_field_permissions_tenant ON public.role_field_permissions USING btree (tenant_id)"}
+{"table" : "role_field_permissions", "name" : "role_field_permissions_pkey", "def" : "CREATE UNIQUE INDEX role_field_permissions_pkey ON public.role_field_permissions USING btree (id)"}
+{"table" : "role_field_permissions", "name" : "role_field_permissions_role_id_section_field_name_key", "def" : "CREATE UNIQUE INDEX role_field_permissions_role_id_section_field_name_key ON public.role_field_permissions USING btree (role_id, section, field_name)"}
+{"table" : "role_limits", "name" : "idx_role_limits_tenant_id", "def" : "CREATE INDEX idx_role_limits_tenant_id ON public.role_limits USING btree (tenant_id)"}
+{"table" : "role_limits", "name" : "role_limits_pkey", "def" : "CREATE UNIQUE INDEX role_limits_pkey ON public.role_limits USING btree (id)"}
+{"table" : "role_limits", "name" : "role_limits_role_id_key", "def" : "CREATE UNIQUE INDEX role_limits_role_id_key ON public.role_limits USING btree (role_id)"}
+{"table" : "role_permission_items", "name" : "role_permission_items_pkey", "def" : "CREATE UNIQUE INDEX role_permission_items_pkey ON public.role_permission_items USING btree (id)"}
+{"table" : "role_permission_items", "name" : "role_permission_items_role_id_item_key_key", "def" : "CREATE UNIQUE INDEX role_permission_items_role_id_item_key_key ON public.role_permission_items USING btree (role_id, item_key)"}
+{"table" : "role_section_baseline", "name" : "role_section_baseline_pkey", "def" : "CREATE UNIQUE INDEX role_section_baseline_pkey ON public.role_section_baseline USING btree (role, section, action)"}
+{"table" : "role_section_permissions", "name" : "idx_role_section_permissions_tenant_id", "def" : "CREATE INDEX idx_role_section_permissions_tenant_id ON public.role_section_permissions USING btree (tenant_id)"}
+{"table" : "role_section_permissions", "name" : "role_section_permissions_pkey", "def" : "CREATE UNIQUE INDEX role_section_permissions_pkey ON public.role_section_permissions USING btree (id)"}
+{"table" : "role_section_permissions", "name" : "role_section_permissions_role_id_section_key", "def" : "CREATE UNIQUE INDEX role_section_permissions_role_id_section_key ON public.role_section_permissions USING btree (role_id, section)"}
+{"table" : "sales_order_items", "name" : "idx_sales_order_items_tenant_id", "def" : "CREATE INDEX idx_sales_order_items_tenant_id ON public.sales_order_items USING btree (tenant_id)"}
+{"table" : "sales_order_items", "name" : "sales_order_items_pkey", "def" : "CREATE UNIQUE INDEX sales_order_items_pkey ON public.sales_order_items USING btree (id)"}
+{"table" : "sales_orders", "name" : "idx_sales_orders_tenant", "def" : "CREATE INDEX idx_sales_orders_tenant ON public.sales_orders USING btree (tenant_id)"}
+{"table" : "sales_orders", "name" : "sales_orders_pkey", "def" : "CREATE UNIQUE INDEX sales_orders_pkey ON public.sales_orders USING btree (id)"}
+{"table" : "sales_orders", "name" : "sales_orders_tenant_id_order_number_key", "def" : "CREATE UNIQUE INDEX sales_orders_tenant_id_order_number_key ON public.sales_orders USING btree (tenant_id, order_number)"}
+{"table" : "section_customizations", "name" : "idx_section_customizations_tenant_id", "def" : "CREATE INDEX idx_section_customizations_tenant_id ON public.section_customizations USING btree (tenant_id)"}
+{"table" : "section_customizations", "name" : "section_customizations_pkey", "def" : "CREATE UNIQUE INDEX section_customizations_pkey ON public.section_customizations USING btree (id)"}
+{"table" : "section_customizations", "name" : "section_customizations_section_field_name_key", "def" : "CREATE UNIQUE INDEX section_customizations_section_field_name_key ON public.section_customizations USING btree (section, field_name)"}
+{"table" : "slow_queries_log", "name" : "idx_slow_queries_endpoint", "def" : "CREATE INDEX idx_slow_queries_endpoint ON public.slow_queries_log USING btree (endpoint, duration_ms DESC)"}
+{"table" : "slow_queries_log", "name" : "idx_slow_queries_tenant_date", "def" : "CREATE INDEX idx_slow_queries_tenant_date ON public.slow_queries_log USING btree (tenant_id, created_at DESC)"}
+{"table" : "slow_queries_log", "name" : "slow_queries_log_pkey", "def" : "CREATE UNIQUE INDEX slow_queries_log_pkey ON public.slow_queries_log USING btree (id)"}
+{"table" : "sod_rules", "name" : "idx_sod_rules_active", "def" : "CREATE INDEX idx_sod_rules_active ON public.sod_rules USING btree (is_active) WHERE (is_active = true)"}
+{"table" : "sod_rules", "name" : "idx_sod_rules_tenant", "def" : "CREATE INDEX idx_sod_rules_tenant ON public.sod_rules USING btree (tenant_id)"}
+{"table" : "sod_rules", "name" : "sod_rules_pkey", "def" : "CREATE UNIQUE INDEX sod_rules_pkey ON public.sod_rules USING btree (id)"}
+{"table" : "stock_movements", "name" : "idx_stock_movements_product_id", "def" : "CREATE INDEX idx_stock_movements_product_id ON public.stock_movements USING btree (product_id)"}
+{"table" : "stock_movements", "name" : "idx_stock_movements_tenant_id", "def" : "CREATE INDEX idx_stock_movements_tenant_id ON public.stock_movements USING btree (tenant_id)"}
+{"table" : "stock_movements", "name" : "stock_movements_pkey", "def" : "CREATE UNIQUE INDEX stock_movements_pkey ON public.stock_movements USING btree (id)"}
+{"table" : "supplier_notes", "name" : "idx_supplier_notes_tenant_id", "def" : "CREATE INDEX idx_supplier_notes_tenant_id ON public.supplier_notes USING btree (tenant_id)"}
+{"table" : "supplier_notes", "name" : "supplier_notes_pkey", "def" : "CREATE UNIQUE INDEX supplier_notes_pkey ON public.supplier_notes USING btree (id)"}
+{"table" : "supplier_payments", "name" : "idx_supplier_payments_tenant_id", "def" : "CREATE INDEX idx_supplier_payments_tenant_id ON public.supplier_payments USING btree (tenant_id)"}
+{"table" : "supplier_payments", "name" : "supplier_payments_payment_number_key", "def" : "CREATE UNIQUE INDEX supplier_payments_payment_number_key ON public.supplier_payments USING btree (payment_number)"}
+{"table" : "supplier_payments", "name" : "supplier_payments_pkey", "def" : "CREATE UNIQUE INDEX supplier_payments_pkey ON public.supplier_payments USING btree (id)"}
+{"table" : "suppliers", "name" : "idx_suppliers_tenant", "def" : "CREATE INDEX idx_suppliers_tenant ON public.suppliers USING btree (tenant_id)"}
+{"table" : "suppliers", "name" : "idx_suppliers_tenant_active", "def" : "CREATE INDEX idx_suppliers_tenant_active ON public.suppliers USING btree (tenant_id, is_active)"}
+{"table" : "suppliers", "name" : "suppliers_pkey", "def" : "CREATE UNIQUE INDEX suppliers_pkey ON public.suppliers USING btree (id)"}
+{"table" : "sync_logs", "name" : "sync_logs_pkey", "def" : "CREATE UNIQUE INDEX sync_logs_pkey ON public.sync_logs USING btree (id)"}
+{"table" : "system_settings", "name" : "idx_system_settings_tenant_id", "def" : "CREATE INDEX idx_system_settings_tenant_id ON public.system_settings USING btree (tenant_id)"}
+{"table" : "system_settings", "name" : "system_settings_pkey", "def" : "CREATE UNIQUE INDEX system_settings_pkey ON public.system_settings USING btree (id)"}
+{"table" : "system_settings", "name" : "system_settings_setting_key_key", "def" : "CREATE UNIQUE INDEX system_settings_setting_key_key ON public.system_settings USING btree (setting_key)"}
+{"table" : "tasks", "name" : "idx_tasks_tenant_id", "def" : "CREATE INDEX idx_tasks_tenant_id ON public.tasks USING btree (tenant_id)"}
+{"table" : "tasks", "name" : "tasks_pkey", "def" : "CREATE UNIQUE INDEX tasks_pkey ON public.tasks USING btree (id)"}
+{"table" : "tenant_cost_centers", "name" : "idx_cc_parent", "def" : "CREATE INDEX idx_cc_parent ON public.tenant_cost_centers USING btree (parent_id)"}
+{"table" : "tenant_cost_centers", "name" : "idx_cc_tenant_active", "def" : "CREATE INDEX idx_cc_tenant_active ON public.tenant_cost_centers USING btree (tenant_id, is_active)"}
+{"table" : "tenant_cost_centers", "name" : "tenant_cost_centers_pkey", "def" : "CREATE UNIQUE INDEX tenant_cost_centers_pkey ON public.tenant_cost_centers USING btree (id)"}
+{"table" : "tenant_cost_centers", "name" : "tenant_cost_centers_tenant_id_code_key", "def" : "CREATE UNIQUE INDEX tenant_cost_centers_tenant_id_code_key ON public.tenant_cost_centers USING btree (tenant_id, code)"}
+{"table" : "tenant_departments", "name" : "idx_dp_tenant_active", "def" : "CREATE INDEX idx_dp_tenant_active ON public.tenant_departments USING btree (tenant_id, is_active)"}
+{"table" : "tenant_departments", "name" : "tenant_departments_pkey", "def" : "CREATE UNIQUE INDEX tenant_departments_pkey ON public.tenant_departments USING btree (id)"}
+{"table" : "tenant_departments", "name" : "tenant_departments_tenant_id_code_key", "def" : "CREATE UNIQUE INDEX tenant_departments_tenant_id_code_key ON public.tenant_departments USING btree (tenant_id, code)"}
+{"table" : "tenant_pdf_assets", "name" : "idx_tenant_pdf_assets_tenant_kind", "def" : "CREATE INDEX idx_tenant_pdf_assets_tenant_kind ON public.tenant_pdf_assets USING btree (tenant_id, kind) WHERE (deleted_at IS NULL)"}
+{"table" : "tenant_pdf_assets", "name" : "tenant_pdf_assets_pkey", "def" : "CREATE UNIQUE INDEX tenant_pdf_assets_pkey ON public.tenant_pdf_assets USING btree (id)"}
+{"table" : "tenant_pdf_profile_audit", "name" : "idx_pdf_profile_audit_profile", "def" : "CREATE INDEX idx_pdf_profile_audit_profile ON public.tenant_pdf_profile_audit USING btree (profile_id, performed_at DESC)"}
+{"table" : "tenant_pdf_profile_audit", "name" : "idx_pdf_profile_audit_tenant", "def" : "CREATE INDEX idx_pdf_profile_audit_tenant ON public.tenant_pdf_profile_audit USING btree (tenant_id, performed_at DESC)"}
+{"table" : "tenant_pdf_profile_audit", "name" : "tenant_pdf_profile_audit_pkey", "def" : "CREATE UNIQUE INDEX tenant_pdf_profile_audit_pkey ON public.tenant_pdf_profile_audit USING btree (id)"}
+{"table" : "tenant_pdf_profiles", "name" : "idx_tenant_pdf_profiles_tenant_active", "def" : "CREATE INDEX idx_tenant_pdf_profiles_tenant_active ON public.tenant_pdf_profiles USING btree (tenant_id, scope_type, is_active)"}
+{"table" : "tenant_pdf_profiles", "name" : "tenant_pdf_profiles_pkey", "def" : "CREATE UNIQUE INDEX tenant_pdf_profiles_pkey ON public.tenant_pdf_profiles USING btree (id)"}
+{"table" : "tenant_pdf_profiles", "name" : "uq_tenant_pdf_profile_scope_version", "def" : "CREATE UNIQUE INDEX uq_tenant_pdf_profile_scope_version ON public.tenant_pdf_profiles USING btree (tenant_id, scope_type, COALESCE(scope_id, '00000000-0000-0000-0000-000000000000'::uuid), version)"}
+{"table" : "tenant_projects", "name" : "idx_pr_tenant_status", "def" : "CREATE INDEX idx_pr_tenant_status ON public.tenant_projects USING btree (tenant_id, status)"}
+{"table" : "tenant_projects", "name" : "tenant_projects_pkey", "def" : "CREATE UNIQUE INDEX tenant_projects_pkey ON public.tenant_projects USING btree (id)"}
+{"table" : "tenant_projects", "name" : "tenant_projects_tenant_id_code_key", "def" : "CREATE UNIQUE INDEX tenant_projects_tenant_id_code_key ON public.tenant_projects USING btree (tenant_id, code)"}
+{"table" : "tenants", "name" : "idx_tenants_active", "def" : "CREATE INDEX idx_tenants_active ON public.tenants USING btree (is_active) WHERE (is_active = true)"}
+{"table" : "tenants", "name" : "idx_tenants_domain", "def" : "CREATE INDEX idx_tenants_domain ON public.tenants USING btree (domain) WHERE (domain IS NOT NULL)"}
+{"table" : "tenants", "name" : "idx_tenants_slug", "def" : "CREATE INDEX idx_tenants_slug ON public.tenants USING btree (slug)"}
+{"table" : "tenants", "name" : "tenants_domain_key", "def" : "CREATE UNIQUE INDEX tenants_domain_key ON public.tenants USING btree (domain)"}
+{"table" : "tenants", "name" : "tenants_pkey", "def" : "CREATE UNIQUE INDEX tenants_pkey ON public.tenants USING btree (id)"}
+{"table" : "tenants", "name" : "tenants_slug_key", "def" : "CREATE UNIQUE INDEX tenants_slug_key ON public.tenants USING btree (slug)"}
+{"table" : "user_2fa_settings", "name" : "user_2fa_settings_pkey", "def" : "CREATE UNIQUE INDEX user_2fa_settings_pkey ON public.user_2fa_settings USING btree (id)"}
+{"table" : "user_2fa_settings", "name" : "user_2fa_settings_user_id_key", "def" : "CREATE UNIQUE INDEX user_2fa_settings_user_id_key ON public.user_2fa_settings USING btree (user_id)"}
+{"table" : "user_dashboard_settings", "name" : "user_dashboard_settings_pkey", "def" : "CREATE UNIQUE INDEX user_dashboard_settings_pkey ON public.user_dashboard_settings USING btree (id)"}
+{"table" : "user_dashboard_settings", "name" : "user_dashboard_settings_user_id_unique", "def" : "CREATE UNIQUE INDEX user_dashboard_settings_user_id_unique ON public.user_dashboard_settings USING btree (user_id)"}
+{"table" : "user_limit_overrides", "name" : "user_limit_overrides_pkey", "def" : "CREATE UNIQUE INDEX user_limit_overrides_pkey ON public.user_limit_overrides USING btree (id)"}
+{"table" : "user_limit_overrides", "name" : "user_limit_overrides_tenant_id_user_id_key", "def" : "CREATE UNIQUE INDEX user_limit_overrides_tenant_id_user_id_key ON public.user_limit_overrides USING btree (tenant_id, user_id)"}
+{"table" : "user_login_history", "name" : "user_login_history_pkey", "def" : "CREATE UNIQUE INDEX user_login_history_pkey ON public.user_login_history USING btree (id)"}
+{"table" : "user_notification_settings", "name" : "user_notification_settings_pkey", "def" : "CREATE UNIQUE INDEX user_notification_settings_pkey ON public.user_notification_settings USING btree (id)"}
+{"table" : "user_notification_settings", "name" : "user_notification_settings_user_id_key", "def" : "CREATE UNIQUE INDEX user_notification_settings_user_id_key ON public.user_notification_settings USING btree (user_id)"}
+{"table" : "user_offline_settings", "name" : "user_offline_settings_pkey", "def" : "CREATE UNIQUE INDEX user_offline_settings_pkey ON public.user_offline_settings USING btree (id)"}
+{"table" : "user_offline_settings", "name" : "user_offline_settings_user_id_unique", "def" : "CREATE UNIQUE INDEX user_offline_settings_user_id_unique ON public.user_offline_settings USING btree (user_id)"}
+{"table" : "user_permission_items", "name" : "user_permission_items_pkey", "def" : "CREATE UNIQUE INDEX user_permission_items_pkey ON public.user_permission_items USING btree (id)"}
+{"table" : "user_permission_items", "name" : "user_permission_items_tenant_id_user_id_item_key_key", "def" : "CREATE UNIQUE INDEX user_permission_items_tenant_id_user_id_item_key_key ON public.user_permission_items USING btree (tenant_id, user_id, item_key)"}
+{"table" : "user_permission_overrides", "name" : "idx_upo_user", "def" : "CREATE INDEX idx_upo_user ON public.user_permission_overrides USING btree (user_id, tenant_id)"}
+{"table" : "user_permission_overrides", "name" : "user_permission_overrides_pkey", "def" : "CREATE UNIQUE INDEX user_permission_overrides_pkey ON public.user_permission_overrides USING btree (id)"}
+{"table" : "user_permission_overrides", "name" : "user_permission_overrides_tenant_id_user_id_section_key", "def" : "CREATE UNIQUE INDEX user_permission_overrides_tenant_id_user_id_section_key ON public.user_permission_overrides USING btree (tenant_id, user_id, section)"}
+{"table" : "user_preferences", "name" : "user_preferences_pkey", "def" : "CREATE UNIQUE INDEX user_preferences_pkey ON public.user_preferences USING btree (id)"}
+{"table" : "user_preferences", "name" : "user_preferences_user_id_key", "def" : "CREATE UNIQUE INDEX user_preferences_user_id_key ON public.user_preferences USING btree (user_id)"}
+{"table" : "user_roles", "name" : "idx_user_roles_tenant_user", "def" : "CREATE INDEX idx_user_roles_tenant_user ON public.user_roles USING btree (tenant_id, user_id)"}
+{"table" : "user_roles", "name" : "user_roles_pkey", "def" : "CREATE UNIQUE INDEX user_roles_pkey ON public.user_roles USING btree (id)"}
+{"table" : "user_roles", "name" : "user_roles_user_id_role_tenant_key", "def" : "CREATE UNIQUE INDEX user_roles_user_id_role_tenant_key ON public.user_roles USING btree (user_id, role, tenant_id)"}
+{"table" : "user_saved_views", "name" : "idx_user_saved_views_tenant_id", "def" : "CREATE INDEX idx_user_saved_views_tenant_id ON public.user_saved_views USING btree (tenant_id)"}
+{"table" : "user_saved_views", "name" : "user_saved_views_pkey", "def" : "CREATE UNIQUE INDEX user_saved_views_pkey ON public.user_saved_views USING btree (id)"}
+{"table" : "user_sidebar_settings", "name" : "user_sidebar_settings_pkey", "def" : "CREATE UNIQUE INDEX user_sidebar_settings_pkey ON public.user_sidebar_settings USING btree (id)"}
+{"table" : "user_sidebar_settings", "name" : "user_sidebar_settings_user_id_key", "def" : "CREATE UNIQUE INDEX user_sidebar_settings_user_id_key ON public.user_sidebar_settings USING btree (user_id)"}
+{"table" : "user_tenants", "name" : "idx_user_tenants_default", "def" : "CREATE INDEX idx_user_tenants_default ON public.user_tenants USING btree (user_id, is_default) WHERE (is_default = true)"}
+{"table" : "user_tenants", "name" : "idx_user_tenants_tenant_id", "def" : "CREATE INDEX idx_user_tenants_tenant_id ON public.user_tenants USING btree (tenant_id)"}
+{"table" : "user_tenants", "name" : "idx_user_tenants_user_id", "def" : "CREATE INDEX idx_user_tenants_user_id ON public.user_tenants USING btree (user_id)"}
+{"table" : "user_tenants", "name" : "user_tenants_one_default_per_user", "def" : "CREATE UNIQUE INDEX user_tenants_one_default_per_user ON public.user_tenants USING btree (user_id) WHERE is_default"}
+{"table" : "user_tenants", "name" : "user_tenants_pkey", "def" : "CREATE UNIQUE INDEX user_tenants_pkey ON public.user_tenants USING btree (id)"}
+{"table" : "user_tenants", "name" : "user_tenants_user_id_tenant_id_key", "def" : "CREATE UNIQUE INDEX user_tenants_user_id_tenant_id_key ON public.user_tenants USING btree (user_id, tenant_id)"}
+{"table" : "warehouses", "name" : "idx_warehouses_tenant", "def" : "CREATE INDEX idx_warehouses_tenant ON public.warehouses USING btree (tenant_id)"}
+{"table" : "warehouses", "name" : "warehouses_pkey", "def" : "CREATE UNIQUE INDEX warehouses_pkey ON public.warehouses USING btree (id)"}

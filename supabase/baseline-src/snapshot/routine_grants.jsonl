@@ -1,0 +1,486 @@
+{"routine" : "private.doc_state(_parent text, _id uuid, OUT _status text, OUT _tenant uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "private.doc_state(_parent text, _id uuid, OUT _status text, OUT _tenant uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "private.doc_state(_parent text, _id uuid, OUT _status text, OUT _tenant uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "private.enforce_field(p_fn text, p_field text, p_sent text, p_server text, p_tenant uuid, p_doc uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "private.field_policy_phase()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "private.has_posted_journal(_source_type text, _source_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "private.has_posted_journal(_source_type text, _source_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "private.has_posted_journal(_source_type text, _source_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "private.log_totals_mismatch(p_fn text, p_hdr jsonb, p_items jsonb, p_tenant uuid, p_doc uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "private.state_log_purge(p_days integer)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "private.state_log_trg()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "private.state_log_write(p_tbl text, p_op text, p_row uuid, p_tenant uuid, p_changed text[], p_old jsonb, p_new jsonb, p_uid uuid, p_user text, p_jwt text, p_writer text, p_locked boolean, p_verdict text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "private.state_log_write(p_tbl text, p_op text, p_row uuid, p_tenant uuid, p_changed text[], p_old jsonb, p_new jsonb, p_uid uuid, p_user text, p_jwt text, p_writer text, p_locked boolean, p_verdict text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public._has_posted_journal(_source_type text, _source_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public._has_posted_journal(_source_type text, _source_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public._has_posted_journal(_source_type text, _source_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public._parent_doc_status(_parent text, _id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public._parent_doc_status(_parent text, _id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public._parent_doc_status(_parent text, _id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.admin_requeue_event(_event_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.admin_requeue_event(_event_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.admin_set_user_active(_user_id uuid, _active boolean)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.admin_set_user_active(_user_id uuid, _active boolean)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.admin_users_overview()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.admin_users_overview()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.admin_users_overview()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.apply_dn_stock_on_post()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.apply_dn_stock_on_post()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.apply_gr_stock_on_post()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.approve_invoice_posted(_invoice_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.approve_invoice_posted(_invoice_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.approve_invoice_posted(_invoice_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.assign_doc_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.assign_doc_number()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.assign_journal_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.assign_journal_number()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.auto_assign_default_tenant()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.batch_validate_delete(p_ids uuid[])", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.batch_validate_delete(p_ids uuid[])", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.cancel_credit_note(p_credit_note_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.cancel_credit_note(p_credit_note_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.cancel_delivery_note(p_id uuid, _reason text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.cancel_delivery_note(p_id uuid, _reason text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.cancel_goods_receipt(p_id uuid, _reason text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.cancel_goods_receipt(p_id uuid, _reason text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.cash_transaction_set_balance_after()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.cash_transaction_set_balance_after()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.cash_transaction_set_balance_after()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.cash_transaction_sync_register()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.cash_transaction_sync_register()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.cash_transaction_sync_register()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.check_permission_item(_item_key text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.check_permission_item(_item_key text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.check_rate_limit(_user_id uuid, _endpoint text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.check_rate_limit(_user_id uuid, _endpoint text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.check_section_permission(_user_id uuid, _section text, _action text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.check_section_permission(_user_id uuid, _section text, _action text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.check_sod_violation(_user_id uuid, _section text, _action text, _entity_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.check_sod_violation(_user_id uuid, _section text, _action text, _entity_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.claim_pending_events(_batch_size integer)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.claim_pending_events(_batch_size integer)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.compute_permission_matrix(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.compute_permission_matrix(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.compute_three_way_matching()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.compute_three_way_matching()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.confirm_credit_note(p_credit_note_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.confirm_credit_note(p_credit_note_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.convert_invoice_to_delivery(p_invoice_id uuid, p_warehouse_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.convert_invoice_to_delivery(p_invoice_id uuid, p_warehouse_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.convert_order_to_invoice(p_order_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.convert_order_to_invoice(p_order_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.convert_quote_to_order(p_quote_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.convert_quote_to_order(p_quote_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.count_users_with_sensitive_access()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.count_users_with_sensitive_access()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_credit_note(_credit_note_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_credit_note(_credit_note_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_delivery_note(_delivery_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_delivery_note(_delivery_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_expense(_expense_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_expense(_expense_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_goods_receipt(_receipt_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_goods_receipt(_receipt_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_invoice(_invoice_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_invoice(_invoice_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_payment(_payment_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_payment(_payment_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_purchase_invoice(_invoice_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_purchase_invoice(_invoice_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_supplier_payment(_payment_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_for_supplier_payment(_payment_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_reversal(_original_journal_id uuid, _reason text, _reversal_date date)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_journal_reversal(_original_journal_id uuid, _reason text, _reversal_date date)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.create_tenant_notification(target_user_id uuid, title text, message text, notification_type text, link text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.create_tenant_notification(target_user_id uuid, title text, message text, notification_type text, link text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.create_tenant_notification(target_user_id uuid, title text, message text, notification_type text, link text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.current_tenant()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.current_tenant()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.current_tenant()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.decrypt_totp_secret(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.decrypt_totp_secret(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.decrypt_totp_secret(_user_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.effective_permission_item(_user_id uuid, _item_key text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.effective_permission_item(_user_id uuid, _item_key text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.effective_section_permission(_user_id uuid, _section text, _action text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.effective_section_permission(_user_id uuid, _section text, _action text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.effective_section_permission(_user_id uuid, _section text, _action text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.effective_section_permission_full(_user_id uuid, _section text, _action text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.effective_section_permission_full(_user_id uuid, _section text, _action text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_customer_credit_exceeded()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_customer_credit_exceeded()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_event(_event_type text, _aggregate_type text, _aggregate_id uuid, _payload jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_event(_event_type text, _aggregate_type text, _aggregate_id uuid, _payload jsonb)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_expense_approved()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_expense_approved()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_invoice_approved()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_invoice_approved()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_payment_received()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_payment_received()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_stock_depleted()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.emit_stock_depleted()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.enforce_fiscal_period_open()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.enforce_fiscal_period_open()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.enforce_invoice_item_permissions()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.enforce_invoice_item_permissions()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.enforce_invoice_permissions()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.enforce_invoice_permissions()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.enforce_quote_totals_consistency()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.enforce_quote_totals_consistency()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.ensure_credit_note_posting_accounts()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.ensure_logistics_posting_accounts()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.ensure_logistics_posting_accounts()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.explicit_section_deny(_user_id uuid, _section text, _action text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.explicit_section_deny(_user_id uuid, _section text, _action text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.find_duplicate_customers(p_tenant_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.find_duplicate_customers(p_tenant_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.fn_log_pdf_profile_change()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.fn_log_pdf_profile_change()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.fn_sync_pdf_asset_ref_count()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.gen_quote_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.gen_quote_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_cash_transaction_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_cash_transaction_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_credit_note_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_credit_note_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_delivery_note_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_delivery_note_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_expense_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_expense_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_goods_receipt_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_goods_receipt_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_journal_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_journal_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_payment_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_payment_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_purchase_invoice_number()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.generate_purchase_invoice_number()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_all_tenants_admin()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_all_tenants_admin()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_approval_chain(_entity_type text, _amount numeric)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_approval_chain(_entity_type text, _amount numeric)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_ar_aging_mv()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_ar_aging_mv()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_current_tenant()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_current_tenant()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_aging(_customer_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_aging(_customer_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_balance_at(_customer_id uuid, _at timestamp with time zone)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_balance_at(_customer_id uuid, _at timestamp with time zone)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_balance_at(_customer_id uuid, _at timestamp with time zone)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_balance_discrepancies()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_balance_discrepancies()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_balance_discrepancies()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_chart_data(_customer_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_chart_data(_customer_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_financial_summary(_customer_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_financial_summary(_customer_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_health_score(_customer_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_health_score(_customer_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_statement(_customer_id uuid, _date_from date, _date_to date)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_statement(_customer_id uuid, _date_from date, _date_to date)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_statement(_customer_id uuid, _date_from date, _date_to date)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_stats()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_customer_stats()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_dashboard_overview()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_dashboard_overview()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_inventory_valuation_mv()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_inventory_valuation_mv()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_invoice_item_returnable(_invoice_item_id uuid, _include_drafts boolean)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_invoice_item_returnable(_invoice_item_id uuid, _include_drafts boolean)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_low_stock_products()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_low_stock_products()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_low_stock_products()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.get_monthly_sales_decline()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_monthly_sales_decline()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_monthly_sales_decline()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.get_permission_matrix(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_permission_matrix(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_platform_role(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_platform_role(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_platform_stats()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_platform_stats()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_sales_summary_mv()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_sales_summary_mv()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_sidebar_counts()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_sidebar_counts()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_aging(_supplier_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_aging(_supplier_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_chart_data(_supplier_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_chart_data(_supplier_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_financial_summary(_supplier_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_financial_summary(_supplier_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_health_score(_supplier_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_health_score(_supplier_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_statement(_supplier_id uuid, _date_from date, _date_to date)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_supplier_statement(_supplier_id uuid, _date_from date, _date_to date)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_unpaid_invoices_summary()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_unpaid_invoices_summary()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_unpaid_invoices_summary()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.get_user_limits(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_user_limits(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_user_limits(_user_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.get_user_tenant_id(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_user_tenant_id(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.get_user_tenant_id(_user_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.get_user_tenants(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.get_user_tenants(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_account_balance()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_account_balance()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_child_lines()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_child_lines()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_child_lines()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_credit_note_items_immutable()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_credit_note_items_immutable()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_customer_balance()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_customer_balance()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_invoice_paid_amount_writer()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_invoice_paid_amount_writer()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_invoice_self_approval()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_invoice_self_approval()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_invoice_self_approval()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_linked_delete()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_linked_delete()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_payment_customer_matches_invoice()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_payment_customer_matches_invoice()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_profile_activation()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_profile_activation()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_resolved_approval_request()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_resolved_approval_request()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_supplier_balance()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_supplier_balance()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_user_roles_custom_role()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_user_roles_custom_role()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.guard_user_roles_custom_role()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.handle_new_user()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.has_any_role(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.has_any_role(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.has_role(_user_id uuid, _role app_role)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.has_role(_user_id uuid, _role app_role)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.invalidate_permission_cache()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.invoice_posting_state(_invoice_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.invoice_posting_state(_invoice_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.invoice_posting_state(_invoice_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.is_active_member(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.is_active_member(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.is_active_member(_user_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.is_admin_equivalent_custom_role(_role_id uuid, _tenant_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.is_admin_equivalent_custom_role(_role_id uuid, _tenant_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.is_approved_invoice(_status document_status, _approval text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.is_approved_invoice(_status document_status, _approval text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.is_approved_invoice(_status document_status, _approval text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.is_period_closed(_tenant_id uuid, _date date)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.is_period_closed(_tenant_id uuid, _date date)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.is_period_closed(_tenant_id uuid, _date date)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.is_platform_admin(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.is_platform_admin(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.is_tenant_member(_user_id uuid, _tenant_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.is_tenant_member(_user_id uuid, _tenant_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.lock_customer_for_doc()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.lock_customer_for_doc()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.lock_supplier_for_doc()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.lock_supplier_for_doc()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.log_activity()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.log_activity()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.log_bulk_operation(_action text, _entity_type text, _entity_ids uuid[], _details jsonb)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.log_bulk_operation(_action text, _entity_type text, _entity_ids uuid[], _details jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.log_posting_failure(p_tenant uuid, p_doc_type text, p_doc_id uuid, p_event text, p_reason text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.log_posting_failure(p_tenant uuid, p_doc_type text, p_doc_id uuid, p_event text, p_reason text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.log_slow_query(_endpoint text, _duration_ms numeric, _query_name text, _metadata jsonb)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.log_slow_query(_endpoint text, _duration_ms numeric, _query_name text, _metadata jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.mark_event_processed(_event_id uuid, _new_status text, _error text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.mark_event_processed(_event_id uuid, _new_status text, _error text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.merge_customers_atomic(p_primary_id uuid, p_duplicate_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.merge_customers_atomic(p_primary_id uuid, p_duplicate_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.migration_log_append_only()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.migration_log_append_only()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.migration_log_append_only()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.migration_log_stamp()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.migration_log_stamp()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.migration_log_stamp()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.my_section_access()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.my_section_access()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.needs_approval(_entity_type text, _amount numeric)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.needs_approval(_entity_type text, _amount numeric)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.next_doc_number(_tenant_id uuid, _prefix text, _doc_year integer, _width integer)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.next_doc_number(_tenant_id uuid, _prefix text, _doc_year integer, _width integer)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.pin_cash_register_balance()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.pin_cash_register_balance()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.pin_cash_register_balance()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.post_delivery_note(p_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.post_delivery_note(p_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.post_document_atomic(p_event text, p_source_type text, p_source_id uuid, p_context jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.post_document_atomic(p_event text, p_source_type text, p_source_id uuid, p_context jsonb)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.post_goods_receipt(p_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.post_goods_receipt(p_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.post_purchase_invoice(p_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.post_purchase_invoice(p_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_approved_invoice_mutation()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_approved_invoice_mutation()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_posted_expense_mutation()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_posted_expense_mutation()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_posted_journal_entry_mutation()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_posted_journal_entry_mutation()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_posted_journal_mutation()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_posted_journal_mutation()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_posted_payment_mutation()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.prevent_posted_payment_mutation()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.protect_journal_reversals_append_only()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.protect_journal_reversals_append_only()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.protect_posted_dn()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.protect_posted_dn()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.protect_posted_gr()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.protect_posted_gr()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.protect_posted_pinv()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.protect_posted_pinv()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.prune_expired_idempotency()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.prune_expired_idempotency()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.purge_old_audit_records()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.purge_old_audit_records()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.recalc_account_balance(p_account_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.recalc_account_balance(p_account_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.recalc_account_balance(p_account_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_customer_balance(p_customer_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_customer_balance(p_customer_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_invoice_paid_amount(_invoice_id uuid, _row_tenant uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_invoice_paid_amount(_invoice_id uuid, _row_tenant uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_invoice_paid_amount(_invoice_id uuid, _row_tenant uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_register_balance(p_register_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_register_balance(p_register_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_supplier_balance(p_supplier_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.recompute_supplier_balance(p_supplier_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.record_dispatcher_batch(_correlation_id text, _processed integer, _failed integer, _skipped integer, _batch_size integer, _claimed_count integer, _total_ms integer, _auth_mode text, _started_at timestamp with time zone)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.record_dispatcher_batch(_correlation_id text, _processed integer, _failed integer, _skipped integer, _batch_size integer, _claimed_count integer, _total_ms integer, _auth_mode text, _started_at timestamp with time zone)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.record_dispatcher_event_execution(_correlation_id text, _event_id uuid, _event_type text, _aggregate_type text, _aggregate_id uuid, _tenant_id uuid, _status text, _error text, _latency_ms integer, _attempts integer)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.record_dispatcher_event_execution(_correlation_id text, _event_id uuid, _event_type text, _aggregate_type text, _aggregate_id uuid, _tenant_id uuid, _status text, _error text, _latency_ms integer, _attempts integer)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.record_event_metric(_event_type text, _success boolean, _latency_ms numeric)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.record_event_metric(_event_type text, _success boolean, _latency_ms numeric)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.record_supplier_payment(_supplier_id uuid, _amount numeric, _payment_method text, _payment_date date, _reference_number text, _notes text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.record_supplier_payment(_supplier_id uuid, _amount numeric, _payment_method text, _payment_date date, _reference_number text, _notes text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.record_supplier_payment(_supplier_id uuid, _amount numeric, _payment_method text, _payment_date date, _reference_number text, _notes text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.refresh_customer_stats_mv()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.refresh_customer_stats_mv()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.refresh_enterprise_mvs()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.refresh_enterprise_mvs()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.refresh_mv_dashboard_counts()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.refresh_mv_dashboard_counts()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.request_period_reopen(_period_id uuid, _reason text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.request_period_reopen(_period_id uuid, _reason text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.request_period_reopen(_period_id uuid, _reason text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.require_invoice_approve_permission()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.require_invoice_approve_permission()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.require_invoice_approve_permission()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.require_invoice_journal()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.require_invoice_journal()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.require_invoice_journal()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.reset_approval_on_invoice_edit()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.reset_approval_on_invoice_edit()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.reset_approval_on_invoice_item_change()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.reset_approval_on_invoice_item_change()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.resolve_period_reopen(_request_id uuid, _approve boolean, _reason text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.resolve_period_reopen(_request_id uuid, _approve boolean, _reason text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.resolve_period_reopen(_request_id uuid, _approve boolean, _reason text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.resolve_posting_account(_tenant_id uuid, _posting_key text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.resolve_posting_account(_tenant_id uuid, _posting_key text)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.reverse_invoice_on_delete()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.reverse_invoice_on_delete()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.reverse_journal_for_credit_note(_credit_note_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.reverse_journal_for_credit_note(_credit_note_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.reverse_payment_on_delete()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.reverse_payment_on_delete()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.reverse_stock_for_credit_note(_credit_note_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.reverse_stock_for_credit_note(_credit_note_id uuid)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.save_invoice_with_items(p_id uuid, p_header jsonb, p_items jsonb)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.save_invoice_with_items(p_id uuid, p_header jsonb, p_items jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.save_invoice_with_items(p_id uuid, p_header jsonb, p_items jsonb)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.save_quotation_with_items(p_id uuid, p_header jsonb, p_items jsonb)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.save_quotation_with_items(p_id uuid, p_header jsonb, p_items jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.save_quotation_with_items(p_id uuid, p_header jsonb, p_items jsonb)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.save_role_section_permissions(_role_id uuid, _changes jsonb)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.save_role_section_permissions(_role_id uuid, _changes jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.save_user_limits(_user_id uuid, _limits jsonb)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.save_user_limits(_user_id uuid, _limits jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.save_user_limits(_user_id uuid, _limits jsonb)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.save_user_permission_changes(_user_id uuid, _sections jsonb, _items jsonb)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.save_user_permission_changes(_user_id uuid, _sections jsonb, _items jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.save_user_permission_changes(_user_id uuid, _sections jsonb, _items jsonb)", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.save_user_permissions(_user_id uuid, _changes jsonb)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.save_user_permissions(_user_id uuid, _changes jsonb)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.set_dn_item_tenant()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.set_dn_item_tenant()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.set_gr_item_tenant()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.set_gr_item_tenant()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.set_pinv_item_tenant()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.set_pinv_item_tenant()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.set_supplier_notes_tenant()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.set_supplier_notes_tenant()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.set_tenant_id_default()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.set_tenant_id_default()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.set_user_active(_user_id uuid, _active boolean)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.set_user_active(_user_id uuid, _active boolean)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.storage_tenant_from_path(_name text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.storage_tenant_from_path(_name text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.switch_user_tenant(_user_id uuid, _tenant_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.switch_user_tenant(_user_id uuid, _tenant_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_credit_note_amount()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_customer_balance_from_doc()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_customer_balance_from_doc()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_expense_cash_movement()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_expense_cash_movement()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_expense_cash_movement()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_fiscal_period_status()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_fiscal_period_status()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_credit_notes()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_credit_notes()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_credit_notes()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_payments()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_payments()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_payments()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_total()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_total()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_paid_amount_from_total()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_status()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_status()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_invoice_status()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_supplier_balance_from_doc()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.sync_supplier_balance_from_doc()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.toggle_tenant_status(_tenant_id uuid, _is_active boolean)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.toggle_tenant_status(_tenant_id uuid, _is_active boolean)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.touch_user_limit_overrides()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.touch_user_limit_overrides()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.touch_user_limit_overrides()", "grantee" : "service_role", "privilege" : "EXECUTE"}
+{"routine" : "public.track_changes()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.track_changes()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.trg_journal_entries_balance()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.trg_journal_entries_balance()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.trg_journal_posted_balance()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.trg_journal_posted_balance()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.update_customer_activity_on_payment()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.update_customer_activity_on_payment()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.update_customer_cached_stats()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.update_customer_cached_stats()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.update_customer_last_communication()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.update_customer_last_communication()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.update_journal_totals()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.update_journal_totals()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.update_tenant_subscription(_tenant_id uuid, _tier text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.update_tenant_subscription(_tenant_id uuid, _tier text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.update_updated_at_column()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.update_updated_at_column()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.user_permission_matrix(_user_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.user_permission_matrix(_user_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.validate_credit_note_before_confirm(p_credit_note_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.validate_credit_note_before_confirm(p_credit_note_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.validate_credit_note_item()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.validate_credit_note_item()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.validate_journal_balance()", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.validate_journal_balance()", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.validate_ledger_integrity(_tenant_id uuid)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.validate_ledger_integrity(_tenant_id uuid)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.void_invoice(_invoice_id uuid, _reason text)", "grantee" : "authenticated", "privilege" : "EXECUTE"}
+{"routine" : "public.void_invoice(_invoice_id uuid, _reason text)", "grantee" : "postgres", "privilege" : "EXECUTE"}
+{"routine" : "public.void_invoice(_invoice_id uuid, _reason text)", "grantee" : "service_role", "privilege" : "EXECUTE"}

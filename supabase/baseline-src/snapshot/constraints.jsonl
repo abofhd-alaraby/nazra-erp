@@ -1,0 +1,408 @@
+{"table" : "_backfill_20261205_sales_role", "name" : "_backfill_20261205_sales_role_pkey", "type" : "p", "def" : "PRIMARY KEY (user_role_id)"}
+{"table" : "activity_logs", "name" : "activity_logs_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "activity_logs", "name" : "activity_logs_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "approval_chains", "name" : "approval_chains_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "approval_chains", "name" : "approval_chains_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "approval_records", "name" : "approval_records_chain_id_fkey", "type" : "f", "def" : "FOREIGN KEY (chain_id) REFERENCES approval_chains(id)"}
+{"table" : "approval_records", "name" : "approval_records_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "approval_records", "name" : "approval_records_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "approval_requests", "name" : "approval_requests_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "approval_requests", "name" : "approval_requests_requested_by_fkey", "type" : "f", "def" : "FOREIGN KEY (requested_by) REFERENCES auth.users(id)"}
+{"table" : "approval_requests", "name" : "approval_requests_resolved_by_fkey", "type" : "f", "def" : "FOREIGN KEY (resolved_by) REFERENCES auth.users(id)"}
+{"table" : "approval_requests", "name" : "approval_requests_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "attachments", "name" : "attachments_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "attachments", "name" : "attachments_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "attachments", "name" : "attachments_uploaded_by_fkey", "type" : "f", "def" : "FOREIGN KEY (uploaded_by) REFERENCES auth.users(id)"}
+{"table" : "attendance_records", "name" : "attendance_records_attendance_type_check", "type" : "c", "def" : "CHECK ((attendance_type = ANY (ARRAY['regular'::text, 'overtime'::text, 'remote'::text, 'field'::text])))"}
+{"table" : "attendance_records", "name" : "attendance_records_employee_id_fkey", "type" : "f", "def" : "FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE"}
+{"table" : "attendance_records", "name" : "attendance_records_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "attendance_records", "name" : "attendance_records_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "audit_trail", "name" : "audit_trail_operation_check", "type" : "c", "def" : "CHECK ((operation = ANY (ARRAY['INSERT'::text, 'UPDATE'::text, 'DELETE'::text])))"}
+{"table" : "audit_trail", "name" : "audit_trail_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "audit_trail", "name" : "audit_trail_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "bank_accounts", "name" : "bank_accounts_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "bank_accounts", "name" : "bank_accounts_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "cash_registers", "name" : "cash_registers_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "cash_registers", "name" : "cash_registers_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "cash_transactions", "name" : "cash_transactions_amount_check", "type" : "c", "def" : "CHECK ((amount > (0)::numeric))"}
+{"table" : "cash_transactions", "name" : "cash_transactions_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "cash_transactions", "name" : "cash_transactions_register_id_fkey", "type" : "f", "def" : "FOREIGN KEY (register_id) REFERENCES cash_registers(id) ON DELETE RESTRICT"}
+{"table" : "cash_transactions", "name" : "cash_transactions_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "cash_transactions", "name" : "cash_transactions_tenant_id_transaction_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, transaction_number)"}
+{"table" : "cash_transactions", "name" : "cash_transactions_transaction_type_check", "type" : "c", "def" : "CHECK ((transaction_type = ANY (ARRAY['income'::text, 'expense'::text, 'transfer_in'::text, 'transfer_out'::text, 'adjustment'::text])))"}
+{"table" : "chart_of_accounts", "name" : "chart_of_accounts_code_key", "type" : "u", "def" : "UNIQUE (tenant_id, code)"}
+{"table" : "chart_of_accounts", "name" : "chart_of_accounts_parent_id_fkey", "type" : "f", "def" : "FOREIGN KEY (parent_id) REFERENCES chart_of_accounts(id)"}
+{"table" : "chart_of_accounts", "name" : "chart_of_accounts_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "chart_of_accounts", "name" : "chart_of_accounts_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "company_settings", "name" : "company_settings_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "company_settings", "name" : "company_settings_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "credit_note_items", "name" : "credit_note_items_credit_note_id_fkey", "type" : "f", "def" : "FOREIGN KEY (credit_note_id) REFERENCES credit_notes(id) ON DELETE CASCADE"}
+{"table" : "credit_note_items", "name" : "credit_note_items_invoice_item_id_fkey", "type" : "f", "def" : "FOREIGN KEY (invoice_item_id) REFERENCES invoice_items(id) ON DELETE SET NULL"}
+{"table" : "credit_note_items", "name" : "credit_note_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "credit_note_items", "name" : "credit_note_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id)"}
+{"table" : "credit_note_items", "name" : "credit_note_items_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "credit_note_items", "name" : "credit_note_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id)"}
+{"table" : "credit_notes", "name" : "credit_notes_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id)"}
+{"table" : "credit_notes", "name" : "credit_notes_invoice_id_fkey", "type" : "f", "def" : "FOREIGN KEY (invoice_id) REFERENCES invoices(id)"}
+{"table" : "credit_notes", "name" : "credit_notes_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "credit_notes", "name" : "credit_notes_status_check", "type" : "c", "def" : "CHECK ((status = ANY (ARRAY['draft'::text, 'confirmed'::text, 'cancelled'::text])))"}
+{"table" : "credit_notes", "name" : "credit_notes_tenant_id_credit_note_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, credit_note_number)"}
+{"table" : "credit_notes", "name" : "credit_notes_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "custom_roles", "name" : "custom_roles_name_key", "type" : "u", "def" : "UNIQUE (name)"}
+{"table" : "custom_roles", "name" : "custom_roles_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "custom_roles", "name" : "custom_roles_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "customer_addresses", "name" : "customer_addresses_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE"}
+{"table" : "customer_addresses", "name" : "customer_addresses_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "customer_addresses", "name" : "customer_addresses_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "customer_categories", "name" : "customer_categories_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "customer_categories", "name" : "customer_categories_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "customer_communications", "name" : "customer_communications_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE"}
+{"table" : "customer_communications", "name" : "customer_communications_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "customer_communications", "name" : "customer_communications_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "customer_contacts", "name" : "customer_contacts_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id)"}
+{"table" : "customer_contacts", "name" : "customer_contacts_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "customer_contacts", "name" : "customer_contacts_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "customer_notes", "name" : "customer_notes_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE"}
+{"table" : "customer_notes", "name" : "customer_notes_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "customer_notes", "name" : "customer_notes_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "customer_reminders", "name" : "customer_reminders_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE"}
+{"table" : "customer_reminders", "name" : "customer_reminders_linked_invoice_id_fkey", "type" : "f", "def" : "FOREIGN KEY (linked_invoice_id) REFERENCES invoices(id)"}
+{"table" : "customer_reminders", "name" : "customer_reminders_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "customer_reminders", "name" : "customer_reminders_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "customers", "name" : "customers_category_id_fkey", "type" : "f", "def" : "FOREIGN KEY (category_id) REFERENCES customer_categories(id) ON DELETE SET NULL"}
+{"table" : "customers", "name" : "customers_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "customers", "name" : "customers_price_list_id_fkey", "type" : "f", "def" : "FOREIGN KEY (price_list_id) REFERENCES price_lists(id)"}
+{"table" : "customers", "name" : "customers_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "delivery_note_items", "name" : "delivery_note_items_delivered_qty_check", "type" : "c", "def" : "CHECK ((delivered_qty >= (0)::numeric))"}
+{"table" : "delivery_note_items", "name" : "delivery_note_items_delivery_id_fkey", "type" : "f", "def" : "FOREIGN KEY (delivery_id) REFERENCES delivery_notes(id) ON DELETE CASCADE"}
+{"table" : "delivery_note_items", "name" : "delivery_note_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "delivery_note_items", "name" : "delivery_note_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT"}
+{"table" : "delivery_note_items", "name" : "delivery_note_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE SET NULL"}
+{"table" : "delivery_notes", "name" : "delivery_notes_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT"}
+{"table" : "delivery_notes", "name" : "delivery_notes_invoice_id_fkey", "type" : "f", "def" : "FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL"}
+{"table" : "delivery_notes", "name" : "delivery_notes_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "delivery_notes", "name" : "delivery_notes_sales_order_id_fkey", "type" : "f", "def" : "FOREIGN KEY (sales_order_id) REFERENCES sales_orders(id) ON DELETE SET NULL"}
+{"table" : "delivery_notes", "name" : "delivery_notes_tenant_id_delivery_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, delivery_number)"}
+{"table" : "delivery_notes", "name" : "delivery_notes_warehouse_id_fkey", "type" : "f", "def" : "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE RESTRICT"}
+{"table" : "dispatcher_batch_runs", "name" : "dispatcher_batch_runs_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "dispatcher_event_executions", "name" : "dispatcher_event_executions_correlation_id_event_id_key", "type" : "u", "def" : "UNIQUE (correlation_id, event_id)"}
+{"table" : "dispatcher_event_executions", "name" : "dispatcher_event_executions_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "dispatcher_event_executions", "name" : "dispatcher_event_executions_status_check", "type" : "c", "def" : "CHECK ((status = ANY (ARRAY['processed'::text, 'failed'::text, 'skipped'::text])))"}
+{"table" : "document_counters", "name" : "document_counters_pkey", "type" : "p", "def" : "PRIMARY KEY (tenant_id, prefix, doc_year)"}
+{"table" : "document_counters", "name" : "document_counters_prefix_fmt", "type" : "c", "def" : "CHECK ((prefix ~ '^[A-Z]{2,6}$'::text))"}
+{"table" : "document_counters", "name" : "document_counters_value_nonneg", "type" : "c", "def" : "CHECK ((last_value >= 0))"}
+{"table" : "document_counters", "name" : "document_counters_year_fmt", "type" : "c", "def" : "CHECK (((doc_year >= 2000) AND (doc_year <= 2999)))"}
+{"table" : "document_posting_log", "name" : "document_posting_log_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "domain_events", "name" : "domain_events_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "domain_events", "name" : "domain_events_status_check", "type" : "c", "def" : "CHECK ((status = ANY (ARRAY['pending'::text, 'processing'::text, 'processed'::text, 'failed'::text])))"}
+{"table" : "domain_events", "name" : "domain_events_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "domain_events", "name" : "processed_requires_timestamp", "type" : "c", "def" : "CHECK (((status <> 'processed'::text) OR (processed_at IS NOT NULL)))"}
+{"table" : "employees", "name" : "employees_employee_number_key", "type" : "u", "def" : "UNIQUE (employee_number)"}
+{"table" : "employees", "name" : "employees_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "employees", "name" : "employees_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "employees", "name" : "employees_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL"}
+{"table" : "event_metrics", "name" : "event_metrics_event_type_hour_bucket_key", "type" : "u", "def" : "UNIQUE (event_type, hour_bucket)"}
+{"table" : "event_metrics", "name" : "event_metrics_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "expense_categories", "name" : "expense_categories_account_id_fkey", "type" : "f", "def" : "FOREIGN KEY (account_id) REFERENCES chart_of_accounts(id)"}
+{"table" : "expense_categories", "name" : "expense_categories_parent_id_fkey", "type" : "f", "def" : "FOREIGN KEY (parent_id) REFERENCES expense_categories(id) ON DELETE SET NULL"}
+{"table" : "expense_categories", "name" : "expense_categories_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "expense_categories", "name" : "expense_categories_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "expenses", "name" : "expenses_amount_check", "type" : "c", "def" : "CHECK ((amount > (0)::numeric))"}
+{"table" : "expenses", "name" : "expenses_category_id_fkey", "type" : "f", "def" : "FOREIGN KEY (category_id) REFERENCES expense_categories(id) ON DELETE SET NULL"}
+{"table" : "expenses", "name" : "expenses_payment_method_check", "type" : "c", "def" : "CHECK ((payment_method = ANY (ARRAY['cash'::text, 'bank'::text, 'card'::text])))"}
+{"table" : "expenses", "name" : "expenses_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "expenses", "name" : "expenses_register_id_fkey", "type" : "f", "def" : "FOREIGN KEY (register_id) REFERENCES cash_registers(id) ON DELETE SET NULL"}
+{"table" : "expenses", "name" : "expenses_status_check", "type" : "c", "def" : "CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))"}
+{"table" : "expenses", "name" : "expenses_supplier_id_fkey", "type" : "f", "def" : "FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL"}
+{"table" : "expenses", "name" : "expenses_tenant_id_expense_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, expense_number)"}
+{"table" : "expenses", "name" : "expenses_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "export_templates", "name" : "export_templates_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "export_templates", "name" : "export_templates_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "fiscal_periods", "name" : "fiscal_periods_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "fiscal_periods", "name" : "fiscal_periods_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "fiscal_periods", "name" : "valid_period_dates", "type" : "c", "def" : "CHECK ((end_date > start_date))"}
+{"table" : "goods_receipt_items", "name" : "goods_receipt_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "goods_receipt_items", "name" : "goods_receipt_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT"}
+{"table" : "goods_receipt_items", "name" : "goods_receipt_items_receipt_id_fkey", "type" : "f", "def" : "FOREIGN KEY (receipt_id) REFERENCES goods_receipts(id) ON DELETE CASCADE"}
+{"table" : "goods_receipt_items", "name" : "goods_receipt_items_received_qty_check", "type" : "c", "def" : "CHECK ((received_qty >= (0)::numeric))"}
+{"table" : "goods_receipt_items", "name" : "goods_receipt_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE SET NULL"}
+{"table" : "goods_receipts", "name" : "goods_receipts_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "goods_receipts", "name" : "goods_receipts_purchase_order_id_fkey", "type" : "f", "def" : "FOREIGN KEY (purchase_order_id) REFERENCES purchase_orders(id) ON DELETE RESTRICT"}
+{"table" : "goods_receipts", "name" : "goods_receipts_supplier_id_fkey", "type" : "f", "def" : "FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE RESTRICT"}
+{"table" : "goods_receipts", "name" : "goods_receipts_tenant_id_receipt_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, receipt_number)"}
+{"table" : "goods_receipts", "name" : "goods_receipts_warehouse_id_fkey", "type" : "f", "def" : "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE RESTRICT"}
+{"table" : "invoice_events", "name" : "invoice_events_aggregate_sequence_unique", "type" : "u", "def" : "UNIQUE (aggregate_id, sequence)"}
+{"table" : "invoice_events", "name" : "invoice_events_pk", "type" : "p", "def" : "PRIMARY KEY (event_id)"}
+{"table" : "invoice_events", "name" : "invoice_events_schema_version_positive", "type" : "c", "def" : "CHECK ((schema_version >= 1))"}
+{"table" : "invoice_events", "name" : "invoice_events_seq_positive", "type" : "c", "def" : "CHECK ((sequence >= 1))"}
+{"table" : "invoice_items", "name" : "invoice_items_invoice_id_fkey", "type" : "f", "def" : "FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE"}
+{"table" : "invoice_items", "name" : "invoice_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "invoice_items", "name" : "invoice_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id)"}
+{"table" : "invoice_items", "name" : "invoice_items_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "invoice_items", "name" : "invoice_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id)"}
+{"table" : "invoices", "name" : "invoices_approval_source_check", "type" : "c", "def" : "CHECK (((approval_source IS NULL) OR (approval_source = ANY (ARRAY['auto'::text, 'manual'::text]))))"}
+{"table" : "invoices", "name" : "invoices_created_by_fkey", "type" : "f", "def" : "FOREIGN KEY (created_by) REFERENCES auth.users(id)"}
+{"table" : "invoices", "name" : "invoices_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id)"}
+{"table" : "invoices", "name" : "invoices_order_id_fkey", "type" : "f", "def" : "FOREIGN KEY (order_id) REFERENCES sales_orders(id)"}
+{"table" : "invoices", "name" : "invoices_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "invoices", "name" : "invoices_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "invoices", "name" : "invoices_tenant_id_invoice_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, invoice_number)"}
+{"table" : "invoices", "name" : "invoices_warehouse_id_fkey", "type" : "f", "def" : "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE RESTRICT"}
+{"table" : "invoices", "name" : "trg_require_invoice_journal", "type" : "t", "def" : "TRIGGER DEFERRABLE INITIALLY DEFERRED"}
+{"table" : "journal_entries", "name" : "journal_entries_account_id_fkey", "type" : "f", "def" : "FOREIGN KEY (account_id) REFERENCES chart_of_accounts(id)"}
+{"table" : "journal_entries", "name" : "journal_entries_cost_center_id_fkey", "type" : "f", "def" : "FOREIGN KEY (cost_center_id) REFERENCES tenant_cost_centers(id) ON DELETE SET NULL"}
+{"table" : "journal_entries", "name" : "journal_entries_department_id_fkey", "type" : "f", "def" : "FOREIGN KEY (department_id) REFERENCES tenant_departments(id) ON DELETE SET NULL"}
+{"table" : "journal_entries", "name" : "journal_entries_journal_id_fkey", "type" : "f", "def" : "FOREIGN KEY (journal_id) REFERENCES journals(id) ON DELETE CASCADE"}
+{"table" : "journal_entries", "name" : "journal_entries_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "journal_entries", "name" : "journal_entries_project_id_fkey", "type" : "f", "def" : "FOREIGN KEY (project_id) REFERENCES tenant_projects(id) ON DELETE SET NULL"}
+{"table" : "journal_entries", "name" : "journal_entries_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "journal_entries", "name" : "valid_entry_amounts", "type" : "c", "def" : "CHECK ((((debit_amount > (0)::numeric) AND (credit_amount = (0)::numeric)) OR ((credit_amount > (0)::numeric) AND (debit_amount = (0)::numeric)) OR ((debit_amount = (0)::numeric) AND (credit_amount = (0)::numeric))))"}
+{"table" : "journal_reversals", "name" : "journal_reversals_original_journal_id_fkey", "type" : "f", "def" : "FOREIGN KEY (original_journal_id) REFERENCES journals(id)"}
+{"table" : "journal_reversals", "name" : "journal_reversals_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "journal_reversals", "name" : "journal_reversals_reversal_journal_id_fkey", "type" : "f", "def" : "FOREIGN KEY (reversal_journal_id) REFERENCES journals(id)"}
+{"table" : "journal_reversals", "name" : "journal_reversals_unique_original", "type" : "u", "def" : "UNIQUE (original_journal_id)"}
+{"table" : "journals", "name" : "journals_fiscal_period_id_fkey", "type" : "f", "def" : "FOREIGN KEY (fiscal_period_id) REFERENCES fiscal_periods(id)"}
+{"table" : "journals", "name" : "journals_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "journals", "name" : "journals_reversed_by_journal_id_fkey", "type" : "f", "def" : "FOREIGN KEY (reversed_by_journal_id) REFERENCES journals(id)"}
+{"table" : "journals", "name" : "journals_reverses_journal_id_fkey", "type" : "f", "def" : "FOREIGN KEY (reverses_journal_id) REFERENCES journals(id)"}
+{"table" : "journals", "name" : "journals_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "journals", "name" : "journals_tenant_id_journal_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, journal_number)"}
+{"table" : "leave_requests", "name" : "leave_requests_employee_id_fkey", "type" : "f", "def" : "FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE"}
+{"table" : "leave_requests", "name" : "leave_requests_leave_type_check", "type" : "c", "def" : "CHECK ((leave_type = ANY (ARRAY['annual'::text, 'sick'::text, 'unpaid'::text, 'emergency'::text, 'maternity'::text, 'other'::text])))"}
+{"table" : "leave_requests", "name" : "leave_requests_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "leave_requests", "name" : "leave_requests_status_check", "type" : "c", "def" : "CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))"}
+{"table" : "leave_requests", "name" : "leave_requests_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "migration_log", "name" : "migration_log_environment_chk", "type" : "c", "def" : "CHECK ((environment = ANY (ARRAY['published'::text, 'copy'::text])))"}
+{"table" : "migration_log", "name" : "migration_log_filename_sha_key", "type" : "u", "def" : "UNIQUE (filename, file_sha256)"}
+{"table" : "migration_log", "name" : "migration_log_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "notifications", "name" : "notifications_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "notifications", "name" : "notifications_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "notifications", "name" : "notifications_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "operation_idempotency", "name" : "operation_idempotency_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "payment_promises", "name" : "payment_promises_amount_check", "type" : "c", "def" : "CHECK ((amount > (0)::numeric))"}
+{"table" : "payment_promises", "name" : "payment_promises_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id)"}
+{"table" : "payment_promises", "name" : "payment_promises_invoice_id_fkey", "type" : "f", "def" : "FOREIGN KEY (invoice_id) REFERENCES invoices(id)"}
+{"table" : "payment_promises", "name" : "payment_promises_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "payment_promises", "name" : "payment_promises_status_check", "type" : "c", "def" : "CHECK ((status = ANY (ARRAY['pending'::text, 'kept'::text, 'broken'::text, 'cancelled'::text])))"}
+{"table" : "payment_promises", "name" : "payment_promises_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "payments", "name" : "payments_amount_positive", "type" : "c", "def" : "CHECK ((amount > (0)::numeric))"}
+{"table" : "payments", "name" : "payments_cash_register_id_fkey", "type" : "f", "def" : "FOREIGN KEY (cash_register_id) REFERENCES cash_registers(id) ON DELETE RESTRICT"}
+{"table" : "payments", "name" : "payments_created_by_fkey", "type" : "f", "def" : "FOREIGN KEY (created_by) REFERENCES auth.users(id)"}
+{"table" : "payments", "name" : "payments_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id)"}
+{"table" : "payments", "name" : "payments_invoice_id_fkey", "type" : "f", "def" : "FOREIGN KEY (invoice_id) REFERENCES invoices(id)"}
+{"table" : "payments", "name" : "payments_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "payments", "name" : "payments_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "payments", "name" : "payments_tenant_id_payment_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, payment_number)"}
+{"table" : "pdf_export_jobs", "name" : "pdf_export_jobs_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "pdf_export_jobs", "name" : "pdf_export_jobs_status_check", "type" : "c", "def" : "CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text])))"}
+{"table" : "permission_catalog", "name" : "permission_catalog_enforcement_check", "type" : "c", "def" : "CHECK ((enforcement = ANY (ARRAY['rls'::text, 'trigger'::text, 'app'::text])))"}
+{"table" : "permission_catalog", "name" : "permission_catalog_group_key_check", "type" : "c", "def" : "CHECK ((group_key = ANY (ARRAY['view'::text, 'write'::text, 'delete'::text, 'sensitive'::text, 'extra'::text])))"}
+{"table" : "permission_catalog", "name" : "permission_catalog_pkey", "type" : "p", "def" : "PRIMARY KEY (key)"}
+{"table" : "permission_matrix_cache", "name" : "permission_matrix_cache_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "permission_matrix_cache", "name" : "permission_matrix_cache_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "permission_matrix_cache", "name" : "permission_matrix_cache_user_id_tenant_id_key", "type" : "u", "def" : "UNIQUE (user_id, tenant_id)"}
+{"table" : "platform_admins", "name" : "platform_admins_created_by_fkey", "type" : "f", "def" : "FOREIGN KEY (created_by) REFERENCES auth.users(id)"}
+{"table" : "platform_admins", "name" : "platform_admins_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "platform_admins", "name" : "platform_admins_role_check", "type" : "c", "def" : "CHECK ((role = ANY (ARRAY['super_admin'::text, 'support'::text, 'billing'::text])))"}
+{"table" : "platform_admins", "name" : "platform_admins_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "platform_admins", "name" : "platform_admins_user_id_key", "type" : "u", "def" : "UNIQUE (user_id)"}
+{"table" : "platform_audit_logs", "name" : "platform_audit_logs_admin_id_fkey", "type" : "f", "def" : "FOREIGN KEY (admin_id) REFERENCES auth.users(id)"}
+{"table" : "platform_audit_logs", "name" : "platform_audit_logs_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "posting_account_map", "name" : "posting_account_map_account_id_fkey", "type" : "f", "def" : "FOREIGN KEY (account_id) REFERENCES chart_of_accounts(id) ON DELETE RESTRICT"}
+{"table" : "posting_account_map", "name" : "posting_account_map_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "posting_account_map", "name" : "posting_account_map_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "posting_account_map", "name" : "posting_account_map_tenant_id_posting_key_key", "type" : "u", "def" : "UNIQUE (tenant_id, posting_key)"}
+{"table" : "price_list_items", "name" : "price_list_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "price_list_items", "name" : "price_list_items_price_list_id_fkey", "type" : "f", "def" : "FOREIGN KEY (price_list_id) REFERENCES price_lists(id) ON DELETE CASCADE"}
+{"table" : "price_list_items", "name" : "price_list_items_price_list_id_product_id_min_quantity_key", "type" : "u", "def" : "UNIQUE (price_list_id, product_id, min_quantity)"}
+{"table" : "price_list_items", "name" : "price_list_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE"}
+{"table" : "price_list_items", "name" : "price_list_items_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "price_lists", "name" : "price_lists_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "price_lists", "name" : "price_lists_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "product_categories", "name" : "product_categories_parent_id_fkey", "type" : "f", "def" : "FOREIGN KEY (parent_id) REFERENCES product_categories(id) ON DELETE SET NULL"}
+{"table" : "product_categories", "name" : "product_categories_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "product_categories", "name" : "product_categories_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "product_stock", "name" : "product_stock_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "product_stock", "name" : "product_stock_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE"}
+{"table" : "product_stock", "name" : "product_stock_product_id_variant_id_warehouse_id_key", "type" : "u", "def" : "UNIQUE (product_id, variant_id, warehouse_id)"}
+{"table" : "product_stock", "name" : "product_stock_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "product_stock", "name" : "product_stock_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE CASCADE"}
+{"table" : "product_stock", "name" : "product_stock_warehouse_id_fkey", "type" : "f", "def" : "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE"}
+{"table" : "product_variants", "name" : "product_variants_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "product_variants", "name" : "product_variants_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE"}
+{"table" : "product_variants", "name" : "product_variants_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "products", "name" : "products_category_id_fkey", "type" : "f", "def" : "FOREIGN KEY (category_id) REFERENCES product_categories(id) ON DELETE SET NULL"}
+{"table" : "products", "name" : "products_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "products", "name" : "products_sku_key", "type" : "u", "def" : "UNIQUE (sku)"}
+{"table" : "products", "name" : "products_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "profiles", "name" : "profiles_id_fkey", "type" : "f", "def" : "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "profiles", "name" : "profiles_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "purchase_invoice_items", "name" : "purchase_invoice_items_invoice_id_fkey", "type" : "f", "def" : "FOREIGN KEY (invoice_id) REFERENCES purchase_invoices(id) ON DELETE CASCADE"}
+{"table" : "purchase_invoice_items", "name" : "purchase_invoice_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "purchase_invoice_items", "name" : "purchase_invoice_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT"}
+{"table" : "purchase_invoice_items", "name" : "purchase_invoice_items_quantity_check", "type" : "c", "def" : "CHECK ((quantity > (0)::numeric))"}
+{"table" : "purchase_invoice_items", "name" : "purchase_invoice_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE SET NULL"}
+{"table" : "purchase_invoices", "name" : "purchase_invoices_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "purchase_invoices", "name" : "purchase_invoices_purchase_order_id_fkey", "type" : "f", "def" : "FOREIGN KEY (purchase_order_id) REFERENCES purchase_orders(id) ON DELETE SET NULL"}
+{"table" : "purchase_invoices", "name" : "purchase_invoices_supplier_id_fkey", "type" : "f", "def" : "FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE RESTRICT"}
+{"table" : "purchase_invoices", "name" : "purchase_invoices_tenant_id_invoice_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, invoice_number)"}
+{"table" : "purchase_order_items", "name" : "purchase_order_items_order_id_fkey", "type" : "f", "def" : "FOREIGN KEY (order_id) REFERENCES purchase_orders(id) ON DELETE CASCADE"}
+{"table" : "purchase_order_items", "name" : "purchase_order_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "purchase_order_items", "name" : "purchase_order_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id)"}
+{"table" : "purchase_order_items", "name" : "purchase_order_items_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "purchase_order_items", "name" : "purchase_order_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id)"}
+{"table" : "purchase_orders", "name" : "purchase_orders_created_by_fkey", "type" : "f", "def" : "FOREIGN KEY (created_by) REFERENCES auth.users(id)"}
+{"table" : "purchase_orders", "name" : "purchase_orders_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "purchase_orders", "name" : "purchase_orders_supplier_id_fkey", "type" : "f", "def" : "FOREIGN KEY (supplier_id) REFERENCES suppliers(id)"}
+{"table" : "purchase_orders", "name" : "purchase_orders_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "purchase_orders", "name" : "purchase_orders_tenant_id_order_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, order_number)"}
+{"table" : "push_subscriptions", "name" : "push_subscriptions_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "push_subscriptions", "name" : "push_subscriptions_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "quotation_items", "name" : "quotation_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "quotation_items", "name" : "quotation_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id)"}
+{"table" : "quotation_items", "name" : "quotation_items_quotation_id_fkey", "type" : "f", "def" : "FOREIGN KEY (quotation_id) REFERENCES quotations(id) ON DELETE CASCADE"}
+{"table" : "quotation_items", "name" : "quotation_items_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "quotation_items", "name" : "quotation_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id)"}
+{"table" : "quotations", "name" : "quotations_created_by_fkey", "type" : "f", "def" : "FOREIGN KEY (created_by) REFERENCES auth.users(id)"}
+{"table" : "quotations", "name" : "quotations_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id)"}
+{"table" : "quotations", "name" : "quotations_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "quotations", "name" : "quotations_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "quotations", "name" : "quotations_tenant_id_quotation_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, quotation_number)"}
+{"table" : "quote_items", "name" : "quote_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "quote_items", "name" : "quote_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id)"}
+{"table" : "quote_items", "name" : "quote_items_quantity_check", "type" : "c", "def" : "CHECK ((quantity > (0)::numeric))"}
+{"table" : "quote_items", "name" : "quote_items_quote_id_fkey", "type" : "f", "def" : "FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE"}
+{"table" : "quote_items", "name" : "quote_items_unit_price_check", "type" : "c", "def" : "CHECK ((unit_price >= (0)::numeric))"}
+{"table" : "quote_items", "name" : "quote_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id)"}
+{"table" : "quotes", "name" : "quotes_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id)"}
+{"table" : "quotes", "name" : "quotes_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "quotes", "name" : "quotes_tenant_id_quote_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, quote_number)"}
+{"table" : "rate_limit_config", "name" : "rate_limit_config_endpoint_tier_key", "type" : "u", "def" : "UNIQUE (endpoint, tier)"}
+{"table" : "rate_limit_config", "name" : "rate_limit_config_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "rate_limits", "name" : "rate_limits_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "rate_limits", "name" : "rate_limits_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "rate_limits", "name" : "rate_limits_user_id_endpoint_key", "type" : "u", "def" : "UNIQUE (user_id, endpoint)"}
+{"table" : "report_templates", "name" : "report_templates_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "report_templates", "name" : "report_templates_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "restore_snapshots", "name" : "restore_snapshots_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "restore_snapshots", "name" : "restore_snapshots_planned_mode_check", "type" : "c", "def" : "CHECK ((planned_mode = ANY (ARRAY['append'::text, 'upsert'::text, 'replace'::text])))"}
+{"table" : "restore_snapshots", "name" : "restore_snapshots_status_check", "type" : "c", "def" : "CHECK ((status = ANY (ARRAY['active'::text, 'rolled_back'::text, 'expired'::text, 'failed'::text])))"}
+{"table" : "restore_snapshots", "name" : "restore_snapshots_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "role_field_permissions", "name" : "role_field_permissions_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "role_field_permissions", "name" : "role_field_permissions_role_id_fkey", "type" : "f", "def" : "FOREIGN KEY (role_id) REFERENCES custom_roles(id) ON DELETE CASCADE"}
+{"table" : "role_field_permissions", "name" : "role_field_permissions_role_id_section_field_name_key", "type" : "u", "def" : "UNIQUE (role_id, section, field_name)"}
+{"table" : "role_field_permissions", "name" : "role_field_permissions_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "role_limits", "name" : "role_limits_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "role_limits", "name" : "role_limits_role_id_fkey", "type" : "f", "def" : "FOREIGN KEY (role_id) REFERENCES custom_roles(id) ON DELETE CASCADE"}
+{"table" : "role_limits", "name" : "role_limits_role_id_key", "type" : "u", "def" : "UNIQUE (role_id)"}
+{"table" : "role_limits", "name" : "role_limits_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "role_permission_items", "name" : "role_permission_items_item_key_fkey", "type" : "f", "def" : "FOREIGN KEY (item_key) REFERENCES permission_catalog(key)"}
+{"table" : "role_permission_items", "name" : "role_permission_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "role_permission_items", "name" : "role_permission_items_role_id_fkey", "type" : "f", "def" : "FOREIGN KEY (role_id) REFERENCES custom_roles(id)"}
+{"table" : "role_permission_items", "name" : "role_permission_items_role_id_item_key_key", "type" : "u", "def" : "UNIQUE (role_id, item_key)"}
+{"table" : "role_section_baseline", "name" : "role_section_baseline_action_check", "type" : "c", "def" : "CHECK ((action = ANY (ARRAY['view'::text, 'create'::text, 'edit'::text, 'delete'::text])))"}
+{"table" : "role_section_baseline", "name" : "role_section_baseline_pkey", "type" : "p", "def" : "PRIMARY KEY (role, section, action)"}
+{"table" : "role_section_permissions", "name" : "role_section_permissions_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "role_section_permissions", "name" : "role_section_permissions_role_id_fkey", "type" : "f", "def" : "FOREIGN KEY (role_id) REFERENCES custom_roles(id) ON DELETE CASCADE"}
+{"table" : "role_section_permissions", "name" : "role_section_permissions_role_id_section_key", "type" : "u", "def" : "UNIQUE (role_id, section)"}
+{"table" : "role_section_permissions", "name" : "role_section_permissions_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "sales_order_items", "name" : "sales_order_items_order_id_fkey", "type" : "f", "def" : "FOREIGN KEY (order_id) REFERENCES sales_orders(id) ON DELETE CASCADE"}
+{"table" : "sales_order_items", "name" : "sales_order_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "sales_order_items", "name" : "sales_order_items_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id)"}
+{"table" : "sales_order_items", "name" : "sales_order_items_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "sales_order_items", "name" : "sales_order_items_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id)"}
+{"table" : "sales_orders", "name" : "sales_orders_created_by_fkey", "type" : "f", "def" : "FOREIGN KEY (created_by) REFERENCES auth.users(id)"}
+{"table" : "sales_orders", "name" : "sales_orders_customer_id_fkey", "type" : "f", "def" : "FOREIGN KEY (customer_id) REFERENCES customers(id)"}
+{"table" : "sales_orders", "name" : "sales_orders_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "sales_orders", "name" : "sales_orders_quotation_id_fkey", "type" : "f", "def" : "FOREIGN KEY (quotation_id) REFERENCES quotations(id)"}
+{"table" : "sales_orders", "name" : "sales_orders_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "sales_orders", "name" : "sales_orders_tenant_id_order_number_key", "type" : "u", "def" : "UNIQUE (tenant_id, order_number)"}
+{"table" : "section_customizations", "name" : "section_customizations_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "section_customizations", "name" : "section_customizations_section_field_name_key", "type" : "u", "def" : "UNIQUE (section, field_name)"}
+{"table" : "section_customizations", "name" : "section_customizations_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "slow_queries_log", "name" : "slow_queries_log_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "slow_queries_log", "name" : "slow_queries_log_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "sod_rules", "name" : "sod_rules_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "sod_rules", "name" : "sod_rules_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "stock_movements", "name" : "stock_movements_created_by_fkey", "type" : "f", "def" : "FOREIGN KEY (created_by) REFERENCES auth.users(id)"}
+{"table" : "stock_movements", "name" : "stock_movements_from_warehouse_id_fkey", "type" : "f", "def" : "FOREIGN KEY (from_warehouse_id) REFERENCES warehouses(id)"}
+{"table" : "stock_movements", "name" : "stock_movements_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "stock_movements", "name" : "stock_movements_product_id_fkey", "type" : "f", "def" : "FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE"}
+{"table" : "stock_movements", "name" : "stock_movements_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "stock_movements", "name" : "stock_movements_to_warehouse_id_fkey", "type" : "f", "def" : "FOREIGN KEY (to_warehouse_id) REFERENCES warehouses(id)"}
+{"table" : "stock_movements", "name" : "stock_movements_variant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE CASCADE"}
+{"table" : "supplier_notes", "name" : "supplier_notes_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "supplier_notes", "name" : "supplier_notes_supplier_id_fkey", "type" : "f", "def" : "FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE CASCADE"}
+{"table" : "supplier_notes", "name" : "supplier_notes_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "supplier_notes", "name" : "supplier_notes_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id)"}
+{"table" : "supplier_payments", "name" : "supplier_payments_payment_number_key", "type" : "u", "def" : "UNIQUE (payment_number)"}
+{"table" : "supplier_payments", "name" : "supplier_payments_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "supplier_payments", "name" : "supplier_payments_purchase_order_id_fkey", "type" : "f", "def" : "FOREIGN KEY (purchase_order_id) REFERENCES purchase_orders(id)"}
+{"table" : "supplier_payments", "name" : "supplier_payments_supplier_id_fkey", "type" : "f", "def" : "FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE CASCADE"}
+{"table" : "supplier_payments", "name" : "supplier_payments_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "suppliers", "name" : "suppliers_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "suppliers", "name" : "suppliers_rating_check", "type" : "c", "def" : "CHECK (((rating >= 0) AND (rating <= 5)))"}
+{"table" : "suppliers", "name" : "suppliers_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "sync_logs", "name" : "sync_logs_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "sync_logs", "name" : "sync_logs_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "system_settings", "name" : "system_settings_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "system_settings", "name" : "system_settings_setting_key_key", "type" : "u", "def" : "UNIQUE (setting_key)"}
+{"table" : "system_settings", "name" : "system_settings_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "tasks", "name" : "tasks_assigned_to_fkey", "type" : "f", "def" : "FOREIGN KEY (assigned_to) REFERENCES auth.users(id)"}
+{"table" : "tasks", "name" : "tasks_created_by_fkey", "type" : "f", "def" : "FOREIGN KEY (created_by) REFERENCES auth.users(id)"}
+{"table" : "tasks", "name" : "tasks_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "tasks", "name" : "tasks_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "tenant_cost_centers", "name" : "tenant_cost_centers_parent_id_fkey", "type" : "f", "def" : "FOREIGN KEY (parent_id) REFERENCES tenant_cost_centers(id) ON DELETE SET NULL"}
+{"table" : "tenant_cost_centers", "name" : "tenant_cost_centers_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "tenant_cost_centers", "name" : "tenant_cost_centers_tenant_id_code_key", "type" : "u", "def" : "UNIQUE (tenant_id, code)"}
+{"table" : "tenant_departments", "name" : "tenant_departments_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "tenant_departments", "name" : "tenant_departments_tenant_id_code_key", "type" : "u", "def" : "UNIQUE (tenant_id, code)"}
+{"table" : "tenant_pdf_assets", "name" : "chk_pdf_asset_dims", "type" : "c", "def" : "CHECK ((((width IS NULL) OR (width <= 2000)) AND ((height IS NULL) OR (height <= 2000))))"}
+{"table" : "tenant_pdf_assets", "name" : "chk_pdf_asset_size_max", "type" : "c", "def" : "CHECK (((file_size > 0) AND (file_size <= 2097152)))"}
+{"table" : "tenant_pdf_assets", "name" : "tenant_pdf_assets_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "tenant_pdf_profile_audit", "name" : "tenant_pdf_profile_audit_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "tenant_pdf_profile_audit", "name" : "tenant_pdf_profile_audit_profile_id_fkey", "type" : "f", "def" : "FOREIGN KEY (profile_id) REFERENCES tenant_pdf_profiles(id) ON DELETE CASCADE"}
+{"table" : "tenant_pdf_profiles", "name" : "chk_pdf_profile_version_positive", "type" : "c", "def" : "CHECK ((version >= 1))"}
+{"table" : "tenant_pdf_profiles", "name" : "tenant_pdf_profiles_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "tenant_projects", "name" : "tenant_projects_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "tenant_projects", "name" : "tenant_projects_tenant_id_code_key", "type" : "u", "def" : "UNIQUE (tenant_id, code)"}
+{"table" : "tenants", "name" : "tenants_domain_key", "type" : "u", "def" : "UNIQUE (domain)"}
+{"table" : "tenants", "name" : "tenants_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "tenants", "name" : "tenants_slug_key", "type" : "u", "def" : "UNIQUE (slug)"}
+{"table" : "user_2fa_settings", "name" : "user_2fa_settings_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_2fa_settings", "name" : "user_2fa_settings_user_id_key", "type" : "u", "def" : "UNIQUE (user_id)"}
+{"table" : "user_dashboard_settings", "name" : "user_dashboard_settings_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_dashboard_settings", "name" : "user_dashboard_settings_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "user_dashboard_settings", "name" : "user_dashboard_settings_user_id_unique", "type" : "u", "def" : "UNIQUE (user_id)"}
+{"table" : "user_limit_overrides", "name" : "user_limit_overrides_non_negative", "type" : "c", "def" : "CHECK ((((max_invoice_amount IS NULL) OR (max_invoice_amount >= (0)::numeric)) AND ((max_credit_limit IS NULL) OR (max_credit_limit >= (0)::numeric)) AND ((max_discount_percentage IS NULL) OR ((max_discount_percentage >= (0)::numeric) AND (max_discount_percentage <= (100)::numeric)))))"}
+{"table" : "user_limit_overrides", "name" : "user_limit_overrides_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_limit_overrides", "name" : "user_limit_overrides_tenant_id_user_id_key", "type" : "u", "def" : "UNIQUE (tenant_id, user_id)"}
+{"table" : "user_login_history", "name" : "user_login_history_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_notification_settings", "name" : "user_notification_settings_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_notification_settings", "name" : "user_notification_settings_user_id_key", "type" : "u", "def" : "UNIQUE (user_id)"}
+{"table" : "user_offline_settings", "name" : "user_offline_settings_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_offline_settings", "name" : "user_offline_settings_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "user_offline_settings", "name" : "user_offline_settings_user_id_unique", "type" : "u", "def" : "UNIQUE (user_id)"}
+{"table" : "user_permission_items", "name" : "user_permission_items_item_key_fkey", "type" : "f", "def" : "FOREIGN KEY (item_key) REFERENCES permission_catalog(key)"}
+{"table" : "user_permission_items", "name" : "user_permission_items_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_permission_items", "name" : "user_permission_items_tenant_id_user_id_item_key_key", "type" : "u", "def" : "UNIQUE (tenant_id, user_id, item_key)"}
+{"table" : "user_permission_overrides", "name" : "user_permission_overrides_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_permission_overrides", "name" : "user_permission_overrides_tenant_id_user_id_section_key", "type" : "u", "def" : "UNIQUE (tenant_id, user_id, section)"}
+{"table" : "user_preferences", "name" : "user_preferences_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_preferences", "name" : "user_preferences_user_id_key", "type" : "u", "def" : "UNIQUE (user_id)"}
+{"table" : "user_roles", "name" : "user_roles_custom_role_id_fkey", "type" : "f", "def" : "FOREIGN KEY (custom_role_id) REFERENCES custom_roles(id)"}
+{"table" : "user_roles", "name" : "user_roles_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_roles", "name" : "user_roles_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "user_roles", "name" : "user_roles_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "user_roles", "name" : "user_roles_user_id_role_tenant_key", "type" : "u", "def" : "UNIQUE (user_id, role, tenant_id)"}
+{"table" : "user_saved_views", "name" : "user_saved_views_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_saved_views", "name" : "user_saved_views_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
+{"table" : "user_saved_views", "name" : "user_saved_views_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "user_sidebar_settings", "name" : "user_sidebar_settings_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_sidebar_settings", "name" : "user_sidebar_settings_user_id_key", "type" : "u", "def" : "UNIQUE (user_id)"}
+{"table" : "user_tenants", "name" : "user_tenants_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "user_tenants", "name" : "user_tenants_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE"}
+{"table" : "user_tenants", "name" : "user_tenants_user_id_fkey", "type" : "f", "def" : "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"}
+{"table" : "user_tenants", "name" : "user_tenants_user_id_tenant_id_key", "type" : "u", "def" : "UNIQUE (user_id, tenant_id)"}
+{"table" : "warehouses", "name" : "warehouses_pkey", "type" : "p", "def" : "PRIMARY KEY (id)"}
+{"table" : "warehouses", "name" : "warehouses_tenant_id_fkey", "type" : "f", "def" : "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"}
