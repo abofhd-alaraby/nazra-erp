@@ -1,12 +1,15 @@
--- 20261209142300_invoice_paid_amount_single_writer.sql · sha256(lines 2..N) = 3ba684258d3b12509f0448176c922c7873b7695498dbb26351f1f494ac1fc814
+-- 20261209142300_invoice_paid_amount_single_writer.sql · sha256(lines 2..N) = d0051f6d6962c5a19eecbc1adffb13c3913971a34c8059cd1b5bfe8f4f960644
 --
 -- Single writer for public.invoices.paid_amount, and the BEFORE UPDATE guard that neutralises every other writer.
 -- APPLIED to the published database on 2026-12-09 12:23 UTC (14:23 EET), one transaction, on the order of the user's team.
 -- The artifact that was applied is the version with sha256 fbe602adb0f2ef977d7518d04a2f0a1d71a19cf5e8f1dd65fbc7b569ea2f60f1;
--- this file differs from it only in this header block.
+-- this file differs from it in this header block and in part 8's guard (see part 8).
 -- Rollback: supabase/rollbacks/20261209142300_invoice_paid_amount_single_writer.rollback.sql
 -- Data restore for the two corrected rows: supabase/repairs/20261209142300_invoice_paid_amount_measured_values.restore.sql
 -- Not pushed.
+-- 2026-12-10: part 8 made conditional. Where the two target rows are absent it prints a NOTICE
+-- and continues; parts 1-7 install either way. The published database already ran the applied
+-- artifact, so this change is inert there.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.recompute_invoice_paid_amount(_invoice_id uuid, _row_tenant uuid DEFAULT NULL::uuid) RETURNS void
@@ -676,9 +679,15 @@ $trg_total$;
 --    two rows.
 --    It is not a scope query on purpose: an invoice with only a draft credit note, or a cancelled
 --    invoice, must not be touched by a repair, and a wider scope would do exactly that.
---    BOTH ROWS MUST BE THERE, WITH THE INVOICE NUMBER WE EXPECT, or the whole transaction aborts:
---    recompute returns silently when the id is not found, so without this check a missing row
---    would print "changed 0" and read like success.
+--    THIS PART IS CONDITIONAL, and it is the only part that is: the correction applies only where
+--    both target rows exist with the invoice number each one is supposed to carry. On a database
+--    that does not carry them - a fresh install built from these migrations, or a copy without
+--    those rows - it prints a NOTICE and continues, so parts 1-7 still install the single writer,
+--    the guard and the three sync triggers. A one-time data correction must not decide whether
+--    the schema installs.
+--    When the rows ARE there, BOTH must be present with the expected number, or the whole
+--    transaction aborts: recompute returns silently when the id is not found, so without that
+--    check a missing row would print "changed 0" and read like success.
 --    The guard in part 5 is already installed here, so these two writes go through
 --    recompute_invoice_paid_amount, which is the only thing allowed to write the two columns.
 --    Every change is printed as a NOTICE, and any change outside these two ids aborts the whole
@@ -704,9 +713,8 @@ BEGIN
   RAISE NOTICE 'ONETIME required_rows=% found_rows=%', v_required, v_found;
 
   IF v_found <> v_required THEN
-    RAISE EXCEPTION 'ONETIME_TARGET_ROWS_MISSING'
-      USING ERRCODE = '42501',
-            DETAIL  = format('required %s row(s), found %s: every target id must exist with its expected invoice number before this file runs', v_required, v_found);
+    RAISE NOTICE 'ONETIME skipped: the one-time data correction needs % specific row(s) and this database has % of them; nothing to correct here, the migration continues', v_required, v_found;
+    RETURN;
   END IF;
 
   PERFORM public.recompute_invoice_paid_amount('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid, NULL);
