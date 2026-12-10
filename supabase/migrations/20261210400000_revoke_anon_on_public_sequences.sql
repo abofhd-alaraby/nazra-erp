@@ -1,14 +1,15 @@
--- 20261210400000_revoke_anon_on_public_sequences.sql · sha256(lines 2..N) = 2cafe122040b301b3431ce5a44f5cb4f71c26713e612d136c78991ffb4303c25
+-- 20261210400000_revoke_anon_on_public_sequences.sql · sha256(lines 2..N) = e0e75310c85d97fab0676dcd29908f1427e5d12f91e538b8b411c762e23fea50
 -- ============================================================================
 --  سدّ منح anon على تسلسلات public — نسخة ٢: أسماء صريحة، بدون لف على الكتالوج
 --  نظرة (Nazra ERP) — ١٠ ديسمبر ٢٠٢٦
 --
 --  اللي الملف بيعمله بالظبط:
---   (أ) تمانية أوامر REVOKE صريحة بالاسم، واحد لكل تسلسل، وكل واحد محاط بفحص وجود
---       to_regclass(...) IS NOT NULL عشان يشتغل على أي نسخة من غير ما يفشل.
+--   (أ) فحص وجود **قبل أي سحب**: التمانية لازم يكونوا موجودين كلهم. الناقص بيوقف الملف
+--       برسالة بتسمّيه بالاسم (SEQUENCE_MISSING) وترجع المعاملة. مفيش تخطي صامت.
+--   (ب) بعد كده تمانية أوامر REVOKE صريحة بالاسم، واحد لكل تسلسل.
 --       مفيش FOR … IN SELECT على الكتالوج ومفيش سحب من أي كائن مش مسمّى هنا.
---   (ب) استعلام معلوماتي بيرجّع أي تسلسل تاني في public لسه عليه anon.
---       **ما بيسحبش منه، وما بيفشّلش الملف.** الغرض إن المراجع يشوف لو فيه حاجة بره التمانية.
+--   (ج) بوابة: أي تسلسل تاني في public عليه anon **يوقف الـCOMMIT** برسالة EXTRA_SEQ_WITH_ANON.
+--       مفيش سحب تلقائي منه ومفيش توسيع للنطاق؛ أي استثناء يتوثق بالاسم بقرار مكتوب.
 --   (ج) سحب anon من صف الـdefaults المخزّن (الدور postgres · السكيمة public · النوع S).
 --   (د) لا يلمس authenticated ولا service_role، ولا يلمس migration_log_id_seq.
 --
@@ -21,36 +22,31 @@ BEGIN;
 --  (أ) تمانية سحوبات صريحة بالاسم
 -- ----------------------------------------------------------------------------
 DO $revoke_named$
+DECLARE
+  v_missing text;
 BEGIN
-  IF to_regclass('public.cash_txn_seq') IS NOT NULL THEN
-    EXECUTE 'revoke all on sequence public.cash_txn_seq from anon';
+  -- فحص وجود أولًا: تمانية بالاسم، والناقص بيوقف الملف
+  SELECT string_agg(w, ', ' ORDER BY w) INTO v_missing
+    FROM unnest(ARRAY['cash_txn_seq','credit_note_seq','delivery_note_seq','expense_seq','goods_receipt_seq','journal_seq','payment_seq','purchase_invoice_seq']) w
+   WHERE to_regclass('public.' || w) IS NULL;
+  IF v_missing IS NOT NULL THEN
+    RAISE EXCEPTION 'SEQUENCE_MISSING: تسلسلات ناقصة في public: % — مفيش أي سحب ومفيش commit', v_missing;
   END IF;
-  IF to_regclass('public.credit_note_seq') IS NOT NULL THEN
-    EXECUTE 'revoke all on sequence public.credit_note_seq from anon';
-  END IF;
-  IF to_regclass('public.delivery_note_seq') IS NOT NULL THEN
-    EXECUTE 'revoke all on sequence public.delivery_note_seq from anon';
-  END IF;
-  IF to_regclass('public.expense_seq') IS NOT NULL THEN
-    EXECUTE 'revoke all on sequence public.expense_seq from anon';
-  END IF;
-  IF to_regclass('public.goods_receipt_seq') IS NOT NULL THEN
-    EXECUTE 'revoke all on sequence public.goods_receipt_seq from anon';
-  END IF;
-  IF to_regclass('public.journal_seq') IS NOT NULL THEN
-    EXECUTE 'revoke all on sequence public.journal_seq from anon';
-  END IF;
-  IF to_regclass('public.payment_seq') IS NOT NULL THEN
-    EXECUTE 'revoke all on sequence public.payment_seq from anon';
-  END IF;
-  IF to_regclass('public.purchase_invoice_seq') IS NOT NULL THEN
-    EXECUTE 'revoke all on sequence public.purchase_invoice_seq from anon';
-  END IF;
+  RAISE NOTICE 'فحص وجود: التمانية كلهم موجودين (8/8)';
+
+  EXECUTE 'revoke all on sequence public.cash_txn_seq from anon';
+  EXECUTE 'revoke all on sequence public.credit_note_seq from anon';
+  EXECUTE 'revoke all on sequence public.delivery_note_seq from anon';
+  EXECUTE 'revoke all on sequence public.expense_seq from anon';
+  EXECUTE 'revoke all on sequence public.goods_receipt_seq from anon';
+  EXECUTE 'revoke all on sequence public.journal_seq from anon';
+  EXECUTE 'revoke all on sequence public.payment_seq from anon';
+  EXECUTE 'revoke all on sequence public.purchase_invoice_seq from anon';
 END
 $revoke_named$;
 
 -- ----------------------------------------------------------------------------
---  (ب) استعلام معلوماتي: تسلسلات تانية في public عليها anon (قراءة فقط)
+--  (ج) عرض: تسلسلات تانية في public عليها anon (قراءة فقط — البوابة تحته هي اللي بتوقف)
 -- ----------------------------------------------------------------------------
 SELECT c.relname AS seq_other_with_anon,
        EXISTS (SELECT 1 FROM aclexplode(c.relacl) g WHERE g.grantee = 'anon'::regrole AND g.privilege_type = 'USAGE') AS anon_usage,
@@ -63,7 +59,7 @@ SELECT c.relname AS seq_other_with_anon,
    AND EXISTS (SELECT 1 FROM aclexplode(c.relacl) g WHERE g.grantee = 'anon'::regrole)
  ORDER BY 1;
 
-DO $info$
+DO $other_gate$
 DECLARE
   v_names text;
 BEGIN
@@ -72,23 +68,22 @@ BEGIN
     JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public'
      AND c.relkind = 'S'
-     AND c.relname NOT IN ('cash_txn_seq', 'credit_note_seq', 'delivery_note_seq', 'expense_seq', 'goods_receipt_seq', 'journal_seq', 'payment_seq', 'purchase_invoice_seq')
+     AND c.relname NOT IN ('cash_txn_seq','credit_note_seq','delivery_note_seq','expense_seq','goods_receipt_seq','journal_seq','payment_seq','purchase_invoice_seq')
      AND EXISTS (SELECT 1 FROM aclexplode(c.relacl) g WHERE g.grantee = 'anon'::regrole);
-  IF v_names IS NULL THEN
-    RAISE NOTICE 'فحص معلوماتي: مفيش أي تسلسل تاني في public عليه anon';
-  ELSE
-    RAISE NOTICE 'فحص معلوماتي: تسلسلات تانية عليها anon ولم تُلمس: %', v_names;
+  IF v_names IS NOT NULL THEN
+    RAISE EXCEPTION 'EXTRA_SEQ_WITH_ANON: تسلسلات بره التمانية عليها anon ولم تُسحب: % — مفيش commit', v_names;
   END IF;
+  RAISE NOTICE 'فحص إضافي: مفيش أي تسلسل تاني في public عليه anon';
 END
-$info$;
+$other_gate$;
 
 -- ----------------------------------------------------------------------------
---  (ج) صف الـdefaults المخزّن للتسلسلات في public: سحب anon
+--  (د) صف الـdefaults المخزّن للتسلسلات في public: سحب anon
 -- ----------------------------------------------------------------------------
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon;
 
 -- ----------------------------------------------------------------------------
---  (د) تحقق على التسلسلات المعنية بالاسم — نتيجة لكل بند، وبوابة قبل الـCOMMIT
+--  (هـ) تحقق على التسلسلات المعنية بالاسم — نتيجة لكل بند، وبوابة قبل الـCOMMIT
 -- ----------------------------------------------------------------------------
 CREATE TEMP TABLE seq_acceptance ON COMMIT DROP AS
 SELECT 'S1a — منحة مباشرة: مفيش أي تسلسل من التمانية عليه anon في aclexplode(relacl)' AS condition,
