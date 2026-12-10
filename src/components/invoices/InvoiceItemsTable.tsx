@@ -111,7 +111,7 @@ export function InvoiceItemsTable({
                             onChange={(e) => onUpdateItem(index, 'quantity', parseInt(e.target.value) || 0)}
                           />
                           {qtyInvalid && (
-                            <p id={qtyErrorId} role="alert" className="text-[10px] text-destructive">
+                            <p id={qtyErrorId} role="alert" className="text-2xs text-destructive">
                               الكمية يجب أن تكون 1 أو أكثر
                             </p>
                           )}
