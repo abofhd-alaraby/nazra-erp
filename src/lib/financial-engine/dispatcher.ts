@@ -2,9 +2,13 @@
  * Dispatcher — bridges declarative posting rules to the atomic DB engine.
  *
  * resolvePostingPayload() — pure helper, fully unit-testable.
- * postDocument()           — runtime wrapper that calls `post_document_atomic` RPC.
+ *
+ * The client-side RPC wrapper that used to live here (postDocument) is gone: it had no
+ * caller in src/ or supabase/functions/, and posting runs either through the edge functions
+ * (service role) or through the SECURITY DEFINER functions in the database. Removing it
+ * removes the only client call to post_document_atomic; the grant on that function is
+ * unchanged and is a separate decision.
  */
-import { supabase } from '@/integrations/supabase/client';
 import { POSTING_RULES } from './posting.rules';
 
 const round2 = (n: number): number => Math.round(Number(n) * 100) / 100;
@@ -68,43 +72,3 @@ export function resolvePostingPayload(
 
   return { lines, totalDebit, totalCredit, balanced };
 }
-
-/** Invokes the atomic posting RPC. Returns the journal id (or existing id on idempotent re-call). */
-export async function postDocument(
-  event: string,
-  sourceType: string,
-  sourceId: string,
-  ctx: Record<string, number>,
-  extra?: {
-    journal_date?: string;
-    description?: string;
-    tenant_id?: string;
-    dimensions?: PostingDimensions;
-  },
-): Promise<string> {
-  const resolved = resolvePostingPayload(event, ctx, extra?.dimensions);
-  if (!resolved.balanced) {
-    throw new Error(`Posting payload is unbalanced for ${event}: debit=${resolved.totalDebit} credit=${resolved.totalCredit}`);
-  }
-  if (resolved.lines.length < 2) {
-    throw new Error(`Posting payload has fewer than 2 effective lines for ${event}`);
-  }
-
-  const payload: PostingPayload = {
-    lines: resolved.lines,
-    journal_date: extra?.journal_date,
-    description: extra?.description ?? POSTING_RULES[event].description,
-    tenant_id: extra?.tenant_id,
-  };
-
-  const { data, error } = await supabase.rpc('post_document_atomic', {
-    p_event: event,
-    p_source_type: sourceType,
-    p_source_id: sourceId,
-    p_context: payload as never,
-  });
-
-  if (error) throw error;
-  return data as unknown as string;
-}
-

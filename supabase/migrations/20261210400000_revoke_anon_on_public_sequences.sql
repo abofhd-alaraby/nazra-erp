@@ -1,6 +1,6 @@
--- 20261210400000_revoke_anon_on_public_sequences.sql · sha256(lines 2..N) = 54c0bd11f4c2f89a79b975e7173e2ae9cb183bc8b2e690f728b8e9391d1d9877
+-- 20261210400000_revoke_anon_on_public_sequences.sql · sha256(lines 2..N) = 5581777eb84f6ce1eb6feeae2db40e29f0e3e35fe33f1c39d9e054f50ba0d356
 -- ============================================================================
---  سدّ منح anon على تسلسلات public — نسخة ٤
+--  سدّ منح anon على تسلسلات public — نسخة ٥
 --  نظرة (Nazra ERP) — ١٠ ديسمبر ٢٠٢٦
 --
 --  اللي الملف بيعمله بالترتيب، كله في معاملة واحدة:
@@ -10,10 +10,13 @@
 --       (USAGE أو SELECT أو UPDATE). الفحص بـhas_sequence_privilege، اللي بيحسب
 --       PUBLIC والوراثة مع بعض — مش بـaclexplode على اسم الدور.
 --       أي تسلسل زيادة بالشكل ده بيرمي EXTRA_SEQ_WITH_ANON باسمه.
---   (٣) تمانية REVOKE صريحة بالاسم. مفيش FOR … IN SELECT على الكتالوج.
---       وبعدها سحب anon من صف الـdefaults (الدور postgres · السكيمة public · النوع S).
---   (٤) تحقق بعد السحب وقبل الـCOMMIT: التمانية مابقاش ليهم صلاحية فعلية لـanon في
---       التلاتة (USAGE/SELECT/UPDATE)، وauthenticated وservice_role لسه عندهم منحهم.
+--   (٣) بوابة قبل أي سحب: مفيش مدخل PUBLIC على **المستوى العام** (defaclnamespace = 0) للتسلسلات.
+--       السحب على مستوى السكيما مش بيلغيه، فهو خارج نطاق الملف وبيوقف التنفيذ.
+--   (٤) تمانية REVOKE صريحة بالاسم. مفيش FOR … IN SELECT على الكتالوج.
+--       وبعدها سحب anon وPUBLIC من صف الـdefaults (الدور postgres · السكيمة public · النوع S).
+--   (٥) تحقق بعد السحب وقبل الـCOMMIT: التمانية مابقاش ليهم صلاحية فعلية لـanon في
+--       التلاتة (USAGE/SELECT/UPDATE)، ومفيش مدخل anon ولا PUBLIC في الـdefault ACL للسكيمة،
+--       وauthenticated وservice_role لسه عندهم منحهم.
 --       أي بند مش PASS بيرمي ويرجع المعاملة.
 --
 --  الفحص البعدي مش بديل عن البوابات اللي قبله: البوابات بتمنع أي تغيير لما النطاق
@@ -63,7 +66,26 @@ END
 $gate_extra$;
 
 -- ----------------------------------------------------------------------------
---  (٣) السحب: التمانية بالاسم، وبعده صف الـdefaults
+--  (٣) بوابة: مفيش مدخل PUBLIC على المستوى العام للتسلسلات — قبل أي سحب
+-- ----------------------------------------------------------------------------
+DO $gate_global$
+DECLARE
+  v_entries text;
+BEGIN
+  SELECT string_agg(d.defaclrole::regrole::text || ' → ' || d.defaclacl::text, ' · ' ORDER BY 1) INTO v_entries
+    FROM pg_default_acl d, aclexplode(d.defaclacl) a
+   WHERE d.defaclnamespace = 0
+     AND d.defaclobjtype = 'S'
+     AND a.grantee = 0;
+  IF v_entries IS NOT NULL THEN
+    RAISE EXCEPTION 'GLOBAL_DEFAULT_ACL_PUBLIC: في منحة PUBLIC على مستوى الدور (كل السكيمات): % — ده خارج نطاق الحزمة ومحتاج قرار منفصل. السحب على مستوى السكيما مش بيلغيه، فمفيش أي سحب ومفيش commit.', v_entries;
+  END IF;
+  RAISE NOTICE 'بوابة ٣: مفيش مدخل PUBLIC على المستوى العام للتسلسلات';
+END
+$gate_global$;
+
+-- ----------------------------------------------------------------------------
+--  (٤) السحب: التمانية بالاسم، وبعده صف الـdefaults
 -- ----------------------------------------------------------------------------
 DO $revoke$
 BEGIN
@@ -78,10 +100,10 @@ EXECUTE 'revoke all on sequence public.purchase_invoice_seq from anon';
 END
 $revoke$;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, PUBLIC;
 
 -- ----------------------------------------------------------------------------
---  (٤) تحقق بعد السحب، وقبل الـCOMMIT
+--  (٥) تحقق بعد السحب، وقبل الـCOMMIT
 -- ----------------------------------------------------------------------------
 CREATE TEMP TABLE seq_acceptance ON COMMIT DROP AS
 SELECT 'S1 — التمانية مابقاش ليهم صلاحية فعلية لـanon في USAGE/SELECT/UPDATE' AS condition,
@@ -93,13 +115,13 @@ SELECT 'S1 — التمانية مابقاش ليهم صلاحية فعلية ل
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
  WHERE n.nspname = 'public' AND c.relkind = 'S' AND c.relname IN ('cash_txn_seq','credit_note_seq','delivery_note_seq','expense_seq','goods_receipt_seq','journal_seq','payment_seq','purchase_invoice_seq')
 UNION ALL
-SELECT 'S2 — anon مش في صف الـdefaults (postgres · public · S)',
+SELECT 'S2 — مفيش anon ولا PUBLIC في صف الـdefaults (postgres · public · S)',
        CASE WHEN EXISTS (
               SELECT 1 FROM pg_default_acl d, aclexplode(d.defaclacl) g
                WHERE d.defaclrole = 'postgres'::regrole
                  AND d.defaclnamespace = 'public'::regnamespace
                  AND d.defaclobjtype = 'S'
-                 AND g.grantee = 'anon'::regrole)
+                 AND (g.grantee = 0 OR g.grantee = 'anon'::regrole))
             THEN 'FAIL' ELSE 'PASS' END
 UNION ALL
 SELECT 'S3 — authenticated لسه عنده USAGE على التمانية',
