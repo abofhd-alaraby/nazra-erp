@@ -14,7 +14,7 @@ Apply in this order on a fresh project:
 6. `fix_guard.sql` — allow derived total updates on posted journals
 7. `fix_company.sql` — dedupe `company_settings`, unique index
 8. `fix_po_items_policies.sql` — INSERT/UPDATE/DELETE policies on `purchase_order_items`
-9. `fix_sequence_grants.sql` — USAGE on all sequences for authenticated/service_role. `anon` is deliberately excluded: the older version of this file granted it, and that was withdrawn on 2026-12-10. `supabase/migrations/20261210400000_revoke_anon_on_public_sequences.sql` revokes the grant from any database that ran the older version.
+9. `fix_sequence_grants.sql` — USAGE on all sequences for authenticated/service_role. `anon` is deliberately excluded: the older version of this file granted it. `supabase/migrations/20261210400000_revoke_anon_on_public_sequences.sql` revokes that grant on the eight named numbering sequences; it has not been run on the published database, so a database that ran the older version of this file still needs it applied there.
 10. `create_record_supplier_payment.sql` — RPC called by the app, absent from migrations
 11. `sq_fixed.sql` — `save_quotation_with_items` with the correct enum cast
 
