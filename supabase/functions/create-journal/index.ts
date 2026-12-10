@@ -277,8 +277,18 @@ Deno.serve(async (req) => {
 
     if (entriesError) {
       console.error('[create-journal] Entries insert error:', entriesError);
-      // Try to clean up the journal
-      await supabaseAdmin.from('journals').delete().eq('id', journal.id);
+      // Try to clean up the journal. The delete result used to be ignored, so a failed delete
+      // left a posted-looking journal with no lines and nobody knew. Report it explicitly.
+      const { error: cleanupError } = await supabaseAdmin
+        .from('journals')
+        .delete()
+        .eq('id', journal.id);
+      if (cleanupError) {
+        console.error(
+          '[create-journal] Cleanup failed: journal left without lines',
+          { journal_id: journal.id, journal_number: journal.journal_number, cleanup_error: cleanupError },
+        );
+      }
       throw entriesError;
     }
 

@@ -154,13 +154,21 @@ export const journalRepository = {
     return { journal_id: res.journal_id };
   },
 
-  /** Mark a draft journal as posted. RLS + trigger enforce fiscal-period rules. */
+  /**
+   * Mark a draft journal as posted.
+   *
+   * Goes through `post_journal` instead of updating `journals` directly: the RPC checks the
+   * tenant, the caller's accounting permission, that the journal has at least two lines and
+   * that they balance, then writes `is_posted` in one statement. The direct update skipped all
+   * of that and could post an empty journal.
+   */
   async postJournal(id: string): Promise<void> {
-    const { error } = await supabase
-      .from("journals")
-      .update({ is_posted: true, posted_at: new Date().toISOString() })
-      .eq("id", id);
+    const { data, error } = await supabase.rpc("post_journal" as never, {
+      _journal_id: id,
+    } as never);
     if (error) throw mapRepoError(error, "تعذّر ترحيل القيد.");
+    const res = data as { success?: boolean; error?: string } | null;
+    if (!res?.success) throw new Error(res?.error || "فشل ترحيل القيد.");
   },
 
   /**
