@@ -178,18 +178,21 @@ const COL_WIDTH_PX: Record<string, number> = {
   total_amount: 80,
   paid_amount: 80,
   remaining: 80,
-  payment_status: 112,
-  approval_status: 100,
+  payment_status: 118,
+  // 150, not 100: the header carries the label AND the funnel button, and
+  // "حالة الاعتماد" plus the funnel needs ~150px before the cell clips it.
+  approval_status: 150,
 };
 
 const SELECT_COL_PX = 40;
 /** Holds the "تحصيل" label plus the four icon actions without clipping. */
 const ACTIONS_COL_PX = 108;
-// 180, not 220: at 1440px the sum of the columns was 16px wider than the card,
+// 160, not 220: the sum of the columns has to stay within the card, or the
+// left edge clips the last column,
 // which cut the approval column at the left edge — the defect this screen was
 // already reported for. The customer column is the one that absorbs spare
 // width, so it is the one that gives the pixels back.
-const CUSTOMER_COL_MIN_PX = 180;
+const CUSTOMER_COL_MIN_PX = 160;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 const INVOICE_COLUMN_LABELS = INVOICE_FILTER_COLUMNS.map((c) => ({ key: c.key, label: c.label }));
@@ -669,13 +672,15 @@ const InvoicesPage = () => {
             <Receipt className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">الفواتير</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">الفواتير</h1>
+              <Badge variant="secondary" className="px-2 py-0 text-xs font-medium">
+                {formatNumber(list.totalCount)} فاتورة
+              </Badge>
+            </div>
             <p className="text-sm text-muted-foreground">إدارة فواتير المبيعات والتحصيل</p>
           </div>
         </div>
-        <Badge variant="secondary" className="h-8 px-3 text-sm font-medium">
-          {formatNumber(list.totalCount)} فاتورة
-        </Badge>
       </div>
 
       {/* Unified layout: identical structure on mobile and desktop. */}
