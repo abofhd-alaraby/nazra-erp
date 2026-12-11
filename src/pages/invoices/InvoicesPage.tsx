@@ -185,7 +185,11 @@ const COL_WIDTH_PX: Record<string, number> = {
 const SELECT_COL_PX = 40;
 /** Holds the "تحصيل" label plus the four icon actions without clipping. */
 const ACTIONS_COL_PX = 108;
-const CUSTOMER_COL_MIN_PX = 220;
+// 180, not 220: at 1440px the sum of the columns was 16px wider than the card,
+// which cut the approval column at the left edge — the defect this screen was
+// already reported for. The customer column is the one that absorbs spare
+// width, so it is the one that gives the pixels back.
+const CUSTOMER_COL_MIN_PX = 180;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 const INVOICE_COLUMN_LABELS = INVOICE_FILTER_COLUMNS.map((c) => ({ key: c.key, label: c.label }));
