@@ -48,5 +48,14 @@ export {
   financialStateSpec,
   type FinancialStateSpec,
 } from "./data/financialStates";
-export { DENSITY_SPECS, densityRowStyle, densityCellStyle } from "./data/density";
+export {
+  DENSITY_SPECS,
+  CELL_PADDING_BLOCK_PX,
+  HEADER_ROW_HEIGHT_PX,
+  ROW_CONTROL_HEIGHT_PX,
+  densityRowStyle,
+  densityCellStyle,
+  densityHeaderRowStyle,
+  densityTableVars,
+} from "./data/density";
 export { SURFACE_TONE_CLASS, SELECTION_TONE, type SurfaceTone } from "./data/tones";
