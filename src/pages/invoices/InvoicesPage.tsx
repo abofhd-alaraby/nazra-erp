@@ -634,12 +634,6 @@ const InvoicesPage = () => {
                               icon: <Printer className="h-4 w-4 ms-2" />,
                               onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
                             },
-                            {
-                              key: 'download',
-                              label: 'تحميل',
-                              icon: <Download className="h-4 w-4 ms-2" />,
-                              onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
-                            },
                           ]}
                         />
                       </div>
