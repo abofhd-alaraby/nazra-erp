@@ -521,13 +521,13 @@ const InvoicesPage = () => {
           >
             <colgroup>
               <col style={{ width: SELECT_COL_PX }} />
+              <col style={{ width: ACTIONS_COL_PX }} />
               {visibleColumns.map((col) => (
                 <col
                   key={col.key}
                   style={{ width: layout.widths[col.key] ?? COL_WIDTH_PX[col.key] ?? CUSTOMER_COL_MIN_PX }}
                 />
               ))}
-              <col style={{ width: ACTIONS_COL_PX }} />
             </colgroup>
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
               <TableRow style={densityRowStyle(layout.density)}>
@@ -540,6 +540,7 @@ const InvoicesPage = () => {
                     {...(someSelected && !allSelected ? { 'data-state': 'indeterminate' as const } : {})}
                   />
                 </TableHead>
+                <DataTableHeader label="إجراءات" className="border-e border-border bg-card text-end" />
                 {visibleColumns.map((col) => (
                   <ColumnFilterHeader
                     key={col.key}
@@ -562,7 +563,6 @@ const InvoicesPage = () => {
                     onAutoFit={layout.autoFitWidth}
                   />
                 ))}
-                <DataTableHeader label="إجراءات" className="sticky left-0 z-20 border-s border-border bg-card text-end" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -594,19 +594,7 @@ const InvoicesPage = () => {
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Checkbox className="rounded-xs" checked={isSelected} onCheckedChange={() => list.toggleSelect(invoice.id)} aria-label={`تحديد فاتورة ${invoice.invoice_number}`} />
                     </TableCell>
-                    {visibleColumns.map((col) => {
-                      const numeric = MONEY_COLUMNS.has(col.key) || col.key === 'created_at';
-                      return (
-                        <TableCell
-                          key={col.key}
-                          className={numeric ? 'whitespace-nowrap tabular-nums' : 'truncate whitespace-nowrap'}
-                          style={densityCellStyle(layout.density)}
-                        >
-                          {renderCell(col.key, invoice)}
-                        </TableCell>
-                      );
-                    })}
-                    <TableCell className="sticky left-0 z-10 border-s border-border bg-card group-hover:bg-muted/50 group-data-[state=selected]:bg-muted group-data-[focused=true]:bg-muted/60">
+                    <TableCell className="border-e border-border bg-card group-hover:bg-muted/50 group-data-[state=selected]:bg-muted group-data-[focused=true]:bg-muted/60">
                       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                         {remaining > 0 && (
                           <Button
@@ -638,6 +626,18 @@ const InvoicesPage = () => {
                         />
                       </div>
                     </TableCell>
+                    {visibleColumns.map((col) => {
+                      const numeric = MONEY_COLUMNS.has(col.key) || col.key === 'created_at';
+                      return (
+                        <TableCell
+                          key={col.key}
+                          className={numeric ? 'whitespace-nowrap tabular-nums' : 'truncate whitespace-nowrap'}
+                          style={densityCellStyle(layout.density)}
+                        >
+                          {renderCell(col.key, invoice)}
+                        </TableCell>
+                      );
+                    })}
                   </TableRow>
                 );
               })}
