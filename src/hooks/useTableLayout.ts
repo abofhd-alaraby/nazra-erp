@@ -47,22 +47,6 @@ export const DENSITY_CLASS: Record<TableDensity, string> = {
   compact: '[&_td]:py-1.5 [&_td]:px-2 [&_th]:h-9 [&_th]:px-2 text-[13px]',
 };
 
-/**
- * Rows per page per density.
- *
- * A shorter row buys more rows, not a shorter list: the compact mode shows the
- * same screen height with more invoices in it, so the page size has to follow
- * the density or the extra room is wasted on empty space.
- */
-export const TABLE_PAGE_SIZE: Record<TableDensity, number> = {
-  comfortable: 9,
-  medium: 9,
-  compact: 15,
-};
-
-export const pageSizeForDensity = (density: TableDensity): number =>
-  TABLE_PAGE_SIZE[density] ?? TABLE_PAGE_SIZE.medium;
-
 export const DENSITY_LABEL: Record<TableDensity, string> = {
   comfortable: 'مريح',
   medium: 'متوسط',
