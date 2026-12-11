@@ -702,32 +702,32 @@ const InvoicesPage = () => {
                 )}
                 </div>
               )}
+              controls={(
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="اختصارات لوحة المفاتيح"
+                    onClick={() => setHelpOpen(true)}
+                  >
+                    <Keyboard className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>اختصارات لوحة المفاتيح (؟)</TooltipContent>
+              </Tooltip>
+              )}
               status={(
-                <div className="flex w-full items-center justify-between gap-2">
-                  <ActiveFiltersBar
-                    section="invoices"
-                    filters={list.columnFilters.filters}
-                    columns={FILTER_COLUMN_META}
-                    resultCount={list.totalCount}
-                    onRemove={list.columnFilters.removeFilter}
-                    onClearAll={list.columnFilters.clearFilters}
-                    onApplySet={list.columnFilters.replaceFilters}
-                  />
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="اختصارات لوحة المفاتيح"
-                        onClick={() => setHelpOpen(true)}
-                      >
-                        <Keyboard className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>اختصارات لوحة المفاتيح (؟)</TooltipContent>
-                  </Tooltip>
-                </div>
+                <ActiveFiltersBar
+                  section="invoices"
+                  filters={list.columnFilters.filters}
+                  columns={FILTER_COLUMN_META}
+                  resultCount={list.totalCount}
+                  onRemove={list.columnFilters.removeFilter}
+                  onClearAll={list.columnFilters.clearFilters}
+                  onApplySet={list.columnFilters.replaceFilters}
+                />
               )}
             />
           </CardContent></Card>
