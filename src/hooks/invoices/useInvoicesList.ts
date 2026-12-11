@@ -19,7 +19,8 @@ import { formatNumber } from '@/lib/format';
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 export type InvoiceWithCustomer = Invoice & { customers: { name: string } | null };
 
-const PAGE_SIZE = 25;
+/** Default page size; the screen passes the one its row density implies. */
+const DEFAULT_PAGE_SIZE = 25;
 
 /** Maps a UI column id to the database column its filter targets. */
 const INVOICE_FILTER_COLUMNS: Record<string, string> = {
@@ -32,7 +33,13 @@ const INVOICE_FILTER_COLUMNS: Record<string, string> = {
   approval_status: 'approval_status',
 };
 
-export function useInvoicesList() {
+interface UseInvoicesListOptions {
+  /** Rows per page. The screen derives it from the row density. */
+  pageSize?: number;
+}
+
+export function useInvoicesList({ pageSize = DEFAULT_PAGE_SIZE }: UseInvoicesListOptions = {}) {
+  const PAGE_SIZE = pageSize;
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const queryClient = useQueryClient();

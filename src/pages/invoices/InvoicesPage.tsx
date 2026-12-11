@@ -21,7 +21,7 @@ import { ColumnFilterHeader, type ColumnFilterKind, type FilterOption } from "@/
 import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
 import { TableViewOptions } from "@/components/table/TableViewOptions";
 import { DataTableToolbar } from "@/components/table/DataTableToolbar";
-import { useTableLayout } from "@/hooks/useTableLayout";
+import { pageSizeForDensity, useTableLayout } from "@/hooks/useTableLayout";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceAgingStrip } from "@/components/invoices/InvoiceAgingStrip";
 import { InvoiceDeleteUndoBar } from "@/components/invoices/InvoiceDeleteUndoBar";
@@ -193,7 +193,11 @@ const INVOICE_COLUMN_LABELS = INVOICE_FILTER_COLUMNS.map((c) => ({ key: c.key, l
 const InvoicesPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const list = useInvoicesList();
+  // Per-user table presentation (widths, density, visible columns, height,
+  // summary collapse). Presentation preferences only — no business filters.
+  // It comes before the list because the density decides the page size.
+  const layout = useTableLayout('invoices', INVOICE_COLUMN_KEYS);
+  const list = useInvoicesList({ pageSize: pageSizeForDensity(layout.density) });
   const { userRole } = useAuth();
   const { customRole, hasPermission, canViewField } = usePermissions();
   const [bulkPreviewOpen, setBulkPreviewOpen] = useState(false);
@@ -201,9 +205,6 @@ const InvoicesPage = () => {
   const [quickInvoice, setQuickInvoice] = useState<InvoiceWithCustomer | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  // Per-user table presentation (widths, density, visible columns, height,
-  // summary collapse). Presentation preferences only — no business filters.
-  const layout = useTableLayout('invoices', INVOICE_COLUMN_KEYS);
   const summaryOpen = !layout.summaryCollapsed;
   const { toast } = useToast();
 
