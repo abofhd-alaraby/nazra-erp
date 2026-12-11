@@ -48,8 +48,10 @@ import {
   FINANCIAL_TONE_CLASS,
   SELECTION_TONE,
   SURFACE_TONE_CLASS,
-  densityCellStyle,
+  densityHeaderRowStyle,
   densityRowStyle,
+  densityTableVars,
+  ROW_CONTROL_HEIGHT_PX,
   financialStateLabel,
   type SurfaceTone,
 } from "@/ui/composites";
@@ -516,8 +518,10 @@ const InvoicesPage = () => {
           style={layout.bodyHeight ? { maxHeight: layout.bodyHeight } : undefined}
         >
           <Table
-            className="w-full table-fixed [&_td]:px-2 [&_th]:px-2"
-            style={{ minWidth: tableMinWidth }}
+            // One padding pair for every cell, header and body alike, published
+            // as CSS variables so the checkbox and actions cells obey it too.
+            className="w-full table-fixed [&_td]:px-[var(--cell-px)] [&_td]:py-[var(--cell-py)] [&_th]:h-auto [&_th]:px-[var(--cell-px)] [&_th]:py-[var(--cell-py)]"
+            style={{ minWidth: tableMinWidth, ...densityTableVars(layout.density) }}
           >
             <colgroup>
               <col style={{ width: SELECT_COL_PX }} />
@@ -530,7 +534,7 @@ const InvoicesPage = () => {
               ))}
             </colgroup>
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
-              <TableRow style={densityRowStyle(layout.density)}>
+              <TableRow style={densityHeaderRowStyle(layout.density)}>
                 <TableHead className="w-10">
                   <Checkbox
                     className="rounded-xs"
@@ -599,7 +603,8 @@ const InvoicesPage = () => {
                         {remaining > 0 && (
                           <Button
                             size="sm"
-                            className="h-7 gap-1 whitespace-nowrap px-2.5 text-xs"
+                            className={`gap-1 whitespace-nowrap px-2 ${layout.density === 'compact' ? 'text-[11px]' : 'text-xs'}`}
+                            style={{ height: ROW_CONTROL_HEIGHT_PX[layout.density] }}
                             aria-label={`تحصيل الفاتورة ${invoice.invoice_number}`}
                             onClick={() => setPaymentInvoice(invoice)}
                           >
@@ -609,7 +614,7 @@ const InvoicesPage = () => {
                         )}
                         <DataTableActions
                           variant="dropdown"
-                          className="h-7 w-7"
+                          className={layout.density === 'compact' ? 'h-6 w-6' : 'h-7 w-7'}
                           onView={() => navigate(`/invoices/${invoice.id}`)}
                           canEdit={list.canEdit}
                           onEdit={list.canEdit ? () => list.handleEdit(invoice as unknown as Invoice) : undefined}
@@ -632,7 +637,6 @@ const InvoicesPage = () => {
                         <TableCell
                           key={col.key}
                           className={numeric ? 'whitespace-nowrap tabular-nums' : 'truncate whitespace-nowrap'}
-                          style={densityCellStyle(layout.density)}
                         >
                           {renderCell(col.key, invoice)}
                         </TableCell>
@@ -671,41 +675,6 @@ const InvoicesPage = () => {
 
       {/* Unified layout: identical structure on mobile and desktop. */}
       <>
-          <section aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => layout.setSummaryCollapsed(summaryOpen)}
-                aria-expanded={summaryOpen}
-                className="flex items-center gap-2 rounded-md px-1 py-1 text-sm font-medium hover:text-primary"
-              >
-                <ChevronDown className={`h-4 w-4 transition-transform ${summaryOpen ? '' : '-rotate-90'}`} />
-                {canViewFinancialSummary ? 'الملخص المالي' : 'متابعة حالات السداد'}
-              </button>
-              <p className="text-xs text-muted-foreground">
-                {summaryOpen ? 'اختر رقمًا لتصفية القائمة' : 'الملخص مطوي — اضغط لعرضه'}
-              </p>
-            </div>
-            {summaryOpen && (
-            // One line, not KPI cards: every number stays visible, the strip is
-            // still clickable to filter, and it costs ~36px of vertical space.
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border/70 bg-card px-3 py-1.5 text-sm">
-              {statItems.map((stat, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-pressed={isSummaryActive(stat.statuses)}
-                  onClick={() => applySummaryFilter(stat.statuses)}
-                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-start transition-colors hover:bg-muted aria-pressed:bg-primary/5 aria-pressed:text-primary-text"
-                >
-                  <stat.icon className={`h-3.5 w-3.5 shrink-0 ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].text}`} />
-                  <span className="text-muted-foreground">{stat.label}</span>
-                  <span className="font-bold tabular-nums">{stat.value}</span>
-                </button>
-              ))}
-            </div>
-            )}
-          </section>
           <Card className="sticky top-0 z-20 shadow-sm"><CardContent className="p-4">
             <DataTableToolbar
               search={(
@@ -761,6 +730,43 @@ const InvoicesPage = () => {
               )}
             />
           </CardContent></Card>
+          <div className="flex flex-col gap-3">
+            <section aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => layout.setSummaryCollapsed(summaryOpen)}
+                  aria-expanded={summaryOpen}
+                  className="flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:text-primary"
+                >
+                  <ChevronDown className={`h-4 w-4 transition-transform ${summaryOpen ? '' : '-rotate-90'}`} />
+                  {canViewFinancialSummary ? 'الملخص المالي' : 'متابعة حالات السداد'}
+                </button>
+                <p className="text-xs text-muted-foreground">
+                  {summaryOpen ? 'اختر رقمًا لتصفية القائمة' : 'الملخص مطوي — اضغط لعرضه'}
+                </p>
+              </div>
+              {summaryOpen && (
+              // One line, not KPI cards: every number stays visible, the strip is
+              // still clickable to filter, and it costs ~36px of vertical space.
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border/70 bg-card px-3 py-2 text-sm">
+                {statItems.map((stat, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={isSummaryActive(stat.statuses)}
+                    onClick={() => applySummaryFilter(stat.statuses)}
+                    className="inline-flex items-center gap-2 rounded px-2 py-1 text-start transition-colors hover:bg-muted aria-pressed:bg-primary/5 aria-pressed:text-primary-text"
+                  >
+                    <stat.icon className={`h-3.5 w-3.5 shrink-0 ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].text}`} />
+                    <span className="text-muted-foreground">{stat.label}</span>
+                    <span className="font-bold tabular-nums">{stat.value}</span>
+                  </button>
+                ))}
+              </div>
+              )}
+            </section>
+          </div>
           <InvoiceAgingStrip buckets={aging} canSeeMoney={canSeeInvoiceMoney} />
           {(() => {
             const pageData = visibleRows;
