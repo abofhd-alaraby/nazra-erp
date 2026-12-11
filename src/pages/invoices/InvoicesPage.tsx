@@ -16,6 +16,7 @@ import { InvoicePrintView } from "@/components/print/InvoicePrintView";
 import { BulkPrintConfirmDialog } from "@/components/invoices/BulkPrintConfirmDialog";
 import { ExportWithTemplateButton } from "@/components/export/ExportWithTemplateButton";
 import { DataTableHeader } from "@/components/ui/data-table-header";
+import { DataTableActions } from "@/components/ui/data-table-actions";
 import { ColumnFilterHeader, type ColumnFilterKind, type FilterOption } from "@/components/ui/column-filter";
 import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
 import { TableViewOptions } from "@/components/table/TableViewOptions";
@@ -181,7 +182,7 @@ const COL_WIDTH_PX: Record<string, number> = {
 
 const SELECT_COL_PX = 40;
 /** Holds the "تحصيل" label plus the four icon actions without clipping. */
-const ACTIONS_COL_PX = 232;
+const ACTIONS_COL_PX = 108;
 const CUSTOMER_COL_MIN_PX = 220;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
@@ -618,14 +619,29 @@ const InvoicesPage = () => {
                             تحصيل
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7" title="عرض" aria-label={`عرض الفاتورة ${invoice.invoice_number}`} onClick={() => navigate(`/invoices/${invoice.id}`)}><Eye className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" title="طباعة" aria-label={`طباعة الفاتورة ${invoice.invoice_number}`} onClick={() => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); }}><Printer className="h-4 w-4" /></Button>
-                        {list.canEdit && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7" title="تعديل" aria-label={`تعديل الفاتورة ${invoice.invoice_number}`} onClick={() => list.handleEdit(invoice as unknown as Invoice)}><Pencil className="h-4 w-4" /></Button>
-                        )}
-                        {list.canDelete && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive-text hover:text-destructive-text" title="حذف" aria-label={`حذف الفاتورة ${invoice.invoice_number}`} onClick={() => { void requestDelete(invoice); }}><Trash2 className="h-4 w-4" /></Button>
-                        )}
+                        <DataTableActions
+                          variant="dropdown"
+                          className="h-7 w-7"
+                          onView={() => navigate(`/invoices/${invoice.id}`)}
+                          canEdit={list.canEdit}
+                          onEdit={list.canEdit ? () => list.handleEdit(invoice as unknown as Invoice) : undefined}
+                          canDelete={list.canDelete}
+                          onDelete={list.canDelete ? () => { void requestDelete(invoice); } : undefined}
+                          extraItems={[
+                            {
+                              key: 'print',
+                              label: 'طباعة',
+                              icon: <Printer className="h-4 w-4 ms-2" />,
+                              onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
+                            },
+                            {
+                              key: 'download',
+                              label: 'تحميل',
+                              icon: <Download className="h-4 w-4 ms-2" />,
+                              onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
+                            },
+                          ]}
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
