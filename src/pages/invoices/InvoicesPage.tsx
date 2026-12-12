@@ -20,8 +20,7 @@ import { DataTableActions } from "@/components/ui/data-table-actions";
 import { ColumnFilterHeader, type ColumnFilterKind, type FilterOption } from "@/components/ui/column-filter";
 import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
 import { TableViewOptions } from "@/components/table/TableViewOptions";
-import { DataTableToolbar } from "@/components/table/DataTableToolbar";
-import { useTableLayout } from "@/hooks/useTableLayout";
+import { DENSITY_LABEL, useTableLayout } from "@/hooks/useTableLayout";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceAgingStrip } from "@/components/invoices/InvoiceAgingStrip";
 import { InvoiceDeleteUndoBar } from "@/components/invoices/InvoiceDeleteUndoBar";
@@ -233,6 +232,18 @@ const InvoicesPage = () => {
     () => (list.sortedData as InvoiceWithCustomer[]).filter((invoice) => !hiddenIds.has(invoice.id)),
     [list.sortedData, hiddenIds],
   );
+
+  /** Column sums of the rows on screen, for the strip under the table. */
+  const screenTotals = useMemo(() => {
+    let total = 0;
+    let paid = 0;
+    for (const row of visibleRows) {
+      total += Number(row.total_amount || 0);
+      paid += Number(row.paid_amount || 0);
+    }
+    return { total, paid, remaining: total - paid };
+  }, [visibleRows]);
+
 
   // Aging is measured against the day the screen was opened.
   const today = useMemo(() => new Date(), []);
@@ -657,6 +668,36 @@ const InvoicesPage = () => {
           </Table>
         </div>
         <ServerPagination currentPage={list.pagination.currentPage} totalPages={list.pagination.totalPages} totalCount={list.totalCount} pageSize={list.PAGE_SIZE} onPageChange={list.pagination.goToPage} hasNextPage={list.pagination.hasNextPage} hasPrevPage={list.pagination.hasPrevPage} />
+        {/* The sums of what is on screen, and the keys this table answers to —
+            both live in the strip under the table, as in the sample. */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-2 py-1.5 text-[11px]">
+          <span className="text-muted-foreground">
+            مجموع المعروض {formatNumber(visibleRows.length)} من {formatNumber(list.totalCount)}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-card px-1.5 py-0.5">
+              الإجمالي
+              <span className="font-bold tabular-nums">{formatMoney(screenTotals.total, { withSuffix: false, trimZeros: true })}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-card px-1.5 py-0.5">
+              المدفوع
+              <span className="font-bold tabular-nums">{formatMoney(screenTotals.paid, { withSuffix: false, trimZeros: true })}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-card px-1.5 py-0.5">
+              المتبقي
+              <span className="font-bold tabular-nums">{formatMoney(screenTotals.remaining, { withSuffix: false, trimZeros: true })}</span>
+            </span>
+            <span className="hidden items-center gap-1 text-muted-foreground md:flex">
+              <kbd className="rounded border border-border bg-card px-1">↑</kbd>
+              <kbd className="rounded border border-border bg-card px-1">↓</kbd>
+              تنقل
+              <kbd className="rounded border border-border bg-card px-1">Enter</kbd>
+              فتح
+              <kbd className="rounded border border-border bg-card px-1">Space</kbd>
+              تحديد
+            </span>
+          </div>
+        </div>
       </>
     );
   };
@@ -665,119 +706,160 @@ const InvoicesPage = () => {
     // Bulk Action Bar invariant: while it is visible the page reserves the
     // space it occupies, so it never obscures the last row, pagination or any
     // actionable control.
-    <div className={`space-y-6 animate-fade-in ${list.selectedIds.size > 0 ? 'pb-28' : ''}`}>
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border/60">
-        <div className="flex items-center gap-3">
-          <span className={`flex h-10 w-10 items-center justify-center rounded-xl shadow-sm ${SURFACE_TONE_CLASS.primary.soft}`}>
-            <Receipt className="h-5 w-5" />
+    <div className={`space-y-2 animate-fade-in ${list.selectedIds.size > 0 ? 'pb-28' : ''}`}>
+      {/* Title and the screen's actions share one line, the way the approved
+          sample has them: nothing above the table needs its own band. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+        <div className="flex items-center gap-2">
+          <span className={`flex h-8 w-8 items-center justify-center rounded-lg shadow-sm ${SURFACE_TONE_CLASS.primary.soft}`}>
+            <Receipt className="h-4 w-4" />
           </span>
-          <div>
+          <div className="leading-tight">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">الفواتير</h1>
-              <Badge variant="secondary" className="px-2 py-0 text-xs font-medium">
+              <h1 className="text-xl font-bold tracking-tight">الفواتير</h1>
+              <Badge variant="secondary" className="px-1.5 py-0 text-[11px] font-medium">
                 {formatNumber(list.totalCount)} فاتورة
               </Badge>
             </div>
-            <p className="text-sm text-muted-foreground">إدارة فواتير المبيعات والتحصيل</p>
+            <p className="text-[11px] text-muted-foreground">المبيعات والتحصيل</p>
           </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {hasPermission('invoices', 'create') && (
+            <Button size="sm" onClick={list.handleAdd}>
+              <Plus className="h-4 w-4 ms-1" />
+              فاتورة جديدة
+            </Button>
+          )}
+          <ExportWithTemplateButton section="invoices" sectionLabel="الفواتير" data={list.sortedData} columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]} />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setBulkPreviewOpen(true)}
+            disabled={list.selectedIds.size === 0}
+            title={list.selectedIds.size === 0 ? 'حدد فواتير من الجدول لطباعتها' : `طباعة ${list.selectedIds.size} فاتورة`}
+          >
+            <Printer className="h-4 w-4 ms-1" />
+            طباعة
+          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div>
+                <TableViewOptions layout={layout} columns={INVOICE_COLUMN_LABELS} />
+              </div>
+            </TooltipTrigger>
+            <TooltipContent>الأعمدة وارتفاع الجدول</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 
       {/* Unified layout: identical structure on mobile and desktop. */}
       <>
-          <Card className="sticky top-0 z-20 shadow-sm"><CardContent className="p-4">
-            <DataTableToolbar
-              search={(
-                <div className="relative">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  ref={searchRef}
-                  placeholder="بحث برقم الفاتورة أو اسم العميل... (اضغط /)"
-                  value={list.searchQuery}
-                  onChange={(e) => list.setSearchQuery(e.target.value)}
-                  className="pe-10 ps-9"
-                />
-                {list.searchQuery && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="مسح البحث"
-                    className="absolute left-1 top-1/2 h-7 w-7 -translate-y-1/2"
-                    onClick={() => { list.setSearchQuery(''); searchRef.current?.focus(); }}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
-                </div>
-              )}
-              controls={(
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="اختصارات لوحة المفاتيح"
-                    onClick={() => setHelpOpen(true)}
-                  >
-                    <Keyboard className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>اختصارات لوحة المفاتيح (؟)</TooltipContent>
-              </Tooltip>
-              )}
-              status={(
-                <ActiveFiltersBar
-                  section="invoices"
-                  filters={list.columnFilters.filters}
-                  columns={FILTER_COLUMN_META}
-                  resultCount={list.totalCount}
-                  onRemove={list.columnFilters.removeFilter}
-                  onClearAll={list.columnFilters.clearFilters}
-                  onApplySet={list.columnFilters.replaceFilters}
-                />
-              )}
-            />
-          </CardContent></Card>
-          <div className="flex flex-col gap-3">
-            <section aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <button
+          {/* One compact filter bar, as in the approved sample: the search,
+              the chips that narrow or reset it, and the density switch all
+              live on a single row instead of a card with its own rows. */}
+          <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 shadow-sm">
+            <div className="relative min-w-[200px] max-w-[320px] flex-1">
+              <Search className="absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                ref={searchRef}
+                placeholder="بحث سريع برقم الفاتورة أو اسم العميل (اضغط /)"
+                value={list.searchQuery}
+                onChange={(e) => list.setSearchQuery(e.target.value)}
+                className="h-8 pe-8 ps-8 text-xs"
+                aria-label="بحث سريع"
+              />
+              {list.searchQuery && (
+                <Button
                   type="button"
-                  onClick={() => layout.setSummaryCollapsed(summaryOpen)}
-                  aria-expanded={summaryOpen}
-                  className="flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:text-primary"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="مسح الحقل"
+                  title="مسح الحقل"
+                  className="absolute left-0.5 top-1/2 h-6 w-6 -translate-y-1/2"
+                  onClick={() => { list.setSearchQuery(''); searchRef.current?.focus(); }}
                 >
-                  <ChevronDown className={`h-4 w-4 transition-transform ${summaryOpen ? '' : '-rotate-90'}`} />
-                  {canViewFinancialSummary ? 'الملخص المالي' : 'متابعة حالات السداد'}
-                </button>
-                <p className="text-xs text-muted-foreground">
-                  {summaryOpen ? 'اختر رقمًا لتصفية القائمة' : 'الملخص مطوي — اضغط لعرضه'}
-                </p>
-              </div>
-              {summaryOpen && (
-              // One line, not KPI cards: every number stays visible, the strip is
-              // still clickable to filter, and it costs ~36px of vertical space.
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border/70 bg-card px-3 py-2 text-sm">
-                {statItems.map((stat, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-pressed={isSummaryActive(stat.statuses)}
-                    onClick={() => applySummaryFilter(stat.statuses)}
-                    className="inline-flex items-center gap-2 rounded px-2 py-1 text-start transition-colors hover:bg-muted aria-pressed:bg-primary/5 aria-pressed:text-primary-text"
-                  >
-                    <stat.icon className={`h-3.5 w-3.5 shrink-0 ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].text}`} />
-                    <span className="text-muted-foreground">{stat.label}</span>
-                    <span className="font-bold tabular-nums">{stat.value}</span>
-                  </button>
-                ))}
-              </div>
+                  <X className="h-3.5 w-3.5" />
+                </Button>
               )}
-            </section>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={clearAllFilters}
+              disabled={!list.searchQuery && Object.keys(list.columnFilters.filters).length === 0}
+            >
+              عرض كل الفواتير
+            </Button>
+            <Badge variant="secondary" className="h-7 px-2 text-[11px] font-medium" title="عدد النتائج المطابقة">
+              {formatNumber(list.totalCount)} نتيجة
+            </Badge>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setHelpOpen(true)}>
+              <Keyboard className="h-3.5 w-3.5 ms-1" aria-hidden />
+              تفاصيل
+            </Button>
+            <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
+            <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5" role="group" aria-label="كثافة الصفوف">
+              {(Object.keys(DENSITY_LABEL) as Array<keyof typeof DENSITY_LABEL>).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={layout.density === d}
+                  onClick={() => layout.setDensity(d)}
+                  className={`rounded px-2 py-1 text-[11px] transition-colors ${
+                    layout.density === d
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  {DENSITY_LABEL[d]}
+                </button>
+              ))}
+            </div>
           </div>
-          <InvoiceAgingStrip buckets={aging} canSeeMoney={canSeeInvoiceMoney} />
+          <ActiveFiltersBar
+            section="invoices"
+            filters={list.columnFilters.filters}
+            columns={FILTER_COLUMN_META}
+            resultCount={list.totalCount}
+            onRemove={list.columnFilters.removeFilter}
+            onClearAll={list.columnFilters.clearFilters}
+            onApplySet={list.columnFilters.replaceFilters}
+          />
+          {/* Summary and debt aging share one band: two wide strips stacked on
+              top of each other cost the table the rows it exists for. */}
+          <div className="flex flex-wrap items-stretch gap-2">
+            <section
+              aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}
+              className="flex shrink-0 flex-nowrap items-center gap-x-1.5 rounded-md border border-border/70 bg-card px-2 py-1 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => layout.setSummaryCollapsed(summaryOpen)}
+                aria-expanded={summaryOpen}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-primary"
+                title={summaryOpen ? 'طي الملخص' : 'عرض الملخص'}
+              >
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${summaryOpen ? '' : '-rotate-90'}`} />
+                مجاميع غير المسددة
+              </button>
+              {summaryOpen && statItems.map((stat, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-pressed={isSummaryActive(stat.statuses)}
+                  onClick={() => applySummaryFilter(stat.statuses)}
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border/60 px-1.5 py-0.5 text-[11px] transition-colors hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5 aria-pressed:text-primary-text"
+                >
+                  
+                  <span className="text-muted-foreground">{stat.label}</span>
+                  <span className="font-bold tabular-nums">{stat.value}</span>
+                </button>
+              ))}
+            </section>
+            <InvoiceAgingStrip buckets={aging} canSeeMoney={canSeeInvoiceMoney} dense />
+          </div>
           {(() => {
             const pageData = visibleRows;
             const allOnPageSelected = pageData.length > 0 && pageData.every((i) => list.selectedIds.has(i.id));
@@ -859,37 +941,8 @@ const InvoicesPage = () => {
               </div>
             );
           })()}
-          <Card>
-            <CardHeader className="flex flex-col gap-4 space-y-0 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${SURFACE_TONE_CLASS.primary.soft}`}>
-                  <FileText className="h-4 w-4" />
-                </span>
-                <div>
-                  <CardTitle className="text-lg">قائمة الفواتير</CardTitle>
-                  <p className="text-xs text-muted-foreground">{formatNumber(list.totalCount)} فاتورة مطابقة · المبالغ بالجنيه المصري</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {hasPermission('invoices', 'create') && (
-                  <Button onClick={list.handleAdd}>
-                    <Plus className="h-4 w-4 ms-2" />
-                    فاتورة جديدة
-                  </Button>
-                )}
-                <span className="h-6 w-px bg-border" aria-hidden="true" />
-                <ExportWithTemplateButton section="invoices" sectionLabel="الفواتير" data={list.sortedData} columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]} />
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div>
-                      <TableViewOptions layout={layout} columns={INVOICE_COLUMN_LABELS} />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent>تخصيص عرض الجدول</TooltipContent>
-                </Tooltip>
-              </div>
-            </CardHeader>
-            <CardContent>{renderTableView()}</CardContent>
+          <Card className="overflow-hidden">
+            <CardContent className="p-0">{renderTableView()}</CardContent>
           </Card>
         </>
 

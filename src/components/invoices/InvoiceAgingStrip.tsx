@@ -18,6 +18,11 @@ interface InvoiceAgingStripProps {
   buckets: readonly AgingBucketResult[];
   /** Amounts are hidden for roles without the invoice money field. */
   canSeeMoney: boolean;
+  /**
+   * One line, no heading and no hint: the strip sits inside the summary band
+   * on the invoices screen, where a second heading would cost a table row.
+   */
+  dense?: boolean;
 }
 
 interface BucketSpec {
@@ -60,7 +65,7 @@ const BUCKET_SPEC: Record<AgingBucketKey, BucketSpec> = {
   },
 };
 
-export function InvoiceAgingStrip({ buckets, canSeeMoney }: InvoiceAgingStripProps) {
+export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: InvoiceAgingStripProps) {
   const hasDebt = buckets.some((bucket) => bucket.count > 0);
   // The two "not overdue" buckets are shown last only when they carry rows:
   // an empty "no due date" chip would look like a gap in the data.
@@ -71,8 +76,16 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney }: InvoiceAgingStripPro
   return (
     <section
       aria-label="أعمار الدين"
-      className="rounded-md border border-border/70 bg-card px-3 py-2"
+      className={dense
+        ? 'flex shrink-0 flex-nowrap items-center gap-1.5 rounded-md border border-border/70 bg-card px-2 py-1'
+        : 'rounded-md border border-border/70 bg-card px-3 py-2'}
     >
+      {dense ? (
+        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+          <Clock3 className="h-3 w-3" aria-hidden />
+          أعمار الدين
+        </span>
+      ) : (
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-sm font-medium">
           <Clock3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
@@ -82,15 +95,18 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney }: InvoiceAgingStripPro
           محسوبة من تاريخ الاستحقاق · الأرصدة المتبقية فقط
         </p>
       </div>
+      )}
       {hasDebt ? (
-        <ul className="flex flex-wrap items-center gap-1.5">
+        <ul className={dense ? 'flex flex-nowrap items-center gap-1' : 'flex flex-wrap items-center gap-1.5'}>
           {visible.map((bucket) => {
             const spec = BUCKET_SPEC[bucket.key];
             return (
               <li
                 key={bucket.key}
                 className={cn(
-                  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs',
+                  dense
+                    ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px]'
+                    : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs',
                   spec.className,
                 )}
                 title={`${spec.description} · ${formatNumber(bucket.count)} فاتورة`}
