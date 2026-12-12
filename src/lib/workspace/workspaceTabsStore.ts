@@ -12,6 +12,7 @@ import { useEffect, useId, useSyncExternalStore } from "react";
 import {
   MAX_TABS,
   clearTabs,
+  closeAllTabs,
   closeOtherTabs,
   closeTab,
   loadTabs,
@@ -20,6 +21,7 @@ import {
   pathnameOf,
   saveTabs,
   setDirty,
+  setPinned,
   tabIdentity,
   trimTabs,
   type TabsScope,
@@ -99,15 +101,25 @@ export function setTabsScope(next: TabsScope): void {
     next.userId !== scope.userId || next.tenantId !== scope.tenantId;
   if (!changed) return;
   const previous = scope;
-  const switching =
-    scopeKnown &&
-    (previous.userId !== next.userId || previous.tenantId !== next.tenantId);
+  // Only a real change counts: the first time the user or the company arrives
+  // (null -> value) is the same session, not a switch. Treating it as a switch
+  // wiped the tab the current screen had just registered.
+  const switchedUser =
+    previous.userId !== null &&
+    next.userId !== null &&
+    previous.userId !== next.userId;
+  const switchedTenant =
+    previous.tenantId !== null &&
+    next.tenantId !== null &&
+    previous.tenantId !== next.tenantId;
+  const switching = scopeKnown && (switchedUser || switchedTenant);
   scope = next;
   scopeKnown = true;
   if (switching) {
-    // The previous company's tabs are discarded and the new one starts empty.
+    // The previous company's tabs are discarded; the new company's saved tabs
+    // load on the next hydrate, and the screen on show registers again.
     clearTabs(undefined, previous);
-    emit({ ...EMPTY, hydrated: true });
+    emit({ ...EMPTY, hydrated: false });
   }
 }
 
@@ -175,8 +187,20 @@ export function closeOtherScreens(identity: string): WorkspaceTab[] {
 }
 
 /** Close everything. Callers ask for confirmation once, before calling this. */
-export function closeAllScreens(): void {
-  emit({ ...snapshot, tabs: [], activeIdentity: null });
+/** Close everything except pinned tabs; returns what stayed open. */
+export function closeAllScreens(): WorkspaceTab[] {
+  const tabs = closeAllTabs(snapshot.tabs);
+  if (tabs === snapshot.tabs) return tabs;
+  emit({ ...snapshot, tabs, activeIdentity: null });
+  scheduleSave();
+  return tabs;
+}
+
+/** Pin or unpin one tab. A pinned tab survives close-all, close-others and the ceiling. */
+export function setScreenPinned(identity: string, pinned: boolean): void {
+  const tabs = setPinned(snapshot.tabs, identity, pinned);
+  if (tabs === snapshot.tabs) return;
+  emit({ ...snapshot, tabs });
   scheduleSave();
 }
 

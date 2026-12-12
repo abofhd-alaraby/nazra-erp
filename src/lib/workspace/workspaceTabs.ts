@@ -180,11 +180,35 @@ export function openTab(
   ]);
 }
 
+/** A pinned tab never closes; it leaves only after the user unpins it. */
 export function closeTab(
   tabs: WorkspaceTab[],
   identity: string,
 ): WorkspaceTab[] {
-  return tabs.filter((tab) => tabIdentity(tab.path) !== tabIdentity(identity));
+  const keep = tabIdentity(identity);
+  return tabs.filter((tab) => tab.pinned || tabIdentity(tab.path) !== keep);
+}
+
+/** "Close all" spares pinned tabs — a pin that close-all removes is not a pin. */
+export function closeAllTabs(tabs: WorkspaceTab[]): WorkspaceTab[] {
+  const kept = tabs.filter((tab) => tab.pinned);
+  return kept.length === tabs.length ? tabs : kept;
+}
+
+/** Pin or unpin a tab. Pinning keeps the tab where it is; the bar groups pinned first. */
+export function setPinned(
+  tabs: WorkspaceTab[],
+  identity: string,
+  pinned: boolean,
+): WorkspaceTab[] {
+  const key = tabIdentity(identity);
+  if (
+    !tabs.some((tab) => tabIdentity(tab.path) === key && tab.pinned !== pinned)
+  )
+    return tabs;
+  return tabs.map((tab) =>
+    tabIdentity(tab.path) === key ? { ...tab, pinned } : tab,
+  );
 }
 
 /** "Close others" always spares pinned tabs and the tab the user is on. */
