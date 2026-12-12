@@ -13,6 +13,8 @@ export interface WorkspaceTabsPanelProps {
   onClose: (tab: WorkspaceTab) => void;
   onCloseOthers: (tab: WorkspaceTab) => void;
   onCloseAll: () => void;
+  onTogglePin?: (tab: WorkspaceTab) => void;
+  overCeiling?: boolean;
   className?: string;
 }
 
@@ -31,6 +33,8 @@ export function WorkspaceTabsPanel({
   onClose,
   onCloseOthers,
   onCloseAll,
+  onTogglePin,
+  overCeiling = false,
   className,
 }: WorkspaceTabsPanelProps) {
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -133,6 +137,23 @@ export function WorkspaceTabsPanel({
             />
           ) : null}
         </button>
+        {onTogglePin ? (
+          <button
+            type="button"
+            aria-label={
+              tab.pinned ? `إلغاء تثبيت ${tab.label}` : `تثبيت ${tab.label}`
+            }
+            onClick={() => onTogglePin(tab)}
+            className={cn(
+              "grid h-6 w-6 shrink-0 place-items-center rounded-md border",
+              tab.pinned
+                ? "border-primary/30 bg-background text-primary"
+                : "text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background hover:text-foreground",
+            )}
+          >
+            <Pin className="h-3 w-3" />
+          </button>
+        ) : null}
         {tab.pinned ? null : (
           <button
             type="button"
@@ -189,6 +210,13 @@ export function WorkspaceTabsPanel({
           </p>
         ) : null}
       </div>
+
+      {overCeiling ? (
+        <p className="mx-1 mt-1.5 rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-[10px] font-semibold text-foreground">
+          السقف اتملى: فيه تابات مثبتة أو فيها تعديل غير محفوظ. شيل تثبيت واحد
+          أو اقفل تاب.
+        </p>
+      ) : null}
 
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pt-1.5 text-[9.5px] text-muted-foreground">
         {SHORTCUT_HINTS.map((hint) => (

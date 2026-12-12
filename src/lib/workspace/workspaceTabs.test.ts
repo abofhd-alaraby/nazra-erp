@@ -3,11 +3,15 @@ import {
   LEGACY_STORAGE_KEY,
   MAX_TABS,
   STORAGE_VERSION,
+  closeAllTabs,
   closeOtherTabs,
   closeTab,
   loadTabs,
+  moveTab,
   openTab,
+  orderTabs,
   sanitizeTabs,
+  setPinned,
   saveTabs,
   storageKeyFor,
   tabIdentity,
@@ -188,5 +192,62 @@ describe("workspace tabs", () => {
     const storage = memoryStorage({ [LEGACY_STORAGE_KEY]: "[]" });
     loadTabs(storage, SCOPE);
     expect(storage.dump()).not.toHaveProperty(LEGACY_STORAGE_KEY);
+  });
+});
+
+describe("pin order and drag reorder", () => {
+  it("keeps pinned screens at the front without touching their order", () => {
+    const tabs = [
+      tab("/a", 1),
+      tab("/b", 2, { pinned: true }),
+      tab("/c", 3),
+      tab("/d", 4, { pinned: true }),
+    ];
+    expect(orderTabs(tabs).map((item) => item.path)).toEqual([
+      "/b",
+      "/d",
+      "/a",
+      "/c",
+    ]);
+  });
+
+  it("returns the same list when it is already ordered", () => {
+    const tabs = [tab("/b", 1, { pinned: true }), tab("/a", 2)];
+    expect(orderTabs(tabs)).toBe(tabs);
+  });
+
+  it("moves a tab inside its own group", () => {
+    const tabs = [tab("/a", 1), tab("/b", 2), tab("/c", 3)];
+    expect(moveTab(tabs, "/c", "/a").map((item) => item.path)).toEqual([
+      "/c",
+      "/a",
+      "/b",
+    ]);
+  });
+
+  it("refuses a drag across the pinned separator", () => {
+    const tabs = [tab("/a", 1, { pinned: true }), tab("/b", 2)];
+    expect(moveTab(tabs, "/b", "/a")).toBe(tabs);
+  });
+
+  it("pins a tab to the front and unpins it back to the open group", () => {
+    const tabs = [tab("/a", 1), tab("/b", 2)];
+    const pinned = setPinned(tabs, "/b", true);
+    expect(pinned.map((item) => [item.path, item.pinned])).toEqual([
+      ["/b", true],
+      ["/a", false],
+    ]);
+    // Unpinning leaves the tab where it is; only the pin flag changes.
+    const unpinned = setPinned(pinned, "/b", false);
+    expect(unpinned.map((item) => [item.path, item.pinned])).toEqual([
+      ["/b", false],
+      ["/a", false],
+    ]);
+  });
+
+  it("never closes a pinned tab, and close-all spares it", () => {
+    const tabs = [tab("/a", 1, { pinned: true }), tab("/b", 2), tab("/c", 3)];
+    expect(closeTab(tabs, "/a")).toBe(tabs);
+    expect(closeAllTabs(tabs).map((item) => item.path)).toEqual(["/a"]);
   });
 });

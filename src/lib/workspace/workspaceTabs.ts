@@ -182,13 +182,47 @@ export function openTab(
   ]);
 }
 
+/** Pinned screens always sit at the front, in the order the user arranged them. */
+export function orderTabs(tabs: WorkspaceTab[]): WorkspaceTab[] {
+  const pinned = tabs.filter((tab) => tab.pinned);
+  const rest = tabs.filter((tab) => !tab.pinned);
+  if (pinned.length === 0 || rest.length === 0) return tabs;
+  const ordered = [...pinned, ...rest];
+  return ordered.every((tab, index) => tab === tabs[index]) ? tabs : ordered;
+}
+
+/**
+ * Move one tab where the user dropped it. The pinned group and the open group
+ * keep their own order: a drag across the separator is refused rather than
+ * silently pinning or unpinning a screen.
+ */
+export function moveTab(
+  tabs: WorkspaceTab[],
+  fromIdentity: string,
+  toIdentity: string,
+): WorkspaceTab[] {
+  const fromKey = tabIdentity(fromIdentity);
+  const toKey = tabIdentity(toIdentity);
+  const fromIndex = tabs.findIndex((tab) => tabIdentity(tab.path) === fromKey);
+  const toIndex = tabs.findIndex((tab) => tabIdentity(tab.path) === toKey);
+  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return tabs;
+  if (tabs[fromIndex].pinned !== tabs[toIndex].pinned) return tabs;
+  const next = [...tabs];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
 /** A pinned tab never closes; it leaves only after the user unpins it. */
 export function closeTab(
   tabs: WorkspaceTab[],
   identity: string,
 ): WorkspaceTab[] {
   const keep = tabIdentity(identity);
-  return tabs.filter((tab) => tab.pinned || tabIdentity(tab.path) !== keep);
+  const next = tabs.filter(
+    (tab) => tab.pinned || tabIdentity(tab.path) !== keep,
+  );
+  return next.length === tabs.length ? tabs : next;
 }
 
 /** "Close all" spares pinned tabs — a pin that close-all removes is not a pin. */
@@ -208,8 +242,10 @@ export function setPinned(
     !tabs.some((tab) => tabIdentity(tab.path) === key && tab.pinned !== pinned)
   )
     return tabs;
-  return tabs.map((tab) =>
-    tabIdentity(tab.path) === key ? { ...tab, pinned } : tab,
+  return orderTabs(
+    tabs.map((tab) =>
+      tabIdentity(tab.path) === key ? { ...tab, pinned } : tab,
+    ),
   );
 }
 

@@ -17,9 +17,11 @@ import {
   closeTab,
   loadEnvelope,
   markVerified,
+  moveTab,
   openTab,
   pathnameOf,
   saveTabs,
+  orderTabs,
   setDirty,
   setPinned,
   tabIdentity,
@@ -144,8 +146,10 @@ export function hydrateTabs(): void {
   const stored = allowedTabs(envelope.tabs).filter(
     (tab) => !session.has(tabIdentity(tab.path)),
   );
-  const merged = trimTabs(
-    [...stored, ...snapshot.tabs].sort((a, b) => a.openedAt - b.openedAt),
+  const merged = orderTabs(
+    trimTabs(
+      [...stored, ...snapshot.tabs].sort((a, b) => a.openedAt - b.openedAt),
+    ),
   );
   const restoredActive =
     envelope.active &&
@@ -216,6 +220,14 @@ export function closeAllScreens(): WorkspaceTab[] {
   emit({ ...snapshot, tabs, activeIdentity: null });
   scheduleSave();
   return tabs;
+}
+
+/** Drag-and-drop reorder: within the pinned group or within the open group. */
+export function moveScreen(fromIdentity: string, toIdentity: string): void {
+  const tabs = moveTab(snapshot.tabs, fromIdentity, toIdentity);
+  if (tabs === snapshot.tabs) return;
+  emit({ ...snapshot, tabs });
+  scheduleSave();
 }
 
 /** Pin or unpin one tab. A pinned tab survives close-all, close-others and the ceiling. */
