@@ -183,6 +183,9 @@ const MONEY_COLUMNS = new Set(['total_amount', 'paid_amount', 'remaining']);
  * off) keep their full width at every viewport.
  */
 const COL_WIDTH_PX: Record<string, number> = {
+  // The customer name is the one thing that must never clip at 1440, so it is
+  // the widest column and the only one above CUSTOMER_COL_MIN_PX.
+  customer_name: 240,
   invoice_number: 184,
   created_at: 92,
   total_amount: 80,
@@ -241,7 +244,11 @@ const CUSTOMER_COL_MIN_PX = 160;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 
-/** The approved view. Everything else stays in the panel, off by default. */
+/**
+ * The approved view: seven columns, «أيام التأخير» included (the owner asked
+ * for it by name). Only the two columns that came in with the merge stay in
+ * the panel, off by default.
+ */
 const INVOICE_DEFAULT_VISIBLE_KEYS = [
   'invoice_number',
   'customer_name',
@@ -249,6 +256,7 @@ const INVOICE_DEFAULT_VISIBLE_KEYS = [
   'total_amount',
   'paid_amount',
   'payment_status',
+  'days_overdue',
 ] as const;
 
 /**
@@ -1034,7 +1042,10 @@ const InvoicesPage = () => {
           />
           {/* Summary and debt aging share ONE full-width band: the summary on
               the right, the aging chips on the left, nothing left empty. */}
-          <div className="flex flex-col gap-1 rounded-md border border-border/70 bg-card px-2 py-1">
+          <div
+            className="flex flex-col gap-1 rounded-md border border-border/70 bg-card px-2 py-1 transition-[width] duration-200"
+            style={{ width: panelOpen ? 'calc(100% - 344px)' : undefined }}
+          >
             <section
               aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}
               className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto text-xs"
