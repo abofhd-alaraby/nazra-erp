@@ -241,8 +241,15 @@ const CUSTOMER_COL_MIN_PX = 160;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 
-/** The approved six, plus anything the user turns on from the panel. */
-const INVOICE_DEFAULT_VISIBLE_KEYS = INVOICE_COLUMN_KEYS.filter((key) => key !== 'days_overdue');
+/** The approved view. Everything else stays in the panel, off by default. */
+const INVOICE_DEFAULT_VISIBLE_KEYS = [
+  'invoice_number',
+  'customer_name',
+  'created_at',
+  'total_amount',
+  'paid_amount',
+  'payment_status',
+] as const;
 
 /**
  * The columns the «عرض الجدول» panel will not let the user hide: the invoice
@@ -651,12 +658,14 @@ const InvoicesPage = () => {
     return (
       <>
         <div
-          className="w-full overflow-auto rounded-md border border-border transition-[margin] duration-200"
+          className="w-full overflow-auto rounded-md border border-border transition-[width] duration-200"
           style={{
             ...(layout.bodyHeight ? { maxHeight: layout.bodyHeight } : {}),
-            // The panel sits over the table's inline end; the table gives that
-            // width back so every column stays visible while it is open.
-            marginInlineEnd: panelOpen ? 344 : undefined,
+            // The panel floats over the table's inline end. `width: 100%` plus a
+            // margin only overflows, so the box itself gives the panel's width
+            // back while it is open: the inline start stays put and the inline
+            // end stops exactly where the panel begins.
+            width: panelOpen ? 'calc(100% - 344px)' : undefined,
           }}
         >
           <Table
