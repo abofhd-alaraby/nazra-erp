@@ -119,10 +119,12 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                   {formatNumber(bucket.count)}
                 </span>
                 {canSeeMoney && bucket.count > 0 && (
-                  <>
+                  // The counts always show; the money rides along only while the
+                  // band is wide enough to hold it beside the summary chips.
+                  <span className="hidden items-center gap-1 @min-[1250px]:inline-flex">
                     <span className="opacity-60" aria-hidden>·</span>
                     <Amount value={bucket.remaining} withSymbol={false} trimZeros className="font-medium" />
-                  </>
+                  </span>
                 )}
               </li>
             );

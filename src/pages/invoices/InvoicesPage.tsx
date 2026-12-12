@@ -204,6 +204,9 @@ function isOverdue(invoice: InvoiceWithCustomer): boolean {
 
 /** Days past the due date, or null when the row is not late. */
 function daysLate(invoice: InvoiceWithCustomer): number | null {
+  // A settled invoice is not late, whatever its due date says.
+  const remaining = Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0);
+  if (remaining <= 0) return null;
   if (!invoice.due_date) return null;
   const due = new Date(invoice.due_date);
   if (Number.isNaN(due.getTime())) return null;
@@ -619,8 +622,8 @@ const InvoicesPage = () => {
           const days = daysLate(invoice);
           if (days === null) return <span className="text-muted-foreground">—</span>;
           return (
-            <span className="font-semibold text-destructive-text">
-              {formatNumber(days)} يوم
+            <span className="whitespace-nowrap font-medium text-foreground">
+              {formatNumber(days)} <span className="text-muted-foreground">يوم</span>
             </span>
           );
         }
@@ -1013,10 +1016,10 @@ const InvoicesPage = () => {
           />
           {/* Summary and debt aging share ONE full-width band: the summary on
               the right, the aging chips on the left, nothing left empty. */}
-          <div className="flex flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-md border border-border/70 bg-card px-2 py-1">
+          <div className="@container flex flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-md border border-border/70 bg-card px-2 py-1">
             <section
               aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}
-              className="flex min-w-0 flex-nowrap items-center gap-1 text-xs"
+              className="relative flex min-w-0 flex-nowrap items-center gap-1 text-xs"
             >
               <button
                 type="button"
@@ -1028,19 +1031,25 @@ const InvoicesPage = () => {
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform ${summaryOpen ? '' : '-rotate-90'}`} />
                 <span className="sr-only">الملخص المالي</span>
               </button>
-              {summaryOpen && statItems.map((stat, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-pressed={isSummaryActive(stat.statuses)}
-                  onClick={() => applySummaryFilter(stat.statuses)}
-                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs transition-shadow hover:shadow-sm aria-pressed:ring-1 aria-pressed:ring-current ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].badge}`}
-                >
-                  <stat.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span className="opacity-80">{stat.label}</span>
-                  <span className="font-bold tabular-nums">{stat.value}</span>
-                </button>
-              ))}
+              {summaryOpen && statItems.map((stat, i) => {
+                // «مستحق التحصيل» is the number the office acts on, so it reads one step
+                // stronger than the rest: larger label, heavier value, a soft shadow.
+                // Identified by its status pair (pending + partial) rather than its label.
+                const collectible = stat.statuses?.includes('pending') && stat.statuses?.includes('partial');
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={isSummaryActive(stat.statuses)}
+                    onClick={() => applySummaryFilter(stat.statuses)}
+                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 transition-shadow hover:shadow-sm aria-pressed:ring-1 aria-pressed:ring-current ${collectible ? 'text-[13px] font-medium shadow-sm' : 'text-xs'} ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].badge}`}
+                  >
+                    <stat.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span className="opacity-80">{stat.label}</span>
+                    <span className={`tabular-nums ${collectible ? 'font-extrabold' : 'font-bold'}`}>{stat.value}</span>
+                  </button>
+                );
+              })}
             </section>
             <InvoiceAgingStrip buckets={aging} canSeeMoney={canSeeInvoiceMoney} dense />
           </div>
