@@ -180,6 +180,16 @@ export function useTableLayout(section: string, allColumnKeys: string[], options
     [allColumnKeys],
   );
 
+  /** Replace the whole visible/hidden split in one write (hide all / show all). */
+  const setHidden = useCallback((hidden: string[]) => {
+    setState((s) => ({ ...s, hidden: [...new Set(hidden)] }));
+  }, []);
+
+  /** Replace the column order in one write (a drag between sections). */
+  const setOrder = useCallback((order: string[]) => {
+    setState((s) => ({ ...s, order: [...new Set(order)] }));
+  }, []);
+
   const setDensity = useCallback((density: TableDensity) => {
     setState((s) => ({ ...s, density }));
   }, []);
@@ -224,6 +234,8 @@ export function useTableLayout(section: string, allColumnKeys: string[], options
     setWidth,
     autoFitWidth,
     toggleColumn,
+    setHidden,
+    setOrder,
     moveColumn,
     moveColumnTo,
     setDensity,

@@ -1,4 +1,5 @@
 import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
@@ -9,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows3, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2 } from "lucide-react";
+import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows3, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2, Columns3, Maximize2, Minimize2, Link2, HandCoins } from "lucide-react";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
@@ -19,7 +20,10 @@ import { DataTableHeader } from "@/components/ui/data-table-header";
 import { DataTableActions } from "@/components/ui/data-table-actions";
 import { ColumnFilterHeader, type ColumnFilterKind, type FilterOption } from "@/components/ui/column-filter";
 import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
+import { ViewTablePanel, type ViewTableColumn, type ViewTableDropPreview } from "@/components/table/ViewTablePanel";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DENSITY_LABEL, useTableLayout } from "@/hooks/useTableLayout";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceAgingStrip } from "@/components/invoices/InvoiceAgingStrip";
 import { InvoiceDeleteUndoBar } from "@/components/invoices/InvoiceDeleteUndoBar";
@@ -144,6 +148,9 @@ const INVOICE_FILTER_COLUMNS: {
   { key: 'remaining', label: 'المتبقي', kind: 'number', filterable: false },
   { key: 'payment_status', label: 'حالة الدفع', kind: 'options', options: toOptions(paymentStatusLabels) },
   { key: 'approval_status', label: 'حالة الاعتماد', kind: 'options', options: toOptions(approvalStatusLabels) },
+  // How many days late a row is, as a number. Off by default: the approved
+  // sample shows six columns, and this one is opt-in from the panel.
+  { key: 'days_overdue', label: 'أيام التأخير', kind: 'number', filterable: false },
 ];
 
 const FILTER_COLUMN_META = Object.fromEntries(
@@ -180,7 +187,32 @@ const COL_WIDTH_PX: Record<string, number> = {
   // 150, not 100: the header carries the label AND the funnel button, and
   // "حالة الاعتماد" plus the funnel needs ~150px before the cell clips it.
   approval_status: 150,
+  days_overdue: 96,
 };
+
+/** A row is late when it still owes money and its due date has passed. */
+function isOverdue(invoice: InvoiceWithCustomer): boolean {
+  const remaining = Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0);
+  if (remaining <= 0) return false;
+  if (!invoice.due_date) return false;
+  const due = new Date(invoice.due_date);
+  if (Number.isNaN(due.getTime())) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return due.getTime() < today.getTime();
+}
+
+/** Days past the due date, or null when the row is not late. */
+function daysLate(invoice: InvoiceWithCustomer): number | null {
+  if (!invoice.due_date) return null;
+  const due = new Date(invoice.due_date);
+  if (Number.isNaN(due.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  due.setHours(0, 0, 0, 0);
+  const days = Math.round((today.getTime() - due.getTime()) / 86_400_000);
+  return days > 0 ? days : null;
+}
 
 /** One row icon per density, so the switch carries no words. */
 const DENSITY_ICON = [
@@ -201,6 +233,21 @@ const CUSTOMER_COL_MIN_PX = 160;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
 
+/** The approved six, plus anything the user turns on from the panel. */
+const INVOICE_DEFAULT_VISIBLE_KEYS = INVOICE_COLUMN_KEYS.filter((key) => key !== 'days_overdue');
+
+/**
+ * The columns the «عرض الجدول» panel will not let the user hide: the invoice
+ * number is the row's identity, and the customer name is what the export file
+ * is filed under. Both keep a lock and a one-word reason instead of a switch.
+ */
+const INVOICE_PANEL_COLUMNS: ViewTableColumn[] = INVOICE_FILTER_COLUMNS.map((c) => ({
+  key: c.key,
+  label: c.label,
+  ...(c.key === 'invoice_number' ? { locked: true, reason: 'أساسي' } : {}),
+  ...(c.key === 'customer_name' ? { locked: true, reason: 'أساسي', hint: 'لازم في ملف التصدير' } : {}),
+}));
+
 const InvoicesPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -211,11 +258,18 @@ const InvoicesPage = () => {
   const [paymentInvoice, setPaymentInvoice] = useState<InvoiceWithCustomer | null>(null);
   const [quickInvoice, setQuickInvoice] = useState<InvoiceWithCustomer | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  // The columns panel, and the column it would drop on (the table draws the
+  // dashed band there while the drag is in flight).
+  const { preferences: shellPreferences, updateSidebarCompact } = useUserPreferences();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [dropPreview, setDropPreview] = useState<ViewTableDropPreview | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   // Per-user table presentation (widths, density, visible columns, height,
   // summary collapse). Presentation preferences only — no business filters.
   // Density changes the row height, never how many rows the page holds.
-  const layout = useTableLayout('invoices', INVOICE_COLUMN_KEYS);
+  const layout = useTableLayout('invoices', INVOICE_COLUMN_KEYS, {
+    defaultVisibleKeys: INVOICE_DEFAULT_VISIBLE_KEYS,
+  });
   const summaryOpen = !layout.summaryCollapsed;
   const { toast } = useToast();
 
@@ -253,6 +307,45 @@ const InvoicesPage = () => {
   // Aging is measured against the day the screen was opened.
   const today = useMemo(() => new Date(), []);
   const aging = useMemo(() => agingBuckets(list.agingRows, today), [list.agingRows, today]);
+
+  // A shared view link carries the quick search and the column filters; the
+  // screen applies them once, and anything it does not recognise is dropped
+  // by the filter setter instead of breaking the list.
+  const viewLinkApplied = useRef(false);
+  useEffect(() => {
+    if (viewLinkApplied.current) return;
+    viewLinkApplied.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const query = params.get('q');
+    if (query) list.setSearchQuery(query);
+    const rawFilters = params.get('f');
+    if (rawFilters) {
+      try {
+        const parsed = JSON.parse(rawFilters) as Record<string, unknown>;
+        const known = Object.fromEntries(
+          Object.entries(parsed).filter(([key]) => INVOICE_COLUMN_KEYS.includes(key)),
+        );
+        if (Object.keys(known).length > 0) list.columnFilters.replaceFilters(known);
+      } catch {
+        /* a malformed link just opens the unfiltered list */
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const copyViewLink = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (list.searchQuery) params.set('q', list.searchQuery);
+    const filters = list.columnFilters.filters;
+    if (Object.keys(filters).length > 0) params.set('f', JSON.stringify(filters));
+    const url = `${window.location.origin}${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: 'تم نسخ رابط العرض', description: 'الرابط بيفتح بنفس البحث والفلاتر.' });
+    } catch {
+      toast({ title: 'مش قادر أنسخ الرابط', description: url, variant: 'destructive' });
+    }
+  }, [list.columnFilters.filters, list.searchQuery, toast]);
 
   const clearAllFilters = useCallback(() => {
     list.setSearchQuery('');
@@ -513,6 +606,15 @@ const InvoicesPage = () => {
           const state = PAYMENT_STATE[invoice.payment_status];
           return state ? renderStateChip(state) : <span className="text-muted-foreground">-</span>;
         }
+        case 'days_overdue': {
+          const days = daysLate(invoice);
+          if (days === null) return <span className="text-muted-foreground">—</span>;
+          return (
+            <span className="font-semibold text-destructive-text">
+              {formatNumber(days)} يوم
+            </span>
+          );
+        }
         case 'approval_status': {
           const state = APPROVAL_STATE[invoice.approval_status || 'draft'];
           return state ? renderStateChip(state, INVOICE_APPROVAL_SCREEN) : <span className="text-muted-foreground">-</span>;
@@ -530,6 +632,11 @@ const InvoicesPage = () => {
 
     // The table never renders narrower than its columns need; the wrapper
     // scrolls instead, so no column can be squeezed to zero or cut off.
+    // Where the dragged column would land, drawn on that column so the user
+    // sees the real position in the table, not just a line in the panel.
+    const previewBeforeKey = dropPreview?.beforeKey ?? null;
+    const previewClass = 'border-s-2 border-dashed border-primary bg-primary/5';
+
     const tableMinWidth = SELECT_COL_PX + ACTIONS_COL_PX + visibleColumns.reduce(
       (sum, col) => sum + (layout.widths[col.key] ?? COL_WIDTH_PX[col.key] ?? CUSTOMER_COL_MIN_PX),
       0,
@@ -538,8 +645,13 @@ const InvoicesPage = () => {
     return (
       <>
         <div
-          className="w-full overflow-auto rounded-md border border-border"
-          style={layout.bodyHeight ? { maxHeight: layout.bodyHeight } : undefined}
+          className="w-full overflow-auto rounded-md border border-border transition-[margin] duration-200"
+          style={{
+            ...(layout.bodyHeight ? { maxHeight: layout.bodyHeight } : {}),
+            // The panel sits over the table's inline end; the table gives that
+            // width back so every column stays visible while it is open.
+            marginInlineEnd: panelOpen ? 344 : undefined,
+          }}
         >
           <Table
             // One padding pair for every cell, header and body alike, published
@@ -568,11 +680,12 @@ const InvoicesPage = () => {
                     {...(someSelected && !allSelected ? { 'data-state': 'indeterminate' as const } : {})}
                   />
                 </TableHead>
-                <DataTableHeader label="إجراءات" className="border-e border-border bg-card text-end" />
+                <DataTableHeader label="إجراءات" className="text-end" />
                 {visibleColumns.map((col) => (
                   <ColumnFilterHeader
                     key={col.key}
                     label={col.label}
+                    className={previewBeforeKey === col.key ? previewClass : undefined}
                     sortKey={col.sortable ? col.key : undefined}
                     sortConfig={list.sortConfig}
                     onSort={list.requestSort}
@@ -609,7 +722,8 @@ const InvoicesPage = () => {
                     aria-selected={isSelected}
                     data-focused={isFocused ? 'true' : undefined}
                     data-state={isSelected ? 'selected' : undefined}
-                    className="group cursor-pointer outline-none hover:bg-muted/50 data-[focused=true]:bg-muted/60 data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
+                    data-overdue={isOverdue(invoice) ? 'true' : undefined}
+                    className="group cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[state=selected]:bg-[#EDF3FE] data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))] data-[overdue=true]:shadow-[inset_-3px_0_0_0_hsl(var(--destructive))]"
                     style={densityRowStyle(layout.density)}
                     onFocus={() => setFocusedRowId(invoice.id)}
                     // Row activation contract: interactive children keep their own behaviour.
@@ -622,7 +736,7 @@ const InvoicesPage = () => {
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Checkbox className="rounded-xs" checked={isSelected} onCheckedChange={() => list.toggleSelect(invoice.id)} aria-label={`تحديد فاتورة ${invoice.invoice_number}`} />
                     </TableCell>
-                    <TableCell className="border-e border-border bg-card group-hover:bg-muted/50 group-data-[state=selected]:bg-muted group-data-[focused=true]:bg-muted/60">
+                    <TableCell className="bg-transparent">
                       <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                         <DataTableActions
                           variant="dropdown"
@@ -656,7 +770,10 @@ const InvoicesPage = () => {
                       return (
                         <TableCell
                           key={col.key}
-                          className={numeric ? 'whitespace-nowrap tabular-nums' : 'truncate whitespace-nowrap'}
+                          className={cn(
+                            numeric ? 'whitespace-nowrap tabular-nums' : 'truncate whitespace-nowrap',
+                            previewBeforeKey === col.key && previewClass,
+                          )}
                         >
                           {renderCell(col.key, invoice)}
                         </TableCell>
@@ -765,6 +882,67 @@ const InvoicesPage = () => {
               </Tooltip>
             ))}
           </div>
+          <Popover
+            open={panelOpen}
+            onOpenChange={(open) => {
+              setPanelOpen(open);
+              if (!open) setDropPreview(null);
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-2 px-3"
+                aria-label="عرض الجدول"
+                title="اختر الأعمدة الظاهرة وترتيبها"
+              >
+                <Columns3 className="h-4 w-4" aria-hidden />
+                <span className="text-xs">عرض الجدول</span>
+                {layout.hidden.length > 0 && (
+                  <span className="rounded-sm bg-primary/10 px-1.5 py-0.5 text-2xs font-semibold text-primary">
+                    {layout.hidden.length}
+                  </span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" side="bottom" sideOffset={8} className="w-auto border-0 bg-transparent p-0 shadow-none">
+              <ViewTablePanel
+                columns={INVOICE_PANEL_COLUMNS}
+                orderedKeys={layout.orderedKeys}
+                hiddenKeys={layout.hidden}
+                onToggle={layout.toggleColumn}
+                onReorder={layout.setOrder}
+                onSetHidden={layout.setHidden}
+                onReset={layout.reset}
+                onPreviewChange={setDropPreview}
+                onClose={() => setPanelOpen(false)}
+              />
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 gap-2 px-3"
+            onClick={() => { void copyViewLink(); }}
+            title="انسخ رابط فيه البحث والفلاتر الحالية"
+          >
+            <Link2 className="h-4 w-4" aria-hidden />
+            <span className="text-xs">رابط العرض</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 px-2"
+            aria-pressed={shellPreferences.sidebar_compact}
+            aria-label={shellPreferences.sidebar_compact ? 'رجّع القائمة الجانبية' : 'ملء الشاشة للجدول'}
+            title={shellPreferences.sidebar_compact ? 'رجّع القائمة الجانبية' : 'ملء الشاشة — يخفي القائمة ويوسّع الجدول'}
+            onClick={() => updateSidebarCompact(!shellPreferences.sidebar_compact)}
+          >
+            {shellPreferences.sidebar_compact
+              ? <Minimize2 className="h-4 w-4" aria-hidden />
+              : <Maximize2 className="h-4 w-4" aria-hidden />}
+          </Button>
         </div>
       </div>
 
@@ -920,6 +1098,22 @@ const InvoicesPage = () => {
                     {list.isSelectingAll && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                     تحديد كل المعروض ({list.totalCount})
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => { const first = selectedInvoices[0]; if (first) setPaymentInvoice(first); }}
+                    disabled={selectedInvoices.length !== 1}
+                    title={selectedInvoices.length === 1 ? 'تحصيل الفاتورة المحددة' : 'التحصيل متاح لفاتورة واحدة'}
+                  >
+                    <HandCoins className="h-4 w-4 ms-1" aria-hidden />
+                    تحصيل المحدد
+                  </Button>
+                  <ExportWithTemplateButton
+                    section="invoices"
+                    sectionLabel="الفواتير المحددة"
+                    data={selectedInvoices}
+                    columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]}
+                  />
                   <Button
                     size="sm"
                     variant={list.selectedIds.size > 0 ? 'default' : 'outline'}
