@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { LogoUpload } from '@/components/shared/LogoUpload';
 import { useBrandingLogo } from '@/hooks/useBrandingLogo';
+import { useTabDirty } from "@/lib/workspace/workspaceTabsStore";
 import { Building2, Save, Loader2 } from 'lucide-react';
 
 interface CompanySettings {
@@ -46,6 +47,7 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState<CompanySettings>(defaultSettings);
+  const [loadedSettings, setLoadedSettings] = useState<CompanySettings | null>(null);
   const { logoUrl, isPending: logoPending } = useBrandingLogo(formData.logo_url);
 
   // Fetch settings
@@ -66,8 +68,15 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
   useEffect(() => {
     if (settings) {
       setFormData(settings);
+      setLoadedSettings(settings);
     }
   }, [settings]);
+
+  // Unsaved edits keep this tab from being closed by the tab ceiling.
+  useTabDirty(
+    loadedSettings !== null &&
+      JSON.stringify(formData) !== JSON.stringify(loadedSettings),
+  );
 
   // Update settings mutation
   const updateMutation = useMutation({

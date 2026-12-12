@@ -20,6 +20,7 @@ import { customerRepository } from "@/application/queries/customers";
 import { referenceRepository } from "@/application/queries/reference";
 import type { Database } from "@/integrations/supabase/types";
 import { useQuotationItems } from "@/components/quotations/useQuotationItems";
+import { useTabDirty } from "@/lib/workspace/workspaceTabsStore";
 import { QuotationItemsTable } from "@/components/quotations/QuotationItemsTable";
 import { settingsRepository } from "@/lib/repositories/settingsRepository";
 import { LivePreviewPanel } from "@/components/settings/ExportCenter/LivePreviewPanel";
@@ -70,6 +71,15 @@ export default function QuoteNewPage() {
     setDiscountAmount,
     validate,
   } = useQuotationItems({ products });
+
+  // Unsaved work keeps this tab from being closed by the tab ceiling.
+  useTabDirty(
+    !lastSavedId &&
+      (customerId !== "" ||
+        notes.trim() !== "" ||
+        items.length > 0 ||
+        discountAmount > 0),
+  );
 
   const { data: companySettings } = useQuery({
     queryKey: ['company-settings'],
