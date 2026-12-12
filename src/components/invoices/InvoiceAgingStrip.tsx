@@ -10,7 +10,7 @@
  */
 import { Clock3 } from 'lucide-react';
 import { Amount } from '@/components/shared/amount/Amount';
-import { formatNumber } from '@/lib/format';
+import { invoiceCountLabel } from '@/lib/invoices/labels';
 import { cn } from '@/lib/utils';
 import type { AgingBucketKey, AgingBucketResult } from '@/lib/invoices/aging';
 
@@ -26,7 +26,13 @@ interface InvoiceAgingStripProps {
 }
 
 interface BucketSpec {
-  label: string;
+  /** Used when the chip carries no numeric range. */
+  label?: string;
+  /**
+   * The numeric range, rendered in its own LTR island. In an RTL line a bare
+   * "0–30" is read as "30–0", so the range is isolated and the unit follows it.
+   */
+  range?: string;
   /** Spoken in full by the chip's accessible name. */
   description: string;
   className: string;
@@ -37,6 +43,9 @@ interface BucketSpec {
  * warning tint so "later" always reads as "worse", and the tone stops at /30
  * where --warning-text still measures above the 4.5:1 body-text floor.
  */
+/** An empty bucket is not a warning, so it drops the tint. */
+const EMPTY_TONE_CLASS = 'border-border bg-muted/60 text-muted-foreground';
+
 const BUCKET_SPEC: Record<AgingBucketKey, BucketSpec> = {
   not_due: {
     label: 'غير مستحقة',
@@ -44,17 +53,17 @@ const BUCKET_SPEC: Record<AgingBucketKey, BucketSpec> = {
     className: 'border-border bg-muted text-foreground',
   },
   d0_30: {
-    label: '0–30 يوم',
+    range: '0–30',
     description: 'متأخرة من يوم إلى 30 يومًا',
     className: 'border-warning/30 bg-warning/10 text-warning-text',
   },
   d31_60: {
-    label: '31–60 يوم',
+    range: '31–60',
     description: 'متأخرة من 31 إلى 60 يومًا',
     className: 'border-violet/40 bg-violet/10 text-violet-text',
   },
   d61_plus: {
-    label: '61+ يوم',
+    range: '61+',
     description: 'متأخرة أكثر من 60 يومًا',
     className: 'border-destructive/40 bg-destructive/10 text-destructive-text font-semibold',
   },
@@ -103,6 +112,7 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
         <ul className={dense ? 'flex flex-nowrap items-center gap-1' : 'flex flex-wrap items-center gap-1.5'}>
           {visible.map((bucket) => {
             const spec = BUCKET_SPEC[bucket.key];
+            const toneClass = bucket.count === 0 ? EMPTY_TONE_CLASS : spec.className;
             return (
               <li
                 key={bucket.key}
@@ -110,13 +120,19 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                   dense
                     ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs'
                     : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs',
-                  spec.className,
+                  toneClass,
                 )}
-                title={`${spec.description} · ${formatNumber(bucket.count)} فاتورة`}
+                title={`${spec.description} · ${invoiceCountLabel(bucket.count)}`}
               >
-                <span>{spec.label}</span>
-                <span className="font-bold tabular-nums" aria-label={`${formatNumber(bucket.count)} فاتورة`}>
-                  {formatNumber(bucket.count)}
+                <span>
+                  {spec.range ? (
+                    <>
+                      <span dir="ltr" className="inline-block tabular-nums">{spec.range}</span> يوم
+                    </>
+                  ) : spec.label}
+                </span>
+                <span className="font-bold" aria-label={invoiceCountLabel(bucket.count)}>
+                  {invoiceCountLabel(bucket.count)}
                 </span>
                 {canSeeMoney && bucket.count > 0 && (
                   <>
@@ -130,6 +146,16 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
         </ul>
       ) : (
         <p className="text-xs text-muted-foreground">مفيش أرصدة متبقية على أي فاتورة.</p>
+      )}
+      {hasDebt && dense && (
+        // «غير مدفوعة» counts one status; the strip counts every invoice that
+        // still owes money, partial ones included. Say it where the numbers are.
+        <span
+          className="whitespace-nowrap text-[11px] text-muted-foreground"
+          title="أعمار الدين تعدّ كل فاتورة عليها رصيد متبقٍ، ومنها المدفوعة جزئيًا. شارة «غير مدفوعة» تعدّ الفواتير غير المدفوعة فقط."
+        >
+          تشمل المدفوعة جزئيًا
+        </span>
       )}
     </section>
   );
