@@ -318,6 +318,11 @@ const InvoicesPage = () => {
     const params = new URLSearchParams(window.location.search);
     const query = params.get('q');
     if (query) list.setSearchQuery(query);
+    const sortKey = params.get('s');
+    if (sortKey && INVOICE_COLUMN_KEYS.includes(sortKey)) {
+      list.requestSort(sortKey);
+      if (params.get('d') === 'desc') list.requestSort(sortKey);
+    }
     const rawFilters = params.get('f');
     if (rawFilters) {
       try {
@@ -338,6 +343,10 @@ const InvoicesPage = () => {
     if (list.searchQuery) params.set('q', list.searchQuery);
     const filters = list.columnFilters.filters;
     if (Object.keys(filters).length > 0) params.set('f', JSON.stringify(filters));
+    if (list.sortConfig.key && list.sortConfig.direction) {
+      params.set('s', list.sortConfig.key);
+      params.set('d', list.sortConfig.direction);
+    }
     const url = `${window.location.origin}${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
     try {
       await navigator.clipboard.writeText(url);
@@ -345,7 +354,7 @@ const InvoicesPage = () => {
     } catch {
       toast({ title: 'مش قادر أنسخ الرابط', description: url, variant: 'destructive' });
     }
-  }, [list.columnFilters.filters, list.searchQuery, toast]);
+  }, [list.columnFilters.filters, list.searchQuery, list.sortConfig, toast]);
 
   const clearAllFilters = useCallback(() => {
     list.setSearchQuery('');
