@@ -51,12 +51,12 @@ const BUCKET_SPEC: Record<AgingBucketKey, BucketSpec> = {
   d31_60: {
     label: '31–60 يوم',
     description: 'متأخرة من 31 إلى 60 يومًا',
-    className: 'border-warning/40 bg-warning/20 text-warning-text',
+    className: 'border-violet/40 bg-violet/10 text-violet-text',
   },
   d61_plus: {
     label: '61+ يوم',
     description: 'متأخرة أكثر من 60 يومًا',
-    className: 'border-warning/50 bg-warning/30 text-warning-text font-semibold',
+    className: 'border-destructive/40 bg-destructive/10 text-destructive-text font-semibold',
   },
   no_due_date: {
     label: 'بدون تاريخ استحقاق',

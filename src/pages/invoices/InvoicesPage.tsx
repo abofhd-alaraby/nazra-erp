@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Receipt, Printer, Eye, CreditCard, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2 } from "lucide-react";
+import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows3, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2 } from "lucide-react";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
@@ -19,7 +19,6 @@ import { DataTableHeader } from "@/components/ui/data-table-header";
 import { DataTableActions } from "@/components/ui/data-table-actions";
 import { ColumnFilterHeader, type ColumnFilterKind, type FilterOption } from "@/components/ui/column-filter";
 import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
-import { TableViewOptions } from "@/components/table/TableViewOptions";
 import { DENSITY_LABEL, useTableLayout } from "@/hooks/useTableLayout";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceAgingStrip } from "@/components/invoices/InvoiceAgingStrip";
@@ -183,9 +182,16 @@ const COL_WIDTH_PX: Record<string, number> = {
   approval_status: 150,
 };
 
+/** One row icon per density, so the switch carries no words. */
+const DENSITY_ICON = [
+  { key: 'comfortable', Icon: AlignJustify },
+  { key: 'medium', Icon: Rows3 },
+  { key: 'compact', Icon: Rows4 },
+] as const;
+
 const SELECT_COL_PX = 40;
-/** Holds the "تحصيل" label plus the four icon actions without clipping. */
-const ACTIONS_COL_PX = 108;
+/** One ⋮ trigger per row; the actions themselves live in its menu. */
+const ACTIONS_COL_PX = 40;
 // 160, not 220: the sum of the columns has to stay within the card, or the
 // left edge clips the last column,
 // which cut the approval column at the left edge — the defect this screen was
@@ -194,7 +200,6 @@ const ACTIONS_COL_PX = 108;
 const CUSTOMER_COL_MIN_PX = 160;
 
 const INVOICE_COLUMN_KEYS = INVOICE_FILTER_COLUMNS.map((c) => c.key);
-const INVOICE_COLUMN_LABELS = INVOICE_FILTER_COLUMNS.map((c) => ({ key: c.key, label: c.label }));
 
 const InvoicesPage = () => {
   const navigate = useNavigate();
@@ -618,19 +623,7 @@ const InvoicesPage = () => {
                       <Checkbox className="rounded-xs" checked={isSelected} onCheckedChange={() => list.toggleSelect(invoice.id)} aria-label={`تحديد فاتورة ${invoice.invoice_number}`} />
                     </TableCell>
                     <TableCell className="border-e border-border bg-card group-hover:bg-muted/50 group-data-[state=selected]:bg-muted group-data-[focused=true]:bg-muted/60">
-                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        {remaining > 0 && (
-                          <Button
-                            size="sm"
-                            className={`gap-1 whitespace-nowrap px-2 ${layout.density === 'compact' ? 'text-[11px]' : 'text-xs'}`}
-                            style={{ height: ROW_CONTROL_HEIGHT_PX[layout.density] }}
-                            aria-label={`تحصيل الفاتورة ${invoice.invoice_number}`}
-                            onClick={() => setPaymentInvoice(invoice)}
-                          >
-                            <CreditCard className="h-3.5 w-3.5" aria-hidden />
-                            تحصيل
-                          </Button>
-                        )}
+                      <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                         <DataTableActions
                           variant="dropdown"
                           className={layout.density === 'compact' ? 'h-6 w-6' : 'h-7 w-7'}
@@ -640,6 +633,14 @@ const InvoicesPage = () => {
                           canDelete={list.canDelete}
                           onDelete={list.canDelete ? () => { void requestDelete(invoice); } : undefined}
                           extraItems={[
+                            ...(remaining > 0
+                              ? [{
+                                  key: 'collect',
+                                  label: 'تحصيل',
+                                  icon: <CreditCard className="h-4 w-4 ms-2" />,
+                                  onSelect: () => setPaymentInvoice(invoice),
+                                }]
+                              : []),
                             {
                               key: 'print',
                               label: 'طباعة',
@@ -742,14 +743,28 @@ const InvoicesPage = () => {
             <Printer className="h-4 w-4 ms-1" />
             طباعة
           </Button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div>
-                <TableViewOptions layout={layout} columns={INVOICE_COLUMN_LABELS} />
-              </div>
-            </TooltipTrigger>
-            <TooltipContent>الأعمدة وارتفاع الجدول</TooltipContent>
-          </Tooltip>
+<div className="flex items-center gap-0.5 rounded-md border border-border bg-background p-0.5 shadow-sm" role="group" aria-label="كثافة الصفوف">
+            {DENSITY_ICON.map(({ key, Icon }) => (
+              <Tooltip key={key}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-pressed={layout.density === key}
+                    aria-label={`كثافة ${DENSITY_LABEL[key]}`}
+                    onClick={() => layout.setDensity(key)}
+                    className={`rounded p-1 transition-colors ${
+                      layout.density === key
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>كثافة {DENSITY_LABEL[key]}</TooltipContent>
+              </Tooltip>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -799,24 +814,6 @@ const InvoicesPage = () => {
               <Keyboard className="h-3.5 w-3.5 ms-1" aria-hidden />
               تفاصيل
             </Button>
-            <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
-            <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5" role="group" aria-label="كثافة الصفوف">
-              {(Object.keys(DENSITY_LABEL) as Array<keyof typeof DENSITY_LABEL>).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  aria-pressed={layout.density === d}
-                  onClick={() => layout.setDensity(d)}
-                  className={`rounded px-2 py-1 text-[11px] transition-colors ${
-                    layout.density === d
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:bg-muted'
-                  }`}
-                >
-                  {DENSITY_LABEL[d]}
-                </button>
-              ))}
-            </div>
           </div>
           <ActiveFiltersBar
             section="invoices"
@@ -850,9 +847,10 @@ const InvoicesPage = () => {
                   type="button"
                   aria-pressed={isSummaryActive(stat.statuses)}
                   onClick={() => applySummaryFilter(stat.statuses)}
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border/60 px-1.5 py-0.5 text-xs transition-colors hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5 aria-pressed:text-primary-text"
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs transition-shadow hover:shadow-sm aria-pressed:ring-1 aria-pressed:ring-current ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].badge}`}
                 >
-                  <span className="text-muted-foreground">{stat.label}</span>
+                  <stat.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span className="opacity-80">{stat.label}</span>
                   <span className="font-bold tabular-nums">{stat.value}</span>
                 </button>
               ))}
