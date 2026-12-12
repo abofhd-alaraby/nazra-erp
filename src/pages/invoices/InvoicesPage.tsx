@@ -18,7 +18,7 @@ import { BulkPrintConfirmDialog } from "@/components/invoices/BulkPrintConfirmDi
 import { ExportWithTemplateButton } from "@/components/export/ExportWithTemplateButton";
 import { DataTableHeader } from "@/components/ui/data-table-header";
 import { DataTableActions } from "@/components/ui/data-table-actions";
-import { ColumnFilterHeader, type ColumnFilterKind, type FilterOption } from "@/components/ui/column-filter";
+import { ColumnFilterHeader, type ColumnFilterKind, type ColumnFilters, type FilterOption } from "@/components/ui/column-filter";
 import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
 import { ViewTablePanel, type ViewTableColumn, type ViewTableDropPreview } from "@/components/table/ViewTablePanel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -329,10 +329,12 @@ const InvoicesPage = () => {
     const rawFilters = params.get('f');
     if (rawFilters) {
       try {
-        const parsed = JSON.parse(rawFilters) as Record<string, unknown>;
+        const parsed = JSON.parse(rawFilters) as ColumnFilters;
+        // Only columns this screen actually has: an unknown key in a shared link
+        // is dropped here instead of reaching the query layer.
         const known = Object.fromEntries(
           Object.entries(parsed).filter(([key]) => INVOICE_COLUMN_KEYS.includes(key)),
-        );
+        ) as ColumnFilters;
         if (Object.keys(known).length > 0) list.columnFilters.replaceFilters(known);
       } catch {
         /* a malformed link just opens the unfiltered list */
@@ -735,7 +737,7 @@ const InvoicesPage = () => {
                     data-focused={isFocused ? 'true' : undefined}
                     data-state={isSelected ? 'selected' : undefined}
                     data-overdue={isOverdue(invoice) ? 'true' : undefined}
-                    className="group cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[state=selected]:bg-[#EDF3FE] data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))] data-[overdue=true]:shadow-[inset_-3px_0_0_0_hsl(var(--destructive))]"
+                    className="group cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[state=selected]:bg-[#EDF3FE] data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
                     style={densityRowStyle(layout.density)}
                     onFocus={() => setFocusedRowId(invoice.id)}
                     // Row activation contract: interactive children keep their own behaviour.
@@ -745,7 +747,16 @@ const InvoicesPage = () => {
                       setQuickInvoice(invoice);
                     }}
                   >
-                    <TableCell onClick={(e) => e.stopPropagation()}>
+                    <TableCell className="relative" onClick={(e) => e.stopPropagation()}>
+                      {isOverdue(invoice) && (
+                        // The overdue mark lives inside the row: a fixed 3px bar on the
+                        // row's leading edge, inset from the row rules so it reads as a
+                        // marker on this row and never spills past the table card.
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute inset-y-[5px] start-[1px] w-[3px] rounded-full bg-destructive"
+                        />
+                      )}
                       <Checkbox className="rounded-xs" checked={isSelected} onCheckedChange={() => list.toggleSelect(invoice.id)} aria-label={`تحديد فاتورة ${invoice.invoice_number}`} />
                     </TableCell>
                     <TableCell className="bg-transparent">
@@ -1016,10 +1027,10 @@ const InvoicesPage = () => {
           />
           {/* Summary and debt aging share ONE full-width band: the summary on
               the right, the aging chips on the left, nothing left empty. */}
-          <div className="@container flex flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-md border border-border/70 bg-card px-2 py-1">
+          <div className="flex flex-col gap-1 rounded-md border border-border/70 bg-card px-2 py-1">
             <section
               aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}
-              className="relative flex min-w-0 flex-nowrap items-center gap-1 text-xs"
+              className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto text-xs"
             >
               <button
                 type="button"
