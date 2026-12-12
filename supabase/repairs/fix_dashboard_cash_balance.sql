@@ -96,5 +96,5 @@ BEGIN
     'gross_margin_pct', v_gross_margin_pct
   );
 END;
-$function$
+$function$;
 

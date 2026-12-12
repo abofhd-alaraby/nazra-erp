@@ -281,3 +281,51 @@ export function formatDateTimeLong(value: Date | string | number | null | undefi
     minute: "2-digit",
   });
 }
+
+/* ---------------------------------------------------------------------------
+ * Names kept from main's format module.
+ *
+ * main grew its own `src/lib/format` while this branch was building the v5
+ * screen, and both files were added independently, so the merge is add/add.
+ * The branch's module is the richer one (currency-aware, trimmable, cached
+ * formatters), so it stays; these aliases keep every call site that main's
+ * work introduced compiling and printing the same text it printed before.
+ * ------------------------------------------------------------------------- */
+
+export const FORMAT_LOCALE = LOCALE;
+export const FORMAT_CURRENCY = 'EGP';
+export type DateInput = string | Date | null | undefined;
+export type NumberOptions = Intl.NumberFormatOptions;
+
+/** main's name for a money string: 125450.5 → "125,450.50 ج.م". */
+export function formatCurrency(
+  value: number | string | null | undefined,
+  options: { withSymbol?: boolean; digits?: number } = {},
+): string {
+  if (options.digits === undefined || options.digits === currencyExponent(activeCurrency)) {
+    return formatMoney(value, { withSuffix: options.withSymbol !== false });
+  }
+  // A non-default digit count: same rounding rule, explicit fraction digits.
+  const amount = roundMoney(value);
+  const text = numberFormatter({
+    minimumFractionDigits: options.digits,
+    maximumFractionDigits: options.digits,
+  })
+    .format(Math.abs(amount))
+    .replace(BIDI_MARKS, '');
+  const signed = amount < 0 ? `-${text}` : text;
+  return options.withSymbol === false ? signed : `${signed} ${currencySymbol(activeCurrency)}`;
+}
+
+/** main's name for the compact KPI amount. */
+export function formatCompactCurrency(
+  value: number | string | null | undefined,
+  options: { currency?: string | null } = {},
+): string {
+  return formatCompactMoney(value, options);
+}
+
+/** main's name for the long Arabic date: 8 ديسمبر 2026. */
+export function formatDateLong(value: Date | string | number | null | undefined): string {
+  return formatLongDate(value);
+}

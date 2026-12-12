@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,7 +48,7 @@ export function InvoiceTotalsSection({
       <div className="space-y-3 bg-muted p-4 rounded-lg max-w-md me-auto">
         <div className="flex justify-between">
           <span>المجموع الفرعي:</span>
-          <span className="font-bold">{formatNumber(subtotal)} ج.م</span>
+          <span className="font-bold">{formatCurrency(subtotal)}</span>
         </div>
         <div className="flex items-center justify-between gap-2">
           <span>الخصم:</span>
@@ -69,7 +70,7 @@ export function InvoiceTotalsSection({
         </div>
         <div className="flex justify-between text-lg border-t pt-3">
           <span className="font-bold">الإجمالي:</span>
-          <span className="font-bold text-primary">{formatNumber(total)} ج.م</span>
+          <span className="font-bold text-primary">{formatCurrency(total)}</span>
         </div>
       </div>
     </div>

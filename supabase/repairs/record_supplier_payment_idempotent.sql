@@ -49,5 +49,5 @@ BEGIN
 
   RETURN _id;
 END
-$function$
+$function$;
 

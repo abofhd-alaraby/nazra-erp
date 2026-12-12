@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { formatCurrency, formatDateLong } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CreditCard, Printer, ExternalLink, CalendarDays, UserRound, PencilLine } from "lucide-react";
@@ -46,11 +47,7 @@ export const InvoiceQuickView = ({
   const total = Number(invoice.total_amount || 0);
   const paid = Number(invoice.paid_amount || 0);
   const remaining = total - paid;
-  const issueDate = formatDate(new Date(invoice.created_at), {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const issueDate = formatDateLong(invoice.created_at);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -101,16 +98,16 @@ export const InvoiceQuickView = ({
             <dl className="grid overflow-hidden rounded-lg border border-border/60 sm:grid-cols-3">
               <div className="border-b border-border/60 px-4 py-4 sm:border-b-0 sm:border-l">
                 <dt className="text-xs text-muted-foreground">الإجمالي</dt>
-                <dd className="mt-1 text-lg font-bold tabular-nums">{formatNumber(total)} ج.م</dd>
+                <dd className="mt-1 text-lg font-bold tabular-nums">{formatCurrency(total)}</dd>
               </div>
               <div className="border-b border-border/60 px-4 py-4 sm:border-b-0 sm:border-l">
                 <dt className="text-xs text-muted-foreground">المدفوع</dt>
-                <dd className="mt-1 text-lg font-bold tabular-nums text-success">{formatNumber(paid)} ج.م</dd>
+                <dd className="mt-1 text-lg font-bold tabular-nums text-success">{formatCurrency(paid)}</dd>
               </div>
               <div className="bg-primary/5 px-4 py-4">
                 <dt className="text-xs text-muted-foreground">المتبقي</dt>
                 <dd className={`mt-1 text-xl font-bold tabular-nums ${remaining > 0 ? 'text-destructive' : 'text-success'}`}>
-                  {formatNumber(remaining)} ج.م
+                  {formatCurrency(remaining)}
                 </dd>
               </div>
             </dl>

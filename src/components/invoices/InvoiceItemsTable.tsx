@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,7 +18,6 @@ import {
 } from "@/components/ui/table";
 import { Plus, Trash2 } from "lucide-react";
 import type { Database } from "@/integrations/supabase/types";
-import { formatNumber } from '@/lib/format';
 
 
 type Product = Database['public']['Tables']['products']['Row'];
@@ -137,7 +137,7 @@ export function InvoiceItemsTable({
                     />
                   </TableCell>
                   <TableCell>
-                    <span className="font-bold">{formatNumber(item.total_price)}</span>
+                    <span className="font-bold">{formatNumber(item.total_price, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </TableCell>
                   <TableCell>
                     <Button

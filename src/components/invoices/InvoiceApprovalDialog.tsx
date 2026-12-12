@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/format";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -141,7 +142,7 @@ const InvoiceApprovalDialog = ({
             <div>
               <p className="font-medium">{invoice.customers?.name || "بدون عميل"}</p>
               <p className="text-sm text-muted-foreground">
-                {formatNumber(Number(invoice.total_amount))} ج.م
+                {formatCurrency(invoice.total_amount)}
               </p>
             </div>
             <Badge className={approvalStatusColors[invoice.approval_status]}>

@@ -190,16 +190,17 @@ export function useTableLayout(section: string, allColumnKeys: string[], options
     setState((s) => ({ ...s, order: [...new Set(order)] }));
   }, []);
 
+  /** Presentation-only: the summary strip above the table folds away. */
+  const setSummaryCollapsed = useCallback((summaryCollapsed: boolean) => {
+    setState((s) => ({ ...s, summaryCollapsed }));
+  }, []);
+
   const setDensity = useCallback((density: TableDensity) => {
     setState((s) => ({ ...s, density }));
   }, []);
 
   const setBodyHeight = useCallback((bodyHeight: number) => {
     setState((s) => ({ ...s, bodyHeight }));
-  }, []);
-
-  const setSummaryCollapsed = useCallback((summaryCollapsed: boolean) => {
-    setState((s) => ({ ...s, summaryCollapsed }));
   }, []);
 
   const reset = useCallback(() => {
@@ -236,11 +237,11 @@ export function useTableLayout(section: string, allColumnKeys: string[], options
     toggleColumn,
     setHidden,
     setOrder,
+    setSummaryCollapsed,
     moveColumn,
     moveColumnTo,
     setDensity,
     setBodyHeight,
-    setSummaryCollapsed,
     reset,
   };
 }

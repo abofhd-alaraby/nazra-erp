@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatMoney, formatNumber } from '@/lib/format';
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { useParams, useNavigate } from "@/lib/router-compat";
@@ -129,10 +129,10 @@ const InvoiceDetailsPage = () => {
     id: item.id,
     title: item.products?.name || 'منتج محذوف',
     subtitle: item.product_variants?.name,
-    value: `${formatMoney(Number(item.total_price))}`,
+    value: `${formatCurrency(Number(item.total_price))}`,
     details: [
       { label: 'الكمية', value: String(item.quantity) },
-      { label: 'السعر', value: `${formatMoney(Number(item.unit_price))}` },
+      { label: 'السعر', value: `${formatCurrency(Number(item.unit_price))}` },
       ...(Number(item.discount_percentage) > 0 ? [{ label: 'خصم', value: `${item.discount_percentage}%` }] : []),
     ],
   }));
@@ -141,7 +141,7 @@ const InvoiceDetailsPage = () => {
     id: p.id,
     title: p.payment_number,
     subtitle: formatDate(p.payment_date),
-    value: canSeeInvoiceMoney ? `${formatMoney(Number(p.amount))}` : '—',
+    value: canSeeInvoiceMoney ? `${formatCurrency(Number(p.amount))}` : '—',
     details: [
       { label: 'الطريقة', value: paymentMethodLabels[p.payment_method] || p.payment_method },
       ...(p.reference_number ? [{ label: 'مرجع', value: p.reference_number }] : []),
@@ -151,8 +151,8 @@ const InvoiceDetailsPage = () => {
   const mobileStats = [
     ...(canSeeInvoiceMoney ? [{ icon: DollarSign, value: `${formatNumber(totalAmount)}`, label: 'الإجمالي', color: 'text-primary' }] : []),
     ...(canSeeInvoiceMoney ? [
-      { icon: CheckCircle, value: `${formatNumber(paidAmount)}`, label: 'المدفوع', color: 'text-success-text' },
-      { icon: Clock, value: `${formatNumber(remainingAmount)}`, label: 'المتبقي', color: remainingAmount > 0 ? 'text-destructive-text' : 'text-success-text' },
+      { icon: CheckCircle, value: `${formatNumber(paidAmount)}`, label: 'المدفوع', color: 'text-success' },
+      { icon: Clock, value: `${formatNumber(remainingAmount)}`, label: 'المتبقي', color: remainingAmount > 0 ? 'text-destructive' : 'text-success' },
     ] : []),
     { icon: Package, value: invoiceItems.length, label: 'البنود', color: 'text-info-text' },
   ];
@@ -242,8 +242,8 @@ const InvoiceDetailsPage = () => {
             </div>
             <Progress value={paymentProgress} className="h-2" />
             <div className="flex justify-between mt-2 text-xs md:text-sm">
-              <span className="text-success-text">المدفوع: {formatMoney(paidAmount)}</span>
-              <span className={remainingAmount > 0 ? "text-destructive-text" : "text-success-text"}>المتبقي: {formatMoney(remainingAmount)}</span>
+              <span className="text-success">المدفوع: {formatCurrency(paidAmount)}</span>
+              <span className={remainingAmount > 0 ? "text-destructive" : "text-success"}>المتبقي: {formatCurrency(remainingAmount)}</span>
             </div>
           </div>}
 
@@ -308,10 +308,10 @@ const InvoiceDetailsPage = () => {
             <MobileDetailItems items={mobileItemCards} emptyIcon={<Package className="h-12 w-12 text-muted-foreground/50" />} emptyMessage="لا توجد بنود في هذه الفاتورة" />
             {invoiceItems.length > 0 && (
               <div className="mt-3 p-3 rounded-lg bg-muted/50 space-y-1 text-sm">
-                <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatMoney(Number(invoice.subtotal))}</span></div>
-                {canSeeInvoiceMoney && Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success-text"><span>الخصم</span><span>-{formatMoney(Number(invoice.discount_amount))}</span></div>}
-                {canSeeInvoiceMoney && Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatMoney(Number(invoice.tax_amount))}</span></div>}
-                {canSeeInvoiceMoney && <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatMoney(totalAmount)}</span></div>}
+                <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatCurrency(Number(invoice.subtotal))}</span></div>
+                {canSeeInvoiceMoney && Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{formatCurrency(Number(invoice.discount_amount))}</span></div>}
+                {canSeeInvoiceMoney && Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatCurrency(Number(invoice.tax_amount))}</span></div>}
+                {canSeeInvoiceMoney && <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatCurrency(totalAmount)}</span></div>}
               </div>
             )}
           </MobileDetailSection>
@@ -323,8 +323,8 @@ const InvoiceDetailsPage = () => {
               <div className="space-y-2">
                 {activities.map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
-                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary-text" /></div>
-                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-2xs text-muted-foreground">{formatDateTimeWithSeconds(a.created_at)}</p></div>
+                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
+                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{formatDateTime(a.created_at)}</p></div>
                   </div>
                 ))}
               </div>
@@ -375,9 +375,9 @@ const InvoiceDetailsPage = () => {
                           </TableCell>
                           <TableCell>{item.quantity}</TableCell>
                           {canSeeInvoiceMoney && <>
-                          <TableCell>{formatMoney(Number(item.unit_price))}</TableCell>
+                          <TableCell>{formatCurrency(Number(item.unit_price))}</TableCell>
                           <TableCell>{Number(item.discount_percentage || 0)}%</TableCell>
-                          <TableCell className="font-bold">{formatMoney(Number(item.total_price))}</TableCell>
+                          <TableCell className="font-bold">{formatCurrency(Number(item.total_price))}</TableCell>
                           </>}
                         </TableRow>
                       ))}
@@ -389,11 +389,11 @@ const InvoiceDetailsPage = () => {
                 <div className="mt-4 md:mt-6 p-3 md:p-4 rounded-lg bg-muted/50">
                   <div className="space-y-2 text-sm">
                     {canSeeInvoiceMoney && <>
-                    <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatMoney(Number(invoice.subtotal))}</span></div>
-                    {Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success-text"><span>الخصم</span><span>-{formatMoney(Number(invoice.discount_amount))}</span></div>}
-                    {Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatMoney(Number(invoice.tax_amount))}</span></div>}
+                    <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatCurrency(Number(invoice.subtotal))}</span></div>
+                    {Number(invoice.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{formatCurrency(Number(invoice.discount_amount))}</span></div>}
+                    {Number(invoice.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatCurrency(Number(invoice.tax_amount))}</span></div>}
                     </>}
-                    {canSeeInvoiceMoney && <div className="flex justify-between font-bold text-base md:text-lg pt-2 border-t"><span>الإجمالي</span><span>{formatMoney(totalAmount)}</span></div>}
+                    {canSeeInvoiceMoney && <div className="flex justify-between font-bold text-base md:text-lg pt-2 border-t"><span>الإجمالي</span><span>{formatCurrency(totalAmount)}</span></div>}
                   </div>
                 </div>
               </CardContent>
@@ -417,7 +417,7 @@ const InvoiceDetailsPage = () => {
                         <TableRow key={p.id}>
                           <TableCell className="font-mono">{p.payment_number}</TableCell>
                           <TableCell>{formatDate(p.payment_date)}</TableCell>
-                          {canSeeInvoiceMoney && <TableCell className="font-bold text-success-text">{formatMoney(Number(p.amount))}</TableCell>}
+                          {canSeeInvoiceMoney && <TableCell className="font-bold text-success">{formatCurrency(Number(p.amount))}</TableCell>}
                           <TableCell>{paymentMethodLabels[p.payment_method]}</TableCell>
                           <TableCell>{p.reference_number || '-'}</TableCell>
                         </TableRow>
@@ -446,7 +446,7 @@ const InvoiceDetailsPage = () => {
                         <div className="p-2 rounded-full bg-primary/10 shrink-0"><Activity className="h-4 w-4 text-primary-text" /></div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium">{a.action}</p>
-                          <p className="text-xs text-muted-foreground">{formatDateTimeWithSeconds(a.created_at)}</p>
+                          <p className="text-xs text-muted-foreground">{formatDateTime(a.created_at)}</p>
                         </div>
                       </div>
                     ))}

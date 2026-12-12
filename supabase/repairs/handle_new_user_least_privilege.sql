@@ -36,5 +36,5 @@ BEGIN
     WHERE NOT EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = NEW.id);
   RETURN NEW;
 END;
-$function$
+$function$;
 

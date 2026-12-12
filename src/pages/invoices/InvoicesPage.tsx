@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { formatCurrency, formatDate, formatMoney, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows3, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2, Columns3, Maximize2, Minimize2, Link2, HandCoins } from "lucide-react";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
@@ -57,10 +57,6 @@ import {
   financialStateLabel,
   type SurfaceTone,
 } from "@/ui/composites";
-
-// Legacy standalone key from the ungated M1 execution; cleaned up on mount so
-// presentation preferences live only in the approved table-layout contract.
-const LEGACY_SUMMARY_KEY = 'invoices:summary-strip';
 
 const SHORTCUTS = [
   { keys: '/ أو Ctrl+K', description: 'الانتقال إلى حقل البحث' },
@@ -131,6 +127,15 @@ const toOptions = (labels: Record<string, string>): FilterOption[] =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 /** Column definitions driving both the header cells and the active-filter chips. */
+/** Arabic counted-noun forms for «فاتورة»: 0 / 1 / 2 / 3-10 / 11+. */
+function invoiceCountLabel(count: number): string {
+  if (count === 0) return 'لا فواتير';
+  if (count === 1) return 'فاتورة واحدة';
+  if (count === 2) return 'فاتورتين';
+  if (count <= 10) return `${formatNumber(count)} فواتير`;
+  return `${formatNumber(count)} فاتورة`;
+}
+
 const INVOICE_FILTER_COLUMNS: {
   key: string;
   label: string;
@@ -295,17 +300,6 @@ const InvoicesPage = () => {
     [list.sortedData, hiddenIds],
   );
 
-  /** Column sums of the rows on screen, for the strip under the table. */
-  const screenTotals = useMemo(() => {
-    let total = 0;
-    let paid = 0;
-    for (const row of visibleRows) {
-      total += Number(row.total_amount || 0);
-      paid += Number(row.paid_amount || 0);
-    }
-    return { total, paid, remaining: total - paid };
-  }, [visibleRows]);
-
 
   // Aging is measured against the day the screen was opened.
   const today = useMemo(() => new Date(), []);
@@ -443,10 +437,6 @@ const InvoicesPage = () => {
       endsAt: Date.now() + DELETE_WINDOW_SECONDS * 1000,
     });
   }, [commitDelete, list, pendingDelete, quickInvoice, toast]);
-
-  useEffect(() => {
-    try { window.localStorage.removeItem(LEGACY_SUMMARY_KEY); } catch { /* storage unavailable */ }
-  }, []);
 
   // The cursor moves in the table, so the row it lands on must take focus and
   // stay visible without the page jumping.
@@ -615,7 +605,9 @@ const InvoicesPage = () => {
         case 'paid_amount':
           return <Amount value={Number(invoice.paid_amount || 0)} withSymbol={false} trimZeros />;
         case 'remaining':
-          return <Amount value={remaining} withSymbol={false} trimZeros />;
+          // Owner decision 2026-12-08: a settled remainder shows 0.00, not the
+          // table-cell dash (money.ts §9 rule 310 keeps the dash elsewhere).
+          return <Amount value={remaining} variant="full" />;
         case 'payment_status': {
           const state = PAYMENT_STATE[invoice.payment_status];
           return state ? renderStateChip(state) : <span className="text-muted-foreground">-</span>;
@@ -806,6 +798,24 @@ const InvoicesPage = () => {
                 );
               })}
             </TableBody>
+            {list.sortedData.length > 0 && (
+              <TableFooter>
+                <TableRow className="bg-muted/60 hover:bg-muted/60">
+                  <TableCell />
+                  {visibleColumns.map((col, index) => (
+                    <TableCell key={col.key} className="whitespace-nowrap font-semibold">
+                      {index === 0 && (
+                        <span className="text-sm">الإجمالي · {invoiceCountLabel(list.totals.count)}</span>
+                      )}
+                      {col.key === 'total_amount' && <Amount value={list.totals.total} variant="full" />}
+                      {col.key === 'paid_amount' && <Amount value={list.totals.paid} variant="full" />}
+                      {col.key === 'remaining' && <Amount value={list.totals.remaining} variant="full" />}
+                    </TableCell>
+                  ))}
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
+            )}
           </Table>
         </div>
         <ServerPagination currentPage={list.pagination.currentPage} totalPages={list.pagination.totalPages} totalCount={list.totalCount} pageSize={list.PAGE_SIZE} onPageChange={list.pagination.goToPage} hasNextPage={list.pagination.hasNextPage} hasPrevPage={list.pagination.hasPrevPage} />
@@ -816,18 +826,6 @@ const InvoicesPage = () => {
             مجموع المعروض {formatNumber(visibleRows.length)} من {formatNumber(list.totalCount)}
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-card px-1.5 py-0.5">
-              الإجمالي
-              <span className="font-bold tabular-nums">{formatMoney(screenTotals.total, { withSuffix: false, trimZeros: true })}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-card px-1.5 py-0.5">
-              المدفوع
-              <span className="font-bold tabular-nums">{formatMoney(screenTotals.paid, { withSuffix: false, trimZeros: true })}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded border border-border/60 bg-card px-1.5 py-0.5">
-              المتبقي
-              <span className="font-bold tabular-nums">{formatMoney(screenTotals.remaining, { withSuffix: false, trimZeros: true })}</span>
-            </span>
             <span className="hidden items-center gap-1 text-muted-foreground md:flex">
               <kbd className="rounded border border-border bg-card px-1">↑</kbd>
               <kbd className="rounded border border-border bg-card px-1">↓</kbd>
@@ -1109,7 +1107,7 @@ const InvoicesPage = () => {
                   </span>
                   {list.selectedIds.size > 0 && (
                     <span className="flex items-center gap-2 border-r pe-3 text-sm text-muted-foreground">
-                      إجمالي المحدد: <strong className="text-success-text">{formatMoney(selectedTotal, { withSuffix: false, trimZeros: true })}</strong>
+                      إجمالي المحدد: <strong className="text-success-text">{formatCurrency(selectedTotal)}</strong>
                     </span>
                   )}
                 </div>
