@@ -38,6 +38,7 @@ import {
   type WorkspaceTab,
 } from "@/lib/workspace/workspaceTabs";
 import { screenLabel } from "@/lib/workspace/screenLabels";
+import { iconForPath } from "@/lib/workspace/screenIcons";
 import {
   isEditableTarget,
   resolveTabShortcut,
@@ -58,6 +59,7 @@ import {
   useWorkspaceTabs,
 } from "@/lib/workspace/workspaceTabsStore";
 import { WorkspaceTabsPanel } from "./WorkspaceTabsPanel";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { WorkspaceRestoreStrip } from "./WorkspaceRestoreStrip";
 import {
   Popover,
@@ -144,6 +146,7 @@ export function WorkspaceTabsBar() {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const focusTarget = useRef<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [pending, setPending] = useState<PendingClose | null>(null);
 
   const pathname = location.pathname;
@@ -364,6 +367,20 @@ export function WorkspaceTabsBar() {
     }
   }, []);
 
+  /** Move a tab one step inside its group (the sheet has no drag on touch). */
+  const moveByStep = useCallback(
+    (tab: WorkspaceTab, direction: -1 | 1) => {
+      const identity = tabIdentity(tab.path);
+      const index = tabs.findIndex(
+        (item) => tabIdentity(item.path) === identity,
+      );
+      const neighbour = tabs[index + direction];
+      if (!neighbour || neighbour.pinned !== tab.pinned) return;
+      moveScreen(identity, tabIdentity(neighbour.path));
+    },
+    [tabs],
+  );
+
   const copyLink = useCallback((path: string) => {
     if (typeof window === "undefined") return;
     void navigator.clipboard?.writeText(
@@ -373,6 +390,65 @@ export function WorkspaceTabsBar() {
 
   const draggingTab =
     tabs.find((tab) => tabIdentity(tab.path) === draggingId) ?? null;
+
+  /** One menu for the desktop right-click and the phone's long-press. */
+  const renderTabMenu = (tab: WorkspaceTab, index: number, active: boolean) => {
+    const identity = tabIdentity(tab.path);
+    return (
+      <>
+        {!active ? (
+          <ContextMenuItem onSelect={() => navigate(tab.path)}>
+            افتح التاب
+          </ContextMenuItem>
+        ) : null}
+        {tab.pinned ? null : (
+          <ContextMenuItem onSelect={() => requestClose(tab)}>
+            اقفل التاب
+          </ContextMenuItem>
+        )}
+        <ContextMenuItem
+          onSelect={() => setScreenPinned(identity, !tab.pinned)}
+        >
+          {tab.pinned ? "شيل التثبيت" : "ثبّت التاب"}
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => copyLink(tab.path)}>
+          نسخ رابط الشاشة
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          disabled={index === 0}
+          onSelect={() =>
+            moveScreen(identity, tabIdentity(tabs[index - 1].path))
+          }
+        >
+          حرّك يمين
+        </ContextMenuItem>
+        <ContextMenuItem
+          disabled={
+            index === tabs.length - 1 || tabs[index + 1].pinned !== tab.pinned
+          }
+          onSelect={() =>
+            moveScreen(identity, tabIdentity(tabs[index + 1].path))
+          }
+        >
+          حرّك شمال
+        </ContextMenuItem>
+        <ContextMenuItem
+          onSelect={() => requestCloseOthers(tab)}
+          disabled={tabs.length < 2}
+        >
+          اقفل الباقي
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          onSelect={requestCloseAll}
+          className="text-destructive focus:text-destructive"
+        >
+          اقفل الكل
+        </ContextMenuItem>
+      </>
+    );
+  };
 
   const dirtyCount = tabs.filter((tab) => tab.dirty).length;
   const pendingTitle =
@@ -398,7 +474,7 @@ export function WorkspaceTabsBar() {
       />
       <nav
         aria-label="الشاشات المفتوحة"
-        className="flex h-[42px] items-center border-b bg-background pe-2 ps-3"
+        className="hidden h-[42px] items-center border-b bg-background pe-2 ps-3 lg:flex"
       >
         <div
           ref={trackRef}
@@ -499,71 +575,7 @@ export function WorkspaceTabsBar() {
                             </div>
                           </ContextMenuTrigger>
                           <ContextMenuContent className="w-44">
-                            {!active ? (
-                              <ContextMenuItem
-                                onSelect={() => navigate(tab.path)}
-                              >
-                                افتح التاب
-                              </ContextMenuItem>
-                            ) : null}
-                            {tab.pinned ? null : (
-                              <ContextMenuItem
-                                onSelect={() => requestClose(tab)}
-                              >
-                                اقفل التاب
-                              </ContextMenuItem>
-                            )}
-                            <ContextMenuItem
-                              onSelect={() =>
-                                setScreenPinned(identity, !tab.pinned)
-                              }
-                            >
-                              {tab.pinned ? "شيل التثبيت" : "ثبّت التاب"}
-                            </ContextMenuItem>
-                            <ContextMenuItem
-                              onSelect={() => copyLink(tab.path)}
-                            >
-                              نسخ رابط الشاشة
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem
-                              disabled={index === 0}
-                              onSelect={() =>
-                                moveScreen(
-                                  identity,
-                                  tabIdentity(tabs[index - 1].path),
-                                )
-                              }
-                            >
-                              حرّك يمين
-                            </ContextMenuItem>
-                            <ContextMenuItem
-                              disabled={
-                                index === tabs.length - 1 ||
-                                tabs[index + 1].pinned !== tab.pinned
-                              }
-                              onSelect={() =>
-                                moveScreen(
-                                  identity,
-                                  tabIdentity(tabs[index + 1].path),
-                                )
-                              }
-                            >
-                              حرّك شمال
-                            </ContextMenuItem>
-                            <ContextMenuItem
-                              onSelect={() => requestCloseOthers(tab)}
-                              disabled={tabs.length < 2}
-                            >
-                              اقفل الباقي
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem
-                              onSelect={requestCloseAll}
-                              className="text-destructive focus:text-destructive"
-                            >
-                              اقفل الكل
-                            </ContextMenuItem>
+                            {renderTabMenu(tab, index, active)}
                           </ContextMenuContent>
                         </ContextMenu>
                       )}
@@ -638,6 +650,7 @@ export function WorkspaceTabsBar() {
               onTogglePin={(tab) =>
                 setScreenPinned(tabIdentity(tab.path), !tab.pinned)
               }
+              onMove={moveByStep}
               overCeiling={overCeiling}
             />
           </PopoverContent>
@@ -666,6 +679,89 @@ export function WorkspaceTabsBar() {
           </AlertDialogContent>
         </AlertDialog>
       </nav>
+
+      {/* Compact row for phones: same tabs, one line, the sheet has the rest. */}
+      <div className="flex h-[34px] items-center gap-1 border-b bg-background px-2 lg:hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {tabs.map((tab, index) => {
+            const identity = tabIdentity(tab.path);
+            const active = identity === currentIdentity;
+            const Icon = iconForPath(tab.path);
+            return (
+              <ContextMenu key={identity}>
+                <ContextMenuTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => navigate(tab.path)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-[24px] shrink-0 items-center gap-1 rounded-md border px-1.5 text-[10.5px]",
+                      active
+                        ? "border-primary/30 bg-primary/10 font-bold text-primary"
+                        : tab.pinned
+                          ? "border-border bg-muted font-semibold text-foreground"
+                          : "border-transparent font-semibold text-muted-foreground",
+                    )}
+                  >
+                    {tab.pinned ? (
+                      <Pin className="h-2.5 w-2.5 shrink-0 text-primary" />
+                    ) : (
+                      <Icon
+                        className="h-2.5 w-2.5 shrink-0 opacity-70"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="max-w-[110px] truncate">{tab.label}</span>
+                    {tab.dirty ? (
+                      <span
+                        className="h-1 w-1 shrink-0 rounded-full bg-warning"
+                        title="فيه تعديل غير محفوظ"
+                      />
+                    ) : null}
+                  </button>
+                </ContextMenuTrigger>
+                <ContextMenuContent className="w-44">
+                  {renderTabMenu(tab, index, active)}
+                </ContextMenuContent>
+              </ContextMenu>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          aria-label="كل التابات"
+          aria-expanded={sheetOpen}
+          onClick={() => setSheetOpen(true)}
+          className="flex h-[24px] shrink-0 items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 text-[10.5px] font-bold text-primary"
+        >
+          <Layers className="h-3 w-3" />
+          <span className="tabular-nums">{tabs.length}</span>
+        </button>
+      </div>
+
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent side="bottom" className="p-0 pb-3">
+          <SheetTitle className="sr-only">كل التابات</SheetTitle>
+          <WorkspaceTabsPanel
+            tabs={tabs}
+            activeIdentity={currentIdentity}
+            maxTabs={MAX_TABS}
+            className="w-full rounded-none border-0 shadow-none"
+            onOpen={(tab) => {
+              setSheetOpen(false);
+              navigate(tab.path);
+            }}
+            onClose={requestClose}
+            onCloseOthers={requestCloseOthers}
+            onCloseAll={requestCloseAll}
+            onTogglePin={(tab) =>
+              setScreenPinned(tabIdentity(tab.path), !tab.pinned)
+            }
+            onMove={moveByStep}
+            overCeiling={overCeiling}
+          />
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

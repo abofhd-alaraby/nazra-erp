@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { Pin, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pin, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tabIdentity, type WorkspaceTab } from "@/lib/workspace/workspaceTabs";
 import { iconForPath } from "@/lib/workspace/screenIcons";
@@ -14,6 +14,8 @@ export interface WorkspaceTabsPanelProps {
   onCloseOthers: (tab: WorkspaceTab) => void;
   onCloseAll: () => void;
   onTogglePin?: (tab: WorkspaceTab) => void;
+  /** Reorder inside the tab's own group: -1 moves it forward, 1 moves it back. */
+  onMove?: (tab: WorkspaceTab, direction: -1 | 1) => void;
   overCeiling?: boolean;
   className?: string;
 }
@@ -34,6 +36,7 @@ export function WorkspaceTabsPanel({
   onCloseOthers,
   onCloseAll,
   onTogglePin,
+  onMove,
   overCeiling = false,
   className,
 }: WorkspaceTabsPanelProps) {
@@ -137,6 +140,26 @@ export function WorkspaceTabsPanel({
             />
           ) : null}
         </button>
+        {onMove ? (
+          <span className="flex shrink-0 items-center">
+            <button
+              type="button"
+              aria-label={`حرّك ${tab.label} يمين`}
+              onClick={() => onMove(tab, -1)}
+              className="grid h-6 w-5 place-items-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <ChevronRight className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              aria-label={`حرّك ${tab.label} شمال`}
+              onClick={() => onMove(tab, 1)}
+              className="grid h-6 w-5 place-items-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <ChevronLeft className="h-3 w-3" />
+            </button>
+          </span>
+        ) : null}
         {onTogglePin ? (
           <button
             type="button"

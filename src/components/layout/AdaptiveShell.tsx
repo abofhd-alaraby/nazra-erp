@@ -93,8 +93,9 @@ export function AdaptiveShell({
         >
           <div className="hidden lg:block">
             <AppHeader />
-            <WorkspaceTabsBar />
           </div>
+          {/* The bar renders its own desktop row and its own compact mobile row. */}
+          <WorkspaceTabsBar />
 
           <main className="container-wide p-2.5 lg:p-6">
             <PageErrorBoundary>
