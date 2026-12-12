@@ -88,7 +88,7 @@ export function AdaptiveShell({
         <div
           className={cn(
             'min-w-0 overflow-x-hidden transition-all duration-300 pb-12 lg:pb-0',
-            sidebarCollapsed ? 'lg:mr-[70px]' : 'lg:mr-[280px]'
+            sidebarCollapsed ? 'lg:mr-[70px]' : 'lg:mr-[230px]'
           )}
         >
           <div className="hidden lg:block">

@@ -77,13 +77,16 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
     <section
       aria-label="أعمار الدين"
       className={dense
-        ? 'flex shrink-0 flex-nowrap items-center gap-1.5 rounded-md border border-border/70 bg-card px-2 py-1'
+        ? 'flex shrink-0 flex-nowrap items-center gap-1'
         : 'rounded-md border border-border/70 bg-card px-3 py-2'}
     >
       {dense ? (
-        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
-          <Clock3 className="h-3 w-3" aria-hidden />
-          أعمار الدين
+        <span
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-muted-foreground"
+          title="أعمار الدين — محسوبة من تاريخ الاستحقاق، الأرصدة المتبقية فقط"
+        >
+          <Clock3 className="h-3.5 w-3.5" aria-hidden />
+          <span className="sr-only">أعمار الدين</span>
         </span>
       ) : (
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -105,7 +108,7 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                 key={bucket.key}
                 className={cn(
                   dense
-                    ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px]'
+                    ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs'
                     : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs',
                   spec.className,
                 )}

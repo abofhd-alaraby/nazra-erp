@@ -133,7 +133,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
       <aside
         className={cn(
           'fixed right-0 top-0 z-40 h-screen border-l bg-sidebar transition-all duration-300',
-          collapsed ? 'w-[70px]' : 'w-[280px]'
+          collapsed ? 'w-[70px]' : 'w-[230px]'
         )}
       >
         <div className="flex h-full flex-col">

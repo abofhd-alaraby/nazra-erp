@@ -759,7 +759,7 @@ const InvoicesPage = () => {
               the chips that narrow or reset it, and the density switch all
               live on a single row instead of a card with its own rows. */}
           <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 shadow-sm">
-            <div className="relative min-w-[200px] max-w-[320px] flex-1">
+            <div className="relative min-w-[200px] flex-1">
               <Search className="absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 ref={searchRef}
@@ -827,22 +827,22 @@ const InvoicesPage = () => {
             onClearAll={list.columnFilters.clearFilters}
             onApplySet={list.columnFilters.replaceFilters}
           />
-          {/* Summary and debt aging share one band: two wide strips stacked on
-              top of each other cost the table the rows it exists for. */}
-          <div className="flex flex-wrap items-stretch gap-2">
+          {/* Summary and debt aging share ONE full-width band: the summary on
+              the right, the aging chips on the left, nothing left empty. */}
+          <div className="flex flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-md border border-border/70 bg-card px-2 py-1">
             <section
               aria-label={canViewFinancialSummary ? 'الملخص المالي للفواتير' : 'ملخص متابعة الفواتير'}
-              className="flex shrink-0 flex-nowrap items-center gap-x-1.5 rounded-md border border-border/70 bg-card px-2 py-1 text-xs"
+              className="flex min-w-0 flex-nowrap items-center gap-1 text-xs"
             >
               <button
                 type="button"
                 onClick={() => layout.setSummaryCollapsed(summaryOpen)}
                 aria-expanded={summaryOpen}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-primary"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 text-xs font-medium text-muted-foreground hover:text-primary"
                 title={summaryOpen ? 'طي الملخص' : 'عرض الملخص'}
               >
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform ${summaryOpen ? '' : '-rotate-90'}`} />
-                مجاميع غير المسددة
+                <span className="sr-only">الملخص المالي</span>
               </button>
               {summaryOpen && statItems.map((stat, i) => (
                 <button
@@ -850,9 +850,8 @@ const InvoicesPage = () => {
                   type="button"
                   aria-pressed={isSummaryActive(stat.statuses)}
                   onClick={() => applySummaryFilter(stat.statuses)}
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border/60 px-1.5 py-0.5 text-[11px] transition-colors hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5 aria-pressed:text-primary-text"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border/60 px-1.5 py-0.5 text-xs transition-colors hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5 aria-pressed:text-primary-text"
                 >
-                  
                   <span className="text-muted-foreground">{stat.label}</span>
                   <span className="font-bold tabular-nums">{stat.value}</span>
                 </button>
