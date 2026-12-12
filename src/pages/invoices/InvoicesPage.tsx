@@ -523,7 +523,7 @@ const InvoicesPage = () => {
     if (canViewFinancialSummary) {
       return [
         ...common,
-        { label: 'إجمالي المبيعات', value: formatMoney(list.invoiceStats.totalValue, { withSuffix: false, trimZeros: true }), icon: CreditCard, tone: 'success', statuses: undefined },
+        { label: 'الإجمالي', value: formatMoney(list.invoiceStats.totalValue, { withSuffix: false, trimZeros: true }), icon: CreditCard, tone: 'success', statuses: undefined },
         { label: 'مستحق التحصيل', value: formatMoney(list.invoiceStats.unpaidValue, { withSuffix: false, trimZeros: true }), icon: CreditCard, tone: 'warning', statuses: ['pending', 'partial'] },
       ];
     }
@@ -1043,7 +1043,7 @@ const InvoicesPage = () => {
           {/* Summary and debt aging share ONE full-width band: the summary on
               the right, the aging chips on the left, nothing left empty. */}
           <div
-            className="flex flex-col gap-1 rounded-md border border-border/70 bg-card px-2 py-1 transition-[width] duration-200"
+            className="flex flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-md border border-border/70 bg-card px-2 py-1 transition-[width] duration-200"
             style={{ width: panelOpen ? 'calc(100% - 344px)' : undefined }}
           >
             <section

@@ -109,7 +109,7 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
       </div>
       )}
       {hasDebt ? (
-        <ul className={dense ? 'flex flex-nowrap items-center gap-1' : 'flex flex-wrap items-center gap-1.5'}>
+        <ul className={dense ? 'flex flex-nowrap items-center gap-0.5' : 'flex flex-wrap items-center gap-1.5'}>
           {visible.map((bucket) => {
             const spec = BUCKET_SPEC[bucket.key];
             const toneClass = bucket.count === 0 ? EMPTY_TONE_CLASS : spec.className;
@@ -118,26 +118,42 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                 key={bucket.key}
                 className={cn(
                   dense
-                    ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs'
+                    ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1 py-0.5 text-2xs'
                     : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs',
                   toneClass,
                 )}
                 title={`${spec.description} · ${invoiceCountLabel(bucket.count)}`}
+                aria-label={`${spec.description} · ${invoiceCountLabel(bucket.count)}`}
               >
-                <span>
-                  {spec.range ? (
-                    <>
-                      <span dir="ltr" className="inline-block tabular-nums">{spec.range}</span> يوم
-                    </>
-                  ) : spec.label}
-                </span>
-                <span className="font-bold" aria-label={invoiceCountLabel(bucket.count)}>
-                  {invoiceCountLabel(bucket.count)}
-                </span>
-                {canSeeMoney && bucket.count > 0 && (
+                {dense ? (
+                  // One line has no room for «يوم» or the counted noun: the chip
+                  // keeps the range and the money, and the count rides in the
+                  // tooltip and the accessible name.
                   <>
-                    <span className="opacity-60" aria-hidden>·</span>
-                    <Amount value={bucket.remaining} withSymbol={false} trimZeros className="font-medium" />
+                    <span dir="ltr" className="inline-block tabular-nums">{spec.range ?? spec.label}</span>
+                    {canSeeMoney && bucket.count > 0 && (
+                      <>
+                        <span className="opacity-60" aria-hidden>·</span>
+                        <Amount value={bucket.remaining} withSymbol={false} trimZeros className="font-bold" />
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {spec.range ? (
+                        <>
+                          <span dir="ltr" className="inline-block tabular-nums">{spec.range}</span> يوم
+                        </>
+                      ) : spec.label}
+                    </span>
+                    <span className="font-bold">{invoiceCountLabel(bucket.count)}</span>
+                    {canSeeMoney && bucket.count > 0 && (
+                      <>
+                        <span className="opacity-60" aria-hidden>·</span>
+                        <Amount value={bucket.remaining} withSymbol={false} trimZeros className="font-medium" />
+                      </>
+                    )}
                   </>
                 )}
               </li>
@@ -151,7 +167,7 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
         // «غير مدفوعة» counts one status; the strip counts every invoice that
         // still owes money, partial ones included. Say it where the numbers are.
         <span
-          className="whitespace-nowrap text-[11px] text-muted-foreground"
+          className="whitespace-nowrap text-2xs text-muted-foreground"
           title="أعمار الدين تعدّ كل فاتورة عليها رصيد متبقٍ، ومنها المدفوعة جزئيًا. شارة «غير مدفوعة» تعدّ الفواتير غير المدفوعة فقط."
         >
           تشمل المدفوعة جزئيًا
