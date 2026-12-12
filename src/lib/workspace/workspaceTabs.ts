@@ -57,6 +57,8 @@ export interface TabsEnvelope {
   v: number;
   savedAt: number;
   tabs: WorkspaceTab[];
+  /** The tab the user was on, so the next session can open where they left. */
+  active?: string | null;
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -282,53 +284,84 @@ export function sanitizeTabs(value: unknown): WorkspaceTab[] {
 }
 
 /** Any other shape (older version, garbage, null) restores nothing. */
-export function parseTabsEnvelope(raw: string | null): WorkspaceTab[] {
-  if (!raw) return [];
+export interface TabsSnapshot {
+  tabs: WorkspaceTab[];
+  active: string | null;
+}
+
+/** Everything a saved session carries; junk is dropped, never thrown. */
+export function parseEnvelope(raw: string | null): TabsSnapshot {
+  if (!raw) return { tabs: [], active: null };
   try {
     const parsed = JSON.parse(raw) as Partial<TabsEnvelope> | null;
     if (!parsed || typeof parsed !== "object" || parsed.v !== STORAGE_VERSION)
-      return [];
-    return sanitizeTabs(parsed.tabs);
+      return { tabs: [], active: null };
+    const tabs = sanitizeTabs(parsed.tabs);
+    const active = typeof parsed.active === "string" ? parsed.active : null;
+    return {
+      tabs,
+      active:
+        active && tabs.some((tab) => tabIdentity(tab.path) === active)
+          ? active
+          : null,
+    };
   } catch {
-    return [];
+    return { tabs: [], active: null };
   }
+}
+
+export function parseTabsEnvelope(raw: string | null): WorkspaceTab[] {
+  return parseEnvelope(raw).tabs;
 }
 
 export function serializeTabs(
   tabs: WorkspaceTab[],
   now: number = Date.now(),
+  active: string | null = null,
 ): string {
   const payload: TabsEnvelope = {
     v: STORAGE_VERSION,
     savedAt: now,
     tabs: sanitizeTabs(tabs),
+    active,
   };
   return JSON.stringify(payload);
 }
 
-export function loadTabs(
+export function loadEnvelope(
   storage: StorageLike = defaultStorage(),
   scope: TabsScope = UNSCOPED,
-): WorkspaceTab[] {
+): TabsSnapshot {
   try {
     storage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     /* ignore */
   }
   try {
-    return parseTabsEnvelope(storage.getItem(storageKeyFor(scope)));
+    return parseEnvelope(storage.getItem(storageKeyFor(scope)));
   } catch {
-    return [];
+    return { tabs: [], active: null };
   }
+}
+
+export function loadTabs(
+  storage: StorageLike = defaultStorage(),
+  scope: TabsScope = UNSCOPED,
+): WorkspaceTab[] {
+  return loadEnvelope(storage, scope).tabs;
 }
 
 export function saveTabs(
   tabs: WorkspaceTab[],
   storage: StorageLike = defaultStorage(),
   scope: TabsScope = UNSCOPED,
+  active: string | null = null,
 ): void {
   try {
-    storage.setItem(storageKeyFor(scope), serializeTabs(tabs));
+    storage.setItem(
+      storageKeyFor(scope),
+      serializeTabs(tabs, Date.now(), active),
+    );
   } catch {
     /* quota or private mode — tabs keep working for this session */
   }

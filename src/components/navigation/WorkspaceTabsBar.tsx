@@ -17,10 +17,18 @@ import {
   tabIdentity,
   type WorkspaceTab,
 } from "@/lib/workspace/workspaceTabs";
+import { screenLabel } from "@/lib/workspace/screenLabels";
+import {
+  isEditableTarget,
+  resolveTabShortcut,
+} from "@/lib/workspace/tabShortcuts";
 import {
   closeAllScreens,
   closeOtherScreens,
   closeScreen,
+  consumeRestoredActive,
+  dismissRestore,
+  startFresh,
   hydrateTabs,
   registerScreen,
   setScreenPinned,
@@ -28,8 +36,8 @@ import {
   setTabsScope,
   useWorkspaceTabs,
 } from "@/lib/workspace/workspaceTabsStore";
-import { screenLabel } from "@/lib/workspace/screenLabels";
 import { WorkspaceTabsPanel } from "./WorkspaceTabsPanel";
+import { WorkspaceRestoreStrip } from "./WorkspaceRestoreStrip";
 import {
   Popover,
   PopoverContent,
@@ -72,7 +80,8 @@ export function WorkspaceTabsBar() {
   const { user, loading: authLoading } = useAuth();
   const { tenantId } = useTenant();
   const { can, loading: permissionsLoading } = useSectionAccess();
-  const { tabs, overCeiling } = useWorkspaceTabs();
+  const { tabs, overCeiling, restoredCount, restoredActive } =
+    useWorkspaceTabs();
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const focusTarget = useRef<string | null>(null);
@@ -224,6 +233,55 @@ export function WorkspaceTabsBar() {
     [requestClose, tabs],
   );
 
+  // Keyboard shortcuts: Alt-based, because the browser keeps Ctrl+W / Ctrl+Tab.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const action = resolveTabShortcut(event);
+      if (!action) return;
+      if (isEditableTarget(event.target)) return;
+      event.preventDefault();
+
+      if (action.kind === "goto") {
+        const tab = tabs[action.index];
+        if (tab) navigate(tab.path);
+        return;
+      }
+      if (action.kind === "panel") {
+        setPanelOpen((open) => !open);
+        return;
+      }
+      if (action.kind === "closeAll") {
+        requestCloseAll();
+        return;
+      }
+      if (action.kind === "close") {
+        const tab = tabs.find(
+          (item) => tabIdentity(item.path) === currentIdentity,
+        );
+        if (tab) requestClose(tab);
+        return;
+      }
+      const index = tabs.findIndex(
+        (item) => tabIdentity(item.path) === currentIdentity,
+      );
+      const step = action.kind === "next" ? 1 : -1;
+      const next = tabs[(index + step + tabs.length) % tabs.length];
+      if (next) navigate(next.path);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [currentIdentity, navigate, requestClose, requestCloseAll, tabs]);
+
+  // A new session opens the tab it left, unless the user came in on a deep link.
+  useEffect(() => {
+    if (!restoredActive) return;
+    const identity = consumeRestoredActive();
+    const home = pathname === "/" || pathname === "/dashboard";
+    if (!identity || !home) return;
+    const tab = tabs.find((item) => tabIdentity(item.path) === identity);
+    if (tab) navigate(tab.path);
+  }, [navigate, pathname, restoredActive, tabs]);
+
   const dirtyCount = tabs.filter((tab) => tab.dirty).length;
   const pendingTitle =
     pending?.kind === "one" && pending.tab
@@ -237,191 +295,201 @@ export function WorkspaceTabsBar() {
   if (tabs.length === 0) return null;
 
   return (
-    <nav
-      aria-label="الشاشات المفتوحة"
-      className="flex h-[42px] items-center border-b bg-background pe-2 ps-3"
-    >
-      <div
-        ref={trackRef}
-        role="tablist"
-        aria-orientation="horizontal"
-        onKeyDown={onKeyDown}
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1"
+    <>
+      <WorkspaceRestoreStrip
+        count={restoredCount}
+        onDismiss={dismissRestore}
+        onStartFresh={() => {
+          startFresh();
+          navigate("/dashboard");
+        }}
+      />
+      <nav
+        aria-label="الشاشات المفتوحة"
+        className="flex h-[42px] items-center border-b bg-background pe-2 ps-3"
       >
-        {tabs.map((tab) => {
-          const identity = tabIdentity(tab.path);
-          const active = identity === currentIdentity;
-          return (
-            <ContextMenu key={identity}>
-              <ContextMenuTrigger asChild>
-                <div
-                  className={cn(
-                    "group flex h-[30px] max-w-[230px] shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs",
-                    active
-                      ? "border-primary/30 bg-primary/10 font-semibold text-primary"
-                      : tab.pinned
-                        ? "border-border bg-muted text-foreground"
-                        : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  {tab.pinned ? (
-                    <Pin
-                      className="h-3 w-3 shrink-0 text-primary"
-                      aria-label="مثبّت"
-                    />
-                  ) : null}
-                  <button
-                    type="button"
-                    role="tab"
-                    data-tab={identity}
-                    aria-selected={active}
-                    aria-current={active ? "page" : undefined}
-                    tabIndex={active ? 0 : -1}
-                    onClick={() => navigate(tab.path)}
-                    className="flex min-w-0 items-center gap-1.5"
+        <div
+          ref={trackRef}
+          role="tablist"
+          aria-orientation="horizontal"
+          onKeyDown={onKeyDown}
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1"
+        >
+          {tabs.map((tab) => {
+            const identity = tabIdentity(tab.path);
+            const active = identity === currentIdentity;
+            return (
+              <ContextMenu key={identity}>
+                <ContextMenuTrigger asChild>
+                  <div
+                    className={cn(
+                      "group flex h-[30px] max-w-[230px] shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs",
+                      active
+                        ? "border-primary/30 bg-primary/10 font-semibold text-primary"
+                        : tab.pinned
+                          ? "border-border bg-muted text-foreground"
+                          : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
                   >
-                    <span className="min-w-0 truncate">{tab.label}</span>
-                    {tab.recordId ? (
-                      <span
-                        className="shrink-0 font-mono text-[10px] opacity-70"
-                        dir="ltr"
-                      >
-                        {tab.recordId}
-                      </span>
+                    {tab.pinned ? (
+                      <Pin
+                        className="h-3 w-3 shrink-0 text-primary"
+                        aria-label="مثبّت"
+                      />
                     ) : null}
-                  </button>
-                  {tab.dirty ? (
-                    <span
-                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning"
-                      title="فيه تعديل غير محفوظ"
-                    />
-                  ) : null}
-                  {tab.pinned ? null : (
                     <button
                       type="button"
-                      aria-label={`إغلاق ${tab.label}`}
-                      onClick={() => requestClose(tab)}
-                      className={cn(
-                        "shrink-0 rounded p-0.5 transition-opacity",
-                        active
-                          ? "opacity-60 hover:bg-primary/15 hover:opacity-100"
-                          : "opacity-0 group-hover:opacity-70 hover:!opacity-100",
-                      )}
+                      role="tab"
+                      data-tab={identity}
+                      aria-selected={active}
+                      aria-current={active ? "page" : undefined}
+                      tabIndex={active ? 0 : -1}
+                      onClick={() => navigate(tab.path)}
+                      className="flex min-w-0 items-center gap-1.5"
                     >
-                      <X className="h-3 w-3" />
+                      <span className="min-w-0 truncate">{tab.label}</span>
+                      {tab.recordId ? (
+                        <span
+                          className="shrink-0 font-mono text-[10px] opacity-70"
+                          dir="ltr"
+                        >
+                          {tab.recordId}
+                        </span>
+                      ) : null}
                     </button>
+                    {tab.dirty ? (
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning"
+                        title="فيه تعديل غير محفوظ"
+                      />
+                    ) : null}
+                    {tab.pinned ? null : (
+                      <button
+                        type="button"
+                        aria-label={`إغلاق ${tab.label}`}
+                        onClick={() => requestClose(tab)}
+                        className={cn(
+                          "shrink-0 rounded p-0.5 transition-opacity",
+                          active
+                            ? "opacity-60 hover:bg-primary/15 hover:opacity-100"
+                            : "opacity-0 group-hover:opacity-70 hover:!opacity-100",
+                        )}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                </ContextMenuTrigger>
+                <ContextMenuContent className="w-44">
+                  {!active ? (
+                    <ContextMenuItem onSelect={() => navigate(tab.path)}>
+                      افتح التاب
+                    </ContextMenuItem>
+                  ) : null}
+                  {tab.pinned ? (
+                    <ContextMenuItem
+                      onSelect={() => setScreenPinned(identity, false)}
+                    >
+                      شيل التثبيت
+                    </ContextMenuItem>
+                  ) : (
+                    <ContextMenuItem onSelect={() => requestClose(tab)}>
+                      اقفل التاب
+                    </ContextMenuItem>
                   )}
-                </div>
-              </ContextMenuTrigger>
-              <ContextMenuContent className="w-44">
-                {!active ? (
-                  <ContextMenuItem onSelect={() => navigate(tab.path)}>
-                    افتح التاب
-                  </ContextMenuItem>
-                ) : null}
-                {tab.pinned ? (
                   <ContextMenuItem
-                    onSelect={() => setScreenPinned(identity, false)}
+                    onSelect={() => requestCloseOthers(tab)}
+                    disabled={tabs.length < 2}
                   >
-                    شيل التثبيت
+                    اقفل الباقي
                   </ContextMenuItem>
-                ) : (
-                  <ContextMenuItem onSelect={() => requestClose(tab)}>
-                    اقفل التاب
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    onSelect={requestCloseAll}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    اقفل الكل
                   </ContextMenuItem>
-                )}
-                <ContextMenuItem
-                  onSelect={() => requestCloseOthers(tab)}
-                  disabled={tabs.length < 2}
-                >
-                  اقفل الباقي
-                </ContextMenuItem>
-                <ContextMenuSeparator />
-                <ContextMenuItem
-                  onSelect={requestCloseAll}
-                  className="text-destructive focus:text-destructive"
-                >
-                  اقفل الكل
-                </ContextMenuItem>
-              </ContextMenuContent>
-            </ContextMenu>
-          );
-        })}
-      </div>
+                </ContextMenuContent>
+              </ContextMenu>
+            );
+          })}
+        </div>
 
-      <span
-        className="shrink-0 border-s ps-2 text-[10px] tabular-nums text-muted-foreground"
-        title={
-          overCeiling
-            ? "فيه تابات فيها تعديل غير محفوظ منعتها من القفل"
-            : undefined
-        }
-      >
-        {tabs.length}/{MAX_TABS}
-      </span>
-
-      <Popover open={panelOpen} onOpenChange={setPanelOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            aria-label="كل التابات"
-            aria-expanded={panelOpen}
-            className={cn(
-              "ms-2 flex h-[28px] shrink-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-bold",
-              panelOpen
-                ? "border-primary/30 bg-primary/10 text-primary"
-                : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            كل التابات
-            <span className="grid h-4 min-w-4 place-items-center rounded bg-primary/10 px-1 text-[10px] font-bold text-primary tabular-nums">
-              {tabs.length}
-            </span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="end"
-          sideOffset={6}
-          className="w-auto border-0 bg-transparent p-0 shadow-none"
+        <span
+          className="shrink-0 border-s ps-2 text-[10px] tabular-nums text-muted-foreground"
+          title={
+            overCeiling
+              ? "فيه تابات فيها تعديل غير محفوظ منعتها من القفل"
+              : undefined
+          }
         >
-          <WorkspaceTabsPanel
-            tabs={tabs}
-            activeIdentity={currentIdentity}
-            maxTabs={MAX_TABS}
-            onOpen={(tab) => {
-              setPanelOpen(false);
-              navigate(tab.path);
-            }}
-            onClose={requestClose}
-            onCloseOthers={requestCloseOthers}
-            onCloseAll={requestCloseAll}
-          />
-        </PopoverContent>
-      </Popover>
+          {tabs.length}/{MAX_TABS}
+        </span>
 
-      <AlertDialog
-        open={pending !== null}
-        onOpenChange={(open) => {
-          if (!open) setPending(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{pendingTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{pendingBody}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>سيبها مفتوحة</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+        <Popover open={panelOpen} onOpenChange={setPanelOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="كل التابات"
+              aria-expanded={panelOpen}
+              className={cn(
+                "ms-2 flex h-[28px] shrink-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-bold",
+                panelOpen
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
             >
-              اقفل وخسّر التعديل
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </nav>
+              <Layers className="h-3.5 w-3.5" />
+              كل التابات
+              <span className="grid h-4 min-w-4 place-items-center rounded bg-primary/10 px-1 text-[10px] font-bold text-primary tabular-nums">
+                {tabs.length}
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            sideOffset={6}
+            className="w-auto border-0 bg-transparent p-0 shadow-none"
+          >
+            <WorkspaceTabsPanel
+              tabs={tabs}
+              activeIdentity={currentIdentity}
+              maxTabs={MAX_TABS}
+              onOpen={(tab) => {
+                setPanelOpen(false);
+                navigate(tab.path);
+              }}
+              onClose={requestClose}
+              onCloseOthers={requestCloseOthers}
+              onCloseAll={requestCloseAll}
+            />
+          </PopoverContent>
+        </Popover>
+
+        <AlertDialog
+          open={pending !== null}
+          onOpenChange={(open) => {
+            if (!open) setPending(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{pendingTitle}</AlertDialogTitle>
+              <AlertDialogDescription>{pendingBody}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>سيبها مفتوحة</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={confirmPending}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                اقفل وخسّر التعديل
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </nav>
+    </>
   );
 }

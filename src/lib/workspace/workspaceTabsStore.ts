@@ -15,7 +15,7 @@ import {
   closeAllTabs,
   closeOtherTabs,
   closeTab,
-  loadTabs,
+  loadEnvelope,
   markVerified,
   openTab,
   pathnameOf,
@@ -34,6 +34,10 @@ export interface TabsSnapshot {
   hydrated: boolean;
   /** True when the ceiling was reached but every candidate had unsaved work. */
   overCeiling: boolean;
+  /** Tabs that came back from the last session, for the restore strip. */
+  restoredCount: number;
+  /** The tab the last session was on, until the bar acts on it once. */
+  restoredActive: string | null;
 }
 
 const WRITE_DELAY_MS = 250;
@@ -43,6 +47,8 @@ const EMPTY: TabsSnapshot = {
   activeIdentity: null,
   hydrated: false,
   overCeiling: false,
+  restoredCount: 0,
+  restoredActive: null,
 };
 
 let snapshot: TabsSnapshot = EMPTY;
@@ -62,7 +68,7 @@ function scheduleSave(): void {
   if (writeTimer) clearTimeout(writeTimer);
   writeTimer = setTimeout(() => {
     writeTimer = null;
-    saveTabs(snapshot.tabs, undefined, scope);
+    saveTabs(snapshot.tabs, undefined, scope, snapshot.activeIdentity);
   }, WRITE_DELAY_MS);
 }
 
@@ -72,7 +78,7 @@ export function flushTabs(): void {
     clearTimeout(writeTimer);
     writeTimer = null;
   }
-  saveTabs(snapshot.tabs, undefined, scope);
+  saveTabs(snapshot.tabs, undefined, scope, snapshot.activeIdentity);
 }
 
 export function subscribeTabs(listener: () => void): () => void {
@@ -84,6 +90,11 @@ export function subscribeTabs(listener: () => void): () => void {
 
 export function getTabsSnapshot(): TabsSnapshot {
   return snapshot;
+}
+
+/** Narrow subscription: re-renders only when the active tab changes. */
+function getActiveIdentity(): string | null {
+  return snapshot.activeIdentity;
 }
 
 function allowedTabs(tabs: WorkspaceTab[]): WorkspaceTab[] {
@@ -102,7 +113,7 @@ export function setTabsScope(next: TabsScope): void {
   if (!changed) return;
   const previous = scope;
   // Only a real change counts: the first time the user or the company arrives
-  // (null -> value) is the same session, not a switch. Treating it as a switch
+  // (null → value) is the same session, not a switch. Treating it as a switch
   // wiped the tab the current screen had just registered.
   const switchedUser =
     previous.userId !== null &&
@@ -128,14 +139,26 @@ export function hydrateTabs(): void {
   if (snapshot.hydrated) return;
   if (!scopeKnown) return;
   // Tabs opened in this session are already verified and win over a stored copy.
+  const envelope = loadEnvelope(undefined, scope);
   const session = new Set(snapshot.tabs.map((tab) => tabIdentity(tab.path)));
-  const stored = allowedTabs(loadTabs(undefined, scope)).filter(
+  const stored = allowedTabs(envelope.tabs).filter(
     (tab) => !session.has(tabIdentity(tab.path)),
   );
   const merged = trimTabs(
     [...stored, ...snapshot.tabs].sort((a, b) => a.openedAt - b.openedAt),
   );
-  emit({ ...snapshot, tabs: merged, hydrated: true });
+  const restoredActive =
+    envelope.active &&
+    merged.some((tab) => tabIdentity(tab.path) === envelope.active)
+      ? envelope.active
+      : null;
+  emit({
+    ...snapshot,
+    tabs: merged,
+    hydrated: true,
+    restoredCount: stored.length,
+    restoredActive,
+  });
 }
 
 /** The bar tells the store how to check a pathname before showing it. */
@@ -186,7 +209,6 @@ export function closeOtherScreens(identity: string): WorkspaceTab[] {
   return tabs;
 }
 
-/** Close everything. Callers ask for confirmation once, before calling this. */
 /** Close everything except pinned tabs; returns what stayed open. */
 export function closeAllScreens(): WorkspaceTab[] {
   const tabs = closeAllTabs(snapshot.tabs);
@@ -206,6 +228,25 @@ export function setScreenPinned(identity: string, pinned: boolean): void {
 
 /** Company switch (and sign-out) start from a clean slate. */
 export function resetTabs(): void {
+  clearTabs(undefined, scope);
+  emit({ ...EMPTY, hydrated: true });
+}
+
+/** The user answered the restore strip: stop offering the last session. */
+export function dismissRestore(): void {
+  if (snapshot.restoredCount === 0 && snapshot.restoredActive === null) return;
+  emit({ ...snapshot, restoredCount: 0, restoredActive: null });
+}
+
+/** The bar takes the restored tab once, so it only navigates one time. */
+export function consumeRestoredActive(): string | null {
+  const identity = snapshot.restoredActive;
+  if (identity) emit({ ...snapshot, restoredActive: null });
+  return identity;
+}
+
+/** "Start fresh": the last session is dropped, storage included. */
+export function startFresh(): void {
   clearTabs(undefined, scope);
   emit({ ...EMPTY, hydrated: true });
 }
@@ -269,15 +310,23 @@ export function useWorkspaceTabs(): TabsSnapshot {
  */
 export function useTabDirty(isDirty: boolean): void {
   const sourceId = useId();
+  // The store's active tab changes on every navigation the bar records, so it
+  // re-runs the effect below without importing a router hook: a screen must
+  // render outside RouterProvider too (unit tests, storybook-style previews).
+  const activeIdentity = useSyncExternalStore(
+    subscribeTabs,
+    getActiveIdentity,
+    getActiveIdentity,
+  );
 
-  // The URL is read from the browser rather than the router: a screen that only
-  // holds a draft must be able to say "dirty" in a unit test, and a component
-  // rendered outside a RouterProvider would otherwise throw. On an in-app
-  // navigation the screen unmounts, and the cleanup below clears the flag.
   useEffect(() => {
-    const { pathname, search } = window.location;
-    const identity = tabIdentity(pathname, search ?? "");
+    if (typeof window === "undefined") return;
+    // The address bar is the truth about which screen rendered.
+    const identity = tabIdentity(
+      window.location.pathname,
+      window.location.search,
+    );
     setDirtySource(identity, sourceId, isDirty);
     return () => setDirtySource(identity, sourceId, false);
-  }, [sourceId, isDirty]);
+  }, [activeIdentity, sourceId, isDirty]);
 }

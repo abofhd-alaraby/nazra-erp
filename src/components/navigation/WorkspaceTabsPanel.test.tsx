@@ -81,7 +81,7 @@ describe("WorkspaceTabsPanel", () => {
 
   it("asks the bar to close everything", () => {
     const { onCloseAll } = setup();
-    fireEvent.click(screen.getByText("اقفل الكل"));
+    fireEvent.click(screen.getByRole("button", { name: "اقفل الكل" }));
     expect(onCloseAll).toHaveBeenCalledTimes(1);
   });
 

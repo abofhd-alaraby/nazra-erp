@@ -3,6 +3,7 @@ import { Pin, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tabIdentity, type WorkspaceTab } from "@/lib/workspace/workspaceTabs";
 import { iconForPath } from "@/lib/workspace/screenIcons";
+import { SHORTCUT_HINTS } from "@/lib/workspace/tabShortcuts";
 
 export interface WorkspaceTabsPanelProps {
   tabs: WorkspaceTab[];
@@ -188,6 +189,20 @@ export function WorkspaceTabsPanel({
           </p>
         ) : null}
       </div>
+
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pt-1.5 text-[9.5px] text-muted-foreground">
+        {SHORTCUT_HINTS.map((hint) => (
+          <span key={hint.keys} className="flex items-center gap-1">
+            <kbd
+              dir="ltr"
+              className="rounded border bg-muted px-1 font-mono text-[9px] text-foreground"
+            >
+              {hint.keys}
+            </kbd>
+            {hint.label}
+          </span>
+        ))}
+      </p>
 
       <div className="flex gap-1.5 border-t pt-2">
         <button
