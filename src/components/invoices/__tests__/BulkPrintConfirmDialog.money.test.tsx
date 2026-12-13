@@ -50,6 +50,6 @@ describe('BulkPrintConfirmDialog money permission', () => {
     render(<BulkPrintConfirmDialog open onOpenChange={() => {}} invoices={[]} selectedIds={['inv-1']} />);
     await act(async () => {});
 
-    expect(buildBulk).toHaveBeenCalledWith(['inv-1']);
+    expect(buildBulk).toHaveBeenCalledWith(['inv-1'], { access: 'allowed' });
   });
 });

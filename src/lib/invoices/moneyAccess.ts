@@ -67,3 +67,11 @@ export function requireMoneyGrant(access: MoneyAccess): MoneyGrant {
   if (access !== 'allowed') throw new MoneyOutputBlocked(moneyOutputDenial(access) ?? MONEY_PERMISSION_HINT);
   return { access: 'allowed' };
 }
+
+/**
+ * Run a produce step only with a grant. The produce function cannot reach the
+ * writers without one, so a caller that skips the resolver does not compile.
+ */
+export function runMoneyOutput<T>(access: MoneyAccess, produce: (grant: MoneyGrant) => T): T {
+  return produce(requireMoneyGrant(access));
+}

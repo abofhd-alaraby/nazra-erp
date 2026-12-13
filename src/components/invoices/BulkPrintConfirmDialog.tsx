@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
-import { moneyOutputDenial } from "@/lib/invoices/moneyAccess";
+import { moneyOutputDenial, runMoneyOutput } from "@/lib/invoices/moneyAccess";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
 import { formatNumber } from '@/lib/format';
 
@@ -84,7 +84,7 @@ export function BulkPrintConfirmDialog({
       setDocHandle(null);
       try {
         const { buildBulkInvoicesPDF } = await import("@/lib/bulkInvoicePdfGenerator");
-        const { doc, pageCount, fileName } = await buildBulkInvoicesPDF(selectedIds);
+        const { doc, pageCount, fileName } = await runMoneyOutput(moneyAccess, (grant) => buildBulkInvoicesPDF(selectedIds, grant));
         if (cancelled) return;
         const blob = doc.output("blob");
         const url = URL.createObjectURL(blob);
@@ -105,7 +105,7 @@ export function BulkPrintConfirmDialog({
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [open, selectedIds, denial]);
+  }, [open, selectedIds, denial, moneyAccess]);
 
   // Cleanup blob URL when dialog closes.
   useEffect(() => {

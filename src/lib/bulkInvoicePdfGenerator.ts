@@ -19,6 +19,7 @@ import {
 } from './arabicFont';
 import { getCompanySettings } from './pdfGenerator';
 import { formatDate, formatNumber } from '@/lib/format';
+import { MoneyOutputBlocked, type MoneyGrant } from '@/lib/invoices/moneyAccess';
 
 
 interface InvoiceFull {
@@ -190,11 +191,12 @@ function renderInvoice(
  * Returns the jsPDF instance + the page count + a sensible default file name.
  * The caller decides whether to preview (`output('bloburl')`) or save.
  */
-export async function buildBulkInvoicesPDF(invoiceIds: string[]): Promise<{
+export async function buildBulkInvoicesPDF(invoiceIds: string[], grant: MoneyGrant): Promise<{
   doc: jsPDF;
   pageCount: number;
   fileName: string;
 }> {
+  if (grant?.access !== 'allowed') throw new MoneyOutputBlocked('no money grant for the bulk print');
   if (!invoiceIds || invoiceIds.length === 0) {
     throw new Error('يجب تحديد فاتورة واحدة على الأقل');
   }
@@ -257,7 +259,7 @@ export async function buildBulkInvoicesPDF(invoiceIds: string[]): Promise<{
 /**
  * Convenience wrapper preserving the original API: builds + saves immediately.
  */
-export async function generateBulkInvoicesPDF(invoiceIds: string[]): Promise<void> {
-  const { doc, fileName } = await buildBulkInvoicesPDF(invoiceIds);
+export async function generateBulkInvoicesPDF(invoiceIds: string[], grant: MoneyGrant): Promise<void> {
+  const { doc, fileName } = await buildBulkInvoicesPDF(invoiceIds, grant);
   doc.save(fileName);
 }
