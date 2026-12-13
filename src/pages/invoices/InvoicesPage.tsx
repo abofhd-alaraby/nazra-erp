@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows3, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2, Columns3, Maximize2, Minimize2, Link2, HandCoins } from "lucide-react";
+import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows3, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2, Columns3, Maximize2, Minimize2, Link2, HandCoins, Download } from "lucide-react";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
@@ -37,6 +37,7 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { ServerPagination } from "@/components/shared/ServerPagination";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useInvoicesList, type InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
+import { useInvoicePdfDownload } from "@/hooks/invoices/useInvoicePdfDownload";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useListShortcuts, isRowActivationTarget } from "@/hooks/useListShortcuts";
@@ -275,6 +276,7 @@ const InvoicesPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const list = useInvoicesList();
+  const invoicePdf = useInvoicePdfDownload();
   const { userRole } = useAuth();
   const { customRole, hasPermission, canViewField } = usePermissions();
   const [bulkPreviewOpen, setBulkPreviewOpen] = useState(false);
@@ -787,6 +789,14 @@ const InvoicesPage = () => {
                                   onSelect: () => setPaymentInvoice(invoice),
                                 }]
                               : []),
+                            {
+                              key: 'download-pdf',
+                              label: invoicePdf.pendingId === invoice.id ? 'جاري تجهيز الملف…' : 'تحميل PDF',
+                              icon: invoicePdf.pendingId === invoice.id
+                                ? <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                                : <Download className="h-4 w-4 ms-2" />,
+                              onSelect: () => { void invoicePdf.download(invoice.id); },
+                            },
                             {
                               key: 'print',
                               label: 'طباعة',
