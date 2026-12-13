@@ -341,7 +341,7 @@ export default function UsersPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table className="[&_th]:px-2 [&_td]:px-2">
+          <Table className="[&_th]:px-1.5 [&_td]:px-1.5">
             <TableHeader>
               <TableRow>
                 <TableHead>المستخدم</TableHead>
