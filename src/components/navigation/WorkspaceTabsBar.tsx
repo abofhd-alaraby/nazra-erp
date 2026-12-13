@@ -147,6 +147,7 @@ export function WorkspaceTabsBar() {
   const focusTarget = useRef<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const mobileTrackRef = useRef<HTMLDivElement | null>(null);
   const [pending, setPending] = useState<PendingClose | null>(null);
 
   const pathname = location.pathname;
@@ -450,6 +451,47 @@ export function WorkspaceTabsBar() {
     );
   };
 
+  /**
+   * Keep the active chip in view — on the phone's compact row and on the
+   * desktop bar. It centers the chip only when it is not fully visible, so a
+   * click never causes a scroll of its own.
+   */
+  const keepChipVisible = useCallback(
+    (track: HTMLElement | null, selector: string) => {
+      if (!track) return;
+      const chip = track.querySelector<HTMLElement>(selector);
+      if (!chip) return;
+      const trackBox = track.getBoundingClientRect();
+      const chipBox = chip.getBoundingClientRect();
+      const visible =
+        chipBox.left >= trackBox.left - 1 &&
+        chipBox.right <= trackBox.right + 1;
+      if (visible) return;
+      chip.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "center",
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (typeof CSS === "undefined") return;
+    keepChipVisible(
+      mobileTrackRef.current,
+      `[data-mtab="${CSS.escape(currentIdentity)}"]`,
+    );
+  }, [currentIdentity, keepChipVisible, tabs.length]);
+
+  useEffect(() => {
+    if (typeof CSS === "undefined") return;
+    keepChipVisible(
+      trackRef.current,
+      `[data-tabshell="${CSS.escape(currentIdentity)}"]`,
+    );
+  }, [currentIdentity, keepChipVisible, tabs.length]);
+
   const dirtyCount = tabs.filter((tab) => tab.dirty).length;
   const pendingTitle =
     pending?.kind === "one" && pending.tab
@@ -682,7 +724,10 @@ export function WorkspaceTabsBar() {
 
       {/* Compact row for phones: same tabs, one line, the sheet has the rest. */}
       <div className="flex h-[34px] items-center gap-1 border-b bg-background px-2 lg:hidden">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <div
+          ref={mobileTrackRef}
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+        >
           {tabs.map((tab, index) => {
             const identity = tabIdentity(tab.path);
             const active = identity === currentIdentity;
