@@ -24,7 +24,7 @@ export interface RoleLimits {
 }
 
 export function usePermissions() {
-  const { user, userRole } = useAuth();
+  const { user, userRole, loading: sessionLoading } = useAuth();
 
   const { data: customRole, isPending: customRolePending, isError: customRoleError } = useQuery({
     queryKey: ['user-custom-role', user?.id],
@@ -226,7 +226,11 @@ export function usePermissions() {
      * never arrive.
      */
     permissionsPending:
-      (Boolean(user?.id) && customRolePending) || (Boolean(customRole?.id) && fieldPermissionsRawPending),
+      // An unresolved session means we do not know who is asking yet: that is
+      // "unknown", not the visible default.
+      sessionLoading ||
+      (Boolean(user?.id) && customRolePending) ||
+      (Boolean(customRole?.id) && fieldPermissionsRawPending),
     /** A field-permission read failed, so the resolved answer cannot be trusted. */
     permissionsError: Boolean(customRoleError || fieldPermissionsError),
     canEditField,
