@@ -272,6 +272,9 @@ const INVOICE_PANEL_COLUMNS: ViewTableColumn[] = INVOICE_FILTER_COLUMNS.map((c) 
   ...(c.key === 'customer_name' ? { locked: true, reason: 'أساسي', hint: 'لازم في ملف التصدير' } : {}),
 }));
 
+/** One wording for the money field permission, used by the disabled actions. */
+const MONEY_PERMISSION_HINT = 'مش من حقك تشوف مبالغ الفواتير';
+
 const InvoicesPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -790,25 +793,27 @@ const InvoicesPage = () => {
                                 }]
                               : []),
                             // The sheet carries the amounts, so the actions that produce it
-                            // follow the same field permission the columns do.
-                            ...(canSeeInvoiceMoney
-                              ? [
-                                  {
-                                    key: 'download-pdf',
-                                    label: invoicePdf.pendingId === invoice.id ? 'جاري تجهيز الملف…' : 'تحميل PDF',
-                                    icon: invoicePdf.pendingId === invoice.id
-                                      ? <Loader2 className="h-4 w-4 ms-2 animate-spin" />
-                                      : <Download className="h-4 w-4 ms-2" />,
-                                    onSelect: () => { void invoicePdf.download(invoice.id); },
-                                  },
-                                  {
-                                    key: 'print',
-                                    label: 'طباعة',
-                                    icon: <Printer className="h-4 w-4 ms-2" />,
-                                    onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
-                                  },
-                                ]
-                              : []),
+                            // follow the same field permission the columns do. They stay
+                            // visible and disabled, with the reason in the hint, so a
+                            // restricted user is not left guessing why they are missing.
+                            {
+                              key: 'download-pdf',
+                              label: invoicePdf.pendingId === invoice.id ? 'جاري تجهيز الملف…' : 'تحميل PDF',
+                              icon: invoicePdf.pendingId === invoice.id
+                                ? <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                                : <Download className="h-4 w-4 ms-2" />,
+                              onSelect: () => { void invoicePdf.download(invoice.id); },
+                              disabled: !canSeeInvoiceMoney,
+                              hint: MONEY_PERMISSION_HINT,
+                            },
+                            {
+                              key: 'print',
+                              label: 'طباعة',
+                              icon: <Printer className="h-4 w-4 ms-2" />,
+                              onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
+                              disabled: !canSeeInvoiceMoney,
+                              hint: MONEY_PERMISSION_HINT,
+                            },
                           ]}
                         />
                       </div>

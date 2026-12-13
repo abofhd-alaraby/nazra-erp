@@ -41,6 +41,9 @@ import { useSeo } from "@/hooks/useSeo";
 import { buildOgImageUrl } from "@/lib/seo/ogImage";
 import { formatEGP } from '@/lib/format/money';
 
+/** One wording for the money field permission, used by the disabled actions. */
+const MONEY_PERMISSION_HINT = 'مش من حقك تشوف مبالغ الفواتير';
+
 const paymentStatusLabels: Record<string, string> = {
   pending: "غير مدفوع", partial: "جزئي", paid: "مدفوع", overdue: "متأخر",
 };
@@ -172,15 +175,11 @@ const InvoiceDetailsPage = () => {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {canSeeInvoiceMoney && (
-                <>
-                  <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => { if (id) void invoicePdf.download(id); }} disabled={invoicePdf.pendingId === id}>
-                    {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
-                    تحميل PDF
-                  </DropdownMenuItem>
-                </>
-              )}
+              <DropdownMenuItem onClick={() => setPrintDialogOpen(true)} disabled={!canSeeInvoiceMoney} title={!canSeeInvoiceMoney ? MONEY_PERMISSION_HINT : undefined}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { if (id) void invoicePdf.download(id); }} disabled={!canSeeInvoiceMoney || invoicePdf.pendingId === id} title={!canSeeInvoiceMoney ? MONEY_PERMISSION_HINT : undefined}>
+                {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+                تحميل PDF
+              </DropdownMenuItem>
               {canCopyInvoice && <DropdownMenuItem onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</DropdownMenuItem>}
               {canEditInvoice && <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>}
               {canApprove && (invoice.approval_status === 'draft' || invoice.approval_status === 'pending' || !invoice.approval_status) && (
@@ -233,15 +232,11 @@ const InvoiceDetailsPage = () => {
 
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
-                {canSeeInvoiceMoney && (
-                  <>
-                    <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
-                    <Button variant="outline" size="sm" onClick={() => { if (id) void invoicePdf.download(id); }} disabled={invoicePdf.pendingId === id}>
-                      {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
-                      تحميل PDF
-                    </Button>
-                  </>
-                )}
+                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)} disabled={!canSeeInvoiceMoney} title={!canSeeInvoiceMoney ? MONEY_PERMISSION_HINT : undefined}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
+                <Button variant="outline" size="sm" onClick={() => { if (id) void invoicePdf.download(id); }} disabled={!canSeeInvoiceMoney || invoicePdf.pendingId === id} title={!canSeeInvoiceMoney ? MONEY_PERMISSION_HINT : undefined}>
+                  {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+                  تحميل PDF
+                </Button>
                 {canSeeInvoiceMoney && <WhatsAppShareButton customerPhone={invoice.customers?.phone} documentType="invoice" documentNumber={invoice.invoice_number} customerName={invoice.customers?.name || 'العميل'} totalAmount={totalAmount} dueDate={invoice.due_date} size="sm" />}
                 {canCopyInvoice && <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</Button>}
                 {canEditInvoice && <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>}
