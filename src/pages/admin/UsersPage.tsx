@@ -341,7 +341,7 @@ export default function UsersPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
+          <Table className="[&_th]:px-1.5 [&_td]:px-1.5">
             <TableHeader>
               <TableRow>
                 <TableHead>المستخدم</TableHead>
@@ -389,7 +389,7 @@ export default function UsersPage() {
                           })
                         }
                       >
-                        <SelectTrigger className="w-40">
+                        <SelectTrigger className="w-36">
                           <SelectValue>
                             <Badge className={legacyRoleColors[user.role] || ''}>
                               {legacyRoleLabels[user.role] || user.role}
@@ -413,7 +413,7 @@ export default function UsersPage() {
                           })
                         }
                       >
-                        <SelectTrigger className="w-48">
+                        <SelectTrigger className="w-44">
                           <SelectValue placeholder="اختر دوراً مخصصاً">
                             {customRole ? (
                               <div className="flex items-center gap-2">
@@ -444,7 +444,7 @@ export default function UsersPage() {
                         </SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell className="text-muted-foreground" dir="ltr">
+                    <TableCell className="text-muted-foreground max-w-[150px] truncate" dir="ltr" title={overviewById.get(user.user_id)?.email || '-'}>
                       {overviewById.get(user.user_id)?.email || '-'}
                     </TableCell>
                     <TableCell className="text-muted-foreground text-xs">
@@ -473,7 +473,7 @@ export default function UsersPage() {
                           }
                         >
                           <SlidersHorizontal className="h-3.5 w-3.5" />
-                          الصلاحيات
+                          <span className="hidden 2xl:inline">الصلاحيات</span>
                         </Button>
                         <Button
                           size="sm"
@@ -482,7 +482,7 @@ export default function UsersPage() {
                           onClick={() => resetPassword(user.user_id)}
                         >
                           <KeyRound className="h-3.5 w-3.5" />
-                          إعادة تعيين
+                          <span className="hidden 2xl:inline">إعادة تعيين</span>
                         </Button>
                         {currentUser?.id !== user.user_id && (
                           <Button
@@ -506,7 +506,7 @@ export default function UsersPage() {
                             ) : (
                               <UserXIcon className="h-3.5 w-3.5" />
                             )}
-                            {overviewById.get(user.user_id)?.is_active === false ? 'تفعيل' : 'تعطيل'}
+                            <span className="hidden 2xl:inline">{overviewById.get(user.user_id)?.is_active === false ? 'تفعيل' : 'تعطيل'}</span>
                           </Button>
                         )}
                       </div>
