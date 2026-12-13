@@ -14,9 +14,14 @@ import { usePermissions } from '@/hooks/usePermissions';
  * promises, payment amounts, the statement, list totals and invoice totals.
  */
 export function useMoneyVisibility() {
-  const { canViewField } = usePermissions();
+  const { canViewField, permissionsPending } = usePermissions();
   return {
     canSeeCustomerMoney: canViewField('customers', 'money'),
+    /**
+     * False while the role's field permissions are still loading. Nothing that
+     * produces money may run on a guess, so callers must treat this as "not yet".
+     */
+    moneyKnown: !permissionsPending,
     // The invoice screens already carried per-field rows (total_amount, paid_amount),
     // so the answer is the same only when both agree.
     canSeeInvoiceMoney:

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * money field must not get any of them, so the dialog refuses to build at all.
  */
 const { money, buildDocument } = vi.hoisted(() => ({
-  money: { canSeeInvoiceMoney: true },
+  money: { canSeeInvoiceMoney: true, moneyKnown: true },
   buildDocument: vi.fn(async () => ({ html: '<div class="sheet"></div>', css: '', pageCount: 1, title: 'فاتورة INV-000123' })),
 }));
 
@@ -15,6 +15,7 @@ vi.mock('@/hooks/useMoneyVisibility', () => ({
   useMoneyVisibility: () => ({
     canSeeCustomerMoney: money.canSeeInvoiceMoney,
     canSeeInvoiceMoney: money.canSeeInvoiceMoney,
+    moneyKnown: money.moneyKnown,
   }),
 }));
 vi.mock('@/lib/pdf/invoiceV23/buildDocument', () => ({
@@ -46,12 +47,14 @@ vi.mock('@/components/print/invoiceV23/InvoiceV23Preview', () => ({
   InvoiceV23Preview: () => null,
 }));
 
+import { MONEY_PERMISSION_HINT } from '@/lib/invoices/moneyOutput';
 import { InvoicePrintView } from '@/components/print/InvoicePrintView';
 
 describe('InvoicePrintView money permission', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     money.canSeeInvoiceMoney = true;
+    money.moneyKnown = true;
   });
 
   it('refuses to build the print document without the invoice money field', async () => {
@@ -60,7 +63,7 @@ describe('InvoicePrintView money permission', () => {
     render(<InvoicePrintView invoiceId="inv-1" open onOpenChange={() => {}} />);
     await act(async () => {});
 
-    expect(screen.getByRole('alert')).toHaveTextContent('لا تملك صلاحية عرض مبالغ الفواتير');
+    expect(screen.getByRole('alert')).toHaveTextContent(MONEY_PERMISSION_HINT);
     expect(buildDocument).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /تحميل PDF/ })).toBeDisabled();
   });

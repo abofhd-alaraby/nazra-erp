@@ -2,6 +2,7 @@ import { formatCurrency, formatDate, formatMoney, formatNumber } from '@/lib/for
 import { cn } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
+import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
 
 import { useNavigate } from "@/lib/router-compat";
 import { Button } from "@/components/ui/button";
@@ -272,9 +273,6 @@ const INVOICE_PANEL_COLUMNS: ViewTableColumn[] = INVOICE_FILTER_COLUMNS.map((c) 
   ...(c.key === 'customer_name' ? { locked: true, reason: 'أساسي', hint: 'لازم في ملف التصدير' } : {}),
 }));
 
-/** One wording for the money field permission, used by the disabled actions. */
-const MONEY_PERMISSION_HINT = 'مش من حقك تشوف مبالغ الفواتير';
-
 const InvoicesPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -514,7 +512,8 @@ const InvoicesPage = () => {
   }, [list]);
 
 
-  const { canSeeInvoiceMoney } = useMoneyVisibility();
+  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
+  const moneyDenial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
   const builtInFinancialAccess = userRole === 'admin' || userRole === 'accountant';
   const canViewFinancialSummary = (customRole ? hasPermission('payments', 'view') : builtInFinancialAccess)
     && canViewField('invoices', 'total_amount')
@@ -803,16 +802,16 @@ const InvoicesPage = () => {
                                 ? <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                                 : <Download className="h-4 w-4 ms-2" />,
                               onSelect: () => { void invoicePdf.download(invoice.id); },
-                              disabled: !canSeeInvoiceMoney,
-                              hint: MONEY_PERMISSION_HINT,
+                              disabled: Boolean(moneyDenial),
+                              hint: moneyDenial ?? undefined,
                             },
                             {
                               key: 'print',
                               label: 'طباعة',
                               icon: <Printer className="h-4 w-4 ms-2" />,
                               onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
-                              disabled: !canSeeInvoiceMoney,
-                              hint: MONEY_PERMISSION_HINT,
+                              disabled: Boolean(moneyDenial),
+                              hint: moneyDenial ?? undefined,
                             },
                           ]}
                         />
@@ -908,21 +907,17 @@ const InvoicesPage = () => {
               فاتورة جديدة
             </Button>
           )}
-          {canSeeInvoiceMoney && (
-            <>
-              <ExportWithTemplateButton section="invoices" sectionLabel="الفواتير" data={list.sortedData} columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]} />
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setBulkPreviewOpen(true)}
-                disabled={list.selectedIds.size === 0}
-                title={list.selectedIds.size === 0 ? 'حدد فواتير من الجدول لطباعتها' : `طباعة ${list.selectedIds.size} فاتورة`}
-              >
-                <Printer className="h-4 w-4 ms-1" />
-                طباعة
-              </Button>
-            </>
-          )}
+          <ExportWithTemplateButton section="invoices" sectionLabel="الفواتير" data={list.sortedData} columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]} />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setBulkPreviewOpen(true)}
+            disabled={list.selectedIds.size === 0}
+            title={list.selectedIds.size === 0 ? 'حدد فواتير من الجدول لطباعتها' : `طباعة ${list.selectedIds.size} فاتورة`}
+          >
+            <Printer className="h-4 w-4 ms-1" />
+            طباعة
+          </Button>
 <div className="flex items-center gap-0.5 rounded-md border border-border bg-background p-0.5 shadow-sm" role="group" aria-label="كثافة الصفوف">
             {DENSITY_ICON.map(({ key, Icon }) => (
               <Tooltip key={key}>
@@ -1180,8 +1175,7 @@ const InvoicesPage = () => {
                     <HandCoins className="h-4 w-4 ms-1" aria-hidden />
                     تحصيل المحدد
                   </Button>
-                  {canSeeInvoiceMoney && (
-                    <>
+                  <>
                       <ExportWithTemplateButton
                         section="invoices"
                         sectionLabel="الفواتير المحددة"
@@ -1197,8 +1191,7 @@ const InvoicesPage = () => {
                         {list.isBulkPrinting ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <FileText className="h-4 w-4 ms-2" />}
                         معاينة وطباعة PDF
                       </Button>
-                    </>
-                  )}
+                  </>
                   {list.selectedIds.size > 0 && (
                     <Button size="sm" variant="ghost" onClick={list.clearSelection}>
                       <X className="h-4 w-4 ms-1" />إلغاء التحديد

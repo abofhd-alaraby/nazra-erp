@@ -26,7 +26,7 @@ export interface RoleLimits {
 export function usePermissions() {
   const { user, userRole } = useAuth();
 
-  const { data: customRole } = useQuery({
+  const { data: customRole, isPending: customRolePending } = useQuery({
     queryKey: ['user-custom-role', user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -57,7 +57,7 @@ export function usePermissions() {
     enabled: !!customRole?.id,
   });
 
-  const { data: fieldPermissions } = useQuery({
+  const { data: fieldPermissions, isPending: fieldPermissionsPending } = useQuery({
     queryKey: ['field-permissions', customRole?.id],
     queryFn: async () => {
       if (!customRole?.id) return [];
@@ -218,6 +218,8 @@ export function usePermissions() {
     // Local checks (UI hints only)
     hasPermission,
     canViewField,
+    /** True while the role's field permissions are still being read. */
+    permissionsPending: customRolePending || fieldPermissionsPending,
     canEditField,
     checkLimit,
     // Server-side checks (authoritative)

@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * without it nothing is built at all — the PDF engine is never even imported.
  */
 const { money, downloadById, toast } = vi.hoisted(() => ({
-  money: { canSeeInvoiceMoney: true },
+  money: { canSeeInvoiceMoney: true, moneyKnown: true },
   downloadById: vi.fn(),
   toast: { loading: vi.fn(() => 'toast-1'), success: vi.fn(), error: vi.fn() },
 }));
@@ -18,6 +18,7 @@ vi.mock('@/hooks/useMoneyVisibility', () => ({
   useMoneyVisibility: () => ({
     canSeeCustomerMoney: money.canSeeInvoiceMoney,
     canSeeInvoiceMoney: money.canSeeInvoiceMoney,
+    moneyKnown: money.moneyKnown,
   }),
 }));
 vi.mock('@/lib/pdf/invoiceV23/downloadById', () => ({
@@ -26,12 +27,14 @@ vi.mock('@/lib/pdf/invoiceV23/downloadById', () => ({
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/errorHandler', () => ({ logErrorSafely: vi.fn() }));
 
+import { MONEY_PENDING_HINT, MONEY_PERMISSION_HINT } from '@/lib/invoices/moneyOutput';
 import { useInvoicePdfDownload } from '@/hooks/invoices/useInvoicePdfDownload';
 
 describe('useInvoicePdfDownload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     money.canSeeInvoiceMoney = true;
+    money.moneyKnown = true;
     downloadById.mockResolvedValue('فاتورة INV-000123.pdf');
   });
 
@@ -59,6 +62,18 @@ describe('useInvoicePdfDownload', () => {
 
     expect(downloadById).not.toHaveBeenCalled();
     expect(toast.loading).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith('لا تملك صلاحية عرض مبالغ الفواتير');
+    expect(toast.error).toHaveBeenCalledWith(MONEY_PERMISSION_HINT);
+  });
+
+  it('produces nothing while the permissions are still loading', async () => {
+    money.moneyKnown = false;
+    const { result } = renderHook(() => useInvoicePdfDownload());
+
+    await act(async () => {
+      await result.current.download('invoice-1');
+    });
+
+    expect(downloadById).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(MONEY_PENDING_HINT);
   });
 });

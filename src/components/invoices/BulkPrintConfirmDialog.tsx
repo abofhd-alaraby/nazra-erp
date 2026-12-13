@@ -13,6 +13,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { logErrorSafely } from "@/lib/errorHandler";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
+import { moneyOutputDenial } from "@/lib/invoices/moneyOutput";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
 import { formatNumber } from '@/lib/format';
 
@@ -53,6 +55,9 @@ export function BulkPrintConfirmDialog({
   const [docHandle, setDocHandle] =
     useState<import("jspdf").jsPDF | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Same gate as the single-invoice outputs: this dialog produces the amounts.
+  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
+  const denial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
 
   const totalAmount = invoices.reduce(
     (sum, inv) => sum + Number(inv.total_amount || 0),
@@ -62,6 +67,13 @@ export function BulkPrintConfirmDialog({
   // Build the PDF whenever the dialog opens with a non-empty selection.
   useEffect(() => {
     if (!open || selectedIds.length === 0) return;
+    if (denial) {
+      setBuilding(false);
+      setPreviewUrl(null);
+      setDocHandle(null);
+      setError(denial);
+      return;
+    }
     let cancelled = false;
     let createdUrl: string | null = null;
 
@@ -93,7 +105,7 @@ export function BulkPrintConfirmDialog({
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [open, selectedIds]);
+  }, [open, selectedIds, denial]);
 
   // Cleanup blob URL when dialog closes.
   useEffect(() => {

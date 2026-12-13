@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { logErrorSafely } from '@/lib/errorHandler';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
+import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
 
 /**
  * Download state for one invoice at a time from a list action.
@@ -17,12 +18,13 @@ import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 export function useInvoicePdfDownload() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const { canSeeInvoiceMoney } = useMoneyVisibility();
+  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
 
   const download = useCallback(async (invoiceId: string) => {
     if (inFlight.current) return;
-    if (!canSeeInvoiceMoney) {
-      toast.error('لا تملك صلاحية عرض مبالغ الفواتير');
+    const denial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
+    if (denial) {
+      toast.error(denial);
       return;
     }
     inFlight.current = true;
@@ -39,7 +41,7 @@ export function useInvoicePdfDownload() {
       inFlight.current = false;
       setPendingId(null);
     }
-  }, [canSeeInvoiceMoney]);
+  }, [canSeeInvoiceMoney, moneyKnown]);
 
   return { download, pendingId };
 }

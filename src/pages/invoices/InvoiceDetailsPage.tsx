@@ -1,6 +1,7 @@
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
+import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
 import { useParams, useNavigate } from "@/lib/router-compat";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -41,8 +42,6 @@ import { useSeo } from "@/hooks/useSeo";
 import { buildOgImageUrl } from "@/lib/seo/ogImage";
 import { formatEGP } from '@/lib/format/money';
 
-/** One wording for the money field permission, used by the disabled actions. */
-const MONEY_PERMISSION_HINT = 'مش من حقك تشوف مبالغ الفواتير';
 
 const paymentStatusLabels: Record<string, string> = {
   pending: "غير مدفوع", partial: "جزئي", paid: "مدفوع", overdue: "متأخر",
@@ -68,7 +67,8 @@ const paymentMethodLabels: Record<string, string> = {
 
 const InvoiceDetailsPage = () => {
   // Amounts are a field permission: the storekeeper keeps the invoice and its quantities.
-  const { canSeeInvoiceMoney } = useMoneyVisibility();
+  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
+  const moneyDenial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -175,8 +175,8 @@ const InvoiceDetailsPage = () => {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem onClick={() => setPrintDialogOpen(true)} disabled={!canSeeInvoiceMoney} title={!canSeeInvoiceMoney ? MONEY_PERMISSION_HINT : undefined}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => { if (id) void invoicePdf.download(id); }} disabled={!canSeeInvoiceMoney || invoicePdf.pendingId === id} title={!canSeeInvoiceMoney ? MONEY_PERMISSION_HINT : undefined}>
+              <DropdownMenuItem onClick={() => setPrintDialogOpen(true)} disabled={Boolean(moneyDenial)} title={moneyDenial ?? undefined}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { if (id) void invoicePdf.download(id); }} disabled={Boolean(moneyDenial) || invoicePdf.pendingId === id} title={moneyDenial ?? undefined}>
                 {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
                 تحميل PDF
               </DropdownMenuItem>
@@ -232,8 +232,8 @@ const InvoiceDetailsPage = () => {
 
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)} disabled={!canSeeInvoiceMoney} title={!canSeeInvoiceMoney ? MONEY_PERMISSION_HINT : undefined}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
-                <Button variant="outline" size="sm" onClick={() => { if (id) void invoicePdf.download(id); }} disabled={!canSeeInvoiceMoney || invoicePdf.pendingId === id} title={!canSeeInvoiceMoney ? MONEY_PERMISSION_HINT : undefined}>
+                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)} disabled={Boolean(moneyDenial)} title={moneyDenial ?? undefined}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
+                <Button variant="outline" size="sm" onClick={() => { if (id) void invoicePdf.download(id); }} disabled={Boolean(moneyDenial) || invoicePdf.pendingId === id} title={moneyDenial ?? undefined}>
                   {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
                   تحميل PDF
                 </Button>
