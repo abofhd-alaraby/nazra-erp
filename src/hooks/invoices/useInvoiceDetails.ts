@@ -37,7 +37,10 @@ export function useInvoiceDetails(id: string | undefined) {
       const { data, error } = await supabase
         .from('invoice_items')
         .select('*, products(id, name, sku), product_variants(id, name)')
-        .eq('invoice_id', id);
+        .eq('invoice_id', id)
+        // Same order as the PDF and the print sheet: the invoice's own line order.
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true });
       if (error) throw error;
       return data;
     },

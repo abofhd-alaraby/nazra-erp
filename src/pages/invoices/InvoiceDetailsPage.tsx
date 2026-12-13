@@ -1,6 +1,7 @@
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
+import { moneyOutputDenial } from '@/lib/invoices/moneyAccess';
 import { useParams, useNavigate } from "@/lib/router-compat";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import {
   ArrowRight, Receipt, Printer, Edit, CreditCard, Package, Clock, Activity,
   Paperclip, AlertTriangle, CheckCircle, User, Calendar, DollarSign, FileText,
-  Shield, Copy, MoreVertical,
+  Shield, Copy, MoreVertical, Download, Loader2,
 } from "lucide-react";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { AttachmentsList } from "@/components/shared/AttachmentsList";
@@ -36,9 +37,11 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useDuplicateInvoice } from "@/hooks/useDuplicateInvoice";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useInvoiceDetails } from "@/hooks/invoices/useInvoiceDetails";
+import { useInvoicePdfDownload } from "@/hooks/invoices/useInvoicePdfDownload";
 import { useSeo } from "@/hooks/useSeo";
 import { buildOgImageUrl } from "@/lib/seo/ogImage";
 import { formatEGP } from '@/lib/format/money';
+
 
 const paymentStatusLabels: Record<string, string> = {
   pending: "غير مدفوع", partial: "جزئي", paid: "مدفوع", overdue: "متأخر",
@@ -64,7 +67,8 @@ const paymentMethodLabels: Record<string, string> = {
 
 const InvoiceDetailsPage = () => {
   // Amounts are a field permission: the storekeeper keeps the invoice and its quantities.
-  const { canSeeInvoiceMoney } = useMoneyVisibility();
+  const { moneyAccess, canSeeInvoiceMoney } = useMoneyVisibility();
+  const moneyDenial = moneyOutputDenial(moneyAccess);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -73,6 +77,7 @@ const InvoiceDetailsPage = () => {
   const canEditInvoice = hasPermission('invoices', 'edit');
   const canCopyInvoice = hasPermission('invoices', 'create');
   const { duplicate, isDuplicating } = useDuplicateInvoice();
+  const invoicePdf = useInvoicePdfDownload();
   const isMobile = useIsMobile();
 
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -170,7 +175,11 @@ const InvoiceDetailsPage = () => {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setPrintDialogOpen(true)} disabled={Boolean(moneyDenial)} title={moneyDenial ?? undefined}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { if (id) void invoicePdf.download(id); }} disabled={Boolean(moneyDenial) || invoicePdf.pendingId === id} title={moneyDenial ?? undefined}>
+                {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+                تحميل PDF
+              </DropdownMenuItem>
               {canCopyInvoice && <DropdownMenuItem onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</DropdownMenuItem>}
               {canEditInvoice && <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>}
               {canApprove && (invoice.approval_status === 'draft' || invoice.approval_status === 'pending' || !invoice.approval_status) && (
@@ -223,7 +232,11 @@ const InvoiceDetailsPage = () => {
 
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
+                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)} disabled={Boolean(moneyDenial)} title={moneyDenial ?? undefined}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
+                <Button variant="outline" size="sm" onClick={() => { if (id) void invoicePdf.download(id); }} disabled={Boolean(moneyDenial) || invoicePdf.pendingId === id} title={moneyDenial ?? undefined}>
+                  {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+                  تحميل PDF
+                </Button>
                 {canSeeInvoiceMoney && <WhatsAppShareButton customerPhone={invoice.customers?.phone} documentType="invoice" documentNumber={invoice.invoice_number} customerName={invoice.customers?.name || 'العميل'} totalAmount={totalAmount} dueDate={invoice.due_date} size="sm" />}
                 {canCopyInvoice && <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</Button>}
                 {canEditInvoice && <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>}

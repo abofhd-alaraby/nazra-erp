@@ -11,6 +11,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useDuplicateInvoice } from "@/hooks/useDuplicateInvoice";
 import { logErrorSafely } from "@/lib/errorHandler";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
+import { moneyOutputDenial, runMoneyOutput } from "@/lib/invoices/moneyAccess";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import type { Database } from "@/integrations/supabase/types";
 import { formatNumber } from '@/lib/format';
@@ -90,7 +92,14 @@ export function useInvoicesList() {
 
 
 
+  const { moneyAccess } = useMoneyVisibility();
+
   const bulkPrint = useCallback(async () => {
+    const denial = moneyOutputDenial(moneyAccess);
+    if (denial) {
+      toast({ title: denial, variant: 'destructive' });
+      return;
+    }
     if (selectedIds.size === 0) {
       toast({ title: 'لم يتم تحديد فواتير', variant: 'destructive' });
       return;
@@ -98,7 +107,7 @@ export function useInvoicesList() {
     setIsBulkPrinting(true);
     try {
       const { generateBulkInvoicesPDF } = await import('@/lib/bulkInvoicePdfGenerator');
-      await generateBulkInvoicesPDF(Array.from(selectedIds));
+      await runMoneyOutput(moneyAccess, (grant) => generateBulkInvoicesPDF(Array.from(selectedIds), grant));
       toast({ title: `تم تجهيز ${selectedIds.size} فاتورة في PDF واحد` });
       clearSelection();
     } catch (e) {
@@ -107,7 +116,7 @@ export function useInvoicesList() {
     } finally {
       setIsBulkPrinting(false);
     }
-  }, [selectedIds, toast, clearSelection]);
+  }, [selectedIds, toast, clearSelection, moneyAccess]);
 
   const canEdit = userRole === 'admin' || userRole === 'sales' || userRole === 'accountant';
   const canDelete = userRole === 'admin';

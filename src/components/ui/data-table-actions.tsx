@@ -32,7 +32,15 @@ interface DataTableActionsProps {
   deleteDescription?: string;
   variant?: 'buttons' | 'dropdown';
   /** عناصر إضافية اختيارية تظهر في قائمة الـ⋮ — الشاشة اللي بتطلبها بس هي اللي بتمرّرها */
-  extraItems?: Array<{ key: string; label: string; icon?: React.ReactNode; onSelect: () => void }>;
+  extraItems?: Array<{
+    key: string;
+    label: string;
+    icon?: React.ReactNode;
+    onSelect: () => void;
+    /** البند يفضل ظاهر ومقفول، والتلميح يقول للمستخدم ليه */
+    disabled?: boolean;
+    hint?: string;
+  }>;
   className?: string;
 }
 
@@ -85,7 +93,12 @@ export function DataTableActions({
               <>
                 <DropdownMenuSeparator />
                 {extraItems.map((it) => (
-                  <DropdownMenuItem key={it.key} onClick={it.onSelect}>
+                  <DropdownMenuItem
+                    key={it.key}
+                    onClick={it.onSelect}
+                    disabled={it.disabled}
+                    title={it.hint}
+                  >
                     {it.icon}
                     {it.label}
                   </DropdownMenuItem>

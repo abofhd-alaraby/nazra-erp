@@ -27,6 +27,8 @@ import { ColumnSelector, Column } from './ColumnSelector';
 import { generatePDF } from '@/lib/pdfGeneratorLazy';
 import { Download, FileSpreadsheet, FileText, FileJson, Loader2, Save, Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
+import { moneyOutputDenial, runMoneyOutput } from '@/lib/invoices/moneyAccess';
 import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
@@ -113,7 +115,11 @@ export function ExportWithTemplateButton({
     }
   }, [selectedTemplateId, templates]);
 
-  const handleExport = async () => {
+  // Invoice exports carry amounts, so the check runs here — at the moment the
+  // file would be produced — not when the button was drawn.
+  const { moneyAccess } = useMoneyVisibility();
+
+  const produceExport = async () => {
     if (!data || data.length === 0) {
       toast.error('لا توجد بيانات للتصدير');
       return;
@@ -161,6 +167,19 @@ export function ExportWithTemplateButton({
     } finally {
       setIsExporting(false);
     }
+  };
+  const handleExport = async () => {
+    const denial = section === 'invoices' ? moneyOutputDenial(moneyAccess) : null;
+    if (denial) {
+      toast.error(denial);
+      return;
+    }
+    // The invoice export writes the amounts, so it only runs inside a grant.
+    if (section === 'invoices') {
+      await runMoneyOutput(moneyAccess, () => produceExport());
+      return;
+    }
+    await produceExport();
   };
 
   const exportToCSV = async (data: any[], cols: Column[], filename: string) => {
