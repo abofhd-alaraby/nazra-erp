@@ -68,7 +68,7 @@ table.items th.c-total { font-weight: 700; }
 .totals { width: 250px; border: 1px solid var(--invoice-border); border-radius: 6px; padding: 0 12px 8px; display: flex; flex-direction: column; justify-content: flex-end; }
 .trow { min-height: 27.5px; flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; font-size: 10px; border-bottom: 1px solid var(--invoice-border); padding: 0 6px; }
 .trow.bold { font-weight: 700; font-size: 10.5px; }
-.remain { margin-top: 3px; min-height: 32px; flex-shrink: 0; background: var(--invoice-brand); color: var(--invoice-paper); border-radius: 4px; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; font-size: 15px; font-weight: 800; }
+.remain { margin-top: 3px; height: 40px; line-height: 1.15; flex-shrink: 0; background: var(--invoice-brand); color: var(--invoice-paper); border-radius: 4px; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; font-size: 15px; font-weight: 800; }
 .sigs { height: 44px; margin-top: 14px; display: flex; gap: 20px; flex-shrink: 0; }
 .sig { flex: 1; border-top: 1px solid var(--invoice-signature); text-align: center; font-size: 10px; padding-top: 9px; color: var(--invoice-body-ink); }
 .foot { height: ${L.footer}px; margin-top: auto; flex-shrink: 0; border-top: 1px solid var(--invoice-border); display: flex; justify-content: space-between; align-items: flex-end; font-size: 8.5px; color: var(--invoice-footer); padding-bottom: 2px; }
