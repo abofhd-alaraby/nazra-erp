@@ -444,7 +444,7 @@ export default function UsersPage() {
                         </SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-w-[170px] truncate" dir="ltr" title={overviewById.get(user.user_id)?.email || '-'}>
+                    <TableCell className="text-muted-foreground max-w-[150px] truncate" dir="ltr" title={overviewById.get(user.user_id)?.email || '-'}>
                       {overviewById.get(user.user_id)?.email || '-'}
                     </TableCell>
                     <TableCell className="text-muted-foreground text-xs">
@@ -473,7 +473,7 @@ export default function UsersPage() {
                           }
                         >
                           <SlidersHorizontal className="h-3.5 w-3.5" />
-                          <span className="hidden xl:inline">الصلاحيات</span>
+                          <span className="hidden 2xl:inline">الصلاحيات</span>
                         </Button>
                         <Button
                           size="sm"
@@ -482,7 +482,7 @@ export default function UsersPage() {
                           onClick={() => resetPassword(user.user_id)}
                         >
                           <KeyRound className="h-3.5 w-3.5" />
-                          <span className="hidden xl:inline">إعادة تعيين</span>
+                          <span className="hidden 2xl:inline">إعادة تعيين</span>
                         </Button>
                         {currentUser?.id !== user.user_id && (
                           <Button
@@ -506,7 +506,7 @@ export default function UsersPage() {
                             ) : (
                               <UserXIcon className="h-3.5 w-3.5" />
                             )}
-                            <span className="hidden xl:inline">{overviewById.get(user.user_id)?.is_active === false ? 'تفعيل' : 'تعطيل'}</span>
+                            <span className="hidden 2xl:inline">{overviewById.get(user.user_id)?.is_active === false ? 'تفعيل' : 'تعطيل'}</span>
                           </Button>
                         )}
                       </div>
