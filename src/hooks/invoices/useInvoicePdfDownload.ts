@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { logErrorSafely } from '@/lib/errorHandler';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
+import { moneyOutputDenial } from '@/lib/invoices/moneyAccess';
 
 /**
  * Download state for one invoice at a time from a list action.
@@ -18,11 +18,11 @@ import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
 export function useInvoicePdfDownload() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
+  const { moneyAccess } = useMoneyVisibility();
 
   const download = useCallback(async (invoiceId: string) => {
     if (inFlight.current) return;
-    const denial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
+    const denial = moneyOutputDenial(moneyAccess);
     if (denial) {
       toast.error(denial);
       return;
@@ -32,7 +32,7 @@ export function useInvoicePdfDownload() {
     const progress = toast.loading('جاري تجهيز ملف PDF…');
     try {
       const { downloadInvoiceV23ById } = await import('@/lib/pdf/invoiceV23/downloadById');
-      const fileName = await downloadInvoiceV23ById(invoiceId);
+      const fileName = await downloadInvoiceV23ById(invoiceId, moneyAccess);
       toast.success(`تم تحميل ${fileName}`, { id: progress });
     } catch (error) {
       logErrorSafely('InvoiceV23Download', error);
@@ -41,7 +41,7 @@ export function useInvoicePdfDownload() {
       inFlight.current = false;
       setPendingId(null);
     }
-  }, [canSeeInvoiceMoney, moneyKnown]);
+  }, [moneyAccess]);
 
   return { download, pendingId };
 }

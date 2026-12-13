@@ -8,7 +8,7 @@ import { resolveSettings } from '@/lib/pdf/invoiceV23/settings';
 import { printInvoiceV23, downloadInvoiceV23Pdf } from '@/lib/pdf/invoiceV23/output';
 import { useBrandingLogo } from '@/hooks/useBrandingLogo';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
+import { moneyOutputDenial, requireMoneyGrant } from '@/lib/invoices/moneyAccess';
 import { Button } from "@/components/ui/button";
 import { Printer, Download, Loader2 } from "lucide-react";
 
@@ -37,8 +37,8 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
   const [renderError, setRenderError] = useState(false);
   // Money is a field permission: the preview, its print and its PDF are the same
   // amounts the screen hides, so a role without it gets no document at all.
-  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
-  const denial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
+  const { moneyAccess } = useMoneyVisibility();
+  const denial = moneyOutputDenial(moneyAccess);
 
   const { data: settings, isPending: settingsPending, error: settingsError } = useQuery({
     queryKey: ["company-settings"],
@@ -99,7 +99,7 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
   const handlePrint = async () => {
     if (!document) return;
     setPrinting(true);
-    try { await printInvoiceV23(document); }
+    try { await printInvoiceV23(document, requireMoneyGrant(moneyAccess)); }
     catch (error) { logErrorSafely('InvoiceV23Print', error); toast.error('تعذرت طباعة الفاتورة'); }
     finally { setPrinting(false); }
   };
@@ -107,7 +107,7 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
     if (!document) return;
     setDownloading(true);
     try {
-      await downloadInvoiceV23Pdf(document);
+      await downloadInvoiceV23Pdf(document, requireMoneyGrant(moneyAccess));
       toast.success('تم تحميل ملف PDF بنجاح');
     } catch (error) {
       logErrorSafely('InvoiceV23Pdf', error);

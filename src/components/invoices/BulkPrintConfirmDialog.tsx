@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
-import { moneyOutputDenial } from "@/lib/invoices/moneyOutput";
+import { moneyOutputDenial } from "@/lib/invoices/moneyAccess";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
 import { formatNumber } from '@/lib/format';
 
@@ -56,8 +56,8 @@ export function BulkPrintConfirmDialog({
     useState<import("jspdf").jsPDF | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Same gate as the single-invoice outputs: this dialog produces the amounts.
-  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
-  const denial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
+  const { moneyAccess } = useMoneyVisibility();
+  const denial = moneyOutputDenial(moneyAccess);
 
   const totalAmount = invoices.reduce(
     (sum, inv) => sum + Number(inv.total_amount || 0),

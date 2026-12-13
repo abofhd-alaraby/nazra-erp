@@ -206,13 +206,21 @@ export async function buildBulkInvoicesPDF(invoiceIds: string[]): Promise<{
       tax_amount, discount_amount, paid_amount, notes,
       customers ( name ),
       invoice_items (
-        quantity, unit_price, total_price,
+        quantity, unit_price, total_price, created_at, id,
         products ( name )
       )
     `)
     .in('id', invoiceIds);
 
   if (error) throw error;
+  // The embedded rows keep the invoice's own line order, like the single-invoice
+  // PDF and the print sheet.
+  for (const inv of invoices ?? []) {
+    (inv.invoice_items ?? []).sort((a, b) => {
+      const byDate = String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''));
+      return byDate !== 0 ? byDate : String(a.id ?? '').localeCompare(String(b.id ?? ''));
+    });
+  }
   if (!invoices || invoices.length === 0) {
     throw new Error('لم يتم العثور على فواتير');
   }

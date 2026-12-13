@@ -6,15 +6,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * asks the same gate before it builds — not when the button was drawn.
  */
 const { money, buildBulk } = vi.hoisted(() => ({
-  money: { canSeeInvoiceMoney: true, moneyKnown: true },
+  money: { moneyAccess: 'allowed' as 'allowed' | 'denied' },
   buildBulk: vi.fn(),
 }));
 
 vi.mock('@/hooks/useMoneyVisibility', () => ({
   useMoneyVisibility: () => ({
-    canSeeCustomerMoney: money.canSeeInvoiceMoney,
-    canSeeInvoiceMoney: money.canSeeInvoiceMoney,
-    moneyKnown: money.moneyKnown,
+    canSeeCustomerMoney: money.moneyAccess === 'allowed',
+    canSeeInvoiceMoney: money.moneyAccess === 'allowed',
+    moneyAccess: money.moneyAccess,
   }),
 }));
 vi.mock('@/lib/bulkInvoicePdfGenerator', () => ({
@@ -23,13 +23,12 @@ vi.mock('@/lib/bulkInvoicePdfGenerator', () => ({
 vi.mock('@/lib/errorHandler', () => ({ logErrorSafely: vi.fn() }));
 
 import { BulkPrintConfirmDialog } from '@/components/invoices/BulkPrintConfirmDialog';
-import { MONEY_PERMISSION_HINT } from '@/lib/invoices/moneyOutput';
+import { MONEY_PERMISSION_HINT } from '@/lib/invoices/moneyAccess';
 
 describe('BulkPrintConfirmDialog money permission', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    money.canSeeInvoiceMoney = true;
-    money.moneyKnown = true;
+    money.moneyAccess = 'allowed';
     buildBulk.mockResolvedValue({
       doc: { output: () => new Blob(['x'], { type: 'application/pdf' }) },
       pageCount: 1,
@@ -38,7 +37,7 @@ describe('BulkPrintConfirmDialog money permission', () => {
   });
 
   it('refuses to build the bulk file for a role without the invoice money field', async () => {
-    money.canSeeInvoiceMoney = false;
+    money.moneyAccess = 'denied';
 
     render(<BulkPrintConfirmDialog open onOpenChange={() => {}} invoices={[]} selectedIds={['inv-1']} />);
     await act(async () => {});

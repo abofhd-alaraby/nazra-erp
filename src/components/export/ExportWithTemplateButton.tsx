@@ -28,7 +28,7 @@ import { generatePDF } from '@/lib/pdfGeneratorLazy';
 import { Download, FileSpreadsheet, FileText, FileJson, Loader2, Save, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
+import { moneyOutputDenial } from '@/lib/invoices/moneyAccess';
 import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
@@ -117,8 +117,8 @@ export function ExportWithTemplateButton({
 
   // Invoice exports carry amounts, so the check runs here — at the moment the
   // file would be produced — not when the button was drawn.
-  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
-  const moneyDenial = section === 'invoices' ? moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown }) : null;
+  const { moneyAccess } = useMoneyVisibility();
+  const moneyDenial = section === 'invoices' ? moneyOutputDenial(moneyAccess) : null;
 
   const handleExport = async () => {
     if (moneyDenial) {

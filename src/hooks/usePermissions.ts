@@ -26,7 +26,7 @@ export interface RoleLimits {
 export function usePermissions() {
   const { user, userRole } = useAuth();
 
-  const { data: customRole, isPending: customRolePending } = useQuery({
+  const { data: customRole, isPending: customRolePending, isError: customRoleError } = useQuery({
     queryKey: ['user-custom-role', user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -57,7 +57,7 @@ export function usePermissions() {
     enabled: !!customRole?.id,
   });
 
-  const { data: fieldPermissions, isPending: fieldPermissionsPending } = useQuery({
+  const { data: fieldPermissions, isPending: fieldPermissionsPending, isError: fieldPermissionsError } = useQuery({
     queryKey: ['field-permissions', customRole?.id],
     queryFn: async () => {
       if (!customRole?.id) return [];
@@ -220,6 +220,8 @@ export function usePermissions() {
     canViewField,
     /** True while the role's field permissions are still being read. */
     permissionsPending: customRolePending || fieldPermissionsPending,
+    /** A field-permission read failed, so the resolved answer cannot be trusted. */
+    permissionsError: Boolean(customRoleError || fieldPermissionsError),
     canEditField,
     checkLimit,
     // Server-side checks (authoritative)

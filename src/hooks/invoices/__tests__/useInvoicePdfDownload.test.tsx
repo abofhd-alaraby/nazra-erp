@@ -9,32 +9,31 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * without it nothing is built at all — the PDF engine is never even imported.
  */
 const { money, downloadById, toast } = vi.hoisted(() => ({
-  money: { canSeeInvoiceMoney: true, moneyKnown: true },
+  money: { moneyAccess: 'allowed' as 'allowed' | 'denied' | 'pending' | 'error' },
   downloadById: vi.fn(),
   toast: { loading: vi.fn(() => 'toast-1'), success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@/hooks/useMoneyVisibility', () => ({
   useMoneyVisibility: () => ({
-    canSeeCustomerMoney: money.canSeeInvoiceMoney,
-    canSeeInvoiceMoney: money.canSeeInvoiceMoney,
-    moneyKnown: money.moneyKnown,
+    canSeeCustomerMoney: money.moneyAccess === 'allowed',
+    canSeeInvoiceMoney: money.moneyAccess === 'allowed',
+    moneyAccess: money.moneyAccess,
   }),
 }));
 vi.mock('@/lib/pdf/invoiceV23/downloadById', () => ({
-  downloadInvoiceV23ById: (invoiceId: string) => downloadById(invoiceId),
+  downloadInvoiceV23ById: (invoiceId: string, access: string) => downloadById(invoiceId, access),
 }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/errorHandler', () => ({ logErrorSafely: vi.fn() }));
 
-import { MONEY_PENDING_HINT, MONEY_PERMISSION_HINT } from '@/lib/invoices/moneyOutput';
+import { MONEY_PENDING_HINT, MONEY_PERMISSION_HINT } from '@/lib/invoices/moneyAccess';
 import { useInvoicePdfDownload } from '@/hooks/invoices/useInvoicePdfDownload';
 
 describe('useInvoicePdfDownload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    money.canSeeInvoiceMoney = true;
-    money.moneyKnown = true;
+    money.moneyAccess = 'allowed';
     downloadById.mockResolvedValue('فاتورة INV-000123.pdf');
   });
 
@@ -45,7 +44,7 @@ describe('useInvoicePdfDownload', () => {
       await result.current.download('invoice-1');
     });
 
-    expect(downloadById).toHaveBeenCalledWith('invoice-1');
+    expect(downloadById).toHaveBeenCalledWith('invoice-1', 'allowed');
     expect(toast.success).toHaveBeenCalledWith(
       'تم تحميل فاتورة INV-000123.pdf',
       expect.objectContaining({ id: 'toast-1' }),
@@ -53,7 +52,7 @@ describe('useInvoicePdfDownload', () => {
   });
 
   it('never builds a file for a role without the money field permission', async () => {
-    money.canSeeInvoiceMoney = false;
+    money.moneyAccess = 'denied';
     const { result } = renderHook(() => useInvoicePdfDownload());
 
     await act(async () => {
@@ -66,7 +65,7 @@ describe('useInvoicePdfDownload', () => {
   });
 
   it('produces nothing while the permissions are still loading', async () => {
-    money.moneyKnown = false;
+    money.moneyAccess = 'pending';
     const { result } = renderHook(() => useInvoicePdfDownload());
 
     await act(async () => {

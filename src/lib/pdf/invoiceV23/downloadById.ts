@@ -4,6 +4,7 @@ import { buildInvoiceV23Document } from './buildDocument';
 import { toInvoiceV23Data } from './model';
 import { resolveSettings } from './settings';
 import { downloadInvoiceV23Pdf } from './output';
+import { requireMoneyGrant, type MoneyAccess } from '@/lib/invoices/moneyAccess';
 
 /**
  * One invoice, fetched and rendered through the approved v23 template, handed
@@ -13,7 +14,9 @@ import { downloadInvoiceV23Pdf } from './output';
  * downloads and the sheet the dialog shows can never drift apart. The logo is
  * re-signed at action time because storage is private.
  */
-export async function downloadInvoiceV23ById(invoiceId: string): Promise<string> {
+export async function downloadInvoiceV23ById(invoiceId: string, access: MoneyAccess): Promise<string> {
+  // No grant, no fetch and no file: the gate runs before anything is read.
+  const grant = requireMoneyGrant(access);
   const [settingsResult, invoiceResult, itemsResult] = await Promise.all([
     supabase.from('company_settings').select('*').maybeSingle(),
     supabase.from('invoices').select(`*, customers (name, phone, email)`).eq('id', invoiceId).single(),
@@ -37,6 +40,6 @@ export async function downloadInvoiceV23ById(invoiceId: string): Promise<string>
     toInvoiceV23Data(invoiceResult.data, itemsResult.data ?? [], settings, logoUrl),
     resolveSettings(settings),
   );
-  await downloadInvoiceV23Pdf(document);
+  await downloadInvoiceV23Pdf(document, grant);
   return `${document.title}.pdf`;
 }

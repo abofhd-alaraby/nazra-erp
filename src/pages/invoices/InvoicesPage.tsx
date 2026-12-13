@@ -2,7 +2,7 @@ import { formatCurrency, formatDate, formatMoney, formatNumber } from '@/lib/for
 import { cn } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
+import { moneyOutputDenial } from '@/lib/invoices/moneyAccess';
 
 import { useNavigate } from "@/lib/router-compat";
 import { Button } from "@/components/ui/button";
@@ -512,8 +512,8 @@ const InvoicesPage = () => {
   }, [list]);
 
 
-  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
-  const moneyDenial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
+  const { moneyAccess, canSeeInvoiceMoney } = useMoneyVisibility();
+  const moneyDenial = moneyOutputDenial(moneyAccess);
   const builtInFinancialAccess = userRole === 'admin' || userRole === 'accountant';
   const canViewFinancialSummary = (customRole ? hasPermission('payments', 'view') : builtInFinancialAccess)
     && canViewField('invoices', 'total_amount')

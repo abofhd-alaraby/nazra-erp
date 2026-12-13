@@ -7,16 +7,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * asks the same gate at click time. The other sections are untouched.
  */
 const { money, generatePDF, toastError } = vi.hoisted(() => ({
-  money: { canSeeInvoiceMoney: true, moneyKnown: true },
+  money: { moneyAccess: 'allowed' as 'allowed' | 'denied' },
   generatePDF: vi.fn(async () => {}),
   toastError: vi.fn(),
 }));
 
 vi.mock('@/hooks/useMoneyVisibility', () => ({
   useMoneyVisibility: () => ({
-    canSeeCustomerMoney: money.canSeeInvoiceMoney,
-    canSeeInvoiceMoney: money.canSeeInvoiceMoney,
-    moneyKnown: money.moneyKnown,
+    canSeeCustomerMoney: money.moneyAccess === 'allowed',
+    canSeeInvoiceMoney: money.moneyAccess === 'allowed',
+    moneyAccess: money.moneyAccess,
   }),
 }));
 vi.mock('@/lib/pdfGeneratorLazy', () => ({
@@ -36,7 +36,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 }));
 
 import { ExportWithTemplateButton } from '@/components/export/ExportWithTemplateButton';
-import { MONEY_PERMISSION_HINT } from '@/lib/invoices/moneyOutput';
+import { MONEY_PERMISSION_HINT } from '@/lib/invoices/moneyAccess';
 
 const data = [{ invoice_number: 'INV-1', 'customers.name': 'عميل', total_amount: 100 }];
 
@@ -51,12 +51,11 @@ async function clickExportNow() {
 describe('ExportWithTemplateButton money permission', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    money.canSeeInvoiceMoney = true;
-    money.moneyKnown = true;
+    money.moneyAccess = 'allowed';
   });
 
   it('refuses to export the invoices list for a role without the invoice money field', async () => {
-    money.canSeeInvoiceMoney = false;
+    money.moneyAccess = 'denied';
 
     render(<ExportWithTemplateButton section="invoices" sectionLabel="الفواتير" data={data} columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }]} />);
     await clickExportNow();

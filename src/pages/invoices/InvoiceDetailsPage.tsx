@@ -1,7 +1,7 @@
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { moneyOutputDenial } from '@/lib/invoices/moneyOutput';
+import { moneyOutputDenial } from '@/lib/invoices/moneyAccess';
 import { useParams, useNavigate } from "@/lib/router-compat";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -67,8 +67,8 @@ const paymentMethodLabels: Record<string, string> = {
 
 const InvoiceDetailsPage = () => {
   // Amounts are a field permission: the storekeeper keeps the invoice and its quantities.
-  const { canSeeInvoiceMoney, moneyKnown } = useMoneyVisibility();
-  const moneyDenial = moneyOutputDenial({ canSeeInvoiceMoney, moneyKnown });
+  const { moneyAccess, canSeeInvoiceMoney } = useMoneyVisibility();
+  const moneyDenial = moneyOutputDenial(moneyAccess);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
