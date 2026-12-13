@@ -19,6 +19,8 @@ export const MONEY_ERROR_HINT = 'تعذر التحقق من صلاحياتك، �
 export type MoneyAccess = 'pending' | 'error' | 'allowed' | 'denied';
 
 export interface MoneyAccessInput {
+  /** False once the session bootstrap finished without a signed-in user. */
+  hasAuthenticatedUser: boolean;
   /** Field permissions are still loading. */
   permissionsPending: boolean;
   /** A field-permission read failed, so the answer is not trustworthy. */
@@ -28,7 +30,11 @@ export interface MoneyAccessInput {
 }
 
 export function resolveMoneyAccess(input: MoneyAccessInput): MoneyAccess {
+  // Still checking is "wait", not "no".
   if (input.permissionsPending) return 'pending';
+  // The session finished without a signed-in user: nobody may produce a priced
+  // file, whatever the permission defaults would say for an anonymous visitor.
+  if (!input.hasAuthenticatedUser) return 'error';
   if (input.permissionsError) return 'error';
   return input.canSeeInvoiceMoney ? 'allowed' : 'denied';
 }

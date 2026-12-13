@@ -15,19 +15,23 @@ import {
  */
 describe('resolveMoneyAccess', () => {
   it('resolves a role whose permissions are known and permit amounts', () => {
-    expect(resolveMoneyAccess({ permissionsPending: false, permissionsError: false, canSeeInvoiceMoney: true })).toBe('allowed');
+    expect(resolveMoneyAccess({ hasAuthenticatedUser: true, permissionsPending: false, permissionsError: false, canSeeInvoiceMoney: true })).toBe('allowed');
   });
 
   it('resolves a custom role that denies the money field', () => {
-    expect(resolveMoneyAccess({ permissionsPending: false, permissionsError: false, canSeeInvoiceMoney: false })).toBe('denied');
+    expect(resolveMoneyAccess({ hasAuthenticatedUser: true, permissionsPending: false, permissionsError: false, canSeeInvoiceMoney: false })).toBe('denied');
   });
 
   it('is unknown while the field permissions are still loading', () => {
-    expect(resolveMoneyAccess({ permissionsPending: true, permissionsError: false, canSeeInvoiceMoney: true })).toBe('pending');
+    expect(resolveMoneyAccess({ hasAuthenticatedUser: true, permissionsPending: true, permissionsError: false, canSeeInvoiceMoney: true })).toBe('pending');
+  });
+
+  it('is unknown when nobody is signed in, whatever the defaults say', () => {
+    expect(resolveMoneyAccess({ hasAuthenticatedUser: false, permissionsPending: false, permissionsError: false, canSeeInvoiceMoney: true })).toBe('error');
   });
 
   it('is unknown when the permission read failed', () => {
-    expect(resolveMoneyAccess({ permissionsPending: false, permissionsError: true, canSeeInvoiceMoney: true })).toBe('error');
+    expect(resolveMoneyAccess({ hasAuthenticatedUser: true, permissionsPending: false, permissionsError: true, canSeeInvoiceMoney: true })).toBe('error');
   });
 });
 

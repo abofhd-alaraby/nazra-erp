@@ -15,7 +15,7 @@ import { resolveMoneyAccess, type MoneyAccess } from '@/lib/invoices/moneyAccess
  * promises, payment amounts, the statement, list totals and invoice totals.
  */
 export function useMoneyVisibility() {
-  const { canViewField, permissionsPending, permissionsError } = usePermissions();
+  const { canViewField, permissionsPending, permissionsError, hasAuthenticatedUser } = usePermissions();
   const canSeeInvoiceMoney =
     canViewField('invoices', 'money') &&
     canViewField('invoices', 'total_amount') &&
@@ -27,6 +27,7 @@ export function useMoneyVisibility() {
    * the same rule the screens use — an absent row is not a denial.
    */
   const moneyAccess: MoneyAccess = resolveMoneyAccess({
+    hasAuthenticatedUser,
     permissionsPending,
     permissionsError,
     canSeeInvoiceMoney,
