@@ -57,7 +57,7 @@ export function usePermissions() {
     enabled: !!customRole?.id,
   });
 
-  const { data: fieldPermissions, isPending: fieldPermissionsPending, isError: fieldPermissionsError } = useQuery({
+  const { data: fieldPermissions, isPending: fieldPermissionsRawPending, isError: fieldPermissionsError } = useQuery({
     queryKey: ['field-permissions', customRole?.id],
     queryFn: async () => {
       if (!customRole?.id) return [];
@@ -219,7 +219,14 @@ export function usePermissions() {
     hasPermission,
     canViewField,
     /** True while the role's field permissions are still being read. */
-    permissionsPending: customRolePending || fieldPermissionsPending,
+    /**
+     * Only a query that is actually running counts as pending: React Query
+     * reports a disabled query (no custom role, so nothing to read) as pending
+     * forever, and that must not keep an output waiting on an answer that can
+     * never arrive.
+     */
+    permissionsPending:
+      (Boolean(user?.id) && customRolePending) || (Boolean(customRole?.id) && fieldPermissionsRawPending),
     /** A field-permission read failed, so the resolved answer cannot be trusted. */
     permissionsError: Boolean(customRoleError || fieldPermissionsError),
     canEditField,
