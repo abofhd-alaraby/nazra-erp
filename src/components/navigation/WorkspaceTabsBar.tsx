@@ -38,6 +38,7 @@ import {
   type WorkspaceTab,
 } from "@/lib/workspace/workspaceTabs";
 import { screenLabel } from "@/lib/workspace/screenLabels";
+import { revealChip } from "@/lib/workspace/tabScroll";
 import { iconForPath } from "@/lib/workspace/screenIcons";
 import {
   isEditableTarget,
@@ -147,6 +148,7 @@ export function WorkspaceTabsBar() {
   const focusTarget = useRef<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const mobileTrackRef = useRef<HTMLDivElement | null>(null);
   const [pending, setPending] = useState<PendingClose | null>(null);
 
   const pathname = location.pathname;
@@ -450,6 +452,58 @@ export function WorkspaceTabsBar() {
     );
   };
 
+  /**
+   * Keep the active chip in view. Only one of the two tracks is on screen at a
+   * time (the other is `display:none`, so every box reads zero and a chip looks
+   * "visible" there), so the effect picks the track that has a real width.
+   * It runs after layout, and again once the restored tabs arrive.
+   */
+  const revealActiveChip = useCallback(() => {
+    if (typeof CSS === "undefined") return;
+    const tracks = [mobileTrackRef.current, trackRef.current].filter(
+      (track): track is HTMLDivElement =>
+        Boolean(track) && (track?.clientWidth ?? 0) > 0,
+    );
+    for (const track of tracks) {
+      const chip = track.querySelector<HTMLElement>(
+        `[data-tab-chip="${CSS.escape(currentIdentity)}"]`,
+      );
+      if (chip) revealChip(track, chip);
+    }
+  }, [currentIdentity]);
+
+  useLayoutEffect(() => {
+    // The restored tabs land after the first paint, so one run is not enough:
+    // watch the row for inserted chips, retry over the next frames, and re-run
+    // when the row itself resizes (rotation, keyboard, split view).
+    const track =
+      (mobileTrackRef.current?.clientWidth ?? 0) > 0
+        ? mobileTrackRef.current
+        : trackRef.current;
+    if (!track) return;
+
+    revealActiveChip();
+    const frames = [
+      requestAnimationFrame(revealActiveChip),
+      requestAnimationFrame(() => requestAnimationFrame(revealActiveChip)),
+    ];
+
+    const observer = new MutationObserver(() => revealActiveChip());
+    observer.observe(track, { childList: true });
+
+    const resize =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => revealActiveChip());
+    resize?.observe(track);
+
+    return () => {
+      frames.forEach((frame) => cancelAnimationFrame(frame));
+      observer.disconnect();
+      resize?.disconnect();
+    };
+  }, [revealActiveChip, tabs]);
+
   const dirtyCount = tabs.filter((tab) => tab.dirty).length;
   const pendingTitle =
     pending?.kind === "one" && pending.tab
@@ -505,6 +559,7 @@ export function WorkspaceTabsBar() {
                           <ContextMenuTrigger asChild>
                             <div
                               ref={sortable.ref}
+                              data-tab-chip={identity}
                               style={sortable.style}
                               {...sortable.attributes}
                               {...sortable.listeners}
@@ -682,7 +737,10 @@ export function WorkspaceTabsBar() {
 
       {/* Compact row for phones: same tabs, one line, the sheet has the rest. */}
       <div className="flex h-[34px] items-center gap-1 border-b bg-background px-2 lg:hidden">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <div
+          ref={mobileTrackRef}
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+        >
           {tabs.map((tab, index) => {
             const identity = tabIdentity(tab.path);
             const active = identity === currentIdentity;
@@ -692,6 +750,7 @@ export function WorkspaceTabsBar() {
                 <ContextMenuTrigger asChild>
                   <button
                     type="button"
+                    data-tab-chip={identity}
                     onClick={() => navigate(tab.path)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
