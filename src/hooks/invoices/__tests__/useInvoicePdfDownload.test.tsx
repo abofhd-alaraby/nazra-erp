@@ -1,0 +1,64 @@
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * The money field permission has to reach the file, not only the button.
+ *
+ * `useMoneyVisibility` is the same gate the invoice screens use for amounts;
+ * these two cases pin the contract: with the permission the file is built, and
+ * without it nothing is built at all — the PDF engine is never even imported.
+ */
+const { money, downloadById, toast } = vi.hoisted(() => ({
+  money: { canSeeInvoiceMoney: true },
+  downloadById: vi.fn(),
+  toast: { loading: vi.fn(() => 'toast-1'), success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock('@/hooks/useMoneyVisibility', () => ({
+  useMoneyVisibility: () => ({
+    canSeeCustomerMoney: money.canSeeInvoiceMoney,
+    canSeeInvoiceMoney: money.canSeeInvoiceMoney,
+  }),
+}));
+vi.mock('@/lib/pdf/invoiceV23/downloadById', () => ({
+  downloadInvoiceV23ById: (invoiceId: string) => downloadById(invoiceId),
+}));
+vi.mock('sonner', () => ({ toast }));
+vi.mock('@/lib/errorHandler', () => ({ logErrorSafely: vi.fn() }));
+
+import { useInvoicePdfDownload } from '@/hooks/invoices/useInvoicePdfDownload';
+
+describe('useInvoicePdfDownload', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    money.canSeeInvoiceMoney = true;
+    downloadById.mockResolvedValue('فاتورة INV-000123.pdf');
+  });
+
+  it('builds and downloads the file for a role that may see invoice money', async () => {
+    const { result } = renderHook(() => useInvoicePdfDownload());
+
+    await act(async () => {
+      await result.current.download('invoice-1');
+    });
+
+    expect(downloadById).toHaveBeenCalledWith('invoice-1');
+    expect(toast.success).toHaveBeenCalledWith(
+      'تم تحميل فاتورة INV-000123.pdf',
+      expect.objectContaining({ id: 'toast-1' }),
+    );
+  });
+
+  it('never builds a file for a role without the money field permission', async () => {
+    money.canSeeInvoiceMoney = false;
+    const { result } = renderHook(() => useInvoicePdfDownload());
+
+    await act(async () => {
+      await result.current.download('invoice-1');
+    });
+
+    expect(downloadById).not.toHaveBeenCalled();
+    expect(toast.loading).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('لا تملك صلاحية عرض مبالغ الفواتير');
+  });
+});

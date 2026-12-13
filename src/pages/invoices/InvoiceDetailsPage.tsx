@@ -172,11 +172,15 @@ const InvoiceDetailsPage = () => {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => { if (id) void invoicePdf.download(id); }} disabled={invoicePdf.pendingId === id}>
-                {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
-                تحميل PDF
-              </DropdownMenuItem>
+              {canSeeInvoiceMoney && (
+                <>
+                  <DropdownMenuItem onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => { if (id) void invoicePdf.download(id); }} disabled={invoicePdf.pendingId === id}>
+                    {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+                    تحميل PDF
+                  </DropdownMenuItem>
+                </>
+              )}
               {canCopyInvoice && <DropdownMenuItem onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</DropdownMenuItem>}
               {canEditInvoice && <DropdownMenuItem onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</DropdownMenuItem>}
               {canApprove && (invoice.approval_status === 'draft' || invoice.approval_status === 'pending' || !invoice.approval_status) && (
@@ -229,11 +233,15 @@ const InvoiceDetailsPage = () => {
 
             {!isMobile && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
-                <Button variant="outline" size="sm" onClick={() => { if (id) void invoicePdf.download(id); }} disabled={invoicePdf.pendingId === id}>
-                  {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
-                  تحميل PDF
-                </Button>
+                {canSeeInvoiceMoney && (
+                  <>
+                    <Button variant="outline" size="sm" onClick={() => setPrintDialogOpen(true)}><Printer className="h-4 w-4 ms-2" />طباعة</Button>
+                    <Button variant="outline" size="sm" onClick={() => { if (id) void invoicePdf.download(id); }} disabled={invoicePdf.pendingId === id}>
+                      {invoicePdf.pendingId === id ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+                      تحميل PDF
+                    </Button>
+                  </>
+                )}
                 {canSeeInvoiceMoney && <WhatsAppShareButton customerPhone={invoice.customers?.phone} documentType="invoice" documentNumber={invoice.invoice_number} customerName={invoice.customers?.name || 'العميل'} totalAmount={totalAmount} dueDate={invoice.due_date} size="sm" />}
                 {canCopyInvoice && <Button variant="outline" size="sm" onClick={() => duplicate(invoice.id)} disabled={isDuplicating}><Copy className="h-4 w-4 ms-2" />نسخ</Button>}
                 {canEditInvoice && <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}><Edit className="h-4 w-4 ms-2" />تعديل</Button>}

@@ -789,20 +789,26 @@ const InvoicesPage = () => {
                                   onSelect: () => setPaymentInvoice(invoice),
                                 }]
                               : []),
-                            {
-                              key: 'download-pdf',
-                              label: invoicePdf.pendingId === invoice.id ? 'جاري تجهيز الملف…' : 'تحميل PDF',
-                              icon: invoicePdf.pendingId === invoice.id
-                                ? <Loader2 className="h-4 w-4 ms-2 animate-spin" />
-                                : <Download className="h-4 w-4 ms-2" />,
-                              onSelect: () => { void invoicePdf.download(invoice.id); },
-                            },
-                            {
-                              key: 'print',
-                              label: 'طباعة',
-                              icon: <Printer className="h-4 w-4 ms-2" />,
-                              onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
-                            },
+                            // The sheet carries the amounts, so the actions that produce it
+                            // follow the same field permission the columns do.
+                            ...(canSeeInvoiceMoney
+                              ? [
+                                  {
+                                    key: 'download-pdf',
+                                    label: invoicePdf.pendingId === invoice.id ? 'جاري تجهيز الملف…' : 'تحميل PDF',
+                                    icon: invoicePdf.pendingId === invoice.id
+                                      ? <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                                      : <Download className="h-4 w-4 ms-2" />,
+                                    onSelect: () => { void invoicePdf.download(invoice.id); },
+                                  },
+                                  {
+                                    key: 'print',
+                                    label: 'طباعة',
+                                    icon: <Printer className="h-4 w-4 ms-2" />,
+                                    onSelect: () => { list.setPrintInvoiceId(invoice.id); list.setPrintDialogOpen(true); },
+                                  },
+                                ]
+                              : []),
                           ]}
                         />
                       </div>
@@ -897,17 +903,21 @@ const InvoicesPage = () => {
               فاتورة جديدة
             </Button>
           )}
-          <ExportWithTemplateButton section="invoices" sectionLabel="الفواتير" data={list.sortedData} columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]} />
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setBulkPreviewOpen(true)}
-            disabled={list.selectedIds.size === 0}
-            title={list.selectedIds.size === 0 ? 'حدد فواتير من الجدول لطباعتها' : `طباعة ${list.selectedIds.size} فاتورة`}
-          >
-            <Printer className="h-4 w-4 ms-1" />
-            طباعة
-          </Button>
+          {canSeeInvoiceMoney && (
+            <>
+              <ExportWithTemplateButton section="invoices" sectionLabel="الفواتير" data={list.sortedData} columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]} />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setBulkPreviewOpen(true)}
+                disabled={list.selectedIds.size === 0}
+                title={list.selectedIds.size === 0 ? 'حدد فواتير من الجدول لطباعتها' : `طباعة ${list.selectedIds.size} فاتورة`}
+              >
+                <Printer className="h-4 w-4 ms-1" />
+                طباعة
+              </Button>
+            </>
+          )}
 <div className="flex items-center gap-0.5 rounded-md border border-border bg-background p-0.5 shadow-sm" role="group" aria-label="كثافة الصفوف">
             {DENSITY_ICON.map(({ key, Icon }) => (
               <Tooltip key={key}>
@@ -1165,21 +1175,25 @@ const InvoicesPage = () => {
                     <HandCoins className="h-4 w-4 ms-1" aria-hidden />
                     تحصيل المحدد
                   </Button>
-                  <ExportWithTemplateButton
-                    section="invoices"
-                    sectionLabel="الفواتير المحددة"
-                    data={selectedInvoices}
-                    columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]}
-                  />
-                  <Button
-                    size="sm"
-                    variant={list.selectedIds.size > 0 ? 'default' : 'outline'}
-                    onClick={() => setBulkPreviewOpen(true)}
-                    disabled={list.isBulkPrinting || list.selectedIds.size === 0}
-                  >
-                    {list.isBulkPrinting ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <FileText className="h-4 w-4 ms-2" />}
-                    معاينة وطباعة PDF
-                  </Button>
+                  {canSeeInvoiceMoney && (
+                    <>
+                      <ExportWithTemplateButton
+                        section="invoices"
+                        sectionLabel="الفواتير المحددة"
+                        data={selectedInvoices}
+                        columns={[{ key: 'invoice_number', label: 'رقم الفاتورة' }, { key: 'customers.name', label: 'العميل' }, { key: 'total_amount', label: 'الإجمالي' }, { key: 'paid_amount', label: 'المدفوع' }, { key: 'payment_status', label: 'حالة الدفع' }, { key: 'created_at', label: 'التاريخ' }]}
+                      />
+                      <Button
+                        size="sm"
+                        variant={list.selectedIds.size > 0 ? 'default' : 'outline'}
+                        onClick={() => setBulkPreviewOpen(true)}
+                        disabled={list.isBulkPrinting || list.selectedIds.size === 0}
+                      >
+                        {list.isBulkPrinting ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <FileText className="h-4 w-4 ms-2" />}
+                        معاينة وطباعة PDF
+                      </Button>
+                    </>
+                  )}
                   {list.selectedIds.size > 0 && (
                     <Button size="sm" variant="ghost" onClick={list.clearSelection}>
                       <X className="h-4 w-4 ms-1" />إلغاء التحديد

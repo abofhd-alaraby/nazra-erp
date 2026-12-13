@@ -17,7 +17,15 @@ export async function downloadInvoiceV23ById(invoiceId: string): Promise<string>
   const [settingsResult, invoiceResult, itemsResult] = await Promise.all([
     supabase.from('company_settings').select('*').maybeSingle(),
     supabase.from('invoices').select(`*, customers (name, phone, email)`).eq('id', invoiceId).single(),
-    supabase.from('invoice_items').select(`*, products (*)`).eq('invoice_id', invoiceId),
+    supabase
+      .from('invoice_items')
+      .select(`*, products (*)`)
+      .eq('invoice_id', invoiceId)
+      // The template draws rows in the order it receives them, so the file
+      // keeps the invoice's own line order instead of whatever the database
+      // returns first.
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true }),
   ]);
   if (settingsResult.error) throw settingsResult.error;
   if (invoiceResult.error) throw invoiceResult.error;

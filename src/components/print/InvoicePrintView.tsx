@@ -7,6 +7,7 @@ import { toInvoiceV23Data } from '@/lib/pdf/invoiceV23/model';
 import { resolveSettings } from '@/lib/pdf/invoiceV23/settings';
 import { printInvoiceV23, downloadInvoiceV23Pdf } from '@/lib/pdf/invoiceV23/output';
 import { useBrandingLogo } from '@/hooks/useBrandingLogo';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { Button } from "@/components/ui/button";
 import { Printer, Download, Loader2 } from "lucide-react";
 
@@ -33,6 +34,9 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
   const [printing, setPrinting] = useState(false);
   const [document, setDocument] = useState<InvoiceV23Document | null>(null);
   const [renderError, setRenderError] = useState(false);
+  // Money is a field permission: the preview, its print and its PDF are the same
+  // amounts the screen hides, so a role without it gets no document at all.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
 
   const { data: settings, isPending: settingsPending, error: settingsError } = useQuery({
     queryKey: ["company-settings"],
@@ -78,14 +82,14 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
     let cancelled = false;
     setDocument(null);
     setRenderError(false);
-    if (!open || !invoice || !items || settingsPending || logoPending) return;
+    if (!canSeeInvoiceMoney || !open || !invoice || !items || settingsPending || logoPending) return;
     void buildInvoiceV23Document(toInvoiceV23Data(invoice, items, settings, logoUrl), resolveSettings(settings))
       .then((result) => { if (!cancelled) setDocument(result); })
       .catch((error) => {
         if (!cancelled) { setRenderError(true); logErrorSafely('InvoiceV23', error); }
       });
     return () => { cancelled = true; };
-  }, [open, invoice, items, settings, settingsPending, logoUrl, logoPending]);
+  }, [canSeeInvoiceMoney, open, invoice, items, settings, settingsPending, logoUrl, logoPending]);
 
   const handlePrint = async () => {
     if (!document) return;
@@ -113,11 +117,11 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
           <DialogTitle className="flex flex-wrap items-center justify-between gap-3 pe-5">
             <span>معاينة الفاتورة</span>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={handleDownloadPDF} disabled={downloading || !document || printing}>
+              <Button variant="outline" onClick={handleDownloadPDF} disabled={!canSeeInvoiceMoney || downloading || !document || printing}>
                 {downloading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
                 تحميل PDF
               </Button>
-              <Button onClick={handlePrint} disabled={!document || printing || downloading}>
+              <Button onClick={handlePrint} disabled={!canSeeInvoiceMoney || !document || printing || downloading}>
                 <Printer className="h-4 w-4 ms-2" />
                 طباعة
               </Button>
@@ -125,7 +129,7 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
           </DialogTitle>
         </DialogHeader>
 
-        {document ? <InvoiceV23Preview document={document} /> :
+        {!canSeeInvoiceMoney ? <p role="alert" className="py-12 text-center text-muted-foreground">لا تملك صلاحية عرض مبالغ الفواتير.</p> : document ? <InvoiceV23Preview document={document} /> :
           renderError || invoiceError || itemsError || settingsError ?
             <p role="alert" className="py-12 text-center text-destructive">تعذر تحميل معاينة الفاتورة</p> :
             <div role="status" className="flex justify-center py-12"><Loader2 className="size-6 animate-spin" aria-label="جاري تجهيز الفاتورة" /></div>}
