@@ -312,7 +312,9 @@ export function useInvoicesList() {
       if (error.message === 'UNAUTHORIZED') {
         toast({ title: "غير مصرح", description: "ليس لديك صلاحية حذف الفواتير", variant: "destructive" });
       } else {
-        toast({ title: "خطأ في حذف الفاتورة", variant: "destructive" });
+        // The service already turned a database refusal into an Arabic message the
+        // user can act on, so show it instead of a generic failure line.
+        toast({ title: "مينفعش تتحذف", description: error.message, variant: "destructive" });
       }
       logErrorSafely('InvoicesPage.delete', error);
     },
