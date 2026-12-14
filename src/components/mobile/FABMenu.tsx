@@ -112,7 +112,7 @@ export function FABMenu({ actions, defaultAction, className, pageContext }: FABM
           {
             icon: <FileText className="h-5 w-5" />,
             label: 'عرض سعر جديد',
-            onClick: () => navigate(`/quotations?action=new&t=${Date.now()}`, { replace: true }),
+            onClick: () => navigate('/quotes/new', { replace: true }),
             color: 'bg-amber-500 hover:bg-amber-600',
           },
           {
