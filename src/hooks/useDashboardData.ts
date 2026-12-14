@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { markPhase } from '@/lib/bootMarks';
 import { computeDso, DSO_PERIOD_DAYS } from '@/lib/dashboard/dso';
+import { isMoneyDeniedError, markMoneyDenied } from '@/lib/invoices/moneyAccess';
 
 // ============================================
 // Types
@@ -177,11 +178,17 @@ export function useDashboardData() {
   });
 
 
+  // A refused money read is a permission answer, not a failure: mark the
+  // session and stay quiet instead of showing the dashboard error banner.
+  const moneyDenied = isMoneyDeniedError(overviewError);
+  if (moneyDenied) markMoneyDenied();
+
   return {
     dashboardStats,
     financialKPIs,
+    moneyDenied,
     isStatsLoading,
-    overviewError: overviewError as Error | null,
+    overviewError: moneyDenied ? null : (overviewError as Error | null),
     isOverviewFetching,
     refetchOverview,
     monthlySalesData,

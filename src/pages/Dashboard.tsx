@@ -64,6 +64,7 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
     dashboardStats,
     financialKPIs,
     isStatsLoading,
+    moneyDenied,
     overviewError,
     isOverviewFetching,
     refetchOverview,
@@ -323,7 +324,13 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
         />
       )}
 
-      <FinancialKPIRow data={financialKPIs} isLoading={statsLoading} />
+      {moneyDenied ? (
+        <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          مش من حقك تشوف المبالغ
+        </div>
+      ) : (
+        <FinancialKPIRow data={financialKPIs} isLoading={statsLoading} />
+      )}
 
       <WidgetContainer
         widgets={widgets}

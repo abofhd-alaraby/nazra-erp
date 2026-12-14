@@ -81,3 +81,42 @@ export function requireMoneyGrant(access: MoneyAccess): MoneyGrant {
 export function runMoneyOutput<T>(access: MoneyAccess, produce: (grant: MoneyGrant) => T): T {
   return produce(requireMoneyGrant(access));
 }
+
+/**
+ * The server refusing to hand over invoice money.
+ *
+ * The gate in the database raises SQLSTATE 42501 with MONEY_PERMISSION_HINT as
+ * its message, so the hint is the reliable marker: 42501 alone is also raised by
+ * ordinary row-level-security denials, and those must keep surfacing as errors.
+ */
+export function isMoneyDeniedError(error: unknown): boolean {
+  if (!error) return false;
+  const e = error as { message?: string; details?: string; hint?: string };
+  const text = [e.message, e.details, e.hint].filter(Boolean).join(' ');
+  return text.includes(MONEY_PERMISSION_HINT);
+}
+
+/**
+ * Set the first time any money read comes back refused.
+ *
+ * The field-permission rows say what a role may see, but the database is the
+ * authority: once it refuses, every money surface in the session hides its
+ * numbers instead of painting zeros.
+ */
+let moneyDenied = false;
+const deniedListeners = new Set<() => void>();
+
+export function markMoneyDenied(): void {
+  if (moneyDenied) return;
+  moneyDenied = true;
+  deniedListeners.forEach((listener) => listener());
+}
+
+export function moneyDeniedSnapshot(): boolean {
+  return moneyDenied;
+}
+
+export function subscribeMoneyDenied(listener: () => void): () => void {
+  deniedListeners.add(listener);
+  return () => { deniedListeners.delete(listener); };
+}

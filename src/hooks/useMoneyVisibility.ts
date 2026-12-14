@@ -1,5 +1,6 @@
+import { useSyncExternalStore } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
-import { resolveMoneyAccess, type MoneyAccess } from '@/lib/invoices/moneyAccess';
+import { moneyDeniedSnapshot, resolveMoneyAccess, subscribeMoneyDenied, type MoneyAccess } from '@/lib/invoices/moneyAccess';
 
 /**
  * Money on the customer and invoice screens, as a field permission.
@@ -16,7 +17,10 @@ import { resolveMoneyAccess, type MoneyAccess } from '@/lib/invoices/moneyAccess
  */
 export function useMoneyVisibility() {
   const { canViewField, permissionsPending, permissionsError, hasAuthenticatedUser } = usePermissions();
+  // The database refused a money read in this session: it outranks the rows.
+  const serverDenied = useSyncExternalStore(subscribeMoneyDenied, moneyDeniedSnapshot, moneyDeniedSnapshot);
   const canSeeInvoiceMoney =
+    !serverDenied &&
     canViewField('invoices', 'money') &&
     canViewField('invoices', 'total_amount') &&
     canViewField('invoices', 'paid_amount');
@@ -33,7 +37,7 @@ export function useMoneyVisibility() {
     canSeeInvoiceMoney,
   });
   return {
-    canSeeCustomerMoney: canViewField('customers', 'money'),
+    canSeeCustomerMoney: !serverDenied && canViewField('customers', 'money'),
     moneyAccess,
     // The invoice screens already carried per-field rows (total_amount, paid_amount),
     // so the answer is the same only when all three agree.

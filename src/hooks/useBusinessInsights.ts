@@ -3,6 +3,7 @@ import { useCustomerAlerts } from './useCustomerAlerts';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { formatNumber } from '@/lib/format';
+import { isMoneyDeniedError, markMoneyDenied } from '@/lib/invoices/moneyAccess';
 
 
 export interface BusinessInsight {
@@ -34,6 +35,7 @@ export function useBusinessInsights() {
     queryKey: ['insights-cash-flow'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_unpaid_invoices_summary');
+      if (isMoneyDeniedError(error)) { markMoneyDenied(); return null; }
       if (error || !data || data.length === 0) return { totalUnpaid: 0, count: 0 };
       const row = data[0] as { total_unpaid: number; invoice_count: number };
       return { totalUnpaid: Number(row.total_unpaid) || 0, count: Number(row.invoice_count) || 0 };
