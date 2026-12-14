@@ -98,10 +98,18 @@ describe('useSidebarCounts', () => {
         unread_notifications: 10,
         low_stock_alerts: 2,
         open_tasks: 7,
-        pending_quotations: 4,
+        // legacy counter: the badge must NOT use this value
+        pending_quotations: 99,
         pending_purchase_orders: 1,
       },
       error: null,
+    } as any);
+
+    // the canonical `quotes` count is what the /quotes page lists
+    vi.mocked(supabase.from).mockReturnValueOnce({
+      select: vi.fn(() => ({
+        in: vi.fn(() => Promise.resolve({ data: null, count: 4, error: null })),
+      })),
     } as any);
 
     const { useSidebarCounts } = await import('@/hooks/useSidebarCounts');
@@ -111,6 +119,10 @@ describe('useSidebarCounts', () => {
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
+    });
+
+    await waitFor(() => {
+      expect(result.current.data?.pendingQuotations).toBe(4);
     });
 
     expect(result.current.data).toEqual({
