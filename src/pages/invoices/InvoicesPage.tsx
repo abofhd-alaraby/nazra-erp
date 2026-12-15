@@ -228,9 +228,9 @@ const COL_WIDTH_PX: Record<string, number> = {
  * state come before the date, and the date is what moves out of view.
  */
 const PHONE_COL_WIDTH_PX: Record<string, number> = {
-  invoice_number: 100,
+  invoice_number: 120,
   total_amount: 80,
-  payment_status: 104,
+  payment_status: 96,
 };
 
 /** The three columns a phone reads first, in this order, then the rest. */
@@ -629,7 +629,7 @@ const InvoicesPage = () => {
                 'flex items-center gap-1',
                 // Phone: the identity column is narrow by design, so the number
                 // wraps onto its own lines instead of being cut.
-                mergedIdentity ? 'flex-wrap break-all' : 'whitespace-nowrap',
+                mergedIdentity ? 'flex-wrap break-words' : 'whitespace-nowrap',
               )}
             >
               <EntityLink type="invoice" id={invoice.id}>
