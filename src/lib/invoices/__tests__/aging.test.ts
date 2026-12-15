@@ -38,12 +38,14 @@ describe('bucketOf', () => {
     expect(bucketOf(row('2026-11-01', 1000, 1200), TODAY)).toBeNull();
   });
 
-  it('splits overdue balances at 30 and 60 days', () => {
+  it('splits overdue balances at 30, 60 and 90 days', () => {
     expect(bucketOf(row('2026-12-09', 1000), TODAY)).toBe('d0_30');
     expect(bucketOf(row('2026-11-09', 1000), TODAY)).toBe('d0_30');
     expect(bucketOf(row('2026-11-08', 1000), TODAY)).toBe('d31_60');
     expect(bucketOf(row('2026-10-10', 1000), TODAY)).toBe('d31_60');
-    expect(bucketOf(row('2026-10-09', 1000), TODAY)).toBe('d61_plus');
+    expect(bucketOf(row('2026-10-09', 1000), TODAY)).toBe('d61_90');
+    expect(bucketOf(row('2026-09-30', 1000), TODAY)).toBe('d61_90');
+    expect(bucketOf(row('2026-09-01', 1000), TODAY)).toBe('d90_plus');
   });
 
   it('keeps a not-yet-due balance out of the overdue buckets', () => {
@@ -61,7 +63,8 @@ describe('agingBuckets', () => {
       [
         row('2026-12-09', 1000, 400),   // 600, due today      -> d0_30
         row('2026-11-08', 500),         // 500, 31 days        -> d31_60
-        row('2026-10-09', 700),         // 700, 61 days        -> d61_plus
+        row('2026-10-09', 700),         // 700, 61 days        -> d61_90
+        row('2026-09-01', 100),         // 100, 99 days        -> d90_plus
         row('2026-12-20', 300),         // 300, not due yet    -> not_due
         row(null, 200),                 // 200, no due date    -> no_due_date
         row('2026-10-01', 900, 900),    // paid in full        -> skipped
@@ -73,17 +76,18 @@ describe('agingBuckets', () => {
       'not_due',
       'd0_30',
       'd31_60',
-      'd61_plus',
+      'd61_90',
+      'd90_plus',
       'no_due_date',
     ]);
-    expect(buckets.map((b) => b.count)).toEqual([1, 1, 1, 1, 1]);
-    expect(buckets.map((b) => b.remaining)).toEqual([300, 600, 500, 700, 200]);
-    expect(agingOutstanding(buckets)).toBe(2300);
+    expect(buckets.map((b) => b.count)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(buckets.map((b) => b.remaining)).toEqual([300, 600, 500, 700, 100, 200]);
+    expect(agingOutstanding(buckets)).toBe(2400);
   });
 
   it('returns zeros rather than an empty strip when there is no debt', () => {
     const buckets = agingBuckets([row('2026-11-01', 100, 100)], TODAY);
-    expect(buckets).toHaveLength(5);
+    expect(buckets).toHaveLength(6);
     expect(agingOutstanding(buckets)).toBe(0);
   });
 });

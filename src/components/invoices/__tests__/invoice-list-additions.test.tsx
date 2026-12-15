@@ -32,7 +32,8 @@ const buckets: AgingBucketResult[] = [
   { key: 'not_due', count: 3, remaining: 132600 },
   { key: 'd0_30', count: 0, remaining: 0 },
   { key: 'd31_60', count: 0, remaining: 0 },
-  { key: 'd61_plus', count: 1, remaining: 700 },
+  { key: 'd61_90', count: 0, remaining: 0 },
+  { key: 'd90_plus', count: 1, remaining: 700 },
   { key: 'no_due_date', count: 4, remaining: 49196 },
 ];
 
@@ -43,7 +44,8 @@ describe('InvoiceAgingStrip', () => {
     expect(strip).toHaveTextContent('غير مستحقة');
     expect(strip).toHaveTextContent('0–30 يوم');
     expect(strip).toHaveTextContent('31–60 يوم');
-    expect(strip).toHaveTextContent('61+ يوم');
+    expect(strip).toHaveTextContent('61–90 يوم');
+    expect(strip).toHaveTextContent('+90 يوم');
     expect(strip).toHaveTextContent('بدون تاريخ استحقاق');
     expect(strip).toHaveTextContent('132,600');
     expect(strip).toHaveTextContent('49,196');

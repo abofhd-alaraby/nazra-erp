@@ -74,6 +74,17 @@ const SHORTCUTS = [
 /** How long a deleted row can be brought back before the write happens. */
 const DELETE_WINDOW_SECONDS = 5;
 
+/** A row touched in the last day carries a dot, so a fresh edit is visible in the list. */
+const RECENT_EDIT_MS = 24 * 60 * 60 * 1000;
+function isEditedRecently(updatedAt: string | null | undefined): boolean {
+  if (!updatedAt) return false;
+  const stamp = new Date(updatedAt).getTime();
+  if (Number.isNaN(stamp)) return false;
+  const age = Date.now() - stamp;
+  // A future stamp (clock skew) is not a recent edit.
+  return age >= 0 && age < RECENT_EDIT_MS;
+}
+
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 
 /**
@@ -599,10 +610,17 @@ const InvoicesPage = () => {
       switch (key) {
         case 'invoice_number':
           return (
-            <div className="whitespace-nowrap">
+            <div className="flex items-center gap-1 whitespace-nowrap">
               <EntityLink type="invoice" id={invoice.id}>
                 <HighlightText text={invoice.invoice_number} query={list.searchQuery} />
               </EntityLink>
+              {isEditedRecently(invoice.updated_at) && (
+                <span
+                  aria-label="اتعدلت خلال آخر 24 ساعة"
+                  title="اتعدلت خلال آخر 24 ساعة"
+                  className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                />
+              )}
             </div>
           );
         case 'customer_name':
@@ -621,8 +639,33 @@ const InvoicesPage = () => {
           // C14: a money value is never truncated, and this screen shows whole
           // numbers: trimZeros drops the ".00" and keeps real piasters.
           return <Amount value={Number(invoice.total_amount)} withSymbol={false} trimZeros className="font-bold" />;
-        case 'paid_amount':
-          return <Amount value={Number(invoice.paid_amount || 0)} withSymbol={false} trimZeros />;
+        case 'paid_amount': {
+          // The paid cell carries its progress bar in every row: a settled row
+          // fills it, a partial one shows how far the collection got, and an
+          // unpaid one stays an empty track instead of a number with no scale.
+          const total = Number(invoice.total_amount || 0);
+          const paid = Number(invoice.paid_amount || 0);
+          const ratio = total > 0 ? Math.min(1, Math.max(0, paid / total)) : 0;
+          const percent = Math.round(ratio * 100);
+          return (
+            <div className="flex flex-col gap-1">
+              <Amount value={paid} withSymbol={false} trimZeros />
+              <span
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
+                aria-label={`نسبة المسدد ${percent}%`}
+                className="block h-1 w-full overflow-hidden rounded-full bg-muted"
+              >
+                <span
+                  className={cn('block h-full rounded-full', ratio >= 1 ? 'bg-success' : 'bg-primary')}
+                  style={{ width: `${percent}%` }}
+                />
+              </span>
+            </div>
+          );
+        }
         case 'remaining':
           // Owner decision 2026-12-08: a settled remainder shows 0.00, not the
           // table-cell dash (money.ts §9 rule 310 keeps the dash elsewhere).
@@ -750,7 +793,8 @@ const InvoicesPage = () => {
                     data-focused={isFocused ? 'true' : undefined}
                     data-state={isSelected ? 'selected' : undefined}
                     data-overdue={isOverdue(invoice) ? 'true' : undefined}
-                    className="group cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[state=selected]:bg-[#EDF3FE] data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
+                    data-paid={invoice.payment_status === 'paid' ? 'true' : undefined}
+                    className="group cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[paid=true]:opacity-70 data-[paid=true]:hover:opacity-100 data-[state=selected]:bg-[#EDF3FE] data-[state=selected]:opacity-100 data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:opacity-100 data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
                     style={densityRowStyle(layout.density)}
                     onFocus={() => setFocusedRowId(invoice.id)}
                     // Row activation contract: interactive children keep their own behaviour.
@@ -836,7 +880,7 @@ const InvoicesPage = () => {
               })}
             </TableBody>
             {list.sortedData.length > 0 && (
-              <TableFooter>
+              <TableFooter className="sticky bottom-0 z-10 bg-muted/95 backdrop-blur">
                 <TableRow className="bg-muted/60 hover:bg-muted/60">
                   <TableCell />
                   {visibleColumns.map((col, index) => (

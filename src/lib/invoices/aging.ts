@@ -13,7 +13,7 @@
  * passes `today`, which keeps the result reproducible in tests.
  */
 
-export const AGING_BUCKETS = ['not_due', 'd0_30', 'd31_60', 'd61_plus', 'no_due_date'] as const;
+export const AGING_BUCKETS = ['not_due', 'd0_30', 'd31_60', 'd61_90', 'd90_plus', 'no_due_date'] as const;
 
 export type AgingBucketKey = (typeof AGING_BUCKETS)[number];
 
@@ -76,7 +76,8 @@ export function bucketOf(row: AgingSourceRow, today: Date): AgingBucketKey | nul
   if (days < 0) return 'not_due';
   if (days <= 30) return 'd0_30';
   if (days <= 60) return 'd31_60';
-  return 'd61_plus';
+  if (days <= 90) return 'd61_90';
+  return 'd90_plus';
 }
 
 /** Every bucket in a stable order, zeros included, so the strip never jumps. */

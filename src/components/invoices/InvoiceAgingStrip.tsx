@@ -62,9 +62,14 @@ const BUCKET_SPEC: Record<AgingBucketKey, BucketSpec> = {
     description: 'متأخرة من 31 إلى 60 يومًا',
     className: 'border-violet/40 bg-violet/10 text-violet-text',
   },
-  d61_plus: {
-    range: '61+',
-    description: 'متأخرة أكثر من 60 يومًا',
+  d61_90: {
+    range: '61–90',
+    description: 'متأخرة من 61 إلى 90 يومًا',
+    className: 'border-destructive/30 bg-destructive/5 text-destructive-text',
+  },
+  d90_plus: {
+    range: '+90',
+    description: 'متأخرة أكثر من 90 يومًا',
     className: 'border-destructive/40 bg-destructive/10 text-destructive-text font-semibold',
   },
   no_due_date: {
@@ -79,7 +84,11 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
   // The two "not overdue" buckets are shown last only when they carry rows:
   // an empty "no due date" chip would look like a gap in the data.
   const visible = buckets.filter(
-    (bucket) => bucket.count > 0 || bucket.key === 'd0_30' || bucket.key === 'd31_60' || bucket.key === 'd61_plus',
+    (bucket) => bucket.count > 0
+      || bucket.key === 'd0_30'
+      || bucket.key === 'd31_60'
+      || bucket.key === 'd61_90'
+      || bucket.key === 'd90_plus',
   );
 
   return (
