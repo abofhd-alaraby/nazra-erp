@@ -95,10 +95,10 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
     <section
       aria-label="أعمار الدين"
       className={dense
-        // Narrow screens wrap the strip instead of clipping it: the five
-        // ranges no longer fit on one phone line, and a clipped range reads as
-        // missing data. Desktop keeps the single line the owner approved.
-        ? 'flex flex-wrap items-center gap-1 md:shrink-0 md:flex-nowrap'
+        // Narrow screens scroll the strip sideways instead of clipping it: the
+        // five ranges no longer fit on one phone line, and a clipped range reads
+        // as missing data. Desktop keeps the single line the owner approved.
+        ? 'flex min-w-0 items-center gap-1'
         : 'rounded-md border border-border/70 bg-card px-3 py-2'}
     >
       {dense ? (
@@ -121,7 +121,7 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
       </div>
       )}
       {hasDebt ? (
-        <ul className={dense ? 'flex flex-wrap items-center gap-0.5 md:flex-nowrap' : 'flex flex-wrap items-center gap-1.5'}>
+        <ul className={dense ? 'flex min-w-0 flex-nowrap items-center gap-0.5 overflow-x-auto md:shrink-0 md:overflow-visible' : 'flex flex-wrap items-center gap-1.5'}>
           {visible.map((bucket) => {
             const spec = BUCKET_SPEC[bucket.key];
             const toneClass = bucket.count === 0 ? EMPTY_TONE_CLASS : spec.className;
@@ -179,7 +179,7 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
         // «غير مدفوعة» counts one status; the strip counts every invoice that
         // still owes money, partial ones included. Say it where the numbers are.
         <span
-          className="whitespace-nowrap text-2xs text-muted-foreground"
+          className="hidden whitespace-nowrap text-2xs text-muted-foreground md:inline"
           title="أعمار الدين تعدّ كل فاتورة عليها رصيد متبقٍ، ومنها المدفوعة جزئيًا. شارة «غير مدفوعة» تعدّ الفواتير غير المدفوعة فقط."
         >
           تشمل المدفوعة جزئيًا
