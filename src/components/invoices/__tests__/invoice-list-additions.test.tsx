@@ -51,6 +51,14 @@ describe('InvoiceAgingStrip', () => {
     expect(strip).toHaveTextContent('49,196');
   });
 
+  it('puts the oldest bucket that carries debt first and marks it', () => {
+    render(<InvoiceAgingStrip buckets={buckets} canSeeMoney dense />);
+    const chips = screen.getByRole('region', { name: 'أعمار الدين' }).querySelectorAll('li');
+    expect(chips[0]).toHaveAttribute('data-oldest', 'true');
+    expect(chips[0]).toHaveTextContent('+90');
+    expect(chips[0].getAttribute('aria-label')).toContain('أقدم شريحة متأخرة');
+  });
+
   it('keeps the counts but hides the balances when money is not allowed', () => {
     render(<InvoiceAgingStrip buckets={buckets} canSeeMoney={false} />);
     const strip = screen.getByRole('region', { name: 'أعمار الدين' });

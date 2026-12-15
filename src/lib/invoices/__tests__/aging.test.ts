@@ -4,6 +4,9 @@ import {
   agingOutstanding,
   bucketOf,
   daysOverdue,
+  delayStateOf,
+  oldestOverdueBucket,
+  orderForDisplay,
   remainingOf,
 } from '../aging';
 
@@ -96,5 +99,40 @@ describe('remainingOf', () => {
   it('never reports a negative balance', () => {
     expect(remainingOf({ total_amount: 100, paid_amount: 150 })).toBe(0);
     expect(remainingOf({ total_amount: null, paid_amount: null })).toBe(0);
+  });
+});
+
+describe('delayStateOf', () => {
+  it('separates lateness from payment state instead of one dash', () => {
+    expect(delayStateOf(row('2026-11-09', 1000), TODAY)).toEqual({ kind: 'late', days: 30 });
+    expect(delayStateOf(row('2026-12-09', 1000), TODAY)).toEqual({ kind: 'due_today' });
+    expect(delayStateOf(row('2026-12-20', 1000), TODAY)).toEqual({ kind: 'not_due', daysLeft: 11 });
+    expect(delayStateOf(row(null, 1000), TODAY)).toEqual({ kind: 'no_due_date' });
+    expect(delayStateOf(row('not a date', 1000), TODAY)).toEqual({ kind: 'no_due_date' });
+    expect(delayStateOf(row('2026-11-09', 1000, 1000), TODAY)).toEqual({ kind: 'settled' });
+  });
+
+  it('calls a part-paid invoice late, because it still owes money', () => {
+    expect(delayStateOf(row('2026-11-09', 1000, 400), TODAY)).toEqual({ kind: 'late', days: 30 });
+  });
+});
+
+describe('orderForDisplay', () => {
+  const buckets = agingBuckets([
+    row('2026-12-09', 300),   // not due
+    row('2026-12-09', 600),   // due today, 0-30
+    row('2026-08-01', 700),   // +90
+    row(null, 200),           // no due date
+  ], TODAY);
+
+  it('leads with the oldest bucket that carries debt', () => {
+    expect(oldestOverdueBucket(buckets)).toBe('d90_plus');
+    expect(orderForDisplay(buckets)[0].key).toBe('d90_plus');
+  });
+
+  it('keeps the canonical order when nothing is overdue', () => {
+    const quiet = agingBuckets([row('2026-12-30', 500), row(null, 100)], TODAY);
+    expect(oldestOverdueBucket(quiet)).toBeNull();
+    expect(orderForDisplay(quiet).map((b) => b.key)).toEqual(quiet.map((b) => b.key));
   });
 });

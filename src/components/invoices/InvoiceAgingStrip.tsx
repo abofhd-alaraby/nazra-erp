@@ -12,6 +12,7 @@ import { Clock3 } from 'lucide-react';
 import { Amount } from '@/components/shared/amount/Amount';
 import { invoiceCountLabel } from '@/lib/invoices/labels';
 import { cn } from '@/lib/utils';
+import { oldestOverdueBucket, orderForDisplay } from '@/lib/invoices/aging';
 import type { AgingBucketKey, AgingBucketResult } from '@/lib/invoices/aging';
 
 interface InvoiceAgingStripProps {
@@ -90,15 +91,20 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
       || bucket.key === 'd61_90'
       || bucket.key === 'd90_plus',
   );
+  // The oldest bucket that carries debt leads the strip: the partner asked for
+  // the number that needs chasing to be readable at first glance, not after a
+  // scroll. The rest keep the range order, so nothing else moves.
+  const oldest = oldestOverdueBucket(buckets);
+  const ordered = orderForDisplay(visible);
 
   return (
     <section
       aria-label="أعمار الدين"
       className={dense
-        // Narrow screens scroll the strip sideways instead of clipping it: the
-        // five ranges no longer fit on one phone line, and a clipped range reads
-        // as missing data. Desktop keeps the single line the owner approved.
-        ? 'flex min-w-0 items-center gap-1'
+        // Narrow screens let the strip take a second line instead of clipping a
+        // range or hiding it behind a sideways scroll. Desktop keeps the single
+        // line the owner approved.
+        ? 'flex min-w-0 flex-wrap items-center gap-1 md:flex-nowrap'
         : 'rounded-md border border-border/70 bg-card px-3 py-2'}
     >
       {dense ? (
@@ -121,10 +127,17 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
       </div>
       )}
       {hasDebt ? (
-        <ul className={dense ? 'flex min-w-0 flex-nowrap items-center gap-0.5 overflow-x-auto md:shrink-0 md:overflow-visible' : 'flex flex-wrap items-center gap-1.5'}>
-          {visible.map((bucket) => {
+        <ul className={dense
+          // Phones wrap the strip onto a second line instead of hiding ranges
+          // behind a sideways scroll: a clipped range reads as missing data, and
+          // a scroll nobody can see is not an affordance. From md up it stays the
+          // single line the owner approved.
+          ? 'flex min-w-0 flex-wrap items-center gap-0.5 md:shrink-0 md:flex-nowrap md:overflow-visible'
+          : 'flex flex-wrap items-center gap-1.5'}>
+          {ordered.map((bucket) => {
             const spec = BUCKET_SPEC[bucket.key];
             const toneClass = bucket.count === 0 ? EMPTY_TONE_CLASS : spec.className;
+            const isOldest = bucket.key === oldest;
             return (
               <li
                 key={bucket.key}
@@ -133,9 +146,13 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                     ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1 py-0.5 text-2xs'
                     : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs',
                   toneClass,
+                  // The lead chip also carries weight and a ring: the oldest debt
+                  // must survive a glance, not just a careful read.
+                  isOldest && 'font-bold ring-1 ring-inset ring-current/40 shadow-sm',
                 )}
-                title={`${spec.description} · ${invoiceCountLabel(bucket.count)}`}
-                aria-label={`${spec.description} · ${invoiceCountLabel(bucket.count)}`}
+                data-oldest={isOldest ? 'true' : undefined}
+                title={`${isOldest ? 'أقدم شريحة متأخرة · ' : ''}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
+                aria-label={`${isOldest ? 'أقدم شريحة متأخرة · ' : ''}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
               >
                 {dense ? (
                   // One line has no room for «يوم» or the counted noun: the chip
