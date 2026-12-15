@@ -28,7 +28,7 @@ import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceAgingStrip } from "@/components/invoices/InvoiceAgingStrip";
 import { InvoiceDeleteUndoBar } from "@/components/invoices/InvoiceDeleteUndoBar";
-import { agingBuckets } from "@/lib/invoices/aging";
+import { agingBuckets, delayStateOf } from "@/lib/invoices/aging";
 import { validateBeforeDelete } from "@/lib/services/invoiceService";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -73,6 +73,17 @@ const SHORTCUTS = [
 
 /** How long a deleted row can be brought back before the write happens. */
 const DELETE_WINDOW_SECONDS = 5;
+
+/** A row touched in the last day carries a dot, so a fresh edit is visible in the list. */
+const RECENT_EDIT_MS = 24 * 60 * 60 * 1000;
+function isEditedRecently(updatedAt: string | null | undefined): boolean {
+  if (!updatedAt) return false;
+  const stamp = new Date(updatedAt).getTime();
+  if (Number.isNaN(stamp)) return false;
+  const age = Date.now() - stamp;
+  // A future stamp (clock skew) is not a recent edit.
+  return age >= 0 && age < RECENT_EDIT_MS;
+}
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 
@@ -157,7 +168,10 @@ const INVOICE_FILTER_COLUMNS: {
   { key: 'approval_status', label: 'حالة الاعتماد', kind: 'options', options: toOptions(approvalStatusLabels) },
   // How many days late a row is, as a number. Off by default: the approved
   // sample shows six columns, and this one is opt-in from the panel.
-  { key: 'days_overdue', label: 'أيام التأخير', kind: 'number', filterable: false },
+  // The column shows a state, not a number of days: «متأخرة 12 يومًا»، «مستحقة
+  // اليوم»، «مش مستحقة»، «بدون تاريخ استحقاق». The header says so, and the
+  // payment state stays its own column beside it.
+  { key: 'days_overdue', label: 'حالة الاستحقاق', kind: 'number', filterable: false },
 ];
 
 const FILTER_COLUMN_META = Object.fromEntries(
@@ -197,34 +211,45 @@ const COL_WIDTH_PX: Record<string, number> = {
   // 150, not 100: the header carries the label AND the funnel button, and
   // "حالة الاعتماد" plus the funnel needs ~150px before the cell clips it.
   approval_status: 150,
-  days_overdue: 96,
+  // 168, not 96: the column now says «بدون تاريخ استحقاق» and «متأخرة 12 يومًا»,
+  // and a state that clips reads as missing data. 168 was measured on the
+  // rendered screen: the longest state is 150px at 13px in Cairo plus padding.
+  days_overdue: 168,
 };
+
+/**
+ * Phone widths, in px, for the three columns the first view must hold.
+ *
+ * On a 390px screen the table wrapper is ~366px wide and the select and
+ * actions columns take 80 of it, so the identity, the amount and the payment
+ * state have 286 between them. The identity column is the one that gives
+ * pixels back: its number and name wrap onto their own lines instead of
+ * clipping, which is what the partner asked for — the amount and the payment
+ * state come before the date, and the date is what moves out of view.
+ */
+const PHONE_COL_WIDTH_PX: Record<string, number> = {
+  invoice_number: 100,
+  total_amount: 80,
+  payment_status: 104,
+};
+
+/** The three columns a phone reads first, in this order, then the rest. */
+const PHONE_LEAD_COLUMNS = ['invoice_number', 'total_amount', 'payment_status'];
 
 /** A row is late when it still owes money and its due date has passed. */
 function isOverdue(invoice: InvoiceWithCustomer): boolean {
-  const remaining = Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0);
-  if (remaining <= 0) return false;
-  if (!invoice.due_date) return false;
-  const due = new Date(invoice.due_date);
-  if (Number.isNaN(due.getTime())) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return due.getTime() < today.getTime();
+  return delayStateOf(invoice, new Date()).kind === 'late';
 }
 
-/** Days past the due date, or null when the row is not late. */
-function daysLate(invoice: InvoiceWithCustomer): number | null {
-  // A settled invoice is not late, whatever its due date says.
-  const remaining = Number(invoice.total_amount || 0) - Number(invoice.paid_amount || 0);
-  if (remaining <= 0) return null;
-  if (!invoice.due_date) return null;
-  const due = new Date(invoice.due_date);
-  if (Number.isNaN(due.getTime())) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  due.setHours(0, 0, 0, 0);
-  const days = Math.round((today.getTime() - due.getTime()) / 86_400_000);
-  return days > 0 ? days : null;
+/**
+ * «متأخرة 3 أيام», not «متأخرة 3 يوم»: Arabic counts 1, 2, 3–10 and 11+ with
+ * different nouns, and the office reads this column all day.
+ */
+function daysLabel(days: number): string {
+  if (days === 1) return 'يوم واحد';
+  if (days === 2) return 'يومين';
+  if (days <= 10) return `${formatNumber(days)} أيام`;
+  return `${formatNumber(days)} يومًا`;
 }
 
 /** One row icon per density, so the switch carries no words. */
@@ -597,14 +622,47 @@ const InvoicesPage = () => {
     const renderCell = (key: string, invoice: InvoiceWithCustomer) => {
       const remaining = Number(invoice.total_amount) - Number(invoice.paid_amount || 0);
       switch (key) {
-        case 'invoice_number':
-          return (
-            <div className="whitespace-nowrap">
+        case 'invoice_number': {
+          const numberLine = (
+            <div
+              className={cn(
+                'flex items-center gap-1',
+                // Phone: the identity column is narrow by design, so the number
+                // wraps onto its own lines instead of being cut.
+                mergedIdentity ? 'flex-wrap break-all' : 'whitespace-nowrap',
+              )}
+            >
               <EntityLink type="invoice" id={invoice.id}>
                 <HighlightText text={invoice.invoice_number} query={list.searchQuery} />
               </EntityLink>
+              {isEditedRecently(invoice.updated_at) && (
+                <span
+                  aria-label="اتعدلت خلال آخر 24 ساعة"
+                  title="اتعدلت خلال آخر 24 ساعة"
+                  className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                />
+              )}
             </div>
           );
+          if (!mergedIdentity) return numberLine;
+          // Phone: the customer name rides under the number in the same cell, so
+          // the long number never pushes the name out of the viewport and the
+          // name wraps instead of being cut.
+          return (
+            <div className="flex min-w-0 flex-col gap-0.5">
+              {numberLine}
+              {invoice.customers?.name ? (
+                <div className="min-w-0 whitespace-normal break-words text-xs leading-snug text-muted-foreground">
+                  <EntityLink type="customer" id={invoice.customer_id}>
+                    <HighlightText text={invoice.customers.name} query={list.searchQuery} />
+                  </EntityLink>
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground">-</span>
+              )}
+            </div>
+          );
+        }
         case 'customer_name':
           return invoice.customers?.name
             ? (
@@ -621,8 +679,33 @@ const InvoicesPage = () => {
           // C14: a money value is never truncated, and this screen shows whole
           // numbers: trimZeros drops the ".00" and keeps real piasters.
           return <Amount value={Number(invoice.total_amount)} withSymbol={false} trimZeros className="font-bold" />;
-        case 'paid_amount':
-          return <Amount value={Number(invoice.paid_amount || 0)} withSymbol={false} trimZeros />;
+        case 'paid_amount': {
+          // The paid cell carries its progress bar in every row: a settled row
+          // fills it, a partial one shows how far the collection got, and an
+          // unpaid one stays an empty track instead of a number with no scale.
+          const total = Number(invoice.total_amount || 0);
+          const paid = Number(invoice.paid_amount || 0);
+          const ratio = total > 0 ? Math.min(1, Math.max(0, paid / total)) : 0;
+          const percent = Math.round(ratio * 100);
+          return (
+            <div className="flex flex-col gap-1">
+              <Amount value={paid} withSymbol={false} trimZeros />
+              <span
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
+                aria-label={`نسبة المسدد ${percent}%`}
+                className="block h-1 w-full overflow-hidden rounded-full bg-muted"
+              >
+                <span
+                  className={cn('block h-full rounded-full', ratio >= 1 ? 'bg-success' : 'bg-primary')}
+                  style={{ width: `${percent}%` }}
+                />
+              </span>
+            </div>
+          );
+        }
         case 'remaining':
           // Owner decision 2026-12-08: a settled remainder shows 0.00, not the
           // table-cell dash (money.ts §9 rule 310 keeps the dash elsewhere).
@@ -632,13 +715,40 @@ const InvoicesPage = () => {
           return state ? renderStateChip(state) : <span className="text-muted-foreground">-</span>;
         }
         case 'days_overdue': {
-          const days = daysLate(invoice);
-          if (days === null) return <span className="text-muted-foreground">—</span>;
-          return (
-            <span className="whitespace-nowrap font-medium text-foreground">
-              {formatNumber(days)} <span className="text-muted-foreground">يوم</span>
-            </span>
-          );
+          // Payment state and lateness are two different questions, so this
+          // column answers both instead of printing one dash for four states.
+          const state = delayStateOf(invoice, new Date());
+          switch (state.kind) {
+            case 'late':
+              return (
+                <span className="whitespace-nowrap font-semibold text-warning-text">
+                  متأخرة {daysLabel(state.days)}
+                </span>
+              );
+            case 'due_today':
+              return <span className="whitespace-nowrap font-medium text-warning-text">مستحقة اليوم</span>;
+            case 'not_due':
+              return (
+                <span
+                  className="whitespace-nowrap text-muted-foreground"
+                  title={`لسه ما استحقتش — بعد ${daysLabel(state.daysLeft)}`}
+                >
+                  مش مستحقة
+                </span>
+              );
+            case 'no_due_date':
+              return (
+                <span
+                  className="whitespace-nowrap text-muted-foreground"
+                  title="مفيش تاريخ استحقاق مسجّل على الفاتورة"
+                >
+                  بدون تاريخ استحقاق
+                </span>
+              );
+            case 'settled':
+              return <span className="whitespace-nowrap text-muted-foreground">مسددة</span>;
+          }
+          return null;
         }
         case 'approval_status': {
           const state = APPROVAL_STATE[invoice.approval_status || 'draft'];
@@ -655,6 +765,28 @@ const InvoicesPage = () => {
       .map((key) => INVOICE_FILTER_COLUMNS.find((c) => c.key === key))
       .filter(Boolean) as typeof INVOICE_FILTER_COLUMNS;
 
+    // On a phone the invoice number and the customer name are one column: the
+    // number is what identifies the row, the name is what the office reads, and
+    // side by side neither fits — the name used to be cut to «تجريبي — شركة».
+    // Stacked, the name takes a second line and wraps instead of truncating, and
+    // both are readable without a sideways scroll.
+    const mergedIdentity = isMobile;
+    // Phone reading order: what the row is, what it costs, whether it is paid —
+    // then everything else, and the date last. Before this the first view on a
+    // phone ended at the date, so the amount and the payment state needed a
+    // sideways scroll to be seen at all.
+    const columnsForRender = mergedIdentity
+      ? (() => {
+          const rest = visibleColumns.filter((col) => col.key !== 'customer_name');
+          const lead = PHONE_LEAD_COLUMNS.flatMap((key) => rest.filter((col) => col.key === key));
+          const middle = rest.filter(
+            (col) => !PHONE_LEAD_COLUMNS.includes(col.key) && col.key !== 'created_at',
+          );
+          const tail = rest.filter((col) => col.key === 'created_at');
+          return [...lead, ...middle, ...tail];
+        })()
+      : visibleColumns;
+
     // The table never renders narrower than its columns need; the wrapper
     // scrolls instead, so no column can be squeezed to zero or cut off.
     // Where the dragged column would land, drawn on that column so the user
@@ -662,8 +794,12 @@ const InvoicesPage = () => {
     const previewBeforeKey = dropPreview?.beforeKey ?? null;
     const previewClass = 'border-s-2 border-dashed border-primary bg-primary/5';
 
-    const tableMinWidth = SELECT_COL_PX + ACTIONS_COL_PX + visibleColumns.reduce(
-      (sum, col) => sum + (layout.widths[col.key] ?? COL_WIDTH_PX[col.key] ?? CUSTOMER_COL_MIN_PX),
+    const widthOf = (key: string) => {
+      if (mergedIdentity && PHONE_COL_WIDTH_PX[key]) return PHONE_COL_WIDTH_PX[key];
+      return layout.widths[key] ?? COL_WIDTH_PX[key] ?? CUSTOMER_COL_MIN_PX;
+    };
+    const tableMinWidth = SELECT_COL_PX + ACTIONS_COL_PX + columnsForRender.reduce(
+      (sum, col) => sum + widthOf(col.key),
       0,
     );
 
@@ -689,11 +825,8 @@ const InvoicesPage = () => {
             <colgroup>
               <col style={{ width: SELECT_COL_PX }} />
               <col style={{ width: ACTIONS_COL_PX }} />
-              {visibleColumns.map((col) => (
-                <col
-                  key={col.key}
-                  style={{ width: layout.widths[col.key] ?? COL_WIDTH_PX[col.key] ?? CUSTOMER_COL_MIN_PX }}
-                />
+              {columnsForRender.map((col) => (
+                <col key={col.key} style={{ width: widthOf(col.key) }} />
               ))}
             </colgroup>
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
@@ -708,7 +841,7 @@ const InvoicesPage = () => {
                   />
                 </TableHead>
                 <DataTableHeader label="إجراءات" className="text-end" />
-                {visibleColumns.map((col) => (
+                {columnsForRender.map((col) => (
                   <ColumnFilterHeader
                     key={col.key}
                     label={col.label}
@@ -750,7 +883,8 @@ const InvoicesPage = () => {
                     data-focused={isFocused ? 'true' : undefined}
                     data-state={isSelected ? 'selected' : undefined}
                     data-overdue={isOverdue(invoice) ? 'true' : undefined}
-                    className="group cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[state=selected]:bg-[#EDF3FE] data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
+                    data-paid={invoice.payment_status === 'paid' ? 'true' : undefined}
+                    className="group cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[paid=true]:opacity-70 data-[paid=true]:hover:opacity-100 data-[state=selected]:bg-[#EDF3FE] data-[state=selected]:opacity-100 data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:opacity-100 data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
                     style={densityRowStyle(layout.density)}
                     onFocus={() => setFocusedRowId(invoice.id)}
                     // Row activation contract: interactive children keep their own behaviour.
@@ -817,13 +951,17 @@ const InvoicesPage = () => {
                         />
                       </div>
                     </TableCell>
-                    {visibleColumns.map((col) => {
+                    {columnsForRender.map((col) => {
                       const numeric = MONEY_COLUMNS.has(col.key) || col.key === 'created_at';
                       return (
                         <TableCell
                           key={col.key}
                           className={cn(
-                            numeric ? 'whitespace-nowrap tabular-nums' : 'truncate whitespace-nowrap',
+                            numeric
+                              ? 'whitespace-nowrap tabular-nums'
+                              : mergedIdentity && col.key === 'invoice_number'
+                                ? 'whitespace-normal align-top'
+                                : 'truncate whitespace-nowrap',
                             previewBeforeKey === col.key && previewClass,
                           )}
                         >
@@ -836,10 +974,10 @@ const InvoicesPage = () => {
               })}
             </TableBody>
             {list.sortedData.length > 0 && (
-              <TableFooter>
+              <TableFooter className="sticky bottom-0 z-10 bg-muted/95 backdrop-blur">
                 <TableRow className="bg-muted/60 hover:bg-muted/60">
                   <TableCell />
-                  {visibleColumns.map((col, index) => (
+                  {columnsForRender.map((col, index) => (
                     <TableCell key={col.key} className="whitespace-nowrap font-semibold">
                       {index === 0 && (
                         <span className="text-sm">الإجمالي · {invoiceCountLabel(list.totals.count)}</span>
@@ -1063,7 +1201,7 @@ const InvoicesPage = () => {
           {/* Summary and debt aging share ONE full-width band: the summary on
               the right, the aging chips on the left, nothing left empty. */}
           <div
-            className="flex flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-md border border-border/70 bg-card px-2 py-1 transition-[width] duration-200"
+            className="flex flex-col gap-1 overflow-hidden rounded-md border border-border/70 bg-card px-2 py-1 transition-[width] duration-200 md:flex-row md:flex-nowrap md:items-center md:justify-between md:gap-2"
             style={{ width: panelOpen ? 'calc(100% - 344px)' : undefined }}
           >
             <section

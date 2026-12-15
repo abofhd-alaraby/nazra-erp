@@ -13,7 +13,7 @@
  * passes `today`, which keeps the result reproducible in tests.
  */
 
-export const AGING_BUCKETS = ['not_due', 'd0_30', 'd31_60', 'd61_plus', 'no_due_date'] as const;
+export const AGING_BUCKETS = ['not_due', 'd0_30', 'd31_60', 'd61_90', 'd90_plus', 'no_due_date'] as const;
 
 export type AgingBucketKey = (typeof AGING_BUCKETS)[number];
 
@@ -76,7 +76,8 @@ export function bucketOf(row: AgingSourceRow, today: Date): AgingBucketKey | nul
   if (days < 0) return 'not_due';
   if (days <= 30) return 'd0_30';
   if (days <= 60) return 'd31_60';
-  return 'd61_plus';
+  if (days <= 90) return 'd61_90';
+  return 'd90_plus';
 }
 
 /** Every bucket in a stable order, zeros included, so the strip never jumps. */
@@ -97,4 +98,53 @@ export function agingBuckets(rows: readonly AgingSourceRow[], today: Date): Agin
 /** Total unpaid balance across every bucket. */
 export function agingOutstanding(buckets: readonly AgingBucketResult[]): number {
   return buckets.reduce((sum, bucket) => sum + bucket.remaining, 0);
+}
+
+/**
+ * What the delay column says for one invoice.
+ *
+ * The column used to print a bare dash for three different situations, so
+ * "not due yet" and "no due date recorded" looked identical. They are not the
+ * same thing to the office: the first needs nothing, the second needs the due
+ * date filled in. Payment state is reported separately from lateness, because a
+ * settled invoice is not late however old its due date is.
+ */
+export type InvoiceDelayState =
+  | { kind: 'settled' }
+  | { kind: 'no_due_date' }
+  | { kind: 'late'; days: number }
+  | { kind: 'due_today' }
+  | { kind: 'not_due'; daysLeft: number };
+
+export function delayStateOf(row: AgingSourceRow, today: Date): InvoiceDelayState {
+  if (remainingOf(row) <= 0) return { kind: 'settled' };
+  const days = daysOverdue(row.due_date, today);
+  if (days === null) return { kind: 'no_due_date' };
+  if (days > 0) return { kind: 'late', days };
+  if (days === 0) return { kind: 'due_today' };
+  return { kind: 'not_due', daysLeft: -days };
+}
+
+/** Overdue buckets from the oldest inward. */
+const OVERDUE_ORDER: readonly AgingBucketKey[] = ['d90_plus', 'd61_90', 'd31_60', 'd0_30'];
+
+/** The overdue bucket that has waited longest, or null when nothing is overdue. */
+export function oldestOverdueBucket(buckets: readonly AgingBucketResult[]): AgingBucketKey | null {
+  for (const key of OVERDUE_ORDER) {
+    const bucket = buckets.find((candidate) => candidate.key === key);
+    if (bucket && bucket.count > 0) return key;
+  }
+  return null;
+}
+
+/**
+ * Strip order for display: the oldest bucket that actually carries debt leads,
+ * so the number that needs action is the first thing read. Everything else
+ * keeps the canonical range order, and a strip with nothing overdue is left
+ * exactly as it is.
+ */
+export function orderForDisplay(buckets: readonly AgingBucketResult[]): AgingBucketResult[] {
+  const lead = oldestOverdueBucket(buckets);
+  if (!lead) return [...buckets];
+  return [...buckets].sort((a, b) => (a.key === lead ? -1 : b.key === lead ? 1 : 0));
 }

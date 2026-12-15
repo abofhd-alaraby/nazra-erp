@@ -12,6 +12,7 @@ import { Clock3 } from 'lucide-react';
 import { Amount } from '@/components/shared/amount/Amount';
 import { invoiceCountLabel } from '@/lib/invoices/labels';
 import { cn } from '@/lib/utils';
+import { oldestOverdueBucket, orderForDisplay } from '@/lib/invoices/aging';
 import type { AgingBucketKey, AgingBucketResult } from '@/lib/invoices/aging';
 
 interface InvoiceAgingStripProps {
@@ -62,9 +63,14 @@ const BUCKET_SPEC: Record<AgingBucketKey, BucketSpec> = {
     description: 'متأخرة من 31 إلى 60 يومًا',
     className: 'border-violet/40 bg-violet/10 text-violet-text',
   },
-  d61_plus: {
-    range: '61+',
-    description: 'متأخرة أكثر من 60 يومًا',
+  d61_90: {
+    range: '61–90',
+    description: 'متأخرة من 61 إلى 90 يومًا',
+    className: 'border-destructive/30 bg-destructive/5 text-destructive-text',
+  },
+  d90_plus: {
+    range: '+90',
+    description: 'متأخرة أكثر من 90 يومًا',
     className: 'border-destructive/40 bg-destructive/10 text-destructive-text font-semibold',
   },
   no_due_date: {
@@ -79,14 +85,26 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
   // The two "not overdue" buckets are shown last only when they carry rows:
   // an empty "no due date" chip would look like a gap in the data.
   const visible = buckets.filter(
-    (bucket) => bucket.count > 0 || bucket.key === 'd0_30' || bucket.key === 'd31_60' || bucket.key === 'd61_plus',
+    (bucket) => bucket.count > 0
+      || bucket.key === 'd0_30'
+      || bucket.key === 'd31_60'
+      || bucket.key === 'd61_90'
+      || bucket.key === 'd90_plus',
   );
+  // The oldest bucket that carries debt leads the strip: the partner asked for
+  // the number that needs chasing to be readable at first glance, not after a
+  // scroll. The rest keep the range order, so nothing else moves.
+  const oldest = oldestOverdueBucket(buckets);
+  const ordered = orderForDisplay(visible);
 
   return (
     <section
       aria-label="أعمار الدين"
       className={dense
-        ? 'flex shrink-0 flex-nowrap items-center gap-1'
+        // Narrow screens let the strip take a second line instead of clipping a
+        // range or hiding it behind a sideways scroll. Desktop keeps the single
+        // line the owner approved.
+        ? 'flex min-w-0 flex-wrap items-center gap-1 md:flex-nowrap'
         : 'rounded-md border border-border/70 bg-card px-3 py-2'}
     >
       {dense ? (
@@ -109,10 +127,17 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
       </div>
       )}
       {hasDebt ? (
-        <ul className={dense ? 'flex flex-nowrap items-center gap-0.5' : 'flex flex-wrap items-center gap-1.5'}>
-          {visible.map((bucket) => {
+        <ul className={dense
+          // Phones wrap the strip onto a second line instead of hiding ranges
+          // behind a sideways scroll: a clipped range reads as missing data, and
+          // a scroll nobody can see is not an affordance. From md up it stays the
+          // single line the owner approved.
+          ? 'flex min-w-0 flex-wrap items-center gap-0.5 md:shrink-0 md:flex-nowrap md:overflow-visible'
+          : 'flex flex-wrap items-center gap-1.5'}>
+          {ordered.map((bucket) => {
             const spec = BUCKET_SPEC[bucket.key];
             const toneClass = bucket.count === 0 ? EMPTY_TONE_CLASS : spec.className;
+            const isOldest = bucket.key === oldest;
             return (
               <li
                 key={bucket.key}
@@ -121,10 +146,26 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                     ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1 py-0.5 text-2xs'
                     : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs',
                   toneClass,
+                  // The lead chip also carries weight and a ring: the oldest debt
+                  // must survive a glance, not just a careful read.
+                  isOldest && 'font-bold ring-1 ring-inset ring-current/40 shadow-sm',
                 )}
-                title={`${spec.description} · ${invoiceCountLabel(bucket.count)}`}
-                aria-label={`${spec.description} · ${invoiceCountLabel(bucket.count)}`}
+                data-oldest={isOldest ? 'true' : undefined}
+                title={`${isOldest ? 'أقدم شريحة متأخرة · ' : ''}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
+                aria-label={`${isOldest ? 'أقدم شريحة متأخرة · ' : ''}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
               >
+                {isOldest && (
+                  // The lead is said in words, not only in weight and ring: a
+                  // partner reading a screenshot without the amounts has to be
+                  // able to tell which chip claimed the lead, and a strip with
+                  // nothing overdue carries no tag at all.
+                  <span
+                    aria-hidden
+                    className="rounded-sm border border-current/40 px-1 text-[9px] font-semibold leading-4"
+                  >
+                    الأقدم
+                  </span>
+                )}
                 {dense ? (
                   // One line has no room for «يوم» or the counted noun: the chip
                   // keeps the range and the money, and the count rides in the
@@ -167,7 +208,10 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
         // «غير مدفوعة» counts one status; the strip counts every invoice that
         // still owes money, partial ones included. Say it where the numbers are.
         <span
-          className="whitespace-nowrap text-2xs text-muted-foreground"
+          // The hint is the first thing to go when the band runs out of width:
+          // the same sentence is the chip tooltip, and at 1280 the band needs
+          // the space for the «مستحق التحصيل» amount.
+          className="hidden whitespace-nowrap text-2xs text-muted-foreground 2xl:inline"
           title="أعمار الدين تعدّ كل فاتورة عليها رصيد متبقٍ، ومنها المدفوعة جزئيًا. شارة «غير مدفوعة» تعدّ الفواتير غير المدفوعة فقط."
         >
           تشمل المدفوعة جزئيًا
