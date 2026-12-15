@@ -133,7 +133,7 @@ function KpiCard({ label, value, hint, Icon, tone = "primary" }: KpiCardProps) {
         <div className="space-y-1 min-w-0">
           <p className="text-xs sm:text-sm text-muted-foreground">{label}</p>
           <p className="kpi-value text-xl sm:text-2xl font-bold tracking-tight truncate">{value}</p>
-          {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+          {hint && <p className="text-2xs text-muted-foreground">{hint}</p>}
         </div>
         <div className={cn("p-2.5 rounded-xl shrink-0", toneClasses[tone])}>
           <Icon className="h-5 w-5" />

@@ -76,7 +76,7 @@ export default function ReportsPage() {
     if (value === null) return null;
     const isPositive = value >= 0;
     return (
-      <p className={`text-[10px] flex items-center gap-0.5 ${isPositive ? 'text-success-text' : 'text-destructive-text'}`}>
+      <p className={`text-3xs flex items-center gap-0.5 ${isPositive ? 'text-success-text' : 'text-destructive-text'}`}>
         {isPositive ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
         {isPositive ? '+' : ''}{formatPercent(value / 100, 1)}
       </p>
@@ -143,7 +143,7 @@ export default function ReportsPage() {
         <div className="grid grid-cols-2 gap-3">
           <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-primary/10"><DollarSign className="h-4 w-4 text-primary" /></div><div><p className="text-lg font-bold">{formatCurrency(totalSales)}</p><p className="text-xs text-muted-foreground">إجمالي المبيعات</p><TrendIndicator value={salesTrend} /></div></div></CardContent></Card>
           <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-success/10"><TrendingUp className="h-4 w-4 text-success-text" /></div><div><p className="text-lg font-bold text-success-text">{formatCurrency(paidAmount)}</p><p className="text-xs text-muted-foreground">المحصل</p><TrendIndicator value={collectionTrend} /></div></div></CardContent></Card>
-          <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-destructive/10"><TrendingDown className="h-4 w-4 text-destructive-text" /></div><div><p className="text-lg font-bold text-destructive-text">{formatCurrency(unpaidAmount)}</p><p className="text-xs text-muted-foreground">المستحق</p>{totalSales > 0 && <p className="text-[10px] text-muted-foreground">{formatPercent(unpaidAmount / totalSales, 0)} من الإجمالي</p>}</div></div></CardContent></Card>
+          <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-destructive/10"><TrendingDown className="h-4 w-4 text-destructive-text" /></div><div><p className="text-lg font-bold text-destructive-text">{formatCurrency(unpaidAmount)}</p><p className="text-xs text-muted-foreground">المستحق</p>{totalSales > 0 && <p className="text-3xs text-muted-foreground">{formatPercent(unpaidAmount / totalSales, 0)} من الإجمالي</p>}</div></div></CardContent></Card>
           <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-info/10"><FileText className="h-4 w-4 text-info-text" /></div><div><p className="text-lg font-bold">{invoiceCount}</p><p className="text-xs text-muted-foreground">الفواتير</p></div></div></CardContent></Card>
         </div>
       ) : (

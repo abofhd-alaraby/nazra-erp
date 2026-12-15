@@ -369,7 +369,7 @@ export default function ReturnsReportPage() {
                                           : c.status === 'cancelled' ? 'outline'
                                           : 'secondary'
                                         }
-                                        className="text-[10px] py-0"
+                                        className="text-3xs py-0"
                                       >
                                         {c.status === 'confirmed' ? 'مؤكد' : c.status === 'cancelled' ? 'ملغى' : 'مسودة'}
                                       </Badge>
@@ -420,11 +420,11 @@ export default function ReturnsReportPage() {
                                             </TableCell>
                                             <TableCell className="text-center">
                                               {fully ? (
-                                                <Badge variant="destructive" className="text-[10px]">مُرجع كامل</Badge>
+                                                <Badge variant="destructive" className="text-3xs">مُرجع كامل</Badge>
                                               ) : partial ? (
-                                                <Badge variant="secondary" className="text-[10px]">مُرجع جزئي</Badge>
+                                                <Badge variant="secondary" className="text-3xs">مُرجع جزئي</Badge>
                                               ) : (
-                                                <Badge variant="outline" className="text-[10px]">لا يوجد</Badge>
+                                                <Badge variant="outline" className="text-3xs">لا يوجد</Badge>
                                               )}
                                             </TableCell>
                                           </TableRow>
