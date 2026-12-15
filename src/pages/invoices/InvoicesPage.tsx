@@ -168,7 +168,10 @@ const INVOICE_FILTER_COLUMNS: {
   { key: 'approval_status', label: 'حالة الاعتماد', kind: 'options', options: toOptions(approvalStatusLabels) },
   // How many days late a row is, as a number. Off by default: the approved
   // sample shows six columns, and this one is opt-in from the panel.
-  { key: 'days_overdue', label: 'أيام التأخير', kind: 'number', filterable: false },
+  // The column shows a state, not a number of days: «متأخرة 12 يومًا»، «مستحقة
+  // اليوم»، «مش مستحقة»، «بدون تاريخ استحقاق». The header says so, and the
+  // payment state stays its own column beside it.
+  { key: 'days_overdue', label: 'حالة الاستحقاق', kind: 'number', filterable: false },
 ];
 
 const FILTER_COLUMN_META = Object.fromEntries(
