@@ -161,7 +161,7 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                   // nothing overdue carries no tag at all.
                   <span
                     aria-hidden
-                    className="rounded-sm border border-current/40 px-1 text-[9px] font-semibold leading-4"
+                    className="rounded-sm border border-current/40 px-1 text-3xs font-semibold leading-4"
                   >
                     الأقدم
                   </span>

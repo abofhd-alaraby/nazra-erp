@@ -996,7 +996,7 @@ const InvoicesPage = () => {
         <ServerPagination currentPage={list.pagination.currentPage} totalPages={list.pagination.totalPages} totalCount={list.totalCount} pageSize={list.PAGE_SIZE} onPageChange={list.pagination.goToPage} hasNextPage={list.pagination.hasNextPage} hasPrevPage={list.pagination.hasPrevPage} />
         {/* The sums of what is on screen, and the keys this table answers to —
             both live in the strip under the table, as in the sample. */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-2 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-2 py-1.5 text-2xs">
           <span className="text-muted-foreground">
             مجموع المعروض {formatNumber(visibleRows.length)} من {formatNumber(list.totalCount)}
           </span>
@@ -1031,11 +1031,11 @@ const InvoicesPage = () => {
           <div className="leading-tight">
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight">الفواتير</h1>
-              <Badge variant="secondary" className="px-1.5 py-0 text-[11px] font-medium">
+              <Badge variant="secondary" className="px-1.5 py-0 text-2xs font-medium">
                 {formatNumber(list.totalCount)} فاتورة
               </Badge>
             </div>
-            <p className="text-[11px] text-muted-foreground">المبيعات والتحصيل</p>
+            <p className="text-2xs text-muted-foreground">المبيعات والتحصيل</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1181,7 +1181,7 @@ const InvoicesPage = () => {
             >
               عرض كل الفواتير
             </Button>
-            <Badge variant="secondary" className="h-7 px-2 text-[11px] font-medium" title="عدد النتائج المطابقة">
+            <Badge variant="secondary" className="h-7 px-2 text-2xs font-medium" title="عدد النتائج المطابقة">
               {formatNumber(list.totalCount)} نتيجة
             </Badge>
             <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setHelpOpen(true)}>
@@ -1229,7 +1229,7 @@ const InvoicesPage = () => {
                     type="button"
                     aria-pressed={isSummaryActive(stat.statuses)}
                     onClick={() => applySummaryFilter(stat.statuses)}
-                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 transition-shadow hover:shadow-sm aria-pressed:ring-1 aria-pressed:ring-current ${collectible ? 'text-[13px] font-medium shadow-sm' : 'text-xs'} ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].badge}`}
+                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 transition-shadow hover:shadow-sm aria-pressed:ring-1 aria-pressed:ring-current ${collectible ? 'text-sm font-medium shadow-sm' : 'text-xs'} ${SURFACE_TONE_CLASS[stat.tone as SurfaceTone].badge}`}
                   >
                     <stat.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     <span className="opacity-80">{stat.label}</span>

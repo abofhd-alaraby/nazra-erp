@@ -337,7 +337,7 @@ const InvoiceDetailsPage = () => {
                 {activities.map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
                     <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
-                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{formatDateTime(a.created_at)}</p></div>
+                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-3xs text-muted-foreground">{formatDateTime(a.created_at)}</p></div>
                   </div>
                 ))}
               </div>
