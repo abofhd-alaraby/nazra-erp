@@ -75,7 +75,7 @@ export function CustomerProfileCard({ customer, hasOverdue, forceOpen, onEdit, o
             <div className="flex min-w-0 items-center gap-3">
               {avatar(true)}
               <div className="min-w-0 space-y-1">
-                <h1 className="truncate text-[28px] font-bold leading-9">{customer.name}</h1>
+                <h1 className="truncate text-3xl font-bold leading-9">{customer.name}</h1>
                 {pills}{meta}
               </div>
             </div>
