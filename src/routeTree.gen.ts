@@ -43,6 +43,7 @@ import { Route as AppShareTargetRouteImport } from './routes/_app/share-target'
 import { Route as AppSupplierPaymentsRouteImport } from './routes/_app/supplier-payments'
 import { Route as AppSyncRouteImport } from './routes/_app/sync'
 import { Route as AppTasksRouteImport } from './routes/_app/tasks'
+import { Route as DevDesignSystemRouteImport } from './routes/dev/design-system'
 import { Route as DevPdfJobsRouteImport } from './routes/dev/pdf-jobs'
 import { Route as DevPdfSandboxRouteImport } from './routes/dev/pdf-sandbox'
 import { Route as DevPdfTelemetryRouteImport } from './routes/dev/pdf-telemetry'
@@ -288,6 +289,11 @@ const AppTasksRoute = AppTasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
   getParentRoute: () => AppRoute,
+} as any)
+const DevDesignSystemRoute = DevDesignSystemRouteImport.update({
+  id: '/dev/design-system',
+  path: '/dev/design-system',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DevPdfJobsRoute = DevPdfJobsRouteImport.update({
   id: '/dev/pdf-jobs',
@@ -707,6 +713,7 @@ export interface FileRoutesByFullPath {
   '/supplier-payments': typeof AppSupplierPaymentsRoute
   '/sync': typeof AppSyncRoute
   '/tasks': typeof AppTasksRoute
+  '/dev/design-system': typeof DevDesignSystemRoute
   '/dev/pdf-jobs': typeof DevPdfJobsRoute
   '/dev/pdf-sandbox': typeof DevPdfSandboxRoute
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
@@ -815,6 +822,7 @@ export interface FileRoutesByTo {
   '/supplier-payments': typeof AppSupplierPaymentsRoute
   '/sync': typeof AppSyncRoute
   '/tasks': typeof AppTasksRoute
+  '/dev/design-system': typeof DevDesignSystemRoute
   '/dev/pdf-jobs': typeof DevPdfJobsRoute
   '/dev/pdf-sandbox': typeof DevPdfSandboxRoute
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
@@ -927,6 +935,7 @@ export interface FileRoutesById {
   '/_app/supplier-payments': typeof AppSupplierPaymentsRoute
   '/_app/sync': typeof AppSyncRoute
   '/_app/tasks': typeof AppTasksRoute
+  '/dev/design-system': typeof DevDesignSystemRoute
   '/dev/pdf-jobs': typeof DevPdfJobsRoute
   '/dev/pdf-sandbox': typeof DevPdfSandboxRoute
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
@@ -1039,6 +1048,7 @@ export interface FileRouteTypes {
     | '/supplier-payments'
     | '/sync'
     | '/tasks'
+    | '/dev/design-system'
     | '/dev/pdf-jobs'
     | '/dev/pdf-sandbox'
     | '/dev/pdf-telemetry'
@@ -1147,6 +1157,7 @@ export interface FileRouteTypes {
     | '/supplier-payments'
     | '/sync'
     | '/tasks'
+    | '/dev/design-system'
     | '/dev/pdf-jobs'
     | '/dev/pdf-sandbox'
     | '/dev/pdf-telemetry'
@@ -1258,6 +1269,7 @@ export interface FileRouteTypes {
     | '/_app/supplier-payments'
     | '/_app/sync'
     | '/_app/tasks'
+    | '/dev/design-system'
     | '/dev/pdf-jobs'
     | '/dev/pdf-sandbox'
     | '/dev/pdf-telemetry'
@@ -1345,6 +1357,7 @@ export interface RootRouteChildren {
   PlatformRoute: typeof PlatformRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   Char91__integration__Char93Ux1eRoute: typeof Char91__integration__Char93Ux1eRoute
+  DevDesignSystemRoute: typeof DevDesignSystemRoute
   DevPdfJobsRoute: typeof DevPdfJobsRoute
   DevPdfSandboxRoute: typeof DevPdfSandboxRoute
   DevPdfTelemetryRoute: typeof DevPdfTelemetryRoute
@@ -1591,6 +1604,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/tasks'
       preLoaderRoute: typeof AppTasksRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/dev/design-system': {
+      id: '/dev/design-system'
+      path: '/dev/design-system'
+      fullPath: '/dev/design-system'
+      preLoaderRoute: typeof DevDesignSystemRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/dev/pdf-jobs': {
       id: '/dev/pdf-jobs'
@@ -2349,6 +2369,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlatformRoute: PlatformRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   Char91__integration__Char93Ux1eRoute: Char91__integration__Char93Ux1eRoute,
+  DevDesignSystemRoute: DevDesignSystemRoute,
   DevPdfJobsRoute: DevPdfJobsRoute,
   DevPdfSandboxRoute: DevPdfSandboxRoute,
   DevPdfTelemetryRoute: DevPdfTelemetryRoute,

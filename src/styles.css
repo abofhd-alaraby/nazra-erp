@@ -190,7 +190,6 @@
                     unchanged; only the text tone moves.  Violet keeps white.
        Ratios and the backgrounds they were measured on are in the design notes. */
     --destructive: 0 84% 60%;
-    --destructive-text: 0 84% 34%;
     --destructive-foreground: 0 84% 10%;
     --success: 142 76% 36%;
     --success-foreground: 222 47% 11%;
@@ -259,7 +258,6 @@
     --accent: 217 33% 20%;
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62% 50%;
-    --destructive-text: 0 62% 72%;
     --destructive-foreground: 0 0% 100%;
     --success: 142 71% 45%;
     --success-foreground: 222 47% 11%;
