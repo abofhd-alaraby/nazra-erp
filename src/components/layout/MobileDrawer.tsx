@@ -227,7 +227,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
             </div>
             <div>
               <SheetTitle className="text-right text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
-              <p className="text-[10px] text-muted-foreground">نظام إدارة الأعمال</p>
+              <p className="text-3xs text-muted-foreground">نظام إدارة الأعمال</p>
             </div>
           </div>
         </SheetHeader>
@@ -279,7 +279,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
             {/* Quick Actions */}
             {!searchQuery && (
               <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-3xs text-muted-foreground">
                   <Plus className="h-2.5 w-2.5" />
                   <span>إنشاء سريع</span>
                 </div>
@@ -298,7 +298,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                         onClick={() => handleNavigation(action.href)}
                       >
                         <Icon className="h-4 w-4" />
-                        <span className="text-[9px]">{action.title}</span>
+                        <span className="text-3xs">{action.title}</span>
                       </Button>
                     );
                   })}
@@ -396,7 +396,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                             {count !== undefined && count > 0 && (
                               <Badge
                                 className={cn(
-                                  'text-[10px] h-5 min-w-[20px]',
+                                  'text-3xs h-5 min-w-[20px]',
                                   item.countColor,
                                   'text-white'
                                 )}

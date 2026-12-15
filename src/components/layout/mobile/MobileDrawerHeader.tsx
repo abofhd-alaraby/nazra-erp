@@ -30,7 +30,7 @@ function MobileDrawerHeader({
           </div>
           <div>
             <SheetTitle className="text-right text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
-            <p className="text-[10px] text-muted-foreground">نظام إدارة الأعمال</p>
+            <p className="text-3xs text-muted-foreground">نظام إدارة الأعمال</p>
           </div>
         </div>
       </SheetHeader>

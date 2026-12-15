@@ -92,7 +92,7 @@ function NavItemWithBadge({
             </div>
             {count !== undefined && count > 0 && (
               <span className={cn(
-                'absolute -top-1 -left-1 min-w-[18px] h-[18px] flex items-center justify-center rounded-full text-[10px] font-bold shadow-sm',
+                'absolute -top-1 -left-1 min-w-[18px] h-[18px] flex items-center justify-center rounded-full text-3xs font-bold shadow-sm',
                 countColors[countColor]
               )}>
                 {count > 99 ? '99+' : count}
@@ -103,7 +103,7 @@ function NavItemWithBadge({
         <TooltipContent side="left" className="flex items-center gap-2">
           {title}
           {count !== undefined && count > 0 && (
-            <Badge variant="secondary" className="text-[10px] h-4">
+            <Badge variant="secondary" className="text-3xs h-4">
               {count}
             </Badge>
           )}
@@ -147,7 +147,7 @@ function NavItemWithBadge({
           <Badge
             variant="secondary"
             className={cn(
-              'ms-auto text-[10px] h-5 min-w-[20px] justify-center shadow-sm',
+              'ms-auto text-3xs h-5 min-w-[20px] justify-center shadow-sm',
               countColors[countColor]
             )}
           >

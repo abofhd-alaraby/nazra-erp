@@ -68,7 +68,7 @@ function ClickableSearchButton({
       >
         <Search className="h-4 w-4" />
         <span className="flex-1 text-right">{placeholder}</span>
-        <div className="flex items-center gap-0.5 text-[10px] bg-background/80 rounded px-1.5 py-0.5">
+        <div className="flex items-center gap-0.5 text-3xs bg-background/80 rounded px-1.5 py-0.5">
           <Command className="h-2.5 w-2.5" />
           <span>K</span>
         </div>

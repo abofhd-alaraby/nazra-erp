@@ -92,7 +92,7 @@ export function MobileNavSection({
                 {count !== undefined && count > 0 && (
                   <Badge
                     className={cn(
-                      'text-[10px] h-5 min-w-[20px]',
+                      'text-3xs h-5 min-w-[20px]',
                       item.countColor,
                       'text-white'
                     )}

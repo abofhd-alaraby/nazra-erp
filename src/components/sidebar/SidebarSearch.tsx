@@ -67,7 +67,7 @@ function SidebarSearch({
             <X className="h-3 w-3" />
           </Button>
         ) : (
-          <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground bg-muted rounded px-1.5 py-0.5">
+          <div className="flex items-center gap-0.5 text-3xs text-muted-foreground bg-muted rounded px-1.5 py-0.5">
             <Command className="h-2.5 w-2.5" />
             <span>K</span>
           </div>

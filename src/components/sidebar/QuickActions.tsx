@@ -140,7 +140,7 @@ function QuickActions({ collapsed = false }: QuickActionsProps) {
                   onClick={() => navigate(action.href)}
                 >
                   <Icon className="h-4 w-4" />
-                  <span className="text-[10px] leading-tight truncate w-full text-center">
+                  <span className="text-3xs leading-tight truncate w-full text-center">
                     {action.title.split(' ')[0]}
                   </span>
                 </Button>

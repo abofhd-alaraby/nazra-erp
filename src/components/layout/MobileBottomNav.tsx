@@ -172,7 +172,7 @@ function MobileBottomNav({ onMenuOpen }: MobileBottomNavProps) {
               
               {/* Title appears only for active item - beside the icon */}
               <span className={cn(
-                'text-[10px] font-bold transition-all duration-200 whitespace-nowrap overflow-hidden',
+                'text-3xs font-bold transition-all duration-200 whitespace-nowrap overflow-hidden',
                 isActive 
                   ? 'max-w-[70px] opacity-100' 
                   : 'max-w-0 opacity-0'
