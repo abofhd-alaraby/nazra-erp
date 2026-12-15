@@ -121,7 +121,7 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
       </div>
       )}
       {hasDebt ? (
-        <ul className={dense ? 'flex flex-nowrap items-center gap-0.5' : 'flex flex-wrap items-center gap-1.5'}>
+        <ul className={dense ? 'flex flex-wrap items-center gap-0.5 md:flex-nowrap' : 'flex flex-wrap items-center gap-1.5'}>
           {visible.map((bucket) => {
             const spec = BUCKET_SPEC[bucket.key];
             const toneClass = bucket.count === 0 ? EMPTY_TONE_CLASS : spec.className;
