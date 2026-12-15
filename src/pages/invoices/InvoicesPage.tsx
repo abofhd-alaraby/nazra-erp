@@ -214,6 +214,25 @@ const COL_WIDTH_PX: Record<string, number> = {
   days_overdue: 168,
 };
 
+/**
+ * Phone widths, in px, for the three columns the first view must hold.
+ *
+ * On a 390px screen the table wrapper is ~366px wide and the select and
+ * actions columns take 80 of it, so the identity, the amount and the payment
+ * state have 286 between them. The identity column is the one that gives
+ * pixels back: its number and name wrap onto their own lines instead of
+ * clipping, which is what the partner asked for — the amount and the payment
+ * state come before the date, and the date is what moves out of view.
+ */
+const PHONE_COL_WIDTH_PX: Record<string, number> = {
+  invoice_number: 100,
+  total_amount: 80,
+  payment_status: 104,
+};
+
+/** The three columns a phone reads first, in this order, then the rest. */
+const PHONE_LEAD_COLUMNS = ['invoice_number', 'total_amount', 'payment_status'];
+
 /** A row is late when it still owes money and its due date has passed. */
 function isOverdue(invoice: InvoiceWithCustomer): boolean {
   return delayStateOf(invoice, new Date()).kind === 'late';
@@ -602,7 +621,14 @@ const InvoicesPage = () => {
       switch (key) {
         case 'invoice_number': {
           const numberLine = (
-            <div className="flex items-center gap-1 whitespace-nowrap">
+            <div
+              className={cn(
+                'flex items-center gap-1',
+                // Phone: the identity column is narrow by design, so the number
+                // wraps onto its own lines instead of being cut.
+                mergedIdentity ? 'flex-wrap break-all' : 'whitespace-nowrap',
+              )}
+            >
               <EntityLink type="invoice" id={invoice.id}>
                 <HighlightText text={invoice.invoice_number} query={list.searchQuery} />
               </EntityLink>
@@ -742,8 +768,20 @@ const InvoicesPage = () => {
     // Stacked, the name takes a second line and wraps instead of truncating, and
     // both are readable without a sideways scroll.
     const mergedIdentity = isMobile;
+    // Phone reading order: what the row is, what it costs, whether it is paid —
+    // then everything else, and the date last. Before this the first view on a
+    // phone ended at the date, so the amount and the payment state needed a
+    // sideways scroll to be seen at all.
     const columnsForRender = mergedIdentity
-      ? visibleColumns.filter((col) => col.key !== 'customer_name')
+      ? (() => {
+          const rest = visibleColumns.filter((col) => col.key !== 'customer_name');
+          const lead = PHONE_LEAD_COLUMNS.flatMap((key) => rest.filter((col) => col.key === key));
+          const middle = rest.filter(
+            (col) => !PHONE_LEAD_COLUMNS.includes(col.key) && col.key !== 'created_at',
+          );
+          const tail = rest.filter((col) => col.key === 'created_at');
+          return [...lead, ...middle, ...tail];
+        })()
       : visibleColumns;
 
     // The table never renders narrower than its columns need; the wrapper
@@ -753,9 +791,10 @@ const InvoicesPage = () => {
     const previewBeforeKey = dropPreview?.beforeKey ?? null;
     const previewClass = 'border-s-2 border-dashed border-primary bg-primary/5';
 
-    const widthOf = (key: string) => (mergedIdentity && key === 'invoice_number'
-      ? COL_WIDTH_PX.customer_name
-      : layout.widths[key] ?? COL_WIDTH_PX[key] ?? CUSTOMER_COL_MIN_PX);
+    const widthOf = (key: string) => {
+      if (mergedIdentity && PHONE_COL_WIDTH_PX[key]) return PHONE_COL_WIDTH_PX[key];
+      return layout.widths[key] ?? COL_WIDTH_PX[key] ?? CUSTOMER_COL_MIN_PX;
+    };
     const tableMinWidth = SELECT_COL_PX + ACTIONS_COL_PX + columnsForRender.reduce(
       (sum, col) => sum + widthOf(col.key),
       0,

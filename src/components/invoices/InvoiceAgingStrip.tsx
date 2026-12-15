@@ -154,6 +154,18 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                 title={`${isOldest ? 'أقدم شريحة متأخرة · ' : ''}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
                 aria-label={`${isOldest ? 'أقدم شريحة متأخرة · ' : ''}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
               >
+                {isOldest && (
+                  // The lead is said in words, not only in weight and ring: a
+                  // partner reading a screenshot without the amounts has to be
+                  // able to tell which chip claimed the lead, and a strip with
+                  // nothing overdue carries no tag at all.
+                  <span
+                    aria-hidden
+                    className="rounded-sm border border-current/40 px-1 text-[9px] font-semibold leading-4"
+                  >
+                    الأقدم
+                  </span>
+                )}
                 {dense ? (
                   // One line has no room for «يوم» or the counted noun: the chip
                   // keeps the range and the money, and the count rides in the

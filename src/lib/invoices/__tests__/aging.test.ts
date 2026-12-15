@@ -130,6 +130,18 @@ describe('orderForDisplay', () => {
     expect(orderForDisplay(buckets)[0].key).toBe('d90_plus');
   });
 
+  it('never lets a not-due or no-due-date bucket claim the lead, whatever it carries', () => {
+    const heavy = agingBuckets([
+      row('2027-06-01', 90_000), // not due, and by far the largest balance
+      row(null, 40_000),         // no due date at all
+      row('2026-11-20', 1_000),  // the only overdue row
+    ], TODAY);
+    expect(oldestOverdueBucket(heavy)).toBe('d0_30');
+    const lead = orderForDisplay(heavy)[0];
+    expect(lead.key).toBe('d0_30');
+    expect(lead.remaining).toBeGreaterThan(0);
+  });
+
   it('keeps the canonical order when nothing is overdue', () => {
     const quiet = agingBuckets([row('2026-12-30', 500), row(null, 100)], TODAY);
     expect(oldestOverdueBucket(quiet)).toBeNull();
