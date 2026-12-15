@@ -95,7 +95,10 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
     <section
       aria-label="أعمار الدين"
       className={dense
-        ? 'flex shrink-0 flex-nowrap items-center gap-1'
+        // Narrow screens wrap the strip instead of clipping it: the five
+        // ranges no longer fit on one phone line, and a clipped range reads as
+        // missing data. Desktop keeps the single line the owner approved.
+        ? 'flex flex-wrap items-center gap-1 md:shrink-0 md:flex-nowrap'
         : 'rounded-md border border-border/70 bg-card px-3 py-2'}
     >
       {dense ? (
