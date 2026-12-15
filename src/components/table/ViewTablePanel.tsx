@@ -186,7 +186,7 @@ export function ViewTablePanel({
             <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary" />
             <span className="absolute end-0 top-1/2 h-2 w-2 -translate-y-1/2 translate-x-1/2 rounded-full bg-primary" />
             {dragging !== key && (
-              <span className="absolute start-8 top-1/2 z-10 inline-flex h-[18px] -translate-y-1/2 items-center gap-1 rounded-md border border-primary/40 bg-card px-1.5 text-[11px] font-semibold text-foreground shadow-sm">
+              <span className="absolute start-8 top-1/2 z-10 inline-flex h-[18px] -translate-y-1/2 items-center gap-1 rounded-md border border-primary/40 bg-card px-1.5 text-2xs font-semibold text-foreground shadow-sm">
                 <GripVertical className="h-2.5 w-2.5 text-muted-foreground" aria-hidden />
                 {byKey.get(dragging)?.label}
               </span>
@@ -244,11 +244,11 @@ export function ViewTablePanel({
               if (!isLocked) onToggle(key);
             }}
           >
-            <span className={cn('truncate text-[13px]', visible ? 'text-foreground' : 'text-muted-foreground')}>
+            <span className={cn('truncate text-sm', visible ? 'text-foreground' : 'text-muted-foreground')}>
               {column.label}
             </span>
             {column.reason && (
-              <span className="shrink-0 text-[11px] text-muted-foreground">{column.reason}</span>
+              <span className="shrink-0 text-2xs text-muted-foreground">{column.reason}</span>
             )}
           </button>
           <span
@@ -276,7 +276,7 @@ export function ViewTablePanel({
       }}
     >
       <div className="flex h-9 items-center justify-between px-3">
-        <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5 text-2xs text-muted-foreground">
           <i className="block h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
           محفوظ تلقائيًا
         </span>
@@ -298,7 +298,7 @@ export function ViewTablePanel({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="ابحث عن عمود…"
             aria-label="ابحث عن عمود"
-            className="h-full w-full bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted-foreground"
+            className="h-full w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
           />
         </div>
       </div>
@@ -309,7 +309,7 @@ export function ViewTablePanel({
           if (dragging) event.preventDefault();
         }}
       >
-        <div className="flex h-6 items-center gap-2 px-1 text-[11px] font-semibold text-muted-foreground">
+        <div className="flex h-6 items-center gap-2 px-1 text-2xs font-semibold text-muted-foreground">
           ظاهرة
           <span className="h-2.5 w-px bg-border" aria-hidden />
           <span>{shownCount}</span>
@@ -321,7 +321,7 @@ export function ViewTablePanel({
           </div>
         )}
 
-        <div className="mt-4 flex h-6 items-center gap-2 px-1 text-[11px] font-semibold text-muted-foreground">
+        <div className="mt-4 flex h-6 items-center gap-2 px-1 text-2xs font-semibold text-muted-foreground">
           مخفية
           <span className="h-2.5 w-px bg-border" aria-hidden />
           <span>{hiddenCount}</span>
@@ -333,27 +333,27 @@ export function ViewTablePanel({
           </div>
         )}
         {hidden.length === 0 && !dragging && (
-          <p className="px-1 py-2 text-[11px] text-muted-foreground">كل الأعمدة ظاهرة.</p>
+          <p className="px-1 py-2 text-2xs text-muted-foreground">كل الأعمدة ظاهرة.</p>
         )}
       </div>
 
       {confirmHideAll && (
         <div className="mx-2 mb-1 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
-          <p className="text-[11px] leading-relaxed text-foreground">
+          <p className="text-2xs leading-relaxed text-foreground">
             هيتخفى {orderedKeys.length - lockedKeys.length} أعمدة.
             {lockedKeys.length > 0 && ` ${columns.filter((c) => c.locked).map((c) => c.label).join(' و')} أساسيين وهيفضلوا ظاهرين.`}
           </p>
           <div className="mt-1.5 flex items-center gap-1.5">
             <button
               type="button"
-              className="h-6 rounded-md bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground"
+              className="h-6 rounded-md bg-primary px-2.5 text-2xs font-semibold text-primary-foreground"
               onClick={hideAll}
             >
               تأكيد
             </button>
             <button
               type="button"
-              className="h-6 rounded-md px-2 text-[11px] text-muted-foreground hover:bg-muted"
+              className="h-6 rounded-md px-2 text-2xs text-muted-foreground hover:bg-muted"
               onClick={() => setConfirmHideAll(false)}
             >
               إلغاء
@@ -371,13 +371,13 @@ export function ViewTablePanel({
           }}
           className="flex flex-col items-start text-start"
         >
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
+          <span className="inline-flex items-center gap-1 text-2xs font-semibold text-muted-foreground hover:text-foreground">
             <RotateCcw className="h-3 w-3" aria-hidden />
             استعادة الافتراضي
           </span>
-          <span className="ps-4 text-[9.5px] text-muted-foreground">إعدادك أنت، مش الشركة</span>
+          <span className="ps-4 text-3xs text-muted-foreground">إعدادك أنت، مش الشركة</span>
         </button>
-        <div className="flex items-center gap-2 text-[11px]">
+        <div className="flex items-center gap-2 text-2xs">
           <button type="button" onClick={hideAll} className="text-primary underline underline-offset-2">
             إخفاء الكل
           </button>
@@ -394,7 +394,7 @@ export function ViewTablePanel({
         </div>
       </div>
 
-      <div className="flex h-5 items-center justify-center gap-1.5 border-t border-border/60 bg-muted/30 text-[9px] text-muted-foreground">
+      <div className="flex h-5 items-center justify-center gap-1.5 border-t border-border/60 bg-muted/30 text-3xs text-muted-foreground">
         <b className="font-semibold">Esc</b> يقفل
         <span aria-hidden>·</span>
         <b className="font-semibold">↑↓</b> تنقّل

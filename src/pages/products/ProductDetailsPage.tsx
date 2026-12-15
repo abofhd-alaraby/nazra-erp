@@ -97,7 +97,7 @@ const ProductDetailsPage = () => {
     title: v.name,
     subtitle: v.sku || undefined,
     value: Number(v.additional_price) > 0 ? `+${formatNumber(Number(v.additional_price))} ج.م` : '-',
-    badge: <Badge variant={v.is_active ? "default" : "secondary"} className="text-[10px]">{v.is_active ? "نشط" : "غير نشط"}</Badge>,
+    badge: <Badge variant={v.is_active ? "default" : "secondary"} className="text-3xs">{v.is_active ? "نشط" : "غير نشط"}</Badge>,
   }));
 
   const stockCards: DetailItemData[] = stockData.map(s => ({

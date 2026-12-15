@@ -151,7 +151,7 @@ const ProductsPage = () => {
                       <div className={`p-1.5 rounded-md ${stat.bgColor}`}><stat.icon className={`h-3.5 w-3.5 ${stat.color}`} /></div>
                       <div className="min-w-0">
                         <p className="text-base font-bold tabular-nums leading-tight">{stat.value}</p>
-                        <p className="text-[11px] text-muted-foreground leading-tight truncate">{stat.label}</p>
+                        <p className="text-2xs text-muted-foreground leading-tight truncate">{stat.label}</p>
                       </div>
                     </div>
                   </CardContent>
