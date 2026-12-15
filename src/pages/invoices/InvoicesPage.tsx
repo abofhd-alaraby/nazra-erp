@@ -208,9 +208,10 @@ const COL_WIDTH_PX: Record<string, number> = {
   // 150, not 100: the header carries the label AND the funnel button, and
   // "حالة الاعتماد" plus the funnel needs ~150px before the cell clips it.
   approval_status: 150,
-  // 132, not 96: the column now says «بدون تاريخ استحقاق» and «متأخرة 12 يومًا»,
-  // and a state that clips reads as missing data.
-  days_overdue: 132,
+  // 168, not 96: the column now says «بدون تاريخ استحقاق» and «متأخرة 12 يومًا»,
+  // and a state that clips reads as missing data. 168 was measured on the
+  // rendered screen: the longest state is 150px at 13px in Cairo plus padding.
+  days_overdue: 168,
 };
 
 /** A row is late when it still owes money and its due date has passed. */
