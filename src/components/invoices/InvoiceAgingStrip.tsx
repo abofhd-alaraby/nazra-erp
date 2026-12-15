@@ -179,7 +179,10 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
         // «غير مدفوعة» counts one status; the strip counts every invoice that
         // still owes money, partial ones included. Say it where the numbers are.
         <span
-          className="hidden whitespace-nowrap text-2xs text-muted-foreground md:inline"
+          // The hint is the first thing to go when the band runs out of width:
+          // the same sentence is the chip tooltip, and at 1280 the band needs
+          // the space for the «مستحق التحصيل» amount.
+          className="hidden whitespace-nowrap text-2xs text-muted-foreground 2xl:inline"
           title="أعمار الدين تعدّ كل فاتورة عليها رصيد متبقٍ، ومنها المدفوعة جزئيًا. شارة «غير مدفوعة» تعدّ الفواتير غير المدفوعة فقط."
         >
           تشمل المدفوعة جزئيًا
