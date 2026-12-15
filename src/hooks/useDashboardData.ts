@@ -32,6 +32,8 @@ export interface FinancialKPIs {
   dsoDays: number | null;
   grossMarginValue: number;
   grossMarginPct: number;
+  /** Counts stay; the amounts behind them are not this caller's to see. */
+  moneyRestricted?: boolean;
 }
 
 export interface MonthlySalesPoint {
@@ -70,15 +72,21 @@ export function useDashboardData() {
       const { data, error } = await supabase.rpc('get_dashboard_overview');
       if (error) throw error;
       markPhase('first_rpc_done');
-      const since = new Date(Date.now() - DSO_PERIOD_DAYS * 86400000).toISOString();
-      const { data: periodRows, error: salesError } = await supabase
-        .from('invoices')
-        .select('total_amount')
-        .gte('created_at', since)
-        .neq('status', 'cancelled');
-      if (salesError) throw salesError;
-      const periodSales = Math.round((periodRows ?? []).reduce((s, r) => s + Number(r.total_amount ?? 0), 0) * 100) / 100;
-      return { ...(data as object), period_sales_90: periodSales } as {
+      const restricted = (data as { money_restricted?: boolean } | null)?.money_restricted === true;
+      // A restricted caller gets counts only. Asking for invoice money would be
+      // refused, and the refusal would turn the whole dashboard into an error page.
+      let periodSales = 0;
+      if (!restricted) {
+        const since = new Date(Date.now() - DSO_PERIOD_DAYS * 86400000).toISOString();
+        const { data: periodRows, error: salesError } = await supabase
+          .from('invoices')
+          .select('total_amount')
+          .gte('created_at', since)
+          .neq('status', 'cancelled');
+        if (salesError) throw salesError;
+        periodSales = Math.round((periodRows ?? []).reduce((s, r) => s + Number(r.total_amount ?? 0), 0) * 100) / 100;
+      }
+      return { ...(data as object), period_sales_90: periodSales, money_restricted: restricted } as {
         period_sales_90: number;
         customers_count: number;
         products_count: number;
@@ -86,7 +94,9 @@ export function useDashboardData() {
         quotations_count: number;
         current_period_invoices: number;
         previous_period_invoices: number;
-        monthly_sales: { month: string; sales: number }[];
+        monthly_sales?: { month: string; sales: number }[];
+        /** The money gate answered: this caller gets counts only, no amounts. */
+        money_restricted?: boolean;
         today_revenue?: number;
         mtd_revenue?: number;
         outstanding_ar?: number;
@@ -130,13 +140,14 @@ export function useDashboardData() {
         dsoDays: computeDso({ openReceivables: Number(overview.outstanding_ar ?? 0), periodSales: overview.period_sales_90, periodDays: DSO_PERIOD_DAYS }),
         grossMarginValue: Number(overview.gross_margin_value ?? 0),
         grossMarginPct: Number(overview.gross_margin_pct ?? 0),
+        moneyRestricted: overview.money_restricted === true,
       }
     : undefined;
 
   const monthlyNames = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const monthlySalesData: MonthlySalesPoint[] | undefined = overview
     ? (() => {
-        const map = new Map(overview.monthly_sales.map(m => [m.month, Number(m.sales)]));
+        const map = new Map((overview.monthly_sales ?? []).map(m => [m.month, Number(m.sales)]));
         const out: MonthlySalesPoint[] = [];
         for (let i = 5; i >= 0; i--) {
           const d = new Date();

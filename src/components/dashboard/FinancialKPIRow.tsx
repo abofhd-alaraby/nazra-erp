@@ -29,6 +29,8 @@ export interface FinancialKPIData {
   dsoDays: number | null;
   grossMarginValue: number;
   grossMarginPct: number;
+  /** The money gate answered: show the reason, never a zero standing in for an amount. */
+  moneyRestricted?: boolean;
 }
 
 interface FinancialKPIRowProps {
@@ -61,6 +63,8 @@ const toneClasses: Record<KpiCard['tone'], { ring: string; icon: string; bg: str
   },
   info: { ring: 'border-accent/30', icon: 'text-accent-foreground', bg: 'bg-accent/40' },
 };
+
+const MONEY_RESTRICTED_LABEL = 'مش من حقك تشوف المبالغ';
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
@@ -213,6 +217,16 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     },
   ];
 
+  // A restricted caller keeps the counts (بانتظار الاعتماد) and loses every amount:
+  // the card says why instead of showing 0, which would read as a real balance.
+  const withRestriction: KpiCard[] = data.moneyRestricted
+    ? cards.map((c) =>
+        c.label === 'بانتظار الاعتماد'
+          ? c
+          : { label: c.label, value: MONEY_RESTRICTED_LABEL, icon: c.icon, tone: c.tone, href: c.href },
+      )
+    : cards;
+
   // Mobile labels (shorter) for chip strip
   const mobileLabels: Record<string, string> = {
     'إيرادات اليوم': 'اليوم',
@@ -225,7 +239,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     'بانتظار الاعتماد': 'اعتمادات',
   };
 
-  const visibleCards = cards.filter((c) => cardAllowed(c.label));
+  const visibleCards = withRestriction.filter((c) => cardAllowed(c.label));
 
   return (
     <>
