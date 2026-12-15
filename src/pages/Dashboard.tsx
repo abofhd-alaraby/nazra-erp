@@ -188,7 +188,7 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
             {greetingText()}، {userName}
           </h1>
           {userRole && (
-            <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">
+            <span className="text-3xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">
               {roleLabels[userRole]}
             </span>
           )}

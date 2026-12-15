@@ -47,7 +47,7 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
       <Button
         variant="ghost"
         size="sm"
-        className="h-9 text-[11px] px-2.5 shrink-0"
+        className="h-9 text-2xs px-2.5 shrink-0"
         onClick={() => navigate('/tasks')}
       >
         عرض الكل
@@ -133,7 +133,7 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
                 </span>
               ) : null}
               trailing={
-                <Badge variant={priorityBadge(task.priority)} className="text-[10px] px-1.5 py-0 h-4">
+                <Badge variant={priorityBadge(task.priority)} className="text-3xs px-1.5 py-0 h-4">
                   {priorityLabel(task.priority)}
                 </Badge>
               }
@@ -155,7 +155,7 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm truncate leading-tight">{task.title}</p>
                 {task.due_date && (
-                  <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5 leading-tight">
+                  <p className="text-2xs text-muted-foreground flex items-center gap-1 mt-0.5 leading-tight">
                     <Clock className="h-3 w-3" />
                     {formatDate(new Date(task.due_date))}
                   </p>

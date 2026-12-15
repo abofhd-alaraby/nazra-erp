@@ -72,7 +72,7 @@ export const DashboardListCard = memo(function DashboardListCard({
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium truncate leading-tight">{title}</div>
           {meta && (
-            <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5 leading-tight">
+            <div className="text-2xs text-muted-foreground flex items-center gap-2 mt-0.5 leading-tight">
               {meta}
             </div>
           )}

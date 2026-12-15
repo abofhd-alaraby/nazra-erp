@@ -70,7 +70,7 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
               {formatNumber(invoice.total_amount)} ج.م
             </p>
             <div className="flex items-center gap-1">
-              <Badge variant={statusVariant(invoice.payment_status)} className="text-[10px] px-1.5 py-0 h-4">
+              <Badge variant={statusVariant(invoice.payment_status)} className="text-3xs px-1.5 py-0 h-4">
                 {statusLabel(invoice.payment_status)}
               </Badge>
               <ChevronDown
@@ -93,7 +93,7 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
           <Button
             variant="ghost"
             size="sm"
-            className="h-9 text-[11px] px-2 text-muted-foreground"
+            className="h-9 text-2xs px-2 text-muted-foreground"
             onClick={onOpen}
           >
             فتح الفاتورة
@@ -132,7 +132,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
       <Button
         variant="ghost"
         size="sm"
-        className="h-9 text-[11px] px-2.5 shrink-0"
+        className="h-9 text-2xs px-2.5 shrink-0"
         onClick={() => navigate('/invoices')}
       >
         عرض الكل
@@ -224,7 +224,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
                   <p className="font-medium text-sm truncate leading-tight">
                     {invoice.customers?.name || 'عميل'}
                   </p>
-                  <p className="text-[11px] text-muted-foreground truncate leading-tight">
+                  <p className="text-2xs text-muted-foreground truncate leading-tight">
                     {invoice.invoice_number}
                   </p>
                 </div>

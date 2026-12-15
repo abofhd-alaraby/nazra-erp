@@ -27,7 +27,7 @@ interface DashboardChipProps {
 
 /**
  * Compact chip matching CustomerStatsBar pattern.
- * h-9 px-3 rounded-lg, icon h-3.5, value pill h-[18px] text-[10px].
+ * h-9 px-3 rounded-lg, icon h-3.5, value pill h-[18px] text-3xs.
  */
 export const DashboardChip = memo(function DashboardChip({
   label,
@@ -59,7 +59,7 @@ export const DashboardChip = memo(function DashboardChip({
       <span className="truncate max-w-[110px]">{label}</span>
       <span
         className={cn(
-          'text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums',
+          'text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums',
           t.count,
         )}
       >
@@ -68,7 +68,7 @@ export const DashboardChip = memo(function DashboardChip({
       {trend !== null && trend !== undefined && (
         <span
           className={cn(
-            'inline-flex items-center gap-0.5 text-[10px] tabular-nums',
+            'inline-flex items-center gap-0.5 text-3xs tabular-nums',
             trend >= 0 ? 'text-success' : 'text-destructive',
           )}
         >

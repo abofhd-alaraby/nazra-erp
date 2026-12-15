@@ -87,10 +87,10 @@ const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
           <Icon className={cn('h-3.5 w-3.5 sm:h-5 sm:w-5', tone.icon)} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] sm:text-xs text-muted-foreground truncate leading-tight">{card.label}</p>
+          <p className="text-3xs sm:text-xs text-muted-foreground truncate leading-tight">{card.label}</p>
           <p data-amount={card.exact !== undefined ? "" : undefined} title={card.exact} dir={card.exact && card.value !== '—' ? "ltr" : undefined} className="text-sm sm:text-xl font-bold mt-0.5 truncate tabular-nums leading-tight">{card.value}</p>
           {card.hint && (
-            <p className="text-[9px] sm:text-[11px] text-muted-foreground mt-0.5 truncate leading-tight">{card.hint}</p>
+            <p className="text-3xs sm:text-2xs text-muted-foreground mt-0.5 truncate leading-tight">{card.hint}</p>
           )}
         </div>
       </CardContent>

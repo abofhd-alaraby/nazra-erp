@@ -183,7 +183,7 @@ export function TodayPerformanceWidget() {
       {/* Mobile compact header */}
       <div className="sm:hidden flex items-center justify-between px-3 pt-2.5 pb-1.5">
         <h3 className="text-base font-bold">أداء اليوم</h3>
-        <span className="text-[10px] text-muted-foreground">
+        <span className="text-3xs text-muted-foreground">
           {formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'short' })}
         </span>
       </div>

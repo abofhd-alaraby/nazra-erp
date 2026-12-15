@@ -211,32 +211,32 @@ export const InvoiceQuickActions = memo(function InvoiceQuickActions(props: Prop
           <SheetHeader className="text-right">
             <SheetTitle className="text-base flex items-center gap-2">
               فاتورة {invoiceNumber}
-              <Badge variant={meta.variant} className="text-[10px]">{meta.label}</Badge>
+              <Badge variant={meta.variant} className="text-3xs">{meta.label}</Badge>
             </SheetTitle>
             <SheetDescription className="text-xs">{customerName}</SheetDescription>
           </SheetHeader>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-lg border bg-muted/40 p-3">
-              <p className="text-[11px] text-muted-foreground">الإجمالي</p>
+              <p className="text-2xs text-muted-foreground">الإجمالي</p>
               <p className="text-base font-bold tabular-nums mt-1">{fmt(totalAmount)}</p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-3">
-              <p className="text-[11px] text-muted-foreground">المدفوع</p>
+              <p className="text-2xs text-muted-foreground">المدفوع</p>
               <p className="text-base font-bold tabular-nums mt-1 text-success">{fmt(amountPaid || 0)}</p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-3">
-              <p className="text-[11px] text-muted-foreground">المتبقي</p>
+              <p className="text-2xs text-muted-foreground">المتبقي</p>
               <p className={cn('text-base font-bold tabular-nums mt-1', remaining > 0 ? 'text-destructive' : 'text-success')}>
                 {fmt(remaining)}
               </p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-3">
-              <p className="text-[11px] text-muted-foreground">الاستحقاق</p>
+              <p className="text-2xs text-muted-foreground">الاستحقاق</p>
               <p className="text-sm font-semibold mt-1">
                 {dueDate ? formatDate(new Date(dueDate)) : '—'}
               </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
+              <p className="text-3xs text-muted-foreground mt-0.5">
                 أُنشئت {formatDate(new Date(createdAt))}
               </p>
             </div>
