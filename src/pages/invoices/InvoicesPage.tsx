@@ -204,7 +204,7 @@ const COL_WIDTH_PX: Record<string, number> = {
   customer_name: 240,
   invoice_number: 184,
   created_at: 92,
-  total_amount: 80,
+  total_amount: 76,
   paid_amount: 80,
   remaining: 80,
   payment_status: 118,
@@ -228,8 +228,8 @@ const COL_WIDTH_PX: Record<string, number> = {
  * state come before the date, and the date is what moves out of view.
  */
 const PHONE_COL_WIDTH_PX: Record<string, number> = {
-  invoice_number: 120,
-  total_amount: 80,
+  invoice_number: 112,
+  total_amount: 76,
   payment_status: 96,
 };
 
