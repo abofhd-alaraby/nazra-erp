@@ -55,7 +55,7 @@ export const SupplierIconStrip = memo(function SupplierIconStrip({
                 <div className={cn("flex items-center justify-center w-8 h-8 rounded-lg transition-all", isActive ? SURFACE_TONE_CLASS.primary.soft : "bg-transparent")}>
                   <Icon className={cn("h-4.5 w-4.5", isActive ? SURFACE_TONE_CLASS.primary.text : "text-muted-foreground")} />
                 </div>
-                <span className={cn("text-[10px] font-medium leading-none whitespace-nowrap", isActive ? SURFACE_TONE_CLASS.primary.text : "text-muted-foreground")}>
+                <span className={cn("text-3xs font-medium leading-none whitespace-nowrap", isActive ? SURFACE_TONE_CLASS.primary.text : "text-muted-foreground")}>
                   {item.label}
                 </span>
               </button>

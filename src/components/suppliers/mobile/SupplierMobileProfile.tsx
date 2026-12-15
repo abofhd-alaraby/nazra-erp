@@ -57,7 +57,7 @@ export const SupplierMobileProfile = memo(function SupplierMobileProfile({
           <div>
             <h1 className="text-xl font-bold">{supplier.name}</h1>
             {supplier.contact_person && <p className="text-sm text-muted-foreground">{supplier.contact_person}</p>}
-            <Badge variant={isActive ? "default" : "secondary"} className="mt-1 text-[10px]">
+            <Badge variant={isActive ? "default" : "secondary"} className="mt-1 text-3xs">
               {isActive ? <><UserCheck className="h-2.5 w-2.5 ms-0.5" />نشط</> : <><UserX className="h-2.5 w-2.5 ms-0.5" />غير نشط</>}
             </Badge>
           </div>
@@ -74,9 +74,9 @@ export const SupplierMobileProfile = memo(function SupplierMobileProfile({
             <div key={i} className="p-2.5 rounded-lg bg-muted/50 border border-border/50">
               <div className="flex items-center gap-1.5">
                 <kpi.icon className={cn("h-3.5 w-3.5", kpi.color)} />
-                <span className="text-[10px] text-muted-foreground">{kpi.label}</span>
+                <span className="text-3xs text-muted-foreground">{kpi.label}</span>
               </div>
-              <p className={cn("text-sm font-bold mt-0.5 tabular-nums", kpi.color)}>{kpi.value} <span className="text-[10px] text-muted-foreground">{CURRENCY_SUFFIX}</span></p>
+              <p className={cn("text-sm font-bold mt-0.5 tabular-nums", kpi.color)}>{kpi.value} <span className="text-3xs text-muted-foreground">{CURRENCY_SUFFIX}</span></p>
             </div>
           ))}
         </div>

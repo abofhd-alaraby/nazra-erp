@@ -66,8 +66,8 @@ const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
                 </div>
                 <p className={`text-lg font-bold ${bucket.textColor}`}>{formatNumber(amount)} <span className="text-xs font-normal">{CURRENCY_SUFFIX}</span></p>
                 <div className="flex items-center justify-between mt-1">
-                  <Badge variant="outline" className="text-[10px]">{count} طلب</Badge>
-                  <span className="text-[10px] text-muted-foreground">{formatPercent(pct / 100, 1)}</span>
+                  <Badge variant="outline" className="text-3xs">{count} طلب</Badge>
+                  <span className="text-3xs text-muted-foreground">{formatPercent(pct / 100, 1)}</span>
                 </div>
                 <Progress value={pct} className="h-1 mt-2" />
               </div>

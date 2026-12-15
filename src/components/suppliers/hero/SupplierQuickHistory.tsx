@@ -47,7 +47,7 @@ const SupplierQuickHistory = ({ supplierId }: SupplierQuickHistoryProps) => {
         <div key={o.id} className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-muted/50 border cursor-pointer hover:bg-muted transition-colors" onClick={() => navigate(`/purchase-orders/${o.id}`)}>
           <ShoppingCart className="h-3 w-3 text-muted-foreground" />
           <span className="font-mono text-xs">{o.order_number}</span>
-          <Badge variant="outline" className={`text-[10px] px-1 py-0 h-4 ${statusColors[o.status] || ''}`}>
+          <Badge variant="outline" className={`text-3xs px-1 py-0 h-4 ${statusColors[o.status] || ''}`}>
             {statusLabels[o.status] || o.status}
           </Badge>
         </div>

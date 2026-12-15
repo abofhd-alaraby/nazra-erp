@@ -101,7 +101,7 @@ const SupplierNotesTab = ({ supplierId }: SupplierNotesTabProps) => {
             <div key={note.id} className={`p-3 rounded-lg border ${note.is_pinned ? 'bg-primary/5 border-primary/20' : 'bg-background'}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1">
-                  {note.is_pinned && <Badge variant="outline" className="mb-1 text-[10px] bg-primary/10 text-primary-text border-primary/20">مثبتة</Badge>}
+                  {note.is_pinned && <Badge variant="outline" className="mb-1 text-3xs bg-primary/10 text-primary-text border-primary/20">مثبتة</Badge>}
                   <p className="text-sm whitespace-pre-wrap">{note.note}</p>
                   <p className="text-xs text-muted-foreground mt-2">{formatDate(new Date(note.created_at), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                 </div>

@@ -48,7 +48,7 @@ export const SupplierStatsBar = memo(function SupplierStatsBar({ stats, isMobile
               {chip.Icon && <chip.Icon className="h-3.5 w-3.5" />}
               {chip.label}
               <span className={cn(
-                'text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1',
+                'text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1',
                 isActive ? 'bg-primary-foreground/20' : 'bg-muted',
               )}>
                 {chip.count}

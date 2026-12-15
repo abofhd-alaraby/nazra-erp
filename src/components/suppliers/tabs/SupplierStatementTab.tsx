@@ -120,7 +120,7 @@ const SupplierStatementTab = ({ supplierId, supplierName }: SupplierStatementTab
                   <TableRow key={i}>
                     <TableCell className="text-xs">{formatDate(entry.entry_date)}</TableCell>
                     <TableCell>
-                      <Badge variant={entry.entry_type === 'دفعة' ? 'default' : 'secondary'} className="text-[10px]">
+                      <Badge variant={entry.entry_type === 'دفعة' ? 'default' : 'secondary'} className="text-3xs">
                         {entry.entry_type}
                       </Badge>
                     </TableCell>

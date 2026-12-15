@@ -76,9 +76,9 @@ const SupplierListRowInner = ({
           <span className={cn('h-2 w-2 rounded-full shrink-0', isActive ? 'bg-success' : 'bg-muted-foreground/40')} />
         </div>
         <div className="flex items-center gap-1.5 mt-0.5">
-          {supplier.contact_person && <span className="text-[11px] text-muted-foreground truncate">{supplier.contact_person}</span>}
+          {supplier.contact_person && <span className="text-2xs text-muted-foreground truncate">{supplier.contact_person}</span>}
           {supplier.category && (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">{categoryLabels[supplier.category] || supplier.category}</Badge>
+            <Badge variant="outline" className="text-3xs px-1.5 py-0 h-4">{categoryLabels[supplier.category] || supplier.category}</Badge>
           )}
         </div>
       </div>
@@ -97,7 +97,7 @@ const SupplierListRowInner = ({
 
       <div className="text-left shrink-0 w-24">
         <p className={cn('font-bold text-sm tabular-nums', balanceColor)}>{formatNumber(balance)}</p>
-        <p className="text-[10px] text-muted-foreground">{CURRENCY_SUFFIX}</p>
+        <p className="text-3xs text-muted-foreground">{CURRENCY_SUFFIX}</p>
       </div>
 
       <div className={cn('flex items-center gap-1 transition-opacity duration-150', hovered ? 'opacity-100' : 'opacity-0')}>

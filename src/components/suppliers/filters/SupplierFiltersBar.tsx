@@ -58,7 +58,7 @@ export const SupplierFiltersBar = memo(function SupplierFiltersBar({
           >
             <SlidersHorizontal className="h-4.5 w-4.5" />
             {activeFiltersCount > 0 && (
-              <span className="absolute -top-1.5 -left-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center shadow-sm">
+              <span className="absolute -top-1.5 -left-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground text-3xs font-bold flex items-center justify-center shadow-sm">
                 {activeFiltersCount}
               </span>
             )}
@@ -115,7 +115,7 @@ export const SupplierFiltersBar = memo(function SupplierFiltersBar({
           <SlidersHorizontal className="h-3.5 w-3.5" />
           متقدم
           {activeFiltersCount > 0 && (
-            <span className="bg-primary-foreground/20 text-[10px] font-bold rounded-full h-4 min-w-4 flex items-center justify-center">{activeFiltersCount}</span>
+            <span className="bg-primary-foreground/20 text-3xs font-bold rounded-full h-4 min-w-4 flex items-center justify-center">{activeFiltersCount}</span>
           )}
         </button>
       </div>

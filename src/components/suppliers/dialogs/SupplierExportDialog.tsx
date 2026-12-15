@@ -110,7 +110,7 @@ export function SupplierExportDialog({ open, onOpenChange, onExport, totalCount,
                 >
                   <opt.icon className="h-5 w-5" />
                   <span className="font-medium">{opt.label}</span>
-                  <span className="text-[10px]">{opt.desc}</span>
+                  <span className="text-3xs">{opt.desc}</span>
                 </button>
               ))}
             </div>
