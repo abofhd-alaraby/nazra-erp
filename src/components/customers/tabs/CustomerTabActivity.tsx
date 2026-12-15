@@ -105,7 +105,7 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
                             </p>
                           )}
                         </div>
-                        <time className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
+                        <time className="text-3xs text-muted-foreground whitespace-nowrap shrink-0">
                           {formatDateTimeWithSeconds(activity.created_at, {
                             month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                           })}

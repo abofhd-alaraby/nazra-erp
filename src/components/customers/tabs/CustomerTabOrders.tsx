@@ -40,19 +40,19 @@ export const CustomerTabOrders = memo(function CustomerTabOrders({ salesOrders }
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 p-3 rounded-lg bg-muted/50">
             <div className="text-center">
               <p className="text-lg font-bold text-primary">{summary.total}</p>
-              <p className="text-[10px] text-muted-foreground">إجمالي الأوامر</p>
+              <p className="text-3xs text-muted-foreground">إجمالي الأوامر</p>
             </div>
             <div className="text-center">
               <p className={`text-lg font-bold ${SURFACE_TONE_CLASS.success.text}`}>{summary.completed}</p>
-              <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><CheckCircle className="h-3 w-3" />مكتملة</p>
+              <p className="text-3xs text-muted-foreground flex items-center justify-center gap-1"><CheckCircle className="h-3 w-3" />مكتملة</p>
             </div>
             <div className="text-center">
               <p className={`text-lg font-bold ${SURFACE_TONE_CLASS.warning.text}`}>{summary.pending}</p>
-              <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><ClockIcon className="h-3 w-3" />معلقة</p>
+              <p className="text-3xs text-muted-foreground flex items-center justify-center gap-1"><ClockIcon className="h-3 w-3" />معلقة</p>
             </div>
             <div className="text-center">
               <p className="text-lg font-bold">{formatNumber(summary.totalAmount)}</p>
-              <p className="text-[10px] text-muted-foreground">إجمالي المبالغ ({CURRENCY_SUFFIX})</p>
+              <p className="text-3xs text-muted-foreground">إجمالي المبالغ ({CURRENCY_SUFFIX})</p>
             </div>
           </div>
         )}

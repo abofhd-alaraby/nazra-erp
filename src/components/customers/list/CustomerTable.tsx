@@ -99,7 +99,7 @@ function CustomerTableInner({
                 </button>
                 {alertCount > 0 && (
                   <span
-                    className="inline-flex items-center justify-center min-w-[16px] h-4 rounded-full bg-destructive/10 text-destructive-text text-[10px] font-bold px-1"
+                    className="inline-flex items-center justify-center min-w-[16px] h-4 rounded-full bg-destructive/10 text-destructive-text text-3xs font-bold px-1"
                     aria-label={`${alertCount} تنبيه`}
                   >
                     {alertCount}
@@ -107,7 +107,7 @@ function CustomerTableInner({
                 )}
               </div>
               {customer.city && (
-                <span className="text-[11px] text-muted-foreground truncate block">{customer.city}</span>
+                <span className="text-2xs text-muted-foreground truncate block">{customer.city}</span>
               )}
             </div>
           </div>
@@ -117,7 +117,7 @@ function CustomerTableInner({
       case 'vip':
         return customer.vip_level && customer.vip_level !== 'regular' ? (
           <span className={cn(
-            'inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full',
+            'inline-flex items-center gap-0.5 text-3xs font-semibold px-1.5 py-0.5 rounded-full',
             vipColors[customer.vip_level],
           )}>
             <Crown className="h-2.5 w-2.5" aria-hidden />
@@ -160,7 +160,7 @@ function CustomerTableInner({
         return <span className="text-xs tabular-nums">{formatNumber(Number(customer.total_purchases_cached || 0))}</span>;
       case 'last_activity':
         return (
-          <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+          <span className="text-2xs text-muted-foreground whitespace-nowrap">
             {customer.last_activity_at
               ? formatDate(customer.last_activity_at)
               : '—'}
@@ -168,7 +168,7 @@ function CustomerTableInner({
         );
       case 'created_at':
         return (
-          <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+          <span className="text-2xs text-muted-foreground whitespace-nowrap">
             {formatDate(customer.created_at)}
           </span>
         );
@@ -176,7 +176,7 @@ function CustomerTableInner({
         const isActive = customer.is_active !== false;
         return (
           <span className={cn(
-            'inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full',
+            'inline-flex items-center gap-1 text-2xs font-medium px-2 py-0.5 rounded-full',
             isActive ? SURFACE_TONE_CLASS.success.soft : SURFACE_TONE_CLASS.neutral.soft,
           )}>
             <span className={cn('h-1.5 w-1.5 rounded-full', isActive ? 'bg-success' : 'bg-muted-foreground/50')} aria-hidden />

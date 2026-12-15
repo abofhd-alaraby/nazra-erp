@@ -56,15 +56,15 @@ export const CustomerCompressedHeader = memo(function CustomerCompressedHeader({
         <h2 className="text-sm font-bold truncate leading-tight">{customer.name}</h2>
         <div className="flex items-center gap-1.5 leading-tight">
           <p
-            className={cn("text-[11px] font-semibold tabular-nums", balanceIsDebit ? "text-destructive" : "text-success")}
+            className={cn("text-2xs font-semibold tabular-nums", balanceIsDebit ? "text-destructive" : "text-success")}
             aria-label={`الرصيد الحالي ${balanceLabel}`}
           >
-            {formatNumber(currentBalance)} <span className="text-[9px] text-foreground/70 font-normal">ج.م</span>
+            {formatNumber(currentBalance)} <span className="text-3xs text-foreground/70 font-normal">ج.م</span>
           </p>
           {sectionLabel && (
             <>
-              <span className="text-muted-foreground/60 text-[10px]" aria-hidden>·</span>
-              <span className="text-[10px] text-foreground/75 truncate" aria-label={`القسم الحالي: ${sectionLabel}`}>
+              <span className="text-muted-foreground/60 text-3xs" aria-hidden>·</span>
+              <span className="text-3xs text-foreground/75 truncate" aria-label={`القسم الحالي: ${sectionLabel}`}>
                 {sectionLabel}
               </span>
             </>

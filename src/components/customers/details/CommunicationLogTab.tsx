@@ -124,7 +124,7 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
                                 <div className={cn("p-1 rounded", colorParts[0], colorParts[1])}>
                                   <Icon className="h-3 w-3" />
                                 </div>
-                                <Badge variant="outline" className="text-[10px] h-5">{config.label}</Badge>
+                                <Badge variant="outline" className="text-3xs h-5">{config.label}</Badge>
                                 {typeof comm.subject === 'string' && comm.subject && <span className="font-medium text-sm">{comm.subject as string}</span>}
                                 <span className="text-xs text-muted-foreground me-auto">
                                   {formatDate(new Date(comm.communication_date), { day: 'numeric', month: 'short' })}

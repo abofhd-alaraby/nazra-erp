@@ -91,7 +91,7 @@ export function CustomerColumnSettings({ visibleColumns, onChange }: CustomerCol
       <PopoverContent className="w-64 p-3" align="end">
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs font-medium text-muted-foreground">الأعمدة الظاهرة (بالترتيب)</p>
-          <Button variant="ghost" size="sm" className="text-[11px] gap-1" onClick={reset}>
+          <Button variant="ghost" size="sm" className="text-2xs gap-1" onClick={reset}>
             <RotateCcw className="h-3 w-3" />
             الافتراضي
           </Button>

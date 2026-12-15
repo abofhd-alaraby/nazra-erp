@@ -96,21 +96,21 @@ export const InvoicesReturnsSummary = memo(function InvoicesReturnsSummary({
               key={t.key}
               className={cn('rounded-xl p-3 bg-gradient-to-br border border-border/40', t.bg)}
             >
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
                 <Icon className={cn('h-3.5 w-3.5', t.iconColor)} aria-hidden="true" />
                 <span className="truncate">{t.label}</span>
               </div>
               <div className={cn('text-base sm:text-lg font-bold tabular-nums mt-1', t.tone)}>
                 {formatNumber(t.value)}{' '}
-                <span className="text-[10px] font-normal text-muted-foreground">ج.م</span>
+                <span className="text-3xs font-normal text-muted-foreground">ج.م</span>
               </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5 truncate">{t.sub}</div>
+              <div className="text-3xs text-muted-foreground mt-0.5 truncate">{t.sub}</div>
             </div>
           );
         })}
       </div>
       {!balanceMatches && (
-        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-warning/10 text-warning text-[11px] border-t border-warning/20">
+        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-warning/10 text-warning text-2xs border-t border-warning/20">
           <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>
             فرق بين الصافي المحسوب ({formatNumber(stats.outstanding)}) والرصيد المحفوظ

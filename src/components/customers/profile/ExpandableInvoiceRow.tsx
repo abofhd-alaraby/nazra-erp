@@ -50,14 +50,14 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
     { id: 'attachments', label: 'المرفقات' },
   ] as const;
   const th = "p-2 text-start text-xs font-semibold text-muted-foreground";
-  const btn = "inline-flex h-7 items-center gap-1 rounded-full border border-border bg-card px-2 text-[11.5px] font-bold hover:bg-muted";
+  const btn = "inline-flex h-7 items-center gap-1 rounded-full border border-border bg-card px-2 text-2xs font-bold hover:bg-muted";
 
   return (
     <div dir="rtl" className="space-y-3 bg-primary/[0.03] p-3">
       <div role="tablist" aria-label="تفاصيل الفاتورة" className="flex gap-5 border-b border-border px-2 no-print">
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className={cn("-mb-px border-b-2 px-2 pb-2 text-[13px] font-semibold", tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            className={cn("-mb-px border-b-2 px-2 pb-2 text-sm font-semibold", tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {t.label}
           </button>
         ))}
@@ -65,29 +65,29 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
 
       <div className="rounded-xl bg-card">
         {tab === 'items' && (isLoading ? <p className="p-3 text-xs text-muted-foreground">جارٍ التحميل…</p> : lines.length === 0 ? <p className="p-3 text-xs text-muted-foreground">لا توجد أصناف</p> : (
-          <table className="w-full text-[13px]"><thead className="border-b border-border"><tr>
+          <table className="w-full text-sm"><thead className="border-b border-border"><tr>
             <th className={th}>الصنف</th><th className={th}>الكمية</th>{canSeeInvoiceMoney && <><th className={th}>سعر الوحدة</th><th className={th}>الخصم</th><th className={th}>الإجمالي</th></>}
           </tr></thead><tbody>
             {lines.map((l) => <tr key={l.id} className="border-b border-border last:border-0"><td className="p-2">{l.product_name}</td><td className="p-2">{l.quantity}</td>{canSeeInvoiceMoney && <><td className="p-2">{formatEGP(l.unit_price)}</td><td className="p-2">{l.discount_percentage ? `${l.discount_percentage}%` : '—'}</td><td className="p-2">{formatEGP(l.total_price)}</td></>}</tr>)}
           </tbody></table>
         ))}
         {tab === 'payments' && (payments.length === 0 ? <p className="p-3 text-xs text-muted-foreground">لا توجد مدفوعات على هذه الفاتورة</p> : (
-          <ul className="divide-y divide-border text-[13px]">{payments.map((p) => <li key={p.id} className="flex justify-between p-2"><span>{p.payment_number} · {fmtDate(p.payment_date)} · {PAYMENT_METHOD_AR[p.payment_method] ?? p.payment_method}</span><b className="text-success">{formatEGP(Number(p.amount))}</b></li>)}</ul>
+          <ul className="divide-y divide-border text-sm">{payments.map((p) => <li key={p.id} className="flex justify-between p-2"><span>{p.payment_number} · {fmtDate(p.payment_date)} · {PAYMENT_METHOD_AR[p.payment_method] ?? p.payment_method}</span><b className="text-success">{formatEGP(Number(p.amount))}</b></li>)}</ul>
         ))}
         {tab === 'returns' && (returns.length === 0 ? <p className="p-3 text-xs text-muted-foreground">لا توجد مرتجعات</p> : (
-          <ul className="divide-y divide-border text-[13px]">{returns.map((r) => <li key={r.id} className="flex justify-between p-2"><span>{r.credit_note_number} · {fmtDate(r.created_at)}{r.reason ? ` · ${r.reason}` : ''}</span><b>{formatEGP(Number(r.amount))}</b></li>)}</ul>
+          <ul className="divide-y divide-border text-sm">{returns.map((r) => <li key={r.id} className="flex justify-between p-2"><span>{r.credit_note_number} · {fmtDate(r.created_at)}{r.reason ? ` · ${r.reason}` : ''}</span><b>{formatEGP(Number(r.amount))}</b></li>)}</ul>
         ))}
-        {tab === 'notes' && <p className="p-3 text-[13px]">{invoice.notes || 'لا توجد ملاحظات'}</p>}
+        {tab === 'notes' && <p className="p-3 text-sm">{invoice.notes || 'لا توجد ملاحظات'}</p>}
         {tab === 'attachments' && <div className="p-2"><AttachmentsList entityType="invoice" entityId={invoice.id} /></div>}
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <section className="rounded-xl border border-border bg-card p-3 print-card">
           <div className="mb-2 flex items-center justify-between">
-            <h4 className="flex items-center gap-2 text-[15px] font-bold"><TintedIcon icon={FileText} tone="primary" />بيانات الفاتورة</h4>
+            <h4 className="flex items-center gap-2 text-base font-bold"><TintedIcon icon={FileText} tone="primary" />بيانات الفاتورة</h4>
             <button type="button" onClick={onEdit} aria-label="تعديل الفاتورة" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted no-print"><Pencil className="h-3.5 w-3.5" /></button>
           </div>
-          <dl dir="rtl" className="grid grid-cols-[minmax(max-content,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 text-[13px]">
+          <dl dir="rtl" className="grid grid-cols-[minmax(max-content,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 text-sm">
             {[['رقم الفاتورة', invoice.invoice_number], ['التاريخ', fmtDate(invoice.created_at)], ['الاستحقاق', fmtDate(invoice.due_date)],
               ['طريقة الدفع', days !== null && days > 0 ? `آجل · ${days} يوم` : 'نقدي'], ['المخزن', warehouse ?? '—'], ['الحالة', STATUS_AR[payStatus] ?? payStatus]].map(([k, v]) => (
               <div key={k} className="flex items-center justify-between gap-2 border-b border-border px-1 py-2.5 [&:nth-last-child(-n+3)]:border-0">
@@ -98,8 +98,8 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
           <p className="mt-2 w-full rounded-lg border border-border px-3 py-2 text-xs"><b className="text-primary">ملاحظات الفاتورة</b> <span className="ms-2">{invoice.notes || '—'}</span></p>
         </section>
 
-        {canSeeInvoiceMoney && <section className="h-fit rounded-xl border border-border bg-card p-3 text-[13px] print-card">
-          <h4 className="mb-2 flex items-center gap-2 text-[15px] font-bold"><TintedIcon icon={Banknote} tone="success" />ملخص المبالغ</h4>
+        {canSeeInvoiceMoney && <section className="h-fit rounded-xl border border-border bg-card p-3 text-sm print-card">
+          <h4 className="mb-2 flex items-center gap-2 text-base font-bold"><TintedIcon icon={Banknote} tone="success" />ملخص المبالغ</h4>
           <dl className="space-y-2">
             <div className="flex justify-between"><dt className="text-muted-foreground">الإجمالي الفرعي</dt><dd className="font-bold">{formatEGP(Number(invoice.subtotal))}</dd></div>
             {Number(invoice.discount_amount) > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">الخصم</dt><dd className="font-bold">-{formatEGP(Number(invoice.discount_amount))}</dd></div>}
@@ -114,7 +114,7 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
       <div className="sticky bottom-2 z-10 rounded-xl border border-border bg-card p-2.5 shadow-md no-print">
         <div dir="rtl" className="flex flex-nowrap items-center gap-1 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap">
           <span className="text-xs font-bold tabular-nums text-muted-foreground">{invoice.invoice_number}</span>
-          {canSeeInvoiceMoney && remaining > 0 && <button type="button" onClick={onPay} className="h-7 rounded-full bg-success px-2.5 text-[11.5px] font-bold text-success-foreground hover:bg-success/90">تسجيل دفعة</button>}
+          {canSeeInvoiceMoney && remaining > 0 && <button type="button" onClick={onPay} className="h-7 rounded-full bg-success px-2.5 text-2xs font-bold text-success-foreground hover:bg-success/90">تسجيل دفعة</button>}
           <button type="button" className={btn} onClick={onPrint}><Printer className="h-3.5 w-3.5" />طباعة</button>
           <button type="button" className={btn} onClick={onEdit}><Pencil className="h-3.5 w-3.5" />تعديل الفاتورة</button>
           {canReturn && <button type="button" className={btn} onClick={onReturn}>مرتجع جزئي</button>}
@@ -133,7 +133,7 @@ export function ExpandableInvoiceRow({ invoice, customerName, customerPhone, pay
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <p className="mt-1.5 text-start text-[11px] text-muted-foreground">شريط إجراءات ثابت أثناء التمرير</p>
+        <p className="mt-1.5 text-start text-2xs text-muted-foreground">شريط إجراءات ثابت أثناء التمرير</p>
       </div>
     </div>
   );

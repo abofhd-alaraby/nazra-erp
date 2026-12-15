@@ -237,7 +237,7 @@ export function CustomerSavedViews({ currentState, activeViewId, onApplyView, on
                           <X className="h-3.5 w-3.5" />
                         </Button>
                       </div>
-                      {renameError && <p className="text-[11px] text-destructive">{renameError}</p>}
+                      {renameError && <p className="text-2xs text-destructive">{renameError}</p>}
                     </div>
                   ) : (
                     <>
@@ -291,8 +291,8 @@ export function CustomerSavedViews({ currentState, activeViewId, onApplyView, on
                   {createMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 </Button>
               </div>
-              {saveError && <p className="text-[11px] text-destructive">{saveError}</p>}
-              <p className="text-[11px] text-muted-foreground">يحفظ البحث والفلاتر وفلاتر الأعمدة والترتيب الحالية.</p>
+              {saveError && <p className="text-2xs text-destructive">{saveError}</p>}
+              <p className="text-2xs text-muted-foreground">يحفظ البحث والفلاتر وفلاتر الأعمدة والترتيب الحالية.</p>
             </div>
           ) : (
             <Button variant="ghost" size="sm" className="h-8 w-full text-xs" onClick={() => setShowSave(true)}>

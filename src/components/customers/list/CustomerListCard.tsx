@@ -170,7 +170,7 @@ const CustomerListCardInner = ({
               swipe.direction === 'primary' ? 'scale-105' : 'scale-100',
             )}>
               <FileText className="h-4 w-4" />
-              <span className="text-[10px] mt-0.5">فاتورة</span>
+              <span className="text-3xs mt-0.5">فاتورة</span>
             </div>
           )}
           {onNewPayment && (
@@ -179,7 +179,7 @@ const CustomerListCardInner = ({
               swipe.direction === 'primary' ? 'scale-105' : 'scale-100',
             )}>
               <CreditCard className="h-4 w-4" />
-              <span className="text-[10px] mt-0.5">دفعة</span>
+              <span className="text-3xs mt-0.5">دفعة</span>
             </div>
           )}
         </div>
@@ -198,14 +198,14 @@ const CustomerListCardInner = ({
             swipe.direction === 'contact' ? 'scale-105' : 'scale-100',
           )}>
             <Phone className="h-4 w-4" />
-            <span className="text-[10px] mt-0.5">اتصال</span>
+            <span className="text-3xs mt-0.5">اتصال</span>
           </div>
           <div className={cn(
             'flex flex-col items-center justify-center rounded-lg bg-success/90 text-success-foreground h-12 w-12 transition-transform',
             swipe.direction === 'contact' ? 'scale-105' : 'scale-100',
           )}>
             <MessageSquare className="h-4 w-4" />
-            <span className="text-[10px] mt-0.5">واتساب</span>
+            <span className="text-3xs mt-0.5">واتساب</span>
           </div>
         </div>
       )}
@@ -298,7 +298,7 @@ const CustomerListCardInner = ({
                   </h3>
                    <span
                     className={cn(
-                       'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium',
+                       'shrink-0 rounded-full px-2 py-0.5 text-3xs font-medium',
                        isActive ? 'bg-success/10 text-success-text' : 'bg-muted text-muted-foreground',
                     )}
                    >
@@ -306,7 +306,7 @@ const CustomerListCardInner = ({
                    </span>
                   {!hasErrorAlert && alertCount && alertCount > 0 && (
                     <span
-                      className="inline-flex items-center gap-0.5 h-4 px-1.5 text-[10px] font-bold rounded-full bg-destructive/15 text-destructive-text shrink-0"
+                      className="inline-flex items-center gap-0.5 h-4 px-1.5 text-3xs font-bold rounded-full bg-destructive/15 text-destructive-text shrink-0"
                       title={`${alertCount} تنبيه نشط`}
                       aria-label={`${alertCount} تنبيه نشط`}
                     >
@@ -316,12 +316,12 @@ const CustomerListCardInner = ({
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                     {typeLabels[customer.customer_type] || customer.customer_type}
                   </span>
                   {customer.vip_level !== 'regular' && (
                     <span className={cn(
-                      'inline-flex items-center gap-0.5 text-[10px] font-semibold px-2 py-0.5 rounded-full',
+                      'inline-flex items-center gap-0.5 text-3xs font-semibold px-2 py-0.5 rounded-full',
                       vipPillStyle[customer.vip_level],
                     )}>
                       <Crown className="h-2.5 w-2.5" />
@@ -344,13 +344,13 @@ const CustomerListCardInner = ({
                     {formatNumber(Math.abs(balance))}
                   </p>
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-3xs text-muted-foreground">
                   {balance > 0 ? 'مدين' : balance < 0 ? 'دائن' : 'مسوّى'} · {CURRENCY_SUFFIX}
                 </p>
               </div>
             </div>
             {/* Location & phone */}
-            <div className="flex items-center gap-3 mt-1.5 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-3 mt-1.5 text-2xs text-muted-foreground">
               {customer.governorate && (
                 <span className="flex items-center gap-1">
                   <MapPin className="h-3 w-3" />{customer.governorate}
@@ -385,17 +385,17 @@ const CustomerListCardInner = ({
              <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-gradient-to-br from-destructive/5 to-destructive/10 dark:from-destructive/10 dark:to-destructive/20 p-3 text-center">
                 <p className={cn('text-base font-bold tabular-nums', balanceColor)}>{formatNumber(balance)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">مستحق</p>
+                <p className="text-3xs text-muted-foreground mt-0.5">مستحق</p>
               </div>
               <div className="rounded-xl bg-gradient-to-br from-primary/5 to-primary/10 dark:from-primary/10 dark:to-primary/20 p-3 text-center">
                 <p className="text-base font-bold tabular-nums">{formatNumber(totalPurchases)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">مشتريات</p>
+                <p className="text-3xs text-muted-foreground mt-0.5">مشتريات</p>
               </div>
             </div>
 
             {/* Last activity */}
             {(customer.last_activity_at || customer.last_transaction_date) && (
-              <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-muted/30 rounded-lg px-3 py-2">
+              <div className="flex items-center gap-2 text-2xs text-muted-foreground bg-muted/30 rounded-lg px-3 py-2">
                 <Calendar className="h-3 w-3 shrink-0" />
                 <span>آخر نشاط: {formatDate(customer.last_activity_at || customer.last_transaction_date!)}</span>
                 {invoiceCount > 0 && (

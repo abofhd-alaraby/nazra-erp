@@ -91,7 +91,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
             </div>
             <div className="min-w-0">
               <div className="text-xs font-medium text-foreground">{debtCard.label}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">{debtCard.sub}</div>
+              <div className="text-2xs text-muted-foreground mt-0.5">{debtCard.sub}</div>
             </div>
           </div>
           <div className="text-lg font-bold tabular-nums leading-tight text-destructive shrink-0">
@@ -100,7 +100,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
         </div>
       </button>
       {summary.nearLimitCount > 0 && (
-        <div className="flex items-center gap-1.5 px-1 text-[11px] text-warning">
+        <div className="flex items-center gap-1.5 px-1 text-2xs text-warning">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
           <span>{summary.nearLimitCount} عميل تجاوز 80% من حد الائتمان</span>
         </div>

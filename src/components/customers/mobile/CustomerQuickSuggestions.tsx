@@ -188,12 +188,12 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
     <Card className="p-3 border bg-card/50">
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announce}</div>
       <div className="flex items-center justify-between mb-2">
-        <div className="text-[11px] text-muted-foreground font-medium">اقتراحات ذكية</div>
+        <div className="text-2xs text-muted-foreground font-medium">اقتراحات ذكية</div>
         {customerId && history.length > 0 && (
           <button
             type="button"
             onClick={() => setShowHistory(v => !v)}
-            className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-md hover:bg-muted/50"
+            className="flex items-center gap-1 text-3xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-md hover:bg-muted/50"
             aria-expanded={showHistory}
             aria-label={tooltips.eventLog}
           >
@@ -206,11 +206,11 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
       {showHistory && (
         <div className="mb-3 rounded-lg border bg-muted/30 p-2 animate-fade-in">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] text-muted-foreground">آخر التغيرات (٢٤ ساعة)</span>
+            <span className="text-3xs text-muted-foreground">آخر التغيرات (٢٤ ساعة)</span>
             <button
               type="button"
               onClick={clear}
-              className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-destructive"
+              className="flex items-center gap-1 text-3xs text-muted-foreground hover:text-destructive"
               aria-label={tooltips.clearEventHistory}
             >
               <X className="h-3 w-3" aria-hidden /> مسح
@@ -218,7 +218,7 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
           </div>
           <ul className="space-y-1 max-h-40 overflow-y-auto">
             {history.map((e, i) => (
-              <li key={`${e.at}-${i}`} className="flex items-start gap-2 text-[11px]">
+              <li key={`${e.at}-${i}`} className="flex items-start gap-2 text-2xs">
                 <span className="text-muted-foreground shrink-0 tabular-nums">{formatRelative(e.at)}</span>
                 <span className="flex-1 min-w-0">
                   <span className="font-semibold">{e.label}</span>
@@ -255,7 +255,7 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold">{s.label}</span>
                   {s.badge && s.badge > 0 ? (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground font-bold">
+                    <span className="text-3xs px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground font-bold">
                       {s.badge > 99 ? '99+' : s.badge}
                     </span>
                   ) : null}

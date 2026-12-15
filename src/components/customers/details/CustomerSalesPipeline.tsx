@@ -81,9 +81,9 @@ export const CustomerSalesPipeline = memo(function CustomerSalesPipeline({
                 )}>
                   <Icon className={cn('h-5 w-5 mx-auto mb-1.5', stage.color)} />
                   <p className={cn('text-lg font-bold', stage.color)}>{stage.count}</p>
-                  <p className="text-[10px] text-muted-foreground">{stage.label}</p>
+                  <p className="text-3xs text-muted-foreground">{stage.label}</p>
                   {stage.count > 0 && (
-                    <p className={cn('text-[10px] font-medium mt-0.5', stage.color)}>
+                    <p className={cn('text-3xs font-medium mt-0.5', stage.color)}>
                       {formatNumber(stage.amount)} ج.م
                     </p>
                   )}

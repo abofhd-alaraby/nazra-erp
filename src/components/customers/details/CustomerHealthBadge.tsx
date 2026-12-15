@@ -60,7 +60,7 @@ export const CustomerHealthBadge = memo(function CustomerHealthBadge({
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Badge variant="outline" className={cn('gap-1 text-[10px] px-1.5 py-0.5', config.className)}>
+          <Badge variant="outline" className={cn('gap-1 text-3xs px-1.5 py-0.5', config.className)}>
             <Icon className="h-3 w-3" />
             {health.score}
           </Badge>

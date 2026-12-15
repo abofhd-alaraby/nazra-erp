@@ -395,7 +395,7 @@ const CustomersPage = () => {
                   aria-label="تخصيص العرض"
                   title="تخصيص ما يظهر فوق القائمة"
                 >
-                  {layout.prefs.compact ? <span className="text-[10px] font-bold">عرض</span> : <span className="text-[10px] font-bold">طي</span>}
+                  {layout.prefs.compact ? <span className="text-3xs font-bold">عرض</span> : <span className="text-3xs font-bold">طي</span>}
                 </button>
               ) : (
                 <Button variant="outline" size="sm" aria-label="تخصيص العرض" title="تخصيص ما يظهر فوق القائمة">

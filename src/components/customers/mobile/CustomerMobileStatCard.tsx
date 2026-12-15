@@ -71,7 +71,7 @@ export const CustomerMobileStatCard = memo(function CustomerMobileStatCard({
               {value}
             </p>
             {subtitle && (
-              <p className="text-[10px] text-muted-foreground mt-0.5">{subtitle}</p>
+              <p className="text-3xs text-muted-foreground mt-0.5">{subtitle}</p>
             )}
           </div>
         </div>
@@ -79,7 +79,7 @@ export const CustomerMobileStatCard = memo(function CustomerMobileStatCard({
           <div className="mt-2.5 space-y-1">
             <Progress value={Math.min(progress, 100)} className="h-1.5" />
             {progressLabel && (
-              <p className="text-[10px] text-muted-foreground">{progressLabel}</p>
+              <p className="text-3xs text-muted-foreground">{progressLabel}</p>
             )}
           </div>
         )}

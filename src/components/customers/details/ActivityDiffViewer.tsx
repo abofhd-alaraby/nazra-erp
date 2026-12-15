@@ -98,7 +98,7 @@ export const ActivityDiffViewer = memo(function ActivityDiffViewer({
         return (
           <div
             key={key}
-            className="flex items-center gap-2 text-[11px] bg-muted/50 rounded-md px-2.5 py-1.5 border border-border/50"
+            className="flex items-center gap-2 text-2xs bg-muted/50 rounded-md px-2.5 py-1.5 border border-border/50"
           >
             <span className="font-medium text-foreground shrink-0">{label}:</span>
             {!isCreate && oldVal !== '—' && (
@@ -114,7 +114,7 @@ export const ActivityDiffViewer = memo(function ActivityDiffViewer({
         );
       })}
       {remaining > 0 && (
-        <p className="text-[10px] text-muted-foreground pe-1">+{remaining} تغييرات أخرى</p>
+        <p className="text-3xs text-muted-foreground pe-1">+{remaining} تغييرات أخرى</p>
       )}
     </div>
   );

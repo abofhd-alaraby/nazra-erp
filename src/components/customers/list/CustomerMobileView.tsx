@@ -111,7 +111,7 @@ export const CustomerMobileView = memo(function CustomerMobileView({
               </Button>
             );
           })}
-          <span className="ms-auto text-[11px] text-muted-foreground tabular-nums shrink-0 self-center pe-1" aria-live="polite">
+          <span className="ms-auto text-2xs text-muted-foreground tabular-nums shrink-0 self-center pe-1" aria-live="polite">
             {data.length} عميل
           </span>
         </div>

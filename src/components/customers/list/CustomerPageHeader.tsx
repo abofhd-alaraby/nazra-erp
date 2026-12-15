@@ -78,24 +78,24 @@ export const CustomerPageHeader = memo(function CustomerPageHeader({
                 {canEdit && (
                   <DropdownMenuItem onClick={onAdd} className="flex-col items-start gap-0.5 py-2">
                     <span className="flex items-center font-medium"><Plus className="h-4 w-4 me-2" />إضافة عميل</span>
-                    <span className="text-[11px] text-muted-foreground ps-6">إضافة سريعة لعميل جديد</span>
+                    <span className="text-2xs text-muted-foreground ps-6">إضافة سريعة لعميل جديد</span>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={onImport} className="flex-col items-start gap-0.5 py-2">
                   <span className="flex items-center font-medium"><Upload className="h-4 w-4 me-2" />استيراد</span>
-                  <span className="text-[11px] text-muted-foreground ps-6">رفع ملف Excel أو CSV لعملاء متعددين</span>
+                  <span className="text-2xs text-muted-foreground ps-6">رفع ملف Excel أو CSV لعملاء متعددين</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onExportAll} disabled={exportAllLoading} className="flex-col items-start gap-0.5 py-2">
                   <span className="flex items-center font-medium"><Download className="h-4 w-4 me-2" />تصدير</span>
-                  <span className="text-[11px] text-muted-foreground ps-6">تنزيل قائمة العملاء كملف Excel</span>
+                  <span className="text-2xs text-muted-foreground ps-6">تنزيل قائمة العملاء كملف Excel</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onDuplicates} className="flex-col items-start gap-0.5 py-2">
                   <span className="flex items-center font-medium"><ScanSearch className="h-4 w-4 me-2" />كشف المكررين</span>
-                  <span className="text-[11px] text-muted-foreground ps-6">البحث عن بيانات مكررة بين العملاء</span>
+                  <span className="text-2xs text-muted-foreground ps-6">البحث عن بيانات مكررة بين العملاء</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onMerge} className="flex-col items-start gap-0.5 py-2">
                   <span className="flex items-center font-medium"><Merge className="h-4 w-4 me-2" />دمج</span>
-                  <span className="text-[11px] text-muted-foreground ps-6">دمج عميلين في سجل واحد</span>
+                  <span className="text-2xs text-muted-foreground ps-6">دمج عميلين في سجل واحد</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -138,19 +138,19 @@ export const CustomerPageHeader = memo(function CustomerPageHeader({
                 {exportAllLoading ? <Loader2 className="h-4 w-4 me-2 animate-spin" /> : <Download className="h-4 w-4 me-2" />}
                 تصدير متقدم
               </span>
-              <span className="text-[11px] text-muted-foreground ps-6">تخصيص الأعمدة والفلاتر قبل التصدير</span>
+              <span className="text-2xs text-muted-foreground ps-6">تخصيص الأعمدة والفلاتر قبل التصدير</span>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onImport} className="flex-col items-start gap-0.5 py-2">
               <span className="flex items-center font-medium"><Upload className="h-4 w-4 me-2" />استيراد</span>
-              <span className="text-[11px] text-muted-foreground ps-6">رفع ملف Excel أو CSV لعملاء متعددين</span>
+              <span className="text-2xs text-muted-foreground ps-6">رفع ملف Excel أو CSV لعملاء متعددين</span>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onDuplicates} className="flex-col items-start gap-0.5 py-2">
               <span className="flex items-center font-medium"><ScanSearch className="h-4 w-4 me-2" />كشف المكررين</span>
-              <span className="text-[11px] text-muted-foreground ps-6">البحث عن سجلات متشابهة بين العملاء</span>
+              <span className="text-2xs text-muted-foreground ps-6">البحث عن سجلات متشابهة بين العملاء</span>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onMerge} className="flex-col items-start gap-0.5 py-2">
               <span className="flex items-center font-medium"><Merge className="h-4 w-4 me-2" />دمج</span>
-              <span className="text-[11px] text-muted-foreground ps-6">دمج عميلين في سجل واحد مع نقل البيانات</span>
+              <span className="text-2xs text-muted-foreground ps-6">دمج عميلين في سجل واحد مع نقل البيانات</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

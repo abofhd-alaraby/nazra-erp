@@ -271,10 +271,10 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
               {pagedData.map((entry, i) => (
                 <div key={i} className="rounded-lg border bg-card p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant={getTypeBadgeVariant(entry.entry_type)} className="text-[10px]">
+                    <Badge variant={getTypeBadgeVariant(entry.entry_type)} className="text-3xs">
                       {entry.entry_type}
                     </Badge>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-2xs text-muted-foreground">
                       {formatDate(new Date(entry.entry_date))}
                     </span>
                   </div>

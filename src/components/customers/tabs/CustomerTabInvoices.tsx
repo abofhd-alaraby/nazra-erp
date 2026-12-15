@@ -325,7 +325,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate">{cn.credit_note_number}</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           {formatDate(cn.created_at)}
                           {cn.reason ? ` • ${cn.reason}` : ''}
                         </p>

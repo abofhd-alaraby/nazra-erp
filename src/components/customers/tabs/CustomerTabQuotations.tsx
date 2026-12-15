@@ -42,26 +42,26 @@ export const CustomerTabQuotations = memo(function CustomerTabQuotations({ quota
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-4 p-3 rounded-lg bg-muted/50">
             <div className="text-center">
               <p className="text-lg font-bold text-primary">{summary.total}</p>
-              <p className="text-[10px] text-muted-foreground">إجمالي العروض</p>
+              <p className="text-3xs text-muted-foreground">إجمالي العروض</p>
             </div>
             <div className="text-center">
               <p className={`text-lg font-bold ${SURFACE_TONE_CLASS.warning.text}`}>{summary.pending}</p>
-              <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><ClockIcon className="h-3 w-3" />معلقة</p>
+              <p className="text-3xs text-muted-foreground flex items-center justify-center gap-1"><ClockIcon className="h-3 w-3" />معلقة</p>
             </div>
             <div className="text-center">
               <p className={`text-lg font-bold ${SURFACE_TONE_CLASS.success.text}`}>{summary.accepted}</p>
-              <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><CheckCircle className="h-3 w-3" />مقبولة</p>
+              <p className="text-3xs text-muted-foreground flex items-center justify-center gap-1"><CheckCircle className="h-3 w-3" />مقبولة</p>
             </div>
             <div className="text-center">
               <p className="text-lg font-bold text-destructive-text">{summary.rejected}</p>
-              <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1"><XCircle className="h-3 w-3" />مرفوضة</p>
+              <p className="text-3xs text-muted-foreground flex items-center justify-center gap-1"><XCircle className="h-3 w-3" />مرفوضة</p>
             </div>
             <div className="text-center">
               <div className="flex items-center justify-center gap-1">
                 <TrendingUp className="h-3.5 w-3.5 text-primary" />
                 <p className="text-lg font-bold text-primary">{summary.conversionRate}%</p>
               </div>
-              <p className="text-[10px] text-muted-foreground">معدل التحويل</p>
+              <p className="text-3xs text-muted-foreground">معدل التحويل</p>
             </div>
           </div>
         )}

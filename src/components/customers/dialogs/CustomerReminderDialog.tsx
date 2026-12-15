@@ -158,11 +158,11 @@ export default function CustomerReminderSection({ customerId }: CustomerReminder
             <span className={cn("text-xs", dateClass)}>
               {formatDate(date, { year: 'numeric', month: 'short', day: 'numeric' })}
             </span>
-            {group === 'overdue' && <Badge variant="destructive" className="text-[10px] h-4">متأخر</Badge>}
-            {group === 'today' && <Badge className="text-[10px] h-4 bg-warning text-warning-foreground hover:bg-warning">اليوم</Badge>}
-            {rec && <Badge variant="outline" className="text-[10px] h-4">{rec}</Badge>}
+            {group === 'overdue' && <Badge variant="destructive" className="text-3xs h-4">متأخر</Badge>}
+            {group === 'today' && <Badge className="text-3xs h-4 bg-warning text-warning-foreground hover:bg-warning">اليوم</Badge>}
+            {rec && <Badge variant="outline" className="text-3xs h-4">{rec}</Badge>}
             {r.linked_invoice_id && (
-              <Badge variant="secondary" className="text-[10px] h-4 gap-1">
+              <Badge variant="secondary" className="text-3xs h-4 gap-1">
                 <FileText className="h-2.5 w-2.5" />مرتبط بفاتورة
               </Badge>
             )}

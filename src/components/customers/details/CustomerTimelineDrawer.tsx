@@ -133,7 +133,7 @@ export const CustomerTimelineDrawer = memo(function CustomerTimelineDrawer({
                     <span className="text-xs font-medium">{event.label}</span>
                   </div>
                   {event.status && (
-                    <Badge className={cn("text-[10px] px-1.5", FINANCIAL_TONE_CLASS[STATUS_TONE[event.status] ?? 'warning'].chip)}>
+                    <Badge className={cn("text-3xs px-1.5", FINANCIAL_TONE_CLASS[STATUS_TONE[event.status] ?? 'warning'].chip)}>
                       {statusLabels[event.status] || event.status}
                     </Badge>
                   )}
@@ -144,7 +144,7 @@ export const CustomerTimelineDrawer = memo(function CustomerTimelineDrawer({
                   )}>
                     {event.type === 'payment' ? '+' : ''}{formatNumber(event.amount)}
                   </span>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-3xs text-muted-foreground">
                     {formatDate(event.date, { day: 'numeric', month: 'short' })}
                   </span>
                 </div>

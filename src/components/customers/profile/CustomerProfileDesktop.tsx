@@ -77,7 +77,7 @@ export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTa
   };
 
   return (
-    <div className="customer-profile-v19 space-y-3 rounded-2xl bg-muted/50 p-4 text-[13px]" dir="rtl">
+    <div className="customer-profile-v19 space-y-3 rounded-2xl bg-muted/50 p-4 text-sm" dir="rtl">
       <div className="flex items-center justify-between gap-3 no-print">
         <nav aria-label="مسار التنقل" className="text-sm text-muted-foreground">
           <button type="button" onClick={() => navigate('/customers')} className="hover:text-foreground">العملاء</button> / <b className="text-foreground">{customer.name}</b>

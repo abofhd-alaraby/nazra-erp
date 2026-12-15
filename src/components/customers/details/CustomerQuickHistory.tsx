@@ -52,7 +52,7 @@ const CustomerQuickHistory = ({ invoices, payments }: CustomerQuickHistoryProps)
           <EntityLink type="invoice" id={inv.id} className="text-xs">
             {inv.invoice_number}
           </EntityLink>
-          <Badge variant="outline" className={`text-[10px] px-1 py-0 h-4 ${statusColors[inv.payment_status] || ''}`}>
+          <Badge variant="outline" className={`text-3xs px-1 py-0 h-4 ${statusColors[inv.payment_status] || ''}`}>
             {statusLabels[inv.payment_status] || inv.payment_status}
           </Badge>
         </div>

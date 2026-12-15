@@ -27,7 +27,7 @@ export function TintedIcon({ icon: Icon, tone = 'primary', size = 'md', classNam
 }
 
 export function Pill({ tone = 'muted', className, children }: { tone?: Tone; className?: string; children: React.ReactNode }) {
-  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-4', PILL[tone], className)}>{children}</span>;
+  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-2xs font-semibold leading-4', PILL[tone], className)}>{children}</span>;
 }
 
 export const cardCls = 'rounded-xl border border-border bg-card shadow-xs print-card';

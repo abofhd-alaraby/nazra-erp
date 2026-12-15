@@ -136,12 +136,12 @@ export const CustomerTabNotes = memo(function CustomerTabNotes({ customerId }: C
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
                     {note.is_pinned && (
-                      <Badge variant="outline" className={`text-[10px] mb-1.5 border-warning/30 ${SURFACE_TONE_CLASS.warning.text}`}>
+                      <Badge variant="outline" className={`text-3xs mb-1.5 border-warning/30 ${SURFACE_TONE_CLASS.warning.text}`}>
                         <Pin className="h-2.5 w-2.5 ms-0.5" />مثبتة
                       </Badge>
                     )}
                     <p className="text-sm whitespace-pre-wrap">{note.content}</p>
-                    <p className="text-[10px] text-muted-foreground mt-2">
+                    <p className="text-3xs text-muted-foreground mt-2">
                       {formatDate(note.created_at, {
                         year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                       })}

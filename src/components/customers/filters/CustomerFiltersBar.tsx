@@ -83,7 +83,7 @@ export const CustomerFiltersBar = memo(function CustomerFiltersBar({
             <SlidersHorizontal className="h-4.5 w-4.5" aria-hidden="true" />
             {activeFiltersCount > 0 && (
               <span
-                className="absolute -top-1.5 -left-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center shadow-sm"
+                className="absolute -top-1.5 -left-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground text-3xs font-bold flex items-center justify-center shadow-sm"
                 aria-hidden="true"
               >
                 {activeFiltersCount}
@@ -171,7 +171,7 @@ export const CustomerFiltersBar = memo(function CustomerFiltersBar({
           متقدم
           {activeFiltersCount > 0 && (
             <span
-              className="bg-primary-foreground/20 text-[10px] font-bold rounded-full h-4 min-w-4 flex items-center justify-center"
+              className="bg-primary-foreground/20 text-3xs font-bold rounded-full h-4 min-w-4 flex items-center justify-center"
               aria-hidden="true"
             >
               {activeFiltersCount}

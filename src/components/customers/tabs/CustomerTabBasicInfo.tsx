@@ -120,10 +120,10 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
                   <div className="w-2 h-2 rounded-full bg-primary mt-2 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-3xs">
                         {commTypeLabels[comm.type] || comm.type}
                       </Badge>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-3xs text-muted-foreground">
                         {formatDate(comm.communication_date)}
                       </span>
                     </div>
@@ -158,7 +158,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="text-xs">{addr.label}</Badge>
                       {addr.is_default && (
-                        <Badge className="bg-primary/10 text-primary-text text-[10px]">
+                        <Badge className="bg-primary/10 text-primary-text text-3xs">
                           <Star className="h-2.5 w-2.5 ms-0.5" />افتراضي
                         </Badge>
                       )}

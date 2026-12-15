@@ -46,7 +46,7 @@ function Card({ id, title, extra, action, closed, toggle, children }: { id: Card
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <TintedIcon icon={meta.icon} tone={meta.tone} />
-          <h3 className="truncate text-[15px] font-bold">{title ?? meta.title}</h3>
+          <h3 className="truncate text-base font-bold">{title ?? meta.title}</h3>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs">
           {extra}{action}
@@ -113,14 +113,14 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
     );
   }
 
-  const seg = 'h-6 rounded-full px-2.5 text-[11px] font-semibold';
-  const chip = 'inline-flex h-7 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-[11px] font-semibold hover:bg-muted';
+  const seg = 'h-6 rounded-full px-2.5 text-2xs font-semibold';
+  const chip = 'inline-flex h-7 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-2xs font-semibold hover:bg-muted';
 
   return (
     <aside className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pe-1" aria-label="ملخص جانبي">
       <section className={cn(cardCls, "space-y-2 p-3 no-print")}>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2"><TintedIcon icon={SlidersHorizontal} tone="primary" /><h3 className="text-[15px] font-bold">تخصيص العرض</h3></div>
+          <div className="flex items-center gap-2"><TintedIcon icon={SlidersHorizontal} tone="primary" /><h3 className="text-base font-bold">تخصيص العرض</h3></div>
           <div className="flex rounded-full bg-muted p-0.5" role="group" aria-label="عرض العمود">
             {(['narrow', 'medium', 'wide'] as Width[]).map((w) => (
               <button key={w} type="button" aria-pressed={width === w} onClick={() => setWidth(w)}
@@ -144,17 +144,17 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
             <Donut paid={m.paid} overdue={m.overdueAmount} pending={pending} />
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
               <span className="text-base font-bold tabular-nums text-destructive">{formatEGP(m.outstanding).replace(/\s*ج\.م\.?/, '')}</span>
-              <span className="text-[11px] font-semibold text-destructive">ج.م مستحق</span>
-              {m.overdueAmount > 0 && <span className="text-[11px] font-semibold text-destructive">منه {formatEGP(m.overdueAmount)} متأخر</span>}
+              <span className="text-2xs font-semibold text-destructive">ج.م مستحق</span>
+              {m.overdueAmount > 0 && <span className="text-2xs font-semibold text-destructive">منه {formatEGP(m.overdueAmount)} متأخر</span>}
             </div>
           </div>
-          <ul className="flex-1 space-y-2 text-[13px]">
+          <ul className="flex-1 space-y-2 text-sm">
             <li className="flex justify-between gap-2"><span>• مدفوع</span><b className="text-success">{formatEGP(m.paid)}</b></li>
             <li className="flex justify-between gap-2"><span>• متبقي</span><b className="text-destructive">{formatEGP(m.outstanding)}</b></li>
             <li className="flex justify-between gap-2"><span>• إجمالي التعامل</span><b className="text-primary">{formatEGP(m.totalDealings)}</b></li>
           </ul>
         </div>
-        <div className="mt-3 space-y-2 text-[11px] text-muted-foreground">
+        <div className="mt-3 space-y-2 text-2xs text-muted-foreground">
           {profile.creditUse === null ? <p>لا يوجد حد ائتماني محدد</p> : (
             <>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="استخدام الحد الائتماني" aria-valuenow={profile.creditUse} aria-valuemin={0} aria-valuemax={100}>
@@ -182,7 +182,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
       <MoneyCard show={canSeeCustomerMoney}><Card id="promise" closed={isClosed('promise')} toggle={toggle}
         extra={<Pill tone={promise ? 'warning' : 'muted'}>{promise ? 'وعد قائم' : 'لا يوجد وعد قائم'}</Pill>}>
         {promise ? (
-          <div className="space-y-2 text-[13px]">
+          <div className="space-y-2 text-sm">
             <p>وعد بسداد <b>{formatEGP(Number(promise.amount))}</b> يوم {fmtDate(promise.promised_date)}</p>
             {promise.notes && <p className="text-xs text-muted-foreground">{promise.notes}</p>}
             <div className={canWritePromises ? "flex flex-wrap gap-1 no-print" : "hidden"}>
@@ -191,7 +191,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
               <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => profile.setPromiseStatus.mutate({ id: promise.id, status: 'cancelled' })}>إلغاء</Button>
             </div>
           </div>
-        ) : <p className="text-[13px] text-muted-foreground">لا يوجد وعد سداد قائم لهذا العميل</p>}
+        ) : <p className="text-sm text-muted-foreground">لا يوجد وعد سداد قائم لهذا العميل</p>}
         <div className="mt-2 flex flex-wrap gap-2 no-print">
           {canWritePromises && <button type="button" onClick={onAddPromise} className="inline-flex h-8 items-center gap-1 rounded-full border-2 border-warning px-3 text-xs font-bold text-warning hover:bg-warning/10"><Plus className="h-3 w-3" />تسجيل وعد</button>}
           <button type="button" onClick={onRemind} className="inline-flex h-8 items-center gap-1 rounded-full border-2 border-success px-3 text-xs font-bold text-success hover:bg-success/10"><MessageCircle className="h-3 w-3" />تذكير بالرسالة الجاهزة</button>
@@ -208,8 +208,8 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
               return (
                 <li key={p.id} className={cn("rounded-xl border", isOpen ? "border-primary shadow-xs" : "border-border")}>
                   <button type="button" className="flex w-full items-center justify-between gap-2 p-3 text-start" onClick={() => setOpenPay(isOpen ? null : p.id)} aria-expanded={isOpen}>
-                    <span className="min-w-0"><span className="block text-[13px] font-semibold">{method}</span><span className="text-[11px] text-muted-foreground">{fmtDate(p.payment_date)}</span></span>
-                    <span className="flex items-center gap-3"><b className="text-[13px] text-success">{formatEGP(Number(p.amount))}</b>{isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronLeft className="h-4 w-4 text-muted-foreground" />}</span>
+                    <span className="min-w-0"><span className="block text-sm font-semibold">{method}</span><span className="text-2xs text-muted-foreground">{fmtDate(p.payment_date)}</span></span>
+                    <span className="flex items-center gap-3"><b className="text-sm text-success">{formatEGP(Number(p.amount))}</b>{isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronLeft className="h-4 w-4 text-muted-foreground" />}</span>
                   </button>
                   {isOpen && (
                     <div className="space-y-2 border-t border-border p-3 text-xs">
@@ -219,7 +219,7 @@ export function CustomerProfileSidebar({ profile, customerName, creditLimit, for
                         {p.reference_number && <div className="flex justify-between"><dt className="text-muted-foreground">المرجع</dt><dd className="font-bold">{p.reference_number}</dd></div>}
                         {p.notes && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">ملاحظة</dt><dd className="truncate font-bold">{p.notes}</dd></div>}
                       </dl>
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-dashed border-border-strong p-2.5 text-[11px] text-muted-foreground">
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-dashed border-border-strong p-2.5 text-2xs text-muted-foreground">
                         <span className="font-bold text-foreground">إيصال {p.payment_number}</span><span className="text-start font-bold text-foreground">{formatEGP(Number(p.amount))}</span>
                         <span>العميل</span><span>{customerName}</span>
                         <span>التاريخ</span><span>{fmtDate(p.payment_date)}</span>

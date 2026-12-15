@@ -181,7 +181,7 @@ export const CustomerIconStrip = memo(function CustomerIconStrip({
                     />
                     {badge > 0 && (
                       <span
-                        className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center leading-none shadow ring-2 ring-card"
+                        className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-3xs font-bold flex items-center justify-center leading-none shadow ring-2 ring-card"
                         aria-hidden
                       >
                         {badge > 99 ? '99+' : badge}
@@ -189,7 +189,7 @@ export const CustomerIconStrip = memo(function CustomerIconStrip({
                     )}
                   </div>
                   <span className={cn(
-                    "text-[10px] leading-none whitespace-nowrap",
+                    "text-3xs leading-none whitespace-nowrap",
                     isActive ? `${tone.fg} font-bold` : "text-foreground/80 font-medium",
                   )}>
                     {item.label}

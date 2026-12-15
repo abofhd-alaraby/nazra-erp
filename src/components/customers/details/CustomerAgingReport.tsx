@@ -109,7 +109,7 @@ export default function CustomerAgingReport({ customerId }: CustomerAgingReportP
                 </div>
                 <div className="flex items-center gap-3">
                   {bucket.count > 0 && (
-                    <Badge variant="outline" className="text-[10px]">{bucket.count} فاتورة</Badge>
+                    <Badge variant="outline" className="text-3xs">{bucket.count} فاتورة</Badge>
                   )}
                   <span className={cn("font-bold", bucket.color)}>
                     {formatNumber(bucket.amount)} ج.م

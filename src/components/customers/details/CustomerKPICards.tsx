@@ -114,12 +114,12 @@ export const CustomerKPICards = memo(function CustomerKPICards({
               <p className={cn("font-bold leading-tight tabular-nums", tone.text, compact ? "text-base" : "text-xl")}>
                 {card.value}
               </p>
-              <p className={cn("text-muted-foreground mt-0.5", compact ? "text-[10px]" : "text-xs")}>
+              <p className={cn("text-muted-foreground mt-0.5", compact ? "text-3xs" : "text-xs")}>
                 {card.label}
               </p>
               {card.badge && badgeTone && (
                 <div className={cn(
-                  "absolute top-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold",
+                  "absolute top-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-3xs font-bold",
                   badgeTone.iconBg, badgeTone.text,
                 )}>
                   <AlertTriangle className="h-2.5 w-2.5" />
