@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { adminRepository } from '@/application/queries/admin';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select,
@@ -45,6 +46,18 @@ const sections = [
   { id: 'attachments', name: 'المرفقات', icon: Paperclip, color: 'text-slate-600' },
   { id: 'settings', name: 'الإعدادات', icon: Settings, color: 'text-slate-600' },
   { id: 'admin', name: 'لوحة المدير', icon: ShieldCheck, color: 'text-red-600' },
+];
+
+/**
+ * The fields the money gate reads. Keep this list and the RPC's whitelist in step:
+ * a field added here with no reader is a switch that changes nothing.
+ */
+const moneyFields = [
+  { section: 'invoices', field: 'money', label: 'مبالغ الفواتير', hint: 'المجموع والمتبقي في شاشة الفواتير' },
+  { section: 'invoices', field: 'total_amount', label: 'إجمالي الفاتورة', hint: 'عمود الإجمالي' },
+  { section: 'invoices', field: 'paid_amount', label: 'المدفوع', hint: 'عمود المدفوع' },
+  { section: 'invoices', field: 'remaining', label: 'المتبقي', hint: 'عمود المتبقي وشريط الأعمار' },
+  { section: 'customers', field: 'money', label: 'مبالغ العملاء', hint: 'الرصيد وحد الائتمان وكشف الحساب' },
 ];
 
 const actions = [
@@ -100,6 +113,64 @@ export default function PermissionsPage() {
       return data;
     },
     enabled: !!selectedRoleId,
+  });
+
+  const { data: existingMoneyFields } = useQuery({
+    queryKey: ['role-money-fields', selectedRoleId],
+    queryFn: async () => {
+      if (!selectedRoleId) return [];
+      const { data, error } = await supabase
+        .from('role_field_permissions')
+        .select('section, field_name, can_view')
+        .eq('role_id', selectedRoleId);
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!selectedRoleId,
+  });
+
+  // A missing row means visible (that is how the gate reads it), so start every
+  // switch on and let the saved rows turn the ones this role must not see off.
+  const [moneyVisibility, setMoneyVisibility] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const next: Record<string, boolean> = {};
+    for (const f of moneyFields) next[`${f.section}.${f.field}`] = true;
+    for (const row of existingMoneyFields ?? []) {
+      const key = `${row.section}.${row.field_name}`;
+      if (key in next) next[key] = row.can_view !== false;
+    }
+    setMoneyVisibility(next);
+  }, [existingMoneyFields, selectedRoleId]);
+
+  const saveMoneyMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedRoleId) throw new Error('اختر الدور أولاً');
+      const changes: Record<string, Record<string, boolean>> = {};
+      for (const f of moneyFields) {
+        changes[f.section] = changes[f.section] || {};
+        changes[f.section][f.field] = moneyVisibility[`${f.section}.${f.field}`] !== false;
+      }
+      const { error } = await supabase.rpc('save_role_field_permissions', {
+        _role_id: selectedRoleId,
+        _changes: changes,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['role-money-fields'] });
+      queryClient.invalidateQueries({ queryKey: ['field-permissions'] });
+      toast.success('تم حفظ حقول المبالغ');
+    },
+    onError: (error: unknown) => {
+      logErrorSafely('PermissionsPage.saveMoneyMutation', error);
+      const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? '');
+      // The screen ships before the migration that adds the writer: say which one.
+      if (message.includes('save_role_field_permissions') || message.includes('Could not find the function')) {
+        toast.error('حفظ حقول المبالغ محتاج تطبيق الميجريشن 20261216090000 على قاعدة البيانات');
+        return;
+      }
+      toast.error(getSafeErrorMessage(error));
+    },
   });
 
   const saveMutation = useMutation({
@@ -303,6 +374,57 @@ export default function PermissionsPage() {
                   </Accordion>
                 </ScrollArea>
               )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Money fields: the switch the money gate actually reads */}
+        {selectedRoleId && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Banknote className="h-5 w-5 text-amber-600" />
+                حقول المبالغ
+              </CardTitle>
+              <CardDescription>
+                اللي الدور ده يشوفه من المبالغ. إقفال الحقل يخفي الرقم من الشاشات والتقارير، والأعداد والحالات تفضل ظاهرة.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {moneyFields.map((f) => {
+                const key = `${f.section}.${f.field}`;
+                return (
+                  <div key={key} className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{f.label}</p>
+                      <p className="text-xs text-muted-foreground">{f.hint}</p>
+                    </div>
+                    <Switch
+                      checked={moneyVisibility[key] !== false}
+                      onCheckedChange={(checked) =>
+                        setMoneyVisibility((prev) => ({ ...prev, [key]: checked }))
+                      }
+                      aria-label={f.label}
+                    />
+                  </div>
+                );
+              })}
+              <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+                <p className="text-xs text-muted-foreground">
+                  الحقل المفتوح هو الافتراضي لما مفيش صف محفوظ.
+                </p>
+                <Button
+                  onClick={() => saveMoneyMutation.mutate()}
+                  disabled={saveMoneyMutation.isPending}
+                >
+                  {saveMoneyMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4 ms-2" />
+                  )}
+                  حفظ حقول المبالغ
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}
