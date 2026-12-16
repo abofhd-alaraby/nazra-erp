@@ -209,7 +209,9 @@
     --violet: 262 83% 58%;
     --violet-text: 262 83% 45%;
     --border: 214 32% 91%;
-    --border-strong: 214 28% 84%;
+    /* 60%, not 84%: the boundary has to be visible at 3:1 against the card
+       (WCAG 1.4.11). 84% measured 1.49:1. */
+    --border-strong: 214 28% 60%;
     --input: 214 32% 91%;
     --ring: 217 91% 50%;
     --radius: 0.75rem;
@@ -332,7 +334,8 @@
     --violet: 262 83% 58%;
     --violet-text: 262 83% 78%;
     --border: 217 33% 25%;
-    --border-strong: 217 33% 32%;
+    /* 46%: the dark-theme boundary at 3:1 against the dark card. */
+    --border-strong: 217 33% 46%;
     --input: 217 33% 25%;
     --ring: 217 91% 60%;
     --sidebar-background: 222 47% 13%;
