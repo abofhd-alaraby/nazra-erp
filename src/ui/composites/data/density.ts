@@ -17,11 +17,28 @@ import type { CSSProperties } from "react";
 import type { DensitySpec, DensityMode } from "@/ui/contracts";
 
 export const DENSITY_SPECS: Readonly<Record<DensityMode, DensitySpec>> = {
-  compact: { rowHeightPx: 32, cellPaddingPx: 8, fontSizePx: 12, lineHeightPx: 16 },
-  // `medium` exists in the `DensityMode` type from UX-1D. It is kept here so the
-  // type stays satisfied, but the contract offers only compact and comfortable.
-  medium: { rowHeightPx: 44, cellPaddingPx: 12, fontSizePx: 13, lineHeightPx: 19 },
-  comfortable: { rowHeightPx: 56, cellPaddingPx: 16, fontSizePx: 14, lineHeightPx: 20 },
+  // Two modes only (design-system plan, item 3). Font size is identical in
+  // both: density moves spacing, never the text the user reads.
+  compact: {
+    rowHeightPx: 34,
+    cellPaddingPx: 8,
+    fontSizePx: 13,
+    lineHeightPx: 19,
+  },
+  // `medium` is kept as an alias of `comfortable` so stored preferences from
+  // the three-mode era still resolve, and the type stays satisfied.
+  medium: {
+    rowHeightPx: 44,
+    cellPaddingPx: 12,
+    fontSizePx: 13,
+    lineHeightPx: 19,
+  },
+  comfortable: {
+    rowHeightPx: 44,
+    cellPaddingPx: 12,
+    fontSizePx: 13,
+    lineHeightPx: 19,
+  },
 };
 
 /**
@@ -35,21 +52,21 @@ export const DENSITY_SPECS: Readonly<Record<DensityMode, DensitySpec>> = {
 export const CELL_PADDING_BLOCK_PX: Readonly<Record<DensityMode, number>> = {
   compact: 4,
   medium: 8,
-  comfortable: 12,
+  comfortable: 8,
 };
 
 /** Header row height per mode. Every value is a step on the same 4px scale. */
 export const HEADER_ROW_HEIGHT_PX: Readonly<Record<DensityMode, number>> = {
   compact: 40,
   medium: 48,
-  comfortable: 56,
+  comfortable: 48,
 };
 
 /** Row-control height (the تحصيل button, the ⋮ trigger, the checkbox). */
 export const ROW_CONTROL_HEIGHT_PX: Readonly<Record<DensityMode, number>> = {
   compact: 24,
   medium: 28,
-  comfortable: 32,
+  comfortable: 28,
 };
 
 /** Inline style for a row: the three variables, nothing else. */
@@ -65,7 +82,10 @@ export function densityRowStyle(mode: DensityMode): CSSProperties {
 /** Inline style for a cell: horizontal padding follows the same variable. */
 export function densityCellStyle(mode: DensityMode): CSSProperties {
   const spec = DENSITY_SPECS[mode];
-  return { paddingInline: spec.cellPaddingPx, paddingBlock: CELL_PADDING_BLOCK_PX[mode] };
+  return {
+    paddingInline: spec.cellPaddingPx,
+    paddingBlock: CELL_PADDING_BLOCK_PX[mode],
+  };
 }
 
 /** Header row: same height for the whole row, so the columns line up. */
@@ -84,7 +104,7 @@ export function densityHeaderRowStyle(mode: DensityMode): CSSProperties {
 export function densityTableVars(mode: DensityMode): CSSProperties {
   const spec = DENSITY_SPECS[mode];
   return {
-    '--cell-px': `${spec.cellPaddingPx}px`,
-    '--cell-py': `${CELL_PADDING_BLOCK_PX[mode]}px`,
+    "--cell-px": `${spec.cellPaddingPx}px`,
+    "--cell-py": `${CELL_PADDING_BLOCK_PX[mode]}px`,
   } as CSSProperties;
 }

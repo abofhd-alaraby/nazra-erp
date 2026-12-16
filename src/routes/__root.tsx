@@ -20,6 +20,7 @@ import { useSeo } from "@/hooks/useSeo";
 import NotFound from "@/pages/NotFound";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { runClientBoot } from "@/lib/clientBoot";
+import { initSystemDensity } from "@/hooks/useSystemDensity";
 import { getBuildInfo } from "@/lib/buildInfo";
 import appCss from "../styles.css?url";
 
@@ -59,7 +60,7 @@ const STRUCTURED_DATA = JSON.stringify({
 // Pre-paint theme bootstrap (ported from main.tsx initializeTheme): sets the
 // `dark` class before first paint to avoid a theme flash. The full theme
 // config (colors, fonts, sizes) is applied after hydration by runClientBoot().
-const THEME_BOOTSTRAP = `(function(){try{var c=JSON.parse(localStorage.getItem('user-theme-config')||'{}');var t=c.theme||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
+const THEME_BOOTSTRAP = `(function(){try{var c=JSON.parse(localStorage.getItem('user-theme-config')||'{}');var t=c.theme||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}try{var dn=localStorage.getItem('ui.density');document.documentElement.setAttribute('data-density',dn==='compact'?'compact':'comfortable');}catch(e){}})();`;
 
 // Pre-boot error buffer (ported from index.html): records errors thrown
 // before React hydrates so runtimeTelemetry can drain them after mount.
@@ -173,6 +174,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   useEffect(() => {
+    initSystemDensity();
     runClientBoot();
   }, []);
 

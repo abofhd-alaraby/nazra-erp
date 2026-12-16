@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows3, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2, Columns3, Maximize2, Minimize2, Link2, HandCoins, Download } from "lucide-react";
+import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2, Columns3, Maximize2, Minimize2, Link2, HandCoins, Download } from "lucide-react";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";
@@ -24,6 +24,7 @@ import { ActiveFiltersBar } from "@/components/table/ActiveFiltersBar";
 import { ViewTablePanel, type ViewTableColumn, type ViewTableDropPreview } from "@/components/table/ViewTablePanel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DENSITY_LABEL, useTableLayout } from "@/hooks/useTableLayout";
+import { useSystemDensity } from "@/hooks/useSystemDensity";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceAgingStrip } from "@/components/invoices/InvoiceAgingStrip";
@@ -52,9 +53,6 @@ import {
   FINANCIAL_TONE_CLASS,
   SELECTION_TONE,
   SURFACE_TONE_CLASS,
-  densityHeaderRowStyle,
-  densityRowStyle,
-  densityTableVars,
   ROW_CONTROL_HEIGHT_PX,
   financialStateLabel,
   type SurfaceTone,
@@ -253,9 +251,10 @@ function daysLabel(days: number): string {
 }
 
 /** One row icon per density, so the switch carries no words. */
+// Two modes, the same two the system offers (plan item 3). The switch is not
+// a per-screen preference any more: it writes the system value.
 const DENSITY_ICON = [
   { key: 'comfortable', Icon: AlignJustify },
-  { key: 'medium', Icon: Rows3 },
   { key: 'compact', Icon: Rows4 },
 ] as const;
 
@@ -321,6 +320,9 @@ const InvoicesPage = () => {
   const layout = useTableLayout('invoices', INVOICE_COLUMN_KEYS, {
     defaultVisibleKeys: INVOICE_DEFAULT_VISIBLE_KEYS,
   });
+  // Density is a system setting (plan item 3), not a per-screen one: the
+  // toolbar switch below is the single control that writes it.
+  const { density, setDensity } = useSystemDensity();
   const summaryOpen = !layout.summaryCollapsed;
   const { toast } = useToast();
 
@@ -819,8 +821,8 @@ const InvoicesPage = () => {
           <Table
             // One padding pair for every cell, header and body alike, published
             // as CSS variables so the checkbox and actions cells obey it too.
-            className="w-full table-fixed [&_td]:px-[var(--cell-px)] [&_td]:py-[var(--cell-py)] [&_th]:h-auto [&_th]:px-[var(--cell-px)] [&_th]:py-[var(--cell-py)]"
-            style={{ minWidth: tableMinWidth, ...densityTableVars(layout.density) }}
+            className="w-full table-fixed text-[13px] leading-[19px] [&_td]:px-[var(--cell-px)] [&_td]:py-[var(--cell-py)] [&_th]:h-[var(--head-h)] [&_th]:px-[var(--cell-px)] [&_th]:py-[var(--cell-py)] [&_th]:text-sm"
+            style={{ minWidth: tableMinWidth }}
           >
             <colgroup>
               <col style={{ width: SELECT_COL_PX }} />
@@ -830,7 +832,7 @@ const InvoicesPage = () => {
               ))}
             </colgroup>
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_hsl(var(--border))]">
-              <TableRow style={densityHeaderRowStyle(layout.density)}>
+              <TableRow>
                 <TableHead className="w-10">
                   <Checkbox
                     className="rounded-xs"
@@ -884,8 +886,7 @@ const InvoicesPage = () => {
                     data-state={isSelected ? 'selected' : undefined}
                     data-overdue={isOverdue(invoice) ? 'true' : undefined}
                     data-paid={invoice.payment_status === 'paid' ? 'true' : undefined}
-                    className="group cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[paid=true]:opacity-70 data-[paid=true]:hover:opacity-100 data-[state=selected]:bg-[#EDF3FE] data-[state=selected]:opacity-100 data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:opacity-100 data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
-                    style={densityRowStyle(layout.density)}
+                    className="group h-[var(--row-h)] cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[paid=true]:opacity-70 data-[paid=true]:hover:opacity-100 data-[state=selected]:bg-[#EDF3FE] data-[state=selected]:opacity-100 data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:opacity-100 data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
                     onFocus={() => setFocusedRowId(invoice.id)}
                     // Row activation contract: interactive children keep their own behaviour.
                     onClick={(e) => {
@@ -910,7 +911,7 @@ const InvoicesPage = () => {
                       <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                         <DataTableActions
                           variant="dropdown"
-                          className={layout.density === 'compact' ? 'h-6 w-6' : 'h-7 w-7'}
+                          className={density === 'compact' ? 'h-6 w-6' : 'h-7 w-7'}
                           onView={() => navigate(`/invoices/${invoice.id}`)}
                           canEdit={list.canEdit}
                           onEdit={list.canEdit ? () => list.handleEdit(invoice as unknown as Invoice) : undefined}
@@ -1062,11 +1063,11 @@ const InvoicesPage = () => {
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    aria-pressed={layout.density === key}
+                    aria-pressed={density === key}
                     aria-label={`كثافة ${DENSITY_LABEL[key]}`}
-                    onClick={() => layout.setDensity(key)}
+                    onClick={() => setDensity(key)}
                     className={`rounded p-1 transition-colors ${
-                      layout.density === key
+                      density === key
                         ? 'bg-primary text-primary-foreground'
                         : 'text-muted-foreground hover:bg-muted'
                     }`}

@@ -241,8 +241,28 @@
     --sidebar-accent-foreground: 222 47% 11%;
     --sidebar-border: 214 32% 91%;
     --sidebar-ring: 217 91% 50%;
+
+    /* Density (design-system plan, item 3) — one switch for the whole app.
+       `comfortable` carries the numbers the invoices screen was approved
+       with, so switching the system on moves nothing on the default. */
+    --cell-px: 12px;
+    --cell-py: 8px;
+    --head-h: 48px;
+    --row-h: 44px;
+    --row-gap: 8px;
+    --section-gap: 16px;
   }
-  
+
+  /* Compact density: spacing only, never the font size. */
+  [data-density="compact"] {
+    --cell-px: 8px;
+    --cell-py: 4px;
+    --head-h: 40px;
+    --row-h: 34px;
+    --row-gap: 4px;
+    --section-gap: 12px;
+  }
+
   .dark {
     --background: 222 47% 11%;
     --foreground: 210 40% 98%;
@@ -417,27 +437,31 @@
 @layer utilities {
   /* Dashboard density: compact mode tightens spacing across all widgets.
      Activated via data-density="compact" on the dashboard root.
-     Uses attribute selectors so we don't need to touch every widget. */
+     Uses attribute selectors so we don't need to touch every widget.
+     `:not(html)` keeps these legacy rules inside the dashboard: the app now
+     sets data-density on <html> for the system-wide setting (plan item 3),
+     and a bare descendant selector would rewrite every card padding in the
+     app. */
   [data-density="compact"].space-y-3 > * + * { margin-top: 0.5rem; }
   [data-density="compact"].space-y-6 > * + * { margin-top: 0.75rem; }
 
   /* Tighten common card/section paddings inside the dashboard tree. */
-  [data-density="compact"] .p-6 { padding: 0.875rem !important; }
-  [data-density="compact"] .p-5 { padding: 0.75rem !important; }
-  [data-density="compact"] .p-4 { padding: 0.625rem !important; }
-  [data-density="compact"] .p-3\.5 { padding: 0.5rem !important; }
-  [data-density="compact"] .p-3 { padding: 0.5rem !important; }
-  [data-density="compact"] .py-4 { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
-  [data-density="compact"] .py-3 { padding-top: 0.375rem !important; padding-bottom: 0.375rem !important; }
+  [data-density="compact"]:not(html) .p-6 { padding: 0.875rem !important; }
+  [data-density="compact"]:not(html) .p-5 { padding: 0.75rem !important; }
+  [data-density="compact"]:not(html) .p-4 { padding: 0.625rem !important; }
+  [data-density="compact"]:not(html) .p-3\.5 { padding: 0.5rem !important; }
+  [data-density="compact"]:not(html) .p-3 { padding: 0.5rem !important; }
+  [data-density="compact"]:not(html) .py-4 { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+  [data-density="compact"]:not(html) .py-3 { padding-top: 0.375rem !important; padding-bottom: 0.375rem !important; }
 
   /* Tighten vertical rhythm of lists/stacks. */
-  [data-density="compact"] .space-y-4 > * + * { margin-top: 0.5rem !important; }
-  [data-density="compact"] .space-y-3 > * + * { margin-top: 0.375rem !important; }
-  [data-density="compact"] .gap-4 { gap: 0.5rem !important; }
-  [data-density="compact"] .gap-3 { gap: 0.375rem !important; }
+  [data-density="compact"]:not(html) .space-y-4 > * + * { margin-top: 0.5rem !important; }
+  [data-density="compact"]:not(html) .space-y-3 > * + * { margin-top: 0.375rem !important; }
+  [data-density="compact"]:not(html) .gap-4 { gap: 0.5rem !important; }
+  [data-density="compact"]:not(html) .gap-3 { gap: 0.375rem !important; }
 
   /* Hide decorative-only elements when marked. */
-  [data-density="compact"] [data-density-hide] { display: none !important; }
+  [data-density="compact"]:not(html) [data-density-hide] { display: none !important; }
 
   /* Motion utilities (fadeIn / slide* / shimmer / ripple* / pulseGlow* /
      scaleBounce / bounceIn / progress / pingSlow) moved to ./styles/motion.css.

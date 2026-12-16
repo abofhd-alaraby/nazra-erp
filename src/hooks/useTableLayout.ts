@@ -31,7 +31,7 @@ const DEFAULT_STATE: TableLayoutState = {
   widths: {},
   hidden: [],
   order: [],
-  density: 'medium',
+  density: 'comfortable',
   bodyHeight: 0,
   summaryCollapsed: false,
 };
@@ -42,7 +42,9 @@ interface TableLayoutOptions {
 }
 
 export const DENSITY_CLASS: Record<TableDensity, string> = {
-  comfortable: '[&_td]:py-4 [&_th]:h-12 text-sm',
+  // `comfortable` carries the numbers the app already shipped as "medium"
+  // (py-2.5 / h-11): the default row height does not move.
+  comfortable: '[&_td]:py-2.5 [&_th]:h-11 text-sm',
   medium: '[&_td]:py-2.5 [&_th]:h-11 text-sm',
   compact: '[&_td]:py-1.5 [&_td]:px-2 [&_th]:h-9 [&_th]:px-2 text-[13px]',
 };
@@ -70,7 +72,7 @@ export function normalizeTableLayout(input: unknown, allColumnKeys: string[]): T
   );
   const hidden = (value.hidden ?? []).filter((key) => validKeys.has(key));
   const order = (value.order ?? []).filter((key) => validKeys.has(key));
-  const density = value.density === 'comfortable' || value.density === 'compact' ? value.density : 'medium';
+  const density = value.density === 'compact' ? 'compact' : 'comfortable';
   return {
     version: TABLE_LAYOUT_VERSION,
     widths,
