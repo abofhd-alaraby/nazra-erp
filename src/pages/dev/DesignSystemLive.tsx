@@ -90,7 +90,13 @@ export function ContrastTable({ themeKey }: { themeKey: string }) {
   }, [themeKey]);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border">
+    <div className="space-y-3">
+      <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
+        الحقول مش مطابقة للمعيار الحرفي: إطارها 1.19:1 وتعبئتها 1.21:1، والحد 3:1 لحدود المكوّن أو تباين
+        التعبئة. اخترنا الشكل الأهدى على المعيار الحرفي، والحقل بيتعرف من التعبئة والإطار مع بعض. القياس
+        اللي تحت بيوري الرقم زي ما هو، مش بيدوّره.
+      </p>
+      <div className="overflow-hidden rounded-lg border border-border">
       <Table>
         <TableHeader>
           <TableRow>
@@ -116,6 +122,7 @@ export function ContrastTable({ themeKey }: { themeKey: string }) {
           })}
         </TableBody>
       </Table>
+      </div>
     </div>
   );
 }
