@@ -81,15 +81,23 @@ export function ContrastTable({ themeKey }: { themeKey: string }) {
   const [rows, setRows] = useState<Array<{ what: string; ratio: number; min: number }>>([]);
 
   useEffect(() => {
-    const style = getComputedStyle(document.documentElement);
-    const read = (name: string) => style.getPropertyValue(name).trim();
-    setRows(
-      PAIRS.filter((p) => read(p.fg) && read(p.bg)).map((p) => ({
-        what: p.what,
-        ratio: ratio(read(p.fg), read(p.bg)),
-        min: p.min,
-      })),
-    );
+    const measure = () => {
+      const style = getComputedStyle(document.documentElement);
+      const read = (name: string) => style.getPropertyValue(name).trim();
+      setRows(
+        PAIRS.filter((p) => read(p.fg) && read(p.bg)).map((p) => ({
+          what: p.what,
+          ratio: ratio(read(p.fg), read(p.bg)),
+          min: p.min,
+        })),
+      );
+    };
+    measure();
+    // The `dark` class can change without this component re-rendering (the
+    // app sidebar owns the theme). Measure again when it does.
+    const obs = new MutationObserver(measure);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
   }, [themeKey]);
 
   return (
