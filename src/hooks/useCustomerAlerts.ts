@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAlertSettings } from './useAlertSettings';
 import { formatNumber } from '@/lib/format';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
 
 export type AlertType =
@@ -54,13 +55,20 @@ interface InvoiceWithCustomer {
 
 export function useCustomerAlerts(enabled = true) {
   const { settings } = useAlertSettings();
+  // Balance and credit alerts are money: a role the gate refuses gets neither the
+  // columns nor the alerts built from them. The two flags are part of each query
+  // key so a cached answer is never reused across two roles.
+  const { canSeeCustomerMoney, canSeeInvoiceMoney } = useMoneyVisibility();
 
   const { data: customers } = useQuery({
-    queryKey: ['customer-alerts-data'],
+    queryKey: ['customer-alerts-data', canSeeCustomerMoney],
     queryFn: async () => {
+      // total_purchases_cached was selected and never read: dropped for every role.
       const { data } = await supabase
         .from('customers')
-        .select('id, name, phone, current_balance, credit_limit, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached, total_purchases_cached')
+        .select(canSeeCustomerMoney
+          ? 'id, name, phone, current_balance, credit_limit, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached'
+          : 'id, name, phone, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
         .eq('is_active', true);
       return data || [];
     },
@@ -69,11 +77,13 @@ export function useCustomerAlerts(enabled = true) {
   });
 
   const { data: overdueInvoices } = useQuery({
-    queryKey: ['overdue-invoices-alerts'],
+    queryKey: ['overdue-invoices-alerts', canSeeInvoiceMoney],
     queryFn: async () => {
       const { data } = await supabase
         .from('invoices')
-        .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
+        .select(canSeeInvoiceMoney
+          ? 'id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)'
+          : 'id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
         .neq('payment_status', 'paid')
         .not('due_date', 'is', null)
         .lt('due_date', new Date().toISOString());
@@ -84,13 +94,15 @@ export function useCustomerAlerts(enabled = true) {
   });
 
   const { data: upcomingInvoices } = useQuery({
-    queryKey: ['upcoming-due-invoices-alerts', settings.upcomingDueDays],
+    queryKey: ['upcoming-due-invoices-alerts', settings.upcomingDueDays, canSeeInvoiceMoney],
     queryFn: async () => {
       const now = new Date();
       const futureDate = new Date(now.getTime() + settings.upcomingDueDays * 86400000);
       const { data } = await supabase
         .from('invoices')
-        .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
+        .select(canSeeInvoiceMoney
+          ? 'id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)'
+          : 'id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
         .neq('payment_status', 'paid')
         .not('due_date', 'is', null)
         .gte('due_date', now.toISOString())
@@ -131,7 +143,7 @@ export function useCustomerAlerts(enabled = true) {
     const shouldInclude = (sev: AlertSeverity) => severityOrder.indexOf(sev) <= minIdx;
 
     // 1. Credit exceeded
-    if (settings.enableCreditExceeded) {
+    if (settings.enableCreditExceeded && canSeeCustomerMoney) {
       customers?.forEach(c => {
         const balance = Number(c.current_balance || 0);
         const limit = Number(c.credit_limit || 0);
@@ -157,7 +169,9 @@ export function useCustomerAlerts(enabled = true) {
             type: 'overdue_payment', severity: sev, priority: PRIORITY.overdue_payment,
             customerId: inv.customer_id, customerName,
             customerPhone: inv.customers?.phone,
-            amount: Number(inv.total_amount || 0) - Number(inv.paid_amount || 0),
+            ...(canSeeInvoiceMoney
+              ? { amount: Number(inv.total_amount || 0) - Number(inv.paid_amount || 0) }
+              : {}),
             message: `فاتورة ${inv.invoice_number} متأخرة ${daysOverdue} يوم — ${customerName}`,
           });
         }
@@ -165,7 +179,7 @@ export function useCustomerAlerts(enabled = true) {
     }
 
     // 3. Credit approaching
-    if (settings.enableCreditApproaching) {
+    if (settings.enableCreditApproaching && canSeeCustomerMoney) {
       customers?.forEach(c => {
         const balance = Number(c.current_balance || 0);
         const limit = Number(c.credit_limit || 0);
@@ -265,7 +279,7 @@ export function useCustomerAlerts(enabled = true) {
     // Sort by priority (fixed severity ordering)
     result.sort((a, b) => a.priority - b.priority);
     return result;
-  }, [customers, overdueInvoices, upcomingInvoices, monthlySales, settings]);
+  }, [customers, overdueInvoices, upcomingInvoices, monthlySales, settings, canSeeCustomerMoney, canSeeInvoiceMoney]);
 
   // Group by type
   const alertsByType = useMemo(() => {
