@@ -1,0 +1,177 @@
+{
+  "src/components/admin/RestoreBackupConfigureView.tsx": {
+    "textpx": 2
+  },
+  "src/components/admin/RestoreBackupResultsView.tsx": {
+    "textpx": 4
+  },
+  "src/components/admin/RestoreBackupReviewView.tsx": {
+    "textpx": 4
+  },
+  "src/components/admin/UserPermissionsDialog.tsx": {
+    "textpx": 2
+  },
+  "src/components/commercial/DocumentCycleShell.tsx": {
+    "textpx": 4
+  },
+  "src/components/knowledge/StatusTriad.tsx": {
+    "textpx": 1
+  },
+  "src/components/mobile/DataCard.tsx": {
+    "textpx": 1
+  },
+  "src/components/mobile/MobileDetailSection.tsx": {
+    "textpx": 1
+  },
+  "src/components/platform/PlatformSidebar.tsx": {
+    "textpx": 1
+  },
+  "src/components/print/PrintTemplate.tsx": {
+    "hex": 34
+  },
+  "src/components/quotations/QuotationItemsTable.tsx": {
+    "textpx": 1
+  },
+  "src/components/reports/ReportTemplateEditor.tsx": {
+    "hex": 1
+  },
+  "src/components/reports/SalesReportTab.tsx": {
+    "hex": 1
+  },
+  "src/components/reports/templateEditor/TemplateEditorDialog.tsx": {
+    "hex": 2
+  },
+  "src/components/settings/CompanyInfoSection.tsx": {
+    "hex": 12
+  },
+  "src/components/settings/ExportCenter/AssetUploader.tsx": {
+    "textpx": 1
+  },
+  "src/components/settings/ExportCenter/LivePreviewPanel.tsx": {
+    "hex": 3
+  },
+  "src/components/settings/ThemeCustomizer.tsx": {
+    "hex": 18
+  },
+  "src/components/shared/ResponsiveItemsTable.tsx": {
+    "textpx": 2
+  },
+  "src/components/system/AboutSystemCard.tsx": {
+    "textpx": 1
+  },
+  "src/components/system/EnvironmentBadge.tsx": {
+    "textpx": 1
+  },
+  "src/components/ui/chart.tsx": {
+    "hex": 3
+  },
+  "src/components/ui/column-filter.tsx": {
+    "textpx": 2
+  },
+  "src/domain/pdf/value-objects/PdfBranding.ts": {
+    "hex": 3
+  },
+  "src/hooks/useTableLayout.ts": {
+    "textpx": 1
+  },
+  "src/hooks/useUserPreferences.ts": {
+    "hex": 2
+  },
+  "src/lib/error-page.ts": {
+    "hex": 8
+  },
+  "src/lib/pdf/arabic/arabicCss.ts": {
+    "hex": 3
+  },
+  "src/lib/pdf/config/pdfConfigSchema.ts": {
+    "hex": 4
+  },
+  "src/lib/pdf/config/ThemeConfig.ts": {
+    "hex": 6
+  },
+  "src/lib/pdf/engine/chunkedRender.ts": {
+    "hex": 1
+  },
+  "src/lib/pdf/engine/HtmlPdfEngine.ts": {
+    "hex": 1
+  },
+  "src/lib/pdf/invoiceV23/output.ts": {
+    "hex": 1
+  },
+  "src/lib/pdf/invoiceV23/settings.ts": {
+    "hex": 1
+  },
+  "src/lib/pdf/invoiceV23/styles.ts": {
+    "hex": 9
+  },
+  "src/lib/pdf/templates/InvoiceHtmlTemplate.ts": {
+    "hex": 12
+  },
+  "src/lib/pdf/templates/PurchaseOrderHtmlTemplate.ts": {
+    "hex": 14
+  },
+  "src/lib/pdf/templates/QuotationHtmlTemplate.ts": {
+    "hex": 13
+  },
+  "src/lib/pdf/templates/StatementHtmlTemplate.ts": {
+    "hex": 17
+  },
+  "src/lib/printDocument.ts": {
+    "hex": 8
+  },
+  "src/lib/themeManager.ts": {
+    "hex": 10
+  },
+  "src/pages/admin/RolesPage.tsx": {
+    "hex": 2
+  },
+  "src/pages/admin/UserManagementPage.tsx": {
+    "textpx": 1
+  },
+  "src/pages/admin/UserPermissionsPage.tsx": {
+    "textpx": 28
+  },
+  "src/pages/Auth.tsx": {
+    "hex": 4
+  },
+  "src/pages/credit-notes/CreditNoteDetailsPage.tsx": {
+    "textpx": 2
+  },
+  "src/pages/dev/DesignSystemPage.tsx": {
+    "textpx": 6
+  },
+  "src/pages/dev/PdfJobsPage.tsx": {
+    "textpx": 1
+  },
+  "src/pages/invoices/InvoicesPage.tsx": {
+    "hex": 4,
+    "colorUtil": 4
+  },
+  "src/pages/NotFound.tsx": {
+    "textpx": 2
+  },
+  "src/pages/purchase-orders/PurchaseOrderDetailsPage.tsx": {
+    "textpx": 1
+  },
+  "src/pages/quotations/QuotationDetailsPage.tsx": {
+    "textpx": 1
+  },
+  "src/pages/quotations/QuotationsPage.tsx": {
+    "textpx": 1
+  },
+  "src/pages/sales-orders/SalesOrderDetailsPage.tsx": {
+    "textpx": 1
+  },
+  "src/pages/sales-orders/SalesOrdersPage.tsx": {
+    "textpx": 1
+  },
+  "src/routes/__root.tsx": {
+    "hex": 8
+  },
+  "src/test/mocks/handlers.ts": {
+    "hex": 1
+  },
+  "src/ui/layout/NotificationCenter.tsx": {
+    "textpx": 1
+  }
+}

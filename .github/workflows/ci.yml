@@ -14,6 +14,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Lint
         run: bun run lint
+      - name: Design tokens (no new hardcoded colour or size)
+        run: bun run fitness:design-tokens
       - name: Type check
         run: bunx tsc --noEmit
       - name: Tests

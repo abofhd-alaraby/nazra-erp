@@ -53,7 +53,9 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fitness:design-tokens": "node scripts/fitness/check-design-tokens.mjs",
+    "fitness:design-tokens:update": "node scripts/fitness/check-design-tokens.mjs --update-baseline"
   },
   "overrides": {
     "rolldown": "1.2.1",
