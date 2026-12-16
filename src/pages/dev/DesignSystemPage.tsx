@@ -18,6 +18,7 @@ import { PrimitivesGallery } from '@/ui/primitives/__demo__/PrimitivesGallery';
 import { CompositesGallery } from '@/ui/composites/__demo__/CompositesGallery';
 import { Button } from '@/ui';
 import { Moon, Sun } from 'lucide-react';
+import { ContrastTable, StatesGallery, Changelog } from './DesignSystemLive';
 
 function flatten(prefix: string, value: unknown, out: Array<{ name: string; value: string }>) {
   if (typeof value === 'string') {
@@ -152,6 +153,18 @@ export default function DesignSystemPage() {
             </div>
           ))}
         </div>
+      </Section>
+
+      <Section title="التباين المقاس" note="نسب WCAG محسوبة من نفس متغيرات CSS في السمة الحالية — مش أرقام مكتوبة">
+        <ContrastTable themeKey={dark ? 'dark' : 'light'} />
+      </Section>
+
+      <Section title="الحالات" note="نفس مكوّنات الشاشات بحالاتها السبعة: عادي · مرور · ضغط · معطّل · تحميل · خطأ · فاضٍ">
+        <StatesGallery />
+      </Section>
+
+      <Section title="سجل التغييرات" note="إيه اللي اتغير وإمتى — البنود اللي اتنفذت في نظام التصميم">
+        <Changelog />
       </Section>
 
       <Section title="المكوّنات الأساسية" note="Primitives — نفس الكود اللي الشاشات بتستخدمه">

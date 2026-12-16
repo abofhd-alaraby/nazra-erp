@@ -25,6 +25,7 @@ import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppCollectionsRouteImport } from './routes/_app/collections'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppDesignSystemRouteImport } from './routes/_app/design-system'
 import { Route as AppExpenseCategoriesRouteImport } from './routes/_app/expense-categories'
 import { Route as AppExpensesRouteImport } from './routes/_app/expenses'
 import { Route as AppInstallRouteImport } from './routes/_app/install'
@@ -43,7 +44,6 @@ import { Route as AppShareTargetRouteImport } from './routes/_app/share-target'
 import { Route as AppSupplierPaymentsRouteImport } from './routes/_app/supplier-payments'
 import { Route as AppSyncRouteImport } from './routes/_app/sync'
 import { Route as AppTasksRouteImport } from './routes/_app/tasks'
-import { Route as DevDesignSystemRouteImport } from './routes/dev/design-system'
 import { Route as DevPdfJobsRouteImport } from './routes/dev/pdf-jobs'
 import { Route as DevPdfSandboxRouteImport } from './routes/dev/pdf-sandbox'
 import { Route as DevPdfTelemetryRouteImport } from './routes/dev/pdf-telemetry'
@@ -200,6 +200,11 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDesignSystemRoute = AppDesignSystemRouteImport.update({
+  id: '/design-system',
+  path: '/design-system',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppExpenseCategoriesRoute = AppExpenseCategoriesRouteImport.update({
   id: '/expense-categories',
   path: '/expense-categories',
@@ -289,11 +294,6 @@ const AppTasksRoute = AppTasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
   getParentRoute: () => AppRoute,
-} as any)
-const DevDesignSystemRoute = DevDesignSystemRouteImport.update({
-  id: '/dev/design-system',
-  path: '/dev/design-system',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const DevPdfJobsRoute = DevPdfJobsRouteImport.update({
   id: '/dev/pdf-jobs',
@@ -695,6 +695,7 @@ export interface FileRoutesByFullPath {
   '/categories': typeof AppCategoriesRoute
   '/collections': typeof AppCollectionsRoute
   '/dashboard': typeof AppDashboardRoute
+  '/design-system': typeof AppDesignSystemRoute
   '/expense-categories': typeof AppExpenseCategoriesRoute
   '/expenses': typeof AppExpensesRoute
   '/install': typeof AppInstallRoute
@@ -713,7 +714,6 @@ export interface FileRoutesByFullPath {
   '/supplier-payments': typeof AppSupplierPaymentsRoute
   '/sync': typeof AppSyncRoute
   '/tasks': typeof AppTasksRoute
-  '/dev/design-system': typeof DevDesignSystemRoute
   '/dev/pdf-jobs': typeof DevPdfJobsRoute
   '/dev/pdf-sandbox': typeof DevPdfSandboxRoute
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
@@ -804,6 +804,7 @@ export interface FileRoutesByTo {
   '/categories': typeof AppCategoriesRoute
   '/collections': typeof AppCollectionsRoute
   '/dashboard': typeof AppDashboardRoute
+  '/design-system': typeof AppDesignSystemRoute
   '/expense-categories': typeof AppExpenseCategoriesRoute
   '/expenses': typeof AppExpensesRoute
   '/install': typeof AppInstallRoute
@@ -822,7 +823,6 @@ export interface FileRoutesByTo {
   '/supplier-payments': typeof AppSupplierPaymentsRoute
   '/sync': typeof AppSyncRoute
   '/tasks': typeof AppTasksRoute
-  '/dev/design-system': typeof DevDesignSystemRoute
   '/dev/pdf-jobs': typeof DevPdfJobsRoute
   '/dev/pdf-sandbox': typeof DevPdfSandboxRoute
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
@@ -917,6 +917,7 @@ export interface FileRoutesById {
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/collections': typeof AppCollectionsRoute
   '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/design-system': typeof AppDesignSystemRoute
   '/_app/expense-categories': typeof AppExpenseCategoriesRoute
   '/_app/expenses': typeof AppExpensesRoute
   '/_app/install': typeof AppInstallRoute
@@ -935,7 +936,6 @@ export interface FileRoutesById {
   '/_app/supplier-payments': typeof AppSupplierPaymentsRoute
   '/_app/sync': typeof AppSyncRoute
   '/_app/tasks': typeof AppTasksRoute
-  '/dev/design-system': typeof DevDesignSystemRoute
   '/dev/pdf-jobs': typeof DevPdfJobsRoute
   '/dev/pdf-sandbox': typeof DevPdfSandboxRoute
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
@@ -1030,6 +1030,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/collections'
     | '/dashboard'
+    | '/design-system'
     | '/expense-categories'
     | '/expenses'
     | '/install'
@@ -1048,7 +1049,6 @@ export interface FileRouteTypes {
     | '/supplier-payments'
     | '/sync'
     | '/tasks'
-    | '/dev/design-system'
     | '/dev/pdf-jobs'
     | '/dev/pdf-sandbox'
     | '/dev/pdf-telemetry'
@@ -1139,6 +1139,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/collections'
     | '/dashboard'
+    | '/design-system'
     | '/expense-categories'
     | '/expenses'
     | '/install'
@@ -1157,7 +1158,6 @@ export interface FileRouteTypes {
     | '/supplier-payments'
     | '/sync'
     | '/tasks'
-    | '/dev/design-system'
     | '/dev/pdf-jobs'
     | '/dev/pdf-sandbox'
     | '/dev/pdf-telemetry'
@@ -1251,6 +1251,7 @@ export interface FileRouteTypes {
     | '/_app/categories'
     | '/_app/collections'
     | '/_app/dashboard'
+    | '/_app/design-system'
     | '/_app/expense-categories'
     | '/_app/expenses'
     | '/_app/install'
@@ -1269,7 +1270,6 @@ export interface FileRouteTypes {
     | '/_app/supplier-payments'
     | '/_app/sync'
     | '/_app/tasks'
-    | '/dev/design-system'
     | '/dev/pdf-jobs'
     | '/dev/pdf-sandbox'
     | '/dev/pdf-telemetry'
@@ -1357,7 +1357,6 @@ export interface RootRouteChildren {
   PlatformRoute: typeof PlatformRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   Char91__integration__Char93Ux1eRoute: typeof Char91__integration__Char93Ux1eRoute
-  DevDesignSystemRoute: typeof DevDesignSystemRoute
   DevPdfJobsRoute: typeof DevPdfJobsRoute
   DevPdfSandboxRoute: typeof DevPdfSandboxRoute
   DevPdfTelemetryRoute: typeof DevPdfTelemetryRoute
@@ -1477,6 +1476,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/design-system': {
+      id: '/_app/design-system'
+      path: '/design-system'
+      fullPath: '/design-system'
+      preLoaderRoute: typeof AppDesignSystemRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/expense-categories': {
@@ -1604,13 +1610,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/tasks'
       preLoaderRoute: typeof AppTasksRouteImport
       parentRoute: typeof AppRoute
-    }
-    '/dev/design-system': {
-      id: '/dev/design-system'
-      path: '/dev/design-system'
-      fullPath: '/dev/design-system'
-      preLoaderRoute: typeof DevDesignSystemRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/dev/pdf-jobs': {
       id: '/dev/pdf-jobs'
@@ -2209,6 +2208,7 @@ interface AppRouteChildren {
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppCollectionsRoute: typeof AppCollectionsRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppDesignSystemRoute: typeof AppDesignSystemRoute
   AppExpenseCategoriesRoute: typeof AppExpenseCategoriesRoute
   AppExpensesRoute: typeof AppExpensesRoute
   AppInstallRoute: typeof AppInstallRoute
@@ -2275,6 +2275,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCategoriesRoute: AppCategoriesRoute,
   AppCollectionsRoute: AppCollectionsRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppDesignSystemRoute: AppDesignSystemRoute,
   AppExpenseCategoriesRoute: AppExpenseCategoriesRoute,
   AppExpensesRoute: AppExpensesRoute,
   AppInstallRoute: AppInstallRoute,
@@ -2369,7 +2370,6 @@ const rootRouteChildren: RootRouteChildren = {
   PlatformRoute: PlatformRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   Char91__integration__Char93Ux1eRoute: Char91__integration__Char93Ux1eRoute,
-  DevDesignSystemRoute: DevDesignSystemRoute,
   DevPdfJobsRoute: DevPdfJobsRoute,
   DevPdfSandboxRoute: DevPdfSandboxRoute,
   DevPdfTelemetryRoute: DevPdfTelemetryRoute,
