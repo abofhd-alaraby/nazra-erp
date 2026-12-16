@@ -31,11 +31,15 @@ declare
   v_changed int := 0;
   -- Exactly what the money gate reads. Adding a field here without a reader would
   -- hand the admin a switch that changes nothing.
+  -- The four names the app reads (useMoneyVisibility). `invoices.money` and
+  -- `customers.money` are the master switches for each screen; the two invoice
+  -- columns are the ones the invoice screen reads field by field. Names that no
+  -- reader asks for — `remaining`, or a customers column that no gate touches —
+  -- are deliberately absent: a row nobody reads is a switch that changes nothing.
   c_allowed constant text[] := array[
     'invoices.money',
     'invoices.total_amount',
     'invoices.paid_amount',
-    'invoices.remaining',
     'customers.money'
   ];
 begin

@@ -53,11 +53,43 @@ const sections = [
  * a field added here with no reader is a switch that changes nothing.
  */
 const moneyFields = [
-  { section: 'invoices', field: 'money', label: 'مبالغ الفواتير', hint: 'المجموع والمتبقي في شاشة الفواتير' },
-  { section: 'invoices', field: 'total_amount', label: 'إجمالي الفاتورة', hint: 'عمود الإجمالي' },
-  { section: 'invoices', field: 'paid_amount', label: 'المدفوع', hint: 'عمود المدفوع' },
-  { section: 'invoices', field: 'remaining', label: 'المتبقي', hint: 'عمود المتبقي وشريط الأعمار' },
-  { section: 'customers', field: 'money', label: 'مبالغ العملاء', hint: 'الرصيد وحد الائتمان وكشف الحساب' },
+  {
+    section: 'invoices',
+    field: 'money',
+    label: 'مبالغ الفواتير (المفتاح الرئيسي)',
+    hint: 'يقفل كل أرقام الفواتير: الإجمالي والمدفوع والمتبقي وشريط الأعمار',
+  },
+  {
+    section: 'invoices',
+    field: 'total_amount',
+    label: 'إجمالي الفاتورة',
+    hint: 'عمود total_amount — عمود حقيقي في جدول الفواتير',
+  },
+  {
+    section: 'invoices',
+    field: 'paid_amount',
+    label: 'المدفوع',
+    hint: 'عمود paid_amount — عمود حقيقي في جدول الفواتير',
+  },
+  {
+    section: 'customers',
+    field: 'money',
+    label: 'مبالغ العملاء (المفتاح الرئيسي)',
+    hint: 'يقفل الرصيد وحد الائتمان وكشف الحساب في شاشة العميل',
+  },
+];
+
+/**
+ * Where the switch is the section, not a field. The dashboard's money keys
+ * (`today_revenue`, `outstanding_ar`, …) have no field row the app reads, so the
+ * screen says so instead of offering a switch that would change nothing.
+ */
+const sectionLevelMoney = [
+  {
+    section: 'dashboard',
+    label: 'مبالغ لوحة التحكم',
+    hint: 'بتتحكم بمستوى القسم (المحاسبة/التقارير) — مفيش تحكم حقل بحقل للوحة',
+  },
 ];
 
 const actions = [
@@ -409,6 +441,17 @@ export default function PermissionsPage() {
                   </div>
                 );
               })}
+              {sectionLevelMoney.map((s) => (
+                <div key={s.section} className="rounded-lg border border-dashed border-border bg-muted/30 p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{s.label}</p>
+                      <p className="text-xs text-muted-foreground">{s.hint}</p>
+                    </div>
+                    <Badge variant="outline" className="shrink-0">بمستوى القسم</Badge>
+                  </div>
+                </div>
+              ))}
               <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
                 <p className="text-xs text-muted-foreground">
                   الحقل المفتوح هو الافتراضي لما مفيش صف محفوظ.
