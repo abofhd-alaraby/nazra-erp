@@ -19,7 +19,6 @@ import { CompositesGallery } from '@/ui/composites/__demo__/CompositesGallery';
 import { Button } from '@/ui';
 import { Moon, Sun } from 'lucide-react';
 import { ContrastTable, StatesGallery, Changelog } from './DesignSystemLive';
-import { useLayout } from '@/ui/providers/LayoutProvider';
 
 function flatten(prefix: string, value: unknown, out: Array<{ name: string; value: string }>) {
   if (typeof value === 'string') {
@@ -45,26 +44,14 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 }
 
 export default function DesignSystemPage() {
-  // Read the theme the app actually resolved (the provider owns the `dark`
-  // class), instead of keeping a private copy. A private copy printed the
-  // light numbers while the app was dark.
-  const { setThemeMode } = useLayout();
   const [dark, setDark] = useState(
-    () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'),
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('theme') === 'dark',
   );
 
   useEffect(() => {
-    const root = document.documentElement;
-    const obs = new MutationObserver(() => setDark(root.classList.contains('dark')));
-    obs.observe(root, { attributes: true, attributeFilter: ['class'] });
-    return () => obs.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('theme') === 'dark') setThemeMode('dark');
-  }, [setThemeMode]);
-
-  const toggleTheme = () => setThemeMode(dark ? 'light' : 'dark');
+    document.documentElement.classList.toggle('dark', dark);
+    return () => document.documentElement.classList.remove('dark');
+  }, [dark]);
 
   const colors = flatten('', colorTokens, []);
   const radii = Object.entries(radiusTokens);
@@ -82,7 +69,7 @@ export default function DesignSystemPage() {
             {shadows.length} ظل
           </p>
         </div>
-        <Button variant="outline" onClick={toggleTheme}>
+        <Button variant="outline" onClick={() => setDark((d) => !d)}>
           {dark ? <Sun className="ms-2 h-4 w-4" /> : <Moon className="ms-2 h-4 w-4" />}
           {dark ? 'فاتح' : 'غامق'}
         </Button>
