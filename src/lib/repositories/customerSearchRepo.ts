@@ -33,12 +33,21 @@ export const customerSearchRepo = {
   // Search
   // ============================================
 
-  async searchPreview(searchTerm: string): Promise<Customer[]> {
+  /**
+   * Five matches for the search dropdown.
+   *
+   * The balance column is asked for only when the caller says the viewer may see
+   * it: a role the money gate refuses gets the same five customers without the
+   * amount, so nothing about the balance reaches the browser.
+   */
+  async searchPreview(searchTerm: string, canSeeBalance = true): Promise<Customer[]> {
     if (!searchTerm || searchTerm.length < 2) return [];
     const s = sanitizeSearch(searchTerm);
     const { data, error } = await supabase
       .from('customers')
-      .select('id, name, phone, governorate, customer_type, image_url, current_balance, vip_level')
+      .select(canSeeBalance
+        ? 'id, name, phone, governorate, customer_type, image_url, current_balance, vip_level'
+        : 'id, name, phone, governorate, customer_type, image_url, vip_level')
       .or(`name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,tax_number.ilike.%${s}%`)
       .limit(5);
     if (error) throw error;

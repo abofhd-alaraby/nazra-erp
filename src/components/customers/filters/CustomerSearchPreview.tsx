@@ -9,6 +9,7 @@ import { Search, X, Phone, MapPin, Loader2 } from "lucide-react";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import { cn } from "@/lib/utils";
 import { customerSearchRepo } from "@/application/queries/customer-search";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface CustomerSearchPreviewProps {
@@ -26,9 +27,12 @@ export function CustomerSearchPreview({ value, onChange, className, mobileStyle,
   const wrapperRef = useRef<HTMLDivElement>(null);
   const debouncedSearch = useDebounce(value, 350);
 
+  // The dropdown prints a balance beside each match, so a role the money gate
+  // refuses neither asks for it nor sees it.
+  const { canSeeCustomerMoney } = useMoneyVisibility();
   const { data: results = [], isFetching: isPreviewFetching } = useQuery({
-    queryKey: ['customer-search-preview', debouncedSearch],
-    queryFn: () => customerSearchRepo.searchPreview(debouncedSearch),
+    queryKey: ['customer-search-preview', debouncedSearch, canSeeCustomerMoney],
+    queryFn: () => customerSearchRepo.searchPreview(debouncedSearch, canSeeCustomerMoney),
     enabled: !!debouncedSearch && debouncedSearch.length >= 2,
     staleTime: 30000,
   });
@@ -171,12 +175,14 @@ export function CustomerSearchPreview({ value, onChange, className, mobileStyle,
                     )}
                   </div>
                 </div>
-                <span className={cn(
-                  "text-sm font-bold",
-                  Number(customer.current_balance) > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text
-                )}>
-                  {formatNumber(Number(customer.current_balance || 0))}
-                </span>
+                {canSeeCustomerMoney && (
+                  <span className={cn(
+                    "text-sm font-bold",
+                    Number(customer.current_balance) > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text
+                  )}>
+                    {formatNumber(Number(customer.current_balance || 0))}
+                  </span>
+                )}
               </button>
             ))
           )}
