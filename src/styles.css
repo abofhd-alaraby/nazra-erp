@@ -256,6 +256,25 @@
        between lines than a Latin face at the same size; 1.6 is the value the
        tables and lists adopt first, screen by screen. */
     --leading-ar: 1.6;
+
+    /* Motion (design-system plan, item 8): two durations and one curve for
+       every transition. Short enough that the screen never feels slower. */
+    --dur-fast: 120ms;
+    --dur-base: 180ms;
+    --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Reduced motion (plan item 8): when the device asks for less motion, every
+     transition and animation collapses to a frame instead of playing. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   /* Touch targets (design-system plan, item 7): on a touch device an
