@@ -8,6 +8,7 @@ import { CalendarDays, Receipt, FileText, ClipboardList, AlertCircle } from 'luc
 import { format, addDays, isToday, isTomorrow, isPast } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { formatNumber } from '@/lib/format';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
 
 interface CalendarEvent {
@@ -20,8 +21,12 @@ interface CalendarEvent {
 }
 
 export function CalendarWidget() {
+  // The calendar prints an amount next to every invoice, quote and order that is
+  // due, so a role the money gate refuses must not receive those columns either:
+  // the flag is part of the query key, so the cache never mixes two answers.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
   const { data: events, isLoading } = useQuery({
-    queryKey: ['calendar-widget-events'],
+    queryKey: ['calendar-widget-events', canSeeInvoiceMoney],
     queryFn: async () => {
       const today = new Date();
       const nextWeek = addDays(today, 7);
@@ -29,7 +34,9 @@ export function CalendarWidget() {
       const [invoicesRes, quotationsRes, tasksRes, ordersRes] = await Promise.all([
         supabase
           .from('invoices')
-          .select('id, invoice_number, due_date, total_amount, payment_status')
+          .select(canSeeInvoiceMoney
+            ? 'id, invoice_number, due_date, total_amount, payment_status'
+            : 'id, invoice_number, due_date, payment_status')
           .neq('payment_status', 'paid')
           .not('due_date', 'is', null)
           .lte('due_date', nextWeek.toISOString().split('T')[0])
@@ -37,7 +44,9 @@ export function CalendarWidget() {
           .limit(10),
         supabase
           .from('quotations')
-          .select('id, quotation_number, valid_until, total_amount, status')
+          .select(canSeeInvoiceMoney
+            ? 'id, quotation_number, valid_until, total_amount, status'
+            : 'id, quotation_number, valid_until, status')
           .eq('status', 'pending')
           .not('valid_until', 'is', null)
           .lte('valid_until', nextWeek.toISOString().split('T')[0])
@@ -53,7 +62,9 @@ export function CalendarWidget() {
           .limit(10),
         supabase
           .from('sales_orders')
-          .select('id, order_number, delivery_date, total_amount, status')
+          .select(canSeeInvoiceMoney
+            ? 'id, order_number, delivery_date, total_amount, status'
+            : 'id, order_number, delivery_date, status')
           .in('status', ['pending', 'approved'])
           .not('delivery_date', 'is', null)
           .lte('delivery_date', nextWeek.toISOString().split('T')[0])
@@ -72,7 +83,7 @@ export function CalendarWidget() {
           date: dueDate,
           type: 'invoice_due',
           status: isPast(dueDate) && !isToday(dueDate) ? 'overdue' : isToday(dueDate) ? 'today' : 'upcoming',
-          amount: inv.total_amount,
+          amount: canSeeInvoiceMoney ? inv.total_amount : undefined,
         });
       });
 
@@ -85,7 +96,7 @@ export function CalendarWidget() {
           date: expiryDate,
           type: 'quotation_expiry',
           status: isPast(expiryDate) && !isToday(expiryDate) ? 'overdue' : isToday(expiryDate) ? 'today' : 'upcoming',
-          amount: q.total_amount,
+          amount: canSeeInvoiceMoney ? q.total_amount : undefined,
         });
       });
 
@@ -110,7 +121,7 @@ export function CalendarWidget() {
           date: deliveryDate,
           type: 'order_delivery',
           status: isPast(deliveryDate) && !isToday(deliveryDate) ? 'overdue' : isToday(deliveryDate) ? 'today' : 'upcoming',
-          amount: order.total_amount,
+          amount: canSeeInvoiceMoney ? order.total_amount : undefined,
         });
       });
 
