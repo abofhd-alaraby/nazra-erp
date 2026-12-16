@@ -199,7 +199,7 @@ const SupplierDetailsPage = () => {
                   <p className="font-mono text-sm font-medium">{order.order_number}</p>
                   <p className="text-xs text-muted-foreground">{formatDate(new Date(order.created_at))}</p>
                 </div>
-                <div className="text-left">
+                <div className="text-end">
                   <p className="font-bold text-sm">{formatNumber(Number(order.total_amount))} ج.م</p>
                   {getStatusBadge(order.status)}
                 </div>

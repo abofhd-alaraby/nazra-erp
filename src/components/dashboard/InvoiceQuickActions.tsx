@@ -208,7 +208,7 @@ export const InvoiceQuickActions = memo(function InvoiceQuickActions(props: Prop
           side="bottom"
           className="rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)+1rem)] max-h-[85vh] overflow-y-auto"
         >
-          <SheetHeader className="text-right">
+          <SheetHeader className="text-start">
             <SheetTitle className="text-base flex items-center gap-2">
               فاتورة {invoiceNumber}
               <Badge variant={meta.variant} className="text-3xs">{meta.label}</Badge>

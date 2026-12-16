@@ -95,7 +95,7 @@ const SupplierListRowInner = ({
         </div>
       )}
 
-      <div className="text-left shrink-0 w-24">
+      <div className="text-end shrink-0 w-24">
         <p className={cn('font-bold text-sm tabular-nums', balanceColor)}>{formatNumber(balance)}</p>
         <p className="text-3xs text-muted-foreground">{CURRENCY_SUFFIX}</p>
       </div>

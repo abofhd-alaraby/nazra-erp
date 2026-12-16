@@ -228,7 +228,7 @@ const TwoFactorSetup = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="absolute top-2 left-2 z-10"
+                  className="absolute top-2 end-2 z-10"
                   onClick={() => setShowBackupCodes(!showBackupCodes)}
                 >
                   {showBackupCodes ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

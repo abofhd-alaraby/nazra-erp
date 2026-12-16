@@ -287,7 +287,7 @@ const CategoriesPage = () => {
                       <TableHead>الوصف</TableHead>
                       <TableHead>الفرعية</TableHead>
                       <TableHead>الترتيب</TableHead>
-                      <TableHead className="text-left">إجراءات</TableHead>
+                      <TableHead className="text-end">إجراءات</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

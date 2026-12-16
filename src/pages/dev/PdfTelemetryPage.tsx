@@ -77,7 +77,7 @@ export default function PdfTelemetryPage() {
           ) : (
             <div className="overflow-auto rounded-md border">
               <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-right">
+                <thead className="bg-muted/50 text-start">
                   <tr>
                     <th className="px-3 py-2">النوع</th>
                     <th className="px-3 py-2">v1 ✓ / ✗</th>

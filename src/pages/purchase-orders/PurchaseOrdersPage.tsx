@@ -186,7 +186,7 @@ const PurchaseOrdersPage = () => {
               <PurchaseOrderStats {...stats} variant="mobile" />
 
               <div className="relative">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="بحث برقم الأمر أو اسم المورد..."
                   value={searchQuery}
@@ -216,7 +216,7 @@ const PurchaseOrdersPage = () => {
           <Card>
             <CardContent className="p-4">
               <div className="relative flex-1">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="بحث برقم الأمر أو اسم المورد..."
                   value={searchQuery}

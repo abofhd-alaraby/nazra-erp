@@ -58,7 +58,7 @@ function ItemsTable({ items, columns }: { items: any[]; columns: { key: string; 
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-muted-foreground border-b">
-          <tr className="text-right">
+          <tr className="text-start">
             <th className="p-2">المنتج</th>
             {columns.map((c) => <th key={c.key} className="p-2">{c.label}</th>)}
           </tr>

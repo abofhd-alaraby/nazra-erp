@@ -77,7 +77,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
         aria-pressed={isActive}
         aria-label={`${debtCard.label}: ${debtCard.value}`}
         className={cn(
-          'w-full rounded-xl border bg-card border-border p-3.5 text-right transition-all',
+          'w-full rounded-xl border bg-card border-border p-3.5 text-start transition-all',
           'shadow-sm hover:shadow-md',
           isClickable && 'cursor-pointer active:scale-[0.99] min-h-11',
           isActive && 'ring-2 ring-destructive/50 border-destructive/40',

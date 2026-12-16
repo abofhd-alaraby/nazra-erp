@@ -188,7 +188,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
             {/* Filters */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mb-4">
               <div className="relative flex-1">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="بحث برقم الفاتورة..."
                   value={searchQuery}
@@ -321,7 +321,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
                       key={cn.id}
                       type="button"
                       onClick={() => navigate(`/credit-notes/${cn.id}`)}
-                      className="w-full flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors text-right"
+                      className="w-full flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors text-start"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate">{cn.credit_note_number}</p>

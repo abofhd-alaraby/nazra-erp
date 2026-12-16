@@ -120,7 +120,7 @@ export const CustomerIconStrip = memo(function CustomerIconStrip({
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute top-0 bottom-0 right-0 w-6 rounded-r-xl",
+          "pointer-events-none absolute top-0 bottom-0 start-0 w-6 rounded-s-xl",
           "bg-gradient-to-l from-card to-transparent transition-opacity",
           edges.start ? "opacity-100" : "opacity-0",
         )}
@@ -128,7 +128,7 @@ export const CustomerIconStrip = memo(function CustomerIconStrip({
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute top-0 bottom-0 left-0 w-6 rounded-l-xl",
+          "pointer-events-none absolute top-0 bottom-0 end-0 w-6 rounded-e-xl",
           "bg-gradient-to-r from-card to-transparent transition-opacity",
           edges.end ? "opacity-100" : "opacity-0",
         )}

@@ -95,7 +95,7 @@ export function AdaptivePerformanceSettings() {
                   type="button"
                   onClick={() => setMode(opt.id)}
                   className={cn(
-                    'flex items-start gap-3 rounded-lg border-2 p-4 text-right transition-colors',
+                    'flex items-start gap-3 rounded-lg border-2 p-4 text-start transition-colors',
                     'hover:border-primary/50 hover:bg-accent/30',
                     active ? 'border-primary bg-primary/5' : 'border-border',
                   )}

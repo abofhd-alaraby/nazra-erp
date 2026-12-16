@@ -148,7 +148,7 @@ export function LogoUpload({ currentLogoUrl, onUpload, onRemove }: LogoUploadPro
               type="button"
               variant="destructive"
               size="icon"
-              className="absolute top-0 left-0 h-8 w-8"
+              className="absolute top-0 end-0 h-8 w-8"
               onClick={handleRemove}
             >
               <X className="h-4 w-4" />

@@ -139,7 +139,7 @@ function NavItemWithBadge({
           }} />
         </div>
         <span className={cn(
-          'truncate flex-1 text-right transition-colors',
+          'truncate flex-1 text-start transition-colors',
           isActive && sectionColor
         )}>{title}</span>
         
@@ -162,7 +162,7 @@ function NavItemWithBadge({
           variant="ghost"
           size="icon"
           className={cn(
-            'absolute left-1 top-1/2 -translate-y-1/2 h-6 w-6',
+            'absolute end-1 top-1/2 -translate-y-1/2 h-6 w-6',
             'opacity-0 group-hover:opacity-100 transition-opacity',
             isFavorite && 'opacity-100'
           )}

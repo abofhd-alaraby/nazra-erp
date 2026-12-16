@@ -15,7 +15,7 @@ export function MobileFooter({
   onSignOut,
 }: MobileFooterProps) {
   return (
-    <div className="absolute bottom-0 left-0 right-0 border-t bg-background p-2.5 space-y-1.5">
+    <div className="absolute bottom-0 end-0 start-0 border-t bg-background p-2.5 space-y-1.5">
       <div className="flex gap-1.5">
         <Button
           variant="outline"

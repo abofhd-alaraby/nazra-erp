@@ -102,7 +102,7 @@ export default function CreditNotesPage() {
       <CreditNoteStats total={stats.total} totalAmount={stats.totalAmount} confirmed={stats.confirmed} />
 
       <div className="relative">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="بحث في المرتجعات..."
           value={searchQuery}

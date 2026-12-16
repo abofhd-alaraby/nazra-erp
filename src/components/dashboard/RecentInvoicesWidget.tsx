@@ -215,12 +215,12 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
               <button
                 type="button"
                 onClick={() => navigate(`/invoices/${invoice.id}`)}
-                className="flex items-center gap-2 min-w-0 flex-1 text-right active:scale-[0.99] transition-transform"
+                className="flex items-center gap-2 min-w-0 flex-1 text-start active:scale-[0.99] transition-transform"
               >
                 <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                   <Receipt className="h-4 w-4 text-primary" />
                 </div>
-                <div className="min-w-0 text-right">
+                <div className="min-w-0 text-start">
                   <p className="font-medium text-sm truncate leading-tight">
                     {invoice.customers?.name || 'عميل'}
                   </p>

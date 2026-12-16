@@ -369,7 +369,7 @@ function LivePreviewPanelInner({ profile, height = 560, document: doc }: Props) 
             <p className="text-xs text-destructive/90 max-w-sm">
               توجد إعدادات غير صالحة. أصلح الأخطاء التالية لاستئناف الرسم:
             </p>
-            <ul className="text-xs text-destructive/90 list-disc pe-4 max-h-32 overflow-auto text-right">
+            <ul className="text-xs text-destructive/90 list-disc pe-4 max-h-32 overflow-auto text-start">
               {validation.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
               {validation.errors.length > 5 && (
                 <li>… و{validation.errors.length - 5} أخرى</li>

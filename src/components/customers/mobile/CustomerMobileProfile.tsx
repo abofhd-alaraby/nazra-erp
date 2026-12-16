@@ -186,7 +186,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
           <button
             type="button"
             onClick={() => setCreditSheetOpen(true)}
-            className="mt-3 w-full text-right group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded"
+            className="mt-3 w-full text-start group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded"
             aria-label={`حد الائتمان مستخدَم بنسبة ${formatPercent(creditUsagePercent / 100, 0)} من ${formatNumber(creditLimit)} جنيه — اضغط للتفاصيل`}
           >
             <div className="flex items-center justify-between text-2xs text-foreground/75 mb-1">

@@ -86,7 +86,7 @@ export function PricingSection() {
               )}
             >
               {plan.popular && (
-                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-l from-primary to-violet-500">
+                <Badge className="absolute -top-3 end-1/2 -translate-x-1/2 bg-gradient-to-l from-primary to-violet-500">
                   الأكثر شيوعاً
                 </Badge>
               )}

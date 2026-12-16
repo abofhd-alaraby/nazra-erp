@@ -107,7 +107,7 @@ export function EmptyState({
             <Lightbulb className="h-4 w-4 text-warning" />
             <span className="text-xs font-medium">نصائح مفيدة</span>
           </div>
-          <ul className="space-y-1.5 text-right">
+          <ul className="space-y-1.5 text-start">
             {tips.map((tip, index) => (
               <li key={index} className="flex items-start gap-2 text-xs text-muted-foreground">
                 <span className="shrink-0 mt-1 h-1 w-1 rounded-full bg-primary/50" />

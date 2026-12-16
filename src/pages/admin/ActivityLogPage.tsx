@@ -124,7 +124,7 @@ const ActivityLogPage = () => {
         <CardContent className="p-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="relative lg:col-span-2">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="بحث..."
                 value={searchQuery}
@@ -205,7 +205,7 @@ const ActivityLogPage = () => {
                     <TableHead>الاسم</TableHead>
                     <TableHead>التاريخ والوقت</TableHead>
                     <TableHead>IP</TableHead>
-                    <TableHead className="text-left">تفاصيل</TableHead>
+                    <TableHead className="text-end">تفاصيل</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

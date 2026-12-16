@@ -26,7 +26,7 @@ export function DateRangePicker({ from, to, onSelect }: DateRangePickerProps) {
         <Button
           variant="outline"
           className={cn(
-            'w-64 justify-start text-right font-normal',
+            'w-64 justify-start text-start font-normal',
             !from && !to && 'text-muted-foreground'
           )}
         >

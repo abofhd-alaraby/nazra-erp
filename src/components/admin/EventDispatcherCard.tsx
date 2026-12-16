@@ -122,7 +122,7 @@ export const EventDispatcherCard = () => {
           <div className="rounded-lg border overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
-                <tr className="text-right">
+                <tr className="text-start">
                   <th className="p-2 font-medium">نوع الحدث</th>
                   <th className="p-2 font-medium">إجمالي</th>
                   <th className="p-2 font-medium">نجاح</th>

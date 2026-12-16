@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
                     placeholder="example@domain.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="text-left"
+                    className="text-end"
                     dir="ltr"
                   />
                 </div>

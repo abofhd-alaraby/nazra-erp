@@ -102,7 +102,7 @@ export function InactiveCustomersReport() {
                         {c.governorate && <Badge variant="outline" className="text-xs">{c.governorate}</Badge>}
                       </div>
                     </div>
-                    <div className="text-left">
+                    <div className="text-end">
                       <p className="font-bold">
                         {formatNumber(Number(c.current_balance || 0))} ج.م
                       </p>

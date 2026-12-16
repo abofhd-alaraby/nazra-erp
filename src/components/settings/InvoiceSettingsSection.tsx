@@ -203,7 +203,7 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
                     setPdfFont(font.key);
                     onDataChange?.();
                   }}
-                  className={`p-4 border-2 rounded-xl text-right transition-all ${
+                  className={`p-4 border-2 rounded-xl text-start transition-all ${
                     isSelected
                       ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
                       : 'border-border hover:border-primary/40 hover:bg-muted/50'

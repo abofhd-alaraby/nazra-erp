@@ -80,7 +80,7 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
         ) : (
           <div className="relative">
             {/* Timeline line */}
-            <div className="absolute right-[19px] top-0 bottom-0 w-px bg-border" />
+            <div className="absolute start-[19px] top-0 bottom-0 w-px bg-border" />
 
             <div className="space-y-4">
               {activities.map((activity, index) => {

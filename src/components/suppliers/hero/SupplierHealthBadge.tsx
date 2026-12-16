@@ -37,7 +37,7 @@ const SupplierHealthBadge = ({ supplierId }: SupplierHealthBadgeProps) => {
             {config.label} ({health.score}%)
           </Badge>
         </TooltipTrigger>
-        <TooltipContent side="bottom" className="max-w-xs text-right" dir="rtl">
+        <TooltipContent side="bottom" className="max-w-xs text-start" dir="rtl">
           <p className="font-bold mb-1">تقييم صحة المورد: {health.score}%</p>
           {recommendations.length > 0 && (
             <ul className="text-xs space-y-0.5">

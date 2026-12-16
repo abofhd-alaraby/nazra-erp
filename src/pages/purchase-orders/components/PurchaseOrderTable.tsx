@@ -82,7 +82,7 @@ export const PurchaseOrderTable = ({
             />
             <DataTableHeader label="تاريخ التوريد" />
             <DataTableHeader label="تاريخ الإنشاء" sortKey="created_at" sortConfig={sortConfig} onSort={requestSort} />
-            <DataTableHeader label="إجراءات" className="text-left" />
+            <DataTableHeader label="إجراءات" className="text-end" />
           </TableRow>
         </TableHeader>
         <TableBody>

@@ -88,7 +88,7 @@ export function CustomerSearchPreview({ value, onChange, className, mobileStyle,
   return (
     <div ref={wrapperRef} className={cn("relative flex-1", className)}>
       <Search className={cn(
-        "absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4",
+        "absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4",
         mobileStyle ? "text-muted-foreground/60" : "text-muted-foreground",
       )} />
       <Input
@@ -107,13 +107,13 @@ export function CustomerSearchPreview({ value, onChange, className, mobileStyle,
         )}
       />
       {(isFetching || isPreviewFetching) && (
-        <Loader2 className="absolute left-10 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-label="جارٍ تحديث النتائج" />
+        <Loader2 className="absolute end-10 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-label="جارٍ تحديث النتائج" />
       )}
       {value && (
         <Button
           variant="ghost"
           size="icon"
-          className="absolute left-1 top-1/2 -translate-y-1/2 h-8 w-8"
+          className="absolute end-1 top-1/2 -translate-y-1/2 h-8 w-8"
           onClick={() => onChange('')}
           aria-label="مسح البحث"
         >
@@ -142,7 +142,7 @@ export function CustomerSearchPreview({ value, onChange, className, mobileStyle,
                 role="option"
                 aria-selected={highlightedIndex === index}
                 className={cn(
-                  "w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors text-right",
+                  "w-full flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors text-start",
                   highlightedIndex === index && "bg-muted/50"
                 )}
                 onMouseDown={(e) => {

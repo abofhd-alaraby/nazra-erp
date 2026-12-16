@@ -229,7 +229,7 @@ const AttendancePage = () => {
           <div className="flex flex-col sm:flex-row gap-3">
             <Input type="month" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} className="w-auto" />
             <div className="relative flex-1 max-w-sm">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input placeholder="بحث بالاسم..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pe-9" />
             </div>
             <Select value={selectedEmployeeFilter} onValueChange={setSelectedEmployeeFilter}>

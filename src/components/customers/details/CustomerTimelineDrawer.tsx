@@ -112,7 +112,7 @@ export const CustomerTimelineDrawer = memo(function CustomerTimelineDrawer({
       ) : (
         <div className="relative pe-6">
           {/* Timeline line */}
-          <div className="absolute right-2 top-0 bottom-0 w-0.5 bg-border" />
+          <div className="absolute start-2 top-0 bottom-0 w-0.5 bg-border" />
 
           {events.map((event, i) => (
             <div key={event.id} className="relative mb-4 last:mb-0">

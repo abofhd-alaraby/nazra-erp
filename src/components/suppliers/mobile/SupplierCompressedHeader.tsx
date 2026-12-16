@@ -33,7 +33,7 @@ export const SupplierCompressedHeader = memo(function SupplierCompressedHeader({
           <h2 className="text-sm font-bold truncate">{supplier.name}</h2>
           <p className="text-xs text-muted-foreground">{supplier.contact_person || 'مورد'}</p>
         </div>
-        <div className="text-left shrink-0">
+        <div className="text-end shrink-0">
           <p className="text-3xs text-muted-foreground">الرصيد</p>
           <p className={cn("text-sm font-bold tabular-nums inline-flex items-center gap-1", currentBalance > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text)}>
             {formatNumber(currentBalance)} <span className="text-3xs">{CURRENCY_SUFFIX}</span>

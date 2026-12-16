@@ -359,7 +359,7 @@ export function AttachmentUploadForm({
                     <Button
                       variant="outline"
                       className={cn(
-                        'w-full justify-start text-right font-normal',
+                        'w-full justify-start text-start font-normal',
                         !expiryDate && 'text-muted-foreground'
                       )}
                     >

@@ -233,10 +233,10 @@ const JournalFormDialog = ({ open, onOpenChange }: JournalFormDialogProps) => {
                         </Select>
                       </TableCell>
                       <TableCell>
-                        <Input type="number" min="0" step="0.01" value={entry.debit_amount || ""} onChange={(e) => updateEntry(index, "debit_amount", parseFloat(e.target.value) || 0)} className="text-left font-mono" dir="ltr" />
+                        <Input type="number" min="0" step="0.01" value={entry.debit_amount || ""} onChange={(e) => updateEntry(index, "debit_amount", parseFloat(e.target.value) || 0)} className="text-end font-mono" dir="ltr" />
                       </TableCell>
                       <TableCell>
-                        <Input type="number" min="0" step="0.01" value={entry.credit_amount || ""} onChange={(e) => updateEntry(index, "credit_amount", parseFloat(e.target.value) || 0)} className="text-left font-mono" dir="ltr" />
+                        <Input type="number" min="0" step="0.01" value={entry.credit_amount || ""} onChange={(e) => updateEntry(index, "credit_amount", parseFloat(e.target.value) || 0)} className="text-end font-mono" dir="ltr" />
                       </TableCell>
                       <TableCell>
                         <Input value={entry.memo} onChange={(e) => updateEntry(index, "memo", e.target.value)} placeholder="ملاحظة..." />

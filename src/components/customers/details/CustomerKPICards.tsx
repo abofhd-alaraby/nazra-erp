@@ -119,7 +119,7 @@ export const CustomerKPICards = memo(function CustomerKPICards({
               </p>
               {card.badge && badgeTone && (
                 <div className={cn(
-                  "absolute top-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-3xs font-bold",
+                  "absolute top-2 end-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-3xs font-bold",
                   badgeTone.iconBg, badgeTone.text,
                 )}>
                   <AlertTriangle className="h-2.5 w-2.5" />

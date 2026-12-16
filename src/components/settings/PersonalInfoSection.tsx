@@ -133,7 +133,7 @@ export function PersonalInfoSection({
               size="xl"
               fallback={formData.full_name || profile?.full_name || userEmail || '?'}
             />
-            <div className="flex-1 text-center md:text-right">
+            <div className="flex-1 text-center md:text-start">
               <h2 className="text-2xl font-bold">{formData.full_name || profile?.full_name || 'المستخدم'}</h2>
               <p className="text-muted-foreground">{userEmail}</p>
               <div className="flex items-center justify-center md:justify-start gap-2 mt-2">

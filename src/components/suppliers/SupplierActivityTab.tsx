@@ -60,7 +60,7 @@ const SupplierActivityTab = ({ supplierId }: SupplierActivityTabProps) => {
         {activities && activities.length > 0 ? (
           <div className="relative">
             {/* Timeline line */}
-            <div className="absolute right-4 top-0 bottom-0 w-0.5 bg-border" />
+            <div className="absolute start-4 top-0 bottom-0 w-0.5 bg-border" />
             
             <div className="space-y-6">
               {activities.map((activity) => {
@@ -71,7 +71,7 @@ const SupplierActivityTab = ({ supplierId }: SupplierActivityTabProps) => {
                 return (
                   <div key={activity.id} className="relative flex gap-4 pe-8">
                     {/* Timeline dot */}
-                    <div className={`absolute right-2 w-4 h-4 rounded-full border-2 border-background ${actionInfo.color.replace('text-', 'bg-').replace('/10', '')}`} />
+                    <div className={`absolute start-2 w-4 h-4 rounded-full border-2 border-background ${actionInfo.color.replace('text-', 'bg-').replace('/10', '')}`} />
                     
                     <div className="flex-1 bg-muted/30 rounded-lg p-4">
                       <div className="flex items-start justify-between gap-2 flex-wrap">

@@ -202,7 +202,7 @@ const ExportTemplatesPage = () => {
                     <TableHead>الصيغة</TableHead>
                     <TableHead>الأعمدة</TableHead>
                     <TableHead>تاريخ الإنشاء</TableHead>
-                    <TableHead className="text-left">إجراءات</TableHead>
+                    <TableHead className="text-end">إجراءات</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

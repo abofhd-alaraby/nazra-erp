@@ -55,7 +55,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "fitness:design-tokens": "node scripts/fitness/check-design-tokens.mjs",
-    "fitness:design-tokens:update": "node scripts/fitness/check-design-tokens.mjs --update-baseline"
+    "fitness:design-tokens:update": "node scripts/fitness/check-design-tokens.mjs --update-baseline",
+    "fitness:rtl-baseline": "node scripts/fitness/check-rtl-logical-baseline.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",

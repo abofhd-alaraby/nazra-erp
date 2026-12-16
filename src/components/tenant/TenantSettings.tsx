@@ -167,7 +167,7 @@ export function TenantSettings() {
                 onChange={(e) => handleInputChange('slug', e.target.value)}
                 placeholder="company-slug"
                 dir="ltr"
-                className="text-left"
+                className="text-end"
               />
             </div>
           </div>
@@ -180,7 +180,7 @@ export function TenantSettings() {
               onChange={(e) => handleInputChange('domain', e.target.value)}
               placeholder="example.com"
               dir="ltr"
-              className="text-left"
+              className="text-end"
             />
             <p className="text-xs text-muted-foreground">
               يمكنك ربط نطاقك الخاص للوصول إلى النظام

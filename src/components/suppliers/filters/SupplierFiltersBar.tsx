@@ -77,7 +77,7 @@ export const SupplierFiltersBar = memo(function SupplierFiltersBar({
     <div className="space-y-2">
       <div className="flex items-center gap-3">
         <div className="relative max-w-sm flex-1">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="بحث بالاسم أو الهاتف..." value={searchQuery} onChange={(e) => onSearchChange(e.target.value)} className="pe-10 h-9 text-xs" />
         </div>
         <Select value={statusFilter} onValueChange={onStatusChange}>

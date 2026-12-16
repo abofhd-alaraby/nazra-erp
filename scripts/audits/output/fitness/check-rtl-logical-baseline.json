@@ -1,0 +1,775 @@
+{
+  "schemaVersion": 1,
+  "fitness": "check-rtl-logical-baseline",
+  "files": 0,
+  "values": 0,
+  "added": [],
+  "reduced": [
+    {
+      "file": "src/components/accounting/JournalFormDialog.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/admin/EventDispatcherCard.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/admin/PdfHealthPanel.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/auth/TwoFactorSetup.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/commercial/DocumentCycleShell.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/details/CommunicationLogTab.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/details/CustomerKPICards.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/details/CustomerPinnedNote.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/details/CustomerTimelineDrawer.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/dialogs/CustomerMergeDialog.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/filters/CustomerSearchPreview.tsx",
+      "was": 4,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/list/CustomerLayoutCustomizer.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/list/CustomerSummaryBar.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/mobile/CustomerIconStrip.tsx",
+      "was": 4,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/mobile/CustomerMobileProfile.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/mobile/CustomerQuickSuggestions.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/mobile/CustomerSectionsSheet.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/mobile/InvoiceLongPressSheet.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/tabs/CustomerTabBasicInfo.tsx",
+      "was": 5,
+      "now": 0
+    },
+    {
+      "file": "src/components/customers/tabs/CustomerTabInvoices.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/dashboard/DraggableWidget.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/dashboard/InvoiceQuickActions.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/dashboard/RecentInvoicesWidget.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/dashboard/StatsWidget.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/inventory/InventoryStockTab.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/landing/CTASection.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/landing/HeroSection.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/landing/LandingNavbar.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/components/landing/PricingSection.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/AppSidebar.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/mobile/MobileDrawerHeader.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/mobile/MobileFooter.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/mobile/MobileNavSection.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/mobile/MobileNavSections.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/MobileBottomNav.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/MobileDrawer.tsx",
+      "was": 7,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/shared/GlobalSearchTrigger.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/layout/shared/NotificationsBell.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/mobile/DataCard.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/mobile/FABMenu.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/mobile/FloatingActionButton.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/mobile/MobileSearchBar.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/mobile/PinchZoom.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/mobile/SwipeableRow.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/mobile/WindowPullToRefresh.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/notifications/AlertBanner.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/offline/OfflineIndicator.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/offline/ReloadPrompt.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/platform/PlatformSidebar.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/print/invoiceV23/InvoiceV23Preview.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/reports/AgingReport.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/reports/DateRangePicker.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/reports/InactiveCustomersReport.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/reports/InventoryReportTab.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/reports/templateEditor/TemplatePreviewDialog.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/reports/TrialBalanceReport.tsx",
+      "was": 8,
+      "now": 0
+    },
+    {
+      "file": "src/components/search/StickySearchBar.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/AdaptivePerformanceSettings.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/CompanyInfoSection.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/ExportCenter/AuditTimelinePanel.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/ExportCenter/ExportCenterPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/ExportCenter/LivePreviewPanel.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/InvoiceSettingsSection.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/PersonalInfoSection.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/SecuritySection.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/SettingsNavigation.tsx",
+      "was": 8,
+      "now": 0
+    },
+    {
+      "file": "src/components/settings/ThemeCustomizer.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/shared/AttachmentsSearch.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/components/shared/AttachmentUploadForm.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/shared/DetailPageSkeleton.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/shared/EmptyState.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/shared/LogoUpload.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/sidebar/ClickableSearchButton.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/components/sidebar/NavItemWithBadge.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/sidebar/QuickActions.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/sidebar/SidebarSearch.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/filters/SupplierFiltersBar.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/hero/SupplierHealthBadge.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/hero/SupplierTimelineDrawer.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/list/SupplierListRow.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/list/SupplierPageHeader.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/mobile/SupplierCompressedHeader.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/SupplierActivityTab.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/tabs/SupplierAgingReport.tsx",
+      "was": 9,
+      "now": 0
+    },
+    {
+      "file": "src/components/suppliers/tabs/SupplierStatementTab.tsx",
+      "was": 9,
+      "now": 0
+    },
+    {
+      "file": "src/components/table/WorkspaceTable.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/tenant/TenantSettings.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui-kit/StandardPageHeader.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/alert-dialog.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/alert.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/calendar.tsx",
+      "was": 4,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/carousel.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/column-filter.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/context-menu.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/dialog.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/drawer.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/dropdown-menu.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/input-otp.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/menubar.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/navigation-menu.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/resizable.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/responsive-dialog.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/select.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/sheet.tsx",
+      "was": 4,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/sidebar.tsx",
+      "was": 7,
+      "now": 0
+    },
+    {
+      "file": "src/components/ui/toast.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/accounting/ChartOfAccountsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/accounting/PostingLogPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/ActivityLogPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/AuditTrailPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/DispatcherBatchDetailPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/DispatcherBatchesPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/DomainEventsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/ExportTemplatesPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/TenantsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/UserManagementPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/admin/UsersPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/attendance/AttendancePage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/Auth.tsx",
+      "was": 6,
+      "now": 0
+    },
+    {
+      "file": "src/pages/categories/CategoriesPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/credit-notes/components/CreditNoteTable.tsx",
+      "was": 8,
+      "now": 0
+    },
+    {
+      "file": "src/pages/credit-notes/CreditNoteDetailsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/credit-notes/CreditNotesPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/customers/CustomersPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/delivery-notes/DeliveryNotesPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/dev/PdfJobsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/dev/PdfTelemetryPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/employees/EmployeesPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/file/OpenFilePage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/ForgotPasswordPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/goods-receipts/GoodsReceiptsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/invoices/InvoicesPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/logistics/LogisticsDocumentDetailsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/payments/PaymentsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/platform/PlatformAuth.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/pages/platform/TenantsManagementPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/products/ProductsPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/purchase-invoices/PurchaseInvoiceApprovalsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/purchase-invoices/PurchaseInvoicesPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/purchase-orders/components/PurchaseOrderTable.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/purchase-orders/PurchaseOrdersPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/quotations/QuotationsPage.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/pages/quotes/QuotesPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/quotes/SalesPipelinePage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/reports/KPIDashboard.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/reports/ReturnsReportPage.tsx",
+      "was": 8,
+      "now": 0
+    },
+    {
+      "file": "src/pages/ResetPasswordPage.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/pages/sales-orders/SalesOrdersPage.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/pages/search/SearchPage.tsx",
+      "was": 2,
+      "now": 0
+    },
+    {
+      "file": "src/pages/share/ShareTargetPage.tsx",
+      "was": 3,
+      "now": 0
+    },
+    {
+      "file": "src/pages/suppliers/SupplierDetailsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/suppliers/SupplierPaymentsPage.tsx",
+      "was": 1,
+      "now": 0
+    },
+    {
+      "file": "src/pages/sync/SyncStatusPage.tsx",
+      "was": 2,
+      "now": 0
+    }
+  ],
+  "pass": true
+}

@@ -172,7 +172,7 @@ export default function DispatcherBatchDetailPage() {
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
-                  <tr className="text-right">
+                  <tr className="text-start">
                     <th className="p-2 font-medium">وقت التنفيذ</th>
                     <th className="p-2 font-medium">نوع الحدث</th>
                     <th className="p-2 font-medium">معرّف الكيان</th>

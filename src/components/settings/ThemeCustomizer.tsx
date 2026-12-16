@@ -165,7 +165,7 @@ export function ThemeCustomizer({ onDataChange }: ThemeCustomizerProps) {
                   )}
                 >
                   {isActive && (
-                    <div className="absolute top-2 left-2">
+                    <div className="absolute top-2 end-2">
                       <Check className="h-4 w-4 text-primary" />
                     </div>
                   )}

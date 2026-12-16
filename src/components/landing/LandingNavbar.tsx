@@ -22,7 +22,7 @@ export function LandingNavbar() {
   };
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-b">
+    <nav className="fixed top-0 end-0 start-0 z-50 bg-background/80 backdrop-blur-xl border-b">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         {/* Logo */}
         <div className="flex items-center gap-3">
@@ -73,7 +73,7 @@ export function LandingNavbar() {
                 <button
                   key={link.href}
                   onClick={() => scrollToSection(link.href)}
-                  className="text-lg font-medium text-right hover:text-primary transition-colors"
+                  className="text-lg font-medium text-start hover:text-primary transition-colors"
                 >
                   {link.title}
                 </button>

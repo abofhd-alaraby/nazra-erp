@@ -20,7 +20,7 @@ export function FloatingActionButton({
       onClick={onClick}
       size="lg"
       className={cn(
-        'fixed bottom-20 left-4 z-40 h-14 rounded-full shadow-lg md:hidden',
+        'fixed bottom-20 end-4 z-40 h-14 rounded-full shadow-lg md:hidden',
         label ? 'px-6 gap-2' : 'w-14',
         className
       )}

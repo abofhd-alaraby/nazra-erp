@@ -109,9 +109,9 @@ const SupplierStatementTab = ({ supplierId, supplierName }: SupplierStatementTab
                   <TableHead>التاريخ</TableHead>
                   <TableHead>النوع</TableHead>
                   <TableHead>المرجع</TableHead>
-                  <TableHead className="text-left">مدين</TableHead>
-                  <TableHead className="text-left">دائن</TableHead>
-                  <TableHead className="text-left">الرصيد</TableHead>
+                  <TableHead className="text-end">مدين</TableHead>
+                  <TableHead className="text-end">دائن</TableHead>
+                  <TableHead className="text-end">الرصيد</TableHead>
                   <TableHead>الحالة</TableHead>
                 </TableRow>
               </TableHeader>
@@ -125,13 +125,13 @@ const SupplierStatementTab = ({ supplierId, supplierName }: SupplierStatementTab
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono text-xs">{entry.reference}</TableCell>
-                    <TableCell className={`text-left font-medium ${Number(entry.debit) > 0 ? 'text-destructive-text' : ''}`}>
+                    <TableCell className={`text-end font-medium ${Number(entry.debit) > 0 ? 'text-destructive-text' : ''}`}>
                       {Number(entry.debit) > 0 ? formatNumber(Number(entry.debit)) : '-'}
                     </TableCell>
-                    <TableCell className={`text-left font-medium ${Number(entry.credit) > 0 ? SURFACE_TONE_CLASS.success.text : ''}`}>
+                    <TableCell className={`text-end font-medium ${Number(entry.credit) > 0 ? SURFACE_TONE_CLASS.success.text : ''}`}>
                       {Number(entry.credit) > 0 ? formatNumber(Number(entry.credit)) : '-'}
                     </TableCell>
-                    <TableCell className={`text-left font-bold ${Number(entry.running_balance) > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text}`}>
+                    <TableCell className={`text-end font-bold ${Number(entry.running_balance) > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text}`}>
                       {formatNumber(Number(entry.running_balance))}
                     </TableCell>
                     <TableCell className="text-xs">{entry.status}</TableCell>
@@ -141,9 +141,9 @@ const SupplierStatementTab = ({ supplierId, supplierName }: SupplierStatementTab
               <TableFooter>
                 <TableRow className="font-bold">
                   <TableCell colSpan={3}>الإجمالي</TableCell>
-                  <TableCell className="text-left text-destructive-text">{formatNumber(totalDebit)}</TableCell>
-                  <TableCell className={`text-left ${SURFACE_TONE_CLASS.success.text}`}>{formatNumber(totalCredit)}</TableCell>
-                  <TableCell className={`text-left ${finalBalance > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text}`}>{formatNumber(finalBalance)}</TableCell>
+                  <TableCell className="text-end text-destructive-text">{formatNumber(totalDebit)}</TableCell>
+                  <TableCell className={`text-end ${SURFACE_TONE_CLASS.success.text}`}>{formatNumber(totalCredit)}</TableCell>
+                  <TableCell className={`text-end ${finalBalance > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text}`}>{formatNumber(finalBalance)}</TableCell>
                   <TableCell />
                 </TableRow>
               </TableFooter>

@@ -111,7 +111,7 @@ export default function DispatcherBatchesPage() {
 
       {/* Search */}
       <div className="relative max-w-sm">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="بحث بمعرّف الترابط أو طريقة المصادقة..."
           value={search}
@@ -136,7 +136,7 @@ export default function DispatcherBatchesPage() {
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
-                  <tr className="text-right">
+                  <tr className="text-start">
                     <th className="p-2 font-medium">وقت البدء</th>
                     <th className="p-2 font-medium">معرّف الترابط</th>
                     <th className="p-2 font-medium">حجم</th>

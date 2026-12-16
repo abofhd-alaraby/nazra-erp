@@ -74,7 +74,7 @@ export const InvoiceLongPressSheet = memo(function InvoiceLongPressSheet({
           side="bottom"
           className="rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)+1rem)]"
         >
-          <SheetHeader className="text-right">
+          <SheetHeader className="text-start">
             <SheetTitle className="text-base">فاتورة {invoiceNumber}</SheetTitle>
           </SheetHeader>
           <div className="mt-4 grid gap-2">

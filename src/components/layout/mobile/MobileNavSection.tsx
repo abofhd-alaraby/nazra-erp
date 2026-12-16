@@ -88,7 +88,7 @@ export function MobileNavSection({
                 onClick={() => onNavigate(item.href)}
               >
                 <Icon className="h-4 w-4" />
-                <span className="flex-1 text-right">{item.title}</span>
+                <span className="flex-1 text-start">{item.title}</span>
                 {count !== undefined && count > 0 && (
                   <Badge
                     className={cn(

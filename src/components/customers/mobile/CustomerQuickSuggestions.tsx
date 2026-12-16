@@ -241,7 +241,7 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
               type="button"
               onClick={() => handleClick(s.id)}
               className={cn(
-                "flex items-center gap-3 p-3 rounded-lg border transition-all min-h-12 text-right",
+                "flex items-center gap-3 p-3 rounded-lg border transition-all min-h-12 text-start",
                 "active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 tone.bg, tone.ring,
                 isFresh && "animate-fade-in ring-2 ring-ring/40",

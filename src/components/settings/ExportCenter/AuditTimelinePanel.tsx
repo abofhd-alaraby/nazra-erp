@@ -160,7 +160,7 @@ export function AuditTimelinePanel() {
           </p>
         ) : (
           <>
-            <ol className="relative border-r-2 border-border pe-6 space-y-5">
+            <ol className="relative border-s-2 border-border pe-6 space-y-5">
               {rows.map((row) => {
                 const changes = Array.isArray(row.diff?.changes) ? row.diff.changes! : [];
                 const isOpen = !!expanded[row.id];

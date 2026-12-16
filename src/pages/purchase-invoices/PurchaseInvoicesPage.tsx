@@ -79,7 +79,7 @@ export default function PurchaseInvoicesPage() {
 
       <Card className="p-4">
         <div className="relative mb-4">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input className="pe-9" placeholder="ابحث برقم الفاتورة…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {isLoading ? (

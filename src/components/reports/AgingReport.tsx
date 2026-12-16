@@ -222,7 +222,7 @@ export function AgingReport() {
                             {invoice.customers?.name || 'عميل'}
                           </p>
                         </div>
-                        <div className="text-left">
+                        <div className="text-end">
                           <p className="font-bold">
                             {formatNumber(invoice.remainingAmount)} ج.م
                           </p>

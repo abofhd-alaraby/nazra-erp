@@ -187,7 +187,7 @@ export default function TenantsManagementPage() {
                   onChange={(e) => setNewTenant({ ...newTenant, slug: e.target.value })}
                   placeholder="company-slug"
                   dir="ltr"
-                  className="text-left"
+                  className="text-end"
                 />
               </div>
               <div className="space-y-2">
@@ -223,7 +223,7 @@ export default function TenantsManagementPage() {
         <CardContent className="p-4">
           <div className="flex flex-wrap gap-3">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="بحث بالاسم أو المعرف..."
                 value={search}

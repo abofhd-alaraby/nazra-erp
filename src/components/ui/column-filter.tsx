@@ -613,7 +613,7 @@ export function ColumnFilterHeader({
             if (cellRef.current && onResize) onResize(resizeKey, measureColumnWidth(cellRef.current));
             else onAutoFit?.(resizeKey);
           }}
-          className="absolute inset-y-1 left-0 w-1.5 cursor-col-resize rounded-full bg-transparent transition-colors hover:bg-primary/40"
+          className="absolute inset-y-1 end-0 w-1.5 cursor-col-resize rounded-full bg-transparent transition-colors hover:bg-primary/40"
         />
       )}
     </TableHead>

@@ -81,7 +81,7 @@ const SupplierTimelineDrawer = ({ supplierId, type, open, onClose }: SupplierTim
                   <p className="font-mono text-sm font-medium">{item.title}</p>
                   <p className="text-xs text-muted-foreground">{formatDate(item.date)}</p>
                 </div>
-                <div className="text-left">
+                <div className="text-end">
                   <p className={`font-bold text-sm ${item.kind === 'payment' ? SURFACE_TONE_CLASS.success.text : ''}`}>{formatMoney(item.amount)}</p>
                   <Badge variant="outline" className="text-3xs">{item.status}</Badge>
                 </div>

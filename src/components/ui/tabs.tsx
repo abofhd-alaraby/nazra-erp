@@ -4,7 +4,7 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn } from "@/lib/utils";
 
 /**
- * The app is right-to-left (html dir="rtl"), but Radix falls back to "ltr" when no
+ * The app is start-to-left (html dir="rtl"), but Radix falls back to "ltr" when no
  * DirectionProvider is present. Tabs.Root then renders dir="ltr" on its own wrapper,
  * which flipped everything inside every tab (tables and their column order, lists)
  * to LTR. Default the direction to rtl here; a caller can still override it.

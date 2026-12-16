@@ -662,7 +662,7 @@ const CustomersPage = () => {
       {/* Floating Bulk Action Bar — raised above mobile FAB */}
       {bulk.hasSelection && (
         <div
-          className="fixed left-1/2 -translate-x-1/2 z-50 bg-background border border-border shadow-lg rounded-xl px-4 py-3 flex items-center gap-3 animate-in slide-in-from-bottom-4"
+          className="fixed end-1/2 -translate-x-1/2 z-50 bg-background border border-border shadow-lg rounded-xl px-4 py-3 flex items-center gap-3 animate-in slide-in-from-bottom-4"
           style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 5.5rem)' }}
           role="toolbar"
           aria-label="إجراءات على العملاء المحددين"

@@ -132,7 +132,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
     <TooltipProvider delayDuration={0}>
       <aside
         className={cn(
-          'fixed right-0 top-0 z-40 h-screen border-l bg-sidebar transition-all duration-300',
+          'fixed start-0 top-0 z-40 h-screen border-l bg-sidebar transition-all duration-300',
           collapsed ? 'w-[70px]' : 'w-[230px]'
         )}
       >

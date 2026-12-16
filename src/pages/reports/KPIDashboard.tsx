@@ -308,7 +308,7 @@ const KPIDashboard = () => {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b">
-                <th className="text-right py-2 px-3 font-medium">المؤشر</th>
+                <th className="text-start py-2 px-3 font-medium">المؤشر</th>
                 {monthlyData.map((m, i) => <th key={i} className="text-center py-2 px-3 font-medium">{m.month}</th>)}
               </tr>
             </thead>

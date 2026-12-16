@@ -72,7 +72,7 @@ export default function QuotesPage() {
 
       <Card className="p-4">
         <div className="relative mb-4">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pe-9"
             placeholder="ابحث برقم العرض…"
@@ -106,7 +106,7 @@ export default function QuotesPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-muted-foreground border-b">
-                <tr className="text-right">
+                <tr className="text-start">
                   <th className="p-2">الرقم</th>
                   <th className="p-2">العميل</th>
                   <th className="p-2">التاريخ</th>

@@ -29,7 +29,7 @@ export function MobileSearchBar({
         'relative flex-1 transition-all',
         isFocused && 'ring-2 ring-primary ring-offset-2 rounded-lg'
       )}>
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -42,7 +42,7 @@ export function MobileSearchBar({
           <Button
             variant="ghost"
             size="icon"
-            className="absolute left-1 top-1/2 -translate-y-1/2 h-8 w-8"
+            className="absolute end-1 top-1/2 -translate-y-1/2 h-8 w-8"
             onClick={() => onChange('')}
           >
             <X className="h-4 w-4" />

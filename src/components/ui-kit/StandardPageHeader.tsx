@@ -73,7 +73,7 @@ export const StandardPageHeader = memo(function StandardPageHeader({
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           {onSearchChange && (
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
                 value={searchValue || ''}
                 onChange={(e) => onSearchChange(e.target.value)}

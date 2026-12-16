@@ -44,7 +44,7 @@ export const CustomerPinnedNote = memo(function CustomerPinnedNote({
       <Card className="border-warning/30 bg-warning/5">
         <CardContent className="p-3">
           <CollapsibleTrigger asChild>
-            <button className="flex items-center justify-between w-full text-right">
+            <button className="flex items-center justify-between w-full text-start">
               <div className="flex items-center gap-2">
                 <Pin className="h-3.5 w-3.5 text-warning rotate-45" />
                 <span className="text-xs font-medium text-warning">ملاحظة مثبتة</span>

@@ -175,7 +175,7 @@ const QuotationsPage = () => {
         <div className="space-y-5">
           {/* 1. Search — primary */}
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="بحث برقم العرض أو اسم العميل..."
               value={searchQuery}
@@ -304,7 +304,7 @@ const QuotationsPage = () => {
                 filterValue={filters.status as string}
                 onFilter={setFilter}
               />
-              <DataTableHeader label="إجراءات" className="text-left" />
+              <DataTableHeader label="إجراءات" className="text-end" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -422,7 +422,7 @@ const QuotationsPage = () => {
           <Card>
             <CardContent className="p-4">
               <div className="relative flex-1">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="بحث برقم العرض أو اسم العميل..."
                   value={searchQuery}

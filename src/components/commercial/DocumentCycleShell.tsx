@@ -74,7 +74,7 @@ export function DocumentCycleShell({
             <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary-text flex items-center justify-center shrink-0">
               <currentMeta.icon className="h-4 w-4" />
             </div>
-            <div className="text-right min-w-0">
+            <div className="text-start min-w-0">
               <div className="text-sm font-semibold truncate">{currentMeta.label}</div>
               <div className="text-[11px] text-muted-foreground tabular-nums">
                 {completedCount} / {order.length} مراحل مكتملة
@@ -84,7 +84,7 @@ export function DocumentCycleShell({
           <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
         </CollapsibleTrigger>
         <CollapsibleContent className="px-3 pb-3">
-          <ol className="relative border-r-2 border-border/60 pe-4 space-y-3 mt-2">
+          <ol className="relative border-s-2 border-border/60 pe-4 space-y-3 mt-2">
             {rendered.map((r) => (
               <li key={r.stage} className="relative">
                 <span

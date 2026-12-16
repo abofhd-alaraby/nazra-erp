@@ -42,7 +42,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`tel:${customer.phone}`}>
                   <Phone className={`h-4 w-4 ms-3 ${SURFACE_TONE_CLASS.success.text} shrink-0`} />
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="text-xs text-muted-foreground">الهاتف الأساسي</p>
                     <p className="font-medium text-sm">{customer.phone}</p>
                   </div>
@@ -53,7 +53,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`tel:${customer.phone2}`}>
                   <Phone className="h-4 w-4 ms-3 text-muted-foreground shrink-0" />
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="text-xs text-muted-foreground">هاتف ثاني</p>
                     <p className="font-medium text-sm">{customer.phone2}</p>
                   </div>
@@ -63,7 +63,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
             {customer.phone && (
               <Button variant="outline" className="justify-start h-auto py-3 border-success/30" onClick={onWhatsApp}>
                 <MessageSquare className={`h-4 w-4 ms-3 ${SURFACE_TONE_CLASS.success.text} shrink-0`} />
-                <div className="text-right">
+                <div className="text-start">
                   <p className="text-xs text-muted-foreground">واتساب</p>
                   <p className="font-medium text-sm">إرسال رسالة</p>
                 </div>
@@ -73,7 +73,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`mailto:${customer.email}`}>
                   <Mail className="h-4 w-4 ms-3 text-info-text shrink-0" />
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="text-xs text-muted-foreground">البريد الإلكتروني</p>
                     <p className="font-medium text-sm truncate">{customer.email}</p>
                   </div>
@@ -84,7 +84,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={customer.facebook_url} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="h-4 w-4 ms-3 shrink-0" />
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="text-xs text-muted-foreground">فيسبوك</p>
                     <p className="font-medium text-sm">زيارة الصفحة</p>
                   </div>

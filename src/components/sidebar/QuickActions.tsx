@@ -105,7 +105,7 @@ function QuickActions({ collapsed = false }: QuickActionsProps) {
                   className={cn('h-9 w-full', action.bgColor, action.color)}
                   onClick={() => navigate(action.href)}
                 >
-                  <Plus className="h-3 w-3 absolute top-1 left-1" />
+                  <Plus className="h-3 w-3 absolute top-1 end-1" />
                   <Icon className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>

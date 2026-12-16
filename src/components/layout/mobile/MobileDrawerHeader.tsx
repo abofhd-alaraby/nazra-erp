@@ -29,7 +29,7 @@ function MobileDrawerHeader({
             <Layers className="h-4 w-4 text-white" />
           </div>
           <div>
-            <SheetTitle className="text-right text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
+            <SheetTitle className="text-start text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
             <p className="text-3xs text-muted-foreground">نظام إدارة الأعمال</p>
           </div>
         </div>
@@ -47,7 +47,7 @@ function MobileDrawerHeader({
           </Button>
         ) : (
           <div className="relative">
-            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               type="text"
               value={searchQuery}
@@ -64,7 +64,7 @@ function MobileDrawerHeader({
             <Button
               variant="ghost"
               size="icon"
-              className="absolute left-0.5 top-1/2 -translate-y-1/2 h-6 w-6"
+              className="absolute end-0.5 top-1/2 -translate-y-1/2 h-6 w-6"
               onClick={onSearchClear}
             >
               <X className="h-3.5 w-3.5" />

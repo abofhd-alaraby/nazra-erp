@@ -33,7 +33,7 @@ export function InventoryReportTab({ lowStockProducts }: InventoryReportTabProps
                 {isMobile ? (
                   <Badge variant="destructive">{product.currentStock}</Badge>
                 ) : (
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="text-lg font-bold text-amber-600">{product.currentStock}</p>
                     <p className="text-xs text-muted-foreground">الكمية الحالية</p>
                   </div>

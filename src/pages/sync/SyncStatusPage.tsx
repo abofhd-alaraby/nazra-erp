@@ -230,7 +230,7 @@ export default function SyncStatusPage() {
                 </p>
               </div>
             </div>
-            <div className="text-left">
+            <div className="text-end">
               <p className="text-3xl font-bold">{pendingCount}</p>
               <p className="text-sm text-muted-foreground">عملية معلقة</p>
             </div>
@@ -394,7 +394,7 @@ export default function SyncStatusPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="text-left">
+                        <div className="text-end">
                           {getStatusBadge(log.status)}
                           <p className="text-xs text-muted-foreground mt-1">
                             {log.synced_at 

@@ -40,7 +40,7 @@ export default function PurchaseInvoiceApprovalsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-muted-foreground border-b">
-                <tr className="text-right">
+                <tr className="text-start">
                   <th className="p-2">الرقم</th>
                   <th className="p-2">المورد</th>
                   <th className="p-2">الإجمالي</th>

@@ -173,7 +173,7 @@ export default function CreditNoteDetailsPage() {
                         )}
                       </div>
                     </div>
-                    <div className="text-left shrink-0">
+                    <div className="text-end shrink-0">
                       <p>{it.quantity} × {formatNumber(Number(it.unit_price))}</p>
                       <p className="font-bold">{formatNumber(Number(it.total_price))} ج.م</p>
                     </div>

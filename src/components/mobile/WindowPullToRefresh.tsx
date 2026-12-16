@@ -91,7 +91,7 @@ export const WindowPullToRefresh = memo(function WindowPullToRefresh({
 
   return (
     <div
-      className="fixed top-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex items-center justify-center"
+      className="fixed top-2 end-1/2 -translate-x-1/2 z-50 pointer-events-none flex items-center justify-center"
       style={{ opacity: refreshing || done ? 1 : opacity }}
       aria-live="polite"
     >

@@ -80,9 +80,9 @@ const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
           <TableHeader>
             <TableRow>
               <TableHead>الفترة</TableHead>
-              <TableHead className="text-left">المبلغ</TableHead>
-              <TableHead className="text-left">عدد الطلبات</TableHead>
-              <TableHead className="text-left">النسبة</TableHead>
+              <TableHead className="text-end">المبلغ</TableHead>
+              <TableHead className="text-end">عدد الطلبات</TableHead>
+              <TableHead className="text-end">النسبة</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -97,9 +97,9 @@ const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
                     <div className={`w-2.5 h-2.5 rounded-full ${bucket.color}`} />
                     {bucket.label}
                   </TableCell>
-                  <TableCell className={`text-left font-medium ${bucket.textColor}`}>{formatMoney(amount)}</TableCell>
-                  <TableCell className="text-left">{count}</TableCell>
-                  <TableCell className="text-left">{pct}%</TableCell>
+                  <TableCell className={`text-end font-medium ${bucket.textColor}`}>{formatMoney(amount)}</TableCell>
+                  <TableCell className="text-end">{count}</TableCell>
+                  <TableCell className="text-end">{pct}%</TableCell>
                 </TableRow>
               );
             })}
@@ -107,9 +107,9 @@ const SupplierAgingReport = ({ supplierId }: SupplierAgingReportProps) => {
           <TableFooter>
             <TableRow className="font-bold">
               <TableCell>الإجمالي</TableCell>
-              <TableCell className="text-left text-destructive-text">{formatMoney(total)}</TableCell>
-              <TableCell className="text-left">{aging.total_count || 0}</TableCell>
-              <TableCell className="text-left">100%</TableCell>
+              <TableCell className="text-end text-destructive-text">{formatMoney(total)}</TableCell>
+              <TableCell className="text-end">{aging.total_count || 0}</TableCell>
+              <TableCell className="text-end">100%</TableCell>
             </TableRow>
           </TableFooter>
         </Table>

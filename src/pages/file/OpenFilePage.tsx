@@ -190,7 +190,7 @@ export default function OpenFilePage() {
                       <thead>
                         <tr className="bg-muted">
                           {(file.data[0] as unknown[])?.slice(0, 5).map((header: unknown, i: number) => (
-                            <th key={i} className="p-2 text-right border">
+                            <th key={i} className="p-2 text-start border">
                               {String(header) || `عمود ${i + 1}`}
                             </th>
                           ))}

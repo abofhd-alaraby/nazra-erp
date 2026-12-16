@@ -43,7 +43,7 @@ function SidebarSearch({
 
   return (
     <div className="relative">
-      <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+      <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
       <Input
         ref={inputRef}
         type="text"
@@ -56,7 +56,7 @@ function SidebarSearch({
           'transition-colors duration-200'
         )}
       />
-      <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+      <div className="absolute end-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
         {value ? (
           <Button
             variant="ghost"

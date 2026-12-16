@@ -42,7 +42,7 @@ export function ReloadPrompt() {
   return (
     <div
       dir="rtl"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] max-w-sm w-[calc(100%-2rem)] rounded-lg border border-warning/30 bg-background shadow-2xl p-4 flex items-center gap-3 animate-in slide-in-from-bottom-4"
+      className="fixed bottom-4 end-1/2 -translate-x-1/2 z-[9999] max-w-sm w-[calc(100%-2rem)] rounded-lg border border-warning/30 bg-background shadow-2xl p-4 flex items-center gap-3 animate-in slide-in-from-bottom-4"
     >
       <div className="flex-1 min-w-0">
         <p className="font-bold text-sm text-foreground">نسخة جديدة متاحة</p>

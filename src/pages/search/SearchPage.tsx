@@ -240,7 +240,7 @@ export default function SearchPage() {
 
       {/* Search Input */}
       <div className="relative mb-6">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
         <Input
           placeholder="ابحث عن عميل، منتج، فاتورة..."
           value={query}
@@ -254,7 +254,7 @@ export default function SearchPage() {
           autoFocus
         />
         
-        <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+        <div className="absolute end-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
           {isLoading && (
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           )}

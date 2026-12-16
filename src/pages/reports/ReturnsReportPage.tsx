@@ -292,9 +292,9 @@ export default function ReturnsReportPage() {
                     <TableHead className="w-10"></TableHead>
                     <TableHead>الفاتورة</TableHead>
                     <TableHead>العميل</TableHead>
-                    <TableHead className="text-left">إجمالي الفاتورة</TableHead>
-                    <TableHead className="text-left">قيمة المرتجع</TableHead>
-                    <TableHead className="text-left">% المرتجع</TableHead>
+                    <TableHead className="text-end">إجمالي الفاتورة</TableHead>
+                    <TableHead className="text-end">قيمة المرتجع</TableHead>
+                    <TableHead className="text-end">% المرتجع</TableHead>
                     <TableHead className="text-center">إشعارات</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
@@ -332,13 +332,13 @@ export default function ReturnsReportPage() {
                               {s.customer_name}
                             </Link>
                           </TableCell>
-                          <TableCell className="text-left tabular-nums">
+                          <TableCell className="text-end tabular-nums">
                             {formatNumber(s.invoice_total)} ج.م
                           </TableCell>
-                          <TableCell className="text-left tabular-nums text-destructive font-medium">
+                          <TableCell className="text-end tabular-nums text-destructive font-medium">
                             {formatNumber(s.total_returned)} ج.م
                           </TableCell>
-                          <TableCell className="text-left">
+                          <TableCell className="text-end">
                             <Badge variant={pct >= 100 ? 'destructive' : pct >= 50 ? 'secondary' : 'outline'}>
                               {pct}%
                             </Badge>
@@ -395,7 +395,7 @@ export default function ReturnsReportPage() {
                                         <TableHead className="text-center">الكمية الأصلية</TableHead>
                                         <TableHead className="text-center">المُرتجعة</TableHead>
                                         <TableHead className="text-center">المتبقية</TableHead>
-                                        <TableHead className="text-left">سعر الوحدة</TableHead>
+                                        <TableHead className="text-end">سعر الوحدة</TableHead>
                                         <TableHead className="text-center">الحالة</TableHead>
                                       </TableRow>
                                     </TableHeader>
@@ -415,7 +415,7 @@ export default function ReturnsReportPage() {
                                                 {i.remaining_qty}
                                               </span>
                                             </TableCell>
-                                            <TableCell className="text-left tabular-nums">
+                                            <TableCell className="text-end tabular-nums">
                                               {formatNumber(i.unit_price)} ج.م
                                             </TableCell>
                                             <TableCell className="text-center">

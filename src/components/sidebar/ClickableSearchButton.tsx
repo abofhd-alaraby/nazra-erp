@@ -67,7 +67,7 @@ function ClickableSearchButton({
         onClick={() => setIsActive(true)}
       >
         <Search className="h-4 w-4" />
-        <span className="flex-1 text-right">{placeholder}</span>
+        <span className="flex-1 text-start">{placeholder}</span>
         <div className="flex items-center gap-0.5 text-3xs bg-background/80 rounded px-1.5 py-0.5">
           <Command className="h-2.5 w-2.5" />
           <span>K</span>
@@ -78,7 +78,7 @@ function ClickableSearchButton({
 
   return (
     <div className="relative">
-      <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+      <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
       <Input
         ref={inputRef}
         type="text"
@@ -95,7 +95,7 @@ function ClickableSearchButton({
       <Button
         variant="ghost"
         size="icon"
-        className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7 hover:bg-destructive/10"
+        className="absolute end-1 top-1/2 -translate-y-1/2 h-7 w-7 hover:bg-destructive/10"
         onClick={handleClear}
       >
         <X className="h-3.5 w-3.5" />

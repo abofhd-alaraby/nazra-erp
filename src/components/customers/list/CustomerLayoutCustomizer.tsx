@@ -120,7 +120,7 @@ export const CustomerLayoutCustomizer = memo(function CustomerLayoutCustomizer({
       <Sheet>
         <SheetTrigger asChild>{triggerEl}</SheetTrigger>
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[80vh] overflow-y-auto">
-          <SheetHeader className="text-right">
+          <SheetHeader className="text-start">
             <SheetTitle>تخصيص ما يظهر فوق القائمة</SheetTitle>
           </SheetHeader>
           <div className="mt-2">

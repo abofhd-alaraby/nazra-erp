@@ -226,7 +226,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
               <Layers className="h-4 w-4 text-white" />
             </div>
             <div>
-              <SheetTitle className="text-right text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
+              <SheetTitle className="text-start text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
               <p className="text-3xs text-muted-foreground">نظام إدارة الأعمال</p>
             </div>
           </div>
@@ -251,7 +251,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
               </Button>
             ) : (
               <div className="relative">
-                <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   type="text"
                   value={searchQuery}
@@ -268,7 +268,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="absolute left-0.5 top-1/2 -translate-y-1/2 h-6 w-6"
+                  className="absolute end-0.5 top-1/2 -translate-y-1/2 h-6 w-6"
                   onClick={handleSearchClear}
                 >
                   <X className="h-3.5 w-3.5" />
@@ -392,7 +392,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                             onTouchStart={() => prefetchByPath(item.href)}
                           >
                             <Icon className="h-4 w-4" />
-                            <span className="flex-1 text-right">{item.title}</span>
+                            <span className="flex-1 text-start">{item.title}</span>
                             {count !== undefined && count > 0 && (
                               <Badge
                                 className={cn(
@@ -446,7 +446,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                   <div className="p-1 rounded bg-purple-500/10">
                     <Shield className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
                   </div>
-                  <span className="flex-1 text-right">إدارة النظام</span>
+                  <span className="flex-1 text-start">إدارة النظام</span>
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </Button>
               </>
@@ -455,7 +455,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
         </ScrollArea>
 
         {/* Footer */}
-        <div className="absolute bottom-0 left-0 right-0 border-t bg-background p-2.5 space-y-1.5">
+        <div className="absolute bottom-0 end-0 start-0 border-t bg-background p-2.5 space-y-1.5">
           <div className="flex gap-1.5">
             <Button
               variant="outline"

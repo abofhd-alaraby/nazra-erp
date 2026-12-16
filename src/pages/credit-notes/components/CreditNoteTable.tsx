@@ -37,14 +37,14 @@ export function CreditNoteTable({ creditNotes, canManage, onConfirm, onCancel, p
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="text-right">الرقم</TableHead>
-            <TableHead className="text-right">العميل</TableHead>
-            <TableHead className="text-right">الفاتورة</TableHead>
-            <TableHead className="text-right">المبلغ</TableHead>
-            <TableHead className="text-right">السبب</TableHead>
-            <TableHead className="text-right">الحالة</TableHead>
-            <TableHead className="text-right">التاريخ</TableHead>
-            <TableHead className="text-right">إجراءات</TableHead>
+            <TableHead className="text-start">الرقم</TableHead>
+            <TableHead className="text-start">العميل</TableHead>
+            <TableHead className="text-start">الفاتورة</TableHead>
+            <TableHead className="text-start">المبلغ</TableHead>
+            <TableHead className="text-start">السبب</TableHead>
+            <TableHead className="text-start">الحالة</TableHead>
+            <TableHead className="text-start">التاريخ</TableHead>
+            <TableHead className="text-start">إجراءات</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

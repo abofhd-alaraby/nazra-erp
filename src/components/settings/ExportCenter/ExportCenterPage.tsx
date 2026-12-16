@@ -195,7 +195,7 @@ export function ExportCenterPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="text-xs text-muted-foreground border-b">
-                      <tr className="text-right">
+                      <tr className="text-start">
                         <th className="py-2 px-2">النوع</th>
                         <th className="py-2 px-2">الحالة</th>
                         <th className="py-2 px-2">التاريخ</th>

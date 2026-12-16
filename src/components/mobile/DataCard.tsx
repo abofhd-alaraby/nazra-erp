@@ -156,7 +156,7 @@ export const DataCard = memo(function DataCard({
     <div className="relative overflow-hidden rounded-xl">
       {/* Swipe actions behind the card */}
       {hasSwipeActions && (
-        <div className="absolute inset-y-0 left-0 flex h-full">
+        <div className="absolute inset-y-0 end-0 flex h-full">
           {onView && (
             <SwipeAction
               icon={Eye}

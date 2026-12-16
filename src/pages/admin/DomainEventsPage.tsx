@@ -203,7 +203,7 @@ export default function DomainEventsPage() {
                   <TableHead>الحالة</TableHead>
                   <TableHead className="hidden sm:table-cell">المحاولات</TableHead>
                   <TableHead className="hidden lg:table-cell">التاريخ</TableHead>
-                  <TableHead className="text-left">إجراءات</TableHead>
+                  <TableHead className="text-end">إجراءات</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

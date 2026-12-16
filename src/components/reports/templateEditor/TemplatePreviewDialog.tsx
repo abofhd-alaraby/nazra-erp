@@ -26,7 +26,7 @@ export function TemplatePreviewDialog({ open, onOpenChange, template }: Template
                 شعار
               </div>
               {template.template_data.header.showCompanyInfo && (
-                <div className="text-left">
+                <div className="text-end">
                   <p className="font-bold">اسم الشركة</p>
                   <p className="text-sm">العنوان</p>
                   <p className="text-sm">الهاتف</p>
@@ -55,7 +55,7 @@ export function TemplatePreviewDialog({ open, onOpenChange, template }: Template
                 {template.template_data.columns
                   .filter((c) => c.visible)
                   .map((column) => (
-                    <th key={column.id} className="p-2 text-white text-right">
+                    <th key={column.id} className="p-2 text-white text-start">
                       {column.label}
                     </th>
                   ))}

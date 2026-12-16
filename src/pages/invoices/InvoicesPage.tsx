@@ -1157,7 +1157,7 @@ const InvoicesPage = () => {
               live on a single row instead of a card with its own rows. */}
           <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 shadow-sm">
             <div className="relative min-w-[200px] flex-1">
-              <Search className="absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Search className="absolute start-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 ref={searchRef}
                 placeholder="بحث سريع برقم الفاتورة أو اسم العميل (اضغط /)"
@@ -1173,7 +1173,7 @@ const InvoicesPage = () => {
                   size="icon"
                   aria-label="مسح الحقل"
                   title="مسح الحقل"
-                  className="absolute left-0.5 top-1/2 h-6 w-6 -translate-y-1/2"
+                  className="absolute end-0.5 top-1/2 h-6 w-6 -translate-y-1/2"
                   onClick={() => { list.setSearchQuery(''); searchRef.current?.focus(); }}
                 >
                   <X className="h-3.5 w-3.5" />

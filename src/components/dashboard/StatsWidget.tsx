@@ -31,7 +31,7 @@ const StatCard = memo(function StatCard({ stat }: { stat: StatItem }) {
       type="button"
       onClick={() => navigate(stat.href)}
       className={cn(
-        'group text-right p-4 rounded-xl border bg-card',
+        'group text-start p-4 rounded-xl border bg-card',
         'transition-all active:scale-[0.98] md:hover:shadow-md md:hover:-translate-y-0.5',
         'focus:outline-none focus:ring-2 focus:ring-primary/40'
       )}
