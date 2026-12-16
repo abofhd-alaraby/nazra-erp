@@ -1,4 +1,4 @@
--- 20261216121000  field_catalog: the list of (section, field) pairs that may be controlled
+-- 20261216143000  field_catalog: the list of (section, field) pairs that may be controlled
 --
 -- WHY
 -- save_role_field_permissions (20261216090000) guards its writes with a hardcoded array of four

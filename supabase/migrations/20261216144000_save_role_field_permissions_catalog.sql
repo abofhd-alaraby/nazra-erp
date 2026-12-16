@@ -1,4 +1,4 @@
--- 20261216122000  save_role_field_permissions validates against field_catalog
+-- 20261216144000  save_role_field_permissions validates against field_catalog
 --
 -- Replaces the hardcoded four-name array with a lookup in public.field_catalog. Behaviour is otherwise
 -- identical: admin only, role must belong to the caller's company, tenant written explicitly, upsert,

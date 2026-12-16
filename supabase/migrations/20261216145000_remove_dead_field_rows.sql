@@ -1,4 +1,4 @@
--- 20261216123000  delete the field-permission rows that no reader asks for
+-- 20261216145000  delete the field-permission rows that no reader asks for
 --
 -- MEASURED on the published export of 16 Dec 2026 03:34: role_field_permissions holds 10 rows, five
 -- (section, field) pairs across two roles. Four of the five are read by the app:
@@ -23,7 +23,7 @@ declare
   v_list text;
 begin
   if to_regclass('public.field_catalog') is null then
-    raise exception 'ABORTED: public.field_catalog does not exist. Apply 20261216121000 first; this migration will not delete rows on a guess.';
+    raise exception 'ABORTED: public.field_catalog does not exist. Apply 20261216143000 first; this migration will not delete rows on a guess.';
   end if;
 
   select count(*), string_agg(section || '.' || field_name || ' (' || count::text || ')', ', ')
