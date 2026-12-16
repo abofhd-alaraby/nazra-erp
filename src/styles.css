@@ -259,6 +259,11 @@
        tables and lists adopt first, screen by screen. */
     --leading-ar: 1.6;
 
+    /* Field fill (plan item 7): the field is identified by its fill, not by a
+       heavy border. 1.27:1 against the page reads as "inside" while the
+       border stays soft. */
+    --field-bg: 210 40% 90%;
+
     /* Motion (design-system plan, item 8): two durations and one curve for
        every transition. Short enough that the screen never feels slower. */
     --dur-fast: 120ms;
@@ -336,6 +341,7 @@
     --border: 217 33% 25%;
     /* 46%: the dark-theme boundary at 3:1 against the dark card. */
     --border-strong: 217 33% 46%;
+    --field-bg: 222 47% 23%;
     --input: 217 33% 25%;
     --ring: 217 91% 60%;
     --sidebar-background: 222 47% 13%;

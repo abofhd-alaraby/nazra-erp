@@ -71,6 +71,7 @@ const PAIRS: Array<{ fg: string; bg: string; min: number; what: string }> = [
   { fg: '--ring', bg: '--background', min: 3, what: 'حلقة التركيز (عنصر واجهة)' },
   { fg: '--border-strong', bg: '--card', min: 3, what: 'حدود واضحة (عنصر واجهة)' },
   { fg: '--input', bg: '--background', min: 3, what: 'حدود حقول الإدخال' },
+  { fg: '--field-bg', bg: '--background', min: 1.2, what: 'تعبئة الحقل مقابل الصفحة' },
 ];
 
 export function ContrastTable({ themeKey }: { themeKey: string }) {
