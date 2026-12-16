@@ -12,6 +12,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useDuplicateInvoice } from "@/hooks/useDuplicateInvoice";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
+import { usePermissions } from "@/hooks/usePermissions";
+import type { AgingSourceRow } from "@/lib/invoices/aging";
 import { moneyOutputDenial, runMoneyOutput } from "@/lib/invoices/moneyAccess";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import type { Database } from "@/integrations/supabase/types";
@@ -92,7 +94,19 @@ export function useInvoicesList() {
 
 
 
-  const { moneyAccess } = useMoneyVisibility();
+  const { moneyAccess, canSeeInvoiceMoney } = useMoneyVisibility();
+  const { canViewField } = usePermissions();
+  /**
+   * The two amount fields, straight from the field permissions.
+   *
+   * When a role cannot see them, the two whole-set queries below stop asking the
+   * database for them: nothing on the screen reads an amount in that state (the
+   * money tiles need both fields, the list's money columns are hidden and the
+   * aging strip is gated), so the numbers stay on the server instead of riding
+   * along in every invoice row. A role that may see them gets exactly the same
+   * request as before.
+   */
+  const canSelectAmounts = canViewField('invoices', 'total_amount') && canViewField('invoices', 'paid_amount');
 
   const bulkPrint = useCallback(async () => {
     const denial = moneyOutputDenial(moneyAccess);
@@ -214,7 +228,9 @@ export function useInvoicesList() {
       const paid = rows.reduce((sum, r) => sum + Number(r.paid_amount || 0), 0);
       return { count: rows.length, total, paid, remaining: total - paid };
     },
-    enabled: !normalizedSearch || customerSearchResolved,
+    // Its only reader is the money footer, which the page hides for a role that
+    // cannot see amounts — so a denied role never issues this read at all.
+    enabled: canSeeInvoiceMoney && (!normalizedSearch || customerSearchResolved),
   });
 
   const totals = filteredTotals ?? { count: 0, total: 0, paid: 0, remaining: 0 };
@@ -275,18 +291,25 @@ export function useInvoicesList() {
     queryFn: async () => {
       // due_date rides along with the amounts: the aging strip needs it for
       // every invoice, not only for the rows on the current page.
-      const { data, error } = await supabase.from('invoices').select('total_amount, paid_amount, payment_status, due_date');
+      const { data, error } = await supabase
+        .from('invoices')
+        .select(canSelectAmounts
+          ? 'total_amount, paid_amount, payment_status, due_date'
+          : 'payment_status, due_date');
       if (error) throw error;
-      const all = data || [];
+      // A role without the amount fields gets rows without amounts: the reader
+      // below treats a missing amount as zero, and every surface that would show
+      // one is hidden for that role anyway.
+      const all = (data || []) as unknown as Array<AgingSourceRow & { payment_status: string | null }>;
       return {
         rows: all,
         total: all.length,
         unpaid: all.filter((i) => i.payment_status === 'pending').length,
         partial: all.filter((i) => i.payment_status === 'partial').length,
         paid: all.filter((i) => i.payment_status === 'paid').length,
-        totalValue: all.reduce((sum, i) => sum + Number(i.total_amount), 0),
+        totalValue: all.reduce((sum, i) => sum + Number(i.total_amount ?? 0), 0),
         unpaidValue: all.filter((i) => i.payment_status !== 'paid')
-          .reduce((sum, i) => sum + (Number(i.total_amount) - Number(i.paid_amount || 0)), 0),
+          .reduce((sum, i) => sum + (Number(i.total_amount ?? 0) - Number(i.paid_amount ?? 0)), 0),
       };
     },
     staleTime: 30000,
