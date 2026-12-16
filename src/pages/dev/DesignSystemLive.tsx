@@ -75,6 +75,7 @@ const PAIRS: Array<{ fg: string; bg: string; min: number; what: string }> = [
   { fg: '--destructive', bg: '--card', min: 3, what: 'الزر الأحمر مقابل البطاقة (عنصر واجهة)' },
   { fg: '--destructive-foreground', bg: '--destructive', min: 4.5, what: 'نص الزر الأحمر' },
   { fg: '--destructive-text', bg: '--card', min: 4.5, what: 'نص الخطأ على البطاقة' },
+  { fg: '--destructive', bg: '--muted', min: 3, what: 'الزر الأحمر على سطح muted (ممنوع — القاعدة فوق)' },
 ];
 
 export function ContrastTable({ themeKey }: { themeKey: string }) {
@@ -103,9 +104,15 @@ export function ContrastTable({ themeKey }: { themeKey: string }) {
   return (
     <div className="space-y-3">
       <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
-        الحقول مش مطابقة للمعيار الحرفي: إطارها 1.19:1 وتعبئتها 1.21:1، والحد 3:1 لحدود المكوّن أو تباين
-        التعبئة. اخترنا الشكل الأهدى على المعيار الحرفي، والحقل بيتعرف من التعبئة والإطار مع بعض. القياس
-        اللي تحت بيوري الرقم زي ما هو، مش بيدوّره.
+        الحقول مش مطابقة للمعيار الحرفي في الوضعين: الإطار 1.19:1 فاتح و1.58:1 غامق، والتعبئة 1.21:1 فاتح
+        و1.37:1 غامق، والحد 3:1 لحدود المكوّن أو تباين التعبئة. اخترنا الشكل الأهدى على المعيار الحرفي،
+        والحقل بيتعرف من التعبئة والإطار مع بعض. القياس اللي تحت بيوري الرقم زي ما هو، مش بيدوّره.
+      </p>
+      <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs">
+        قاعدة الأحمر: ممنوع زر أو شارة حمرا مصمتة على سطح <code dir="ltr">--muted</code>. التوكن
+        <code dir="ltr"> --destructive </code> بيطلع 3.21:1 على البطاقة و5.10:1 للنص الأبيض عليه، وأي سطح
+        تاني يتقاس قبل الاستخدام. على <code dir="ltr">--muted</code> بينزل 2.64:1، ورفع لمعة التوكن لحد
+        3:1 هناك بينزّل النص الأبيض تحت 4.5، فالحل تغيير السطح مش اللون.
       </p>
       <div className="overflow-hidden rounded-lg border border-border">
       <Table>
@@ -204,6 +211,9 @@ const CHANGELOG: Array<{ date: string; item: string; what: string }> = [
   { date: '2026-12-16', item: '٥', what: 'خصائص اتجاه منطقية في كل المكوّنات والشاشات + حارس يمنع الرجوع للاتجاه الثابت.' },
   { date: '2026-12-16', item: '٦', what: 'حالات الزر (تحميل) والحقل (خطأ) والجدول (خطأ) اللي كانت ناقصة.' },
   { date: '2026-12-16', item: '٧', what: 'Enter ينقل وCtrl+Enter يبعت، التركيز بيروح لأول حقل غلط، والخطأ بيتعلن لقارئ الشاشة.' },
+  { date: '2026-12-16', item: '٨', what: 'مرور صف الجدول بقى muted/30 بدل /50، فالأحمر المصمت على الصف بيطلع 3.04:1 مش 2.92:1.' },
+  { date: '2026-12-16', item: '٩', what: 'قاعدة الأحمر: ممنوع زر أو شارة حمرا مصمتة على سطح muted — 3.21:1 على البطاقة و5.10:1 للنص الأبيض، وأي سطح تاني يتقاس قبل الاستخدام.' },
+  { date: '2026-12-16', item: '١٠', what: 'جدول التباين بقى يقرأ الثيم اللي التطبيق طلعه فعلًا، مش نسخة خاصة بالصفحة.' },
 ];
 
 export function Changelog() {
