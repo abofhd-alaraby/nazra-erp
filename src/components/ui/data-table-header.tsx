@@ -119,11 +119,18 @@ export function DataTableHeader({
                 />
               )}
 
-              {filterType === 'number' && (
+              {filterType === 'number' && (() => {
+                // A range whose start is past its end can only return nothing:
+                // say so on the fields instead of showing an empty table
+                // (design-system plan, item 6 — the input error state).
+                const range = (filterValue as unknown as { min?: number; max?: number }) || {};
+                const rangeInvalid = range.min !== undefined && range.max !== undefined && range.min > range.max;
+                return (
                 <div className="flex gap-2">
                   <Input
                     type="number"
                     placeholder="من"
+                    invalid={rangeInvalid}
                     onChange={(e) => {
                       const current = (filterValue as unknown as Record<string, unknown>) || {};
                       onFilter(filterKey, {
@@ -135,6 +142,7 @@ export function DataTableHeader({
                   <Input
                     type="number"
                     placeholder="إلى"
+                    invalid={rangeInvalid}
                     onChange={(e) => {
                       const current = (filterValue as unknown as Record<string, unknown>) || {};
                       onFilter(filterKey, {
@@ -144,7 +152,8 @@ export function DataTableHeader({
                     }}
                   />
                 </div>
-              )}
+                );
+              })()}
 
               {filterType === 'select' && filterOptions && (
                 <Select

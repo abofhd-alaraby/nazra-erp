@@ -34,6 +34,7 @@ import { validateBeforeDelete } from "@/lib/services/invoiceService";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ListErrorState } from "@/components/shared/ListErrorState";
 import { Amount } from "@/components/shared/amount/Amount";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { ServerPagination } from "@/components/shared/ServerPagination";
@@ -594,6 +595,12 @@ const InvoicesPage = () => {
 
   const renderTableView = () => {
     if (list.isLoading) return <TableSkeleton rows={5} columns={9} />;
+
+    // Error before empty: a failed load must never read as "there are no
+    // invoices" (design-system plan, item 6 — the seven states).
+    if (list.error && list.sortedData.length === 0) {
+      return <ListErrorState error={list.error} onRetry={() => { void list.refetch(); }} />;
+    }
 
     // Two different empty screens: nothing exists yet, or nothing matches what
     // the user narrowed the list to. The second one offers the way back out.
@@ -1325,9 +1332,10 @@ const InvoicesPage = () => {
                         size="sm"
                         variant={list.selectedIds.size > 0 ? 'default' : 'outline'}
                         onClick={() => setBulkPreviewOpen(true)}
-                        disabled={list.isBulkPrinting || list.selectedIds.size === 0}
+                        loading={list.isBulkPrinting}
+                        disabled={list.selectedIds.size === 0}
                       >
-                        {list.isBulkPrinting ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <FileText className="h-4 w-4 ms-2" />}
+                        <FileText className="h-4 w-4 ms-2" />
                         معاينة وطباعة PDF
                       </Button>
                   </>

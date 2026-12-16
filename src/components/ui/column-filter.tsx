@@ -524,6 +524,7 @@ export function ColumnFilterHeader({
                         <Input
                           type="date"
                           value={draft.from ?? ''}
+                          invalid={!!rangeError}
                           onChange={(e) => setDraft((d) => ({ ...d, kind: 'date', preset: undefined, from: e.target.value }))}
                           className="h-8 text-sm"
                         />
@@ -577,6 +578,7 @@ export function ColumnFilterHeader({
                             type="number"
                             inputMode="decimal"
                             value={draft.to ?? ''}
+                            invalid={!!rangeError}
                             onChange={(e) => setDraft((d) => ({ ...d, kind: 'number', to: e.target.value }))}
                             className="h-8 text-sm"
                           />
