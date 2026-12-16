@@ -72,6 +72,9 @@ const PAIRS: Array<{ fg: string; bg: string; min: number; what: string }> = [
   { fg: '--border-strong', bg: '--card', min: 3, what: 'حدود واضحة (عنصر واجهة)' },
   { fg: '--input', bg: '--background', min: 3, what: 'حدود حقول الإدخال' },
   { fg: '--field-bg', bg: '--background', min: 1.2, what: 'تعبئة الحقل مقابل الصفحة' },
+  { fg: '--destructive', bg: '--card', min: 3, what: 'الزر الأحمر مقابل البطاقة (عنصر واجهة)' },
+  { fg: '--destructive-foreground', bg: '--destructive', min: 4.5, what: 'نص الزر الأحمر' },
+  { fg: '--destructive-text', bg: '--card', min: 4.5, what: 'نص الخطأ على البطاقة' },
 ];
 
 export function ContrastTable({ themeKey }: { themeKey: string }) {
