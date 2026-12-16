@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { markPhase } from '@/lib/bootMarks';
 import { computeDso, DSO_PERIOD_DAYS } from '@/lib/dashboard/dso';
 import { isMoneyDeniedError, markMoneyDenied } from '@/lib/invoices/moneyAccess';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
 // ============================================
 // Types
@@ -58,6 +59,10 @@ type InvoiceWithCustomer = {
 // ============================================
 
 export function useDashboardData() {
+  // The field permissions answer what the overview's money_restricted flag will
+  // say once the gate is applied in the database: until then this is the only
+  // answer, and either one refusing keeps the amounts off the wire.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
   // Single RPC returns counts + trend + monthly sales (Phase 3)
   const {
     data: overview,
@@ -66,7 +71,7 @@ export function useDashboardData() {
     refetch: refetchOverview,
     isFetching: isOverviewFetching,
   } = useQuery({
-    queryKey: ['dashboard-overview'],
+    queryKey: ['dashboard-overview', canSeeInvoiceMoney],
     queryFn: async () => {
       markPhase('first_rpc_start');
       const { data, error } = await supabase.rpc('get_dashboard_overview');
@@ -76,7 +81,7 @@ export function useDashboardData() {
       // A restricted caller gets counts only. Asking for invoice money would be
       // refused, and the refusal would turn the whole dashboard into an error page.
       let periodSales = 0;
-      if (!restricted) {
+      if (!restricted && canSeeInvoiceMoney) {
         const since = new Date(Date.now() - DSO_PERIOD_DAYS * 86400000).toISOString();
         const { data: periodRows, error: salesError } = await supabase
           .from('invoices')
@@ -177,6 +182,9 @@ export function useDashboardData() {
   const { data: recentInvoices } = useQuery({
     queryKey: ['dashboard-recent-invoices'],
     queryFn: async () => {
+      // The five rows feed a widget that prints an amount and hands it to the
+      // quick actions, so the columns stay until the widget can render without
+      // them; it is on the next-batch list in the inventory.
       const { data } = await supabase
         .from('invoices')
         .select('id, invoice_number, total_amount, paid_amount, payment_status, due_date, created_at, customer_id, customers(name)')
