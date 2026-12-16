@@ -258,6 +258,17 @@
     --leading-ar: 1.6;
   }
 
+  /* Touch targets (design-system plan, item 7): on a touch device an
+     icon-only control is 44px on its smallest side, so the action next to
+     "delete" or "collect" is not a coin toss. */
+  @media (pointer: coarse) {
+    button[aria-label]:not([data-compact-target]),
+    [role="button"][aria-label]:not([data-compact-target]) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+
   /* Compact density: spacing only, never the font size. */
   [data-density="compact"] {
     --cell-px: 8px;

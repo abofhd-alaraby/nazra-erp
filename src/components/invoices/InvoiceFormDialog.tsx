@@ -213,9 +213,22 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
     belowCostConfirmed.current = false;
     await submit(e);
   };
+  // Focus the first field that failed, after React has painted the error
+  // markers (plan item 7). A timeout lost the race with the dialog's focus
+  // trap; an effect runs after the DOM is committed.
+  const [errorFocusTick, setErrorFocusTick] = useState(0);
+  useEffect(() => {
+    if (!errorFocusTick) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errorFocusTick]);
+
   const handleSubmit = async (e?: React.FormEvent) => {
     await gatedSubmit(e);
     const n = scrollToFirstError(formRef.current ?? document);
+    // The invalid markers are painted after this handler runs, so the count
+    // here is usually 0 even when the form is invalid. Bump the tick anyway
+    // and let the effect above focus the first field once React has painted.
+    setErrorFocusTick((t) => t + 1);
     if (n > 0) sonnerToast.error(`يوجد ${n} حقل يحتاج إلى استكمال`);
   };
   useSaveShortcut(() => formRef.current?.requestSubmit(), open && !isSubmitting);
@@ -287,7 +300,32 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
         <DialogHeader>
           <DialogTitle>{isEditing ? 'تعديل الفاتورة' : 'فاتورة جديدة'}</DialogTitle>
         </DialogHeader>
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          onKeyDown={(e) => {
+            // Enter moves to the next field instead of sending the invoice;
+            // Ctrl+Enter is the send. Escape is the dialog's own close and
+            // keeps the draft (plan item 7 - keyboard on the entry screen).
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              formRef.current?.requestSubmit();
+              return;
+            }
+            if (e.key !== 'Enter') return;
+            const target = e.target as HTMLElement;
+            if (target.tagName === 'TEXTAREA' || target.getAttribute('role') === 'combobox') return;
+            if (target.tagName !== 'INPUT' && target.tagName !== 'SELECT') return;
+            const fields = Array.from(
+              e.currentTarget.querySelectorAll<HTMLElement>('input, select, textarea, button[type="submit"]'),
+            ).filter((el) => !el.hasAttribute('disabled') && el.offsetParent !== null);
+            const at = fields.indexOf(target);
+            if (at === -1 || at === fields.length - 1) return;
+            e.preventDefault();
+            fields[at + 1]?.focus();
+          }}
+          className="space-y-6"
+        >
           {showDraftBanner && <DraftRestoreBanner onRestore={handleRestoreDraft} onDiscard={clearDraft} />}
           {Step1Header}
           {Step2Items}
