@@ -251,6 +251,11 @@
     --row-h: 44px;
     --row-gap: 8px;
     --section-gap: 16px;
+
+    /* Arabic leading (design-system plan, item 4). Cairo needs more room
+       between lines than a Latin face at the same size; 1.6 is the value the
+       tables and lists adopt first, screen by screen. */
+    --leading-ar: 1.6;
   }
 
   /* Compact density: spacing only, never the font size. */
