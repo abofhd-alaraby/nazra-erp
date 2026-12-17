@@ -33,7 +33,7 @@ import {
   Warehouse,
   Truck,
   Receipt,
-  CreditCard,
+  BanknoteArrowDown,
   FolderTree,
   ClipboardList,
   BarChart3,
@@ -81,7 +81,7 @@ const navSections: NavSection[] = [
       { title: 'عروض الأسعار', icon: FileText, href: '/quotations', roles: ['admin', 'sales'] },
       { title: 'أوامر البيع', icon: ShoppingCart, href: '/sales-orders', roles: ['admin', 'sales'], countKey: 'pendingSalesOrders', countColor: 'bg-amber-500' },
       { title: 'الفواتير', icon: Receipt, href: '/invoices', roles: ['admin', 'sales', 'accountant'], countKey: 'pendingInvoices', countColor: 'bg-destructive' },
-      { title: 'التحصيل', icon: CreditCard, href: '/payments', roles: ['admin', 'accountant'] },
+      { title: 'التحصيل', icon: BanknoteArrowDown, href: '/payments', roles: ['admin', 'accountant'] },
     ],
   },
   {
