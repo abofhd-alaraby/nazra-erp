@@ -145,7 +145,7 @@ export const reportsQueryService = {
    */
   async getGeographicReportInputs(): Promise<GeographicReportInputs> {
     const [customersRes, invoicesRes] = await Promise.all([
-      supabase.from('customers').select('id, name, governorate, is_active'),
+      supabase.from('customers_safe').select('id, name, governorate, current_balance, is_active'),
       supabase.from('invoices').select('total_amount, customer_id, customers(governorate)'),
     ]);
     if (customersRes.error) throw customersRes.error;

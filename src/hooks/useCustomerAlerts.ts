@@ -82,20 +82,31 @@ export function useCustomerAlerts(enabled = true) {
     queryKey: ['customer-alerts-data', canSeeCustomerMoney],
     queryFn: async () => {
       // total_purchases_cached was selected and never read: dropped for every role.
-      // Two literal selects, not one ternary: the typed client parses the column
-      // string and cannot read a union of two of them.
-      if (!canSeeCustomerMoney) {
-        const { data } = await supabase
-          .from('customers')
-          .select('id, name, phone, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
-          .eq('is_active', true);
-        return (data || []) as AlertCustomerRow[];
-      }
-      const { data } = await supabase
+      // customers no longer returns the two money columns, and customers_safe has
+      // neither last_communication_at nor invoice_count_cached, so the money comes
+      // from the view and joins on id. The view masks the value for a role that may
+      // not see it: NULL closes the alert quietly, with no error and no refusal.
+      const base = supabase
         .from('customers')
         .select('id, name, phone, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
         .eq('is_active', true);
-      return (data || []) as AlertCustomerRow[];
+      if (!canSeeCustomerMoney) {
+        const { data } = await base;
+        return (data || []).map(c => ({ ...c, current_balance: null, credit_limit: null })) as AlertCustomerRow[];
+      }
+      const [{ data: rows }, { data: money }] = await Promise.all([
+        base,
+        supabase
+          .from('customers_safe')
+          .select('id, current_balance, credit_limit')
+          .eq('is_active', true),
+      ]);
+      const moneyById = new Map((money || []).map(m => [m.id, m]));
+      return (rows || []).map(c => ({
+        ...c,
+        current_balance: moneyById.get(c.id)?.current_balance ?? null,
+        credit_limit: moneyById.get(c.id)?.credit_limit ?? null,
+      })) as AlertCustomerRow[];
     },
     staleTime: 300000,
     enabled,

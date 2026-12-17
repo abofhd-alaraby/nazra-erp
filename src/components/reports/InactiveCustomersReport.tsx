@@ -18,8 +18,8 @@ export function InactiveCustomersReport() {
     queryFn: async () => {
       const cutoff = new Date(Date.now() - parseInt(period) * 86400000).toISOString();
       const { data } = await supabase
-        .from('customers')
-        .select('id, name, phone, governorate, last_transaction_date')
+        .from('customers_safe')
+        .select('id, name, phone, governorate, current_balance, last_transaction_date')
         .eq('is_active', true)
         .or(`last_transaction_date.is.null,last_transaction_date.lt.${cutoff}`)
         .order('last_transaction_date', { ascending: true, nullsFirst: true });
@@ -32,12 +32,8 @@ export function InactiveCustomersReport() {
     if (!customers) return { count: 0, totalBalance: 0 };
     return {
       count: customers.length,
-      // current_balance مسحوب الصلاحية من الجدول: مش في نتيجة الاستعلام،
-      // فالمجموع بيسقط لصفر بدل ما الشاشة تقع.
-      totalBalance: customers.reduce(
-        (s, c) => s + Number((c as { current_balance?: number | null }).current_balance || 0),
-        0
-      ),
+      // القيمة من الـview المقنّع: موجودة للمصرح له، NULL لغيره (بيسقط لصفر).
+      totalBalance: customers.reduce((s, c) => s + Number(c.current_balance || 0), 0),
     };
   }, [customers]);
 
@@ -109,7 +105,7 @@ export function InactiveCustomersReport() {
                     </div>
                     <div className="text-end">
                       <p className="font-bold">
-                        {formatNumber(Number((c as { current_balance?: number | null }).current_balance || 0))} ج.م
+                        {formatNumber(Number(c.current_balance || 0))} ج.م
                       </p>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3 w-3" />

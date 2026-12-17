@@ -47,8 +47,8 @@ export const customerSearchRepo = {
     const filter = `name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,tax_number.ilike.%${s}%`;
     // Two literal selects, not one ternary: the typed client parses the column
     // string and cannot read a union of two of them.
-    // current_balance is revoked for every role now, so both branches ask the
-    // same columns; the branch stays so the amount returns with its grant.
+    // The amount comes from customers_safe, the view that masks it for a role
+    // that may not see it; the branch stays so a refused role never asks for it.
     if (!canSeeBalance) {
       const { data, error } = await supabase
         .from('customers')
@@ -59,8 +59,8 @@ export const customerSearchRepo = {
       return (data || []) as Customer[];
     }
     const { data, error } = await supabase
-      .from('customers')
-      .select('id, name, phone, governorate, customer_type, image_url, vip_level')
+      .from('customers_safe')
+      .select('id, name, phone, governorate, customer_type, image_url, current_balance, vip_level')
       .or(filter)
       .limit(5);
     if (error) throw error;
