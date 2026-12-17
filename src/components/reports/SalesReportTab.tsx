@@ -4,7 +4,7 @@ import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tool
 import { useIsMobile } from "@/hooks/use-mobile";
 
 import { formatPercent } from '@/lib/format';
-const COLORS = ["hsl(var(--primary))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
+const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 
 interface SalesReportTabProps {
   monthlyTrend: Array<{ month: string; sales: number; purchases: number }> | undefined;

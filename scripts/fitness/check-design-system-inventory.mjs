@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 const ROOT = process.cwd();
 // Pinned 2026-12-17 at the measured count when the budget was first enforced.
-const BUDGET = 565;
+const BUDGET = 562;
 
 const r = spawnSync(process.execPath, [join(ROOT, "scripts/audits/design-system-inventory.mjs")], { encoding: "utf8" });
 if (r.status !== 0) {

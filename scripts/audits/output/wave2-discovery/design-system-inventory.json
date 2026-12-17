@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-17T04:52:09.085Z",
+  "generatedAt": "2026-12-17T04:52:35.162Z",
   "totals": {
     "hexColor": 210,
     "rgbColor": 3,
     "hslColor": 5,
     "fontFamily": 17,
     "boxShadow": 28,
-    "arbitraryPx": 300
+    "arbitraryPx": 299
   },
   "findings": {
     "hexColor": [
@@ -462,7 +462,7 @@
       },
       {
         "file": "src/components/navigation/WorkspaceTabsBar.tsx",
-        "count": 8
+        "count": 7
       },
       {
         "file": "src/components/notifications/NotificationBell.tsx",

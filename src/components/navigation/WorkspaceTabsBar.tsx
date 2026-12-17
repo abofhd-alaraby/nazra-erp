@@ -196,7 +196,7 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
             className="relative grid h-6 w-6 flex-none place-items-center rounded-md border border-border bg-card text-primary shadow-xs"
           >
             <Layers className="h-3 w-3" aria-hidden />
-            <span className="absolute -top-1 -end-1 grid h-3.5 min-w-3.5 place-items-center rounded-full border-[1.5px] border-surface-sunken bg-primary px-0.5 text-[8px] font-bold leading-none text-primary-foreground">
+            <span className="absolute -top-1 -end-1 grid h-3.5 min-w-3.5 place-items-center rounded-full border-[1.5px] border-surface-sunken bg-primary px-0.5 text-3xs font-bold leading-none text-primary-foreground">
               {tabs.length}
             </span>
           </button>
