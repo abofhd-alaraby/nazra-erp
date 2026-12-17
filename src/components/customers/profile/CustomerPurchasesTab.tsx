@@ -177,8 +177,8 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
                     <td className="p-2.5">{KIND_AR[d.kind]}</td>
                     <td className="p-2.5">{fmtShort(d.date)}</td>
                     <td className="p-2.5">{items !== undefined ? `${items} ${items === 1 ? 'صنف' : 'أصناف'}` : '—'}</td>
-                    {canSeeCustomerMoney && <td className="whitespace-nowrap p-2.5 text-xs font-bold tabular-nums">{formatTableAmount(d.total, { withSymbol: false })}</td>}
-                    {canSeeCustomerMoney && <td className={cn("whitespace-nowrap p-2.5 text-xs font-bold tabular-nums", d.remaining > 0 ? (d.status === 'overdue' ? 'text-destructive' : 'text-warning') : '')}>
+                    {canSeeCustomerMoney && <td className="whitespace-nowrap px-1.5 py-2.5 text-xs font-bold tabular-nums">{formatTableAmount(d.total, { withSymbol: false })}</td>}
+                    {canSeeCustomerMoney && <td className={cn("whitespace-nowrap px-1.5 py-2.5 text-xs font-bold tabular-nums", d.remaining > 0 ? (d.status === 'overdue' ? 'text-destructive' : 'text-warning') : '')}>
                       {d.kind === 'invoice' ? (d.remaining > 0 ? formatTableAmount(d.remaining, { withSymbol: false }) : '0') : '—'}
                     </td>}
                     <td className="p-2.5">
