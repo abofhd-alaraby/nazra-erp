@@ -104,3 +104,12 @@ export function Segmented<T extends string | number>({ options, value, onChange,
     </div>
   );
 }
+
+/** A colour code always reads left-to-right, even inside an RTL line. */
+export function Hex({ value }: { value: string }) {
+  return (
+    <bdi dir="ltr" className="inline-block font-mono text-[inherit] tabular-nums">
+      {value}
+    </bdi>
+  );
+}

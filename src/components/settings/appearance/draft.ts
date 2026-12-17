@@ -94,6 +94,32 @@ export const weightOptions = [
 
 export const maxWidthOptions = [1280, 1440, 1600];
 
+/** Arabic names for the draft fields, used by the unsaved-changes list. */
+export const fieldLabels: Record<string, string> = {
+  paletteId: 'الثيم المختار',
+  mode: 'الوضع',
+  primary: 'اللون الأساسي',
+  accent: 'اللون الثانوي',
+  fontFamily: 'عائلة الخط',
+  baseSize: 'مقاس النص',
+  headingWeight: 'وزن العناوين',
+  roleSizes: 'مقاسات الأدوار',
+  lineHeight: 'ارتفاع السطر',
+  radius: 'استدارة الحواف',
+  radiusRoles: 'أدوار الاستدارة',
+  spacingUnit: 'وحدة المسافات',
+  cardPadding: 'حشو الكروت',
+  tablePadding: 'حشو الجداول',
+  gap: 'الفجوة بين الكروت',
+  density: 'الكثافة',
+  headerHeight: 'ارتفاع الرأس',
+  rowHeight: 'ارتفاع الصف',
+  maxWidth: 'أقصى عرض',
+  iconSize: 'حجم الأيقونات',
+  printScale: 'تكبير الطباعة',
+  sidebarCompact: 'الشريط المضغوط',
+};
+
 export function densityLabel(density: ThemeDensity): string {
   return densityOptions.find((option) => option.value === density)?.label ?? density;
 }

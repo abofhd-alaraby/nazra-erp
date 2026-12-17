@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { AppearanceDraft } from './draft';
 import { densityLabel } from './draft';
 import { SectionCard } from './SectionCard';
-import { Segmented } from './controls';
+import { Hex, Segmented } from './controls';
 
 const modeOptions: { value: AppearanceDraft['mode']; label: string }[] = [
   { value: 'light', label: 'فاتح' },
@@ -54,7 +54,7 @@ export function ThemesSection({ draft, activeName, onPalette, onChange, onCopy, 
                 ) : null}
               </span>
               <span className="text-[11px] text-muted-foreground">
-                {palette.primary} · {palette.radius}px
+                <Hex value={palette.primary} /> · {palette.radius}px
               </span>
               <span className="text-[11px] text-muted-foreground">AA · {palette.ratio}:1</span>
             </button>
@@ -69,7 +69,7 @@ export function ThemesSection({ draft, activeName, onPalette, onChange, onCopy, 
 
       <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-border px-2 py-1.5 text-[11px] sm:grid-cols-3">
         <span className="text-muted-foreground">
-          الأساسي <b className="ms-1 font-semibold text-foreground">{draft.primary}</b>
+          الأساسي <b className="ms-1 font-semibold text-foreground"><Hex value={draft.primary} /></b>
         </span>
         <span className="text-muted-foreground">
           الانحناء <b className="ms-1 font-semibold text-foreground">{draft.radius}px</b>

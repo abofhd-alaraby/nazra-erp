@@ -189,6 +189,8 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
           <AppearancePreview
             draft={draft}
             palette={palette}
+            dirty={dirty}
+            lastSavedAt={lastSavedAt}
             onApplySuggestion={(hex) => update({ primary: hex, paletteId: 'custom' })}
           />
         </div>

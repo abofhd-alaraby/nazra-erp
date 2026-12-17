@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 interface SectionCardProps {
   index: number;
   title: string;
-  summary?: string;
+  summary?: ReactNode;
   hint?: string;
   children: ReactNode;
 }

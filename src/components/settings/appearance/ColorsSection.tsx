@@ -7,6 +7,7 @@ import type { AppearanceDraft } from './draft';
 import { contrastRatio, grade, ramp } from './contrast';
 import { extractLogoPalette } from './logoPalette';
 import { SectionCard } from './SectionCard';
+import { Hex } from './controls';
 
 interface ColorsSectionProps {
   draft: AppearanceDraft;
@@ -57,7 +58,7 @@ export function ColorsSection({ draft, palette, onChange }: ColorsSectionProps) 
   };
 
   return (
-    <SectionCard index={3} title="الألوان" summary={draft.primary} hint="8 أدوار">
+    <SectionCard index={3} title="الألوان" summary={<Hex value={draft.primary} />} hint="8 أدوار">
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-muted-foreground">اللون الأساسي</span>
@@ -89,7 +90,7 @@ export function ColorsSection({ draft, palette, onChange }: ColorsSectionProps) 
 
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-muted-foreground">اللون الثانوي</span>
-          <span className="text-[11px] text-muted-foreground">{draft.accent}</span>
+          <span className="text-[11px] text-muted-foreground"><Hex value={draft.accent} /></span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {presetColors.slice(0, 6).map((color) => {
@@ -113,7 +114,7 @@ export function ColorsSection({ draft, palette, onChange }: ColorsSectionProps) 
           {steps.map((step) => (
             <div key={step} className="text-center">
               <span className="block h-7 rounded-md border border-border" style={{ backgroundColor: step }} />
-              <span className="mt-0.5 block text-[9px] text-muted-foreground">{step}</span>
+              <span className="mt-0.5 block text-[9px] text-muted-foreground"><Hex value={step} /></span>
             </div>
           ))}
         </div>
