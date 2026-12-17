@@ -51,6 +51,9 @@ export interface NavSection {
   items: NavItem[];
 }
 
+// Counts the drawer never showed; the shared tree carries them for the sidebar.
+const NO_COUNT_ON_MOBILE = new Set(['pendingQuotations', 'pendingPurchaseOrders']);
+
 // Badge colour per count key, in this surface's own vocabulary.
 const COUNT_CLASS: Record<string, string> = {
   pendingSalesOrders: 'bg-amber-500',
@@ -65,7 +68,8 @@ const navSections: NavSection[] = sectionsFor('mobile').map((group) => ({
   ...group,
   items: group.items.map((item) => ({
     ...item,
-    countColor: item.countKey ? COUNT_CLASS[item.countKey] : undefined,
+    countKey: item.countKey && !NO_COUNT_ON_MOBILE.has(item.countKey) ? item.countKey : undefined,
+    countColor: item.countKey && !NO_COUNT_ON_MOBILE.has(item.countKey) ? COUNT_CLASS[item.countKey] : undefined,
   })),
 }));
 
