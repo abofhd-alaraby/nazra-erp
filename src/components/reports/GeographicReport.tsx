@@ -21,19 +21,18 @@ export function GeographicReport() {
 
   const chartData = useMemo(() => {
     if (!customers) return [];
-    const govMap = new Map<string, { count: number; balance: number; sales: number }>();
+    const govMap = new Map<string, { count: number; sales: number }>();
 
     customers.forEach(c => {
       const gov = c.governorate || 'غير محدد';
-      const entry = govMap.get(gov) || { count: 0, balance: 0, sales: 0 };
+      const entry = govMap.get(gov) || { count: 0, sales: 0 };
       entry.count++;
-      entry.balance += Number(c.current_balance || 0);
       govMap.set(gov, entry);
     });
 
     invoices?.forEach(inv => {
       const gov = inv.customers?.governorate || 'غير محدد';
-      const entry = govMap.get(gov) || { count: 0, balance: 0, sales: 0 };
+      const entry = govMap.get(gov) || { count: 0, sales: 0 };
       entry.sales += Number(inv.total_amount || 0);
       govMap.set(gov, entry);
     });

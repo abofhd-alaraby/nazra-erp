@@ -156,9 +156,20 @@ export const customerRepository = {
       .eq('id', id)
       .single();
     if (error) throw error;
-    // credit_limit و current_balance مش في الرد (صلاحية مسحوبة عن قصد)،
-    // فالنوع المولّد بيقول إنهم موجودين. التحويل صريح بدل ما نكذب على النوع.
-    return data as unknown as Customer;
+    if (!data) return null;
+    // The two money columns are not in the table response, and the profile prints
+    // the credit limit, so they come from the masked view: a role that may see
+    // money gets it, the rest get NULL and the profile shows a dash.
+    const { data: money } = await supabase
+      .from('customers_safe')
+      .select('id, current_balance, credit_limit')
+      .eq('id', id)
+      .maybeSingle();
+    return {
+      ...data,
+      current_balance: money?.current_balance ?? null,
+      credit_limit: money?.credit_limit ?? null,
+    } as unknown as Customer;
   },
 
   async create(payload: CustomerInsert): Promise<Customer> {
