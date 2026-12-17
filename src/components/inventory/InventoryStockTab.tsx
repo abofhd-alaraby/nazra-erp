@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Search, Package } from "@/ui/icons";
+import { Search, Package, PackageX } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
@@ -51,7 +51,7 @@ export function InventoryStockTab({ stock, isLoading, searchTerm, onSearchChange
           </Card>
         )
       ) : filteredStock.length === 0 ? (
-        <EmptyState icon={Package} title="لا توجد بيانات مخزون" description="ابدأ بإضافة منتجات إلى المستودعات" />
+        <EmptyState icon={PackageX} title="لا توجد بيانات مخزون" description="ابدأ بإضافة منتجات إلى المستودعات" />
       ) : isMobile ? (
         <div className="space-y-3">
           {filteredStock.map((item) => {
