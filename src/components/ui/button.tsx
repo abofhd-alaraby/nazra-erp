@@ -56,8 +56,17 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         data-loading={loading || undefined}
         {...props}
       >
-        {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-        {children}
+        {asChild ? (
+          // Slot takes exactly one React element. Handing it the spinner slot as
+          // well (a `false` when idle) made every <Button asChild> throw
+          // "Slot failed to slot onto its children" and take its page down.
+          children
+        ) : (
+          <>
+            {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {children}
+          </>
+        )}
       </Comp>
     );
   },
