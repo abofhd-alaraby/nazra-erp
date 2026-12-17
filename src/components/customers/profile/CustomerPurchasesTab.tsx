@@ -144,8 +144,12 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border">
-        <table className="w-full table-fixed text-sm">
+      {/* The money cells are nowrap, and table-fixed gives every column a share of
+          whatever width is left: below ~48rem the amount is wider than its column
+          and paints over the status pill beside it. The floor keeps each column at
+          least as wide as its content, and the wrapper scrolls instead of overlapping. */}
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full min-w-[48rem] table-fixed text-sm">
           <colgroup><col className="w-11" /><col className="w-[19%]" /><col /><col /><col /><col /><col /><col className="w-[17%]" /><col className="w-10" /></colgroup>
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr className="border-b border-border">
