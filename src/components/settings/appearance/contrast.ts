@@ -36,3 +36,52 @@ export function grade(ratio: number): 'aa' | 'large' | 'fail' {
   if (ratio >= AA_LARGE) return 'large';
   return 'fail';
 }
+
+function toHex(r: number, g: number, b: number): string {
+  return (
+    '#' +
+    [r, g, b]
+      .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
+}
+
+/** amount > 0 lightens toward white, amount < 0 darkens toward black. */
+export function shade(hex: string, amount: number): string {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return hex;
+  const target = amount >= 0 ? 255 : 0;
+  const weight = Math.abs(amount);
+  return toHex(
+    rgb[0] + (target - rgb[0]) * weight,
+    rgb[1] + (target - rgb[1]) * weight,
+    rgb[2] + (target - rgb[2]) * weight,
+  );
+}
+
+export function mixHex(a: string, b: string, weight: number): string {
+  const rgbA = hexToRgb(a);
+  const rgbB = hexToRgb(b);
+  if (!rgbA || !rgbB) return a;
+  return toHex(
+    rgbA[0] + (rgbB[0] - rgbA[0]) * weight,
+    rgbA[1] + (rgbB[1] - rgbA[1]) * weight,
+    rgbA[2] + (rgbB[2] - rgbA[2]) * weight,
+  );
+}
+
+/** Six steps under the primary: two tints, the colour, three shades. */
+export function ramp(hex: string): string[] {
+  return [shade(hex, 0.82), shade(hex, 0.6), shade(hex, 0.34), hex, shade(hex, -0.24), shade(hex, -0.46)];
+}
+
+/** The nearest darker step of the same colour that clears the target ratio. */
+export function nearestAcceptable(hex: string, against: string, target = AA_NORMAL): string {
+  let candidate = hex;
+  for (let step = 1; step <= 40; step += 1) {
+    candidate = shade(hex, -step * 0.02);
+    if (contrastRatio(candidate, against) >= target) return candidate;
+  }
+  return candidate;
+}

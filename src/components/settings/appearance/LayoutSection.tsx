@@ -1,6 +1,8 @@
 import { Switch } from '@/components/ui/switch';
 import type { AppearanceDraft } from './draft';
+import { maxWidthOptions } from './draft';
 import { SectionCard } from './SectionCard';
+import { Segmented, SliderRow, Stepper } from './controls';
 
 interface LayoutSectionProps {
   draft: AppearanceDraft;
@@ -9,35 +11,30 @@ interface LayoutSectionProps {
 
 export function LayoutSection({ draft, onChange }: LayoutSectionProps) {
   return (
-    <SectionCard index={5} title="الأبعاد والكثافة" summary={`${draft.printScale}%`} hint="الطباعة والشريط">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-foreground">تكبير الطباعة</span>
-          <input
-            type="range"
-            min={80}
-            max={120}
-            step={5}
-            value={draft.printScale}
-            onChange={(event) => onChange({ printScale: Number(event.target.value) })}
-            className="ms-auto min-w-32 flex-1 accent-primary"
-          />
-          <span className="w-12 text-end text-sm font-semibold tabular-nums text-foreground">
-            {draft.printScale}%
-          </span>
+    <SectionCard index={5} title="الأبعاد والكثافة" summary={`${draft.maxWidth}px`} hint={`${draft.iconSize}px أيقونات`}>
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-1">
+          <Stepper label="ارتفاع الرأس" value={draft.headerHeight} unit="px" min={44} max={80} step={4} onChange={(headerHeight) => onChange({ headerHeight })} />
+          <Stepper label="ارتفاع الصف" value={draft.rowHeight} unit="px" min={28} max={56} step={2} onChange={(rowHeight) => onChange({ rowHeight })} />
+          <Stepper label="حجم الأيقونات" value={draft.iconSize} unit="px" min={14} max={28} step={1} onChange={(iconSize) => onChange({ iconSize })} />
+          <Stepper label="تكبير الطباعة" value={draft.printScale} unit="%" min={80} max={120} step={5} onChange={(printScale) => onChange({ printScale })} />
         </div>
 
-        <label className="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1.5">
-          <span className="text-sm text-foreground">شريط جانبي مضغوط</span>
-          <Switch
-            checked={draft.sidebarCompact}
-            onCheckedChange={(checked) => onChange({ sidebarCompact: checked })}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-foreground">أقصى عرض</span>
+          <Segmented
+            options={maxWidthOptions.map((value) => ({ value, label: String(value) }))}
+            value={draft.maxWidth}
+            onChange={(maxWidth) => onChange({ maxWidth })}
           />
-        </label>
+        </div>
 
-        <p className="text-[11px] text-muted-foreground">
-          التكبير بيسري على الطباعة بس. عرض الجداول والمسافات بيتحكم فيه من الكثافة فوق.
-        </p>
+        <SliderRow label="تكبير الواجهة" value={draft.printScale} min={80} max={120} step={5} unit="%" onChange={(printScale) => onChange({ printScale })} />
+
+        <label className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1">
+          <span className="text-xs text-foreground">شريط جانبي مضغوط</span>
+          <Switch checked={draft.sidebarCompact} onCheckedChange={(checked) => onChange({ sidebarCompact: checked })} />
+        </label>
       </div>
     </SectionCard>
   );

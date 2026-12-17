@@ -240,7 +240,7 @@ export const themePalettes: ThemePalette[] = [
     ink: '#E4ECF8',
     background: '#0A1026',
     surface: '#192846',
-    muted: '#777E8F',
+    muted: '#898F9E',
     radius: 12,
     density: 'comfortable',
     fontFamily: 'Cairo',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2, RotateCcw, Save } from '@/ui/icons';
+import { Loader2, RotateCcw, Save, Undo2 } from '@/ui/icons';
 import { toast } from 'sonner';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { applyTheme, themePalettes } from '@/lib/themeManager';
@@ -10,21 +10,31 @@ import { ColorsSection } from './ColorsSection';
 import { ShapeSection } from './ShapeSection';
 import { LayoutSection } from './LayoutSection';
 import { AppearancePreview } from './AppearancePreview';
+import { contrastRatio, grade } from './contrast';
 import { defaultDraft, sizeBucket, writeExtras, type AppearanceDraft } from './draft';
 
 interface AppearanceEditorProps {
   onDataChange?: () => void;
 }
 
+function changedKeys(a: AppearanceDraft, b: AppearanceDraft): string[] {
+  return (Object.keys(a) as (keyof AppearanceDraft)[]).filter(
+    (key) => JSON.stringify(a[key]) !== JSON.stringify(b[key]),
+  );
+}
+
 export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
   const { preferences, updatePreferences, isUpdating } = useUserPreferences();
   const [draft, setDraft] = useState<AppearanceDraft>(() => defaultDraft(preferences));
-  const [dirty, setDirty] = useState(false);
+  const [saved, setSaved] = useState<AppearanceDraft>(() => defaultDraft(preferences));
+  const [lastSavedAt, setLastSavedAt] = useState('—');
   const hydrated = useRef(false);
 
   useEffect(() => {
     if (hydrated.current) return;
-    setDraft(defaultDraft(preferences));
+    const initial = defaultDraft(preferences);
+    setDraft(initial);
+    setSaved(initial);
     hydrated.current = true;
   }, [preferences]);
 
@@ -45,7 +55,18 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
     });
     const root = document.documentElement;
     root.style.setProperty('--radius', `${draft.radius / 16}rem`);
+    root.style.setProperty('--radius-sm', `${draft.radiusRoles.table}px`);
+    root.style.setProperty('--radius-md', `${draft.radiusRoles.button}px`);
+    root.style.setProperty('--radius-lg', `${draft.radiusRoles.card}px`);
+    root.style.setProperty('--radius-xl', `${draft.radiusRoles.dialog}px`);
     root.style.setProperty('--app-line-height', String(draft.lineHeight));
+    root.style.setProperty('--app-gap', `${draft.gap}px`);
+    root.style.setProperty('--app-card-pad', `${draft.cardPadding}px`);
+    root.style.setProperty('--app-cell-px', `${draft.tablePadding}px`);
+    root.style.setProperty('--app-header-h', `${draft.headerHeight}px`);
+    root.style.setProperty('--app-row-h', `${draft.rowHeight}px`);
+    root.style.setProperty('--app-max-width', `${draft.maxWidth}px`);
+    root.style.setProperty('--app-icon', `${draft.iconSize}px`);
     root.setAttribute('data-density-level', draft.density);
     if (draft.density === 'compact') root.setAttribute('data-density', 'compact');
     else root.removeAttribute('data-density');
@@ -53,7 +74,6 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
 
   const update = (patch: Partial<AppearanceDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
-    setDirty(true);
     onDataChange?.();
   };
 
@@ -71,6 +91,16 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
     });
   };
 
+  const handleCopyTheme = () => {
+    update({ paletteId: 'custom' });
+    toast.success('اتعملت نسخة من الثيم — عدّل فيها براحتك');
+  };
+
+  const handleResetTheme = () => {
+    handlePalette(palette.id);
+    toast.success(`رجعنا لثيم ${palette.name}`);
+  };
+
   const handleSave = () => {
     writeExtras(draft);
     updatePreferences({
@@ -81,36 +111,57 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
       font_size: sizeBucket(draft.baseSize),
       sidebar_compact: draft.sidebarCompact,
     });
-    setDirty(false);
+    setSaved(draft);
+    setLastSavedAt(new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }));
     toast.success('تم حفظ إعدادات المظهر');
   };
 
-  const handleReset = () => {
+  const handleRevert = () => {
+    setDraft(saved);
+    toast.success('رجعنا لآخر نسخة محفوظة');
+  };
+
+  const handleFactory = () => {
     const fresh = defaultDraft({});
     setDraft(fresh);
-    setDirty(true);
     onDataChange?.();
-    toast.success('تم إرجاع المظهر للافتراضي — لسه محتاج حفظ');
+    toast.success('إعدادات المصنع — لسه محتاجة حفظ');
   };
+
+  const dirty = changedKeys(draft, saved);
+  const ratio = contrastRatio(draft.primary, palette.background);
+  const verdict = grade(ratio);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
-        <div>
+        <div className="text-start">
           <h2 className="text-sm font-semibold text-foreground">إعدادات المظهر</h2>
-          <p className="text-[11px] text-muted-foreground">
-            الإعدادات دي بتحكم كل الشاشات مرة واحدة، مش الشاشة اللي قدامك بس.
-          </p>
+          <p className="text-[11px] text-muted-foreground">الإعدادات دي بتحكم كل الشاشات مرة واحدة، مش الشاشة اللي قدامك بس.</p>
         </div>
-        <div className="ms-auto flex items-center gap-2">
-          {dirty ? (
-            <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning-text">
-              تغييرات غير محفوظة
-            </span>
-          ) : null}
-          <Button variant="outline" size="sm" onClick={handleReset} className="gap-1">
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning-text">
+            {dirty.length} تغيير غير محفوظ
+          </span>
+          <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+            آخر حفظ: {lastSavedAt}
+          </span>
+          <span
+            className={
+              verdict === 'aa'
+                ? 'rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary'
+                : 'rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive-text'
+            }
+          >
+            فحص التباين: {ratio}
+          </span>
+          <Button variant="outline" size="sm" onClick={handleRevert} className="gap-1">
+            <Undo2 className="h-3.5 w-3.5" />
+            رجوع لآخر نسخة
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleFactory} className="gap-1">
             <RotateCcw className="h-3.5 w-3.5" />
-            إرجاع
+            إعدادات المصنع
           </Button>
           <Button size="sm" onClick={handleSave} disabled={isUpdating} className="gap-1">
             {isUpdating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
@@ -126,6 +177,8 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
             activeName={palette.name}
             onPalette={handlePalette}
             onChange={update}
+            onCopy={handleCopyTheme}
+            onResetTheme={handleResetTheme}
           />
           <TypeSection draft={draft} onChange={update} />
           <ColorsSection draft={draft} palette={palette} onChange={update} />
@@ -133,7 +186,11 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
           <LayoutSection draft={draft} onChange={update} />
         </div>
         <div className="self-start xl:sticky xl:top-4">
-          <AppearancePreview draft={draft} palette={palette} />
+          <AppearancePreview
+            draft={draft}
+            palette={palette}
+            onApplySuggestion={(hex) => update({ primary: hex, paletteId: 'custom' })}
+          />
         </div>
       </div>
     </div>
