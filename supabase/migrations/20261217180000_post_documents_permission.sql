@@ -16,11 +16,12 @@
 --      POSTING_PERMISSION_REQUIRED لو المستدعي مش مدير نظام ومش عنده البند.
 --      الافتراضي منع لأن public.check_permission_item -> public.effective_permission_item
 --      بترجع false لما مفيش صف (دور جديد = صفر صفوف = منع)، وهي دالة موجودة على الحي.
---   ٣) الـ١٧ دالة كلها بقت بتنادي الحارس أول سطر في جسمها.
+--   ٣) الـ١٦ دالة كلها بقت بتنادي الحارس أول سطر في جسمها. الدالة الـ١٧، resolve_period_reopen،
+--      مالهاش علاقة بالترحيل: بتفحص بندها المستقل accounting.reopen_fiscal_period بس.
 --   ٤) زرع صريح للأدوار الستة الموجودة: سماح لمدير النظام والمحاسب وموظف مبيعات وأمين مخزن،
 --      ومنع لموارد بشرية ومشاهد. الزرع بيعيد سلوك النهاردة للعمليات التشغيلية، ومش بيدّي
 --      أي دور جديد أي حاجة.
---   ٥) فحص ذاتي في الآخر: ١٧/١٧ دالة فيها الحارس، والدور الجديد منع.
+--   ٥) فحص ذاتي في الآخر: ١٦/١٦ دالة فيها الحارس، والدور الجديد منع.
 --
 -- مش في الملف: شاشة الصلاحيات (ملف منفصل 20261217180100)، وإصلاح دالة الـedge
 -- (approve-invoice) اللي لسه بتستخدم قائمة أدوار isAdmin||isAccountant — مذكور في التقرير.
@@ -89,7 +90,7 @@ revoke all on function public.require_post_documents_permission(text) from anon;
 revoke all on function public.require_post_documents_permission(text) from authenticated;
 grant execute on function public.require_post_documents_permission(text) to service_role;
 
--- ٣) الـ١٧ دالة
+-- ٣) الـ١٦ دالة اللي بترحّل أو تلغي أو تحوّل مستند مالي (resolve_period_reopen تحت، ببندها المستقل)
 -- approve_invoice_posted
 CREATE OR REPLACE FUNCTION public.approve_invoice_posted(_invoice_id uuid)
  RETURNS uuid
@@ -1002,10 +1003,8 @@ CREATE OR REPLACE FUNCTION public.resolve_period_reopen(_request_id uuid, _appro
 AS $function$
 declare
   v_tenant uuid := public.get_current_tenant();
-  v_role text;
   v_req record;
 begin
-  PERFORM public.require_post_documents_permission('resolve_period_reopen');
   if auth.uid() is null then
     raise exception 'NOT_AUTHENTICATED' using errcode = '42501',
       hint = 'لازم تسجيل الدخول.';
@@ -1016,8 +1015,8 @@ begin
   end if;
 
   -- قرار محمد ١٧ ديسمبر: البت في فتح الفترة بصلاحية من الشاشة، مش بأسماء أدوار في الكود.
-  -- بند مستقل عن الترحيل: فتح فترة مقفولة إجراء رقابي، مش شغل مبيعات/مخزن اليومي.
-  -- نفس البند اللي الحارس بيفحصه فوق، والرسالة بتفضل مفهومة للمستخدم.
+  -- بند مستقل تمامًا عن الترحيل: فتح فترة مقفولة إجراء رقابي، مش شغل مبيعات/مخزن اليومي.
+  -- مفيش require_post_documents_permission هنا بالتصميم: مين يرحّل ومين يفتح فترة سؤالين منفصلين.
   if not public.check_permission_item('accounting.reopen_fiscal_period') then
     raise exception 'Insufficient privileges' using errcode = '42501',
       hint = 'البت في طلبات فتح الفترات متاح للمدير أو المحاسب، أو لمن يُمنح «فتح فترة مالية مقفولة» من الشاشة.';
@@ -1514,6 +1513,10 @@ $function$;
 
 
 -- ٤) الزرع الصريح للأدوار الموجودة (الدور الجديد مالوش صف = منع)
+-- المطابقة باسم الدور العربي، وده مقصود ومكتوب: مفيش معرّف ثابت متحقق منه. عمود base_role
+-- (app_role) موجود في custom_roles، لكن مفيش ملف في الريبو بيعبّيه، وما اتأكدناش إنه مليان على الحي،
+-- فالاعتماد عليه كان ممكن يمنع المحاسب والمبيعات والمخزن من الترحيل — عكس غرض الزرع.
+-- أي دور اسمه مختلف بياخد منع افتراضيًا، وده الافتراضي الآمن.
 insert into public.role_permission_items (tenant_id, role_id, item_key, allowed)
 select cr.tenant_id, cr.id, s.item_key,
        case
@@ -1532,7 +1535,7 @@ declare
   v_n int;
 begin
   select string_agg(f, ', ') into v_missing
-  from unnest(array['approve_invoice_posted', 'cancel_credit_note', 'cancel_delivery_note', 'cancel_goods_receipt', 'confirm_credit_note', 'convert_invoice_to_delivery', 'convert_order_to_invoice', 'convert_quote_to_order', 'merge_customers_atomic', 'post_delivery_note', 'post_goods_receipt', 'post_purchase_invoice', 'record_supplier_payment', 'resolve_period_reopen', 'save_invoice_with_items', 'save_quotation_with_items', 'void_invoice']) f
+  from unnest(array['approve_invoice_posted', 'cancel_credit_note', 'cancel_delivery_note', 'cancel_goods_receipt', 'confirm_credit_note', 'convert_invoice_to_delivery', 'convert_order_to_invoice', 'convert_quote_to_order', 'merge_customers_atomic', 'post_delivery_note', 'post_goods_receipt', 'post_purchase_invoice', 'record_supplier_payment', 'save_invoice_with_items', 'save_quotation_with_items', 'void_invoice']) f
   where not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname = f
@@ -1548,7 +1551,7 @@ begin
     raise exception 'CHECK FAILED: seeded % rows for % roles x2 items', v_n, (select count(*) from public.custom_roles);
   end if;
 
-  raise notice 'CHECK OK: 17/17 guarded, % rows seeded', v_n;
+  raise notice 'CHECK OK: 16/16 guarded by the posting item, % rows seeded', v_n;
 end
 $chk$;
 
