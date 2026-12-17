@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { ChevronDown, ChevronUp, Search, X, Filter, Check, Clock, AlertTriangle, RotateCcw, ArrowUpDown } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { formatEGP } from "@/lib/format/money";
+import { formatEGP, formatTableAmount } from "@/lib/format/money";
 import { invoiceRemaining, overdueDays } from "@/lib/customers/profileMetrics";
 import { customerProfileRepository } from "@/lib/repositories/customerProfileRepository";
 import type { CustomerProfileV19 } from "@/hooks/customers/useCustomerProfileV19";
@@ -149,13 +149,13 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
           and paints over the status pill beside it. The floor keeps each column at
           least as wide as its content, and the wrapper scrolls instead of overlapping. */}
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[50rem] table-fixed text-sm">
+        <table className="w-full min-w-[34rem] table-fixed text-sm">
           <colgroup><col className="w-11" /><col className="w-[19%]" /><col /><col /><col /><col /><col /><col className="w-[17%]" /><col className="w-10" /></colgroup>
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr className="border-b border-border">
               <th className="p-2.5 no-print"><Checkbox checked={allSel} onCheckedChange={() => setSel(allSel ? new Set() : new Set(selectable.map((d) => d.id)))} aria-label="تحديد الكل" /></th>
               <Th k="number">رقم المستند</Th><Th>النوع</Th><Th k="date">التاريخ</Th><Th>الأصناف</Th>
-              {canSeeCustomerMoney && <><Th k="total">الإجمالي</Th><Th k="remaining">المتبقي</Th></>}<Th k="status">الحالة</Th>
+              {canSeeCustomerMoney && <><Th k="total">الإجمالي (ج.م)</Th><Th k="remaining">المتبقي (ج.م)</Th></>}<Th k="status">الحالة</Th>
               <th className="no-print"><span className="sr-only">توسيع</span></th>
             </tr>
           </thead>
@@ -177,9 +177,9 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
                     <td className="p-2.5">{KIND_AR[d.kind]}</td>
                     <td className="p-2.5">{fmtShort(d.date)}</td>
                     <td className="p-2.5">{items !== undefined ? `${items} ${items === 1 ? 'صنف' : 'أصناف'}` : '—'}</td>
-                    {canSeeCustomerMoney && <td className="whitespace-nowrap p-2.5 text-xs font-bold tabular-nums">{formatEGP(d.total)}</td>}
+                    {canSeeCustomerMoney && <td className="whitespace-nowrap p-2.5 text-xs font-bold tabular-nums">{formatTableAmount(d.total, { withSymbol: false })}</td>}
                     {canSeeCustomerMoney && <td className={cn("whitespace-nowrap p-2.5 text-xs font-bold tabular-nums", d.remaining > 0 ? (d.status === 'overdue' ? 'text-destructive' : 'text-warning') : '')}>
-                      {d.kind === 'invoice' ? (d.remaining > 0 ? formatEGP(d.remaining) : '0') : '—'}
+                      {d.kind === 'invoice' ? (d.remaining > 0 ? formatTableAmount(d.remaining, { withSymbol: false }) : '0') : '—'}
                     </td>}
                     <td className="p-2.5">
                       <Pill tone={lk.tone}><Icon className="h-3 w-3" />{lk.label}</Pill>
