@@ -1,4 +1,4 @@
-import { Plus, FileText, Users, Package, Receipt, ShoppingCart } from '@/ui/icons';
+import { Plus, FileText, Users, Package, Receipt, Store } from '@/ui/icons';
 import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -47,7 +47,7 @@ const quickActions: QuickAction[] = [
   },
   {
     title: 'أمر بيع',
-    icon: ShoppingCart,
+    icon: Store,
     href: '/sales-orders',
     action: 'new',
     roles: ['admin', 'sales'],

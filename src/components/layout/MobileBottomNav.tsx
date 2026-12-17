@@ -1,6 +1,6 @@
 import { memo, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from '@/lib/router-compat';
-import { LayoutDashboard, Users, Package, Receipt, ShoppingCart, MoreHorizontal } from '@/ui/icons';
+import { LayoutDashboard, Users, Package, Receipt, Store, MoreHorizontal } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { haptics } from '@/lib/haptics';
@@ -45,7 +45,7 @@ const quickNavItems: NavItem[] = [
   },
   {
     title: 'المبيعات',
-    icon: ShoppingCart,
+    icon: Store,
     href: '/sales-orders',
     roles: ['admin', 'sales'],
     color: 'text-orange-600 dark:text-orange-400',
