@@ -1,7 +1,20 @@
 -- =====================================================================
--- role_base_rollback.sql   (v4)
+-- role_base_rollback.sql   (v5)
 --
--- ملف رجوع تنفيذي مستقل لتصنيف الأدوار (20261210590000_fill_default_custom_role_base_role).
+-- ملف رجوع تنفيذي مستقل لتصنيف الأدوار (ops/classify/role_base_classify.sql).
+--
+-- ============ التغييرات في v5 (على v4) ============
+--  ١) **معرّف القفل واحد:** المفتاح بيتحسب من الصيغة القانونية للـuuid بعد التحويل
+--     (`v_run::text`)، مش من النص الخام — فالحروف الكبيرة/الصغيرة والمسافات بتوصل
+--     لنفس القفل. قبل كده كان ممكن نفس التشغيل ياخد قفلين مختلفين حسب طريقة الكتابة.
+--  ٢) **عدّادات واحدة:** `restored · not_restored · deleted · modified · total`
+--     بنفس الأسماء ونفس النطاق في كل سطر وكل `rollback_note` — مفيش نطاقين.
+--  ٣) **`COMPLETE` مسجّلة ≠ صفوف راجعة:** على مسار `NO_CHANGE` الملف بيتحقق من
+--     حالة الصفوف الفعلية في public.custom_roles ويطبع `verified_rows`/`unverified_rows`،
+--     و`ROLLBACK_STATE_DRIFT` لو فيه انحراف. صفر كتابة في الحالتين.
+--  ٤) **`PARTIAL → COMPLETE` مش مثبت باختبار:** المسار موجود (إعادة تشغيل بعد تصحيح
+--     يدوي بتحسب `pending=0` فتقفل بسبب مسجّل)، لكنه **غير مغطّى باختبار** على نسخة
+--     مسترجعة، وبيتطبع كـ`completion=UNVERIFIED_PATH` عشان ما يتقريش كضمان.
 --
 -- ============ موقع الملف ============
 --  ده **مش ترحيل**، ومكانه **بره مجلد الترحيلات تمامًا**: ops/rollback/.
@@ -72,10 +85,10 @@ DECLARE
   v_missing_cols text := '';
   c text;
   v_run uuid;
-  v_total int; v_restored int; v_pending int; v_deleted int;
+  v_total int; v_restored int := 0; v_pending int := 0; v_deleted int := 0; v_modified int := 0;
+  v_unverified int := 0;
   v_state text; v_prev_note text;
   v_pkg_ver text; v_pkg_sha text; v_captured timestamptz;
-  v_modified int; v_deleted_n int;
 BEGIN
   -- (٠) الشروط — قبل أي كتابة
   IF v_auth IS DISTINCT FROM 'YES' THEN
@@ -105,7 +118,8 @@ BEGIN
   END IF;
 
   -- (v4) قفل لكل تشغيل: محاولة متوازية لنفس الـrun_id بترجع فورًا
-  IF NOT pg_try_advisory_xact_lock(hashtext('nazra.role_base_rollback'), hashtext(v_run_text)) THEN
+  -- (v5) المفتاح من الصيغة القانونية بعد التحويل، مش من النص الخام
+  IF NOT pg_try_advisory_xact_lock(hashtext('nazra.role_base_rollback'), hashtext(v_run::text)) THEN
     RAISE EXCEPTION 'ROLLBACK_IN_PROGRESS: فيه محاولة رجوع شغالة لنفس التشغيل (% ) — مفيش قراءة ولا كتابة', v_run_text
       USING ERRCODE = '55P03';
   END IF;
@@ -137,10 +151,22 @@ BEGIN
 
   SELECT max(state) INTO v_state FROM private.role_base_snapshot WHERE run_id = v_run;
 
-  -- (١) مكتمل قبل كده: صفر كتابة
+  -- (١) مكتمل قبل كده: صفر كتابة — بس مع تحقق فعلي من الصفوف (v5)
   IF v_state = 'COMPLETE' THEN
+    SELECT count(*) INTO v_unverified
+      FROM private.role_base_snapshot s
+      LEFT JOIN public.custom_roles c2 ON c2.id = s.role_id
+     WHERE s.run_id = v_run
+       AND (c2.id IS NULL OR c2.base_role IS DISTINCT FROM s.base_role_before);
+
     PERFORM set_config('nazra.rollback_outcome', 'NO_CHANGE', false);
-    RAISE NOTICE 'ROLLBACK_SKIP state=COMPLETE total=% — مفيش أي كتابة', v_total;
+    PERFORM set_config('nazra.rollback_verify',
+                       CASE WHEN v_unverified = 0 THEN 'verified' ELSE 'unverified' END, false);
+    RAISE NOTICE 'ROLLBACK_SKIP state=COMPLETE total=% restored=% not_restored=% deleted=% modified=% verified_rows=% unverified_rows=% — مفيش أي كتابة',
+      v_total, v_total - v_unverified, v_unverified, 0, v_unverified, v_total - v_unverified, v_unverified;
+    IF v_unverified > 0 THEN
+      RAISE NOTICE 'ROLLBACK_STATE_DRIFT run_id=% unverified_rows=% — العمود بيقول COMPLETE بس الصفوف مش مطابقة لقيمة ما قبل التصنيف. السجل ما اتمسحش؛ محتاج مراجعة بشرية', v_run, v_unverified;
+    END IF;
     RETURN;
   END IF;
 
@@ -165,7 +191,11 @@ BEGIN
                                   coalesce(v_captured::text,'-'), now(), v_actor, left(v_prev_note, 240))
      WHERE run_id = v_run;
     PERFORM set_config('nazra.rollback_outcome', 'COMPLETE', false);
-    RAISE NOTICE 'ROLLBACK_WRITE reason=NOTHING_PENDING state=COMPLETE total=% previous_state=%', v_total, coalesce(v_state,'OPEN');
+    IF v_state = 'PARTIAL' THEN
+      PERFORM set_config('nazra.rollback_verify', 'UNVERIFIED_PATH', false);
+      RAISE NOTICE 'ROLLBACK_COMPLETE_AFTER_PARTIAL run_id=% previous_state=PARTIAL completion=UNVERIFIED_PATH — المسار مقروء من الكود ومش مغطّى باختبار على نسخة مسترجعة', v_run;
+    END IF;
+    RAISE NOTICE 'ROLLBACK_WRITE reason=NOTHING_PENDING state=COMPLETE total=% restored=0 not_restored=0 deleted=0 modified=0 previous_state=%', v_total, coalesce(v_state,'OPEN');
     RETURN;
   END IF;
 
@@ -196,8 +226,8 @@ BEGIN
      AND c2.base_role IS DISTINCT FROM s.base_role_before;
 
   IF v_pending > 0 THEN
-    RAISE NOTICE 'ROLLBACK_MANUAL run_id=% not_restored=% deleted=% modified=% — محتاجة تدخّل بشري: الصفوف دي مش هترجع بالأداة (شوف الاستعلام في ops/rollback/README.md)',
-      v_run, v_pending, v_deleted, v_modified;
+    RAISE NOTICE 'ROLLBACK_MANUAL run_id=% restored=% not_restored=% deleted=% modified=% total=% — محتاجة تدخّل بشري: الصفوف دي مش هترجع بالأداة (شوف الاستعلام في ops/rollback/README.md)',
+      v_run, v_restored, v_pending, v_deleted, v_modified, v_total;
   END IF;
 
   UPDATE private.role_base_snapshot
@@ -213,8 +243,8 @@ BEGIN
 
   PERFORM set_config('nazra.rollback_outcome',
                      CASE WHEN v_pending = 0 THEN 'COMPLETE' ELSE 'PARTIAL' END, false);
-  RAISE NOTICE 'ROLLBACK_WRITE reason=RESTORED restored=% not_restored=% deleted=% total=%',
-    v_restored, v_pending, v_deleted, v_total;
+  RAISE NOTICE 'ROLLBACK_WRITE reason=RESTORED restored=% not_restored=% deleted=% modified=% total=%',
+    v_restored, v_pending, v_deleted, v_modified, v_total;
 END $$;
 
 COMMIT;
@@ -226,6 +256,7 @@ DECLARE
   v_out text := coalesce(current_setting('nazra.rollback_outcome', true), '');
   v_run uuid := btrim(coalesce(current_setting('nazra.rollback_run_id', true), ''))::uuid;
   v_state text; v_note text; v_attempts int;
+  v_verify text := coalesce(current_setting('nazra.rollback_verify', true), '');
 BEGIN
   SELECT max(state), coalesce(max(rollback_note),'-'), coalesce(max(rollback_attempts),0)
     INTO v_state, v_note, v_attempts
@@ -237,7 +268,7 @@ BEGIN
   ELSIF v_out = 'COMPLETE' THEN
     RAISE NOTICE 'RESULT=ROLLBACK_COMPLETE run_id=% state=% attempt=% %', v_run, v_state, v_attempts, v_note;
   ELSIF v_out = 'NO_CHANGE' THEN
-    RAISE NOTICE 'RESULT=ROLLBACK_NO_CHANGE run_id=% state=% attempt=% — صفر كتابة', v_run, v_state, v_attempts;
+    RAISE NOTICE 'RESULT=ROLLBACK_NO_CHANGE run_id=% state=% attempt=% verify=% — صفر كتابة', v_run, v_state, v_attempts, coalesce(nullif(v_verify,''),'-');
   ELSE
     RAISE NOTICE 'RESULT=ROLLBACK_UNKNOWN run_id=% outcome=% state=%', v_run, nullif(v_out,''), v_state;
   END IF;

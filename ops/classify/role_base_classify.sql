@@ -1,5 +1,5 @@
 -- =====================================================================
--- role_base_classify.sql   (v17)
+-- role_base_classify.sql   (v18)
 --
 -- **مش ترحيل.** ده ملف تشغيل بيانات لمرة واحدة، مساره ops/classify/ بره سلسلة
 -- الترحيلات. اعتماد اللقطة (20261210490000_role_base_snapshot) وحده هو اللي
@@ -7,6 +7,14 @@
 --
 -- الغرض: ملء base_role للأدوار النظامية الخمسة داخل النطاق المضبوط:
 --   مدير النظام=admin · موظف مبيعات=sales · أمين مخزن=warehouse · محاسب=accountant · موارد بشرية=hr
+--
+-- ============ التغييرات في v18 (على v17) ============
+--  ١) **سياسة الشركات المتخطّاة صريحة:** الشركة اللي مش عليها أدوار نظامية
+--     **ما بتتكتبش** وبتتحسب في `skipped` — مش خطأ ومش نجاح. السطر
+--     `SCOPE_SKIP_POLICY` بيطبع العدد والقاعدة، والنتيجة `PARTIAL_SUCCESS`
+--     بتحملها في عدّادها. مفيش شركة بتتخطى بصمت.
+--  ٢) **عدّادات موحّدة:** سطر `SCOPE` بقى فيه `already_correct` زي سطر النتيجة،
+--     فمفيش نطاقين للأرقام بين المرحلتين.
 --
 -- ============ التغييرات في v17 (على v16) ============
 --  ١) **خرج من سلسلة الترحيلات:** الملف بقى `ops/classify/role_base_classify.sql`
@@ -370,8 +378,15 @@ BEGIN
     RETURN;
   END IF;
 
-  RAISE NOTICE 'SCOPE approved=% checked=% skipped=% not_found=% rows=% will_change=%',
-    v_checked + v_skipped + v_notfound, v_checked, v_skipped, v_notfound, v_rows, v_change;
+  -- (v18) سياسة التخطي صريحة — مفيش شركة بتتخطى بصمت
+  IF v_skipped > 0 THEN
+    RAISE NOTICE 'SCOPE_SKIP_POLICY skipped=% rule=NO_WRITE_NO_ERROR reason=NO_SYSTEM_ROLES — الشركات دي ما بتتكتبش وبتتحسب في skipped، ومش خطأ',
+      v_skipped;
+  END IF;
+
+  RAISE NOTICE 'SCOPE approved=% checked=% skipped=% not_found=% rows=% will_change=% already_correct=%',
+    v_checked + v_skipped + v_notfound, v_checked, v_skipped, v_notfound, v_rows, v_change,
+    (SELECT count(*) FROM _cls c WHERE NOT c.will_change);
 END $$;
 
 -- ---------------------------------------------------------------------
@@ -382,7 +397,7 @@ DECLARE
   v_run uuid;   -- (v16) بيتولد بعد حارس dry-run بس
   v_expected int; v_actual int := 0; v_left int;
   v_approved int; v_rest int; v_checked int; v_skipped int; v_bad int; v_notfound int;
-  v_ver text := coalesce(nullif(btrim(current_setting('nazra.pkg_version', true)), ''), 'v17');
+  v_ver text := coalesce(nullif(btrim(current_setting('nazra.pkg_version', true)), ''), 'v18');
   v_sha text := nullif(btrim(coalesce(current_setting('nazra.pkg_sha256', true), '')), '');
   v_actor text := session_user || '@' || coalesce(inet_client_addr()::text, 'local');
   v_dry boolean := lower(btrim(coalesce(current_setting('nazra.dry_run', true), '0'))) IN ('1','true','on','yes');

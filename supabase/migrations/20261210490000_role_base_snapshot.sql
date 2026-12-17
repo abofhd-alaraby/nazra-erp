@@ -1,7 +1,17 @@
 -- =====================================================================
--- 20261210490000_role_base_snapshot.sql   (v7)
+-- 20261210490000_role_base_snapshot.sql   (v8)
 --
 -- ملف مستقل: سجل رجوع التصنيف. مش جزء من «ملء التصنيف»، ومش جزء من الرجوع.
+--
+-- ============ التغييرات في v8 (على v7) ============
+--  ١) **مدة الاحتفاظ من الأحدث:** القَطع بيتحسب من `GREATEST(captured_at, rolled_back_at)`
+--     مش من وقت اللقطة بس. تشغيل اتزرع في يناير واترجّع في مارس بيتحفظ من مارس.
+--  ٢) **COMPLETE مسجّلة ≠ صفوف راجعة:** التنظيف بيتحقق من **حالة الصفوف الفعلية**
+--     في public.custom_roles (كل صف رجع لقيمة base_role_before) قبل الحذف.
+--     صف مش مطابق أو محذوف → `PURGE_SKIP reason=NOT_VERIFIED` والسجل بيفضل.
+--  ٣) **فحص قيد الحالة بالتعريف:** `pg_get_constraintdef` مش الاسم. قيد بنفس الاسم
+--     بتعريف مختلف → `DATA_REJECTED / STATE_CONSTRAINT_MISMATCH`، والتعريف المطبّق
+--     بيتطبع في `SNAPSHOT_STATE_CONSTRAINT def=…`.
 --
 -- ============ التغييرات في v7 (على v6) ============
 --  ١) **ذرّية دالة التنظيف:** v6 كان بيعمل CREATE FUNCTION وREVOKE في autocommit
@@ -32,7 +42,8 @@
 -- ============ الاحتفاظ ============
 --   المسؤول: مشغّل الميجريشن، عبر private.role_base_snapshot_purge(_days).
 --   القواعد المفروضة:
---     • الحذف مربوط بعمود الحالة الصريح `state = 'COMPLETE'` + المدة. `PARTIAL`
+--     • الحذف مربوط بعمود الحالة الصريح `state = 'COMPLETE'` + المدة، **ومتحقق
+--       من الصفوف نفسها** (v8). `PARTIAL`
 --       (محتاج استكمال) و`OPEN` **مش بيتحذفوا** مهما كان عمرهم — لأن الرجوع
 --       الجزئي بيكتب نفس الطابع الزمني. مفيش مطابقة نص حر.
 --     • كل حذف بيتسجل في private.role_base_snapshot_purge_log: المنفّذ · عدد
@@ -84,12 +95,31 @@ DECLARE
                         'base_role_after','row_xmin','pkg_version','pkg_sha256','actor','captured_at',
                         'rolled_back_at','rollback_note','rollback_actor','state','rollback_attempts'];
   v_missing text := '';
+  v_ok int := 0;
+  v_ok_def text;
+  v_bad_def text;
   c text;
 BEGIN
-  -- ضمان قيد الحالة (ADD CONSTRAINT مش بيدعم IF NOT EXISTS)
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                  WHERE conrelid = 'private.role_base_snapshot'::regclass
-                    AND contype = 'c' AND conname = 'role_base_snapshot_state_chk') THEN
+  -- (v8) ضمان قيد الحالة: الفحص على **تعريف القيد** (pg_get_constraintdef) مش على اسمه.
+  -- قيد بنفس الاسم بتعريف مختلف = توقف صريح، مش «موجود خلاص».
+  SELECT count(*) INTO v_ok
+    FROM pg_constraint
+   WHERE conrelid = 'private.role_base_snapshot'::regclass
+     AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%state%'
+     AND pg_get_constraintdef(oid) LIKE '%''OPEN''%'
+     AND pg_get_constraintdef(oid) LIKE '%''PARTIAL''%'
+     AND pg_get_constraintdef(oid) LIKE '%''COMPLETE''%';
+
+  IF v_ok = 0 THEN
+    SELECT pg_get_constraintdef(oid) INTO v_bad_def
+      FROM pg_constraint
+     WHERE conrelid = 'private.role_base_snapshot'::regclass
+       AND conname = 'role_base_snapshot_state_chk';
+    IF v_bad_def IS NOT NULL THEN
+      RAISE EXCEPTION 'DATA_REJECTED / STATE_CONSTRAINT_MISMATCH: القيد role_base_snapshot_state_chk موجود بتعريف مختلف: %', v_bad_def
+        USING ERRCODE = '23514';
+    END IF;
     BEGIN
       ALTER TABLE private.role_base_snapshot
         ADD CONSTRAINT role_base_snapshot_state_chk
@@ -97,6 +127,15 @@ BEGIN
     EXCEPTION WHEN duplicate_object THEN NULL;
     END;
   END IF;
+
+  SELECT pg_get_constraintdef(oid) INTO v_ok_def
+    FROM pg_constraint
+   WHERE conrelid = 'private.role_base_snapshot'::regclass
+     AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%state%'
+     AND pg_get_constraintdef(oid) LIKE '%''COMPLETE''%'
+   LIMIT 1;
+  RAISE NOTICE 'SNAPSHOT_STATE_CONSTRAINT def=%', coalesce(v_ok_def,'-');
 
   FOREACH c IN ARRAY v_req LOOP
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
@@ -204,7 +243,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------
--- (v7) التقليم — إنشاء الدالة وتقييد صلاحياتها في **معاملة واحدة**.
+-- (v7/v8) التقليم — إنشاء الدالة وتقييد صلاحياتها في **معاملة واحدة**.
 -- في v6 كانوا في autocommit، فالدالة كانت بتوجد بلاحقها الافتراضي (EXECUTE لـPUBLIC)
 -- بين الأمرين. دلوقتي مفيش لحظة تكون فيها الدالة موجودة وقابلة للتنفيذ من PUBLIC.
 -- ---------------------------------------------------------------------
@@ -219,6 +258,7 @@ DECLARE
   v_n integer := 0;
   r record;
   v_del integer;
+  v_unverified integer;
 BEGIN
   IF _days IS NULL OR _days < 1 THEN
     RAISE EXCEPTION 'PURGE_INPUT_INVALID: الأيام لازم تكون >= 1' USING ERRCODE = '22023';
@@ -231,28 +271,43 @@ BEGIN
   FOR r IN
     SELECT DISTINCT s.run_id
       FROM private.role_base_snapshot s
-     WHERE s.captured_at < now() - make_interval(days => _days)
-       -- عمود الحالة الصريح بس. PARTIAL و OPEN ما بيتحذفوش مهما كان التاريخ.
-       AND s.state = 'COMPLETE'
+     WHERE s.state = 'COMPLETE'
+       -- (v8) العمر من **الأحدث** بين وقت اللقطة ووقت اكتمال الرجوع.
+       AND GREATEST(s.captured_at, coalesce(s.rolled_back_at, s.captured_at))
+           < now() - make_interval(days => _days)
   LOOP
-    -- (v7) قفل كل صفوف التشغيل قبل القرار، وبعدين نتحقق تاني **وقت الحذف**:
-    -- شرط الاكتمال بيتأكد دلوقتي، مش بالاعتماد على العمود في استعلام الاختيار.
+    -- قفل كل صفوف التشغيل قبل القرار، وبعدين نتحقق تاني **وقت الحذف**.
     PERFORM 1 FROM private.role_base_snapshot s WHERE s.run_id = r.run_id FOR UPDATE;
 
     IF EXISTS (
       SELECT 1 FROM private.role_base_snapshot s
        WHERE s.run_id = r.run_id
          AND (s.state IS DISTINCT FROM 'COMPLETE'
-              OR s.captured_at >= now() - make_interval(days => _days))
+              OR GREATEST(s.captured_at, coalesce(s.rolled_back_at, s.captured_at))
+                 >= now() - make_interval(days => _days))
     ) THEN
       RAISE NOTICE 'PURGE_SKIP run_id=% reason=STATE_OR_AGE_CHANGED', r.run_id;
+      CONTINUE;
+    END IF;
+
+    -- (v8) COMPLETE مسجّلة مش دليل. لازم الصفوف نفسها تكون رجعت لقيمتها قبل التصنيف.
+    -- صف محذوف أو قيمته مختلفة → السجل بيفضل (اتجاه آمن)، والسبب بيتطبع بالعدد.
+    SELECT count(*) INTO v_unverified
+      FROM private.role_base_snapshot s
+      LEFT JOIN public.custom_roles c ON c.id = s.role_id
+     WHERE s.run_id = r.run_id
+       AND (c.id IS NULL OR c.base_role IS DISTINCT FROM s.base_role_before);
+
+    IF v_unverified > 0 THEN
+      RAISE NOTICE 'PURGE_SKIP run_id=% reason=NOT_VERIFIED unverified_rows=% — state=COMPLETE مسجّلة، بس الصفوف مش مطابقة لقيمة ما قبل التصنيف', r.run_id, v_unverified;
       CONTINUE;
     END IF;
 
     DELETE FROM private.role_base_snapshot s
      WHERE s.run_id = r.run_id
        AND s.state = 'COMPLETE'
-       AND s.captured_at < now() - make_interval(days => _days);
+       AND GREATEST(s.captured_at, coalesce(s.rolled_back_at, s.captured_at))
+           < now() - make_interval(days => _days);
     GET DIAGNOSTICS v_del = ROW_COUNT;
     INSERT INTO private.role_base_snapshot_purge_log (actor, run_id, rows_deleted, cutoff_days)
     VALUES (v_actor, r.run_id, v_del, _days);
