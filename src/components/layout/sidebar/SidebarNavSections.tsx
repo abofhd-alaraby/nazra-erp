@@ -28,6 +28,7 @@ import {
   Settings,
   Receipt,
   BanknoteArrowDown,
+  BanknoteArrowUp,
   FolderTree,
   ClipboardList,
   BarChart3,
@@ -135,7 +136,7 @@ export const defaultNavSections: NavSection[] = [
     items: [
       { title: 'الخزينة', icon: Wallet, href: '/treasury', section: 'treasury', roles: ['admin', 'accountant'] },
       { title: 'المصروفات', icon: Receipt, href: '/expenses', section: 'expenses', roles: ['admin', 'accountant'] },
-      { title: 'مدفوعات الموردين', icon: Wallet, href: '/supplier-payments', section: 'suppliers', roles: ['admin', 'accountant'] },
+      { title: 'مدفوعات الموردين', icon: BanknoteArrowUp, href: '/supplier-payments', section: 'suppliers', roles: ['admin', 'accountant'] },
       { title: 'التحصيلات', icon: Landmark, href: '/collections', section: 'payments', roles: ['admin', 'accountant'] },
       { title: 'دليل الحسابات', icon: BookOpen, href: '/accounting/chart-of-accounts', section: 'accounting', roles: ['admin', 'accountant'] },
       { title: 'القيود اليومية', icon: FileText, href: '/accounting/journals', section: 'accounting', roles: ['admin', 'accountant'] },

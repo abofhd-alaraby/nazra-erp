@@ -25,7 +25,6 @@ import {
   Settings,
   Shield,
   Search,
-  LayoutDashboard,
   Users,
   Package,
   FileText,
@@ -40,6 +39,8 @@ import {
   Bell,
   CheckSquare,
   Wallet,
+  BanknoteArrowUp,
+  Gauge,
   Star,
   Plus,
   Briefcase,
@@ -107,7 +108,7 @@ const navSections: NavSection[] = [
     items: [
       { title: 'الخزينة', icon: Wallet, href: '/treasury', roles: ['admin', 'accountant'] },
       { title: 'المصروفات', icon: Receipt, href: '/expenses', roles: ['admin', 'accountant'] },
-      { title: 'مدفوعات الموردين', icon: Wallet, href: '/supplier-payments', roles: ['admin', 'accountant'] },
+      { title: 'مدفوعات الموردين', icon: BanknoteArrowUp, href: '/supplier-payments', roles: ['admin', 'accountant'] },
       { title: 'التقارير', icon: BarChart3, href: '/reports', roles: ['admin', 'accountant'] },
     ],
   },
@@ -351,7 +352,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                 )}
                 onClick={() => handleNavigation('/dashboard')}
               >
-                <LayoutDashboard className="h-5 w-5" />
+                <Gauge className="h-5 w-5" />
                 لوحة التحكم
               </Button>
             )}

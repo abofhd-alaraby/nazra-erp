@@ -16,7 +16,7 @@ import FavoritesSection from '@/components/sidebar/FavoritesSection';
 import { arrayMove } from '@dnd-kit/sortable';
 import { DragEndEvent } from '@dnd-kit/core';
 import {
-  LayoutDashboard,
+  Gauge,
   Settings,
   LogOut,
   ChevronRight,
@@ -226,7 +226,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                       )}
                       onClick={() => handleNavigation('/dashboard')}
                     >
-                      <LayoutDashboard className="h-5 w-5" />
+                      <Gauge className="h-5 w-5" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="left">لوحة التحكم</TooltipContent>
@@ -240,7 +240,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   )}
                   onClick={() => handleNavigation('/dashboard')}
                 >
-                  <LayoutDashboard className="h-5 w-5" />
+                  <Gauge className="h-5 w-5" />
                   <span>لوحة التحكم</span>
                 </Button>
               )}
