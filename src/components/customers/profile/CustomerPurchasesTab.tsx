@@ -150,7 +150,7 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
           least as wide as its content, and the wrapper scrolls instead of overlapping. */}
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full min-w-[34rem] table-fixed text-sm">
-          <colgroup><col className="w-11" /><col className="w-[19%]" /><col /><col /><col /><col /><col /><col className="w-[17%]" /><col className="w-10" /></colgroup>
+          <colgroup><col className="w-8" /><col className="w-[16%]" /><col /><col /><col /><col /><col /><col className="w-[17%]" /><col className="w-10" /></colgroup>
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr className="border-b border-border">
               <th className="p-2.5 no-print"><Checkbox checked={allSel} onCheckedChange={() => setSel(allSel ? new Set() : new Set(selectable.map((d) => d.id)))} aria-label="تحديد الكل" /></th>
