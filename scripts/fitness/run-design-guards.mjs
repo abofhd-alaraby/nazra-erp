@@ -15,6 +15,8 @@ const GUARDS = [
   "check-design-tokens.mjs",
   "check-no-raw-colors.mjs",
   "check-design-system-inventory.mjs",
+  // The RTL guard rides this chain so it runs in CI without a workflow edit.
+  "check-rtl-logical-baseline.mjs",
 ];
 
 const results = [];
