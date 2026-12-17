@@ -11,6 +11,7 @@ import {
   FolderTree,
   ClipboardList,
   BarChart3,
+  History,
   Settings,
   Bell,
   Shield,
@@ -348,7 +349,7 @@ export const adminNavItems: NavItem[] = [
   },
   {
     title: 'سجل النشاطات',
-    icon: BarChart3,
+    icon: History,
     href: '/admin/activity-log',
     roles: ['admin'],
   },
