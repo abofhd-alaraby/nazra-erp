@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Download, FileSpreadsheet, Loader2 } from '@/ui/icons';
+import { FileOutput, FileSpreadsheet, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 import { logErrorSafely } from '@/lib/errorHandler';
 // xlsx is loaded dynamically inside handlers to keep it out of the main bundle
@@ -116,7 +116,7 @@ export function ExportButton({ data, filename, headers }: ExportButtonProps) {
           {isExporting ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <Download className="h-4 w-4" />
+            <FileOutput className="h-4 w-4" />
           )}
           <span className="me-2">تصدير</span>
         </Button>
