@@ -10,6 +10,7 @@ import { customerWriteSchema } from "@/lib/validations";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import type { ColumnFilters } from '@/components/ui/column-filter';
 import { applyCustomerColumnFilters } from '@/lib/filters/customerColumnFilters';
+import { CUSTOMER_SELECT, CUSTOMER_FORBIDDEN_SORT_KEYS } from '@/lib/repositories/customerColumns';
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 type CustomerInsert = Database['public']['Tables']['customers']['Insert'];
@@ -126,14 +127,18 @@ export const customerRepository = {
     sort: CustomerSort,
     pagination: CustomerPagination
   ): Promise<{ data: Customer[]; count: number }> {
-    const sortColumn = sort.key || 'created_at';
+    // العمودين الماليين مسحوبين الصلاحية: الترتيب بيهم بيرمي permission denied.
+    const sortColumn =
+      sort.key && !(CUSTOMER_FORBIDDEN_SORT_KEYS as readonly string[]).includes(sort.key)
+        ? sort.key
+        : 'created_at';
     const sortAsc = sort.direction === 'asc';
     const rangeFrom = (pagination.page - 1) * pagination.pageSize;
     const rangeTo = rangeFrom + pagination.pageSize - 1;
 
     let query = supabase
       .from('customers')
-      .select('*', { count: 'exact' })
+      .select(CUSTOMER_SELECT, { count: 'exact' })
       .order(sortColumn, { ascending: sortAsc })
       .range(rangeFrom, rangeTo);
 
@@ -147,11 +152,13 @@ export const customerRepository = {
   async findById(id: string): Promise<Customer | null> {
     const { data, error } = await supabase
       .from('customers')
-      .select('*')
+      .select(CUSTOMER_SELECT)
       .eq('id', id)
       .single();
     if (error) throw error;
-    return data;
+    // credit_limit و current_balance مش في الرد (صلاحية مسحوبة عن قصد)،
+    // فالنوع المولّد بيقول إنهم موجودين. التحويل صريح بدل ما نكذب على النوع.
+    return data as unknown as Customer;
   },
 
   async create(payload: CustomerInsert): Promise<Customer> {
@@ -162,10 +169,10 @@ export const customerRepository = {
     const { data, error } = await supabase
       .from('customers')
       .insert(payload)
-      .select()
+      .select(CUSTOMER_SELECT)
       .single();
     if (error) throw error;
-    return data;
+    return data as unknown as Customer;
   },
 
   async update(id: string, payload: CustomerUpdate): Promise<void> {

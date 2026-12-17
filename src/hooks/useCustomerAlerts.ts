@@ -93,7 +93,7 @@ export function useCustomerAlerts(enabled = true) {
       }
       const { data } = await supabase
         .from('customers')
-        .select('id, name, phone, current_balance, credit_limit, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
+        .select('id, name, phone, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
         .eq('is_active', true);
       return (data || []) as AlertCustomerRow[];
     },
@@ -185,8 +185,10 @@ export function useCustomerAlerts(enabled = true) {
     // 1. Credit exceeded
     if (settings.enableCreditExceeded && canSeeCustomerMoney) {
       customers?.forEach(c => {
-        const balance = Number(c.current_balance || 0);
-        const limit = Number(c.credit_limit || 0);
+        // القيمتين مش في نتيجة الاستعلام (صلاحية مسحوبة): بترجع undefined،
+        // فالتنبيه بيقفل بهدوء — لا خطأ ولا رسالة «مش من حقك».
+        const balance = Number((c as { current_balance?: number | null }).current_balance || 0);
+        const limit = Number((c as { credit_limit?: number | null }).credit_limit || 0);
         if (limit > 0 && balance >= limit && shouldInclude('error')) {
           result.push({
             type: 'credit_exceeded', severity: 'error', priority: PRIORITY.credit_exceeded,
@@ -221,8 +223,10 @@ export function useCustomerAlerts(enabled = true) {
     // 3. Credit approaching
     if (settings.enableCreditApproaching && canSeeCustomerMoney) {
       customers?.forEach(c => {
-        const balance = Number(c.current_balance || 0);
-        const limit = Number(c.credit_limit || 0);
+        // القيمتين مش في نتيجة الاستعلام (صلاحية مسحوبة): بترجع undefined،
+        // فالتنبيه بيقفل بهدوء — لا خطأ ولا رسالة «مش من حقك».
+        const balance = Number((c as { current_balance?: number | null }).current_balance || 0);
+        const limit = Number((c as { credit_limit?: number | null }).credit_limit || 0);
         const threshold = limit * (settings.creditWarningPercent / 100);
         if (limit > 0 && balance >= threshold && balance < limit && shouldInclude('warning')) {
           const pct = Math.round((balance / limit) * 100);

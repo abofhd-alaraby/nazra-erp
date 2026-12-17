@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import { customerWriteSchema } from "@/lib/validations";
+import { CUSTOMER_SELECT } from '@/lib/repositories/customerColumns';
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 type CustomerInsert = Database['public']['Tables']['customers']['Insert'];
@@ -46,6 +47,8 @@ export const customerSearchRepo = {
     const filter = `name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,tax_number.ilike.%${s}%`;
     // Two literal selects, not one ternary: the typed client parses the column
     // string and cannot read a union of two of them.
+    // current_balance is revoked for every role now, so both branches ask the
+    // same columns; the branch stays so the amount returns with its grant.
     if (!canSeeBalance) {
       const { data, error } = await supabase
         .from('customers')
@@ -57,7 +60,7 @@ export const customerSearchRepo = {
     }
     const { data, error } = await supabase
       .from('customers')
-      .select('id, name, phone, governorate, customer_type, image_url, current_balance, vip_level')
+      .select('id, name, phone, governorate, customer_type, image_url, vip_level')
       .or(filter)
       .limit(5);
     if (error) throw error;
@@ -69,7 +72,7 @@ export const customerSearchRepo = {
     const s = sanitizeSearch(searchTerm);
     const { data, error } = await supabase
       .from('customers')
-      .select('*')
+      .select(CUSTOMER_SELECT)
       .or(`name.ilike.%${s}%,phone.ilike.%${s}%`)
       .order('name')
       .limit(20);
@@ -143,7 +146,7 @@ export const customerSearchRepo = {
     while (offset < maxRecords) {
       const { data, error } = await supabase
         .from('customers')
-        .select('*')
+        .select(CUSTOMER_SELECT)
         .order('created_at', { ascending: false })
         .range(offset, offset + batchSize - 1);
       if (error) throw error;
@@ -160,10 +163,10 @@ export const customerSearchRepo = {
   async prefetchCustomer(id: string): Promise<Customer | null> {
     const { data } = await supabase
       .from('customers')
-      .select('*')
+      .select(CUSTOMER_SELECT)
       .eq('id', id)
       .single();
-    return data;
+    return data as unknown as Customer | null;
   },
 
   async prefetchAddresses(customerId: string) {
