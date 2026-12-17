@@ -23,7 +23,7 @@ import {
   FileText,
   GripVertical,
   LayoutDashboard,
-  Layers,
+  LayoutGrid,
   Package,
   Pin,
   Receipt,
@@ -195,7 +195,7 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
             title="كل التابات"
             className="relative grid h-6 w-6 flex-none place-items-center rounded-md border border-border bg-card text-primary shadow-xs"
           >
-            <Layers className="h-3 w-3" aria-hidden />
+            <LayoutGrid className="h-3 w-3" aria-hidden />
             <span className="absolute -top-1 -end-1 grid h-3.5 min-w-3.5 place-items-center rounded-full border-[1.5px] border-surface-sunken bg-primary px-0.5 text-3xs font-bold leading-none text-primary-foreground">
               {tabs.length}
             </span>
@@ -205,7 +205,7 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
             type="button"
             className="flex h-[26px] flex-none items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-foreground transition-colors hover:bg-card/70"
           >
-            <Layers className="h-3 w-3 text-primary" aria-hidden />
+            <LayoutGrid className="h-3 w-3 text-primary" aria-hidden />
             <span>كل التابات</span>
             <span className="rounded-full bg-primary/12 px-1.5 text-2xs font-bold tabular-nums text-primary-text">
               {tabs.length}/{MAX_TABS}
