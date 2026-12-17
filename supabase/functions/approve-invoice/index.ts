@@ -195,11 +195,15 @@ Deno.serve(async (req) => {
       );
     }
 
-    // For approve/reject, need admin or accountant role
-    const { data: isAdmin } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+    // For approve/reject, the posting permission decides — not a role list in code.
+    // Mohamed, 17 Dec 2026 06:17: «تتحدد من الصلاحيات» + «الافتراضي ممنوع».
+    // The same item the 17 write functions check inside the database, so the two paths
+    // (browser RPC and this edge function's service-role posting) agree on one source.
+    const { data: canPost, error: canPostError } = await supabase.rpc('check_permission_item', {
+      _item_key: 'accounting.post_documents',
+    });
 
-    if (!isAdmin && !isAccountant) {
+    if (canPostError || canPost !== true) {
       return new Response(
         JSON.stringify({ success: false, error: 'ليس لديك صلاحية للموافقة على الفواتير', code: 'NO_PERMISSION' }),
         { status: 403, headers: respHeaders }

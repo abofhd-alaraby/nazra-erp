@@ -92,6 +92,24 @@ const sectionLevelMoney = [
   },
 ];
 
+/**
+ * Item permissions the database enforces. A missing row is a DENY here (the opposite of
+ * the money fields above): public.effective_permission_item returns false when the role
+ * has no row, so a new role posts nothing until this switch is turned on.
+ */
+const postingItems = [
+  {
+    key: 'accounting.post_documents',
+    label: 'ترحيل المستندات المالية',
+    hint: 'يفتح الاعتماد والترحيل والإلغاء والتحويل ومدفوعات الموردين ودمج العملاء — ١٧ دالة. المقفول هو الافتراضي.',
+  },
+  {
+    key: 'accounting.reopen_fiscal_period',
+    label: 'فتح فترة مالية مقفولة',
+    hint: 'البت في طلبات فتح فترة مالية. إجراء رقابي منفصل عن الترحيل — الافتراضي للمدير والمحاسب.',
+  },
+];
+
 const actions = [
   { id: 'can_view', name: 'عرض' },
   { id: 'can_create', name: 'إنشاء' },
@@ -199,6 +217,55 @@ export default function PermissionsPage() {
       // The screen ships before the migration that adds the writer: say which one.
       if (message.includes('save_role_field_permissions') || message.includes('Could not find the function')) {
         toast.error('حفظ حقول المبالغ محتاج تطبيق الميجريشن 20261216090000 على قاعدة البيانات');
+        return;
+      }
+      toast.error(getSafeErrorMessage(error));
+    },
+  });
+
+  const { data: existingPostingItems } = useQuery({
+    queryKey: ['role-permission-items', selectedRoleId],
+    queryFn: async () => {
+      if (!selectedRoleId) return [];
+      const { data, error } = await supabase
+        .from('role_permission_items')
+        .select('item_key, allowed')
+        .eq('role_id', selectedRoleId);
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!selectedRoleId,
+  });
+
+  // Deny by default: only a saved row with allowed = true opens the switch.
+  const [postingPerms, setPostingPerms] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const next: Record<string, boolean> = {};
+    for (const item of postingItems) next[item.key] = false;
+    for (const row of existingPostingItems ?? []) {
+      if (row.item_key in next) next[row.item_key] = row.allowed === true;
+    }
+    setPostingPerms(next);
+  }, [existingPostingItems, selectedRoleId]);
+
+  const savePostingMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedRoleId) throw new Error('اختر الدور أولاً');
+      const { error } = await supabase.rpc('save_role_permission_items', {
+        _role_id: selectedRoleId,
+        _items: postingPerms,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['role-permission-items'] });
+      toast.success('تم حفظ صلاحية الترحيل');
+    },
+    onError: (error: unknown) => {
+      logErrorSafely('PermissionsPage.savePostingMutation', error);
+      const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? '');
+      if (message.includes('save_role_permission_items') || message.includes('Could not find the function')) {
+        toast.error('حفظ صلاحية الترحيل محتاج تطبيق الميجريشن 20261217180100 على قاعدة البيانات');
         return;
       }
       toast.error(getSafeErrorMessage(error));
@@ -466,6 +533,54 @@ export default function PermissionsPage() {
                     <Save className="h-4 w-4 ms-2" />
                   )}
                   حفظ حقول المبالغ
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Item permissions the database enforces: posting financial documents */}
+        {selectedRoleId && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-amber-600" />
+                صلاحيات الترحيل
+              </CardTitle>
+              <CardDescription>
+                مين يرحّل مستند مالي. المقفول هو الافتراضي: الدور الجديد ما بيرحّلش غير لما تتفتح له من هنا، والقاعدة هي اللي بتنفذ.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {postingItems.map((item) => (
+                <div key={item.key} className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{item.label}</p>
+                    <p className="text-xs text-muted-foreground">{item.hint}</p>
+                  </div>
+                  <Switch
+                    checked={postingPerms[item.key] === true}
+                    onCheckedChange={(checked) =>
+                      setPostingPerms((prev) => ({ ...prev, [item.key]: checked }))
+                    }
+                    aria-label={item.label}
+                  />
+                </div>
+              ))}
+              <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+                <p className="text-xs text-muted-foreground">
+                  المقفول هو الافتراضي لما مفيش صف محفوظ.
+                </p>
+                <Button
+                  onClick={() => savePostingMutation.mutate()}
+                  disabled={savePostingMutation.isPending}
+                >
+                  {savePostingMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4 ms-2" />
+                  )}
+                  حفظ صلاحية الترحيل
                 </Button>
               </div>
             </CardContent>
