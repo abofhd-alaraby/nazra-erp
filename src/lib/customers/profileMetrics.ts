@@ -30,6 +30,22 @@ export function overdueDays(inv: MetricInvoice, now: number = Date.now()): numbe
   return Math.max(0, Math.floor((now - ref) / DAY));
 }
 
+/**
+ * Whether an invoice still owes something.
+ *
+ * `remaining` is the answer when the amount columns arrived. A role the money
+ * gate refuses never gets total_amount or paid_amount, so the same subtraction
+ * yields 0 for every row and the open count would read 0 whatever the truth is.
+ * payment_status is not a money field and arrives for every role, so it decides
+ * first and the subtraction is only the fallback.
+ */
+export function isOpenInvoice(inv: MetricInvoice, remaining: number): boolean {
+  const status = inv.payment_status;
+  if (status === 'paid') return false;
+  if (status === 'partial' || status === 'unpaid') return true;
+  return remaining > 0;
+}
+
 export interface ProfileMetrics {
   outstanding: number;
   overdueAmount: number;
@@ -50,7 +66,7 @@ export function computeProfileMetrics(invoices: MetricInvoice[], now: number = D
     total += Number(inv.total_amount ?? 0);
     paid += Math.min(Number(inv.paid_amount ?? 0), Number(inv.total_amount ?? 0));
     const rem = invoiceRemaining(inv);
-    if (rem <= 0) continue;
+    if (!isOpenInvoice(inv, rem)) continue;
     openCount++;
     outstanding += rem;
     const age = Math.max(0, Math.floor((now - new Date(inv.created_at).getTime()) / DAY));
