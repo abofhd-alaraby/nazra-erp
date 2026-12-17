@@ -27,40 +27,22 @@ import {
   Search,
   Users,
   Package,
-  FileText,
   ShoppingCart,
-  Warehouse,
-  Truck,
   Receipt,
-  BanknoteArrowDown,
-  FolderTree,
-  ClipboardList,
-  BarChart3,
-  Bell,
-  CheckSquare,
-  Wallet,
-  BanknoteArrowUp,
   Gauge,
   Star,
   Plus,
-  Briefcase,
-  RefreshCw,
   X,
   ChevronLeft,
-  DollarSign,
 } from '@/ui/icons';
+import { sectionsFor, type NavLeaf } from '@/lib/navTree';
 import { TenantSelector } from '@/components/tenant';
 
-interface NavItem {
-  title: string;
-  icon: React.ElementType;
-  href: string;
-  roles?: string[];
-  countKey?: string;
+export interface NavItem extends NavLeaf {
   countColor?: string;
 }
 
-interface NavSection {
+export interface NavSection {
   id: string;
   title: string;
   icon: React.ElementType;
@@ -69,64 +51,23 @@ interface NavSection {
   items: NavItem[];
 }
 
-// الهيكل الجديد: 4 أقسام رئيسية
-const navSections: NavSection[] = [
-  {
-    id: 'sales',
-    title: 'المبيعات والعملاء',
-    icon: ShoppingCart,
-    color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-500/10',
-    items: [
-      { title: 'العملاء', icon: Users, href: '/customers', roles: ['admin', 'sales'] },
-      { title: 'عروض الأسعار', icon: FileText, href: '/quotations', roles: ['admin', 'sales'] },
-      { title: 'أوامر البيع', icon: ShoppingCart, href: '/sales-orders', roles: ['admin', 'sales'], countKey: 'pendingSalesOrders', countColor: 'bg-amber-500' },
-      { title: 'الفواتير', icon: Receipt, href: '/invoices', roles: ['admin', 'sales', 'accountant'], countKey: 'pendingInvoices', countColor: 'bg-destructive' },
-      { title: 'التحصيل', icon: BanknoteArrowDown, href: '/payments', roles: ['admin', 'accountant'] },
-    ],
-  },
-  {
-    id: 'inventory',
-    title: 'المخزون والمشتريات',
-    icon: Warehouse,
-    color: 'text-emerald-600 dark:text-emerald-400',
-    bgColor: 'bg-emerald-500/10',
-    items: [
-      { title: 'المنتجات', icon: Package, href: '/products', roles: ['admin', 'warehouse'] },
-      { title: 'التصنيفات', icon: FolderTree, href: '/categories', roles: ['admin', 'warehouse'] },
-      { title: 'المخزون', icon: Warehouse, href: '/inventory', roles: ['admin', 'warehouse'], countKey: 'lowStockAlerts', countColor: 'bg-amber-500' },
-      { title: 'الموردين', icon: Truck, href: '/suppliers', roles: ['admin', 'warehouse'] },
-      { title: 'أوامر الشراء', icon: ClipboardList, href: '/purchase-orders', roles: ['admin', 'warehouse'] },
-    ],
-  },
-  {
-    id: 'finance',
-    title: 'المالية',
-    icon: DollarSign,
-    color: 'text-orange-600 dark:text-orange-400',
-    bgColor: 'bg-orange-500/10',
-    items: [
-      { title: 'الخزينة', icon: Wallet, href: '/treasury', roles: ['admin', 'accountant'] },
-      { title: 'المصروفات', icon: Receipt, href: '/expenses', roles: ['admin', 'accountant'] },
-      { title: 'مدفوعات الموردين', icon: BanknoteArrowUp, href: '/supplier-payments', roles: ['admin', 'accountant'] },
-      { title: 'التقارير', icon: BarChart3, href: '/reports', roles: ['admin', 'accountant'] },
-    ],
-  },
-  {
-    id: 'system',
-    title: 'النظام',
-    icon: Settings,
-    color: 'text-slate-600 dark:text-slate-400',
-    bgColor: 'bg-slate-500/10',
-    items: [
-      { title: 'الموظفين', icon: Briefcase, href: '/employees', roles: ['admin', 'hr'] },
-      { title: 'المهام', icon: CheckSquare, href: '/tasks', countKey: 'openTasks', countColor: 'bg-emerald-500' },
-      { title: 'الإشعارات', icon: Bell, href: '/notifications', countKey: 'unreadNotifications', countColor: 'bg-blue-500' },
-      { title: 'حالة المزامنة', icon: RefreshCw, href: '/sync' },
-      { title: 'الإعدادات', icon: Settings, href: '/settings' },
-    ],
-  },
-];
+// Badge colour per count key, in this surface's own vocabulary.
+const COUNT_CLASS: Record<string, string> = {
+  pendingSalesOrders: 'bg-amber-500',
+  pendingInvoices: 'bg-destructive',
+  lowStockAlerts: 'bg-amber-500',
+  openTasks: 'bg-emerald-500',
+  unreadNotifications: 'bg-blue-500',
+};
+
+// The shared tree, as the mobile drawer renders it.
+const navSections: NavSection[] = sectionsFor('mobile').map((group) => ({
+  ...group,
+  items: group.items.map((item) => ({
+    ...item,
+    countColor: item.countKey ? COUNT_CLASS[item.countKey] : undefined,
+  })),
+}));
 
 const quickActions = [
   { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-blue-500/10' },
