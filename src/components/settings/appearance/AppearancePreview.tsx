@@ -101,7 +101,7 @@ export function AppearancePreview({ draft, palette, onApplySuggestion }: Appeara
   const suggestedRatio = contrastRatio(suggested, contrastWhite);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex h-full flex-col gap-2">
       <div className="rounded-xl border border-border bg-card shadow-sm">
         <header className="flex flex-wrap items-center gap-1.5 border-b border-border px-2 py-1.5">
           <span className="text-xs font-semibold text-foreground">معاينة حية</span>
@@ -204,7 +204,7 @@ export function AppearancePreview({ draft, palette, onApplySuggestion }: Appeara
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-card shadow-sm">
+      <div className="flex flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
         <header className="flex items-center justify-between border-b border-border px-2 py-1.5">
           <span className="text-xs font-semibold text-foreground">آخر التغييرات</span>
           <span className="text-[10px] text-muted-foreground">سجل النسخ</span>

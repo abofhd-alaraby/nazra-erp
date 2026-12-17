@@ -185,7 +185,7 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
           <ShapeSection draft={draft} onChange={update} />
           <LayoutSection draft={draft} onChange={update} />
         </div>
-        <div className="self-start xl:sticky xl:top-4">
+        <div className="flex flex-col">
           <AppearancePreview
             draft={draft}
             palette={palette}
