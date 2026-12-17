@@ -828,7 +828,7 @@ const InvoicesPage = () => {
           <Table
             // One padding pair for every cell, header and body alike, published
             // as CSS variables so the checkbox and actions cells obey it too.
-            className="w-full table-fixed text-[13px] leading-[19px] [&_td]:px-[var(--cell-px)] [&_td]:py-[var(--cell-py)] [&_td]:tabular-nums [&_td]:leading-[var(--leading-ar)] [&_th]:h-[var(--head-h)] [&_th]:px-[var(--cell-px)] [&_th]:py-[var(--cell-py)] [&_th]:text-sm"
+            className="w-full table-fixed text-body leading-[19px] [&_td]:px-[var(--cell-px)] [&_td]:py-[var(--cell-py)] [&_td]:tabular-nums [&_td]:leading-[var(--leading-ar)] [&_th]:h-[var(--head-h)] [&_th]:px-[var(--cell-px)] [&_th]:py-[var(--cell-py)] [&_th]:text-sm"
             style={{ minWidth: tableMinWidth }}
           >
             <colgroup>

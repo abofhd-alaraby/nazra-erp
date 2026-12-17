@@ -42,6 +42,11 @@
   --font-sans: "Cairo", system-ui, sans-serif;
   /* خط واحد على مستوى الجذر: أي استخدام لـfont-mono (أرقام الفواتير، أرقام الدفع، ٥٤ ملف) يفضل كايرو */
   --font-mono: "Cairo", system-ui, sans-serif;
+  /* Body size the app standardised on (density work, item 3): tables and
+     dialogs read at 13px. It had a literal in the invoices table; now it
+     has a name, so no screen needs a raw px value for it. */
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.25rem;
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
   /* Micro labels: badges and counters. Same value the screens already used. */

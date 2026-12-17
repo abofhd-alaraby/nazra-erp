@@ -148,7 +148,7 @@ export function ContrastTable({ themeKey }: { themeKey: string }) {
 /* ── states ─────────────────────────────────────────────────────────────── */
 
 function StateLabel({ children }: { children: string }) {
-  return <div className="mb-2 text-[11px] text-muted-foreground">{children}</div>;
+  return <div className="mb-2 text-2xs text-muted-foreground">{children}</div>;
 }
 
 export function StatesGallery() {
