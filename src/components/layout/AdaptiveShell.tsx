@@ -91,7 +91,7 @@ export function AdaptiveShell({
             default spacing scale (OPA-UI-003 / DSP-001). */}
         <div
           className={cn(
-            'min-w-0 overflow-x-hidden transition-all duration-300 pb-12 lg:pb-0',
+            'min-w-0 overflow-x-hidden transition-all duration-300 pb-24 lg:pb-0',
             sidebarCollapsed ? 'lg:ms-[70px]' : 'lg:ms-[230px]'
           )}
         >

@@ -221,12 +221,14 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
 
                 const card = (
                   <div className="p-3 border rounded-lg hover:bg-muted/50 transition-colors">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    {/* Stacked on a phone: at 310px the number, the badge and the amount
+                        cannot share one line without the amount running off the card. */}
+                    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-center gap-2">
                         <EntityLink type="invoice" id={invoice.id}>{invoice.invoice_number}</EntityLink>
                         <Badge className={status.className} variant="secondary">{status.label}</Badge>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-between gap-2 sm:justify-end">
                         {remaining > 0 && onQuickPay && (
                           <Button
                             variant="ghost"
