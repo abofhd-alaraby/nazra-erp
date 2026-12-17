@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, AlertOctagon, Clock, TrendingUp, CalendarClock, Crown, TrendingDown, UserMinus, UserPlus } from 'lucide-react';
+import { Bell, AlertOctagon, Clock, TrendingUp, CalendarClock, Crown, TrendingDown, UserMinus, UserPlus } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
 import { useDismissedAlerts } from '@/hooks/useAlertSettings';

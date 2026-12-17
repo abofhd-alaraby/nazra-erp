@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { PullToRefresh } from '@/components/mobile/PullToRefresh';
-import { Plus, Wallet, ArrowUpCircle, ArrowDownCircle, RefreshCw, Building2 } from 'lucide-react';
+import { Plus, Wallet, ArrowUpCircle, ArrowDownCircle, RefreshCw, Building2 } from '@/ui/icons';
 import { CashRegisterFormDialog } from '@/components/treasury/CashRegisterFormDialog';
 import { CashTransactionDialog } from '@/components/treasury/CashTransactionDialog';
 import { useNavigate } from '@/lib/router-compat';

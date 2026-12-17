@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { Button } from "@/components/ui/button";
-import { ChevronDown, ChevronUp, Pencil, Phone, MessageCircle, Banknote, CalendarClock, FileText } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, Phone, MessageCircle, Banknote, CalendarClock, FileText } from "@/ui/icons";
 import { formatEGP } from "@/lib/format/money";
 import type { Customer } from "@/lib/customerConstants";
 import { fmtDate } from "./methods";

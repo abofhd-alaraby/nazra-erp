@@ -32,7 +32,7 @@ import {
   Receipt,
   Briefcase,
   Truck,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { format, differenceInDays, isPast } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { AttachmentsSearch, AttachmentFilters, defaultFilters } from '@/components/shared/AttachmentsSearch';

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { AlertTriangle, Search, Merge, Loader2 } from "lucide-react";
+import { AlertTriangle, Search, Merge, Loader2 } from "@/ui/icons";
 import { toast } from "sonner";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import { logErrorSafely } from "@/lib/errorHandler";

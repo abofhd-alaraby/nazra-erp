@@ -3,7 +3,7 @@ import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@/lib/router-compat";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Printer, Pencil, MessageCircle, FileText, Banknote, MoreHorizontal } from "lucide-react";
+import { Printer, Pencil, MessageCircle, FileText, Banknote, MoreHorizontal } from "@/ui/icons";
 import { formatEGP } from "@/lib/format/money";
 import { invoiceRemaining } from "@/lib/customers/profileMetrics";
 import { customerProfileRepository } from "@/lib/repositories/customerProfileRepository";

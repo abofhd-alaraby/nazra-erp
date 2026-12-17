@@ -1,5 +1,5 @@
 import React, { forwardRef } from 'react';
-import { X } from 'lucide-react';
+import { X } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';

@@ -13,7 +13,7 @@ import {
   ShoppingCart,
   Package,
   Plus,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 const quickActions = [
   { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-blue-500/10' },

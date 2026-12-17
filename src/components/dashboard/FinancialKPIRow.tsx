@@ -11,7 +11,7 @@ import {
   Hourglass,
   Percent,
   LucideIcon,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import { prefetchByPath } from '@/lib/prefetch';

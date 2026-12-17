@@ -5,7 +5,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { useDebounce } from "@/hooks/useDebounce";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, X, Phone, MapPin, Loader2 } from "lucide-react";
+import { Search, X, Phone, MapPin, Loader2 } from "@/ui/icons";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import { cn } from "@/lib/utils";
 import { customerSearchRepo } from "@/application/queries/customer-search";

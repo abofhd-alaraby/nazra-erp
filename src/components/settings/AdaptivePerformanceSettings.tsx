@@ -4,7 +4,7 @@ import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Wifi, WifiOff, Smartphone, Zap, Battery, Gauge } from 'lucide-react';
+import { Wifi, WifiOff, Smartphone, Zap, Battery, Gauge } from '@/ui/icons';
 import { useAdaptiveSettings } from '@/hooks/useAdaptiveSettings';
 import type { SettingsMode } from '@/lib/adaptiveSettings';
 import { cn } from '@/lib/utils';

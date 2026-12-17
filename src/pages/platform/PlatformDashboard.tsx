@@ -16,7 +16,7 @@ import {
   Briefcase,
   Zap,
   ArrowUpLeft,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { formatNumber } from '@/lib/format';
 

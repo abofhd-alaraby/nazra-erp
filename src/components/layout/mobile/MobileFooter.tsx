@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { Moon, Sun, Settings, LogOut } from 'lucide-react';
+import { Moon, Sun, Settings, LogOut } from '@/ui/icons';
 
 interface MobileFooterProps {
   isDark: boolean;

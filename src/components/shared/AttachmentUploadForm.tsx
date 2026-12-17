@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
-import { Upload, X, FileText, Image, FileSpreadsheet, Archive, File, Loader2, Calendar } from 'lucide-react';
+import { Upload, X, FileText, Image, FileSpreadsheet, Archive, File, Loader2, Calendar } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';

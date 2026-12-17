@@ -23,7 +23,7 @@ import {
   CheckCircle2,
   Clock,
   HardDrive
-} from 'lucide-react';
+} from '@/ui/icons';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';

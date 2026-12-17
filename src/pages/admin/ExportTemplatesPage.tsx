@@ -22,7 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Download, Trash2, Star, StarOff, FileSpreadsheet, FileText, FileJson, Loader2 } from 'lucide-react';
+import { Download, Trash2, Star, StarOff, FileSpreadsheet, FileText, FileJson, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate } from '@/lib/format';

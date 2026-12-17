@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FileText, ShoppingCart, Receipt, Truck, ChevronDown, Check } from 'lucide-react';
+import { FileText, ShoppingCart, Receipt, Truck, ChevronDown, Check } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { EntityLink } from '@/components/shared/EntityLink';

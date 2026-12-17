@@ -27,7 +27,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 import { ExportButton } from '@/components/reports/ExportButton';
-import { Activity, Search, Eye, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Activity, Search, Eye, ArrowRight, ArrowLeft } from '@/ui/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActivityLog } from '@/hooks/admin';
 import type { ActivityLogEntry } from '@/application/queries/admin';

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BookMarked, ShieldAlert } from 'lucide-react';
+import { BookMarked, ShieldAlert } from '@/ui/icons';
 import { Link, useLocation } from '@/lib/router-compat';
 import { cn } from '@/lib/utils';
 import { KIND_LABELS, KNOWLEDGE_KINDS } from '@/domain/knowledge';

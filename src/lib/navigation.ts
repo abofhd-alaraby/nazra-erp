@@ -28,7 +28,7 @@ import {
   Activity,
   AlertTriangle,
   ClipboardCheck,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 export interface NavItem {
   title: string;

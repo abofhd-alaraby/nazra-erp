@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ShoppingCart, CreditCard, Phone, MoreHorizontal, AlertTriangle } from "lucide-react";
+import { ShoppingCart, CreditCard, Phone, MoreHorizontal, AlertTriangle } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import { CURRENCY_SUFFIX, formatNumber } from '@/lib/format';

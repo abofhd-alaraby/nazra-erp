@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { TrendingUp, TrendingDown, CreditCard, Percent, Clock, Wallet, Star, Timer } from "lucide-react";
+import { TrendingUp, TrendingDown, CreditCard, Percent, Clock, Wallet, Star, Timer } from "@/ui/icons";
 import { formatNumber, formatPercent } from '@/lib/format';
 
 

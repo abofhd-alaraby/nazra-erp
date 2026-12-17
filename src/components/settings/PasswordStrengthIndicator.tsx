@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
-import { Check, X, Shield } from 'lucide-react';
+import { Check, X, Shield } from '@/ui/icons';
 
 interface PasswordStrengthIndicatorProps {
   password: string;

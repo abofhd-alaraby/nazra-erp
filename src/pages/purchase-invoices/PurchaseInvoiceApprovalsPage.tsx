@@ -1,7 +1,7 @@
 import { useNavigate } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, ArrowLeft } from "lucide-react";
+import { AlertTriangle, ArrowLeft } from "@/ui/icons";
 import { usePurchaseInvoicesList } from "@/hooks/logistics/usePurchaseInvoices";
 import { MatchingStatusBadge } from "@/components/logistics/StatusBadges";
 import { formatNumber } from '@/lib/format';

@@ -14,7 +14,7 @@ import {
   Package,
   FileCheck,
   X
-} from 'lucide-react';
+} from '@/ui/icons';
 import { useFileHandling } from '@/hooks/useFileHandling';
 import { useLaunchQueue } from '@/hooks/useLaunchQueue';
 

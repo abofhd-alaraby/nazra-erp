@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { MapPin, Users, TrendingUp } from 'lucide-react';
+import { MapPin, Users, TrendingUp } from '@/ui/icons';
 import { formatNumber } from '@/lib/format';
 
 

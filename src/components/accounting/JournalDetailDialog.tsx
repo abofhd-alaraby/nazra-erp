@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/hooks/useAuth";
-import { CheckCircle, Clock, FileText, Send } from "lucide-react";
+import { CheckCircle, Clock, FileText, Send } from "@/ui/icons";
 import { formatDate, formatNumber } from '@/lib/format';
 
 

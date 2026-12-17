@@ -20,7 +20,7 @@ import {
   Trash2,
   ArrowLeftRight,
   X,
-} from 'lucide-react';
+} from '@/ui/icons';
 import type { Json } from '@/integrations/supabase/types';
 
 interface ConflictingAction {

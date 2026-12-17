@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { ArrowRightLeft, Plus } from "lucide-react";
+import { ArrowRightLeft, Plus } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";

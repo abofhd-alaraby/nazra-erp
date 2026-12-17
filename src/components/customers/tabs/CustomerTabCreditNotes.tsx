@@ -2,7 +2,7 @@ import { formatDate, formatMoney } from '@/lib/format';
 import { memo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { FileText } from "lucide-react";
+import { FileText } from "@/ui/icons";
 import { useNavigate } from "@/lib/router-compat";
 import type { Database } from "@/integrations/supabase/types";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

@@ -5,7 +5,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus } from "@/ui/icons";
 import { PageWrapper } from "@/components/shared/PageWrapper";
 import { LoadMoreFooter } from "@/components/ui/data/LoadMoreFooter";
 import { WorkspaceTable, type WorkspaceColumn } from "@/components/table/WorkspaceTable";

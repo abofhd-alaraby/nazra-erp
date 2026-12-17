@@ -42,7 +42,7 @@ import {
   CalendarCheck,
   Landmark,
   TrendingUp,
-} from 'lucide-react';
+} from '@/ui/icons';
 import NavItemWithBadge from '@/components/sidebar/NavItemWithBadge';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
 import { sectionForPath } from '@/lib/navSectionMap';

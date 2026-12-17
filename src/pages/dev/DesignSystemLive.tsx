@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { TableSkeleton } from '@/components/ui/table-skeleton';
 import { ListErrorState } from '@/components/shared/ListErrorState';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { Receipt } from 'lucide-react';
+import { Receipt } from '@/ui/icons';
 
 /* ── contrast ───────────────────────────────────────────────────────────── */
 

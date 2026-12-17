@@ -4,7 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { format, subDays } from "date-fns";
-import { TrendingUp, TrendingDown, DollarSign, FileText, AlertTriangle } from "lucide-react";
+import { TrendingUp, TrendingDown, DollarSign, FileText, AlertTriangle } from "@/ui/icons";
 import { ExportButton } from "@/components/reports/ExportButton";
 import { DateRangePicker } from "@/components/reports/DateRangePicker";
 import PageHeader from "@/components/navigation/PageHeader";
@@ -30,7 +30,7 @@ import { QuickPeriodChips } from '@/components/ui/data/QuickPeriodChips';
 import type { QuickPeriod } from '@/lib/dates/quickPeriods';
 import { getQuickPeriodRange } from '@/lib/dates/quickPeriods';
 import { Button } from '@/components/ui/button';
-import { CalendarX2 } from 'lucide-react';
+import { CalendarX2 } from '@/ui/icons';
 import { formatPercent } from '@/lib/format';
 
 export default function ReportsPage() {

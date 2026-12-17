@@ -1,4 +1,4 @@
-import { Users, Building2 } from "lucide-react";
+import { Users, Building2 } from "@/ui/icons";
 import { SURFACE_TONE_CLASS } from "@/ui/composites";
 import type { Database } from "@/integrations/supabase/types";
 

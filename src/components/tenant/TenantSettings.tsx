@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, Settings, Users, Crown, Save, Loader2 } from 'lucide-react';
+import { Building2, Settings, Users, Crown, Save, Loader2 } from '@/ui/icons';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

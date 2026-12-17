@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Download, FileSpreadsheet, Loader2 } from 'lucide-react';
+import { Download, FileSpreadsheet, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 import { logErrorSafely } from '@/lib/errorHandler';
 // xlsx is loaded dynamically inside handlers to keep it out of the main bundle

@@ -25,7 +25,7 @@ import {
   Clock,
   X,
   Trash2,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 interface SearchResult {
   id: string;

@@ -12,7 +12,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { Eye, Printer, BellPlus, ExternalLink, Loader2 } from 'lucide-react';
+import { Eye, Printer, BellPlus, ExternalLink, Loader2 } from '@/ui/icons';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';

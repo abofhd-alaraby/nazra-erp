@@ -9,7 +9,7 @@
  * The delete guard (an invoice with linked payments) runs before the window
  * opens, so an invoice that may not be deleted never gets here.
  */
-import { Trash2, Undo2 } from 'lucide-react';
+import { Trash2, Undo2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 
 interface InvoiceDeleteUndoBarProps {

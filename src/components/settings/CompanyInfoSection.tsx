@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { LogoUpload } from '@/components/shared/LogoUpload';
 import { useBrandingLogo } from '@/hooks/useBrandingLogo';
-import { Building2, Save, Loader2 } from 'lucide-react';
+import { Building2, Save, Loader2 } from '@/ui/icons';
 
 interface CompanySettings {
   id?: string;

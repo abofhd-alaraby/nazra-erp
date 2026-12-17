@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowRight, Save, Plus, Printer } from "lucide-react";
+import { ArrowRight, Save, Plus, Printer } from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { useCreateQuote } from "@/hooks/sales-cycle/useQuotes";
 import { customerRepository } from "@/application/queries/customers";

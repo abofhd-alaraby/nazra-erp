@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
 import { formatNumber } from '@/lib/format';
 

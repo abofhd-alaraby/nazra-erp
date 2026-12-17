@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { LucideIcon } from 'lucide-react';
+import { LucideIcon } from '@/ui/icons';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { useIsMobile } from '@/hooks/use-mobile';

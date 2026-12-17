@@ -15,7 +15,7 @@ import {
 import {
   ArrowRight, ShoppingCart, Printer, Edit, Package, Activity, Paperclip,
   User, Calendar, DollarSign, FileText, Receipt, Truck, MapPin, MoreVertical,
-} from "lucide-react";
+} from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { useConvertDocument } from "@/hooks/useConvertDocument";
 import { WorkflowPipeline } from "@/components/shared/WorkflowPipeline";

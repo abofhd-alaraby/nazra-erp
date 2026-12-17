@@ -1,6 +1,6 @@
 import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
-import { ShieldAlert, ArrowRight } from 'lucide-react';
+import { ShieldAlert, ArrowRight } from '@/ui/icons';
 
 export default function ForbiddenPage() {
   const navigate = useNavigate();

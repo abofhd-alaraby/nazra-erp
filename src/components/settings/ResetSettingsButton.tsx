@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RotateCcw, AlertTriangle } from 'lucide-react';
+import { RotateCcw, AlertTriangle } from '@/ui/icons';
 import { toast } from 'sonner';
 
 interface ResetSettingsButtonProps {

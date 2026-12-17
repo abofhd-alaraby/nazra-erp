@@ -33,7 +33,7 @@ import {
   Users,
   Wallet,
   X,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';

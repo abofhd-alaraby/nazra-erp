@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { useNavigate } from '@/lib/router-compat';
 import { cn } from '@/lib/utils';
-import { TrendingUp, TrendingDown, type LucideIcon } from 'lucide-react';
+import { TrendingUp, TrendingDown, type LucideIcon } from '@/ui/icons';
 import { prefetchByPath } from '@/lib/prefetch';
 
 import { formatPercent } from '@/lib/format';

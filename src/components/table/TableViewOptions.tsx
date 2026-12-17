@@ -6,7 +6,7 @@
  * scrollable body. Presentation only.
  */
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, RotateCcw, Settings2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, RotateCcw, Settings2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';

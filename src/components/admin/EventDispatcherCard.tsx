@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Activity, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Clock } from '@/ui/icons';
 
 interface MetricRow {
   hour: string;

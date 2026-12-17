@@ -17,7 +17,7 @@
  * primary-tinted funnel and a value counter.
  */
 import * as React from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Filter, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, Filter, Search, X } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

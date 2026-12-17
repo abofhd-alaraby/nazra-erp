@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { Loader2, Eye, EyeOff, Layers, ArrowRight, Shield } from 'lucide-react';
+import { Loader2, Eye, EyeOff, Layers, ArrowRight, Shield } from '@/ui/icons';
 import { logErrorSafely } from '@/lib/errorHandler';
 import { supabase } from '@/integrations/supabase/client';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

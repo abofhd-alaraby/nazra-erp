@@ -3,7 +3,7 @@ import React, { memo, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ShoppingCart, CheckCircle, Clock as ClockIcon } from "lucide-react";
+import { ShoppingCart, CheckCircle, Clock as ClockIcon } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';
 

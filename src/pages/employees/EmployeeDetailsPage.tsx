@@ -24,7 +24,7 @@ import {
   Heart,
   AlertCircle,
   Paperclip,
-} from 'lucide-react';
+} from '@/ui/icons';
 import EmployeeFormDialog from '@/components/employees/EmployeeFormDialog';
 import { FileUpload } from '@/components/shared/FileUpload';
 import { AttachmentsList } from '@/components/shared/AttachmentsList';

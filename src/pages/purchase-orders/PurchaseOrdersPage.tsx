@@ -6,7 +6,7 @@ import { ServerPagination } from "@/components/shared/ServerPagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search } from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import PurchaseOrderFormDialog from "@/components/purchase-orders/PurchaseOrderFormDialog";
 import { PurchaseOrderPrintView } from "@/components/print/PurchaseOrderPrintView";

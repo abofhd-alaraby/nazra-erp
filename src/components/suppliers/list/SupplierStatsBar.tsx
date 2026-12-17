@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Building2, DollarSign, UserCheck, UserX, Package, Wrench, Truck } from "lucide-react";
+import { Building2, DollarSign, UserCheck, UserX, Package, Wrench, Truck } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 
 interface SupplierStatsBarProps {

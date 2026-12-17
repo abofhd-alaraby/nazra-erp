@@ -10,7 +10,7 @@ import {
   Phone, MessageSquare, MapPin, MoreHorizontal,
   Edit, Wallet, ShoppingCart, Printer, UserCheck, UserX,
   TrendingUp, CreditCard as CreditCardIcon,
-} from "lucide-react";
+} from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import { CURRENCY_SUFFIX, formatNumber } from '@/lib/format';

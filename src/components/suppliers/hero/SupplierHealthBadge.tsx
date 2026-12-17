@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supplierRepository } from '@/application/queries/suppliers';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { HeartPulse } from 'lucide-react';
+import { HeartPulse } from '@/ui/icons';
 import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierHealthBadgeProps {

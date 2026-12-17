@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, Package } from "lucide-react";
+import { AlertTriangle, Package } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 interface InventoryReportTabProps {

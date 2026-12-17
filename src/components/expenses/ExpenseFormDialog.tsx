@@ -37,7 +37,7 @@ import { useMutationToast } from '@/hooks/useMutationToast';
 import { useDocumentFormExperience } from '@/hooks/forms/useDocumentFormExperience';
 import { DraftRestoreBanner } from '@/components/shared/forms/DraftRestoreBanner';
 import { UnsavedChangesDialog } from '@/components/shared/forms/UnsavedChangesDialog';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@/ui/icons';
 import { formatNumber } from '@/lib/format';
 
 

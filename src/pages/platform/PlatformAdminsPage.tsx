@@ -4,7 +4,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Shield, UserCog, CreditCard, HeadphonesIcon } from 'lucide-react';
+import { Shield, UserCog, CreditCard, HeadphonesIcon } from '@/ui/icons';
 import {
   Table,
   TableBody,

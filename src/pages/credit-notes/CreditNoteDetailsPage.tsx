@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ArrowRight, CheckCircle, XCircle, FileText, Loader2, AlertTriangle } from 'lucide-react';
+import { ArrowRight, CheckCircle, XCircle, FileText, Loader2, AlertTriangle } from '@/ui/icons';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { CREDIT_NOTE_STATUS_LABELS } from './types';

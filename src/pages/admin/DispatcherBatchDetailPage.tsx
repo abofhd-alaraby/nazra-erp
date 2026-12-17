@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowRight, CheckCircle2, AlertTriangle, SkipForward, Clock } from 'lucide-react';
+import { ArrowRight, CheckCircle2, AlertTriangle, SkipForward, Clock } from '@/ui/icons';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/lib/format';
 

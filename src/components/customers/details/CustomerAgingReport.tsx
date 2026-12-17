@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Clock, AlertTriangle } from "lucide-react";
+import { Clock, AlertTriangle } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { customerRepository } from "@/application/queries/customers";
 import { formatNumber } from '@/lib/format';

@@ -15,7 +15,7 @@ import {
 import {
   ArrowRight, ClipboardList, Printer, Edit, Package, Activity, Paperclip,
   Truck, Calendar, DollarSign, CreditCard, MoreVertical,
-} from "lucide-react";
+} from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { AttachmentsList } from "@/components/shared/AttachmentsList";

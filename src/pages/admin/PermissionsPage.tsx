@@ -24,7 +24,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { Shield, Save, Loader2, Users, Package, Receipt, FileText, Truck, Warehouse, CreditCard, BarChart3, Settings, ShieldCheck, Paperclip, Banknote, UserCog, Copy } from 'lucide-react';
+import { Shield, Save, Loader2, Users, Package, Receipt, FileText, Truck, Warehouse, CreditCard, BarChart3, Settings, ShieldCheck, Paperclip, Banknote, UserCog, Copy } from '@/ui/icons';
 
 const sections = [
   { id: 'customers', name: 'العملاء', icon: Users, color: 'text-blue-600' },

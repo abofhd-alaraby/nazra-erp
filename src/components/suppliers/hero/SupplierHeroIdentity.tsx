@@ -1,6 +1,6 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Phone, Mail, Globe, MapPin, Building2, CheckCircle, XCircle } from 'lucide-react';
+import { Phone, Mail, Globe, MapPin, Building2, CheckCircle, XCircle } from '@/ui/icons';
 import SupplierHealthBadge from './SupplierHealthBadge';
 import type { Database } from '@/integrations/supabase/types';
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

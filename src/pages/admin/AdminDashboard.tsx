@@ -20,7 +20,7 @@ import {
   Building2,
   CheckCircle,
   Gauge,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { useAdminDashboardCounters } from '@/hooks/admin';
 import { formatTime, formatTimeWithSeconds } from '@/lib/format';
 

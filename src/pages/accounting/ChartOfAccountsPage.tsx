@@ -32,7 +32,7 @@ import {
   Scale,
   TrendingUp,
   TrendingDown,
-} from "lucide-react";
+} from "@/ui/icons";
 import AccountFormDialog from "@/components/accounting/AccountFormDialog";
 import { formatNumber } from '@/lib/format';
 

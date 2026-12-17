@@ -13,7 +13,7 @@ import {
   ArrowRight, Truck, ClipboardList, Paperclip, Info,
   CreditCard, Package, Star, Activity, ShoppingCart, BarChart3, Printer,
   StickyNote, FileText, Clock, Loader2,
-} from "lucide-react";
+} from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 import { generatePDF } from "@/lib/pdfGeneratorLazy";

@@ -3,7 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, Trash2, Pencil, Eye } from 'lucide-react';
+import { ChevronLeft, Trash2, Pencil, Eye } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { LongPressMenu } from './LongPressMenu';
 import { useDoubleTap } from '@/hooks/useDoubleTap';

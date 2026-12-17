@@ -3,7 +3,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FileText, Plus, Search, Send, CheckCircle2, XCircle, ArrowRight } from "lucide-react";
+import { FileText, Plus, Search, Send, CheckCircle2, XCircle, ArrowRight } from "@/ui/icons";
 import {
   useQuotesList,
   useUpdateQuoteStatus,

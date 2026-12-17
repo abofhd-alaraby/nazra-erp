@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Plus, Printer } from "lucide-react";
+import { Plus, Printer } from "@/ui/icons";
 import { useAuth } from "@/hooks/useAuth";
 import { verifyPermissionOnServer, verifyFinancialLimit } from "@/lib/api/secureOperations";
 import { QuotationItemsTable } from "./QuotationItemsTable";

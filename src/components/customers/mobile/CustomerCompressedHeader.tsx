@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
-import { FileText, Phone, MoreHorizontal, ChevronRight, ChevronLeft, ArrowRight, ArrowLeft } from "lucide-react";
+import { FileText, Phone, MoreHorizontal, ChevronRight, ChevronLeft, ArrowRight, ArrowLeft } from "@/ui/icons";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import { cn } from "@/lib/utils";
 import { tooltips, regions } from "@/lib/uiCopy";

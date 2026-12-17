@@ -10,7 +10,7 @@ import { useBrandingLogo } from '@/hooks/useBrandingLogo';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { moneyOutputDenial, requireMoneyGrant } from '@/lib/invoices/moneyAccess';
 import { Button } from "@/components/ui/button";
-import { Printer, Download, Loader2 } from "lucide-react";
+import { Printer, Download, Loader2 } from "@/ui/icons";
 
 import { toast } from "sonner";
 import { logErrorSafely } from "@/lib/errorHandler";

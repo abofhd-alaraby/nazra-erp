@@ -12,7 +12,7 @@ import {
   MonitorSmartphone,
   Shield,
   TrendingUp,
-} from 'lucide-react';
+} from '@/ui/icons';
 import {
   LineChart,
   Line,

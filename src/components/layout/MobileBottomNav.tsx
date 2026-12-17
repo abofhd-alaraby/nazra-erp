@@ -1,6 +1,6 @@
 import { memo, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from '@/lib/router-compat';
-import { LayoutDashboard, Users, Package, Receipt, ShoppingCart, MoreHorizontal } from 'lucide-react';
+import { LayoutDashboard, Users, Package, Receipt, ShoppingCart, MoreHorizontal } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { haptics } from '@/lib/haptics';

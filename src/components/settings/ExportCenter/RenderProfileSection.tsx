@@ -7,7 +7,7 @@
  *  - حفظ في tenant_pdf_profiles عبر usePdfProfile.
  */
 import { useState, useEffect } from 'react';
-import { Save, RotateCcw, Eye, Sliders } from 'lucide-react';
+import { Save, RotateCcw, Eye, Sliders } from '@/ui/icons';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

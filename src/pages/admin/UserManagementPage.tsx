@@ -16,7 +16,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Users, Shield, Search, UserCheck, UserX, KeyRound, Check, X } from 'lucide-react';
+import { Users, Shield, Search, UserCheck, UserX, KeyRound, Check, X } from '@/ui/icons';
 import { AdminPageSkeleton } from '@/components/shared/AdminPageSkeleton';
 import { useAuth } from '@/hooks/useAuth';
 

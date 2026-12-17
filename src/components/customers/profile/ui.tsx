@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 
 export type Tone = 'primary' | 'success' | 'warning' | 'destructive' | 'violet' | 'muted';

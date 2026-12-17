@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { PageWrapper } from '@/components/shared/PageWrapper';
 import { ALERT_TYPE_CONFIG, ALERT_TYPE_ORDER } from '@/components/customers/alerts/AlertTypeConfig';
-import { AlertOctagon, Clock, TrendingUp, CalendarClock, Crown, TrendingDown, UserMinus, UserPlus, RotateCcw } from 'lucide-react';
+import { AlertOctagon, Clock, TrendingUp, CalendarClock, Crown, TrendingDown, UserMinus, UserPlus, RotateCcw } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {

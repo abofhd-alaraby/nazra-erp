@@ -10,7 +10,7 @@
  *  - يدعم: header zone, footer, watermark (نص + position + repeat/tiled).
  */
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from '@/ui/icons';
 import type { DocumentRenderProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
 import { validateProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
 import { PAPER_DIMENSIONS_MM } from '@/lib/pdf/config/PageConfig';

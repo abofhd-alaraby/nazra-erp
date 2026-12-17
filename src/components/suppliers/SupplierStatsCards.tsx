@@ -6,7 +6,7 @@ import {
   Calculator,
   Calendar,
   AlertTriangle,
-} from "lucide-react";
+} from "@/ui/icons";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 import { formatMoney } from '@/lib/format';

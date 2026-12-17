@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DollarSign, Percent, Receipt, RotateCcw, Save, Loader2 } from 'lucide-react';
+import { DollarSign, Percent, Receipt, RotateCcw, Save, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
 import { formatNumber } from '@/lib/format';

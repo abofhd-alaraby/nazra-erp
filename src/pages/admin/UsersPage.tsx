@@ -25,10 +25,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Users, Loader2, Shield, Search, Download, UserCheck, UserX } from 'lucide-react';
+import { Users, Loader2, Shield, Search, Download, UserCheck, UserX } from '@/ui/icons';
 import { AdminPageSkeleton } from '@/components/shared/AdminPageSkeleton';
 import { UserPermissionsDialog } from '@/components/admin/UserPermissionsDialog';
-import { KeyRound, SlidersHorizontal, UserX as UserXIcon, UserCheck as UserCheckIcon } from 'lucide-react';
+import { KeyRound, SlidersHorizontal, UserX as UserXIcon, UserCheck as UserCheckIcon } from '@/ui/icons';
 import {
   AlertDialog,
   AlertDialogAction,

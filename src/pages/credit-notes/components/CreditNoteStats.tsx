@@ -1,5 +1,5 @@
 import { Card, CardContent } from '@/components/ui/card';
-import { RotateCcw, FileText } from 'lucide-react';
+import { RotateCcw, FileText } from '@/ui/icons';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatNumber } from '@/lib/format';
 

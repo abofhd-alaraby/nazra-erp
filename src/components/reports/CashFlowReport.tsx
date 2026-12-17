@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { reportsRepository } from '@/application/queries/reports';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TrendingUp, TrendingDown, DollarSign, ArrowUpDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, ArrowUpDown } from '@/ui/icons';
 import { format, eachDayOfInterval } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';

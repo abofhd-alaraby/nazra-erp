@@ -17,7 +17,7 @@ import {
   ArrowRight, Receipt, Printer, Edit, CreditCard, Package, Clock, Activity,
   Paperclip, AlertTriangle, CheckCircle, User, Calendar, DollarSign, FileText,
   Shield, Copy, MoreVertical, Download, Loader2,
-} from "lucide-react";
+} from "@/ui/icons";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { AttachmentsList } from "@/components/shared/AttachmentsList";
 import { EntityLink } from "@/components/shared/EntityLink";

@@ -24,7 +24,7 @@ import {
   Smartphone,
   Gauge,
   FileText,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 export interface SettingsTab {
   id: string;

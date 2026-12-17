@@ -8,7 +8,7 @@
  * Colour is never the only signal: every chip carries its range as text, and
  * the oldest bucket is also heavier in weight.
  */
-import { Clock3 } from 'lucide-react';
+import { Clock3 } from '@/ui/icons';
 import { Amount } from '@/components/shared/amount/Amount';
 import { invoiceCountLabel } from '@/lib/invoices/labels';
 import { cn } from '@/lib/utils';

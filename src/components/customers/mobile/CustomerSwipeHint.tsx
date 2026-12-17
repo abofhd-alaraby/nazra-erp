@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { PRIMARY_STRIP_IDS, type MobileSectionId } from "./CustomerIconStrip";
 

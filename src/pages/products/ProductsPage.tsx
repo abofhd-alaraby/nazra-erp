@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Package, AlertTriangle, Layers, Upload } from "lucide-react";
+import { Plus, Search, Package, AlertTriangle, Layers, Upload } from "@/ui/icons";
 import ProductFormDialog from "@/components/products/ProductFormDialog";
 import ProductImportDialog from "@/components/products/ProductImportDialog";
 import { ExportWithTemplateButton } from "@/components/export/ExportWithTemplateButton";

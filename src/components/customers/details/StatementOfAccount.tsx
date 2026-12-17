@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Printer, Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Printer, Calendar, ChevronLeft, ChevronRight } from "@/ui/icons";
 import { keepPreviousData } from "@tanstack/react-query";
 import { generateStatementPdf } from "@/lib/statementPdfGenerator";
 import { toast } from "sonner";

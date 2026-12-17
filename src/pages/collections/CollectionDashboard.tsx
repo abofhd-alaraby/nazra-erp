@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useNavigate } from '@/lib/router-compat';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { differenceInDays, parseISO } from 'date-fns';
-import { AlertTriangle, Clock, DollarSign, Users, TrendingDown, CreditCard } from 'lucide-react';
+import { AlertTriangle, Clock, DollarSign, Users, TrendingDown, CreditCard } from '@/ui/icons';
 import { DataCard } from '@/components/mobile/DataCard';
 import { formatNumber } from '@/lib/format';
 

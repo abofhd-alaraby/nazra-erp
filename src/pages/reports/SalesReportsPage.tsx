@@ -9,7 +9,7 @@ import {
   TrendingUp,
   Percent,
   DollarSign,
-} from "lucide-react";
+} from "@/ui/icons";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 
 import { supabase } from "@/integrations/supabase/client";

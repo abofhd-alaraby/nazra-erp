@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { CheckCircle2, XCircle, Loader2, Eye } from 'lucide-react';
+import { CheckCircle2, XCircle, Loader2, Eye } from '@/ui/icons';
 import { useNavigate } from '@/lib/router-compat';
 import type { CreditNoteWithRelations } from '../types';
 import { formatDate, formatNumber } from '@/lib/format';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, AlertTriangle, FlaskConical } from 'lucide-react';
+import { X, AlertTriangle, FlaskConical } from '@/ui/icons';
 import { detectEnvironment, getEnvironmentLabel } from '@/lib/buildInfo';
 import { cn } from '@/lib/utils';
 

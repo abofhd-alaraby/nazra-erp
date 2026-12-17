@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Upload, Download, MoreVertical, ChevronLeft, Search } from "lucide-react";
+import { Plus, Upload, Download, MoreVertical, ChevronLeft, Search } from "@/ui/icons";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";

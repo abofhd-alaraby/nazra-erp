@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Layers, Edit, Trash2, FolderTree, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Layers, Edit, Trash2, FolderTree, ChevronDown, ChevronUp } from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { logErrorSafely, getSafeErrorMessage } from "@/lib/errorHandler";
 import { mapRepoError } from "@/lib/repositories/_base";

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Info, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Info, RefreshCw, CheckCircle2, AlertCircle } from '@/ui/icons';
 import { getBuildInfo, getEnvironmentLabel } from '@/lib/buildInfo';
 import { useToast } from '@/hooks/use-toast';
 import { formatDateTime } from '@/lib/format';

@@ -12,7 +12,7 @@
  * keeps per user, and never touches data, permissions or queries.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, GripVertical, Lock, RotateCcw, Search, X } from 'lucide-react';
+import { Eye, EyeOff, GripVertical, Lock, RotateCcw, Search, X } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 export interface ViewTableColumn {

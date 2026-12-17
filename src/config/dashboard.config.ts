@@ -5,7 +5,7 @@
 import {
   Users, Package, FileText, Receipt, ShoppingCart,
   ClipboardList, Truck, CreditCard, Briefcase, ListChecks,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { quickActionLabels } from '@/lib/uiCopy';
 
 export interface QuickAction {

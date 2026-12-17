@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2, Columns3, Maximize2, Minimize2, Link2, HandCoins, Download } from "lucide-react";
+import { Plus, Search, Receipt, Printer, Eye, CreditCard, Rows4, AlignJustify, CheckCircle, XCircle, Clock, Send, FileText, X, Loader2, ChevronDown, Keyboard, Ban, Pencil, TriangleAlert, Check, Trash2, Columns3, Maximize2, Minimize2, Link2, HandCoins, Download } from "@/ui/icons";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { InvoicePrintView } from "@/components/print/InvoicePrintView";

@@ -20,7 +20,7 @@ import {
   Loader2,
   Eye,
   EyeOff,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { formatDateTimeLong } from '@/lib/format';
 
 interface SecuritySectionProps {

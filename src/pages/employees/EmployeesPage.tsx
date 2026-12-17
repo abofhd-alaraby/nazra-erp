@@ -16,7 +16,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Plus, Search, MoreHorizontal, Eye, Edit, Trash2, Users, UserCheck, UserX, Calendar, Briefcase } from 'lucide-react';
+import { Plus, Search, MoreHorizontal, Eye, Edit, Trash2, Users, UserCheck, UserX, Calendar, Briefcase } from '@/ui/icons';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useEmployeesList, statusLabels } from '@/hooks/employees/useEmployeesList';
 import type { Employee } from '@/hooks/employees/useEmployeesList';

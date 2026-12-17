@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   FileText, CreditCard, Info, StickyNote, BarChart3,
   ShoppingCart, Printer, Clock, Bell, MessageSquare, Paperclip,
-} from "lucide-react";
+} from "@/ui/icons";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { regions } from "@/lib/uiCopy";

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { Loader2, RefreshCw, Check } from 'lucide-react';
+import { Loader2, RefreshCw, Check } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { haptics } from '@/lib/haptics';
 

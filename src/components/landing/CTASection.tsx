@@ -1,6 +1,6 @@
 import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
-import { Layers, ArrowLeft } from 'lucide-react';
+import { Layers, ArrowLeft } from '@/ui/icons';
 
 export function CTASection() {
   const navigate = useNavigate();

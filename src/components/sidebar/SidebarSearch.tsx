@@ -1,5 +1,5 @@
 import { memo, useRef, useEffect } from 'react';
-import { Search, X, Command } from 'lucide-react';
+import { Search, X, Command } from '@/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';

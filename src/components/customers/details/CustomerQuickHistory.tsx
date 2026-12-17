@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { EntityLink } from '@/components/shared/EntityLink';
-import { FileText, CreditCard } from 'lucide-react';
+import { FileText, CreditCard } from '@/ui/icons';
 import { formatDate, formatNumber } from '@/lib/format';
 
 

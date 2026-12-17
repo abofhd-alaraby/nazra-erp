@@ -22,7 +22,7 @@ import {
   CircleDollarSign,
   ShoppingCart,
   BookOpenCheck,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { formatNumber } from '@/lib/format';
 
 

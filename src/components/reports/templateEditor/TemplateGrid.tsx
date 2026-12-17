@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { FileText, Eye, Trash2 } from 'lucide-react';
+import { FileText, Eye, Trash2 } from '@/ui/icons';
 import type { ReportTemplate } from './types';
 
 interface TemplateGridProps {

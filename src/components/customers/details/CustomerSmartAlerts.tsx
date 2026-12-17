@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { X, AlertTriangle, Clock, UserX, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
+import { X, AlertTriangle, Clock, UserX, Sparkles, ChevronDown, ChevronUp } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import type { Database } from "@/integrations/supabase/types";

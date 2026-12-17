@@ -24,7 +24,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { Loader2, RefreshCw, Send, X, Eye } from 'lucide-react';
+import { Loader2, RefreshCw, Send, X, Eye } from '@/ui/icons';
 import { supabase } from '@/integrations/supabase/client';
 import { useEnqueuePdfExport } from '@/hooks/useEnqueuePdfExport';
 

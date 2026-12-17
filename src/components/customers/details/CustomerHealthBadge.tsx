@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { customerRepository, type CustomerHealthResult } from '@/application/queries/customers';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { Shield, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
+import { Shield, ShieldAlert, ShieldCheck, ShieldX } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 type HealthData = CustomerHealthResult;

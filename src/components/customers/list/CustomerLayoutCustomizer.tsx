@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Eye, RotateCcw, Focus } from "lucide-react";
+import { Eye, RotateCcw, Focus } from "@/ui/icons";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";

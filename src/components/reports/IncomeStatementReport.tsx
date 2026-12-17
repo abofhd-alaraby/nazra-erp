@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { TrendingUp, TrendingDown, DollarSign, Minus, ArrowDown, ArrowUp } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Minus, ArrowDown, ArrowUp } from '@/ui/icons';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { formatEGP } from '@/lib/format/money';
 import { formatDate, formatPercent } from '@/lib/format';

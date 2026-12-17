@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Users, Package, FileText, Receipt, TrendingUp, TrendingDown, LucideIcon } from 'lucide-react';
+import { Users, Package, FileText, Receipt, TrendingUp, TrendingDown, LucideIcon } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import type { DashboardStats } from '@/hooks/useDashboardData';

@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/ui/icons';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 interface MobileDetailHeaderProps {

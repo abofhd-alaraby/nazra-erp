@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from '@/lib/router-compat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Star } from 'lucide-react';
+import { Star } from '@/ui/icons';
 
 interface NavItem {
   title: string;

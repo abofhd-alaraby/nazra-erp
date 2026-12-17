@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '@/ui/icons';
 import { emitTelemetry } from '@/lib/runtimeTelemetry';
 
 /**

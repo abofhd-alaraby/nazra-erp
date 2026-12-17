@@ -2,7 +2,7 @@ import { memo } from "react";
 import {
   Info, CreditCard, BarChart3, ShoppingCart, Package,
   Star, Activity, Paperclip, Printer, StickyNote,
-} from "lucide-react";
+} from "@/ui/icons";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Loader2, Clock } from 'lucide-react';
+import { Loader2, Clock } from '@/ui/icons';
 import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierAgingReportProps {

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TrendingUp, TrendingDown, Receipt, CreditCard, FileText, ShoppingCart } from 'lucide-react';
+import { TrendingUp, TrendingDown, Receipt, CreditCard, FileText, ShoppingCart } from '@/ui/icons';
 import { DashboardChip, type ChipTone } from './_shared/DashboardChip';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
 import { formatCompactNumber, formatDate, formatNumber, formatPercent } from '@/lib/format';

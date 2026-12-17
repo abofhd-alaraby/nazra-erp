@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, FileText, ShoppingCart, Receipt, Truck } from "lucide-react";
+import { ArrowLeft, FileText, ShoppingCart, Receipt, Truck } from "@/ui/icons";
 import {
   useConvertOrderToInvoice,
   useConvertInvoiceToDelivery,

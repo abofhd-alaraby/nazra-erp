@@ -27,7 +27,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Save,
-} from 'lucide-react';
+} from '@/ui/icons';
 import {
   SECTIONS,
   SECTION_GROUPS,

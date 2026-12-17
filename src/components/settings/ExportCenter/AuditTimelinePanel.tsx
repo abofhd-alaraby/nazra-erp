@@ -10,7 +10,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { History, RotateCcw, User, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { History, RotateCcw, User, ChevronDown, ChevronUp, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';

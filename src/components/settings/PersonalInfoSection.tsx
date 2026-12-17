@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import ImageUpload from '@/components/shared/ImageUpload';
-import { Save, Receipt, FileText, Package, Clock } from 'lucide-react';
+import { Save, Receipt, FileText, Package, Clock } from '@/ui/icons';
 import { useQuery } from '@tanstack/react-query';
 import { formatDate } from '@/lib/format';
 

@@ -14,7 +14,7 @@ import {
   CheckCircle,
   XCircle,
   Loader2,
-} from "lucide-react";
+} from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';
 

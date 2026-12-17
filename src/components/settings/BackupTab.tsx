@@ -18,7 +18,7 @@ import {
   CheckCircle,
   XCircle,
   AlertTriangle,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { toast } from 'sonner';
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 import { format } from 'date-fns';

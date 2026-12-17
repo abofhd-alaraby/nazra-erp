@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from '@/lib/router-compat';
-import { Eye, MessageCircle, StickyNote, Send, X } from 'lucide-react';
+import { Eye, MessageCircle, StickyNote, Send, X } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { customerRepository } from '@/application/queries/customers';

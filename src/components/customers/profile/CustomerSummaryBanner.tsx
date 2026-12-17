@@ -1,4 +1,4 @@
-import { MessageSquare } from "lucide-react";
+import { MessageSquare } from "@/ui/icons";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { formatEGP } from "@/lib/format/money";
 import { buildSummarySentence } from "@/lib/customers/profileMetrics";

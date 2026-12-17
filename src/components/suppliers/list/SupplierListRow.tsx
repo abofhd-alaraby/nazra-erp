@@ -1,5 +1,5 @@
 import React, { memo, useState } from 'react';
-import { Phone, MapPin, ShoppingCart, CreditCard, Edit2, Building2 } from 'lucide-react';
+import { Phone, MapPin, ShoppingCart, CreditCard, Edit2, Building2 } from '@/ui/icons';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';

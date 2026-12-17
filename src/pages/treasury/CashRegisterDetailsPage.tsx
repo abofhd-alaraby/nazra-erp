@@ -16,7 +16,7 @@ import {
   ArrowDownCircle,
   Edit,
   Wallet
-} from 'lucide-react';
+} from '@/ui/icons';
 import { CashRegisterFormDialog } from '@/components/treasury/CashRegisterFormDialog';
 import { CashTransactionDialog } from '@/components/treasury/CashTransactionDialog';
 import { format } from 'date-fns';

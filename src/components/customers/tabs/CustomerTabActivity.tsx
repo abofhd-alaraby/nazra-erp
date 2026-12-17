@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import {
   Activity, Plus, Edit, Trash2, CreditCard, FileText, UserPlus,
   Settings, Eye, ArrowUpDown,
-} from "lucide-react";
+} from "@/ui/icons";
 import { ActivityDiffViewer } from "@/components/customers/details/ActivityDiffViewer";
 import type { Database } from "@/integrations/supabase/types";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Search, Package } from "lucide-react";
+import { Search, Package } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";

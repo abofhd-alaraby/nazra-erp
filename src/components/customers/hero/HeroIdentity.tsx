@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Crown, ChevronDown, UserCheck, UserX, Tag, Phone, Mail, MessageSquare, ExternalLink, User } from "lucide-react";
+import { Crown, ChevronDown, UserCheck, UserX, Tag, Phone, Mail, MessageSquare, ExternalLink, User } from "@/ui/icons";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import ImageUpload from "@/components/shared/ImageUpload";
 import { vipColors, vipLabels, vipOptions } from "@/lib/customerConstants";

@@ -13,7 +13,7 @@ import {
   Users, Package, FileText, Receipt, ShoppingCart,
   CreditCard, Truck, ClipboardList, ListChecks,
   LayoutDashboard, BarChart3, Settings, Building2, Wallet,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 const items = [
   { label: 'لوحة التحكم', href: '/dashboard', icon: LayoutDashboard, group: 'تنقّل' },

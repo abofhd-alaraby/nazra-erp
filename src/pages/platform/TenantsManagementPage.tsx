@@ -31,7 +31,7 @@ import {
   Crown,
   Briefcase,
   Zap,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { formatDate } from '@/lib/format';
 
 

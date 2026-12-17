@@ -14,7 +14,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, CreditCard, Receipt } from 'lucide-react';
+import { Loader2, CreditCard, Receipt } from '@/ui/icons';
 import { formatDate, formatNumber } from '@/lib/format';
 
 

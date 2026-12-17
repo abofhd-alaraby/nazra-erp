@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { Plus, X, Users, Package, FileText, ShoppingCart, Truck, Receipt, ClipboardList, BarChart3, Wallet, Warehouse } from 'lucide-react';
+import { Plus, X, Users, Package, FileText, ShoppingCart, Truck, Receipt, ClipboardList, BarChart3, Wallet, Warehouse } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useNavigate, useLocation } from '@/lib/router-compat';
 import { haptics } from '@/lib/haptics';

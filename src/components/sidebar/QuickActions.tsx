@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { useNavigate } from '@/lib/router-compat';
-import { Plus, Receipt, Users, ShoppingCart, FileText, Package, Truck } from 'lucide-react';
+import { Plus, Receipt, Users, ShoppingCart, FileText, Package, Truck } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';

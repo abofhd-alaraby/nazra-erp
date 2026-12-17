@@ -40,7 +40,7 @@ import { useMutationToast } from "@/hooks/useMutationToast";
 import FormFieldError from "@/components/shared/FormFieldError";
 import { logErrorSafely } from "@/lib/errorHandler";
 
-import { Plus, Trash2, AlertCircle, CheckCircle } from "lucide-react";
+import { Plus, Trash2, AlertCircle, CheckCircle } from "@/ui/icons";
 import { formatNumber } from '@/lib/format';
 
 

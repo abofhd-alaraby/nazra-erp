@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { reportsQueryService } from '@/lib/queries/reportsQueryService';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TrendingUp, TrendingDown, DollarSign, ShoppingCart, Minus, Percent } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, ShoppingCart, Minus, Percent } from '@/ui/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
 import { formatDate, formatNumber, formatPercent } from '@/lib/format';
 

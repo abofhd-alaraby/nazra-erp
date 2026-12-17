@@ -13,7 +13,7 @@ import { useDocumentFormExperience } from "@/hooks/forms/useDocumentFormExperien
 import { DraftRestoreBanner } from "@/components/shared/forms/DraftRestoreBanner";
 import { UnsavedChangesDialog } from "@/components/shared/forms/UnsavedChangesDialog";
 import { useMutationToast } from "@/hooks/useMutationToast";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/ui/icons";
 import LogisticsItemsTable, { ItemRow } from "./LogisticsItemsTable";
 import { formatNumber } from '@/lib/format';
 

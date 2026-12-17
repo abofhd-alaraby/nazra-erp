@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { useNavigate, useLocation } from '@/lib/router-compat';
-import { Star, GripVertical } from 'lucide-react';
+import { Star, GripVertical } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';

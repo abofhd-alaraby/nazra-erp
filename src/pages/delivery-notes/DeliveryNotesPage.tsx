@@ -14,7 +14,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, Truck, CheckCircle2, XCircle } from "lucide-react";
+import { Plus, Search, Truck, CheckCircle2, XCircle } from "@/ui/icons";
 import {
   useDeliveryNotesList,
   useCreateDeliveryNote,

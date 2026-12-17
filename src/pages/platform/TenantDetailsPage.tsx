@@ -19,7 +19,7 @@ import {
   Pause,
   Calendar,
   Globe,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
 
 

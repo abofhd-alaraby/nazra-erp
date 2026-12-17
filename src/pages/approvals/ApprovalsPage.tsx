@@ -14,7 +14,7 @@ import {
   XCircle,
   Clock,
   AlertCircle,
-} from 'lucide-react';
+} from '@/ui/icons';
 import {
   usePendingApprovals,
   useExecuteApprovalAction,

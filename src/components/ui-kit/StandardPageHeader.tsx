@@ -1,5 +1,5 @@
 import { memo, ReactNode } from 'react';
-import { LucideIcon, Search, Plus } from 'lucide-react';
+import { LucideIcon, Search, Plus } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';

@@ -9,7 +9,7 @@ import {
   Receipt,
   Package,
   Wallet
-} from 'lucide-react';
+} from '@/ui/icons';
 import { Card, CardContent } from '@/components/ui/card';
 
 const mainFeatures = [

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Scale, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Scale, AlertCircle, CheckCircle2 } from '@/ui/icons';
 import { formatEGP } from '@/lib/format/money';
 import { formatDate } from '@/lib/format';
 

@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, ShoppingCart, Receipt, ArrowLeft } from 'lucide-react';
+import { FileText, ShoppingCart, Receipt, ArrowLeft } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import type { Database } from '@/integrations/supabase/types';
 import { formatNumber } from '@/lib/format';

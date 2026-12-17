@@ -1,7 +1,7 @@
 /**
  * Topbar — composes navigation chrome above the workspace canvas.
  */
-import { Menu } from "lucide-react";
+import { Menu } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "../hooks/useSidebar";
 import { useSlotRegistry } from "../providers/shell-services";

@@ -1,7 +1,7 @@
 import React, { memo } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { SlidersHorizontal, Search } from "lucide-react";
+import { SlidersHorizontal, Search } from "@/ui/icons";
 import { FilterChips } from "@/components/filters/FilterChips";
 import { cn } from "@/lib/utils";
 import { egyptGovernorates } from "@/lib/egyptLocations";

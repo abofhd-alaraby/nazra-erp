@@ -1,4 +1,4 @@
-import { CheckCircle, Circle, ArrowLeft } from "lucide-react";
+import { CheckCircle, Circle, ArrowLeft } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { cn } from "@/lib/utils";
 

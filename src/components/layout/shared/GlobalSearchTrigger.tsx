@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from '@/lib/router-compat';
-import { Search } from 'lucide-react';
+import { Search } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';

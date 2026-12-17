@@ -2,7 +2,7 @@
  * UserMenu — identity dropdown. Receives the user from ShellProvider; no
  * auth coupling inside the Shell.
  */
-import { LogOut, Settings, User } from "lucide-react";
+import { LogOut, Settings, User } from "@/ui/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,

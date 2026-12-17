@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, Share2, FileText, Image, Link, CheckCircle2, X } from 'lucide-react';
+import { Loader2, Share2, FileText, Image, Link, CheckCircle2, X } from '@/ui/icons';
 import { useFileHandling } from '@/hooks/useFileHandling';
 
 interface SharedContent {

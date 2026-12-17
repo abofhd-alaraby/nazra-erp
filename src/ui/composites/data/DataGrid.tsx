@@ -15,7 +15,7 @@
  * a print spec. Colour is never the only signal (C11).
  */
 import * as React from "react";
-import { Ban, Check, Clock, Pencil, Send, TriangleAlert } from "lucide-react";
+import { Ban, Check, Clock, Pencil, Send, TriangleAlert } from "@/ui/icons";
 import {
   Table,
   TableBody,

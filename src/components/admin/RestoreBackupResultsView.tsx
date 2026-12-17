@@ -13,7 +13,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   XCircle,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { classifyError, type RestoreReportInput } from '@/lib/services/backupRestoreReport';
 import type { RestoreResult } from './restoreBackup.constants';
 

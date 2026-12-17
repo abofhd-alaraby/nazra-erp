@@ -19,7 +19,7 @@ import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 import { customerSchema, type CustomerFormData } from "@/lib/validations";
 import { verifyPermissionOnServer, verifyFinancialLimit } from "@/lib/api/secureOperations";
 import type { Database } from "@/integrations/supabase/types";
-import { User, Phone, MapPin, Wallet, AlertTriangle } from "lucide-react";
+import { User, Phone, MapPin, Wallet, AlertTriangle } from "@/ui/icons";
 import { AdaptiveContainer } from "@/components/mobile/AdaptiveContainer";
 import { FullScreenForm } from "@/components/mobile/FullScreenForm";
 import { useFormWizard } from "@/hooks/useFormWizard";

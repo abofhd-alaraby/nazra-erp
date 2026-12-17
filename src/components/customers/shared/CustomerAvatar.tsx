@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { User, Building2, Leaf } from 'lucide-react';
+import { User, Building2, Leaf } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface CustomerAvatarProps {

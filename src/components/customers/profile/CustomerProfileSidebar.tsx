@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { Button } from "@/components/ui/button";
-import { ChevronDown, ChevronUp, ChevronLeft, Plus, MessageCircle, Printer, RotateCcw, SlidersHorizontal, PieChart, Clock, CalendarClock, CreditCard, Users, PanelLeft, Pencil, Check } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronLeft, Plus, MessageCircle, Printer, RotateCcw, SlidersHorizontal, PieChart, Clock, CalendarClock, CreditCard, Users, PanelLeft, Pencil, Check } from "@/ui/icons";
+import type { LucideIcon } from "@/ui/icons";
 import { formatEGP } from "@/lib/format/money";
 import type { CustomerProfileV19 } from "@/hooks/customers/useCustomerProfileV19";
 import { PAYMENT_METHOD_AR, fmtDate } from "./methods";

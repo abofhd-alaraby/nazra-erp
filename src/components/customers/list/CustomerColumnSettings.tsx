@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Settings2, ChevronUp, ChevronDown, RotateCcw } from "lucide-react";
+import { Settings2, ChevronUp, ChevronDown, RotateCcw } from "@/ui/icons";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";

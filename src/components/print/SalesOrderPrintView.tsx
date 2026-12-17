@@ -5,7 +5,7 @@ import { salesOrderRepository } from "@/application/queries/sales-orders";
 
 import { PrintTemplate } from "./PrintTemplate";
 import { Button } from "@/components/ui/button";
-import { Printer, Download, Loader2 } from "lucide-react";
+import { Printer, Download, Loader2 } from "@/ui/icons";
 import { routePdfRequest } from "@/lib/pdf/routing/routePdfRequest";
 import { useTenant } from "@/hooks/useTenant";
 import { toast } from "sonner";

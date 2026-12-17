@@ -2,7 +2,7 @@ import { memo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Pin, ChevronDown, ChevronUp } from "lucide-react";
+import { Pin, ChevronDown, ChevronUp } from "@/ui/icons";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, Pencil, Trash2, MoreHorizontal, Loader2 } from 'lucide-react';
+import { Eye, Pencil, Trash2, MoreHorizontal, Loader2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

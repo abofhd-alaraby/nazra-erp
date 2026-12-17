@@ -25,7 +25,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ColumnSelector, Column } from './ColumnSelector';
 import { generatePDF } from '@/lib/pdfGeneratorLazy';
-import { Download, FileSpreadsheet, FileText, FileJson, Loader2, Save, Plus } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, FileJson, Loader2, Save, Plus } from '@/ui/icons';
 import { toast } from 'sonner';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { moneyOutputDenial, runMoneyOutput } from '@/lib/invoices/moneyAccess';

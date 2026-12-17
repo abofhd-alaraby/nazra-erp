@@ -1,6 +1,6 @@
 import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
-import { Layers, LayoutGrid } from 'lucide-react';
+import { Layers, LayoutGrid } from '@/ui/icons';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { cn } from '@/lib/utils';
 import { haptics } from '@/lib/haptics';

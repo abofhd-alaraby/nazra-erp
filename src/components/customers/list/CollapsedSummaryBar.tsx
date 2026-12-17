@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { ChevronDown, Filter as FilterIcon } from "lucide-react";
+import { ChevronDown, Filter as FilterIcon } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { tooltips } from "@/lib/uiCopy";
 

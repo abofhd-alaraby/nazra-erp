@@ -27,7 +27,7 @@ import {
   Shield,
   Search,
   RotateCcw,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { TenantSelector } from '@/components/tenant';
 import SidebarNavSections, { defaultNavSections, type NavSection } from './sidebar/SidebarNavSections';
 

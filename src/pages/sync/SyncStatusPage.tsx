@@ -21,7 +21,7 @@ import {
   Trash2,
   AlertTriangle,
   HardDrive
-} from 'lucide-react';
+} from '@/ui/icons';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { 

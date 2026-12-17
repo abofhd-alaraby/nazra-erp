@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { tooltips } from "@/lib/uiCopy";
 import type { MobileSectionId } from "./CustomerIconStrip";

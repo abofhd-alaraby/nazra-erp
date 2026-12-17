@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useState } from 'react';
-import { UserX, Clock } from 'lucide-react';
+import { UserX, Clock } from '@/ui/icons';
 import { formatNumber } from '@/lib/format';
 
 

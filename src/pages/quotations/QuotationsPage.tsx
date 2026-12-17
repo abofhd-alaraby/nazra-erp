@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Search, FileText, Printer, Eye, Calendar, CheckCircle } from "lucide-react";
+import { Plus, Search, FileText, Printer, Eye, Calendar, CheckCircle } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import QuotationFormDialog from "@/components/quotations/QuotationFormDialog";
 import { QuotationPrintView } from "@/components/print/QuotationPrintView";

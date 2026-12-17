@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertOctagon, TrendingUp, UserMinus, Settings } from 'lucide-react';
+import { AlertOctagon, TrendingUp, UserMinus, Settings } from '@/ui/icons';
 import { useNavigate } from '@/lib/router-compat';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';

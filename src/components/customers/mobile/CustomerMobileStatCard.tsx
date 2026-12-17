@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { LucideIcon } from "lucide-react";
+import { LucideIcon } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 
 interface CustomerMobileStatCardProps {

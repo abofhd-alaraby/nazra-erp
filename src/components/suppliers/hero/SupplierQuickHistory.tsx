@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supplierRelationsRepo } from '@/application/queries/supplier-relations';
 import { Badge } from '@/components/ui/badge';
-import { ShoppingCart, CreditCard } from 'lucide-react';
+import { ShoppingCart, CreditCard } from '@/ui/icons';
 import { useNavigate } from '@/lib/router-compat';
 import { formatDate, formatMoney } from '@/lib/format';
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

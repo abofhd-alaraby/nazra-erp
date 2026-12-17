@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, FileText, Download, Receipt, Eye, AlertCircle } from "lucide-react";
+import { Loader2, FileText, Download, Receipt, Eye, AlertCircle } from "@/ui/icons";
 import {
   Dialog,
   DialogContent,

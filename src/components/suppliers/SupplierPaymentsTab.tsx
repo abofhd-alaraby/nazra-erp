@@ -5,7 +5,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, CreditCard } from "lucide-react";
+import { Plus, CreditCard } from "@/ui/icons";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 import { ServerPagination } from "@/components/shared/ServerPagination";

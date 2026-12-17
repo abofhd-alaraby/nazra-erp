@@ -1,5 +1,5 @@
 import { useNavigate } from '@/lib/router-compat';
-import { Bell } from 'lucide-react';
+import { Bell } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

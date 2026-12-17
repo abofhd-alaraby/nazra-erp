@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { Wifi, WifiOff, RefreshCw, Cloud, CloudOff, Check } from 'lucide-react';
+import { Wifi, WifiOff, RefreshCw, Cloud, CloudOff, Check } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {

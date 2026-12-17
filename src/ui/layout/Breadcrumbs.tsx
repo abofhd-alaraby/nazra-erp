@@ -1,7 +1,7 @@
 /**
  * Breadcrumbs — chained labels derived from `useBreadcrumbs()`.
  */
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/ui/icons";
 import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 import { useBreadcrumbs } from "../hooks/useBreadcrumbs";

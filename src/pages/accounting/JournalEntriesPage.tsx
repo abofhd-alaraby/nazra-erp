@@ -28,7 +28,7 @@ import {
   Clock,
   FileText,
   Eye,
-} from "lucide-react";
+} from "@/ui/icons";
 import JournalFormDialog from "@/components/accounting/JournalFormDialog";
 import JournalDetailDialog from "@/components/accounting/JournalDetailDialog";
 import { formatDate, formatNumber } from '@/lib/format';

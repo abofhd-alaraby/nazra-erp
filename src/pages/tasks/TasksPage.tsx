@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { CheckSquare, Plus, Calendar, Clock, ListTodo, CheckCircle } from "lucide-react";
+import { CheckSquare, Plus, Calendar, Clock, ListTodo, CheckCircle } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { DataCard } from "@/components/mobile/DataCard";

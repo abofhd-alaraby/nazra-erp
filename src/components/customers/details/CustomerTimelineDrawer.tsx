@@ -7,7 +7,7 @@ import {
   Sheet, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
-import { FileText, CreditCard, Target, TrendingUp } from "lucide-react";
+import { FileText, CreditCard, Target, TrendingUp } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import type { KPIFilter } from "./types";

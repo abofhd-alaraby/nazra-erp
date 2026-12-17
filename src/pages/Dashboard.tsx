@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Plus, Building2,
   Rows3, Rows2, Minimize2, Maximize2,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { useDashboardDensity } from '@/hooks/useDashboardDensity';
 import { useQuickActionSize } from '@/hooks/useQuickActionSize';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';

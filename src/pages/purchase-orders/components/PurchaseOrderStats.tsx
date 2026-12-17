@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { ClipboardList, RefreshCw, type LucideIcon } from "lucide-react";
+import { ClipboardList, RefreshCw, type LucideIcon } from "@/ui/icons";
 import { formatNumber } from '@/lib/format';
 
 

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Pin, PinOff, Trash2, Plus, StickyNote, Loader2 } from 'lucide-react';
+import { Pin, PinOff, Trash2, Plus, StickyNote, Loader2 } from '@/ui/icons';
 import { formatDate } from '@/lib/format';
 
 

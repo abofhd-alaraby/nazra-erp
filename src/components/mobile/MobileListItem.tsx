@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ChevronLeft, Phone, Mail } from 'lucide-react';
+import { ChevronLeft, Phone, Mail } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface MobileListItemProps {

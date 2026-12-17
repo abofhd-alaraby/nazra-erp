@@ -47,7 +47,7 @@ import {
   X,
   ChevronLeft,
   DollarSign,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { TenantSelector } from '@/components/tenant';
 
 interface NavItem {

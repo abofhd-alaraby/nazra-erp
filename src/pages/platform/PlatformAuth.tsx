@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { Loader2, Eye, EyeOff, Shield, Layers, ArrowRight } from 'lucide-react';
+import { Loader2, Eye, EyeOff, Shield, Layers, ArrowRight } from '@/ui/icons';
 
 export default function PlatformAuth() {
   const navigate = useNavigate();

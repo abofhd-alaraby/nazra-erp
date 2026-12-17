@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, RefreshCw, Upload } from 'lucide-react';
+import { Loader2, RefreshCw, Upload } from '@/ui/icons';
 import { toast } from 'sonner';
 import {
   getAggregateMetrics,

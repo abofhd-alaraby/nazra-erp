@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { toast } from "sonner";
-import { Keyboard, Loader2, SlidersHorizontal, Trash2, Crown, X } from "lucide-react";
+import { Keyboard, Loader2, SlidersHorizontal, Trash2, Crown, X } from "@/ui/icons";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from '@/hooks/usePermissions';

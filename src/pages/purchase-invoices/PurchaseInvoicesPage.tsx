@@ -12,7 +12,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, FileText, CheckCircle2 } from "lucide-react";
+import { Plus, Search, FileText, CheckCircle2 } from "@/ui/icons";
 import {
   usePurchaseInvoicesList,
   useCreatePurchaseInvoice,

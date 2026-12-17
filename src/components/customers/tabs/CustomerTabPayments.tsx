@@ -3,7 +3,7 @@ import React, { memo, useState, lazy, Suspense, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CreditCard, Plus, Wallet, Banknote } from "lucide-react";
+import { CreditCard, Plus, Wallet, Banknote } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { ServerPagination } from "@/components/shared/ServerPagination";
 import type { Database } from "@/integrations/supabase/types";

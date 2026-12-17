@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
-import { Check, Minus } from "lucide-react";
+import { Check, Minus } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 
 export const Checkbox = React.forwardRef<

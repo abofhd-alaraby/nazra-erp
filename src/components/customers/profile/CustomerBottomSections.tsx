@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Plus, StickyNote, Paperclip, FileText, Image as ImageIcon, Eye, Download, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, StickyNote, Paperclip, FileText, Image as ImageIcon, Eye, Download, Pencil, Trash2 } from "@/ui/icons";
 import { toast } from "sonner";
 import { customerProfileRepository, type CustomerAttachment } from "@/lib/repositories/customerProfileRepository";
 import { getAttachmentSignedUrl } from "@/lib/storage/attachmentUrl";

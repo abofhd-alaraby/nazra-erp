@@ -14,7 +14,7 @@ import {
 import {
   ChevronDown, ChevronLeft, ExternalLink, Loader2, RotateCcw, FileX,
   Receipt, TrendingDown,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { formatNumber } from '@/lib/format';
 
 

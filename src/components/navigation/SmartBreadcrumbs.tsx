@@ -1,6 +1,6 @@
 import { Fragment, useMemo } from 'react';
 import { useLocation, Link } from '@/lib/router-compat';
-import { ChevronLeft, Home } from 'lucide-react';
+import { ChevronLeft, Home } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import {
   Breadcrumb,

@@ -28,7 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import SupplierPaymentDialog from '@/components/suppliers/SupplierPaymentDialog';
 import { ListErrorState } from '@/components/shared/ListErrorState';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { Plus, Search, Wallet, Calendar, Building2 } from 'lucide-react';
+import { Plus, Search, Wallet, Calendar, Building2 } from '@/ui/icons';
 import { formatMoney } from '@/lib/format';
 import { SURFACE_TONE_CLASS } from '@/ui/composites';
 

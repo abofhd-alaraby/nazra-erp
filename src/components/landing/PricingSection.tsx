@@ -2,7 +2,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check } from 'lucide-react';
+import { Check } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 const plans = [

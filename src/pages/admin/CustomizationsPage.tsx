@@ -32,7 +32,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Settings, Plus, Save, Loader2, GripVertical, Trash2 } from 'lucide-react';
+import { Settings, Plus, Save, Loader2, GripVertical, Trash2 } from '@/ui/icons';
 
 const sectionsList = [
   { id: 'customers', name: 'العملاء' },

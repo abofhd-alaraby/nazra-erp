@@ -1,5 +1,5 @@
 import { useNavigate } from "@/lib/router-compat";
-import { ClipboardList, Plus, Calendar } from "lucide-react";
+import { ClipboardList, Plus, Calendar } from "@/ui/icons";
 import { DataCard } from "@/components/mobile/DataCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import type { Database } from "@/integrations/supabase/types";

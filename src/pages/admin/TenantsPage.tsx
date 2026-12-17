@@ -22,7 +22,7 @@ import {
   Crown,
   Briefcase,
   Rocket,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 interface Tenant {
   id: string;

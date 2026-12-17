@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Layers, Menu, X } from 'lucide-react';
+import { Layers, Menu, X } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 const navLinks = [

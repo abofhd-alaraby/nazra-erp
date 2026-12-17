@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { Button } from "@/components/ui/button";
-import { FileText, MessageSquare, Edit, Trash2, Eye } from "lucide-react";
+import { FileText, MessageSquare, Edit, Trash2, Eye } from "@/ui/icons";
 import { DataTableActions } from "@/components/ui/data-table-actions";
 import type { Customer } from "@/lib/customerConstants";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

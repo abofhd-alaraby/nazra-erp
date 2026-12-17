@@ -26,7 +26,7 @@ import {
   Copy,
   Eye,
   EyeOff,
-} from "lucide-react";
+} from "@/ui/icons";
 import { formatDate } from '@/lib/format';
 
 

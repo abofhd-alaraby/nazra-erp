@@ -1,7 +1,7 @@
 import { useParams, useNavigate, useLocation } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, XCircle } from "@/ui/icons";
 import {
   useGoodsReceiptDetails,
   usePostGoodsReceipt,

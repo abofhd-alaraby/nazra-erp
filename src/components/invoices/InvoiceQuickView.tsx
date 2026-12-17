@@ -9,7 +9,7 @@ import {
 import { formatCurrency, formatDateLong } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CreditCard, Printer, ExternalLink, CalendarDays, UserRound, PencilLine } from "lucide-react";
+import { CreditCard, Printer, ExternalLink, CalendarDays, UserRound, PencilLine } from "@/ui/icons";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
 import { formatDate, formatNumber } from '@/lib/format';
 

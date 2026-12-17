@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { TrendingUp, CreditCard, Wallet, ShoppingCart } from 'lucide-react';
+import { TrendingUp, CreditCard, Wallet, ShoppingCart } from '@/ui/icons';
 import SupplierTimelineDrawer from './SupplierTimelineDrawer';
 import { formatNumber } from '@/lib/format';
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

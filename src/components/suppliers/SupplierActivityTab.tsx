@@ -10,7 +10,7 @@ import {
   Plus,
   Trash2,
   Activity,
-} from "lucide-react";
+} from "@/ui/icons";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

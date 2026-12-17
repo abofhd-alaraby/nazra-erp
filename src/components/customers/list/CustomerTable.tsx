@@ -1,6 +1,6 @@
 import { formatDate, formatNumber } from '@/lib/format';
 import { memo, type ReactNode } from 'react';
-import { Crown, MessageCircle, FileText, CreditCard, Edit2 } from 'lucide-react';
+import { Crown, MessageCircle, FileText, CreditCard, Edit2 } from '@/ui/icons';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';

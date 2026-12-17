@@ -2,7 +2,7 @@ import { formatDate } from '@/lib/format';
 import { memo, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Phone, Mail, MessageSquare, ExternalLink, User, MapPin, Plus, Pencil, Trash2, Star } from "lucide-react";
+import { Phone, Mail, MessageSquare, ExternalLink, User, MapPin, Plus, Pencil, Trash2, Star } from "@/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import type { Customer, CustomerAddress } from "@/lib/customerConstants";
 import { SURFACE_TONE_CLASS } from '@/ui/composites';

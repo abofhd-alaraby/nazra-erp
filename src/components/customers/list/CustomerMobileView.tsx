@@ -1,5 +1,5 @@
 import React, { memo, useRef, useEffect } from "react";
-import { Clock, Wallet, Activity, Star } from "lucide-react";
+import { Clock, Wallet, Activity, Star } from "@/ui/icons";
 import CustomerListCard from "@/components/customers/list/CustomerListCard";
 import { PullToRefresh } from "@/components/mobile/PullToRefresh";
 import { CustomerEmptyState } from "@/components/customers/list/CustomerEmptyState";

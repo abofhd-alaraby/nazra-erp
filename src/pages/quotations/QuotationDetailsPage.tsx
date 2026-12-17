@@ -21,7 +21,7 @@ import {
 import {
   ArrowRight, FileText, Printer, Edit, Package, Activity, Paperclip,
   User, Calendar, DollarSign, ShoppingCart, Receipt, AlertTriangle, Clock, Copy, MoreVertical,
-} from "lucide-react";
+} from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { AttachmentsList } from "@/components/shared/AttachmentsList";

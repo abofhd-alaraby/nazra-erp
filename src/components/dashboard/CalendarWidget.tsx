@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CalendarDays, Receipt, FileText, ClipboardList, AlertCircle } from 'lucide-react';
+import { CalendarDays, Receipt, FileText, ClipboardList, AlertCircle } from '@/ui/icons';
 import { format, addDays, isToday, isTomorrow, isPast } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { formatNumber } from '@/lib/format';

@@ -2,13 +2,13 @@ import { useNavigate } from "@/lib/router-compat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { Eye, Printer } from "lucide-react";
+import { Eye, Printer } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { DataTableHeader } from "@/components/ui/data-table-header";
 import { DataTableActions } from "@/components/ui/data-table-actions";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, Plus } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
 
 type PurchaseOrder = Database['public']['Tables']['purchase_orders']['Row'] & {

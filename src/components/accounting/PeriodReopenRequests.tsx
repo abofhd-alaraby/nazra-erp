@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { UnlockKeyhole, Loader2 } from 'lucide-react';
+import { UnlockKeyhole, Loader2 } from '@/ui/icons';
 
 export function PeriodReopenRequests() {
   const { data: periods = [], isLoading, error } = useFiscalPeriods();

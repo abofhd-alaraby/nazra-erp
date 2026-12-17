@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { format, startOfMonth, endOfMonth, differenceInMinutes, parseISO } from 'date-fns';
 import { ar } from 'date-fns/locale';
-import { Clock, LogIn, LogOut, Calendar, Users, Timer, Search, FileText } from 'lucide-react';
+import { Clock, LogIn, LogOut, Calendar, Users, Timer, Search, FileText } from '@/ui/icons';
 import LeaveRequestDialog from '@/components/attendance/LeaveRequestDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { DataCard } from '@/components/mobile/DataCard';

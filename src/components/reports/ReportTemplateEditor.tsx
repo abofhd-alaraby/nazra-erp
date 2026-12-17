@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Plus } from 'lucide-react';
+import { Plus } from '@/ui/icons';
 import { REPORT_TYPES, DEFAULT_COLUMNS, type ReportTemplate } from './templateEditor/types';
 import { TemplateGrid } from './templateEditor/TemplateGrid';
 import { TemplateEditorDialog } from './templateEditor/TemplateEditorDialog';

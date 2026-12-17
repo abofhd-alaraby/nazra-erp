@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
-import { Star, Plus, MessageSquare } from "lucide-react";
+import { Star, Plus, MessageSquare } from "@/ui/icons";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 

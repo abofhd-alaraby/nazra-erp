@@ -3,7 +3,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Receipt, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Receipt, ChevronDown } from '@/ui/icons';
 import { InvoiceQuickActions } from './InvoiceQuickActions';
 import { DashboardListCard, type AccentTone } from './_shared/DashboardListCard';
 import { cn } from '@/lib/utils';

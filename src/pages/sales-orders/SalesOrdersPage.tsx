@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Search, ShoppingCart, Printer, Eye, Calendar, RefreshCw } from "lucide-react";
+import { Plus, Search, ShoppingCart, Printer, Eye, Calendar, RefreshCw } from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { EntityLink } from "@/components/shared/EntityLink";
 import SalesOrderFormDialog from "@/components/sales-orders/SalesOrderFormDialog";

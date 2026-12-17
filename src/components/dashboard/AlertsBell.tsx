@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Bell, AlertCircle, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
+import { Bell, AlertCircle, AlertTriangle, Info, CheckCircle2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {

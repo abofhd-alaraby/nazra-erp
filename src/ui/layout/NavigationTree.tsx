@@ -3,7 +3,7 @@
  * respects permissions, feature flags, hidden, order. Token-only styling.
  */
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import type { NavNode } from "./types";
 import { resolveIcon } from "./icon";

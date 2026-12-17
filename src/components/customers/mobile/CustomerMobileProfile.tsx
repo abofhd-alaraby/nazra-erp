@@ -9,7 +9,7 @@ import {
   Crown, FileText, Printer, Phone, MessageSquare, MapPin,
   MoreHorizontal, Copy, Check, AlertTriangle, Bell,
   Edit, Wallet, Globe, ShoppingCart, Receipt, UserCheck, UserX, Target,
-} from "lucide-react";
+} from "@/ui/icons";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import ImageUpload from "@/components/shared/ImageUpload";
 import { CustomerKPICards } from "@/components/customers/details/CustomerKPICards";

@@ -1,6 +1,6 @@
 import { CURRENCY_SUFFIX, formatDate, formatNumber } from '@/lib/format';
 import React, { memo, useState, useCallback, useRef } from 'react';
-import { Phone, MapPin, Eye, FileText, CreditCard, ChevronDown, Crown, Calendar, Bell, ArrowDownCircle, ArrowUpCircle, MinusCircle, MessageSquare, MoreVertical } from 'lucide-react';
+import { Phone, MapPin, Eye, FileText, CreditCard, ChevronDown, Crown, Calendar, Bell, ArrowDownCircle, ArrowUpCircle, MinusCircle, MessageSquare, MoreVertical } from '@/ui/icons';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import CustomerAvatar from '@/components/customers/shared/CustomerAvatar';

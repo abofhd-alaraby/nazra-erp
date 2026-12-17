@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { AlertTriangle, Wallet } from 'lucide-react';
+import { AlertTriangle, Wallet } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import type { Customer } from '@/lib/customerConstants';
 import { regions } from '@/lib/uiCopy';

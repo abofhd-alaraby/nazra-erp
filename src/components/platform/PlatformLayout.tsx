@@ -3,7 +3,7 @@ import { Outlet, useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatformAdmin } from '@/hooks/usePlatformAdmin';
 import PlatformSidebar from './PlatformSidebar';
-import { Loader2, ShieldAlert } from 'lucide-react';
+import { Loader2, ShieldAlert } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 
 export default function PlatformLayout() {

@@ -1,7 +1,7 @@
 import React, { memo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "@/ui/icons";
 import { CustomerSearchPreview } from "@/components/customers/filters/CustomerSearchPreview";
 import { FilterChips } from "@/components/filters/FilterChips";
 import { vipLabels, typeLabels } from "@/lib/customerConstants";

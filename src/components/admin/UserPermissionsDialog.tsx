@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Check, X, Minus } from 'lucide-react';
+import { Loader2, Check, X, Minus } from '@/ui/icons';
 
 /**
  * Per-user permission grid.

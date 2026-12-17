@@ -13,7 +13,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { Bookmark, Plus, Trash2, Check, Loader2, Pencil, X, Save } from "lucide-react";
+import { Bookmark, Plus, Trash2, Check, Loader2, Pencil, X, Save } from "@/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { savedViewsRepository } from "@/application/queries/saved-views";
 import { useAuth } from "@/hooks/useAuth";

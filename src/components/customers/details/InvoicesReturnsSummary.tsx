@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { Card } from "@/components/ui/card";
-import { FileText, Wallet, Undo2, Scale, AlertCircle } from "lucide-react";
+import { FileText, Wallet, Undo2, Scale, AlertCircle } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { regions } from "@/lib/uiCopy";
 import type { Database } from "@/integrations/supabase/types";

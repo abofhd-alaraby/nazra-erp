@@ -1,4 +1,4 @@
-import { LucideIcon, Lightbulb, ArrowLeft } from 'lucide-react';
+import { LucideIcon, Lightbulb, ArrowLeft } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 

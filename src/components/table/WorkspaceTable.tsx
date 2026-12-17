@@ -3,7 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import { DENSITY_CLASS, type TableLayout } from '@/hooks/useTableLayout';
 import { Button } from '@/components/ui/button';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp } from '@/ui/icons';
 
 export interface WorkspaceColumn<T> {
   key: string;

@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { ShieldCheck, Eye, Search } from 'lucide-react';
+import { ShieldCheck, Eye, Search } from '@/ui/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuditTrail } from '@/hooks/admin';
 import type { AuditTrailEntry } from '@/application/queries/admin';

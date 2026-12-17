@@ -17,7 +17,7 @@ import {
 import { PrimitivesGallery } from '@/ui/primitives/__demo__/PrimitivesGallery';
 import { CompositesGallery } from '@/ui/composites/__demo__/CompositesGallery';
 import { Button } from '@/ui';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from '@/ui/icons';
 import { ContrastTable, StatesGallery, Changelog } from './DesignSystemLive';
 
 function flatten(prefix: string, value: unknown, out: Array<{ name: string; value: string }>) {

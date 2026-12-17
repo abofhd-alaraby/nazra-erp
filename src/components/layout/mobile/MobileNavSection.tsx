@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Star } from 'lucide-react';
+import { Star } from '@/ui/icons';
 
 interface NavItem {
   title: string;

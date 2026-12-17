@@ -1,5 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, Info, Clock, TrendingDown } from "lucide-react";
+import { AlertTriangle, Info, Clock, TrendingDown } from "@/ui/icons";
 import { formatNumber } from '@/lib/format';
 
 

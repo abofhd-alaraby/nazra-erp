@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { Card } from "@/components/ui/card";
-import { CreditCard, Target, TrendingUp, ArrowUpRight, ArrowDownRight, AlertTriangle } from "lucide-react";
+import { CreditCard, Target, TrendingUp, ArrowUpRight, ArrowDownRight, AlertTriangle } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { CustomerTimelineDrawer } from "./CustomerTimelineDrawer";
 import type { KPIFilter } from "./types";
