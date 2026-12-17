@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  Gauge,
   Users,
   Package,
   FileText,
@@ -286,7 +287,7 @@ export const navSections: NavSection[] = [
 export const mobileQuickNavItems: NavItem[] = [
   {
     title: 'لوحة التحكم',
-    icon: LayoutDashboard,
+    icon: Gauge,
     href: '/',
   },
   {
