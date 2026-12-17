@@ -43,12 +43,22 @@ export const customerSearchRepo = {
   async searchPreview(searchTerm: string, canSeeBalance = true): Promise<Customer[]> {
     if (!searchTerm || searchTerm.length < 2) return [];
     const s = sanitizeSearch(searchTerm);
+    const filter = `name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,tax_number.ilike.%${s}%`;
+    // Two literal selects, not one ternary: the typed client parses the column
+    // string and cannot read a union of two of them.
+    if (!canSeeBalance) {
+      const { data, error } = await supabase
+        .from('customers')
+        .select('id, name, phone, governorate, customer_type, image_url, vip_level')
+        .or(filter)
+        .limit(5);
+      if (error) throw error;
+      return (data || []) as Customer[];
+    }
     const { data, error } = await supabase
       .from('customers')
-      .select(canSeeBalance
-        ? 'id, name, phone, governorate, customer_type, image_url, current_balance, vip_level'
-        : 'id, name, phone, governorate, customer_type, image_url, vip_level')
-      .or(`name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,tax_number.ilike.%${s}%`)
+      .select('id, name, phone, governorate, customer_type, image_url, current_balance, vip_level')
+      .or(filter)
       .limit(5);
     if (error) throw error;
     return (data || []) as Customer[];

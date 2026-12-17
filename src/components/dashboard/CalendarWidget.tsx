@@ -20,6 +20,32 @@ interface CalendarEvent {
   amount?: number;
 }
 
+// The columns each read returns. The amount column is optional because a role
+// the money gate refuses never asks for it.
+interface CalendarInvoiceRow {
+  id: string;
+  invoice_number: string;
+  due_date: string | null;
+  payment_status?: string | null;
+  total_amount?: number | null;
+}
+
+interface CalendarQuotationRow {
+  id: string;
+  quotation_number: string;
+  valid_until: string | null;
+  status?: string | null;
+  total_amount?: number | null;
+}
+
+interface CalendarOrderRow {
+  id: string;
+  order_number: string;
+  delivery_date: string | null;
+  status?: string | null;
+  total_amount?: number | null;
+}
+
 export function CalendarWidget() {
   // The calendar prints an amount next to every invoice, quote and order that is
   // due, so a role the money gate refuses must not receive those columns either:
@@ -32,21 +58,25 @@ export function CalendarWidget() {
       const nextWeek = addDays(today, 7);
 
       const [invoicesRes, quotationsRes, tasksRes, ordersRes] = await Promise.all([
-        supabase
-          .from('invoices')
-          .select(canSeeInvoiceMoney
-            ? 'id, invoice_number, due_date, total_amount, payment_status'
-            : 'id, invoice_number, due_date, payment_status')
+        (canSeeInvoiceMoney
+          ? supabase
+            .from('invoices')
+            .select('id, invoice_number, due_date, total_amount, payment_status')
+          : supabase
+            .from('invoices')
+            .select('id, invoice_number, due_date, payment_status'))
           .neq('payment_status', 'paid')
           .not('due_date', 'is', null)
           .lte('due_date', nextWeek.toISOString().split('T')[0])
           .order('due_date', { ascending: true })
           .limit(10),
-        supabase
-          .from('quotations')
-          .select(canSeeInvoiceMoney
-            ? 'id, quotation_number, valid_until, total_amount, status'
-            : 'id, quotation_number, valid_until, status')
+        (canSeeInvoiceMoney
+          ? supabase
+            .from('quotations')
+            .select('id, quotation_number, valid_until, total_amount, status')
+          : supabase
+            .from('quotations')
+            .select('id, quotation_number, valid_until, status'))
           .eq('status', 'pending')
           .not('valid_until', 'is', null)
           .lte('valid_until', nextWeek.toISOString().split('T')[0])
@@ -60,11 +90,13 @@ export function CalendarWidget() {
           .lte('due_date', nextWeek.toISOString().split('T')[0])
           .order('due_date', { ascending: true })
           .limit(10),
-        supabase
-          .from('sales_orders')
-          .select(canSeeInvoiceMoney
-            ? 'id, order_number, delivery_date, total_amount, status'
-            : 'id, order_number, delivery_date, status')
+        (canSeeInvoiceMoney
+          ? supabase
+            .from('sales_orders')
+            .select('id, order_number, delivery_date, total_amount, status')
+          : supabase
+            .from('sales_orders')
+            .select('id, order_number, delivery_date, status'))
           .in('status', ['pending', 'approved'])
           .not('delivery_date', 'is', null)
           .lte('delivery_date', nextWeek.toISOString().split('T')[0])
@@ -73,9 +105,12 @@ export function CalendarWidget() {
       ]);
 
       const allEvents: CalendarEvent[] = [];
+      const invoiceRows = (invoicesRes.data || []) as CalendarInvoiceRow[];
+      const quotationRows = (quotationsRes.data || []) as CalendarQuotationRow[];
+      const orderRows = (ordersRes.data || []) as CalendarOrderRow[];
 
       // Process invoices
-      (invoicesRes.data || []).forEach(inv => {
+      invoiceRows.forEach(inv => {
         const dueDate = new Date(inv.due_date!);
         allEvents.push({
           id: `inv-${inv.id}`,
@@ -83,12 +118,12 @@ export function CalendarWidget() {
           date: dueDate,
           type: 'invoice_due',
           status: isPast(dueDate) && !isToday(dueDate) ? 'overdue' : isToday(dueDate) ? 'today' : 'upcoming',
-          amount: canSeeInvoiceMoney ? inv.total_amount : undefined,
+          amount: canSeeInvoiceMoney ? inv.total_amount ?? undefined : undefined,
         });
       });
 
       // Process quotations
-      (quotationsRes.data || []).forEach(q => {
+      quotationRows.forEach(q => {
         const expiryDate = new Date(q.valid_until!);
         allEvents.push({
           id: `quo-${q.id}`,
@@ -96,7 +131,7 @@ export function CalendarWidget() {
           date: expiryDate,
           type: 'quotation_expiry',
           status: isPast(expiryDate) && !isToday(expiryDate) ? 'overdue' : isToday(expiryDate) ? 'today' : 'upcoming',
-          amount: canSeeInvoiceMoney ? q.total_amount : undefined,
+          amount: canSeeInvoiceMoney ? q.total_amount ?? undefined : undefined,
         });
       });
 
@@ -113,7 +148,7 @@ export function CalendarWidget() {
       });
 
       // Process orders
-      (ordersRes.data || []).forEach(order => {
+      orderRows.forEach(order => {
         const deliveryDate = new Date(order.delivery_date!);
         allEvents.push({
           id: `order-${order.id}`,
@@ -121,7 +156,7 @@ export function CalendarWidget() {
           date: deliveryDate,
           type: 'order_delivery',
           status: isPast(deliveryDate) && !isToday(deliveryDate) ? 'overdue' : isToday(deliveryDate) ? 'today' : 'upcoming',
-          amount: canSeeInvoiceMoney ? order.total_amount : undefined,
+          amount: canSeeInvoiceMoney ? order.total_amount ?? undefined : undefined,
         });
       });
 

@@ -34,9 +34,21 @@ export const customerRelationsRepo = {
    * false asks for the same rows without the amount columns.
    */
   async findInvoices(customerId: string, canSeeMoney = true): Promise<Invoice[]> {
+    // Two literal selects, not one ternary: the typed client parses the column
+    // string, and a union of two strings is not a column list it can read.
+    if (!canSeeMoney) {
+      const { data, error } = await supabase
+        .from('invoices')
+        .select(INVOICE_COLUMNS_WITHOUT_MONEY)
+        .eq('customer_id', customerId)
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return (data || []) as Invoice[];
+    }
     const { data, error } = await supabase
       .from('invoices')
-      .select(canSeeMoney ? '*' : INVOICE_COLUMNS_WITHOUT_MONEY)
+      .select('*')
       .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .limit(500);
@@ -47,9 +59,19 @@ export const customerRelationsRepo = {
   async findInvoicesPaginated(customerId: string, page: number, pageSize: number, canSeeMoney = true): Promise<{ data: Invoice[]; count: number }> {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
+    if (!canSeeMoney) {
+      const { data, count, error } = await supabase
+        .from('invoices')
+        .select(INVOICE_COLUMNS_WITHOUT_MONEY, { count: 'exact' })
+        .eq('customer_id', customerId)
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      if (error) throw error;
+      return { data: (data || []) as Invoice[], count: count || 0 };
+    }
     const { data, count, error } = await supabase
       .from('invoices')
-      .select(canSeeMoney ? '*' : INVOICE_COLUMNS_WITHOUT_MONEY, { count: 'exact' })
+      .select('*', { count: 'exact' })
       .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .range(from, to);

@@ -41,13 +41,31 @@ const PRIORITY: Record<AlertType, number> = {
   new_customer: 8,
 };
 
+// The customer columns these alerts read. The two money fields are optional
+// because a refused role never asks for them.
+interface AlertCustomerRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  current_balance?: number | null;
+  credit_limit?: number | null;
+  last_transaction_date: string | null;
+  last_communication_at: string | null;
+  last_activity_at: string | null;
+  is_active: boolean;
+  vip_level: string | null;
+  created_at: string;
+  invoice_count_cached: number | null;
+}
+
 // Typed joined invoice row
 interface InvoiceWithCustomer {
   id: string;
   customer_id: string;
   invoice_number: string;
-  total_amount: number;
-  paid_amount: number | null;
+  // Absent for a role the money gate refuses: the columns are never requested.
+  total_amount?: number | null;
+  paid_amount?: number | null;
   due_date: string | null;
   created_at: string;
   customers: { name: string; phone: string | null } | null;
@@ -64,13 +82,20 @@ export function useCustomerAlerts(enabled = true) {
     queryKey: ['customer-alerts-data', canSeeCustomerMoney],
     queryFn: async () => {
       // total_purchases_cached was selected and never read: dropped for every role.
+      // Two literal selects, not one ternary: the typed client parses the column
+      // string and cannot read a union of two of them.
+      if (!canSeeCustomerMoney) {
+        const { data } = await supabase
+          .from('customers')
+          .select('id, name, phone, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
+          .eq('is_active', true);
+        return (data || []) as AlertCustomerRow[];
+      }
       const { data } = await supabase
         .from('customers')
-        .select(canSeeCustomerMoney
-          ? 'id, name, phone, current_balance, credit_limit, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached'
-          : 'id, name, phone, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
+        .select('id, name, phone, current_balance, credit_limit, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
         .eq('is_active', true);
-      return data || [];
+      return (data || []) as AlertCustomerRow[];
     },
     staleTime: 300000,
     enabled,
@@ -79,15 +104,22 @@ export function useCustomerAlerts(enabled = true) {
   const { data: overdueInvoices } = useQuery({
     queryKey: ['overdue-invoices-alerts', canSeeInvoiceMoney],
     queryFn: async () => {
+      if (!canSeeInvoiceMoney) {
+        const { data } = await supabase
+          .from('invoices')
+          .select('id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
+          .neq('payment_status', 'paid')
+          .not('due_date', 'is', null)
+          .lt('due_date', new Date().toISOString());
+        return (data || []) as InvoiceWithCustomer[];
+      }
       const { data } = await supabase
         .from('invoices')
-        .select(canSeeInvoiceMoney
-          ? 'id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)'
-          : 'id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
+        .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
         .neq('payment_status', 'paid')
         .not('due_date', 'is', null)
         .lt('due_date', new Date().toISOString());
-      return (data || []) as unknown as InvoiceWithCustomer[];
+      return (data || []) as InvoiceWithCustomer[];
     },
     staleTime: 300000,
     enabled,
@@ -98,16 +130,24 @@ export function useCustomerAlerts(enabled = true) {
     queryFn: async () => {
       const now = new Date();
       const futureDate = new Date(now.getTime() + settings.upcomingDueDays * 86400000);
+      if (!canSeeInvoiceMoney) {
+        const { data } = await supabase
+          .from('invoices')
+          .select('id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
+          .neq('payment_status', 'paid')
+          .not('due_date', 'is', null)
+          .gte('due_date', now.toISOString())
+          .lte('due_date', futureDate.toISOString());
+        return (data || []) as InvoiceWithCustomer[];
+      }
       const { data } = await supabase
         .from('invoices')
-        .select(canSeeInvoiceMoney
-          ? 'id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)'
-          : 'id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
+        .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
         .neq('payment_status', 'paid')
         .not('due_date', 'is', null)
         .gte('due_date', now.toISOString())
         .lte('due_date', futureDate.toISOString());
-      return (data || []) as unknown as InvoiceWithCustomer[];
+      return (data || []) as InvoiceWithCustomer[];
     },
     staleTime: 300000,
     enabled: enabled && settings.enableUpcomingDue,
