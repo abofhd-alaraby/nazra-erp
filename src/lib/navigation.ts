@@ -17,7 +17,7 @@ import {
   Bell,
   Shield,
   CheckSquare,
-  Wallet,
+  BanknoteArrowUp,
   Briefcase,
   RefreshCw,
   Paperclip,
@@ -131,7 +131,7 @@ export const navSections: NavSection[] = [
       },
       {
         title: 'مدفوعات الموردين',
-        icon: Wallet,
+        icon: BanknoteArrowUp,
         href: '/supplier-payments',
         roles: ['admin', 'accountant'],
         color: 'emerald',
