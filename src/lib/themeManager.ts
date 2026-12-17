@@ -160,3 +160,96 @@ export const presetColors = [
   { value: '#be185d', label: 'وردي' },
   { value: '#4f46e5', label: 'نيلي' },
 ];
+
+/**
+ * The four app themes (design source: v16 desktop appearance screen).
+ *
+ * A theme is a whole look, not just a colour: picking one moves the primary
+ * colour, the surface palette, the radius, the density and the type together.
+ * The ratios below are the measured primary-on-background contrast from the
+ * design, reproduced by `contrastRatio(primary, background)`.
+ */
+export type ThemeDensity = 'compact' | 'comfortable' | 'wide';
+
+export interface ThemePalette {
+  id: string;
+  name: string;
+  primary: string;
+  ink: string;
+  background: string;
+  surface: string;
+  muted: string;
+  radius: number;
+  density: ThemeDensity;
+  fontFamily: string;
+  fontSize: number;
+  ratio: number;
+  dark: boolean;
+}
+
+export const themePalettes: ThemePalette[] = [
+  {
+    id: 'nazra',
+    name: 'نظرة',
+    primary: '#2362EC',
+    ink: '#17202F',
+    background: '#F0F3FD',
+    surface: '#FFFFFF',
+    muted: '#5C6B81',
+    radius: 12,
+    density: 'comfortable',
+    fontFamily: 'Cairo',
+    fontSize: 14,
+    ratio: 4.7,
+    dark: false,
+  },
+  {
+    id: 'ofoq',
+    name: 'أفق',
+    primary: '#0E7C3D',
+    ink: '#0A1E16',
+    background: '#EDF7F0',
+    surface: '#FFFFFF',
+    muted: '#63736B',
+    radius: 16,
+    density: 'wide',
+    fontFamily: 'Cairo',
+    fontSize: 14,
+    ratio: 4.8,
+    dark: false,
+  },
+  {
+    id: 'raml',
+    name: 'رمل',
+    primary: '#B5540B',
+    ink: '#221A10',
+    background: '#FBF6ED',
+    surface: '#FFFFFF',
+    muted: '#746E64',
+    radius: 4,
+    density: 'compact',
+    fontFamily: 'Cairo',
+    fontSize: 14,
+    ratio: 4.6,
+    dark: false,
+  },
+  {
+    id: 'layli',
+    name: 'ليلي',
+    primary: '#E4ECF8',
+    ink: '#E4ECF8',
+    background: '#0A1026',
+    surface: '#192846',
+    muted: '#777E8F',
+    radius: 12,
+    density: 'comfortable',
+    fontFamily: 'Cairo',
+    fontSize: 14,
+    ratio: 15.8,
+    dark: true,
+  },
+];
+
+/** The white a contrast ratio is measured against. Kept here with the palettes
+ *  so feature code never carries a colour literal of its own. */
+export const contrastWhite = '#FFFFFF';
