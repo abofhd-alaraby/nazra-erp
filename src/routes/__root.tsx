@@ -1,3 +1,4 @@
+import { STANDALONE_COLORS } from "@/ui/tokens";
 import { useEffect, type ReactNode } from "react";
 import {
   Outlet,
@@ -67,7 +68,7 @@ const THEME_BOOTSTRAP = `(function(){try{var c=JSON.parse(localStorage.getItem('
 const PREBOOT_ERROR_BUFFER = `(function(){var K='lvbl:runtime-events:v1';function b(t,m,x){try{var r=localStorage.getItem(K);var a=r?JSON.parse(r):[];a.push({type:t,message:String(m||'').slice(0,500),timestamp:new Date().toISOString(),url:location.pathname+location.search,userAgent:navigator.userAgent,metadata:x||{}});if(a.length>20)a=a.slice(-20);localStorage.setItem(K,JSON.stringify(a));}catch(e){}try{window.__LVBL_BOOT_EVENTS__=window.__LVBL_BOOT_EVENTS__||[];window.__LVBL_BOOT_EVENTS__.push({type:t,message:String(m||''),timestamp:new Date().toISOString(),url:location.pathname,userAgent:navigator.userAgent,metadata:x||{}});}catch(e){}}window.addEventListener('error',function(e){b('boot_error',e.message||'unknown boot error',{filename:e.filename||null,lineno:e.lineno||null,colno:e.colno||null,source:'root-preboot'});});window.addEventListener('unhandledrejection',function(e){var r=e.reason;b('boot_error',!r?'unknown runtime error':typeof r==='string'?r:(r.message||r.name||String(r)),{source:'root-preboot-rejection'});});})();`;
 
 // Preview-link banner (ported from index.html).
-const PREVIEW_BANNER = `(function(){try{if(location.hostname.indexOf('id-preview--')===-1)return;var go=function(){var bar=document.createElement('div');bar.setAttribute('dir','rtl');bar.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#fef3c7;color:#92400e;border-bottom:1px solid #f59e0b;padding:6px 12px;font-family:Cairo,sans-serif;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px';bar.innerHTML='<span>⚠️ هذا رابط معاينة محمي. للوصول الفعلي للنظام:</span><a href="https://erpsmartarabic1.lovable.app" style="background:#f59e0b;color:#fff;text-decoration:none;border-radius:6px;padding:3px 10px;font-weight:600">افتح النسخة الرسمية</a>';document.body.appendChild(bar);};if(document.body)go();else document.addEventListener('DOMContentLoaded',go);}catch(e){}})();`;
+const PREVIEW_BANNER = `(function(){try{if(location.hostname.indexOf('id-preview--')===-1)return;var go=function(){var bar=document.createElement('div');bar.setAttribute('dir','rtl');bar.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:hsl(var(--warning)/0.15);color:hsl(var(--warning));border-bottom:1px solid hsl(var(--warning)/0.6);padding:6px 12px;font-family:Cairo,sans-serif;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px';bar.innerHTML='<span>⚠️ هذا رابط معاينة محمي. للوصول الفعلي للنظام:</span><a href="https://erpsmartarabic1.lovable.app" style="background:hsl(var(--warning));color:hsl(var(--warning-foreground));text-decoration:none;border-radius:6px;padding:3px 10px;font-weight:600">افتح النسخة الرسمية</a>';document.body.appendChild(bar);};if(document.body)go();else document.addEventListener('DOMContentLoaded',go);}catch(e){}})();`;
 
 const CRITICAL_CSS = `body{font-family:'Cairo',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;direction:rtl;margin:0;min-height:100vh;}`;
 
@@ -87,13 +88,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "description", content: SITE_DESCRIPTION },
       { name: "author", content: "Nazra" },
       { name: "keywords", content: "ERP, نظام إدارة, المبيعات, المخزون, الفواتير, العملاء, الموردين" },
-      { name: "theme-color", content: "#3b82f6" },
+      { name: "theme-color", content: STANDALONE_COLORS.brand },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "نظرة" },
       { name: "application-name", content: "نظرة" },
-      { name: "msapplication-TileColor", content: "#3b82f6" },
+      { name: "msapplication-TileColor", content: STANDALONE_COLORS.brand },
       { name: "msapplication-TileImage", content: "/icons/icon-144x144.png" },
       { name: "msapplication-config", content: "none" },
       { property: "og:type", content: "website" },
@@ -152,7 +153,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <body>
         <noscript>
           <div style={{ padding: "2rem", textAlign: "center", fontFamily: "Cairo,sans-serif", direction: "rtl" }}>
-            <h1 style={{ color: "#dc2626" }}>هذا التطبيق يحتاج إلى تفعيل JavaScript</h1>
+            <h1 style={{ color: "hsl(var(--destructive-text))" }}>هذا التطبيق يحتاج إلى تفعيل JavaScript</h1>
             <p>يرجى تفعيل JavaScript في إعدادات المتصفح ثم إعادة تحميل الصفحة.</p>
           </div>
         </noscript>

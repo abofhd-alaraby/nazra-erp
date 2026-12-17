@@ -1,19 +1,15 @@
 {
-  "generatedAt": "2026-09-16T20:57:02.780Z",
+  "generatedAt": "2026-12-17T04:45:35.234Z",
   "totals": {
-    "hexColor": 194,
-    "rgbColor": 0,
+    "hexColor": 210,
+    "rgbColor": 3,
     "hslColor": 5,
-    "fontFamily": 10,
-    "boxShadow": 9,
-    "arbitraryPx": 424
+    "fontFamily": 17,
+    "boxShadow": 28,
+    "arbitraryPx": 302
   },
   "findings": {
     "hexColor": [
-      {
-        "file": "src/components/print/InvoicePrintView.tsx",
-        "count": 1
-      },
       {
         "file": "src/components/print/PrintTemplate.tsx",
         "count": 34
@@ -36,7 +32,7 @@
       },
       {
         "file": "src/components/settings/ExportCenter/LivePreviewPanel.tsx",
-        "count": 2
+        "count": 3
       },
       {
         "file": "src/components/settings/ThemeCustomizer.tsx",
@@ -87,12 +83,28 @@
         "count": 1
       },
       {
+        "file": "src/lib/pdf/invoiceV23/output.ts",
+        "count": 1
+      },
+      {
+        "file": "src/lib/pdf/invoiceV23/settings.test.ts",
+        "count": 5
+      },
+      {
+        "file": "src/lib/pdf/invoiceV23/settings.ts",
+        "count": 1
+      },
+      {
+        "file": "src/lib/pdf/invoiceV23/styles.ts",
+        "count": 9
+      },
+      {
         "file": "src/lib/pdf/services/PdfRenderService.test.ts",
         "count": 3
       },
       {
         "file": "src/lib/pdf/templates/InvoiceHtmlTemplate.ts",
-        "count": 10
+        "count": 12
       },
       {
         "file": "src/lib/pdf/templates/PurchaseOrderHtmlTemplate.test.ts",
@@ -120,15 +132,11 @@
       },
       {
         "file": "src/lib/printDocument.ts",
-        "count": 7
+        "count": 8
       },
       {
         "file": "src/lib/themeManager.ts",
         "count": 10
-      },
-      {
-        "file": "src/main.tsx",
-        "count": 3
       },
       {
         "file": "src/pages/Auth.tsx",
@@ -143,7 +151,12 @@
         "count": 1
       }
     ],
-    "rgbColor": [],
+    "rgbColor": [
+      {
+        "file": "src/styles.css",
+        "count": 3
+      }
+    ],
     "hslColor": [
       {
         "file": "src/components/reports/AgingReport.tsx",
@@ -159,6 +172,10 @@
       }
     ],
     "fontFamily": [
+      {
+        "file": "src/components/customers/profile/CustomerProfilePrint.css",
+        "count": 1
+      },
       {
         "file": "src/components/print/PrintTemplate.tsx",
         "count": 1
@@ -176,12 +193,24 @@
         "count": 1
       },
       {
+        "file": "src/lib/pdf/invoiceV23/buildDocument.ts",
+        "count": 1
+      },
+      {
+        "file": "src/lib/pdf/invoiceV23/styles.ts",
+        "count": 1
+      },
+      {
         "file": "src/lib/printDocument.ts",
         "count": 4
       },
       {
-        "file": "src/main.tsx",
-        "count": 1
+        "file": "src/routes/__root.tsx",
+        "count": 2
+      },
+      {
+        "file": "src/styles.css",
+        "count": 3
       }
     ],
     "boxShadow": [
@@ -196,6 +225,10 @@
       {
         "file": "src/styles/motion.css",
         "count": 6
+      },
+      {
+        "file": "src/styles.css",
+        "count": 19
       }
     ],
     "arbitraryPx": [
@@ -216,96 +249,44 @@
         "count": 4
       },
       {
+        "file": "src/components/admin/UserPermissionsDialog.tsx",
+        "count": 2
+      },
+      {
         "file": "src/components/commercial/DocumentCycleShell.tsx",
         "count": 5
       },
       {
         "file": "src/components/customers/alerts/CustomerAlertsMobileTrigger.tsx",
-        "count": 3
+        "count": 2
       },
       {
         "file": "src/components/customers/details/ActivityDiffViewer.tsx",
-        "count": 4
-      },
-      {
-        "file": "src/components/customers/details/CommunicationLogTab.tsx",
-        "count": 1
-      },
-      {
-        "file": "src/components/customers/details/CustomerAgingReport.tsx",
-        "count": 1
+        "count": 2
       },
       {
         "file": "src/components/customers/details/CustomerHealthBadge.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/customers/details/CustomerKPICards.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/customers/details/CustomerPinnedNote.tsx",
         "count": 1
-      },
-      {
-        "file": "src/components/customers/details/CustomerQuickHistory.tsx",
-        "count": 1
-      },
-      {
-        "file": "src/components/customers/details/CustomerSalesPipeline.tsx",
-        "count": 2
       },
       {
         "file": "src/components/customers/details/CustomerTimelineDrawer.tsx",
-        "count": 4
-      },
-      {
-        "file": "src/components/customers/details/InvoicesReturnsSummary.tsx",
-        "count": 4
-      },
-      {
-        "file": "src/components/customers/details/StatementOfAccount.tsx",
         "count": 2
-      },
-      {
-        "file": "src/components/customers/dialogs/CustomerExportDialog.tsx",
-        "count": 1
       },
       {
         "file": "src/components/customers/dialogs/CustomerImportDialog.tsx",
         "count": 2
       },
       {
-        "file": "src/components/customers/dialogs/CustomerReminderDialog.tsx",
-        "count": 4
-      },
-      {
         "file": "src/components/customers/dialogs/DuplicateDetectionDialog.tsx",
         "count": 1
       },
       {
-        "file": "src/components/customers/filters/CustomerFiltersBar.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/customers/list/CollapsedSummaryBar.tsx",
+        "file": "src/components/customers/list/CustomerErrorState.tsx",
         "count": 1
       },
       {
-        "file": "src/components/customers/list/CustomerEmptyState.tsx",
-        "count": 3
-      },
-      {
-        "file": "src/components/customers/list/CustomerLayoutCustomizer.tsx",
-        "count": 3
-      },
-      {
         "file": "src/components/customers/list/CustomerListCard.tsx",
-        "count": 17
-      },
-      {
-        "file": "src/components/customers/list/CustomerListRow.tsx",
-        "count": 8
+        "count": 3
       },
       {
         "file": "src/components/customers/list/CustomerListSkeleton.tsx",
@@ -316,52 +297,24 @@
         "count": 1
       },
       {
-        "file": "src/components/customers/list/CustomerMobileView.tsx",
-        "count": 1
-      },
-      {
-        "file": "src/components/customers/list/CustomerPageHeader.tsx",
-        "count": 9
-      },
-      {
         "file": "src/components/customers/list/CustomerSavedViews.tsx",
         "count": 1
       },
       {
         "file": "src/components/customers/list/CustomerStatsBar.tsx",
+        "count": 2
+      },
+      {
+        "file": "src/components/customers/list/CustomerTable.tsx",
         "count": 3
       },
       {
-        "file": "src/components/customers/list/CustomerSummaryBar.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/customers/mobile/CustomerCompressedHeader.tsx",
+        "file": "src/components/customers/mobile/CustomerIconStrip.tsx",
         "count": 4
       },
       {
-        "file": "src/components/customers/mobile/CustomerIconStrip.tsx",
-        "count": 6
-      },
-      {
-        "file": "src/components/customers/mobile/CustomerMobileProfile.tsx",
-        "count": 8
-      },
-      {
-        "file": "src/components/customers/mobile/CustomerMobileStatCard.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/customers/mobile/CustomerQuickSuggestions.tsx",
-        "count": 6
-      },
-      {
         "file": "src/components/customers/mobile/CustomerSectionsSheet.tsx",
-        "count": 8
-      },
-      {
-        "file": "src/components/customers/mobile/CustomerSwipeHint.tsx",
-        "count": 1
+        "count": 5
       },
       {
         "file": "src/components/customers/shared/CustomerActionMenu.tsx",
@@ -369,34 +322,18 @@
       },
       {
         "file": "src/components/customers/tabs/CustomerTabActivity.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/customers/tabs/CustomerTabBasicInfo.tsx",
-        "count": 3
-      },
-      {
-        "file": "src/components/customers/tabs/CustomerTabInvoices.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/customers/tabs/CustomerTabNotes.tsx",
-        "count": 3
-      },
-      {
-        "file": "src/components/customers/tabs/CustomerTabOrders.tsx",
-        "count": 4
-      },
-      {
-        "file": "src/components/customers/tabs/CustomerTabPayments.tsx",
         "count": 1
       },
       {
-        "file": "src/components/customers/tabs/CustomerTabQuotations.tsx",
-        "count": 5
+        "file": "src/components/customers/tabs/CustomerTabInvoices.tsx",
+        "count": 1
       },
       {
-        "file": "src/components/dashboard/AlertsBell.tsx",
+        "file": "src/components/customers/tabs/CustomerTabNotes.tsx",
+        "count": 1
+      },
+      {
+        "file": "src/components/customers/tabs/CustomerTabPayments.tsx",
         "count": 1
       },
       {
@@ -409,11 +346,7 @@
       },
       {
         "file": "src/components/dashboard/FinancialKPIRow.tsx",
-        "count": 5
-      },
-      {
-        "file": "src/components/dashboard/InvoiceQuickActions.tsx",
-        "count": 6
+        "count": 2
       },
       {
         "file": "src/components/dashboard/LowStockWidget.tsx",
@@ -421,7 +354,7 @@
       },
       {
         "file": "src/components/dashboard/RecentInvoicesWidget.tsx",
-        "count": 10
+        "count": 6
       },
       {
         "file": "src/components/dashboard/SalesChartWidget.tsx",
@@ -429,19 +362,19 @@
       },
       {
         "file": "src/components/dashboard/TasksWidget.tsx",
-        "count": 8
+        "count": 5
       },
       {
         "file": "src/components/dashboard/TodayPerformanceWidget.tsx",
-        "count": 2
+        "count": 1
       },
       {
         "file": "src/components/dashboard/_shared/DashboardChip.tsx",
-        "count": 7
+        "count": 4
       },
       {
         "file": "src/components/dashboard/_shared/DashboardListCard.tsx",
-        "count": 3
+        "count": 2
       },
       {
         "file": "src/components/export/ColumnSelector.tsx",
@@ -452,11 +385,11 @@
         "count": 2
       },
       {
-        "file": "src/components/invoices/InvoiceItemsTable.tsx",
+        "file": "src/components/keyboard/ShortcutsModal.tsx",
         "count": 1
       },
       {
-        "file": "src/components/keyboard/ShortcutsModal.tsx",
+        "file": "src/components/knowledge/StatusTriad.tsx",
         "count": 1
       },
       {
@@ -481,38 +414,26 @@
       },
       {
         "file": "src/components/layout/MobileBottomNav.tsx",
-        "count": 2
+        "count": 1
       },
       {
         "file": "src/components/layout/MobileDrawer.tsx",
-        "count": 6
+        "count": 2
       },
       {
         "file": "src/components/layout/MobileHeader.tsx",
-        "count": 4
-      },
-      {
-        "file": "src/components/layout/mobile/MobileDrawerHeader.tsx",
-        "count": 1
+        "count": 2
       },
       {
         "file": "src/components/layout/mobile/MobileNavSection.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/layout/mobile/MobileNavSections.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/layout/mobile/MobileQuickActions.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/layout/shared/GlobalSearchTrigger.tsx",
         "count": 1
       },
       {
-        "file": "src/components/layout/shared/NotificationsBell.tsx",
+        "file": "src/components/layout/mobile/MobileNavSections.tsx",
+        "count": 1
+      },
+      {
+        "file": "src/components/layout/shared/GlobalSearchTrigger.tsx",
         "count": 1
       },
       {
@@ -538,6 +459,10 @@
       {
         "file": "src/components/navigation/SmartBreadcrumbs.tsx",
         "count": 2
+      },
+      {
+        "file": "src/components/navigation/WorkspaceTabsBar.tsx",
+        "count": 8
       },
       {
         "file": "src/components/notifications/NotificationBell.tsx",
@@ -632,20 +557,8 @@
         "count": 1
       },
       {
-        "file": "src/components/sidebar/ClickableSearchButton.tsx",
-        "count": 1
-      },
-      {
         "file": "src/components/sidebar/NavItemWithBadge.tsx",
-        "count": 6
-      },
-      {
-        "file": "src/components/sidebar/QuickActions.tsx",
-        "count": 1
-      },
-      {
-        "file": "src/components/sidebar/SidebarSearch.tsx",
-        "count": 1
+        "count": 3
       },
       {
         "file": "src/components/suppliers/SupplierImportDialog.tsx",
@@ -664,51 +577,23 @@
         "count": 2
       },
       {
-        "file": "src/components/suppliers/dialogs/SupplierExportDialog.tsx",
-        "count": 1
-      },
-      {
-        "file": "src/components/suppliers/filters/SupplierFiltersBar.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/suppliers/hero/SupplierQuickHistory.tsx",
-        "count": 1
-      },
-      {
         "file": "src/components/suppliers/hero/SupplierTimelineDrawer.tsx",
-        "count": 2
+        "count": 1
       },
       {
         "file": "src/components/suppliers/list/SupplierListRow.tsx",
-        "count": 4
+        "count": 1
       },
       {
         "file": "src/components/suppliers/list/SupplierStatsBar.tsx",
-        "count": 3
-      },
-      {
-        "file": "src/components/suppliers/mobile/SupplierCompressedHeader.tsx",
         "count": 2
       },
       {
         "file": "src/components/suppliers/mobile/SupplierIconStrip.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/suppliers/mobile/SupplierMobileProfile.tsx",
-        "count": 3
-      },
-      {
-        "file": "src/components/suppliers/tabs/SupplierAgingReport.tsx",
-        "count": 2
+        "count": 1
       },
       {
         "file": "src/components/suppliers/tabs/SupplierNotesTab.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/components/suppliers/tabs/SupplierStatementTab.tsx",
         "count": 1
       },
       {
@@ -720,8 +605,8 @@
         "count": 1
       },
       {
-        "file": "src/components/table/TableViewOptions.tsx",
-        "count": 1
+        "file": "src/components/table/ViewTablePanel.tsx",
+        "count": 3
       },
       {
         "file": "src/components/table/VirtualizedMobileList.tsx",
@@ -773,7 +658,7 @@
       },
       {
         "file": "src/pages/Dashboard.tsx",
-        "count": 17
+        "count": 16
       },
       {
         "file": "src/pages/NotFound.tsx",
@@ -812,6 +697,14 @@
         "count": 1
       },
       {
+        "file": "src/pages/admin/UserPermissionsPage.tsx",
+        "count": 30
+      },
+      {
+        "file": "src/pages/admin/UsersPage.tsx",
+        "count": 1
+      },
+      {
         "file": "src/pages/attachments/AttachmentsPage.tsx",
         "count": 1
       },
@@ -832,8 +725,12 @@
         "count": 1
       },
       {
-        "file": "src/pages/customers/CustomersPage.tsx",
-        "count": 2
+        "file": "src/pages/dev/DesignSystemLive.tsx",
+        "count": 1
+      },
+      {
+        "file": "src/pages/dev/DesignSystemPage.tsx",
+        "count": 6
       },
       {
         "file": "src/pages/dev/PdfJobsPage.tsx",
@@ -848,24 +745,16 @@
         "count": 4
       },
       {
-        "file": "src/pages/invoices/InvoiceDetailsPage.tsx",
-        "count": 1
-      },
-      {
         "file": "src/pages/invoices/InvoicesPage.tsx",
-        "count": 2
+        "count": 6
       },
       {
         "file": "src/pages/platform/TenantsManagementPage.tsx",
         "count": 4
       },
       {
-        "file": "src/pages/products/ProductDetailsPage.tsx",
-        "count": 1
-      },
-      {
         "file": "src/pages/products/ProductsPage.tsx",
-        "count": 2
+        "count": 1
       },
       {
         "file": "src/pages/purchase-orders/PurchaseOrderDetailsPage.tsx",
@@ -884,16 +773,8 @@
         "count": 2
       },
       {
-        "file": "src/pages/reports/ReportsPage.tsx",
-        "count": 2
-      },
-      {
-        "file": "src/pages/reports/ReturnsReportPage.tsx",
-        "count": 4
-      },
-      {
         "file": "src/pages/reports/SalesReportsPage.tsx",
-        "count": 4
+        "count": 3
       },
       {
         "file": "src/pages/sales-orders/SalesOrderDetailsPage.tsx",
@@ -910,6 +791,10 @@
       {
         "file": "src/pages/sync/SyncStatusPage.tsx",
         "count": 1
+      },
+      {
+        "file": "src/styles.css",
+        "count": 4
       },
       {
         "file": "src/ui/layout/NotificationCenter.tsx",

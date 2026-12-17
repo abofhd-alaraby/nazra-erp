@@ -893,7 +893,7 @@ const InvoicesPage = () => {
                     data-state={isSelected ? 'selected' : undefined}
                     data-overdue={isOverdue(invoice) ? 'true' : undefined}
                     data-paid={invoice.payment_status === 'paid' ? 'true' : undefined}
-                    className="group h-[var(--row-h)] cursor-pointer outline-none transition-colors odd:bg-card even:bg-[#F9FBFD] hover:bg-[#EDF3FE] data-[paid=true]:opacity-70 data-[paid=true]:hover:opacity-100 data-[state=selected]:bg-[#EDF3FE] data-[state=selected]:opacity-100 data-[focused=true]:bg-[#EDF3FE] data-[focused=true]:opacity-100 data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
+                    className="group h-[var(--row-h)] cursor-pointer outline-none transition-colors odd:bg-card even:bg-muted/30 hover:bg-primary/5 data-[paid=true]:opacity-70 data-[paid=true]:hover:opacity-100 data-[state=selected]:bg-primary/5 data-[state=selected]:opacity-100 data-[focused=true]:bg-primary/5 data-[focused=true]:opacity-100 data-[focused=true]:shadow-[inset_0_0_0_2px_hsl(var(--ring))]"
                     onFocus={() => setFocusedRowId(invoice.id)}
                     // Row activation contract: interactive children keep their own behaviour.
                     onClick={(e) => {

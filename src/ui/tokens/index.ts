@@ -36,6 +36,7 @@ export {
 } from "./typography";
 export { radiusTokens, type RadiusTokens } from "./radius";
 export { elevationTokens, type ElevationTokens } from "./elevation";
+export { STANDALONE_COLORS, type StandaloneColors } from "./standalone";
 export {
   motionTokens,
   motionDuration,
