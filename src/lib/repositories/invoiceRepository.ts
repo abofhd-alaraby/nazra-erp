@@ -142,11 +142,6 @@ export const invoiceRepository = {
     if (error) throw error;
   },
 
-  async deleteItem(itemId: string): Promise<void> {
-    const { error } = await supabase.from('invoice_items').delete().eq('id', itemId);
-    if (error) throw error;
-  },
-
   // Common aggregate helpers
   async findByCustomer(customerId: string, limit = 50): Promise<Invoice[]> {
     const { data, error } = await supabase

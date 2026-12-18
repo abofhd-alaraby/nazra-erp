@@ -9,7 +9,7 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { mapRepoError, type RepoListResult } from "./_base";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 
@@ -48,6 +48,8 @@ export interface SalesOrderItemInput {
 
 export interface SalesOrderHeaderInput {
   customer_id: string;
+  /** Set when the order was converted from a quotation. */
+  quotation_id?: string | null;
   delivery_date?: string | null;
   delivery_address?: string | null;
   notes?: string | null;
@@ -70,9 +72,12 @@ function lineTotal(it: SalesOrderItemInput): number {
   );
 }
 
-function buildItemRows(orderId: string, items: SalesOrderItemInput[]) {
+/**
+ * Line payload for `save_sales_order_with_items`. The order id and tenant_id are
+ * the function's job (it fills both from the header), so they are not sent.
+ */
+function buildItemPayload(items: SalesOrderItemInput[]) {
   return items.map((it) => ({
-    order_id: orderId,
     product_id: it.product_id,
     variant_id: it.variant_id ?? null,
     quantity: round2(Number(it.quantity)),
@@ -80,9 +85,28 @@ function buildItemRows(orderId: string, items: SalesOrderItemInput[]) {
     discount_percentage: round2(Number(it.discount_percentage ?? 0)),
     total_price: lineTotal(it),
     notes: it.notes ?? null,
-    // tenant_id is NOT NULL in the database but filled by the set_tenant_id_default
-    // BEFORE INSERT trigger, so it is omitted here and asserted to the insert shape.
-  })) as unknown as Database["public"]["Tables"]["sales_order_items"]["Insert"][];
+  }));
+}
+
+/**
+ * Header + lines in one transaction, through `save_sales_order_with_items`
+ * (SECURITY DEFINER). The function replaces the lines itself, so the browser
+ * never deletes or inserts into `sales_order_items` — DELETE is revoked on that
+ * table (migration 20261218121000).
+ */
+async function saveWithItems(
+  id: string | null,
+  header: Partial<SalesOrderHeaderInput>,
+  items: SalesOrderItemInput[],
+  fallbackMessage: string,
+): Promise<string> {
+  const { data, error } = await supabase.rpc("save_sales_order_with_items", {
+    p_id: id as unknown as string, // the function treats null as "create new"
+    p_header: header as unknown as Json,
+    p_items: buildItemPayload(items) as unknown as Json,
+  });
+  if (error) throw mapRepoError(error, fallbackMessage);
+  return data as string;
 }
 
 export const salesOrderRepository = {
@@ -161,20 +185,24 @@ export const salesOrderRepository = {
     items: SalesOrderItemInput[],
   ): Promise<{ id: string; order_number: string }> {
     if (items.length === 0) throw new Error("يجب إضافة بند واحد على الأقل.");
-    const { data: row, error } = await supabase
+    const id = await saveWithItems(
+      null,
+      header,
+      items,
+      "تعذّر إنشاء أمر البيع.",
+    );
+
+    // order_number is assigned by zz_doc_number_sales_orders inside the same
+    // transaction, so it is read back after the save (same as quotationRepository.create).
+    const { data: row } = await supabase
       .from("sales_orders")
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .insert(header as any)
       .select("id, order_number")
+      .eq("id", id)
       .single();
-    if (error) throw mapRepoError(error, "تعذّر إنشاء أمر البيع.");
-
-    const { error: iErr } = await supabase
-      .from("sales_order_items")
-      .insert(buildItemRows(row.id, items));
-    if (iErr) throw mapRepoError(iErr, "تعذّر حفظ بنود أمر البيع.");
-
-    return row as { id: string; order_number: string };
+    return (row ?? { id, order_number: "" }) as {
+      id: string;
+      order_number: string;
+    };
   },
 
   async update(
@@ -183,46 +211,15 @@ export const salesOrderRepository = {
     items: SalesOrderItemInput[],
   ): Promise<void> {
     if (items.length === 0) throw new Error("يجب إضافة بند واحد على الأقل.");
-    const { error: uErr } = await supabase
-      .from("sales_orders")
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .update(header as any)
-      .eq("id", id);
-    if (uErr) throw mapRepoError(uErr, "تعذّر تحديث أمر البيع.");
-
-    const { error: delErr } = await supabase
-      .from("sales_order_items")
-      .delete()
-      .eq("order_id", id);
-    if (delErr) throw mapRepoError(delErr, "تعذّر تحديث بنود أمر البيع.");
-
-    const { error: insErr } = await supabase
-      .from("sales_order_items")
-      .insert(buildItemRows(id, items));
-    if (insErr) throw mapRepoError(insErr, "تعذّر حفظ بنود أمر البيع.");
+    await saveWithItems(id, header, items, "تعذّر تحديث أمر البيع.");
   },
 
   async remove(id: string): Promise<void> {
-    const { error: itemsErr } = await supabase
-      .from("sales_order_items")
-      .delete()
-      .eq("order_id", id);
-    if (itemsErr) throw mapRepoError(itemsErr, "تعذّر حذف بنود أمر البيع.");
+    // Lines go with the header: sales_order_items.order_id is ON DELETE CASCADE and
+    // the cascade runs with the owner's rights, so it needs no DELETE on the line table.
     const { error } = await supabase.from("sales_orders").delete().eq("id", id);
     if (error) throw mapRepoError(error, "تعذّر حذف أمر البيع.");
-  },
-
-  async bulkInsertItems(
-    orderId: string,
-    items: SalesOrderItemInput[],
-  ): Promise<void> {
-    if (!items.length) return;
-    const { error } = await supabase
-      .from("sales_order_items")
-      .insert(buildItemRows(orderId, items));
-    if (error) throw mapRepoError(error, "تعذّر حفظ بنود أمر البيع.");
   },
 };
 
 export { lineTotal as salesOrderLineTotal };
-

@@ -12,7 +12,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { InsertOf } from '@/integrations/supabase/insertTypes';
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { mapRepoError } from "./_base";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 
@@ -31,6 +31,33 @@ export type LegacyQuotationItemWithRefs = QuotationItemRow & {
   products?: { id: string; name: string; sku: string | null } | null;
   product_variants?: { id: string; name: string } | null;
 };
+
+type QuotationHeaderPayload = InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>;
+type QuotationItemPayload = InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>;
+
+/**
+ * Header + lines in one transaction, through `save_legacy_quotation_with_items`
+ * (SECURITY DEFINER, migration 20261218120000). The function replaces the lines
+ * itself, so the browser never deletes or inserts into `quotation_items` —
+ * DELETE is revoked on that table (migration 20261218121000).
+ *
+ * Not `save_quotation_with_items`: that one owns the canonical quotes/quote_items
+ * pair, and these screens read public.quotations.
+ */
+async function saveWithItems(
+  id: string | null,
+  header: QuotationHeaderPayload,
+  items: QuotationItemPayload[],
+  fallbackMessage: string,
+): Promise<string> {
+  const { data, error } = await supabase.rpc("save_legacy_quotation_with_items", {
+    p_id: id as unknown as string, // the function treats null as "create new"
+    p_header: header as unknown as Json,
+    p_items: items as unknown as Json,
+  });
+  if (error) throw mapRepoError(error, fallbackMessage);
+  return data as string;
+}
 
 export const legacyQuotationsRepository = {
   // -------- List page --------
@@ -96,70 +123,33 @@ export const legacyQuotationsRepository = {
   // -------- Writes --------
   // tenant_id / quotation_number are filled by BEFORE INSERT triggers, so callers may omit them.
   async create(
-    header: InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>,
-    items: Array<InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>>,
+    header: QuotationHeaderPayload,
+    items: QuotationItemPayload[],
   ): Promise<QuotationRow> {
-    const { data: newQuotation, error: hErr } = await supabase
+    const id = await saveWithItems(null, header, items, "تعذّر إنشاء عرض السعر.");
+
+    const { data: row, error } = await supabase
       .from("quotations")
-      .insert(header as Omit<QuotationInsert, "id" | "created_at" | "updated_at">)
       .select()
+      .eq("id", id)
       .single();
-    if (hErr || !newQuotation)
-      throw mapRepoError(hErr, "تعذّر إنشاء عرض السعر.");
-
-    if (items.length > 0) {
-      const payload = items.map((it) => ({
-        ...it,
-        quotation_id: newQuotation.id,
-      })) as QuotationItemInsert[];
-      const { error: iErr } = await supabase
-        .from("quotation_items")
-        .insert(payload);
-      if (iErr) throw mapRepoError(iErr, "تعذّر حفظ بنود عرض السعر.");
-    }
-
-    return newQuotation as QuotationRow;
+    if (error || !row) throw mapRepoError(error, "تعذّر تحميل عرض السعر بعد الحفظ.");
+    return row as QuotationRow;
   },
 
   async delete(id: string): Promise<void> {
-    // Items first (FK), then header.
-    const { error: iErr } = await supabase
-      .from("quotation_items")
-      .delete()
-      .eq("quotation_id", id);
-    if (iErr) throw mapRepoError(iErr, "تعذّر حذف بنود عرض السعر.");
+    // Lines go with the header: quotation_items.quotation_id is ON DELETE CASCADE and
+    // the cascade runs with the owner's rights, so it needs no DELETE on the line table.
     const { error } = await supabase.from("quotations").delete().eq("id", id);
     if (error) throw mapRepoError(error, "تعذّر حذف عرض السعر.");
   },
 
   async updateWithItems(
     id: string,
-    header: InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>,
-    items: Array<InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>>,
+    header: QuotationHeaderPayload,
+    items: QuotationItemPayload[],
   ): Promise<string> {
-    const { error: hErr } = await supabase
-      .from("quotations")
-      .update(header as Omit<QuotationInsert, "id" | "created_at" | "updated_at">)
-      .eq("id", id);
-    if (hErr) throw mapRepoError(hErr, "تعذّر تحديث عرض السعر.");
-
-    const { error: delErr } = await supabase
-      .from("quotation_items")
-      .delete()
-      .eq("quotation_id", id);
-    if (delErr) throw mapRepoError(delErr, "تعذّر تحديث بنود عرض السعر.");
-
-    if (items.length > 0) {
-      const payload = items.map((it) => ({
-        ...it,
-        quotation_id: id,
-      })) as QuotationItemInsert[];
-      const { error: iErr } = await supabase
-        .from("quotation_items")
-        .insert(payload);
-      if (iErr) throw mapRepoError(iErr, "تعذّر حفظ بنود عرض السعر.");
-    }
-    return id;
+    return saveWithItems(id, header, items, "تعذّر تحديث عرض السعر.");
   },
 
   // -------- Form helper reads --------

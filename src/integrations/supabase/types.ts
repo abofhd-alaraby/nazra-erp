@@ -7703,6 +7703,18 @@ export type Database = {
         Args: { p_header: Json; p_id: string; p_items: Json }
         Returns: string
       }
+      save_legacy_quotation_with_items: {
+        Args: { p_header: Json; p_id: string; p_items: Json }
+        Returns: string
+      }
+      save_purchase_order_with_items: {
+        Args: { p_header: Json; p_id: string; p_items: Json }
+        Returns: string
+      }
+      save_sales_order_with_items: {
+        Args: { p_header: Json; p_id: string; p_items: Json }
+        Returns: string
+      }
       save_quotation_with_items: {
         Args: { p_header: Json; p_id: string; p_items: Json }
         Returns: string

@@ -35,38 +35,31 @@ export function useConvertDocument() {
           .eq('quotation_id', sourceId);
         if (iErr) throw iErr;
 
-        // Create sales order
-        const { data: order, error: oErr } = await supabase
-          .from('sales_orders')
-          .insert(({
+        // Create the order and copy its lines in one transaction
+        // (save_sales_order_with_items). The browser no longer inserts into
+        // sales_order_items itself: DELETE is revoked on that table.
+        const order = await salesOrderRepository.create(
+          {
             customer_id: quotation.customer_id,
             quotation_id: sourceId,
             status: 'draft',
-            subtotal: quotation.subtotal,
-            discount_amount: quotation.discount_amount,
-            tax_amount: quotation.tax_amount,
-            total_amount: quotation.total_amount,
+            subtotal: Number(quotation.subtotal ?? 0),
+            discount_amount: Number(quotation.discount_amount ?? 0),
+            tax_amount: Number(quotation.tax_amount ?? 0),
+            total_amount: Number(quotation.total_amount ?? 0),
             notes: quotation.notes,
             created_by: user?.id || null,
-            // tenant_id / order_number are filled by BEFORE INSERT triggers.
-          }) as unknown as Database['public']['Tables']['sales_orders']['Insert'])
-          .select()
-          .single();
-        if (oErr) throw oErr;
-
-        // Copy items
-        if (items && items.length > 0) {
-          await salesOrderRepository.bulkInsertItems(
-            order.id,
-            items.map((item) => ({
-              product_id: item.product_id,
-              variant_id: item.variant_id,
-              quantity: item.quantity,
-              unit_price: item.unit_price,
-              discount_percentage: item.discount_percentage ?? 0,
-            })),
-          );
-        }
+            // order_number is assigned by zz_doc_number_sales_orders inside the function.
+          },
+          (items ?? []).map((item) => ({
+            product_id: item.product_id,
+            variant_id: item.variant_id,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            discount_percentage: item.discount_percentage ?? 0,
+            notes: item.notes,
+          })),
+        );
 
 
         return { type: 'order' as const, id: order.id, number: order.order_number };
