@@ -31,7 +31,7 @@ const quickNavItems: NavItem[] = [
     href: '/customers',
     roles: ['admin', 'sales'],
     color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-500/15',
+    bgColor: 'bg-primary/15',
     activeColor: 'shadow-blue-500/20',
   },
   {
@@ -40,7 +40,7 @@ const quickNavItems: NavItem[] = [
     href: '/products',
     roles: ['admin', 'warehouse'],
     color: 'text-emerald-600 dark:text-emerald-400',
-    bgColor: 'bg-emerald-500/15',
+    bgColor: 'bg-success/15',
     activeColor: 'shadow-emerald-500/20',
   },
   {

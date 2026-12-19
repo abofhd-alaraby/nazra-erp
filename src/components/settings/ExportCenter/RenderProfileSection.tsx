@@ -97,7 +97,7 @@ export function RenderProfileSection() {
               <CardDescription>تنسيق موحَّد لكل ملفات PDF المُصدَّرة في النظام.</CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              {dirty && <Badge variant="outline" className="text-amber-700 border-amber-500/40">تغييرات غير محفوظة</Badge>}
+              {dirty && <Badge variant="outline" className="text-amber-700 border-warning/40">تغييرات غير محفوظة</Badge>}
               <Button variant="outline" size="sm" onClick={handleReset}>
                 <RotateCcw className="h-4 w-4 ms-1" /> افتراضي
               </Button>
@@ -378,7 +378,7 @@ export function RenderProfileSection() {
               </div>
             )}
             {validation.warnings.length > 0 && (
-              <div className="mt-3 p-3 rounded border border-amber-500/40 bg-amber-500/10 text-sm text-amber-800 dark:text-amber-200">
+              <div className="mt-3 p-3 rounded border border-warning/40 bg-warning/10 text-sm text-amber-800 dark:text-amber-200">
                 <p className="font-medium mb-1">تنبيهات:</p>
                 <ul className="list-disc pe-5 space-y-0.5">
                   {validation.warnings.map((w, i) => <li key={i}>{w}</li>)}

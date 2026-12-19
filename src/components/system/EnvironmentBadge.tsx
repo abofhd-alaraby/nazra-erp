@@ -52,8 +52,8 @@ export function EnvironmentBadge() {
       className={cn(
         'sticky top-0 z-[60] flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-medium border-b',
         isPreview
-          ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-500/30'
-          : 'bg-blue-500/15 text-blue-900 dark:text-blue-200 border-blue-500/30',
+          ? 'bg-warning/15 text-amber-900 dark:text-amber-200 border-warning/30'
+          : 'bg-primary/15 text-blue-900 dark:text-blue-200 border-primary/30',
       )}
     >
       <div className="flex items-center gap-1.5 min-w-0">

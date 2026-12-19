@@ -350,7 +350,7 @@ const BackupPage = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex items-center justify-between p-3 bg-green-500/10 rounded-lg">
+                <div className="flex items-center justify-between p-3 bg-success/10 rounded-lg">
                   <span className="text-sm">حالة قاعدة البيانات</span>
                   <Badge className="bg-green-500">متصل</Badge>
                 </div>
@@ -373,7 +373,7 @@ const BackupPage = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="p-4 bg-blue-500/10 rounded-lg">
+                <div className="p-4 bg-primary/10 rounded-lg">
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="h-5 w-5 text-blue-500 mt-0.5" />
                     <div>

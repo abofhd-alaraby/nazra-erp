@@ -18,14 +18,14 @@ const mainFeatures = [
     title: 'تقارير لحظية',
     description: 'لوحة تحكم تفاعلية مع إحصائيات ورسوم بيانية محدثة لحظياً',
     color: 'text-blue-500',
-    bgColor: 'bg-blue-500/10',
+    bgColor: 'bg-primary/10',
   },
   {
     icon: Shield,
     title: 'أمان مؤسسي',
     description: 'RLS + 2FA + Rate Limiting + سلاسل الموافقات المالية',
     color: 'text-emerald-500',
-    bgColor: 'bg-emerald-500/10',
+    bgColor: 'bg-success/10',
   },
   {
     icon: Smartphone,
@@ -46,7 +46,7 @@ const mainFeatures = [
     title: 'يعمل بدون إنترنت',
     description: 'Offline-First - حفظ البيانات محلياً والمزامنة عند الاتصال',
     color: 'text-cyan-500',
-    bgColor: 'bg-cyan-500/10',
+    bgColor: 'bg-info/10',
   },
   {
     icon: RefreshCw,

@@ -24,7 +24,7 @@
     "palette": 4
   },
   "src/components/landing/FeaturesSection.tsx": {
-    "palette": 14
+    "palette": 11
   },
   "src/components/landing/HeroSection.tsx": {
     "palette": 11
@@ -48,7 +48,7 @@
     "palette": 2
   },
   "src/components/layout/mobile/MobileFavoritesSection.tsx": {
-    "palette": 6
+    "palette": 5
   },
   "src/components/layout/mobile/MobileNavSection.tsx": {
     "palette": 2
@@ -57,16 +57,16 @@
     "palette": 2
   },
   "src/components/layout/mobile/MobileQuickActions.tsx": {
-    "palette": 8
+    "palette": 6
   },
   "src/components/layout/MobileBottomNav.tsx": {
-    "palette": 16
+    "palette": 14
   },
   "src/components/layout/MobileDrawer.tsx": {
-    "palette": 30
+    "palette": 27
   },
   "src/components/layout/MobileHeader.tsx": {
-    "palette": 8
+    "palette": 6
   },
   "src/components/layout/sidebar/SidebarHeader.tsx": {
     "palette": 3
@@ -124,22 +124,22 @@
     "textpx": 1
   },
   "src/components/settings/ExportCenter/AuditTimelinePanel.tsx": {
-    "palette": 3
+    "palette": 2
   },
   "src/components/settings/ExportCenter/ExportCenterPage.tsx": {
-    "palette": 8
+    "palette": 5
   },
   "src/components/settings/ExportCenter/LivePreviewPanel.tsx": {
     "hex": 3
   },
   "src/components/settings/ExportCenter/RenderProfileSection.tsx": {
-    "palette": 6
+    "palette": 3
   },
   "src/components/settings/ImportOptionsDialog.tsx": {
     "palette": 9
   },
   "src/components/settings/PdfEngineSettings.tsx": {
-    "palette": 5
+    "palette": 4
   },
   "src/components/settings/SettingsExportImport.tsx": {
     "palette": 16
@@ -160,20 +160,20 @@
     "palette": 1
   },
   "src/components/sidebar/FavoritesSection.tsx": {
-    "palette": 12
+    "palette": 10
   },
   "src/components/sidebar/NavItemWithBadge.tsx": {
     "palette": 6
   },
   "src/components/sidebar/QuickActions.tsx": {
-    "palette": 24
+    "palette": 18
   },
   "src/components/system/AboutSystemCard.tsx": {
     "textpx": 1
   },
   "src/components/system/EnvironmentBadge.tsx": {
     "textpx": 1,
-    "palette": 8
+    "palette": 4
   },
   "src/components/tenant/TenantSettings.tsx": {
     "palette": 6
@@ -197,7 +197,7 @@
     "hex": 2
   },
   "src/lib/navTree.ts": {
-    "palette": 16
+    "palette": 12
   },
   "src/lib/pdf/arabic/arabicCss.ts": {
     "hex": 3
@@ -245,19 +245,19 @@
     "palette": 18
   },
   "src/pages/admin/ActivityLogPage.tsx": {
-    "palette": 11
+    "palette": 7
   },
   "src/pages/admin/AdminDashboard.tsx": {
-    "palette": 34
+    "palette": 22
   },
   "src/pages/admin/BackupPage.tsx": {
-    "palette": 6
+    "palette": 4
   },
   "src/pages/admin/ExportTemplatesPage.tsx": {
-    "palette": 12
+    "palette": 9
   },
   "src/pages/admin/MetricsPage.tsx": {
-    "palette": 7
+    "palette": 5
   },
   "src/pages/admin/PermissionsPage.tsx": {
     "palette": 20
@@ -269,18 +269,18 @@
     "hex": 2
   },
   "src/pages/admin/SodRulesPage.tsx": {
-    "palette": 2
+    "palette": 1
   },
   "src/pages/admin/TenantsPage.tsx": {
-    "palette": 8
+    "palette": 5
   },
   "src/pages/admin/UserManagementPage.tsx": {
     "textpx": 1,
-    "palette": 3
+    "palette": 2
   },
   "src/pages/admin/UserPermissionsPage.tsx": {
     "textpx": 28,
-    "palette": 19
+    "palette": 18
   },
   "src/pages/admin/UsersPage.tsx": {
     "palette": 16
@@ -290,7 +290,7 @@
     "palette": 2
   },
   "src/pages/collections/CollectionDashboard.tsx": {
-    "palette": 10
+    "palette": 7
   },
   "src/pages/credit-notes/CreditNoteDetailsPage.tsx": {
     "textpx": 2
@@ -311,10 +311,10 @@
     "palette": 2
   },
   "src/pages/platform/PlatformBillingPage.tsx": {
-    "palette": 5
+    "palette": 4
   },
   "src/pages/platform/PlatformDashboard.tsx": {
-    "palette": 8
+    "palette": 6
   },
   "src/pages/platform/TenantsManagementPage.tsx": {
     "palette": 2
@@ -329,7 +329,7 @@
     "textpx": 1
   },
   "src/pages/reports/KPIDashboard.tsx": {
-    "palette": 18
+    "palette": 11
   },
   "src/pages/sales-orders/SalesOrderDetailsPage.tsx": {
     "textpx": 1
@@ -344,7 +344,7 @@
     "palette": 22
   },
   "src/pages/treasury/TreasuryPage.tsx": {
-    "palette": 18
+    "palette": 16
   },
   "src/test/mocks/handlers.ts": {
     "hex": 1

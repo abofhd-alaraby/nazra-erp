@@ -28,11 +28,11 @@ interface JobRow {
 function statusBadge(s: string) {
   const tone =
     s === 'done'
-      ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
+      ? 'bg-success/15 text-emerald-700 border-emerald-500/30'
       : s === 'failed'
       ? 'bg-destructive/15 text-destructive border-destructive/30'
       : s === 'running'
-      ? 'bg-sky-500/15 text-sky-700 border-sky-500/30'
+      ? 'bg-info/15 text-sky-700 border-info/30'
       : 'bg-muted text-muted-foreground';
   return <Badge variant="outline" className={tone}>{s}</Badge>;
 }

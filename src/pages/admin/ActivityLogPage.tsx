@@ -74,12 +74,12 @@ const ActivityLogPage = () => {
   };
 
   const actionColors: Record<string, string> = {
-    create: 'bg-emerald-500/10 text-emerald-600',
-    update: 'bg-blue-500/10 text-blue-600',
+    create: 'bg-success/10 text-emerald-600',
+    update: 'bg-primary/10 text-blue-600',
     delete: 'bg-destructive/10 text-destructive',
     login: 'bg-purple-500/10 text-purple-600',
-    logout: 'bg-gray-500/10 text-gray-600',
-    export: 'bg-cyan-500/10 text-cyan-600',
+    logout: 'bg-muted/10 text-gray-600',
+    export: 'bg-info/10 text-cyan-600',
   };
 
   const handleViewDetails = (log: ActivityLog) => {

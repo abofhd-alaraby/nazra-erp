@@ -403,7 +403,7 @@ function PermCell({ perm }: { perm?: { can_view: boolean | null; can_create: boo
           key={f.k}
           title={f.k}
           className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold ${
-            f.on ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground'
+            f.on ? 'bg-success/15 text-emerald-600' : 'bg-muted text-muted-foreground'
           }`}
         >
           {f.on ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}

@@ -262,7 +262,7 @@ export function AuditTimelinePanel() {
                               <span className="text-muted-foreground">←</span>
                               <Badge
                                 variant="outline"
-                                className="bg-emerald-500/10 text-emerald-700 border-emerald-500/30"
+                                className="bg-success/10 text-emerald-700 border-emerald-500/30"
                               >
                                 {formatValue(c.after)}
                               </Badge>

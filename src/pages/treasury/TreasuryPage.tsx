@@ -91,7 +91,7 @@ export default function TreasuryPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-emerald-500/10 rounded-lg">
+              <div className="p-2 bg-success/10 rounded-lg">
                 <ArrowDownCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
               </div>
               <div>
@@ -119,7 +119,7 @@ export default function TreasuryPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-500/10 rounded-lg">
+              <div className="p-2 bg-primary/10 rounded-lg">
                 <RefreshCw className="h-5 w-5 text-blue-600 dark:text-blue-400" />
               </div>
               <div>

@@ -63,7 +63,7 @@ function SortableFavoriteItem({
             size="icon"
             className={cn(
               'w-full h-9',
-              isActive && 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+              isActive && 'bg-warning/10 text-amber-600 dark:text-amber-400',
               isDragging && 'opacity-50'
             )}
             onClick={() => onNavigate(favorite.href)}
@@ -97,7 +97,7 @@ function SortableFavoriteItem({
         variant={isActive ? 'secondary' : 'ghost'}
         className={cn(
           'flex-1 justify-start gap-2 h-8 text-sm',
-          isActive && 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+          isActive && 'bg-warning/10 text-amber-600 dark:text-amber-400'
         )}
         onClick={() => onNavigate(favorite.href)}
       >
