@@ -116,7 +116,7 @@ const AdminDashboard = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-emerald-500/10">
+              <div className="p-2 rounded-lg bg-success/10">
                 <Activity className="h-5 w-5 text-emerald-500" />
               </div>
               <div>
@@ -239,8 +239,8 @@ const AdminDashboard = () => {
                   >
                     <div className="flex items-center gap-3">
                       <div className={`p-2 rounded-full ${
-                        activity.action === 'create' ? 'bg-emerald-500/10' :
-                        activity.action === 'update' ? 'bg-blue-500/10' :
+                        activity.action === 'create' ? 'bg-success/10' :
+                        activity.action === 'update' ? 'bg-primary/10' :
                         activity.action === 'delete' ? 'bg-destructive/10' :
                         'bg-muted'
                       }`}>

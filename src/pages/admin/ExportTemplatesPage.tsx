@@ -120,7 +120,7 @@ const ExportTemplatesPage = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-yellow-500/10">
+              <div className="p-2 rounded-lg bg-warning/10">
                 <Star className="h-5 w-5 text-yellow-500" />
               </div>
               <div>
@@ -135,7 +135,7 @@ const ExportTemplatesPage = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-emerald-500/10">
+              <div className="p-2 rounded-lg bg-success/10">
                 <FileSpreadsheet className="h-5 w-5 text-emerald-500" />
               </div>
               <div>
@@ -150,7 +150,7 @@ const ExportTemplatesPage = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-red-500/10">
+              <div className="p-2 rounded-lg bg-destructive/10">
                 <FileText className="h-5 w-5 text-red-500" />
               </div>
               <div>

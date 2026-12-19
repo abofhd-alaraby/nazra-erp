@@ -39,7 +39,7 @@ export default function PlatformBillingPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-lg bg-success/10 flex items-center justify-center">
                 <TrendingUp className="h-5 w-5 text-emerald-500" />
               </div>
               <div>

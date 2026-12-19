@@ -100,7 +100,7 @@ const CollectionDashboard = () => {
             </div>
           </CardContent>
         </Card>
-        <Card className="border-amber-500/30">
+        <Card className="border-warning/30">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-amber-500/10"><Clock className="h-5 w-5 text-amber-600" /></div>

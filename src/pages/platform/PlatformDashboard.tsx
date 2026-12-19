@@ -75,7 +75,7 @@ export default function PlatformDashboard() {
       value: stats?.active_tenants ?? 0,
       icon: CheckCircle2,
       color: 'text-emerald-500',
-      bg: 'bg-emerald-500/10',
+      bg: 'bg-success/10',
     },
     {
       label: 'إجمالي المستخدمين',
@@ -89,7 +89,7 @@ export default function PlatformDashboard() {
       value: stats?.monthly_invoices ?? 0,
       icon: FileText,
       color: 'text-amber-500',
-      bg: 'bg-amber-500/10',
+      bg: 'bg-warning/10',
     },
   ];
 

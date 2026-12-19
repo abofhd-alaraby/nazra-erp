@@ -24,7 +24,7 @@
     "palette": 4
   },
   "src/components/landing/FeaturesSection.tsx": {
-    "palette": 14
+    "palette": 10
   },
   "src/components/landing/HeroSection.tsx": {
     "palette": 11
@@ -60,7 +60,7 @@
     "palette": 8
   },
   "src/components/layout/MobileBottomNav.tsx": {
-    "palette": 16
+    "palette": 14
   },
   "src/components/layout/MobileDrawer.tsx": {
     "palette": 30
@@ -166,7 +166,7 @@
     "palette": 6
   },
   "src/components/sidebar/QuickActions.tsx": {
-    "palette": 24
+    "palette": 20
   },
   "src/components/system/AboutSystemCard.tsx": {
     "textpx": 1
@@ -248,13 +248,13 @@
     "palette": 11
   },
   "src/pages/admin/AdminDashboard.tsx": {
-    "palette": 34
+    "palette": 31
   },
   "src/pages/admin/BackupPage.tsx": {
-    "palette": 6
+    "palette": 4
   },
   "src/pages/admin/ExportTemplatesPage.tsx": {
-    "palette": 12
+    "palette": 9
   },
   "src/pages/admin/MetricsPage.tsx": {
     "palette": 7
@@ -269,7 +269,7 @@
     "hex": 2
   },
   "src/pages/admin/SodRulesPage.tsx": {
-    "palette": 2
+    "palette": 1
   },
   "src/pages/admin/TenantsPage.tsx": {
     "palette": 8
@@ -290,7 +290,7 @@
     "palette": 2
   },
   "src/pages/collections/CollectionDashboard.tsx": {
-    "palette": 10
+    "palette": 9
   },
   "src/pages/credit-notes/CreditNoteDetailsPage.tsx": {
     "textpx": 2
@@ -311,10 +311,10 @@
     "palette": 2
   },
   "src/pages/platform/PlatformBillingPage.tsx": {
-    "palette": 5
+    "palette": 4
   },
   "src/pages/platform/PlatformDashboard.tsx": {
-    "palette": 8
+    "palette": 6
   },
   "src/pages/platform/TenantsManagementPage.tsx": {
     "palette": 2
@@ -329,7 +329,7 @@
     "textpx": 1
   },
   "src/pages/reports/KPIDashboard.tsx": {
-    "palette": 18
+    "palette": 12
   },
   "src/pages/sales-orders/SalesOrderDetailsPage.tsx": {
     "textpx": 1
@@ -344,7 +344,7 @@
     "palette": 22
   },
   "src/pages/treasury/TreasuryPage.tsx": {
-    "palette": 18
+    "palette": 16
   },
   "src/test/mocks/handlers.ts": {
     "hex": 1
