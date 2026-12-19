@@ -144,17 +144,17 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
           )}>
             {!collapsed && (
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-500 shadow-md shadow-primary/20">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary shadow-md shadow-primary/20">
                   <Layers className="h-5 w-5 text-white" />
                 </div>
                 <div>
-                  <h1 className="font-bold bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</h1>
+                  <h1 className="font-bold bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">نظرة</h1>
                   <p className="text-xs text-muted-foreground">نظام إدارة الأعمال</p>
                 </div>
               </div>
             )}
             {collapsed && (
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-500 shadow-md shadow-primary/20">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary shadow-md shadow-primary/20">
                 <Layers className="h-5 w-5 text-white" />
               </div>
             )}
@@ -272,12 +272,12 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   variant={location.pathname.startsWith('/admin') ? 'secondary' : 'ghost'}
                   className={cn(
                     'w-full justify-start gap-3 h-10',
-                    location.pathname.startsWith('/admin') && 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                    location.pathname.startsWith('/admin') && 'bg-primary/10 text-primary-text'
                   )}
                   onClick={() => handleNavigation('/admin/dashboard')}
                 >
-                  <div className="p-1.5 rounded-md bg-purple-500/10">
-                    <Shield className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                  <div className="p-1.5 rounded-md bg-primary/10">
+                    <Shield className="h-4 w-4 text-primary-text" />
                   </div>
                   <span>إدارة النظام</span>
                   <ChevronLeft className="me-auto h-4 w-4" />

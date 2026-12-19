@@ -81,8 +81,8 @@ export default function PlatformDashboard() {
       label: 'إجمالي المستخدمين',
       value: stats?.total_users ?? 0,
       icon: Users,
-      color: 'text-violet-500',
-      bg: 'bg-violet-500/10',
+      color: 'text-primary-text',
+      bg: 'bg-primary/10',
     },
     {
       label: 'فواتير الشهر',
@@ -175,7 +175,7 @@ export default function PlatformDashboard() {
                 {[
                   { label: 'أساسي', value: stats?.basic_tier ?? 0, icon: Briefcase, color: 'text-muted-foreground' },
                   { label: 'احترافي', value: stats?.professional_tier ?? 0, icon: Zap, color: 'text-primary' },
-                  { label: 'مؤسسي', value: stats?.enterprise_tier ?? 0, icon: Crown, color: 'text-violet-500' },
+                  { label: 'مؤسسي', value: stats?.enterprise_tier ?? 0, icon: Crown, color: 'text-primary-text' },
                 ].map((tier) => (
                   <div key={tier.label} className="flex items-center justify-between">
                     <div className="flex items-center gap-2">

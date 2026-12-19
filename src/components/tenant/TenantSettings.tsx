@@ -77,7 +77,7 @@ export function TenantSettings() {
         return {
           label: 'احترافي',
           description: 'ميزات متقدمة + تقارير',
-          color: 'bg-gradient-to-r from-blue-500 to-indigo-500',
+          color: 'bg-gradient-to-r from-primary to-primary',
           icon: Settings,
         };
       default:

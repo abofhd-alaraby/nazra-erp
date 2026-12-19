@@ -47,7 +47,7 @@ const importModeOptions = [
     label: 'دمج',
     description: 'تحديث البيانات الموجودة مع إضافة الجديدة',
     icon: Layers,
-    color: 'text-blue-600 dark:text-blue-400',
+    color: 'text-primary-text',
   },
   {
     value: 'skip_duplicates' as ImportMode,

@@ -16,9 +16,9 @@ import {
 } from '@/ui/icons';
 
 const quickActions = [
-  { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-blue-500/10' },
+  { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-primary-text', bgColor: 'bg-primary/10' },
   { title: 'عميل', icon: Users, href: '/customers?action=new&t=' + Date.now(), color: 'text-emerald-600', bgColor: 'bg-emerald-500/10' },
-  { title: 'أمر بيع', icon: ShoppingCart, href: '/sales-orders?action=new&t=' + Date.now(), color: 'text-violet-600', bgColor: 'bg-violet-500/10' },
+  { title: 'أمر بيع', icon: ShoppingCart, href: '/sales-orders?action=new&t=' + Date.now(), color: 'text-primary-text', bgColor: 'bg-primary/10' },
   { title: 'منتج', icon: Package, href: '/products?action=new&t=' + Date.now(), color: 'text-rose-600', bgColor: 'bg-rose-500/10' },
 ];
 

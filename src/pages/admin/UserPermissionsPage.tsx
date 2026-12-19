@@ -407,7 +407,7 @@ function UserPermissionsPageInner() {
         <Button variant="outline" size="icon" onClick={() => navigate({ to: '/admin/users' })}>
           <ChevronRight className="h-4 w-4" />
         </Button>
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-sm font-bold text-indigo-700">
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-text">
           {(person?.full_name ?? person?.email ?? '؟').slice(0, 2)}
         </div>
         <div>
@@ -421,7 +421,7 @@ function UserPermissionsPageInner() {
               : ''}
           </div>
         </div>
-        <Badge variant="secondary" className="bg-cyan-50 text-cyan-800">
+        <Badge variant="secondary" className="bg-info text-info-text">
           {roleName}
         </Badge>
         <Badge variant={person?.is_active ? 'default' : 'destructive'}>
@@ -473,7 +473,7 @@ function UserPermissionsPageInner() {
 
         <TabsContent value="permissions" className="flex flex-col gap-3">
           {isAdminUser && (
-            <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-2 text-xs text-sky-900">
+            <div className="flex items-center gap-2 rounded-xl border border-info bg-info/60 px-3 py-2 text-xs text-info-text">
               <Shield className="h-4 w-4" />
               <span>
                 <b>مدير النظام:</b> كل الصلاحيات ممنوحة له دائمًا في قاعدة البيانات، حتى لو كان فيه

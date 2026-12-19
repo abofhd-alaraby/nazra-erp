@@ -201,7 +201,7 @@ const RoleLimitsPage = () => {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <Label className="flex items-center gap-2">
-                          <Percent className="h-4 w-4 text-purple-500" />
+                          <Percent className="h-4 w-4 text-primary-text" />
                           أقصى نسبة خصم
                         </Label>
                         <Badge variant="secondary">{limits.max_discount_percentage}%</Badge>
@@ -236,7 +236,7 @@ const RoleLimitsPage = () => {
                     {/* Max Invoice Amount */}
                     <div className="space-y-2">
                       <Label className="flex items-center gap-2">
-                        <Receipt className="h-4 w-4 text-blue-500" />
+                        <Receipt className="h-4 w-4 text-primary-text" />
                         أقصى قيمة فاتورة
                       </Label>
                       <Input

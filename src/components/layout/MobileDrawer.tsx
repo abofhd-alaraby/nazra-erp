@@ -60,7 +60,7 @@ const COUNT_CLASS: Record<string, string> = {
   pendingInvoices: 'bg-destructive',
   lowStockAlerts: 'bg-amber-500',
   openTasks: 'bg-emerald-500',
-  unreadNotifications: 'bg-blue-500',
+  unreadNotifications: 'bg-primary',
 };
 
 // The shared tree, as the mobile drawer renders it.
@@ -74,9 +74,9 @@ const navSections: NavSection[] = sectionsFor('mobile').map((group) => ({
 }));
 
 const quickActions = [
-  { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-blue-500/10' },
+  { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-primary-text', bgColor: 'bg-primary/10' },
   { title: 'عميل', icon: Users, href: '/customers?action=new&t=' + Date.now(), color: 'text-emerald-600', bgColor: 'bg-emerald-500/10' },
-  { title: 'أمر بيع', icon: ShoppingCart, href: '/sales-orders?action=new&t=' + Date.now(), color: 'text-violet-600', bgColor: 'bg-violet-500/10' },
+  { title: 'أمر بيع', icon: ShoppingCart, href: '/sales-orders?action=new&t=' + Date.now(), color: 'text-primary-text', bgColor: 'bg-primary/10' },
   { title: 'منتج', icon: Package, href: '/products?action=new&t=' + Date.now(), color: 'text-rose-600', bgColor: 'bg-rose-500/10' },
 ];
 
@@ -168,11 +168,11 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
       <SheetContent side="right" className="w-[280px] p-0">
         <SheetHeader className="p-3 border-b bg-gradient-to-l from-primary/5 to-transparent">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-violet-500 shadow-md shadow-primary/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary shadow-md shadow-primary/20">
               <Layers className="h-4 w-4 text-white" />
             </div>
             <div>
-              <SheetTitle className="text-start text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
+              <SheetTitle className="text-start text-sm bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">نظرة</SheetTitle>
               <p className="text-3xs text-muted-foreground">نظام إدارة الأعمال</p>
             </div>
           </div>
@@ -384,13 +384,13 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                 <Button
                   variant={location.pathname.startsWith('/admin') ? 'secondary' : 'outline'}
                   className={cn(
-                    'w-full justify-start gap-2.5 h-9 border-purple-200 dark:border-purple-800 text-sm',
-                    location.pathname.startsWith('/admin') && 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                    'w-full justify-start gap-2.5 h-9 border-primary dark:border-primary text-sm',
+                    location.pathname.startsWith('/admin') && 'bg-primary/10 text-primary-text'
                   )}
                   onClick={() => handleNavigation('/admin/dashboard')}
                 >
-                  <div className="p-1 rounded bg-purple-500/10">
-                    <Shield className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                  <div className="p-1 rounded bg-primary/10">
+                    <Shield className="h-3.5 w-3.5 text-primary-text" />
                   </div>
                   <span className="flex-1 text-start">إدارة النظام</span>
                   <ChevronLeft className="h-3.5 w-3.5" />

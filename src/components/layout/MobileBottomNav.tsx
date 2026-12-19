@@ -30,7 +30,7 @@ const quickNavItems: NavItem[] = [
     icon: Users,
     href: '/customers',
     roles: ['admin', 'sales'],
-    color: 'text-blue-600 dark:text-blue-400',
+    color: 'text-primary-text',
     bgColor: 'bg-primary/15',
     activeColor: 'shadow-primary/20',
   },
@@ -57,9 +57,9 @@ const quickNavItems: NavItem[] = [
     icon: Receipt,
     href: '/invoices',
     roles: ['admin', 'sales', 'accountant'],
-    color: 'text-purple-600 dark:text-purple-400',
-    bgColor: 'bg-purple-500/15',
-    activeColor: 'shadow-purple-500/20',
+    color: 'text-primary-text',
+    bgColor: 'bg-primary/15',
+    activeColor: 'shadow-primary/20',
   },
 ];
 

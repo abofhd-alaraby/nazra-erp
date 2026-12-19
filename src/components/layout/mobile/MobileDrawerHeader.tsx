@@ -25,11 +25,11 @@ function MobileDrawerHeader({
     <>
       <SheetHeader className="p-3 border-b bg-gradient-to-l from-primary/5 to-transparent">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-violet-500 shadow-md shadow-primary/20">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary shadow-md shadow-primary/20">
             <Layers className="h-4 w-4 text-white" />
           </div>
           <div>
-            <SheetTitle className="text-start text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
+            <SheetTitle className="text-start text-sm bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">نظرة</SheetTitle>
             <p className="text-3xs text-muted-foreground">نظام إدارة الأعمال</p>
           </div>
         </div>

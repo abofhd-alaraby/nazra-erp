@@ -57,7 +57,7 @@ const legacyRoleColors: Record<string, string> = {
   sales: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
   warehouse: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
   accountant: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-  hr: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+  hr: 'bg-primary text-primary-text dark:bg-primary dark:text-primary-text',
 };
 
 export default function UsersPage() {

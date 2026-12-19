@@ -86,7 +86,7 @@ export function PricingSection() {
               )}
             >
               {plan.popular && (
-                <Badge className="absolute -top-3 end-1/2 -translate-x-1/2 bg-gradient-to-l from-primary to-violet-500">
+                <Badge className="absolute -top-3 end-1/2 -translate-x-1/2 bg-gradient-to-l from-primary to-primary">
                   الأكثر شيوعاً
                 </Badge>
               )}
@@ -117,7 +117,7 @@ export function PricingSection() {
                   className={cn(
                     'w-full',
                     plan.popular
-                      ? 'bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90'
+                      ? 'bg-gradient-to-l from-primary to-primary hover:from-primary/90 hover:to-primary/90'
                       : ''
                   )}
                   variant={plan.popular ? 'default' : 'outline'}

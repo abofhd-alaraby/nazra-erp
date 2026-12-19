@@ -54,7 +54,7 @@ const tierIcons: Record<string, React.ElementType> = {
 
 const tierColors: Record<string, string> = {
   basic: 'bg-slate-500/10 text-slate-600',
-  professional: 'bg-blue-500/10 text-blue-600',
+  professional: 'bg-primary/10 text-primary-text',
   enterprise: 'bg-amber-500/10 text-amber-600',
 };
 
@@ -181,7 +181,7 @@ const TenantsPage = () => {
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <Users className="h-6 w-6 mx-auto mb-1 text-blue-500" />
+            <Users className="h-6 w-6 mx-auto mb-1 text-primary-text" />
             <p className="text-2xl font-bold">{stats.totalUsers}</p>
             <p className="text-xs text-muted-foreground">إجمالي المستخدمين</p>
           </CardContent>

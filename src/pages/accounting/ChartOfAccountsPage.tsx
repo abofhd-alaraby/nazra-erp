@@ -268,8 +268,8 @@ const ChartOfAccountsPage = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-100">
-                <Building2 className="h-5 w-5 text-blue-600" />
+              <div className="p-2 rounded-lg bg-primary">
+                <Building2 className="h-5 w-5 text-primary-text" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{stats.assets}</p>

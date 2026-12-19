@@ -18,7 +18,7 @@ export function HeroSection() {
       {/* Background Effects */}
       <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-primary/5" />
       <div className="absolute top-1/4 start-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl opacity-50" />
-      <div className="absolute bottom-1/4 end-1/4 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl opacity-50" />
+      <div className="absolute bottom-1/4 end-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl opacity-50" />
       
       <div className="container mx-auto px-4 py-20 relative z-10">
         <div className="text-center max-w-4xl mx-auto">
@@ -31,16 +31,16 @@ export function HeroSection() {
           {/* Logo */}
           <div className="flex justify-center mb-8">
             <div className="relative">
-              <div className="h-24 w-24 rounded-3xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center shadow-2xl shadow-primary/30">
+              <div className="h-24 w-24 rounded-3xl bg-gradient-to-br from-primary to-primary flex items-center justify-center shadow-2xl shadow-primary/30">
                 <Layers className="h-12 w-12 text-white" />
               </div>
-              <div className="absolute -inset-4 bg-gradient-to-br from-primary/20 to-violet-500/20 rounded-3xl blur-2xl -z-10" />
+              <div className="absolute -inset-4 bg-gradient-to-br from-primary/20 to-primary/20 rounded-3xl blur-2xl -z-10" />
             </div>
           </div>
 
           {/* Title */}
           <h1 className="text-5xl md:text-7xl font-bold mb-6">
-            <span className="bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">
               نظرة
             </span>
           </h1>
@@ -71,7 +71,7 @@ export function HeroSection() {
             <Button
               size="lg"
               onClick={() => navigate('/auth')}
-              className="bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90 text-lg px-8 py-6 shadow-lg shadow-primary/25"
+              className="bg-gradient-to-l from-primary to-primary hover:from-primary/90 hover:to-primary/90 text-lg px-8 py-6 shadow-lg shadow-primary/25"
             >
               ابدأ مجاناً
             </Button>
@@ -98,9 +98,9 @@ export function HeroSection() {
             <div className="bg-gradient-to-br from-muted/50 to-muted/30 rounded-2xl border shadow-2xl p-4 md:p-6">
               <div className="grid grid-cols-4 gap-3 mb-4">
                 {[
-                  { label: 'العملاء', value: '1,250', color: 'text-blue-500' },
+                  { label: 'العملاء', value: '1,250', color: 'text-primary-text' },
                   { label: 'الفواتير', value: '3,480', color: 'text-emerald-500' },
-                  { label: 'المنتجات', value: '890', color: 'text-violet-500' },
+                  { label: 'المنتجات', value: '890', color: 'text-primary-text' },
                   { label: 'الإيرادات', value: '٤٥٠ ألف', color: 'text-amber-500' },
                 ].map((stat) => (
                   <div key={stat.label} className="bg-background/60 rounded-xl p-3 text-center border">

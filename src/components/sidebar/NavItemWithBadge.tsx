@@ -25,7 +25,7 @@ const countColors = {
   destructive: 'bg-destructive text-destructive-foreground',
   warning: 'bg-amber-500 text-white',
   success: 'bg-emerald-500 text-white',
-  info: 'bg-blue-500 text-white',
+  info: 'bg-primary text-white',
 };
 
 function NavItemWithBadge({

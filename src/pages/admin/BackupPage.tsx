@@ -375,7 +375,7 @@ const BackupPage = () => {
               <CardContent className="space-y-4">
                 <div className="p-4 bg-primary/10 rounded-lg">
                   <div className="flex items-start gap-3">
-                    <CheckCircle2 className="h-5 w-5 text-blue-500 mt-0.5" />
+                    <CheckCircle2 className="h-5 w-5 text-primary-text mt-0.5" />
                     <div>
                       <p className="font-medium">النسخ الاحتياطي مُفعّل</p>
                       <p className="text-sm text-muted-foreground mt-1">

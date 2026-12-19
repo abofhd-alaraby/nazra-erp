@@ -52,8 +52,8 @@ export default function PlatformBillingPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
-                <CreditCard className="h-5 w-5 text-violet-500" />
+              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <CreditCard className="h-5 w-5 text-primary-text" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">فواتير الشهر</p>
@@ -73,7 +73,7 @@ export default function PlatformBillingPage() {
             {[
               { label: 'الباقة الأساسية', count: stats?.basic_tier ?? 0, color: 'bg-muted-foreground' },
               { label: 'الباقة الاحترافية', count: stats?.professional_tier ?? 0, color: 'bg-primary' },
-              { label: 'الباقة المؤسسية', count: stats?.enterprise_tier ?? 0, color: 'bg-violet-500' },
+              { label: 'الباقة المؤسسية', count: stats?.enterprise_tier ?? 0, color: 'bg-primary' },
             ].map((tier) => (
               <div key={tier.label} className="flex items-center justify-between">
                 <div className="flex items-center gap-3">

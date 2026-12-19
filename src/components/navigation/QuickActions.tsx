@@ -27,7 +27,7 @@ const quickActions: QuickAction[] = [
     href: '/customers',
     action: 'new',
     roles: ['admin', 'sales'],
-    color: 'text-blue-600',
+    color: 'text-primary-text',
   },
   {
     title: 'منتج جديد',
@@ -43,7 +43,7 @@ const quickActions: QuickAction[] = [
     href: '/quotes',
     action: 'new',
     roles: ['admin', 'sales'],
-    color: 'text-blue-600',
+    color: 'text-primary-text',
   },
   {
     title: 'أمر بيع',
@@ -51,7 +51,7 @@ const quickActions: QuickAction[] = [
     href: '/sales-orders',
     action: 'new',
     roles: ['admin', 'sales'],
-    color: 'text-blue-600',
+    color: 'text-primary-text',
   },
   {
     title: 'فاتورة جديدة',
@@ -59,7 +59,7 @@ const quickActions: QuickAction[] = [
     href: '/invoices',
     action: 'new',
     roles: ['admin', 'sales', 'accountant'],
-    color: 'text-blue-600',
+    color: 'text-primary-text',
   },
 ];
 

@@ -79,7 +79,7 @@ const ExportTemplatesPage = () => {
   const formatIcons: Record<string, React.ReactNode> = {
     excel: <FileSpreadsheet className="h-4 w-4 text-emerald-500" />,
     pdf: <FileText className="h-4 w-4 text-red-500" />,
-    csv: <FileSpreadsheet className="h-4 w-4 text-blue-500" />,
+    csv: <FileSpreadsheet className="h-4 w-4 text-primary-text" />,
     json: <FileJson className="h-4 w-4 text-yellow-500" />,
   };
 

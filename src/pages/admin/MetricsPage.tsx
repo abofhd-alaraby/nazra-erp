@@ -239,7 +239,7 @@ const MetricsPage = () => {
             </Card>
             <Card>
               <CardContent className="p-4 text-center">
-                <Shield className="h-6 w-6 mx-auto mb-2 text-blue-500" />
+                <Shield className="h-6 w-6 mx-auto mb-2 text-primary-text" />
                 <p className="text-2xl font-bold">{rateLimitConfigs.length}</p>
                 <p className="text-xs text-muted-foreground">حدود مُعرَّفة</p>
               </CardContent>

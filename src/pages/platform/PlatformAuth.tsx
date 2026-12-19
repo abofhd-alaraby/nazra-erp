@@ -56,10 +56,10 @@ export default function PlatformAuth() {
       <div className="w-full max-w-md animate-fade-in">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-violet-500 mb-4 shadow-lg shadow-primary/25">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-primary mb-4 shadow-lg shadow-primary/25">
             <Shield className="h-8 w-8 text-white" />
           </div>
-          <h1 className="text-3xl font-bold bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">
+          <h1 className="text-3xl font-bold bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">
             إدارة المنصة
           </h1>
           <p className="text-muted-foreground mt-2">لوحة تحكم مسؤولي المنصة</p>

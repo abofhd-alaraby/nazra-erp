@@ -15,7 +15,7 @@ export function CTASection() {
         <div className="max-w-3xl mx-auto text-center">
           {/* Icon */}
           <div className="flex justify-center mb-8">
-            <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center shadow-2xl shadow-primary/30">
+            <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-primary to-primary flex items-center justify-center shadow-2xl shadow-primary/30">
               <Layers className="h-10 w-10 text-white" />
             </div>
           </div>
@@ -32,7 +32,7 @@ export function CTASection() {
           <Button
             size="lg"
             onClick={() => navigate('/auth')}
-            className="bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90 text-lg px-10 py-7 shadow-lg shadow-primary/25 group"
+            className="bg-gradient-to-l from-primary to-primary hover:from-primary/90 hover:to-primary/90 text-lg px-10 py-7 shadow-lg shadow-primary/25 group"
           >
             ابدأ تجربتك المجانية اليوم
             <ArrowLeft className="me-2 h-5 w-5 group-hover:-translate-x-1 transition-transform" />

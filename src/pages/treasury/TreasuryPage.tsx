@@ -120,7 +120,7 @@ export default function TreasuryPage() {
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-primary/10 rounded-lg">
-                <RefreshCw className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                <RefreshCw className="h-5 w-5 text-primary-text" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">صافي اليوم</p>

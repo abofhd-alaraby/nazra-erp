@@ -26,10 +26,10 @@ export function LandingNavbar() {
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         {/* Logo */}
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-500 shadow-lg shadow-primary/25">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary shadow-lg shadow-primary/25">
             <Layers className="h-5 w-5 text-white" />
           </div>
-          <span className="text-xl font-bold bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">
+          <span className="text-xl font-bold bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">
             نظرة
           </span>
         </div>
@@ -54,7 +54,7 @@ export function LandingNavbar() {
           </Button>
           <Button 
             onClick={() => navigate('/auth')}
-            className="bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90"
+            className="bg-gradient-to-l from-primary to-primary hover:from-primary/90 hover:to-primary/90"
           >
             ابدأ مجاناً
           </Button>
@@ -87,7 +87,7 @@ export function LandingNavbar() {
                   تسجيل الدخول
                 </Button>
                 <Button 
-                  className="w-full bg-gradient-to-l from-primary to-violet-500"
+                  className="w-full bg-gradient-to-l from-primary to-primary"
                   onClick={() => { navigate('/auth'); setIsOpen(false); }}
                 >
                   ابدأ مجاناً

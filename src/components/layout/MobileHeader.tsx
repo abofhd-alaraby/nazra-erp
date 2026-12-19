@@ -100,10 +100,10 @@ export default function MobileHeader({ onMenuOpen }: MobileHeaderProps) {
           </span>
         )}
 
-        <span className="font-bold text-xs hidden xs:inline bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</span>
+        <span className="font-bold text-xs hidden xs:inline bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">نظرة</span>
 
         <div
-          className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-violet-500 shadow-sm shadow-primary/20"
+          className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary shadow-sm shadow-primary/20"
           aria-hidden="true"
         >
           <Layers className="h-3.5 w-3.5 text-white" />

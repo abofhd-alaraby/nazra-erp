@@ -17,7 +17,7 @@ const mainFeatures = [
     icon: BarChart3,
     title: 'تقارير لحظية',
     description: 'لوحة تحكم تفاعلية مع إحصائيات ورسوم بيانية محدثة لحظياً',
-    color: 'text-blue-500',
+    color: 'text-primary-text',
     bgColor: 'bg-primary/10',
   },
   {
@@ -31,8 +31,8 @@ const mainFeatures = [
     icon: Smartphone,
     title: 'PWA متجاوب',
     description: 'يعمل على جميع الأجهزة كتطبيق أصلي مع دعم كامل للعربية',
-    color: 'text-violet-500',
-    bgColor: 'bg-violet-500/10',
+    color: 'text-primary-text',
+    bgColor: 'bg-primary/10',
   },
   {
     icon: Building2,
@@ -45,15 +45,15 @@ const mainFeatures = [
     icon: CloudOff,
     title: 'يعمل بدون إنترنت',
     description: 'Offline-First - حفظ البيانات محلياً والمزامنة عند الاتصال',
-    color: 'text-cyan-500',
+    color: 'text-primary-text',
     bgColor: 'bg-info/10',
   },
   {
     icon: RefreshCw,
     title: 'مزامنة ذكية',
     description: 'مزامنة تلقائية للبيانات مع كشف وحل التعارضات',
-    color: 'text-pink-500',
-    bgColor: 'bg-pink-500/10',
+    color: 'text-primary-text',
+    bgColor: 'bg-primary/10',
   },
 ];
 
@@ -71,7 +71,7 @@ export function FeaturesSection() {
         {/* Section Header */}
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-bold mb-4">
-            لماذا <span className="bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</span>؟
+            لماذا <span className="bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">نظرة</span>؟
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             نظام ERP متكامل صُمم خصيصاً للشركات العربية مع التركيز على الأمان والأداء
@@ -104,7 +104,7 @@ export function FeaturesSection() {
               const Icon = module.icon;
               return (
                 <div key={module.title} className="text-center p-4">
-                  <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary/10 to-violet-500/10 flex items-center justify-center mx-auto mb-4">
+                  <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary/10 to-primary/10 flex items-center justify-center mx-auto mb-4">
                     <Icon className="h-7 w-7 text-primary" />
                   </div>
                   <h4 className="font-bold mb-1">{module.title}</h4>

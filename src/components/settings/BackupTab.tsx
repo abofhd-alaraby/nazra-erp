@@ -427,7 +427,7 @@ export function BackupTab() {
                         </span>
                       )}
                       {result.updated > 0 && (
-                        <span className="text-blue-600 dark:text-blue-400">
+                        <span className="text-primary-text">
                           ↻{result.updated} محدّث
                         </span>
                       )}

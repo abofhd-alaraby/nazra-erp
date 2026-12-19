@@ -42,18 +42,18 @@ const AdminDashboard = () => {
 
   // Quick access sections
   const adminSections = [
-    { title: 'إدارة الأدوار', icon: Lock, href: '/admin/roles', color: 'text-purple-500', bgColor: 'bg-purple-500/10' },
-    { title: 'إدارة الصلاحيات', icon: Shield, href: '/admin/permissions', color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
+    { title: 'إدارة الأدوار', icon: Lock, href: '/admin/roles', color: 'text-primary-text', bgColor: 'bg-primary/10' },
+    { title: 'إدارة الصلاحيات', icon: Shield, href: '/admin/permissions', color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { title: 'تخصيص الأقسام', icon: Settings, href: '/admin/customizations', color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
-    { title: 'مركز إدارة المستخدمين', icon: Users, href: '/admin/user-management', color: 'text-indigo-500', bgColor: 'bg-indigo-500/10' },
+    { title: 'مركز إدارة المستخدمين', icon: Users, href: '/admin/user-management', color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { title: 'إدارة المستخدمين', icon: Users, href: '/admin/users', color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
-    { title: 'سجل النشاطات', icon: History, href: '/admin/activity-log', color: 'text-pink-500', bgColor: 'bg-pink-500/10' },
+    { title: 'سجل النشاطات', icon: History, href: '/admin/activity-log', color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { title: 'الحدود المالية', icon: DollarSign, href: '/admin/role-limits', color: 'text-yellow-500', bgColor: 'bg-yellow-500/10' },
-    { title: 'قوالب التصدير', icon: Download, href: '/admin/export-templates', color: 'text-cyan-500', bgColor: 'bg-cyan-500/10' },
+    { title: 'قوالب التصدير', icon: Download, href: '/admin/export-templates', color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { title: 'النسخ الاحتياطي', icon: Database, href: '/admin/backup', color: 'text-red-500', bgColor: 'bg-red-500/10' },
-    { title: 'إدارة الشركات', icon: Building2, href: '/admin/tenants', color: 'text-violet-500', bgColor: 'bg-violet-500/10' },
+    { title: 'إدارة الشركات', icon: Building2, href: '/admin/tenants', color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { title: 'سلسلة الموافقات', icon: CheckCircle, href: '/admin/approval-chains', color: 'text-green-500', bgColor: 'bg-green-500/10' },
-    { title: 'مقاييس الأداء', icon: Gauge, href: '/admin/metrics', color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
+    { title: 'مقاييس الأداء', icon: Gauge, href: '/admin/metrics', color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { title: 'قواعد فصل المهام', icon: AlertTriangle, href: '/admin/sod-rules', color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
   ];
 
@@ -103,8 +103,8 @@ const AdminDashboard = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-purple-500/10">
-                <Shield className="h-5 w-5 text-purple-500" />
+              <div className="p-2 rounded-lg bg-primary/10">
+                <Shield className="h-5 w-5 text-primary-text" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{userStats?.activeRoles || 0}</p>
@@ -246,7 +246,7 @@ const AdminDashboard = () => {
                       }`}>
                         <Activity className={`h-4 w-4 ${
                           activity.action === 'create' ? 'text-emerald-500' :
-                          activity.action === 'update' ? 'text-blue-500' :
+                          activity.action === 'update' ? 'text-primary-text' :
                           activity.action === 'delete' ? 'text-destructive' :
                           'text-muted-foreground'
                         }`} />

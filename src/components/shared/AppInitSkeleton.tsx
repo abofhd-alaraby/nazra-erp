@@ -23,7 +23,7 @@ export default function AppInitSkeleton() {
       {/* Logo with shimmer */}
       <div className="relative mb-8">
         <div className={cn(
-          "h-20 w-20 rounded-2xl bg-gradient-to-br from-primary to-violet-500",
+          "h-20 w-20 rounded-2xl bg-gradient-to-br from-primary to-primary",
           "flex items-center justify-center shadow-lg shadow-primary/30",
           "shimmer-container"
         )}>
@@ -31,17 +31,17 @@ export default function AppInitSkeleton() {
         </div>
         
         {/* Glow effect */}
-        <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-primary/30 to-violet-500/30 blur-xl opacity-60 -z-10" />
+        <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-primary/30 to-primary/30 blur-xl opacity-60 -z-10" />
       </div>
       
       {/* App name */}
-      <h1 className="text-2xl font-bold mb-2 bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</h1>
+      <h1 className="text-2xl font-bold mb-2 bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">نظرة</h1>
       <p className="text-sm text-muted-foreground mb-6">نظام إدارة الأعمال</p>
       
       {/* Progress bar */}
       <div className="w-48 h-1.5 bg-muted rounded-full overflow-hidden mb-4">
         <div 
-          className="h-full bg-gradient-to-r from-primary to-violet-500 rounded-full progress-smooth"
+          className="h-full bg-gradient-to-r from-primary to-primary rounded-full progress-smooth"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -56,7 +56,7 @@ export default function AppInitSkeleton() {
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="h-2 w-2 rounded-full bg-gradient-to-r from-primary to-violet-500"
+            className="h-2 w-2 rounded-full bg-gradient-to-r from-primary to-primary"
             style={{
               animation: 'pulseSubtle 1.5s ease-in-out infinite',
               animationDelay: `${i * 0.2}s`,

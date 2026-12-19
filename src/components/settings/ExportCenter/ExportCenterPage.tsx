@@ -32,7 +32,7 @@ function statusBadge(s: string) {
       : s === 'failed'
       ? 'bg-destructive/15 text-destructive border-destructive/30'
       : s === 'running'
-      ? 'bg-sky-500/15 text-sky-700 border-sky-500/30'
+      ? 'bg-info/15 text-info-text border-info/30'
       : 'bg-muted text-muted-foreground';
   return <Badge variant="outline" className={tone}>{s}</Badge>;
 }
@@ -112,7 +112,7 @@ export function ExportCenterPage() {
         </CardContent></Card>
         <Card><CardContent className="p-4">
           <p className="text-xs text-muted-foreground">قيد التنفيذ</p>
-          <p className="text-2xl font-bold mt-1 text-sky-600">
+          <p className="text-2xl font-bold mt-1 text-primary-text">
             {jobs.filter((j) => j.status === 'running' || j.status === 'queued').length}
           </p>
         </CardContent></Card>

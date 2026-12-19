@@ -27,10 +27,10 @@ export function LandingFooter() {
           {/* Brand */}
           <div className="md:col-span-1">
             <div className="flex items-center gap-3 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center shadow-lg shadow-primary/25">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary to-primary flex items-center justify-center shadow-lg shadow-primary/25">
                 <Layers className="h-5 w-5 text-white" />
               </div>
-              <span className="text-xl font-bold bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">
+              <span className="text-xl font-bold bg-gradient-to-l from-primary to-primary bg-clip-text text-transparent">
                 نظرة
               </span>
             </div>

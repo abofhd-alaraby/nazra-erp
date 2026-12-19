@@ -36,21 +36,21 @@ export interface SettingsTab {
 }
 
 export const personalTabs: SettingsTab[] = [
-  { id: 'profile', label: 'الملف الشخصي', icon: User, adminOnly: false, description: 'البيانات الشخصية والصورة', color: 'bg-blue-500' },
+  { id: 'profile', label: 'الملف الشخصي', icon: User, adminOnly: false, description: 'البيانات الشخصية والصورة', color: 'bg-primary' },
   { id: 'security', label: 'الأمان', icon: Shield, adminOnly: false, description: 'كلمة المرور وتسجيل الدخول', color: 'bg-green-500' },
   { id: 'twofactor', label: 'المصادقة الثنائية', icon: Smartphone, adminOnly: false, description: 'تفعيل 2FA لحماية إضافية', color: 'bg-red-500' },
-  { id: 'appearance', label: 'المظهر', icon: Palette, adminOnly: false, description: 'الثيم والألوان والخطوط', color: 'bg-purple-500' },
+  { id: 'appearance', label: 'المظهر', icon: Palette, adminOnly: false, description: 'الثيم والألوان والخطوط', color: 'bg-primary' },
   { id: 'notifications', label: 'الإشعارات', icon: Bell, adminOnly: false, description: 'إعدادات التنبيهات', color: 'bg-orange-500' },
-  { id: 'documents', label: 'مستنداتي', icon: Paperclip, adminOnly: false, description: 'المرفقات الشخصية', color: 'bg-pink-500' },
-  { id: 'performance', label: 'الأداء والشبكة', icon: Gauge, adminOnly: false, description: 'تكييف timeout والمزامنة حسب سرعة الشبكة', color: 'bg-sky-500' },
+  { id: 'documents', label: 'مستنداتي', icon: Paperclip, adminOnly: false, description: 'المرفقات الشخصية', color: 'bg-primary' },
+  { id: 'performance', label: 'الأداء والشبكة', icon: Gauge, adminOnly: false, description: 'تكييف timeout والمزامنة حسب سرعة الشبكة', color: 'bg-primary' },
   { id: 'export-center', label: 'مركز التصدير', icon: Download, adminOnly: false, description: 'PDF و Excel والنسخ الاحتياطي ومهام التصدير', color: 'bg-emerald-500' },
 ];
 
 export const systemTabs: SettingsTab[] = [
-  { id: 'company', label: 'الشركة', icon: Building2, adminOnly: true, description: 'معلومات وشعار الشركة', color: 'bg-indigo-500' },
-  { id: 'tenant', label: 'إعدادات المستأجر', icon: Building2, adminOnly: true, description: 'اسم الشركة والنطاق والباقة', color: 'bg-violet-500' },
+  { id: 'company', label: 'الشركة', icon: Building2, adminOnly: true, description: 'معلومات وشعار الشركة', color: 'bg-primary' },
+  { id: 'tenant', label: 'إعدادات المستأجر', icon: Building2, adminOnly: true, description: 'اسم الشركة والنطاق والباقة', color: 'bg-primary' },
   { id: 'invoices', label: 'الفواتير', icon: Receipt, adminOnly: true, description: 'العملة وإعدادات الفواتير', color: 'bg-teal-500' },
-  { id: 'templates', label: 'القوالب', icon: FileBox, adminOnly: true, description: 'قوالب التقارير والطباعة', color: 'bg-cyan-500' },
+  { id: 'templates', label: 'القوالب', icon: FileBox, adminOnly: true, description: 'قوالب التقارير والطباعة', color: 'bg-primary' },
   { id: 'offline', label: 'Offline', icon: WifiOff, adminOnly: true, description: 'العمل بدون اتصال', color: 'bg-slate-500' },
 ];
 
