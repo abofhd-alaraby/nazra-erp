@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-17T05:43:48.427Z",
+  "generatedAt": "2026-12-19T06:57:35.785Z",
   "totals": {
-    "hexColor": 210,
+    "hexColor": 208,
     "rgbColor": 3,
     "hslColor": 5,
     "fontFamily": 17,
@@ -136,7 +136,7 @@
       },
       {
         "file": "src/lib/themeManager.ts",
-        "count": 10
+        "count": 8
       },
       {
         "file": "src/pages/Auth.tsx",

@@ -115,10 +115,10 @@ export const PullToRefresh = React.forwardRef<HTMLDivElement, PullToRefreshProps
             </div>
           ) : refreshComplete ? (
             <div className="flex flex-col items-center gap-2">
-              <div className="h-10 w-10 rounded-full bg-green-500/10 flex items-center justify-center">
-                <Check className="h-5 w-5 text-green-500" />
+              <div className="h-10 w-10 rounded-full bg-success/10 flex items-center justify-center">
+                <Check className="h-5 w-5 text-success" />
               </div>
-              <span className="text-xs font-medium text-green-500">تم التحديث!</span>
+              <span className="text-xs font-medium text-success">تم التحديث!</span>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">

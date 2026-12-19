@@ -4,7 +4,13 @@
  *
  * The screens now read their colours and type sizes from the tokens in
  * `src/styles.css` and `src/ui/tokens/**`. This check is what keeps that true:
- * a new `#1f2937`, `rgb(...)`, `text-[13px]` or `bg-[#fff]` fails CI.
+ * a new `#1f2937`, `rgb(...)`, `text-[13px]`, `bg-[#fff]` or `bg-emerald-500`
+ * fails CI.
+ *
+ * The Tailwind palette rule (`{property}-{palette}-{shade}`) is the one that was
+ * missing: `check-shell-token-only` caught palette classes inside
+ * `src/ui/layout` + `src/ui/providers` only, so the 648 uses living in the rest
+ * of `src/` had no gate at all. It now runs over every file here.
  *
  * Existing code still carries some of these, so the check runs against a
  * baseline (`design-tokens-baseline.json`): each file may keep the violations it
@@ -48,6 +54,15 @@ const RULES = [
     key: "colorUtil",
     why: "arbitrary colour utility — use a token class",
     pattern: /\b(?:bg|text|border|ring|from|via|to|fill|stroke)-\[#[0-9a-fA-F]{3,8}\]/g,
+  },
+  {
+    key: "palette",
+    why: "tailwind palette utility — use a semantic token (bg-primary, text-muted-foreground, …)",
+    // Any `{property}-{palette}-{shade}`, including inside a variant
+    // (`dark:`, `hover:`, `group-[.destructive]:`). Bare `text-white` /
+    // `bg-black` are tracked separately, not by this rule.
+    pattern:
+      /\b(?:bg|text|border|border-[xytrblse]|ring|ring-offset|fill|stroke|from|via|to|divide|outline|shadow|accent|caret|decoration|placeholder)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/g,
   },
 ];
 

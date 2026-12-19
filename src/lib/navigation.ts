@@ -14,42 +14,43 @@ export interface NavSection {
   items: NavItem[];
 }
 
-// ألوان الأقسام
+// ألوان الأقسام — كلها توكنز دلالية، فالقسم بيتبع الثيم زي أي عنصر تاني.
+// (المفاتيح دي مش مستدعاة في أي شاشة دلوقتي؛ سايبين الشكل زي ما هو لحد ما تتشال أو تتستخدم.)
 export const sectionColors = {
   inventory: {
-    bg: 'bg-emerald-500/10',
-    text: 'text-emerald-600',
-    border: 'border-emerald-500/20',
+    bg: 'bg-success/10',
+    text: 'text-success-text',
+    border: 'border-success/20',
     dark: {
-      bg: 'dark:bg-emerald-500/20',
-      text: 'dark:text-emerald-400',
+      bg: 'dark:bg-success/20',
+      text: 'dark:text-success-text',
     }
   },
   sales: {
-    bg: 'bg-blue-500/10',
-    text: 'text-blue-600',
-    border: 'border-blue-500/20',
+    bg: 'bg-primary/10',
+    text: 'text-primary-text',
+    border: 'border-primary/20',
     dark: {
-      bg: 'dark:bg-blue-500/20',
-      text: 'dark:text-blue-400',
+      bg: 'dark:bg-primary/20',
+      text: 'dark:text-primary-text',
     }
   },
   reports: {
-    bg: 'bg-slate-500/10',
-    text: 'text-slate-600',
-    border: 'border-slate-500/20',
+    bg: 'bg-muted-foreground/10',
+    text: 'text-muted-foreground',
+    border: 'border-muted-foreground/20',
     dark: {
-      bg: 'dark:bg-slate-500/20',
-      text: 'dark:text-slate-400',
+      bg: 'dark:bg-muted-foreground/15',
+      text: 'dark:text-muted-foreground',
     }
   },
   admin: {
-    bg: 'bg-purple-500/10',
-    text: 'text-purple-600',
-    border: 'border-purple-500/20',
+    bg: 'bg-violet/10',
+    text: 'text-violet-text',
+    border: 'border-violet/20',
     dark: {
-      bg: 'dark:bg-purple-500/20',
-      text: 'dark:text-purple-400',
+      bg: 'dark:bg-violet/20',
+      text: 'dark:text-violet-text',
     }
   },
 };
