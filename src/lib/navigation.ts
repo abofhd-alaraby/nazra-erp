@@ -7,53 +7,6 @@ export interface NavItem {
   children?: NavItem[];
 }
 
-export interface NavSection {
-  title: string;
-  color: string;
-  colorClass: string;
-  items: NavItem[];
-}
-
-// ألوان الأقسام
-export const sectionColors = {
-  inventory: {
-    bg: 'bg-emerald-500/10',
-    text: 'text-emerald-600',
-    border: 'border-emerald-500/20',
-    dark: {
-      bg: 'dark:bg-emerald-500/20',
-      text: 'dark:text-emerald-400',
-    }
-  },
-  sales: {
-    bg: 'bg-blue-500/10',
-    text: 'text-blue-600',
-    border: 'border-blue-500/20',
-    dark: {
-      bg: 'dark:bg-blue-500/20',
-      text: 'dark:text-blue-400',
-    }
-  },
-  reports: {
-    bg: 'bg-slate-500/10',
-    text: 'text-slate-600',
-    border: 'border-slate-500/20',
-    dark: {
-      bg: 'dark:bg-slate-500/20',
-      text: 'dark:text-slate-400',
-    }
-  },
-  admin: {
-    bg: 'bg-purple-500/10',
-    text: 'text-purple-600',
-    border: 'border-purple-500/20',
-    dark: {
-      bg: 'dark:bg-purple-500/20',
-      text: 'dark:text-purple-400',
-    }
-  },
-};
-
 // خريطة المسارات للـ Breadcrumb
 export const routeLabels: Record<string, string> = {
   '/': 'لوحة التحكم',

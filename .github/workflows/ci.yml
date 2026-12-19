@@ -12,10 +12,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Lint
-        run: bun run lint
+      # Runs before Lint on purpose: the lint step fails on pre-existing
+      # formatting, and a failing earlier step would keep this guard from ever
+      # running in CI.
       - name: Design tokens (no new hardcoded colour or size)
         run: bun run fitness:design-tokens
+      - name: Lint
+        run: bun run lint
       - name: Type check
         run: bunx tsc --noEmit
       - name: Tests
