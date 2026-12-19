@@ -56,23 +56,36 @@ export const PullToRefresh = React.forwardRef<HTMLDivElement, PullToRefreshProps
 
     const handleTouchEnd = useCallback(async () => {
       if (!isPulling || disabled) return;
-      
-      if (pullDistance >= THRESHOLD && !isRefreshing) {
-        setIsRefreshing(true);
-        setPullDistance(THRESHOLD);
-        
-        try {
-          await onRefresh();
-          haptics.success();
-          setRefreshComplete(true);
-          setTimeout(() => setRefreshComplete(false), 1000);
-        } finally {
-          setIsRefreshing(false);
-        }
-      }
-      
+
       setIsPulling(false);
-      setPullDistance(0);
+
+      if (pullDistance < THRESHOLD || isRefreshing) {
+        setPullDistance(0);
+        return;
+      }
+
+      setIsRefreshing(true);
+      setPullDistance(THRESHOLD);
+
+      try {
+        await onRefresh();
+      } catch (error) {
+        // Nothing to show: close the indicator and let the caller see the error.
+        setIsRefreshing(false);
+        setPullDistance(0);
+        throw error;
+      }
+
+      haptics.success();
+      setIsRefreshing(false);
+      setRefreshComplete(true);
+      // The indicator's height is `pullDistance`, and the success state used to be
+      // collapsed in the same tick it was set, so "تم التحديث!" never rendered.
+      // Keep it open long enough to be seen, then close it.
+      setTimeout(() => {
+        setRefreshComplete(false);
+        setPullDistance(0);
+      }, 900);
     }, [isPulling, pullDistance, isRefreshing, onRefresh, disabled]);
 
     const indicatorOpacity = Math.min(pullDistance / THRESHOLD, 1);
@@ -97,10 +110,7 @@ export const PullToRefresh = React.forwardRef<HTMLDivElement, PullToRefreshProps
       >
         {/* Pull indicator */}
         <div
-          className={cn(
-            'flex flex-col items-center justify-center transition-all duration-200 overflow-hidden',
-            refreshComplete && 'text-success'
-          )}
+          className="flex flex-col items-center justify-center transition-all duration-200 overflow-hidden"
           style={{
             height: pullDistance,
             opacity: indicatorOpacity,
@@ -118,7 +128,7 @@ export const PullToRefresh = React.forwardRef<HTMLDivElement, PullToRefreshProps
               <div className="h-10 w-10 rounded-full bg-success/10 flex items-center justify-center">
                 <Check className="h-5 w-5 text-success" />
               </div>
-              <span className="text-xs font-medium text-success">تم التحديث!</span>
+              <span className="text-xs font-medium text-success-text">تم التحديث!</span>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">

@@ -7,54 +7,6 @@ export interface NavItem {
   children?: NavItem[];
 }
 
-export interface NavSection {
-  title: string;
-  color: string;
-  colorClass: string;
-  items: NavItem[];
-}
-
-// ألوان الأقسام — كلها توكنز دلالية، فالقسم بيتبع الثيم زي أي عنصر تاني.
-// (المفاتيح دي مش مستدعاة في أي شاشة دلوقتي؛ سايبين الشكل زي ما هو لحد ما تتشال أو تتستخدم.)
-export const sectionColors = {
-  inventory: {
-    bg: 'bg-success/10',
-    text: 'text-success-text',
-    border: 'border-success/20',
-    dark: {
-      bg: 'dark:bg-success/20',
-      text: 'dark:text-success-text',
-    }
-  },
-  sales: {
-    bg: 'bg-primary/10',
-    text: 'text-primary-text',
-    border: 'border-primary/20',
-    dark: {
-      bg: 'dark:bg-primary/20',
-      text: 'dark:text-primary-text',
-    }
-  },
-  reports: {
-    bg: 'bg-muted-foreground/10',
-    text: 'text-muted-foreground',
-    border: 'border-muted-foreground/20',
-    dark: {
-      bg: 'dark:bg-muted-foreground/15',
-      text: 'dark:text-muted-foreground',
-    }
-  },
-  admin: {
-    bg: 'bg-violet/10',
-    text: 'text-violet-text',
-    border: 'border-violet/20',
-    dark: {
-      bg: 'dark:bg-violet/20',
-      text: 'dark:text-violet-text',
-    }
-  },
-};
-
 // خريطة المسارات للـ Breadcrumb
 export const routeLabels: Record<string, string> = {
   '/': 'لوحة التحكم',

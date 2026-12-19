@@ -1,8 +1,8 @@
 /**
  * Brand colour overrides — the token-level replacement for the old inline writer.
  *
- * The design system owns `--primary` / `--accent` in `src/styles.css`, one value
- * per theme layer (`:root`, `.dark`, `[data-theme="high-contrast"]`).
+ * The design system owns `--primary` in `src/styles.css`, one value per theme
+ * layer (`:root`, `.dark`, `[data-theme="high-contrast"]`).
  *
  * Until now `themeManager.applyTheme()` wrote the colour straight onto
  * `document.documentElement.style`, and an inline custom property beats every
@@ -16,16 +16,22 @@
  * (dark is a step lighter, high-contrast is deeper and fully saturated), so the
  * brand survives a theme switch and the theme still works.
  *
- * Out of scope on purpose: `--ring`, `--chart-*`, `--sidebar-*` keep the theme
- * palette. Whether one brand colour should drag the focus ring and the charts
- * with it is an open decision (design-system audit, conflict 7), not something
- * this override should settle silently.
+ * Two rules this file exists to respect:
+ *   - `--accent` is a SURFACE token (210 40% 96%), not a brand colour. 76
+ *     `bg-accent` classes read it. A chosen accent colour is carried as
+ *     `--brand-accent` and is deliberately consumed by no class until something
+ *     needs it.
+ *   - `--ring`, `--chart-*` and `--sidebar-*` keep the theme palette. Whether one
+ *     brand colour should drag the focus ring and the charts with it is an open
+ *     decision (design-system audit, conflict 7), not something an override
+ *     should settle silently.
  */
 
 const STYLE_ID = "user-brand-tokens";
 
 export interface BrandColors {
   primary?: string | null;
+  /** A colour with no consumer yet: written to `--brand-accent`, never `--accent`. */
   accent?: string | null;
 }
 
@@ -113,107 +119,125 @@ export function explicitColor(value: string | null | undefined, legacyDefault: H
   return hsl;
 }
 
-interface RoleSteps {
-  /** The fill (`--primary` / `--accent`). */
-  base: Hsl;
-  /** Text on the fill. */
-  foreground: string;
-  /** Text role, only for `--primary-text`. */
-  text?: string;
-  /** Tinted surface, only for `--primary-soft`. */
-  soft?: string;
-}
+type ThemeLayer = "light" | "dark" | "highContrast";
 
 /**
  * The three theme layers, mirroring the steps styles.css already takes:
  * light = as chosen, dark = one step lighter, high-contrast = deeper and fully
  * saturated on white.
  */
-function stepsFor(hsl: Hsl): { light: RoleSteps; dark: RoleSteps; highContrast: RoleSteps } {
+function layerSteps(hsl: Hsl, layer: ThemeLayer): { base: Hsl; foreground: string; text: string; soft: string } {
   const lightFg = hsl.l > 65 ? triplet(hsl.h, hsl.s, 10) : triplet(0, 0, 100);
   const darkL = clamp(hsl.l + 10, 20, 78);
   const darkFg = darkL >= 60 ? triplet(222, 47, 11) : triplet(0, 0, 100);
   const hcS = Math.max(hsl.s, 90);
 
-  return {
-    light: {
-      base: hsl,
-      foreground: lightFg,
-      text: triplet(hsl.h, hsl.s, hsl.l - 10),
-      soft: triplet(hsl.h, hsl.s, 96),
-    },
-    dark: {
+  if (layer === "dark") {
+    return {
       base: { h: hsl.h, s: hsl.s, l: darkL },
       foreground: darkFg,
       text: triplet(hsl.h, hsl.s, Math.min(darkL + 16, 88)),
       soft: triplet(hsl.h, Math.round(hsl.s * 0.55), 22),
-    },
-    highContrast: {
+    };
+  }
+  if (layer === "highContrast") {
+    return {
       base: { h: hsl.h, s: hcS, l: 30 },
       foreground: triplet(0, 0, 100),
       text: triplet(hsl.h, hcS, 24),
       soft: triplet(hsl.h, hcS, 92),
-    },
+    };
+  }
+  return {
+    base: hsl,
+    foreground: lightFg,
+    text: triplet(hsl.h, hsl.s, hsl.l - 10),
+    soft: triplet(hsl.h, hsl.s, 96),
   };
-}
-
-function declarations(prefix: "--primary" | "--accent", steps: RoleSteps): string {
-  const parts = [
-    `${prefix}: ${triplet(steps.base.h, steps.base.s, steps.base.l)};`,
-    `${prefix}-foreground: ${steps.foreground};`,
-  ];
-  if (steps.text) parts.push(`${prefix}-text: ${steps.text};`);
-  if (steps.soft) parts.push(`${prefix}-soft: ${steps.soft};`);
-  return parts.join(" ");
 }
 
 const LIGHT_SELECTOR = ':root:not(.dark):not([data-theme="high-contrast"])';
 const DARK_SELECTOR = ':root.dark';
 const HC_SELECTOR = ':root[data-theme="high-contrast"]';
 
-/**
- * The stylesheet body for a set of brand colours. Pure, so it can be asserted
- * in tests without a DOM.
- */
-export function buildBrandTokenCss(colors: BrandColors): string {
-  const primary = explicitColor(colors.primary, LEGACY_DEFAULT_COLORS.primary);
-  const accent = explicitColor(colors.accent, LEGACY_DEFAULT_COLORS.accent);
+function rule(selector: string, layer: ThemeLayer, primary: Hsl | null, accent: Hsl | null): string {
+  const body: string[] = [];
+  if (primary) {
+    const s = layerSteps(primary, layer);
+    body.push(
+      `--primary: ${triplet(s.base.h, s.base.s, s.base.l)};`,
+      `--primary-foreground: ${s.foreground};`,
+      `--primary-text: ${s.text};`,
+      `--primary-soft: ${s.soft};`,
+    );
+  }
+  if (accent) {
+    // Carried, not consumed: `--accent` is a surface token and must not move.
+    const s = layerSteps(accent, layer);
+    body.push(`--brand-accent: ${triplet(s.base.h, s.base.s, s.base.l)};`);
+  }
+  return body.length ? `${selector} { ${body.join(" ")} }` : "";
+}
+
+/** The stylesheet body for an already-resolved pair of colours. Pure. */
+export function brandTokenCss(primary: Hsl | null, accent: Hsl | null): string {
   if (!primary && !accent) return "";
-
-  const rule = (selector: string, layer: "light" | "dark" | "highContrast") => {
-    const body: string[] = [];
-    if (primary) body.push(declarations("--primary", stepsFor(primary)[layer]));
-    if (accent) body.push(declarations("--accent", stepsFor(accent)[layer]));
-    return `${selector} { ${body.join(" ")} }`;
-  };
-
   return [
     "/* user brand colours — token override, one layer per theme */",
-    rule(LIGHT_SELECTOR, "light"),
-    rule(DARK_SELECTOR, "dark"),
-    rule(HC_SELECTOR, "highContrast"),
-  ].join("\n");
+    rule(LIGHT_SELECTOR, "light", primary, accent),
+    rule(DARK_SELECTOR, "dark", primary, accent),
+    rule(HC_SELECTOR, "highContrast", primary, accent),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
+
+/** Convenience wrapper: raw values in, stylesheet out. */
+export function buildBrandTokenCss(colors: BrandColors): string {
+  return brandTokenCss(
+    explicitColor(colors.primary, LEGACY_DEFAULT_COLORS.primary),
+    explicitColor(colors.accent, LEGACY_DEFAULT_COLORS.accent),
+  );
+}
+
+/**
+ * The colours in force. `applyTheme` is called with one key at a time (the
+ * appearance screen sends only what changed), so the state has to survive
+ * between calls: `undefined` means "no opinion, keep what is there", an empty
+ * string means "the theme owns it again".
+ */
+let current: { primary: Hsl | null; accent: Hsl | null } = { primary: null, accent: null };
 
 /** Remove the override so the tokens in styles.css are the only source again. */
 export function clearBrandTokens(doc: Document = document): void {
+  current = { primary: null, accent: null };
   doc.getElementById(STYLE_ID)?.remove();
 }
 
+/** Forget the in-memory colours without touching the DOM (tests, teardown). */
+export function resetBrandTokens(): void {
+  current = { primary: null, accent: null };
+}
+
 /**
- * Write (or clear) the brand override. Never touches an element's inline style:
- * a `<style>` element keeps the cascade intact, so the theme layers still win
- * wherever the user has not chosen a colour.
+ * Write (or clear) the brand override, merging with what is already in force.
+ * Never touches an element's inline style: a `<style>` element keeps the
+ * cascade intact, so the theme layers still win wherever the user has not
+ * chosen a colour.
  */
 export function applyBrandTokens(colors: BrandColors, doc: Document = document): void {
-  const css = buildBrandTokenCss(colors);
+  const next = { ...current };
+  if (colors.primary !== undefined) next.primary = explicitColor(colors.primary, LEGACY_DEFAULT_COLORS.primary);
+  if (colors.accent !== undefined) next.accent = explicitColor(colors.accent, LEGACY_DEFAULT_COLORS.accent);
+  current = next;
+
+  const css = brandTokenCss(current.primary, current.accent);
   const existing = doc.getElementById(STYLE_ID) as HTMLStyleElement | null;
 
   if (css === "") {
     existing?.remove();
     return;
   }
-
   if (existing) {
     if (existing.textContent !== css) existing.textContent = css;
     return;

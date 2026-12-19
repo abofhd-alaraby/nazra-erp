@@ -7,6 +7,7 @@ import {
   defaultThemeConfig,
   ThemeConfig 
 } from '@/lib/themeManager';
+import { resetBrandTokens } from '@/lib/brandTokens';
 
 describe('hexToHsl', () => {
   it('should convert red (#ff0000) to HSL correctly', () => {
@@ -75,6 +76,7 @@ describe('applyTheme', () => {
     document.documentElement.style.cssText = '';
     document.body.style.cssText = '';
     document.getElementById('user-brand-tokens')?.remove();
+    resetBrandTokens();
   });
 
   it('should apply dark theme', () => {
@@ -117,6 +119,25 @@ describe('applyTheme', () => {
   it('should ignore the colour the old boot writer used as a default', () => {
     applyTheme({ primaryColor: '#2563eb' });
     expect(document.getElementById('user-brand-tokens')).toBeNull();
+  });
+
+  it('should never write --accent: it is a surface token, not a brand colour', () => {
+    applyTheme({ accentColor: '#16a34a' });
+    const css = document.getElementById('user-brand-tokens')?.textContent ?? '';
+    // 76 `bg-accent` classes read --accent as a surface. The chosen accent is
+    // carried as --brand-accent, which no class consumes yet.
+    expect(css).toContain('--brand-accent:');
+    expect(css).not.toContain('--accent:');
+    expect(css).not.toContain('--accent-text');
+    expect(css).not.toContain('--accent-soft');
+  });
+
+  it('should keep the accent when a later call only changes the primary', () => {
+    applyTheme({ accentColor: '#16a34a' });
+    applyTheme({ primaryColor: '#ff0000' });
+    const css = document.getElementById('user-brand-tokens')?.textContent ?? '';
+    expect(css).toContain('--primary: 0 100% 50%;');
+    expect(css).toContain('--brand-accent:');
   });
 
   it('should leave the token override alone on a theme-only change', () => {

@@ -9,8 +9,8 @@
  *
  * The Tailwind palette rule (`{property}-{palette}-{shade}`) is the one that was
  * missing: `check-shell-token-only` caught palette classes inside
- * `src/ui/layout` + `src/ui/providers` only, so the 648 uses living in the rest
- * of `src/` had no gate at all. It now runs over every file here.
+ * `src/ui/layout` + `src/ui/providers` only, so the 622 uses left in the rest of
+ * `src/` had no gate at all. It now runs over every file here.
  *
  * Existing code still carries some of these, so the check runs against a
  * baseline (`design-tokens-baseline.json`): each file may keep the violations it
@@ -158,14 +158,14 @@ if (problems.length) {
     if (p.examples?.length) console.error(`    e.g. ${p.examples.join(", ")}`);
   }
   console.error(
-    `\n${problems.length} file(s) over budget. Use a token, or if the value is genuinely new and justified,` +
-      ` run --update-baseline and say why in the PR.`,
+    `\n${problems.length} file(s) over budget. Use a token. The baseline is not a way to accept a new` +
+      ` value: an entry only ever shrinks, and adding one is a decision for review, not for this script.`,
   );
   process.exit(1);
 }
 
 if (fixed.length) {
-  console.log(`design-tokens: ${fixed.length} baseline entr(ies) can be tightened — run --update-baseline.`);
+  console.log(`design-tokens: ${fixed.length} baseline entr(ies) can be tightened (a maintainer shrinks it).`);
 }
 const total = Object.values(current).reduce(
   (sum, h) => sum + Object.values(h).reduce((a, b) => a + b, 0),
