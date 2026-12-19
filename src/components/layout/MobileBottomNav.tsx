@@ -32,7 +32,7 @@ const quickNavItems: NavItem[] = [
     roles: ['admin', 'sales'],
     color: 'text-blue-600 dark:text-blue-400',
     bgColor: 'bg-primary/15',
-    activeColor: 'shadow-blue-500/20',
+    activeColor: 'shadow-primary/20',
   },
   {
     title: 'المنتجات',

@@ -8,7 +8,7 @@ export function CTASection() {
   return (
     <section id="contact" className="py-24 relative overflow-hidden">
       {/* Background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-violet-500/5 to-primary/10" />
+      <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-primary/5 to-primary/10" />
       <div className="absolute top-0 end-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-primary/20 rounded-full blur-3xl opacity-30" />
       
       <div className="container mx-auto px-4 relative z-10">
