@@ -43,18 +43,18 @@ const AdminDashboard = () => {
   // Quick access sections
   const adminSections = [
     { title: 'إدارة الأدوار', icon: Lock, href: '/admin/roles', color: 'text-purple-500', bgColor: 'bg-purple-500/10' },
-    { title: 'إدارة الصلاحيات', icon: Shield, href: '/admin/permissions', color: 'text-blue-500', bgColor: 'bg-primary/10' },
-    { title: 'تخصيص الأقسام', icon: Settings, href: '/admin/customizations', color: 'text-emerald-500', bgColor: 'bg-success/10' },
-    { title: 'مركز إدارة المستخدمين', icon: Users, href: '/admin/user-management', color: 'text-indigo-500', bgColor: 'bg-primary/10' },
+    { title: 'إدارة الصلاحيات', icon: Shield, href: '/admin/permissions', color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
+    { title: 'تخصيص الأقسام', icon: Settings, href: '/admin/customizations', color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
+    { title: 'مركز إدارة المستخدمين', icon: Users, href: '/admin/user-management', color: 'text-indigo-500', bgColor: 'bg-indigo-500/10' },
     { title: 'إدارة المستخدمين', icon: Users, href: '/admin/users', color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
     { title: 'سجل النشاطات', icon: History, href: '/admin/activity-log', color: 'text-pink-500', bgColor: 'bg-pink-500/10' },
-    { title: 'الحدود المالية', icon: DollarSign, href: '/admin/role-limits', color: 'text-yellow-500', bgColor: 'bg-warning/10' },
-    { title: 'قوالب التصدير', icon: Download, href: '/admin/export-templates', color: 'text-cyan-500', bgColor: 'bg-info/10' },
-    { title: 'النسخ الاحتياطي', icon: Database, href: '/admin/backup', color: 'text-red-500', bgColor: 'bg-destructive/10' },
+    { title: 'الحدود المالية', icon: DollarSign, href: '/admin/role-limits', color: 'text-yellow-500', bgColor: 'bg-yellow-500/10' },
+    { title: 'قوالب التصدير', icon: Download, href: '/admin/export-templates', color: 'text-cyan-500', bgColor: 'bg-cyan-500/10' },
+    { title: 'النسخ الاحتياطي', icon: Database, href: '/admin/backup', color: 'text-red-500', bgColor: 'bg-red-500/10' },
     { title: 'إدارة الشركات', icon: Building2, href: '/admin/tenants', color: 'text-violet-500', bgColor: 'bg-violet-500/10' },
-    { title: 'سلسلة الموافقات', icon: CheckCircle, href: '/admin/approval-chains', color: 'text-green-500', bgColor: 'bg-success/10' },
-    { title: 'مقاييس الأداء', icon: Gauge, href: '/admin/metrics', color: 'text-sky-500', bgColor: 'bg-info/10' },
-    { title: 'قواعد فصل المهام', icon: AlertTriangle, href: '/admin/sod-rules', color: 'text-amber-500', bgColor: 'bg-warning/10' },
+    { title: 'سلسلة الموافقات', icon: CheckCircle, href: '/admin/approval-chains', color: 'text-green-500', bgColor: 'bg-green-500/10' },
+    { title: 'مقاييس الأداء', icon: Gauge, href: '/admin/metrics', color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
+    { title: 'قواعد فصل المهام', icon: AlertTriangle, href: '/admin/sod-rules', color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
   ];
 
   const actionLabels: Record<string, string> = {

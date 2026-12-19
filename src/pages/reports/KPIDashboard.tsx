@@ -181,7 +181,7 @@ const KPIDashboard = () => {
     {
       title: 'عدد الفواتير', value: current?.invoiceCount || 0, icon: Clock,
       change: getChange(current?.invoiceCount || 0, previous?.invoiceCount || null),
-      color: 'text-blue-600', bgColor: 'bg-primary/10',
+      color: 'text-blue-600', bgColor: 'bg-blue-500/10',
     },
   ];
 

@@ -57,8 +57,8 @@ const MetricsPage = () => {
       TTFB: [800, 1800],
     };
     const [good, poor] = thresholds[name] || [0, 0];
-    if (value <= good) return { label: 'جيد', color: 'bg-success/10 text-emerald-600' };
-    if (value <= poor) return { label: 'متوسط', color: 'bg-warning/10 text-amber-600' };
+    if (value <= good) return { label: 'جيد', color: 'bg-emerald-500/10 text-emerald-600' };
+    if (value <= poor) return { label: 'متوسط', color: 'bg-amber-500/10 text-amber-600' };
     return { label: 'ضعيف', color: 'bg-destructive/10 text-destructive' };
   };
 

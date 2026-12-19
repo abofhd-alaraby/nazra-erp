@@ -668,7 +668,7 @@ function UserPermissionsPageInner() {
               <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-100">
                 هيفتح {changes.opened.length}
               </span>
-              <span className="rounded-full bg-destructive/20 px-2 py-0.5 text-[10px] text-red-100">
+              <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] text-red-100">
                 ويمنع {changes.closed.length}
               </span>
             </div>

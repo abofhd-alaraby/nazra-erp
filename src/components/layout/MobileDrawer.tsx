@@ -74,8 +74,8 @@ const navSections: NavSection[] = sectionsFor('mobile').map((group) => ({
 }));
 
 const quickActions = [
-  { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-primary/10' },
-  { title: 'عميل', icon: Users, href: '/customers?action=new&t=' + Date.now(), color: 'text-emerald-600', bgColor: 'bg-success/10' },
+  { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-blue-500/10' },
+  { title: 'عميل', icon: Users, href: '/customers?action=new&t=' + Date.now(), color: 'text-emerald-600', bgColor: 'bg-emerald-500/10' },
   { title: 'أمر بيع', icon: ShoppingCart, href: '/sales-orders?action=new&t=' + Date.now(), color: 'text-violet-600', bgColor: 'bg-violet-500/10' },
   { title: 'منتج', icon: Package, href: '/products?action=new&t=' + Date.now(), color: 'text-rose-600', bgColor: 'bg-rose-500/10' },
 ];
@@ -266,7 +266,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                         variant={isActive(fav.href) ? 'secondary' : 'ghost'}
                         className={cn(
                           'flex-1 justify-start gap-2 h-9',
-                          isActive(fav.href) && 'bg-warning/10 text-amber-600'
+                          isActive(fav.href) && 'bg-amber-500/10 text-amber-600'
                         )}
                         onClick={() => handleNavigation(fav.href)}
                       >

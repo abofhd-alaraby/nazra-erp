@@ -39,7 +39,7 @@ const mainFeatures = [
     title: 'تعدد الشركات',
     description: 'عزل تام للبيانات بين الشركات مع إمكانية التبديل الفوري',
     color: 'text-orange-500',
-    bgColor: 'bg-orange-500/10',
+    bgColor: 'bg-warning/10',
   },
   {
     icon: CloudOff,

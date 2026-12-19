@@ -53,9 +53,9 @@ const tierIcons: Record<string, React.ElementType> = {
 };
 
 const tierColors: Record<string, string> = {
-  basic: 'bg-muted/10 text-slate-600',
-  professional: 'bg-primary/10 text-blue-600',
-  enterprise: 'bg-warning/10 text-amber-600',
+  basic: 'bg-slate-500/10 text-slate-600',
+  professional: 'bg-blue-500/10 text-blue-600',
+  enterprise: 'bg-amber-500/10 text-amber-600',
 };
 
 const initialForm = {

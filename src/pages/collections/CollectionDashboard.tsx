@@ -103,7 +103,7 @@ const CollectionDashboard = () => {
         <Card className="border-warning/30">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-warning/10"><Clock className="h-5 w-5 text-amber-600" /></div>
+              <div className="p-2 rounded-lg bg-amber-500/10"><Clock className="h-5 w-5 text-amber-600" /></div>
               <div>
                 <p className="text-sm text-muted-foreground">تستحق قريباً</p>
                 <p className="text-xl font-bold text-amber-600">{stats.dueSoon}</p>
@@ -127,7 +127,7 @@ const CollectionDashboard = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10"><Users className="h-5 w-5 text-blue-600" /></div>
+              <div className="p-2 rounded-lg bg-blue-500/10"><Users className="h-5 w-5 text-blue-600" /></div>
               <div>
                 <p className="text-sm text-muted-foreground">فواتير مفتوحة</p>
                 <p className="text-xl font-bold">{stats.total}</p>

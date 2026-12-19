@@ -74,10 +74,10 @@ export interface NavGroup {
 
 // Section icon colours for visual distinction
 export const sectionIconColors = {
-  sales: { icon: 'text-blue-600 dark:text-blue-400', bg: 'bg-primary/10', hover: 'hover:bg-primary/20' },
-  inventory: { icon: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-success/10', hover: 'hover:bg-emerald-500/20' },
+  sales: { icon: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-500/10', hover: 'hover:bg-blue-500/20' },
+  inventory: { icon: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/10', hover: 'hover:bg-emerald-500/20' },
   finance: { icon: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-500/10', hover: 'hover:bg-orange-500/20' },
-  system: { icon: 'text-slate-600 dark:text-slate-400', bg: 'bg-muted/10', hover: 'hover:bg-slate-500/20' },
+  system: { icon: 'text-slate-600 dark:text-slate-400', bg: 'bg-slate-500/10', hover: 'hover:bg-slate-500/20' },
 };
 
 export const navTree: NavGroup[] = [

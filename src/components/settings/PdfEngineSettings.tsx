@@ -53,7 +53,7 @@ export function PdfEngineSettings() {
 
   const badge =
     mode === 'on' ? (
-      <Badge className="bg-success/15 text-emerald-700 hover:bg-emerald-500/20 border-emerald-500/30">
+      <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 border-emerald-500/30">
         مُفعّل (v2)
       </Badge>
     ) : mode === 'off' ? (

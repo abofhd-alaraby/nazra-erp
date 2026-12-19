@@ -37,7 +37,7 @@ export function MobileFavoritesSection({
               variant={isActive(fav.href) ? 'secondary' : 'ghost'}
               className={cn(
                 'flex-1 justify-start gap-2 h-9',
-                isActive(fav.href) && 'bg-warning/10 text-amber-600'
+                isActive(fav.href) && 'bg-amber-500/10 text-amber-600'
               )}
               onClick={() => onNavigate(fav.href)}
             >
