@@ -21,7 +21,7 @@
     "textpx": 1
   },
   "src/components/landing/FeaturesSection.tsx": {
-    "palette": 2
+    "palette": 1
   },
   "src/components/landing/HeroSection.tsx": {
     "palette": 2
@@ -87,7 +87,7 @@
     "palette": 3
   },
   "src/components/reports/TrialBalanceReport.tsx": {
-    "palette": 16
+    "palette": 20
   },
   "src/components/settings/BackupTab.tsx": {
     "palette": 2
@@ -138,7 +138,7 @@
     "palette": 5
   },
   "src/components/sidebar/QuickActions.tsx": {
-    "palette": 10
+    "palette": 8
   },
   "src/components/system/AboutSystemCard.tsx": {
     "textpx": 1
@@ -255,7 +255,7 @@
     "palette": 12
   },
   "src/pages/admin/UsersPage.tsx": {
-    "palette": 12
+    "palette": 16
   },
   "src/pages/Auth.tsx": {
     "hex": 4

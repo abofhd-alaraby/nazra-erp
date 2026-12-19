@@ -33,7 +33,7 @@ const accountTypeLabels: Record<string, string> = {
 const accountTypeColors: Record<string, string> = {
   asset: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
   liability: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
-  equity: 'bg-primary text-primary-text dark:bg-primary dark:text-primary-text',
+  equity: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
   revenue: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
   expense: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
 };

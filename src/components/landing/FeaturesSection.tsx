@@ -24,7 +24,7 @@ const mainFeatures = [
     icon: Shield,
     title: 'أمان مؤسسي',
     description: 'RLS + 2FA + Rate Limiting + سلاسل الموافقات المالية',
-    color: 'text-emerald-500',
+    color: 'text-success-text',
     bgColor: 'bg-success/10',
   },
   {

@@ -50,7 +50,7 @@ const quickActions: QuickAction[] = [
     title: 'عرض سعر',
     icon: FileText,
     href: '/quotes/new',
-    color: 'text-amber-600 dark:text-amber-400',
+    color: 'text-warning-text',
     bgColor: 'bg-warning/10 hover:bg-warning/20',
     roles: ['admin', 'sales'],
   },

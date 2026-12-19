@@ -32,7 +32,7 @@ function statusBadge(s: string) {
       : s === 'failed'
       ? 'bg-destructive/15 text-destructive border-destructive/30'
       : s === 'running'
-      ? 'bg-info/15 text-info-text border-info/30'
+      ? 'bg-info/10 text-info-text border-info/30'
       : 'bg-muted text-muted-foreground';
   return <Badge variant="outline" className={tone}>{s}</Badge>;
 }

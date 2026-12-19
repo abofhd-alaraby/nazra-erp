@@ -53,7 +53,7 @@ export function EnvironmentBadge() {
         'sticky top-0 z-[60] flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-medium border-b',
         isPreview
           ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-500/30'
-          : 'bg-info/15 text-info-text border-info/30',
+          : 'bg-info/10 text-info-text border-info/30',
       )}
     >
       <div className="flex items-center gap-1.5 min-w-0">
