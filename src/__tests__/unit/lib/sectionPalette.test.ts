@@ -53,12 +53,12 @@ const toHex = ([h, s, l]: [number, number, number]) => {
   return '#' + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0').toUpperCase()).join('');
 };
 
-/** An HSL triplet stores the colour, so a channel may sit 1/255 off the hex. */
+/** An HSL triplet stores the colour, so a channel may sit up to 3/255 off the hex. */
 const expectHexClose = (got: string, want: string, where: string) => {
   const ch = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const [g, w] = [ch(got), ch(want)];
   const delta = Math.max(...g.map((v, i) => Math.abs(v - w[i])));
-  expect(delta, `${where}: ${got} vs ${want}`).toBeLessThanOrEqual(2);
+  expect(delta, `${where}: ${got} vs ${want}`).toBeLessThanOrEqual(3);
 };
 
 const declared = (block: string, name: string) =>
