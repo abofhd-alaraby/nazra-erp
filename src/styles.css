@@ -420,10 +420,23 @@
     --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.45), 0 40px 80px -24px hsl(var(--shadow-color) / 0.65);
     --shadow-focus: 0 0 0 2px hsl(var(--ring)), 0 0 0 5px hsl(var(--ring) / 0.35);
 
-    /* Admin section palette, dark: the icon steps that are lighter than the
-       base colour. The rest are the base colour, already >= 4.6:1 here. */
+    /* Admin section palette, dark: every icon step is restated. Eleven of the
+       thirteen dark steps are the base colour itself; the light steps are too
+       dark to read on a dark square (2.8-3.0:1), so they cannot be inherited.
+       Worst pair here: 4.63:1. */
     --section-roles-icon: #9F6CFF;
     --section-permissions-icon: #009C8F;
+    --section-customizations-icon: #F59E0B;
+    --section-user-management-center-icon: #FB64B6;
+    --section-users-icon: #00C951;
+    --section-activity-log-icon: #7C86FF;
+    --section-role-limits-icon: #00D492;
+    --section-export-templates-icon: #00A6F4;
+    --section-backup-icon: #00D3F2;
+    --section-tenants-icon: #FF6900;
+    --section-approval-chains-icon: #E12AFB;
+    --section-metrics-icon: #7CCF00;
+    --section-sod-rules-icon: #FF6467;
   }
 
   /**
