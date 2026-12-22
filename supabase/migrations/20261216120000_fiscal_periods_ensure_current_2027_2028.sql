@@ -1,4 +1,4 @@
--- 20261216120000_fiscal_periods_ensure_current_2027_2028.sql | v3 | sha256 of lines 2..N = 36bcd35848755d1cca6a44bbf048c4f6826d0569cd4bde8c33c00034bd43d27f
+-- 20261216120000_fiscal_periods_ensure_current_2027_2028.sql | v4 | sha256 of lines 2..N = aa618e3240607d510e3390bf0ec4fb13dbc039c557bf54286c3181fd32689014
 --
 -- الغرض: القاعدة فيها فترات مالية لسنة 2025 و2026 بس، ولمستأجر واحد من التلاتة (RECON-001).
 -- من أول يناير 2027 كل ترحيل قيد بيقع («لا توجد فترة محاسبية مفتوحة للتاريخ») — والإطلاق 1 فبراير 2027.
@@ -28,7 +28,8 @@
 -- التشغيلات: كل تنفيذ للملف بيتسجل في private.fiscal_period_run بمعرّف تشغيل جديد ورقم محاولة،
 -- وصفوفه في private.fiscal_period_seed_log مربوطة بمعرّف التشغيل. الرجوع بيرجّع **محاولة واحدة**
 -- (أحدث محاولة ليها صفوف) — مش كل المحاولات — وبيسيب باقي المحاولات وفترات التريجر ويبلّغ عنهم.
--- قسم الاسترجاع (لو جدول السجل ضاع) موثّق في هيدر ملف الرجوع.
+-- لو جدول السجل ضاع: ملف الرجوع بيقف وقفة آمنة (مفيش حذف ومفيش إسقاط)، وما بيعيدش بناء السجل من شكل
+-- الصفوف ولا من أوقاتها — الاستعادة من مرجع موثوق أو مطابقة صفوف مستقلة، والتفاصيل في هيدر الرجوع.
 --
 -- Idempotent: إعادة التشغيل ما بتكررش صف (التغطية الكاملة بتتخطى)، والضمان مفروض بفحص قبل كل سنة
 -- وبفحص نهائي بيرمي استثناء لو أي (مستأجر، سنة) ناقصة.
@@ -39,8 +40,11 @@
 --   • فهرس فريد على (tenant_id, start_date, end_date).
 --   • كل تنفيذ = محاولة منفصلة، والرجوع لمحاولة واحدة.
 --   • الرجوع بيحمي الاسم والتواريخ و is_closed و status، مش التواريخ بس.
---   • قسم استرجاع موثّق لو جدول السجل ضاع.
+--   • وقفة آمنة موثّقة لو جدول السجل ضاع (بدون إعادة بناء من الشكل أو التوقيت).
 --   • تصريح إن صفوف tenant_id = NULL مش تغطية.
+--   v4 (مراجعة تانية): السجل بقى فيه **بصمة صف** وقت الزرع + created_at الصف + tenant_id المالك،
+--   والرجوع بيقارنهم بالحالة الحالية. ومسار إعادة بناء السجل اليدوي اتشال بالكامل: بدل الاستنتاج
+--   من شكل الصف وتوقيته، بقى فيه وقف آمن + استعادة من مرجع موثوق + مطابقة صفوف مستقلة.
 --
 -- متقاس على نسخة محلية (Postgres 16.2) بالـDDL الحقيقي للكائنات اللي الملف بيمسّها:
 -- public.tenants، public.fiscal_periods (بأعمدتها وقيودها كما قيست على المنشورة في ١٦ ديسمبر:
@@ -90,12 +94,16 @@ create table if not exists private.fiscal_period_seed_log (
   year       int,
   start_date date,
   end_date   date,
+  row_fingerprint   text,
+  period_created_at timestamptz,
   created_at timestamptz not null default now()
 );
 alter table private.fiscal_period_seed_log add column if not exists run_id     uuid;
 alter table private.fiscal_period_seed_log add column if not exists year       int;
 alter table private.fiscal_period_seed_log add column if not exists start_date date;
 alter table private.fiscal_period_seed_log add column if not exists end_date   date;
+alter table private.fiscal_period_seed_log add column if not exists row_fingerprint   text;
+alter table private.fiscal_period_seed_log add column if not exists period_created_at timestamptz;
 revoke all on private.fiscal_period_seed_log from public, anon, authenticated, service_role;
 revoke all on sequence private.fiscal_period_seed_log_id_seq from public, anon, authenticated, service_role;
 
@@ -154,6 +162,13 @@ declare
   _end      date;
   _gap      date;
   _period   uuid;
+  _pname    text;
+  _psd      date;
+  _ped      date;
+  _pic      boolean;
+  _pst      text;
+  _pca      timestamptz;
+  _fp       text;
   _slug     text;
   _existing text;
   _created  int := 0;
@@ -197,10 +212,15 @@ begin
 
     insert into public.fiscal_periods (tenant_id, name, start_date, end_date, is_closed)
     values (_tenant_id, 'السنة المالية ' || _y::text, _start, _end, false)
-    returning id into _period;
+    returning id, name, start_date, end_date, coalesce(is_closed, false), status, created_at
+      into _period, _pname, _psd, _ped, _pic, _pst, _pca;
 
-    insert into private.fiscal_period_seed_log (migration, run_id, tenant_id, period_id, year, start_date, end_date)
-    values ('20261216120000_fiscal_periods_ensure_current_2027_2028', _run_id, _tenant_id, _period, _y, _start, _end);
+    -- بصمة الصف وقت الزرع. أي تغيير بعد كده — بما فيه نقل الصف لمستأجر تاني أو استبداله — بيكسرها.
+    _fp := md5(concat_ws('|', _tenant_id::text, _pname, _psd::text, _ped::text, _pic::text, _pst, _pca::text));
+
+    insert into private.fiscal_period_seed_log
+      (migration, run_id, tenant_id, period_id, year, start_date, end_date, row_fingerprint, period_created_at)
+    values ('20261216120000_fiscal_periods_ensure_current_2027_2028', _run_id, _tenant_id, _period, _y, _psd, _ped, _fp, _pca);
 
     _created := _created + 1;
   end loop;

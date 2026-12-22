@@ -1,4 +1,4 @@
--- Rollback for 20261216120000_fiscal_periods_ensure_current_2027_2028.sql (v3) | sha256 of lines 2..N = 99af3711a6265827a7bdf96e6cb6f33282d84bc20af66ab04105359a78ad4df6
+-- Rollback for 20261216120000_fiscal_periods_ensure_current_2027_2028.sql (v4) | sha256 of lines 2..N = 26c5a1230d16569c754fc64031562264b0960bf29d2e13f0b5d89b5c85ec91e1
 --
 -- رجوع **محاولة واحدة** (أحدث محاولة ليها صفوف، من private.fiscal_period_run):
 --   • بيمسح بس صفوف المحاولة دي — المعرّفات المسجلة في private.fiscal_period_seed_log تحت run_id بتاعها.
@@ -7,101 +7,31 @@
 --   • بيقف ويرمي خطأ (وما بيحذفش أي حاجة) في الحالات دي:
 --       – جدول السجل أو جدول التشغيلات مش موجود.
 --       – مفيش محاولة مسجلة.
---       – صف من صفوف المحاولة اتغيّر بعد التطبيق: الاسم، أو التواريخ، أو is_closed، أو status.
+--       – صف من صفوف المحاولة اتغيّر بعد التطبيق: ملكيته (tenant_id)، أو بصمة محتواه المسجلة وقت الزرع
+--         (الاسم، التواريخ، is_closed، status، created_at). المقارنة بالبصمة المسجلة وقت الزرع، مش بالشكل.
 --       – أي قيد محاسبي مسجل على فترة من فترات المحاولة.
 --   • **ما بيحذفش قيود ولا بيقترح حذفها** — بيوقف ويبلّغ.
 --   • بيمسح ويعدّ الصفوف الممسوحة فعلًا ويقارن بالمسجل؛ أي فرق = استثناء والمعاملة كلها بترجع.
 --   • بيشيل فهرس ux_fiscal_periods_tenant_span بس لو الميجريشن هو اللي عمله (مسجل في جدول التشغيلات).
 -- معاملة واحدة: إما يرجع كله أو مايرجعش حاجة.
 --
--- ===== الاسترجاع: لو جدول السجل ضاع — دليل تنفيذ خطوة بخطوة =====
--- الحالة اللي انت فيها: ملف الرجوع رفض وطبع «fiscal_period_seed_log is missing». مفيش أي حذف ومفيش أي
--- كائن اتشال: الفترات اللي الميجريشن عملها موجودة، والتريجر والدوال شغالين.
--- اشتغل جوه معاملة (begin; … rollback;) لحد ما تتأكد من الأرقام في خطوة ٦، وبعدها كرّر بـcommit.
+-- ===== لو جدول السجل مش موجود: وقف آمن — مفيش استنتاج ومفيش إعادة بناء =====
+-- الملف بيرفض ويرجع المعاملة قبل أي حذف أو إسقاط. الحالة بعد الرفض: الفترات موجودة زي ما هي،
+-- والتريجر والدوال شغالين، ومفيش صف واحد اتمسح.
 --
--- ١) حالة الكائنات — متوقع ٣ دوال + تريجر + جدول تشغيلات (وجدول السجل هو الناقص):
---      select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' order by 1;
---      select tgname from pg_trigger where tgname = 'trg_tenants_seed_fiscal_periods';
---      select to_regclass('private.fiscal_period_run') as run_table,
---             to_regclass('private.fiscal_period_seed_log') as seed_log;
+-- **ما تحاولش تعيد بناء السجل من شكل الصفوف ولا من أوقاتها.** الشكل والتوقيت ما بيثبتوش نسبة صف
+-- لمحاولة معينة: صفوف الميجريشن وصفوف التريجر ليهم نفس الشكل بالظبط، وأي فترة سنوية قديمة بتشبههم.
+-- أي إعادة بناء بالطريقة دي معناها قرار حذف مبني على استنتاج. عشان كده الملف ده ما بيقدّمش دليل
+-- إعادة بناء، وما بيعتبرش تطابق العدد دليل على تطابق الصفوف.
 --
--- ٢) وقت التطبيق — لازم، لأنه اللي بيفرّق صفوف الميجريشن عن صفوف التريجر:
---      select applied_at from private.fiscal_period_run
---       where migration = '20261216120000_fiscal_periods_ensure_current_2027_2028'
---       order by applied_at limit 1;
---    لو جدول التشغيلات نفسه ضايع: خد الوقت من سجل النشر (وقت تنفيذ الميجريشن).
---    **لو مش عارف الوقت بالظبط، ما تكملش** — الاسترجاع ساعتها من نسخة القاعدة.
+-- المسارين المقبولين، والاتنين بيحتاجوا مرجع مستقل:
+--   (أ) استعادة من مرجع موثوق: نسخة `public.fiscal_periods` الكاملة اللي اتاخدت **قبل** التطبيق (النص
+--       المحفوظ وقت التنفيذ) أو نسخة القاعدة. رجّع الحالة من المرجع، وبعدها قرر من جديد.
+--   (ب) مطابقة صفوف مستقلة: لو فيه سجل نشر موثوق فيه الصفوف نفسها (dump/backup)، طابق صف بصف مع
+--       الصفوف اللي اتسجلت وقت التنفيذ، وبموافقة بشرية مكتوبة. من غير مطابقة مستقلة: مفيش حذف.
+--   ولو مفيش مرجع موثوق: **قف وبلّغ**. الحالة الحالية آمنة، وما فيش داعي لأي حذف يدوي.
 --
--- ٣) اعرض الصفوف المرشحة للمراجعة **قبل** أي كتابة. المعيار: فترة سنوية (١ يناير → ٣١ ديسمبر)، الاسم
---    «السنة المالية <سنة>»، مفتوحة، لسنة >= السنة الحالية، **ولمستأجر موجود قبل وقت التطبيق** (ده اللي
---    بيستبعد فترات المستأجرين الجدد اللي التريجر عملها)، **ووقت إنشائها هو وقت التطبيق** (ده اللي
---    بيستبعد أي فترة قديمة كانت موجودة قبله، زي صف ٢٠٢٦ اللي جاي من الـseed):
---      select t.slug, extract(year from fp.start_date)::int as year, fp.id, fp.name,
---             fp.start_date, fp.end_date, fp.is_closed, fp.status, fp.created_at,
---             t.created_at as tenant_created_at
---        from public.fiscal_periods fp
---        join public.tenants t on t.id = fp.tenant_id
---       where fp.name = 'السنة المالية ' || extract(year from fp.start_date)::int::text
---         and fp.start_date = make_date(extract(year from fp.start_date)::int, 1, 1)
---         and fp.end_date   = make_date(extract(year from fp.start_date)::int, 12, 31)
---         and fp.is_closed = false
---         and fp.status    = 'open'
---         and extract(year from fp.start_date)::int >= extract(year from current_date)::int
---         and t.created_at <  '<migration_time>'::timestamptz
---         and fp.created_at >= '<migration_time>'::timestamptz
---       order by t.slug, fp.start_date;
---    راجع بعينك: عدد المستأجرين، والسنين لكل واحد، وإن مفيش مستأجر اتعمل بعد التطبيق داخل في القائمة.
---
--- ٤) لو الجدولين مش موجودين، أنشئهم بنفس شكل الميجريشن:
---      create table if not exists private.fiscal_period_run (
---        run_id uuid primary key, migration text not null, attempt_no int not null,
---        created_unique_index boolean not null default false,
---        applied_at timestamptz not null default now(), rolled_back_at timestamptz);
---      create table if not exists private.fiscal_period_seed_log (
---        id bigserial primary key, migration text not null, run_id uuid, tenant_id uuid not null,
---        period_id uuid not null, year int, start_date date, end_date date,
---        created_at timestamptz not null default now());
---      revoke all on private.fiscal_period_run from public, anon, authenticated, service_role;
---      revoke all on private.fiscal_period_seed_log from public, anon, authenticated, service_role;
---      revoke all on sequence private.fiscal_period_seed_log_id_seq from public, anon, authenticated, service_role;
---
--- ٥) سجّل محاولة جديدة وصفوفها:
---      insert into private.fiscal_period_run (run_id, migration, attempt_no)
---      select gen_random_uuid(), '20261216120000_fiscal_periods_ensure_current_2027_2028',
---             coalesce(max(attempt_no), 0) + 1
---        from private.fiscal_period_run
---       where migration = '20261216120000_fiscal_periods_ensure_current_2027_2028';
---
---      insert into private.fiscal_period_seed_log (migration, run_id, tenant_id, period_id, year, start_date, end_date)
---      select '20261216120000_fiscal_periods_ensure_current_2027_2028', r.run_id,
---             fp.tenant_id, fp.id, extract(year from fp.start_date)::int, fp.start_date, fp.end_date
---        from public.fiscal_periods fp
---        join public.tenants t on t.id = fp.tenant_id
---        cross join (select run_id from private.fiscal_period_run
---                     where migration = '20261216120000_fiscal_periods_ensure_current_2027_2028'
---                     order by applied_at desc, attempt_no desc limit 1) r
---       where fp.name = 'السنة المالية ' || extract(year from fp.start_date)::int::text
---         and fp.start_date = make_date(extract(year from fp.start_date)::int, 1, 1)
---         and fp.end_date   = make_date(extract(year from fp.start_date)::int, 12, 31)
---         and fp.is_closed = false
---         and fp.status    = 'open'
---         and extract(year from fp.start_date)::int >= extract(year from current_date)::int
---         and t.created_at <  '<migration_time>'::timestamptz
---         and fp.created_at >= '<migration_time>'::timestamptz;
---
--- ٦) راجع العدد قبل ما تكمّل — لازم يساوي عدد الصفوف اللي شفتها في خطوة ٣:
---      select count(*) from private.fiscal_period_seed_log
---       where run_id = (select run_id from private.fiscal_period_run
---                        where migration = '20261216120000_fiscal_periods_ensure_current_2027_2028'
---                        order by applied_at desc, attempt_no desc limit 1);
---
--- ٧) شغّل ملف الرجوع تاني — هيرجّع المحاولة دي ويمسح صفوفها بالظبط.
---
--- ٨) لو غلطت في السجل: امسح صفوف المحاولة وكرر، مفيش أثر تاني على القاعدة:
---      delete from private.fiscal_period_seed_log where run_id = '<run_id>';
---      delete from private.fiscal_period_run  where run_id = '<run_id>';
---
--- ٩) لو القرار إن الفترات تفضل وتشيل الكائنات بس:
+-- ولإزالة الكائنات بس (من غير حذف أي فترة) لما القرار يكون إن الفترات تفضل:
 --      drop trigger if exists trg_tenants_seed_fiscal_periods on public.tenants;
 --      drop function if exists private.tenants_seed_fiscal_periods();
 --      drop function if exists private.ensure_fiscal_periods(uuid, uuid);
@@ -126,10 +56,10 @@ DECLARE
   _idx        boolean;
 BEGIN
   IF to_regclass('private.fiscal_period_seed_log') IS NULL THEN
-    RAISE EXCEPTION 'rollback refused: private.fiscal_period_seed_log is missing — nothing was deleted and no object was dropped; recovery steps are documented in the header of this file (section: الاسترجاع)';
+    RAISE EXCEPTION 'rollback refused: private.fiscal_period_seed_log is missing — nothing was deleted and no object was dropped; see the safe-stop section in the header of this file (وقف آمن)';
   END IF;
   IF to_regclass('private.fiscal_period_run') IS NULL THEN
-    RAISE EXCEPTION 'rollback refused: private.fiscal_period_run is missing — no attempt recorded, so the rows cannot be attributed; nothing was deleted and no object was dropped; recovery steps are documented in the header of this file (section: الاسترجاع)';
+    RAISE EXCEPTION 'rollback refused: private.fiscal_period_run is missing — no attempt recorded, so the rows cannot be attributed; nothing was deleted and no object was dropped; see the safe-stop section in the header of this file (وقف آمن)';
   END IF;
 
   SELECT r.run_id, r.attempt_no INTO _run, _attempt
@@ -147,23 +77,29 @@ BEGIN
       FROM private.fiscal_period_seed_log
      WHERE migration = _label AND run_id = _run;
 
-    SELECT string_agg(coalesce(t.slug, l.tenant_id::text) || ' / ' || l.year::text || ' -> ' || coalesce(fp.name, '(محذوف)')
-                      || ' (' || coalesce(fp.start_date::text, '?') || ' .. ' || coalesce(fp.end_date::text, '?')
-                      || ') [' || coalesce(fp.status, '?') || case when coalesce(fp.is_closed,false) then ', is_closed' else '' end || ']', ', ')
+    SELECT string_agg(coalesce(t.slug, l.tenant_id::text) || ' / ' || l.year::text
+                      || ' -> ' || coalesce(fp.name, '(الصف مش موجود)')
+                      || ' (' || coalesce(fp.start_date::text, '?') || ' .. ' || coalesce(fp.end_date::text, '?') || ')'
+                      || case when fp.id is null then ' [الصف مش موجود]'
+                              when fp.tenant_id is distinct from l.tenant_id
+                                then ' [نقل لمستأجر تاني: ' || coalesce(fp.tenant_id::text, 'NULL') || ']'
+                              when fp.created_at is distinct from l.period_created_at
+                                then ' [created_at اتغيّر]'
+                              else ' [محتوى الصف اتغيّر]' end, ', ')
       INTO _changed
       FROM private.fiscal_period_seed_log l
       LEFT JOIN public.fiscal_periods fp ON fp.id = l.period_id
       LEFT JOIN public.tenants t ON t.id = l.tenant_id
      WHERE l.migration = _label AND l.run_id = _run
        AND (fp.id IS NULL
-            OR l.start_date IS DISTINCT FROM fp.start_date
-            OR l.end_date   IS DISTINCT FROM fp.end_date
-            OR fp.name      IS DISTINCT FROM ('السنة المالية ' || l.year::text)
-            OR coalesce(fp.is_closed, false)
-            OR fp.status    IS DISTINCT FROM 'open');
+            OR fp.tenant_id   IS DISTINCT FROM l.tenant_id
+            OR fp.created_at  IS DISTINCT FROM l.period_created_at
+            OR l.row_fingerprint IS DISTINCT FROM
+               md5(concat_ws('|', fp.tenant_id::text, fp.name, fp.start_date::text, fp.end_date::text,
+                             coalesce(fp.is_closed, false)::text, fp.status, fp.created_at::text)));
 
     IF _changed IS NOT NULL THEN
-      RAISE EXCEPTION 'rollback refused: period(s) from attempt % were changed (or removed) after the migration: % — human decision needed; nothing was deleted', _attempt, _changed;
+      RAISE EXCEPTION 'rollback refused: period(s) from attempt % no longer match what was recorded at insert time (ownership / content fingerprint): % — human decision needed; nothing was deleted', _attempt, _changed;
     END IF;
 
     SELECT count(*) INTO _journals FROM public.journals WHERE fiscal_period_id = ANY(_ids);
