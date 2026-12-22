@@ -268,6 +268,61 @@
     --dur-fast: 120ms;
     --dur-base: 180ms;
     --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* ---- Admin section palette (approved 22 Dec 2026) -------------------
+       One colour per admin section, used by the quick-access tiles on the
+       admin dashboard and nothing else yet.
+
+       -base  the section colour. The icon square derives from it and only it:
+              -soft is the base at 10% over the tile's own surface, so the
+              square is the approved tint in the resting state and keeps the
+              same pixels when the tile is hovered (a transparent 10% would
+              lighten with the tile and drop the icon under 4.5:1).
+       -icon  the icon colour. The base is not legible enough as an icon on its
+              own 10% tint in light mode (2.1-3.4:1), so light takes a darker
+              step and dark a lighter one. Measured worst pair: 4.62:1 light,
+              4.63:1 dark, against the square on the tile surface.
+       The tile's surface, its border and its label stay neutral: they read the
+       shared background/border/foreground tokens, not these. */
+    --section-roles: #8E51FF;
+    --section-roles-soft: color-mix(in srgb, var(--section-roles) 10%, hsl(var(--background)));
+    --section-roles-icon: #7A33FF;
+    --section-permissions: #009689;
+    --section-permissions-soft: color-mix(in srgb, var(--section-permissions) 10%, hsl(var(--background)));
+    --section-permissions-icon: #00776D;
+    --section-customizations: #F59E0B;
+    --section-customizations-soft: color-mix(in srgb, var(--section-customizations) 10%, hsl(var(--background)));
+    --section-customizations-icon: #966006;
+    --section-user-management-center: #FB64B6;
+    --section-user-management-center-soft: color-mix(in srgb, var(--section-user-management-center) 10%, hsl(var(--background)));
+    --section-user-management-center-icon: #CF0573;
+    --section-users: #00C951;
+    --section-users-soft: color-mix(in srgb, var(--section-users) 10%, hsl(var(--background)));
+    --section-users-icon: #007B32;
+    --section-activity-log: #7C86FF;
+    --section-activity-log-soft: color-mix(in srgb, var(--section-activity-log) 10%, hsl(var(--background)));
+    --section-activity-log-icon: #4553FF;
+    --section-role-limits: #00D492;
+    --section-role-limits-soft: color-mix(in srgb, var(--section-role-limits) 10%, hsl(var(--background)));
+    --section-role-limits-icon: #007C56;
+    --section-export-templates: #00A6F4;
+    --section-export-templates-soft: color-mix(in srgb, var(--section-export-templates) 10%, hsl(var(--background)));
+    --section-export-templates-icon: #0071A6;
+    --section-backup: #00D3F2;
+    --section-backup-soft: color-mix(in srgb, var(--section-backup) 10%, hsl(var(--background)));
+    --section-backup-icon: #00788A;
+    --section-tenants: #FF6900;
+    --section-tenants-soft: color-mix(in srgb, var(--section-tenants) 10%, hsl(var(--background)));
+    --section-tenants-icon: #B34900;
+    --section-approval-chains: #E12AFB;
+    --section-approval-chains-soft: color-mix(in srgb, var(--section-approval-chains) 10%, hsl(var(--background)));
+    --section-approval-chains-icon: #B304CB;
+    --section-metrics: #7CCF00;
+    --section-metrics-soft: color-mix(in srgb, var(--section-metrics) 10%, hsl(var(--background)));
+    --section-metrics-icon: #497900;
+    --section-sod-rules: #FF6467;
+    --section-sod-rules-soft: color-mix(in srgb, var(--section-sod-rules) 10%, hsl(var(--background)));
+    --section-sod-rules-icon: #D80004;
   }
 
   /* Reduced motion (plan item 8): when the device asks for less motion, every
@@ -364,6 +419,11 @@
     --shadow-xl: 0 8px 16px -4px hsl(var(--shadow-color) / 0.4), 0 24px 48px -12px hsl(var(--shadow-color) / 0.55);
     --shadow-2xl: 0 16px 32px -8px hsl(var(--shadow-color) / 0.45), 0 40px 80px -24px hsl(var(--shadow-color) / 0.65);
     --shadow-focus: 0 0 0 2px hsl(var(--ring)), 0 0 0 5px hsl(var(--ring) / 0.35);
+
+    /* Admin section palette, dark: the icon steps that are lighter than the
+       base colour. The rest are the base colour, already >= 4.6:1 here. */
+    --section-roles-icon: #9F6CFF;
+    --section-permissions-icon: #009C8F;
   }
 
   /**
