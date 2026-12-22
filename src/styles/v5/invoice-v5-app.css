@@ -611,7 +611,4 @@
    and only here. */
 .nzv5 .stickybar .sb-note {
   font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
 }
