@@ -105,8 +105,8 @@ const AdminDashboard = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-purple-500/10">
-                <Shield className="h-5 w-5 text-purple-500" />
+              <div className="p-2 rounded-lg bg-section-roles-soft">
+                <Shield className="h-5 w-5 text-section-roles-icon" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{userStats?.activeRoles || 0}</p>
@@ -119,7 +119,7 @@ const AdminDashboard = () => {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-success/10">
-                <Activity className="h-5 w-5 text-emerald-500" />
+                <Activity className="h-5 w-5 text-success-text" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{recentActivities.length}</p>
@@ -250,8 +250,8 @@ const AdminDashboard = () => {
                         'bg-muted'
                       }`}>
                         <Activity className={`h-4 w-4 ${
-                          activity.action === 'create' ? 'text-emerald-500' :
-                          activity.action === 'update' ? 'text-blue-500' :
+                          activity.action === 'create' ? 'text-success-text' :
+                          activity.action === 'update' ? 'text-info-text' :
                           activity.action === 'delete' ? 'text-destructive' :
                           'text-muted-foreground'
                         }`} />

@@ -272,11 +272,11 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   variant={location.pathname.startsWith('/admin') ? 'secondary' : 'ghost'}
                   className={cn(
                     'w-full justify-start gap-3 h-10',
-                    location.pathname.startsWith('/admin') && 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                    location.pathname.startsWith('/admin') && 'bg-section-roles-soft text-section-roles-icon'
                   )}
                   onClick={() => handleNavigation('/admin/dashboard')}
                 >
-                  <div className="p-1.5 rounded-md bg-purple-500/10">
+                  <div className="p-1.5 rounded-md bg-section-roles-soft">
                     <Shield className="h-4 w-4 text-purple-600 dark:text-purple-400" />
                   </div>
                   <span>إدارة النظام</span>

@@ -11,6 +11,7 @@ import { adminSectionPalette } from '@/lib/sectionPalette';
 const css = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 const rootBlock = css.slice(css.indexOf(':root {'), css.indexOf('.dark {'));
 const darkBlock = css.slice(css.indexOf('.dark {'), css.indexOf('[data-theme="high-contrast"]'));
+const hcBlock = css.slice(css.indexOf('[data-theme="high-contrast"]'), css.indexOf('html { direction'));
 
 const declared = (block: string, name: string) =>
   new RegExp(`^\\s*${name}:`, 'm').test(block);
@@ -36,6 +37,14 @@ describe('adminSectionPalette', () => {
 
       expect(declared(rootBlock, `--section-${slug}-soft`), `${slug}: soft token`).toBe(true);
       expect(declared(rootBlock, `--section-${slug}-icon`), `${slug}: icon token`).toBe(true);
+    }
+  });
+
+  it('restates every icon step in dark and high contrast', () => {
+    for (const palette of Object.values(adminSectionPalette)) {
+      const name = /^var\((--section-[a-z0-9-]+-icon)\)$/.exec(palette.icon)![1];
+      expect(declared(darkBlock, name), `dark: ${name}`).toBe(true);
+      expect(declared(hcBlock, name), `high contrast: ${name}`).toBe(true);
     }
   });
 
