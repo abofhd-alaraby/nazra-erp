@@ -14,10 +14,20 @@ export interface NotesCardProps {
   onInternalNotesChange: (value: string) => void;
   templates: string[];
   onUseTemplate: (template: string) => void;
+  /** false when invoices.internal_notes does not exist: the field is shown locked */
+  internalNotesAvailable?: boolean;
 }
 
 export function NotesCard(props: NotesCardProps) {
-  const { notes, onNotesChange, internalNotes, onInternalNotesChange, templates, onUseTemplate } = props;
+  const {
+    notes,
+    onNotesChange,
+    internalNotes,
+    onInternalNotesChange,
+    templates,
+    onUseTemplate,
+    internalNotesAvailable = false,
+  } = props;
   const [templatesOpen, setTemplatesOpen] = useState(false);
 
   return (
@@ -76,14 +86,26 @@ export function NotesCard(props: NotesCardProps) {
             <label className="lbl" htmlFor="nzv5-internal-notes">
               <Lock style={{ width: 11, height: 11, color: 'var(--muted-2)' }} />
               ملاحظات داخلية (لا تظهر للعميل)
+              <span className="inline-hint">
+                {internalNotesAvailable ? 'اختياري' : 'غير متاح'}
+              </span>
             </label>
-            <div className="field" style={{ height: 46, alignItems: 'flex-start', paddingTop: 7 }}>
+            <div
+              className={`field${internalNotesAvailable ? '' : ' nzv5-field-locked'}`}
+              style={{ height: 46, alignItems: 'flex-start', paddingTop: 7 }}
+            >
               <textarea
                 id="nzv5-internal-notes"
                 className="nzv5-textarea"
-                placeholder="ملاحظة داخلية — مش بتظهر للعميل ومش بتتطبع."
-                value={internalNotes}
+                placeholder={internalNotesAvailable ? 'ملاحظة داخلية — مش بتظهر للعميل.' : ''}
+                value={internalNotesAvailable ? internalNotes : ''}
                 onChange={(event) => onInternalNotesChange(event.target.value)}
+                disabled={!internalNotesAvailable}
+                title={
+                  internalNotesAvailable
+                    ? undefined
+                    : 'العمود internal_notes لسه مش موجود — الملاحظة هتضيع لو اتكتبت'
+                }
               />
             </div>
           </div>

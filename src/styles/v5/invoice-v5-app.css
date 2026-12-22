@@ -191,7 +191,9 @@
   border-style: dashed;
 }
 
-.nzv5 .nzv5-field-locked .nzv5-select {
+.nzv5 .nzv5-field-locked .nzv5-select,
+.nzv5 .nzv5-field-locked .nzv5-textarea,
+.nzv5 .nzv5-field-locked .nzv5-input {
   color: var(--muted-2);
   cursor: not-allowed;
 }
