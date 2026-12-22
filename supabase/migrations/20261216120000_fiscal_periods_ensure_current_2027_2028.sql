@@ -1,50 +1,46 @@
--- 20261216120000_fiscal_periods_ensure_current_2027_2028.sql | v4 | sha256 of lines 2..N = aa618e3240607d510e3390bf0ec4fb13dbc039c557bf54286c3181fd32689014
+-- 20261216120000_fiscal_periods_ensure_current_2027_2028.sql | v5 | sha256 of lines 2..N = c4042c5ba650c6f4502dd459f7fc756c9e03627e6567fded8b200acbd83c8fd2
 --
--- الغرض: القاعدة فيها فترات مالية لسنة 2025 و2026 بس، ولمستأجر واحد من التلاتة (RECON-001).
--- من أول يناير 2027 كل ترحيل قيد بيقع («لا توجد فترة محاسبية مفتوحة للتاريخ») — والإطلاق 1 فبراير 2027.
+-- الغرض: فترات السنة المالية 2027 و2028 مش موجودة على القاعدة، وأول ترحيل قيد في يناير 2027 بيقع
+-- («لا توجد فترة محاسبية مفتوحة للتاريخ») — والإطلاق 1 فبراير 2027.
 --
--- القاعدة عامة مش مخصوصة بسنة: كل مستأجر لازم تكون السنة اللي فيها النهارده، و2027، و2028 (أي سنة
--- مطلوبة لسه ما عدّتش) مغطاة بالكامل بفترات **مفتوحة**. التغطية بتُحسب باتحاد الفترات المفتوحة:
---   • فترة سنوية واحدة 1 يناير → 31 ديسمبر = تغطية كاملة.
---   • فترات متجاورة (مثلاً يناير–يونيو ويوليو–ديسمبر) = تغطية كاملة مقبولة، وما بيتعملش أي صف جديد.
---   • أي فجوة داخل السنة = الملف بيقف ويرمي خطأ بيقول بالتاريخ أول يوم مش مغطى، ومعاه الفترات
---     الموجودة وحالتها. ما بيعملش فترة بتتقاطع مع الموجودة، وما بيفتحش فترة مقفولة.
--- سبب الوقف: فتح فترة مقفولة أو تقسيم فترة أو سد فجوة جزئية دي قرارات محاسبية بشرية مش ميجريشن.
--- يعني: يا إما كل (مستأجر، سنة) مغطاة بالكامل بعد التطبيق، يا إما الملف ما بيكمّلش خالص.
+-- **النطاق (قرار): 2027 و2028 بس.** السنة الحالية 2026 مش ضمن النطاق: شغالة بالفعل، وتوسيع النطاق
+-- عليها بيخلق تعارض مع فترات جزئية أو مقفولة موجودة عند بعض الشركات، وما بيضيفش حاجة للهدف. الملف
+-- ما بيزرعش أي سنة تانية، وما بيحاولش يغطي «النهارده».
 --
--- تعريف «مفتوحة» هنا: status = 'open' **و** coalesce(is_closed,false) = false. الاتنين مع بعض،
--- لأن is_closed لوحده مش كفاية لو status اختلف، والعكس.
--- صفوف قديمة بـ tenant_id = NULL **مش تغطية لأي مستأجر** (ومش بتتحسب هنا أبدًا) — بتتسجل في اللوج
--- كتنبيه بس.
+-- **قرار الشركات الجديدة:** التريجر بيزرع 2027 و2028 وقت إنشاء الشركة، و**فشل الزرع بيوقف إنشاء
+-- الشركة**. السبب: شركة من غير فترة مفتوحة شركة مش قابلة للاستخدام، وإنشاء شركة ناقصة أسوأ من فشل
+-- واضح وقت الإنشاء. (مذكرة القرار مرفقة مع الحزمة.)
 --
--- التريجر على tenants بيعمل نفس الفترات لأي مستأجر جديد، ومن غير exception handler: لو الزرع فشل،
--- إنشاء المستأجر كله يفشل (مستأجر بلا فترات = نفس العطل اللي الملف ده بيقفله).
+-- التغطية: لكل مستأجر، السنة 2027 والسنة 2028 لازم تكون مغطاة بالكامل بفترات **مفتوحة**.
+--   • التغطية بتُحسب باتحاد الفترات المفتوحة، مش بشرط صف سنوي واحد: فترة سنوية واحدة (1 يناير → 31
+--     ديسمبر) أو فترات متجاورة تغطي السنة = تغطية كاملة، وما بيتعملش أي صف جديد.
+--   • أي فجوة → الملف بيقف ويرمي خطأ بيقول أول تاريخ مش مغطى والسنة والفترات الموجودة وحالتها.
+--     ما بيعملش فترة بتتقاطع مع الموجودة، وما بيفتحش فترة مقفولة.
+--   • «مفتوحة» = status = 'open' **و** coalesce(is_closed,false) = false (الاتنين مع بعض).
+--   • صفوف بـ tenant_id = NULL **مش تغطية لأي مستأجر** وما بتتحسبش أبدًا.
 --
--- التكرار: فحص قبل الإدراج + قفل advisory لكل مستأجر + **فهرس فريد** على
--- public.fiscal_periods (tenant_id, start_date, end_date) where tenant_id is not null،
--- بيتعمل هنا لو مش موجود، بعد فحص إن مفيش تكرارات حالية (لو فيه، الملف بيقف وبيسمّيها). الفهرس ده
--- بيمنع التكرار من أي مسار كتابة تاني، مش من الدالة دي بس.
+-- منع التكرار المطابق الحدود: فهرس فريد على (tenant_id, start_date, end_date) where tenant_id is not
+-- null — يعني نفس البداية ونفس النهاية لنفس المستأجر ممنوعة، والتداخل غير المطابق مش ممنوع بالفهرس
+-- (التداخل بيتعامل معاه فحص التغطية). الفهرس بيتعمل هنا بعد فحص التعريف، مش بالاسم.
 --
--- التشغيلات: كل تنفيذ للملف بيتسجل في private.fiscal_period_run بمعرّف تشغيل جديد ورقم محاولة،
--- وصفوفه في private.fiscal_period_seed_log مربوطة بمعرّف التشغيل. الرجوع بيرجّع **محاولة واحدة**
--- (أحدث محاولة ليها صفوف) — مش كل المحاولات — وبيسيب باقي المحاولات وفترات التريجر ويبلّغ عنهم.
--- لو جدول السجل ضاع: ملف الرجوع بيقف وقفة آمنة (مفيش حذف ومفيش إسقاط)، وما بيعيدش بناء السجل من شكل
--- الصفوف ولا من أوقاتها — الاستعادة من مرجع موثوق أو مطابقة صفوف مستقلة، والتفاصيل في هيدر الرجوع.
+-- قفل إنشاء الفهرس (للتوثيق): `create unique index` العادي بياخد قفل SHARE على الجدول طول البناء —
+-- القراءة بتكمل، والكتابة (INSERT/UPDATE/DELETE) بتستنى. على جدول بحجم فترات مالية (عشرات الصفوف)
+-- البناء أجزاء من الثانية. `create index concurrently` **ما ينفعش** جوه معاملة، فما ينفعش جوه ميجريشن
+-- بيتنفذ في معاملة واحدة؛ وكمان بيسيب فهرس غير صالح لو فشل. البديل لو الجدول كبير: بناء الفهرس
+-- `concurrently` كخطوة DBA منفصلة بره الميجريشن، وبعدها الميجريشن بيفحص تعريفه وبيستخدمه من غير بناء.
 --
--- Idempotent: إعادة التشغيل ما بتكررش صف (التغطية الكاملة بتتخطى)، والضمان مفروض بفحص قبل كل سنة
--- وبفحص نهائي بيرمي استثناء لو أي (مستأجر، سنة) ناقصة.
+-- التشغيلات: كل تنفيذ بيتسجل في private.fiscal_period_run بمعرّف تشغيل ورقم محاولة، وقيد فريد على
+-- (migration, attempt_no) بيمنع تعارض تنفيذين متوازيين. صفوف الزرع في private.fiscal_period_seed_log
+-- مربوطة بمعرّف التشغيل، ومعاها بصمة قيم الصف وقت الزرع.
 --
--- سجل التغييرات: v1 (نسخة المستودع الحالية) → v2 (خمس إصلاحات) → v3 (مراجعة الشريك):
---   • التغطية المركبة مقبولة، والفجوة بتسمّى بالتاريخ.
---   • تعريف «مفتوحة» بيشمل is_closed مع status.
---   • فهرس فريد على (tenant_id, start_date, end_date).
---   • كل تنفيذ = محاولة منفصلة، والرجوع لمحاولة واحدة.
---   • الرجوع بيحمي الاسم والتواريخ و is_closed و status، مش التواريخ بس.
---   • وقفة آمنة موثّقة لو جدول السجل ضاع (بدون إعادة بناء من الشكل أو التوقيت).
---   • تصريح إن صفوف tenant_id = NULL مش تغطية.
---   v4 (مراجعة تانية): السجل بقى فيه **بصمة صف** وقت الزرع + created_at الصف + tenant_id المالك،
---   والرجوع بيقارنهم بالحالة الحالية. ومسار إعادة بناء السجل اليدوي اتشال بالكامل: بدل الاستنتاج
---   من شكل الصف وتوقيته، بقى فيه وقف آمن + استعادة من مرجع موثوق + مطابقة صفوف مستقلة.
+-- البصمة: md5 لـ (tenant_id, name, start_date, end_date, coalesce(is_closed,false), status, created_at,
+-- closed_at, closed_by, updated_at) وقت الزرع. البصمة بتثبت **تطابق القيم الحالية** مع اللي اتسجلت؛
+-- **ما بتثبتش إن الصف ما اتغيّرش تاريخيًا** — أي تغيير واترجّع لنفس القيم مش هيبان. ده حدها المعروف.
+--
+-- سجل التغييرات: v1 → v2 (خمس إصلاحات) → v3 (مراجعة الشريك: تغطية مركبة، is_closed مع status، فهرس
+-- فريد، محاولات، حماية الاسم/التواريخ) → v4 (بصمة صف + ملكية + وقفة آمنة بدل إعادة بناء السجل) →
+-- v5 (النطاق 2027/2028 بس، قرار الشركات الجديدة موثّق، FOR UPDATE قبل الفحص والحذف، البصمة بتغطي
+-- الإغلاق والتحديث، فحص الـFK وتعريف الفهرس وقت التنفيذ، الرجوع بمحاولة مسمّاة، توثيق قفل البناء).
 --
 -- متقاس على نسخة محلية (Postgres 16.2) بالـDDL الحقيقي للكائنات اللي الملف بيمسّها:
 -- public.tenants، public.fiscal_periods (بأعمدتها وقيودها كما قيست على المنشورة في ١٦ ديسمبر:
@@ -55,7 +51,7 @@
 
 BEGIN;
 
--- 0) جداول التشغيلات والسجل
+-- 0) جداول التشغيلات والسجل وهدف الرجوع
 create table if not exists private.fiscal_period_run (
   run_id                uuid primary key,
   migration             text not null,
@@ -67,7 +63,6 @@ create table if not exists private.fiscal_period_run (
 alter table private.fiscal_period_run add column if not exists attempt_no           int;
 alter table private.fiscal_period_run add column if not exists created_unique_index boolean not null default false;
 alter table private.fiscal_period_run add column if not exists rolled_back_at       timestamptz;
--- لو كان جدول v2 موجود (مفتاحه migration): نحوّله لمفتاح run_id عشان المحاولات المتعددة
 do $$
 begin
   if exists (select 1 from pg_constraint
@@ -83,6 +78,8 @@ begin
     end if;
   end if;
 end $$;
+create unique index if not exists ux_fiscal_period_run_attempt
+  on private.fiscal_period_run (migration, attempt_no);
 revoke all on private.fiscal_period_run from public, anon, authenticated, service_role;
 
 create table if not exists private.fiscal_period_seed_log (
@@ -107,7 +104,29 @@ alter table private.fiscal_period_seed_log add column if not exists period_creat
 revoke all on private.fiscal_period_seed_log from public, anon, authenticated, service_role;
 revoke all on sequence private.fiscal_period_seed_log_id_seq from public, anon, authenticated, service_role;
 
--- 1) أول يوم مش مغطى في المدى (NULL = مغطى بالكامل)
+-- جدول صغير بيملأه المشغّل قبل ملف الرجوع: بيسمّي المحاولة المطلوب الرجوع عنها
+create table if not exists private.fiscal_rollback_target (
+  run_id       uuid primary key,
+  requested_at timestamptz not null default now()
+);
+revoke all on private.fiscal_rollback_target from public, anon, authenticated, service_role;
+
+-- 1) بصمة قيم الصف الحالية (تنفيذ واحد يستخدمه الزرع والرجوع، عشان مفيش تنفيذين يختلفوا)
+create or replace function private.fiscal_period_fp(_period_id uuid)
+returns text
+language sql
+stable
+set search_path = public, pg_temp
+as $fn$
+  select md5(concat_ws('|',
+           tenant_id::text, name, start_date::text, end_date::text,
+           coalesce(is_closed, false)::text, status,
+           created_at::text, coalesce(closed_at::text, ''), coalesce(closed_by::text, ''), updated_at::text))
+    from public.fiscal_periods where id = _period_id
+$fn$;
+revoke all on function private.fiscal_period_fp(uuid) from public, anon, authenticated, service_role;
+
+-- 2) أول يوم مش مغطى في المدى (NULL = مغطى بالكامل)
 create or replace function private.fiscal_periods_gap(_tenant_id uuid, _start date, _end date)
 returns date
 language plpgsql
@@ -133,10 +152,10 @@ begin
   loop
     exit when _cursor > _end;
     if r.start_date > _cursor then
-      exit;                      -- فجوة
+      exit;
     end if;
     if r.end_date >= _cursor then
-      _cursor := r.end_date + 1;  -- الفترة دي بتكمّل التغطية
+      _cursor := r.end_date + 1;
     end if;
   end loop;
 
@@ -148,7 +167,7 @@ end
 $fn$;
 revoke all on function private.fiscal_periods_gap(uuid, date, date) from public, anon, authenticated, service_role;
 
--- 2) ضمان الفترات لمستأجر واحد: السنة اللي فيها النهارده + 2027 + 2028
+-- 3) ضمان فترات 2027 و2028 لمستأجر واحد
 create or replace function private.ensure_fiscal_periods(_tenant_id uuid, _run_id uuid)
 returns int
 language plpgsql
@@ -156,17 +175,12 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 declare
-  _years    int[];
+  _years    int[] := array[2027, 2028];
   _y        int;
   _start    date;
   _end      date;
   _gap      date;
   _period   uuid;
-  _pname    text;
-  _psd      date;
-  _ped      date;
-  _pic      boolean;
-  _pst      text;
   _pca      timestamptz;
   _fp       text;
   _slug     text;
@@ -177,16 +191,9 @@ begin
     return 0;
   end if;
 
-  -- قفل على مستوى المستأجر: تنفيذين متزامنين ما يعملوش صفين لنفس السنة
   perform pg_advisory_xact_lock(hashtext('fiscal_periods:' || _tenant_id::text));
 
   select t.slug into _slug from public.tenants t where t.id = _tenant_id;
-
-  _years := array(
-    select distinct y
-      from unnest(array[extract(year from current_date)::int, 2027, 2028]) as y
-     where y >= extract(year from current_date)::int
-     order by y);
 
   foreach _y in array _years loop
     _start := make_date(_y, 1, 1);
@@ -194,7 +201,7 @@ begin
 
     _gap := private.fiscal_periods_gap(_tenant_id, _start, _end);
     if _gap is null then
-      continue;   -- مغطاة بالكامل: فترة سنوية أو فترات متجاورة
+      continue;
     end if;
 
     select string_agg(fp.name || ' (' || fp.start_date::text || ' .. ' || fp.end_date::text || ') ['
@@ -212,15 +219,13 @@ begin
 
     insert into public.fiscal_periods (tenant_id, name, start_date, end_date, is_closed)
     values (_tenant_id, 'السنة المالية ' || _y::text, _start, _end, false)
-    returning id, name, start_date, end_date, coalesce(is_closed, false), status, created_at
-      into _period, _pname, _psd, _ped, _pic, _pst, _pca;
+    returning id, created_at into _period, _pca;
 
-    -- بصمة الصف وقت الزرع. أي تغيير بعد كده — بما فيه نقل الصف لمستأجر تاني أو استبداله — بيكسرها.
-    _fp := md5(concat_ws('|', _tenant_id::text, _pname, _psd::text, _ped::text, _pic::text, _pst, _pca::text));
+    _fp := private.fiscal_period_fp(_period);
 
     insert into private.fiscal_period_seed_log
       (migration, run_id, tenant_id, period_id, year, start_date, end_date, row_fingerprint, period_created_at)
-    values ('20261216120000_fiscal_periods_ensure_current_2027_2028', _run_id, _tenant_id, _period, _y, _psd, _ped, _fp, _pca);
+    values ('20261216120000_fiscal_periods_ensure_current_2027_2028', _run_id, _tenant_id, _period, _y, _start, _end, _fp, _pca);
 
     _created := _created + 1;
   end loop;
@@ -230,19 +235,41 @@ end
 $fn$;
 revoke all on function private.ensure_fiscal_periods(uuid, uuid) from public, anon, authenticated, service_role;
 
--- 3) محاولة جديدة + فهرس فريد + تمرير على المستأجرين الموجودين
+-- 4) فحص الـFK والفهرس، تسجيل محاولة، وتمرير على المستأجرين
 do $$
 declare
-  _label        text := '20261216120000_fiscal_periods_ensure_current_2027_2028';
-  _run          uuid := gen_random_uuid();
-  _attempt      int;
-  _dups         text;
-  _index_exists boolean;
-  r             record;
-  _n            int;
-  _total        int := 0;
+  _label      text := '20261216120000_fiscal_periods_ensure_current_2027_2028';
+  _run        uuid := gen_random_uuid();
+  _attempt    int;
+  _dups       text;
+  _fk_name    text;
+  _fk_del     "char";
+  _idx_exists boolean := false;
+  _idx_ok     boolean := false;
+  _idxdef     text;
+  r           record;
+  _n          int;
+  _total      int := 0;
 begin
-  -- 3أ) منع التكرار على مستوى القاعدة: لازم مفيش تكرار قبل إنشاء الفهرس
+  -- 4أ) الـFK اللي الرجوع بيعتمد عليه: موجود وبيمنع الحذف (NO ACTION / RESTRICT)
+  select c.conname, c.confdeltype
+    into _fk_name, _fk_del
+    from pg_constraint c
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+   where c.contype = 'f'
+     and c.conrelid  = 'public.journals'::regclass
+     and c.confrelid = 'public.fiscal_periods'::regclass
+     and a.attname   = 'fiscal_period_id';
+  if _fk_name is null then
+    raise exception 'fiscal_periods: expected FK public.journals(fiscal_period_id) -> public.fiscal_periods was not found — migration stopped, nothing created';
+  end if;
+  if _fk_del not in ('a', 'r') then
+    raise exception 'fiscal_periods: FK % has on-delete = % (expected NO ACTION/RESTRICT) — migration stopped, nothing created; deleting a period with journals must be refused by the database',
+      _fk_name, _fk_del;
+  end if;
+  raise notice 'fiscal_periods: FK check ok — % (on delete %)', _fk_name, _fk_del;
+
+  -- 4ب) تكرار مطابق الحدود (نفس البداية والنهاية لنفس المستأجر)
   select string_agg(x.tenant_id::text || ' ' || x.start_date::text || ' .. ' || x.end_date::text || ' ×' || x.n::text, ', ')
     into _dups
     from (select tenant_id, start_date, end_date, count(*) as n
@@ -251,19 +278,43 @@ begin
            group by tenant_id, start_date, end_date
           having count(*) > 1) x;
   if _dups is not null then
-    raise exception 'fiscal_periods: duplicate periods already exist (%), so the unique guard cannot be created — migration stopped, nothing created; a human decides which row to keep', _dups;
+    raise exception 'fiscal_periods: duplicate periods with identical boundaries already exist (%), so the unique guard cannot be created — migration stopped, nothing created; a human decides which row to keep', _dups;
   end if;
 
-  _index_exists := exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'ux_fiscal_periods_tenant_span');
-  execute 'create unique index if not exists ux_fiscal_periods_tenant_span on public.fiscal_periods (tenant_id, start_date, end_date) where tenant_id is not null';
+  -- 4ج) فهرس فريد: فحص التعريف (مش الاسم)، وبعدها بناء لو مش موجود
+  select true into _idx_exists
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relname = 'ux_fiscal_periods_tenant_span' and c.relkind = 'i';
+  if coalesce(_idx_exists, false) then
+    select (i.indisunique
+            and i.indnkeyatts = 3
+            and pg_get_indexdef(i.indexrelid) like '%(tenant_id, start_date, end_date)%'
+            and pg_get_expr(i.indpred, i.indrelid) = '(tenant_id IS NOT NULL)')
+      into _idx_ok
+      from pg_index i
+      join pg_class c on c.oid = i.indexrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relname = 'ux_fiscal_periods_tenant_span';
+    if not coalesce(_idx_ok, false) then
+      raise exception 'fiscal_periods: an index named ux_fiscal_periods_tenant_span exists but its definition is not the expected unique (tenant_id, start_date, end_date) where tenant_id is not null — migration stopped, nothing created; a human decides';
+    end if;
+  else
+    execute 'create unique index if not exists ux_fiscal_periods_tenant_span on public.fiscal_periods (tenant_id, start_date, end_date) where tenant_id is not null';
+  end if;
+  select indexdef into _idxdef from pg_indexes
+   where schemaname = 'public' and indexname = 'ux_fiscal_periods_tenant_span';
+  if _idxdef is null or _idxdef not like '%UNIQUE%' then
+    raise exception 'fiscal_periods: unique guard is missing after creation attempt — migration stopped, nothing created';
+  end if;
+  raise notice 'fiscal_periods: unique guard ok — %', _idxdef;
 
-  -- 3ب) محاولة جديدة (كل تنفيذ بيتسجل لوحده)
+  -- 4د) محاولة جديدة
   select coalesce(max(attempt_no), 0) + 1 into _attempt
     from private.fiscal_period_run where migration = _label;
   insert into private.fiscal_period_run (run_id, migration, attempt_no, created_unique_index)
-  values (_run, _label, _attempt, not _index_exists);
+  values (_run, _label, _attempt, not coalesce(_idx_exists, false));
 
-  -- 3ج) تمرير على المستأجرين
+  -- 4هـ) تمرير على المستأجرين
   for r in select id, slug from public.tenants order by created_at, slug loop
     _n := private.ensure_fiscal_periods(r.id, _run);
     _total := _total + _n;
@@ -272,7 +323,7 @@ begin
   raise notice 'fiscal_periods: attempt % created % period(s)', _attempt, _total;
 end $$;
 
--- 4) نفس الضمان لأي مستأجر جديد — بلا exception handler: فشل الزرع = فشل إنشاء المستأجر
+-- 5) نفس الضمان لأي مستأجر جديد — بلا exception handler: فشل الزرع = فشل إنشاء الشركة (قرار)
 create or replace function private.tenants_seed_fiscal_periods()
 returns trigger
 language plpgsql
@@ -291,22 +342,15 @@ create trigger trg_tenants_seed_fiscal_periods
   after insert on public.tenants
   for each row execute function private.tenants_seed_fiscal_periods();
 
--- 5) الضمان النهائي: أي (مستأجر، سنة) فيها فجوة → استثناء بالتاريخ
+-- 6) الضمان النهائي: أي (مستأجر، سنة) من 2027/2028 فيها فجوة → استثناء بالتاريخ
 do $$
 declare
-  _label   text := '20261216120000_fiscal_periods_ensure_current_2027_2028';
-  _years   int[];
-  _bad     text;
-  _nulls   int;
-  _names   text;
-  _cover   text;
+  _years int[] := array[2027, 2028];
+  _bad   text;
+  _nulls int;
+  _names text;
+  _cover text;
 begin
-  _years := array(
-    select distinct y
-      from unnest(array[extract(year from current_date)::int, 2027, 2028]) as y
-     where y >= extract(year from current_date)::int
-     order by y);
-
   select string_agg(t.slug || ' / ' || y::text || ' (فجوة من ' || g.gap::text || ')', ', ')
     into _bad
     from public.tenants t
@@ -335,8 +379,7 @@ begin
            group by t2.slug) s
     join public.tenants t on t.slug = s.slug;
 
-  raise notice 'fiscal_periods: every tenant is fully covered by open periods for % — coverage: %', _years, _cover;
-  raise notice 'fiscal_periods: unique guard on (tenant_id, start_date, end_date) is in place (ux_fiscal_periods_tenant_span)';
+  raise notice 'fiscal_periods: every tenant is fully covered by open periods for 2027 and 2028 — coverage: %', _cover;
 end $$;
 
 COMMIT;
