@@ -6,7 +6,7 @@
  * cash invoice only shows a warning. Item 8 also lives here: the WhatsApp button
  * sits in the bar, on the screen itself, not on the saved invoice's page.
  */
-import { AlertTriangle, Check, MessageCircle, Printer } from 'lucide-react';
+import { AlertTriangle, Box, Check, MessageCircle, Printer } from 'lucide-react';
 import { money } from '@/lib/invoices/v5/format';
 import type { CreditLimitResult } from '@/lib/invoices/creditLimit';
 
@@ -62,7 +62,10 @@ export function StickyBar(props: StickyBarProps) {
         </span>
       </div>
 
-      <div className="sb-note">{stockNoteText}</div>
+      <div className="sb-note">
+        <Box style={{ width: 10, height: 10 }} />
+        {stockNoteText}
+      </div>
 
       {ready && (
         <div className="chip green sb-state" style={{ height: 22 }}>

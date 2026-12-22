@@ -6,7 +6,7 @@
  * warning when a quantity is above what the warehouse has.
  */
 import { useMemo, useRef, useState } from 'react';
-import { Search, Plus, Trash2, Copy, FileText, Box, Undo2, AlertTriangle, Check } from 'lucide-react';
+import { Search, Plus, Trash2, Copy, FileText, Filter, Box, Undo2, AlertTriangle, Check } from 'lucide-react';
 import { money } from '@/lib/invoices/v5/format';
 import type { V5Line } from './useInvoiceV5Items';
 import type { InvoiceProductOption } from '@/application/queries/invoiceV5';
@@ -159,7 +159,7 @@ export function ItemsCard(props: ItemsCardProps) {
                 السعر
                 {priceListName ? (
                   <span className="plist">
-                    <FileText />
+                    <Filter />
                     {priceListName}
                   </span>
                 ) : null}

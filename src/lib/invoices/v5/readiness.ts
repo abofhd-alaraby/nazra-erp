@@ -95,19 +95,17 @@ export function isInvoiceReady(checks: ReadyCheck[]): boolean {
   return checks.every((check) => check.state !== 'miss');
 }
 
-/** "هيُخصم من المخزون 3 أصناف · كمية أكبر من المتاح لصنف واحد" */
-export function stockNote(input: {
-  lineCount: number;
-  overStockCount: number;
-  warehouseName: string | null;
-}): string {
-  if (!input.lineCount) return 'لا أصناف بعد — المخزون مش هيتحرك';
-  const lines = `هيُخصم من المخزون ${input.lineCount} ${input.lineCount === 1 ? 'صنف' : 'أصناف'}`;
-  const over = input.overStockCount
-    ? ` · كمية أكبر من المتاح ل${input.overStockCount === 1 ? 'صنف واحد' : `${input.overStockCount} أصناف`}`
-    : '';
-  const store = input.warehouseName ? ` · ${input.warehouseName}` : '';
-  return `${lines}${over}${store}`;
+/**
+ * "هيُخصم من المخزون 3 أصناف" - the mockup's one line, in the bar and in the rail.
+ *
+ * The over-stock warning is NOT part of this line: the mockup keeps it in the
+ * «جاهزية الفاتورة» card as its own warning row ("كمية أكبر من المتاح - تنبيه
+ * فقط") with the product names as its marker, and the bar carries the stock
+ * line alone next to the green «جاهزة للإصدار» chip.
+ */
+export function stockNote(input: { lineCount: number }): string {
+  if (!input.lineCount) return 'لا أصناف بعد - المخزون مش هيتحرك';
+  return `هيُخصم من المخزون ${input.lineCount} ${input.lineCount === 1 ? 'صنف' : 'أصناف'}`;
 }
 
 /** short helper for the customer card: "12,400 ← 20,448" */

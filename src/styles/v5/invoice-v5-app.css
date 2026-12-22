@@ -603,3 +603,15 @@
     padding: 0 6px;
   }
 }
+
+/* --- the bar's stock line: legibility over the mockup's 9px ----------------
+   The approved mockup sets .sb-note at 9px. At that size «هيُخصم» reads as
+   «هيتحصم» (the dots of ي and خ vanish), which is the wrong word in the bar.
+   Mohamed asked for this line at 13px, so the app overrides the mockup here
+   and only here. */
+.nzv5 .stickybar .sb-note {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

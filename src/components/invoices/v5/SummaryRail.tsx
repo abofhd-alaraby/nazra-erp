@@ -117,7 +117,7 @@ export function SummaryRail(props: SummaryRailProps) {
           <div className="stock-note">
             <Box style={{ width: 11, height: 11 }} />
             <span>
-              {stockNote({ lineCount, overStockCount, warehouseName })}
+              {stockNote({ lineCount })}
             </span>
           </div>
           <div className="srow" style={{ marginTop: 8 }}>

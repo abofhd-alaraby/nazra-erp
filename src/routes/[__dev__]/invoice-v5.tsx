@@ -79,6 +79,16 @@ function InvoiceV5Preview() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines.length]);
 
+  // ?state=manual prices the first line by hand (460 instead of the 450 list
+  // price), which is what makes the "رجّع سعر القائمة" link appear under it
+  const priced = useRef(false);
+  useEffect(() => {
+    if (priced.current || lines.length !== 3 || state !== 'manual') return;
+    priced.current = true;
+    updateLine(lines[0].key, { unitPrice: 460 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines.length, state]);
+
   const credit = useMemo(
     () =>
       evaluateCreditLimit({

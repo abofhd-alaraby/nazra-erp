@@ -224,11 +224,7 @@ export function InvoiceV5View(props: InvoiceV5ViewProps) {
         total={props.totals.total}
         customerName={customer?.name ?? null}
         dueDateLabel={dateSlash(dueDate)}
-        stockNoteText={stockNote({
-          lineCount: lines.length,
-          overStockCount: props.overStockCount,
-          warehouseName: null,
-        })}
+        stockNoteText={stockNote({ lineCount: lines.length })}
         ready={ready}
         credit={credit}
         reason={props.creditReason}
