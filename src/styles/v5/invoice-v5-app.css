@@ -668,3 +668,19 @@
   font-style: italic;
   font-weight: 400;
 }
+
+/* the two footer tools the mockup shows are not wired yet: they stay visible
+   in their mockup shape, with the reason written next to them */
+.nzv5 .dash.is-soon {
+  color: var(--muted);
+  cursor: default;
+}
+.nzv5 .dash .soon {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--muted-2);
+  background: #F1F5F9;
+  border-radius: 5px;
+  padding: 0 4px;
+  line-height: 14px;
+}

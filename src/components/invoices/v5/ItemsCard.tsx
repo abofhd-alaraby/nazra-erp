@@ -6,7 +6,7 @@
  * warning when a quantity is above what the warehouse has.
  */
 import { useMemo, useRef, useState } from 'react';
-import { Search, Plus, Trash2, Copy, Box, Undo2, AlertTriangle, Check } from 'lucide-react';
+import { Search, Plus, Trash2, Copy, FileText, Box, Undo2, AlertTriangle, Check } from 'lucide-react';
 import { money } from '@/lib/invoices/v5/format';
 import type { V5Line } from './useInvoiceV5Items';
 import type { InvoiceProductOption } from '@/application/queries/invoiceV5';
@@ -281,6 +281,24 @@ export function ItemsCard(props: ItemsCardProps) {
           <Copy style={{ width: 12, height: 12 }} />
           كرّر آخر سطر
         </button>
+        <div
+          className="dash is-soon"
+          aria-disabled="true"
+          title="لسه مش موصول — الاستيراد من عرض السعر هيتبني بعد كده"
+        >
+          <FileText style={{ width: 12, height: 12 }} />
+          استيراد من عرض سعر
+          <span className="soon">لسه مش موصول</span>
+        </div>
+        <div
+          className="dash is-soon"
+          aria-disabled="true"
+          title="لسه مش موصول — الاختيار من المخزون هيتبني بعد كده"
+        >
+          <Box style={{ width: 12, height: 12 }} />
+          اختيار من المخزون
+          <span className="soon">لسه مش موصول</span>
+        </div>
         <div className="help foot-legend">
           <span className="lockic">
             <Undo2 />
