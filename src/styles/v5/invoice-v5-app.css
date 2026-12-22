@@ -652,7 +652,9 @@
 /* «رجّع سعر القائمة» space is reserved in every price cell, so a row with the
    link is the same height as the rows without it */
 .nzv5 .pcell {
-  min-height: 32px;
+  /* the price + the reset link stacked = 36px; reserving it in every cell keeps
+     a row the same height whether or not the link is there */
+  min-height: 36px;
 }
 .nzv5 .pcell.has-reset {
   justify-content: center;
@@ -683,4 +685,20 @@
   border-radius: 5px;
   padding: 0 4px;
   line-height: 14px;
+}
+
+/* the % / amount choice has to read as a choice, with the default obvious */
+.nzv5 .xseg {
+  background: #F4F6FA;
+  border-color: #DDE4EE;
+}
+.nzv5 .xseg .xs {
+  color: var(--muted);
+  background: transparent;
+}
+.nzv5 .xseg .xs.on {
+  background: var(--primary);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(36,99,235,.35);
 }

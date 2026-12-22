@@ -58,7 +58,7 @@ export function buildReadiness(input: ReadinessInput): ReadyCheck[] {
     },
     {
       id: 'items',
-      label: input.lineCount > 0 ? `أصناف: ${input.lineCount}` : 'أضف صنفًا واحدًا على الأقل',
+      label: input.lineCount > 0 ? 'أصناف' : 'مفيش أصناف',
       state: input.lineCount > 0 ? 'ok' : 'miss',
       marker: input.lineCount > 0 ? String(input.lineCount) : undefined,
       target: 'nzv5-items',

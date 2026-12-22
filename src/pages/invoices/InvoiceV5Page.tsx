@@ -66,7 +66,7 @@ export default function InvoiceV5Page() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>('cash');
   const [notes, setNotes] = useState('');
   const [internalNotes, setInternalNotes] = useState('');
-  const [extraDiscountMode, setExtraDiscountMode] = useState<ExtraDiscountMode>('amount');
+  const [extraDiscountMode, setExtraDiscountMode] = useState<ExtraDiscountMode>('percent');
   const [extraDiscountValue, setExtraDiscountValue] = useState(0);
   const [creditReason, setCreditReason] = useState('');
   const [issuing, setIssuing] = useState(false);

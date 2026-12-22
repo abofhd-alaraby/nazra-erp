@@ -66,7 +66,7 @@ export function NotesCard(props: NotesCardProps) {
               <textarea
                 id="nzv5-notes"
                 className="nzv5-textarea"
-                placeholder="التسليم يوم السبت قبل الظهر والدفع عند الاستلام."
+                placeholder="مثال: التسليم يوم السبت قبل الظهر — اكتب اللي يظهر للعميل."
                 value={notes}
                 onChange={(event) => onNotesChange(event.target.value)}
               />
@@ -81,7 +81,7 @@ export function NotesCard(props: NotesCardProps) {
               <textarea
                 id="nzv5-internal-notes"
                 className="nzv5-textarea"
-                placeholder="اتفق مع العميل على تقسيط المتبقي على دفعتين."
+                placeholder="ملاحظة داخلية — مش بتظهر للعميل ومش بتتطبع."
                 value={internalNotes}
                 onChange={(event) => onInternalNotesChange(event.target.value)}
               />

@@ -42,7 +42,8 @@ function InvoiceV5Preview() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>(
     state === 'block' ? 'credit' : 'cash',
   );
-  const [notes, setNotes] = useState('التسليم يوم السبت قبل الظهر والدفع عند الاستلام.');
+  const notesEmpty = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('notes') === 'empty';
+  const [notes, setNotes] = useState(notesEmpty ? '' : 'التسليم يوم السبت قبل الظهر والدفع عند الاستلام.');
   const [internalNotes, setInternalNotes] = useState('اتفق مع العميل على تقسيط المتبقي على دفعتين.');
   const [warehouseId] = useState(FIXTURE_WAREHOUSES[0].id);
   const [salesRepId] = useState(FIXTURE_SALES_REPS[0].id);
@@ -156,7 +157,7 @@ function InvoiceV5Preview() {
       templates={FIXTURE_NOTE_TEMPLATES}
       onUseTemplate={() => undefined}
       totals={totals}
-      extraDiscountMode="amount"
+      extraDiscountMode="percent"
       extraDiscountValue={extraDiscountValue}
       onExtraDiscountModeChange={() => undefined}
       onExtraDiscountValueChange={setExtraDiscountValue}

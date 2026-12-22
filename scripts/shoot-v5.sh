@@ -29,6 +29,7 @@ shot 390 844 "x=1${DBPARAM}" "/downloads/ref/v5-390${OUT}.png"
 shot 1280 900 "state=block${DBPARAM}" "/downloads/ref/v5-1280-block${OUT}.png"
 shot 390 844 "state=block${DBPARAM}" "/downloads/ref/v5-390-block${OUT}.png"
 shot 1280 900 "state=manual${DBPARAM}" "/downloads/ref/v5-1280-manual${OUT}.png"
+shot 1280 900 "state=manual&notes=empty${DBPARAM}" "/downloads/ref/v5-1280-notes${OUT}.png"
 kill $SERVER 2>/dev/null
 pkill -f "vite dev" 2>/dev/null
 ls -la /downloads/ref/v5-*.png

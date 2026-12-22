@@ -206,7 +206,7 @@ export function ItemsCard(props: ItemsCardProps) {
                     {overStock && (
                       <span className="avail-in">
                         <AlertTriangle style={{ width: 9, height: 9 }} />
-                        المتاح {line.available}
+                        كمية أكبر من المتاح
                       </span>
                     )}
                   </div>
@@ -243,7 +243,8 @@ export function ItemsCard(props: ItemsCardProps) {
                     <input
                       className="nzv5-num-input mono"
                       inputMode="decimal"
-                      value={line.discountPercentage}
+                      value={line.discountPercentage || ''}
+                      placeholder="—"
                       onChange={(event) =>
                         onUpdate(line.key, { discountPercentage: Number(event.target.value) || 0 })
                       }
