@@ -37,6 +37,13 @@ jobs:
   tests:
     name: Tests
     runs-on: ubuntu-latest
+    # The suite needs the *shape* of these values, not a working backend: the
+    # Supabase client throws on import without a URL, which is how 21 test files
+    # failed to load while 1787 tests passed. Placeholders only — no real keys
+    # and no reachable project, so a test can never touch a live database.
+    env:
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_ANON_KEY: test-anon-key
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
