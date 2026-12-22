@@ -1,0 +1,715 @@
+/* ============================================================================
+   Invoice screen v5 — app integration.
+
+   `invoice-v5-mockup.css` is the approved mockup's own CSS, scoped under `.nzv5`
+   so it cannot leak into the rest of the app. This file carries only what has to
+   change because the screen now renders inside the app shell instead of the
+   mockup's static page: the sticky bar is sticky inside the page, native inputs
+   look like the mockup's static fields, and the customer card's select covers
+   the card without being visible.
+   ========================================================================== */
+
+.nzv5 {
+  /* the mockup's page padding, minus what the app shell already adds */
+  margin: -8px 0 0;
+}
+
+/* the bar sits at the bottom of the page content, not at fixed viewport edges */
+.nzv5 .stickybar {
+  position: sticky;
+  bottom: 0;
+  /* the mockup positions its bar with fixed left/right offsets; in the app it
+     is sticky, so those offsets would push it off the viewport edge */
+  left: auto;
+  right: auto;
+  inset-inline: auto;
+  top: auto;
+  margin: 0 0 -74px;
+  margin-inline: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px 12px 0 0;
+  flex-wrap: nowrap;
+}
+
+.nzv5 .stickybar .sb-total {
+  flex: 0 0 auto;
+}
+
+.nzv5 .stickybar .sb-actions {
+  flex: 0 0 auto;
+}
+
+/* the middle pieces give way before the total or the buttons do */
+.nzv5 .stickybar > * {
+  min-width: 0;
+}
+
+.nzv5 .stickybar .sb-note,
+.nzv5 .stickybar .sb-warn,
+.nzv5 .stickybar .sb-reason {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nzv5 .stickybar .sb-cust {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.nzv5 .page {
+  padding-bottom: 96px;
+}
+
+/* --- native controls dressed as the mockup's static fields --- */
+.nzv5 .nzv5-input,
+.nzv5 .nzv5-select,
+.nzv5 .nzv5-textarea,
+.nzv5 .nzv5-num-input,
+.nzv5 .nzv5-search-input,
+.nzv5 .nzv5-reason-input {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+}
+
+.nzv5 .nzv5-input::placeholder,
+.nzv5 .nzv5-search-input::placeholder,
+.nzv5 .nzv5-reason-input::placeholder,
+.nzv5 .nzv5-textarea::placeholder {
+  color: var(--muted-2);
+  font-weight: 500;
+}
+
+.nzv5 .nzv5-select {
+  appearance: none;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.nzv5 .nzv5-textarea {
+  height: 100%;
+  resize: none;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.nzv5 .nzv5-search-input {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.nzv5 .nzv5-num-input {
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  width: 72px;
+}
+
+.nzv5 .nzv5-reason-input {
+  font-size: 10px;
+  color: var(--text-2);
+}
+
+.nzv5 .nzv5-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+/* the customer card keeps its rich look; the select covers it invisibly */
+.nzv5 .field {
+  position: relative;
+}
+
+.nzv5 .nzv5-select-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+}
+
+/* buttons inside the mockup markup are real buttons now */
+.nzv5 button {
+  font-family: inherit;
+}
+
+.nzv5 .seg .s,
+.nzv5 .xseg .xs,
+.nzv5 .tpl-item,
+.nzv5 .dash,
+.nzv5 .reset-price,
+.nzv5 .ready.link {
+  cursor: pointer;
+}
+
+.nzv5 .dash[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.nzv5 .dash:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.nzv5 .qty button {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.nzv5 .ready.link {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: start;
+}
+
+.nzv5 .btn:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+/* a field the database cannot store yet: visible, labelled, and refusing input */
+.nzv5 .nzv5-field-locked {
+  background: #F8FAFC;
+  border-style: dashed;
+}
+
+.nzv5 .nzv5-field-locked .nzv5-select {
+  color: var(--muted-2);
+  cursor: not-allowed;
+}
+
+.nzv5 .nzv5-reason-input:disabled {
+  cursor: not-allowed;
+  color: var(--muted-2);
+}
+
+/* the search suggestions panel is absolutely placed inside the search box */
+.nzv5 .search-pop {
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  width: auto;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.nzv5 .search-pop .sug {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: start;
+}
+
+.nzv5 .tpl-pop .tpl-item {
+  display: block;
+  width: 100%;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.nzv5 .tpl-pop .tpl-item:first-child {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* 390px: the mockup's own mobile rules take over; keep the bar usable */
+@media (max-width: 720px) {
+  .nzv5 .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nzv5 .col-rail {
+    position: static;
+  }
+
+  .nzv5 .row-hdr {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .nzv5 .stickybar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .nzv5 .stickybar .sb-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .nzv5 .sb-note,
+  .nzv5 .sb-cust {
+    display: none;
+  }
+
+  .nzv5 .sb-reason .rf {
+    width: 100%;
+  }
+}
+
+/* ---- 390: one stacked column -------------------------------------------
+   The mockup has a separate mobile screen; this keeps the same components in
+   one column at phone width, with the items table trimmed to the four columns
+   that matter so the page never scrolls sideways. */
+@media (max-width: 640px) {
+  .nzv5 {
+    margin: 0;
+    margin-inline: 0;
+  }
+
+  .nzv5 .page {
+    padding: 10px 12px 120px;
+  }
+
+  .nzv5 .crumbs {
+    display: none;
+  }
+
+  .nzv5 .page-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .nzv5 .ph-actions {
+    margin-inline-start: 0;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .nzv5 .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .nzv5 .col-main {
+    gap: 10px;
+  }
+
+  .nzv5 .col-rail {
+    position: static;
+    order: 2;
+  }
+
+  .nzv5 .row2,
+  .nzv5 .row-hdr {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .nzv5 .cust {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .nzv5 .card-h,
+  .nzv5 .card-b,
+  .nzv5 .tools,
+  .nzv5 .tbl-foot,
+  .nzv5 .keysbar {
+    padding-inline: 12px;
+  }
+
+  /* items table: item, available, quantity, total */
+  .nzv5 thead th:nth-child(2),
+  .nzv5 tbody td:nth-child(2),
+  .nzv5 thead th:nth-child(6),
+  .nzv5 tbody td:nth-child(6) {
+    display: none;
+  }
+
+  .nzv5 thead th,
+  .nzv5 tbody td {
+    padding-inline: 5px;
+  }
+
+  .nzv5 .it-sub,
+  .nzv5 .plist {
+    display: none;
+  }
+
+  .nzv5 .search .ph,
+  .nzv5 .keysbar {
+    display: none;
+  }
+
+  .nzv5 .stickybar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 6px;
+    margin: 0;
+    margin-inline: 0;
+    width: 100%;
+  }
+
+  .nzv5 .stickybar .sb-total .v {
+    font-size: 17px;
+  }
+
+  .nzv5 .stickybar .sb-total {
+    min-width: 0;
+  }
+
+  .nzv5 .stickybar .sb-cust,
+  .nzv5 .stickybar .sb-note {
+    display: none;
+  }
+
+  .nzv5 .stickybar .sb-total {
+    flex: 1 1 auto;
+  }
+
+  .nzv5 .stickybar .sb-actions {
+    width: 100%;
+    justify-content: stretch;
+    gap: 6px;
+  }
+
+  .nzv5 .stickybar .sb-actions .btn-lg {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .nzv5 .stickybar .sb-reason {
+    width: 100%;
+  }
+
+  .nzv5 .stickybar .sb-reason .rf {
+    width: 100%;
+  }
+}
+
+/* the items table scrolls inside its card instead of widening the page */
+.nzv5 .nzv5-items-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nzv5 .nzv5-items-scroll table {
+  min-width: 100%;
+}
+
+@media (max-width: 640px) {
+  /* give the item name room and keep the quantity control reachable */
+  .nzv5 thead th:nth-child(1),
+  .nzv5 tbody td:nth-child(1) {
+    width: 34% !important;
+  }
+
+  .nzv5 thead th:nth-child(3),
+  .nzv5 tbody td:nth-child(3) {
+    width: 12% !important;
+  }
+
+  .nzv5 thead th:nth-child(4),
+  .nzv5 tbody td:nth-child(4) {
+    width: 26% !important;
+  }
+
+  .nzv5 thead th:nth-child(5),
+  .nzv5 tbody td:nth-child(5) {
+    width: 20% !important;
+  }
+
+  .nzv5 thead th:nth-child(7),
+  .nzv5 tbody td:nth-child(7) {
+    width: 16% !important;
+  }
+
+  .nzv5 tbody td:nth-child(8) {
+    width: 4% !important;
+  }
+
+  .nzv5 .qty {
+    height: 26px;
+  }
+
+  .nzv5 .qty b {
+    width: 24px;
+    font-size: 11.5px;
+  }
+
+  .nzv5 .qty span {
+    width: 18px;
+    height: 26px;
+    font-size: 12px;
+  }
+
+  .nzv5 .it-name {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+
+  .nzv5 .nzv5-num-input {
+    width: 100%;
+    min-width: 0;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 640px) {
+  .nzv5 tbody td {
+    white-space: normal;
+  }
+
+  .nzv5 .it-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .nzv5 .it-name svg {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  /* the customer field grows with its content instead of holding 38px, so the
+     name/balance block cannot spill over the label above it */
+  .nzv5 .field:has(.cust) {
+    height: auto;
+    min-height: 38px;
+    padding-block: 6px;
+  }
+
+  .nzv5 .cust {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .nzv5 .cust .cu-av {
+    margin-top: 2px;
+  }
+
+  .nzv5 .cust .chg {
+    margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  /* the customer block is taller than the mockup's fixed 42px field; let it
+     grow and stay in normal flow so it cannot overlap the label above it */
+  .nzv5 .field:has(.cust) {
+    height: auto !important;
+    min-height: 42px;
+    padding-block: 8px;
+  }
+
+  .nzv5 .cust {
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+    align-items: flex-start;
+  }
+
+  .nzv5 .cust .cu-av {
+    margin-top: 1px;
+  }
+}
+
+/* identifiers and figures never break across lines */
+.nzv5 .mono,
+.nzv5 .num,
+.nzv5 .cu-n {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  /* the customer meta line wraps as whole pieces: identifiers and figures
+     together, then the limit chips on their own line */
+  .nzv5 .cu-m {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    align-items: center;
+  }
+
+  .nzv5 .cu-m > span {
+    white-space: nowrap;
+  }
+
+  .nzv5 .cu-m .chip,
+  .nzv5 .cu-m .limbar {
+    flex: 0 0 auto;
+  }
+
+  .nzv5 .bal .bv {
+    white-space: nowrap;
+  }
+
+  .nzv5 .bal .bl {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 400px) {
+  /* 320: the table fits instead of scrolling sideways — drop the price column,
+     the four that matter stay (item, available, quantity, total) */
+  .nzv5 thead th:nth-child(5),
+  .nzv5 tbody td:nth-child(5) {
+    display: none;
+  }
+
+  .nzv5 .nzv5-items-scroll table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .nzv5 thead th:nth-child(1),
+  .nzv5 tbody td:nth-child(1) {
+    width: 40% !important;
+  }
+
+  .nzv5 thead th:nth-child(3),
+  .nzv5 tbody td:nth-child(3) {
+    width: 14% !important;
+  }
+
+  .nzv5 thead th:nth-child(4),
+  .nzv5 tbody td:nth-child(4) {
+    width: 26% !important;
+  }
+
+  .nzv5 thead th:nth-child(7),
+  .nzv5 tbody td:nth-child(7) {
+    width: 16% !important;
+  }
+
+  .nzv5 .stickybar .sb-actions .btn-lg {
+    font-size: 11.5px;
+    padding: 0 6px;
+  }
+}
+
+/* --- the bar's stock line: legibility over the mockup's 9px ----------------
+   The approved mockup sets .sb-note at 9px. At that size «هيُخصم» reads as
+   «هيتحصم» (the dots of ي and خ vanish), which is the wrong word in the bar.
+   Mohamed asked for this line at 13px, so the app overrides the mockup here
+   and only here. */
+.nzv5 .stickybar .sb-note {
+  font-size: 13px;
+}
+
+/* --- partner review, round 1 ---------------------------------------------- */
+
+/* one line for the three fields whose column is still missing, instead of the
+   same sentence under each of them */
+.nzv5 .nzv5-pending {
+  color: var(--amber);
+  margin-top: 9px;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+
+/* the extra-discount field: the unit stays inside the frame, the number no
+   longer pushes it out, and the % / amount choice reads as a choice */
+.nzv5 .xd-fld {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.nzv5 .xd-fld .nzv5-num-input {
+  width: 44px;
+  flex: 0 0 auto;
+  text-align: center;
+}
+.nzv5 .xd-fld .u {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--text-2);
+}
+.nzv5 .xseg .xs {
+  font-size: 9.5px;
+  padding: 3px 8px;
+  color: var(--text-2);
+}
+.nzv5 .xseg .xs.on {
+  font-weight: 800;
+}
+
+/* «رجّع سعر القائمة» space is reserved in every price cell, so a row with the
+   link is the same height as the rows without it */
+.nzv5 .pcell {
+  /* the price + the reset link stacked = 36px; reserving it in every cell keeps
+     a row the same height whether or not the link is there */
+  min-height: 36px;
+}
+.nzv5 .pcell.has-reset {
+  justify-content: center;
+}
+.nzv5 .reset-price {
+  line-height: 14px;
+}
+
+/* a hint is never mistaken for what the customer will read */
+.nzv5 .nzv5-textarea::placeholder,
+.nzv5 .nzv5-input::placeholder {
+  color: #A3AEBF;
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* the two footer tools the mockup shows are not wired yet: they stay visible
+   in their mockup shape, with the reason written next to them */
+.nzv5 .dash.is-soon {
+  color: var(--muted);
+  cursor: default;
+}
+.nzv5 .dash .soon {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--muted-2);
+  background: #F1F5F9;
+  border-radius: 5px;
+  padding: 0 4px;
+  line-height: 14px;
+}
+
+/* the % / amount choice has to read as a choice, with the default obvious */
+.nzv5 .xseg {
+  background: #F4F6FA;
+  border-color: #DDE4EE;
+}
+.nzv5 .xseg .xs {
+  color: var(--muted);
+  background: transparent;
+}
+.nzv5 .xseg .xs.on {
+  background: var(--primary);
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(36,99,235,.35);
+}
+
+/* the price-list name is information, not a control: no pill, no colour */
+.nzv5 .th-price .plist {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 9.5px;
+}

@@ -91,6 +91,8 @@ export const invoiceFormSchema = z.object({
   internal_notes: z.string().max(2000).optional().or(z.literal('')),
   discount_amount: z.number().min(0, 'الخصم يجب أن يكون 0 أو أكثر').max(1000000000).optional().default(0),
   tax_amount: z.number().min(0, 'الضريبة يجب أن تكون 0 أو أكثر').max(1000000000).optional().default(0),
+  // v5 item 9: an over-limit credit/installment invoice needs a written reason or approval number
+  credit_override_reason: z.string().max(500, 'السبب طويل جداً').optional().or(z.literal('')),
 });
 
 export type InvoiceFormData = z.infer<typeof invoiceFormSchema>;
