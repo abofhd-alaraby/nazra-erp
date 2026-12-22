@@ -612,3 +612,59 @@
 .nzv5 .stickybar .sb-note {
   font-size: 13px;
 }
+
+/* --- partner review, round 1 ---------------------------------------------- */
+
+/* one line for the three fields whose column is still missing, instead of the
+   same sentence under each of them */
+.nzv5 .nzv5-pending {
+  color: var(--amber);
+  margin-top: 9px;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+
+/* the extra-discount field: the unit stays inside the frame, the number no
+   longer pushes it out, and the % / amount choice reads as a choice */
+.nzv5 .xd-fld {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.nzv5 .xd-fld .nzv5-num-input {
+  width: 44px;
+  flex: 0 0 auto;
+  text-align: center;
+}
+.nzv5 .xd-fld .u {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--text-2);
+}
+.nzv5 .xseg .xs {
+  font-size: 9.5px;
+  padding: 3px 8px;
+  color: var(--text-2);
+}
+.nzv5 .xseg .xs.on {
+  font-weight: 800;
+}
+
+/* «رجّع سعر القائمة» space is reserved in every price cell, so a row with the
+   link is the same height as the rows without it */
+.nzv5 .pcell {
+  min-height: 32px;
+}
+.nzv5 .pcell.has-reset {
+  justify-content: center;
+}
+.nzv5 .reset-price {
+  line-height: 14px;
+}
+
+/* a hint is never mistaken for what the customer will read */
+.nzv5 .nzv5-textarea::placeholder,
+.nzv5 .nzv5-input::placeholder {
+  color: #A3AEBF;
+  font-style: italic;
+  font-weight: 400;
+}

@@ -198,7 +198,7 @@ export function CustomerCard(props: CustomerCardProps) {
             <label className="lbl" htmlFor="nzv5-warehouse-select">
               المخزن
               <span className="inline-hint">
-                {warehouseAvailable ? 'اختياري' : 'غير متاح — العمود لسه مش موجود'}
+                {warehouseAvailable ? 'اختياري' : 'غير متاح'}
               </span>
             </label>
             <div className={`field sm${warehouseAvailable ? '' : ' nzv5-field-locked'}`}>
@@ -224,7 +224,7 @@ export function CustomerCard(props: CustomerCardProps) {
             <label className="lbl" htmlFor="nzv5-rep">
               مندوب المبيعات
               <span className="inline-hint">
-                {salesRepAvailable ? 'اختياري' : 'غير متاح — العمود لسه مش موجود'}
+                {salesRepAvailable ? 'اختياري' : 'غير متاح'}
               </span>
             </label>
             <div className={`field sm${salesRepAvailable ? '' : ' nzv5-field-locked'}`}>
@@ -250,7 +250,7 @@ export function CustomerCard(props: CustomerCardProps) {
             <label className="lbl" htmlFor="nzv5-ref">
               رقم مرجع العميل / أمر شراء
               <span className="inline-hint">
-                {customerRefAvailable ? 'اختياري' : 'غير متاح — العمود لسه مش موجود'}
+                {customerRefAvailable ? 'اختياري' : 'غير متاح'}
               </span>
             </label>
             <div className={`field sm${customerRefAvailable ? '' : ' nzv5-field-locked'}`}>
@@ -266,6 +266,13 @@ export function CustomerCard(props: CustomerCardProps) {
             </div>
           </div>
         </div>
+
+        {!warehouseAvailable || !salesRepAvailable || !customerRefAvailable ? (
+          <p className="help nzv5-pending">
+            <AlertTriangle style={{ width: 11, height: 11 }} />
+            المخزن والمندوب ومرجع العميل محتاجين أعمدة لسه مش موجودة — ظاهرين ومقفولين، ومش هيتحفظوا.
+          </p>
+        ) : null}
 
         <div style={{ marginTop: 12 }}>
           <label className="lbl">
