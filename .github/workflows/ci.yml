@@ -4,22 +4,54 @@ on:
   push:
   pull_request:
 
+# Four independent jobs, one per gate.
+#
+# They used to run as steps in a single job, so the first failure hid
+# everything after it: Lint (which has ~48k pre-existing formatting findings on
+# main) stopped `tsc` and the tests from ever running, and a red run said
+# nothing about whether the code type-checks or passes. Separate jobs report the
+# truth for each gate, and a red Lint no longer hides a broken build.
 jobs:
-  checks:
+  design-guards:
+    name: Design tokens
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      # Runs before Lint on purpose: the lint step fails on pre-existing
-      # formatting, and a failing earlier step would keep this guard from ever
-      # running in CI.
       - name: Design tokens (no new hardcoded colour or size)
         run: bun run fitness:design-tokens
-      - name: Lint
-        run: bun run lint
+
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
       - name: Type check
-        run: bunx tsc --noEmit
+        run: bun run typecheck
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
       - name: Tests
         run: bun run test
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Lint
+        run: bun run lint
