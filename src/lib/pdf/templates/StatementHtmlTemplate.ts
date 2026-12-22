@@ -4,6 +4,7 @@
  * aging buckets, and totals. Used for both customer and supplier statements.
  */
 
+import { currencySymbol, formatNumber } from '@/lib/format';
 export type StatementTxnType = 'invoice' | 'payment' | 'credit_note' | 'debit_note' | 'opening';
 
 export interface StatementTransaction {
@@ -64,7 +65,7 @@ function r2(n: number): number {
 }
 
 function fmtNum(n: number): string {
-  return r2(n).toLocaleString('en-US', {
+  return formatNumber(r2(n), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -107,7 +108,7 @@ export function computeStatementTotals(data: StatementHtmlData): StatementTotals
 
 export function renderStatementHtml(data: StatementHtmlData): string {
   const totals = computeStatementTotals(data);
-  const currency = esc(data.currency ?? 'EGP');
+  const currency = esc(currencySymbol(data.currency));
   const partyLabel = data.party.kind === 'customer' ? 'العميل' : 'المورد';
 
   const txnRows = totals.rows

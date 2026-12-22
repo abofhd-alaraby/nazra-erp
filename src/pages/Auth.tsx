@@ -8,9 +8,9 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
-import { Loader2, Eye, EyeOff, Layers, ArrowRight, Shield } from 'lucide-react';
+import { Loader2, Eye, EyeOff, Layers, ArrowRight, Shield } from '@/ui/icons';
 import { logErrorSafely } from '@/lib/errorHandler';
-import { lovable } from '@/integrations/lovable';
+import { supabase } from '@/integrations/supabase/client';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   ACCOUNT_INACTIVE_MESSAGE,
@@ -116,15 +116,20 @@ export default function Auth() {
     setIsLoading(true);
     // Route the Google callback back through /auth so the same `next` handoff
     // applies (a bare origin drops the user on `/` and loses the MCP consent URL).
-    const redirectUri = `${window.location.origin}/auth?next=${encodeURIComponent(safeNext)}`;
-    const result = await lovable.auth.signInWithOAuth('google', {
-      redirect_uri: redirectUri,
+    // Same-origin only: no hardcoded localhost, the redirect stays on whatever
+    // domain the app is served from.
+    const redirectTo = `${window.location.origin}/auth?next=${encodeURIComponent(safeNext)}`;
+    // Direct Supabase OAuth: no broker hop, so nothing depends on a server route.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo },
     });
-    if (result.error) {
+    if (error) {
       setIsLoading(false);
-      logErrorSafely('Auth.handleGoogle', result.error);
+      logErrorSafely('Auth.handleGoogle', error);
       toast.error('تعذّر تسجيل الدخول عبر Google. حاول مرة أخرى.');
     }
+    // On success the browser leaves the page for Google, so nothing to reset.
   };
 
   if (authLoading) {
@@ -186,7 +191,7 @@ export default function Auth() {
                       placeholder="example@domain.com"
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
-                      className="text-left"
+                      className="text-end"
                       dir="ltr"
                     />
                   </div>
@@ -200,13 +205,13 @@ export default function Auth() {
                         placeholder="••••••••"
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
-                        className="text-left ps-10"
+                        className="text-end ps-10"
                         dir="ltr"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -255,7 +260,7 @@ export default function Auth() {
                       placeholder="example@domain.com"
                       value={signupEmail}
                       onChange={(e) => setSignupEmail(e.target.value)}
-                      className="text-left"
+                      className="text-end"
                       dir="ltr"
                     />
                   </div>
@@ -269,13 +274,13 @@ export default function Auth() {
                         placeholder="6 أحرف على الأقل"
                         value={signupPassword}
                         onChange={(e) => setSignupPassword(e.target.value)}
-                        className="text-left ps-10"
+                        className="text-end ps-10"
                         dir="ltr"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>

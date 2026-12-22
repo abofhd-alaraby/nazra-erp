@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { DollarSign, TrendingUp, CreditCard, Clock, Percent, BarChart3, Timer } from "lucide-react";
+import { DollarSign, TrendingUp, CreditCard, Clock, Percent, BarChart3, Timer } from "@/ui/icons";
+import { formatMoney, formatNumber, formatPercent } from '@/lib/format';
 
 interface SupplierFinancialSummaryProps {
   totalPurchases: number;
@@ -27,11 +28,11 @@ const SupplierFinancialSummary = ({
   const creditUsage = creditLimit > 0 ? (currentBalance / creditLimit) * 100 : 0;
 
   const items = [
-    { icon: TrendingUp, label: 'إجمالي المشتريات', value: `${totalPurchases.toLocaleString()} ج.م`, color: 'text-primary' },
-    { icon: CreditCard, label: 'إجمالي المدفوعات', value: `${totalPayments.toLocaleString()} ج.م`, color: 'text-success' },
-    { icon: DollarSign, label: 'الرصيد المستحق', value: `${currentBalance.toLocaleString()} ج.م`, color: currentBalance > 0 ? 'text-destructive' : 'text-success' },
+    { icon: TrendingUp, label: 'إجمالي المشتريات', value: `${formatMoney(totalPurchases)}`, color: 'text-primary' },
+    { icon: CreditCard, label: 'إجمالي المدفوعات', value: `${formatMoney(totalPayments)}`, color: 'text-success-text' },
+    { icon: DollarSign, label: 'الرصيد المستحق', value: `${formatMoney(currentBalance)}`, color: currentBalance > 0 ? 'text-destructive-text' : 'text-success-text' },
     { icon: Clock, label: 'مدة السداد', value: paymentTermsDays > 0 ? `${paymentTermsDays} يوم` : 'غير محدد', color: 'text-muted-foreground' },
-    { icon: Percent, label: 'نسبة الخصم', value: `${discountPercentage}%`, color: 'text-info' },
+    { icon: Percent, label: 'نسبة الخصم', value: `${discountPercentage}%`, color: 'text-info-text' },
     { icon: Timer, label: 'متوسط أيام السداد (DSO)', value: dso != null ? `${dso} يوم` : 'غير متاح', color: 'text-muted-foreground' },
   ];
 
@@ -58,7 +59,7 @@ const SupplierFinancialSummary = ({
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
             <span className="flex items-center gap-1"><BarChart3 className="h-3.5 w-3.5" /> نسبة السداد</span>
-            <span className="font-medium">{paymentRate.toFixed(1)}%</span>
+            <span className="font-medium">{formatPercent(paymentRate / 100, 1)}</span>
           </div>
           <Progress value={Math.min(paymentRate, 100)} className="h-2" />
         </div>
@@ -68,14 +69,14 @@ const SupplierFinancialSummary = ({
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
               <span>استخدام حد الائتمان</span>
-              <span className="font-medium">{creditUsage.toFixed(1)}%</span>
+              <span className="font-medium">{formatPercent(creditUsage / 100, 1)}</span>
             </div>
             <Progress
               value={Math.min(creditUsage, 100)}
-              className={`h-2 ${creditUsage >= 80 ? '[&>div]:bg-destructive' : creditUsage >= 50 ? '[&>div]:bg-amber-500' : ''}`}
+              className={`h-2 ${creditUsage >= 80 ? '[&>div]:bg-destructive' : creditUsage >= 50 ? '[&>div]:bg-warning' : ''}`}
             />
             <p className="text-xs text-muted-foreground">
-              {currentBalance.toLocaleString()} / {creditLimit.toLocaleString()} ج.م
+              {formatNumber(currentBalance)} / {formatMoney(creditLimit)}
             </p>
           </div>
         )}

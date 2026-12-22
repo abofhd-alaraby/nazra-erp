@@ -5,8 +5,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Scale, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Scale, AlertCircle, CheckCircle2 } from '@/ui/icons';
 import { formatEGP } from '@/lib/format/money';
+import { formatDate } from '@/lib/format';
+
 
 interface TrialBalanceReportProps {
   asOfDate: Date;
@@ -129,11 +131,11 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
                   {isBalanced ? 'ميزان المراجعة متوازن' : 'ميزان المراجعة غير متوازن'}
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  حتى تاريخ: {asOfDate.toLocaleDateString('ar-EG-u-nu-latn')}
+                  حتى تاريخ: {formatDate(asOfDate)}
                 </p>
               </div>
             </div>
-            <div className="text-left">
+            <div className="text-end">
               <p className="text-sm text-muted-foreground">الفرق</p>
               <p className={`text-xl font-bold ${isBalanced ? 'text-success' : 'text-destructive'}`}>
                 {formatCurrency(Math.abs(totals.debit - totals.credit))} ج.م
@@ -197,8 +199,8 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
                   <TableHead className="w-24">الرمز</TableHead>
                   <TableHead>اسم الحساب</TableHead>
                   <TableHead>النوع</TableHead>
-                  <TableHead className="text-left">مدين</TableHead>
-                  <TableHead className="text-left">دائن</TableHead>
+                  <TableHead className="text-end">مدين</TableHead>
+                  <TableHead className="text-end">دائن</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -211,21 +213,21 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
                         {accountTypeLabels[row.accountType] || row.accountType}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-left font-mono">
+                    <TableCell className="text-end font-mono">
                       {row.debitBalance > 0 ? formatCurrency(row.debitBalance) : '-'}
                     </TableCell>
-                    <TableCell className="text-left font-mono">
+                    <TableCell className="text-end font-mono">
                       {row.creditBalance > 0 ? formatCurrency(row.creditBalance) : '-'}
                     </TableCell>
                   </TableRow>
                 ))}
                 {/* Totals Row */}
                 <TableRow className="bg-muted/50 font-bold">
-                  <TableCell colSpan={3} className="text-left">الإجمالي</TableCell>
-                  <TableCell className="text-left font-mono text-primary">
+                  <TableCell colSpan={3} className="text-end">الإجمالي</TableCell>
+                  <TableCell className="text-end font-mono text-primary">
                     {formatCurrency(totals.debit)}
                   </TableCell>
-                  <TableCell className="text-left font-mono text-primary">
+                  <TableCell className="text-end font-mono text-primary">
                     {formatCurrency(totals.credit)}
                   </TableCell>
                 </TableRow>

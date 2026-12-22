@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Bell, AlertCircle, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
+import { Bell, AlertCircle, AlertTriangle, Info, CheckCircle2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -48,7 +48,7 @@ export const AlertsBell = memo(function AlertsBell({ insights }: AlertsBellProps
           {count > 0 && (
             <Badge
               variant="destructive"
-              className="absolute -top-1.5 -end-1.5 h-5 min-w-5 px-1 text-[10px] flex items-center justify-center"
+              className="absolute -top-1.5 -end-1.5 h-5 min-w-5 px-1 text-3xs flex items-center justify-center"
             >
               {count > 9 ? '9+' : count}
             </Badge>

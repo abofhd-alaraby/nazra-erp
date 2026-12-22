@@ -1,8 +1,9 @@
+import { formatCurrency } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, FileText, Download, Receipt, Eye, AlertCircle } from "lucide-react";
+import { Loader2, FileText, Download, Receipt, Eye, AlertCircle } from "@/ui/icons";
 import {
   Dialog,
   DialogContent,
@@ -12,7 +13,11 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { logErrorSafely } from "@/lib/errorHandler";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
+import { moneyOutputDenial, runMoneyOutput } from "@/lib/invoices/moneyAccess";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
+import { formatNumber } from '@/lib/format';
+
 
 interface BulkPrintConfirmDialogProps {
   open: boolean;
@@ -50,6 +55,9 @@ export function BulkPrintConfirmDialog({
   const [docHandle, setDocHandle] =
     useState<import("jspdf").jsPDF | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Same gate as the single-invoice outputs: this dialog produces the amounts.
+  const { moneyAccess } = useMoneyVisibility();
+  const denial = moneyOutputDenial(moneyAccess);
 
   const totalAmount = invoices.reduce(
     (sum, inv) => sum + Number(inv.total_amount || 0),
@@ -59,6 +67,13 @@ export function BulkPrintConfirmDialog({
   // Build the PDF whenever the dialog opens with a non-empty selection.
   useEffect(() => {
     if (!open || selectedIds.length === 0) return;
+    if (denial) {
+      setBuilding(false);
+      setPreviewUrl(null);
+      setDocHandle(null);
+      setError(denial);
+      return;
+    }
     let cancelled = false;
     let createdUrl: string | null = null;
 
@@ -69,7 +84,7 @@ export function BulkPrintConfirmDialog({
       setDocHandle(null);
       try {
         const { buildBulkInvoicesPDF } = await import("@/lib/bulkInvoicePdfGenerator");
-        const { doc, pageCount, fileName } = await buildBulkInvoicesPDF(selectedIds);
+        const { doc, pageCount, fileName } = await runMoneyOutput(moneyAccess, (grant) => buildBulkInvoicesPDF(selectedIds, grant));
         if (cancelled) return;
         const blob = doc.output("blob");
         const url = URL.createObjectURL(blob);
@@ -90,7 +105,7 @@ export function BulkPrintConfirmDialog({
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [open, selectedIds]);
+  }, [open, selectedIds, denial, moneyAccess]);
 
   // Cleanup blob URL when dialog closes.
   useEffect(() => {
@@ -137,7 +152,7 @@ export function BulkPrintConfirmDialog({
           <div className="rounded-lg border bg-success/5 p-3 text-center">
             <p className="text-xs text-muted-foreground">القيمة الإجمالية</p>
             <p className="text-base font-bold text-success">
-              {totalAmount.toLocaleString()} ج.م
+              {formatCurrency(totalAmount)}
             </p>
           </div>
           <div className="rounded-lg border bg-muted/30 p-3 text-center flex items-center justify-center">
@@ -179,7 +194,7 @@ export function BulkPrintConfirmDialog({
                       </div>
                     </div>
                     <span className="shrink-0 font-bold text-xs">
-                      {Number(inv.total_amount).toLocaleString()} ج.م
+                      {formatCurrency(inv.total_amount)}
                     </span>
                   </li>
                 ))}

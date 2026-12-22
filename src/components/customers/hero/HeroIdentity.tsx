@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Crown, ChevronDown, UserCheck, UserX, Tag, Phone, Mail, MessageSquare, ExternalLink, User } from "lucide-react";
+import { Crown, ChevronDown, UserCheck, UserX, Tag, Phone, Mail, MessageSquare, ExternalLink, User } from "@/ui/icons";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import ImageUpload from "@/components/shared/ImageUpload";
 import { vipColors, vipLabels, vipOptions } from "@/lib/customerConstants";
@@ -11,6 +11,7 @@ import type { Customer } from "@/lib/customerConstants";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CustomerHealthBadge } from "@/components/customers/details/CustomerHealthBadge";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface HeroIdentityProps {
   customer: Customer;
@@ -83,7 +84,7 @@ export const HeroIdentity = memo(function HeroIdentity({
               className={cn(
                 "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity border",
                 customer.is_active
-                  ? "bg-primary/10 text-primary border-primary/30"
+                  ? "bg-primary/10 text-primary-text border-primary/30"
                   : "bg-muted text-muted-foreground border-border"
               )}
             >
@@ -129,19 +130,19 @@ export const HeroIdentity = memo(function HeroIdentity({
           {customer.phone && (
             <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
               <a href={`tel:${customer.phone}`}>
-                <Phone className="h-3.5 w-3.5 ms-1.5 text-emerald-600 dark:text-emerald-400" />{customer.phone}
+                <Phone className={`h-3.5 w-3.5 ms-1.5 ${SURFACE_TONE_CLASS.success.text}`} />{customer.phone}
               </a>
             </Button>
           )}
           {customer.phone && (
-            <Button variant="outline" size="sm" className="h-8 text-xs border-emerald-200 hover:bg-emerald-50 dark:border-emerald-800 dark:hover:bg-emerald-950" onClick={onWhatsApp}>
-              <MessageSquare className="h-3.5 w-3.5 ms-1.5 text-emerald-600 dark:text-emerald-400" />واتساب
+            <Button variant="outline" size="sm" className="h-8 text-xs border-success/30 hover:bg-success/10 dark:border-success/30" onClick={onWhatsApp}>
+              <MessageSquare className={`h-3.5 w-3.5 ms-1.5 ${SURFACE_TONE_CLASS.success.text}`} />واتساب
             </Button>
           )}
           {customer.email && (
             <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
               <a href={`mailto:${customer.email}`}>
-                <Mail className="h-3.5 w-3.5 ms-1.5 text-info" />{customer.email}
+                <Mail className="h-3.5 w-3.5 ms-1.5 text-info-text" />{customer.email}
               </a>
             </Button>
           )}

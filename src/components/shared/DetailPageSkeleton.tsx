@@ -93,7 +93,7 @@ export function DetailPageSkeleton({
                             <Skeleton className="h-3 w-20" />
                           </div>
                         </div>
-                        <div className="text-left space-y-1">
+                        <div className="text-end space-y-1">
                           <Skeleton className="h-4 w-16" />
                           <Skeleton className="h-3 w-12" />
                         </div>

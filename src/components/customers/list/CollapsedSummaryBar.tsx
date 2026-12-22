@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { ChevronDown, Filter as FilterIcon } from "lucide-react";
+import { ChevronDown, Filter as FilterIcon } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { tooltips } from "@/lib/uiCopy";
 
@@ -45,7 +45,7 @@ export const CollapsedSummaryBar = memo(function CollapsedSummaryBar({
         )}
       </div>
       <span className="flex items-center gap-1 shrink-0">
-        <span className="text-[11px]">إظهار الأدوات</span>
+        <span className="text-2xs">إظهار الأدوات</span>
         <ChevronDown className="h-3.5 w-3.5" />
       </span>
     </button>

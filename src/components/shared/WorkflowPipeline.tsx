@@ -1,4 +1,4 @@
-import { CheckCircle, Circle, ArrowLeft } from "lucide-react";
+import { CheckCircle, Circle, ArrowLeft } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ export function WorkflowPipeline({ steps }: WorkflowPipelineProps) {
           <div className={cn(
             "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
             step.status === 'completed' && "bg-success/10 text-success border-success/30",
-            step.status === 'current' && "bg-primary/10 text-primary border-primary/30 ring-2 ring-primary/20",
+            step.status === 'current' && "bg-primary/10 text-primary-text border-primary/30 ring-2 ring-primary/20",
             step.status === 'upcoming' && "bg-muted text-muted-foreground border-border",
           )}>
             {step.status === 'completed' ? (

@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { RotateCcw, Check } from 'lucide-react';
+import { RotateCcw, Check } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface FilterDrawerProps {

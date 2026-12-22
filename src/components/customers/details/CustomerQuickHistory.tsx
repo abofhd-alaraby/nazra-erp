@@ -1,6 +1,8 @@
 import { Badge } from '@/components/ui/badge';
 import { EntityLink } from '@/components/shared/EntityLink';
-import { FileText, CreditCard } from 'lucide-react';
+import { FileText, CreditCard } from '@/ui/icons';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface Invoice {
   id: string;
@@ -50,7 +52,7 @@ const CustomerQuickHistory = ({ invoices, payments }: CustomerQuickHistoryProps)
           <EntityLink type="invoice" id={inv.id} className="text-xs">
             {inv.invoice_number}
           </EntityLink>
-          <Badge variant="outline" className={`text-[10px] px-1 py-0 h-4 ${statusColors[inv.payment_status] || ''}`}>
+          <Badge variant="outline" className={`text-3xs px-1 py-0 h-4 ${statusColors[inv.payment_status] || ''}`}>
             {statusLabels[inv.payment_status] || inv.payment_status}
           </Badge>
         </div>
@@ -59,9 +61,9 @@ const CustomerQuickHistory = ({ invoices, payments }: CustomerQuickHistoryProps)
         <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-success/5 border border-success/20">
           <CreditCard className="h-3 w-3 text-success" />
           <span className="text-muted-foreground">آخر دفعة:</span>
-          <span className="font-medium">{Number(lastPayment.amount).toLocaleString()} ج.م</span>
+          <span className="font-medium">{formatNumber(Number(lastPayment.amount))} ج.م</span>
           <span className="text-muted-foreground">
-            {new Date(lastPayment.payment_date).toLocaleDateString('ar-EG-u-nu-latn')}
+            {formatDate(new Date(lastPayment.payment_date))}
           </span>
         </div>
       )}

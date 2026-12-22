@@ -9,7 +9,7 @@ import {
   Crown, FileText, Printer, Phone, MessageSquare, MapPin,
   MoreHorizontal, Copy, Check, AlertTriangle, Bell,
   Edit, Wallet, Globe, ShoppingCart, Receipt, UserCheck, UserX, Target,
-} from "lucide-react";
+} from "@/ui/icons";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import ImageUpload from "@/components/shared/ImageUpload";
 import { CustomerKPICards } from "@/components/customers/details/CustomerKPICards";
@@ -21,6 +21,8 @@ import { useLongPress } from "@/hooks/useLongPress";
 import { haptics } from "@/lib/haptics";
 import { toast } from "sonner";
 import { tooltips, regions } from "@/lib/uiCopy";
+import { formatNumber, formatPercent } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type Payment = Database['public']['Tables']['payments']['Row'];
@@ -127,7 +129,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
                   {...vipLongPress}
                   aria-label={`المستوى: ${vipLabels[customer.vip_level] || vipLabels.regular} — اضغط مطولاً للتغيير`}
                   className={cn(
-                    "inline-flex items-center text-[9px] px-1.5 py-0.5 rounded-md font-medium",
+                    "inline-flex items-center text-3xs px-1.5 py-0.5 rounded-md font-medium",
                     vipColors[customer.vip_level] || vipColors.regular,
                   )}
                 >
@@ -135,13 +137,13 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
                   {vipLabels[customer.vip_level] || vipLabels.regular}
                 </button>
               ) : (
-                <Badge className={cn("text-[9px] px-1.5 py-0.5", vipColors[customer.vip_level] || vipColors.regular)}>
+                <Badge className={cn("text-3xs px-1.5 py-0.5", vipColors[customer.vip_level] || vipColors.regular)}>
                   <Crown className="h-2.5 w-2.5 ms-0.5" aria-hidden />
                   {vipLabels[customer.vip_level] || vipLabels.regular}
                 </Badge>
               )}
             </div>
-            <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-foreground/75 flex-wrap">
+            <div className="flex items-center gap-1.5 mt-0.5 text-2xs text-foreground/75 flex-wrap">
               <span>{customerTypeLabel}</span>
               {(customer.governorate || customer.city) && (
                 <>
@@ -162,7 +164,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
                   aria-pressed={!!customer.is_active}
                   aria-label={customer.is_active ? "العميل نشط — اضغط للتعطيل" : "العميل غير نشط — اضغط للتفعيل"}
                   className={cn(
-                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold min-h-7 cursor-pointer",
+                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-semibold min-h-7 cursor-pointer",
                     "transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     customer.is_active ? "bg-success/15 text-success" : "bg-muted text-foreground/80",
                   )}
@@ -171,7 +173,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
                   {customer.is_active ? "نشط" : "غير نشط"}
                 </button>
               ) : (
-                <Badge variant={customer.is_active ? "default" : "secondary"} className="text-[10px] px-2 py-0.5">
+                <Badge variant={customer.is_active ? "default" : "secondary"} className="text-3xs px-2 py-0.5">
                   {customer.is_active ? "نشط" : "غير نشط"}
                 </Badge>
               )}
@@ -184,10 +186,10 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
           <button
             type="button"
             onClick={() => setCreditSheetOpen(true)}
-            className="mt-3 w-full text-right group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded"
-            aria-label={`حد الائتمان مستخدَم بنسبة ${creditUsagePercent.toFixed(0)} بالمئة من ${creditLimit.toLocaleString()} جنيه — اضغط للتفاصيل`}
+            className="mt-3 w-full text-start group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded"
+            aria-label={`حد الائتمان مستخدَم بنسبة ${formatPercent(creditUsagePercent / 100, 0)} من ${formatNumber(creditLimit)} جنيه — اضغط للتفاصيل`}
           >
-            <div className="flex items-center justify-between text-[11px] text-foreground/75 mb-1">
+            <div className="flex items-center justify-between text-2xs text-foreground/75 mb-1">
               <span className="inline-flex items-center gap-1">
                 <Target className="h-2.5 w-2.5" aria-hidden />
                 حد الائتمان
@@ -197,7 +199,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
                 creditUsagePercent > 90 ? "text-destructive" :
                 creditUsagePercent > 70 ? "text-warning" : "text-success",
               )}>
-                {creditUsagePercent.toFixed(0)}%
+                {formatPercent(creditUsagePercent / 100, 0)}
               </span>
             </div>
             <div
@@ -241,7 +243,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
               {overdueCount} {overdueCount === 1 ? 'فاتورة متأخرة' : 'فواتير متأخرة'}
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium">
+            <span className="inline-flex items-center gap-1 text-2xs font-medium">
               <Bell className="h-3 w-3" aria-hidden />
               إرسال تذكير
             </span>
@@ -323,8 +325,8 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
               <SheetTitle>تفاصيل حد الائتمان</SheetTitle>
             </SheetHeader>
             <div className="space-y-3 mt-4 pb-4 text-sm">
-              <Row label="الحد الكلي" value={`${creditLimit.toLocaleString()} ج.م`} />
-              <Row label="الرصيد الحالي" value={`${currentBalance.toLocaleString()} ج.م`} valueClass={balanceIsDebit ? "text-destructive" : "text-success"} />
+              <Row label="الحد الكلي" value={`${formatNumber(creditLimit)} ج.م`} />
+              <Row label="الرصيد الحالي" value={`${formatNumber(currentBalance)} ج.م`} valueClass={balanceIsDebit ? "text-destructive" : "text-success"} />
               <Row
                 label="المتاح للسحب"
                 value={`${Math.round((creditLimit - currentBalance) * 100) / 100} ج.م`}
@@ -363,7 +365,7 @@ function SheetAction({
       aria-label={label}
     >
       <Icon className={cn("h-5 w-5", tone === 'success' && "text-success")} />
-      <span className="text-[11px]">{label}</span>
+      <span className="text-2xs">{label}</span>
     </Button>
   );
 }

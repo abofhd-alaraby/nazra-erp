@@ -1,10 +1,12 @@
 import { memo, useState } from "react";
 import { Card } from "@/components/ui/card";
-import { CreditCard, Target, TrendingUp, ArrowUpRight, ArrowDownRight, AlertTriangle } from "lucide-react";
+import { CreditCard, Target, TrendingUp, ArrowUpRight, ArrowDownRight, AlertTriangle } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { CustomerTimelineDrawer } from "./CustomerTimelineDrawer";
 import type { KPIFilter } from "./types";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 type Payment = Database['public']['Tables']['payments']['Row'];
@@ -36,7 +38,7 @@ const toneStyles: Record<CardSpec['tone'], { text: string; bg: string; border: s
   destructive: { text: 'text-destructive', bg: 'bg-destructive/5',  border: 'border-destructive/30', iconBg: 'bg-destructive/15' },
   success:     { text: 'text-success',     bg: 'bg-success/5',      border: 'border-success/30',     iconBg: 'bg-success/15'     },
   warning:     { text: 'text-warning',     bg: 'bg-warning/5',      border: 'border-warning/30',     iconBg: 'bg-warning/15'     },
-  primary:     { text: 'text-primary',     bg: 'bg-primary/5',      border: 'border-primary/30',     iconBg: 'bg-primary/15'     },
+  primary:     { text: 'text-primary-text',     bg: 'bg-primary/5',      border: 'border-primary/30',     iconBg: 'bg-primary/15'     },
 };
 
 export const CustomerKPICards = memo(function CustomerKPICards({
@@ -54,7 +56,7 @@ export const CustomerKPICards = memo(function CustomerKPICards({
     {
       key: 'balance',
       label: balanceAndOutstandingMatch ? 'الرصيد / المستحق' : 'الرصيد الحالي',
-      value: currentBalance.toLocaleString(),
+      value: formatNumber(currentBalance),
       icon: CreditCard,
       tone: balanceTone,
       trend: balanceIsDebit ? 'up' : 'down',
@@ -62,14 +64,14 @@ export const CustomerKPICards = memo(function CustomerKPICards({
     {
       key: 'outstanding',
       label: 'إجمالي المستحق',
-      value: totalOutstanding.toLocaleString(),
+      value: formatNumber(totalOutstanding),
       icon: Target,
       tone: totalOutstanding > 0 ? 'warning' : 'success',
     },
     {
       key: 'purchases',
       label: 'إجمالي المشتريات',
-      value: totalPurchases.toLocaleString(),
+      value: formatNumber(totalPurchases),
       icon: TrendingUp,
       tone: 'primary',
     },
@@ -112,12 +114,12 @@ export const CustomerKPICards = memo(function CustomerKPICards({
               <p className={cn("font-bold leading-tight tabular-nums", tone.text, compact ? "text-base" : "text-xl")}>
                 {card.value}
               </p>
-              <p className={cn("text-muted-foreground mt-0.5", compact ? "text-[10px]" : "text-xs")}>
+              <p className={cn("text-muted-foreground mt-0.5", compact ? "text-3xs" : "text-xs")}>
                 {card.label}
               </p>
               {card.badge && badgeTone && (
                 <div className={cn(
-                  "absolute top-2 left-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold",
+                  "absolute top-2 end-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-3xs font-bold",
                   badgeTone.iconBg, badgeTone.text,
                 )}>
                   <AlertTriangle className="h-2.5 w-2.5" />

@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Search, ShoppingCart, Printer, Eye, Calendar, RefreshCw } from "lucide-react";
+import { Plus, Search, ShoppingCart, Printer, Eye, Calendar, RefreshCw } from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { EntityLink } from "@/components/shared/EntityLink";
 import SalesOrderFormDialog from "@/components/sales-orders/SalesOrderFormDialog";
@@ -34,6 +34,8 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { verifyPermissionOnServer } from "@/lib/api/secureOperations";
 import { useSalesOrdersList, useDeleteSalesOrder } from "@/hooks/useSalesOrders";
 import type { SalesOrderRow } from "@/application/queries/sales-orders";
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 type SalesOrder = SalesOrderRow;
 
@@ -125,10 +127,10 @@ const SalesOrdersPage = () => {
   };
 
   const statItems = [
-    { label: 'إجمالي الأوامر', value: stats.total, icon: ShoppingCart, color: 'text-primary', bgColor: 'bg-primary/10' },
+    { label: 'إجمالي الأوامر', value: stats.total, icon: ShoppingCart, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'قيد الانتظار', value: stats.pending, icon: RefreshCw, color: 'text-warning', bgColor: 'bg-warning/10' },
     { label: 'مكتملة', value: stats.completed, icon: ShoppingCart, color: 'text-success', bgColor: 'bg-success/10' },
-    { label: 'إجمالي القيمة', value: `${stats.totalValue.toLocaleString()} ج.م`, icon: ShoppingCart, color: 'text-info', bgColor: 'bg-info/10' },
+    { label: 'إجمالي القيمة', value: `${formatNumber(stats.totalValue)} ج.م`, icon: ShoppingCart, color: 'text-info', bgColor: 'bg-info/10' },
   ];
 
   // Mobile View
@@ -152,7 +154,7 @@ const SalesOrdersPage = () => {
         <div className="space-y-5">
           {/* 1. Search — primary */}
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="بحث برقم الأمر أو اسم العميل..."
               value={searchQuery}
@@ -206,8 +208,8 @@ const SalesOrdersPage = () => {
                   }}
                   icon={<ShoppingCart className="h-5 w-5" />}
                   fields={[
-                    { label: 'الإجمالي', value: `${Number(order.total_amount).toLocaleString()} ج.م` },
-                    { label: 'التاريخ', value: new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn'), icon: <Calendar className="h-4 w-4" /> },
+                    { label: 'الإجمالي', value: `${formatNumber(Number(order.total_amount))} ج.م` },
+                    { label: 'التاريخ', value: formatDate(new Date(order.created_at)), icon: <Calendar className="h-4 w-4" /> },
                   ]}
                   onClick={() => navigate(`/sales-orders/${order.id}`)}
                   onView={() => navigate(`/sales-orders/${order.id}`)}
@@ -286,7 +288,7 @@ const SalesOrdersPage = () => {
                 sortConfig={sortConfig}
                 onSort={requestSort}
               />
-              <DataTableHeader label="إجراءات" className="text-left" />
+              <DataTableHeader label="إجراءات" className="text-end" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -306,7 +308,7 @@ const SalesOrdersPage = () => {
                 </TableCell>
                 <TableCell>
                   <span className="font-bold">
-                    {Number(order.total_amount).toLocaleString()} ج.م
+                    {formatNumber(Number(order.total_amount))} ج.م
                   </span>
                 </TableCell>
                 <TableCell>
@@ -315,10 +317,10 @@ const SalesOrdersPage = () => {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  {order.delivery_date ? new Date(order.delivery_date).toLocaleDateString('ar-EG-u-nu-latn') : '-'}
+                  {order.delivery_date ? formatDate(new Date(order.delivery_date)) : '-'}
                 </TableCell>
                 <TableCell>
-                  {new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                  {formatDate(new Date(order.created_at))}
                 </TableCell>
                 <TableCell>
                   <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
@@ -402,7 +404,7 @@ const SalesOrdersPage = () => {
           <Card>
             <CardContent className="p-4">
               <div className="relative flex-1">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="بحث برقم الأمر أو اسم العميل..."
                   value={searchQuery}

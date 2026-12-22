@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/tooltip";
 import {
   Edit, FileText, Printer, Wallet, MoreVertical, Globe, ShoppingCart, Receipt, Download,
-} from "lucide-react";
+} from "@/ui/icons";
 import type { Customer } from "@/lib/customerConstants";
 import type { Database } from "@/integrations/supabase/types";
 import { tooltips } from "@/lib/uiCopy";

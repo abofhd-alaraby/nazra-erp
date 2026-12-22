@@ -40,7 +40,9 @@ import { useMutationToast } from "@/hooks/useMutationToast";
 import FormFieldError from "@/components/shared/FormFieldError";
 import { logErrorSafely } from "@/lib/errorHandler";
 
-import { Plus, Trash2, AlertCircle, CheckCircle } from "lucide-react";
+import { Plus, Trash2, AlertCircle, CheckCircle } from "@/ui/icons";
+import { formatNumber } from '@/lib/format';
+
 
 interface JournalEntry {
   account_id: string;
@@ -231,10 +233,10 @@ const JournalFormDialog = ({ open, onOpenChange }: JournalFormDialogProps) => {
                         </Select>
                       </TableCell>
                       <TableCell>
-                        <Input type="number" min="0" step="0.01" value={entry.debit_amount || ""} onChange={(e) => updateEntry(index, "debit_amount", parseFloat(e.target.value) || 0)} className="text-left font-mono" dir="ltr" />
+                        <Input type="number" min="0" step="0.01" value={entry.debit_amount || ""} onChange={(e) => updateEntry(index, "debit_amount", parseFloat(e.target.value) || 0)} className="text-end font-mono" dir="ltr" />
                       </TableCell>
                       <TableCell>
-                        <Input type="number" min="0" step="0.01" value={entry.credit_amount || ""} onChange={(e) => updateEntry(index, "credit_amount", parseFloat(e.target.value) || 0)} className="text-left font-mono" dir="ltr" />
+                        <Input type="number" min="0" step="0.01" value={entry.credit_amount || ""} onChange={(e) => updateEntry(index, "credit_amount", parseFloat(e.target.value) || 0)} className="text-end font-mono" dir="ltr" />
                       </TableCell>
                       <TableCell>
                         <Input value={entry.memo} onChange={(e) => updateEntry(index, "memo", e.target.value)} placeholder="ملاحظة..." />
@@ -278,11 +280,11 @@ const JournalFormDialog = ({ open, onOpenChange }: JournalFormDialogProps) => {
             <div className="flex items-center gap-4">
               <div>
                 <span className="text-sm text-muted-foreground">إجمالي المدين:</span>
-                <span className="font-bold font-mono me-2">{totalDebit.toLocaleString()} ج.م</span>
+                <span className="font-bold font-mono me-2">{formatNumber(totalDebit)} ج.م</span>
               </div>
               <div>
                 <span className="text-sm text-muted-foreground">إجمالي الدائن:</span>
-                <span className="font-bold font-mono me-2">{totalCredit.toLocaleString()} ج.م</span>
+                <span className="font-bold font-mono me-2">{formatNumber(totalCredit)} ج.م</span>
               </div>
             </div>
             <Badge className={isBalanced && hasAmount ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}>

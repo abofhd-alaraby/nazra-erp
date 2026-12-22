@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { useNavigate, useMatch } from '@/lib/router-compat';
-import { Star } from 'lucide-react';
+import { Star } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -92,7 +92,7 @@ function NavItemWithBadge({
             </div>
             {count !== undefined && count > 0 && (
               <span className={cn(
-                'absolute -top-1 -left-1 min-w-[18px] h-[18px] flex items-center justify-center rounded-full text-[10px] font-bold shadow-sm',
+                'absolute -top-1 -left-1 min-w-[18px] h-[18px] flex items-center justify-center rounded-full text-3xs font-bold shadow-sm',
                 countColors[countColor]
               )}>
                 {count > 99 ? '99+' : count}
@@ -103,7 +103,7 @@ function NavItemWithBadge({
         <TooltipContent side="left" className="flex items-center gap-2">
           {title}
           {count !== undefined && count > 0 && (
-            <Badge variant="secondary" className="text-[10px] h-4">
+            <Badge variant="secondary" className="text-3xs h-4">
               {count}
             </Badge>
           )}
@@ -139,7 +139,7 @@ function NavItemWithBadge({
           }} />
         </div>
         <span className={cn(
-          'truncate flex-1 text-right transition-colors',
+          'truncate flex-1 text-start transition-colors',
           isActive && sectionColor
         )}>{title}</span>
         
@@ -147,7 +147,7 @@ function NavItemWithBadge({
           <Badge
             variant="secondary"
             className={cn(
-              'ms-auto text-[10px] h-5 min-w-[20px] justify-center shadow-sm',
+              'ms-auto text-3xs h-5 min-w-[20px] justify-center shadow-sm',
               countColors[countColor]
             )}
           >
@@ -162,7 +162,7 @@ function NavItemWithBadge({
           variant="ghost"
           size="icon"
           className={cn(
-            'absolute left-1 top-1/2 -translate-y-1/2 h-6 w-6',
+            'absolute end-1 top-1/2 -translate-y-1/2 h-6 w-6',
             'opacity-0 group-hover:opacity-100 transition-opacity',
             isFavorite && 'opacity-100'
           )}

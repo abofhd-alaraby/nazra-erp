@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Plus, Building2,
   Rows3, Rows2, Minimize2, Maximize2,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { useDashboardDensity } from '@/hooks/useDashboardDensity';
 import { useQuickActionSize } from '@/hooks/useQuickActionSize';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -64,6 +64,7 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
     dashboardStats,
     financialKPIs,
     isStatsLoading,
+    moneyDenied,
     overviewError,
     isOverviewFetching,
     refetchOverview,
@@ -187,7 +188,7 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
             {greetingText()}، {userName}
           </h1>
           {userRole && (
-            <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">
+            <span className="text-3xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">
               {roleLabels[userRole]}
             </span>
           )}
@@ -323,7 +324,13 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
         />
       )}
 
-      <FinancialKPIRow data={financialKPIs} isLoading={statsLoading} />
+      {moneyDenied ? (
+        <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          مش من حقك تشوف المبالغ
+        </div>
+      ) : (
+        <FinancialKPIRow data={financialKPIs} isLoading={statsLoading} />
+      )}
 
       <WidgetContainer
         widgets={widgets}

@@ -4,7 +4,7 @@ import { settingsRepository } from "@/application/queries/settings";
 import { useQuoteDetails } from "@/hooks/sales-cycle/useQuotes";
 import { PrintTemplate } from "./PrintTemplate";
 import { Button } from "@/components/ui/button";
-import { Printer, Download, Loader2 } from "lucide-react";
+import { Printer, Download, Loader2 } from "@/ui/icons";
 import { routePdfRequest } from "@/lib/pdf/routing/routePdfRequest";
 import { toast } from "sonner";
 import { useTenant } from "@/hooks/useTenant";

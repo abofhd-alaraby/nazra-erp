@@ -1,11 +1,13 @@
+import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
 import React, { memo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Activity, Plus, Edit, Trash2, CreditCard, FileText, UserPlus,
   Settings, Eye, ArrowUpDown,
-} from "lucide-react";
+} from "@/ui/icons";
 import { ActivityDiffViewer } from "@/components/customers/details/ActivityDiffViewer";
 import type { Database } from "@/integrations/supabase/types";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 type ActivityLog = Database['public']['Tables']['activity_logs']['Row'];
 
@@ -29,19 +31,19 @@ const actionIconMap: Record<string, React.ElementType> = {
 };
 
 const actionColorMap: Record<string, string> = {
-  create: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  created: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  insert: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  add: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  update: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-  updated: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-  edit: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-  delete: 'bg-destructive/10 text-destructive',
-  deleted: 'bg-destructive/10 text-destructive',
-  remove: 'bg-destructive/10 text-destructive',
-  payment: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  pay: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  invoice: 'bg-primary/10 text-primary',
+  create: `${SURFACE_TONE_CLASS.success.soft}`,
+  created: `${SURFACE_TONE_CLASS.success.soft}`,
+  insert: `${SURFACE_TONE_CLASS.success.soft}`,
+  add: `${SURFACE_TONE_CLASS.success.soft}`,
+  update: `${SURFACE_TONE_CLASS.primary.soft}`,
+  updated: `${SURFACE_TONE_CLASS.primary.soft}`,
+  edit: `${SURFACE_TONE_CLASS.primary.soft}`,
+  delete: 'bg-destructive/10 text-destructive-text',
+  deleted: 'bg-destructive/10 text-destructive-text',
+  remove: 'bg-destructive/10 text-destructive-text',
+  payment: `${SURFACE_TONE_CLASS.warning.soft}`,
+  pay: `${SURFACE_TONE_CLASS.warning.soft}`,
+  invoice: 'bg-primary/10 text-primary-text',
 };
 
 function getActionIcon(action: string): React.ElementType {
@@ -57,7 +59,7 @@ function getActionColor(action: string): string {
   for (const [key, color] of Object.entries(actionColorMap)) {
     if (lowerAction.includes(key)) return color;
   }
-  return 'bg-primary/10 text-primary';
+  return 'bg-primary/10 text-primary-text';
 }
 
 // renderChanges replaced by ActivityDiffViewer component
@@ -78,7 +80,7 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
         ) : (
           <div className="relative">
             {/* Timeline line */}
-            <div className="absolute right-[19px] top-0 bottom-0 w-px bg-border" />
+            <div className="absolute start-[19px] top-0 bottom-0 w-px bg-border" />
 
             <div className="space-y-4">
               {activities.map((activity, index) => {
@@ -103,8 +105,8 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
                             </p>
                           )}
                         </div>
-                        <time className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
-                          {new Date(activity.created_at).toLocaleString('ar-EG-u-nu-latn', {
+                        <time className="text-3xs text-muted-foreground whitespace-nowrap shrink-0">
+                          {formatDateTimeWithSeconds(activity.created_at, {
                             month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                           })}
                         </time>

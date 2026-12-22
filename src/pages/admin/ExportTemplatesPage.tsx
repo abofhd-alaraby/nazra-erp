@@ -22,9 +22,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Download, Trash2, Star, StarOff, FileSpreadsheet, FileText, FileJson, Loader2 } from 'lucide-react';
+import { Download, Trash2, Star, StarOff, FileSpreadsheet, FileText, FileJson, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatDate } from '@/lib/format';
+
 
 const ExportTemplatesPage = () => {
   const queryClient = useQueryClient();
@@ -118,7 +120,7 @@ const ExportTemplatesPage = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-yellow-500/10">
+              <div className="p-2 rounded-lg bg-warning/10">
                 <Star className="h-5 w-5 text-yellow-500" />
               </div>
               <div>
@@ -133,7 +135,7 @@ const ExportTemplatesPage = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-emerald-500/10">
+              <div className="p-2 rounded-lg bg-success/10">
                 <FileSpreadsheet className="h-5 w-5 text-emerald-500" />
               </div>
               <div>
@@ -148,7 +150,7 @@ const ExportTemplatesPage = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-red-500/10">
+              <div className="p-2 rounded-lg bg-destructive/10">
                 <FileText className="h-5 w-5 text-red-500" />
               </div>
               <div>
@@ -200,7 +202,7 @@ const ExportTemplatesPage = () => {
                     <TableHead>الصيغة</TableHead>
                     <TableHead>الأعمدة</TableHead>
                     <TableHead>تاريخ الإنشاء</TableHead>
-                    <TableHead className="text-left">إجراءات</TableHead>
+                    <TableHead className="text-end">إجراءات</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -226,7 +228,7 @@ const ExportTemplatesPage = () => {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {new Date(template.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                        {formatDate(new Date(template.created_at))}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">

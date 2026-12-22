@@ -1,9 +1,11 @@
+import { formatDate } from '@/lib/format';
 import { memo, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Phone, Mail, MessageSquare, ExternalLink, User, MapPin, Plus, Pencil, Trash2, Star } from "lucide-react";
+import { Phone, Mail, MessageSquare, ExternalLink, User, MapPin, Plus, Pencil, Trash2, Star } from "@/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import type { Customer, CustomerAddress } from "@/lib/customerConstants";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface CustomerTabBasicInfoProps {
   customer: Customer;
@@ -39,8 +41,8 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
             {customer.phone && (
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`tel:${customer.phone}`}>
-                  <Phone className="h-4 w-4 ms-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <div className="text-right">
+                  <Phone className={`h-4 w-4 ms-3 ${SURFACE_TONE_CLASS.success.text} shrink-0`} />
+                  <div className="text-start">
                     <p className="text-xs text-muted-foreground">الهاتف الأساسي</p>
                     <p className="font-medium text-sm">{customer.phone}</p>
                   </div>
@@ -51,7 +53,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`tel:${customer.phone2}`}>
                   <Phone className="h-4 w-4 ms-3 text-muted-foreground shrink-0" />
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="text-xs text-muted-foreground">هاتف ثاني</p>
                     <p className="font-medium text-sm">{customer.phone2}</p>
                   </div>
@@ -59,9 +61,9 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
               </Button>
             )}
             {customer.phone && (
-              <Button variant="outline" className="justify-start h-auto py-3 border-emerald-200 dark:border-emerald-800" onClick={onWhatsApp}>
-                <MessageSquare className="h-4 w-4 ms-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <div className="text-right">
+              <Button variant="outline" className="justify-start h-auto py-3 border-success/30" onClick={onWhatsApp}>
+                <MessageSquare className={`h-4 w-4 ms-3 ${SURFACE_TONE_CLASS.success.text} shrink-0`} />
+                <div className="text-start">
                   <p className="text-xs text-muted-foreground">واتساب</p>
                   <p className="font-medium text-sm">إرسال رسالة</p>
                 </div>
@@ -70,8 +72,8 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
             {customer.email && (
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={`mailto:${customer.email}`}>
-                  <Mail className="h-4 w-4 ms-3 text-info shrink-0" />
-                  <div className="text-right">
+                  <Mail className="h-4 w-4 ms-3 text-info-text shrink-0" />
+                  <div className="text-start">
                     <p className="text-xs text-muted-foreground">البريد الإلكتروني</p>
                     <p className="font-medium text-sm truncate">{customer.email}</p>
                   </div>
@@ -82,7 +84,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
               <Button variant="outline" className="justify-start h-auto py-3" asChild>
                 <a href={customer.facebook_url} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="h-4 w-4 ms-3 shrink-0" />
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="text-xs text-muted-foreground">فيسبوك</p>
                     <p className="font-medium text-sm">زيارة الصفحة</p>
                   </div>
@@ -118,11 +120,11 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
                   <div className="w-2 h-2 rounded-full bg-primary mt-2 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-3xs">
                         {commTypeLabels[comm.type] || comm.type}
                       </Badge>
-                      <span className="text-[10px] text-muted-foreground">
-                        {new Date(comm.communication_date).toLocaleDateString('ar-EG-u-nu-latn')}
+                      <span className="text-3xs text-muted-foreground">
+                        {formatDate(comm.communication_date)}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2">{comm.note}</p>
@@ -156,7 +158,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="text-xs">{addr.label}</Badge>
                       {addr.is_default && (
-                        <Badge className="bg-primary/10 text-primary text-[10px]">
+                        <Badge className="bg-primary/10 text-primary-text text-3xs">
                           <Star className="h-2.5 w-2.5 ms-0.5" />افتراضي
                         </Badge>
                       )}
@@ -165,7 +167,7 @@ export const CustomerTabBasicInfo = memo(function CustomerTabBasicInfo({
                       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEditAddress(addr)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => onDeleteAddress(addr.id)}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive-text" onClick={() => onDeleteAddress(addr.id)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>

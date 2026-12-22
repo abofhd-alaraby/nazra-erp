@@ -4,8 +4,8 @@ import { lazy, Suspense, useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Printer, Pencil, List, Activity, CreditCard, FileText, Target } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Printer, Pencil, List, Activity, CreditCard, FileText, BanknoteArrowDown } from "@/ui/icons";
+import type { LucideIcon } from "@/ui/icons";
 import { useNavigate } from "@/lib/router-compat";
 import { CustomerNotesSection, CustomerAttachmentsSection } from "./CustomerBottomSections";
 import { useCustomerProfileV19 } from "@/hooks/customers/useCustomerProfileV19";
@@ -27,7 +27,7 @@ const CustomerAgingReport = lazy(() => import("@/components/customers/details/Cu
 const CustomerReminderSection = lazy(() => import("@/components/customers/dialogs/CustomerReminderDialog"));
 
 export const PROFILE_TABS = ['statement', 'activity', 'payments', 'purchases', 'collection'] as const;
-const TAB_ICON: Record<string, LucideIcon> = { statement: List, activity: Activity, purchases: FileText, payments: CreditCard, collection: Target };
+const TAB_ICON: Record<string, LucideIcon> = { statement: List, activity: Activity, purchases: FileText, payments: CreditCard, collection: BanknoteArrowDown };
 const TAB_AR: Record<string, string> = { statement: 'كشف حساب', activity: 'سجل النشاط', purchases: 'المشتريات', payments: 'المدفوعات', collection: 'مركز التحصيل' };
 
 interface Props {
@@ -77,12 +77,12 @@ export function CustomerProfileDesktop({ customer, customerId, detail, tab, onTa
   };
 
   return (
-    <div className="customer-profile-v19 space-y-3 rounded-2xl bg-muted/50 p-4 text-[13px]" dir="rtl">
+    <div className="customer-profile-v19 space-y-3 rounded-2xl bg-muted/50 p-4 text-sm" dir="rtl">
       <div className="flex items-center justify-between gap-3 no-print">
         <nav aria-label="مسار التنقل" className="text-sm text-muted-foreground">
           <button type="button" onClick={() => navigate('/customers')} className="hover:text-foreground">العملاء</button> / <b className="text-foreground">{customer.name}</b>
         </nav>
-        <Button variant="outline" onClick={printPage} className="h-9 rounded-lg border-2 border-primary bg-card font-bold text-primary hover:bg-primary/5 hover:text-primary"><Printer className="h-4 w-4" />طباعة الصفحة PDF</Button>
+        <Button variant="outline" onClick={printPage} className="h-9 rounded-lg border-2 border-primary bg-card font-bold text-primary-text hover:bg-primary/5 hover:text-primary-text"><Printer className="h-4 w-4" />طباعة الصفحة PDF</Button>
       </div>
       <CustomerSummaryBanner name={customer.name} phone={customer.phone} outstanding={m.outstanding} openCount={m.openCount}
         oldestOverdueDays={m.oldestOverdueDays} lastPayment={profile.lastPayment} />

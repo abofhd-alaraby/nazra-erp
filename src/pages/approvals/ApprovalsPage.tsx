@@ -14,7 +14,7 @@ import {
   XCircle,
   Clock,
   AlertCircle,
-} from 'lucide-react';
+} from '@/ui/icons';
 import {
   usePendingApprovals,
   useExecuteApprovalAction,
@@ -24,6 +24,8 @@ import { ListErrorState } from '@/components/shared/ListErrorState';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useListState } from '@/hooks/useListState';
 import { PeriodReopenRequests } from '@/components/accounting/PeriodReopenRequests';
+import { formatDate } from '@/lib/format';
+
 
 const statusLabels: Record<string, string> = {
   pending: 'معلقة',
@@ -120,7 +122,7 @@ const ApprovalsPage = () => {
               <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  {new Date(record.created_at).toLocaleDateString('ar-EG-u-nu-latn', {
+                  {formatDate(new Date(record.created_at), {
                     year: 'numeric',
                     month: 'short',
                     day: 'numeric',

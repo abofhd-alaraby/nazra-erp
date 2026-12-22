@@ -5,9 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { TrendingUp, TrendingDown, DollarSign, Minus, ArrowDown, ArrowUp } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Minus, ArrowDown, ArrowUp } from '@/ui/icons';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { formatEGP } from '@/lib/format/money';
+import { formatDate, formatPercent } from '@/lib/format';
+
 
 interface IncomeStatementReportProps {
   startDate: Date;
@@ -150,7 +152,7 @@ export function IncomeStatementReport({ startDate, endDate }: IncomeStatementRep
               <div>
                 <p className="text-sm text-muted-foreground">مجمل الربح</p>
                 <p className="text-xl font-bold">{formatCurrency(incomeStatement.grossProfit)}</p>
-                <p className="text-xs text-muted-foreground">{incomeStatement.grossProfitMargin.toFixed(1)}%</p>
+                <p className="text-xs text-muted-foreground">{formatPercent(incomeStatement.grossProfitMargin / 100, 1)}</p>
               </div>
             </div>
           </CardContent>
@@ -183,7 +185,7 @@ export function IncomeStatementReport({ startDate, endDate }: IncomeStatementRep
                 <p className={`text-xl font-bold ${incomeStatement.netIncome >= 0 ? 'text-success' : 'text-destructive'}`}>
                   {formatCurrency(incomeStatement.netIncome)}
                 </p>
-                <p className="text-xs text-muted-foreground">{incomeStatement.netProfitMargin.toFixed(1)}%</p>
+                <p className="text-xs text-muted-foreground">{formatPercent(incomeStatement.netProfitMargin / 100, 1)}</p>
               </div>
             </div>
           </CardContent>
@@ -196,7 +198,7 @@ export function IncomeStatementReport({ startDate, endDate }: IncomeStatementRep
           <CardHeader>
             <CardTitle>قائمة الدخل</CardTitle>
             <CardDescription>
-              الفترة من {startDate.toLocaleDateString('ar-EG-u-nu-latn')} إلى {endDate.toLocaleDateString('ar-EG-u-nu-latn')}
+              الفترة من {formatDate(startDate)} إلى {formatDate(endDate)}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-1">
@@ -242,7 +244,7 @@ export function IncomeStatementReport({ startDate, endDate }: IncomeStatementRep
                   {incomeStatement.netIncome >= 0 ? 'ربح' : 'خسارة'}
                 </Badge>
                 <span className="text-sm text-muted-foreground">
-                  هامش صافي الربح: {incomeStatement.netProfitMargin.toFixed(1)}%
+                  هامش صافي الربح: {formatPercent(incomeStatement.netProfitMargin / 100, 1)}
                 </span>
               </div>
             </div>

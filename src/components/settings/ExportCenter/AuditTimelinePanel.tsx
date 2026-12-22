@@ -10,7 +10,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { History, RotateCcw, User, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { History, RotateCcw, User, ChevronDown, ChevronUp, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -29,6 +29,7 @@ import { pdfProfilesRepository } from '@/application/queries/pdf-profiles';
 import { labelForPath, type ProfileDiff } from '@/domain/pdf/services/ProfileDiff';
 import { nextVersion } from '@/domain/pdf/value-objects/ProfileVersion';
 import type { DocumentRenderProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
+import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
 
 const AUDIT_QUERY_KEY = 'pdf-profile-audit';
 const PAGE_SIZE = 20;
@@ -42,13 +43,7 @@ interface AuditRow {
 }
 
 function formatArabicDate(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-      dateStyle: 'medium', timeStyle: 'short',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
+  return formatDateTimeWithSeconds(iso);
 }
 
 function formatValue(v: unknown): string {
@@ -165,7 +160,7 @@ export function AuditTimelinePanel() {
           </p>
         ) : (
           <>
-            <ol className="relative border-r-2 border-border pe-6 space-y-5">
+            <ol className="relative border-s-2 border-border pe-6 space-y-5">
               {rows.map((row) => {
                 const changes = Array.isArray(row.diff?.changes) ? row.diff.changes! : [];
                 const isOpen = !!expanded[row.id];
@@ -260,7 +255,7 @@ export function AuditTimelinePanel() {
                               </span>
                               <Badge
                                 variant="outline"
-                                className="line-through bg-destructive/10 text-destructive border-destructive/30"
+                                className="line-through bg-destructive/10 text-destructive-text border-destructive/30"
                               >
                                 {formatValue(c.before)}
                               </Badge>

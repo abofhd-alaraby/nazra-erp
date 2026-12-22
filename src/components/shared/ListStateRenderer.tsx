@@ -1,5 +1,5 @@
 import { ReactNode, memo } from 'react';
-import { LucideIcon } from 'lucide-react';
+import { LucideIcon } from '@/ui/icons';
 import { MobileListSkeleton } from '@/components/mobile/MobileListSkeleton';
 import { ListErrorState } from './ListErrorState';
 import { EmptyState } from './EmptyState';

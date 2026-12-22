@@ -30,14 +30,14 @@ const SCAN = resolve(ROOT, "src/ui/primitives");
 
 // Forbidden patterns (matched after stripping the allowed `ltr:`/`rtl:` prefixes).
 const PHYSICAL = [
-  { pattern: /(?<![\w-])ml-\d/, why: "use ms-* instead of ml-*" },
-  { pattern: /(?<![\w-])mr-\d/, why: "use me-* instead of mr-*" },
-  { pattern: /(?<![\w-])pl-\d/, why: "use ps-* instead of pl-*" },
-  { pattern: /(?<![\w-])pr-\d/, why: "use pe-* instead of pr-*" },
-  { pattern: /(?<![\w-])left-\d/, why: "use start-* instead of left-*" },
-  { pattern: /(?<![\w-])right-\d/, why: "use end-* instead of right-*" },
-  { pattern: /text-left\b/, why: "use text-start instead of text-left" },
-  { pattern: /text-right\b/, why: "use text-end instead of text-right" },
+  { pattern: /(?<![\w-])ml-\d/, why: "use me-* instead of ml-*" },
+  { pattern: /(?<![\w-])mr-\d/, why: "use ms-* instead of mr-*" },
+  { pattern: /(?<![\w-])pl-\d/, why: "use pe-* instead of pl-*" },
+  { pattern: /(?<![\w-])pr-\d/, why: "use ps-* instead of pr-*" },
+  { pattern: /(?<![\w-])left-\d/, why: "use end-* instead of left-*" },
+  { pattern: /(?<![\w-])right-\d/, why: "use start-* instead of right-*" },
+  { pattern: /text-left\b/, why: "use text-end instead of text-left" },
+  { pattern: /text-right\b/, why: "use text-start instead of text-right" },
   { pattern: /rounded-l-/, why: "use rounded-s-* instead of rounded-l-*" },
   { pattern: /rounded-r-/, why: "use rounded-e-* instead of rounded-r-*" },
   { pattern: /border-l-\d/, why: "use border-s-* instead of border-l-*" },

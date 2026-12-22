@@ -11,7 +11,7 @@
  * كل التحقق (mime/حجم/أبعاد) من خلال domain validateAssetUpload.
  */
 import { useRef, useState } from 'react';
-import { Upload, X, Image as ImageIcon, Loader2, AlertTriangle } from 'lucide-react';
+import { Upload, X, Image as ImageIcon, Loader2, AlertTriangle } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';

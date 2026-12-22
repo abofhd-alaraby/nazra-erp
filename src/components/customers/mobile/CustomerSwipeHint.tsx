@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { PRIMARY_STRIP_IDS, type MobileSectionId } from "./CustomerIconStrip";
 
@@ -48,7 +48,7 @@ export const CustomerSwipeHint = memo(function CustomerSwipeHint({
       aria-label={isPrimary ? `القسم ${idx + 1} من ${PRIMARY_STRIP_IDS.length}` : 'تنقل'}
     >
       {showText && (
-        <div className="flex items-center gap-1.5 text-[11px] text-foreground/80 animate-fade-in" aria-hidden>
+        <div className="flex items-center gap-1.5 text-2xs text-foreground/80 animate-fade-in" aria-hidden>
           <ChevronRight className="h-3 w-3 animate-pulse" />
           <span>اسحب للتنقل</span>
           <ChevronLeft className="h-3 w-3 animate-pulse" />

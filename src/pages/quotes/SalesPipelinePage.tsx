@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, FileText, ShoppingCart, Receipt, Truck } from "lucide-react";
+import { ArrowLeft, FileText, ShoppingCart, Receipt, Truck } from "@/ui/icons";
 import {
   useConvertOrderToInvoice,
   useConvertInvoiceToDelivery,
@@ -11,6 +11,7 @@ import { usePipelineOrders, usePipelineInvoices } from "@/hooks/quotations";
 import { useNavigate } from "@/lib/router-compat";
 import { ListErrorState } from "@/components/shared/ListErrorState";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { formatMoney } from '@/lib/format';
 
 export default function SalesPipelinePage() {
   const navigate = useNavigate();
@@ -39,7 +40,7 @@ export default function SalesPipelinePage() {
           className="p-4 text-center cursor-pointer hover:border-primary"
           onClick={() => navigate("/quotes")}
         >
-          <FileText className="h-6 w-6 mx-auto mb-2 text-info" />
+          <FileText className="h-6 w-6 mx-auto mb-2 text-info-text" />
           <div className="font-semibold">عروض الأسعار</div>
         </Card>
         <Card
@@ -48,7 +49,7 @@ export default function SalesPipelinePage() {
           }`}
           onClick={() => setTab("orders")}
         >
-          <ShoppingCart className="h-6 w-6 mx-auto mb-2 text-warning" />
+          <ShoppingCart className="h-6 w-6 mx-auto mb-2 text-warning-text" />
           <div className="font-semibold">أوامر البيع</div>
         </Card>
         <Card
@@ -57,14 +58,14 @@ export default function SalesPipelinePage() {
           }`}
           onClick={() => setTab("invoices")}
         >
-          <Receipt className="h-6 w-6 mx-auto mb-2 text-destructive" />
+          <Receipt className="h-6 w-6 mx-auto mb-2 text-destructive-text" />
           <div className="font-semibold">الفواتير</div>
         </Card>
         <Card
           className="p-4 text-center cursor-pointer hover:border-primary"
           onClick={() => navigate("/delivery-notes")}
         >
-          <Truck className="h-6 w-6 mx-auto mb-2 text-success" />
+          <Truck className="h-6 w-6 mx-auto mb-2 text-success-text" />
           <div className="font-semibold">إذونات التسليم</div>
         </Card>
       </div>
@@ -83,7 +84,7 @@ export default function SalesPipelinePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="text-muted-foreground border-b">
-                    <tr className="text-right">
+                    <tr className="text-start">
                       <th className="p-2">الرقم</th>
                       <th className="p-2">العميل</th>
                       <th className="p-2">الإجمالي</th>
@@ -96,7 +97,7 @@ export default function SalesPipelinePage() {
                       <tr key={o.id} className="border-b hover:bg-muted/30">
                         <td className="p-2 font-mono">{o.order_number}</td>
                         <td className="p-2">{o.customers?.name ?? "—"}</td>
-                        <td className="p-2 font-medium">{Number(o.total_amount).toFixed(2)}</td>
+                        <td className="p-2 font-medium">{formatMoney(o.total_amount)}</td>
                         <td className="p-2">
                           <Badge variant="outline">{o.status}</Badge>
                         </td>
@@ -131,7 +132,7 @@ export default function SalesPipelinePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="text-muted-foreground border-b">
-                    <tr className="text-right">
+                    <tr className="text-start">
                       <th className="p-2">الرقم</th>
                       <th className="p-2">العميل</th>
                       <th className="p-2">الإجمالي</th>
@@ -144,7 +145,7 @@ export default function SalesPipelinePage() {
                       <tr key={i.id} className="border-b hover:bg-muted/30">
                         <td className="p-2 font-mono">{i.invoice_number}</td>
                         <td className="p-2">{i.customers?.name ?? "—"}</td>
-                        <td className="p-2 font-medium">{Number(i.total_amount).toFixed(2)}</td>
+                        <td className="p-2 font-medium">{formatMoney(i.total_amount)}</td>
                         <td className="p-2">
                           <Badge variant="outline">{i.payment_status}</Badge>
                         </td>

@@ -24,19 +24,22 @@ export interface RoleLimits {
 }
 
 export function usePermissions() {
-  const { user, userRole } = useAuth();
+  const { user, userRole, loading: sessionLoading } = useAuth();
 
-  const { data: customRole } = useQuery({
+  const { data: customRole, isPending: customRolePending, isError: customRoleError } = useQuery({
     queryKey: ['user-custom-role', user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
       
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('user_roles')
         .select('custom_role_id, custom_roles(*)')
         .eq('user_id', user.id)
         .maybeSingle();
-      
+
+      // A returned error is a failed read, not "no custom role": it must reach
+      // the callers as an error so nothing falls back to the visible default.
+      if (error) throw error;
       return data?.custom_roles || null;
     },
     enabled: !!user?.id,
@@ -47,26 +50,29 @@ export function usePermissions() {
     queryFn: async () => {
       if (!customRole?.id) return [];
       
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('role_section_permissions')
         .select('*')
         .eq('role_id', customRole.id);
-      
+
+      if (error) throw error;
       return data || [];
     },
     enabled: !!customRole?.id,
   });
 
-  const { data: fieldPermissions } = useQuery({
+  const { data: fieldPermissions, isPending: fieldPermissionsRawPending, isError: fieldPermissionsError } = useQuery({
     queryKey: ['field-permissions', customRole?.id],
     queryFn: async () => {
       if (!customRole?.id) return [];
       
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('role_field_permissions')
         .select('*')
         .eq('role_id', customRole.id);
-      
+
+      // Same rule as the role read: an error in the result is a failure.
+      if (error) throw error;
       return data || [];
     },
     enabled: !!customRole?.id,
@@ -218,6 +224,23 @@ export function usePermissions() {
     // Local checks (UI hints only)
     hasPermission,
     canViewField,
+    /** True while the role's field permissions are still being read. */
+    /**
+     * Only a query that is actually running counts as pending: React Query
+     * reports a disabled query (no custom role, so nothing to read) as pending
+     * forever, and that must not keep an output waiting on an answer that can
+     * never arrive.
+     */
+    permissionsPending:
+      // An unresolved session means we do not know who is asking yet: that is
+      // "unknown", not the visible default.
+      sessionLoading ||
+      (Boolean(user?.id) && customRolePending) ||
+      (Boolean(customRole?.id) && fieldPermissionsRawPending),
+    /** A field-permission read failed, so the resolved answer cannot be trusted. */
+    permissionsError: Boolean(customRoleError || fieldPermissionsError),
+    /** True once the session bootstrap finished and produced a signed-in user. */
+    hasAuthenticatedUser: Boolean(user?.id),
     canEditField,
     checkLimit,
     // Server-side checks (authoritative)

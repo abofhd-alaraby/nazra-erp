@@ -6,7 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Eye, Edit, Trash2, Share2 } from 'lucide-react';
+import { Eye, Edit, Trash2, Share2 } from '@/ui/icons';
 import { useLongPress } from '@/hooks/useLongPress';
 import { cn } from '@/lib/utils';
 import { haptics } from '@/lib/haptics';

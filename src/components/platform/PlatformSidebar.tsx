@@ -9,7 +9,7 @@ import {
   Layers,
   LogOut,
   Shield,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -38,7 +38,7 @@ export default function PlatformSidebar() {
   };
 
   return (
-    <aside className="fixed right-0 top-0 h-screen w-[260px] border-l bg-sidebar-background text-sidebar-foreground flex flex-col z-50">
+    <aside className="fixed start-0 top-0 h-screen w-[260px] border-l bg-sidebar-background text-sidebar-foreground flex flex-col z-50">
       {/* Header */}
       <div className="p-4 flex items-center gap-3">
         <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center shadow-lg">
@@ -71,7 +71,7 @@ export default function PlatformSidebar() {
               className={cn(
                 'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
                 isActive
-                  ? 'bg-primary/10 text-primary'
+                  ? 'bg-primary/10 text-primary-text'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >

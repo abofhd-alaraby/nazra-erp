@@ -17,7 +17,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/hooks/useAuth";
-import { CheckCircle, Clock, FileText, Send } from "lucide-react";
+import { CheckCircle, Clock, FileText, Send } from "@/ui/icons";
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface JournalDetailDialogProps {
   open: boolean;
@@ -71,7 +73,7 @@ const JournalDetailDialog = ({
             <div>
               <p className="text-sm text-muted-foreground">التاريخ</p>
               <p className="font-medium">
-                {new Date(journal.journal_date).toLocaleDateString("ar-EG-u-nu-latn")}
+                {formatDate(new Date(journal.journal_date))}
               </p>
             </div>
             <div>
@@ -124,12 +126,12 @@ const JournalDetailDialog = ({
                     </TableCell>
                     <TableCell className="font-mono">
                       {Number(entry.debit_amount) > 0
-                        ? Number(entry.debit_amount).toLocaleString()
+                        ? formatNumber(Number(entry.debit_amount))
                         : "-"}
                     </TableCell>
                     <TableCell className="font-mono">
                       {Number(entry.credit_amount) > 0
-                        ? Number(entry.credit_amount).toLocaleString()
+                        ? formatNumber(Number(entry.credit_amount))
                         : "-"}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
@@ -146,13 +148,13 @@ const JournalDetailDialog = ({
             <div>
               <span className="text-sm text-muted-foreground">إجمالي المدين:</span>
               <span className="font-bold font-mono me-2">
-                {Number(journal.total_debit).toLocaleString()} ج.م
+                {formatNumber(Number(journal.total_debit))} ج.م
               </span>
             </div>
             <div>
               <span className="text-sm text-muted-foreground">إجمالي الدائن:</span>
               <span className="font-bold font-mono me-2">
-                {Number(journal.total_credit).toLocaleString()} ج.م
+                {formatNumber(Number(journal.total_credit))} ج.م
               </span>
             </div>
           </div>

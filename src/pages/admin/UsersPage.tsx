@@ -25,10 +25,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Users, Loader2, Shield, Search, Download, UserCheck, UserX } from 'lucide-react';
+import { Users, Loader2, Shield, Search, Download, UserCheck, UserX } from '@/ui/icons';
 import { AdminPageSkeleton } from '@/components/shared/AdminPageSkeleton';
 import { UserPermissionsDialog } from '@/components/admin/UserPermissionsDialog';
-import { KeyRound, SlidersHorizontal, UserX as UserXIcon, UserCheck as UserCheckIcon } from 'lucide-react';
+import { KeyRound, SlidersHorizontal, UserX as UserXIcon, UserCheck as UserCheckIcon } from '@/ui/icons';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,6 +40,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/hooks/useAuth';
+import { formatDateTime, formatNumber } from '@/lib/format';
+
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
 const legacyRoleLabels: Record<string, string> = {
@@ -307,7 +309,7 @@ export default function UsersPage() {
       {/* Search & Filter */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="بحث بالاسم أو الهاتف..."
             value={searchQuery}
@@ -339,7 +341,7 @@ export default function UsersPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
+          <Table className="[&_th]:px-1.5 [&_td]:px-1.5">
             <TableHeader>
               <TableRow>
                 <TableHead>المستخدم</TableHead>
@@ -367,7 +369,7 @@ export default function UsersPage() {
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9">
                           <AvatarImage src={profile?.avatar_url} />
-                          <AvatarFallback className="bg-primary/10 text-primary text-sm">
+                          <AvatarFallback className="bg-primary/10 text-primary-text text-sm">
                             {initials}
                           </AvatarFallback>
                         </Avatar>
@@ -387,7 +389,7 @@ export default function UsersPage() {
                           })
                         }
                       >
-                        <SelectTrigger className="w-40">
+                        <SelectTrigger className="w-36">
                           <SelectValue>
                             <Badge className={legacyRoleColors[user.role] || ''}>
                               {legacyRoleLabels[user.role] || user.role}
@@ -411,7 +413,7 @@ export default function UsersPage() {
                           })
                         }
                       >
-                        <SelectTrigger className="w-48">
+                        <SelectTrigger className="w-44">
                           <SelectValue placeholder="اختر دوراً مخصصاً">
                             {customRole ? (
                               <div className="flex items-center gap-2">
@@ -442,12 +444,12 @@ export default function UsersPage() {
                         </SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell className="text-muted-foreground" dir="ltr">
+                    <TableCell className="text-muted-foreground max-w-[150px] truncate" dir="ltr" title={overviewById.get(user.user_id)?.email || '-'}>
                       {overviewById.get(user.user_id)?.email || '-'}
                     </TableCell>
                     <TableCell className="text-muted-foreground text-xs">
                       {overviewById.get(user.user_id)?.last_sign_in_at
-                        ? new Date(overviewById.get(user.user_id)!.last_sign_in_at as string).toLocaleString('ar-EG-u-nu-latn')
+                        ? formatDateTime(new Date(overviewById.get(user.user_id)!.last_sign_in_at as string))
                         : 'لم يدخل بعد'}
                     </TableCell>
                     <TableCell>
@@ -471,7 +473,7 @@ export default function UsersPage() {
                           }
                         >
                           <SlidersHorizontal className="h-3.5 w-3.5" />
-                          الصلاحيات
+                          <span className="hidden 2xl:inline">الصلاحيات</span>
                         </Button>
                         <Button
                           size="sm"
@@ -480,7 +482,7 @@ export default function UsersPage() {
                           onClick={() => resetPassword(user.user_id)}
                         >
                           <KeyRound className="h-3.5 w-3.5" />
-                          إعادة تعيين
+                          <span className="hidden 2xl:inline">إعادة تعيين</span>
                         </Button>
                         {currentUser?.id !== user.user_id && (
                           <Button
@@ -504,7 +506,7 @@ export default function UsersPage() {
                             ) : (
                               <UserXIcon className="h-3.5 w-3.5" />
                             )}
-                            {overviewById.get(user.user_id)?.is_active === false ? 'تفعيل' : 'تعطيل'}
+                            <span className="hidden 2xl:inline">{overviewById.get(user.user_id)?.is_active === false ? 'تفعيل' : 'تعطيل'}</span>
                           </Button>
                         )}
                       </div>

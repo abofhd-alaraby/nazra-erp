@@ -7,10 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Upload, AlertTriangle, CheckCircle, FileJson, Settings2, Loader2 } from "lucide-react";
+import { Download, Upload, AlertTriangle, CheckCircle, FileJson, Settings2, Loader2 } from "@/ui/icons";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { formatDate } from '@/lib/format';
+
 
 interface ExportedSettings {
   version: string;
@@ -365,7 +367,7 @@ export function SettingsExportImport() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Settings2 className="h-4 w-4 text-muted-foreground" />
-                  <span>التاريخ: {new Date(importPreview.exportedAt).toLocaleDateString("ar-EG-u-nu-latn")}</span>
+                  <span>التاريخ: {formatDate(new Date(importPreview.exportedAt))}</span>
                 </div>
               </div>
 

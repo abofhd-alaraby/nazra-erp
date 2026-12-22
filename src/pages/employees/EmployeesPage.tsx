@@ -16,7 +16,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Plus, Search, MoreHorizontal, Eye, Edit, Trash2, Users, UserCheck, UserX, Calendar, Briefcase } from 'lucide-react';
+import { Plus, Search, MoreHorizontal, Eye, Edit, Trash2, Users, UserCheck, UserX, Calendar, Briefcase } from '@/ui/icons';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useEmployeesList, statusLabels } from '@/hooks/employees/useEmployeesList';
 import type { Employee } from '@/hooks/employees/useEmployeesList';
@@ -45,7 +45,7 @@ export default function EmployeesPage() {
   } = useEmployeesList();
 
   const statItems = useMemo(() => [
-    { label: 'الإجمالي', value: totalEmployees, icon: Users, color: 'text-primary', bgColor: 'bg-primary/10' },
+    { label: 'الإجمالي', value: totalEmployees, icon: Users, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'النشطين', value: activeEmployees, icon: UserCheck, color: 'text-success', bgColor: 'bg-success/10' },
     { label: 'في إجازة', value: onLeaveEmployees, icon: UserX, color: 'text-warning', bgColor: 'bg-warning/10' },
     { label: 'هذا الشهر', value: thisMonthHires, icon: Calendar, color: 'text-info', bgColor: 'bg-info/10' },
@@ -104,7 +104,7 @@ export default function EmployeesPage() {
           </div>
 
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input placeholder="بحث بالاسم أو الرقم..." value={search} onChange={(e) => setSearch(e.target.value)} className="pe-10" />
           </div>
 
@@ -222,7 +222,7 @@ export default function EmployeesPage() {
 
           <div className="flex flex-col md:flex-row gap-4">
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input placeholder="بحث بالاسم أو الرقم أو البريد..." value={search} onChange={(e) => setSearch(e.target.value)} className="pe-10" />
             </div>
             <Select value={departmentFilter} onValueChange={setDepartmentFilter}>

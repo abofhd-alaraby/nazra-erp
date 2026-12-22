@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/sortable';
 import { DraggableWidget, WidgetConfig } from './DraggableWidget';
 import { Button } from '@/components/ui/button';
-import { Settings2, Check, X } from 'lucide-react';
+import { Settings2, Check, X } from '@/ui/icons';
 
 interface WidgetContainerProps {
   widgets: WidgetConfig[];

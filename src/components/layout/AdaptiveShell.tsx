@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import AppSidebar from './AppSidebar';
 import AppHeader from './AppHeader';
-import { WorkspaceTabsBar } from '@/components/navigation/WorkspaceTabsBar';
+import { WorkspaceTabsBar, useWorkspaceTabTracking } from '@/components/navigation/WorkspaceTabsBar';
 import MobileHeader from './MobileHeader';
 import MobileBottomNav from './MobileBottomNav';
 import MobileDrawer from './MobileDrawer';
@@ -45,6 +45,9 @@ export function AdaptiveShell({
   setShowShortcutsModal,
 }: AdaptiveShellProps) {
   const location = useLocation();
+  // The bar of open screens is shell-level: one store feeds the desktop strip and
+  // the compact phone strip, and both survive a browser or app restart.
+  useWorkspaceTabTracking();
   const { preferences, updateSidebarCompact } = useUserPreferences();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(preferences.sidebar_compact);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -79,6 +82,7 @@ export function AdaptiveShell({
         {/* Mobile header — visible below lg */}
         <div className="lg:hidden">
           <MobileHeader onMenuOpen={() => setMobileMenuOpen(true)} />
+          <WorkspaceTabsBar variant="compact" />
         </div>
 
         {/* Main content — offset by the fixed sidebar width on desktop.
@@ -87,8 +91,8 @@ export function AdaptiveShell({
             default spacing scale (OPA-UI-003 / DSP-001). */}
         <div
           className={cn(
-            'min-w-0 overflow-x-hidden transition-all duration-300 pb-12 lg:pb-0',
-            sidebarCollapsed ? 'lg:mr-[70px]' : 'lg:mr-[280px]'
+            'min-w-0 overflow-x-hidden transition-all duration-300 pb-24 lg:pb-0',
+            sidebarCollapsed ? 'lg:ms-[70px]' : 'lg:ms-[230px]'
           )}
         >
           <div className="hidden lg:block">

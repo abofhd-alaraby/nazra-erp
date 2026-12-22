@@ -11,8 +11,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useDuplicateInvoice } from "@/hooks/useDuplicateInvoice";
 import { logErrorSafely } from "@/lib/errorHandler";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
+import { usePermissions } from "@/hooks/usePermissions";
+import type { AgingSourceRow } from "@/lib/invoices/aging";
+import { moneyOutputDenial, runMoneyOutput } from "@/lib/invoices/moneyAccess";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
 export type InvoiceWithCustomer = Invoice & { customers: { name: string } | null };
@@ -88,7 +94,26 @@ export function useInvoicesList() {
 
 
 
+  const { moneyAccess, canSeeInvoiceMoney } = useMoneyVisibility();
+  const { canViewField } = usePermissions();
+  /**
+   * The two amount fields, straight from the field permissions.
+   *
+   * When a role cannot see them, the two whole-set queries below stop asking the
+   * database for them: nothing on the screen reads an amount in that state (the
+   * money tiles need both fields, the list's money columns are hidden and the
+   * aging strip is gated), so the numbers stay on the server instead of riding
+   * along in every invoice row. A role that may see them gets exactly the same
+   * request as before.
+   */
+  const canSelectAmounts = canViewField('invoices', 'total_amount') && canViewField('invoices', 'paid_amount');
+
   const bulkPrint = useCallback(async () => {
+    const denial = moneyOutputDenial(moneyAccess);
+    if (denial) {
+      toast({ title: denial, variant: 'destructive' });
+      return;
+    }
     if (selectedIds.size === 0) {
       toast({ title: 'لم يتم تحديد فواتير', variant: 'destructive' });
       return;
@@ -96,7 +121,7 @@ export function useInvoicesList() {
     setIsBulkPrinting(true);
     try {
       const { generateBulkInvoicesPDF } = await import('@/lib/bulkInvoicePdfGenerator');
-      await generateBulkInvoicesPDF(Array.from(selectedIds));
+      await runMoneyOutput(moneyAccess, (grant) => generateBulkInvoicesPDF(Array.from(selectedIds), grant));
       toast({ title: `تم تجهيز ${selectedIds.size} فاتورة في PDF واحد` });
       clearSelection();
     } catch (e) {
@@ -105,7 +130,7 @@ export function useInvoicesList() {
     } finally {
       setIsBulkPrinting(false);
     }
-  }, [selectedIds, toast, clearSelection]);
+  }, [selectedIds, toast, clearSelection, moneyAccess]);
 
   const canEdit = userRole === 'admin' || userRole === 'sales' || userRole === 'accountant';
   const canDelete = userRole === 'admin';
@@ -182,6 +207,34 @@ export function useInvoicesList() {
     enabled: !normalizedSearch || customerSearchResolved,
   });
 
+  /**
+   * Money totals over EVERY filtered row, not just the page on screen — the
+   * partner asked for this so the accountant never adds by hand. Same search and
+   * column filters as the list and count queries; no range, so the whole filtered
+   * set is read. NOTE: like the existing stats query this is bounded by the
+   * PostgREST row cap, so a server-side aggregate is the durable answer once the
+   * invoice count grows past it.
+   */
+  const { data: filteredTotals } = useQuery({
+    queryKey: ['invoices-filtered-totals', debouncedSearch, filtersKey],
+    queryFn: async () => {
+      let query = supabase.from('invoices').select('total_amount, paid_amount');
+      if (globalSearchExpression) query = query.or(globalSearchExpression);
+      query = applyColumnFilters(query, columnFilters.filters, INVOICE_FILTER_COLUMNS);
+      const { data, error } = await query;
+      if (error) throw error;
+      const rows = data || [];
+      const total = rows.reduce((sum, r) => sum + Number(r.total_amount || 0), 0);
+      const paid = rows.reduce((sum, r) => sum + Number(r.paid_amount || 0), 0);
+      return { count: rows.length, total, paid, remaining: total - paid };
+    },
+    // Its only reader is the money footer, which the page hides for a role that
+    // cannot see amounts — so a denied role never issues this read at all.
+    enabled: canSeeInvoiceMoney && (!normalizedSearch || customerSearchResolved),
+  });
+
+  const totals = filteredTotals ?? { count: 0, total: 0, paid: 0, remaining: 0 };
+
   const pagination = useServerPagination({ pageSize: PAGE_SIZE, totalCount });
 
   useEffect(() => { pagination.resetPage(); }, [debouncedSearch, filtersKey]);
@@ -236,23 +289,35 @@ export function useInvoicesList() {
   const { data: stats } = useQuery({
     queryKey: ['invoices-stats'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('invoices').select('total_amount, paid_amount, payment_status');
+      // due_date rides along with the amounts: the aging strip needs it for
+      // every invoice, not only for the rows on the current page.
+      const { data, error } = await supabase
+        .from('invoices')
+        .select(canSelectAmounts
+          ? 'total_amount, paid_amount, payment_status, due_date'
+          : 'payment_status, due_date');
       if (error) throw error;
-      const all = data || [];
+      // A role without the amount fields gets rows without amounts: the reader
+      // below treats a missing amount as zero, and every surface that would show
+      // one is hidden for that role anyway.
+      const all = (data || []) as unknown as Array<AgingSourceRow & { payment_status: string | null }>;
       return {
+        rows: all,
         total: all.length,
         unpaid: all.filter((i) => i.payment_status === 'pending').length,
         partial: all.filter((i) => i.payment_status === 'partial').length,
         paid: all.filter((i) => i.payment_status === 'paid').length,
-        totalValue: all.reduce((sum, i) => sum + Number(i.total_amount), 0),
+        totalValue: all.reduce((sum, i) => sum + Number(i.total_amount ?? 0), 0),
         unpaidValue: all.filter((i) => i.payment_status !== 'paid')
-          .reduce((sum, i) => sum + (Number(i.total_amount) - Number(i.paid_amount || 0)), 0),
+          .reduce((sum, i) => sum + (Number(i.total_amount ?? 0) - Number(i.paid_amount ?? 0)), 0),
       };
     },
     staleTime: 30000,
   });
 
   const invoiceStats = stats || { total: 0, unpaid: 0, partial: 0, paid: 0, totalValue: 0, unpaidValue: 0 };
+  /** Every invoice's amounts + due date, for the aging buckets. */
+  const agingRows = stats?.rows ?? [];
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -270,7 +335,9 @@ export function useInvoicesList() {
       if (error.message === 'UNAUTHORIZED') {
         toast({ title: "غير مصرح", description: "ليس لديك صلاحية حذف الفواتير", variant: "destructive" });
       } else {
-        toast({ title: "خطأ في حذف الفاتورة", variant: "destructive" });
+        // The service already turned a database refusal into an Arabic message the
+        // user can act on, so show it instead of a generic failure line.
+        toast({ title: "مينفعش تتحذف", description: error.message, variant: "destructive" });
       }
       logErrorSafely('InvoicesPage.delete', error);
     },
@@ -283,10 +350,10 @@ export function useInvoicesList() {
   const handleRefresh = useCallback(async () => { await refetch(); }, [refetch]);
 
   const statItems = useMemo(() => [
-    { label: 'إجمالي الفواتير', value: invoiceStats.total, color: 'text-primary', bgColor: 'bg-primary/10' },
+    { label: 'إجمالي الفواتير', value: invoiceStats.total, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'غير مدفوعة', value: invoiceStats.unpaid, color: 'text-destructive', bgColor: 'bg-destructive/10' },
-    { label: 'إجمالي المبيعات', value: `${invoiceStats.totalValue.toLocaleString()}`, color: 'text-success', bgColor: 'bg-success/10' },
-    { label: 'مستحق التحصيل', value: `${invoiceStats.unpaidValue.toLocaleString()}`, color: 'text-warning', bgColor: 'bg-warning/10' },
+    { label: 'إجمالي المبيعات', value: `${formatNumber(invoiceStats.totalValue)}`, color: 'text-success', bgColor: 'bg-success/10' },
+    { label: 'مستحق التحصيل', value: `${formatNumber(invoiceStats.unpaidValue)}`, color: 'text-warning', bgColor: 'bg-warning/10' },
   ], [invoiceStats]);
 
   return {
@@ -294,9 +361,9 @@ export function useInvoicesList() {
     dialogOpen, setDialogOpen, selectedInvoice, prefillCustomerId, setPrefillCustomerId,
     printDialogOpen, setPrintDialogOpen, printInvoiceId, setPrintInvoiceId,
     canEdit, canDelete, invoices, isLoading, error: error as Error | null, refetch, sortedData, sortConfig, requestSort,
-    columnFilters, deleteMutation, handleEdit, handleAdd, handleRefresh,
+    columnFilters, totals, deleteMutation, handleEdit, handleAdd, handleRefresh,
     customerOptions, customerOptionsLoading, invoiceNumberOptions, invoiceNumberOptionsLoading,
-    statItems, invoiceStats, pagination, totalCount, duplicate, isDuplicating,
+    statItems, invoiceStats, agingRows, pagination, totalCount, duplicate, isDuplicating,
     selectedIds, toggleSelect, clearSelection, bulkPrint, isBulkPrinting,
     selectAllFiltered, isSelectingAll,
     PAGE_SIZE,

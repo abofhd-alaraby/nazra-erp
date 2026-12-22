@@ -14,8 +14,9 @@ import {
   CheckCircle,
   XCircle,
   Loader2,
-} from "lucide-react";
+} from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'] & {
   supplier_type?: string | null;
@@ -82,12 +83,12 @@ const SupplierProfileHeader = ({
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl font-bold text-foreground">{supplier.name}</h1>
               {supplier.is_active ? (
-                <Badge variant="default" className="bg-green-500/10 text-green-600 border-green-500/20">
+                <Badge variant="default" className={`bg-success/10 border-success/20 ${SURFACE_TONE_CLASS.success.text}`}>
                   <CheckCircle className="h-3 w-3 ms-1" />
                   نشط
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="bg-red-500/10 text-red-600 border-red-500/20">
+                <Badge variant="secondary" className={`bg-muted border-border ${SURFACE_TONE_CLASS.neutral.text}`}>
                   <XCircle className="h-3 w-3 ms-1" />
                   غير نشط
                 </Badge>
@@ -108,7 +109,7 @@ const SupplierProfileHeader = ({
                 </Badge>
               )}
               {supplier.rating && supplier.rating > 0 && (
-                <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20">
+                <Badge variant="outline" className={`bg-warning/10 border-warning/20 ${SURFACE_TONE_CLASS.warning.text}`}>
                   {'★'.repeat(supplier.rating)}{'☆'.repeat(5 - supplier.rating)}
                 </Badge>
               )}

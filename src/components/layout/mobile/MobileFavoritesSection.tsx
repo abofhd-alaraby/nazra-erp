@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Star, X } from 'lucide-react';
+import { Star, X } from '@/ui/icons';
 
 interface FavoriteItem {
   href: string;

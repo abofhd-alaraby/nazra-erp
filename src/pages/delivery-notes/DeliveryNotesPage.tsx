@@ -14,7 +14,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, Truck, CheckCircle2, XCircle } from "lucide-react";
+import { Plus, Search, Truck, CheckCircle2, XCircle } from "@/ui/icons";
 import {
   useDeliveryNotesList,
   useCreateDeliveryNote,
@@ -89,7 +89,7 @@ export default function DeliveryNotesPage() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-3"><div className="relative flex-1 min-w-40">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input className="pe-9" placeholder="ابحث برقم الإذن…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {!isMobile && <TableViewOptions layout={layout} columns={columns} />}</div>

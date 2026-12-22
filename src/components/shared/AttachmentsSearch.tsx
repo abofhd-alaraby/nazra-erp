@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Search, Filter, X, Calendar } from 'lucide-react';
+import { Search, Filter, X, Calendar } from '@/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -99,7 +99,7 @@ export function AttachmentsSearch({
       {/* Search Bar */}
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="ابحث في المرفقات..."
             value={filters.search}
@@ -171,7 +171,7 @@ export function AttachmentsSearch({
                   <Button
                     variant="outline"
                     className={cn(
-                      'w-full justify-start text-right font-normal',
+                      'w-full justify-start text-start font-normal',
                       !filters.dateFrom && 'text-muted-foreground'
                     )}
                   >
@@ -200,7 +200,7 @@ export function AttachmentsSearch({
                   <Button
                     variant="outline"
                     className={cn(
-                      'w-full justify-start text-right font-normal',
+                      'w-full justify-start text-start font-normal',
                       !filters.dateTo && 'text-muted-foreground'
                     )}
                   >

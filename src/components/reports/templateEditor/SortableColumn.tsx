@@ -2,7 +2,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical } from 'lucide-react';
+import { GripVertical } from '@/ui/icons';
 import type { TemplateColumn } from './types';
 
 interface SortableColumnProps {

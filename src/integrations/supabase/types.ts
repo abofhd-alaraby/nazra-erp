@@ -7707,6 +7707,10 @@ export type Database = {
         Args: { p_header: Json; p_id: string; p_items: Json }
         Returns: string
       }
+      save_role_field_permissions: {
+        Args: { _changes: Json; _role_id: string }
+        Returns: Json
+      }
       save_role_section_permissions: {
         Args: { _changes: Json; _role_id: string }
         Returns: Json

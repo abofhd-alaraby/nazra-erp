@@ -1,4 +1,4 @@
-import { Layers } from 'lucide-react';
+import { Layers } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface SidebarHeaderProps {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, Share2, FileText, Image, Link, CheckCircle2, X } from 'lucide-react';
+import { Loader2, Share2, FileText, Image, Link, CheckCircle2, X } from '@/ui/icons';
 import { useFileHandling } from '@/hooks/useFileHandling';
 
 interface SharedContent {
@@ -179,7 +179,7 @@ export default function ShareTargetPage() {
                 onClick={handleCreateInvoice}
               >
                 <FileText className="w-5 h-5 ms-3" />
-                <div className="text-right">
+                <div className="text-start">
                   <p className="font-medium">إنشاء فاتورة جديدة</p>
                   <p className="text-sm text-muted-foreground">إضافة المحتوى كملاحظات للفاتورة</p>
                 </div>
@@ -191,7 +191,7 @@ export default function ShareTargetPage() {
                 onClick={handleCreateCustomer}
               >
                 <CheckCircle2 className="w-5 h-5 ms-3" />
-                <div className="text-right">
+                <div className="text-start">
                   <p className="font-medium">إضافة عميل جديد</p>
                   <p className="text-sm text-muted-foreground">استخدام المحتوى لإنشاء سجل عميل</p>
                 </div>
@@ -204,7 +204,7 @@ export default function ShareTargetPage() {
                   onClick={handleUploadAttachment}
                 >
                   <Image className="w-5 h-5 ms-3" />
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="font-medium">حفظ كمرفق</p>
                     <p className="text-sm text-muted-foreground">إضافة للمرفقات العامة</p>
                   </div>

@@ -53,7 +53,7 @@ import {
   TooltipContent,
   Toaster,
 } from "@/ui";
-import { X } from "lucide-react";
+import { X } from "@/ui/icons";
 
 describe("Canonical primitives — smoke", () => {
   it("Toaster host mounts", () => {

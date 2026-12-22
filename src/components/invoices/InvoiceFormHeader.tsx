@@ -118,12 +118,17 @@ function InvoiceFormHeader({
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <Label>العميل *</Label>
+          <Label htmlFor="invoice-customer">العميل *</Label>
           <Select
             value={watch('customer_id')}
             onValueChange={(value) => setValue('customer_id', value)}
           >
-            <SelectTrigger>
+            <SelectTrigger
+              id="invoice-customer"
+              aria-required="true"
+              aria-invalid={errors.customer_id ? true : undefined}
+              aria-describedby={errors.customer_id ? 'invoice-customer-error' : undefined}
+            >
               <SelectValue placeholder="اختر العميل" />
             </SelectTrigger>
             <SelectContent>
@@ -135,7 +140,9 @@ function InvoiceFormHeader({
             </SelectContent>
           </Select>
           {errors.customer_id && (
-            <p className="text-sm text-destructive mt-1">{errors.customer_id.message}</p>
+            <p id="invoice-customer-error" role="alert" className="text-sm text-destructive mt-1">
+              {errors.customer_id.message}
+            </p>
           )}
         </div>
 

@@ -17,6 +17,8 @@ import {
 } from './arabicFont';
 import { getCompanySettings } from './pdfGenerator';
 import { formatStatementNumber } from './finance/statementPresentation';
+import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 export interface StatementEntry {
   entry_date: string;
@@ -86,7 +88,7 @@ function fmtNumber(n: number): string {
 
 function fmtDateAr(dateStr: string): string {
   try {
-    return new Date(dateStr).toLocaleDateString('ar-EG-u-nu-latn', {
+    return formatDate(new Date(dateStr), {
       year: 'numeric', month: '2-digit', day: '2-digit',
     });
   } catch {
@@ -192,7 +194,7 @@ export async function generateStatementPdf(options: StatementPdfOptions): Promis
     : 'كل الفترات';
   doc.text(tx(periodText), margin + 4, y + 6, { align: 'left' });
   doc.text(
-    tx(`تاريخ الإصدار: ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}`),
+    tx(`تاريخ الإصدار: ${formatDate(new Date())}`),
     margin + 4, y + 11, { align: 'left' }
   );
 
@@ -315,7 +317,7 @@ export async function generateStatementPdf(options: StatementPdfOptions): Promis
   // Render after pagination is final so every page, including summary-only pages,
   // carries the correct page count, print timestamp and current user's name.
   const pageCount = doc.getNumberOfPages();
-  const printedAt = new Date().toLocaleString('ar-EG-u-nu-latn');
+  const printedAt = formatDateTimeWithSeconds(new Date());
   for (let page = 1; page <= pageCount; page++) {
     doc.setPage(page);
     doc.setFont(fontName);

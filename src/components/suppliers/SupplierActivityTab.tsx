@@ -10,18 +10,19 @@ import {
   Plus,
   Trash2,
   Activity,
-} from "lucide-react";
+} from "@/ui/icons";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierActivityTabProps {
   supplierId: string;
 }
 
 const actionLabels: Record<string, { label: string; icon: any; color: string }> = {
-  create: { label: 'إنشاء', icon: Plus, color: 'bg-green-500/10 text-green-600' },
-  update: { label: 'تحديث', icon: Edit, color: 'bg-blue-500/10 text-blue-600' },
-  delete: { label: 'حذف', icon: Trash2, color: 'bg-red-500/10 text-red-600' },
+  create: { label: 'إنشاء', icon: Plus, color: SURFACE_TONE_CLASS.success.soft },
+  update: { label: 'تحديث', icon: Edit, color: SURFACE_TONE_CLASS.primary.soft },
+  delete: { label: 'حذف', icon: Trash2, color: 'bg-destructive/10 text-destructive-text' },
 };
 
 const entityLabels: Record<string, { label: string; icon: any }> = {
@@ -59,7 +60,7 @@ const SupplierActivityTab = ({ supplierId }: SupplierActivityTabProps) => {
         {activities && activities.length > 0 ? (
           <div className="relative">
             {/* Timeline line */}
-            <div className="absolute right-4 top-0 bottom-0 w-0.5 bg-border" />
+            <div className="absolute start-4 top-0 bottom-0 w-0.5 bg-border" />
             
             <div className="space-y-6">
               {activities.map((activity) => {
@@ -70,7 +71,7 @@ const SupplierActivityTab = ({ supplierId }: SupplierActivityTabProps) => {
                 return (
                   <div key={activity.id} className="relative flex gap-4 pe-8">
                     {/* Timeline dot */}
-                    <div className={`absolute right-2 w-4 h-4 rounded-full border-2 border-background ${actionInfo.color.replace('text-', 'bg-').replace('/10', '')}`} />
+                    <div className={`absolute start-2 w-4 h-4 rounded-full border-2 border-background ${actionInfo.color.replace('text-', 'bg-').replace('/10', '')}`} />
                     
                     <div className="flex-1 bg-muted/30 rounded-lg p-4">
                       <div className="flex items-start justify-between gap-2 flex-wrap">

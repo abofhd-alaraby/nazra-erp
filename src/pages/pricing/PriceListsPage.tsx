@@ -12,8 +12,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Tag, Trash2, Edit, Loader2, Package } from 'lucide-react';
+import { Plus, Tag, Trash2, Edit, Loader2, Package } from '@/ui/icons';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { formatNumber } from '@/lib/format';
+
 
 type PriceList = PriceListRow;
 type PriceListItem = PriceListItemRow;
@@ -230,8 +232,8 @@ const PriceListsPage = () => {
                   return (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium">{prod?.name}</TableCell>
-                      <TableCell className="text-muted-foreground">{Number(prod?.selling_price || 0).toLocaleString()}</TableCell>
-                      <TableCell className="font-bold text-primary">{Number(item.price).toLocaleString()}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatNumber(Number(prod?.selling_price || 0))}</TableCell>
+                      <TableCell className="font-bold text-primary">{formatNumber(Number(item.price))}</TableCell>
                       <TableCell>{item.min_quantity}</TableCell>
                       <TableCell>{Number(item.discount_percentage)}%</TableCell>
                       <TableCell>

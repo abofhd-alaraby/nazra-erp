@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Eye, RotateCcw, Focus } from "lucide-react";
+import { Eye, RotateCcw, Focus } from "@/ui/icons";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -25,7 +25,7 @@ const Row = ({
   <label className="flex items-start justify-between gap-3 py-2.5 cursor-pointer select-none">
     <div className="min-w-0">
       <div className="text-sm font-medium leading-tight">{label}</div>
-      {hint && <div className="text-[11px] text-muted-foreground mt-0.5 leading-snug">{hint}</div>}
+      {hint && <div className="text-2xs text-muted-foreground mt-0.5 leading-snug">{hint}</div>}
     </div>
     <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label={label} />
   </label>
@@ -37,7 +37,7 @@ const Body = ({ layout, isMobile }: { layout: UseCustomerLayoutPrefs; isMobile: 
 
   return (
     <div className="space-y-1">
-      <p className="text-[11px] text-muted-foreground leading-relaxed">
+      <p className="text-2xs text-muted-foreground leading-relaxed">
         تحكّم في ظهور الأقسام أعلى قائمة العملاء. يُحفظ تفضيلك تلقائيًا ولن يُعاد إظهار ما أخفيته إلا بقرارك.
       </p>
 
@@ -47,7 +47,7 @@ const Body = ({ layout, isMobile }: { layout: UseCustomerLayoutPrefs; isMobile: 
             <div className="text-sm font-semibold flex items-center gap-1.5">
               <Focus className="h-3.5 w-3.5" /> وضع التركيز الكامل
             </div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">يُخفي كل شيء فوق القائمة عدا شريط البحث.</div>
+            <div className="text-2xs text-muted-foreground mt-0.5">يُخفي كل شيء فوق القائمة عدا شريط البحث.</div>
           </div>
           <Switch checked={compact} onCheckedChange={setCompact} aria-label={tooltips.focusMode} />
         </div>
@@ -120,7 +120,7 @@ export const CustomerLayoutCustomizer = memo(function CustomerLayoutCustomizer({
       <Sheet>
         <SheetTrigger asChild>{triggerEl}</SheetTrigger>
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[80vh] overflow-y-auto">
-          <SheetHeader className="text-right">
+          <SheetHeader className="text-start">
             <SheetTitle>تخصيص ما يظهر فوق القائمة</SheetTitle>
           </SheetHeader>
           <div className="mt-2">

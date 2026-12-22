@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { toast } from "sonner";
-import { Keyboard, Loader2, SlidersHorizontal, Trash2, Crown, X } from "lucide-react";
+import { Keyboard, Loader2, SlidersHorizontal, Trash2, Crown, X } from "@/ui/icons";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from '@/hooks/usePermissions';
@@ -395,7 +395,7 @@ const CustomersPage = () => {
                   aria-label="تخصيص العرض"
                   title="تخصيص ما يظهر فوق القائمة"
                 >
-                  {layout.prefs.compact ? <span className="text-[10px] font-bold">عرض</span> : <span className="text-[10px] font-bold">طي</span>}
+                  {layout.prefs.compact ? <span className="text-3xs font-bold">عرض</span> : <span className="text-3xs font-bold">طي</span>}
                 </button>
               ) : (
                 <Button variant="outline" size="sm" aria-label="تخصيص العرض" title="تخصيص ما يظهر فوق القائمة">
@@ -662,7 +662,7 @@ const CustomersPage = () => {
       {/* Floating Bulk Action Bar — raised above mobile FAB */}
       {bulk.hasSelection && (
         <div
-          className="fixed left-1/2 -translate-x-1/2 z-50 bg-background border border-border shadow-lg rounded-xl px-4 py-3 flex items-center gap-3 animate-in slide-in-from-bottom-4"
+          className="fixed end-1/2 -translate-x-1/2 z-50 bg-background border border-border shadow-lg rounded-xl px-4 py-3 flex items-center gap-3 animate-in slide-in-from-bottom-4"
           style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 5.5rem)' }}
           role="toolbar"
           aria-label="إجراءات على العملاء المحددين"

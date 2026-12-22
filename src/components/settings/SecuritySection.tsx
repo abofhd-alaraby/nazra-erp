@@ -20,7 +20,8 @@ import {
   Loader2,
   Eye,
   EyeOff,
-} from 'lucide-react';
+} from '@/ui/icons';
+import { formatDateTimeLong } from '@/lib/format';
 
 interface SecuritySectionProps {
   userId: string;
@@ -94,16 +95,7 @@ export function SecuritySection({ userId }: SecuritySectionProps) {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(date);
-  };
+  const formatDate = (dateString: string) => formatDateTimeLong(dateString);
 
   return (
     <div className="space-y-6">
@@ -135,7 +127,7 @@ export function SecuritySection({ userId }: SecuritySectionProps) {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -154,7 +146,7 @@ export function SecuritySection({ userId }: SecuritySectionProps) {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -167,7 +159,7 @@ export function SecuritySection({ userId }: SecuritySectionProps) {
           
           {/* Password Match Indicator */}
           {passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword && (
-            <p className="text-sm text-destructive flex items-center gap-1">
+            <p className="text-sm text-destructive-text flex items-center gap-1">
               كلمة المرور غير متطابقة
             </p>
           )}

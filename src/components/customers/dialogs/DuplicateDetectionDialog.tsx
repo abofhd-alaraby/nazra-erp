@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Search, Merge } from "lucide-react";
+import { Loader2, Search, Merge } from "@/ui/icons";
 import CustomerMergeDialog from "@/components/customers/dialogs/CustomerMergeDialog";
 import { customerSearchRepo } from "@/application/queries/customer-search";
 

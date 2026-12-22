@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Search, Wallet, CreditCard, Banknote, Calendar, ArrowLeftRight } from "lucide-react";
+import { Plus, Search, Wallet, CreditCard, Banknote, Calendar, ArrowLeftRight } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import PaymentFormDialog from "@/components/payments/PaymentFormDialog";
 import { ExportWithTemplateButton } from "@/components/export/ExportWithTemplateButton";
@@ -44,6 +44,8 @@ import {
   useDeletePayment,
 } from "@/hooks/usePayments";
 import type { PaymentWithRelations } from "@/lib/repositories/paymentRepository";
+import { formatDate } from '@/lib/format';
+
 
 const paymentMethodLabels: Record<string, string> = {
   cash: "نقدي",
@@ -150,14 +152,14 @@ const PaymentsPage = () => {
     title={payment.customers?.name ? <EntityLink type="customer" id={payment.customer_id}>{payment.customers.name}</EntityLink> : payment.payment_number}
     amount={<Amount value={Number(payment.amount)} />}
     status={<Badge variant="outline">{paymentMethodLabels[payment.payment_method] || payment.payment_method}</Badge>}
-    details={[{ label: 'رقم الدفعة', value: payment.payment_number }, { label: 'التاريخ', value: new Date(payment.payment_date).toLocaleDateString('ar-EG-u-nu-latn') }, { label: 'الفاتورة', value: payment.invoices?.invoice_number || '-' }, { label: 'المرجع', value: payment.reference_number || '-' }]}
+    details={[{ label: 'رقم الدفعة', value: payment.payment_number }, { label: 'التاريخ', value: formatDate(new Date(payment.payment_date)) }, { label: 'الفاتورة', value: payment.invoices?.invoice_number || '-' }, { label: 'المرجع', value: payment.reference_number || '-' }]}
     actions={actions(payment)}
   />;
   const columns: WorkspaceColumn<PaymentWithRelations>[] = [
     { key: 'payment_number', onSort: () => requestSort('payment_number'), sortDirection: sortConfig.key === 'payment_number' ? sortConfig.direction : null, label: 'رقم الدفعة', render: p => p.payment_number },
     { key: 'customer', label: 'العميل', render: p => p.customers?.name ? <EntityLink type="customer" id={p.customer_id}>{p.customers.name}</EntityLink> : '-' },
     { key: 'invoice', label: 'الفاتورة', render: p => p.invoices?.invoice_number ? <EntityLink type="invoice" id={p.invoice_id}>{p.invoices.invoice_number}</EntityLink> : '-' },
-    { key: 'date', onSort: () => requestSort('payment_date'), sortDirection: sortConfig.key === 'payment_date' ? sortConfig.direction : null, label: 'التاريخ', render: p => new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn') },
+    { key: 'date', onSort: () => requestSort('payment_date'), sortDirection: sortConfig.key === 'payment_date' ? sortConfig.direction : null, label: 'التاريخ', render: p => formatDate(new Date(p.payment_date)) },
     { key: 'amount', onSort: () => requestSort('amount'), sortDirection: sortConfig.key === 'amount' ? sortConfig.direction : null, label: 'المبلغ', render: p => <Amount value={Number(p.amount)} /> },
     { key: 'method', label: 'طريقة الدفع', render: p => <Badge variant="outline">{paymentMethodLabels[p.payment_method] || p.payment_method}</Badge> },
     { key: 'reference', label: 'المرجع', render: p => p.reference_number || '-' },
@@ -260,7 +262,7 @@ const PaymentsPage = () => {
       <Card>
         <CardContent className="p-4">
           <div className="relative flex-1">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="بحث برقم الدفعة أو اسم العميل..."
               value={searchQuery}

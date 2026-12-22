@@ -14,7 +14,7 @@ import { useEffect } from "react";
  * Presentation/interaction only — no data, query or domain behaviour here.
  */
 export interface ListShortcutHandlers {
-  /** `/` — focus the search field. */
+  /** `/` or Ctrl/Cmd+K — focus the search field. */
   onFocusSearch?: () => void;
   /** `n` — create a new record. */
   onNew?: () => void;
@@ -24,6 +24,12 @@ export interface ListShortcutHandlers {
   onEscape?: () => void;
   /** `?` — toggle the shortcuts help. */
   onToggleHelp?: () => void;
+  /** `ArrowDown` / `ArrowUp` — move the row cursor by one row. */
+  onMoveRow?: (direction: 1 | -1) => void;
+  /** `Enter` — open the row the cursor is on. */
+  onActivateRow?: () => void;
+  /** `Space` — toggle selection of the row the cursor is on. */
+  onToggleRowSelection?: () => void;
 }
 
 const EDITABLE_SELECTOR = [
@@ -67,6 +73,15 @@ export function useListShortcuts(handlers: ListShortcutHandlers, enabled = true)
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      // Ctrl/Cmd+K is the search shortcut on every screen; it carries a
+      // modifier, so it is matched before the modifier guard below.
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        if ((event.key.toLowerCase() === 'k' || event.code === 'KeyK') && handlers.onFocusSearch) {
+          event.preventDefault();
+          handlers.onFocusSearch();
+        }
+        return;
+      }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
       // Escape: the caller decides the priority order (overlay first).
@@ -93,6 +108,19 @@ export function useListShortcuts(handlers: ListShortcutHandlers, enabled = true)
         case '?':
         case '؟':
           if (handlers.onToggleHelp) { event.preventDefault(); handlers.onToggleHelp(); }
+          break;
+        case 'ArrowDown':
+          if (handlers.onMoveRow) { event.preventDefault(); handlers.onMoveRow(1); }
+          break;
+        case 'ArrowUp':
+          if (handlers.onMoveRow) { event.preventDefault(); handlers.onMoveRow(-1); }
+          break;
+        case 'Enter':
+          if (handlers.onActivateRow) { event.preventDefault(); handlers.onActivateRow(); }
+          break;
+        case ' ':
+        case 'Spacebar':
+          if (handlers.onToggleRowSelection) { event.preventDefault(); handlers.onToggleRowSelection(); }
           break;
         default:
           break;

@@ -83,7 +83,7 @@ export function ResponsiveDialogHeader({
 }) {
   const isMobile = React.useContext(MobileCtx);
   return isMobile ? (
-    <DrawerHeader className={cn("text-right", className)}>{children}</DrawerHeader>
+    <DrawerHeader className={cn("text-start", className)}>{children}</DrawerHeader>
   ) : (
     <DialogHeader className={className}>{children}</DialogHeader>
   );

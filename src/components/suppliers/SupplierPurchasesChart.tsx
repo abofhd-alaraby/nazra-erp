@@ -11,6 +11,8 @@ import {
 import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { ar } from "date-fns/locale";
 import type { Database } from "@/integrations/supabase/types";
+import { formatCompactNumber, formatNumber } from '@/lib/format';
+
 
 type PurchaseOrder = Database['public']['Tables']['purchase_orders']['Row'];
 
@@ -47,7 +49,7 @@ const SupplierPurchasesChart = ({ purchaseOrders }: SupplierPurchasesChartProps)
         <div className="bg-popover border rounded-lg shadow-lg p-3">
           <p className="font-medium text-foreground">{payload[0]?.payload?.fullMonth}</p>
           <p className="text-sm text-muted-foreground">
-            المشتريات: <span className="font-medium text-primary">{payload[0]?.value?.toLocaleString()} ج.م</span>
+            المشتريات: <span className="font-medium text-primary">{formatNumber(payload[0]?.value ?? 0)} ج.م</span>
           </p>
           <p className="text-sm text-muted-foreground">
             عدد الطلبات: <span className="font-medium">{payload[0]?.payload?.count}</span>
@@ -82,7 +84,7 @@ const SupplierPurchasesChart = ({ purchaseOrders }: SupplierPurchasesChartProps)
               <YAxis 
                 className="text-xs"
                 tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                tickFormatter={(value) => `${(value / 1000).toFixed(0)}k`}
+                tickFormatter={value => formatCompactNumber(value)}
               />
               <Tooltip content={<CustomTooltip />} />
               <Area

@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Paperclip } from "lucide-react";
+import { Paperclip } from "@/ui/icons";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { AttachmentsList } from "@/components/shared/AttachmentsList";
 import { useQueryClient } from "@tanstack/react-query";

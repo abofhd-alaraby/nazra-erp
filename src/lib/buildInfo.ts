@@ -11,6 +11,7 @@
 
 declare const __BUILD_TIME__: string | undefined;
 declare const __BUILD_ID__: string | undefined;
+declare const __COMMIT_SHA__: string | undefined;
 
 export type EnvironmentKind = 'development' | 'preview' | 'production' | 'sandbox';
 
@@ -40,6 +41,8 @@ export interface BuildInfo {
   buildTime: string;
   /** Short identifier for the build (commit-style, generated at build time). */
   buildId: string;
+  /** Git commit this bundle was built from (VERCEL_GIT_COMMIT_SHA), or 'unknown'. */
+  commitSha: string;
   /** Detected environment based on host. */
   environment: EnvironmentKind;
   /** Whether this is the production deployment. */
@@ -54,6 +57,7 @@ export function getBuildInfo(): BuildInfo {
   cached = {
     buildTime: typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : 'unknown',
     buildId: typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'dev',
+    commitSha: typeof __COMMIT_SHA__ !== 'undefined' ? __COMMIT_SHA__ : 'unknown',
     environment: env,
     isProduction: env === 'production',
   };

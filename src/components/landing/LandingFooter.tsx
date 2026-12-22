@@ -1,4 +1,4 @@
-import { Layers } from 'lucide-react';
+import { Layers } from '@/ui/icons';
 
 export function LandingFooter() {
   const currentYear = new Date().getFullYear();
@@ -15,8 +15,8 @@ export function LandingFooter() {
       { title: 'تواصل معنا', href: '#contact' },
     ],
     legal: [
-      { title: 'سياسة الخصوصية', href: '#' },
-      { title: 'شروط الاستخدام', href: '#' },
+      { title: 'سياسة الخصوصية', href: '/privacy.html' },
+      { title: 'شروط الاستخدام', href: '/terms.html' },
     ],
   };
 

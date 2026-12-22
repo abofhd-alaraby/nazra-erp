@@ -77,18 +77,41 @@ export async function validateBeforeDelete(invoiceId: string): Promise<{ safe: b
 // ============================================
 
 /**
- * Delete an invoice: verify permission → delete items → delete invoice
+ * Delete an invoice: verify permission → delete the invoice (items cascade).
  * Triggers in DB automatically reverse customer balance/stats.
  */
+/**
+ * Turns a database refusal into a message the user can act on.
+ *
+ * The database is the authority here: a payment row blocks the parent delete
+ * through payments_invoice_id_fkey (23503), and trg_prevent_approved_invoice_mutation
+ * blocks a posted invoice (23514 with the journal message). Anything else keeps the
+ * database's own Arabic text instead of hiding it behind a generic line.
+ */
+function invoiceDeleteErrorMessage(error: { code?: string; message?: string }): string {
+  const code = error.code;
+  const message = error.message ?? '';
+
+  if (code === '23503') {
+    return 'الفاتورة عليها دفعات مسجّلة، مينفعش تتحذف.';
+  }
+  if (code === '23514' && message.includes('قيد محاسبي')) {
+    return 'الفاتورة مرحّلة محاسبيًا، استخدم الإلغاء بدل الحذف.';
+  }
+  if (message) return message;
+  return 'تعذّر حذف الفاتورة.';
+}
+
 export async function deleteInvoice(id: string): Promise<void> {
   const hasPermission = await canDeleteInvoice();
   if (!hasPermission) throw new Error('UNAUTHORIZED');
 
-  // Delete child items first
-  await supabase.from('invoice_items').delete().eq('invoice_id', id);
-
+  // invoice_items.invoice_id is ON DELETE CASCADE, so deleting the invoice is a
+  // single atomic statement. Deleting the items first (as this used to do) left a
+  // window where the items were gone and the invoice survived, e.g. whenever a
+  // payment row blocked the parent delete.
   const { error } = await supabase.from('invoices').delete().eq('id', id);
-  if (error) throw error;
+  if (error) throw new Error(invoiceDeleteErrorMessage(error as { code?: string; message?: string }));
 }
 
 // ============================================

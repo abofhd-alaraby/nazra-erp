@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Layers, Edit, Trash2, FolderTree, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Layers, Edit, Trash2, FolderTree, ChevronDown, ChevronUp } from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { logErrorSafely, getSafeErrorMessage } from "@/lib/errorHandler";
 import { mapRepoError } from "@/lib/repositories/_base";
@@ -287,7 +287,7 @@ const CategoriesPage = () => {
                       <TableHead>الوصف</TableHead>
                       <TableHead>الفرعية</TableHead>
                       <TableHead>الترتيب</TableHead>
-                      <TableHead className="text-left">إجراءات</TableHead>
+                      <TableHead className="text-end">إجراءات</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

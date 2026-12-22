@@ -1,3 +1,4 @@
+import { formatLongDate, formatMoney, formatNumber } from '@/lib/format';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { supabase } from '@/integrations/supabase/client';
@@ -254,7 +255,7 @@ export async function generatePDF(options: ExportOptions): Promise<void> {
   // Date
   doc.setFontSize(9);
   doc.setTextColor(100, 100, 100);
-  const today = new Date().toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
+  const today = formatLongDate(new Date());
   doc.text(processText('تاريخ التصدير: ' + today, hasArabicFont), pageWidth - margin, startY, { align: 'right' });
   startY += 10;
 
@@ -265,7 +266,7 @@ export async function generatePDF(options: ExportOptions): Promise<void> {
       const value = row[col.key];
       if (value === null || value === undefined) return '-';
       if (typeof value === 'boolean') return processText(value ? 'نعم' : 'لا', hasArabicFont);
-      if (typeof value === 'number') return value.toLocaleString('ar-EG-u-nu-latn');
+      if (typeof value === 'number') return formatNumber(value);
       return processText(String(value), hasArabicFont);
     })
   );
@@ -380,16 +381,8 @@ export async function generateDocumentPDF(
   const p = (text: string) => processText(text, hasArabicFont);
 
   // ========= Formatters (match PrintTemplate exactly) =========
-  const currency = 'ج.م'; // PrintTemplate hardcodes ج.م
-  const fmtMoney = (n: number | null | undefined) =>
-    new Intl.NumberFormat('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      .format(Number(n || 0)) + ' ' + currency;
-  const fmtDate = (d: string | null | undefined) => {
-    if (!d) return '';
-    try {
-      return new Date(d).toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: '2-digit' });
-    } catch { return String(d); }
-  };
+  const fmtMoney = (n: number | null | undefined) => formatMoney(Number(n || 0));
+  const fmtDate = (d: string | null | undefined) => (d ? formatLongDate(d) : '');
 
   // ========= Header (company on right, document block on left) =========
   const headerTopY = startY;

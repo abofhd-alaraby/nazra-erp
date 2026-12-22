@@ -3,7 +3,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FileText, Plus, Search, Send, CheckCircle2, XCircle, ArrowRight } from "lucide-react";
+import { FileText, Plus, Search, Send, CheckCircle2, XCircle, ArrowRight } from "@/ui/icons";
 import {
   useQuotesList,
   useUpdateQuoteStatus,
@@ -14,6 +14,7 @@ import { ListErrorState } from "@/components/shared/ListErrorState";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { QuotePrintView } from "@/components/print/QuotePrintView";
 import { usePermissions } from '@/hooks/usePermissions';
+import { formatDate, formatMoney } from '@/lib/format';
 
 export default function QuotesPage() {
   const { hasPermission } = usePermissions();
@@ -57,11 +58,11 @@ export default function QuotesPage() {
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">مسودات</div>
-          <div className="text-2xl font-bold text-warning">{draftCount}</div>
+          <div className="text-2xl font-bold text-warning-text">{draftCount}</div>
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">مقبولة</div>
-          <div className="text-2xl font-bold text-success">{acceptedCount}</div>
+          <div className="text-2xl font-bold text-success-text">{acceptedCount}</div>
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">محوّلة</div>
@@ -71,7 +72,7 @@ export default function QuotesPage() {
 
       <Card className="p-4">
         <div className="relative mb-4">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pe-9"
             placeholder="ابحث برقم العرض…"
@@ -105,7 +106,7 @@ export default function QuotesPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-muted-foreground border-b">
-                <tr className="text-right">
+                <tr className="text-start">
                   <th className="p-2">الرقم</th>
                   <th className="p-2">العميل</th>
                   <th className="p-2">التاريخ</th>
@@ -124,9 +125,9 @@ export default function QuotesPage() {
                   >
                     <td className="p-2 font-mono">{r.quote_number}</td>
                     <td className="p-2">{r.customers?.name ?? "—"}</td>
-                    <td className="p-2 text-xs">{r.quote_date}</td>
-                    <td className="p-2 text-xs">{r.valid_until}</td>
-                    <td className="p-2 font-medium">{r.total_amount.toFixed(2)}</td>
+                    <td className="p-2 text-xs">{formatDate(r.quote_date)}</td>
+                    <td className="p-2 text-xs">{formatDate(r.valid_until)}</td>
+                    <td className="p-2 font-medium">{formatMoney(r.total_amount)}</td>
                     <td className="p-2">
                       <QuoteStatusBadge status={r.status} />
                     </td>
@@ -152,7 +153,7 @@ export default function QuotesPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-8 px-2 text-success"
+                              className="h-8 px-2 text-success-text"
                               onClick={() =>
                                 updateStatus.mutate({ id: r.id, status: "accepted" })
                               }
@@ -162,7 +163,7 @@ export default function QuotesPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-8 px-2 text-destructive"
+                              className="h-8 px-2 text-destructive-text"
                               onClick={() =>
                                 updateStatus.mutate({ id: r.id, status: "rejected" })
                               }

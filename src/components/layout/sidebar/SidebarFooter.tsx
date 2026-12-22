@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { LogOut, Moon, Sun, ChevronRight, ChevronLeft } from 'lucide-react';
+import { LogOut, Moon, Sun, ChevronRight, ChevronLeft } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface SidebarFooterProps {

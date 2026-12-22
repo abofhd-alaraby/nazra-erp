@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, Pencil, Trash2, MoreHorizontal, Loader2 } from 'lucide-react';
+import { Eye, Pencil, Trash2, MoreHorizontal, Loader2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -31,6 +31,16 @@ interface DataTableActionsProps {
   deleteTitle?: string;
   deleteDescription?: string;
   variant?: 'buttons' | 'dropdown';
+  /** عناصر إضافية اختيارية تظهر في قائمة الـ⋮ — الشاشة اللي بتطلبها بس هي اللي بتمرّرها */
+  extraItems?: Array<{
+    key: string;
+    label: string;
+    icon?: React.ReactNode;
+    onSelect: () => void;
+    /** البند يفضل ظاهر ومقفول، والتلميح يقول للمستخدم ليه */
+    disabled?: boolean;
+    hint?: string;
+  }>;
   className?: string;
 }
 
@@ -45,6 +55,7 @@ export function DataTableActions({
   deleteTitle = 'تأكيد الحذف',
   deleteDescription = 'هل أنت متأكد من حذف هذا العنصر؟ لا يمكن التراجع عن هذا الإجراء.',
   variant = 'buttons',
+  extraItems,
   className,
 }: DataTableActionsProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -77,6 +88,22 @@ export function DataTableActions({
                 <Pencil className="h-4 w-4 ms-2" />
                 تعديل
               </DropdownMenuItem>
+            )}
+            {extraItems && extraItems.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                {extraItems.map((it) => (
+                  <DropdownMenuItem
+                    key={it.key}
+                    onClick={it.onSelect}
+                    disabled={it.disabled}
+                    title={it.hint}
+                  >
+                    {it.icon}
+                    {it.label}
+                  </DropdownMenuItem>
+                ))}
+              </>
             )}
             {canDelete && onDelete && (
               <>

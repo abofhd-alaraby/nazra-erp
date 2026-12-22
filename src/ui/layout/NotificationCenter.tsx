@@ -2,7 +2,7 @@
  * NotificationCenter — popover backed by the optional NotificationProvider.
  * Shell does not fetch; the provider proxies push/poll/realtime sources.
  */
-import { Bell } from "lucide-react";
+import { Bell } from "@/ui/icons";
 import { useEffect, useState } from "react";
 import {
   Popover,

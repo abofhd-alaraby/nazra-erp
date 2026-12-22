@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Star } from 'lucide-react';
+import { Star } from '@/ui/icons';
 
 interface NavItem {
   title: string;
@@ -88,11 +88,11 @@ export function MobileNavSection({
                 onClick={() => onNavigate(item.href)}
               >
                 <Icon className="h-4 w-4" />
-                <span className="flex-1 text-right">{item.title}</span>
+                <span className="flex-1 text-start">{item.title}</span>
                 {count !== undefined && count > 0 && (
                   <Badge
                     className={cn(
-                      'text-[10px] h-5 min-w-[20px]',
+                      'text-3xs h-5 min-w-[20px]',
                       item.countColor,
                       'text-white'
                     )}

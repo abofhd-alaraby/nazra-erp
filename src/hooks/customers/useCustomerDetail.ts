@@ -8,6 +8,7 @@ import { customerRelationsRepo } from "@/lib/repositories/customerRelationsRepo"
 import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
 import type { Customer, CustomerAddress } from "@/lib/customerConstants";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
 
 interface FinancialSummary {
   totalPurchases: number;
@@ -106,11 +107,16 @@ export function useCustomerDetail(id: string | undefined) {
   const needsForTab = (tab: string) => activeTab === tab;
   const needsForMobile = isMobile && mobileSecondaryReady;
 
+  // The profile hides amounts for a role the gate refuses, so the invoice reads
+  // stop asking for them: same rows, no money columns. The flag is in both keys
+  // and matches useCustomerProfileV19, which shares them.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
+
   // Non-paginated invoices: header stats + financial tab + mobile feed
   const invoicesNeeded = needsForTab('invoices') || needsForTab('financial') || needsForMobile;
   const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
-    queryKey: ['customer-invoices', id],
-    queryFn: () => customerRelationsRepo.findInvoices(id!),
+    queryKey: ['customer-invoices', id, canSeeInvoiceMoney],
+    queryFn: () => customerRelationsRepo.findInvoices(id!, canSeeInvoiceMoney),
     enabled: !!id && invoicesNeeded,
     staleTime: 60000,
     refetchOnWindowFocus: false,
@@ -118,8 +124,8 @@ export function useCustomerDetail(id: string | undefined) {
 
   // Paginated invoices: only the invoices tab actually paginates the table.
   const { data: paginatedInvoices, isLoading: paginatedInvoicesLoading } = useQuery({
-    queryKey: ['customer-invoices-paginated', id, invoicePage, invoicePageSize],
-    queryFn: () => customerRelationsRepo.findInvoicesPaginated(id!, invoicePage, invoicePageSize),
+    queryKey: ['customer-invoices-paginated', id, invoicePage, invoicePageSize, canSeeInvoiceMoney],
+    queryFn: () => customerRelationsRepo.findInvoicesPaginated(id!, invoicePage, invoicePageSize, canSeeInvoiceMoney),
     enabled: !!id && needsForTab('invoices'),
     staleTime: 60000,
     refetchOnWindowFocus: false,

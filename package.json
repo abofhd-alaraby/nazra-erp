@@ -53,7 +53,13 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fitness:design-tokens": "node scripts/fitness/run-design-guards.mjs",
+    "fitness:design-tokens:update": "node scripts/fitness/check-design-tokens.mjs --update-baseline",
+    "fitness:rtl-baseline": "node scripts/fitness/check-rtl-logical-baseline.mjs",
+    "fitness:design-tokens:palette": "node scripts/fitness/check-design-tokens.mjs",
+    "fitness:no-raw-colors": "node scripts/fitness/check-no-raw-colors.mjs",
+    "fitness:ds-inventory": "node scripts/fitness/check-design-system-inventory.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",

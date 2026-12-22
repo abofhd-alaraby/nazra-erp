@@ -26,6 +26,7 @@ import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppCollectionsRouteImport } from './routes/_app/collections'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppDesignSystemRouteImport } from './routes/_app/design-system'
 import { Route as AppExpenseCategoriesRouteImport } from './routes/_app/expense-categories'
 import { Route as AppExpensesRouteImport } from './routes/_app/expenses'
 import { Route as AppInstallRouteImport } from './routes/_app/install'
@@ -205,6 +206,11 @@ const AppCollectionsRoute = AppCollectionsRouteImport.update({
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDesignSystemRoute = AppDesignSystemRouteImport.update({
+  id: '/design-system',
+  path: '/design-system',
   getParentRoute: () => AppRoute,
 } as any)
 const AppExpenseCategoriesRoute = AppExpenseCategoriesRouteImport.update({
@@ -703,6 +709,7 @@ export interface FileRoutesByFullPath {
   '/categories': typeof AppCategoriesRoute
   '/collections': typeof AppCollectionsRoute
   '/dashboard': typeof AppDashboardRoute
+  '/design-system': typeof AppDesignSystemRoute
   '/expense-categories': typeof AppExpenseCategoriesRoute
   '/expenses': typeof AppExpensesRoute
   '/install': typeof AppInstallRoute
@@ -813,6 +820,7 @@ export interface FileRoutesByTo {
   '/categories': typeof AppCategoriesRoute
   '/collections': typeof AppCollectionsRoute
   '/dashboard': typeof AppDashboardRoute
+  '/design-system': typeof AppDesignSystemRoute
   '/expense-categories': typeof AppExpenseCategoriesRoute
   '/expenses': typeof AppExpensesRoute
   '/install': typeof AppInstallRoute
@@ -927,6 +935,7 @@ export interface FileRoutesById {
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/collections': typeof AppCollectionsRoute
   '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/design-system': typeof AppDesignSystemRoute
   '/_app/expense-categories': typeof AppExpenseCategoriesRoute
   '/_app/expenses': typeof AppExpensesRoute
   '/_app/install': typeof AppInstallRoute
@@ -1041,6 +1050,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/collections'
     | '/dashboard'
+    | '/design-system'
     | '/expense-categories'
     | '/expenses'
     | '/install'
@@ -1151,6 +1161,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/collections'
     | '/dashboard'
+    | '/design-system'
     | '/expense-categories'
     | '/expenses'
     | '/install'
@@ -1264,6 +1275,7 @@ export interface FileRouteTypes {
     | '/_app/categories'
     | '/_app/collections'
     | '/_app/dashboard'
+    | '/_app/design-system'
     | '/_app/expense-categories'
     | '/_app/expenses'
     | '/_app/install'
@@ -1497,6 +1509,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/design-system': {
+      id: '/_app/design-system'
+      path: '/design-system'
+      fullPath: '/design-system'
+      preLoaderRoute: typeof AppDesignSystemRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/expense-categories': {
@@ -2229,6 +2248,7 @@ interface AppRouteChildren {
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppCollectionsRoute: typeof AppCollectionsRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppDesignSystemRoute: typeof AppDesignSystemRoute
   AppExpenseCategoriesRoute: typeof AppExpenseCategoriesRoute
   AppExpensesRoute: typeof AppExpensesRoute
   AppInstallRoute: typeof AppInstallRoute
@@ -2296,6 +2316,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCategoriesRoute: AppCategoriesRoute,
   AppCollectionsRoute: AppCollectionsRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppDesignSystemRoute: AppDesignSystemRoute,
   AppExpenseCategoriesRoute: AppExpenseCategoriesRoute,
   AppExpensesRoute: AppExpensesRoute,
   AppInstallRoute: AppInstallRoute,

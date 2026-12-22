@@ -31,3 +31,9 @@ dist-ssr
 .env.*
 !.env.example
 supabase/.temp/
+# preview harness build output (local screenshot rig)
+preview/dist/
+
+# python bytecode from audit scripts
+__pycache__/
+*.pyc

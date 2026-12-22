@@ -16,7 +16,7 @@ import {
   ArrowDownCircle,
   Edit,
   Wallet
-} from 'lucide-react';
+} from '@/ui/icons';
 import { CashRegisterFormDialog } from '@/components/treasury/CashRegisterFormDialog';
 import { CashTransactionDialog } from '@/components/treasury/CashTransactionDialog';
 import { format } from 'date-fns';
@@ -37,6 +37,8 @@ import type {
   CashRegisterRow,
   CashTransactionRow,
 } from '@/application/queries/treasury';
+import { formatNumber } from '@/lib/format';
+
 
 type CashRegister = CashRegisterRow;
 type CashTransaction = CashTransactionRow;
@@ -141,7 +143,7 @@ export default function CashRegisterDetailsPage() {
               <div>
                 <p className="text-sm text-muted-foreground">الرصيد الحالي</p>
                 <p className={`text-3xl font-bold ${Number(register.current_balance) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>
-                  {Number(register.current_balance).toLocaleString()} ج.م
+                  {formatNumber(Number(register.current_balance))} ج.م
                 </p>
               </div>
             </div>
@@ -202,9 +204,9 @@ export default function CashRegisterDetailsPage() {
                     { label: 'رقم العملية', value: txn.transaction_number },
                     { 
                       label: 'المبلغ', 
-                      value: `${txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? '+' : '-'}${Number(txn.amount).toLocaleString()} ج.م`,
+                      value: `${txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? '+' : '-'}${formatNumber(Number(txn.amount))} ج.م`,
                     },
-                    { label: 'الرصيد بعدها', value: `${Number(txn.balance_after).toLocaleString()} ج.م` },
+                    { label: 'الرصيد بعدها', value: `${formatNumber(Number(txn.balance_after))} ج.م` },
                   ]}
                 />
               ))}
@@ -232,9 +234,9 @@ export default function CashRegisterDetailsPage() {
                     </TableCell>
                     <TableCell className={txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}>
                       {txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? '+' : '-'}
-                      {Number(txn.amount).toLocaleString()} ج.م
+                      {formatNumber(Number(txn.amount))} ج.م
                     </TableCell>
-                    <TableCell>{Number(txn.balance_after).toLocaleString()} ج.م</TableCell>
+                    <TableCell>{formatNumber(Number(txn.balance_after))} ج.م</TableCell>
                     <TableCell>{txn.description || '-'}</TableCell>
                     <TableCell>{format(new Date(txn.created_at), 'dd/MM/yyyy HH:mm', { locale: ar })}</TableCell>
                   </TableRow>

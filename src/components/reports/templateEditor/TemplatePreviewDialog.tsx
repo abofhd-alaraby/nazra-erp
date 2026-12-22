@@ -1,5 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { ReportTemplate } from './types';
+import { formatDate } from '@/lib/format';
+
 
 interface TemplatePreviewDialogProps {
   open: boolean;
@@ -24,7 +26,7 @@ export function TemplatePreviewDialog({ open, onOpenChange, template }: Template
                 شعار
               </div>
               {template.template_data.header.showCompanyInfo && (
-                <div className="text-left">
+                <div className="text-end">
                   <p className="font-bold">اسم الشركة</p>
                   <p className="text-sm">العنوان</p>
                   <p className="text-sm">الهاتف</p>
@@ -53,7 +55,7 @@ export function TemplatePreviewDialog({ open, onOpenChange, template }: Template
                 {template.template_data.columns
                   .filter((c) => c.visible)
                   .map((column) => (
-                    <th key={column.id} className="p-2 text-white text-right">
+                    <th key={column.id} className="p-2 text-white text-start">
                       {column.label}
                     </th>
                   ))}
@@ -82,7 +84,7 @@ export function TemplatePreviewDialog({ open, onOpenChange, template }: Template
               </div>
             )}
             {template.template_data.footer?.showDate && (
-              <div>التاريخ: {new Date().toLocaleDateString('ar-EG-u-nu-latn')}</div>
+              <div>التاريخ: {formatDate(new Date())}</div>
             )}
           </div>
           {template.template_data.footer?.notes && (

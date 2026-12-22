@@ -1,9 +1,11 @@
 import { memo, useMemo, useRef, useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
-import { FileText, Printer, Bell, ArrowLeft, MessageCircle, Wallet, RefreshCw, History, X } from "lucide-react";
+import { FileText, Printer, Bell, ArrowLeft, MessageCircle, Wallet, RefreshCw, History, X } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { useSuggestionHistory } from "@/hooks/customers/useSuggestionHistory";
 import { tooltips } from "@/lib/uiCopy";
+import { formatNumber } from '@/lib/format';
+
 
 export type SuggestionId =
   | 'invoices' | 'statement' | 'reminders' | 'payments' | 'sales' | 'whatsapp';
@@ -35,7 +37,7 @@ interface CustomerQuickSuggestionsProps {
 }
 
 const toneClass: Record<QuickSuggestion['tone'], { bg: string; ring: string; icon: string }> = {
-  primary: { bg: 'bg-primary/5 hover:bg-primary/10', ring: 'border-primary/20', icon: 'text-primary bg-primary/10' },
+  primary: { bg: 'bg-primary/5 hover:bg-primary/10', ring: 'border-primary/20', icon: 'text-primary-text bg-primary/10' },
   success: { bg: 'bg-success/5 hover:bg-success/10', ring: 'border-success/20', icon: 'text-success bg-success/10' },
   warning: { bg: 'bg-warning/5 hover:bg-warning/10', ring: 'border-warning/20', icon: 'text-warning bg-warning/10' },
   destructive: { bg: 'bg-destructive/5 hover:bg-destructive/10', ring: 'border-destructive/20', icon: 'text-destructive bg-destructive/10' },
@@ -65,7 +67,7 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
       list.push({
         id: 'payments',
         label: 'حصِّل دفعة عاجلاً',
-        hint: `تجاوز حد الائتمان بـ ${Math.round(creditOverflow).toLocaleString()} ج.م`,
+        hint: `تجاوز حد الائتمان بـ ${formatNumber(Math.round(creditOverflow))} ج.م`,
         icon: Wallet, tone: 'destructive',
       });
     }
@@ -186,12 +188,12 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
     <Card className="p-3 border bg-card/50">
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announce}</div>
       <div className="flex items-center justify-between mb-2">
-        <div className="text-[11px] text-muted-foreground font-medium">اقتراحات ذكية</div>
+        <div className="text-2xs text-muted-foreground font-medium">اقتراحات ذكية</div>
         {customerId && history.length > 0 && (
           <button
             type="button"
             onClick={() => setShowHistory(v => !v)}
-            className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-md hover:bg-muted/50"
+            className="flex items-center gap-1 text-3xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-md hover:bg-muted/50"
             aria-expanded={showHistory}
             aria-label={tooltips.eventLog}
           >
@@ -204,11 +206,11 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
       {showHistory && (
         <div className="mb-3 rounded-lg border bg-muted/30 p-2 animate-fade-in">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] text-muted-foreground">آخر التغيرات (٢٤ ساعة)</span>
+            <span className="text-3xs text-muted-foreground">آخر التغيرات (٢٤ ساعة)</span>
             <button
               type="button"
               onClick={clear}
-              className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-destructive"
+              className="flex items-center gap-1 text-3xs text-muted-foreground hover:text-destructive"
               aria-label={tooltips.clearEventHistory}
             >
               <X className="h-3 w-3" aria-hidden /> مسح
@@ -216,7 +218,7 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
           </div>
           <ul className="space-y-1 max-h-40 overflow-y-auto">
             {history.map((e, i) => (
-              <li key={`${e.at}-${i}`} className="flex items-start gap-2 text-[11px]">
+              <li key={`${e.at}-${i}`} className="flex items-start gap-2 text-2xs">
                 <span className="text-muted-foreground shrink-0 tabular-nums">{formatRelative(e.at)}</span>
                 <span className="flex-1 min-w-0">
                   <span className="font-semibold">{e.label}</span>
@@ -239,7 +241,7 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
               type="button"
               onClick={() => handleClick(s.id)}
               className={cn(
-                "flex items-center gap-3 p-3 rounded-lg border transition-all min-h-12 text-right",
+                "flex items-center gap-3 p-3 rounded-lg border transition-all min-h-12 text-start",
                 "active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 tone.bg, tone.ring,
                 isFresh && "animate-fade-in ring-2 ring-ring/40",
@@ -253,7 +255,7 @@ export const CustomerQuickSuggestions = memo(function CustomerQuickSuggestions({
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold">{s.label}</span>
                   {s.badge && s.badge > 0 ? (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground font-bold">
+                    <span className="text-3xs px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground font-bold">
                       {s.badge > 99 ? '99+' : s.badge}
                     </span>
                   ) : null}

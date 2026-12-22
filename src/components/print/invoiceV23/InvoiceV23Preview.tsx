@@ -17,7 +17,7 @@ export function InvoiceV23Preview({ document }: { document: InvoiceV23Document }
   const height = document.pageCount * LAYOUT.pageH + (document.pageCount - 1) * 16;
   return <div ref={ref} className="w-full min-w-0 overflow-hidden" data-invoice-preview>
     <div className="relative mx-auto" style={{ width: LAYOUT.pageW * scale, height: height * scale }}>
-      <iframe title="معاينة فاتورة A4" sandbox="allow-same-origin" className="absolute top-0 left-0 border-0"
+      <iframe title="معاينة فاتورة A4" sandbox="allow-same-origin" className="absolute top-0 end-0 border-0"
         style={{ width: LAYOUT.pageW, height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
         srcDoc={fullInvoiceHtml(document.html, document.css, document.title)} />
     </div>

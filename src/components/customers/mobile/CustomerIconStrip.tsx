@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   FileText, CreditCard, Info, StickyNote, BarChart3,
   ShoppingCart, Printer, Clock, Bell, MessageSquare, Paperclip,
-} from "lucide-react";
+} from "@/ui/icons";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { regions } from "@/lib/uiCopy";
@@ -48,7 +48,7 @@ type Tone = typeof stripIcons[number]['tone'];
 
 // Higher contrast bg (/15) + bold fg for the active tab — meets WCAG AA on light/dark
 const toneClass: Record<Tone, { fg: string; bg: string }> = {
-  primary:     { fg: 'text-primary',     bg: 'bg-primary/15'     },
+  primary:     { fg: 'text-primary-text',     bg: 'bg-primary/15'     },
   success:     { fg: 'text-success',     bg: 'bg-success/15'     },
   warning:     { fg: 'text-warning',     bg: 'bg-warning/15'     },
   destructive: { fg: 'text-destructive', bg: 'bg-destructive/15' },
@@ -120,7 +120,7 @@ export const CustomerIconStrip = memo(function CustomerIconStrip({
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute top-0 bottom-0 right-0 w-6 rounded-r-xl",
+          "pointer-events-none absolute top-0 bottom-0 start-0 w-6 rounded-s-xl",
           "bg-gradient-to-l from-card to-transparent transition-opacity",
           edges.start ? "opacity-100" : "opacity-0",
         )}
@@ -128,7 +128,7 @@ export const CustomerIconStrip = memo(function CustomerIconStrip({
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute top-0 bottom-0 left-0 w-6 rounded-l-xl",
+          "pointer-events-none absolute top-0 bottom-0 end-0 w-6 rounded-e-xl",
           "bg-gradient-to-r from-card to-transparent transition-opacity",
           edges.end ? "opacity-100" : "opacity-0",
         )}
@@ -181,7 +181,7 @@ export const CustomerIconStrip = memo(function CustomerIconStrip({
                     />
                     {badge > 0 && (
                       <span
-                        className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center leading-none shadow ring-2 ring-card"
+                        className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-3xs font-bold flex items-center justify-center leading-none shadow ring-2 ring-card"
                         aria-hidden
                       >
                         {badge > 99 ? '99+' : badge}
@@ -189,7 +189,7 @@ export const CustomerIconStrip = memo(function CustomerIconStrip({
                     )}
                   </div>
                   <span className={cn(
-                    "text-[10px] leading-none whitespace-nowrap",
+                    "text-3xs leading-none whitespace-nowrap",
                     isActive ? `${tone.fg} font-bold` : "text-foreground/80 font-medium",
                   )}>
                     {item.label}

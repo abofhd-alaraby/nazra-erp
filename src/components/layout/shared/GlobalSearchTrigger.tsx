@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from '@/lib/router-compat';
-import { Search } from 'lucide-react';
+import { Search } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -50,7 +50,7 @@ export function GlobalSearchTrigger({
   return (
     <form onSubmit={handleSubmit} className={cn('flex items-center max-w-md', className)}>
       <div className="relative w-full min-w-[200px]">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="بحث..."
           value={query}

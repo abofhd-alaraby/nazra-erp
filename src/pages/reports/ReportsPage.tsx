@@ -4,7 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { format, subDays } from "date-fns";
-import { TrendingUp, TrendingDown, DollarSign, FileText, AlertTriangle } from "lucide-react";
+import { TrendingUp, TrendingDown, DollarSign, FileText, AlertTriangle } from "@/ui/icons";
 import { ExportButton } from "@/components/reports/ExportButton";
 import { DateRangePicker } from "@/components/reports/DateRangePicker";
 import PageHeader from "@/components/navigation/PageHeader";
@@ -30,7 +30,8 @@ import { QuickPeriodChips } from '@/components/ui/data/QuickPeriodChips';
 import type { QuickPeriod } from '@/lib/dates/quickPeriods';
 import { getQuickPeriodRange } from '@/lib/dates/quickPeriods';
 import { Button } from '@/components/ui/button';
-import { CalendarX2 } from 'lucide-react';
+import { CalendarX2 } from '@/ui/icons';
+import { formatPercent } from '@/lib/format';
 
 export default function ReportsPage() {
   const isMobile = useIsMobile();
@@ -75,9 +76,9 @@ export default function ReportsPage() {
     if (value === null) return null;
     const isPositive = value >= 0;
     return (
-      <p className={`text-[10px] flex items-center gap-0.5 ${isPositive ? 'text-success' : 'text-destructive'}`}>
+      <p className={`text-3xs flex items-center gap-0.5 ${isPositive ? 'text-success-text' : 'text-destructive-text'}`}>
         {isPositive ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
-        {isPositive ? '+' : ''}{value.toFixed(1)}%
+        {isPositive ? '+' : ''}{formatPercent(value / 100, 1)}
       </p>
     );
   };
@@ -141,15 +142,15 @@ export default function ReportsPage() {
       {isEmptyRange ? null : isMobile ? (
         <div className="grid grid-cols-2 gap-3">
           <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-primary/10"><DollarSign className="h-4 w-4 text-primary" /></div><div><p className="text-lg font-bold">{formatCurrency(totalSales)}</p><p className="text-xs text-muted-foreground">إجمالي المبيعات</p><TrendIndicator value={salesTrend} /></div></div></CardContent></Card>
-          <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-success/10"><TrendingUp className="h-4 w-4 text-success" /></div><div><p className="text-lg font-bold text-success">{formatCurrency(paidAmount)}</p><p className="text-xs text-muted-foreground">المحصل</p><TrendIndicator value={collectionTrend} /></div></div></CardContent></Card>
-          <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-destructive/10"><TrendingDown className="h-4 w-4 text-destructive" /></div><div><p className="text-lg font-bold text-destructive">{formatCurrency(unpaidAmount)}</p><p className="text-xs text-muted-foreground">المستحق</p>{totalSales > 0 && <p className="text-[10px] text-muted-foreground">{((unpaidAmount / totalSales) * 100).toFixed(0)}% من الإجمالي</p>}</div></div></CardContent></Card>
-          <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-info/10"><FileText className="h-4 w-4 text-info" /></div><div><p className="text-lg font-bold">{invoiceCount}</p><p className="text-xs text-muted-foreground">الفواتير</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-success/10"><TrendingUp className="h-4 w-4 text-success-text" /></div><div><p className="text-lg font-bold text-success-text">{formatCurrency(paidAmount)}</p><p className="text-xs text-muted-foreground">المحصل</p><TrendIndicator value={collectionTrend} /></div></div></CardContent></Card>
+          <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-destructive/10"><TrendingDown className="h-4 w-4 text-destructive-text" /></div><div><p className="text-lg font-bold text-destructive-text">{formatCurrency(unpaidAmount)}</p><p className="text-xs text-muted-foreground">المستحق</p>{totalSales > 0 && <p className="text-3xs text-muted-foreground">{formatPercent(unpaidAmount / totalSales, 0)} من الإجمالي</p>}</div></div></CardContent></Card>
+          <Card><CardContent className="p-3"><div className="flex items-center gap-2"><div className="p-1.5 rounded-lg bg-info/10"><FileText className="h-4 w-4 text-info-text" /></div><div><p className="text-lg font-bold">{invoiceCount}</p><p className="text-xs text-muted-foreground">الفواتير</p></div></div></CardContent></Card>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">إجمالي المبيعات</CardTitle><DollarSign className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent><div className="text-2xl font-bold">{formatCurrency(totalSales)}</div><div className="flex items-center gap-1"><TrendIndicator value={salesTrend} />{salesTrend === null && <p className="text-xs text-muted-foreground">خلال الفترة المحددة</p>}</div></CardContent></Card>
-          <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">المبالغ المحصلة</CardTitle><TrendingUp className="h-4 w-4 text-success" /></CardHeader><CardContent><div className="text-2xl font-bold text-success">{formatCurrency(paidAmount)}</div><p className="text-xs text-muted-foreground">{totalSales > 0 ? ((paidAmount / totalSales) * 100).toFixed(1) : 0}% من الإجمالي</p></CardContent></Card>
-          <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">المبالغ المستحقة</CardTitle><TrendingDown className="h-4 w-4 text-destructive" /></CardHeader><CardContent><div className="text-2xl font-bold text-destructive">{formatCurrency(unpaidAmount)}</div><p className="text-xs text-muted-foreground">{totalSales > 0 ? ((unpaidAmount / totalSales) * 100).toFixed(1) : 0}% من الإجمالي</p></CardContent></Card>
+          <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">المبالغ المحصلة</CardTitle><TrendingUp className="h-4 w-4 text-success-text" /></CardHeader><CardContent><div className="text-2xl font-bold text-success-text">{formatCurrency(paidAmount)}</div><p className="text-xs text-muted-foreground">{totalSales > 0 ? formatPercent(paidAmount / totalSales, 1) : '0%'} من الإجمالي</p></CardContent></Card>
+          <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">المبالغ المستحقة</CardTitle><TrendingDown className="h-4 w-4 text-destructive-text" /></CardHeader><CardContent><div className="text-2xl font-bold text-destructive-text">{formatCurrency(unpaidAmount)}</div><p className="text-xs text-muted-foreground">{totalSales > 0 ? formatPercent(unpaidAmount / totalSales, 1) : '0%'} من الإجمالي</p></CardContent></Card>
           <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">عدد الفواتير</CardTitle><FileText className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent><div className="text-2xl font-bold">{invoiceCount}</div><p className="text-xs text-muted-foreground">فاتورة خلال الفترة</p></CardContent></Card>
         </div>
       )}
@@ -158,10 +159,10 @@ export default function ReportsPage() {
       {isMobile && (lowStockProducts && lowStockProducts.length > 0 || (totalSales > 0 && unpaidAmount > totalSales * 0.5)) && (
         <div className="space-y-2">
           {lowStockProducts && lowStockProducts.length > 0 && (
-            <Card className="border-warning/30 bg-warning/5"><CardContent className="p-3 flex items-center gap-3"><AlertTriangle className="h-5 w-5 text-warning shrink-0" /><div><p className="text-sm font-medium">تنبيه المخزون</p><p className="text-xs text-muted-foreground">{lowStockProducts.length} منتج تحت الحد الأدنى</p></div></CardContent></Card>
+            <Card className="border-warning/30 bg-warning/5"><CardContent className="p-3 flex items-center gap-3"><AlertTriangle className="h-5 w-5 text-warning-text shrink-0" /><div><p className="text-sm font-medium">تنبيه المخزون</p><p className="text-xs text-muted-foreground">{lowStockProducts.length} منتج تحت الحد الأدنى</p></div></CardContent></Card>
           )}
           {totalSales > 0 && unpaidAmount > totalSales * 0.5 && (
-            <Card className="border-destructive/30 bg-destructive/5"><CardContent className="p-3 flex items-center gap-3"><TrendingDown className="h-5 w-5 text-destructive shrink-0" /><div><p className="text-sm font-medium">تنبيه التحصيل</p><p className="text-xs text-muted-foreground">أكثر من 50% من المبيعات غير محصلة</p></div></CardContent></Card>
+            <Card className="border-destructive/30 bg-destructive/5"><CardContent className="p-3 flex items-center gap-3"><TrendingDown className="h-5 w-5 text-destructive-text shrink-0" /><div><p className="text-sm font-medium">تنبيه التحصيل</p><p className="text-xs text-muted-foreground">أكثر من 50% من المبيعات غير محصلة</p></div></CardContent></Card>
           )}
         </div>
       )}

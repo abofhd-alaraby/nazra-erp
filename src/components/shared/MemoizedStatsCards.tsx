@@ -1,7 +1,7 @@
 import React, { memo, useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { LucideIcon } from 'lucide-react';
+import { LucideIcon } from '@/ui/icons';
 
 export interface StatItem {
   label: string;
@@ -22,7 +22,7 @@ interface MemoizedStatsCardsProps {
 }
 
 const StatCard = memo(({ stat }: { stat: StatItem }) => {
-  const { label, value, icon: Icon, color = 'text-primary', bgColor = 'bg-primary/10', trend } = stat;
+  const { label, value, icon: Icon, color = 'text-primary-text', bgColor = 'bg-primary/10', trend } = stat;
 
   return (
     <Card className="min-w-[140px] shrink-0 transition-shadow hover:shadow-md">

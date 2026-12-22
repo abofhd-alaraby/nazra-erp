@@ -10,7 +10,7 @@ import {
   Info,
   ShieldAlert,
   ShieldCheck,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { MODE_LABELS, type RestoreMode } from './restoreBackup.constants';
 
 interface SelectedRow {

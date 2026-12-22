@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { CheckSquare, Plus, Calendar, Clock, ListTodo, CheckCircle } from "lucide-react";
+import { CheckSquare, Plus, Calendar, Clock, ListTodo, CheckCircle } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { DataCard } from "@/components/mobile/DataCard";
@@ -34,6 +34,8 @@ import { PullToRefresh } from "@/components/mobile/PullToRefresh";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ListErrorState } from "@/components/shared/ListErrorState";
 import { useListState } from "@/hooks/useListState";
+import { formatDate } from '@/lib/format';
+
 
 type Task = TaskRow;
 
@@ -149,8 +151,8 @@ const TasksPage = () => {
         badge={priorityBadge}
         className={task.is_completed ? 'opacity-60' : ''}
         fields={([
-          task.due_date ? { label: "الاستحقاق", value: new Date(task.due_date).toLocaleDateString('ar-EG-u-nu-latn'), icon: <Calendar className="h-3 w-3" /> } : null,
-          { label: "الإنشاء", value: new Date(task.created_at).toLocaleDateString('ar-EG-u-nu-latn'), icon: <Clock className="h-3 w-3" /> },
+          task.due_date ? { label: "الاستحقاق", value: formatDate(new Date(task.due_date)), icon: <Calendar className="h-3 w-3" /> } : null,
+          { label: "الإنشاء", value: formatDate(new Date(task.created_at)), icon: <Clock className="h-3 w-3" /> },
         ] as const).filter(Boolean) as Array<{ label: string; value: string | number | React.ReactNode; icon?: React.ReactNode }>}
         onClick={() => toggleTaskMutation.mutate({ id: task.id, is_completed: !task.is_completed })}
         rightContent={
@@ -380,12 +382,12 @@ const TasksPage = () => {
                       {task.due_date && (
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {new Date(task.due_date).toLocaleDateString('ar-EG-u-nu-latn')}
+                          {formatDate(new Date(task.due_date))}
                         </span>
                       )}
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        {new Date(task.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                        {formatDate(new Date(task.created_at))}
                       </span>
                     </div>
                   </div>

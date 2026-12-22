@@ -1,3 +1,4 @@
+import { formatCurrency } from "@/lib/format";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
-import { CheckCircle, XCircle, Send, AlertTriangle } from "lucide-react";
+import { CheckCircle, XCircle, Send, AlertTriangle } from "@/ui/icons";
+import { formatNumber } from '@/lib/format';
+
 
 interface InvoiceApprovalDialogProps {
   open: boolean;
@@ -139,7 +142,7 @@ const InvoiceApprovalDialog = ({
             <div>
               <p className="font-medium">{invoice.customers?.name || "بدون عميل"}</p>
               <p className="text-sm text-muted-foreground">
-                {Number(invoice.total_amount).toLocaleString()} ج.م
+                {formatCurrency(invoice.total_amount)}
               </p>
             </div>
             <Badge className={approvalStatusColors[invoice.approval_status]}>

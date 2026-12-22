@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Settings, Shield, Bell, Database } from 'lucide-react';
+import { Settings, Shield, Bell, Database } from '@/ui/icons';
 
 export default function PlatformSettingsPage() {
   return (

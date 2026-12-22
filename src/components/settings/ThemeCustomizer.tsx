@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { availableFonts, presetColors, applyTheme, ThemeConfig } from '@/lib/themeManager';
-import { Sun, Moon, Monitor, Palette, Type, Maximize2, RotateCcw, Check, Loader2 } from 'lucide-react';
+import { Sun, Moon, Monitor, Palette, Type, Maximize2, RotateCcw, Check, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { LivePreviewCard } from './LivePreviewCard';
@@ -165,7 +165,7 @@ export function ThemeCustomizer({ onDataChange }: ThemeCustomizerProps) {
                   )}
                 >
                   {isActive && (
-                    <div className="absolute top-2 left-2">
+                    <div className="absolute top-2 end-2">
                       <Check className="h-4 w-4 text-primary" />
                     </div>
                   )}

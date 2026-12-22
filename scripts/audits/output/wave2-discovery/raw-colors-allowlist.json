@@ -1,23 +1,82 @@
 [
-  "src/components/reports/AgingReport.tsx",
-  "src/components/reports/ReportTemplateEditor.tsx",
-  "src/components/reports/SalesReportTab.tsx",
-  "src/components/reports/templateEditor/TemplateEditorDialog.tsx",
-  "src/components/settings/CompanyInfoSection.tsx",
-  "src/components/settings/ExportCenter/LivePreviewPanel.tsx",
-  "src/components/settings/ThemeCustomizer.tsx",
-  "src/components/ui/chart.tsx",
-  "src/domain/pdf/services/ProfileMerger.test.ts",
-  "src/domain/pdf/value-objects/PdfBranding.test.ts",
-  "src/domain/pdf/value-objects/PdfBranding.ts",
-  "src/hooks/useUserPreferences.ts",
-  "src/lib/arabicFont.test.ts",
-  "src/lib/printDocument.ts",
-  "src/lib/themeManager.ts",
-  "src/main.tsx",
-  "src/pages/Auth.tsx",
-  "src/pages/admin/RolesPage.tsx",
-  "src/pages/platform/PlatformDashboard.tsx",
-  "src/pages/reports/KPIDashboard.tsx",
-  "src/test/mocks/handlers.ts"
+  {
+    "file": "src/components/reports/AgingReport.tsx",
+    "reason": "print/PDF export palette: the report is rendered by an external engine outside the app theme"
+  },
+  {
+    "file": "src/components/reports/ReportTemplateEditor.tsx",
+    "reason": "the user designs template colors, so the values are data, not tokens"
+  },
+  {
+    "file": "src/components/reports/SalesReportTab.tsx",
+    "reason": "chart series palette for report charts"
+  },
+  {
+    "file": "src/components/reports/templateEditor/TemplateEditorDialog.tsx",
+    "reason": "template color picker; values come from the user"
+  },
+  {
+    "file": "src/components/settings/CompanyInfoSection.tsx",
+    "reason": "company brand color picker; the value is user data"
+  },
+  {
+    "file": "src/components/settings/ExportCenter/LivePreviewPanel.tsx",
+    "reason": "live HTML preview of an exported document, rendered outside the theme"
+  },
+  {
+    "file": "src/components/settings/ThemeCustomizer.tsx",
+    "reason": "the screen where the user chooses theme colors"
+  },
+  {
+    "file": "src/components/ui/chart.tsx",
+    "reason": "shadcn chart palette; series colors are chart data"
+  },
+  {
+    "file": "src/domain/pdf/services/ProfileMerger.test.ts",
+    "reason": "test fixture asserting concrete PDF branding colors"
+  },
+  {
+    "file": "src/domain/pdf/value-objects/PdfBranding.test.ts",
+    "reason": "test fixture asserting concrete PDF branding colors"
+  },
+  {
+    "file": "src/domain/pdf/value-objects/PdfBranding.ts",
+    "reason": "PDF branding defaults, printed by an external engine with no CSS"
+  },
+  {
+    "file": "src/hooks/useUserPreferences.ts",
+    "reason": "default theme values the user can override"
+  },
+  {
+    "file": "src/lib/arabicFont.test.ts",
+    "reason": "test fixture for the embedded Arabic font"
+  },
+  {
+    "file": "src/lib/printDocument.ts",
+    "reason": "print output rendered by the browser print engine outside the app theme"
+  },
+  {
+    "file": "src/lib/themeManager.ts",
+    "reason": "the one place user theme values are written onto the CSS variables"
+  },
+  {
+    "file": "src/pages/Auth.tsx",
+    "reason": "brand gradient on the signed-out screen, before the app shell exists"
+  },
+  {
+    "file": "src/pages/admin/RolesPage.tsx",
+    "reason": "role colour chips chosen by an admin; the value is data"
+  },
+  {
+    "file": "src/pages/platform/PlatformDashboard.tsx",
+    "reason": "platform chart palette"
+  },
+  {
+    "file": "src/pages/reports/KPIDashboard.tsx",
+    "reason": "KPI chart palette"
+  },
+  {
+    "file": "src/test/mocks/handlers.ts",
+    "reason": "test fixture payloads"
+  }
 ]

@@ -4,7 +4,7 @@ import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Wifi, WifiOff, Smartphone, Zap, Battery, Gauge } from 'lucide-react';
+import { Wifi, WifiOff, Smartphone, Zap, Battery, Gauge } from '@/ui/icons';
 import { useAdaptiveSettings } from '@/hooks/useAdaptiveSettings';
 import type { SettingsMode } from '@/lib/adaptiveSettings';
 import { cn } from '@/lib/utils';
@@ -95,7 +95,7 @@ export function AdaptivePerformanceSettings() {
                   type="button"
                   onClick={() => setMode(opt.id)}
                   className={cn(
-                    'flex items-start gap-3 rounded-lg border-2 p-4 text-right transition-colors',
+                    'flex items-start gap-3 rounded-lg border-2 p-4 text-start transition-colors',
                     'hover:border-primary/50 hover:bg-accent/30',
                     active ? 'border-primary bg-primary/5' : 'border-border',
                   )}

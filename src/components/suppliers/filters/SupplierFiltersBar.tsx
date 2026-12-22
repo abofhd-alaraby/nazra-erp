@@ -1,7 +1,7 @@
 import React, { memo } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { SlidersHorizontal, Search } from "lucide-react";
+import { SlidersHorizontal, Search } from "@/ui/icons";
 import { FilterChips } from "@/components/filters/FilterChips";
 import { cn } from "@/lib/utils";
 import { egyptGovernorates } from "@/lib/egyptLocations";
@@ -58,7 +58,7 @@ export const SupplierFiltersBar = memo(function SupplierFiltersBar({
           >
             <SlidersHorizontal className="h-4.5 w-4.5" />
             {activeFiltersCount > 0 && (
-              <span className="absolute -top-1.5 -left-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center shadow-sm">
+              <span className="absolute -top-1.5 -left-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground text-3xs font-bold flex items-center justify-center shadow-sm">
                 {activeFiltersCount}
               </span>
             )}
@@ -77,7 +77,7 @@ export const SupplierFiltersBar = memo(function SupplierFiltersBar({
     <div className="space-y-2">
       <div className="flex items-center gap-3">
         <div className="relative max-w-sm flex-1">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="بحث بالاسم أو الهاتف..." value={searchQuery} onChange={(e) => onSearchChange(e.target.value)} className="pe-10 h-9 text-xs" />
         </div>
         <Select value={statusFilter} onValueChange={onStatusChange}>
@@ -115,7 +115,7 @@ export const SupplierFiltersBar = memo(function SupplierFiltersBar({
           <SlidersHorizontal className="h-3.5 w-3.5" />
           متقدم
           {activeFiltersCount > 0 && (
-            <span className="bg-primary-foreground/20 text-[10px] font-bold rounded-full h-4 min-w-4 flex items-center justify-center">{activeFiltersCount}</span>
+            <span className="bg-primary-foreground/20 text-3xs font-bold rounded-full h-4 min-w-4 flex items-center justify-center">{activeFiltersCount}</span>
           )}
         </button>
       </div>

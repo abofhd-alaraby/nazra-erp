@@ -7,11 +7,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { MessageSquare, Plus, Phone, Mail, MapPin, MessagesSquare } from "lucide-react";
+import { MessageSquare, Plus, Phone, Mail, MapPin, MessagesSquare } from "@/ui/icons";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { customerRelationsRepo } from "@/application/queries/customer-relations";
+import { formatDate } from '@/lib/format';
+
 
 interface CommunicationLogTabProps {
   customerId: string;
@@ -20,7 +22,7 @@ interface CommunicationLogTabProps {
 const typeConfig = {
   call: { label: 'مكالمة', icon: Phone, color: 'bg-info/10 text-info border-info/30' },
   visit: { label: 'زيارة', icon: MapPin, color: 'bg-warning/10 text-warning border-warning/30' },
-  email: { label: 'بريد', icon: Mail, color: 'bg-primary/10 text-primary border-primary/30' },
+  email: { label: 'بريد', icon: Mail, color: 'bg-primary/10 text-primary-text border-primary/30' },
   whatsapp: { label: 'واتساب', icon: MessagesSquare, color: 'bg-success/10 text-success border-success/30' },
   other: { label: 'أخرى', icon: MessageSquare, color: 'bg-muted text-muted-foreground border-muted' },
 };
@@ -97,7 +99,7 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
           <div className="space-y-6">
             {grouped.map(([monthKey, items]) => {
               const [year, month] = monthKey.split('-');
-              const monthLabel = new Date(Number(year), Number(month) - 1).toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long' });
+              const monthLabel = formatDate(new Date(Number(year), Number(month) - 1), { year: 'numeric', month: 'long' });
               return (
                 <div key={monthKey}>
                   <div className="flex items-center gap-2 mb-3">
@@ -105,7 +107,7 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
                     <div className="flex-1 h-px bg-border" />
                   </div>
                   <div className="relative pe-6">
-                    <div className="absolute right-2.5 top-2 bottom-2 w-px bg-border" />
+                    <div className="absolute start-2.5 top-2 bottom-2 w-px bg-border" />
                     <div className="space-y-4">
                       {items.map((comm) => {
                         const type = (comm.type as CommType) || 'other';
@@ -114,18 +116,18 @@ const CommunicationLogTab = ({ customerId }: CommunicationLogTabProps) => {
                         const colorParts = config.color.split(' ');
                         return (
                           <div key={comm.id as string} className="relative flex items-start gap-3">
-                            <div className={cn("absolute right-[-14px] w-5 h-5 rounded-full border-2 flex items-center justify-center bg-background", colorParts[2] || 'border-border')}>
+                            <div className={cn("absolute start-[-14px] w-5 h-5 rounded-full border-2 flex items-center justify-center bg-background", colorParts[2] || 'border-border')}>
                               <div className={cn("w-2 h-2 rounded-full", colorParts[0]?.replace('/10', '/60') || 'bg-muted')} />
                             </div>
-                            <div className={cn("flex-1 p-3 border rounded-lg", `border-l-2`)}>
+                            <div className={cn("flex-1 p-3 border rounded-lg", `border-e-2`)}>
                               <div className="flex items-center gap-2 mb-1">
                                 <div className={cn("p-1 rounded", colorParts[0], colorParts[1])}>
                                   <Icon className="h-3 w-3" />
                                 </div>
-                                <Badge variant="outline" className="text-[10px] h-5">{config.label}</Badge>
+                                <Badge variant="outline" className="text-3xs h-5">{config.label}</Badge>
                                 {typeof comm.subject === 'string' && comm.subject && <span className="font-medium text-sm">{comm.subject as string}</span>}
                                 <span className="text-xs text-muted-foreground me-auto">
-                                  {new Date(comm.communication_date).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' })}
+                                  {formatDate(new Date(comm.communication_date), { day: 'numeric', month: 'short' })}
                                 </span>
                               </div>
                               <p className="text-sm text-muted-foreground">{comm.note as string}</p>

@@ -2,7 +2,7 @@
  * Resolves a Lucide icon name from the `WorkspaceDefinition` /
  * `NavNode` string field. Falls back to a neutral square.
  */
-import { Square, type LucideIcon, icons } from "lucide-react";
+import { Square, type LucideIcon, icons } from "@/ui/icons";
 
 export function resolveIcon(name?: string): LucideIcon {
   if (!name) return Square;

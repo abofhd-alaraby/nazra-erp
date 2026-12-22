@@ -8,11 +8,13 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Bell, Check, CheckCheck, AlertCircle, Info, CheckCircle2 } from "lucide-react";
+import { Bell, Check, CheckCheck, AlertCircle, Info, CheckCircle2 } from "@/ui/icons";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PullToRefresh } from "@/components/mobile/PullToRefresh";
 import type { Database } from "@/integrations/supabase/types";
+import { formatDateTime, formatNumber } from '@/lib/format';
+
 
 type Notification = Database['public']['Tables']['notifications']['Row'];
 
@@ -146,7 +148,7 @@ const NotificationsPage = () => {
                   </div>
                   <p className="text-muted-foreground text-sm">{notification.message}</p>
                   <p className="text-xs text-muted-foreground mt-2">
-                    {new Date(notification.created_at).toLocaleString('ar-EG-u-nu-latn')}
+                    {formatDateTime(new Date(notification.created_at))}
                   </p>
                 </div>
                 {!notification.is_read && (

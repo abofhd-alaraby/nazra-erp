@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { User, Settings, LogOut } from 'lucide-react';
+import { User, Settings, LogOut } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 const roleLabels: Record<string, string> = {

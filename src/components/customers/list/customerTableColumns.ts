@@ -1,5 +1,6 @@
 import type { ColumnFilterKind, FilterOption } from '@/components/ui/column-filter';
 import { egyptGovernorates } from '@/lib/egyptLocations';
+import { CURRENCY_SUFFIX } from '@/lib/format';
 import { typeLabels, vipLabels } from '@/lib/customerConstants';
 
 export interface CustomerTableColumn {
@@ -29,7 +30,7 @@ export const CUSTOMER_TABLE_COLUMNS: CustomerTableColumn[] = [
     options: egyptGovernorates.map((value) => ({ value, label: value })),
   },
   { key: 'city', label: 'المدينة', kind: 'options', defaultVisible: false },
-  { key: 'balance', label: 'الرصيد', kind: 'number', defaultVisible: true, sortKey: 'current_balance', numeric: true },
+  { key: 'balance', label: `الرصيد (${CURRENCY_SUFFIX})`, kind: 'number', defaultVisible: true, sortKey: 'current_balance', numeric: true },
   { key: 'last_activity', label: 'آخر نشاط', kind: 'date', defaultVisible: true, sortKey: 'last_activity_at' },
   {
     key: 'status',
@@ -44,8 +45,8 @@ export const CUSTOMER_TABLE_COLUMNS: CustomerTableColumn[] = [
   { key: 'email', label: 'البريد', kind: 'text', defaultVisible: false },
   { key: 'tax_number', label: 'الرقم الضريبي', kind: 'text', defaultVisible: false },
   { key: 'contact_person', label: 'مسؤول التواصل', kind: 'text', defaultVisible: false },
-  { key: 'credit_limit', label: 'حد الائتمان', kind: 'number', defaultVisible: false, sortKey: 'credit_limit', numeric: true },
-  { key: 'purchases', label: 'المشتريات', kind: 'number', defaultVisible: false, sortKey: 'total_purchases_cached', numeric: true },
+  { key: 'credit_limit', label: `حد الائتمان (${CURRENCY_SUFFIX})`, kind: 'number', defaultVisible: false, sortKey: 'credit_limit', numeric: true },
+  { key: 'purchases', label: `المشتريات (${CURRENCY_SUFFIX})`, kind: 'number', defaultVisible: false, sortKey: 'total_purchases_cached', numeric: true },
   { key: 'created_at', label: 'تاريخ الإضافة', kind: 'date', defaultVisible: false, sortKey: 'created_at' },
 ];
 

@@ -3,10 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { formatNumber } from '@/lib/format';
+
 
 interface LowStockItem {
   id: string;
@@ -45,7 +47,7 @@ export function InventoryAlertsTab({ items }: InventoryAlertsTabProps) {
                 fields={[
                   { label: "الكمية الحالية", value: <span className="text-destructive font-bold">{item.quantity}</span> },
                   { label: "الحد الأدنى", value: item.product?.min_stock },
-                  { label: "النقص", value: <span className="text-destructive">{(item.product!.min_stock! - item.quantity).toLocaleString()}</span> },
+                  { label: "النقص", value: <span className="text-destructive">{formatNumber((item.product!.min_stock! - item.quantity))}</span> },
                 ]}
               />
             ))}
@@ -66,9 +68,9 @@ export function InventoryAlertsTab({ items }: InventoryAlertsTabProps) {
                 <TableRow key={item.id}>
                   <TableCell className="font-medium">{item.product?.name}</TableCell>
                   <TableCell>{item.warehouse?.name}</TableCell>
-                  <TableCell className="text-destructive font-bold">{item.quantity.toLocaleString()}</TableCell>
+                  <TableCell className="text-destructive font-bold">{formatNumber(item.quantity)}</TableCell>
                   <TableCell>{item.product?.min_stock}</TableCell>
-                  <TableCell className="text-destructive">{(item.product!.min_stock! - item.quantity).toLocaleString()}</TableCell>
+                  <TableCell className="text-destructive">{formatNumber((item.product!.min_stock! - item.quantity))}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

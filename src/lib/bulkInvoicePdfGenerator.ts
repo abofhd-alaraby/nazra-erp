@@ -18,6 +18,9 @@ import {
   type PdfFontKey,
 } from './arabicFont';
 import { getCompanySettings } from './pdfGenerator';
+import { formatDate, formatNumber } from '@/lib/format';
+import { MoneyOutputBlocked, type MoneyGrant } from '@/lib/invoices/moneyAccess';
+
 
 interface InvoiceFull {
   id: string;
@@ -117,7 +120,7 @@ function renderInvoice(
 
   doc.setFontSize(10);
   doc.text(p('رقم: ' + inv.invoice_number), pageWidth - margin, y, { align: 'right' });
-  doc.text(p('التاريخ: ' + new Date(inv.created_at).toLocaleDateString('ar-EG-u-nu-latn')), margin, y, { align: 'left' });
+  doc.text(p('التاريخ: ' + formatDate(new Date(inv.created_at))), margin, y, { align: 'left' });
   y += 8;
 
   doc.setFillColor(248, 250, 252);
@@ -133,8 +136,8 @@ function renderInvoice(
       body: inv.invoice_items.map((it) => [
         p(it.products?.name || '-'),
         String(it.quantity ?? 0),
-        p(Number(it.unit_price).toLocaleString() + ' ' + (company?.currency || 'ج.م')),
-        p(Number(it.total_price).toLocaleString() + ' ' + (company?.currency || 'ج.م')),
+        p(formatNumber(Number(it.unit_price)) + ' ' + (company?.currency || 'ج.م')),
+        p(formatNumber(Number(it.total_price)) + ' ' + (company?.currency || 'ج.م')),
       ]),
       startY: y,
       theme: 'grid',
@@ -156,7 +159,7 @@ function renderInvoice(
   totals.forEach(([label, val]) => {
     if (val) {
       doc.text(p(label), pageWidth - margin, y, { align: 'right' });
-      doc.text(p(Number(val).toLocaleString() + ' ' + (company?.currency || 'ج.م')), margin + 50, y, { align: 'left' });
+      doc.text(p(formatNumber(Number(val)) + ' ' + (company?.currency || 'ج.م')), margin + 50, y, { align: 'left' });
       y += 6;
     }
   });
@@ -166,7 +169,7 @@ function renderInvoice(
   doc.setTextColor(primary.r, primary.g, primary.b);
   doc.text(p('الإجمالي'), pageWidth - margin, y + 2, { align: 'right' });
   doc.text(
-    p(Number(inv.total_amount).toLocaleString() + ' ' + (company?.currency || 'ج.م')),
+    p(formatNumber(Number(inv.total_amount)) + ' ' + (company?.currency || 'ج.م')),
     margin + 50,
     y + 2,
     { align: 'left' },
@@ -188,11 +191,12 @@ function renderInvoice(
  * Returns the jsPDF instance + the page count + a sensible default file name.
  * The caller decides whether to preview (`output('bloburl')`) or save.
  */
-export async function buildBulkInvoicesPDF(invoiceIds: string[]): Promise<{
+export async function buildBulkInvoicesPDF(invoiceIds: string[], grant: MoneyGrant): Promise<{
   doc: jsPDF;
   pageCount: number;
   fileName: string;
 }> {
+  if (grant?.access !== 'allowed') throw new MoneyOutputBlocked('no money grant for the bulk print');
   if (!invoiceIds || invoiceIds.length === 0) {
     throw new Error('يجب تحديد فاتورة واحدة على الأقل');
   }
@@ -204,13 +208,21 @@ export async function buildBulkInvoicesPDF(invoiceIds: string[]): Promise<{
       tax_amount, discount_amount, paid_amount, notes,
       customers ( name ),
       invoice_items (
-        quantity, unit_price, total_price,
+        quantity, unit_price, total_price, created_at, id,
         products ( name )
       )
     `)
     .in('id', invoiceIds);
 
   if (error) throw error;
+  // The embedded rows keep the invoice's own line order, like the single-invoice
+  // PDF and the print sheet.
+  for (const inv of invoices ?? []) {
+    (inv.invoice_items ?? []).sort((a, b) => {
+      const byDate = String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''));
+      return byDate !== 0 ? byDate : String(a.id ?? '').localeCompare(String(b.id ?? ''));
+    });
+  }
   if (!invoices || invoices.length === 0) {
     throw new Error('لم يتم العثور على فواتير');
   }
@@ -247,7 +259,7 @@ export async function buildBulkInvoicesPDF(invoiceIds: string[]): Promise<{
 /**
  * Convenience wrapper preserving the original API: builds + saves immediately.
  */
-export async function generateBulkInvoicesPDF(invoiceIds: string[]): Promise<void> {
-  const { doc, fileName } = await buildBulkInvoicesPDF(invoiceIds);
+export async function generateBulkInvoicesPDF(invoiceIds: string[], grant: MoneyGrant): Promise<void> {
+  const { doc, fileName } = await buildBulkInvoicesPDF(invoiceIds, grant);
   doc.save(fileName);
 }

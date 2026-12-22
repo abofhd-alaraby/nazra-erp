@@ -3,8 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { reportsQueryService } from '@/lib/queries/reportsQueryService';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TrendingUp, TrendingDown, DollarSign, ShoppingCart, Minus, Percent } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, ShoppingCart, Minus, Percent } from '@/ui/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
+import { formatDate, formatNumber, formatPercent } from '@/lib/format';
+
 
 interface ProfitabilityReportProps {
   startDate: Date;
@@ -48,19 +50,19 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
     const monthlyData: Record<string, { sales: number; purchases: number; expenses: number }> = {};
 
     data.invoices.forEach(inv => {
-      const month = new Date(inv.created_at).toLocaleDateString('ar-EG-u-nu-latn', { month: 'short' });
+      const month = formatDate(new Date(inv.created_at), { month: 'short' });
       if (!monthlyData[month]) monthlyData[month] = { sales: 0, purchases: 0, expenses: 0 };
       monthlyData[month].sales += inv.total_amount || 0;
     });
 
     data.purchases.forEach(po => {
-      const month = new Date(po.created_at).toLocaleDateString('ar-EG-u-nu-latn', { month: 'short' });
+      const month = formatDate(new Date(po.created_at), { month: 'short' });
       if (!monthlyData[month]) monthlyData[month] = { sales: 0, purchases: 0, expenses: 0 };
       monthlyData[month].purchases += po.total_amount || 0;
     });
 
     data.expenses.forEach(exp => {
-      const month = new Date(exp.expense_date).toLocaleDateString('ar-EG-u-nu-latn', { month: 'short' });
+      const month = formatDate(new Date(exp.expense_date), { month: 'short' });
       if (!monthlyData[month]) monthlyData[month] = { sales: 0, purchases: 0, expenses: 0 };
       monthlyData[month].expenses += exp.amount || 0;
     });
@@ -123,7 +125,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
       icon: stats.netProfit >= 0 ? TrendingUp : TrendingDown,
       color: stats.netProfit >= 0 ? 'text-success' : 'text-destructive',
       bgColor: stats.netProfit >= 0 ? 'bg-success/10' : 'bg-destructive/10',
-      suffix: `(${stats.profitMargin.toFixed(1)}%)`,
+      suffix: `(${formatPercent(stats.profitMargin / 100, 1)})`,
     },
   ];
 
@@ -140,7 +142,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
                   <div>
                     <p className="text-sm text-muted-foreground">{stat.title}</p>
                     <p className="text-2xl font-bold mt-1">
-                      {stat.value.toLocaleString('ar-EG-u-nu-latn')} ج.م
+                      {formatNumber(stat.value)} ج.م
                     </p>
                     {stat.suffix && (
                       <p className={`text-sm ${stat.color} mt-1`}>{stat.suffix}</p>
@@ -176,7 +178,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
                       border: '1px solid hsl(var(--border))',
                       borderRadius: '8px'
                     }}
-                    formatter={(value: number) => value.toLocaleString('ar-EG-u-nu-latn') + ' ج.م'}
+                    formatter={(value: number) => formatNumber(value) + ' ج.م'}
                   />
                   <Bar dataKey="sales" name="المبيعات" fill="hsl(var(--primary))" radius={4} />
                   <Bar dataKey="purchases" name="المشتريات" fill="hsl(var(--destructive))" radius={4} />
@@ -210,7 +212,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
                     ))}
                   </Pie>
                   <Tooltip 
-                    formatter={(value: number) => value.toLocaleString('ar-EG-u-nu-latn') + ' ج.م'}
+                    formatter={(value: number) => formatNumber(value) + ' ج.م'}
                     contentStyle={{ 
                       backgroundColor: 'hsl(var(--card))',
                       border: '1px solid hsl(var(--border))',

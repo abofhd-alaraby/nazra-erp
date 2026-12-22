@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Upload, Download, MoreVertical, ChevronLeft, Search } from "lucide-react";
+import { Plus, Upload, Download, MoreVertical, ChevronLeft, Search } from "@/ui/icons";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -28,7 +28,7 @@ export const SupplierPageHeader = memo(function SupplierPageHeader({
       <div className="space-y-3">
         {onSearchChange && (
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="بحث بالاسم أو الهاتف..."
               value={searchQuery || ''}

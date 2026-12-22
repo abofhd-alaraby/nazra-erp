@@ -3,9 +3,11 @@ import { useNavigate } from '@/lib/router-compat';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, CheckCircle2, Clock } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock } from '@/ui/icons';
 import { DashboardListCard, type AccentTone } from './_shared/DashboardListCard';
 import { cn } from '@/lib/utils';
+import { formatDate } from '@/lib/format';
+
 
 interface Task {
   id: string;
@@ -45,7 +47,7 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
       <Button
         variant="ghost"
         size="sm"
-        className="h-9 text-[11px] px-2.5 shrink-0"
+        className="h-9 text-2xs px-2.5 shrink-0"
         onClick={() => navigate('/tasks')}
       >
         عرض الكل
@@ -127,11 +129,11 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
               meta={task.due_date ? (
                 <span className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  {new Date(task.due_date).toLocaleDateString('ar-EG-u-nu-latn')}
+                  {formatDate(new Date(task.due_date))}
                 </span>
               ) : null}
               trailing={
-                <Badge variant={priorityBadge(task.priority)} className="text-[10px] px-1.5 py-0 h-4">
+                <Badge variant={priorityBadge(task.priority)} className="text-3xs px-1.5 py-0 h-4">
                   {priorityLabel(task.priority)}
                 </Badge>
               }
@@ -153,9 +155,9 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm truncate leading-tight">{task.title}</p>
                 {task.due_date && (
-                  <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5 leading-tight">
+                  <p className="text-2xs text-muted-foreground flex items-center gap-1 mt-0.5 leading-tight">
                     <Clock className="h-3 w-3" />
-                    {new Date(task.due_date).toLocaleDateString('ar-EG-u-nu-latn')}
+                    {formatDate(new Date(task.due_date))}
                   </p>
                 )}
               </div>

@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { format, parseISO } from "date-fns";
 import { ar } from "date-fns/locale";
+import { formatCompactNumber, formatNumber } from '@/lib/format';
+
 
 interface MonthlyData {
   month: string;
@@ -51,8 +53,8 @@ export function SupplierCashFlowChart({ monthlyData = [] }: SupplierCashFlowChar
           <LineChart data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
             <XAxis dataKey="month" tick={{ fontSize: 10 }} />
-            <YAxis tick={{ fontSize: 10 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} width={40} />
-            <Tooltip formatter={(v: number) => `${v.toLocaleString()} ج.م`} contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: 12 }} />
+            <YAxis tick={{ fontSize: 10 }} tickFormatter={v => formatCompactNumber(v)} width={40} />
+            <Tooltip formatter={(v: number) => `${formatNumber(v)} ج.م`} contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: 12 }} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Line type="monotone" dataKey="المشتريات_التراكمية" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
             <Line type="monotone" dataKey="المدفوعات_التراكمية" stroke="hsl(var(--success))" strokeWidth={2} dot={false} />

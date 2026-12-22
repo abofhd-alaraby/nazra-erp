@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
-import { Star, Plus, MessageSquare } from "lucide-react";
+import { Star, Plus, MessageSquare } from "@/ui/icons";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 
@@ -83,7 +83,7 @@ const SupplierRatingTab = ({ supplierId, currentRating, onRatingChange }: Suppli
                   <Star
                     className={`h-8 w-8 ${
                       star <= (hoveredRating || currentRating)
-                        ? 'fill-yellow-400 text-yellow-400'
+                        ? 'fill-warning text-warning-text'
                         : 'text-muted-foreground'
                     }`}
                   />

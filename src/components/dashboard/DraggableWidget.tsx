@@ -1,7 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Card } from '@/components/ui/card';
-import { GripVertical, Eye, EyeOff } from 'lucide-react';
+import { GripVertical, Eye, EyeOff } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 export interface WidgetConfig {
@@ -59,7 +59,7 @@ export function DraggableWidget({
         isCustomizing && 'ring-2 ring-primary/20 ring-dashed'
       )}>
         {isCustomizing && (
-          <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+          <div className="absolute top-2 start-2 z-10 flex items-center gap-1">
             <button
               className="p-1.5 rounded-md hover:bg-muted cursor-grab active:cursor-grabbing"
               {...attributes}

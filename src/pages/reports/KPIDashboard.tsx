@@ -5,10 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { TrendingUp, TrendingDown, DollarSign, Percent, RotateCcw, Clock, ArrowUpDown, BarChart3 } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Percent, RotateCcw, Clock, ArrowUpDown, BarChart3 } from '@/ui/icons';
 import { format, subMonths, startOfMonth, endOfMonth, parseISO } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LineChart, Line, Legend } from 'recharts';
+import { formatNumber } from '@/lib/format';
+
 
 const KPIDashboard = () => {
   const [comparisonMonths, setComparisonMonths] = useState('6');
@@ -151,30 +153,30 @@ const KPIDashboard = () => {
       title: 'معدل التحصيل', value: `${current?.collectionRate || 0}%`, icon: Percent,
       change: getChange(current?.collectionRate || 0, previous?.collectionRate || null),
       color: (current?.collectionRate || 0) >= 80 ? 'text-emerald-600' : 'text-amber-600',
-      bgColor: (current?.collectionRate || 0) >= 80 ? 'bg-emerald-500/10' : 'bg-amber-500/10',
+      bgColor: (current?.collectionRate || 0) >= 80 ? 'bg-success/10' : 'bg-warning/10',
     },
     {
       title: 'هامش الربح الإجمالي', value: `${current?.grossMargin || 0}%`, icon: TrendingUp,
       change: getChange(current?.grossMargin || 0, previous?.grossMargin || null),
       color: (current?.grossMargin || 0) >= 30 ? 'text-emerald-600' : 'text-destructive',
-      bgColor: (current?.grossMargin || 0) >= 30 ? 'bg-emerald-500/10' : 'bg-destructive/10',
+      bgColor: (current?.grossMargin || 0) >= 30 ? 'bg-success/10' : 'bg-destructive/10',
     },
     {
-      title: 'صافي الربح', value: `${(current?.netProfit || 0).toLocaleString()} ج.م`, icon: DollarSign,
+      title: 'صافي الربح', value: `${formatNumber((current?.netProfit || 0))} ج.م`, icon: DollarSign,
       change: getChange(current?.netProfit || 0, previous?.netProfit || null),
       color: (current?.netProfit || 0) >= 0 ? 'text-emerald-600' : 'text-destructive',
-      bgColor: (current?.netProfit || 0) >= 0 ? 'bg-emerald-500/10' : 'bg-destructive/10',
+      bgColor: (current?.netProfit || 0) >= 0 ? 'bg-success/10' : 'bg-destructive/10',
     },
     {
       title: 'دوران المخزون', value: `${inventoryTurnover}x`, icon: RotateCcw,
       change: null,
       color: inventoryTurnover >= 4 ? 'text-emerald-600' : 'text-amber-600',
-      bgColor: inventoryTurnover >= 4 ? 'bg-emerald-500/10' : 'bg-amber-500/10',
+      bgColor: inventoryTurnover >= 4 ? 'bg-success/10' : 'bg-warning/10',
     },
     {
-      title: 'متوسط الفاتورة', value: `${(current?.avgInvoice || 0).toLocaleString()} ج.م`, icon: BarChart3,
+      title: 'متوسط الفاتورة', value: `${formatNumber((current?.avgInvoice || 0))} ج.م`, icon: BarChart3,
       change: getChange(current?.avgInvoice || 0, previous?.avgInvoice || null),
-      color: 'text-primary', bgColor: 'bg-primary/10',
+      color: 'text-primary-text', bgColor: 'bg-primary/10',
     },
     {
       title: 'عدد الفواتير', value: current?.invoiceCount || 0, icon: Clock,
@@ -239,7 +241,7 @@ const KPIDashboard = () => {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="month" />
                   <YAxis />
-                  <Tooltip formatter={(v: number) => v.toLocaleString() + ' ج.م'} />
+                  <Tooltip formatter={(v: number) => formatNumber(v) + ' ج.م'} />
                   <Legend />
                   <Bar dataKey="revenue" name="الإيرادات" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="expenses" name="المصروفات" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
@@ -306,19 +308,19 @@ const KPIDashboard = () => {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b">
-                <th className="text-right py-2 px-3 font-medium">المؤشر</th>
+                <th className="text-start py-2 px-3 font-medium">المؤشر</th>
                 {monthlyData.map((m, i) => <th key={i} className="text-center py-2 px-3 font-medium">{m.month}</th>)}
               </tr>
             </thead>
             <tbody>
               {[
-                { label: 'الإيرادات', key: 'revenue', format: (v: number) => v.toLocaleString() },
-                { label: 'المصروفات', key: 'expenses', format: (v: number) => v.toLocaleString() },
-                { label: 'صافي الربح', key: 'netProfit', format: (v: number) => v.toLocaleString() },
+                { label: 'الإيرادات', key: 'revenue', format: (v: number) => formatNumber(v) },
+                { label: 'المصروفات', key: 'expenses', format: (v: number) => formatNumber(v) },
+                { label: 'صافي الربح', key: 'netProfit', format: (v: number) => formatNumber(v) },
                 { label: 'هامش الربح %', key: 'grossMargin', format: (v: number) => v + '%' },
                 { label: 'معدل التحصيل %', key: 'collectionRate', format: (v: number) => v + '%' },
                 { label: 'عدد الفواتير', key: 'invoiceCount', format: (v: number) => String(v) },
-                { label: 'متوسط الفاتورة', key: 'avgInvoice', format: (v: number) => v.toLocaleString() },
+                { label: 'متوسط الفاتورة', key: 'avgInvoice', format: (v: number) => formatNumber(v) },
               ].map((row, ri) => (
                 <tr key={ri} className="border-b last:border-0 hover:bg-muted/50">
                   <td className="py-2 px-3 font-medium">{row.label}</td>

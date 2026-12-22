@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TrendingUp, TrendingDown, Receipt, CreditCard, FileText, ShoppingCart } from 'lucide-react';
+import { TrendingUp, TrendingDown, Receipt, CreditCard, FileText, ShoppingCart } from '@/ui/icons';
 import { DashboardChip, type ChipTone } from './_shared/DashboardChip';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
+import { formatCompactNumber, formatDate, formatNumber, formatPercent } from '@/lib/format';
+
 
 export function TodayPerformanceWidget() {
   // Today's revenue, collections and document values are financial: accounting or
@@ -168,10 +170,10 @@ export function TodayPerformanceWidget() {
     if (s.value !== null) {
       // Compact currency for chips
       const v = s.value;
-      if (v >= 1000) return `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}ك`;
-      return v.toLocaleString('ar-EG-u-nu-latn');
+      if (v >= 1000) return formatCompactNumber(v);
+      return formatNumber(v);
     }
-    return s.count.toLocaleString('ar-EG-u-nu-latn');
+    return formatNumber(s.count);
   };
 
   if (!canFinancials) return null;
@@ -181,8 +183,8 @@ export function TodayPerformanceWidget() {
       {/* Mobile compact header */}
       <div className="sm:hidden flex items-center justify-between px-3 pt-2.5 pb-1.5">
         <h3 className="text-base font-bold">أداء اليوم</h3>
-        <span className="text-[10px] text-muted-foreground">
-          {new Date().toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'short' })}
+        <span className="text-3xs text-muted-foreground">
+          {formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'short' })}
         </span>
       </div>
 
@@ -190,7 +192,7 @@ export function TodayPerformanceWidget() {
       <CardHeader className="hidden sm:block px-6 pt-6 pb-1.5">
         <CardTitle className="text-lg">أداء اليوم</CardTitle>
         <CardDescription className="text-sm leading-tight">
-          {new Date().toLocaleDateString('ar-EG-u-nu-latn', {
+          {formatDate(new Date(), {
             weekday: 'long',
             year: 'numeric',
             month: 'long',
@@ -233,14 +235,14 @@ export function TodayPerformanceWidget() {
                       ) : (
                         <TrendingDown className="h-3 w-3" />
                       )}
-                      <span className="tabular-nums">{Math.abs(stat.change).toFixed(0)}%</span>
+                      <span className="tabular-nums">{formatPercent(Math.abs(stat.change) / 100, 0)}</span>
                     </div>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground leading-tight">{stat.title}</p>
                 {stat.value !== null ? (
                   <p className="text-lg font-bold mt-1 tabular-nums truncate leading-tight">
-                    {stat.value.toLocaleString('ar-EG-u-nu-latn')} ج.م
+                    {formatNumber(stat.value)} ج.م
                   </p>
                 ) : (
                   <p className="text-lg font-bold mt-1 tabular-nums leading-tight">{stat.count}</p>

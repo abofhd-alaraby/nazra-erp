@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { Activity, Search, RefreshCw, Eye, AlertCircle, CheckCircle2, Clock, Loader2 } from 'lucide-react';
+import { Activity, Search, RefreshCw, Eye, AlertCircle, CheckCircle2, Clock, Loader2 } from '@/ui/icons';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -203,7 +203,7 @@ export default function DomainEventsPage() {
                   <TableHead>الحالة</TableHead>
                   <TableHead className="hidden sm:table-cell">المحاولات</TableHead>
                   <TableHead className="hidden lg:table-cell">التاريخ</TableHead>
-                  <TableHead className="text-left">إجراءات</TableHead>
+                  <TableHead className="text-end">إجراءات</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

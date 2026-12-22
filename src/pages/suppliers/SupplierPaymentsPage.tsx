@@ -28,7 +28,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import SupplierPaymentDialog from '@/components/suppliers/SupplierPaymentDialog';
 import { ListErrorState } from '@/components/shared/ListErrorState';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { Plus, Search, Wallet, Calendar, Building2 } from 'lucide-react';
+import { Plus, Search, Wallet, Calendar, Building2 } from '@/ui/icons';
+import { formatMoney } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 const paymentMethodLabels: Record<string, string> = {
   cash: 'نقدي',
@@ -96,11 +98,11 @@ export default function SupplierPaymentsPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-success/10 rounded-lg">
-                <Wallet className="h-5 w-5 text-success" />
+                <Wallet className="h-5 w-5 text-success-text" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي المدفوعات</p>
-                <p className="text-xl font-bold">{totalPayments.toLocaleString()} ج.م</p>
+                <p className="text-xl font-bold">{formatMoney(totalPayments)}</p>
               </div>
             </div>
           </CardContent>
@@ -109,7 +111,7 @@ export default function SupplierPaymentsPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-info/10 rounded-lg">
-                <Calendar className="h-5 w-5 text-info" />
+                <Calendar className="h-5 w-5 text-info-text" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">عدد العمليات</p>
@@ -121,8 +123,8 @@ export default function SupplierPaymentsPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-purple-500/10 rounded-lg">
-                <Building2 className="h-5 w-5 text-purple-600" />
+              <div className="p-2 bg-violet/10 rounded-lg">
+                <Building2 className={`h-5 w-5 ${SURFACE_TONE_CLASS.violet.text}`} />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">الموردين النشطين</p>
@@ -138,7 +140,7 @@ export default function SupplierPaymentsPage() {
         <CardContent className="p-4">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="بحث برقم الدفعة أو اسم المورد..."
                 value={searchQuery}
@@ -206,8 +208,8 @@ export default function SupplierPaymentsPage() {
                     <TableRow key={payment.id}>
                       <TableCell className="font-medium">{payment.payment_number}</TableCell>
                       <TableCell>{payment.suppliers?.name}</TableCell>
-                      <TableCell className="font-semibold text-success">
-                        {payment.amount.toLocaleString()} ج.م
+                      <TableCell className="font-semibold text-success-text">
+                        {formatMoney(payment.amount)}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline">

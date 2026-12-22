@@ -23,7 +23,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { ArrowDownCircle, ArrowUpCircle } from '@/ui/icons';
+import { formatNumber } from '@/lib/format';
+
 
 const formSchema = z.object({
   amount: z.coerce.number().positive('المبلغ يجب أن يكون أكبر من صفر'),
@@ -74,7 +76,7 @@ export function CashTransactionDialog({
         onSuccess: () => {
           toast({
             title: isIncome ? 'تم الإيداع بنجاح' : 'تم السحب بنجاح',
-            description: `المبلغ: ${form.getValues('amount').toLocaleString()} ج.م`,
+            description: `المبلغ: ${formatNumber(form.getValues('amount'))} ج.م`,
           });
           onOpenChange(false);
           form.reset();
@@ -110,7 +112,7 @@ export function CashTransactionDialog({
         <div className="p-3 rounded-lg bg-muted mb-4">
           <p className="text-sm text-muted-foreground">الرصيد الحالي</p>
           <p className="text-2xl font-bold">
-            {Number(register.current_balance).toLocaleString()} ج.م
+            {formatNumber(Number(register.current_balance))} ج.م
           </p>
         </div>
 
@@ -159,10 +161,10 @@ export function CashTransactionDialog({
                         : ''
                   }`}
                 >
-                  {(isIncome
+                  {formatNumber((isIncome
                     ? Number(register.current_balance) + Number(form.watch('amount'))
                     : Number(register.current_balance) - Number(form.watch('amount'))
-                  ).toLocaleString()}{' '}
+                  ))}{' '}
                   ج.م
                 </p>
               </div>

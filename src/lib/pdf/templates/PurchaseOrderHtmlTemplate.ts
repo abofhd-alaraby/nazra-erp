@@ -5,6 +5,7 @@
  * String in / string out — no DOM access, runs in tests.
  */
 
+import { currencySymbol, formatNumber } from '@/lib/format';
 export interface PurchaseOrderLine {
   description: string;
   sku?: string;
@@ -54,7 +55,7 @@ function r2(n: number): number {
 }
 
 function fmtNum(n: number): string {
-  return r2(n).toLocaleString('en-US', {
+  return formatNumber(r2(n), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -86,7 +87,7 @@ export function computePurchaseOrderTotals(
 
 export function renderPurchaseOrderHtml(data: PurchaseOrderHtmlData): string {
   const totals = computePurchaseOrderTotals(data);
-  const currency = esc(data.currency ?? 'EGP');
+  const currency = esc(currencySymbol(data.currency));
 
   const rows = data.items
     .map((it, i) => {

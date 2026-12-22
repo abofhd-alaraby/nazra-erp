@@ -4,11 +4,13 @@ import { Input } from "@/components/ui/input";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Search, Package } from "lucide-react";
+import { Search, Package, PackageX } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { formatNumber } from '@/lib/format';
+
 
 interface ProductStock {
   id: string;
@@ -38,7 +40,7 @@ export function InventoryStockTab({ stock, isLoading, searchTerm, onSearchChange
   return (
     <div className="space-y-4">
       <div className="relative">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input placeholder="بحث في المخزون..." value={searchTerm} onChange={(e) => onSearchChange(e.target.value)} className="pe-10" />
       </div>
 
@@ -49,7 +51,7 @@ export function InventoryStockTab({ stock, isLoading, searchTerm, onSearchChange
           </Card>
         )
       ) : filteredStock.length === 0 ? (
-        <EmptyState icon={Package} title="لا توجد بيانات مخزون" description="ابدأ بإضافة منتجات إلى المستودعات" />
+        <EmptyState icon={PackageX} title="لا توجد بيانات مخزون" description="ابدأ بإضافة منتجات إلى المستودعات" />
       ) : isMobile ? (
         <div className="space-y-3">
           {filteredStock.map((item) => {
@@ -63,7 +65,7 @@ export function InventoryStockTab({ stock, isLoading, searchTerm, onSearchChange
                 avatarFallback={item.product?.name?.charAt(0) || "م"}
                 badge={isLowStock ? { text: "نقص مخزون", variant: "destructive" } : { text: "متوفر", variant: "default" }}
                 fields={[
-                  { label: "الكمية", value: item.quantity.toLocaleString() },
+                  { label: "الكمية", value: formatNumber(item.quantity) },
                   { label: "الحد الأدنى", value: item.product?.min_stock || "-" },
                   { label: "SKU", value: item.product?.sku || "-" },
                 ]}
@@ -94,7 +96,7 @@ export function InventoryStockTab({ stock, isLoading, searchTerm, onSearchChange
                     <TableCell>{item.product?.sku || "-"}</TableCell>
                     <TableCell>{item.variant?.name || "-"}</TableCell>
                     <TableCell>{item.warehouse?.name}</TableCell>
-                    <TableCell>{item.quantity.toLocaleString()}</TableCell>
+                    <TableCell>{formatNumber(item.quantity)}</TableCell>
                     <TableCell>{item.product?.min_stock || "-"}</TableCell>
                     <TableCell>
                       {isLowStock ? <Badge variant="destructive">نقص مخزون</Badge> : <Badge variant="default">متوفر</Badge>}

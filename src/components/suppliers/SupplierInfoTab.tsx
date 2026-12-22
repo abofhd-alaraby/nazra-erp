@@ -9,7 +9,7 @@ import {
   CreditCard,
   FileText,
   User,
-} from "lucide-react";
+} from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'] & {

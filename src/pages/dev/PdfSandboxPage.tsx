@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { useExportPdf, ExportPdfError } from '@/hooks/useExportPdf';
 import { PdfPreflightAlert } from '@/components/print/PdfPreflightAlert';
 import type { InvoiceHtmlData } from '@/lib/pdf/templates/InvoiceHtmlTemplate';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@/ui/icons';
 
 interface SandboxCase {
   id: string;

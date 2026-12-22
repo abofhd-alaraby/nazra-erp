@@ -24,8 +24,32 @@ describe('profile metrics', () => {
     expect(m.over60Amount).toBe(800);
     expect(m.oldestOverdueDays).toBe(63);
   });
+  it('counts open invoices from payment_status when the money columns are refused', () => {
+    const refused = [
+      { id: 'a', due_date: null, created_at: '2026-11-27T00:00:00Z', payment_status: 'unpaid' },
+      { id: 'b', due_date: null, created_at: '2026-11-27T00:00:00Z', payment_status: 'partial' },
+      { id: 'c', due_date: null, created_at: '2026-11-27T00:00:00Z', payment_status: 'paid' },
+    ] as Parameters<typeof computeProfileMetrics>[0];
+    const m = computeProfileMetrics(refused, now);
+    expect(m.openCount).toBe(2);
+    expect(m.outstanding).toBe(0);
+  });
+  it('a paid invoice is never open, even with no amount columns', () => {
+    const m = computeProfileMetrics([
+      { id: 'a', due_date: null, created_at: '2026-11-27T00:00:00Z', payment_status: 'paid' },
+    ] as Parameters<typeof computeProfileMetrics>[0], now);
+    expect(m.openCount).toBe(0);
+  });
+  it('arabic count phrases follow the number', () => {
+    expect(buildSummarySentence({ name: 'عميل', outstanding: 0, openCount: 1, oldestOverdueDays: 11, fmt: String, hideMoney: true }))
+      .toBe('عميل: فاتورة واحدة مفتوحة. أقدم دين متأخر 11 يومًا.');
+    expect(buildSummarySentence({ name: 'عميل', outstanding: 0, openCount: 5, oldestOverdueDays: 2, fmt: String, hideMoney: true }))
+      .toBe('عميل: 5 فواتير مفتوحة. أقدم دين متأخر يومين.');
+    expect(buildSummarySentence({ name: 'عميل', outstanding: 0, openCount: 0, oldestOverdueDays: 0, fmt: String, hideMoney: true }))
+      .toBe('عميل: لا فواتير مفتوحة.');
+  });
   it('summary sentence', () => {
     expect(buildSummarySentence({ name: 'أحمد', outstanding: 10, openCount: 2, lastPayment: null, oldestOverdueDays: 0, fmt: String }))
-      .toBe('أحمد مدين بـ 10 على 2 فواتير. لا توجد دفعات مسجلة.');
+      .toBe('أحمد مدين بـ 10 على فاتورتين مفتوحتين. لا توجد دفعات مسجلة.');
   });
 });

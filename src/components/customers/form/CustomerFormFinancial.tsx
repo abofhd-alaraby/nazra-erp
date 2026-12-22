@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { FileText } from "lucide-react";
+import { FileText } from "@/ui/icons";
 import type { CustomerFormData } from "@/lib/validations";
 
 function CustomerFormFinancial() {

@@ -5,6 +5,7 @@
  * No DOM, no fetch — string in / string out so it runs in tests too.
  */
 
+import { currencySymbol, formatNumber } from '@/lib/format';
 export interface QuotationLine {
   description: string;
   quantity: number;
@@ -51,7 +52,7 @@ function r2(n: number): number {
 }
 
 function fmtNum(n: number): string {
-  return r2(n).toLocaleString('en-US', {
+  return formatNumber(r2(n), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -81,7 +82,7 @@ export function computeQuotationTotals(data: QuotationHtmlData): QuotationTotals
 
 export function renderQuotationHtml(data: QuotationHtmlData): string {
   const totals = computeQuotationTotals(data);
-  const currency = esc(data.currency ?? 'EGP');
+  const currency = esc(currencySymbol(data.currency));
 
   const rows = data.items
     .map((it, i) => {

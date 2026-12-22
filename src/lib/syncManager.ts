@@ -5,6 +5,7 @@ import {
   clearSyncQueue,
   cacheData,
 } from './offlineStorage';
+import { CUSTOMER_SELECT } from '@/lib/repositories/customerColumns';
 
 export interface SyncResult {
   success: boolean;
@@ -104,7 +105,7 @@ export async function refreshCache(): Promise<void> {
     // Fetch and cache customers
     const { data: customers } = await supabase
       .from('customers')
-      .select('*')
+      .select(CUSTOMER_SELECT)
       .order('name');
     if (customers) {
       await cacheData('customers', customers);

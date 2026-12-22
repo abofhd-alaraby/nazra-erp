@@ -1,9 +1,11 @@
 import { memo, useMemo } from 'react';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { AlertTriangle, Wallet } from 'lucide-react';
+import { AlertTriangle, Wallet } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import type { Customer } from '@/lib/customerConstants';
 import { regions } from '@/lib/uiCopy';
+import { formatNumber } from '@/lib/format';
+
 
 interface CustomerSummaryBarProps {
   customers: Customer[];
@@ -53,7 +55,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
     {
       id: 'debtors',
       label: 'إجمالي المستحق',
-      value: `${summary.totalDebt.toLocaleString()} ج.م`,
+      value: `${formatNumber(summary.totalDebt)} ج.م`,
       sub: `${summary.debtorCount} عميل · اضغط للتصفية`,
       icon: Wallet,
       tone: 'destructive' as const,
@@ -75,7 +77,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
         aria-pressed={isActive}
         aria-label={`${debtCard.label}: ${debtCard.value}`}
         className={cn(
-          'w-full rounded-xl border bg-card border-border p-3.5 text-right transition-all',
+          'w-full rounded-xl border bg-card border-border p-3.5 text-start transition-all',
           'shadow-sm hover:shadow-md',
           isClickable && 'cursor-pointer active:scale-[0.99] min-h-11',
           isActive && 'ring-2 ring-destructive/50 border-destructive/40',
@@ -89,7 +91,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
             </div>
             <div className="min-w-0">
               <div className="text-xs font-medium text-foreground">{debtCard.label}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">{debtCard.sub}</div>
+              <div className="text-2xs text-muted-foreground mt-0.5">{debtCard.sub}</div>
             </div>
           </div>
           <div className="text-lg font-bold tabular-nums leading-tight text-destructive shrink-0">
@@ -98,7 +100,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
         </div>
       </button>
       {summary.nearLimitCount > 0 && (
-        <div className="flex items-center gap-1.5 px-1 text-[11px] text-warning">
+        <div className="flex items-center gap-1.5 px-1 text-2xs text-warning">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
           <span>{summary.nearLimitCount} عميل تجاوز 80% من حد الائتمان</span>
         </div>

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Plus, StickyNote, Paperclip, FileText, Image as ImageIcon, Eye, Download, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, StickyNote, Paperclip, FileText, Image as ImageIcon, Eye, Download, Pencil, Trash2 } from "@/ui/icons";
 import { toast } from "sonner";
 import { customerProfileRepository, type CustomerAttachment } from "@/lib/repositories/customerProfileRepository";
 import { getAttachmentSignedUrl } from "@/lib/storage/attachmentUrl";
@@ -25,8 +25,8 @@ function Header({ icon, tone, title, count, addLabel, onAdd, open, onToggle }: {
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2">
-        <TintedIcon icon={icon} tone={tone} /><h3 className="text-[15px] font-bold">{title}</h3>
-        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-[11px] font-bold">{count}</span>
+        <TintedIcon icon={icon} tone={tone} /><h3 className="text-base font-bold">{title}</h3>
+        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-2xs font-bold">{count}</span>
       </div>
       <div className="flex items-center gap-3 no-print">
         <button type="button" onClick={onAdd} className="inline-flex items-center gap-0.5 text-xs font-bold text-primary hover:underline"><Plus className="h-3 w-3" />{addLabel}</button>
@@ -83,10 +83,10 @@ export function CustomerAttachmentsSection({ customerId, forceOpen }: { customer
               return (
                 <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-border p-2.5">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className={cn("flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg text-[11px] font-bold", img ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive")}>
+                    <span className={cn("flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg text-2xs font-bold", img ? "bg-primary/10 text-primary-text" : "bg-destructive/10 text-destructive")}>
                       {img ? <ImageIcon className="h-4 w-4" /> : <FileText className="h-4 w-4" />}{img ? 'IMG' : 'PDF'}
                     </span>
-                    <div className="min-w-0"><div className="truncate text-[13px] font-bold">{a.file_name}</div><div className="text-[11px] text-muted-foreground">{size(a.file_size)} · {fmtDate(a.created_at)}</div></div>
+                    <div className="min-w-0"><div className="truncate text-sm font-bold">{a.file_name}</div><div className="text-2xs text-muted-foreground">{size(a.file_size)} · {fmtDate(a.created_at)}</div></div>
                   </div>
                   <div className="flex shrink-0 gap-1 no-print">
                     <button type="button" className={ico} aria-label={`عرض ${a.file_name}`} onClick={() => openFile(a, false)}><Eye className="h-3.5 w-3.5" /></button>
@@ -104,7 +104,7 @@ export function CustomerAttachmentsSection({ customerId, forceOpen }: { customer
                 <div className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-card text-xs text-muted-foreground">
                   {thumb ? <img src={thumb} alt={preview.file_name} loading="lazy" className="h-full w-full object-cover" /> : 'معاينة'}
                 </div>
-                <div className="min-w-0"><div className="truncate text-[13px] font-bold">معاينة سريعة · {preview.file_name}</div><div className="truncate text-[11px] text-muted-foreground">{preview.notes || preview.category || ''} {fmtDate(preview.created_at)}</div></div>
+                <div className="min-w-0"><div className="truncate text-sm font-bold">معاينة سريعة · {preview.file_name}</div><div className="truncate text-2xs text-muted-foreground">{preview.notes || preview.category || ''} {fmtDate(preview.created_at)}</div></div>
               </div>
               <div className="flex shrink-0 gap-2 no-print">
                 <button type="button" className={btn} onClick={() => openFile(preview, false)}>فتح</button>

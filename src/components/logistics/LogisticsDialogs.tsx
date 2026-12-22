@@ -13,8 +13,10 @@ import { useDocumentFormExperience } from "@/hooks/forms/useDocumentFormExperien
 import { DraftRestoreBanner } from "@/components/shared/forms/DraftRestoreBanner";
 import { UnsavedChangesDialog } from "@/components/shared/forms/UnsavedChangesDialog";
 import { useMutationToast } from "@/hooks/useMutationToast";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/ui/icons";
 import LogisticsItemsTable, { ItemRow } from "./LogisticsItemsTable";
+import { formatNumber } from '@/lib/format';
+
 
 interface BaseProps {
   open: boolean;
@@ -350,7 +352,7 @@ export function PurchaseInvoiceDialog({ open, onOpenChange, onSubmit, loading }:
           <div className="grid grid-cols-3 gap-3">
             <div><Label>الضريبة</Label><Input type="number" step="0.01" value={tax_amount} onChange={(e) => setTax(Number(e.target.value || 0))} /></div>
             <div><Label>الخصم</Label><Input type="number" step="0.01" value={discount_amount} onChange={(e) => setDisc(Number(e.target.value || 0))} /></div>
-            <div className="text-end self-end font-semibold">الإجمالي: {total.toLocaleString()}</div>
+            <div className="text-end self-end font-semibold">الإجمالي: {formatNumber(total)}</div>
           </div>
           <div>
             <Label>ملاحظات</Label>

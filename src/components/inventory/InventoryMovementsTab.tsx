@@ -3,13 +3,15 @@ import { Card } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { ArrowRightLeft, Plus } from "lucide-react";
+import { ArrowRightLeft, Plus } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DataCard } from "@/components/mobile/DataCard";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ListErrorState } from "@/components/shared/ListErrorState";
 import { useListState } from "@/hooks/useListState";
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface StockMovement {
   id: string;
@@ -72,11 +74,11 @@ export function InventoryMovementsTab({
         <DataCard
           key={m.id}
           title={m.product?.name || "منتج غير معروف"}
-          subtitle={new Date(m.created_at).toLocaleDateString("ar-EG-u-nu-latn")}
+          subtitle={formatDate(new Date(m.created_at))}
           icon={<ArrowRightLeft className="h-5 w-5" />}
           badge={{ text: typeLabel[m.movement_type] || m.movement_type, variant: typeBadge[m.movement_type] || "default" }}
           fields={([
-            { label: "الكمية", value: m.quantity.toLocaleString() },
+            { label: "الكمية", value: formatNumber(m.quantity) },
             m.from_warehouse ? { label: "من", value: m.from_warehouse.name } : null,
             m.to_warehouse ? { label: "إلى", value: m.to_warehouse.name } : null,
           ] as const).filter(Boolean) as Array<{ label: string; value: string | number | React.ReactNode }>}
@@ -102,12 +104,12 @@ export function InventoryMovementsTab({
         <TableBody>
           {movements.map((m) => (
             <TableRow key={m.id}>
-              <TableCell>{new Date(m.created_at).toLocaleDateString("ar-EG-u-nu-latn")}</TableCell>
+              <TableCell>{formatDate(new Date(m.created_at))}</TableCell>
               <TableCell className="font-medium">{m.product?.name}</TableCell>
               <TableCell><Badge variant={typeBadge[m.movement_type] || "default"}>{typeLabel[m.movement_type] || m.movement_type}</Badge></TableCell>
               <TableCell>{m.from_warehouse?.name || "-"}</TableCell>
               <TableCell>{m.to_warehouse?.name || "-"}</TableCell>
-              <TableCell>{m.quantity.toLocaleString()}</TableCell>
+              <TableCell>{formatNumber(m.quantity)}</TableCell>
               <TableCell>{m.notes || "-"}</TableCell>
             </TableRow>
           ))}

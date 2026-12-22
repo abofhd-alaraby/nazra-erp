@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supplierRepository } from '@/application/queries/suppliers';
-import { Pin } from 'lucide-react';
+import { Pin } from '@/ui/icons';
 
 interface SupplierPinnedNoteProps {
   supplierId: string;

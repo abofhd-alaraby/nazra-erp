@@ -1,6 +1,6 @@
 import { memo, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from '@/lib/router-compat';
-import { LayoutDashboard, Users, Package, Receipt, ShoppingCart, MoreHorizontal } from 'lucide-react';
+import { LayoutDashboard, Users, Package, Receipt, Store, MoreHorizontal } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { haptics } from '@/lib/haptics';
@@ -31,8 +31,8 @@ const quickNavItems: NavItem[] = [
     href: '/customers',
     roles: ['admin', 'sales'],
     color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-500/15',
-    activeColor: 'shadow-blue-500/20',
+    bgColor: 'bg-primary/15',
+    activeColor: 'shadow-primary/20',
   },
   {
     title: 'المنتجات',
@@ -40,12 +40,12 @@ const quickNavItems: NavItem[] = [
     href: '/products',
     roles: ['admin', 'warehouse'],
     color: 'text-emerald-600 dark:text-emerald-400',
-    bgColor: 'bg-emerald-500/15',
+    bgColor: 'bg-success/15',
     activeColor: 'shadow-emerald-500/20',
   },
   {
     title: 'المبيعات',
-    icon: ShoppingCart,
+    icon: Store,
     href: '/sales-orders',
     roles: ['admin', 'sales'],
     color: 'text-orange-600 dark:text-orange-400',
@@ -57,9 +57,9 @@ const quickNavItems: NavItem[] = [
     icon: Receipt,
     href: '/invoices',
     roles: ['admin', 'sales', 'accountant'],
-    color: 'text-purple-600 dark:text-purple-400',
-    bgColor: 'bg-purple-500/15',
-    activeColor: 'shadow-purple-500/20',
+    color: 'text-section-roles-icon',
+    bgColor: 'bg-section-roles-soft',
+    activeColor: 'shadow-section-roles/20',
   },
 ];
 
@@ -139,7 +139,7 @@ function MobileBottomNav({ onMenuOpen }: MobileBottomNavProps) {
   }).slice(0, 4);
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/98 backdrop-blur-sm border-t border-border/50 shadow-[0_-4px_30px_-5px_rgba(0,0,0,0.1)] md:hidden safe-area-bottom-compact">
+    <nav className="fixed bottom-0 end-0 start-0 z-50 bg-background/98 backdrop-blur-sm border-t border-border/50 shadow-[0_-4px_30px_-5px_rgba(0,0,0,0.1)] md:hidden safe-area-bottom-compact">
       <div className="flex items-center justify-around h-11 px-1.5">
         {filteredItems.map((item) => {
           const isActive = location.pathname === item.href;
@@ -172,7 +172,7 @@ function MobileBottomNav({ onMenuOpen }: MobileBottomNavProps) {
               
               {/* Title appears only for active item - beside the icon */}
               <span className={cn(
-                'text-[10px] font-bold transition-all duration-200 whitespace-nowrap overflow-hidden',
+                'text-3xs font-bold transition-all duration-200 whitespace-nowrap overflow-hidden',
                 isActive 
                   ? 'max-w-[70px] opacity-100' 
                   : 'max-w-0 opacity-0'
@@ -182,7 +182,7 @@ function MobileBottomNav({ onMenuOpen }: MobileBottomNavProps) {
               
               {/* Active indicator dot */}
               {isActive && (
-                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-current opacity-80" />
+                <span className="absolute -bottom-0.5 end-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-current opacity-80" />
               )}
             </button>
           );

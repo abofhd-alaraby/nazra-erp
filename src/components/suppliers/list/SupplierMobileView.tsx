@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataTableActions } from "@/components/ui/data-table-actions";
 import { ListStateRenderer } from "@/components/shared/ListStateRenderer";
 import { PullToRefresh } from "@/components/mobile/PullToRefresh";
-import { Building2, Phone, MapPin, Users, Plus } from "lucide-react";
+import { Building2, Phone, MapPin, Users, Plus } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'];

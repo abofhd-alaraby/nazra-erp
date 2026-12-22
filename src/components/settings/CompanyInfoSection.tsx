@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { LogoUpload } from '@/components/shared/LogoUpload';
 import { useBrandingLogo } from '@/hooks/useBrandingLogo';
-import { Building2, Save, Loader2 } from 'lucide-react';
+import { Building2, Save, Loader2 } from '@/ui/icons';
 
 interface CompanySettings {
   id?: string;
@@ -304,7 +304,7 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
                     <p className="text-xs text-muted-foreground">{formData.address || 'العنوان'}</p>
                   </div>
                 </div>
-                <div className="text-left text-xs text-muted-foreground">
+                <div className="text-end text-xs text-muted-foreground">
                   <p>{formData.phone || '01xxxxxxxxx'}</p>
                   <p>{formData.email || 'email@company.com'}</p>
                 </div>

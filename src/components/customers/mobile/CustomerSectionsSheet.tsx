@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { tooltips } from "@/lib/uiCopy";
 import type { MobileSectionId } from "./CustomerIconStrip";
@@ -54,12 +54,12 @@ export const CustomerSectionsSheet = memo(function CustomerSectionsSheet({
           <div className="relative flex items-center justify-center w-8 h-8 rounded-lg">
             <MoreHorizontal className={cn("h-[18px] w-[18px]", isAnyActive ? "text-primary" : "text-muted-foreground")} />
             {totalBadge > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center leading-none shadow" aria-hidden>
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-3xs font-bold flex items-center justify-center leading-none shadow" aria-hidden>
                 {totalBadge > 99 ? '99+' : totalBadge}
               </span>
             )}
           </div>
-          <span className={cn("text-[10px] font-medium leading-none", isAnyActive ? "text-primary" : "text-muted-foreground")}>المزيد</span>
+          <span className={cn("text-3xs font-medium leading-none", isAnyActive ? "text-primary" : "text-muted-foreground")}>المزيد</span>
         </button>
       </SheetTrigger>
       <SheetContent side="bottom" className="rounded-t-xl">
@@ -78,13 +78,13 @@ export const CustomerSectionsSheet = memo(function CustomerSectionsSheet({
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-1.5 h-20 rounded-xl border transition-all min-h-16",
                   "active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active ? "bg-primary/10 border-primary/30 text-primary" : "bg-card hover:bg-muted text-foreground",
+                  active ? "bg-primary/10 border-primary/30 text-primary-text" : "bg-card hover:bg-muted text-foreground",
                 )}
               >
                 <Icon className="h-5 w-5" aria-hidden />
                 <span className="text-xs font-medium">{label}</span>
                 {badge && badge > 0 ? (
-                  <span className="absolute top-1 right-1 min-w-[18px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center leading-none">
+                  <span className="absolute top-1 start-1 min-w-[18px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-3xs font-bold flex items-center justify-center leading-none">
                     {badge > 99 ? '99+' : badge}
                   </span>
                 ) : null}

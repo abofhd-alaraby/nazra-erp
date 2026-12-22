@@ -7,12 +7,16 @@ interface AmountProps {
   /** table: zero → "-" ; full: always full value */
   variant?: 'table' | 'full';
   withSymbol?: boolean;
+  /** Drops a trailing ".00"; real piasters are still shown. Table only. */
+  trimZeros?: boolean;
   className?: string;
 }
 
 /** Money value: tabular digits, neutral color, hidden by the balance-privacy toggle. */
-export function Amount({ value, variant = 'table', withSymbol = true, className }: AmountProps) {
-  const text = variant === 'table' ? formatTableAmount(value, { withSymbol }) : formatEGP(value ?? 0, { withSymbol });
+export function Amount({ value, variant = 'table', withSymbol = true, trimZeros = false, className }: AmountProps) {
+  const text = variant === 'table'
+    ? formatTableAmount(value, { withSymbol, trimZeros })
+    : formatEGP(value ?? 0, { withSymbol });
   return (
     <span data-amount dir="ltr" className={cn('tabular-nums whitespace-nowrap', text === '-' && 'text-muted-foreground', className)}>
       {text}

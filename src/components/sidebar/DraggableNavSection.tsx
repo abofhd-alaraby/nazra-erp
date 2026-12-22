@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { ChevronDown, GripVertical } from 'lucide-react';
+import { ChevronDown, GripVertical } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';

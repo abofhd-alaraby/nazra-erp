@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { Loader2, ArrowRight, Mail, CheckCircle2 } from 'lucide-react';
+import { Loader2, ArrowRight, Mail, CheckCircle2 } from '@/ui/icons';
 import { logErrorSafely } from '@/lib/errorHandler';
 
 export default function ForgotPasswordPage() {
@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
                     placeholder="example@domain.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="text-left"
+                    className="text-end"
                     dir="ltr"
                   />
                 </div>

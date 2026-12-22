@@ -1,4 +1,4 @@
-import { MessageSquare } from "lucide-react";
+import { MessageSquare } from "@/ui/icons";
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 import { formatEGP } from "@/lib/format/money";
 import { buildSummarySentence } from "@/lib/customers/profileMetrics";
@@ -27,7 +27,7 @@ export function CustomerSummaryBanner({ name, phone, outstanding, openCount, old
   });
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl bg-primary px-4 py-2.5 text-primary-foreground shadow-xs print-card">
-      <p className="min-w-0 text-[13px] leading-6"><span className="font-bold">ملخص نظرة: </span>{sentence}</p>
+      <p className="min-w-0 text-sm leading-6"><span className="font-bold">ملخص نظرة: </span>{sentence}</p>
       {canSeeCustomerMoney && outstanding > 0 && (
         <button type="button" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-3.5 py-1.5 text-xs font-bold text-primary shadow-xs hover:bg-card/90 no-print"
           onClick={() => openWhatsApp(phone, reminderText(name, outstanding))}>

@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, Package } from "lucide-react";
+import { AlertTriangle, Package } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 interface InventoryReportTabProps {
@@ -33,7 +33,7 @@ export function InventoryReportTab({ lowStockProducts }: InventoryReportTabProps
                 {isMobile ? (
                   <Badge variant="destructive">{product.currentStock}</Badge>
                 ) : (
-                  <div className="text-right">
+                  <div className="text-start">
                     <p className="text-lg font-bold text-amber-600">{product.currentStock}</p>
                     <p className="text-xs text-muted-foreground">الكمية الحالية</p>
                   </div>

@@ -1,9 +1,11 @@
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ShoppingCart, CreditCard, Phone, MoreHorizontal } from "lucide-react";
+import { ShoppingCart, CreditCard, Phone, MoreHorizontal, AlertTriangle } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
+import { CURRENCY_SUFFIX, formatNumber } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'];
 
@@ -25,17 +27,23 @@ export const SupplierCompressedHeader = memo(function SupplierCompressedHeader({
     <div className="bg-card border rounded-xl shadow-sm p-3 space-y-2">
       <div className="flex items-center gap-3">
         <Avatar className="h-9 w-9 shrink-0">
-          <AvatarFallback className="text-xs font-bold bg-primary/10 text-primary">{initials}</AvatarFallback>
+          <AvatarFallback className="text-xs font-bold bg-primary/10 text-primary-text">{initials}</AvatarFallback>
         </Avatar>
         <div className="flex-1 min-w-0">
           <h2 className="text-sm font-bold truncate">{supplier.name}</h2>
           <p className="text-xs text-muted-foreground">{supplier.contact_person || 'مورد'}</p>
         </div>
-        <div className="text-left shrink-0">
-          <p className="text-[10px] text-muted-foreground">الرصيد</p>
-          <p className={cn("text-sm font-bold tabular-nums", hasHighBalance ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>
-            {currentBalance.toLocaleString()} <span className="text-[10px]">ج.م</span>
+        <div className="text-end shrink-0">
+          <p className="text-3xs text-muted-foreground">الرصيد</p>
+          <p className={cn("text-sm font-bold tabular-nums inline-flex items-center gap-1", currentBalance > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text)}>
+            {formatNumber(currentBalance)} <span className="text-3xs">{CURRENCY_SUFFIX}</span>
           </p>
+          {hasHighBalance && (
+            <AlertTriangle
+              className={cn("h-3.5 w-3.5 shrink-0 inline-block", SURFACE_TONE_CLASS.destructive.text)}
+              aria-label="رصيد مرتفع"
+            />
+          )}
         </div>
       </div>
       <div className="flex items-center gap-1.5">

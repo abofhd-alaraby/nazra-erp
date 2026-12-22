@@ -3,10 +3,12 @@ import { useNavigate } from '@/lib/router-compat';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Receipt, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Receipt, ChevronDown } from '@/ui/icons';
 import { InvoiceQuickActions } from './InvoiceQuickActions';
 import { DashboardListCard, type AccentTone } from './_shared/DashboardListCard';
 import { cn } from '@/lib/utils';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface InvoiceWithCustomer {
   id: string;
@@ -58,17 +60,17 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
             <span className="truncate">{invoice.invoice_number}</span>
             <span aria-hidden>·</span>
             <span className="tabular-nums">
-              {new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn')}
+              {formatDate(new Date(invoice.created_at))}
             </span>
           </>
         }
         trailing={
           <>
             <p className="font-bold text-sm tabular-nums leading-tight">
-              {invoice.total_amount.toLocaleString()} ج.م
+              {formatNumber(invoice.total_amount)} ج.م
             </p>
             <div className="flex items-center gap-1">
-              <Badge variant={statusVariant(invoice.payment_status)} className="text-[10px] px-1.5 py-0 h-4">
+              <Badge variant={statusVariant(invoice.payment_status)} className="text-3xs px-1.5 py-0 h-4">
                 {statusLabel(invoice.payment_status)}
               </Badge>
               <ChevronDown
@@ -91,7 +93,7 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
           <Button
             variant="ghost"
             size="sm"
-            className="h-9 text-[11px] px-2 text-muted-foreground"
+            className="h-9 text-2xs px-2 text-muted-foreground"
             onClick={onOpen}
           >
             فتح الفاتورة
@@ -130,7 +132,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
       <Button
         variant="ghost"
         size="sm"
-        className="h-9 text-[11px] px-2.5 shrink-0"
+        className="h-9 text-2xs px-2.5 shrink-0"
         onClick={() => navigate('/invoices')}
       >
         عرض الكل
@@ -213,16 +215,16 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
               <button
                 type="button"
                 onClick={() => navigate(`/invoices/${invoice.id}`)}
-                className="flex items-center gap-2 min-w-0 flex-1 text-right active:scale-[0.99] transition-transform"
+                className="flex items-center gap-2 min-w-0 flex-1 text-start active:scale-[0.99] transition-transform"
               >
                 <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                   <Receipt className="h-4 w-4 text-primary" />
                 </div>
-                <div className="min-w-0 text-right">
+                <div className="min-w-0 text-start">
                   <p className="font-medium text-sm truncate leading-tight">
                     {invoice.customers?.name || 'عميل'}
                   </p>
-                  <p className="text-[11px] text-muted-foreground truncate leading-tight">
+                  <p className="text-2xs text-muted-foreground truncate leading-tight">
                     {invoice.invoice_number}
                   </p>
                 </div>
@@ -230,7 +232,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
 
               <div className="flex flex-col items-end shrink-0 min-w-0">
                 <p className="font-bold text-sm tabular-nums truncate leading-tight">
-                  {invoice.total_amount.toLocaleString()} ج.م
+                  {formatNumber(invoice.total_amount)} ج.م
                 </p>
                 <Badge variant={statusVariant(invoice.payment_status)} className="text-xs mt-0.5 px-1.5 py-0 h-5">
                   {statusLabel(invoice.payment_status)}

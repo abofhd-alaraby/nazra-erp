@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Activity, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Clock } from '@/ui/icons';
 
 interface MetricRow {
   hour: string;
@@ -122,7 +122,7 @@ export const EventDispatcherCard = () => {
           <div className="rounded-lg border overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
-                <tr className="text-right">
+                <tr className="text-start">
                   <th className="p-2 font-medium">نوع الحدث</th>
                   <th className="p-2 font-medium">إجمالي</th>
                   <th className="p-2 font-medium">نجاح</th>

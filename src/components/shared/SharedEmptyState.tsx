@@ -1,6 +1,6 @@
 import { memo, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { Package, Search, FileX, LucideIcon } from 'lucide-react';
+import { Package, Search, FileX, LucideIcon } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 
 interface SharedEmptyStateProps {

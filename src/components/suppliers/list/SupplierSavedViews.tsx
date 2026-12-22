@@ -3,7 +3,7 @@ import { savedViewsRepository } from "@/application/queries/saved-views";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Star, Trash2 } from "lucide-react";
+import { Plus, Star, Trash2 } from "@/ui/icons";
 import { toast } from "sonner";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";

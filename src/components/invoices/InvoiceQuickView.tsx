@@ -6,10 +6,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { formatCurrency, formatDateLong } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CreditCard, Printer, ExternalLink, CalendarDays, UserRound, PencilLine } from "lucide-react";
+import { CreditCard, Printer, ExternalLink, CalendarDays, UserRound, PencilLine } from "@/ui/icons";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface InvoiceQuickViewProps {
   invoice: InvoiceWithCustomer | null;
@@ -44,11 +47,7 @@ export const InvoiceQuickView = ({
   const total = Number(invoice.total_amount || 0);
   const paid = Number(invoice.paid_amount || 0);
   const remaining = total - paid;
-  const issueDate = new Date(invoice.created_at).toLocaleDateString('ar-EG-u-nu-latn', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const issueDate = formatDateLong(invoice.created_at);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -99,23 +98,23 @@ export const InvoiceQuickView = ({
             <dl className="grid overflow-hidden rounded-lg border border-border/60 sm:grid-cols-3">
               <div className="border-b border-border/60 px-4 py-4 sm:border-b-0 sm:border-l">
                 <dt className="text-xs text-muted-foreground">الإجمالي</dt>
-                <dd className="mt-1 text-lg font-bold tabular-nums">{total.toLocaleString()} ج.م</dd>
+                <dd className="mt-1 text-lg font-bold tabular-nums">{formatCurrency(total)}</dd>
               </div>
               <div className="border-b border-border/60 px-4 py-4 sm:border-b-0 sm:border-l">
                 <dt className="text-xs text-muted-foreground">المدفوع</dt>
-                <dd className="mt-1 text-lg font-bold tabular-nums text-success">{paid.toLocaleString()} ج.م</dd>
+                <dd className="mt-1 text-lg font-bold tabular-nums text-success">{formatCurrency(paid)}</dd>
               </div>
               <div className="bg-primary/5 px-4 py-4">
                 <dt className="text-xs text-muted-foreground">المتبقي</dt>
                 <dd className={`mt-1 text-xl font-bold tabular-nums ${remaining > 0 ? 'text-destructive' : 'text-success'}`}>
-                  {remaining.toLocaleString()} ج.م
+                  {formatCurrency(remaining)}
                 </dd>
               </div>
             </dl>
           </section>
 
           <div className="flex items-start gap-3 border-t border-border/60 pt-5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
               <PencilLine className="h-4 w-4" />
             </span>
             <div>

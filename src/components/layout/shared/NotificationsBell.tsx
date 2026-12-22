@@ -1,5 +1,5 @@
 import { useNavigate } from '@/lib/router-compat';
-import { Bell } from 'lucide-react';
+import { Bell } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -38,7 +38,7 @@ export function NotificationsBell({
         aria-label="الإشعارات"
       >
         <Bell className="h-3.5 w-3.5" />
-        <span className="absolute top-1 right-1 flex h-1.5 w-1.5">
+        <span className="absolute top-1 start-1 flex h-1.5 w-1.5">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75" />
           <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-destructive" />
         </span>
@@ -57,7 +57,7 @@ export function NotificationsBell({
         >
           <Bell className="h-5 w-5" />
           {count > 0 && (
-            <span className="absolute -top-0.5 -left-0.5 h-4 w-4 rounded-full bg-destructive text-[10px] font-medium text-destructive-foreground flex items-center justify-center animate-pulse">
+            <span className="absolute -top-0.5 -left-0.5 h-4 w-4 rounded-full bg-destructive text-3xs font-medium text-destructive-foreground flex items-center justify-center animate-pulse">
               {count > 9 ? '9+' : count}
             </span>
           )}
