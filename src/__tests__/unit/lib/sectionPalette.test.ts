@@ -120,10 +120,10 @@ describe('adminSectionPalette', () => {
   it('points every tile at a section token pair declared in styles.css', () => {
     for (const [route, palette] of Object.entries(adminSectionPalette)) {
       const square = /^var\((--section-[a-z0-9-]+-soft)\)$/.exec(palette.square);
-      const icon = /^var\((--section-[a-z0-9-]+-icon)\)$/.exec(palette.icon);
+      const icon = /^hsl\(var\((--section-[a-z0-9-]+-icon)\)\)$/.exec(palette.icon);
 
       expect(square, `${route} square must be a --section-*-soft token`).not.toBeNull();
-      expect(icon, `${route} icon must be a --section-*-icon token`).not.toBeNull();
+      expect(icon, `${route} icon must be hsl(var(--section-*-icon))`).not.toBeNull();
 
       const slug = square![1].replace(/^--section-/, '').replace(/-soft$/, '');
       expect(icon![1]).toBe(`--section-${slug}-icon`);
@@ -135,7 +135,9 @@ describe('adminSectionPalette', () => {
 
   it('restates every icon step in dark and high contrast', () => {
     for (const palette of Object.values(adminSectionPalette)) {
-      const name = /^var\((--section-[a-z0-9-]+-icon)\)$/.exec(palette.icon)![1];
+      // The component wraps the triplet in hsl(), so read the token name out of
+      // the expression instead of expecting a bare var().
+      const name = /(--section-[a-z0-9-]+-icon)/.exec(palette.icon)![1];
       expect(declared(darkBlock, name), `dark: ${name}`).toBe(true);
       expect(declared(hcBlock, name), `high contrast: ${name}`).toBe(true);
     }
