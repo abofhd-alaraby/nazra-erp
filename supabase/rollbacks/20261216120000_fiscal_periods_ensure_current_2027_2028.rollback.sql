@@ -1,4 +1,4 @@
--- 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql | v9 | sha256 of lines 2..N = 50103e120450b4a0036963146adf39b91a182462c51a0fdec87bf937192f6087 | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.sql v8 | sha256 of lines 2..N = be5b5a6c6184af80680bba3a405d76213d6c2a933209421ab4b61ff27add9188
+-- 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql | v10 | sha256 of lines 2..N = 6eb01c81a23c05a2326e596b49b531624d847de7069e260e3496c39df18ee032 | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.sql v10 | sha256 of lines 2..N = d4e75f613175d7ff1c2dffafff4ccf3ad278000278bef542023529b4033151d5
 --
 -- رجوع **محاولة مسمّاة**: المشغّل بيسمّي معرّف التشغيل قبل تشغيل الملف، والملف بيرجّع صفوف المحاولة دي بس.
 --   • قبل التشغيل، سطر واحد (في نفس القاعدة):
@@ -50,6 +50,11 @@
 --   ٤) بعد كده بس: احذفها بموافقة بشرية مكتوبة، أو اقفلها بدل ما تحذفها لو محتاج تحتفظ بالتاريخ.
 --   ٥) سجّل العملية (مين، إمتى، ليه) — الملف ده ما بيعملهاش ولا بيقترح حذف تلقائي.
 --
+--   • **تحقق الإسناد قبل أي إسقاط (مانع):** قبل ما يسقط جداول السجل، الملف بيتحقق إن **كل** محاولة لسه
+--     مفتوحة عندها تطابق بين: المسجل لها في private.fiscal_period_run_tenant، وعدد صفوف سجلها، وعدد
+--     الصفوف الموجودة فعلاً على الجدول؛ وإن مفيش صف سجل بيشاور على فترة مش موجودة؛ وإن كل صف سجل بصمته
+--     لسه مطابقة. أي عدم تطابق → **جداول السجل ما بتتسقطش** ورسالة بتسمّي المحاولة والشركة والسنة
+--     والفترة. الملف **ما بيفترضش** إن فترة بلا صف سجل بتاعة الترحيل ولا بتاعة التريجر — بيوقف ويبلّغ.
 --   • **محاولة خالية من الإضافات بتتقفل صح:** لو المحاولة ما عملتش أي فترة، الملف بيقفلها
 --     (`rolled_back_at`) وبيكمّل — عشان ما تفضلش محاولة مفتوحة تمنع إسقاط الكائنات للأبد.
 --   • **انتظار القفل محدود:** `lock_timeout = 5s` جوه المعاملة؛ أي انتظار أطول بيرفع رسالة واضحة والمعاملة
@@ -148,7 +153,7 @@
 -- ===== تصنيف البنود (تسجيل صريح قبل الحكم) =====
 -- مانع — عيب بيفسد بيانات أو بيخلي الرجوع يحذف/يرفض غلط: ثبات البصمة عبر الجلسة؛ تراكب الفترات المفتوحة؛
 -- حصر التبعيات قبل الحذف؛ ترتيب الأقفال مع صف الشركة والشركات بلا صف في السجل؛ إسناد فترات التريجر.
--- قابل للتأجيل (وضوح/تشغيل، واتصلح في v8 برضه): وصف توقيت الفحص؛ فرق العدد والقائمة مع الاسم الفاضي؛
+-- قابل للتأجيل (وضوح/تشغيل، واتصلح قبل كده): وصف توقيت الفحص؛ فرق العدد والقائمة مع الاسم الفاضي؛
 -- ترتيب حجز صف المحاولة مقابل بناء الفهرس؛ إغلاق المحاولة الخالية؛ تفصيل الفترات المتروكة.
 -- **lock_timeout مانع** (مش قابل للتأجيل) — اتنفّذ بـ5 ثواني في الملفين برسالة واضحة.
 --
@@ -161,10 +166,12 @@
 --   V8-1  البصمة ثابتة تحت DateStyle/TimeZone مختلفين.
 --   V9-3  trigger بيشتغل على DELETE على الجدول → الرجوع رفض قبل أي حذف وسمّاه.
 --   V9-4  الحصر (FKs + views + triggers) بقى بيطلع في اللوج **قبل** الحذف مش بعده.
---   V5-7…V5-13 وV7-2…V7-12: أُعيد قياسها على v8 (رفض بلا محاولة / محاولة غلط / قيد على فترة / صف اتغيّر /
+--   V10-1 سطر سجل محذوف صناعيًا لمحاولة لسه مفتوحة (العدّ القديم كان هيطلع صفر كاذب) → الرجوع رفض إسقاط
+--         جداول السجل، صفر صفوف اتمسحت، والرسالة سمّت المحاولة والشركة والسنة والفترة.
+--   V5-7…V5-13 وV7-2…V7-12: أُعيد قياسها على v9 (رفض بلا محاولة / محاولة غلط / قيد على فترة / صف اتغيّر /
 --         نقص سجل / بصمة قديمة / رجوع كامل / رجوع تاني بعد إعادة التهيئة).
 --
--- الوسم: النسخة v8 من الملفين (الميجريشن والرجوع)، وبصمة كل ملف في أول سطر فيه، وبصمة الملف التاني
+-- الوسم: النسخة v10 من الملفين (الميجريشن والرجوع)، وبصمة كل ملف في أول سطر فيه، وبصمة الملف التاني
 -- معاها — الاتنين على نفس النسخة.
 
 BEGIN;
@@ -209,6 +216,12 @@ DECLARE
   _trg        text;
   _trigger_detail text;
   _orphan_detail  text;
+  _attr_n     int;
+  _attr_bad   text;
+  _missing_n  int;
+  _missing    text;
+  _fpbad_n    int;
+  _fpbad      text;
   _changed    text;
   _others     int;
   _other_runs text;
@@ -495,8 +508,54 @@ BEGIN
 
 
 
+  -- ===== تحقق الإسناد قبل أي إسقاط =====
+  -- كل محاولة لسه مفتوحة (kind = migration) لازم: المسجل لها في سجل التشغيل = صفوف سجلها = صفوف موجودة
+  -- فعلاً على الجدول. أي فرق = وقف، من غير أي تخمين لملكية صف من شكله أو من توقيته.
+  SELECT count(*), string_agg(z.line, ' | ' ORDER BY z.line)
+    INTO _attr_n, _attr_bad
+    FROM (SELECT 'run ' || r.run_id::text || ' (kind=' || r.kind || ')'
+                 || ': المسجل ' || coalesce(rt.rec, 0)::text
+                 || '، صفوف السجل ' || coalesce(l.logged, 0)::text
+                 || '، موجود على الجدول ' || coalesce(l.present, 0)::text AS line
+            FROM private.fiscal_period_run r
+            LEFT JOIN (SELECT run_id, sum(periods_created) AS rec
+                         FROM private.fiscal_period_run_tenant GROUP BY run_id) rt ON rt.run_id = r.run_id
+            LEFT JOIN (SELECT sl.run_id, count(*) AS logged, count(fp.id) AS present
+                         FROM private.fiscal_period_seed_log sl
+                         LEFT JOIN public.fiscal_periods fp ON fp.id = sl.period_id
+                        GROUP BY sl.run_id) l ON l.run_id = r.run_id
+           WHERE r.rolled_back_at IS NULL
+             AND (coalesce(rt.rec, 0) <> coalesce(l.logged, 0)
+                  OR coalesce(l.logged, 0) <> coalesce(l.present, 0))) z;
+
+  -- صفوف سجل بتشاور على فترات مش موجودة على الجدول (غير المحاولة اللي اترجعت للتو)
+  SELECT count(*), string_agg(coalesce(t.slug, l.tenant_id::text) || ' / سنة ' || coalesce(l.year::text, '?')
+                              || ' / period ' || l.period_id::text, ' | ' ORDER BY l.period_id)
+    INTO _missing_n, _missing
+    FROM private.fiscal_period_seed_log l
+    LEFT JOIN public.fiscal_periods fp ON fp.id = l.period_id
+    LEFT JOIN public.tenants t ON t.id = l.tenant_id
+   WHERE l.migration = _label AND l.run_id IS DISTINCT FROM _run AND fp.id IS NULL;
+
+  -- صفوف سجل ما ينفعش نتحقق من بصمتها (ترميز أقدم أو بصمة مختلفة)
+  SELECT count(*), string_agg(coalesce(t.slug, l.tenant_id::text) || ' / سنة ' || coalesce(l.year::text, '?')
+                              || ' / period ' || l.period_id::text
+                              || CASE WHEN l.row_fingerprint IS NULL OR l.row_fingerprint NOT LIKE 'v3:%'
+                                      THEN ' [بصمة بترميز أقدم]' ELSE ' [بصمة مختلفة]' END, ' | ' ORDER BY l.period_id)
+    INTO _fpbad_n, _fpbad
+    FROM private.fiscal_period_seed_log l
+    JOIN public.fiscal_periods fp ON fp.id = l.period_id
+    LEFT JOIN public.tenants t ON t.id = l.tenant_id
+   WHERE l.migration = _label AND l.run_id IS DISTINCT FROM _run
+     AND (l.row_fingerprint IS NULL
+          OR l.row_fingerprint NOT LIKE 'v3:%'
+          OR l.row_fingerprint IS DISTINCT FROM private.fiscal_period_fp(fp.id));
+
   IF _others > 0 THEN
     RAISE NOTICE 'rollback: % period(s) from other un-rolled-back attempts remain (%), so the objects and tables are kept — name the next attempt and run this file again', _others, _other_runs;
+  ELSIF _attr_n > 0 OR _missing_n > 0 OR _fpbad_n > 0 THEN
+    RAISE EXCEPTION 'rollback refused: the log tables were NOT dropped, and nothing outside public.fiscal_periods was touched — the log does not fully account for the periods on the table, so dropping it would leave periods with no attribution: % run(s) with a mismatch [%]; % log row(s) pointing at a missing period [%]; % log row(s) that cannot be verified [%]. This file attributes nothing by row shape or timing; a human decides',
+      coalesce(_attr_n, 0), coalesce(_attr_bad, '-'), coalesce(_missing_n, 0), coalesce(_missing, '-'), coalesce(_fpbad_n, 0), coalesce(_fpbad, '-');
   ELSE
     SELECT bool_or(created_unique_index) INTO _idx FROM private.fiscal_period_run WHERE migration = _label;
     IF coalesce(_idx, false) THEN
