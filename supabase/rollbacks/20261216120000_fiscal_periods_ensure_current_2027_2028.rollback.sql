@@ -1,4 +1,4 @@
--- 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql | v8 | sha256 of lines 2..N = f34fc3a2a3a3b0eb5e371cd6500d62c543f818e3df7c069eaeab531d27785a95 | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.sql v8 | sha256 of lines 2..N = b3959327e8d21b7d385d84ca2c902dab335dbc400e64ad6ac8f5b4db47cdb1ee
+-- 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql | v9 | sha256 of lines 2..N = 50103e120450b4a0036963146adf39b91a182462c51a0fdec87bf937192f6087 | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.sql v8 | sha256 of lines 2..N = be5b5a6c6184af80680bba3a405d76213d6c2a933209421ab4b61ff27add9188
 --
 -- رجوع **محاولة مسمّاة**: المشغّل بيسمّي معرّف التشغيل قبل تشغيل الملف، والملف بيرجّع صفوف المحاولة دي بس.
 --   • قبل التشغيل، سطر واحد (في نفس القاعدة):
@@ -8,15 +8,17 @@
 --   • **الفحص والحذف على نفس الصفوف المقفولة:** الملف بيقفل صفوف المحاولة بـ`select … for update` جوه
 --     نفس المعاملة قبل أي فحص، والفحص (البصمة، الملكية، القيود) والحذف على نفس الصفوف المقفولة. مفيش
 --     فجوة بين القراءة والمسح.
---   • **حصر التبعيات قبل الحذف (مش journals بس):** الملف بيسأل الكتالوج عن **كل** مفتاح أجنبي من أي جدول
---     في القاعدة بيشاور على public.fiscal_periods، وبيكتب اسم الجدول والعمود وسلوك الحذف. وبيقف في الحالات دي:
+--   • **حصر التبعيات قبل الحذف (مش journals بس، وقبل أي حذف فعلاً):** الملف بيسأل الكتالوج عن **كل** مفتاح
+--     أجنبي من أي جدول في القاعدة بيشاور على public.fiscal_periods، وعن **كل** view و**كل** trigger على
+--     الجدول، **قبل** ما يحذف أي صف — والحصر ده هو اللي بيقرر، مش تقرير بعد الحذف. وبيقف في الحالات دي:
 --       – أي FK من عمود واحد وعليه صفوف بتشاور على فترات المحاولة (باسم الجدول والعدد).
 --       – أي FK بـon delete = CASCADE أو SET NULL أو SET DEFAULT — لأن الحذف ساعتها هيغيّر صفوف في جدول
 --         تاني بصمت. الملف ما بيسمحش بده.
 --       – أي FK متعدد الأعمدة (ما ينفعش يتحقق منه هنا).
 --     وبيسجّل كمان الـviews والـtriggers اللي على الجدول في اللوج، كجزء من نتيجة الحصر.
---   • **الـviews والـtriggers على الجدول:** بتتسجل في اللوج بالاسم. الـviews ما بتمنعش الحذف؛ أي trigger
---     بيرفض الحذف بيرفع استثناءه والمعاملة كلها ترجع.
+--   • **الـviews والـtriggers على الجدول:** بتتسجل في اللوج بالاسم قبل الحذف. الـviews ما بتمنعش الحذف؛
+--     وأي **trigger بيشتغل على DELETE** → **رفض** بالاسم، لأن أثره على جداول تانية ما ينفعش يتحقق منه هنا
+--     (مش بنستنتج سلوك trigger من اسمه). وأي trigger بيرفض الحذف بيرفع استثناءه والمعاملة كلها ترجع.
 --   • بيقف ويرمي خطأ (وما بيحذفش أي حاجة) في الحالات دي:
 --       – جدول السجل أو جدول التشغيلات أو جدول نتيجة المستأجرين أو جدول الهدف مش موجود.
 --       – الهدف مش محدد أو فيه أكتر من سطر، أو معرّف التشغيل مش تابع للميجريشن ده أو اترجع قبل كده.
@@ -120,7 +122,8 @@
 --
 -- ===== ترتيب الأقفال (نفس القاعدة المكتوبة في الميجريشن) =====
 --   L0 أقفال الجدول مرة واحدة بالترتيب (public.tenants ثم public.fiscal_periods، share row exclusive)،
---   بحد 5 ثواني ورسالة واضحة؛ ثم L1 صف public.tenants، ثم L2 قفل استشاري لكل مستأجر (hashtext('fiscal_periods:'||tenant_id))،
+--   بحد 5 ثواني ورسالة واضحة؛ ثم L1 صف public.tenants، ثم L1.5 صف الحارس
+--   private.fiscal_period_guard (update = نسخة صف جديدة)، ثم L2 قفل استشاري لكل مستأجر،
 --   ثم L3 صفوف public.fiscal_periods **تصاعدي على id، صف واحد في المرة**، ثم L4 صفوف journals.
 --   الرجوع بياخد L2 لكل مستأجر في المحاولة بترتيب tenant_id تصاعدي، وبعدها L3 تصاعدي على id — مش
 --   `where id = any(...) for update` اللي بيسيب الترتيب لخطة التنفيذ. صفوف journals ما بتتقفلش هنا
@@ -146,7 +149,8 @@
 -- مانع — عيب بيفسد بيانات أو بيخلي الرجوع يحذف/يرفض غلط: ثبات البصمة عبر الجلسة؛ تراكب الفترات المفتوحة؛
 -- حصر التبعيات قبل الحذف؛ ترتيب الأقفال مع صف الشركة والشركات بلا صف في السجل؛ إسناد فترات التريجر.
 -- قابل للتأجيل (وضوح/تشغيل، واتصلح في v8 برضه): وصف توقيت الفحص؛ فرق العدد والقائمة مع الاسم الفاضي؛
--- ترتيب حجز صف المحاولة مقابل بناء الفهرس؛ إغلاق المحاولة الخالية؛ تفصيل الفترات المتروكة؛ lock_timeout.
+-- ترتيب حجز صف المحاولة مقابل بناء الفهرس؛ إغلاق المحاولة الخالية؛ تفصيل الفترات المتروكة.
+-- **lock_timeout مانع** (مش قابل للتأجيل) — اتنفّذ بـ5 ثواني في الملفين برسالة واضحة.
 --
 -- ===== القياسات المسجلة (محليًا، Postgres 16.2) =====
 --   V8-5  جدول تاني فيه صف بيشاور على فترة من المحاولة → رفض بالاسم والعدد؛ FK بـCASCADE → رفض؛
@@ -155,6 +159,8 @@
 --   V8-7  فترات التريجر اتطبعت بمعرّف التشغيل والشركة والسنة والفترة والتواريخ والبصمة قبل الإسقاط.
 --   V7-13 الرجوع بيقفل تصاعدي على id (nowait على أقل id فشل أثناء انتظاره على الأوسط).
 --   V8-1  البصمة ثابتة تحت DateStyle/TimeZone مختلفين.
+--   V9-3  trigger بيشتغل على DELETE على الجدول → الرجوع رفض قبل أي حذف وسمّاه.
+--   V9-4  الحصر (FKs + views + triggers) بقى بيطلع في اللوج **قبل** الحذف مش بعده.
 --   V5-7…V5-13 وV7-2…V7-12: أُعيد قياسها على v8 (رفض بلا محاولة / محاولة غلط / قيد على فترة / صف اتغيّر /
 --         نقص سجل / بصمة قديمة / رجوع كامل / رجوع تاني بعد إعادة التهيئة).
 --
@@ -197,6 +203,8 @@ DECLARE
   _fk_list    text;
   _views_n    int;
   _views      text;
+  _del_trg_n  int;
+  _del_trg    text;
   _trg_n      int;
   _trg        text;
   _trigger_detail text;
@@ -258,6 +266,10 @@ BEGIN
   LOOP
     -- L1: صف الشركة (key share) قبل أي قفل تاني — نفس ترتيب مسار التريجر
     PERFORM 1 FROM public.tenants WHERE id = _tid FOR KEY SHARE;
+    -- L1.5: صف الحارس (update = نسخة صف جديدة، فبيتعارض مهما كان مستوى العزل)
+    IF to_regclass('private.fiscal_period_guard') IS NOT NULL THEN
+      UPDATE private.fiscal_period_guard SET tenant_id = tenant_id WHERE tenant_id = _tid;
+    END IF;
     -- L2: المفتاح الاستشاري
     PERFORM pg_advisory_xact_lock(hashtext('fiscal_periods:' || _tid::text));
   END LOOP;
@@ -395,6 +407,35 @@ BEGIN
     END IF;
     RAISE NOTICE 'rollback: dependency inventory — % foreign key(s) referencing public.fiscal_periods: %', _fk_count, _fk_list;
 
+    -- حصر كامل قبل أي حذف: الـviews والـtriggers وآثار DELETE triggers — والقرار عليهم
+    SELECT count(*), string_agg(DISTINCT v.relname, ', ')
+      INTO _views_n, _views
+      FROM pg_depend d
+      JOIN pg_rewrite rw ON rw.oid = d.objid
+      JOIN pg_class v ON v.oid = rw.ev_class
+     WHERE d.refobjid = 'public.fiscal_periods'::regclass
+       AND v.relkind IN ('v', 'm')
+       AND v.oid <> 'public.fiscal_periods'::regclass;
+
+    SELECT count(*), string_agg(tgname, ', ')
+      INTO _trg_n, _trg
+      FROM pg_trigger
+     WHERE tgrelid = 'public.fiscal_periods'::regclass AND NOT tgisinternal;
+
+    RAISE NOTICE 'rollback: dependency inventory (before delete) — % foreign key(s): %; % view(s): %; % trigger(s): %',
+      _fk_count, coalesce(_fk_list, '-'), coalesce(_views_n, 0), coalesce(_views, '-'), coalesce(_trg_n, 0), coalesce(_trg, '-');
+
+    -- أي trigger بيشتغل على DELETE ممكن يغيّر/يحذف صفوف في جداول تانية — مش بنستنتج سلوكه، بنرفض ونسمّيه
+    SELECT count(*), string_agg(tgname, ', ')
+      INTO _del_trg_n, _del_trg
+      FROM pg_trigger
+     WHERE tgrelid = 'public.fiscal_periods'::regclass
+       AND NOT tgisinternal
+       AND (tgtype & 8) = 8;      -- bit 8 = DELETE
+    IF coalesce(_del_trg_n, 0) > 0 THEN
+      RAISE EXCEPTION 'rollback refused: % DELETE trigger(s) exist on public.fiscal_periods (%) — their effect on other tables cannot be verified here, so deleting a period could change data outside this table; nothing was deleted; a human decides', _del_trg_n, _del_trg;
+    END IF;
+
     DELETE FROM public.fiscal_periods WHERE id = ANY(_ids);
     GET DIAGNOSTICS _deleted = ROW_COUNT;
     IF _deleted <> _logged THEN
@@ -452,22 +493,7 @@ BEGIN
     RAISE NOTICE 'rollback: % row(s) under this label have no run id (old rows without an attempt identifier) — left in place, not attributed to any attempt; audit lines: %', _orphans, _orphan_detail;
   END IF;
 
-  -- الـviews والـtriggers على الجدول: جزء من نتيجة الحصر، وبتتطبع قبل أي إسقاط
-  SELECT count(*), string_agg(DISTINCT v.relname, ', ')
-    INTO _views_n, _views
-    FROM pg_depend d
-    JOIN pg_rewrite rw ON rw.oid = d.objid
-    JOIN pg_class v ON v.oid = rw.ev_class
-   WHERE d.refobjid = 'public.fiscal_periods'::regclass
-     AND v.relkind IN ('v', 'm')
-     AND v.oid <> 'public.fiscal_periods'::regclass;
 
-  SELECT count(*), string_agg(tgname, ', ')
-    INTO _trg_n, _trg
-    FROM pg_trigger
-   WHERE tgrelid = 'public.fiscal_periods'::regclass AND NOT tgisinternal;
-
-  RAISE NOTICE 'rollback: dependency inventory — % view(s) [%]; % trigger(s) on public.fiscal_periods [%]', coalesce(_views_n, 0), coalesce(_views, '-'), coalesce(_trg_n, 0), coalesce(_trg, '-');
 
   IF _others > 0 THEN
     RAISE NOTICE 'rollback: % period(s) from other un-rolled-back attempts remain (%), so the objects and tables are kept — name the next attempt and run this file again', _others, _other_runs;
@@ -487,6 +513,7 @@ BEGIN
     EXECUTE 'drop function if exists private.fiscal_fp_field(text)';
     EXECUTE 'drop trigger if exists trg_fiscal_periods_no_open_overlap on public.fiscal_periods';
     EXECUTE 'drop function if exists private.fiscal_periods_no_open_overlap()';
+    EXECUTE 'drop table if exists private.fiscal_period_guard';
     EXECUTE 'drop table if exists private.fiscal_rollback_target';
     EXECUTE 'drop table if exists private.fiscal_period_run_tenant';
     EXECUTE 'drop table if exists private.fiscal_period_seed_log';

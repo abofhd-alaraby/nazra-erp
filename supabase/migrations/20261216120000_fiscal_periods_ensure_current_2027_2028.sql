@@ -1,4 +1,4 @@
--- 20261216120000_fiscal_periods_ensure_current_2027_2028.sql | v8 | sha256 of lines 2..N = b3959327e8d21b7d385d84ca2c902dab335dbc400e64ad6ac8f5b4db47cdb1ee | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql v8 | sha256 of lines 2..N = f34fc3a2a3a3b0eb5e371cd6500d62c543f818e3df7c069eaeab531d27785a95
+-- 20261216120000_fiscal_periods_ensure_current_2027_2028.sql | v9 | sha256 of lines 2..N = be5b5a6c6184af80680bba3a405d76213d6c2a933209421ab4b61ff27add9188 | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql v8 | sha256 of lines 2..N = 50103e120450b4a0036963146adf39b91a182462c51a0fdec87bf937192f6087
 --
 -- الغرض: فترات السنة المالية 2027 و2028 مش موجودة على القاعدة، وأول ترحيل قيد في يناير 2027 بيقع
 -- («لا توجد فترة محاسبية مفتوحة للتاريخ»).
@@ -65,6 +65,8 @@
 --   L0  أقفال الجدول مرة واحدة وبالترتيب: public.tenants ثم public.fiscal_periods (share row exclusive)،
 --       بحد زمني 5 ثواني ورسالة واضحة لو فيه قفل معطّل. الملفين بياخدوها قبل أي حاجة تانية.
 --   L1  صف public.tenants: صاحب المعاملة اللي بيعمل insert للشركة بيمسك الصف الجديد قبل التريجر.
+--   L1.5 صف الحارس private.fiscal_period_guard(tenant_id) — قفل صف موجود مسبقًا، بيتعارض مهما كان
+--       مستوى العزل؛ التريجر بياخده قبل المفتاح الاستشاري، وensure_fiscal_periods والرجوع بنفس الترتيب.
 --   L2  قفل استشاري واحد لكل مستأجر: pg_advisory_xact_lock(hashtext('fiscal_periods:' || tenant_id)).
 --   L3  صفوف public.fiscal_periods: تُقفل **بترتيب تصاعدي على id، صف واحد في المرة**.
 --   L4  صفوف public.journals: ترتيب تصاعدي على id. الملفين ما بيقفلوش صفوف journals أصلًا (عدّ قراءة بس).
@@ -131,6 +133,20 @@
 --     زوج متراكب الملف بيقف قبل أي كتابة وبيسمّي **كل** الأزواج: الشركة والفترتين وتواريخهما.
 --   • تريجر `trg_fiscal_periods_no_open_overlap` (before insert or update) بيمنع إنشاء أو تعديل فترة
 --     مفتوحة بتتراكب مع مفتوحة موجودة لنفس الشركة، ويرفع استثناء بيسمّي الشركة والفترة المتعارضة.
+--   • **السباق متغطي:** التريجر بياخد `pg_advisory_xact_lock(hashtext('fiscal_periods:'||tenant_id))`
+--     **قبل** الفحص. جلستين متوازيتين بتدخلوا فترتين متراكبتين ما بيشوفوش صف بعض (uncommitted)، والقفل
+--     الاستشاري بيسلسلهم لكل شركة: واحدة بتخلص وواحدة بتترفض. من غير أي extension (مفيش btree_gist).
+--   • **الفحص بعد القفل locking read** (`for key share` على الصفوف المتعارضة).
+--   • **القراءة القافلة لوحدها مش كفاية في REPEATABLE READ:** الـscan بيستخدم snapshot المعاملة، فصف
+--     **اتعمل** بعد بداية المعاملة مش هيتلاقى أصلاً (اتقاس: التريجر بعدّى). الحل: **صف حارس** لكل شركة
+--     في private.fiscal_period_guard، وبيتعمل عليه **update** (مش `select for update`) **قبل** الفحص:
+--     الـupdate بيعمل نسخة صف جديدة، فالمعاملة اللي بدأت قبل صف التاني في REPEATABLE READ بتفشل بـ40001
+--     (serialization_failure) بدل ما تكمّل بـsnapshot قديم؛ وفي READ COMMITTED اللي بعده بيشوف الصف
+--     الملتزم ويرفض برسالة التراكب. رفض صريح في الحالتين، مش تكرار. (اتقاس على المستويين — V9-5.)
+--   • **سقف انتظار القفل جوه التريجر 2 ثانية:** مسار الكتابة العادي (إنشاء شركة/فتح/قفل فترة) ما يعلّقش
+--     شاشة المستخدم؛ بعد ثانيتين بيرفع رسالة مفهومة، و`lock_timeout` القديم بيرجع زي ما كان بعد القفل.
+--   • **القرار على وجود الصف مش على نص الرسالة:** الرفض بيتقرر من `count(*)` مش من `string_agg`، والرسالة
+--     بتحتمل اسم NULL (`coalesce(name,'(بلا اسم) '||id)`) — فصف بلا اسم ما بيسقّطش الرفض.
 --   • **من غير أي extension:** الفحص بـ`daterange` المدمج في Postgres، مش `btree_gist` ولا فهرس استبعاد.
 --   • الفترات المقفولة ما بتتقاطعش مع القاعدة دي: المقفول مش «مفتوح»، والتغطية بتحسب المفتوح بس.
 --
@@ -182,6 +198,7 @@
 --
 -- ===== تصنيف البنود: مانع مقابل قابل للتأجيل (تسجيل صريح قبل الحكم) =====
 -- مانع — عيب في الكود بيفسد بيانات أو بيخلي الرجوع يحذف/يرفض غلط:
+--   ٠) حد انتظار القفل (lock_timeout) برسالة واضحة — مانع، مش تحسين تشغيلي.
 --   ١) ثبات البصمة عبر إعدادات الجلسة (DateStyle/TimeZone): بصمة متغيّرة = رفض أو قبول غلط للرجوع.
 --   ٢) تراكب فترتين مفتوحتين: اختيار فترة غلط في الترحيل = قيد في فترة غلط.
 --   ٣) حصر التبعيات قبل الحذف: حذف فترة بيتبعها جدول تاني = صفوف يتيمة أو حذف متسلسل صامت.
@@ -193,7 +210,7 @@
 --   • ترتيب حجز صف المحاولة مقابل بناء الفهرس (احتمال فشل تنفيذ متوازي، مفيش كتابة جزئية).
 --   • إغلاق المحاولة اللي مالهاش إضافات (حالة سجل — اتصلح في v8).
 --   • تفصيل الفترات المتروكة بالشركة والسنة (وضوح لوج — اتصلح في v8).
---   • lock_timeout (حد انتظار) — تشغيل/تجربة، مفيش فساد بيانات — اتحط في v8.
+--   • **lock_timeout مش قابل للتأجيل:** اتصنّف **مانع** (اتنفّذ بـ5 ثواني في الملفين).
 --
 -- ===== القياسات المسجلة (محليًا، Postgres 16.2، بالـDDL الحقيقي) =====
 --   V8-1  البصمة تحت DateStyle='SQL, DMY'/TimeZone='Asia/Tokyo' و'German'/'America/New_York' = نفس البصمة
@@ -211,8 +228,20 @@
 --         والشركة والسنة والفترة والتواريخ والبصمة قبل الإسقاط.
 --   V8-8  شركة اسمها فاضي: قائمة التغطية طابقت عدد الشركات (4 = 4) وظهرت «(بلا اسم) <id>».
 --   V8-9  تعديل شركة متوازي مع الميجريشن: صفر أخطاء (key share ما بيتعارضش مع تعديل عادي).
+--   V9-1  جلستين متوازيتين بتحاولوا يدخلوا فترتين مفتوحتين متراكبتين لنفس الشركة → التانية اتسلسلت
+--         على القفل، وبعد ما الأولى commitet رفضت بتراكب. صف واحد اتكتب.
+--   V9-2  فترة اسمها NULL ومتراكبة → رفض، والرسالة فيها «(بلا اسم)» (القرار على count مش على النص).
+--   V9-3  trigger على DELETE على الجدول → الرجوع رفض **قبل** أي حذف وسمّاه.
+--   V9-4  الحصر (FKs + views + triggers) بيطلع في اللوج **قبل** الحذف مش بعده.
 --   V7-9  تنفيذين متوازيين للميجريشن: صفر deadlock، محاولات 1 و2، 8 فترات.
---   V7-1…V7-13 وV5-1…V5-15: أُعيد قياسها كلها على v8 وعدّت.
+--   (V9-1 وV9-2 وV9-3 وV9-4 في القايمة فوق)
+--   V9-5  REPEATABLE READ: معاملة بدأت قبل صف التاني حاولت تدخل فترة متراكبة → **فشلت** برسالة
+--         «a concurrent transaction changed this tenant's periods … nothing was written» (serialization
+--         failure من صف الحارس). READ COMMITTED: **رفض** برسالة التراكب. الصفوف الناتجة: 1 في الحالتين.
+--   V9-6  جلسة ماسكة القفل الاستشاري + محاولة تعديل فترة → فشلت بعد **2 ثانية** برسالة واضحة،
+--         والفترات زي ما هي (مفيش تعليق).
+--   V9-6  جلسة ماسكة القفل الاستشاري + محاولة إنشاء شركة → فشلت بعد ~2 ثانية برسالة واضحة، مفيش تعليق.
+--   V7-1…V7-13 وV5-1…V5-15 وV8-1…V8-9: أُعيد قياسها كلها على v9 وعدّت.
 --
 -- متقاس على نسخة محلية (Postgres 16.2) بالـDDL الحقيقي للكائنات اللي الملف بيمسّها:
 -- public.tenants، public.fiscal_periods (بأعمدتها وقيودها كما قيست على المنشورة في ١٦ ديسمبر:
@@ -315,6 +344,12 @@ create table if not exists private.fiscal_period_run_tenant (
   primary key (run_id, tenant_id)
 );
 revoke all on private.fiscal_period_run_tenant from public, anon, authenticated, service_role;
+
+-- صف حارس لكل شركة: قفل صف موجود مسبقًا، بيتعارض مهما كان مستوى العزل (مش زي القراءة العادية)
+create table if not exists private.fiscal_period_guard (
+  tenant_id uuid primary key
+);
+revoke all on private.fiscal_period_guard from public, anon, authenticated, service_role;
 
 -- جدول صغير بيملأه المشغّل قبل ملف الرجوع: بيسمّي المحاولة المطلوب الرجوع عنها
 create table if not exists private.fiscal_rollback_target (
@@ -454,6 +489,11 @@ begin
   -- L1: صف الشركة (key share) قبل أي قفل تاني — نفس ترتيب مسار التريجر
   perform 1 from public.tenants t where t.id = _tenant_id for key share;
 
+  -- L1.5: صف الحارس (قفل صف موجود مسبقًا) — بيتعارض مهما كان مستوى العزل
+  insert into private.fiscal_period_guard(tenant_id) values (_tenant_id)
+    on conflict (tenant_id) do nothing;
+  update private.fiscal_period_guard set tenant_id = tenant_id where tenant_id = _tenant_id;
+
   -- L2: قفل استشاري لكل مستأجر (الترتيب الكلي في الهيدر)
   perform pg_advisory_xact_lock(hashtext('fiscal_periods:' || _tenant_id::text));
 
@@ -573,7 +613,7 @@ begin
             cross join unnest(_years) as u(y)
             cross join lateral (select private.fiscal_periods_gap(t.id, make_date(u.y, 1, 1), make_date(u.y, 12, 31)) as gap) g
             cross join lateral (
-              select string_agg(fp.name || ' (' || fp.start_date::text || ' .. ' || fp.end_date::text || ') ['
+              select string_agg(coalesce(fp.name, '(بلا اسم) ' || fp.id::text) || ' (' || fp.start_date::text || ' .. ' || fp.end_date::text || ') ['
                                 || fp.status || case when coalesce(fp.is_closed, false) then ', is_closed' else '' end || ']', ', ')
                 from public.fiscal_periods fp
                where fp.tenant_id  = t.id
@@ -593,8 +633,10 @@ begin
     into _ov_n, _ov
     from (select coalesce(t.slug, a.tenant_id::text) as slug,
                  a.start_date as a_start,
-                 coalesce(t.slug, a.tenant_id::text) || ': «' || a.name || '» (' || a.start_date::text || ' .. ' || a.end_date::text || ')'
-                 || ' مع «' || b.name || '» (' || b.start_date::text || ' .. ' || b.end_date::text || ')' as line
+                 coalesce(t.slug, a.tenant_id::text) || ': «' || coalesce(a.name, '(بلا اسم) ' || a.id::text) || '» ('
+                 || a.start_date::text || ' .. ' || a.end_date::text || ')'
+                 || ' مع «' || coalesce(b.name, '(بلا اسم) ' || b.id::text) || '» ('
+                 || b.start_date::text || ' .. ' || b.end_date::text || ')' as line
             from public.fiscal_periods a
             join public.fiscal_periods b
               on b.tenant_id = a.tenant_id
@@ -661,6 +703,11 @@ begin
     raise exception 'fiscal_periods: unique guard is missing after creation attempt — migration stopped, nothing created';
   end if;
   raise notice 'fiscal_periods: unique guard ok — %', _idxdef;
+
+  -- 4د-٢) صف حارس لكل شركة موجودة: عشان كل كتابة على الفترات تلاقي صف موجود مسبقًا تقفله
+  insert into private.fiscal_period_guard (tenant_id)
+  select t.id from public.tenants t
+  on conflict (tenant_id) do nothing;
 
   -- 4هـ) محاولة جديدة
   select coalesce(max(attempt_no), 0) + 1 into _attempt
@@ -745,7 +792,10 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 declare
-  _other text;
+  _n        int;
+  _other    text;
+  _old_lock text;
+  _r        record;
 begin
   if new.tenant_id is null then
     return new;
@@ -756,18 +806,58 @@ begin
     return new;
   end if;
 
-  select string_agg(o.name || ' (' || o.start_date::text || ' .. ' || o.end_date::text || ')', ', ')
-    into _other
-    from public.fiscal_periods o
-   where o.tenant_id = new.tenant_id
-     and o.id is distinct from new.id
-     and o.status = 'open'
-     and coalesce(o.is_closed, false) = false
-     and daterange(o.start_date, o.end_date, '[]') && daterange(new.start_date, new.end_date, '[]');
+  -- تسلسل لكل شركة **قبل** الفحص: جلستين متوازيتين بتدخلوا فترتين متراكبتين ما بيشوفوش صف بعض
+  -- (الصفوف لسه uncommitted)، فالقفل الاستشاري هو اللي بيمنع السباق. نفس المفتاح المستخدم في الملفين،
+  -- ومفيش أي extension.
+  -- سقف انتظار القفل **جوه التريجر**: مسار الكتابة العادي ما ينفعش يعلّق شاشة المستخدم. بنحفظ القيمة
+  -- القديمة وبنرجّعها بعد القفل عشان ما نغيّرش سلوك باقي المعاملة.
+  _old_lock := current_setting('lock_timeout');
+  perform set_config('lock_timeout', '2s', true);
+  begin
+    -- L1.5: صف الحارس — قفل صف **موجود مسبقًا**، فبيتعارض مهما كان مستوى العزل: في READ COMMITTED
+    -- الفحص اللي بعده بيشوف الصف الملتزم، وفي REPEATABLE READ المعاملة بتفشل بـ40001 بدل ما تكرر
+    -- (القراءة العادية في RR بتشوف snapshot قديم ومش هتشوف صف اتكتب بعد بداية المعاملة).
+    insert into private.fiscal_period_guard (tenant_id) values (new.tenant_id)
+      on conflict (tenant_id) do nothing;
+    -- update مش select for update: الـupdate بيعمل نسخة صف جديدة، فمعاملة REPEATABLE READ بدأت قبل
+    -- صف التاني بتفشل بـ40001 (serialization_failure) بدل ما تكمّل بـsnapshot قديم. القفل لوحده ما
+    -- بيكفي لأنه ما بيغيّرش نسخة الصف.
+    update private.fiscal_period_guard set tenant_id = tenant_id where tenant_id = new.tenant_id;
 
-  if _other is not null then
+    -- L2: القفل الاستشاري (نفس مفتاح الملفين) — تسلسل إضافي لنفس الشركة
+    perform pg_advisory_xact_lock(hashtext('fiscal_periods:' || new.tenant_id::text));
+  exception
+    when lock_not_available then
+      perform set_config('lock_timeout', _old_lock, true);
+      raise exception 'fiscal_periods: another transaction is creating, closing or reopening a period for this tenant (waited up to 2s) — nothing was written; retry in a moment';
+    when serialization_failure then
+      perform set_config('lock_timeout', _old_lock, true);
+      raise exception 'fiscal_periods: a concurrent transaction changed this tenant''s periods while this statement was running — nothing was written; retry the operation';
+  end;
+  perform set_config('lock_timeout', _old_lock, true);
+
+  -- الفحص بعد القفل لازم يكون **locking read**: القراءة القافلة بتشوف آخر نسخة ملتزمة مهما كان مستوى
+  -- العزل، فحتى REPEATABLE READ ما بيشوفش snapshot قديم ويتخطى الصف اللي اتكتب واتلتزم.
+  -- والقرار على **وجود صف** مش على نص الرسالة: اسم NULL ما بيسقّطش الرفض.
+  _n := 0;
+  for _r in select o.id, o.name, o.start_date, o.end_date
+              from public.fiscal_periods o
+             where o.tenant_id = new.tenant_id
+               and o.id is distinct from new.id
+               and o.status = 'open'
+               and coalesce(o.is_closed, false) = false
+               and daterange(o.start_date, o.end_date, '[]') && daterange(new.start_date, new.end_date, '[]')
+               for key share
+  loop
+    _n := _n + 1;
+    _other := coalesce(_other || ', ', '')
+              || coalesce(_r.name, '(بلا اسم) ' || _r.id::text)
+              || ' (' || _r.start_date::text || ' .. ' || _r.end_date::text || ')';
+  end loop;
+
+  if _n > 0 then
     raise exception 'fiscal_periods: an OPEN period (% .. %) for tenant % would overlap open period(s) % — one open period per date per tenant; nothing was written (close, split or reopen instead)',
-      new.start_date, new.end_date, coalesce(new.tenant_id::text, '?'), _other;
+      new.start_date, new.end_date, coalesce(new.tenant_id::text, '?'), coalesce(_other, '(بلا اسم)');
   end if;
   return new;
 end
