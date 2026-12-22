@@ -57,7 +57,7 @@ const quickNavItems: NavItem[] = [
     icon: Receipt,
     href: '/invoices',
     roles: ['admin', 'sales', 'accountant'],
-    color: 'text-purple-600 dark:text-purple-400',
+    color: 'text-section-roles-icon',
     bgColor: 'bg-section-roles-soft',
     activeColor: 'shadow-section-roles/20',
   },

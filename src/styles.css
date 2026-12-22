@@ -113,45 +113,45 @@
   --color-info-text: hsl(var(--info-text));
   /* Admin section palette: utilities for the tokens below (bg-section-roles-soft,
      text-section-roles-icon, …), so no component needs a literal colour. */
-  --color-section-roles: var(--section-roles);
-  --color-section-roles-soft: var(--section-roles-soft);
-  --color-section-roles-icon: var(--section-roles-icon);
-  --color-section-permissions: var(--section-permissions);
-  --color-section-permissions-soft: var(--section-permissions-soft);
-  --color-section-permissions-icon: var(--section-permissions-icon);
-  --color-section-customizations: var(--section-customizations);
-  --color-section-customizations-soft: var(--section-customizations-soft);
-  --color-section-customizations-icon: var(--section-customizations-icon);
-  --color-section-user-management-center: var(--section-user-management-center);
-  --color-section-user-management-center-soft: var(--section-user-management-center-soft);
-  --color-section-user-management-center-icon: var(--section-user-management-center-icon);
-  --color-section-users: var(--section-users);
-  --color-section-users-soft: var(--section-users-soft);
-  --color-section-users-icon: var(--section-users-icon);
-  --color-section-activity-log: var(--section-activity-log);
-  --color-section-activity-log-soft: var(--section-activity-log-soft);
-  --color-section-activity-log-icon: var(--section-activity-log-icon);
-  --color-section-role-limits: var(--section-role-limits);
-  --color-section-role-limits-soft: var(--section-role-limits-soft);
-  --color-section-role-limits-icon: var(--section-role-limits-icon);
-  --color-section-export-templates: var(--section-export-templates);
-  --color-section-export-templates-soft: var(--section-export-templates-soft);
-  --color-section-export-templates-icon: var(--section-export-templates-icon);
-  --color-section-backup: var(--section-backup);
-  --color-section-backup-soft: var(--section-backup-soft);
-  --color-section-backup-icon: var(--section-backup-icon);
-  --color-section-tenants: var(--section-tenants);
-  --color-section-tenants-soft: var(--section-tenants-soft);
-  --color-section-tenants-icon: var(--section-tenants-icon);
-  --color-section-approval-chains: var(--section-approval-chains);
-  --color-section-approval-chains-soft: var(--section-approval-chains-soft);
-  --color-section-approval-chains-icon: var(--section-approval-chains-icon);
-  --color-section-metrics: var(--section-metrics);
-  --color-section-metrics-soft: var(--section-metrics-soft);
-  --color-section-metrics-icon: var(--section-metrics-icon);
-  --color-section-sod-rules: var(--section-sod-rules);
-  --color-section-sod-rules-soft: var(--section-sod-rules-soft);
-  --color-section-sod-rules-icon: var(--section-sod-rules-icon);
+  --color-section-roles: hsl(var(--section-roles));
+  --color-section-roles-soft: hsl(var(--section-roles-soft));
+  --color-section-roles-icon: hsl(var(--section-roles-icon));
+  --color-section-permissions: hsl(var(--section-permissions));
+  --color-section-permissions-soft: hsl(var(--section-permissions-soft));
+  --color-section-permissions-icon: hsl(var(--section-permissions-icon));
+  --color-section-customizations: hsl(var(--section-customizations));
+  --color-section-customizations-soft: hsl(var(--section-customizations-soft));
+  --color-section-customizations-icon: hsl(var(--section-customizations-icon));
+  --color-section-user-management-center: hsl(var(--section-user-management-center));
+  --color-section-user-management-center-soft: hsl(var(--section-user-management-center-soft));
+  --color-section-user-management-center-icon: hsl(var(--section-user-management-center-icon));
+  --color-section-users: hsl(var(--section-users));
+  --color-section-users-soft: hsl(var(--section-users-soft));
+  --color-section-users-icon: hsl(var(--section-users-icon));
+  --color-section-activity-log: hsl(var(--section-activity-log));
+  --color-section-activity-log-soft: hsl(var(--section-activity-log-soft));
+  --color-section-activity-log-icon: hsl(var(--section-activity-log-icon));
+  --color-section-role-limits: hsl(var(--section-role-limits));
+  --color-section-role-limits-soft: hsl(var(--section-role-limits-soft));
+  --color-section-role-limits-icon: hsl(var(--section-role-limits-icon));
+  --color-section-export-templates: hsl(var(--section-export-templates));
+  --color-section-export-templates-soft: hsl(var(--section-export-templates-soft));
+  --color-section-export-templates-icon: hsl(var(--section-export-templates-icon));
+  --color-section-backup: hsl(var(--section-backup));
+  --color-section-backup-soft: hsl(var(--section-backup-soft));
+  --color-section-backup-icon: hsl(var(--section-backup-icon));
+  --color-section-tenants: hsl(var(--section-tenants));
+  --color-section-tenants-soft: hsl(var(--section-tenants-soft));
+  --color-section-tenants-icon: hsl(var(--section-tenants-icon));
+  --color-section-approval-chains: hsl(var(--section-approval-chains));
+  --color-section-approval-chains-soft: hsl(var(--section-approval-chains-soft));
+  --color-section-approval-chains-icon: hsl(var(--section-approval-chains-icon));
+  --color-section-metrics: hsl(var(--section-metrics));
+  --color-section-metrics-soft: hsl(var(--section-metrics-soft));
+  --color-section-metrics-icon: hsl(var(--section-metrics-icon));
+  --color-section-sod-rules: hsl(var(--section-sod-rules));
+  --color-section-sod-rules-soft: hsl(var(--section-sod-rules-soft));
+  --color-section-sod-rules-icon: hsl(var(--section-sod-rules-icon));
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
@@ -325,45 +325,45 @@
               4.63:1 dark, against the square on the tile surface.
        The tile's surface, its border and its label stay neutral: they read the
        shared background/border/foreground tokens, not these. */
-    --section-roles: #8E51FF;
-    --section-roles-soft: color-mix(in srgb, var(--section-roles) 10%, hsl(var(--background)));
-    --section-roles-icon: #7A33FF;
-    --section-permissions: #009689;
-    --section-permissions-soft: color-mix(in srgb, var(--section-permissions) 10%, hsl(var(--background)));
-    --section-permissions-icon: #00776D;
-    --section-customizations: #F59E0B;
-    --section-customizations-soft: color-mix(in srgb, var(--section-customizations) 10%, hsl(var(--background)));
-    --section-customizations-icon: #966006;
-    --section-user-management-center: #FB64B6;
-    --section-user-management-center-soft: color-mix(in srgb, var(--section-user-management-center) 10%, hsl(var(--background)));
-    --section-user-management-center-icon: #CF0573;
-    --section-users: #00C951;
-    --section-users-soft: color-mix(in srgb, var(--section-users) 10%, hsl(var(--background)));
-    --section-users-icon: #007B32;
-    --section-activity-log: #7C86FF;
-    --section-activity-log-soft: color-mix(in srgb, var(--section-activity-log) 10%, hsl(var(--background)));
-    --section-activity-log-icon: #4553FF;
-    --section-role-limits: #00D492;
-    --section-role-limits-soft: color-mix(in srgb, var(--section-role-limits) 10%, hsl(var(--background)));
-    --section-role-limits-icon: #007C56;
-    --section-export-templates: #00A6F4;
-    --section-export-templates-soft: color-mix(in srgb, var(--section-export-templates) 10%, hsl(var(--background)));
-    --section-export-templates-icon: #0071A6;
-    --section-backup: #00D3F2;
-    --section-backup-soft: color-mix(in srgb, var(--section-backup) 10%, hsl(var(--background)));
-    --section-backup-icon: #00788A;
-    --section-tenants: #FF6900;
-    --section-tenants-soft: color-mix(in srgb, var(--section-tenants) 10%, hsl(var(--background)));
-    --section-tenants-icon: #B34900;
-    --section-approval-chains: #E12AFB;
-    --section-approval-chains-soft: color-mix(in srgb, var(--section-approval-chains) 10%, hsl(var(--background)));
-    --section-approval-chains-icon: #B304CB;
-    --section-metrics: #7CCF00;
-    --section-metrics-soft: color-mix(in srgb, var(--section-metrics) 10%, hsl(var(--background)));
-    --section-metrics-icon: #497900;
-    --section-sod-rules: #FF6467;
-    --section-sod-rules-soft: color-mix(in srgb, var(--section-sod-rules) 10%, hsl(var(--background)));
-    --section-sod-rules-icon: #D80004;
+    --section-roles: 261 100% 65.9%;
+    --section-roles-soft: color-mix(in srgb, hsl(var(--section-roles)) 10%, hsl(var(--background)));
+    --section-roles-icon: 261 100% 60.0%;
+    --section-permissions: 175 100% 29.4%;
+    --section-permissions-soft: color-mix(in srgb, hsl(var(--section-permissions)) 10%, hsl(var(--background)));
+    --section-permissions-icon: 175 100% 23.3%;
+    --section-customizations: 38 92% 50.2%;
+    --section-customizations-soft: color-mix(in srgb, hsl(var(--section-customizations)) 10%, hsl(var(--background)));
+    --section-customizations-icon: 38 92% 30.6%;
+    --section-user-management-center: 327 95% 68.8%;
+    --section-user-management-center-soft: color-mix(in srgb, hsl(var(--section-user-management-center)) 10%, hsl(var(--background)));
+    --section-user-management-center-icon: 327 95% 41.6%;
+    --section-users: 144 100% 39.4%;
+    --section-users-soft: color-mix(in srgb, hsl(var(--section-users)) 10%, hsl(var(--background)));
+    --section-users-icon: 144 100% 24.1%;
+    --section-activity-log: 235 100% 74.3%;
+    --section-activity-log-soft: color-mix(in srgb, hsl(var(--section-activity-log)) 10%, hsl(var(--background)));
+    --section-activity-log-icon: 235 100% 63.5%;
+    --section-role-limits: 161 100% 41.6%;
+    --section-role-limits-soft: color-mix(in srgb, hsl(var(--section-role-limits)) 10%, hsl(var(--background)));
+    --section-role-limits-icon: 162 100% 24.3%;
+    --section-export-templates: 199 100% 47.8%;
+    --section-export-templates-soft: color-mix(in srgb, hsl(var(--section-export-templates)) 10%, hsl(var(--background)));
+    --section-export-templates-icon: 199 100% 32.5%;
+    --section-backup: 188 100% 47.5%;
+    --section-backup-soft: color-mix(in srgb, hsl(var(--section-backup)) 10%, hsl(var(--background)));
+    --section-backup-icon: 188 100% 27.1%;
+    --section-tenants: 25 100% 50.0%;
+    --section-tenants-soft: color-mix(in srgb, hsl(var(--section-tenants)) 10%, hsl(var(--background)));
+    --section-tenants-icon: 24 100% 35.1%;
+    --section-approval-chains: 293 96% 57.5%;
+    --section-approval-chains-soft: color-mix(in srgb, hsl(var(--section-approval-chains)) 10%, hsl(var(--background)));
+    --section-approval-chains-icon: 293 96% 40.6%;
+    --section-metrics: 84 100% 40.6%;
+    --section-metrics-soft: color-mix(in srgb, hsl(var(--section-metrics)) 10%, hsl(var(--background)));
+    --section-metrics-icon: 84 100% 23.7%;
+    --section-sod-rules: 359 100% 69.6%;
+    --section-sod-rules-soft: color-mix(in srgb, hsl(var(--section-sod-rules)) 10%, hsl(var(--background)));
+    --section-sod-rules-icon: 359 100% 42.4%;
   }
 
   /* Reduced motion (plan item 8): when the device asks for less motion, every
@@ -465,19 +465,19 @@
        thirteen dark steps are the base colour itself; the light steps are too
        dark to read on a dark square (2.8-3.0:1), so they cannot be inherited.
        Worst pair here: 4.63:1. */
-    --section-roles-icon: #9F6CFF;
-    --section-permissions-icon: #009C8F;
-    --section-customizations-icon: #F59E0B;
-    --section-user-management-center-icon: #FB64B6;
-    --section-users-icon: #00C951;
-    --section-activity-log-icon: #7C86FF;
-    --section-role-limits-icon: #00D492;
-    --section-export-templates-icon: #00A6F4;
-    --section-backup-icon: #00D3F2;
-    --section-tenants-icon: #FF6900;
-    --section-approval-chains-icon: #E12AFB;
-    --section-metrics-icon: #7CCF00;
-    --section-sod-rules-icon: #FF6467;
+    --section-roles-icon: 261 100% 71.2%;
+    --section-permissions-icon: 175 100% 30.6%;
+    --section-customizations-icon: 38 92% 50.2%;
+    --section-user-management-center-icon: 327 95% 68.8%;
+    --section-users-icon: 144 100% 39.4%;
+    --section-activity-log-icon: 235 100% 74.3%;
+    --section-role-limits-icon: 161 100% 41.6%;
+    --section-export-templates-icon: 199 100% 47.8%;
+    --section-backup-icon: 188 100% 47.5%;
+    --section-tenants-icon: 25 100% 50.0%;
+    --section-approval-chains-icon: 293 96% 57.5%;
+    --section-metrics-icon: 84 100% 40.6%;
+    --section-sod-rules-icon: 359 100% 69.6%;
   }
 
   /**
@@ -538,19 +538,19 @@
 
     /* Admin section palette, high contrast: its own steps, deep enough to
        match this layer (>= 7:1 on the section's own square). */
-    --section-roles-icon: #5400EF;
-    --section-permissions-icon: #005B53;
-    --section-customizations-icon: #744B05;
-    --section-user-management-center-icon: #A10459;
-    --section-users-icon: #006027;
-    --section-activity-log-icon: #1123FF;
-    --section-role-limits-icon: #005F41;
-    --section-export-templates-icon: #00567F;
-    --section-backup-icon: #005D6B;
-    --section-tenants-icon: #8A3900;
-    --section-approval-chains-icon: #8A039D;
-    --section-metrics-icon: #375C00;
-    --section-sod-rules-icon: #A90003;
+    --section-roles-icon: 261 100% 46.9%;
+    --section-permissions-icon: 175 100% 17.8%;
+    --section-customizations-icon: 38 92% 23.7%;
+    --section-user-management-center-icon: 328 95% 32.4%;
+    --section-users-icon: 144 100% 18.8%;
+    --section-activity-log-icon: 235 100% 53.3%;
+    --section-role-limits-icon: 161 100% 18.6%;
+    --section-export-templates-icon: 199 100% 24.9%;
+    --section-backup-icon: 188 100% 21.0%;
+    --section-tenants-icon: 25 100% 27.1%;
+    --section-approval-chains-icon: 293 96% 31.4%;
+    --section-metrics-icon: 84 100% 18.0%;
+    --section-sod-rules-icon: 359 100% 33.1%;
   }
 
   

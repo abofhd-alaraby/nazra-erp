@@ -38,11 +38,8 @@
   "src/components/landing/PricingSection.tsx": {
     "palette": 3
   },
-  "src/components/layout/AdminMenu.tsx": {
-    "palette": 1
-  },
   "src/components/layout/AppSidebar.tsx": {
-    "palette": 5
+    "palette": 3
   },
   "src/components/layout/mobile/MobileDrawerHeader.tsx": {
     "palette": 2
@@ -60,10 +57,10 @@
     "palette": 8
   },
   "src/components/layout/MobileBottomNav.tsx": {
-    "palette": 11
+    "palette": 9
   },
   "src/components/layout/MobileDrawer.tsx": {
-    "palette": 26
+    "palette": 22
   },
   "src/components/layout/MobileHeader.tsx": {
     "palette": 8

@@ -24,6 +24,17 @@ const tokens = (slug: string): SectionPalette => ({
   icon: `var(--section-${slug}-icon)`,
 });
 
+/**
+ * What a tile draws when its route is missing from the map: the neutral
+ * surface and ink, so a renamed route loses its colour instead of crashing
+ * the screen. A unit test keeps the map in step with the dashboard, so this
+ * is a safety net, not a path anyone should see.
+ */
+export const fallbackSectionPalette: SectionPalette = {
+  square: 'hsl(var(--muted))',
+  icon: 'hsl(var(--muted-foreground))',
+};
+
 /** Route of an admin section → its palette tokens. */
 export const adminSectionPalette: Record<string, SectionPalette> = {
   '/admin/roles': tokens('roles'),
@@ -40,3 +51,7 @@ export const adminSectionPalette: Record<string, SectionPalette> = {
   '/admin/metrics': tokens('metrics'),
   '/admin/sod-rules': tokens('sod-rules'),
 };
+
+/** The palette for a tile's route, or the neutral fallback. */
+export const sectionPaletteFor = (href: string): SectionPalette =>
+  adminSectionPalette[href] ?? fallbackSectionPalette;

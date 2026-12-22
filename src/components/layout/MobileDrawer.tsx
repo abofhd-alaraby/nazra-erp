@@ -384,13 +384,13 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                 <Button
                   variant={location.pathname.startsWith('/admin') ? 'secondary' : 'outline'}
                   className={cn(
-                    'w-full justify-start gap-2.5 h-9 border-purple-200 dark:border-purple-800 text-sm',
+                    'w-full justify-start gap-2.5 h-9 border-section-roles/30 text-sm',
                     location.pathname.startsWith('/admin') && 'bg-section-roles-soft text-section-roles-icon'
                   )}
                   onClick={() => handleNavigation('/admin/dashboard')}
                 >
                   <div className="p-1 rounded bg-section-roles-soft">
-                    <Shield className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                    <Shield className="h-3.5 w-3.5 text-section-roles-icon" />
                   </div>
                   <span className="flex-1 text-start">إدارة النظام</span>
                   <ChevronLeft className="h-3.5 w-3.5" />

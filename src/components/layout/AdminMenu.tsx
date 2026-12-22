@@ -27,7 +27,7 @@ export default function AdminMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-purple-600" />
+          <Shield className="h-4 w-4 text-section-roles-icon" />
           إدارة النظام
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

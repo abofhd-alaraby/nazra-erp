@@ -23,7 +23,7 @@ import {
   Gauge,
 } from '@/ui/icons';
 import { useAdminDashboardCounters } from '@/hooks/admin';
-import { adminSectionPalette } from '@/lib/sectionPalette';
+import { sectionPaletteFor } from '@/lib/sectionPalette';
 import { formatTime, formatTimeWithSeconds } from '@/lib/format';
 
 
@@ -152,7 +152,7 @@ const AdminDashboard = () => {
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {adminSections.map((section) => {
-                const palette = adminSectionPalette[section.href];
+                const palette = sectionPaletteFor(section.href);
                 return (
                   <Button
                     key={section.href}

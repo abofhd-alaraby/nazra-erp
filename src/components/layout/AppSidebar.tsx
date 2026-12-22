@@ -277,7 +277,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   onClick={() => handleNavigation('/admin/dashboard')}
                 >
                   <div className="p-1.5 rounded-md bg-section-roles-soft">
-                    <Shield className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                    <Shield className="h-4 w-4 text-section-roles-icon" />
                   </div>
                   <span>إدارة النظام</span>
                   <ChevronLeft className="me-auto h-4 w-4" />
