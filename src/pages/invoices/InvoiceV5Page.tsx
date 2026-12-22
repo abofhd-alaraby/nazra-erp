@@ -290,11 +290,20 @@ export default function InvoiceV5Page() {
           payment_method: paymentMethod,
           due_date: dueDate,
           notes: notes.trim() || null,
-          internal_notes: internalNotes.trim() || null,
-          credit_override_reason: persistence.creditOverrideReason ? creditReason.trim() || null : null,
-          warehouse_id: persistence.invoiceWarehouse ? effectiveWarehouseId || null : null,
-          sales_rep_id: persistence.salesRep ? salesRepId || null : null,
-          customer_reference: persistence.customerReference ? customerRef.trim() || null : null,
+          // the column does not exist yet, so the key is only added when the
+          // screen found it in the schema
+          ...(persistence.creditOverrideReason
+            ? { credit_override_reason: creditReason.trim() || null }
+            : {}),
+          // none of the three columns exists yet; each key is added only when
+          // the screen found it in the schema, so nothing is sent blindly
+          ...(persistence.invoiceWarehouse
+            ? { warehouse_id: effectiveWarehouseId || null }
+            : {}),
+          ...(persistence.salesRep ? { sales_rep_id: salesRepId || null } : {}),
+          ...(persistence.customerReference
+            ? { customer_reference: customerRef.trim() || null }
+            : {}),
           subtotal: round2(finalTotals.subtotal - finalTotals.itemsDiscount),
           discount_amount: round2(finalTotals.itemsDiscount + extraDiscount),
           tax_amount: finalTotals.tax,

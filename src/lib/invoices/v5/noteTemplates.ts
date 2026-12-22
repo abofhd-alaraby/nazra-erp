@@ -40,7 +40,8 @@ export async function loadNoteTemplates(): Promise<string[]> {
     .eq('setting_key', NOTE_TEMPLATES_KEY)
     .maybeSingle();
   if (error) throw error;
-  return parseTemplates(data?.setting_value ?? null);
+  const raw = data?.setting_value;
+  return parseTemplates(typeof raw === 'string' ? raw : null);
 }
 
 export async function saveNoteTemplates(templates: string[]): Promise<void> {

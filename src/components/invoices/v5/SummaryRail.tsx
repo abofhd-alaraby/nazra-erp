@@ -126,7 +126,7 @@ export function SummaryRail(props: SummaryRailProps) {
           </div>
           <div className="srow">
             <span>المتبقي</span>
-            <b className="mono" style={{ color: '#B45309' }}>
+            <b className="mono" style={{ color: 'var(--amber)' }}>
               {money(totals.remaining)}
             </b>
           </div>

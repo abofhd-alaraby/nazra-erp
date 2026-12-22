@@ -74,7 +74,7 @@ export function NotesCard(props: NotesCardProps) {
           </div>
           <div>
             <label className="lbl" htmlFor="nzv5-internal-notes">
-              <Lock style={{ width: 11, height: 11, color: '#94A3B8' }} />
+              <Lock style={{ width: 11, height: 11, color: 'var(--muted-2)' }} />
               ملاحظات داخلية (لا تظهر للعميل)
             </label>
             <div className="field" style={{ height: 46, alignItems: 'flex-start', paddingTop: 7 }}>

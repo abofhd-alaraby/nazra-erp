@@ -139,7 +139,7 @@ function InvoiceV5Preview() {
       paymentMethod={paymentMethod}
       onPaymentMethodChange={setPaymentMethod}
       credit={credit}
-      balanceAfter={round2(customer.current_balance + totals.total)}
+      balanceAfter={round2((customer.current_balance ?? 0) + totals.total)}
       lastPaymentLabel="آخر طريقة دفع: نقدي · 12/11"
       lines={lines}
       lineTotals={lineTotals}
@@ -216,8 +216,8 @@ function WidthProbe() {
         bottom: 0,
         left: 0,
         zIndex: 9999,
-        background: '#0f172a',
-        color: '#fff',
+        background: 'var(--text)',
+        color: 'var(--bg)',
         fontSize: 10,
         padding: '2px 6px',
         fontFamily: 'monospace',

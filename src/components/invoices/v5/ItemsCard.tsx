@@ -64,7 +64,7 @@ export function ItemsCard(props: ItemsCardProps) {
       <div className="tools">
         <div className="search-wrap">
           <div className="search">
-            <Search style={{ width: 14, height: 14, color: '#2463EB' }} />
+            <Search style={{ width: 14, height: 14, color: 'var(--primary)' }} />
             <input
               ref={searchRef}
               className="nzv5-search-input"
@@ -101,7 +101,7 @@ export function ItemsCard(props: ItemsCardProps) {
                     searchRef.current?.focus();
                   }}
                 >
-                  <div className="sug-ic" style={{ background: '#EEF3FF', color: '#2463EB' }}>
+                  <div className="sug-ic" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
                     <Box style={{ width: 13, height: 13 }} />
                   </div>
                   <div className="sug-t">
@@ -260,7 +260,7 @@ export function ItemsCard(props: ItemsCardProps) {
                 </td>
                 <td>
                   <button type="button" className="nzv5-icon-btn" aria-label="احذف السطر" onClick={() => onRemove(line.key)}>
-                    <Trash2 style={{ width: 14, height: 14, color: '#94A3B8' }} />
+                    <Trash2 style={{ width: 14, height: 14, color: 'var(--muted-2)' }} />
                   </button>
                 </td>
               </tr>
@@ -268,7 +268,7 @@ export function ItemsCard(props: ItemsCardProps) {
           })}
           {lines.length === 0 && (
             <tr>
-              <td colSpan={8} style={{ textAlign: 'center', color: '#94A3B8', padding: '18px 0' }}>
+              <td colSpan={8} style={{ textAlign: 'center', color: 'var(--muted-2)', padding: '18px 0' }}>
                 ابحث عن صنف فوق وأضفه — أو امسح الباركود
               </td>
             </tr>
