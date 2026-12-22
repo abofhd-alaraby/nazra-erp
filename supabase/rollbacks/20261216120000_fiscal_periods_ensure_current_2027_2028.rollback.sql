@@ -1,4 +1,4 @@
--- 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql | v7 | sha256 of lines 2..N = 91351af48da4a92e6d0ba3721a819b87c12186bd44d4a0ef46800afcf0c9e69e | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.sql v7 | sha256 of lines 2..N = 33369e91d483e6f581f4e295dee96fa16f366a096e2bdd2ce99d9aa6397f8f88
+-- 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql | v8 | sha256 of lines 2..N = f34fc3a2a3a3b0eb5e371cd6500d62c543f818e3df7c069eaeab531d27785a95 | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.sql v8 | sha256 of lines 2..N = b3959327e8d21b7d385d84ca2c902dab335dbc400e64ad6ac8f5b4db47cdb1ee
 --
 -- رجوع **محاولة مسمّاة**: المشغّل بيسمّي معرّف التشغيل قبل تشغيل الملف، والملف بيرجّع صفوف المحاولة دي بس.
 --   • قبل التشغيل، سطر واحد (في نفس القاعدة):
@@ -8,6 +8,15 @@
 --   • **الفحص والحذف على نفس الصفوف المقفولة:** الملف بيقفل صفوف المحاولة بـ`select … for update` جوه
 --     نفس المعاملة قبل أي فحص، والفحص (البصمة، الملكية، القيود) والحذف على نفس الصفوف المقفولة. مفيش
 --     فجوة بين القراءة والمسح.
+--   • **حصر التبعيات قبل الحذف (مش journals بس):** الملف بيسأل الكتالوج عن **كل** مفتاح أجنبي من أي جدول
+--     في القاعدة بيشاور على public.fiscal_periods، وبيكتب اسم الجدول والعمود وسلوك الحذف. وبيقف في الحالات دي:
+--       – أي FK من عمود واحد وعليه صفوف بتشاور على فترات المحاولة (باسم الجدول والعدد).
+--       – أي FK بـon delete = CASCADE أو SET NULL أو SET DEFAULT — لأن الحذف ساعتها هيغيّر صفوف في جدول
+--         تاني بصمت. الملف ما بيسمحش بده.
+--       – أي FK متعدد الأعمدة (ما ينفعش يتحقق منه هنا).
+--     وبيسجّل كمان الـviews والـtriggers اللي على الجدول في اللوج، كجزء من نتيجة الحصر.
+--   • **الـviews والـtriggers على الجدول:** بتتسجل في اللوج بالاسم. الـviews ما بتمنعش الحذف؛ أي trigger
+--     بيرفض الحذف بيرفع استثناءه والمعاملة كلها ترجع.
 --   • بيقف ويرمي خطأ (وما بيحذفش أي حاجة) في الحالات دي:
 --       – جدول السجل أو جدول التشغيلات أو جدول نتيجة المستأجرين أو جدول الهدف مش موجود.
 --       – الهدف مش محدد أو فيه أكتر من سطر، أو معرّف التشغيل مش تابع للميجريشن ده أو اترجع قبل كده.
@@ -24,6 +33,25 @@
 --   • لو فيه صفوف لمحاولات تانية لسه ما اترجعتش، بيسيبها وبيحتفظ بالكائنات عشان ترجّعها بعدين.
 --   • الصفوف اللي معرّف التشغيل بتاعها NULL (صفوف قديمة بلا معرّف) والصفوف اللي معرّفها مش محاولة مسجلة
 --     (فترات التريجر) **ما بتتمسحش**، وبتتسجل في اللوج كل واحدة بتصنيفها.
+--   • **فترات التريجر المستبعدة من الرجوع، وسجلها القابل للتدقيق:** كل فترة عملها التريجر (صف سجل بمعرّف
+--     تشغيل مش موجود في جدول التشغيلات) بتتطبع **قبل** إسقاط جداول السجل، سطر لكل فترة: الشركة، السنة،
+--     معرّف الفترة، التواريخ، الحالة، والبصمة المسجلة وقت الزرع. اللوج المطبوع هو السجل الوحيد بعد إسقاط
+--     الجداول — احفظه في سجل التشغيل. الملف ما بيحذفهاش وبيعملها استبعاد صريح، مش استنتاج.
+-- ===== فترات التريجر (الزرع اللي بيحصل بعد الترحيل) =====
+-- كل زرع من التريجر بيسجّل صف تشغيل بنوعه (`kind = 'trigger'`, `attempt_no = NULL`) وصف نتيجة لكل مستأجر،
+-- فكل فترة ليها مالك مسجل. **الرجوع ما بيرجّعهاش** (نوعها مختلف) وبيعملها استثناء صريح، وبيطبع كل واحدة
+-- بمعرّف التشغيل والشركة والسنة ومعرّف الفترة والتواريخ والحالة والبصمة **قبل** إسقاط جداول السجل.
+-- طريقة التعامل معاها لو القرار إنها تتشال (قرار بشري منفصل، مكتوب في سجل التشغيل، وقبل إسقاط السجل):
+--   ١) اطبع قائمتها من private.fiscal_period_seed_log مع private.fiscal_period_run حيث kind='trigger'.
+--   ٢) اتحقق إن مفيش قيد ولا صف في أي جدول بيشاور عليها (نفس حصر التبعيات اللي الملف بيعمله).
+--   ٣) اتأكد إن الصفوف لسه بنفس البصمة المسجلة (private.fiscal_period_fp).
+--   ٤) بعد كده بس: احذفها بموافقة بشرية مكتوبة، أو اقفلها بدل ما تحذفها لو محتاج تحتفظ بالتاريخ.
+--   ٥) سجّل العملية (مين، إمتى، ليه) — الملف ده ما بيعملهاش ولا بيقترح حذف تلقائي.
+--
+--   • **محاولة خالية من الإضافات بتتقفل صح:** لو المحاولة ما عملتش أي فترة، الملف بيقفلها
+--     (`rolled_back_at`) وبيكمّل — عشان ما تفضلش محاولة مفتوحة تمنع إسقاط الكائنات للأبد.
+--   • **انتظار القفل محدود:** `lock_timeout = 5s` جوه المعاملة؛ أي انتظار أطول بيرفع رسالة واضحة والمعاملة
+--     كلها ترجع (مفيش حذف جزئي).
 -- معاملة واحدة: إما يرجع كله أو مايرجعش حاجة.
 --
 -- ===== معنى الرجوع، وأثره على الشركات الجديدة (مكتوب صريح، مش أثر جانبي مخفي) =====
@@ -41,6 +69,11 @@
 --       فترات 2027 و2028 لنفس الشركة بنفس الاسم والتواريخ (1 يناير → 31 ديسمبر، is_closed = false)،
 --       والخطوة بتتكتب في سجل التشغيل بوقتها وبمين عملها.
 -- ما ينفعش تسيب النظام بعد الرجوع من غير واحدة من الاتنين.
+--
+-- **أثر توقف الزرع على المحاسبة:** شركة من غير فترة مفتوحة تغطي تاريخ القيد **ما بتقدرش ترحّل أي قيد**
+-- في الفترة دي — الترحيل بيرفع «لا توجد فترة محاسبية مفتوحة للتاريخ». يعني التوقف مش أثر شكلي: هو منع
+-- ترحيل حقيقي للشركة دي لحد ما فتراتها تتظبط. و**إعادة الزرع قرار منفصل** بيدخله محمد (أو المشغّل
+-- بموافقة مكتوبة)، مش خطوة تلقائية في الملف ده، وبتتكتب في سجل التشغيل بوقتها وبمين عملها.
 --
 -- ===== لو احتجت ترجّع تاني بعد ما الكائنات اتشالت (إعادة تهيئة، خطوة بخطوة) =====
 -- الرجوع بيسقط private.fiscal_rollback_target و private.fiscal_period_seed_log و
@@ -74,6 +107,10 @@
 --
 -- ولإزالة الكائنات بس (من غير حذف أي فترة) لما القرار يكون إن الفترات تفضل:
 --      drop trigger if exists trg_tenants_seed_fiscal_periods on public.tenants;
+--      drop trigger if exists trg_fiscal_periods_no_open_overlap on public.fiscal_periods;
+--      drop function if exists private.fiscal_periods_no_open_overlap();
+--      drop function if exists private.fiscal_fp_ts(timestamptz);
+--      drop function if exists private.fiscal_fp_date(date);
 --      drop function if exists private.tenants_seed_fiscal_periods();
 --      drop function if exists private.ensure_fiscal_periods(uuid, uuid);
 --      drop function if exists private.fiscal_periods_gap(uuid, date, date);
@@ -82,7 +119,8 @@
 --      drop index if exists public.ux_fiscal_periods_tenant_span;
 --
 -- ===== ترتيب الأقفال (نفس القاعدة المكتوبة في الميجريشن) =====
---   L1 صف public.tenants، ثم L2 قفل استشاري لكل مستأجر (hashtext('fiscal_periods:'||tenant_id))،
+--   L0 أقفال الجدول مرة واحدة بالترتيب (public.tenants ثم public.fiscal_periods، share row exclusive)،
+--   بحد 5 ثواني ورسالة واضحة؛ ثم L1 صف public.tenants، ثم L2 قفل استشاري لكل مستأجر (hashtext('fiscal_periods:'||tenant_id))،
 --   ثم L3 صفوف public.fiscal_periods **تصاعدي على id، صف واحد في المرة**، ثم L4 صفوف journals.
 --   الرجوع بياخد L2 لكل مستأجر في المحاولة بترتيب tenant_id تصاعدي، وبعدها L3 تصاعدي على id — مش
 --   `where id = any(...) for update` اللي بيسيب الترتيب لخطة التنفيذ. صفوف journals ما بتتقفلش هنا
@@ -90,17 +128,55 @@
 --   request_period_reopen، resolve_period_reopen، وclosePeriod في التطبيق): كلها بتقفل صف فترة واحد
 --   بـid على الأكثر، ومفيش مسار بياخد المفتاح الاستشاري — فمفيش دورة ممكنة مع القفل التصاعدي هنا.
 --   التفصيل بالمصادر في هيدر الميجريشن (قسم ترتيب الأقفال).
+--   ٥-ب) **الشركات اللي مالهاش صف في سجل التنفيذ:** الرجوع بياخد L1 (صف الشركة، key share) وL2 من
+--      `fiscal_period_run_tenant` للمحاولة المسمّاة بس، بترتيب tenant_id تصاعدي. أي شركة برّه المجموعة دي
+--      (شركة اتعملت بعد الرجوع والتريجر مشيّال، أو فتراتها من زرع تريجر) **مش بتتقفل ومش بتتمسح** — الرجوع
+--      ما بيلمسش ولا صف فترة ليها، فغيابها من مجموعة الأقفال ما بيكسرش الترتيب: مفيش قفل بنمسكه على
+--      صفوفها ومفيش قفل بتطلبه علينا. ولو لها صف سجل بنوع trigger، بتتسمّى في الأثر التفصيلي بمعرّف التشغيل.
 --
 -- ===== البصمة اللي بيتحقق منها =====
--- ترميز v2 (طول-بادئة، NULL ليه ترميزه، 'missing' للصف الغائب). صفوف المحاولة اللي بصمتها من الترميز
--- القديم أو فاضية → الملف بيرفض ويسمّيها، وما بيحاولش يتحقق منها بترميز مختلف.
+-- ترميز v3: طول-بادئة لكل حقل، NULL ليه ترميزه، 'missing' للصف الغائب، وتواريخ وأوقات بتمثيل UTC ثابت
+-- (`to_char(... at time zone 'UTC', ...)` و`to_char(date,'YYYY-MM-DD')`) — مش معتمد على DateStyle أو
+-- TimeZone في جلسة المشغّل. صفوف المحاولة اللي بصمتها من ترميز أقدم (v1/v2) أو فاضية → الملف بيرفض
+-- ويسمّيها، وما بيحاولش يتحقق منها بترميز مختلف.
 -- updated_at جوه البصمة، فأي صف اتلمس بعد الزرع (حتى لو رجّع نفس القيم) بيتغيّر updated_at بتاعه →
 -- الرجوع بيرفض. ده مقصود: اللمس بعد الزرع قرار بشري.
 --
--- الوسم: النسخة v7 من الملفين (الميجريشن والرجوع)، وبصمة كل ملف في أول سطر فيه، وبصمة الملف التاني
+-- ===== تصنيف البنود (تسجيل صريح قبل الحكم) =====
+-- مانع — عيب بيفسد بيانات أو بيخلي الرجوع يحذف/يرفض غلط: ثبات البصمة عبر الجلسة؛ تراكب الفترات المفتوحة؛
+-- حصر التبعيات قبل الحذف؛ ترتيب الأقفال مع صف الشركة والشركات بلا صف في السجل؛ إسناد فترات التريجر.
+-- قابل للتأجيل (وضوح/تشغيل، واتصلح في v8 برضه): وصف توقيت الفحص؛ فرق العدد والقائمة مع الاسم الفاضي؛
+-- ترتيب حجز صف المحاولة مقابل بناء الفهرس؛ إغلاق المحاولة الخالية؛ تفصيل الفترات المتروكة؛ lock_timeout.
+--
+-- ===== القياسات المسجلة (محليًا، Postgres 16.2) =====
+--   V8-5  جدول تاني فيه صف بيشاور على فترة من المحاولة → رفض بالاسم والعدد؛ FK بـCASCADE → رفض؛
+--         جدول فاضي بـNO ACTION → الرجوع نجح.
+--   V8-6  محاولة بصفر إضافات اتقفلت (rolled_back_at) والكائنات اتسقطت بعدها صح.
+--   V8-7  فترات التريجر اتطبعت بمعرّف التشغيل والشركة والسنة والفترة والتواريخ والبصمة قبل الإسقاط.
+--   V7-13 الرجوع بيقفل تصاعدي على id (nowait على أقل id فشل أثناء انتظاره على الأوسط).
+--   V8-1  البصمة ثابتة تحت DateStyle/TimeZone مختلفين.
+--   V5-7…V5-13 وV7-2…V7-12: أُعيد قياسها على v8 (رفض بلا محاولة / محاولة غلط / قيد على فترة / صف اتغيّر /
+--         نقص سجل / بصمة قديمة / رجوع كامل / رجوع تاني بعد إعادة التهيئة).
+--
+-- الوسم: النسخة v8 من الملفين (الميجريشن والرجوع)، وبصمة كل ملف في أول سطر فيه، وبصمة الملف التاني
 -- معاها — الاتنين على نفس النسخة.
 
 BEGIN;
+
+-- انتظار القفل محدود: أي انتظار أطول من 5 ثواني بيرفع 55P03 والمعاملة كلها ترجع
+set local lock_timeout = '5s';
+
+-- L0: أقفال الجدول مرة واحدة بالترتيب (tenants ثم fiscal_periods) وبحد زمني ورسالة واضحة
+do $$
+begin
+  begin
+    lock table public.tenants in share row exclusive mode;
+    lock table public.fiscal_periods in share row exclusive mode;
+  exception
+    when lock_not_available then
+      raise exception 'rollback refused: could not take the table locks within lock_timeout = % (another transaction holds public.tenants or public.fiscal_periods) — nothing was deleted; rerun when no long transaction holds them', current_setting('lock_timeout');
+  end;
+end $$;
 
 DO $$
 DECLARE
@@ -115,6 +191,16 @@ DECLARE
   _deleted    int;
   _journals   int;
   _fk_del     "char";
+  r_fk        record;
+  _ref        bigint;
+  _fk_count   int;
+  _fk_list    text;
+  _views_n    int;
+  _views      text;
+  _trg_n      int;
+  _trg        text;
+  _trigger_detail text;
+  _orphan_detail  text;
   _changed    text;
   _others     int;
   _other_runs text;
@@ -129,6 +215,7 @@ DECLARE
   _tid        uuid;
   _pid        uuid;
 BEGIN
+  BEGIN
   IF to_regclass('private.fiscal_period_seed_log') IS NULL THEN
     RAISE EXCEPTION 'rollback refused: private.fiscal_period_seed_log is missing — nothing was deleted and no object was dropped; see the safe-stop section in the header of this file (وقف آمن)';
   END IF;
@@ -157,9 +244,9 @@ BEGIN
 
   SELECT attempt_no INTO _attempt
     FROM private.fiscal_period_run
-   WHERE migration = _label AND run_id = _run AND rolled_back_at IS NULL;
+   WHERE migration = _label AND run_id = _run AND rolled_back_at IS NULL AND kind = 'migration';
   IF _attempt IS NULL THEN
-    RAISE EXCEPTION 'rollback refused: run_id % is not an un-rolled-back attempt of % — nothing was deleted', _run, _label;
+    RAISE EXCEPTION 'rollback refused: run_id % is not an un-rolled-back migration attempt of % (trigger runs are kind = ''trigger'' and are never rolled back by this file) — nothing was deleted', _run, _label;
   END IF;
 
   -- L2: قفل استشاري لكل مستأجر في المحاولة، تصاعدي على tenant_id، وقبل أي قراءة يعتمد عليها القفل
@@ -169,6 +256,9 @@ BEGIN
                WHERE rt.run_id = _run
                ORDER BY 1
   LOOP
+    -- L1: صف الشركة (key share) قبل أي قفل تاني — نفس ترتيب مسار التريجر
+    PERFORM 1 FROM public.tenants WHERE id = _tid FOR KEY SHARE;
+    -- L2: المفتاح الاستشاري
     PERFORM pg_advisory_xact_lock(hashtext('fiscal_periods:' || _tid::text));
   END LOOP;
 
@@ -180,9 +270,9 @@ BEGIN
             FROM private.fiscal_period_seed_log l
             LEFT JOIN public.tenants t ON t.id = l.tenant_id
            WHERE l.migration = _label AND l.run_id = _run
-             AND (l.row_fingerprint IS NULL OR l.row_fingerprint NOT LIKE 'v2:%')) z;
+             AND (l.row_fingerprint IS NULL OR l.row_fingerprint NOT LIKE 'v3:%')) z;
   IF _legacy_n > 0 THEN
-    RAISE EXCEPTION 'rollback refused: % period(s) of attempt % were logged with an older fingerprint scheme (not v2) and this version cannot verify them: % — nothing was deleted; a human decides', _legacy_n, _attempt, _legacy;
+    RAISE EXCEPTION 'rollback refused: % period(s) of attempt % were logged with an older fingerprint scheme (not v3) and this version cannot verify them: % — nothing was deleted; a human decides', _legacy_n, _attempt, _legacy;
   END IF;
 
   -- «المتوقع» من سجل التشغيل، مش من شكل الصفوف
@@ -231,7 +321,8 @@ BEGIN
    WHERE migration = _label AND run_id = _run;
 
   IF _ids IS NULL THEN
-    RAISE NOTICE 'rollback: attempt % created no period(s) — nothing to delete for it', _attempt;
+    UPDATE private.fiscal_period_run SET rolled_back_at = now() WHERE run_id = _run;
+    RAISE NOTICE 'rollback: attempt % created no period(s) — nothing to delete for it, and the attempt is now closed (rolled_back_at set)', _attempt;
   ELSE
     -- L3: قفل الصفوف المقصودة واحد واحد، تصاعدي على id، جوه نفس المعاملة قبل أي فحص
     FOR _pid IN SELECT unnest(_ids) ORDER BY 1
@@ -267,24 +358,42 @@ BEGIN
       RAISE EXCEPTION 'rollback refused: period(s) from attempt % no longer match the values recorded at insert time (ownership / content fingerprint): % — human decision needed; nothing was deleted', _attempt, _changed;
     END IF;
 
-    SELECT c.confdeltype INTO _fk_del
-      FROM pg_constraint c
-      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = any(c.conkey)
-     WHERE c.contype = 'f'
-       AND c.conrelid  = 'public.journals'::regclass
-       AND c.confrelid = 'public.fiscal_periods'::regclass
-       AND a.attname   = 'fiscal_period_id';
-    IF _fk_del IS NULL THEN
-      RAISE EXCEPTION 'rollback refused: the journals -> fiscal_periods foreign key was not found — deleting a period could leave journals unattached; nothing was deleted';
-    END IF;
-    IF _fk_del NOT IN ('a', 'r') THEN
-      RAISE EXCEPTION 'rollback refused: the journals -> fiscal_periods foreign key has on-delete = % (expected NO ACTION/RESTRICT) — nothing was deleted', _fk_del;
-    END IF;
+    -- حصر كل التبعيات: كل FK من أي جدول في القاعدة بيشاور على public.fiscal_periods
+    _fk_count := 0;
+    _fk_list  := NULL;
+    FOR r_fk IN
+      SELECT c.conname,
+             c.conrelid::regclass AS tbl,
+             a.attname            AS col,
+             c.confdeltype,
+             (SELECT count(*) FROM pg_attribute a2
+               WHERE a2.attrelid = c.conrelid AND a2.attnum = any(c.conkey)) AS ncols
+        FROM pg_constraint c
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = any(c.conkey)
+       WHERE c.contype = 'f'
+         AND c.confrelid = 'public.fiscal_periods'::regclass
+       ORDER BY 1
+    LOOP
+      _fk_count := _fk_count + 1;
+      _fk_list  := coalesce(_fk_list || '; ', '') || r_fk.tbl || '(' || r_fk.col || ') on delete ' || r_fk.confdeltype::text;
 
-    SELECT count(*) INTO _journals FROM public.journals WHERE fiscal_period_id = ANY(_ids);
-    IF _journals > 0 THEN
-      RAISE EXCEPTION 'rollback refused: % journal(s) reference period(s) created by attempt % — stopping and reporting; this file does not delete journals and nothing was deleted', _journals, _attempt;
+      IF r_fk.ncols <> 1 THEN
+        RAISE EXCEPTION 'rollback refused: foreign key % on % is multi-column and cannot be verified here — nothing was deleted; a human decides', r_fk.conname, r_fk.tbl;
+      END IF;
+      IF r_fk.confdeltype IN ('c', 'n', 'd') THEN
+        RAISE EXCEPTION 'rollback refused: foreign key % on %.% has on-delete = % — deleting a period would silently change rows in another table (cascade / set null / set default); nothing was deleted', r_fk.conname, r_fk.tbl, r_fk.col, r_fk.confdeltype::text;
+      END IF;
+
+      EXECUTE format('SELECT count(*) FROM %s WHERE %I = ANY($1)', r_fk.tbl, r_fk.col) INTO _ref USING _ids;
+      IF _ref > 0 THEN
+        RAISE EXCEPTION 'rollback refused: % row(s) in %.% reference period(s) created by attempt % — stopping and reporting; this file deletes no rows outside public.fiscal_periods and nothing was deleted', _ref, r_fk.tbl, r_fk.col, _attempt;
+      END IF;
+    END LOOP;
+
+    IF _fk_count = 0 THEN
+      RAISE EXCEPTION 'rollback refused: no foreign key references public.fiscal_periods at all — that is not the expected shape (journals.fiscal_period_id must reference it); nothing was deleted; a human decides';
     END IF;
+    RAISE NOTICE 'rollback: dependency inventory — % foreign key(s) referencing public.fiscal_periods: %', _fk_count, _fk_list;
 
     DELETE FROM public.fiscal_periods WHERE id = ANY(_ids);
     GET DIAGNOSTICS _deleted = ROW_COUNT;
@@ -303,27 +412,62 @@ BEGIN
    WHERE l.migration = _label
      AND l.run_id IS DISTINCT FROM _run
      AND EXISTS (SELECT 1 FROM private.fiscal_period_run r
-                  WHERE r.run_id = l.run_id AND r.rolled_back_at IS NULL);
+                  WHERE r.run_id = l.run_id AND r.rolled_back_at IS NULL AND r.kind = 'migration');
 
-  SELECT count(*) INTO _trigger_rows
-    FROM private.fiscal_period_seed_log l
-   WHERE l.migration = _label
-     AND l.run_id IS DISTINCT FROM _run
-     AND l.run_id IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM private.fiscal_period_run r WHERE r.run_id = l.run_id);
+  SELECT count(*), string_agg(z.line, ' | ' ORDER BY z.line)
+    INTO _trigger_rows, _trigger_detail
+    FROM (SELECT 'run ' || l.run_id::text || ' / ' || coalesce(t.slug, l.tenant_id::text) || ' / سنة ' || coalesce(l.year::text, '?')
+                 || ' / period ' || l.period_id::text
+                 || ' / ' || coalesce(fp.start_date::text, '?') || ' .. ' || coalesce(fp.end_date::text, '?')
+                 || ' / ' || coalesce(fp.status, '?')
+                 || CASE WHEN coalesce(fp.is_closed, false) THEN ' (is_closed)' ELSE '' END
+                 || ' / fp ' || coalesce(l.row_fingerprint, '(بلا بصمة)') AS line
+            FROM private.fiscal_period_seed_log l
+            LEFT JOIN public.fiscal_periods fp ON fp.id = l.period_id
+            LEFT JOIN public.tenants t ON t.id = l.tenant_id
+           WHERE l.migration = _label
+             AND l.run_id IS DISTINCT FROM _run
+             AND l.run_id IS NOT NULL
+             AND (EXISTS (SELECT 1 FROM private.fiscal_period_run r
+                           WHERE r.run_id = l.run_id AND r.kind = 'trigger')
+                  OR NOT EXISTS (SELECT 1 FROM private.fiscal_period_run r2 WHERE r2.run_id = l.run_id))) z;
 
-  SELECT count(*) INTO _orphans
-    FROM private.fiscal_period_seed_log l
-   WHERE l.migration = _label
-     AND l.run_id IS DISTINCT FROM _run
-     AND l.run_id IS NULL;
+  SELECT count(*), string_agg(z.line, ' | ' ORDER BY z.line)
+    INTO _orphans, _orphan_detail
+    FROM (SELECT coalesce(t.slug, l.tenant_id::text) || ' / سنة ' || coalesce(l.year::text, '?')
+                 || ' / period ' || l.period_id::text
+                 || ' / ' || coalesce(fp.start_date::text, '?') || ' .. ' || coalesce(fp.end_date::text, '?')
+                 || ' / fp ' || coalesce(l.row_fingerprint, '(بلا بصمة)') AS line
+            FROM private.fiscal_period_seed_log l
+            LEFT JOIN public.fiscal_periods fp ON fp.id = l.period_id
+            LEFT JOIN public.tenants t ON t.id = l.tenant_id
+           WHERE l.migration = _label
+             AND l.run_id IS DISTINCT FROM _run
+             AND l.run_id IS NULL) z;
 
   IF _trigger_rows > 0 THEN
-    RAISE NOTICE 'rollback: % period(s) created by the tenant trigger are left in place', _trigger_rows;
+    RAISE NOTICE 'rollback: % period(s) created by the tenant trigger are left in place (excluded from this rollback, not inferred) — audit lines: %', _trigger_rows, _trigger_detail;
   END IF;
   IF _orphans > 0 THEN
-    RAISE NOTICE 'rollback: % row(s) under this label have no run id (old rows without an attempt identifier) — left in place, not attributed to any attempt', _orphans;
+    RAISE NOTICE 'rollback: % row(s) under this label have no run id (old rows without an attempt identifier) — left in place, not attributed to any attempt; audit lines: %', _orphans, _orphan_detail;
   END IF;
+
+  -- الـviews والـtriggers على الجدول: جزء من نتيجة الحصر، وبتتطبع قبل أي إسقاط
+  SELECT count(*), string_agg(DISTINCT v.relname, ', ')
+    INTO _views_n, _views
+    FROM pg_depend d
+    JOIN pg_rewrite rw ON rw.oid = d.objid
+    JOIN pg_class v ON v.oid = rw.ev_class
+   WHERE d.refobjid = 'public.fiscal_periods'::regclass
+     AND v.relkind IN ('v', 'm')
+     AND v.oid <> 'public.fiscal_periods'::regclass;
+
+  SELECT count(*), string_agg(tgname, ', ')
+    INTO _trg_n, _trg
+    FROM pg_trigger
+   WHERE tgrelid = 'public.fiscal_periods'::regclass AND NOT tgisinternal;
+
+  RAISE NOTICE 'rollback: dependency inventory — % view(s) [%]; % trigger(s) on public.fiscal_periods [%]', coalesce(_views_n, 0), coalesce(_views, '-'), coalesce(_trg_n, 0), coalesce(_trg, '-');
 
   IF _others > 0 THEN
     RAISE NOTICE 'rollback: % period(s) from other un-rolled-back attempts remain (%), so the objects and tables are kept — name the next attempt and run this file again', _others, _other_runs;
@@ -338,13 +482,21 @@ BEGIN
     EXECUTE 'drop function if exists private.ensure_fiscal_periods(uuid)';
     EXECUTE 'drop function if exists private.fiscal_periods_gap(uuid, date, date)';
     EXECUTE 'drop function if exists private.fiscal_period_fp(uuid)';
+    EXECUTE 'drop function if exists private.fiscal_fp_ts(timestamptz)';
+    EXECUTE 'drop function if exists private.fiscal_fp_date(date)';
     EXECUTE 'drop function if exists private.fiscal_fp_field(text)';
+    EXECUTE 'drop trigger if exists trg_fiscal_periods_no_open_overlap on public.fiscal_periods';
+    EXECUTE 'drop function if exists private.fiscal_periods_no_open_overlap()';
     EXECUTE 'drop table if exists private.fiscal_rollback_target';
     EXECUTE 'drop table if exists private.fiscal_period_run_tenant';
     EXECUTE 'drop table if exists private.fiscal_period_seed_log';
     EXECUTE 'drop table if exists private.fiscal_period_run';
     RAISE NOTICE 'rollback: objects dropped — the system is back to "no automatic periods for new companies"; re-apply the migration or run the documented manual step before creating a new company (see the header)';
   END IF;
+  EXCEPTION
+    WHEN lock_not_available THEN
+      RAISE EXCEPTION 'rollback refused: timed out waiting for a lock (lock_timeout = %) — nothing was deleted, the whole transaction rolled back; retry when no long transaction holds the periods or the tenants rows', current_setting('lock_timeout');
+  END;
 END $$;
 
 COMMIT;

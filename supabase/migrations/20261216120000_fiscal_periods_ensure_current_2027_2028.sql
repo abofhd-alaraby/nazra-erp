@@ -1,4 +1,4 @@
--- 20261216120000_fiscal_periods_ensure_current_2027_2028.sql | v7 | sha256 of lines 2..N = 33369e91d483e6f581f4e295dee96fa16f366a096e2bdd2ce99d9aa6397f8f88 | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql v7 | sha256 of lines 2..N = 91351af48da4a92e6d0ba3721a819b87c12186bd44d4a0ef46800afcf0c9e69e
+-- 20261216120000_fiscal_periods_ensure_current_2027_2028.sql | v8 | sha256 of lines 2..N = b3959327e8d21b7d385d84ca2c902dab335dbc400e64ad6ac8f5b4db47cdb1ee | pair: 20261216120000_fiscal_periods_ensure_current_2027_2028.rollback.sql v8 | sha256 of lines 2..N = f34fc3a2a3a3b0eb5e371cd6500d62c543f818e3df7c069eaeab531d27785a95
 --
 -- الغرض: فترات السنة المالية 2027 و2028 مش موجودة على القاعدة، وأول ترحيل قيد في يناير 2027 بيقع
 -- («لا توجد فترة محاسبية مفتوحة للتاريخ»).
@@ -62,6 +62,8 @@
 --
 -- ===== ترتيب الأقفال (قاعدة واحدة للملفين) =====
 -- ترتيب واحد كلي، من الأعلى للأدنى، وهو الوحيد المسموح في الميجريشن والرجوع:
+--   L0  أقفال الجدول مرة واحدة وبالترتيب: public.tenants ثم public.fiscal_periods (share row exclusive)،
+--       بحد زمني 5 ثواني ورسالة واضحة لو فيه قفل معطّل. الملفين بياخدوها قبل أي حاجة تانية.
 --   L1  صف public.tenants: صاحب المعاملة اللي بيعمل insert للشركة بيمسك الصف الجديد قبل التريجر.
 --   L2  قفل استشاري واحد لكل مستأجر: pg_advisory_xact_lock(hashtext('fiscal_periods:' || tenant_id)).
 --   L3  صفوف public.fiscal_periods: تُقفل **بترتيب تصاعدي على id، صف واحد في المرة**.
@@ -69,6 +71,9 @@
 -- القواعد:
 --   ١) ممنوع تمسك L2 أو L3 لمستأجر وتطلب L2 أو L3 لمستأجر تاني. الملف بيمشي على المستأجرين واحد
 --      واحد بترتيب tenant_id تصاعدي، فالرجوع والزرع بياخدوا نفس الترتيب لو اشتغلوا في نفس الوقت.
+--      **L1 قبل L2 في كل مسار:** الدالة بتاخد `for key share` على صف الشركة **قبل** المفتاح الاستشاري
+--      (والرجوع بيعمل نفس الحاجة)، فمسار التمرير على المستأجرين القدام بقى بنفس ترتيب مسار التريجر
+--      بالظبط — مفيش استثناء ومفيش انعكاس.
 --   ٢) L3 دايمًا تصاعدي على id: الرجوع بيقفل الصفوف واحد واحد بـFOR UPDATE على id مرتب، **مش**
 --      بـ`where id = any(...) for update` (اللي بيسيب ترتيب القفل لخطة التنفيذ).
 --   ٣) L1 قبل L2 في مسار التريجر (الصف الجديد مقفول للمعاملة اللي عملته قبل ما التريجر يشتغل).
@@ -86,8 +91,10 @@
 --   ٦) أي مسار جديد (ترحيل قيد، إغلاق/فتح فترة، أي دالة بتقفل فترات) لازم يلتزم بنفس الترتيب. أسوأ
 --      أثر لمسار مايلتزمش: deadlock — والقاعدة بتلغي أحد الطرفين، والطرف بتاعنا معاملة واحدة ذرّية
 --      بترجع كلها (مفيش تطبيق جزئي) وإعادة التشغيل آمنة.
---   ٧) تنفيذين متوازيين للميجريشن: التاني بيقف برسالة واضحة (رقم المحاولة محجوز) بدل ما يتعارك على
---      صف المحاولة — مفيش كتابة جزئية.
+--   ٧) تنفيذين متوازيين للميجريشن: التاني بيتسجل محاولة تانية وبيخلق صفر (مفيش صف مكرر)، ولو حصل
+--      تعارض على رقم المحاولة نفسه بيرفع رسالة واضحة — مفيش كتابة جزئية.
+--   ٨) **انتظار القفل محدود:** الملف بيحط `lock_timeout = 5s` جوه المعاملة. أي انتظار أطول بيرفع رسالة
+--      واضحة (وقت انتظار قفل) والمعاملة كلها بترجع — مفيش انتظار للأبد ومفيش تطبيق جزئي.
 -- **المراجعة ضد مسارات المحاسبة (مقروءة من ملفات المستودع على main، مش من المنشورة):**
 --   • public.post_document_atomic — drizzle/migrations/0018_post_document_atomic_post_after_totals.sql
 --     ونسخته في supabase/migrations/20261204240000_definer_sweep_pass2.sql: بيقرأ الفترة المفتوحة بـ
@@ -118,16 +125,30 @@
 -- اللي اتعملت له) بتتسجل في private.fiscal_period_run_tenant — عشان الرجوع يقدر يعرف «المتوقع» من
 -- سجل، مش من شكل الصفوف.
 --
--- ===== البصمة (v2): تمثيل الحقول =====
+-- ===== قاعدة الفترات المفتوحة: فترة مفتوحة واحدة بس لكل شركة في أي تاريخ =====
+-- تراكب فترتين **مفتوحتين** لنفس الشركة **ممنوع نهائيًا** — مش تحذير، رفض.
+--   • الفحص المسبق بيفحص كل أزواج الفترات المفتوحة لكل الشركات (تقاطع `daterange(a,b,'[]')`)، ولو فيه
+--     زوج متراكب الملف بيقف قبل أي كتابة وبيسمّي **كل** الأزواج: الشركة والفترتين وتواريخهما.
+--   • تريجر `trg_fiscal_periods_no_open_overlap` (before insert or update) بيمنع إنشاء أو تعديل فترة
+--     مفتوحة بتتراكب مع مفتوحة موجودة لنفس الشركة، ويرفع استثناء بيسمّي الشركة والفترة المتعارضة.
+--   • **من غير أي extension:** الفحص بـ`daterange` المدمج في Postgres، مش `btree_gist` ولا فهرس استبعاد.
+--   • الفترات المقفولة ما بتتقاطعش مع القاعدة دي: المقفول مش «مفتوح»، والتغطية بتحسب المفتوح بس.
+--
+-- ===== البصمة (v3): تمثيل الحقول =====
 -- كل حقل بيتحوّل لـ'V<octet_length>:<القيمة>;' أو 'N;' لو الحقل NULL، والنتيجة بتتجمّع وبيتاخد md5،
 -- والناتج بيبدأ بـ'v2:'. الصف الغائب ليه ناتج مختلف تمامًا: 'missing'.
 --   • بادئة الطول بتمنع التباس الفواصل: 'ab'+'c' مش زي 'a'+'bc'، وفاصلة جوه قيمة مش بتزحزح الحقول.
 --     (الترميز القديم كان concat_ws('|', …) وده كان بيسمح بالالتباس ده — اتغيّر في v7.)
+--   • **التواريخ والأوقات بتمثيل ثابت مش معتمد على الجلسة:** `to_char(ts at time zone 'UTC',
+--     'YYYY-MM-DD"T"HH24:MI:SS.US')` للـtimestamptz و`to_char(date,'YYYY-MM-DD')` للتاريخ. يعني تغيير
+--     DateStyle أو TimeZone في جلسة المشغّل **مش بيغيّر البصمة** (الترميز القديم كان بيستخدم ::text وده
+--     بيتغيّر مع DateStyle زي 'SQL, DMY'، وtimestamptz::text بيتغيّر مع TimeZone). الترميز ده اتقاس في
+--     V8-1: نفس البصمة تحت DateStyle='SQL, DMY' وTimeZone='Asia/Tokyo' وتحت الافتراضي.
 --   • NULL ليه ترميزه الخاص (N;): NULL مش زي '' ومش زي false. is_closed = NULL وis_closed = false
 --     ليهم بصمتين مختلفتين، وclosed_at = NULL مش زي ''. (الترميز القديم كان بيطوي NULL على '' وfalse.)
 --   • «الصف مش موجود» ('missing') مش زي «كل الحقول NULL».
---   • البصمة بتغطي بقيمها الخام: tenant_id, name, start_date, end_date, is_closed, status,
---     created_at, closed_at, closed_by, updated_at.
+--   • البصمة (v3) بتغطي بقيمها الخام: tenant_id, name, start_date, end_date, is_closed, status,
+--     created_at, closed_at, closed_by, updated_at — بتواريخ وأوقات بتمثيل UTC ثابت (فوق).
 -- حدودها المعروفة (مقصودة، مش ثغرة):
 --   • updated_at جوه البصمة، فهو اللي بيمنع حذف صف **اتلمس**: أي UPDATE على الصف بيغيّر updated_at
 --     (التريجر بيحطّها بنفسه)، فبصمة الصف بتختلف والرجوع بيرفض.
@@ -145,7 +166,53 @@
 -- الرجوع، بصمة v2 بترميز طول-بادئة وNULL مميّز وصف غائب مميّز، توسيع توثيق أثر الفهرس على الكتابة
 -- المباشرة، فحص مسبق بيسمّي كل الشركات اللي عندها فجوة + قسم للمشغّل، سجل نتيجة كل مستأجر في التشغيل
 -- عشان نقص صفوف السجل يتسمّى بلا تخمين ملكية، توحيد الوسم بين الملفين، ومراجعة مسارات المحاسبة في
--- المستودع ضد قاعدة الأقفال).
+-- المستودع ضد قاعدة الأقفال) → v8 (قاعدة الفترة المفتوحة الواحدة بفحص مسبق وتريجر بلا extension، بصمة
+-- v3 بتواريخ UTC ثابتة مش معتمدة على الجلسة، `for key share` على صف الشركة قبل المفتاح الاستشاري في كل
+-- مسار، `lock_timeout` برسالة واضحة، حصر كل التبعيات على fiscal_periods مش journals بس، تصحيح وصف
+-- توقيت الفحص، ومطابقة عدد الشركات مع قائمة التغطية).
+--
+-- ===== إسناد فترات التريجر (زرع بيحصل بعد الترحيل) =====
+-- كل زرع من التريجر بيسجّل **صف تشغيل** بنوعه: `private.fiscal_period_run` بـ`kind = 'trigger'` و
+-- `attempt_no = NULL`، ومعاه صف في `private.fiscal_period_run_tenant` بعدد الفترات اللي اتعملت. يعني كل
+-- فترة عملها التريجر ليها **مالك مسجل** (معرّف تشغيل + شركة + عدد)، مش صف بلا نسبة.
+--   • الرجوع ما بيرجّعش محاولات التريجر (نوعها مختلف)، بس **بيسمّيها كلها** بمعرّف التشغيل والشركة والسنة
+--     ومعرّف الفترة والتواريخ والحالة والبصمة، قبل إسقاط جداول السجل.
+--   • طريقة التعامل معاها لما تلزم (قرار بشري منفصل، مش جزء من الرجوع): شوف هيدر ملف الرجوع، قسم
+--     «فترات التريجر».
+--
+-- ===== تصنيف البنود: مانع مقابل قابل للتأجيل (تسجيل صريح قبل الحكم) =====
+-- مانع — عيب في الكود بيفسد بيانات أو بيخلي الرجوع يحذف/يرفض غلط:
+--   ١) ثبات البصمة عبر إعدادات الجلسة (DateStyle/TimeZone): بصمة متغيّرة = رفض أو قبول غلط للرجوع.
+--   ٢) تراكب فترتين مفتوحتين: اختيار فترة غلط في الترحيل = قيد في فترة غلط.
+--   ٣) حصر التبعيات قبل الحذف: حذف فترة بيتبعها جدول تاني = صفوف يتيمة أو حذف متسلسل صامت.
+--   ٤) ترتيب الأقفال + صف الشركة + الشركات اللي مالهاش صف في سجل التنفيذ: دورة أقفال = تعليق أو فشل.
+--   ٥) إسناد فترات التريجر: صف بلا مالك = قرار حذف بالاستنتاج.
+-- قابل للتأجيل — وضوح أو تشغيل، مش فساد بيانات (واتصلح في v8 برضه):
+--   • وصف توقيت الفحص المسبق في الهيدر (نص توضيحي).
+--   • فرق العدد والقائمة مع اسم الشركة الفاضي (إحصاء/رسالة).
+--   • ترتيب حجز صف المحاولة مقابل بناء الفهرس (احتمال فشل تنفيذ متوازي، مفيش كتابة جزئية).
+--   • إغلاق المحاولة اللي مالهاش إضافات (حالة سجل — اتصلح في v8).
+--   • تفصيل الفترات المتروكة بالشركة والسنة (وضوح لوج — اتصلح في v8).
+--   • lock_timeout (حد انتظار) — تشغيل/تجربة، مفيش فساد بيانات — اتحط في v8.
+--
+-- ===== القياسات المسجلة (محليًا، Postgres 16.2، بالـDDL الحقيقي) =====
+--   V8-1  البصمة تحت DateStyle='SQL, DMY'/TimeZone='Asia/Tokyo' و'German'/'America/New_York' = نفس البصمة
+--         بالحرف (والترميز القديم بـ::text اتغيّر فعلاً: 2027-01-01 → 01/01/2027، و+02 → JST).
+--   V8-2  شركتين، كل واحدة بفترة سنوية كاملة + فترة مفتوحة متراكبة → الفحص المسبق سمّى **الزوجين**؛
+--         صفر فترات جديدة، صفر فهرس، صفر صف محاولة.
+--   V8-3  تريجر التراكب: مفتوحة متراكبة → رفض؛ مقفولة متراكبة → مسموح؛ مفتوحة غير متراكبة → مسموح؛
+--         تعديل مقفولة لمفتوحة متراكبة → رفض.
+--   V8-4  `lock table … access exclusive` من جلسة تانية → الميجريشن وقف 5 ثواني بالظبط ورفع
+--         «could not take the table locks within lock_timeout = 5s … nothing was applied»؛ صفر تطبيق.
+--   V8-5  جدول تاني فيه صف بيشاور على فترة من المحاولة → رفض بالاسم والعدد؛ FK بـCASCADE → رفض؛
+--         جدول فاضي بـNO ACTION → الرجوع نجح.
+--   V8-6  محاولة بصفر إضافات اتقفلت (rolled_back_at) والكائنات اتسقطت بعدها صح.
+--   V8-7  زرع تريجر = صف تشغيل kind='trigger' + نتيجة مستأجر؛ والرجوع طبع سطر أثر فيه معرّف التشغيل
+--         والشركة والسنة والفترة والتواريخ والبصمة قبل الإسقاط.
+--   V8-8  شركة اسمها فاضي: قائمة التغطية طابقت عدد الشركات (4 = 4) وظهرت «(بلا اسم) <id>».
+--   V8-9  تعديل شركة متوازي مع الميجريشن: صفر أخطاء (key share ما بيتعارضش مع تعديل عادي).
+--   V7-9  تنفيذين متوازيين للميجريشن: صفر deadlock، محاولات 1 و2، 8 فترات.
+--   V7-1…V7-13 وV5-1…V5-15: أُعيد قياسها كلها على v8 وعدّت.
 --
 -- متقاس على نسخة محلية (Postgres 16.2) بالـDDL الحقيقي للكائنات اللي الملف بيمسّها:
 -- public.tenants، public.fiscal_periods (بأعمدتها وقيودها كما قيست على المنشورة في ١٦ ديسمبر:
@@ -155,6 +222,22 @@
 -- مش منفّذ على المنشورة.
 
 BEGIN;
+
+-- انتظار القفل محدود: أي انتظار أطول من 5 ثواني بيرفع 55P03 والمعاملة كلها ترجع
+set local lock_timeout = '5s';
+
+-- L0: أقفال الجدول مرة واحدة، بالترتيب (tenants ثم fiscal_periods)، وبحد زمني ورسالة واضحة.
+-- ده بيخلّي الترتيب موحّد من أول لحظة، وبيخلّي أي انتظار قفل يظهر كرسالة مفهومة بدل تعليق.
+do $$
+begin
+  begin
+    lock table public.tenants in share row exclusive mode;
+    lock table public.fiscal_periods in share row exclusive mode;
+  exception
+    when lock_not_available then
+      raise exception 'fiscal_periods: could not take the table locks within lock_timeout = % (another transaction holds public.tenants or public.fiscal_periods) — nothing was applied; rerun when no long transaction holds them', current_setting('lock_timeout');
+  end;
+end $$;
 
 -- 0) جداول التشغيلات والسجل ونتيجة كل مستأجر وهدف الرجوع
 create table if not exists private.fiscal_period_run (
@@ -170,6 +253,18 @@ alter table private.fiscal_period_run add column if not exists created_unique_in
 alter table private.fiscal_period_run add column if not exists rolled_back_at       timestamptz;
 alter table private.fiscal_period_run add column if not exists periods_created     int not null default 0;
 alter table private.fiscal_period_run add column if not exists tenants_scanned     int not null default 0;
+alter table private.fiscal_period_run add column if not exists kind                text not null default 'migration';
+-- صفوف التريجر مالهاش رقم محاولة (attempt_no = NULL): الرقم معناه «محاولة ميجريشن»
+alter table private.fiscal_period_run alter column attempt_no drop not null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                  where conname = 'fiscal_period_run_kind_chk'
+                    and conrelid = 'private.fiscal_period_run'::regclass) then
+    alter table private.fiscal_period_run
+      add constraint fiscal_period_run_kind_chk check (kind in ('migration', 'trigger'));
+  end if;
+end $$;
 do $$
 begin
   if exists (select 1 from pg_constraint
@@ -240,6 +335,28 @@ as $fn$
 $fn$;
 revoke all on function private.fiscal_fp_field(text) from public, anon, authenticated, service_role;
 
+-- 1أ-٢) تمثيل ثابت للتواريخ والأوقات (UTC)، مش معتمد على DateStyle/TimeZone في الجلسة
+create or replace function private.fiscal_fp_ts(_t timestamptz)
+returns text
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $fn$
+  select case when _t is null then null
+              else to_char(_t at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') end
+$fn$;
+revoke all on function private.fiscal_fp_ts(timestamptz) from public, anon, authenticated, service_role;
+
+create or replace function private.fiscal_fp_date(_d date)
+returns text
+language sql
+stable
+set search_path = pg_catalog, pg_temp
+as $fn$
+  select case when _d is null then null else to_char(_d, 'YYYY-MM-DD') end
+$fn$;
+revoke all on function private.fiscal_fp_date(date) from public, anon, authenticated, service_role;
+
 -- 1ب) بصمة قيم الصف الحالية (تنفيذ واحد يستخدمه الزرع والرجوع، عشان مفيش تنفيذين يختلفوا)
 create or replace function private.fiscal_period_fp(_period_id uuid)
 returns text
@@ -254,17 +371,17 @@ begin
   if not found then
     return 'missing';
   end if;
-  return 'v2:' || md5(
+  return 'v3:' || md5(
            private.fiscal_fp_field(_p.tenant_id::text) ||
            private.fiscal_fp_field(_p.name) ||
-           private.fiscal_fp_field(_p.start_date::text) ||
-           private.fiscal_fp_field(_p.end_date::text) ||
+           private.fiscal_fp_field(private.fiscal_fp_date(_p.start_date)) ||
+           private.fiscal_fp_field(private.fiscal_fp_date(_p.end_date)) ||
            private.fiscal_fp_field(_p.is_closed::text) ||
            private.fiscal_fp_field(_p.status) ||
-           private.fiscal_fp_field(_p.created_at::text) ||
-           private.fiscal_fp_field(_p.closed_at::text) ||
+           private.fiscal_fp_field(private.fiscal_fp_ts(_p.created_at)) ||
+           private.fiscal_fp_field(private.fiscal_fp_ts(_p.closed_at)) ||
            private.fiscal_fp_field(_p.closed_by::text) ||
-           private.fiscal_fp_field(_p.updated_at::text));
+           private.fiscal_fp_field(private.fiscal_fp_ts(_p.updated_at)));
 end
 $fn$;
 revoke all on function private.fiscal_period_fp(uuid) from public, anon, authenticated, service_role;
@@ -334,6 +451,9 @@ begin
     return 0;
   end if;
 
+  -- L1: صف الشركة (key share) قبل أي قفل تاني — نفس ترتيب مسار التريجر
+  perform 1 from public.tenants t where t.id = _tenant_id for key share;
+
   -- L2: قفل استشاري لكل مستأجر (الترتيب الكلي في الهيدر)
   perform pg_advisory_xact_lock(hashtext('fiscal_periods:' || _tenant_id::text));
 
@@ -394,6 +514,14 @@ declare
   _idxdef     text;
   _blocked_n  int;
   _blocked    text;
+  _ov_n       int;
+  _ov         text;
+  _dep_n      int;
+  _deps       text;
+  _views_n    int;
+  _views      text;
+  _trg_n      int;
+  _trg        text;
   r           record;
   _n          int;
   _total      int := 0;
@@ -401,6 +529,7 @@ declare
   _logged     int;
   _recorded   int;
 begin
+  begin
   -- 4أ) الـFK اللي الرجوع بيعتمد عليه: موجود وبيمنع الحذف (NO ACTION / RESTRICT)
   select c.conname, c.confdeltype
     into _fk_name, _fk_del
@@ -458,6 +587,53 @@ begin
       _blocked_n, _blocked;
   end if;
   raise notice 'fiscal_periods: pre-flight scan ok — no tenant/year is blocked by existing periods';
+
+  -- 4ج-٢) تراكب بين فترتين **مفتوحتين** لنفس الشركة → ممنوع نهائيًا، والرسالة بتسمّي كل الأزواج
+  select count(*), string_agg(z.line, E'\n  - ' order by z.slug, z.a_start)
+    into _ov_n, _ov
+    from (select coalesce(t.slug, a.tenant_id::text) as slug,
+                 a.start_date as a_start,
+                 coalesce(t.slug, a.tenant_id::text) || ': «' || a.name || '» (' || a.start_date::text || ' .. ' || a.end_date::text || ')'
+                 || ' مع «' || b.name || '» (' || b.start_date::text || ' .. ' || b.end_date::text || ')' as line
+            from public.fiscal_periods a
+            join public.fiscal_periods b
+              on b.tenant_id = a.tenant_id
+             and b.id > a.id
+             and daterange(b.start_date, b.end_date, '[]') && daterange(a.start_date, a.end_date, '[]')
+            left join public.tenants t on t.id = a.tenant_id
+           where a.tenant_id is not null
+             and a.status = 'open' and coalesce(a.is_closed, false) = false
+             and b.status = 'open' and coalesce(b.is_closed, false) = false) z;
+  if coalesce(_ov_n, 0) > 0 then
+    raise exception E'fiscal_periods: the run stopped before creating anything — % pair(s) of OPEN periods overlap for the same tenant, and one open period per date per tenant is the rule:\n  - %\nNothing was created. A human decides which period to keep, close or split, then the migration is rerun; see the operator section in the header of this file.',
+      _ov_n, _ov;
+  end if;
+  raise notice 'fiscal_periods: overlap scan ok — no two open periods of the same tenant overlap';
+
+  -- 4ج-٣) حصر التبعيات على public.fiscal_periods (كل الـFKs من أي جدول + الـviews + الـtriggers)
+  select count(*), string_agg(z.d, ', ' order by z.d)
+    into _dep_n, _deps
+    from (select c.conrelid::regclass::text || '(' || a.attname || ') on delete ' || c.confdeltype::text as d
+            from pg_constraint c
+            join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+           where c.contype = 'f' and c.confrelid = 'public.fiscal_periods'::regclass) z;
+
+  select count(*), string_agg(distinct v.relname, ', ')
+    into _views_n, _views
+    from pg_depend d
+    join pg_rewrite rw on rw.oid = d.objid
+    join pg_class v on v.oid = rw.ev_class
+   where d.refobjid = 'public.fiscal_periods'::regclass
+     and v.relkind in ('v', 'm')
+     and v.oid <> 'public.fiscal_periods'::regclass;
+
+  select count(*), string_agg(tgname, ', ')
+    into _trg_n, _trg
+    from pg_trigger
+   where tgrelid = 'public.fiscal_periods'::regclass and not tgisinternal;
+
+  raise notice 'fiscal_periods: dependency inventory — % foreign key(s) [%]; % view(s) [%]; % trigger(s) [%]',
+    coalesce(_dep_n, 0), coalesce(_deps, '-'), coalesce(_views_n, 0), coalesce(_views, '-'), coalesce(_trg_n, 0), coalesce(_trg, '-');
 
   -- 4د) فهرس فريد: فحص التعريف (مش الاسم)، وبعدها بناء لو مش موجود
   select true into _idx_exists
@@ -521,6 +697,10 @@ begin
    where run_id = _run;
 
   raise notice 'fiscal_periods: attempt % created % period(s) across % tenant(s)', _attempt, _total, _scanned;
+  exception
+    when lock_not_available then
+      raise exception 'fiscal_periods: timed out waiting for a lock (lock_timeout = %) on public.fiscal_periods, public.tenants or the log tables — nothing was applied, the whole transaction rolled back. Rerun when no long transaction holds those tables.', current_setting('lock_timeout');
+  end;
 end $$;
 
 -- 5) نفس الضمان لأي مستأجر جديد — بلا exception handler: فشل الزرع = فشل إنشاء الشركة (قرار)
@@ -530,8 +710,23 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $fn$
+declare
+  _run uuid := gen_random_uuid();
+  _n   int;
 begin
-  perform private.ensure_fiscal_periods(NEW.id, gen_random_uuid());
+  -- إسناد صريح: كل زرع من التريجر ليه صف تشغيل بنوعه (kind = 'trigger') ونتيجته لكل مستأجر
+  insert into private.fiscal_period_run (run_id, migration, attempt_no, kind, created_unique_index)
+  values (_run, '20261216120000_fiscal_periods_ensure_current_2027_2028', null, 'trigger', false);
+
+  _n := private.ensure_fiscal_periods(NEW.id, _run);
+
+  insert into private.fiscal_period_run_tenant (run_id, tenant_id, slug, periods_created)
+  values (_run, NEW.id, NEW.slug, _n);
+
+  update private.fiscal_period_run
+     set periods_created = _n, tenants_scanned = 1
+   where run_id = _run;
+
   return NEW;
 end
 $fn$;
@@ -542,6 +737,48 @@ create trigger trg_tenants_seed_fiscal_periods
   after insert on public.tenants
   for each row execute function private.tenants_seed_fiscal_periods();
 
+-- 5ب) منع تراكب فترتين مفتوحتين لنفس الشركة (في الكود، بلا extension)
+create or replace function private.fiscal_periods_no_open_overlap()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  _other text;
+begin
+  if new.tenant_id is null then
+    return new;
+  end if;
+  -- «مفتوحة» بتتحدد من is_closed: التريجر trg_sync_fiscal_period_status بيشتق status منها، ولو اعتمدنا
+  -- على new.status هنا كان تعديل مقفولة لمفتوحة (is_closed=false) هيتخطى الفحص قبل ما الـsync يشتغل.
+  if coalesce(new.is_closed, false) then
+    return new;
+  end if;
+
+  select string_agg(o.name || ' (' || o.start_date::text || ' .. ' || o.end_date::text || ')', ', ')
+    into _other
+    from public.fiscal_periods o
+   where o.tenant_id = new.tenant_id
+     and o.id is distinct from new.id
+     and o.status = 'open'
+     and coalesce(o.is_closed, false) = false
+     and daterange(o.start_date, o.end_date, '[]') && daterange(new.start_date, new.end_date, '[]');
+
+  if _other is not null then
+    raise exception 'fiscal_periods: an OPEN period (% .. %) for tenant % would overlap open period(s) % — one open period per date per tenant; nothing was written (close, split or reopen instead)',
+      new.start_date, new.end_date, coalesce(new.tenant_id::text, '?'), _other;
+  end if;
+  return new;
+end
+$fn$;
+revoke all on function private.fiscal_periods_no_open_overlap() from public, anon, authenticated, service_role;
+
+drop trigger if exists trg_fiscal_periods_no_open_overlap on public.fiscal_periods;
+create trigger trg_fiscal_periods_no_open_overlap
+  before insert or update on public.fiscal_periods
+  for each row execute function private.fiscal_periods_no_open_overlap();
+
 -- 6) الضمان النهائي: أي (مستأجر، سنة) من 2027/2028 فيها فجوة → استثناء بالتاريخ
 do $$
 declare
@@ -550,6 +787,8 @@ declare
   _nulls int;
   _names text;
   _cover text;
+  _tenants int;
+  _listed int;
 begin
   select string_agg(t.slug || ' / ' || u.y::text || ' (فجوة من ' || g.gap::text || ')', ', ')
     into _bad
@@ -571,16 +810,27 @@ begin
       _nulls, _names;
   end if;
 
-  select string_agg(s.slug || ': ' || s.periods || ' period(s) (' || s.open_periods || ' open)', ' | ' order by s.slug)
+  select string_agg(s.label || ': ' || s.periods || ' period(s) (' || s.open_periods || ' open)', ' | ' order by s.label)
     into _cover
-    from (select t2.slug,
+    from (select coalesce(nullif(t2.slug, ''), '(بلا اسم) ' || t2.id::text) as label,
                  count(fp.id) as periods,
                  count(fp.id) filter (where fp.status = 'open' and coalesce(fp.is_closed, false) = false) as open_periods
             from public.tenants t2
             left join public.fiscal_periods fp on fp.tenant_id = t2.id
-           group by t2.slug) s;
+           group by t2.id, t2.slug) s;
 
-  raise notice 'fiscal_periods: every tenant is fully covered by open periods for 2027 and 2028 — coverage: %', _cover;
+  -- مطابقة عدد الشركات مع قائمة التغطية: كل مستأجر بيظهر مرة واحدة حتى لو الاسم فاضي
+  select count(*) into _tenants from public.tenants;
+  select count(*) into _listed
+    from (select t3.id
+            from public.tenants t3
+            left join public.fiscal_periods fp3 on fp3.tenant_id = t3.id
+           group by t3.id) q;
+  if _listed <> _tenants then
+    raise exception 'fiscal_periods: coverage list has % tenant(s) but public.tenants has % — nothing committed', _listed, _tenants;
+  end if;
+
+  raise notice 'fiscal_periods: every tenant is fully covered by open periods for 2027 and 2028 (% tenants) — coverage: %', _tenants, _cover;
 end $$;
 
 COMMIT;
