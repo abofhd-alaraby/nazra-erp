@@ -20,8 +20,10 @@ export interface SectionPalette {
 }
 
 const tokens = (slug: string): SectionPalette => ({
+  // -soft holds a color-mix(), which is already a colour; -icon holds an HSL
+  // triplet like every token in styles.css, so it needs hsl() around it.
   square: `var(--section-${slug}-soft)`,
-  icon: `var(--section-${slug}-icon)`,
+  icon: `hsl(var(--section-${slug}-icon))`,
 });
 
 /**

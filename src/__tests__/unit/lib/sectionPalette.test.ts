@@ -70,6 +70,23 @@ describe('adminSectionPalette', () => {
     expect([...tileHrefs].sort()).toEqual(Object.keys(adminSectionPalette).sort());
   });
 
+  it('hands the component a real colour, not a bare token value', () => {
+    // The palette tokens are HSL triplets (`261 100% 60%`), which is not a
+    // colour on its own: `color: var(--section-roles-icon)` silently does
+    // nothing and the icon inherits the label's ink. Every value the component
+    // puts in `style` must be a colour expression.
+    for (const [route, palette] of Object.entries(adminSectionPalette)) {
+      expect(palette.icon, `${route}: icon`).toMatch(/^hsl\(var\(--section-[a-z0-9-]+-icon\)\)$/);
+      expect(palette.square, `${route}: square`).toMatch(/^var\(--section-[a-z0-9-]+-soft\)$/);
+    }
+    // -soft holds a color-mix(), so the @theme mapping must not wrap it in hsl().
+    for (const slug of Object.keys(approved)) {
+      expect(css).toContain(`--color-section-${slug}-soft: var(--section-${slug}-soft);`);
+      expect(css).not.toContain(`--color-section-${slug}-soft: hsl(var(--section-${slug}-soft));`);
+      expect(css).toContain(`--color-section-${slug}-icon: hsl(var(--section-${slug}-icon));`);
+    }
+  });
+
   it('falls back to the neutral palette instead of crashing on an unknown route', () => {
     expect(sectionPaletteFor('/admin/roles')).toBe(adminSectionPalette['/admin/roles']);
     expect(sectionPaletteFor('/admin/renamed-section')).toBe(fallbackSectionPalette);
