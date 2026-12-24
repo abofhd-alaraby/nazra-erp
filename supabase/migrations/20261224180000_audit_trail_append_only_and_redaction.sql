@@ -235,17 +235,27 @@ create or replace function public.audit_trail_append_only()
 as $function$
 begin
   -- This function is NOT SECURITY DEFINER, so current_user here is the role that is really
-  -- running the statement, not the function owner. That is the only reason current_user is a
-  -- sound test in this file; inside a SECURITY DEFINER function it would always be the owner.
+  -- running the statement. current_user alone is NOT enough, and that was a measured hole:
+  -- SET ROLE changes current_user, so a session connected as some other role could SET ROLE to the
+  -- table owner, set the flag, and the gate would open. session_user cannot be changed by SET ROLE —
+  -- it stays the role that actually connected, even inside a SECURITY DEFINER function — so both
+  -- are required here:
+  --   * session_user = owner: the connection itself is the owner, not a role that switched to it;
+  --   * current_user = owner: the statement is not running under a switched-down role.
+  -- A session that genuinely is the owner can already drop the trigger, so this is not a boundary
+  -- against it; it closes the switch-to-owner path from a session that is not the owner.
   --
   -- The single dedicated path: public.purge_old_audit_records() sets this flag for its own
-  -- transaction and runs as the table owner. Three things must all hold, and each is checked
-  -- rather than assumed: the caller holds EXECUTE on the retention function, the caller is the
-  -- table owner, and the retention function is owned by that same owner. A client can set the
-  -- flag, but it fails all three. TRUNCATE never takes this branch.
+  -- transaction and runs as the table owner. Four things must all hold, and each is checked
+  -- rather than assumed: the caller holds EXECUTE on the retention function, session_user and
+  -- current_user are both the table owner, and the retention function is owned by that same
+  -- owner. A client can set the flag, but it fails all four. TRUNCATE never takes this branch.
   if tg_op = 'DELETE'
      and current_setting('nazra.audit_retention', true) = 'on'
      and has_function_privilege(current_user, 'public.purge_old_audit_records()', 'EXECUTE')
+     and session_user = (select pg_get_userbyid(c.relowner)
+                           from pg_class c
+                          where c.oid = 'public.audit_trail'::regclass)
      and current_user = (select pg_get_userbyid(c.relowner)
                            from pg_class c
                           where c.oid = 'public.audit_trail'::regclass)
@@ -258,8 +268,10 @@ begin
     return old;
   end if;
 
+  -- P0001, not 42501: a caller must be able to tell the append-only refusal apart from a plain
+  -- privilege refusal, which is what PostgreSQL raises with 42501. The two are different events.
   raise exception 'audit_trail append-only: % مرفوض', tg_op
-    using errcode = '42501',
+    using errcode = 'P0001',
           hint = 'audit_trail refuses UPDATE, DELETE and TRUNCATE. Retention runs only through '
                  'public.purge_old_audit_records(). A hard DELETE of a company is refused here '
                  'on purpose; archiving a company is a separate package.';
@@ -322,6 +334,14 @@ begin
   perform set_config('nazra.audit_retention', 'off', true);
 end;
 $function$;
+
+-- The retention runs as the owner, and only as the owner. The gate reads session_user, so a call
+-- from service_role would set the flag and then be refused by the guard — a silent no-op, which is
+-- the worst of both. Take EXECUTE away from every non-owner role so that call fails loudly instead,
+-- and name the owner role in the runbook.
+revoke all on function public.purge_old_audit_records() from public;
+revoke all on function public.purge_old_audit_records() from anon, authenticated, service_role;
+grant execute on function public.purge_old_audit_records() to postgres;
 
 -- ---------------------------------------------------------------------------
 -- 5. Redaction on write
@@ -446,9 +466,10 @@ begin
 
   -- the escape hatch depends on an ACL and an ownership that nothing else asserts
   if has_function_privilege('authenticated', 'public.purge_old_audit_records()', 'EXECUTE')
-     or has_function_privilege('anon', 'public.purge_old_audit_records()', 'EXECUTE') then
-    raise exception 'CHECK FAILED: purge_old_audit_records is executable by a client role; '
-                    'the retention path would be open to every logged-in user';
+     or has_function_privilege('anon', 'public.purge_old_audit_records()', 'EXECUTE')
+     or has_function_privilege('service_role', 'public.purge_old_audit_records()', 'EXECUTE') then
+    raise exception 'CHECK FAILED: purge_old_audit_records is executable by a non-owner role; '
+                    'the retention path would be reachable from the application identity';
   end if;
 
   if not exists (select 1
