@@ -183,29 +183,40 @@ begin
   end if;
 
   -- 6 -----------------------------------------------------------------------
+  -- A non-owner SESSION, switched to service_role, with the retention flag set. SET SESSION
+  -- AUTHORIZATION is what makes session_user a non-owner here: SET ROLE alone would leave
+  -- session_user as this test session's owner role, and the gate would rightly open for it — which
+  -- is exactly the hole this gate closed, so the test has to reproduce a real foreign connection.
   begin
-    execute 'set local role service_role';
+    execute 'create role verify_svc nologin';
+    execute 'grant service_role to verify_svc';
+    execute 'grant delete on public.audit_trail to service_role';
+    execute 'create policy verify_tmp_delete_svc on public.audit_trail for delete to service_role using (true)';
+    execute 'set session authorization verify_svc';
+    execute 'set role service_role';
     perform set_config('nazra.audit_retention', 'on', true);
     delete from public.audit_trail where id = v_id;
     execute 'reset role';
+    execute 'reset session authorization';
     v_fail := array_append(v_fail, '6 FAIL: service_role deleted an audit row by setting the retention flag'::text);
   exception when others then
     get stacked diagnostics v_msg = message_text;
     execute 'reset role';
+    execute 'reset session authorization';
     perform set_config('nazra.audit_retention', 'off', true);
     if v_msg like '%append-only%' then
-      raise notice 'PASS 6: service_role with the retention flag is still refused';
+      raise notice 'PASS 6: a non-owner session switched to service_role, holding DELETE and the flag, is still refused';
     else
       v_fail := array_append(v_fail, format('6 FAIL: refused for the wrong reason: %s', v_msg)::text);
     end if;
   end;
 
   -- 7 -----------------------------------------------------------------------
-  -- authenticated holds no DELETE grant today, so grant it inside this rolled-back transaction:
-  -- the check must prove the guard stops it, not the missing grant.
+  -- the same, as authenticated: grant the DELETE it does not have and add the permissive policy a
+  -- future change would add, so the guard is the only thing left that can refuse
   begin
-    -- resolve the admin BEFORE switching role: the lookup tables are RLS-protected, and as
-    -- authenticated with no claims yet they would return nothing.
+    -- resolve the admin BEFORE switching: the lookup tables are RLS-protected, and as authenticated
+    -- with no claims yet they would return nothing.
     select ut.user_id into v_claims_uid
       from public.user_tenants ut
       join public.profiles p on p.id = ut.user_id and p.is_active
@@ -213,25 +224,27 @@ begin
      where ut.tenant_id = (select a.tenant_id from public.audit_trail a where a.id = v_id)
      limit 1;
 
+    execute 'create role verify_authn nologin';
+    execute 'grant authenticated to verify_authn';
     execute 'grant delete on public.audit_trail to authenticated';
-    -- a grant alone is not enough: with RLS on and no permissive DELETE policy, the delete would
-    -- match zero rows and prove nothing. Add the policy a future change would add, then the guard
-    -- is the only thing left that can refuse.
     execute 'create policy verify_tmp_delete on public.audit_trail for delete to authenticated using (true)';
-    execute 'set local role authenticated';
+    execute 'set session authorization verify_authn';
+    execute 'set role authenticated';
     perform set_config('request.jwt.claims',
                        json_build_object('sub', v_claims_uid, 'role', 'authenticated')::text, true);
     perform set_config('nazra.audit_retention', 'on', true);
     delete from public.audit_trail where id = v_id;
     execute 'reset role';
+    execute 'reset session authorization';
     v_fail := array_append(v_fail, '7 FAIL: authenticated deleted an audit row once granted DELETE and the flag'::text);
   exception when others then
     get stacked diagnostics v_msg = message_text;
     execute 'reset role';
+    execute 'reset session authorization';
     perform set_config('nazra.audit_retention', 'off', true);
     perform set_config('request.jwt.claims', '', true);
     if v_msg like '%append-only%' then
-      raise notice 'PASS 7: authenticated, granted DELETE, with the retention flag, is still refused';
+      raise notice 'PASS 7: a non-owner session as authenticated, granted DELETE, with the retention flag, is still refused';
     else
       v_fail := array_append(v_fail, format('7 FAIL: refused for the wrong reason: %s', v_msg)::text);
     end if;
