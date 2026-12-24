@@ -26,6 +26,23 @@
 --
 -- Safe to run whether or not the migration was applied (every step is IF EXISTS).
 
+-- BEFORE ANY CHANGE: record the ACLs this rollback must not touch, so the self-check at the end can
+-- prove it rather than assume it. Only the activity_logs objects are snapshotted: that is the other
+-- package's surface, and it is the one this rollback has no business changing.
+create temp table if not exists _acl_before as
+  select 'function'::text as kind,
+         (n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')') as obj,
+         coalesce(p.proacl::text, '(default)') as acl
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public'
+     and p.proname ilike '%activity_log%'
+  union all
+  select 'table', 'public.activity_logs', coalesce(c.relacl::text, '(default)')
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relname = 'activity_logs';
+
 -- 1. guards
 drop trigger if exists audit_trail_no_update   on public.audit_trail;
 drop trigger if exists audit_trail_no_delete   on public.audit_trail;
@@ -116,6 +133,37 @@ begin
     raise exception 'ROLLBACK INCOMPLETE: the tenant DELETE policy was not restored';
   end if;
 
-  raise notice 'ROLLBACK OK: audit_trail is back to set_tenant_id_default only, the tenant DELETE policy is back, purge has no flag';
+  -- the grant this package added is gone, the shared role is still there, and the activity_logs
+  -- ACLs are exactly what they were before the rollback started
+  if to_regrole('nazra_retention') is null then
+    raise exception 'ROLLBACK FAIL: the shared role nazra_retention is gone; this rollback must never drop it';
+  end if;
+
+  if to_regprocedure('public.purge_old_audit_records()') is not null
+     and has_function_privilege('nazra_retention', 'public.purge_old_audit_records()', 'EXECUTE') then
+    raise exception 'ROLLBACK FAIL: nazra_retention still holds EXECUTE on purge_old_audit_records()';
+  end if;
+
+  if exists (
+       select 1
+         from _acl_before b
+         where b.acl is distinct from coalesce((
+                 case when b.kind = 'function'
+                      then (select p.proacl::text
+                              from pg_proc p
+                              join pg_namespace n on n.oid = p.pronamespace
+                             where n.nspname || '.' || p.proname || '('
+                                   || pg_get_function_identity_arguments(p.oid) || ')' = b.obj
+                             limit 1)
+                      else (select c.relacl::text
+                              from pg_class c
+                              join pg_namespace n on n.oid = c.relnamespace
+                             where n.nspname || '.' || c.relname = b.obj
+                             limit 1)
+                 end)::text, '(default)')) then
+    raise exception 'ROLLBACK FAIL: an activity_logs ACL changed during this rollback';
+  end if;
+
+  raise notice 'ROLLBACK OK: audit_trail is back to set_tenant_id_default only, the tenant DELETE policy is back, purge has no flag, the shared role is intact, its EXECUTE on the retention is withdrawn, and the activity_logs ACLs are untouched';
 end
 $chk$;
