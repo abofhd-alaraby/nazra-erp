@@ -90,6 +90,12 @@
 -- touched here. It is a separate follow-up with its own retention decision and grants change.
 --
 -- ORDERING: after 20261216145000. No dependency on any pending package.
+--
+-- ORDERING AGAINST THE ACTIVITY_LOGS PACKAGE: apply this package FIRST, then the activity_logs
+-- append-only guard. This package's verify script clears activity_logs rows for one tenant inside
+-- its rolled-back transaction so a tenant DELETE can reach the audit_trail cascade; once the other
+-- guard is installed that DELETE is refused, and check 13 skips itself with the reason printed
+-- rather than reporting a false failure. Nothing in the migration itself touches activity_logs.
 
 -- ---------------------------------------------------------------------------
 -- 1. Redaction map
@@ -118,6 +124,7 @@ create or replace function public.audit_masked_keys()
  returns text[]
  language sql
  immutable
+ set search_path to 'pg_catalog'
 as $function$
   -- masked to the last four characters, not dropped: an auditor can still match the record
   select array['national_id','bank_account','iban','account_number','card_number']::text[];
@@ -127,6 +134,7 @@ create or replace function public.audit_sensitive_keys()
  returns text[]
  language sql
  immutable
+ set search_path to 'pg_catalog'
 as $function$
   -- every key this package redacts: the five masked keys plus the credentials dropped to null
   select public.audit_masked_keys() || array[
@@ -139,11 +147,19 @@ as $function$
     'private_key']::text[];
 $function$;
 
+-- Both are internal: they return field NAMES, not data, but no client needs to call them, so take
+-- EXECUTE away. Everything that reads them runs as the owner (the SECURITY DEFINER trigger, the
+-- backfill, the self-checks), so nothing legitimate loses access.
+revoke all on function public.audit_masked_keys() from public;
+revoke all on function public.audit_masked_keys() from anon, authenticated, service_role;
+revoke all on function public.audit_sensitive_keys() from public;
+revoke all on function public.audit_sensitive_keys() from anon, authenticated, service_role;
+
 create or replace function public.audit_redact_row(p_row jsonb)
  returns jsonb
  language plpgsql
  immutable
- set search_path to 'public'
+ set search_path to 'pg_catalog'
 as $function$
 declare
   v_out jsonb := p_row;
@@ -193,7 +209,7 @@ create or replace function public.audit_trail_redact()
  returns trigger
  language plpgsql
  security definer
- set search_path to 'public'
+ set search_path to 'pg_catalog'
 as $function$
 begin
   new.before_value := public.audit_redact_row(new.before_value);
@@ -241,7 +257,7 @@ $backfill$;
 create or replace function public.audit_trail_append_only()
  returns trigger
  language plpgsql
- set search_path to 'public'
+ set search_path to 'pg_catalog'
 as $function$
 begin
   -- This function is NOT SECURITY DEFINER, so current_user here is the role that is really
@@ -335,7 +351,7 @@ create or replace function public.purge_old_audit_records()
  returns void
  language plpgsql
  security definer
- set search_path to 'public'
+ set search_path to 'pg_catalog'
 as $function$
 begin
   perform set_config('nazra.audit_retention', 'on', true);
@@ -376,10 +392,15 @@ create trigger audit_trail_redact
   before insert on public.audit_trail
   for each row execute function public.audit_trail_redact();
 
--- Reached only through the SECURITY DEFINER wrapper above; take it away from clients.
+-- Reached only through the SECURITY DEFINER wrapper above; take it away from clients. The two
+-- trigger functions go with it: firing a trigger does not check EXECUTE on its function, so
+-- revoking costs nothing, and no role has a reason to call either one directly.
 revoke all on function public.audit_redact_row(jsonb) from public;
-revoke all on function public.audit_redact_row(jsonb) from anon, authenticated;
-grant execute on function public.audit_redact_row(jsonb) to postgres, service_role;
+revoke all on function public.audit_redact_row(jsonb) from anon, authenticated, service_role;
+revoke all on function public.audit_trail_redact() from public;
+revoke all on function public.audit_trail_redact() from anon, authenticated, service_role;
+revoke all on function public.audit_trail_append_only() from public;
+revoke all on function public.audit_trail_append_only() from anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 6. Company deletion: close the one path that reaches the CASCADE.
@@ -497,6 +518,11 @@ begin
                     'the retention path would be reachable from the application identity';
   end if;
 
+  if to_regprocedure('public.purge_old_audit_records()') is null then
+    raise exception 'CHECK FAILED: public.purge_old_audit_records() does not exist; the guard would '
+                    'refuse every DELETE and the retention would have no path at all';
+  end if;
+
   if not exists (select 1
                    from pg_proc p
                    join pg_class c on c.oid = 'public.audit_trail'::regclass
@@ -566,17 +592,19 @@ begin
   end if;
 
   -- The backfill must have covered every key in the map, not the subset the filter used to list.
-  -- Anything still readable here is a value the map says must not be readable.
-  select count(*) into v_n
-    from public.audit_trail a
-   cross join lateral (values (a.before_value), (a.after_value)) as v(j)
-   cross join lateral unnest(public.audit_sensitive_keys()) as k(key)
-   where v.j ? k.key
-     and (v.j -> k.key) <> 'null'::jsonb
-     and (jsonb_typeof(v.j -> k.key) <> 'string' or (v.j ->> k.key) not like '****%');
-  if v_n > 0 then
-    raise exception 'CHECK FAILED: % sensitive value(s) in audit_trail are still readable after the '
-                    'backfill; the historical filter does not match the redaction map', v_n;
+  -- EXISTS, not a full count: the question is only whether ONE readable value survived, and the
+  -- scan stops at the first one. Scope of this check: TOP-LEVEL keys only. A sensitive value nested
+  -- inside an object or an array under another key is not seen by it, here or in the redaction map.
+  if exists (
+       select 1
+         from public.audit_trail a
+        cross join lateral (values (a.before_value), (a.after_value)) as v(j)
+        cross join lateral unnest(public.audit_sensitive_keys()) as k(key)
+        where v.j ? k.key
+          and (v.j -> k.key) <> 'null'::jsonb
+          and (jsonb_typeof(v.j -> k.key) <> 'string' or (v.j ->> k.key) not like '****%')) then
+    raise exception 'CHECK FAILED: a sensitive value in audit_trail is still readable after the '
+                    'backfill; the historical filter does not match the redaction map';
   end if;
 
   select count(*) into v_n from public.audit_trail a
