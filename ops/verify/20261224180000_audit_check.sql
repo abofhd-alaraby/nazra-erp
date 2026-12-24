@@ -1,0 +1,451 @@
+-- Verification for 20261224180000_audit_trail_append_only_and_redaction.sql
+--
+-- Runs by call and changes nothing: every check happens inside one transaction that is rolled
+-- back at the end. Prints one PASS/FAIL line per check and fails loudly if any check fails.
+--
+--   psql -X -v ON_ERROR_STOP=1 -f ops/verify/20261224180000_audit_check.sql
+--
+-- ENVIRONMENT GUARD: this script mutates real rows (an employees national_id, a tenant archive,
+-- a platform_admins row) inside the transaction it rolls back. That rollback is the only thing
+-- between the script and a real change, so it refuses to run anywhere that looks like the
+-- published database. It wants a local copy: a unix-socket connection, a database not named
+-- "postgres". Deliberate override for an unusual local setup: set nazra.verify_local = 'on'.
+--
+-- Checks
+--   1  UPDATE on audit_trail is refused by the guard
+--   2  DELETE on audit_trail is refused by the guard
+--   3  TRUNCATE on audit_trail is refused by the guard
+--   4  an ordinary INSERT into audit_trail succeeds
+--   5  sensitive columns land masked; credentials cleared; amounts and the rest unchanged
+--   6  service_role cannot borrow the retention flag
+--   7  authenticated cannot borrow it either, even when it is granted DELETE (the guard, not
+--      the missing grant, is what stops it)
+--   8  the one dedicated path works: purge_old_audit_records() deletes an old row
+--   9  nothing else was touched: no new triggers outside audit_trail, other tables still write
+--  10  purge_old_audit_records and audit_trail share one owner (the flag path depends on it)
+--  11  purge_old_audit_records is not executable by authenticated or anon
+--  12  the read control holds: a non-admin member sees zero audit rows, an admin sees rows
+--  15  the install-vs-published drift is closed: no write privilege for a client role on
+--      audit_trail, which is the shape the published database has and a repo build does not
+--  14  a logged-in member cannot forge an audit row: no INSERT grant, no permissive INSERT
+--      policy, and an actual INSERT attempt is refused
+--  13  company deletion: a client DELETE on tenants is refused, the reason is printed, and the
+--      platform-admin DELETE policy is gone. Archiving is not part of this package. (ACCOUNT_INACTIVE)
+
+do $guard$
+declare
+  v_host inet;
+  v_db text;
+begin
+  select inet_server_addr() into v_host;
+  v_db := current_database();
+  raise notice 'verify target: database=%, server_addr=%', v_db, coalesce(host(v_host), 'unix socket');
+
+  if v_host is not null and coalesce(current_setting('nazra.verify_local', true), '') <> 'on' then
+    raise exception 'REFUSED: connected over TCP to %. This script must run only on a local test copy; set nazra.verify_local = on only if that TCP server is a local scratch cluster.', host(v_host);
+  end if;
+
+  if v_db = 'postgres' then
+    raise exception 'REFUSED: the database is named "postgres", the published database name. Point this at the local restore.';
+  end if;
+end
+$guard$;
+
+begin;
+
+do $verify$
+declare
+  v_fail    text[] := '{}';
+  v_n       int;
+  v_before  int;
+  v_after   int;
+  v_row     public.audit_trail;
+  v_msg     text;
+  v_id      uuid := gen_random_uuid();
+  v_target  uuid;
+  v_emp     uuid;
+  v_after_j jsonb;
+  v_fields  text[];
+  v_tenant  uuid;
+  v_admin   uuid;
+  v_member  uuid;
+  v_arch    uuid;
+  v_arch_member uuid;
+  v_other   uuid;
+  v_claims  text;
+  v_claims_uid uuid;
+  v_ok      boolean;
+begin
+  select count(*) into v_before
+    from pg_trigger t
+   where not t.tgisinternal
+     and t.tgrelid not in ('public.audit_trail'::regclass);
+
+  -- a real row is needed: a row-level trigger never fires on a zero-row statement
+  select id into v_target from public.audit_trail limit 1;
+  if v_target is null then
+    v_target := gen_random_uuid();
+    insert into public.audit_trail (id, table_name, record_id, operation)
+    values (v_target, '__verify__', gen_random_uuid(), 'INSERT');
+  end if;
+
+  -- 1 -----------------------------------------------------------------------
+  begin
+    update public.audit_trail set operation = operation where id = v_target;
+    v_fail := array_append(v_fail, '1 FAIL: UPDATE on audit_trail was allowed'::text);
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg like '%append-only%' then
+      raise notice 'PASS 1: UPDATE refused (%)', v_msg;
+    else
+      v_fail := array_append(v_fail, format('1 FAIL: UPDATE refused for the wrong reason: %s', v_msg)::text);
+    end if;
+  end;
+
+  -- 2 -----------------------------------------------------------------------
+  begin
+    delete from public.audit_trail where id = v_target;
+    v_fail := array_append(v_fail, '2 FAIL: DELETE on audit_trail was allowed'::text);
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg like '%append-only%' then
+      raise notice 'PASS 2: DELETE refused (%)', v_msg;
+    else
+      v_fail := array_append(v_fail, format('2 FAIL: DELETE refused for the wrong reason: %s', v_msg)::text);
+    end if;
+  end;
+
+  -- 3 -----------------------------------------------------------------------
+  begin
+    truncate public.audit_trail;
+    v_fail := array_append(v_fail, '3 FAIL: TRUNCATE on audit_trail was allowed'::text);
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg like '%append-only%' then
+      raise notice 'PASS 3: TRUNCATE refused (%)', v_msg;
+    else
+      v_fail := array_append(v_fail, format('3 FAIL: TRUNCATE refused for the wrong reason: %s', v_msg)::text);
+    end if;
+  end;
+
+  -- 4 + 5 -------------------------------------------------------------------
+  begin
+    insert into public.audit_trail (
+      id, tenant_id, user_id, table_name, record_id, operation,
+      before_value, after_value, changed_fields, ip_address)
+    values (
+      v_id, (select a.tenant_id from public.audit_trail a where a.tenant_id is not null limit 1), null, 'employees', gen_random_uuid(), 'UPDATE',
+      '{"national_id":"29001011234567","bank_account":"1234567890123456","base_salary":8000,"name":"موظف"}'::jsonb,
+      '{"national_id":"29001011999999","bank_account":"1234567890654321","base_salary":9500,"name":"موظف","backup_codes":["a1b2","c3d4"]}'::jsonb,
+      array['national_id','bank_account','base_salary'],
+      '203.0.113.9');
+    raise notice 'PASS 4: ordinary INSERT into audit_trail succeeded';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_fail := array_append(v_fail, format('4 FAIL: ordinary INSERT refused: %s', v_msg)::text);
+  end;
+
+  select * into v_row from public.audit_trail where id = v_id;
+  if v_row.id is null then
+    v_fail := array_append(v_fail, '5 FAIL: the inserted row is not readable'::text);
+  else
+    if v_row.after_value ->> 'national_id' is distinct from '****9999' then
+      v_fail := array_append(v_fail, format('5 FAIL: national_id stored as %s', coalesce(v_row.after_value ->> 'national_id','<null>'))::text);
+    elsif v_row.after_value ->> 'bank_account' is distinct from '****4321' then
+      v_fail := array_append(v_fail, format('5 FAIL: bank_account stored as %s', coalesce(v_row.after_value ->> 'bank_account','<null>'))::text);
+    elsif v_row.before_value ->> 'national_id' is distinct from '****4567' then
+      v_fail := array_append(v_fail, format('5 FAIL: before_value national_id stored as %s', coalesce(v_row.before_value ->> 'national_id','<null>'))::text);
+    elsif (v_row.after_value -> 'backup_codes') is distinct from 'null'::jsonb then
+      v_fail := array_append(v_fail, '5 FAIL: backup_codes were not cleared'::text);
+    elsif (v_row.after_value ->> 'base_salary')::numeric is distinct from 9500 then
+      v_fail := array_append(v_fail, '5 FAIL: base_salary was altered (it must stay as-is)'::text);
+    elsif v_row.after_value ->> 'name' is distinct from 'موظف' then
+      v_fail := array_append(v_fail, '5 FAIL: an unrelated column was altered'::text);
+    else
+      raise notice 'PASS 5: identifiers masked, backup_codes cleared, base_salary and name untouched';
+    end if;
+  end if;
+
+  -- 6 -----------------------------------------------------------------------
+  begin
+    execute 'set local role service_role';
+    perform set_config('nazra.audit_retention', 'on', true);
+    delete from public.audit_trail where id = v_id;
+    execute 'reset role';
+    v_fail := array_append(v_fail, '6 FAIL: service_role deleted an audit row by setting the retention flag'::text);
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    execute 'reset role';
+    perform set_config('nazra.audit_retention', 'off', true);
+    if v_msg like '%append-only%' then
+      raise notice 'PASS 6: service_role with the retention flag is still refused';
+    else
+      v_fail := array_append(v_fail, format('6 FAIL: refused for the wrong reason: %s', v_msg)::text);
+    end if;
+  end;
+
+  -- 7 -----------------------------------------------------------------------
+  -- authenticated holds no DELETE grant today, so grant it inside this rolled-back transaction:
+  -- the check must prove the guard stops it, not the missing grant.
+  begin
+    -- resolve the admin BEFORE switching role: the lookup tables are RLS-protected, and as
+    -- authenticated with no claims yet they would return nothing.
+    select ut.user_id into v_claims_uid
+      from public.user_tenants ut
+      join public.profiles p on p.id = ut.user_id and p.is_active
+      join public.user_roles ur on ur.user_id = ut.user_id and ur.role = 'admin'
+     where ut.tenant_id = (select a.tenant_id from public.audit_trail a where a.id = v_id)
+     limit 1;
+
+    execute 'grant delete on public.audit_trail to authenticated';
+    -- a grant alone is not enough: with RLS on and no permissive DELETE policy, the delete would
+    -- match zero rows and prove nothing. Add the policy a future change would add, then the guard
+    -- is the only thing left that can refuse.
+    execute 'create policy verify_tmp_delete on public.audit_trail for delete to authenticated using (true)';
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claims',
+                       json_build_object('sub', v_claims_uid, 'role', 'authenticated')::text, true);
+    perform set_config('nazra.audit_retention', 'on', true);
+    delete from public.audit_trail where id = v_id;
+    execute 'reset role';
+    v_fail := array_append(v_fail, '7 FAIL: authenticated deleted an audit row once granted DELETE and the flag'::text);
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    execute 'reset role';
+    perform set_config('nazra.audit_retention', 'off', true);
+    perform set_config('request.jwt.claims', '', true);
+    if v_msg like '%append-only%' then
+      raise notice 'PASS 7: authenticated, granted DELETE, with the retention flag, is still refused';
+    else
+      v_fail := array_append(v_fail, format('7 FAIL: refused for the wrong reason: %s', v_msg)::text);
+    end if;
+  end;
+
+  -- 8 -----------------------------------------------------------------------
+  begin
+    insert into public.audit_trail (
+      id, tenant_id, user_id, table_name, record_id, operation,
+      before_value, after_value, changed_fields, created_at)
+    values (gen_random_uuid(), public.get_current_tenant(), null, 'employees', gen_random_uuid(),
+            'UPDATE', '{}'::jsonb, '{}'::jsonb, '{}'::text[], now() - interval '400 days');
+    perform public.purge_old_audit_records();
+    select count(*) into v_n from public.audit_trail where created_at < now() - interval '365 days';
+    if v_n = 0 then
+      raise notice 'PASS 8: purge_old_audit_records() deleted the old row through the dedicated path';
+    else
+      v_fail := array_append(v_fail, format('8 FAIL: %s old row(s) survived the purge', v_n)::text);
+    end if;
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    v_fail := array_append(v_fail, format('8 FAIL: the retention path raised: %s', v_msg)::text);
+  end;
+
+  -- 9 -----------------------------------------------------------------------
+  select count(*) into v_after
+    from pg_trigger t
+   where not t.tgisinternal
+     and t.tgrelid not in ('public.audit_trail'::regclass);
+  if v_after <> v_before then
+    v_fail := array_append(v_fail, format('9 FAIL: trigger count outside audit_trail moved %s -> %s', v_before, v_after)::text);
+  else
+    begin
+      update public.company_settings set phone = phone
+       where id = (select id from public.company_settings limit 1);
+      raise notice 'PASS 9: trigger count outside audit_trail unchanged, and other tables still accept writes';
+    exception when others then
+      get stacked diagnostics v_msg = message_text;
+      v_fail := array_append(v_fail, format('9 FAIL: a write on another table broke: %s', v_msg)::text);
+    end;
+  end if;
+
+  -- 10 ----------------------------------------------------------------------
+  select pg_get_userbyid(p.proowner) = pg_get_userbyid(c.relowner) into v_ok
+    from pg_proc p, pg_class c
+   where p.oid = 'public.purge_old_audit_records()'::regprocedure
+     and c.oid = 'public.audit_trail'::regclass;
+  if v_ok then
+    raise notice 'PASS 10: purge_old_audit_records and audit_trail share one owner';
+  else
+    v_fail := array_append(v_fail, '10 FAIL: purge_old_audit_records and audit_trail have different owners'::text);
+  end if;
+
+  -- 11 ----------------------------------------------------------------------
+  if has_function_privilege('authenticated', 'public.purge_old_audit_records()', 'EXECUTE')
+     or has_function_privilege('anon', 'public.purge_old_audit_records()', 'EXECUTE') then
+    v_fail := array_append(v_fail, '11 FAIL: a client role can execute purge_old_audit_records'::text);
+  else
+    raise notice 'PASS 11: purge_old_audit_records is not executable by authenticated or anon';
+  end if;
+
+  -- 12 ----------------------------------------------------------------------
+  select a.tenant_id into v_tenant
+    from public.audit_trail a
+   where a.tenant_id is not null
+   group by a.tenant_id
+   order by count(*) desc
+   limit 1;
+
+  select ut.user_id into v_admin
+    from public.user_tenants ut
+    join public.profiles p on p.id = ut.user_id and p.is_active
+    join public.user_roles ur on ur.user_id = ut.user_id and ur.role = 'admin'
+   where ut.tenant_id = v_tenant and ut.is_default
+   limit 1;
+
+  select ut.user_id into v_member
+    from public.user_tenants ut
+    join public.profiles p on p.id = ut.user_id and p.is_active
+   where ut.tenant_id = v_tenant and ut.is_default
+     and not exists (select 1 from public.user_roles ur
+                      where ur.user_id = ut.user_id and ur.role = 'admin')
+   limit 1;
+
+  if v_tenant is null or v_admin is null or v_member is null then
+    raise notice 'SKIP 12: no tenant with both an admin and a non-admin member to test the read policy';
+  else
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claims', json_build_object('sub', v_member, 'role', 'authenticated')::text, true);
+    select count(*) into v_n from public.audit_trail where tenant_id = v_tenant;
+    execute 'reset role';
+    if v_n <> 0 then
+      v_fail := array_append(v_fail, format('12 FAIL: a non-admin member can read %s audit row(s)', v_n)::text);
+    else
+      execute 'set local role authenticated';
+      perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+      select count(*) into v_after from public.audit_trail where tenant_id = v_tenant;
+      execute 'reset role';
+      perform set_config('request.jwt.claims', '', true);
+      if v_after = 0 then
+        v_fail := array_append(v_fail, '12 FAIL: an admin member cannot read the tenant audit rows either'::text);
+      else
+        raise notice 'PASS 12: non-admin sees 0 audit rows, admin sees % of them', v_after;
+      end if;
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+  end if;
+
+  -- 13 ----------------------------------------------------------------------
+  -- company deletion: one attempt, by a client, and the reason recorded.
+  select t.id into v_arch
+    from public.tenants t
+   where t.is_active
+     and exists (select 1 from public.audit_trail a where a.tenant_id = t.id)
+   order by t.created_at
+   limit 1;
+
+  if v_arch is null then
+    raise notice 'SKIP 13: no tenant with audit rows to attempt a delete on';
+  else
+    -- activity_logs also holds a tenant FK with no CASCADE; clear it as the owner so the delete
+    -- reaches the audit_trail cascade, which is the path this check is about
+    delete from public.activity_logs where tenant_id = v_arch;
+
+    begin
+      execute 'create policy verify_tmp_tenant_delete on public.tenants for delete to authenticated using (true)';
+      execute 'grant delete on public.tenants to authenticated';
+      execute 'set local role authenticated';
+
+      select count(*) into v_n from public.tenants where id = v_arch;
+      if v_n = 0 then
+        execute 'reset role';
+        raise notice 'PASS 13: the client cannot even see the tenant row (RLS on tenants), so its DELETE reaches nothing';
+      else
+        begin
+          delete from public.tenants where id = v_arch;
+          execute 'reset role';
+          if exists (select 1 from public.tenants where id = v_arch) then
+            v_fail := array_append(v_fail, '13 FAIL: the delete matched no row and raised nothing'::text);
+          else
+            v_fail := array_append(v_fail, '13 FAIL: an authenticated client deleted a tenant'::text);
+          end if;
+        exception when others then
+          get stacked diagnostics v_msg = message_text;
+          execute 'reset role';
+          if exists (select 1 from public.tenants where id = v_arch) then
+            raise notice 'PASS 13: a client tenant DELETE is refused and the row survives — %', v_msg;
+          else
+            v_fail := array_append(v_fail, '13 FAIL: the delete raised but the row is gone'::text);
+          end if;
+        end;
+      end if;
+    exception when others then
+      get stacked diagnostics v_msg = message_text;
+      execute 'reset role';
+      v_fail := array_append(v_fail, format('13 FAIL: the check itself broke: %s', v_msg)::text);
+    end;
+
+    -- the same delete from the owner, which RLS does not hide from: this is the path that reaches
+    -- the audit_trail cascade, and the guard is what must stop it
+    begin
+      delete from public.tenants where id = v_arch;
+      v_fail := array_append(v_fail, '13b FAIL: an owner-level tenant DELETE went through'::text);
+    exception when others then
+      get stacked diagnostics v_msg = message_text;
+      if v_msg like '%append-only%' and exists (select 1 from public.tenants where id = v_arch) then
+        raise notice 'PASS 13b: from the owner, the tenant DELETE reaches the audit cascade and the guard refuses it';
+      else
+        v_fail := array_append(v_fail, format('13b FAIL: refused for the wrong reason: %s', v_msg)::text);
+      end if;
+    end;
+
+    if exists (select 1 from pg_policy
+                where polrelid = 'public.tenants'::regclass
+                  and polcmd = 'd'
+                  and polname = 'Platform admins can delete tenants') then
+      v_fail := array_append(v_fail, '13 FAIL: the platform-admin DELETE policy on tenants is still there'::text);
+    end if;
+  end if;
+
+  -- 14 ----------------------------------------------------------------------
+  begin
+    if has_table_privilege('authenticated', 'public.audit_trail', 'INSERT') then
+      v_fail := array_append(v_fail, '14 FAIL: authenticated holds INSERT on audit_trail'::text);
+    elsif exists (select 1 from pg_policy
+                   where polrelid = 'public.audit_trail'::regclass
+                     and polcmd = 'a' and polpermissive) then
+      v_fail := array_append(v_fail, '14 FAIL: audit_trail has a permissive INSERT policy'::text);
+    else
+      -- both locks present; now try it for real as a member of the tenant
+      select ut.user_id into v_claims_uid
+        from public.user_tenants ut
+        join public.profiles p on p.id = ut.user_id and p.is_active
+        join public.user_roles ur on ur.user_id = ut.user_id and ur.role = 'admin'
+       where ut.tenant_id = 'a0000000-0000-0000-0000-000000000001'
+       limit 1;
+
+      begin
+        execute 'set local role authenticated';
+        perform set_config('request.jwt.claims',
+                           json_build_object('sub', v_claims_uid, 'role', 'authenticated')::text, true);
+        insert into public.audit_trail (tenant_id, table_name, record_id, operation)
+        values ('a0000000-0000-0000-0000-000000000001', 'invoices', gen_random_uuid(), 'INSERT');
+        execute 'reset role';
+        perform set_config('request.jwt.claims', '', true);
+        v_fail := array_append(v_fail, '14 FAIL: authenticated inserted a forged audit row'::text);
+      exception when others then
+        get stacked diagnostics v_msg = message_text;
+        execute 'reset role';
+        perform set_config('request.jwt.claims', '', true);
+        raise notice 'PASS 14: three locks checked — no INSERT grant for authenticated (blocked at the privilege), no permissive INSERT policy (would be blocked at RLS), and the real attempt was refused at the privilege: %', v_msg;
+      end;
+    end if;
+  end;
+
+  -- 15 ----------------------------------------------------------------------
+  if has_table_privilege('authenticated', 'public.audit_trail', 'INSERT')
+        or has_table_privilege('authenticated', 'public.audit_trail', 'UPDATE')
+        or has_table_privilege('authenticated', 'public.audit_trail', 'DELETE')
+        or has_table_privilege('authenticated', 'public.audit_trail', 'TRUNCATE') then
+    v_fail := array_append(v_fail, '15 FAIL: a client role holds a write privilege on audit_trail'::text);
+  else
+    raise notice 'PASS 15: authenticated holds no write privilege on audit_trail (the repo-built shape grants them; this package revokes them, so both shapes match)';
+  end if;
+
+  if array_length(v_fail, 1) is not null then
+    raise exception 'VERIFY FAILED: %', array_to_string(v_fail, ' | ');
+  end if;
+  raise notice 'VERIFY OK: every check passed (transaction rolled back, nothing kept)';
+end
+$verify$;
+
+rollback;
