@@ -682,7 +682,11 @@ begin
 
   -- every check above catches its own errors and records them; the run never stops at the first
   -- failure, so one pass shows the whole picture
-  raise notice 'VERIFY SUMMARY: 19 checks run, % failure(s)', coalesce(array_length(v_fail, 1), 0);
+  -- 19 numbered checks; 8b and 14b are sub-checks of 8 and 14, so a clean run prints 21 PASS lines.
+  -- Nothing was removed to get here: check 18 (the tenant DELETE policy, asserted on its own) and
+  -- check 19 (the gate with the shared role absent) were added to the earlier eighteen.
+  raise notice 'VERIFY SUMMARY: 19 numbered checks (21 PASS lines; 8b and 14b are sub-checks of 8 and 14), % failure(s)',
+               coalesce(array_length(v_fail, 1), 0);
 
   if array_length(v_fail, 1) is not null then
     raise exception 'VERIFY FAILED: %', array_to_string(v_fail, ' | ');
