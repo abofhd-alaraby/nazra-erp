@@ -29,10 +29,10 @@
 --      audit_trail, which is the shape the published database has and a repo build does not
 --  14  a logged-in member cannot forge an audit row: no INSERT grant, no permissive INSERT
 --      policy, and an actual INSERT attempt is refused
---  13  company deletion: with the tenant row made visible to the client on purpose (a temporary
---      SELECT policy inside this transaction), a client DELETE is still refused, the reason is
---      printed and asserted, and the platform-admin DELETE policy is gone. Archiving is not part
---      of this package.
+--  13  company deletion, on an isolated test tenant created inside this transaction: the row is
+--      made visible to the client on purpose (a temporary SELECT policy), and the client DELETE is
+--      still refused by the append-only guard on the cascade. Archiving is not part of this package.
+--  18  the platform-admin DELETE policy on tenants is gone, asserted on its own
 --  16  the redaction map and the historical backfill are one list: every key the map names is
 --      actually redacted, and no historical row still carries a readable sensitive value
 --  17  a session that is NOT the owner cannot open the retention gate by switching to the owner
@@ -40,6 +40,15 @@
 --
 -- NOT COVERED BY THIS SCRIPT, recorded rather than assumed: the application test suite (there is
 -- no checkout of the repo here) and a TRUNCATE public.tenants CASCADE run. Neither was run.
+--
+-- TEST ROLES: checks 6, 7, 8b and 17 create temporary roles (verify_svc, verify_authn, verify_ret,
+-- verify_intruder) and use SET SESSION AUTHORIZATION, because a session connected as the owner
+-- cannot otherwise stand in for a foreign one. They are created inside the transaction and vanish
+-- with the rollback; the script needs to connect as the table owner for that reason.
+--
+-- ORDERING AGAINST THE ACTIVITY_LOGS PACKAGE: apply the audit_trail package first. This script no
+-- longer touches activity_logs (check 13 builds its own isolated tenant), so the order only matters
+-- for the two guards coexisting, not for these checks.
 --
 -- THE ROLE THE RETENTION RUNS AS: either the table owner (postgres) or a member of
 -- nazra_retention — NOLOGIN, no privilege on audit_trail at all, EXECUTE on
@@ -388,94 +397,85 @@ begin
   end if;
 
   -- 13 ----------------------------------------------------------------------
-  -- company deletion: one attempt, by a client, and the reason recorded.
-  select t.id into v_arch
-    from public.tenants t
-   where t.is_active
-     and exists (select 1 from public.audit_trail a where a.tenant_id = t.id)
-   order by t.created_at
-   limit 1;
+  -- An ISOLATED test tenant, created inside this transaction, with exactly the relations this
+  -- check needs: one audit row and nothing else. Picking an existing tenant would let another FK
+  -- (approval_requests, customer_contacts, payment_promises, activity_logs) refuse the delete with
+  -- 23503 before the guard is ever reached, and the check would pass for the wrong reason. Because
+  -- this tenant has no other rows, the only thing that can refuse the delete is the guard on the
+  -- audit_trail cascade.
+  begin
+    insert into public.tenants (id, name, slug, is_active)
+    values (gen_random_uuid(), 'verify isolated tenant',
+            'verify-' || substr(gen_random_uuid()::text, 1, 8), true)
+    returning id into v_arch;
 
-  if v_arch is null then
-    raise notice 'SKIP 13: no tenant with audit rows to attempt a delete on';
-  else
-    -- activity_logs also holds a tenant FK with no CASCADE; clear it as the owner so the delete
-    -- reaches the audit_trail cascade, which is the path this check is about.
-    -- ORDERING: this cleanup assumes activity_logs is still writable. If the separate
-    -- activity_logs append-only package lands first, its guard refuses this DELETE and the check
-    -- would abort on something that is not this package's subject, so the refusal is caught and
-    -- the check is skipped with the reason printed. Apply this package before the activity_logs
-    -- guard, or accept the skip.
-    begin
-      delete from public.activity_logs where tenant_id = v_arch;
-    exception when others then
-      get stacked diagnostics v_msg = message_text;
-      v_arch := null;
-      raise notice 'SKIP 13: activity_logs is no longer writable here (%), so the cascade path cannot be reached — apply this package before the activity_logs guard', v_msg;
-    end;
-  end if;
+    insert into public.audit_trail (tenant_id, user_id, table_name, record_id, operation,
+                                    before_value, after_value, changed_fields)
+    values (v_arch, null, 'employees', gen_random_uuid(), 'UPDATE',
+            '{}'::jsonb, '{}'::jsonb, '{}'::text[]);
 
-  if v_arch is not null then
-    -- an authenticated member of that tenant, so the row is visible to the client once the
-    -- temporary SELECT policy is in place
+    -- any real member, for the claims the client path reads
     select ut.user_id into v_arch_member
       from public.user_tenants ut
-     where ut.tenant_id = v_arch
+      join public.profiles p on p.id = ut.user_id and p.is_active
      limit 1;
 
-    begin
-      -- The point of this check: make the tenant row VISIBLE to the client on purpose. Without
-      -- that, a refusal proves nothing — RLS could simply have hidden the row. With the row
-      -- visible and a DELETE policy and grant in place, the only thing left that can refuse is
-      -- the append-only guard on the audit_trail cascade, which is the real defence.
-      execute 'create policy verify_tmp_tenant_select on public.tenants for select to authenticated using (true)';
-      execute 'create policy verify_tmp_tenant_delete on public.tenants for delete to authenticated using (true)';
-      execute 'grant delete on public.tenants to authenticated';
-      execute 'set local role authenticated';
-      perform set_config('request.jwt.claims',
-                         json_build_object('sub', v_arch_member, 'role', 'authenticated')::text, true);
+    -- The point of this check: make the tenant row VISIBLE to the client on purpose. Without that a
+    -- refusal proves nothing, because RLS could simply have hidden the row. With the row visible
+    -- and a DELETE policy and grant in place, the only thing left that can refuse is the
+    -- append-only guard on the audit_trail cascade, which is the real defence.
+    execute 'create policy verify_tmp_tenant_select on public.tenants for select to authenticated using (true)';
+    execute 'create policy verify_tmp_tenant_delete on public.tenants for delete to authenticated using (true)';
+    execute 'grant delete on public.tenants to authenticated';
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claims',
+                       json_build_object('sub', v_arch_member, 'role', 'authenticated')::text, true);
 
-      select count(*) into v_n from public.tenants where id = v_arch;
-      if v_n = 0 then
-        execute 'reset role';
-        perform set_config('request.jwt.claims', '', true);
-        v_fail := array_append(v_fail, '13 FAIL: the temporary SELECT policy did not make the tenant row visible to the client, so the check proves nothing'::text);
-      else
-        begin
-          delete from public.tenants where id = v_arch;
-          execute 'reset role';
-          perform set_config('request.jwt.claims', '', true);
-          if exists (select 1 from public.tenants where id = v_arch) then
-            v_fail := array_append(v_fail, '13 FAIL: the delete matched no row and raised nothing'::text);
-          else
-            v_fail := array_append(v_fail, '13 FAIL: an authenticated client deleted a tenant'::text);
-          end if;
-        exception when others then
-          get stacked diagnostics v_msg = message_text;
-          execute 'reset role';
-          perform set_config('request.jwt.claims', '', true);
-          if not exists (select 1 from public.tenants where id = v_arch) then
-            v_fail := array_append(v_fail, '13 FAIL: the delete raised but the row is gone'::text);
-          elsif v_msg like '%append-only%' then
-            raise notice 'PASS 13: the row was visible to the client, a DELETE policy and grant were in place, and the delete was still refused by the append-only guard on the cascade — %', v_msg;
-          else
-            v_fail := array_append(v_fail, format('13 FAIL: refused for the wrong reason (not the guard): %s', v_msg)::text);
-          end if;
-        end;
-      end if;
-    exception when others then
-      get stacked diagnostics v_msg = message_text;
+    select count(*) into v_n from public.tenants where id = v_arch;
+    if v_n = 0 then
       execute 'reset role';
       perform set_config('request.jwt.claims', '', true);
-      v_fail := array_append(v_fail, format('13 FAIL: the check itself broke: %s', v_msg)::text);
-    end;
-
-    if exists (select 1 from pg_policy
-                where polrelid = 'public.tenants'::regclass
-                  and polcmd = 'd'
-                  and polname = 'Platform admins can delete tenants') then
-      v_fail := array_append(v_fail, '13 FAIL: the platform-admin DELETE policy on tenants is still there'::text);
+      v_fail := array_append(v_fail, '13 FAIL: the temporary SELECT policy did not make the tenant row visible to the client, so the check proves nothing'::text);
+    else
+      begin
+        delete from public.tenants where id = v_arch;
+        execute 'reset role';
+        perform set_config('request.jwt.claims', '', true);
+        if exists (select 1 from public.tenants where id = v_arch) then
+          v_fail := array_append(v_fail, '13 FAIL: the delete matched no row and raised nothing'::text);
+        else
+          v_fail := array_append(v_fail, '13 FAIL: an authenticated client deleted a tenant'::text);
+        end if;
+      exception when others then
+        get stacked diagnostics v_msg = message_text;
+        execute 'reset role';
+        perform set_config('request.jwt.claims', '', true);
+        if not exists (select 1 from public.tenants where id = v_arch) then
+          v_fail := array_append(v_fail, '13 FAIL: the delete raised but the row is gone'::text);
+        elsif v_msg like '%append-only%' then
+          raise notice 'PASS 13: on an isolated tenant the row was visible to the client, a DELETE policy and grant were in place, and the delete was still refused by the append-only guard on the cascade — %', v_msg;
+        else
+          v_fail := array_append(v_fail, format('13 FAIL: refused for the wrong reason (not the guard): %s', v_msg)::text);
+        end if;
+      end;
     end if;
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    v_fail := array_append(v_fail, format('13 FAIL: the check itself broke: %s', v_msg)::text);
+  end;
+
+  -- 18 ----------------------------------------------------------------------
+  -- the policy removal is asserted on its own, not as a footnote to check 13: it holds whether or
+  -- not the delete could be attempted, and the migration is what removes it
+  if exists (select 1 from pg_policy
+              where polrelid = 'public.tenants'::regclass
+                and polcmd = 'd'
+                and polname = 'Platform admins can delete tenants') then
+    v_fail := array_append(v_fail, '18 FAIL: the platform-admin DELETE policy on tenants is still there'::text);
+  else
+    raise notice 'PASS 18: the platform-admin DELETE policy on public.tenants is gone (asserted independently of check 13)';
   end if;
 
   -- 14 ----------------------------------------------------------------------
@@ -580,16 +580,19 @@ begin
       if v_n > 0 then
         v_fail := array_append(v_fail, format('16 FAIL: %s key(s) are in the map but not redacted by audit_redact_row', v_n)::text);
       else
-        -- and no historical row may still carry a readable value for any of them
-        select count(*) into v_n
-          from public.audit_trail a
-         cross join lateral (values (a.before_value), (a.after_value)) as v(j)
-         cross join lateral unnest(public.audit_sensitive_keys()) as k(key)
-         where v.j ? k.key
-           and (v.j -> k.key) <> 'null'::jsonb
-           and (jsonb_typeof(v.j -> k.key) <> 'string' or (v.j ->> k.key) not like '****%');
-        if v_n > 0 then
-          v_fail := array_append(v_fail, format('16 FAIL: %s readable sensitive value(s) survived the backfill', v_n)::text);
+        -- and no historical row may still carry a readable value for any of them.
+        -- EXISTS: the question is only whether one survived, so the scan stops at the first.
+        -- LIMIT OF THIS CHECK: top-level keys only. A sensitive value nested inside an object or an
+        -- array under another key is not covered by the map, and not seen here.
+        if exists (
+             select 1
+               from public.audit_trail a
+              cross join lateral (values (a.before_value), (a.after_value)) as v(j)
+              cross join lateral unnest(public.audit_sensitive_keys()) as k(key)
+              where v.j ? k.key
+                and (v.j -> k.key) <> 'null'::jsonb
+                and (jsonb_typeof(v.j -> k.key) <> 'string' or (v.j ->> k.key) not like '****%')) then
+          v_fail := array_append(v_fail, '16 FAIL: a readable sensitive value survived the backfill'::text);
         else
           select count(*) into v_before
             from public.audit_trail a
