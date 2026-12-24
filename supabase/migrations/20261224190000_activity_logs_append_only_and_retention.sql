@@ -14,7 +14,10 @@
 --   cash_transactions, chart_of_accounts, credit_notes, customers, employees, expenses, invoices,
 --   journals, payments, products, purchase_orders, quotations, rate_limit_config, sales_orders,
 --   sod_rules, stock_movements, suppliers, tenants, user_roles, user_tenants.
---   (An earlier report said 13; the restore says 22, and 22 is what this package tests.)
+--   (An earlier report said 13; the restore says 22. 22 is the SNAPSHOT's number, not a requirement
+--   of the check: verify check 9 requires every trigger it DISCOVERS in the environment under test to
+--   write, whatever the count is, and reports a different count as an environment fact rather than a
+--   pass or a failure.)
 --
 --   On activity_logs itself: exactly one trigger, set_tenant_id_default BEFORE INSERT. Nothing
 --   blocked UPDATE, DELETE or TRUNCATE.
@@ -88,7 +91,8 @@
 --
 -- WHAT THIS FILE DOES NOT DO (deliberately)
 --   - public.audit_trail. Separate package on its own branch.
---   - Any change to log_activity() or to the 22 triggers that call it. INSERT is untouched.
+--   - Any change to log_activity() or to the triggers that call it (22 of them on this snapshot).
+--     INSERT is untouched.
 --   - Moving the client's user.lock / user.unlock logging to a scoped RPC. The client INSERT path is
 --     real (src/pages/admin/UserPermissionsPage.tsx inserts action user.lock / user.unlock with its own
 --     user_id), so INSERT stays and is only pinned to the caller's identity.
