@@ -207,8 +207,11 @@ select pg_temp.expect(r like 'refused:42501:%',
                   pg_temp.id_of('tenant_a'))) as r) s;
 
 -- ---------------------------------------------------------------------------
--- 9. Every log_activity trigger still writes after the guard: 22 of 22, no exceptions swallowed.
---    A table that fails is named with its SQLSTATE and message, and the check fails.
+-- 9. Every log_activity trigger this database has still writes after the guard. The check discovers
+--    them from the catalog rather than assuming a number: 22 on the 24 Dec snapshot, and whatever the
+--    environment actually has elsewhere. A table that fails is named with its SQLSTATE and message,
+--    and the check fails; a different COUNT is reported as an environment fact (NOTE 9b), not as a
+--    pass or a failure.
 -- ---------------------------------------------------------------------------
 do $writepaths$
 declare
@@ -828,27 +831,38 @@ end
 $flag$;
 
 -- ---------------------------------------------------------------------------
--- 25. The audit_trail gate, if that package is installed here. Its v8 gate authorizes on
---     session_user and tolerates a missing shared role; the superseded file 20261224195000_... used
---     current_user and has_function_privilege, and if that logic were the one running, this check
---     says so by name. Where audit_trail is not installed the check reports that it cannot be made
---     here rather than passing silently.
+-- 25. The audit_trail gate, when that package is installed here. Its guard is the trigger function
+--     public.audit_trail_append_only(); v8 authorizes on session_user and tolerates a missing shared
+--     role, while the superseded 20261224195000_... file authorized on current_user. This check reads
+--     the installed guard's CODE (comments stripped, because v8's comments mention current_user to
+--     explain why it is not used) and fails by name if the superseded logic is the one running.
+--     The NOTE appears only when audit_trail is genuinely absent from this database.
 -- ---------------------------------------------------------------------------
 do $audit$
 declare
   v_src text;
+  v_code text;
 begin
-  if to_regprocedure('public.audit_retention_allowed()') is null then
-    raise notice 'NOTE 25: audit_trail is not installed in this database, so its gate cannot be inspected here. The equivalent check belongs to that package''s own verify; what this package states is that 20261224195000_audit_retention_gate_session_user.sql is superseded by v8 and must not be applied after it.';
+  if to_regclass('public.audit_trail') is null then
+    raise notice 'NOTE 25: audit_trail is not installed in this database (no public.audit_trail table), so its guard cannot be inspected here. The equivalent check belongs to that package''s own verify; what this package states is that 20261224195000_audit_retention_gate_session_user.sql is superseded by v8 and must not be applied after it.';
   else
-    select p.prosrc into v_src from pg_proc p where p.oid = 'public.audit_retention_allowed()'::regprocedure;
-    if v_src ~ 'current_user' then
-      raise exception 'FAIL 25: the audit_trail gate authorizes on current_user — that is the superseded 20261224195000 logic, not v8';
+    if to_regprocedure('public.audit_trail_append_only()') is null then
+      raise exception 'FAIL 25: public.audit_trail exists but its guard public.audit_trail_append_only() does not — the package is half-installed';
     end if;
-    if v_src !~ 'session_user' or v_src !~ 'to_regrole' then
-      raise exception 'FAIL 25: the audit_trail gate does not match v8 (session_user + to_regrole)';
+    select p.prosrc into v_src from pg_proc p where p.oid = 'public.audit_trail_append_only()'::regprocedure;
+    select string_agg(l, E'\n') into v_code
+      from regexp_split_to_table(v_src, E'\n') as l
+     where l !~ '^\s*--';
+    if v_code ~ 'current_user' then
+      raise exception 'FAIL 25: the installed audit_trail guard authorizes on current_user in code — that is the superseded 20261224195000 logic, not v8';
     end if;
-    raise notice 'PASS 25: the installed audit_trail gate is the v8 logic (session_user + to_regrole), so the superseded 20261224195000 file is not what runs';
+    if v_code !~ 'session_user' then
+      raise exception 'FAIL 25: the installed audit_trail guard does not read session_user';
+    end if;
+    if v_code !~ 'to_regrole' then
+      raise exception 'FAIL 25: the installed audit_trail guard does not tolerate a missing shared role (no to_regrole)';
+    end if;
+    raise notice 'PASS 25: the installed audit_trail guard (public.audit_trail_append_only) authorizes on session_user and tolerates a missing nazra_retention, so the superseded 20261224195000 file is not the logic running here';
   end if;
 end
 $audit$;
