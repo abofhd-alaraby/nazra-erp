@@ -138,11 +138,12 @@ follow-up, not part of this package.
 
 ## Order of application
 
-Apply this package **before** the `activity_logs` append-only package. Nothing in the migration
-touches `activity_logs`, and the verify script no longer clears rows there (check 13 builds its own
-isolated tenant), so the order matters only for the two guards coexisting: the audit guard has to be
-in place first, and the activity_logs guard must not be applied while an audit deployment is still
-in flight.
+The order does not matter. The only shared object is the role `nazra_retention`, both packages
+create it idempotently with the same attributes, and neither package depends on the other: this
+migration and its verify script read and write `public.activity_logs` nowhere (check 13 builds its
+own isolated tenant), and they touch no object of the other package. This says the two packages are
+independent, not that the reverse order has been run: only the forward order has been exercised, on
+the local restore.
 
 ## What the redaction map covers
 
