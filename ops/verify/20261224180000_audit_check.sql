@@ -35,13 +35,17 @@
 --      of this package.
 --  16  the redaction map and the historical backfill are one list: every key the map names is
 --      actually redacted, and no historical row still carries a readable sensitive value
+--  17  a session that is NOT the owner cannot open the retention gate by switching to the owner
+--      role: the guard refuses with its own SQLSTATE (P0001), distinct from an ACL refusal (42501)
 --
 -- NOT COVERED BY THIS SCRIPT, recorded rather than assumed: the application test suite (there is
 -- no checkout of the repo here) and a TRUNCATE public.tenants CASCADE run. Neither was run.
 --
--- THE ROLE THE RETENTION RUNS AS: check 8 calls purge_old_audit_records() as service_role, the
--- server-side application identity. That role, not postgres, is the one to name in the runbook.
--- pg_cron is not verified; if the schedule runs as another role, that role needs the same grant.
+-- THE ROLE THE RETENTION RUNS AS: check 8 calls purge_old_audit_records() as the table owner
+-- (postgres). The gate reads session_user, so only a connection that really is the owner can take
+-- the delete path; EXECUTE is revoked from service_role so the application identity cannot run it
+-- at all. Name postgres in the runbook. pg_cron is not verified, but pg_cron on this stack runs as
+-- postgres, which is the role this check exercises.
 
 do $guard$
 declare
@@ -85,6 +89,7 @@ declare
   v_other   uuid;
   v_claims  text;
   v_claims_uid uuid;
+  v_state   text;
   v_ok      boolean;
 begin
   select count(*) into v_before
@@ -239,14 +244,11 @@ begin
       before_value, after_value, changed_fields, created_at)
     values (gen_random_uuid(), public.get_current_tenant(), null, 'employees', gen_random_uuid(),
             'UPDATE', '{}'::jsonb, '{}'::jsonb, '{}'::text[], now() - interval '400 days');
-    -- Run it as the role the application will use. purge_old_audit_records() is SECURITY DEFINER,
-    -- so inside it current_user is the owner, which is what the guard's owner test reads; the
-    -- caller only needs EXECUTE. service_role is the server-side application identity and the role
-    -- the runbook names. pg_cron is not verified, so a schedule running as anything else needs the
-    -- same EXECUTE grant.
-    execute 'set local role service_role';
+    -- Run it as the owner (postgres), which is the role the retention is meant to run as: pg_cron
+    -- on this stack runs as postgres, and the gate reads session_user, so only a connection that
+    -- really is the owner can take the delete path. EXECUTE is revoked from service_role on
+    -- purpose, so the application identity cannot run it at all.
     perform public.purge_old_audit_records();
-    execute 'reset role';
     select count(*) into v_n from public.audit_trail where created_at < now() - interval '365 days';
     if v_n = 0 then
       raise notice 'PASS 8: purge_old_audit_records() deleted the old row through the dedicated path';
@@ -290,10 +292,11 @@ begin
 
   -- 11 ----------------------------------------------------------------------
   if has_function_privilege('authenticated', 'public.purge_old_audit_records()', 'EXECUTE')
-     or has_function_privilege('anon', 'public.purge_old_audit_records()', 'EXECUTE') then
-    v_fail := array_append(v_fail, '11 FAIL: a client role can execute purge_old_audit_records'::text);
+     or has_function_privilege('anon', 'public.purge_old_audit_records()', 'EXECUTE')
+     or has_function_privilege('service_role', 'public.purge_old_audit_records()', 'EXECUTE') then
+    v_fail := array_append(v_fail, '11 FAIL: a non-owner role can execute purge_old_audit_records'::text);
   else
-    raise notice 'PASS 11: purge_old_audit_records is not executable by authenticated or anon';
+    raise notice 'PASS 11: purge_old_audit_records is executable only by its owner (not authenticated, anon or service_role)';
   end if;
 
   -- 12 ----------------------------------------------------------------------
@@ -555,6 +558,34 @@ begin
                        array_length(public.audit_sensitive_keys(), 1), v_before;
         end if;
       end if;
+    end if;
+  end;
+
+  -- 17 ----------------------------------------------------------------------
+  -- The measured hole: SET ROLE changes current_user, so a session connected as something else could
+  -- switch to the table owner, set the retention flag, and the gate would open. This reproduces it
+  -- with SET SESSION AUTHORIZATION (which moves session_user too, exactly like a real connection as
+  -- that role) and then SET ROLE postgres, and requires the guard to refuse with P0001 — the guard's
+  -- own code, not the ACL's 42501.
+  begin
+    execute 'create role verify_intruder nologin';
+    execute 'grant postgres to verify_intruder';
+    execute 'set session authorization verify_intruder';
+    execute 'set role postgres';
+    perform set_config('nazra.audit_retention', 'on', true);
+    delete from public.audit_trail where id = v_id;
+    execute 'reset role';
+    execute 'reset session authorization';
+    v_fail := array_append(v_fail, '17 FAIL: a non-owner session switched to the owner role and deleted an audit row'::text);
+  exception when others then
+    get stacked diagnostics v_msg = message_text, v_state = returned_sqlstate;
+    execute 'reset role';
+    execute 'reset session authorization';
+    perform set_config('nazra.audit_retention', 'off', true);
+    if v_state = 'P0001' and v_msg like '%append-only%' then
+      raise notice 'PASS 17: a non-owner session that switched to the owner role was refused by the guard itself (SQLSTATE P0001, not the ACL 42501) — %', v_msg;
+    else
+      v_fail := array_append(v_fail, format('17 FAIL: refused with SQLSTATE %s instead of the guard code P0001: %s', v_state, v_msg)::text);
     end if;
   end;
 
