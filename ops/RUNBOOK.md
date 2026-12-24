@@ -57,12 +57,16 @@ assumption. Three things have to be decided and written down at deployment time:
   else can execute the function; a call from any other role fails with `permission denied for
   function purge_old_audit_records()` rather than silently deleting nothing.
 - **When.** Once a day, outside working hours. **03:00 Africa/Cairo is a proposal, not a fixed
-  appointment** — nothing in this package sets it. Before any schedule is enabled, confirm what
-  timezone the scheduler actually applies: **`pg_cron` runs its jobs in the database session
-  timezone (UTC on this stack), not in Cairo time**, so `0 3 * * *` is 03:00 UTC, which is 05:00 in
-  Cairo, not 03:00. Convert deliberately, and re-check it: Egypt is UTC+2 today but the offset has
-  moved before (DST was reintroduced in 2023 and has been changed more than once), so do not bake a
-  fixed offset into a job that will outlive this review.
+  appointment** — nothing in this package sets it.
+  - `pg_cron` does not read the session `TimeZone`. It has its own setting, **`cron.timezone`**
+    (a GUC whose default is **GMT**). A schedule of `0 3 * * *` therefore means 03:00 in
+    `cron.timezone`, which is usually GMT, not Cairo.
+  - **Before enabling any job, read `show cron.timezone;` and record the value.** Do not assume it.
+  - If it is GMT and 03:00 Cairo is what you want (Egypt is UTC+2 today), the job is `0 1 * * *` —
+    and confirm it with one test run, because Egypt's offset has changed more than once (DST was
+    reintroduced in 2023), so a fixed conversion is not something to bake in and forget.
+  - The safer alternative: leave the schedule on a fixed zone (GMT) and let the function compute
+    the cutoff from `now()`, which is what it already does.
 - **How.** Whichever scheduler the deployment already runs:
   - pg_cron, once it is verified on the target: `select cron.schedule('audit-retention', '0 3 * * *',
     $$select public.purge_old_audit_records()$$);` — pg_cron runs as the database user its job is
