@@ -170,6 +170,14 @@ That is safe for exactly one reason, and it is the same reason the gate was writ
 `session_user`. The self-check refuses to land if the guard is not `SECURITY DEFINER`, or if the
 predicate stops reading `session_user` or stops tolerating a missing role.
 
+**A standing constraint that comes with that:** the guard's body reads and writes **no application
+data**. It reads the transaction flag, asks the authorization predicate, counts two catalog rows
+(`pg_proc` joined to `pg_class`) and either returns the old row or raises. Nothing in it selects from
+or writes to another table. That is what keeps "runs as the owner" from meaning anything more than
+"can call the internal predicate". Any future change that reads or writes application data inside
+this function executes with the owner's privileges, bypassing whatever the caller's role could do,
+and it needs a fresh review before it lands — not an edit made in passing.
+
 The first draft gated the delete path on `current_user` = table owner plus
 `has_function_privilege(current_user, …)`. Inside a `SECURITY DEFINER` function — which is exactly
 where the retention functions run — `current_user` is the *function owner*, so both conditions were
@@ -415,7 +423,7 @@ How that is checkable, rather than a claim:
 | --- | --- |
 | the file is not in this package's delivery | this branch carries four files (`compare` says 4 files changed) and none of them is it |
 | it is not on `main` | `git log --oneline -- supabase/migrations/20261224195000_audit_retention_gate_session_user.sql` on `main` returns nothing |
-| the logic actually installed is v8's | verify check 25 reads `public.audit_retention_allowed()`'s source where audit_trail is installed: it fails if that source mentions `current_user`, and fails if it lacks `session_user` or `to_regrole`. Where audit_trail is not installed, the check prints a NOTE saying it cannot be made here rather than passing silently |
+| the logic actually installed is v8's | verify check 25 reads the source of **`public.audit_trail_append_only()`** — the real v8 guard, not `audit_retention_allowed()` (that function does not exist in v8; an earlier version of this check looked for it and printed a misleading NOTE even when audit_trail was installed). The check strips comment lines first, because v8's comments mention `current_user` to explain why it is not used, then fails if the code mentions `current_user`, or lacks `session_user` or `to_regrole`. The NOTE now appears only when `public.audit_trail` does not exist at all |
 | if the file ever appears in a migrations directory | it is deleted, not applied; a migration directory that contains both it and the v8 file is a defect in the branch, not a choice |
 
 ## 19. No row identifier from the export appears in any of these files
