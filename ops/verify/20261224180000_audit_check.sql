@@ -48,9 +48,14 @@
 -- cannot otherwise stand in for a foreign one. They are created inside the transaction and vanish
 -- with the rollback; the script needs to connect as the table owner for that reason.
 --
--- ORDERING AGAINST THE ACTIVITY_LOGS PACKAGE: apply the audit_trail package first. This script no
--- longer touches activity_logs (check 13 builds its own isolated tenant), so the order only matters
--- for the two guards coexisting, not for these checks.
+-- THE ACTIVITY_LOGS PACKAGE: the only shared object is the role nazra_retention, and both packages
+-- create it idempotently with the same attributes. There is no dependency in either direction: this
+-- script reads and writes public.activity_logs nowhere (check 13 builds its own isolated tenant),
+-- and it touches no object of the other package. Apply the two in either order.
+--
+-- Check 12 prints SKIP instead of PASS when the environment has no tenant holding both an admin and
+-- a non-admin member. The 21 PASS lines reported for the local restore are that environment's
+-- count, not a guarantee for every environment.
 --
 -- THE ROLE THE RETENTION RUNS AS: either the table owner (postgres) or a member of
 -- nazra_retention — NOLOGIN, no privilege on audit_trail at all, EXECUTE on
