@@ -19,7 +19,8 @@
 --   On activity_logs itself: exactly one trigger, set_tenant_id_default BEFORE INSERT. Nothing
 --   blocked UPDATE, DELETE or TRUNCATE.
 --
---   Grants measured with has_table_privilege:
+--   Grants, as measured on this restore of the 24 Dec snapshot (a statement about that snapshot, not
+--   about the published database as it stands today):
 --     anon           — none of the five
 --     authenticated  — SELECT, INSERT, UPDATE, DELETE, TRUNCATE
 --     service_role   — all five, and BYPASSRLS
@@ -27,12 +28,18 @@
 --
 --   Where those grants come from, traced: the migration 20260609065518 grants SELECT, INSERT, UPDATE
 --   and DELETE to authenticated in a loop — not TRUNCATE. TRUNCATE arrives from ALTER DEFAULT
---   PRIVILEGES on schema public, whose table entry is arwdDxtm (a INSERT, r SELECT, w UPDATE,
---   d DELETE, D TRUNCATE, x REFERENCES, t TRIGGER, m MAINTAIN), granted to postgres, authenticated and
---   service_role by two owners (postgres and supabase_admin). That is why every new table in public
---   starts with TRUNCATE for authenticated, and why this package revokes it explicitly instead of
---   relying on the migration chain. Revoking the grant and the TRUNCATE guard are two independent
---   layers; RLS is not a substitute for either, because RLS does not apply to TRUNCATE at all.
+--   PRIVILEGES on schema public, whose table entries are arwdDxtm (a INSERT, r SELECT, w UPDATE,
+--   d DELETE, D TRUNCATE, x REFERENCES, t TRIGGER, m MAINTAIN). There are TWO such entries, and which
+--   one applies is decided by the ROLE that creates the table, not by the table:
+--       created by supabase_admin -> postgres, anon, authenticated, service_role each get arwdDxtm
+--       created by postgres       -> postgres, authenticated, service_role get arwdDxtm; anon does not
+--   activity_logs is owned by postgres, so its ACL in the snapshot this file was measured on is
+--   {postgres, authenticated, service_role} = arwdDxtm with anon holding nothing. That describes the
+--   restored snapshot; it is not a claim about the live database's current ACL.
+--   That is why a new table in public is born with TRUNCATE for authenticated, and why this package
+--   revokes it explicitly instead of relying on the migration chain. Revoking the grant and the
+--   TRUNCATE guard are two independent layers; RLS is not a substitute for either, because RLS does
+--   not apply to TRUNCATE at all.
 --
 --   Policies — six, four restrictive and two permissive:
 --     activity_logs_tenant_restrict_insert  RESTRICTIVE INSERT  WITH CHECK (tenant_id = get_current_tenant())
@@ -113,6 +120,12 @@
 -- for the revoke — a future migration that re-grants UPDATE/DELETE would otherwise leave the table
 -- protected by a trigger alone, and the revoke alone is what stops TRUNCATE from being reachable
 -- through any SQL path.
+--
+-- The guard runs SECURITY DEFINER so the internal predicate can lose PUBLIC EXECUTE, and its body
+-- deliberately reads and writes NO application data: it inspects the transaction flag, asks the
+-- authorization predicate, counts two catalog rows and either returns the old row or raises. Nothing
+-- in it touches another table. Any future change that reads or writes application data inside this
+-- function would run with the owner's privileges and needs a fresh review before it lands.
 --
 -- The guard requires BOTH retention functions to exist and be owner-owned, so deleting one of them
 -- closes the delete path entirely. That is deliberate: an operator who drops a retention function is
