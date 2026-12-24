@@ -133,21 +133,26 @@ create trigger activity_logs_no_truncate
 -- ---------------------------------------------------------------------------
 -- 2. Retention: one path per row class, explicit tenant filter, owner only.
 --
---    Retention window: 180 days, the same as the audit_trail package. The window is a parameter,
---    not a constant, because the decision is the owner's and should not need a new migration to
---    change. 30 days is the floor: below that the log stops covering a month of business.
+--    Retention window: 365 days (owner's decision, 24 Dec 2026). The window is a parameter, not a
+--    constant, because the decision is the owner's and should not need a new migration to change.
+--    30 days is the floor: below that the log stops covering a month of business.
+--
+--    The audit_trail package on its own branch still carries 180 days. The two must match, and this
+--    file does not touch audit_trail; the mismatch is recorded in ops/notes for the owner.
 --
 --    The tenant filter is a required argument, not an optional one. There is no function in this
 --    file that sweeps every tenant in one call; a global sweep is exactly the shape that removes one
 --    company's history because another company asked for it. The six tenant_id-NULL platform rows
 --    have their own function so that "everything with no tenant" is a named decision too.
 --
---    Cost to the SoD check: public.check_sod_violation() reads activity_logs to find a conflicting
---    earlier action by the same user on the same entity. Purging past 180 days shortens the window
---    that check can see. 180 days matches what audit_trail keeps, so the two do not drift apart;
---    going shorter would silently weaken segregation-of-duties detection.
+--    What this costs the SoD check, measured not assumed: public.check_sod_violation() matches a
+--    prior conflicting action by the same user on the same entity (entity_id + entity_type + action)
+--    and its body carries no created_at predicate at all. It therefore has no lookback of its own:
+--    the retention window IS its detection window, so a conflicting pair more than 365 days apart
+--    becomes invisible. Today the whole table spans 11 days (2026-12-03 to 2026-12-13, 232 rows), so
+--    no pair in the current data comes within 300 days of the cutoff.
 -- ---------------------------------------------------------------------------
-create or replace function public.purge_old_activity_logs(p_tenant uuid, p_retention_days integer default 180)
+create or replace function public.purge_old_activity_logs(p_tenant uuid, p_retention_days integer default 365)
  returns integer
  language plpgsql
  security definer
@@ -174,7 +179,7 @@ begin
 end;
 $function$;
 
-create or replace function public.purge_orphan_activity_logs(p_retention_days integer default 180)
+create or replace function public.purge_orphan_activity_logs(p_retention_days integer default 365)
  returns integer
  language plpgsql
  security definer
