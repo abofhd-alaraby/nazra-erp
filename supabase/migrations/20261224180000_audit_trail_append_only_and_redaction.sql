@@ -235,28 +235,21 @@ create or replace function public.audit_trail_append_only()
 as $function$
 begin
   -- This function is NOT SECURITY DEFINER, so current_user here is the role that is really
-  -- running the statement. current_user alone is NOT enough, and that was a measured hole:
-  -- SET ROLE changes current_user, so a session connected as some other role could SET ROLE to the
-  -- table owner, set the flag, and the gate would open. session_user cannot be changed by SET ROLE —
-  -- it stays the role that actually connected, even inside a SECURITY DEFINER function — so both
-  -- are required here:
-  --   * session_user = owner: the connection itself is the owner, not a role that switched to it;
-  --   * current_user = owner: the statement is not running under a switched-down role.
-  -- A session that genuinely is the owner can already drop the trigger, so this is not a boundary
-  -- against it; it closes the switch-to-owner path from a session that is not the owner.
+  -- running the statement. current_user alone is NOT enough, and that was a measured hole: the
+  -- dedicated path is a SECURITY DEFINER caller, so by the time its DELETE reaches this trigger the
+  -- effective user is the owner, and SET ROLE moves current_user too. The identity test therefore
+  -- has to be on session_user, which SET ROLE cannot change and which stays the role that actually
+  -- connected, even through a SECURITY DEFINER call.
   --
   -- The single dedicated path: public.purge_old_audit_records() sets this flag for its own
-  -- transaction and runs as the table owner. Four things must all hold, and each is checked
-  -- rather than assumed: the caller holds EXECUTE on the retention function, session_user and
-  -- current_user are both the table owner, and the retention function is owned by that same
-  -- owner. A client can set the flag, but it fails all four. TRUNCATE never takes this branch.
+  -- transaction and runs as the table owner. Two things must both hold, and each is checked rather
+  -- than assumed: session_user is the table owner, and the retention function is owned by that same
+  -- owner (so the definer call cannot be repointed at another owner's function). A client can set
+  -- the flag, but its session_user is its own role, so the gate stays shut. TRUNCATE never takes
+  -- this branch.
   if tg_op = 'DELETE'
      and current_setting('nazra.audit_retention', true) = 'on'
-     and has_function_privilege(current_user, 'public.purge_old_audit_records()', 'EXECUTE')
      and session_user = (select pg_get_userbyid(c.relowner)
-                           from pg_class c
-                          where c.oid = 'public.audit_trail'::regclass)
-     and current_user = (select pg_get_userbyid(c.relowner)
                            from pg_class c
                           where c.oid = 'public.audit_trail'::regclass)
      and exists (select 1
