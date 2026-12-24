@@ -1,9 +1,9 @@
 -- 20261224180000  audit_trail: append-only guard + redaction of sensitive columns before write
 --
--- MEASURED on the published export of 24 Dec 2026 03:37 EET (read-only session,
--- archive sha256 f4ccd6d7184314a7916201960ab4ffc73182ff715850e905ecfda91daa795f53),
--- restored into a throwaway PostgreSQL 17.12 cluster. Nothing in this file was measured
--- against the published database itself.
+-- MEASURED on the published export of 24 Dec 2026 03:37 EET, restored into a throwaway
+-- PostgreSQL 17.12 cluster. Nothing in this file was measured against the published database
+-- itself. The snapshot is identified by its time, not by a file hash: no check here compares
+-- against one, and a hash in a header is one more identifier to carry around for no gain.
 --
 -- EVERY FACT BELOW IS FROM THAT 03:37 SNAPSHOT: the row counts, the five policies, the grants,
 -- the 13 sensitive rows, the empty platform_admins table, the activity_logs privilege and key
@@ -39,7 +39,9 @@
 --   deployed ones.
 --
 -- WHAT THIS FILE DOES
---   1. Redacts the 13 existing audit_trail rows that still carry a sensitive column, before the
+--   1. Redacts the existing audit_trail rows that still carry a sensitive column, before the
+--      (13 rows in the 24 Dec 03:37 snapshot — a measurement of that copy, not a number the target
+--      database is guaranteed to have; the backfill redacts whatever it finds and prints the count)
 --      guard exists. After step 3 an UPDATE is refused for every role, the table owner included —
 --      the retention exception is for DELETE only — so this has to come first.
 --   2. Append-only guard: no_update (BEFORE UPDATE row), no_delete (BEFORE DELETE row),
@@ -346,10 +348,7 @@ create trigger audit_trail_no_truncate
 --      BEGIN
 --        DELETE FROM public.audit_trail WHERE created_at < now() - interval '180 days';
 --      END;   -- this package changes the interval to 365 days
---      prosrc sha256 = 674e6754063ccc204fbcb21eca4cb720fdc453dffa21e9eb9ce5d291b331f592
---      prosrc bytes  = 93
---    That is the hash a later reader compares against to prove this package did not regress
---    the function beyond the flag.
+--    (the old body was 93 bytes; no check compares against a hash of it, so none is carried here)
 --    The global sweep with no tenant filter is unchanged on purpose: it is the published
 --    behavior and changing it here would hide a decision. It is recorded as an open question.
 -- ---------------------------------------------------------------------------
