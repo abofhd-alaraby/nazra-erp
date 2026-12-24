@@ -1,9 +1,8 @@
 -- 20261224190000  activity_logs: redaction, append-only guard, retention, tightened policies
 --
--- MEASURED on the published export of 24 Dec 2026 03:37 EET (read-only session, archive
--- sha256 f4ccd6d7184314a7916201960ab4ffc73182ff715850e905ecfda91daa795f53), restored into a
--- throwaway PostgreSQL 17.12 cluster. Nothing in this file was measured against the published
--- database itself.
+-- MEASURED on the export taken on 24 Dec 2026 at 03:37 EET (read in a read-only session), restored
+-- into a throwaway PostgreSQL 17.12 cluster. Nothing in this file was measured against the
+-- published database itself.
 --
 --   public.activity_logs: 232 rows — 226 under the single tenant the export carries, 6 with
 --   tenant_id NULL. 632 kB total. Twelve columns, two of them whole-row jsonb copies:
@@ -102,10 +101,13 @@
 --   1. After 20261205180100_policies_missing_from_migrations.sql, which recreates the four restrictive
 --      policies in their loose shape. If that file is re-run after this one, the UPDATE and DELETE
 --      policies go back to tenant-scoped and the self-check at the end of this file no longer holds.
---   2. The audit_trail package lands FIRST, before this one. Its verify script deletes rows from
---      activity_logs inside its own transaction, and that runs before the append-only guard exists.
---      With the guard in place first, the audit_trail verification would be refused by a guard that
---      is not its subject.
+--   2. Nothing in this file reads anything the audit_trail package creates, and nothing in that
+--      package reads anything here. The one shared object is the cluster-level role nazra_retention,
+--      and both packages create it idempotently, so either order works. The earlier claim that
+--      audit_trail had to land first came from its verify script deleting rows from activity_logs;
+--      audit_trail v8 does not touch that table, so the constraint is gone. If you ever install a
+--      version of audit_trail that does write here, order it first, because the guard will refuse
+--      that write once this file has landed.
 --
 -- Two layers, both kept on purpose: the grant revoke and the guard. The guard is not a replacement
 -- for the revoke — a future migration that re-grants UPDATE/DELETE would otherwise leave the table
@@ -179,8 +181,11 @@ $function$;
 --
 --    The column map is by name, not by table, so a new table that happens to carry national_id is
 --    covered the day it starts logging. Two classes:
---      identifying -> masked to '****' + the last four characters ('****' when the value is four
---                     characters or shorter, null when it is not a string)
+--      identifying -> masked to '****' + the last four characters, and '****' alone when the value is
+--                     shorter than 8 characters, so a 5-to-7 character value reveals no character at
+--                     all (null when the value is not a string). The threshold matches the
+--                     audit_trail package, which masks below 8 as well; the two packages agree on
+--                     the stricter rule rather than each keeping its own.
 --      secrets     -> nulled
 --    The key stays in the jsonb after redaction: a reader still sees that the column was part of the
 --    change, he just cannot see the value. Dropping the key would hide the change itself.
@@ -257,7 +262,7 @@ begin
         v_out := jsonb_set(v_out, array[v_key], 'null'::jsonb);
       else
         v_txt := v_val #>> '{}';
-        if length(v_txt) <= 4 then
+        if length(v_txt) < 8 then
           v_out := jsonb_set(v_out, array[v_key], to_jsonb('****'::text));
         else
           v_out := jsonb_set(v_out, array[v_key], to_jsonb('****' || right(v_txt, 4)));
@@ -371,6 +376,7 @@ revoke all on function public.backfill_activity_logs_redaction() from anon, auth
 create or replace function public.activity_logs_append_only()
  returns trigger
  language plpgsql
+ security definer
  set search_path = pg_catalog, public
 as $function$
 begin
@@ -467,19 +473,27 @@ begin
     raise exception 'BATCH_RANGE: % is outside 100..50000', p_batch using errcode = '22023';
   end if;
 
+  -- The flag is transaction-local, but a raise inside the loop would leave it 'on' for the rest of
+  -- the transaction, and anything else running there could then delete log rows. So it is cleared on
+  -- the way out of a failure too, before the error is passed on.
   perform set_config('nazra.activity_retention', 'on', true);
-  loop
-    delete from public.activity_logs
-     where id in (select a.id
-                    from public.activity_logs a
-                   where a.tenant_id = p_tenant
-                     and a.created_at < now() - make_interval(days => p_retention_days)
-                   order by a.created_at
-                   limit p_batch);
-    get diagnostics v_n = row_count;
-    v_total := v_total + v_n;
-    exit when v_n = 0;
-  end loop;
+  begin
+    loop
+      delete from public.activity_logs
+       where id in (select a.id
+                      from public.activity_logs a
+                     where a.tenant_id = p_tenant
+                       and a.created_at < now() - make_interval(days => p_retention_days)
+                     order by a.created_at
+                     limit p_batch);
+      get diagnostics v_n = row_count;
+      v_total := v_total + v_n;
+      exit when v_n = 0;
+    end loop;
+  exception when others then
+    perform set_config('nazra.activity_retention', 'off', true);
+    raise;
+  end;
   perform set_config('nazra.activity_retention', 'off', true);
 
   return v_total;
@@ -510,19 +524,25 @@ begin
     raise exception 'BATCH_RANGE: % is outside 100..50000', p_batch using errcode = '22023';
   end if;
 
+  -- Same guard on the flag as purge_old_activity_logs: cleared on the failure path too.
   perform set_config('nazra.activity_retention', 'on', true);
-  loop
-    delete from public.activity_logs
-     where id in (select a.id
-                    from public.activity_logs a
-                   where a.tenant_id is null
-                     and a.created_at < now() - make_interval(days => p_retention_days)
-                   order by a.created_at
-                   limit p_batch);
-    get diagnostics v_n = row_count;
-    v_total := v_total + v_n;
-    exit when v_n = 0;
-  end loop;
+  begin
+    loop
+      delete from public.activity_logs
+       where id in (select a.id
+                      from public.activity_logs a
+                     where a.tenant_id is null
+                       and a.created_at < now() - make_interval(days => p_retention_days)
+                     order by a.created_at
+                     limit p_batch);
+      get diagnostics v_n = row_count;
+      v_total := v_total + v_n;
+      exit when v_n = 0;
+    end loop;
+  exception when others then
+    perform set_config('nazra.activity_retention', 'off', true);
+    raise;
+  end;
   perform set_config('nazra.activity_retention', 'off', true);
 
   return v_total;
@@ -583,6 +603,25 @@ revoke all on function public.purge_orphan_activity_logs(integer, integer) from 
 revoke all on function public.purge_orphan_activity_logs(integer, integer) from anon, authenticated, service_role;
 revoke all on function public.run_activity_logs_retention(uuid, integer, integer) from public;
 revoke all on function public.run_activity_logs_retention(uuid, integer, integer) from anon, authenticated, service_role;
+
+-- The internal functions: no client and no service role has any reason to call them, and every one
+-- of them is reached from a SECURITY DEFINER trigger or from a SECURITY DEFINER retention function,
+-- so nothing legitimate loses access. PUBLIC is the grant that matters: it is the default, and a
+-- named-role revoke alone would leave it in place.
+revoke all on function public.activity_logs_identifying_keys() from public;
+revoke all on function public.activity_logs_identifying_keys() from anon, authenticated, service_role;
+revoke all on function public.activity_logs_secret_keys() from public;
+revoke all on function public.activity_logs_secret_keys() from anon, authenticated, service_role;
+revoke all on function public.activity_logs_sensitive_keys() from public;
+revoke all on function public.activity_logs_sensitive_keys() from anon, authenticated, service_role;
+revoke all on function public.activity_logs_retention_allowed() from public;
+revoke all on function public.activity_logs_retention_allowed() from anon, authenticated, service_role;
+revoke all on function public.activity_logs_redact_row(jsonb) from public;
+revoke all on function public.activity_logs_redact_row(jsonb) from anon, authenticated, service_role;
+revoke all on function public.activity_logs_redact() from public;
+revoke all on function public.activity_logs_redact() from anon, authenticated, service_role;
+revoke all on function public.activity_logs_append_only() from public;
+revoke all on function public.activity_logs_append_only() from anon, authenticated, service_role;
 
 grant execute on function public.purge_old_activity_logs(uuid, integer, integer) to nazra_retention;
 grant execute on function public.purge_orphan_activity_logs(integer, integer) to nazra_retention;
@@ -648,11 +687,22 @@ begin
     raise exception 'CHECK FAILED: expected 3 guard triggers, found %', v_n;
   end if;
 
-  -- the guard must run as the caller, authorize on session_user, and answer a missing function
+  -- The guard runs as its owner (so the internal predicate can lose PUBLIC EXECUTE) but authorizes
+  -- on session_user, which SECURITY DEFINER does not change. That is the whole reason it is safe.
   select p.prosrc into v_src from pg_proc p where p.oid = 'public.activity_logs_append_only()'::regprocedure;
-  if (select p.prosecdef from pg_proc p where p.oid = 'public.activity_logs_append_only()'::regprocedure) then
-    raise exception 'CHECK FAILED: activity_logs_append_only() is SECURITY DEFINER; its identity checks would be meaningless';
+  if (select p.prosecdef from pg_proc p where p.oid = 'public.activity_logs_append_only()'::regprocedure) is not true then
+    raise exception 'CHECK FAILED: activity_logs_append_only() is not SECURITY DEFINER, so a client would need EXECUTE on the internal predicate';
   end if;
+  -- the guard delegates the identity decision to the predicate; the predicate is where session_user
+  -- and to_regrole have to appear, and where a missing role must answer false instead of raising
+  select p.prosrc into v_src from pg_proc p where p.oid = 'public.activity_logs_retention_allowed()'::regprocedure;
+  if v_src !~ 'session_user' then
+    raise exception 'CHECK FAILED: the authorization predicate does not read session_user';
+  end if;
+  if v_src !~ 'to_regrole' then
+    raise exception 'CHECK FAILED: the authorization predicate does not tolerate a missing role';
+  end if;
+  select p.prosrc into v_src from pg_proc p where p.oid = 'public.activity_logs_append_only()'::regprocedure;
   if v_src ~ 'current_user' then
     raise exception 'CHECK FAILED: the guard still mentions current_user; inside a definer caller that is the owner';
   end if;
@@ -669,11 +719,30 @@ begin
    where p.oid in ('public.purge_old_activity_logs(uuid,integer,integer)'::regprocedure,
                    'public.purge_orphan_activity_logs(integer,integer)'::regprocedure,
                    'public.run_activity_logs_retention(uuid,integer,integer)'::regprocedure,
+                   'public.backfill_activity_logs_redaction()'::regprocedure,
                    'public.activity_logs_redact()'::regprocedure,
+                   'public.activity_logs_append_only()'::regprocedure,
                    'public.activity_logs_redact_row(jsonb)'::regprocedure)
      and coalesce(array_to_string(p.proconfig, ','), '') like 'search_path=pg_catalog%';
-  if v_n <> 5 then
-    raise exception 'CHECK FAILED: % of 5 package functions start search_path with pg_catalog', v_n;
+  if v_n <> 7 then
+    raise exception 'CHECK FAILED: % of 7 definer functions in this package start search_path with pg_catalog', v_n;
+  end if;
+
+  -- no client and no service role may call an internal function: PUBLIC is the grant that matters
+  select count(*) into v_n
+    from unnest(array['public.activity_logs_identifying_keys()',
+                      'public.activity_logs_secret_keys()',
+                      'public.activity_logs_sensitive_keys()',
+                      'public.activity_logs_retention_allowed()',
+                      'public.activity_logs_redact_row(jsonb)',
+                      'public.activity_logs_redact()',
+                      'public.activity_logs_append_only()',
+                      'public.backfill_activity_logs_redaction()']) as f(sig)
+   where has_function_privilege('anon', f.sig::regprocedure, 'EXECUTE')
+      or has_function_privilege('authenticated', f.sig::regprocedure, 'EXECUTE')
+      or has_function_privilege('service_role', f.sig::regprocedure, 'EXECUTE');
+  if v_n <> 0 then
+    raise exception 'CHECK FAILED: % internal function(s) are executable by a client role', v_n;
   end if;
 
   -- retention role: exists, no login, no table privilege, EXECUTE on the three functions
@@ -769,6 +838,19 @@ begin
     end if;
     if v_probe ->> 'bank_account' is distinct from '****' then
       raise exception 'CHECK FAILED: a four-character account was not masked to ****: %', coalesce(v_probe ->> 'bank_account','<null>');
+    end if;
+    -- the stricter threshold both packages share: shorter than 8 reveals no character at all
+    if public.activity_logs_redact_row('{"national_id":"12345"}'::jsonb) ->> 'national_id' is distinct from '****' then
+      raise exception 'CHECK FAILED: a 5-character value revealed characters: %',
+        public.activity_logs_redact_row('{"national_id":"12345"}'::jsonb) ->> 'national_id';
+    end if;
+    if public.activity_logs_redact_row('{"national_id":"1234567"}'::jsonb) ->> 'national_id' is distinct from '****' then
+      raise exception 'CHECK FAILED: a 7-character value revealed characters: %',
+        public.activity_logs_redact_row('{"national_id":"1234567"}'::jsonb) ->> 'national_id';
+    end if;
+    if public.activity_logs_redact_row('{"national_id":"12345678"}'::jsonb) ->> 'national_id' is distinct from '****5678' then
+      raise exception 'CHECK FAILED: an 8-character value did not keep the last four: %',
+        public.activity_logs_redact_row('{"national_id":"12345678"}'::jsonb) ->> 'national_id';
     end if;
     if v_probe -> 'api_key' is distinct from 'null'::jsonb then
       raise exception 'CHECK FAILED: api_key was not nulled';
