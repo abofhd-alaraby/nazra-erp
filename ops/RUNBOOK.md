@@ -56,8 +56,13 @@ assumption. Three things have to be decided and written down at deployment time:
 - **Who calls it.** A login role that is a member of `nazra_retention`, or the table owner. Nothing
   else can execute the function; a call from any other role fails with `permission denied for
   function purge_old_audit_records()` rather than silently deleting nothing.
-- **When.** Once a day, outside working hours. 03:00 Africa/Cairo is the proposal; it is a choice,
-  not a measurement.
+- **When.** Once a day, outside working hours. **03:00 Africa/Cairo is a proposal, not a fixed
+  appointment** — nothing in this package sets it. Before any schedule is enabled, confirm what
+  timezone the scheduler actually applies: **`pg_cron` runs its jobs in the database session
+  timezone (UTC on this stack), not in Cairo time**, so `0 3 * * *` is 03:00 UTC, which is 05:00 in
+  Cairo, not 03:00. Convert deliberately, and re-check it: Egypt is UTC+2 today but the offset has
+  moved before (DST was reintroduced in 2023 and has been changed more than once), so do not bake a
+  fixed offset into a job that will outlive this review.
 - **How.** Whichever scheduler the deployment already runs:
   - pg_cron, once it is verified on the target: `select cron.schedule('audit-retention', '0 3 * * *',
     $$select public.purge_old_audit_records()$$);` — pg_cron runs as the database user its job is
@@ -65,9 +70,26 @@ assumption. Three things have to be decided and written down at deployment time:
   - or an external job: `psql -X -c 'select public.purge_old_audit_records()'` connecting as that
     login role.
 
-**Confirm the run afterwards:** `select count(*) from public.audit_trail where created_at < now() -
-interval '365 days';` must return 0. A non-zero count on two consecutive days means the schedule is
-not running or is running as the wrong role.
+**Confirm the run afterwards, against the last successful run's cutoff — not against `now()`.** The
+retention function deletes `created_at < now() - interval '365 days'`, so every run moves the
+boundary by however much time has passed since the previous one. A check written against `now()`
+therefore measures a moving line: it can pass a minute after a good run and turn non-zero hours
+later without anything having gone wrong.
+
+So record the cutoff each run (the run time, or the boundary the run used) and verify with that
+recorded value:
+
+```sql
+-- at run time, log it:  select now();      -- call this T_last
+-- afterwards:
+select count(*) from public.audit_trail where created_at < (T_last - interval '365 days');
+```
+
+That count must be 0. A non-zero count on two consecutive runs means the schedule is not running or
+is running as the wrong role. A gap between runs (a missed night, a paused scheduler) moves the
+window by the length of the gap; the oldest rows are still deleted by the next successful run, but
+the boundary is not fixed unless the function is changed to take an explicit cutoff, which is a
+follow-up, not part of this package.
 
 ## Order of application
 
