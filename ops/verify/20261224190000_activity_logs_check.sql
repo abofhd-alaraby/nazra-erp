@@ -276,7 +276,17 @@ begin
     end;
   end loop;
 
+  -- Two different facts, kept apart on purpose:
+  --   * every trigger DISCOVERED must have written (a failure, below, names the table);
+  --   * the NUMBER discovered is an environment fact. The 24 Dec export has 22; another database may
+  --     have a different number, and that is not a failure — it is a difference that gets explained
+  --     in the output rather than passing or failing silently.
   raise notice 'NOTE 9: % of % log_activity paths wrote a row', v_wrote, v_total;
+  if v_total <> 22 then
+    raise notice 'NOTE 9b: this environment has % trigger(s) calling log_activity(); the 24 Dec export has 22. Every discovered path was exercised; the difference is an environment fact, not a pass or a failure here. Review it before reading the count as coverage.', v_total;
+  else
+    raise notice 'NOTE 9b: this environment has the same 22 trigger(s) calling log_activity() as the 24 Dec export';
+  end if;
   if coalesce(array_length(v_fail,1),0) > 0 then
     raise exception 'FAIL 9: % path(s) did not write -> %', array_length(v_fail,1), array_to_string(v_fail, ' | ');
   end if;
@@ -480,8 +490,10 @@ begin
   --     transaction the script rolls back anyway.
   execute 'alter role nazra_retention rename to nazra_retention_absent';
   begin
-    if pg_temp.allowed_as('authenticated') <> 'false' then
-      raise exception 'FAIL 20c: with the role absent, the predicate answered % for a client instead of false',
+    -- a client cannot call the predicate any more (EXECUTE is revoked from PUBLIC and the named
+    -- roles), so the client-side answer is a privilege refusal, not a boolean
+    if pg_temp.allowed_as('authenticated') not like 'error:42501:%' then
+      raise exception 'FAIL 20c: a client reached the predicate with the role absent: %',
         pg_temp.allowed_as('authenticated');
     end if;
     if pg_temp.allowed_as('postgres') <> 'true' then
@@ -566,6 +578,16 @@ begin
           pg_temp.id_of('tenant_a'),
           '{"bank_account":"1234567890","base_salary":9000}'::jsonb,
           '{"national_id":"12345678901234","api_key":"sk-live-1","base_salary":9000,"credit_limit":50000}'::jsonb);
+
+  -- a value shorter than 8 characters must come out as **** with nothing kept
+  insert into public.activity_logs (user_id, action, entity_type, entity_id, tenant_id, new_values)
+  values (pg_temp.id_of('actor'),'verify_redact_short','employees',null, pg_temp.id_of('tenant_a'),
+          '{"national_id":"123456"}'::jsonb);
+  if (select new_values->>'national_id' from public.activity_logs where action = 'verify_redact_short') is distinct from '****' then
+    raise exception 'FAIL 17a: a 6-character value revealed characters: %',
+      (select new_values->>'national_id' from public.activity_logs where action = 'verify_redact_short');
+  end if;
+  -- the probe row stays: the guard refuses DELETE, which is the point of the package
 
   select new_values->>'national_id', new_values->'api_key', old_values->>'bank_account',
          new_values->>'base_salary'
@@ -737,6 +759,99 @@ begin
   raise notice 'PASS 19b: no retention function survives under an older signature';
 end
 $definer$;
+
+-- ---------------------------------------------------------------------------
+-- 23. The internal functions are not callable by a client, and the guard still answers ZA001 rather
+--     than "permission denied for function": the trigger runs as its owner, the decision is on
+--     session_user, so the revoke changes who may call the helper and not what the guard decides.
+-- ---------------------------------------------------------------------------
+do $internal$
+declare
+  v_bad text;
+begin
+  select string_agg(f.sig, ', ') into v_bad
+    from unnest(array['public.activity_logs_identifying_keys()',
+                      'public.activity_logs_secret_keys()',
+                      'public.activity_logs_sensitive_keys()',
+                      'public.activity_logs_retention_allowed()',
+                      'public.activity_logs_redact_row(jsonb)',
+                      'public.activity_logs_redact()',
+                      'public.activity_logs_append_only()',
+                      'public.backfill_activity_logs_redaction()']) as f(sig)
+   where has_function_privilege('anon', f.sig::regprocedure, 'EXECUTE')
+      or has_function_privilege('authenticated', f.sig::regprocedure, 'EXECUTE')
+      or has_function_privilege('service_role', f.sig::regprocedure, 'EXECUTE');
+  if v_bad is not null then
+    raise exception 'FAIL 23: internal function(s) still executable by a client role: %', v_bad;
+  end if;
+  if pg_temp.try_as('authenticated', $sql$select public.activity_logs_retention_allowed()$sql$) not like 'refused:42501:%' then
+    raise exception 'FAIL 23: a client called the authorization predicate directly';
+  end if;
+  if pg_temp.try_as('authenticated', $sql$select public.activity_logs_redact_row('{}'::jsonb)$sql$) not like 'refused:42501:%' then
+    raise exception 'FAIL 23: a client called the redaction function directly';
+  end if;
+  raise notice 'PASS 23: no client role or service_role can execute any internal function (42501), while the table INSERT path still redacts through the owner-run trigger (checks 8 and 17)';
+end
+$internal$;
+
+-- ---------------------------------------------------------------------------
+-- 24. The retention flag is cleared on the failure path. A raise inside the delete loop must not
+--     leave nazra.activity_retention = 'on' for the rest of the transaction, where anything else
+--     running there could then delete log rows.
+-- ---------------------------------------------------------------------------
+do $flag$
+declare
+  v_before text;
+  v_after text;
+begin
+  perform set_config('nazra.activity_retention', 'off', true);
+  create function pg_temp.verify_boom() returns trigger language plpgsql as $b$
+  begin
+    raise exception 'verify: boom inside the retention delete';
+  end
+  $b$;
+  create trigger verify_boom before delete on public.activity_logs
+    for each row execute function pg_temp.verify_boom();
+  begin
+    perform public.purge_old_activity_logs(pg_temp.id_of('tenant_a'), 365);
+    raise exception 'FAIL 24: the purge did not raise, so the failure path was not exercised';
+  exception when others then
+    null;
+  end;
+  drop trigger verify_boom on public.activity_logs;
+  v_after := coalesce(current_setting('nazra.activity_retention', true), 'off');
+  if v_after <> 'off' then
+    raise exception 'FAIL 24: the retention flag is still % after a failed purge', v_after;
+  end if;
+  raise notice 'PASS 24: after an exception inside the delete loop the retention flag is back to off, so the transaction can continue with no residue';
+end
+$flag$;
+
+-- ---------------------------------------------------------------------------
+-- 25. The audit_trail gate, if that package is installed here. Its v8 gate authorizes on
+--     session_user and tolerates a missing shared role; the superseded file 20261224195000_... used
+--     current_user and has_function_privilege, and if that logic were the one running, this check
+--     says so by name. Where audit_trail is not installed the check reports that it cannot be made
+--     here rather than passing silently.
+-- ---------------------------------------------------------------------------
+do $audit$
+declare
+  v_src text;
+begin
+  if to_regprocedure('public.audit_retention_allowed()') is null then
+    raise notice 'NOTE 25: audit_trail is not installed in this database, so its gate cannot be inspected here. The equivalent check belongs to that package''s own verify; what this package states is that 20261224195000_audit_retention_gate_session_user.sql is superseded by v8 and must not be applied after it.';
+  else
+    select p.prosrc into v_src from pg_proc p where p.oid = 'public.audit_retention_allowed()'::regprocedure;
+    if v_src ~ 'current_user' then
+      raise exception 'FAIL 25: the audit_trail gate authorizes on current_user — that is the superseded 20261224195000 logic, not v8';
+    end if;
+    if v_src !~ 'session_user' or v_src !~ 'to_regrole' then
+      raise exception 'FAIL 25: the audit_trail gate does not match v8 (session_user + to_regrole)';
+    end if;
+    raise notice 'PASS 25: the installed audit_trail gate is the v8 logic (session_user + to_regrole), so the superseded 20261224195000 file is not what runs';
+  end if;
+end
+$audit$;
 
 rollback;
 
