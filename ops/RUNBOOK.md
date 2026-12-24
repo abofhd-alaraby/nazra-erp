@@ -62,17 +62,30 @@ assumption. Three things have to be decided and written down at deployment time:
     (a GUC whose default is **GMT**). A schedule of `0 3 * * *` therefore means 03:00 in
     `cron.timezone`, which is usually GMT, not Cairo.
   - **Before enabling any job, read `show cron.timezone;` and record the value.** Do not assume it.
-  - If it is GMT and 03:00 Cairo is what you want (Egypt is UTC+2 today), the job is `0 1 * * *` —
-    and confirm it with one test run, because Egypt's offset has changed more than once (DST was
-    reintroduced in 2023), so a fixed conversion is not something to bake in and forget.
-  - The safer alternative: leave the schedule on a fixed zone (GMT) and let the function compute
-    the cutoff from `now()`, which is what it already does.
+  - `cron.timezone` is **server-level**: there is no per-job timezone in `cron.schedule()`. Every job
+    on that server is read in the same zone.
+  - So if the goal is 03:00 Cairo all year, either confirm that the approved scheduler supports
+    `Africa/Cairo` (and set the server zone to it, which moves every other job too), or use an
+    **external scheduler that supports a named zone** for this job. Converting by hand to `0 1 * * *`
+    only holds while the offset holds, and Egypt's offset has changed more than once (DST was
+    reintroduced in 2023), so a hand-converted cron line is a trap unless someone owns re-checking it.
+  - The safe default: leave the schedule in a fixed zone and let the function compute the cutoff from
+    `now()`, which is what it already does; the exact hour then matters much less than the run
+    happening at all.
 - **How.** Whichever scheduler the deployment already runs:
-  - pg_cron, once it is verified on the target: `select cron.schedule('audit-retention', '0 3 * * *',
-    $$select public.purge_old_audit_records()$$);` — pg_cron runs as the database user its job is
-    configured with, so that user has to be the owner or hold `nazra_retention`.
+  - pg_cron, once it is verified on the target. **Read the cron line with the zone in front of it:**
+    under the default `cron.timezone = GMT`, `select cron.schedule('audit-retention', '0 3 * * *',
+    $$select public.purge_old_audit_records()$$);` runs at **03:00 GMT, which is 05:00 in Cairo, not
+    03:00 Cairo**. If the job has to land at 03:00 Cairo, do not hand-convert the cron line and leave
+    it: either put the server's `cron.timezone` on `Africa/Cairo` (which moves every other job on
+    that server too) or use an external scheduler that takes a named zone. pg_cron runs as the
+    database user its job is configured with, so that user has to be the owner or hold
+    `nazra_retention`.
   - or an external job: `psql -X -c 'select public.purge_old_audit_records()'` connecting as that
-    login role.
+    login role, scheduled by whatever that system uses — including a named zone if it has one.
+  - The hand-converted example `0 1 * * *` (GMT) equals 03:00 Cairo **only on 24 December 2026**,
+    while Egypt is on UTC+2. It is wrong for the rest of the year the moment the offset moves, so it
+    is written here as an illustration of the arithmetic, not as a job to install.
 
 **Confirm the run afterwards, against the last successful run's cutoff — not against `now()`.** The
 retention function deletes `created_at < now() - interval '365 days'`, so every run moves the
@@ -81,15 +94,27 @@ therefore measures a moving line: it can pass a minute after a good run and turn
 later without anything having gone wrong.
 
 So record the cutoff each run (the run time, or the boundary the run used) and verify with that
-recorded value:
+recorded value.
+
+**The check is run by a named read identity, never by the retention role.** The retention role holds
+no `SELECT` on `audit_trail` at all, so a count taken as `nazra_retention` is a misleading zero.
+Name the identity in the deployment record and use it: **the table owner (`postgres`) or a dedicated
+read role** that holds `SELECT` and a tenant claim covering the rows being measured. Do not widen
+`nazra_retention` to make the measurement possible — that would turn the retention role into a read
+path for the audit log, which is exactly what it must not be. Read both numbers so the zero is
+interpretable:
 
 ```sql
 -- at run time, log it:  select now();      -- call this T_last
--- afterwards:
-select count(*) from public.audit_trail where created_at < (T_last - interval '365 days');
+-- afterwards, as an identity that can see the table:
+select count(*)                                            as visible_rows,
+       count(*) filter (where created_at < (T_last - interval '365 days')) as older_than_cutoff
+  from public.audit_trail;
 ```
 
-That count must be 0. A non-zero count on two consecutive runs means the schedule is not running or
+`older_than_cutoff` must be 0. If `visible_rows` is 0 while the table is known to hold rows, the
+zero is **not evidence** — the identity cannot see the scope (RLS or a missing `SELECT`), and the
+check has to be re-run as the owner. A non-zero count on two consecutive runs means the schedule is not running or
 is running as the wrong role. A gap between runs (a missed night, a paused scheduler) moves the
 window by the length of the gap; the oldest rows are still deleted by the next successful run, but
 the boundary is not fixed unless the function is changed to take an explicit cutoff, which is a
@@ -121,8 +146,9 @@ owner, because checks 6, 7, 8b and 17 create temporary roles (`verify_svc`, `ver
 `verify_intruder`) and use `SET SESSION AUTHORIZATION` to reproduce sessions that are not the owner.
 Those roles vanish with the rollback.
 
-It prints one PASS/FAIL line per check and fails loudly on the first FAIL. It logs counts, never row
-identifiers.
+It prints one PASS/FAIL line per check, **keeps going after a failure**, and reports the whole
+picture at the end: a summary line with the number of failures, then one exception listing every
+failure it recorded. It logs counts, never row identifiers.
 
 ## Rolling back
 
