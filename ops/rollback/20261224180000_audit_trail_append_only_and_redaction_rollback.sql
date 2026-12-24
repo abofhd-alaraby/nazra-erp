@@ -62,16 +62,24 @@ BEGIN
 END;
 $function$;
 
--- 5. the retention role: NOT touched, on purpose
---    nazra_retention is a cluster-level object shared with the activity_logs package, which creates
---    a role of the same name. Dropping it here would break that package's retention while it is
---    still installed, and revoking its EXECUTE would do the same. It is removed by hand, as a
---    decision, once nothing depends on it.
-do $note$
+-- 5. the retention role and the grant this package added
+--    nazra_retention itself is NOT touched: it is a cluster-level object shared with the
+--    activity_logs package, and dropping it would break that package's retention while it is still
+--    installed. What IS withdrawn is the EXECUTE this package granted on THIS function: restoring
+--    the old body does not remove a grant, so leaving it would leave a privilege on a function in
+--    its old state. Only this function's grant is touched; the role and every activity_logs grant
+--    stay exactly as they are.
+do $grant$
 begin
-  raise notice 'rollback: nazra_retention left in place (cluster-level, shared with the activity_logs package)';
+  if to_regprocedure('public.purge_old_audit_records()') is not null
+     and to_regrole('nazra_retention') is not null then
+    execute 'revoke execute on function public.purge_old_audit_records() from nazra_retention';
+    raise notice 'rollback: EXECUTE on purge_old_audit_records() withdrawn from nazra_retention (the role itself is left in place)';
+  else
+    raise notice 'rollback: nothing to withdraw (function or role absent); the role itself is left in place';
+  end if;
 end
-$note$;
+$grant$;
 
 -- 6. self-check: back to the measured shape
 do $chk$
