@@ -105,8 +105,10 @@
 --
 -- Coexistence was measured in the joint run on the shared local restore, with both packages
 -- installed: this package's verify produced the same 21 PASS lines before and after the
--- activity_logs cycle. That figure is the joint run's, not this file's own measurement, and it
--- matches the fixed count this script prints (21 PASS statements, none conditional).
+-- activity_logs cycle. That figure is the joint run's, not this file's own measurement. It is also
+-- the count for THAT environment, not a number to expect everywhere: the script carries 21 PASS
+-- statements, and check 12 prints SKIP instead of PASS when the environment has no tenant with
+-- both an admin and a non-admin member, so a run elsewhere can legitimately show 20.
 
 -- ---------------------------------------------------------------------------
 -- 1. Redaction map
