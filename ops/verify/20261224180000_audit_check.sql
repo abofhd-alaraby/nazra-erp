@@ -33,6 +33,8 @@
 --      made visible to the client on purpose (a temporary SELECT policy), and the client DELETE is
 --      still refused by the append-only guard on the cascade. Archiving is not part of this package.
 --  18  the platform-admin DELETE policy on tenants is gone, asserted on its own
+--  19  the retention gate with the shared role absent: it refuses with its own exception instead of
+--      crashing on a missing role (the role is renamed inside this transaction, never dropped)
 --  16  the redaction map and the historical backfill are one list: every key the map names is
 --      actually redacted, and no historical row still carries a readable sensitive value
 --  17  a session that is NOT the owner cannot open the retention gate by switching to the owner
@@ -642,6 +644,45 @@ begin
       v_fail := array_append(v_fail, format('17 FAIL: refused with SQLSTATE %s instead of the guard code P0001: %s', v_state, v_msg)::text);
     end if;
   end;
+
+  -- 19 ----------------------------------------------------------------------
+  -- the gate with the retention role ABSENT, without deleting the shared role: it is renamed inside
+  -- this transaction and renamed back, so nothing outside sees it gone. A non-owner session that
+  -- switches to the owner role must still be refused by the guard itself — not by "role does not
+  -- exist", which would mean the gate crashed instead of refusing.
+  begin
+    execute 'alter role nazra_retention rename to nazra_retention_verify_tmp';
+    execute 'create role verify_intruder2 nologin';
+    execute 'grant postgres to verify_intruder2';
+    execute 'set session authorization verify_intruder2';
+    execute 'set role postgres';
+    perform set_config('nazra.audit_retention', 'on', true);
+    delete from public.audit_trail where id = v_id;
+    execute 'reset role';
+    execute 'reset session authorization';
+    execute 'alter role nazra_retention_verify_tmp rename to nazra_retention';
+    v_fail := array_append(v_fail, '19 FAIL: with the retention role absent, a non-owner session deleted an audit row'::text);
+  exception when others then
+    get stacked diagnostics v_msg = message_text, v_state = returned_sqlstate;
+    execute 'reset role';
+    execute 'reset session authorization';
+    begin
+      execute 'alter role nazra_retention_verify_tmp rename to nazra_retention';
+    exception when others then
+      null;  -- already renamed back, or the rename never happened
+    end;
+    if v_state = 'P0001' and v_msg like '%append-only%' then
+      raise notice 'PASS 19: with the retention role absent (renamed away for this transaction), the gate still refused with its own exception — %', v_msg;
+    elsif v_msg like '%role%does not exist%' then
+      v_fail := array_append(v_fail, format('19 FAIL: the gate raised a role-does-not-exist error instead of refusing: %s', v_msg)::text);
+    else
+      v_fail := array_append(v_fail, format('19 FAIL: refused for an unexpected reason: %s', v_msg)::text);
+    end if;
+  end;
+
+  -- every check above catches its own errors and records them; the run never stops at the first
+  -- failure, so one pass shows the whole picture
+  raise notice 'VERIFY SUMMARY: 19 checks run, % failure(s)', coalesce(array_length(v_fail, 1), 0);
 
   if array_length(v_fail, 1) is not null then
     raise exception 'VERIFY FAILED: %', array_to_string(v_fail, ' | ');
