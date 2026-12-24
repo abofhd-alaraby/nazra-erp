@@ -96,11 +96,17 @@
 --
 -- ORDERING: after 20261216145000. No dependency on any pending package.
 --
--- ORDERING AGAINST THE ACTIVITY_LOGS PACKAGE: apply this package FIRST, then the activity_logs
--- append-only guard. This package's verify script clears activity_logs rows for one tenant inside
--- its rolled-back transaction so a tenant DELETE can reach the audit_trail cascade; once the other
--- guard is installed that DELETE is refused, and check 13 skips itself with the reason printed
--- rather than reporting a false failure. Nothing in the migration itself touches activity_logs.
+-- THE ACTIVITY_LOGS PACKAGE: the only shared object is the role nazra_retention. Both packages
+-- create it idempotently and normalise its attributes, so either order leaves one role with one
+-- shape. There is no dependency in either direction: neither this migration nor its verify script
+-- reads or writes public.activity_logs, and neither touches the other package's objects. Evidence:
+-- `grep activity_logs` over both files returns comments only, and check 13 builds its own isolated
+-- tenant instead of clearing activity_logs rows.
+--
+-- Coexistence was measured in the joint run on the shared local restore, with both packages
+-- installed: this package's verify produced the same 21 PASS lines before and after the
+-- activity_logs cycle. That figure is the joint run's, not this file's own measurement, and it
+-- matches the fixed count this script prints (21 PASS statements, none conditional).
 
 -- ---------------------------------------------------------------------------
 -- 1. Redaction map
