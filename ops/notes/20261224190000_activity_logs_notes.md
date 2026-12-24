@@ -1,0 +1,343 @@
+# activity_logs package — notes the reviewer needs
+
+Package: `20261224190000_activity_logs_append_only_and_retention`
+Branch: `activity-logs-append-only-review-v3`, four commits from `main` at `c937f3ee`. The earlier
+branches (`activity-logs-append-only-review`, `-v2`) are kept as history only; this one carries the
+state described below.
+Nothing here was measured against the published database; every number comes from a throwaway
+PostgreSQL 17.12 cluster restored from the 24 Dec 2026 03:37 EET export
+(archive sha256 `f4ccd6d7184314a7916201960ab4ffc73182ff715850e905ecfda91daa795f53`).
+
+## 0. Three things in the earlier reports were wrong
+
+- **22 triggers that call `log_activity()`, not 13.** Measured on the restore, and all 22 are
+  exercised by verify check 9 (19 tables get a no-op UPDATE, the 3 empty ones get the smallest legal
+  row inserted). The check now requires 22 of 22 and names any table that fails, with its SQLSTATE.
+- **6 policies on `activity_logs`, not 4.** Four restrictive (`..._restrict_insert`, `_select`,
+  `_update`, `_delete`) and two permissive (`tenant_activity_insert`, `tenant_activity_read`).
+- **Where TRUNCATE came from.** I first attributed it to the grant loop in
+  `20260609065518_*.sql`. That loop grants `select, insert, update, delete` only. The `TRUNCATE` on
+  this table (and `authenticated` held it) comes from the schema-wide
+  `ALTER DEFAULT PRIVILEGES ... GRANT ... TO anon, authenticated, service_role` — the privilege set
+  is `arwdDxtm`, and `D` there is TRUNCATE. Confirmed from the chain and from `pg_default_acl` on the
+  restore: for schema `public`, type `r`, owners `postgres` and `supabase_admin`, the default ACL is
+  `{postgres=arwdDxtm, anon=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}`. So a new
+  table in `public` is born with TRUNCATE for every client role, which is why the package revokes it
+  explicitly rather than assuming a grant loop covers it.
+
+## 1. Retention: 365 days, the same as the audit_trail package
+
+This package keeps 365 days (owner's decision, 24 Dec 2026) in both retention functions and in every
+check that calls them. The audit_trail package was moved to 365 days as well, so the two tables keep
+the same window; this package does not touch `audit_trail` itself.
+
+What the window means for segregation of duties, measured: `public.check_sod_violation()` matches a
+prior conflicting action by the same user on the same entity (`entity_id` + `entity_type` + `action`)
+and its body has no `created_at` predicate. It has no lookback of its own, so the retention window is
+its detection window. At 365 days a conflicting pair more than a year apart is invisible. The current
+table spans 11 days, so nothing in today's data is near either cutoff.
+
+## 2. Who may purge: a named role, and the predicate every path shares
+
+`nazra_retention` is a `NOLOGIN` role with **no privilege on the table itself** and `EXECUTE` on the
+three retention functions only.
+
+**The scheduling role.** A scheduler cannot connect as `nazra_retention` itself (no login), so the
+runbook needs a login role that is a member of it. Verify check 20 does exactly that: it creates
+`nazra_retention_scheduler` as a login role, grants it `nazra_retention`, runs
+`run_activity_logs_retention(...)` from a session authorized as that role, proves the old row was
+deleted, and then proves all three guard triggers are still enabled afterwards. Locally that path
+works end to end. What is **not** proven is a real scheduler: see section 8. `public.activity_logs_retention_allowed()` is the single predicate:
+a session authenticated as the table owner, or as a member of `nazra_retention`, may purge; nobody
+else. The guard, both retention paths and the maintenance wrapper all call that one function, so they
+cannot drift apart.
+
+`service_role` is deliberately **not** on the retention path: `EXECUTE` is revoked from it, and the
+self-check refuses to land if it ever holds it. A PostgREST session is not a retention session.
+
+The maintenance procedure `run_activity_logs_retention(tenant, days, batch)` runs both paths in one
+call and then proves the guard is back: it counts the three guard triggers, refuses with `ZA003` if
+one is missing or not enabled, and returns
+`{"tenant_rows_deleted": …, "orphan_rows_deleted": …, "guard": "enabled"}`.
+
+## 3. Two retention paths, each with its own scope
+
+- `purge_old_activity_logs(p_tenant uuid, p_retention_days integer, p_batch integer)` — the tenant is
+  a **required argument**. There is no function that sweeps every tenant in one call.
+- `purge_orphan_activity_logs(p_retention_days integer, p_batch integer)` — `tenant_id IS NULL` only.
+  Six such rows exist in the export, written before `ph1a_fill_log_tenant` was added.
+
+**The tenant argument is scope, not authorization.** It says whose history is being trimmed; it does
+not decide whether the caller may trim anything. Authorization is the session identity in section 2,
+and it is the same predicate on both paths. Verify check 11 shows the NULL-tenant refusal is a scope
+error (`22023`), separate from the identity refusal (`ZA002`).
+
+Deletes run in batches of `p_batch` (100..50000, default 5000) so a large table is trimmed in
+statements of bounded size. Honest caveat: the batches share one transaction, so locks are held until
+the caller commits; a very large trim should be run as repeated calls, each its own transaction.
+
+## 4. Redaction is in this package
+
+`activity_logs` stores whole-row copies in `old_values` / `new_values`. A `BEFORE INSERT` trigger
+(`activity_logs_redact` → `activity_logs_redact_row(jsonb)`) masks by column name, not by table:
+
+- identifying — `national_id`, `bank_account`, `iban`, `account_number`, `card_number` → `****` plus
+  the last four characters (`****` when the value is four characters or shorter, null when it is not
+  a string);
+- secrets → nulled. The audit_trail package's list plus the reviewer's extended one: `password`,
+  `password_hash`, `encrypted_password`, `password_salt`, `salt`, `secret_key`, `secret_encrypted`,
+  `api_key`, `access_token`, `refresh_token`, `two_factor_secret`, `totp_secret`, `mfa_secret`,
+  `otp_secret`, `backup_codes`, `recovery_codes`, `confirmation_token`, `token_hash`,
+  `link_token_hash`, `refresh_token_hmac_key`, `client_secret`, `client_secret_hash`, `hmac_key`,
+  `jwt_secret`, `service_role_key`, `anon_key`, `session_token`, `private_key`.
+
+**One source for the key lists.** The first draft had the trigger's copy of the lists and a separate
+literal list inside the backfill filter, and the backfill looked for five identifying keys only — so a
+historical row whose only sensitive key was a secret would never have been selected. Corrected:
+`public.activity_logs_identifying_keys()` (5 keys) and `public.activity_logs_secret_keys()` (28 keys)
+are the only definitions; `activity_logs_sensitive_keys()` is their union (33), and both the trigger
+and the backfill read them. The self-check asserts the three counts, that the union is exactly the two
+lists concatenated, that no key repeats, and that `activity_logs_redact_row` reads the functions
+instead of carrying a literal list. Verify check 17d proves the other half on data: it writes a row
+whose only sensitive key is `secret_encrypted` with the trigger off (so the row looks pre-migration),
+runs the backfill, and asserts the value became `null` and the key is still present.
+
+The backfill is now `public.backfill_activity_logs_redaction()` rather than an anonymous `DO` block:
+`SECURITY DEFINER`, gated on `session_user` = table owner (`ZA002`), `EXECUTE` revoked from every
+client role, lifting the guard for its own UPDATE and re-enabling it before it returns. An anonymous
+block could not be gated, could not be re-run by an operator, and could not be checked.
+
+The key stays in the jsonb after redaction: a reader still sees that the column was part of the
+change, he just cannot see the value. Top-level keys only, the same scope the audit_trail package
+uses. `credit_limit` and `base_salary` are deliberately not masked (the partner's decision on the
+audit_trail package).
+
+Measured on the export: 13 rows carry an identifying key and all 32 of those occurrences are JSON
+null — the test data has the columns but no values in them. The backfill therefore reports 0 here; it
+exists for a database that does carry them, and it is idempotent.
+
+Why this package carries redaction: the first audit_trail branch created an `activity_logs_redact`
+trigger, and branches v2, v3 and v4 removed it and list `public.activity_logs` as out of scope.
+
+## 5. The gate reads `session_user`, and the refusal has its own SQLSTATE
+
+The first draft gated the delete path on `current_user` = table owner plus
+`has_function_privilege(current_user, …)`. Inside a `SECURITY DEFINER` function — which is exactly
+where the retention functions run — `current_user` is the *function owner*, so both conditions were
+true for every caller that could reach the definer: decoration, with the `EXECUTE` revoke as the only
+real barrier. Corrected: the predicate tests `session_user`, which stays the role that connected.
+
+The guard answers with `ZA001`, the retention functions with `ZA002`, the maintenance procedure with
+`ZA003`. The database's own privilege and RLS refusals stay `42501`, so a caller can tell "the log is
+append-only" from "you have no privilege" without reading the message.
+
+## 6. The SECURITY DEFINER assumption, stated and measured
+
+`public` holds 191 `SECURITY DEFINER` functions. Ten mention `activity_logs`: the four this package
+adds, and seven that were already there — `log_activity`, `log_bulk_operation`,
+`check_sod_violation`, `admin_set_user_active`, `guard_invoice_self_approval`,
+`save_role_section_permissions`, `save_user_permissions`. None of the seven updates, deletes or
+truncates the table; they insert or select. That is a check against `pg_proc.prosrc`, not an
+assumption, and verify check 19 re-runs it on whatever database the script is pointed at.
+
+**Check 19 is a textual screen, not a proof of coverage.** The regex reads function source, so it
+cannot see a statement built at run time (`execute format(...)`) and it cannot see the table reached
+through a view. It is there to catch an obvious mutation added later, and its header says so. The
+actual guarantee is the guard: any UPDATE, DELETE or TRUNCATE by any caller is refused unless the
+session is the table owner or the retention role, whatever function wraps it (checks 4–7, 14, 18).
+The package's own write paths — the three retention functions and the redaction backfill — are
+excluded from check 19 by name, each with its own gate.
+
+If one of them ever did, the guard refuses it: inside a definer function `session_user` is still the
+caller, so a client-called definer cannot delete, and an owner-called one also needs the flag.
+
+Every `SECURITY DEFINER` function in this package sets `search_path = pg_catalog, public`, and the
+self-check refuses to land if one does not.
+
+## 7. The client INSERT path stays, and it has a dated follow-up
+
+`src/pages/admin/UserPermissionsPage.tsx` (lines ~338–346) writes `action: 'user.lock' / 'user.unlock'`
+straight from the client with its own `user_id`. So `INSERT` stays with `authenticated`; the package
+only tightens the policy. The published policy allowed `user_id IS NULL`; it now requires
+`user_id = auth.uid()`, so a client row is written under the name of whoever wrote it. Verify checks
+8, 8b and 8c cover the three cases (own id allowed, someone else's refused, no author refused).
+
+**What that screen actually does when the insert is refused** (read from the source at `c937f3ee`,
+lines 332–358, not from a run — the app test suite was not run, see section 12):
+
+    const { error } = await supabase.from('profiles').update({ is_active: active }).eq('id', userId);
+    if (error) throw error;
+    const { data: tenantData } = await supabase.rpc('get_current_tenant');
+    const { data: auth } = await supabase.auth.getUser();
+    await supabase.from('activity_logs').insert({ ..., user_id: (auth?.user?.id ?? null) as unknown as string });
+    ...
+    onSuccess: () => { ...; toast.success('تم تحديث حالة الحساب'); },
+    onError: (error) => { logErrorSafely(...); toast.error(getSafeErrorMessage(error)); },
+
+The insert's result is awaited and **discarded** — its `error` is never read. So on the empty-`user_id`
+path (session expired, `getUser()` errored) the new policy refuses the row with `42501`, supabase-js
+returns `{error}` instead of throwing, the mutation still resolves, `onSuccess` fires, and the admin
+sees **"تم تحديث حالة الحساب"** — the success toast — while the account really was locked or unlocked
+and **no audit row exists**. The refusal is invisible: no toast, no console error from this path, and
+the profile update has already committed, so there is nothing to retry.
+
+**This is a product defect, recorded as one on 24 Dec 2026, not a gap in the log.** The screen
+reports success for an action it did not audit: the account really was locked or unlocked, the person
+who did it saw "تم تحديث حالة الحساب", and no audit row exists and no message says so. The log's whole
+purpose is to make that action attributable, and here it silently is not. It follows that the follow-up
+below is a **defect fix**, not an improvement: until the scoped RPC lands, every lock/unlock performed
+without a readable session is silently unlogged. The honest statement today is exactly that. Two smaller notes on the same path: the insert is not
+transactional with the `profiles` update (PostgREST, two statements), and `tenant_id` comes from
+`get_current_tenant()` — if that RPC returns null the policy's tenant clause refuses the row the same
+silent way.
+
+**Dated follow-up (owner's decision): by 15 Jan 2027** that write moves to a scoped RPC and `INSERT`
+is taken away from `authenticated`. The date sits before the first real run (1 Feb 2027) and after
+the current work settles, so this stays a scheduled change rather than an open-ended one.
+
+What the identity pin does and does not buy: `user_id = auth.uid()` makes a client row say who wrote
+it. It does **not** make the rest of the row honest — `action`, `entity_id`, `old_values` and
+`new_values` are still whatever the client sent — and `check_sod_violation()` reads this log to decide
+whether a user did a conflicting action earlier. The RPC, which can validate the whole row, is the
+real fix; this is a temporary identity improvement.
+
+## 8. pg_cron: unverified
+
+There is no scheduler wired here. `pg_cron` is not installed on the local restore and no query was
+made against the published database, so whether it runs there is unverified. The retention run is now
+a named role plus a maintenance procedure, so a scheduler only has to call
+`run_activity_logs_retention(...)` as a member of `nazra_retention`.
+
+## 9. Known defect, deliberately not fixed here: `rollback-restore`
+
+`supabase/functions/rollback-restore/index.ts` deletes with `service_role` from every table listed in
+`snap.tables`:
+
+    await supabaseAdmin.from(table).delete().eq("tenant_id", tenantId);
+
+It does not filter the forbidden tables first. `restore-backup` rejects `activity_logs` up front
+(`TABLE_FORBIDDEN`), so a snapshot made by that function never lists it — but a snapshot created
+before that guard, or by hand, would. In that case the rollback of `activity_logs` now fails on the
+append-only guard, the per-table error is recorded, and the run is marked `failed` instead of
+rewriting history. Right outcome for the log, wrong shape for the function: it should skip the
+forbidden tables and say so. Separate fix, separate change.
+
+## 10. The rollback script's end state is not safe
+
+`ops/rollback/...` restores the measured 24 Dec state, which hands `authenticated` UPDATE, DELETE and
+TRUNCATE on the log again and reopens the client INSERT policy to rows with no author. It exists so
+the package can be undone on a test database, not as a resting place in production. Its header says
+so, and its final notice repeats it.
+
+## 11. Open exposure recorded, not decided here
+
+A tenant admin can read every `activity_logs` row of his tenant, including the `old_values` /
+`new_values` copies, even where the source table denies him the column. Redaction narrows what is
+stored; it does not narrow who can read it. That is the owner's decision, not this package's.
+
+## 12. Not done here
+
+- The application's own test suite was not run: there is no clone of the repository on this machine —
+  access is the GitHub web session only — so app tests, lint and typecheck were not executed. What was
+  run is the SQL verify script against the restored database.
+- `audit_trail` itself. Separate package on its own branch; the only change this task made there is a
+  separate one-file follow-up on branch `audit-append-only-redaction-review-v4`
+  (`20261224195000_audit_retention_gate_session_user.sql`), because its retention gate had the same
+  `current_user` problem.
+
+## 13. Three properties worth knowing before reading the verify output
+
+- `created_at` defaults to `now()`, which is the transaction timestamp, so every row written inside
+  one transaction shares it. Check 17b looks for values, not for "the newest row".
+- Foreign keys: `activity_logs_tenant_id_fkey` is `NO ACTION` (`confdeltype = 'a'`, consistent with
+  the repo migration `20260204082321` line 59, which writes `REFERENCES` with no `ON DELETE`), and no
+  table references `activity_logs`. So `DELETE FROM tenants` is refused by the foreign key before the
+  guard is even consulted, and deleting a company is blocked by log rows as long as they exist.
+  Check 22 asserts all of that.
+- `TRUNCATE` is a separate path and must be written as one: `TRUNCATE tenants CASCADE` does not go
+  through the foreign key's `NO ACTION` (TRUNCATE does not run row-level referential actions) — it
+  truncates the referencing table. That is exactly why the guard covers TRUNCATE, and why removing the
+  grant alone would not have been enough. Check 3c proves it: as the table owner,
+  `TRUNCATE public.tenants CASCADE` is refused by the guard with `ZA001`.
+- Two layers, both kept, neither a substitute for the other. Layer one is grants and policies: UPDATE,
+  DELETE and TRUNCATE off `authenticated`/`anon`, the INSERT policy pinned to `user_id = auth.uid()`,
+  restrictive policies on UPDATE and DELETE. Layer two is the trigger guard, which refuses
+  UPDATE/DELETE/TRUNCATE regardless of who holds a grant or what a future policy says. RLS is not a
+  substitute for either: the table owner and `service_role` bypass RLS, and a policy change can widen
+  what a client may attempt. Removing the grant is what stops the statement early; the guard is what
+  makes the property hold if the grant comes back.
+
+## 14. Order of execution: `audit_trail` first, then `activity_logs`
+
+The two packages must land in that order. The audit_trail package's verify script deletes rows from
+`public.activity_logs` inside a transaction as part of its own checks; once this guard exists, that
+statement is refused (`ZA001`) and their script stops. So: audit_trail migrates and verifies first,
+then this one. Nothing in this package depends on `audit_trail` and the reverse dependency is only in
+their verify script, not in their migration, so the order is a sequencing requirement and not a
+coupling.
+
+## 15. The guard closes DELETE if either retention function is missing, on purpose
+
+`activity_logs_append_only()` allows a delete only when the session is the table owner or a member of
+`nazra_retention` **and** the transaction flag is on **and** the retention predicate says yes. If
+`purge_old_activity_logs` or `purge_orphan_activity_logs` were dropped while the guard stayed, the
+guard's own call to the predicate would fail and every DELETE — including the owner's — would be
+refused. That is deliberate: the failure mode is "nobody can delete", not "everybody can". The
+rollback script drops the guard and the retention functions together, in that order, so the
+half-state cannot be produced by the package's own scripts. If someone drops a retention function by
+hand, the fix is to re-run this migration (it is idempotent) or to drop the guard trigger explicitly.
+
+## 16. Old signatures are dropped by name, and absence is checked by full signature
+
+`DROP FUNCTION` in this package names the old signatures explicitly:
+`purge_old_activity_logs(uuid, integer)` and `purge_orphan_activity_logs(integer)`. Creating a
+three-argument function does not replace a two-argument one; it sits beside it, and the old one would
+still be callable with its old default retention and no batch bound. Absence is checked by schema plus
+full signature (`pg_proc` join `pg_namespace`, comparing against
+`to_regprocedure`-style identity), not by name alone, in the migration self-check, in verify check
+19b, and in the rollback script — where the check covers every package function, any signature.
+
+## 17. The retention role is cluster-level and shared
+
+`nazra_retention` is not this package's object. It lives on the cluster, and both this package and
+the audit_trail package create it. Four rules follow, and the package implements all four:
+
+1. **Creation is idempotent and the attributes are agreed.** The migration creates it only when
+   `to_regrole('nazra_retention')` is null, and otherwise normalises it with
+   `ALTER ROLE ... NOLOGIN NOINHERIT`. The pair is `NOLOGIN` + `NOINHERIT` in both packages, so the
+   two cannot drift. The role holds no privilege on `activity_logs` and `EXECUTE` on the three
+   retention functions only.
+2. **The rollback does not drop it.** Dropping a shared role from one package's rollback would break
+   the other package's retention the moment it is still in place: its functions lose `EXECUTE` and
+   its membership check starts failing. The rollback prints a notice saying the role is left in
+   place, and its header says why. Removing the role is a manual, cluster-level decision, taken only
+   after confirming that no package or scheduled job depends on it.
+3. **A missing role is a refusal, not an error.** The predicate reads it with
+   `to_regrole('nazra_retention')` and answers `false` when it is absent; `pg_has_role()` on a
+   missing role would raise `42704` and turn "you may not purge" into a crash. The owner path is
+   decided **before** the role is looked at, so a missing role cannot lock the owner out of
+   retention, and nothing depends on the order of the guard's conditions to protect that path. The
+   retention functions raise `ZA002` with a hint that names the real cause ("the shared role ...
+   does not exist in this cluster").
+4. **It is measured, not assumed.** Verify check 20a reads `rolcanlogin` and `rolinherit` from
+   `pg_roles`; check 20b puts the member under `SET ROLE` and asks `has_table_privilege` for INSERT,
+   UPDATE, DELETE and TRUNCATE, so membership is not mistaken for the whole answer; check 20c renames
+   the role away inside the transaction and proves the refusal path: `false` for a client, `true` for
+   the owner session, and `ZA002` with the missing-role hint for an outsider that holds `EXECUTE`.
+
+### The runbook, in words
+
+- **What exists:** the `NOLOGIN NOINHERIT` role `nazra_retention`, and a login role that is a member
+  of it. Verify check 20 creates the member as `nazra_retention_scheduler` and proves it can run
+  `public.run_activity_logs_retention(tenant, days)`; that member role is the one a scheduler must
+  use.
+- **What does not exist:** a wired schedule. `pg_cron` is not installed on the local restore and was
+  not queried on the published database, so whether it runs there is unverified (section 8). Until
+  it is wired, retention is a **manual, documented step**: connect as
+  `nazra_retention_scheduler`, run
+  `select public.run_activity_logs_retention('<tenant uuid>', 365);` once per tenant, daily, outside
+  business hours, and keep the returned JSON with the run's date.
+- **"The member can run retention" and "a schedule is wired" are different statements.** The first is
+  proven locally; the second is not. Do not read check 20 as evidence of a schedule.
+- **Removing the role** is not part of any rollback. It is a cluster-level decision, recorded and
+  taken deliberately, after both packages are known to be retired.
