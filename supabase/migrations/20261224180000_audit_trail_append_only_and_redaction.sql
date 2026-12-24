@@ -547,8 +547,10 @@ begin
                     'the retention path would stop working at the first retention run';
   end if;
 
-  if not exists (select 1 from pg_roles where rolname = 'nazra_retention' and not rolcanlogin) then
-    raise exception 'CHECK FAILED: the nazra_retention role is missing or can log in';
+  if not exists (select 1 from pg_roles where rolname = 'nazra_retention'
+                    and not rolcanlogin and not rolinherit) then
+    raise exception 'CHECK FAILED: nazra_retention is missing, can log in, or inherits privileges; '
+                    'the catalogue must say NOLOGIN + NOINHERIT';
   end if;
 
   if has_table_privilege('nazra_retention', 'public.audit_trail', 'SELECT')
