@@ -96,13 +96,29 @@ later without anything having gone wrong.
 So record the cutoff each run (the run time, or the boundary the run used) and verify with that
 recorded value.
 
-**The check is run by a named read identity, never by the retention role.** The retention role holds
-no `SELECT` on `audit_trail` at all, so a count taken as `nazra_retention` is a misleading zero.
-Name the identity in the deployment record and use it: **the table owner (`postgres`) or a dedicated
-read role** that holds `SELECT` and a tenant claim covering the rows being measured. Do not widen
-`nazra_retention` to make the measurement possible — that would turn the retention role into a read
-path for the audit log, which is exactly what it must not be. Read both numbers so the zero is
-interpretable:
+**The measurement needs a FULL-VISIBILITY identity — a tenant claim alone is not enough.**
+
+`audit_trail` has RLS enabled (`relrowsecurity = t`) and not forced (`relforcerowsecurity = f`), and
+its read policies are: four RESTRICTIVE tenant-scoped ones plus one PERMISSIVE policy that also
+requires `has_role(auth.uid(), 'admin')`. So a logged-in member sees rows only if it is an admin of
+that tenant, and a non-admin sees zero (that is exactly what check 12 measures). An identity holding
+"a tenant claim" therefore proves nothing about the whole table.
+
+One of these three has to be true, and the deployment record has to say which:
+
+- **the table owner** — `postgres` on this stack. RLS is enabled but not forced, so the owner bypasses
+  it (measured on the restore). This is the simplest full-visibility identity.
+- **a role with `BYPASSRLS`** — measured on the restore: `postgres`, `service_role`, `supabase_admin`.
+  Using one of these is a decision to document, because it is a privileged identity.
+- **a per-tenant admin identity**, run once per tenant. It covers one tenant at a time and only
+  because `tenant_audit_read` admits admins; it is not a whole-table measurement unless repeated for
+  every tenant, and that has to be written down if it is the route chosen.
+
+Never `nazra_retention`: it holds no `SELECT` on `audit_trail` at all, so a count taken as that role
+is a misleading zero. Do not widen it to make the measurement possible — that would turn the
+retention role into a read path for the audit log, which is exactly what it must not be.
+
+Read both numbers so the zero is interpretable:
 
 ```sql
 -- at run time, log it:  select now();      -- call this T_last
@@ -142,9 +158,15 @@ psql -X -v ON_ERROR_STOP=1 -f ops/verify/20261224180000_audit_check.sql
 
 The script refuses to run over TCP unless `nazra.verify_local = 'on'`, and refuses a database named
 `postgres`. It runs every check inside one transaction and rolls it back. It needs to connect as the table
-owner, because checks 6, 7, 8b and 17 create temporary roles (`verify_svc`, `verify_authn`, `verify_ret`,
-`verify_intruder`) and use `SET SESSION AUTHORIZATION` to reproduce sessions that are not the owner.
-Those roles vanish with the rollback.
+owner, because checks 6, 7, 8b, 17 and 19 create temporary roles (`verify_svc`, `verify_authn`,
+`verify_ret`, `verify_intruder`, `verify_intruder2`) and use `SET SESSION AUTHORIZATION` to reproduce
+sessions that are not the owner. Those roles vanish with the rollback.
+
+**Check 19 renames the shared role, and that is cluster-level.** `ALTER ROLE nazra_retention RENAME
+TO nazra_retention_verify_tmp` is a catalogue change that every database on the cluster sees while the
+transaction is open, not something local to the database being tested. It is renamed back inside the
+same transaction and the transaction is rolled back, but the window exists. **Run the verify script
+only against an isolated test cluster — never against a shared one that has other work on it.**
 
 It prints one PASS/FAIL line per check, **keeps going after a failure**, and reports the whole
 picture at the end: a summary line with the number of failures, then one exception listing every
