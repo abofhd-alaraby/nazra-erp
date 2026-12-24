@@ -1,12 +1,13 @@
 # activity_logs package — notes the reviewer needs
 
 Package: `20261224190000_activity_logs_append_only_and_retention`
-Branch: `activity-logs-append-only-review-v3`, four commits from `main` at `c937f3ee`. The earlier
-branches (`activity-logs-append-only-review`, `-v2`) are kept as history only; this one carries the
-state described below.
+Branch: `activity-logs-append-only-review-v4`, four commits from `main` at `c937f3ee`. The earlier
+branches (`activity-logs-append-only-review`, `-v2`, `-v3`) are kept as history only; this one
+carries the state described below.
 Nothing here was measured against the published database; every number comes from a throwaway
-PostgreSQL 17.12 cluster restored from the 24 Dec 2026 03:37 EET export
-(archive sha256 `f4ccd6d7184314a7916201960ab4ffc73182ff715850e905ecfda91daa795f53`).
+PostgreSQL 17.12 cluster restored from the export taken on 24 Dec 2026 at 03:37 EET, which held
+232 rows in `public.activity_logs` (226 under one tenant, 6 with `tenant_id` NULL) and 632 kB in the
+table.
 
 ## 0. Three things in the earlier reports were wrong
 
@@ -16,14 +17,33 @@ PostgreSQL 17.12 cluster restored from the 24 Dec 2026 03:37 EET export
 - **6 policies on `activity_logs`, not 4.** Four restrictive (`..._restrict_insert`, `_select`,
   `_update`, `_delete`) and two permissive (`tenant_activity_insert`, `tenant_activity_read`).
 - **Where TRUNCATE came from.** I first attributed it to the grant loop in
-  `20260609065518_*.sql`. That loop grants `select, insert, update, delete` only. The `TRUNCATE` on
-  this table (and `authenticated` held it) comes from the schema-wide
-  `ALTER DEFAULT PRIVILEGES ... GRANT ... TO anon, authenticated, service_role` — the privilege set
-  is `arwdDxtm`, and `D` there is TRUNCATE. Confirmed from the chain and from `pg_default_acl` on the
-  restore: for schema `public`, type `r`, owners `postgres` and `supabase_admin`, the default ACL is
-  `{postgres=arwdDxtm, anon=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}`. So a new
-  table in `public` is born with TRUNCATE for every client role, which is why the package revokes it
-  explicitly rather than assuming a grant loop covers it.
+  `20260609065518_*.sql`. That loop grants `select, insert, update, delete` only, so it cannot be the
+  source. `TRUNCATE` on this table comes from the schema-wide `ALTER DEFAULT PRIVILEGES ... GRANT`
+  statements: the privilege set is `arwdDxtm`, and `D` there is TRUNCATE.
+
+  Measured on the restore, `pg_default_acl` for schema `public`, relation type, has exactly two rows:
+
+      grantor supabase_admin: {postgres=arwdDxtm, anon=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}
+      grantor postgres:       {postgres=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}
+
+  `activity_logs` is owned by `postgres`, and its ACL in the measured 24 Dec state is
+  `{postgres=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}` — the second row, character
+  for character, including the `D`. That is also why `anon` holds nothing on this table: the
+  `postgres`-grantor default omits it, while a table created by `supabase_admin` would hand it
+  `arwdDxtm` too.
+
+  Live proof that the default is the source, run on the restore: create a table in `public` as
+  `postgres` with no grant of any kind, and it is born with the same ACL —
+
+      create table public.zz_acl_probe(id int);
+      select relacl from pg_class where oid='public.zz_acl_probe'::regclass;
+        {postgres=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+      select has_table_privilege('authenticated','public.zz_acl_probe','TRUNCATE');  -- t
+      select has_table_privilege('anon','public.zz_acl_probe','TRUNCATE');           -- f
+
+  So a new table in `public` is born with TRUNCATE for every client role that the default names,
+  which is why this package revokes it explicitly instead of assuming a grant loop covers it. The
+  probe table was dropped straight away and the package re-applied; nothing was kept.
 
 ## 1. Retention: 365 days, the same as the audit_trail package
 
