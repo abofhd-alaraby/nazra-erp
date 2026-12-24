@@ -1,9 +1,10 @@
 # activity_logs package — notes the reviewer needs
 
 Package: `20261224190000_activity_logs_append_only_and_retention`
-Branch: `activity-logs-append-only-review-v4`, four commits from `main` at `c937f3ee`. The earlier
-branches (`activity-logs-append-only-review`, `-v2`, `-v3`) are kept as history only; this one
-carries the state described below.
+Branch: `activity-logs-append-only-review-v4`, from `main` at `c937f3ee`: four commits that add the
+four files, then documentation and review-round commits on top. The earlier branches
+(`activity-logs-append-only-review`, `-v2`, `-v3`) are kept as history only; this one carries the
+state described below. The verify script runs 35 checks plus two numbered notes.
 Nothing here was measured against the published database; every number comes from a throwaway
 PostgreSQL 17.12 cluster restored from the export taken on 24 Dec 2026 at 03:37 EET, which held
 232 rows in `public.activity_logs` (226 under one tenant, 6 with `tenant_id` NULL) and 632 kB in the
@@ -11,9 +12,14 @@ table.
 
 ## 0. Three things in the earlier reports were wrong
 
-- **22 triggers that call `log_activity()`, not 13.** Measured on the restore, and all 22 are
-  exercised by verify check 9 (19 tables get a no-op UPDATE, the 3 empty ones get the smallest legal
-  row inserted). The check now requires 22 of 22 and names any table that fails, with its SQLSTATE.
+- **22 triggers that call `log_activity()`, not 13.** Measured on the restore: 22 triggers across 22
+  tables. Verify check 9 does not hard-code that number — it reads every trigger that calls
+  `log_activity()` from the catalog (`pg_trigger` joined to `pg_proc`) and requires **each one it
+  finds** to write a row, naming any table that fails with its SQLSTATE. On this snapshot that is 22
+  of 22 (19 tables get a no-op UPDATE, the 3 empty ones get the smallest legal row inserted); on an
+  environment with 25 it would exercise 25, and if a trigger stops writing it says which table.
+  **So "22 triggers and 6 policies" are snapshot numbers, not a guarantee for every environment.**
+  They describe the export this package was measured on, and they are what the header's counts mean.
 - **6 policies on `activity_logs`, not 4.** Four restrictive (`..._restrict_insert`, `_select`,
   `_update`, `_delete`) and two permissive (`tenant_activity_insert`, `tenant_activity_read`).
 - **Where TRUNCATE came from.** I first attributed it to the grant loop in
@@ -21,11 +27,13 @@ table.
   source. `TRUNCATE` on this table comes from the schema-wide `ALTER DEFAULT PRIVILEGES ... GRANT`
   statements: the privilege set is `arwdDxtm`, and `D` there is TRUNCATE.
 
-  Measured on the restore, `pg_default_acl` for schema `public`, relation type, has exactly two rows:
+  Measured on the restore, `pg_default_acl` for schema `public`, relation type, has exactly two rows —
+  and **which row applies is decided by the role that creates the table**, not by the table:
 
-      grantor supabase_admin: {postgres=arwdDxtm, anon=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}
-      grantor postgres:       {postgres=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}
+      creating role supabase_admin: {postgres=arwdDxtm, anon=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}
+      creating role postgres:       {postgres=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}
 
+  A table created by `supabase_admin` hands `anon` TRUNCATE too; one created by `postgres` does not.
   `activity_logs` is owned by `postgres`, and its ACL in the measured 24 Dec state is
   `{postgres=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}` — the second row, character
   for character, including the `D`. That is also why `anon` holds nothing on this table: the
@@ -102,8 +110,13 @@ the caller commits; a very large trim should be run as repeated calls, each its 
 (`activity_logs_redact` → `activity_logs_redact_row(jsonb)`) masks by column name, not by table:
 
 - identifying — `national_id`, `bank_account`, `iban`, `account_number`, `card_number` → `****` plus
-  the last four characters (`****` when the value is four characters or shorter, null when it is not
-  a string);
+  the last four characters, and `****` alone when the value is **shorter than 8 characters**, so a
+  5-to-7 character value reveals no character at all (null when the value is not a string). The
+  threshold matches the audit_trail package, which masks below 8 as well: the two packages now agree
+  on the stricter rule. **Before:** this package kept the last four characters for any value longer
+  than 4, so a 5-, 6- or 7-character value leaked four of its characters. **After:** nothing is kept
+  below 8. Verify check 17a writes a 6-character value and asserts it comes out as `****`, and the
+  migration's self-check asserts 5, 7 and 8 characters (the last one keeps `****5678`);
 - secrets → nulled. The audit_trail package's list plus the reviewer's extended one: `password`,
   `password_hash`, `encrypted_password`, `password_salt`, `salt`, `secret_key`, `secret_encrypted`,
   `api_key`, `access_token`, `refresh_token`, `two_factor_secret`, `totp_secret`, `mfa_secret`,
@@ -127,6 +140,15 @@ The backfill is now `public.backfill_activity_logs_redaction()` rather than an a
 client role, lifting the guard for its own UPDATE and re-enabling it before it returns. An anonymous
 block could not be gated, could not be re-run by an operator, and could not be checked.
 
+**Who may call the redaction machinery.** Nothing on the client side. The two key functions, the
+union function, `activity_logs_redact_row(jsonb)` and both trigger functions have `EXECUTE` revoked
+from `PUBLIC` and from `anon`, `authenticated` and `service_role` — `PUBLIC` is the grant that
+mattered, because it is the default and a named-role revoke alone leaves it in place. The redaction
+trigger (`activity_logs_redact`) runs `SECURITY DEFINER`, so it reaches the helpers as its owner and
+a client INSERT still gets redacted (checks 8 and 17), while a client calling
+`activity_logs_redact_row()` directly is refused with `42501` (check 23). The audit_trail package
+does the same thing with its own two key functions.
+
 The key stays in the jsonb after redaction: a reader still sees that the column was part of the
 change, he just cannot see the value. Top-level keys only, the same scope the audit_trail package
 uses. `credit_limit` and `base_salary` are deliberately not masked (the partner's decision on the
@@ -140,6 +162,13 @@ Why this package carries redaction: the first audit_trail branch created an `act
 trigger, and branches v2, v3 and v4 removed it and list `public.activity_logs` as out of scope.
 
 ## 5. The gate reads `session_user`, and the refusal has its own SQLSTATE
+
+The guard trigger runs `SECURITY DEFINER`, because the internal predicate is no longer executable by
+clients and a caller without `EXECUTE` would otherwise get `42501` instead of the guard's own answer.
+That is safe for exactly one reason, and it is the same reason the gate was written this way:
+`SECURITY DEFINER` changes `current_user`, never `session_user`, and the decision is on
+`session_user`. The self-check refuses to land if the guard is not `SECURITY DEFINER`, or if the
+predicate stops reading `session_user` or stops tolerating a missing role.
 
 The first draft gated the delete path on `current_user` = table owner plus
 `has_function_privilege(current_user, …)`. Inside a `SECURITY DEFINER` function — which is exactly
@@ -279,6 +308,10 @@ stored; it does not narrow who can read it. That is the owner's decision, not th
   truncates the referencing table. That is exactly why the guard covers TRUNCATE, and why removing the
   grant alone would not have been enough. Check 3c proves it: as the table owner,
   `TRUNCATE public.tenants CASCADE` is refused by the guard with `ZA001`.
+- The retention flag (`nazra.activity_retention`) is transaction-local, and both purge functions
+  clear it on the failure path before re-raising, so a raise inside the delete loop cannot leave it
+  `'on'` for the rest of the transaction. Verify check 24 attaches a trigger that raises on the first
+  row, runs the purge, catches the error and asserts the setting is back to `off`.
 - Two layers, both kept, neither a substitute for the other. Layer one is grants and policies: UPDATE,
   DELETE and TRUNCATE off `authenticated`/`anon`, the INSERT policy pinned to `user_id = auth.uid()`,
   restrictive policies on UPDATE and DELETE. Layer two is the trigger guard, which refuses
@@ -287,14 +320,20 @@ stored; it does not narrow who can read it. That is the owner's decision, not th
   what a client may attempt. Removing the grant is what stops the statement early; the guard is what
   makes the property hold if the grant comes back.
 
-## 14. Order of execution: `audit_trail` first, then `activity_logs`
+## 14. Order of execution: no dependency either way
 
-The two packages must land in that order. The audit_trail package's verify script deletes rows from
-`public.activity_logs` inside a transaction as part of its own checks; once this guard exists, that
-statement is refused (`ZA001`) and their script stops. So: audit_trail migrates and verifies first,
-then this one. Nothing in this package depends on `audit_trail` and the reverse dependency is only in
-their verify script, not in their migration, so the order is a sequencing requirement and not a
-coupling.
+Either package can land first. Nothing in this file reads anything `audit_trail` creates, nothing in
+that package reads anything here, and the one shared object — the cluster-level role
+`nazra_retention` — is created idempotently by both (section 17). The proof is mechanical: this
+package's migration and verify reference no `audit_` object, and the role creation is
+`if to_regrole('nazra_retention') is null then create ... else alter ... end if`.
+
+The earlier version of this section said `audit_trail` had to land first, because its verify script
+deleted rows from `activity_logs` inside its transaction and this guard would refuse that delete.
+**audit_trail v8 no longer touches `activity_logs`**, so that constraint is gone and the claim is
+withdrawn. The only surviving reason to order anything is if a future audit_trail version writes to
+`activity_logs` again: then it must land first, because once this file is applied that write is
+refused with `ZA001`.
 
 ## 15. The guard closes DELETE if either retention function is missing, on purpose
 
@@ -362,7 +401,24 @@ the audit_trail package create it. Four rules follow, and the package implements
 - **Removing the role** is not part of any rollback. It is a cluster-level decision, recorded and
   taken deliberately, after both packages are known to be retired.
 
-## 18. No row identifier from the export appears in any of these files
+## 18. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
+
+That file came from an earlier round, was committed to a dead `audit-*` branch, and fixed the
+audit_trail gate's `current_user` problem by hand. audit_trail **v8** now carries that fix itself,
+with the shared-role handling this package expects (a missing `nazra_retention` is a refusal, not an
+error). Applying the old file after v8 would replace a newer guard with logic that predates the
+shared-role rules, so it is **excluded from the run order**, not merely "not used".
+
+How that is checkable, rather than a claim:
+
+| check | how |
+| --- | --- |
+| the file is not in this package's delivery | this branch carries four files (`compare` says 4 files changed) and none of them is it |
+| it is not on `main` | `git log --oneline -- supabase/migrations/20261224195000_audit_retention_gate_session_user.sql` on `main` returns nothing |
+| the logic actually installed is v8's | verify check 25 reads `public.audit_retention_allowed()`'s source where audit_trail is installed: it fails if that source mentions `current_user`, and fails if it lacks `session_user` or `to_regrole`. Where audit_trail is not installed, the check prints a NOTE saying it cannot be made here rather than passing silently |
+| if the file ever appears in a migrations directory | it is deleted, not applied; a migration directory that contains both it and the v8 file is a defect in the branch, not a choice |
+
+## 19. No row identifier from the export appears in any of these files
 
 The verify script generates the identities it needs inside its own transaction: three users in
 `auth.users` with matching `profiles`, two tenants, and the memberships that make
