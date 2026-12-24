@@ -98,6 +98,12 @@ begin
     raise exception 'ROLLBACK INCOMPLETE: trigger(s) still present: %', v_left;
   end if;
 
+  -- the retention function has to come back, fully qualified: without it the guard has no path at
+  -- all and every DELETE on audit_trail would be refused, including the retention's own
+  if to_regprocedure('public.purge_old_audit_records()') is null then
+    raise exception 'ROLLBACK INCOMPLETE: public.purge_old_audit_records() is missing';
+  end if;
+
   if to_regprocedure('public.audit_redact_row(jsonb)') is not null
      or to_regprocedure('public.audit_trail_append_only()') is not null
      or to_regprocedure('public.audit_sensitive_keys()') is not null
