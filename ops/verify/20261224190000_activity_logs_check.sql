@@ -223,16 +223,16 @@ begin
   select count(*) into v_expected
     from public.activity_logs
    where tenant_id = 'a0000000-0000-0000-0000-000000000001'
-     and created_at < now() - interval '180 days';
+     and created_at < now() - interval '365 days';
   select string_agg(action || '/' || entity_type || '@' || created_at::date, ', ') into v_what
     from public.activity_logs
    where tenant_id = 'a0000000-0000-0000-0000-000000000001'
-     and created_at < now() - interval '180 days';
-  raise notice 'NOTE 10: tenant A rows past 180 days before the purge = % [%]', v_expected, coalesce(v_what,'none');
+     and created_at < now() - interval '365 days';
+  raise notice 'NOTE 10: tenant A rows past 365 days before the purge = % [%]', v_expected, coalesce(v_what,'none');
 
-  v_n := public.purge_old_activity_logs('a0000000-0000-0000-0000-000000000001', 180);
+  v_n := public.purge_old_activity_logs('a0000000-0000-0000-0000-000000000001', 365);
   if v_n <> v_expected then
-    raise exception 'FAIL: purge(A,180) deleted % row(s), expected exactly %', v_n, v_expected;
+    raise exception 'FAIL: purge(A,365) deleted % row(s), expected exactly %', v_n, v_expected;
   end if;
   if v_expected < 1 then
     raise exception 'FAIL: the probe row was not in scope, so the purge test proves nothing';
@@ -246,10 +246,10 @@ begin
   if not exists (select 1 from public.activity_logs where tenant_id = 'a0000000-0000-0000-0000-000000000001' and action = 'verify_new') then
     raise exception 'FAIL: purge(A) deleted a row inside the retention window';
   end if;
-  raise notice 'PASS 10: purge(A,180) deleted A''s old row only; B''s old row and A''s recent row survived';
+  raise notice 'PASS 10: purge(A,365) deleted A''s old row only; B''s old row and A''s recent row survived';
 
   begin
-    perform public.purge_old_activity_logs(null, 180);
+    perform public.purge_old_activity_logs(null, 365);
     raise exception 'FAIL: purge accepted a NULL tenant';
   exception when sqlstate '22023' then
     raise notice 'PASS 11: purge refuses a NULL tenant';
@@ -262,11 +262,11 @@ begin
     raise notice 'PASS 12: purge refuses a retention below the 30-day floor';
   end;
 
-  v_n := public.purge_orphan_activity_logs(180);
+  v_n := public.purge_orphan_activity_logs(365);
   if v_n <> 1 then
     raise exception 'FAIL: orphan purge deleted % row(s), expected exactly 1', v_n;
   end if;
-  if exists (select 1 from public.activity_logs where tenant_id is null and created_at < now() - interval '180 days') then
+  if exists (select 1 from public.activity_logs where tenant_id is null and created_at < now() - interval '365 days') then
     raise exception 'FAIL: an old tenant-less row survived the orphan purge';
   end if;
   raise notice 'PASS 13: orphan purge deleted the one old tenant-less row and nothing else';
@@ -274,15 +274,59 @@ end
 $purge$;
 
 -- ---------------------------------------------------------------------------
--- 14. A client that sets the retention flag itself still cannot delete. The flag is only a GUC.
+-- 14 and 18. The identity half of the gate, tested against the shape that defeats a test on the
+-- effective user: a session that is not the owner, with the effective user forced to the owner
+-- (exactly what a SECURITY DEFINER function hands any caller), the retention flag set, and EXECUTE
+-- on the retention function granted. Both the guard and the function must refuse it, and the refusal
+-- must come from the identity check rather than from a missing grant.
 -- ---------------------------------------------------------------------------
-select pg_temp.set_auth('a4362a0d-1182-413e-8abd-550658a95f6a');
-select pg_temp.expect(r = 'allowed:1', 'PASS 14a: a client can set the flag (it is only a GUC)', 'got: ' || r)
-  from (select pg_temp.try_as('authenticated',
-           $sql$select set_config('nazra.activity_retention','on',true)$sql$) as r) s;
-select pg_temp.expect(r like 'refused:42501%',
-                      'PASS 14b: ... and the flag buys him nothing: DELETE still refused', 'got: ' || r)
-  from (select pg_temp.try_as('authenticated','delete from public.activity_logs') as r) s;
+do $gate$
+declare
+  v_del text := 'not run';
+  v_purge text := 'not run';
+begin
+  execute 'create role verify_client login';
+  execute 'grant postgres to verify_client';
+  execute 'grant execute on function public.purge_old_activity_logs(uuid, integer) to verify_client';
+
+  begin
+    set session authorization verify_client;      -- session_user = verify_client
+    set role postgres;                            -- effective user = the table owner
+    perform set_config('nazra.activity_retention','on',true);
+    delete from public.activity_logs;
+    v_del := 'ALLOWED';
+  exception when others then
+    v_del := sqlstate || ': ' || sqlerrm;
+  end;
+  reset role;
+  reset session authorization;
+
+  if v_del = 'ALLOWED' then
+    raise exception 'FAIL: a non-owner session deleted activity_logs with the flag on';
+  end if;
+  if v_del not like '42501:%append-only%' then
+    raise exception 'FAIL: the delete was refused, but not by the guard: %', v_del;
+  end if;
+  raise notice 'PASS 14: non-owner session + effective user forced to the owner + flag on + EXECUTE granted is still refused by the guard';
+
+  begin
+    set session authorization verify_client;
+    perform public.purge_old_activity_logs('a0000000-0000-0000-0000-000000000001', 365);
+    v_purge := 'ALLOWED';
+  exception when others then
+    v_purge := sqlstate || ': ' || sqlerrm;
+  end;
+  reset session authorization;
+
+  if v_purge = 'ALLOWED' then
+    raise exception 'FAIL: a non-owner session ran the retention function';
+  end if;
+  if v_purge not like '42501:%PERMISSION_DENIED%' then
+    raise exception 'FAIL: purge was refused, but not by its session_user check: %', v_purge;
+  end if;
+  raise notice 'PASS 18: purge_old_activity_logs() refuses a non-owner session through its own session_user check, even with EXECUTE granted';
+end
+$gate$;
 
 -- ---------------------------------------------------------------------------
 -- 15. The write surface, read back from the catalog.
@@ -314,6 +358,54 @@ begin
   raise notice 'PASS 15: grants, retention privileges and the two write policies are as the package left them (owner %)', v_owner;
 end
 $state$;
+
+-- ---------------------------------------------------------------------------
+-- 17. Coexistence with the audit_trail package's redaction trigger.
+--     The first audit_trail branch (audit-append-only-redaction-review) creates
+--     public.activity_logs_redact(), a BEFORE INSERT trigger on this table that runs
+--     audit_redact_row() over old_values / new_values. The later branches (v2, v3, v4) dropped it
+--     and list activity_logs as out of scope. This check runs only where the trigger exists, and
+--     proves the two do not stand in each other's way: redaction still fires on INSERT, and the
+--     append-only guard still refuses UPDATE and DELETE.
+-- ---------------------------------------------------------------------------
+do $coexist$
+declare
+  v_txt text;
+begin
+  if not exists (select 1 from pg_trigger
+                  where tgrelid = 'public.activity_logs'::regclass
+                    and tgname = 'activity_logs_redact' and not tgisinternal) then
+    raise notice 'NOTE 17: activity_logs_redact is not installed on this database — coexistence check skipped';
+    return;
+  end if;
+
+  insert into public.activity_logs (user_id, action, entity_type, entity_id, tenant_id, old_values, new_values)
+  values ('00000000-0000-0000-0000-000000000000','verify_redact','verify_probe',null,
+          'a0000000-0000-0000-0000-000000000001',
+          '{"bank_account":"EG380019000500000000263180002"}'::jsonb,
+          '{"national_id":"12345678901234","base_salary":9000}'::jsonb);
+
+  select new_values->>'national_id' into v_txt
+    from public.activity_logs where action = 'verify_redact';
+  if v_txt is null or v_txt not like '****%' then
+    raise exception 'FAIL: redaction did not fire on INSERT (national_id = %)', coalesce(v_txt,'<null>');
+  end if;
+  if (select old_values->>'bank_account' from public.activity_logs where action = 'verify_redact') not like '****%' then
+    raise exception 'FAIL: redaction did not fire on old_values';
+  end if;
+  if (select new_values->>'base_salary' from public.activity_logs where action = 'verify_redact') <> '9000' then
+    raise exception 'FAIL: redaction touched a column it does not own (base_salary)';
+  end if;
+
+  raise notice 'PASS 17a: redaction still fires with the guard installed (national_id -> %)', v_txt;
+
+  if pg_temp.try_as('service_role','update public.activity_logs set action = action') like 'refused:42501%' then
+    raise notice 'PASS 17b: the append-only guard still refuses UPDATE with the redaction trigger installed';
+  else
+    raise exception 'FAIL: UPDATE was not refused while the redaction trigger is installed';
+  end if;
+end
+$coexist$;
 
 rollback;
 
