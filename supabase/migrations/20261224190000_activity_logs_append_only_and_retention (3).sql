@@ -1,0 +1,693 @@
+-- 20261224190000  activity_logs: redaction, append-only guard, retention, tightened policies
+--
+-- MEASURED on the published export of 24 Dec 2026 03:37 EET (read-only session, archive
+-- sha256 f4ccd6d7184314a7916201960ab4ffc73182ff715850e905ecfda91daa795f53), restored into a
+-- throwaway PostgreSQL 17.12 cluster. Nothing in this file was measured against the published
+-- database itself.
+--
+--   public.activity_logs: 232 rows — 226 under tenant a0000000-0000-0000-0000-000000000001,
+--   6 with tenant_id NULL. 632 kB total. Twelve columns, two of them whole-row jsonb copies:
+--   old_values / new_values.
+--
+--   The table is fed by public.log_activity() (SECURITY DEFINER, owner postgres). Measured on the
+--   restore: 22 triggers on 22 tables call it — approval_chains, approval_records,
+--   cash_transactions, chart_of_accounts, credit_notes, customers, employees, expenses, invoices,
+--   journals, payments, products, purchase_orders, quotations, rate_limit_config, sales_orders,
+--   sod_rules, stock_movements, suppliers, tenants, user_roles, user_tenants.
+--   (An earlier report said 13; the restore says 22, and 22 is what this package tests.)
+--
+--   On activity_logs itself: exactly one trigger, set_tenant_id_default BEFORE INSERT. Nothing
+--   blocked UPDATE, DELETE or TRUNCATE.
+--
+--   Grants measured with has_table_privilege:
+--     anon           — none of the five
+--     authenticated  — SELECT, INSERT, UPDATE, DELETE, TRUNCATE
+--     service_role   — all five, and BYPASSRLS
+--     postgres       — all five, and the table owner
+--
+--   Policies — six, four restrictive and two permissive:
+--     activity_logs_tenant_restrict_insert  RESTRICTIVE INSERT  WITH CHECK (tenant_id = get_current_tenant())
+--     activity_logs_tenant_restrict_select  RESTRICTIVE SELECT  USING      (tenant_id = get_current_tenant())
+--     activity_logs_tenant_restrict_update  RESTRICTIVE UPDATE  USING      (tenant_id = get_current_tenant())
+--                                                              WITH CHECK (tenant_id = get_current_tenant())
+--     activity_logs_tenant_restrict_delete  RESTRICTIVE DELETE  USING      (tenant_id = get_current_tenant())
+--     tenant_activity_insert                PERMISSIVE  INSERT  WITH CHECK (tenant_id = get_current_tenant()
+--                                                              AND (user_id IS NULL OR user_id = auth.uid()))
+--     tenant_activity_read                  PERMISSIVE  SELECT  USING      (tenant_id = get_current_tenant()
+--                                                              AND (user_id = auth.uid()
+--                                                                   OR has_role(auth.uid(), 'admin')))
+--   (An earlier report said four; the restore says six.)
+--
+--   What those six allowed, run as the roles on the restore:
+--     authenticated UPDATE   -> 0 rows (no permissive UPDATE policy; the restrictive one narrows nothing)
+--     authenticated DELETE   -> 0 rows (same)
+--     authenticated TRUNCATE -> succeeded. RLS does not apply to TRUNCATE, so the grant was the whole barrier.
+--     authenticated INSERT (own tenant, own user_id) -> succeeded
+--     non-admin SELECT (sales) -> 0 rows; admin SELECT -> 226 rows
+--     service_role DELETE    -> succeeded (BYPASSRLS)
+--
+--   Foreign keys: activity_logs_tenant_id_fkey = FOREIGN KEY (tenant_id) REFERENCES tenants(id),
+--   NO ACTION (confdeltype 'a'), so a tenant delete does not cascade into the log. No other table
+--   references activity_logs, so no cascade path reaches it from anywhere else.
+--
+-- WHAT THIS FILE DOES
+--   1. A retention role and the one authorization predicate every path shares.
+--   2. Redaction on write (BEFORE INSERT) plus a backfill of the rows that already carry the columns.
+--   3. An append-only guard (BEFORE UPDATE / DELETE / TRUNCATE) that raises its own SQLSTATE.
+--   4. Two retention paths with explicit tenant scope, batched deletes, and a maintenance procedure
+--      that proves the guard is back afterwards.
+--   5. Tightened policies: UPDATE and DELETE become USING(false); the client INSERT policy pins the
+--      row to the caller's own identity; UPDATE, DELETE and TRUNCATE grants come off authenticated.
+--
+-- THE ASSUMPTION ABOUT SECURITY DEFINER, STATED AND MEASURED
+--   public holds 191 SECURITY DEFINER functions. Ten mention activity_logs: the four this package
+--   adds (activity_logs_redact, purge_old_activity_logs, purge_orphan_activity_logs,
+--   run_activity_logs_retention) and seven that were already there —
+--     log_activity, log_bulk_operation, check_sod_violation, admin_set_user_active,
+--     guard_invoice_self_approval, save_role_section_permissions, save_user_permissions.
+--   None of the seven updates, deletes or truncates the table: they insert or select. That is a check
+--   against pg_proc.prosrc, not an assumption (verify check 19 re-runs it).
+--   If one of them ever did, the guard refuses it: inside a definer function session_user is still the
+--   caller, so a client-called definer cannot delete, and an owner-called one also needs the flag.
+--
+-- WHAT THIS FILE DOES NOT DO (deliberately)
+--   - public.audit_trail. Separate package on its own branch.
+--   - Any change to log_activity() or to the 22 triggers that call it. INSERT is untouched.
+--   - Moving the client's user.lock / user.unlock logging to a scoped RPC. The client INSERT path is
+--     real (src/pages/admin/UserPermissionsPage.tsx inserts action user.lock / user.unlock with its own
+--     user_id), so INSERT stays and is only pinned to the caller's identity.
+--     DATED FOLLOW-UP, owner's decision: by 15 Jan 2027 that write moves to a scoped RPC and INSERT
+--     is taken away from authenticated. The date sits before the first real run (1 Feb 2027) and
+--     after the current work settles, so this stays a scheduled change and not an open-ended one.
+--     Note on what the identity pin does and does not buy: user_id = auth.uid() makes a client row
+--     say who wrote it. It does not make the rest of the row honest — action, entity_id, old_values
+--     and new_values are still whatever the client sent — and public.check_sod_violation() reads this
+--     log to decide whether a user did a conflicting action earlier. That is why the RPC, which can
+--     validate the whole row, is the real fix and this is a temporary identity improvement.
+--   - Read access to old_values / new_values by a tenant admin. A tenant admin can still read the log
+--     rows of his tenant, which is why redaction matters; narrowing that read is the owner's decision,
+--     recorded in ops/notes.
+--
+-- ORDERING: after 20261205180100_policies_missing_from_migrations.sql, which recreates the four
+-- restrictive policies in their loose shape. If that file is re-run after this one, the UPDATE and
+-- DELETE policies go back to tenant-scoped and the self-check at the end of this file no longer holds.
+--
+-- Idempotent: create-or-replace, drop-if-exists, revoke (not conditional), and a backfill that only
+-- touches rows whose redaction would change something.
+
+-- ---------------------------------------------------------------------------
+-- 1. The retention role and the one authorization predicate
+--
+--    One named role, no login, no privilege on the table itself: it exists so the retention run is a
+--    named identity rather than "whoever owns the table" or service_role. A session authenticated as
+--    the owner, or as a member of this role, may purge; nobody else. The predicate is a single
+--    function so the guard, both retention paths and the maintenance wrapper cannot drift apart.
+--
+--    session_user, not current_user: inside a SECURITY DEFINER function current_user is the function
+--    owner, so a test on it is true for every caller that can reach the definer. session_user stays
+--    the role that connected.
+-- ---------------------------------------------------------------------------
+do $role$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'nazra_retention') then
+    execute 'create role nazra_retention nologin';
+  end if;
+end
+$role$;
+
+create or replace function public.activity_logs_retention_allowed()
+ returns boolean
+ language plpgsql
+ stable
+ set search_path = pg_catalog, public
+as $function$
+declare
+  v_owner text;
+  v_role oid;
+begin
+  select pg_get_userbyid(c.relowner) into v_owner
+    from pg_class c where c.oid = 'public.activity_logs'::regclass;
+  if session_user = v_owner then
+    return true;
+  end if;
+  select r.oid into v_role from pg_roles r where r.rolname = 'nazra_retention';
+  if v_role is null then
+    return false;
+  end if;
+  return pg_has_role(session_user, v_role, 'MEMBER');
+end;
+$function$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Redaction on write
+--
+--    The column map is by name, not by table, so a new table that happens to carry national_id is
+--    covered the day it starts logging. Two classes:
+--      identifying -> masked to '****' + the last four characters ('****' when the value is four
+--                     characters or shorter, null when it is not a string)
+--      secrets     -> nulled
+--    The key stays in the jsonb after redaction: a reader still sees that the column was part of the
+--    change, he just cannot see the value. Dropping the key would hide the change itself.
+--    Top-level keys only, the same scope the audit_trail package uses.
+--
+--    Measured on the export, top-level keys in the 232 rows: credit_limit 88 old / 103 new,
+--    bank_account 3 / 13, iban 3 / 8, national_id 0 / 5, base_salary 0 / 5, no secret-named key at
+--    all. Thirteen rows carry an identifying key and all 32 of those occurrences are JSON null in
+--    this export, so the backfill below changes nothing here and reports 0; it exists for a database
+--    that does carry them, and it is idempotent either way.
+--    credit_limit and base_salary are NOT masked: the partner's decision on the audit_trail package
+--    was that they stay readable, and the same decision is applied here.
+-- ---------------------------------------------------------------------------
+create or replace function public.activity_logs_redact_row(p_row jsonb)
+ returns jsonb
+ language plpgsql
+ immutable
+ set search_path = pg_catalog, public
+as $function$
+declare
+  v_out jsonb := p_row;
+  v_key text;
+  v_val jsonb;
+  v_txt text;
+begin
+  if p_row is null then
+    return null;
+  end if;
+
+  -- Fast path: most rows carry none of these keys. One hash lookup, no jsonb rebuild.
+  if not (p_row ?| array[
+        'national_id','bank_account','iban','account_number','card_number',
+        'password','password_hash','encrypted_password','password_salt','salt',
+        'secret_key','secret_encrypted','api_key','access_token','refresh_token',
+        'two_factor_secret','totp_secret','mfa_secret','otp_secret','backup_codes','recovery_codes',
+        'confirmation_token','token_hash','link_token_hash','refresh_token_hmac_key',
+        'client_secret','client_secret_hash','hmac_key','jwt_secret','service_role_key','anon_key',
+        'session_token','private_key']) then
+    return p_row;
+  end if;
+
+  foreach v_key in array array[
+    'national_id','bank_account','iban','account_number','card_number'] loop
+    if v_out ? v_key then
+      v_val := v_out -> v_key;
+      if v_val is null or jsonb_typeof(v_val) <> 'string' then
+        v_out := jsonb_set(v_out, array[v_key], 'null'::jsonb);
+      else
+        v_txt := v_val #>> '{}';
+        if length(v_txt) <= 4 then
+          v_out := jsonb_set(v_out, array[v_key], to_jsonb('****'::text));
+        else
+          v_out := jsonb_set(v_out, array[v_key], to_jsonb('****' || right(v_txt, 4)));
+        end if;
+      end if;
+    end if;
+  end loop;
+
+  foreach v_key in array array[
+    'password','password_hash','encrypted_password','password_salt','salt',
+    'secret_key','secret_encrypted','api_key','access_token','refresh_token',
+    'two_factor_secret','totp_secret','mfa_secret','otp_secret','backup_codes','recovery_codes',
+    'confirmation_token','token_hash','link_token_hash','refresh_token_hmac_key',
+    'client_secret','client_secret_hash','hmac_key','jwt_secret','service_role_key','anon_key',
+    'session_token','private_key'] loop
+    if v_out ? v_key then
+      v_out := jsonb_set(v_out, array[v_key], 'null'::jsonb);
+    end if;
+  end loop;
+
+  return v_out;
+end;
+$function$;
+
+create or replace function public.activity_logs_redact()
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path = pg_catalog, public
+as $function$
+begin
+  new.old_values := public.activity_logs_redact_row(new.old_values);
+  new.new_values := public.activity_logs_redact_row(new.new_values);
+  return new;
+end;
+$function$;
+
+drop trigger if exists activity_logs_redact on public.activity_logs;
+create trigger activity_logs_redact
+  before insert on public.activity_logs
+  for each row execute function public.activity_logs_redact();
+
+-- Reached only through the trigger, which is SECURITY DEFINER for exactly this reason: a client
+-- inserts into this table, and it must keep working while it cannot call the redaction itself.
+revoke all on function public.activity_logs_redact_row(jsonb) from public;
+revoke all on function public.activity_logs_redact_row(jsonb) from anon, authenticated, service_role;
+grant execute on function public.activity_logs_redact_row(jsonb) to postgres;
+
+-- Backfill before the lock. On a re-run the guard already exists, so it is lifted for the length of
+-- this statement and put back. Idempotent: a second run finds nothing left to redact.
+do $backfill$
+declare
+  v_n integer;
+  v_guarded boolean;
+begin
+  v_guarded := exists (select 1 from pg_trigger
+                        where tgrelid = 'public.activity_logs'::regclass
+                          and tgname = 'activity_logs_no_update' and not tgisinternal);
+  if v_guarded then
+    execute 'alter table public.activity_logs disable trigger activity_logs_no_update';
+  end if;
+
+  update public.activity_logs a
+     set old_values = public.activity_logs_redact_row(a.old_values),
+         new_values = public.activity_logs_redact_row(a.new_values)
+   where (a.old_values ?| array['national_id','bank_account','iban','account_number','card_number']
+       or a.new_values ?| array['national_id','bank_account','iban','account_number','card_number'])
+     and (public.activity_logs_redact_row(a.old_values) is distinct from a.old_values
+       or public.activity_logs_redact_row(a.new_values) is distinct from a.new_values);
+  get diagnostics v_n = row_count;
+
+  if v_guarded then
+    execute 'alter table public.activity_logs enable trigger activity_logs_no_update';
+  end if;
+
+  raise notice 'BACKFILL: % existing activity_logs row(s) redacted', v_n;
+end
+$backfill$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Append-only guard
+--
+--    The one path that may delete: the transaction flag set by the retention functions, a session
+--    that is the table owner or a member of nazra_retention, and both retention functions present
+--    and owned by the table owner. to_regprocedure is used on purpose: a missing function is a state
+--    the guard answers (refuse) rather than a cast error, which is what the orphan path would
+--    otherwise hit if purge_old_activity_logs were ever dropped.
+--
+--    The refusal carries its own SQLSTATE, ZA001, so a caller can tell "the log is append-only" from
+--    "you have no privilege" (42501 from ACL/RLS) without reading the message.
+-- ---------------------------------------------------------------------------
+create or replace function public.activity_logs_append_only()
+ returns trigger
+ language plpgsql
+ set search_path = pg_catalog, public
+as $function$
+begin
+  if tg_op = 'DELETE'
+     and current_setting('nazra.activity_retention', true) = 'on'
+     and public.activity_logs_retention_allowed()
+     and (select count(*)
+            from pg_proc p
+            join pg_class c on c.oid = 'public.activity_logs'::regclass
+           where p.oid = any (array[to_regprocedure('public.purge_old_activity_logs(uuid,integer,integer)'),
+                                    to_regprocedure('public.purge_orphan_activity_logs(integer,integer)')])
+             and pg_get_userbyid(p.proowner) = pg_get_userbyid(c.relowner)) = 2
+  then
+    return old;
+  end if;
+
+  raise exception 'activity_logs append-only: % مرفوض', tg_op
+    using errcode = 'ZA001',
+          hint = 'activity_logs refuses UPDATE, DELETE and TRUNCATE. Retention runs only through '
+                 'public.run_activity_logs_retention(tenant, days).';
+end;
+$function$;
+
+drop trigger if exists activity_logs_no_update on public.activity_logs;
+create trigger activity_logs_no_update
+  before update on public.activity_logs
+  for each row execute function public.activity_logs_append_only();
+
+drop trigger if exists activity_logs_no_delete on public.activity_logs;
+create trigger activity_logs_no_delete
+  before delete on public.activity_logs
+  for each row execute function public.activity_logs_append_only();
+
+drop trigger if exists activity_logs_no_truncate on public.activity_logs;
+create trigger activity_logs_no_truncate
+  before truncate on public.activity_logs
+  for each statement execute function public.activity_logs_append_only();
+
+-- ---------------------------------------------------------------------------
+-- 4. Retention: two paths, one per row class
+--
+--    Retention window: 365 days (owner's decision, 24 Dec 2026), a parameter rather than a constant.
+--    30 days is the floor. The audit_trail package still carries 180 and the two should match; that
+--    is recorded in ops/notes, not changed here.
+--
+--    The tenant argument is SCOPE, not authorization. It says which tenant's history is being
+--    trimmed; it does not decide whether the caller may trim anything. Authorization is the
+--    session identity above, and it is the same predicate on both paths. There is deliberately no
+--    function that sweeps every tenant in one call: "trim everything" is the shape that removes one
+--    company's history because another company asked for it. The six tenant-less platform rows have
+--    their own function so that decision is named too.
+--
+--    Deletes run in bounded batches so a large table is trimmed in statements of p_batch rows
+--    instead of one long DELETE. Honest caveat: the batches share one transaction, so locks are held
+--    until the caller commits. A very large trim should be run as repeated calls (each its own
+--    transaction), which is why the batch size is a parameter.
+--
+--    What the window costs the SoD check, measured: public.check_sod_violation() matches a prior
+--    conflicting action by the same user on the same entity (entity_id + entity_type + action) and
+--    its body has no created_at predicate. It has no lookback of its own, so the retention window is
+--    its detection window; a conflicting pair more than 365 days apart is invisible. The current
+--    table spans 11 days, so nothing in today's data is near either cutoff.
+-- ---------------------------------------------------------------------------
+create or replace function public.purge_old_activity_logs(p_tenant uuid, p_retention_days integer default 365, p_batch integer default 5000)
+ returns integer
+ language plpgsql
+ security definer
+ set search_path = pg_catalog, public
+as $function$
+declare
+  v_total integer := 0;
+  v_n integer;
+begin
+  if not public.activity_logs_retention_allowed() then
+    raise exception 'PERMISSION_DENIED: retention runs only as the table owner or as a member of nazra_retention (session_user = %)', session_user
+      using errcode = 'ZA002';
+  end if;
+  if p_tenant is null then
+    raise exception 'TENANT_REQUIRED: purge_old_activity_logs needs an explicit tenant' using errcode = '22023';
+  end if;
+  if p_retention_days is null or p_retention_days < 30 then
+    raise exception 'RETENTION_FLOOR: % day(s) is below the 30-day floor', p_retention_days using errcode = '22023';
+  end if;
+  if p_batch is null or p_batch < 100 or p_batch > 50000 then
+    raise exception 'BATCH_RANGE: % is outside 100..50000', p_batch using errcode = '22023';
+  end if;
+
+  perform set_config('nazra.activity_retention', 'on', true);
+  loop
+    delete from public.activity_logs
+     where id in (select a.id
+                    from public.activity_logs a
+                   where a.tenant_id = p_tenant
+                     and a.created_at < now() - make_interval(days => p_retention_days)
+                   order by a.created_at
+                   limit p_batch);
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+    exit when v_n = 0;
+  end loop;
+  perform set_config('nazra.activity_retention', 'off', true);
+
+  return v_total;
+end;
+$function$;
+
+create or replace function public.purge_orphan_activity_logs(p_retention_days integer default 365, p_batch integer default 5000)
+ returns integer
+ language plpgsql
+ security definer
+ set search_path = pg_catalog, public
+as $function$
+declare
+  v_total integer := 0;
+  v_n integer;
+begin
+  if not public.activity_logs_retention_allowed() then
+    raise exception 'PERMISSION_DENIED: retention runs only as the table owner or as a member of nazra_retention (session_user = %)', session_user
+      using errcode = 'ZA002';
+  end if;
+  if p_retention_days is null or p_retention_days < 30 then
+    raise exception 'RETENTION_FLOOR: % day(s) is below the 30-day floor', p_retention_days using errcode = '22023';
+  end if;
+  if p_batch is null or p_batch < 100 or p_batch > 50000 then
+    raise exception 'BATCH_RANGE: % is outside 100..50000', p_batch using errcode = '22023';
+  end if;
+
+  perform set_config('nazra.activity_retention', 'on', true);
+  loop
+    delete from public.activity_logs
+     where id in (select a.id
+                    from public.activity_logs a
+                   where a.tenant_id is null
+                     and a.created_at < now() - make_interval(days => p_retention_days)
+                   order by a.created_at
+                   limit p_batch);
+    get diagnostics v_n = row_count;
+    v_total := v_total + v_n;
+    exit when v_n = 0;
+  end loop;
+  perform set_config('nazra.activity_retention', 'off', true);
+
+  return v_total;
+end;
+$function$;
+
+-- The maintenance procedure. One call, one transaction, both paths, and a check that the guard is
+-- still standing afterwards: if a trigger were left disabled by an interrupted run, this refuses to
+-- report success.
+create or replace function public.run_activity_logs_retention(p_tenant uuid, p_retention_days integer default 365, p_batch integer default 5000)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path = pg_catalog, public
+as $function$
+declare
+  v_tenant_deleted integer;
+  v_orphan_deleted integer;
+  v_disabled text;
+  v_present integer;
+begin
+  if not public.activity_logs_retention_allowed() then
+    raise exception 'PERMISSION_DENIED: retention runs only as the table owner or as a member of nazra_retention (session_user = %)', session_user
+      using errcode = 'ZA002';
+  end if;
+
+  v_tenant_deleted := public.purge_old_activity_logs(p_tenant, p_retention_days, p_batch);
+  v_orphan_deleted := public.purge_orphan_activity_logs(p_retention_days, p_batch);
+
+  select count(*),
+         string_agg(t.tgname, ', ') filter (where t.tgenabled <> 'O')
+    into v_present, v_disabled
+    from pg_trigger t
+   where t.tgrelid = 'public.activity_logs'::regclass
+     and t.tgname in ('activity_logs_no_update','activity_logs_no_delete','activity_logs_no_truncate')
+     and not t.tgisinternal;
+
+  if v_present <> 3 then
+    raise exception 'GUARD_MISSING: % of 3 guard triggers present after the purge', v_present using errcode = 'ZA003';
+  end if;
+  if v_disabled is not null then
+    raise exception 'GUARD_DISABLED: % not enabled after the purge', v_disabled using errcode = 'ZA003';
+  end if;
+
+  return jsonb_build_object('tenant_rows_deleted', v_tenant_deleted,
+                            'orphan_rows_deleted', v_orphan_deleted,
+                            'guard', 'enabled');
+end;
+$function$;
+
+-- Clients get nothing. The retention role gets exactly these three functions and no table privilege.
+revoke all on function public.purge_old_activity_logs(uuid, integer, integer) from public;
+revoke all on function public.purge_old_activity_logs(uuid, integer, integer) from anon, authenticated, service_role;
+revoke all on function public.purge_orphan_activity_logs(integer, integer) from public;
+revoke all on function public.purge_orphan_activity_logs(integer, integer) from anon, authenticated, service_role;
+revoke all on function public.run_activity_logs_retention(uuid, integer, integer) from public;
+revoke all on function public.run_activity_logs_retention(uuid, integer, integer) from anon, authenticated, service_role;
+
+grant execute on function public.purge_old_activity_logs(uuid, integer, integer) to nazra_retention;
+grant execute on function public.purge_orphan_activity_logs(integer, integer) to nazra_retention;
+grant execute on function public.run_activity_logs_retention(uuid, integer, integer) to nazra_retention;
+
+-- ---------------------------------------------------------------------------
+-- 5. Tighten the write surface
+--
+--    UPDATE and DELETE: the restrictive policies go from tenant-scoped to false. They were already
+--    inert (no permissive policy sits next to them), so nothing that works today stops working; what
+--    changes is that adding a permissive UPDATE or DELETE policy later can no longer open the table
+--    by itself.
+--
+--    INSERT: this one is live. src/pages/admin/UserPermissionsPage.tsx writes action user.lock /
+--    user.unlock straight from the client with its own user_id, so INSERT stays. What changes is the
+--    escape: the published policy allowed user_id IS NULL, which lets a client write a row that
+--    belongs to nobody. It now requires user_id = auth.uid(), so a row written by a client is
+--    written under that client's name.
+--
+--    SELECT is untouched: it is the screen read path.
+--
+--    Grants: UPDATE, DELETE and TRUNCATE come off authenticated. TRUNCATE is the one that was
+--    actually reachable. anon holds nothing today and is listed so a future grant cannot slip in.
+-- ---------------------------------------------------------------------------
+drop policy if exists "activity_logs_tenant_restrict_update" on public.activity_logs;
+create policy activity_logs_tenant_restrict_update on public.activity_logs
+  as restrictive for update to anon, authenticated
+  using (false) with check (false);
+
+drop policy if exists "activity_logs_tenant_restrict_delete" on public.activity_logs;
+create policy activity_logs_tenant_restrict_delete on public.activity_logs
+  as restrictive for delete to anon, authenticated
+  using (false);
+
+drop policy if exists "tenant_activity_insert" on public.activity_logs;
+create policy tenant_activity_insert on public.activity_logs
+  as permissive for insert to authenticated
+  with check ((tenant_id = get_current_tenant()) and (user_id = auth.uid()));
+
+revoke update, delete, truncate on public.activity_logs from authenticated;
+revoke update, delete, truncate on public.activity_logs from anon;
+revoke update, delete, truncate on public.activity_logs from public;
+
+-- ---------------------------------------------------------------------------
+-- 6. Self-checks — the migration refuses to land half-applied.
+-- ---------------------------------------------------------------------------
+do $check$
+declare
+  v_owner text;
+  v_qual text;
+  v_n int;
+  v_src text;
+begin
+  select pg_get_userbyid(c.relowner) into v_owner from pg_class c where c.oid = 'public.activity_logs'::regclass;
+
+  -- guard triggers
+  select count(*) into v_n
+    from pg_trigger t
+   where t.tgrelid = 'public.activity_logs'::regclass
+     and not t.tgisinternal
+     and t.tgname in ('activity_logs_no_update','activity_logs_no_delete','activity_logs_no_truncate');
+  if v_n <> 3 then
+    raise exception 'CHECK FAILED: expected 3 guard triggers, found %', v_n;
+  end if;
+
+  -- the guard must run as the caller, authorize on session_user, and answer a missing function
+  select p.prosrc into v_src from pg_proc p where p.oid = 'public.activity_logs_append_only()'::regprocedure;
+  if (select p.prosecdef from pg_proc p where p.oid = 'public.activity_logs_append_only()'::regprocedure) then
+    raise exception 'CHECK FAILED: activity_logs_append_only() is SECURITY DEFINER; its identity checks would be meaningless';
+  end if;
+  if v_src ~ 'current_user' then
+    raise exception 'CHECK FAILED: the guard still mentions current_user; inside a definer caller that is the owner';
+  end if;
+  if v_src !~ 'to_regprocedure' then
+    raise exception 'CHECK FAILED: the guard casts a function name directly instead of to_regprocedure';
+  end if;
+  if v_src !~ 'activity_logs_retention_allowed' then
+    raise exception 'CHECK FAILED: the guard does not use the shared authorization predicate';
+  end if;
+
+  -- every definer function in this package: search_path starts with pg_catalog
+  select count(*) into v_n
+    from pg_proc p
+   where p.oid in ('public.purge_old_activity_logs(uuid,integer,integer)'::regprocedure,
+                   'public.purge_orphan_activity_logs(integer,integer)'::regprocedure,
+                   'public.run_activity_logs_retention(uuid,integer,integer)'::regprocedure,
+                   'public.activity_logs_redact()'::regprocedure,
+                   'public.activity_logs_redact_row(jsonb)'::regprocedure)
+     and coalesce(array_to_string(p.proconfig, ','), '') like 'search_path=pg_catalog%';
+  if v_n <> 5 then
+    raise exception 'CHECK FAILED: % of 5 package functions start search_path with pg_catalog', v_n;
+  end if;
+
+  -- retention role: exists, no login, no table privilege, EXECUTE on the three functions
+  if not exists (select 1 from pg_roles where rolname = 'nazra_retention' and rolcanlogin = false) then
+    raise exception 'CHECK FAILED: nazra_retention is missing or can log in';
+  end if;
+  if has_table_privilege('nazra_retention','public.activity_logs','SELECT')
+     or has_table_privilege('nazra_retention','public.activity_logs','INSERT')
+     or has_table_privilege('nazra_retention','public.activity_logs','UPDATE')
+     or has_table_privilege('nazra_retention','public.activity_logs','DELETE')
+     or has_table_privilege('nazra_retention','public.activity_logs','TRUNCATE') then
+    raise exception 'CHECK FAILED: nazra_retention holds a table privilege on activity_logs';
+  end if;
+  if not has_function_privilege('nazra_retention','public.purge_old_activity_logs(uuid,integer,integer)','EXECUTE')
+     or not has_function_privilege('nazra_retention','public.purge_orphan_activity_logs(integer,integer)','EXECUTE')
+     or not has_function_privilege('nazra_retention','public.run_activity_logs_retention(uuid,integer,integer)','EXECUTE') then
+    raise exception 'CHECK FAILED: nazra_retention cannot execute a retention function';
+  end if;
+
+  -- clients and service_role hold nothing on the retention path
+  if has_function_privilege('authenticated','public.run_activity_logs_retention(uuid,integer,integer)','EXECUTE')
+     or has_function_privilege('anon','public.run_activity_logs_retention(uuid,integer,integer)','EXECUTE')
+     or has_function_privilege('service_role','public.run_activity_logs_retention(uuid,integer,integer)','EXECUTE')
+     or has_function_privilege('authenticated','public.purge_old_activity_logs(uuid,integer,integer)','EXECUTE')
+     or has_function_privilege('anon','public.purge_orphan_activity_logs(integer,integer)','EXECUTE')
+     or has_function_privilege('service_role','public.purge_old_activity_logs(uuid,integer,integer)','EXECUTE') then
+    raise exception 'CHECK FAILED: a client role or service_role can execute a retention function';
+  end if;
+
+  -- both retention functions owned by the table owner
+  select count(*) into v_n
+    from pg_proc p
+   where p.oid in ('public.purge_old_activity_logs(uuid,integer,integer)'::regprocedure,
+                   'public.purge_orphan_activity_logs(integer,integer)'::regprocedure)
+     and pg_get_userbyid(p.proowner) = v_owner;
+  if v_n <> 2 then
+    raise exception 'CHECK FAILED: a retention function is not owned by the table owner (%)', v_owner;
+  end if;
+
+  -- grants: the three write paths gone, the two legitimate ones kept
+  if has_table_privilege('authenticated','public.activity_logs','UPDATE')
+     or has_table_privilege('authenticated','public.activity_logs','DELETE')
+     or has_table_privilege('authenticated','public.activity_logs','TRUNCATE') then
+    raise exception 'CHECK FAILED: authenticated still holds UPDATE/DELETE/TRUNCATE on activity_logs';
+  end if;
+  if not has_table_privilege('authenticated','public.activity_logs','SELECT')
+     or not has_table_privilege('authenticated','public.activity_logs','INSERT') then
+    raise exception 'CHECK FAILED: authenticated lost SELECT or INSERT';
+  end if;
+
+  -- policies: UPDATE and DELETE are false, INSERT pins the caller, SELECT is untouched
+  select pg_get_expr(polqual, polrelid) into v_qual
+    from pg_policy where polrelid = 'public.activity_logs'::regclass and polname = 'activity_logs_tenant_restrict_update';
+  if v_qual is distinct from 'false' then
+    raise exception 'CHECK FAILED: activity_logs_tenant_restrict_update USING is %, expected false', coalesce(v_qual,'<null>');
+  end if;
+  select pg_get_expr(polqual, polrelid) into v_qual
+    from pg_policy where polrelid = 'public.activity_logs'::regclass and polname = 'activity_logs_tenant_restrict_delete';
+  if v_qual is distinct from 'false' then
+    raise exception 'CHECK FAILED: activity_logs_tenant_restrict_delete USING is %, expected false', coalesce(v_qual,'<null>');
+  end if;
+  select pg_get_expr(polwithcheck, polrelid) into v_qual
+    from pg_policy where polrelid = 'public.activity_logs'::regclass and polname = 'tenant_activity_insert';
+  if v_qual is null or v_qual !~ 'auth\.uid\(\)' or v_qual ~ 'IS NULL' then
+    raise exception 'CHECK FAILED: tenant_activity_insert does not pin the caller identity: %', coalesce(v_qual,'<null>');
+  end if;
+
+  select count(*) into v_n
+    from pg_policy where polrelid = 'public.activity_logs'::regclass;
+  if v_n <> 6 then
+    raise exception 'CHECK FAILED: expected 6 policies on activity_logs, found %', v_n;
+  end if;
+
+  -- redaction: one BEFORE INSERT trigger, and the function masks the two classes and nothing else
+  select count(*) into v_n
+    from pg_trigger
+   where tgrelid = 'public.activity_logs'::regclass
+     and not tgisinternal
+     and tgname = 'activity_logs_redact'
+     and (tgtype & 2) <> 0
+     and (tgtype & 4) <> 0;
+  if v_n <> 1 then
+    raise exception 'CHECK FAILED: activity_logs_redact is not a single BEFORE INSERT trigger on the table';
+  end if;
+
+  declare
+    v_probe jsonb := public.activity_logs_redact_row(
+      '{"national_id":"12345678901234","bank_account":"1234","api_key":"sk-live-1","base_salary":9000,"credit_limit":50000}'::jsonb);
+  begin
+    if v_probe ->> 'national_id' is distinct from '****1234' then
+      raise exception 'CHECK FAILED: national_id came out as %', coalesce(v_probe ->> 'national_id','<null>');
+    end if;
+    if v_probe ->> 'bank_account' is distinct from '****' then
+      raise exception 'CHECK FAILED: a four-character account was not masked to ****: %', coalesce(v_probe ->> 'bank_account','<null>');
+    end if;
+    if v_probe -> 'api_key' is distinct from 'null'::jsonb then
+      raise exception 'CHECK FAILED: api_key was not nulled';
+    end if;
+    if not (v_probe ? 'national_id') or not (v_probe ? 'api_key') then
+      raise exception 'CHECK FAILED: redaction dropped the key instead of masking the value';
+    end if;
+    if (v_probe ->> 'base_salary') <> '9000' or (v_probe ->> 'credit_limit') <> '50000' then
+      raise exception 'CHECK FAILED: redaction touched base_salary or credit_limit';
+    end if;
+  end;
+
+  if has_function_privilege('authenticated','public.activity_logs_redact_row(jsonb)','EXECUTE')
+     or has_function_privilege('anon','public.activity_logs_redact_row(jsonb)','EXECUTE') then
+    raise exception 'CHECK FAILED: a client can call the redaction function directly';
+  end if;
+
+  raise notice 'CHECK OK: retention role, redaction, guard, retention paths, policies and grants are in place';
+end
+$check$;
