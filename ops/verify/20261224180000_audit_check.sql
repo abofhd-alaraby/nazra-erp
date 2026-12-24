@@ -161,8 +161,8 @@ begin
       before_value, after_value, changed_fields, ip_address)
     values (
       v_id, (select a.tenant_id from public.audit_trail a where a.tenant_id is not null limit 1), null, 'employees', gen_random_uuid(), 'UPDATE',
-      '{"national_id":"29001011234567","bank_account":"1234567890123456","base_salary":8000,"name":"موظف"}'::jsonb,
-      '{"national_id":"29001011999999","bank_account":"1234567890654321","base_salary":9500,"name":"موظف","backup_codes":["a1b2","c3d4"]}'::jsonb,
+      '{"national_id":"11111111111111","bank_account":"1111111111111111","base_salary":8000,"name":"موظف"}'::jsonb,
+      '{"national_id":"22222222222222","bank_account":"2222222222222222","base_salary":9500,"name":"موظف","backup_codes":["a1b2","c3d4"]}'::jsonb,
       array['national_id','bank_account','base_salary'],
       '203.0.113.9');
     raise notice 'PASS 4: ordinary INSERT into audit_trail succeeded';
@@ -175,11 +175,11 @@ begin
   if v_row.id is null then
     v_fail := array_append(v_fail, '5 FAIL: the inserted row is not readable'::text);
   else
-    if v_row.after_value ->> 'national_id' is distinct from '****9999' then
+    if v_row.after_value ->> 'national_id' is distinct from '****2222' then
       v_fail := array_append(v_fail, format('5 FAIL: national_id stored as %s', coalesce(v_row.after_value ->> 'national_id','<null>'))::text);
-    elsif v_row.after_value ->> 'bank_account' is distinct from '****4321' then
+    elsif v_row.after_value ->> 'bank_account' is distinct from '****2222' then
       v_fail := array_append(v_fail, format('5 FAIL: bank_account stored as %s', coalesce(v_row.after_value ->> 'bank_account','<null>'))::text);
-    elsif v_row.before_value ->> 'national_id' is distinct from '****4567' then
+    elsif v_row.before_value ->> 'national_id' is distinct from '****1111' then
       v_fail := array_append(v_fail, format('5 FAIL: before_value national_id stored as %s', coalesce(v_row.before_value ->> 'national_id','<null>'))::text);
     elsif (v_row.after_value -> 'backup_codes') is distinct from 'null'::jsonb then
       v_fail := array_append(v_fail, '5 FAIL: backup_codes were not cleared'::text);
