@@ -505,8 +505,10 @@ begin
   end if;
 
   -- redaction samples: mask, short value, credential, and an untouched row
-  if public.audit_redact_row('{"national_id":"29001011234567","name":"x"}'::jsonb) ->> 'national_id'
-       is distinct from '****4567' then
+  -- sample values here and in the verify script are obviously synthetic constants, not values read
+  -- from any real row: no real identifier appears anywhere in this package
+  if public.audit_redact_row('{"national_id":"11111111111111","name":"x"}'::jsonb) ->> 'national_id'
+       is distinct from '****1111' then
     raise exception 'CHECK FAILED: redaction does not mask national_id as expected';
   end if;
 
