@@ -65,6 +65,37 @@ function scrubUrl(raw: unknown): string | undefined {
   }
 }
 
+/**
+ * Rebuild `mechanism` from a fixed set of fields and constrained values.
+ *
+ * The SDK's mechanism object also carries `data` and free-form metadata, which
+ * can hold anything the instrumenting code chose to attach. Only the three
+ * enumerable-safe fields below survive, and `type` is matched against a known
+ * set rather than passed through.
+ */
+const MECHANISM_TYPES = new Set([
+  "generic",
+  "auto.core",
+  "auto.browser.global_handlers",
+  "auto.browser.browserapierrors",
+  "auto.function",
+  "onerror",
+  "onunhandledrejection",
+  "instrument",
+  "react.errorboundary",
+]);
+
+function scrubMechanism(mechanism: unknown): Loose | undefined {
+  if (mechanism == null || typeof mechanism !== "object") return undefined;
+  const raw = mechanism as Loose;
+  const type = typeof raw.type === "string" && MECHANISM_TYPES.has(raw.type) ? raw.type : "generic";
+  return {
+    type,
+    handled: typeof raw.handled === "boolean" ? raw.handled : undefined,
+    synthetic: raw.synthetic === true ? true : undefined,
+  };
+}
+
 type Loose = Record<string, any>;
 
 function scrubEvent(event: Loose): Loose | null {
@@ -100,7 +131,7 @@ function scrubEvent(event: Loose): Loose | null {
         {
           type: typeof exception.type === "string" ? exception.type : "Error",
           value: typeof exception.value === "string" ? scrubText(exception.value) : undefined,
-          mechanism: exception.mechanism,
+          mechanism: scrubMechanism(exception.mechanism),
           stacktrace: frames ? { frames } : undefined,
         },
       ],
