@@ -8,6 +8,12 @@ Nothing here touched the published database.
 Each case ran inside a transaction and was rolled back. `P0001` = append-only
 refusal, `42501` = privilege refusal.
 
+Counting: **20 numbered cases, V1–V19 behavioural and V20 the closing state check**,
+plus one sub-case inside V15 (a client reading the grant table and a client writing
+it, both 42501). Summary tables that group owner UPDATE/DELETE/TRUNCATE into one
+line, or `service_role`'s three operations into one line, cover the same 20 numbers
+in fewer rows; the numbers here are the ones in the scripts that ran.
+
 | # | Case | Result |
 |---|---|---|
 | V1 | UPDATE as owner (postgres) | P0001 ✅ |
