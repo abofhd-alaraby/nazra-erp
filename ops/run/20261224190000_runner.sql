@@ -1,19 +1,33 @@
-
 -- ---------------------------------------------------------------------------
--- RUNNER, stage 0 of 3: read the state before anything is applied, and stop if it is already there.
+-- RUNNER: apply the migration, and prove it from inside the transaction.
 --
--- How this file is sent, and what was actually measured. On the restore, the whole file run as ONE
--- batch with `psql -X -q -c "$(cat runner.sql)"` keeps only the LAST statement's result and aborts the
--- rest of the batch on the first error; a client that continues after errors (`psql -f`) runs every
--- statement instead. The dashboard SQL editor's behaviour was NOT measured here — what was measured
--- is `psql -c` against a restore of the 24 Dec snapshot. The file is written so that either behaviour
--- ends on a truthful verdict:
---   * the decisive result is the last statement of the file, a SELECT, and it derives the verdict from
---     the state it reads at that moment — not from a constant, and not from "we got this far";
---   * every refusal is an exception, because an exception is what a batch client always shows.
--- A client that stops at the first error shows that exception. A client that keeps going past it ends
--- on a verdict row that says `NOT APPLIED: <what is missing>` instead of claiming success.
--- If the state is already in place, this stage raises and the rest of the batch never runs.
+--   (before the transaction)  read the state once, and keep that answer in a session temp table;
+--   BEGIN;
+--     stage 0, inside the transaction:  the state is already applied  -> RAISE;
+--                                       the exception aborts the transaction, so the migration below
+--                                       never runs, and COMMIT turns into ROLLBACK;
+--     <the migration file, byte for byte>
+--     stage 3, inside the transaction, before COMMIT:  the state is not there  -> RAISE;
+--                                       the same mechanism: abort, and COMMIT becomes ROLLBACK;
+--   COMMIT;
+--   the verdict row, after the transaction: it runs the same state check itself and prints
+--     APPLIED OK / ALREADY APPLIED / NOT APPLIED: <what is missing>.
+--
+-- Why the checks sit inside the transaction: an exception aborts the transaction, and PostgreSQL
+-- turns a COMMIT on an aborted transaction into ROLLBACK, so the database cannot end up half-applied
+-- because of which client sent the file. Nothing here depends on the client stopping at the first
+-- error. A client that stops shows the exception. A client that continues past it (`psql -f`) rolls
+-- back at COMMIT and then reads the verdict row, which looks at the database as it stands.
+--
+-- The temp table and the temp function are created BEFORE the transaction on purpose: objects made
+-- inside it are rolled back with it, and the verdict row has to still be able to read the state after
+-- a rollback.
+--
+-- MEASURED on a restore of the 24 Dec 2026 export in a throwaway PostgreSQL 17.12 cluster, with
+-- `psql`: (a) clean state -> APPLIED OK; (b) already applied -> the exception, state unchanged;
+-- (c) deliberate `select 1/0;` before COMMIT -> the exception, state unchanged; (d) the same failing
+-- file sent with `psql -f` -> last row `NOT APPLIED: <what is missing>`. The dashboard SQL editor was
+-- NOT measured. See ops/notes section 18.
 -- ---------------------------------------------------------------------------
 create temp table if not exists runner_pre_state(pre_applied boolean) on commit preserve rows;
 delete from runner_pre_state;
@@ -55,16 +69,24 @@ $f$;
 
 insert into runner_pre_state values (pg_temp.runner_missing() = '');
 
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- RUNNER, stage 0 of 3, inside the transaction: refuse to apply what is already applied.
+-- "The state is present" is also true of an install from last week, so the file reads the state
+-- before it runs. Raising here aborts the transaction, so the migration below is never executed.
+-- ---------------------------------------------------------------------------
 do $pre$
 begin
   if (select pre_applied from runner_pre_state) then
     raise exception 'RUNNER: already applied, nothing to do'
-      using hint = 'The state this file installs is already present. Nothing was changed.';
+      using hint = 'The state this file installs is already present. This run was aborted before the migration ran, so this file changed nothing.';
   end if;
 end
 $pre$;
 
-BEGIN;
+-- === BEGIN MIGRATION FILE BYTES: 20261224190000_activity_logs_append_only_and_retention.sql
+-- === 52,846 bytes, sha256 c427aed9be8625e6750fba95c7e38c1c509027c9759c40c33118527e7fc58727
 -- 20261224190000  activity_logs: redaction, append-only guard, retention, tightened policies
 --
 -- MEASURED on the export taken on 24 Dec 2026 at 03:37 EET (read in a read-only session), restored
@@ -1013,18 +1035,12 @@ begin
 end
 $check$;
 
-COMMIT;
+-- === END MIGRATION FILE BYTES
 
 -- ---------------------------------------------------------------------------
--- RUNNER, stage 3 of 3: prove the result.
---
--- The check raises, and the exception is the signal: it is what a batch client always displays. The
--- last statement of the file then runs the same state check again itself and prints the verdict from
--- what it finds, so the row is honest both for a client that stops at the exception and for one that
--- continues past it:
---   state present, absent before this run -> 'APPLIED OK: not applied before, applied now, in one transaction'
---   state present, already there before  -> 'ALREADY APPLIED: ...'
---   state absent                         -> 'NOT APPLIED: <what is missing>'
+-- RUNNER, stage 3 of 3, still inside the transaction and before COMMIT: if the result is not there,
+-- abort the transaction. The exception is the signal a client that stops at the first error shows;
+-- the verdict row below is the signal for a client that does not.
 -- ---------------------------------------------------------------------------
 do $post$
 begin
@@ -1034,6 +1050,15 @@ begin
 end
 $post$;
 
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- The verdict row, outside the transaction. It re-runs the same state check itself, so it is the
+-- database that decides the line, not the fact that the file got this far:
+--   state missing                       -> NOT APPLIED: <what is missing>
+--   state present, present before too   -> ALREADY APPLIED
+--   state present, absent before        -> APPLIED OK
+-- ---------------------------------------------------------------------------
 select case
          when pg_temp.runner_missing() <> ''
            then 'NOT APPLIED: ' || pg_temp.runner_missing()
