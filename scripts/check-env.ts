@@ -135,10 +135,23 @@ const mcpResult = checkMcpManifest({
 
 switch (mcpResult.status) {
   case "ok":
-    console.log(`  \x1b[32m✓\x1b[0m ${"mcp manifest issuer".padEnd(32)} matches VITE_SUPABASE_PROJECT_ID`);
+    // Scope of this pass: it compares the values this script saw at prebuild time.
+    // It says nothing about the deploy environment, and nothing about the issuer
+    // baked into a generated bundle or the deployed MCP function, which are built
+    // elsewhere from whatever values that build had.
+    console.log(
+      `  \x1b[32m✓\x1b[0m ${"mcp manifest issuer".padEnd(32)} matches VITE_SUPABASE_PROJECT_ID (this build shell only)`,
+    );
     break;
   case "skipped":
-    // Deliberate: no project ref or no manifest means nothing to compare.
+    // Say why instead of passing silently: a skip is not a pass, and the reader
+    // needs to know which input was missing before trusting the summary line.
+    console.log(
+      `  \x1b[2m·\x1b[0m ${"mcp manifest issuer".padEnd(32)} skipped — ` +
+        (mcpResult.reason === "no-project-id"
+          ? "VITE_SUPABASE_PROJECT_ID is not set"
+          : ".lovable/mcp/manifest.json not found"),
+    );
     break;
   case "invalid":
     // Deliberate: a corrupt manifest always fails the build, strict or not — it
