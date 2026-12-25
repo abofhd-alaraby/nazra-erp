@@ -147,7 +147,12 @@ export function DesignSystemEditor() {
   return (
     <div ref={rootRef} dir="rtl" className="flex h-full min-h-full flex-col bg-background p-2 text-foreground leading-[1.6]">
       <div className="flex items-start justify-between gap-4">
-        <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
+          <span className="rounded-sm border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-bold text-warning-text">
+            معاينة فقط — مفيش حفظ
+          </span>
+        </div>
         <div className="flex items-center gap-3">
           <nav className="flex gap-1.5">
             {tabs.map((item) => {
@@ -183,10 +188,10 @@ export function DesignSystemEditor() {
                       aria-pressed={active}
                       onClick={() => setSubTab(item.key)}
                       className={cn(
-                        "flex h-7 items-center border-b-2 px-[11px] text-xs font-bold",
+                        "flex h-8 items-center rounded-md border px-[11px] text-xs font-bold",
                         active
-                          ? "border-primary text-primary-text"
-                          : "border-transparent text-muted-foreground hover:text-foreground",
+                          ? "border-primary/25 bg-primary-soft text-primary-text"
+                          : "border-border bg-card text-muted-foreground hover:text-foreground",
                       )}
                     >
                       {item.label}

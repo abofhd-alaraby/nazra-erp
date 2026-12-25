@@ -1192,3 +1192,28 @@
 .ds-range-lig::-moz-range-track {
   background: linear-gradient(to left, #000000, hsl(var(--primary)), #ffffff);
 }
+
+/* ── Design-system preview: status chips (v13) ───────────────────────────
+   The tint stays the status colour at 15% on the card; the text is the
+   text-safe status tone pulled one step toward the body colour, so each chip
+   clears 4.5:1 on its own tint instead of sitting at 4.17-4.28:1. */
+.ds-chip {
+  background: color-mix(in srgb, var(--ds-chip-colour) 15%, hsl(var(--card)));
+  color: color-mix(in srgb, var(--ds-chip-text) 80%, hsl(var(--foreground)));
+}
+.ds-chip-paid {
+  --ds-chip-colour: hsl(var(--success));
+  --ds-chip-text: hsl(var(--success-text));
+}
+.ds-chip-late {
+  --ds-chip-colour: hsl(var(--destructive));
+  --ds-chip-text: hsl(var(--destructive-text));
+}
+.ds-chip-part {
+  --ds-chip-colour: hsl(var(--warning));
+  --ds-chip-text: hsl(var(--warning-text));
+}
+.ds-chip-draft {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}

@@ -271,18 +271,17 @@ export function ColorCards({
             { label: "الحدود", hex: activeRamp.readout[readoutMode].border, fill: activeRamp.preview[readoutMode]["--border"] },
           ].map((item) => (
             <div key={item.label} className="min-w-0 flex-1">
-              <div className="mb-1 flex items-baseline justify-between gap-[5px]">
-                <b className="text-xs font-extrabold text-foreground">{item.label}</b>
-                <i className="text-xs font-bold not-italic text-muted-foreground-strong">
-                  <bdi dir="ltr" className="tabular-nums">
-                    {item.hex}
-                  </bdi>
-                </i>
+              <b className="mb-1 block text-xs font-extrabold text-foreground">{item.label}</b>
+              <div className="flex h-8 items-center gap-2 rounded-sm border border-input bg-surface-sunken/40 px-2">
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 rounded-sm ring-1 ring-inset ring-border"
+                  style={{ background: `hsl(${item.fill})` }}
+                />
+                <span className="select-all text-xs font-bold tabular-nums text-foreground">
+                  <bdi dir="ltr">{item.hex}</bdi>
+                </span>
               </div>
-              <div
-                className="h-6 rounded-sm ring-1 ring-inset ring-border"
-                style={{ background: `hsl(${item.fill})` }}
-              />
             </div>
           ))}
         </div>
@@ -350,7 +349,7 @@ export function ColorCards({
               </>
             ) : (
               <>
-                كل العناصر فوق الحد — أقلها{" "}
+                كل النصوص المقيسة فوق الحد — أقلها{" "}
                 <b className="text-foreground">
                   <bdi dir="ltr" className="tabular-nums">
                     {summary.min}:1
@@ -369,7 +368,25 @@ export function ColorCards({
         </div>
       </Card>
 
-      <Card title="نطاق تطبيق الثيم" note="بيتطبق على كل مستخدمي الشركة" />
+      <section className="flex flex-1 flex-col rounded-lg border border-border bg-card px-4 py-[10px] shadow-sm">
+        <div className="mb-[10px] flex items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-foreground">نطاق تطبيق الثيم</h3>
+          <span className="rounded-sm bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary-text">معاينة فقط</span>
+        </div>
+        <p className="text-xs font-semibold leading-[1.6] text-muted-foreground-strong">
+          الصفحة دي بتعرض شكل الثيم على شاشات حقيقية. مفيش تطبيق على مستخدمي الشركة ومفيش حفظ من هنا.
+        </p>
+        <dl className="mt-auto flex flex-col gap-1 pt-3 text-xs">
+          <div className="flex items-baseline justify-between gap-2 border-t border-border pt-2">
+            <dt className="font-bold text-muted-foreground-strong">التطبيق على الشركة</dt>
+            <dd className="font-extrabold text-foreground">مع بند الحفظ، مش من هنا</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <dt className="font-bold text-muted-foreground-strong">تغيير الوضع للموظف</dt>
+            <dd className="font-extrabold text-foreground">شاشة الصلاحيات</dd>
+          </div>
+        </dl>
+      </section>
     </div>
   );
 }

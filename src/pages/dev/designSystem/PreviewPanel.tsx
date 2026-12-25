@@ -33,10 +33,10 @@ const modes: { key: PreviewMode; label: string }[] = [
 ];
 
 const statusStyles: Record<string, { label: string; className: string }> = {
-  paid: { label: "مدفوعة", className: "bg-success/15 text-success-text" },
-  late: { label: "متأخرة", className: "bg-destructive/15 text-destructive-text" },
-  part: { label: "جزئية", className: "bg-warning/15 text-warning-text" },
-  draft: { label: "مسودة", className: "bg-muted text-foreground" },
+  paid: { label: "مدفوعة", className: "ds-chip ds-chip-paid" },
+  late: { label: "متأخرة", className: "ds-chip ds-chip-late" },
+  part: { label: "جزئية", className: "ds-chip ds-chip-part" },
+  draft: { label: "مسودة", className: "ds-chip ds-chip-draft" },
 };
 
 type StatusKey = keyof typeof statusStyles;
@@ -123,6 +123,7 @@ function TableHead({ children, width }: { children: React.ReactNode; width: stri
 }
 
 function InvoiceScreen({ mobile }: { mobile: boolean }) {
+  const total = invoices.reduce((sum, row) => sum + Number(row[3].replace(/,/g, "")), 0);
   return (
     <>
       <ScreenBar title="فواتير المبيعات" actions={[{ label: "تصدير" }, { label: "فاتورة جديدة", primary: true }]} />
@@ -157,7 +158,7 @@ function InvoiceScreen({ mobile }: { mobile: boolean }) {
       <div className="flex items-center justify-between border-t border-border bg-card px-[13px] py-[9px] text-xs font-bold text-muted-foreground">
         <span>{invoices.length} فاتورة</span>
         <span>
-          الإجمالي <b className="text-body text-foreground tabular-nums">140,850</b> ج.م
+          الإجمالي <b className="text-body text-foreground tabular-nums">{total.toLocaleString("en-US")}</b> ج.م
         </span>
       </div>
     </>
@@ -165,6 +166,10 @@ function InvoiceScreen({ mobile }: { mobile: boolean }) {
 }
 
 function GridScreen({ mobile }: { mobile: boolean }) {
+  const stockValue = items.reduce(
+    (sum, row) => sum + Number(row[2]) * Number(row[3]),
+    0,
+  );
   return (
     <>
       <ScreenBar title="الأصناف" actions={[{ label: "تصدير" }, { label: "صنف جديد", primary: true }]} />
@@ -199,7 +204,7 @@ function GridScreen({ mobile }: { mobile: boolean }) {
       <div className="flex items-center justify-between border-t border-border bg-card px-[13px] py-[9px] text-xs font-bold text-muted-foreground">
         <span>{items.length} صنف</span>
         <span>
-          قيمة المخزون <b className="text-body text-foreground tabular-nums">58,400</b> ج.م
+          قيمة المخزون <b className="text-body text-foreground tabular-nums">{stockValue.toLocaleString("en-US")}</b> ج.م
         </span>
       </div>
     </>
@@ -319,14 +324,14 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
             <b className="text-sm font-extrabold text-foreground">معاينة حية</b>
             <span className="inline-flex h-[22px] items-center gap-[5px] rounded-full bg-success/10 px-2 text-xs font-extrabold text-success-text">
               <i className="h-1.5 w-1.5 rounded-full bg-current" />
-              يتحدث فورًا
+              تتبع التعديلات
             </span>
           </div>
           <div className="flex items-center gap-[9px]">
             <button
               type="button"
               onClick={cycleScreen}
-              className="border-b border-dashed border-primary/50 pb-px text-xs font-bold text-primary-text"
+              className="text-xs font-bold text-primary-text hover:underline"
             >
               شوف ٣ أمثلة
             </button>
@@ -374,16 +379,16 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
           </div>
           <span className="h-5 w-px shrink-0 bg-border" />
           <div className="flex items-center gap-[7px]">
-            <span className="whitespace-nowrap text-xs font-bold text-muted-foreground-strong">وضع الثيم</span>
+            <span className="whitespace-nowrap text-xs font-bold text-muted-foreground-strong">معاينة الوضع</span>
             <Segmented options={modes} value={mode} onChange={(value) => onMode(value)} />
           </div>
         </div>
       </div>
 
-      <div className="flex flex-1 justify-center overflow-hidden bg-surface-sunken/50 p-3">
+      <div className="flex flex-1 justify-center overflow-hidden bg-surface-sunken/35 p-3">
         <div
           className={cn(
-            "flex h-full flex-col overflow-hidden rounded-md border border-border bg-background shadow-sm",
+            "flex h-full flex-col overflow-hidden rounded-md border border-border bg-card shadow-sm",
             mobile ? "w-[360px]" : "w-full",
           )}
           style={{ transform: `scale(${zoom})`, transformOrigin: "top center" }}
