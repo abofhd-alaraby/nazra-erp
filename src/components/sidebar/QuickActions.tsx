@@ -24,7 +24,7 @@ const quickActions: QuickAction[] = [
     icon: Receipt,
     href: '/invoices?action=new',
     color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-500/10 hover:bg-blue-500/20',
+    bgColor: 'bg-primary/10 hover:bg-primary/20',
     section: 'invoices',
     roles: ['admin', 'sales', 'accountant'],
   },
@@ -51,7 +51,7 @@ const quickActions: QuickAction[] = [
     icon: FileText,
     href: '/quotes/new',
     color: 'text-amber-600 dark:text-amber-400',
-    bgColor: 'bg-amber-500/10 hover:bg-amber-500/20',
+    bgColor: 'bg-warning/10 hover:bg-warning/20',
     roles: ['admin', 'sales'],
   },
   {

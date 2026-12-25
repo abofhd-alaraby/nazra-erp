@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Printer, Pencil, List, Activity, CreditCard, FileText, Target } from "@/ui/icons";
+import { Printer, Pencil, List, Activity, CreditCard, FileText, BanknoteArrowDown } from "@/ui/icons";
 import type { LucideIcon } from "@/ui/icons";
 import { useNavigate } from "@/lib/router-compat";
 import { CustomerNotesSection, CustomerAttachmentsSection } from "./CustomerBottomSections";
@@ -27,7 +27,7 @@ const CustomerAgingReport = lazy(() => import("@/components/customers/details/Cu
 const CustomerReminderSection = lazy(() => import("@/components/customers/dialogs/CustomerReminderDialog"));
 
 export const PROFILE_TABS = ['statement', 'activity', 'payments', 'purchases', 'collection'] as const;
-const TAB_ICON: Record<string, LucideIcon> = { statement: List, activity: Activity, purchases: FileText, payments: CreditCard, collection: Target };
+const TAB_ICON: Record<string, LucideIcon> = { statement: List, activity: Activity, purchases: FileText, payments: CreditCard, collection: BanknoteArrowDown };
 const TAB_AR: Record<string, string> = { statement: 'كشف حساب', activity: 'سجل النشاط', purchases: 'المشتريات', payments: 'المدفوعات', collection: 'مركز التحصيل' };
 
 interface Props {

@@ -4,8 +4,56 @@ on:
   push:
   pull_request:
 
+# Four independent jobs, one per gate.
+#
+# They used to run as steps in a single job, so the first failure hid
+# everything after it: Lint (which has ~48k pre-existing formatting findings on
+# main) stopped `tsc` and the tests from ever running, and a red run said
+# nothing about whether the code type-checks or passes. Separate jobs report the
+# truth for each gate, and a red Lint no longer hides a broken build.
 jobs:
-  checks:
+  design-guards:
+    name: Design tokens
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Design tokens (no new hardcoded colour or size)
+        run: bun run fitness:design-tokens
+
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check
+        run: bun run typecheck
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    # The suite needs the *shape* of these values, not a working backend: the
+    # Supabase client throws on import without a URL, which is how 21 test files
+    # failed to load while 1787 tests passed. Placeholders only — no real keys
+    # and no reachable project, so a test can never touch a live database.
+    env:
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_ANON_KEY: test-anon-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Tests
+        run: bun run test
+
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,9 +62,3 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Lint
         run: bun run lint
-      - name: Design tokens (no new hardcoded colour or size)
-        run: bun run fitness:design-tokens
-      - name: Type check
-        run: bunx tsc --noEmit
-      - name: Tests
-        run: bun run test

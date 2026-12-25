@@ -14,23 +14,87 @@
   "src/components/commercial/DocumentCycleShell.tsx": {
     "textpx": 4
   },
+  "src/components/customization/InlineCustomizer.tsx": {
+    "palette": 1
+  },
   "src/components/knowledge/StatusTriad.tsx": {
     "textpx": 1
+  },
+  "src/components/landing/CTASection.tsx": {
+    "palette": 3
+  },
+  "src/components/landing/FeaturesSection.tsx": {
+    "palette": 10
+  },
+  "src/components/landing/HeroSection.tsx": {
+    "palette": 10
+  },
+  "src/components/landing/LandingFooter.tsx": {
+    "palette": 2
+  },
+  "src/components/landing/LandingNavbar.tsx": {
+    "palette": 5
+  },
+  "src/components/landing/PricingSection.tsx": {
+    "palette": 3
+  },
+  "src/components/layout/AppSidebar.tsx": {
+    "palette": 3
+  },
+  "src/components/layout/mobile/MobileDrawerHeader.tsx": {
+    "palette": 2
+  },
+  "src/components/layout/mobile/MobileFavoritesSection.tsx": {
+    "palette": 6
+  },
+  "src/components/layout/mobile/MobileNavSection.tsx": {
+    "palette": 2
+  },
+  "src/components/layout/mobile/MobileNavSections.tsx": {
+    "palette": 2
+  },
+  "src/components/layout/mobile/MobileQuickActions.tsx": {
+    "palette": 8
+  },
+  "src/components/layout/MobileBottomNav.tsx": {
+    "palette": 9
+  },
+  "src/components/layout/MobileDrawer.tsx": {
+    "palette": 22
+  },
+  "src/components/layout/MobileHeader.tsx": {
+    "palette": 8
+  },
+  "src/components/layout/sidebar/SidebarHeader.tsx": {
+    "palette": 3
   },
   "src/components/mobile/DataCard.tsx": {
     "textpx": 1
   },
+  "src/components/mobile/FABMenu.tsx": {
+    "palette": 60
+  },
   "src/components/mobile/MobileDetailSection.tsx": {
     "textpx": 1
   },
+  "src/components/mobile/SwipeableRow.tsx": {
+    "palette": 1
+  },
+  "src/components/navigation/QuickActions.tsx": {
+    "palette": 5
+  },
   "src/components/platform/PlatformSidebar.tsx": {
-    "textpx": 1
+    "textpx": 1,
+    "palette": 1
   },
   "src/components/print/PrintTemplate.tsx": {
     "hex": 34
   },
   "src/components/quotations/QuotationItemsTable.tsx": {
     "textpx": 1
+  },
+  "src/components/reports/InventoryReportTab.tsx": {
+    "palette": 5
   },
   "src/components/reports/ReportTemplateEditor.tsx": {
     "hex": 1
@@ -41,26 +105,78 @@
   "src/components/reports/templateEditor/TemplateEditorDialog.tsx": {
     "hex": 2
   },
+  "src/components/reports/templateEditor/TemplatePreviewDialog.tsx": {
+    "palette": 3
+  },
+  "src/components/reports/TrialBalanceReport.tsx": {
+    "palette": 20
+  },
+  "src/components/settings/BackupTab.tsx": {
+    "palette": 4
+  },
   "src/components/settings/CompanyInfoSection.tsx": {
     "hex": 12
   },
   "src/components/settings/ExportCenter/AssetUploader.tsx": {
     "textpx": 1
   },
+  "src/components/settings/ExportCenter/AuditTimelinePanel.tsx": {
+    "palette": 3
+  },
+  "src/components/settings/ExportCenter/ExportCenterPage.tsx": {
+    "palette": 8
+  },
   "src/components/settings/ExportCenter/LivePreviewPanel.tsx": {
     "hex": 3
+  },
+  "src/components/settings/ExportCenter/RenderProfileSection.tsx": {
+    "palette": 6
+  },
+  "src/components/settings/ImportOptionsDialog.tsx": {
+    "palette": 9
+  },
+  "src/components/settings/PdfEngineSettings.tsx": {
+    "palette": 5
+  },
+  "src/components/settings/SettingsExportImport.tsx": {
+    "palette": 16
+  },
+  "src/components/settings/SettingsNavigation.tsx": {
+    "palette": 13
   },
   "src/components/settings/ThemeCustomizer.tsx": {
     "hex": 18
   },
+  "src/components/shared/AppInitSkeleton.tsx": {
+    "palette": 5
+  },
   "src/components/shared/ResponsiveItemsTable.tsx": {
     "textpx": 2
+  },
+  "src/components/shared/WhatsAppShareButton.tsx": {
+    "palette": 1
+  },
+  "src/components/sidebar/FavoritesSection.tsx": {
+    "palette": 12
+  },
+  "src/components/sidebar/NavItemWithBadge.tsx": {
+    "palette": 6
+  },
+  "src/components/sidebar/QuickActions.tsx": {
+    "palette": 20
   },
   "src/components/system/AboutSystemCard.tsx": {
     "textpx": 1
   },
   "src/components/system/EnvironmentBadge.tsx": {
-    "textpx": 1
+    "textpx": 1,
+    "palette": 8
+  },
+  "src/components/tenant/TenantSettings.tsx": {
+    "palette": 6
+  },
+  "src/components/treasury/CashTransactionDialog.tsx": {
+    "palette": 6
   },
   "src/components/ui/chart.tsx": {
     "hex": 3
@@ -77,8 +193,8 @@
   "src/hooks/useUserPreferences.ts": {
     "hex": 2
   },
-  "src/lib/error-page.ts": {
-    "hex": 8
+  "src/lib/navTree.ts": {
+    "palette": 16
   },
   "src/lib/pdf/arabic/arabicCss.ts": {
     "hex": 3
@@ -120,19 +236,55 @@
     "hex": 8
   },
   "src/lib/themeManager.ts": {
-    "hex": 10
+    "hex": 8
+  },
+  "src/pages/accounting/ChartOfAccountsPage.tsx": {
+    "palette": 18
+  },
+  "src/pages/admin/ActivityLogPage.tsx": {
+    "palette": 11
+  },
+  "src/pages/admin/BackupPage.tsx": {
+    "palette": 4
+  },
+  "src/pages/admin/ExportTemplatesPage.tsx": {
+    "palette": 9
+  },
+  "src/pages/admin/MetricsPage.tsx": {
+    "palette": 7
+  },
+  "src/pages/admin/PermissionsPage.tsx": {
+    "palette": 20
+  },
+  "src/pages/admin/RoleLimitsPage.tsx": {
+    "palette": 5
   },
   "src/pages/admin/RolesPage.tsx": {
     "hex": 2
   },
+  "src/pages/admin/SodRulesPage.tsx": {
+    "palette": 1
+  },
+  "src/pages/admin/TenantsPage.tsx": {
+    "palette": 8
+  },
   "src/pages/admin/UserManagementPage.tsx": {
-    "textpx": 1
+    "textpx": 1,
+    "palette": 3
   },
   "src/pages/admin/UserPermissionsPage.tsx": {
-    "textpx": 28
+    "textpx": 28,
+    "palette": 19
+  },
+  "src/pages/admin/UsersPage.tsx": {
+    "palette": 16
   },
   "src/pages/Auth.tsx": {
-    "hex": 4
+    "hex": 4,
+    "palette": 2
+  },
+  "src/pages/collections/CollectionDashboard.tsx": {
+    "palette": 9
   },
   "src/pages/credit-notes/CreditNoteDetailsPage.tsx": {
     "textpx": 2
@@ -143,12 +295,23 @@
   "src/pages/dev/PdfJobsPage.tsx": {
     "textpx": 1
   },
-  "src/pages/invoices/InvoicesPage.tsx": {
-    "hex": 4,
-    "colorUtil": 4
-  },
   "src/pages/NotFound.tsx": {
     "textpx": 2
+  },
+  "src/pages/platform/PlatformAdminsPage.tsx": {
+    "palette": 2
+  },
+  "src/pages/platform/PlatformAuth.tsx": {
+    "palette": 2
+  },
+  "src/pages/platform/PlatformBillingPage.tsx": {
+    "palette": 4
+  },
+  "src/pages/platform/PlatformDashboard.tsx": {
+    "palette": 6
+  },
+  "src/pages/platform/TenantsManagementPage.tsx": {
+    "palette": 2
   },
   "src/pages/purchase-orders/PurchaseOrderDetailsPage.tsx": {
     "textpx": 1
@@ -159,14 +322,23 @@
   "src/pages/quotations/QuotationsPage.tsx": {
     "textpx": 1
   },
+  "src/pages/reports/KPIDashboard.tsx": {
+    "palette": 12
+  },
   "src/pages/sales-orders/SalesOrderDetailsPage.tsx": {
     "textpx": 1
   },
   "src/pages/sales-orders/SalesOrdersPage.tsx": {
     "textpx": 1
   },
-  "src/routes/__root.tsx": {
-    "hex": 8
+  "src/pages/sync/SyncStatusPage.tsx": {
+    "palette": 2
+  },
+  "src/pages/treasury/CashRegisterDetailsPage.tsx": {
+    "palette": 22
+  },
+  "src/pages/treasury/TreasuryPage.tsx": {
+    "palette": 16
   },
   "src/test/mocks/handlers.ts": {
     "hex": 1

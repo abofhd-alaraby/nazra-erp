@@ -25,41 +25,24 @@ import {
   Settings,
   Shield,
   Search,
-  LayoutDashboard,
   Users,
   Package,
-  FileText,
   ShoppingCart,
-  Warehouse,
-  Truck,
   Receipt,
-  CreditCard,
-  FolderTree,
-  ClipboardList,
-  BarChart3,
-  Bell,
-  CheckSquare,
-  Wallet,
+  Gauge,
   Star,
   Plus,
-  Briefcase,
-  RefreshCw,
   X,
   ChevronLeft,
-  DollarSign,
 } from '@/ui/icons';
+import { sectionsFor, type NavLeaf } from '@/lib/navTree';
 import { TenantSelector } from '@/components/tenant';
 
-interface NavItem {
-  title: string;
-  icon: React.ElementType;
-  href: string;
-  roles?: string[];
-  countKey?: string;
+export interface NavItem extends NavLeaf {
   countColor?: string;
 }
 
-interface NavSection {
+export interface NavSection {
   id: string;
   title: string;
   icon: React.ElementType;
@@ -68,64 +51,27 @@ interface NavSection {
   items: NavItem[];
 }
 
-// الهيكل الجديد: 4 أقسام رئيسية
-const navSections: NavSection[] = [
-  {
-    id: 'sales',
-    title: 'المبيعات والعملاء',
-    icon: ShoppingCart,
-    color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-500/10',
-    items: [
-      { title: 'العملاء', icon: Users, href: '/customers', roles: ['admin', 'sales'] },
-      { title: 'عروض الأسعار', icon: FileText, href: '/quotations', roles: ['admin', 'sales'] },
-      { title: 'أوامر البيع', icon: ShoppingCart, href: '/sales-orders', roles: ['admin', 'sales'], countKey: 'pendingSalesOrders', countColor: 'bg-amber-500' },
-      { title: 'الفواتير', icon: Receipt, href: '/invoices', roles: ['admin', 'sales', 'accountant'], countKey: 'pendingInvoices', countColor: 'bg-destructive' },
-      { title: 'التحصيل', icon: CreditCard, href: '/payments', roles: ['admin', 'accountant'] },
-    ],
-  },
-  {
-    id: 'inventory',
-    title: 'المخزون والمشتريات',
-    icon: Warehouse,
-    color: 'text-emerald-600 dark:text-emerald-400',
-    bgColor: 'bg-emerald-500/10',
-    items: [
-      { title: 'المنتجات', icon: Package, href: '/products', roles: ['admin', 'warehouse'] },
-      { title: 'التصنيفات', icon: FolderTree, href: '/categories', roles: ['admin', 'warehouse'] },
-      { title: 'المخزون', icon: Warehouse, href: '/inventory', roles: ['admin', 'warehouse'], countKey: 'lowStockAlerts', countColor: 'bg-amber-500' },
-      { title: 'الموردين', icon: Truck, href: '/suppliers', roles: ['admin', 'warehouse'] },
-      { title: 'أوامر الشراء', icon: ClipboardList, href: '/purchase-orders', roles: ['admin', 'warehouse'] },
-    ],
-  },
-  {
-    id: 'finance',
-    title: 'المالية',
-    icon: DollarSign,
-    color: 'text-orange-600 dark:text-orange-400',
-    bgColor: 'bg-orange-500/10',
-    items: [
-      { title: 'الخزينة', icon: Wallet, href: '/treasury', roles: ['admin', 'accountant'] },
-      { title: 'المصروفات', icon: Receipt, href: '/expenses', roles: ['admin', 'accountant'] },
-      { title: 'مدفوعات الموردين', icon: Wallet, href: '/supplier-payments', roles: ['admin', 'accountant'] },
-      { title: 'التقارير', icon: BarChart3, href: '/reports', roles: ['admin', 'accountant'] },
-    ],
-  },
-  {
-    id: 'system',
-    title: 'النظام',
-    icon: Settings,
-    color: 'text-slate-600 dark:text-slate-400',
-    bgColor: 'bg-slate-500/10',
-    items: [
-      { title: 'الموظفين', icon: Briefcase, href: '/employees', roles: ['admin', 'hr'] },
-      { title: 'المهام', icon: CheckSquare, href: '/tasks', countKey: 'openTasks', countColor: 'bg-emerald-500' },
-      { title: 'الإشعارات', icon: Bell, href: '/notifications', countKey: 'unreadNotifications', countColor: 'bg-blue-500' },
-      { title: 'حالة المزامنة', icon: RefreshCw, href: '/sync' },
-      { title: 'الإعدادات', icon: Settings, href: '/settings' },
-    ],
-  },
-];
+// Counts the drawer never showed; the shared tree carries them for the sidebar.
+const NO_COUNT_ON_MOBILE = new Set(['pendingQuotations', 'pendingPurchaseOrders']);
+
+// Badge colour per count key, in this surface's own vocabulary.
+const COUNT_CLASS: Record<string, string> = {
+  pendingSalesOrders: 'bg-amber-500',
+  pendingInvoices: 'bg-destructive',
+  lowStockAlerts: 'bg-amber-500',
+  openTasks: 'bg-emerald-500',
+  unreadNotifications: 'bg-blue-500',
+};
+
+// The shared tree, as the mobile drawer renders it.
+const navSections: NavSection[] = sectionsFor('mobile').map((group) => ({
+  ...group,
+  items: group.items.map((item) => ({
+    ...item,
+    countKey: item.countKey && !NO_COUNT_ON_MOBILE.has(item.countKey) ? item.countKey : undefined,
+    countColor: item.countKey && !NO_COUNT_ON_MOBILE.has(item.countKey) ? COUNT_CLASS[item.countKey] : undefined,
+  })),
+}));
 
 const quickActions = [
   { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-blue-500/10' },
@@ -351,7 +297,7 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                 )}
                 onClick={() => handleNavigation('/dashboard')}
               >
-                <LayoutDashboard className="h-5 w-5" />
+                <Gauge className="h-5 w-5" />
                 لوحة التحكم
               </Button>
             )}
@@ -438,13 +384,13 @@ const MobileDrawer = forwardRef<HTMLDivElement, MobileDrawerProps>(function Mobi
                 <Button
                   variant={location.pathname.startsWith('/admin') ? 'secondary' : 'outline'}
                   className={cn(
-                    'w-full justify-start gap-2.5 h-9 border-purple-200 dark:border-purple-800 text-sm',
-                    location.pathname.startsWith('/admin') && 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                    'w-full justify-start gap-2.5 h-9 border-section-roles/30 text-sm',
+                    location.pathname.startsWith('/admin') && 'bg-section-roles-soft text-section-roles-icon'
                   )}
                   onClick={() => handleNavigation('/admin/dashboard')}
                 >
-                  <div className="p-1 rounded bg-purple-500/10">
-                    <Shield className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                  <div className="p-1 rounded bg-section-roles-soft">
+                    <Shield className="h-3.5 w-3.5 text-section-roles-icon" />
                   </div>
                   <span className="flex-1 text-start">إدارة النظام</span>
                   <ChevronLeft className="h-3.5 w-3.5" />

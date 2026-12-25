@@ -19,6 +19,7 @@ import { productRepository } from "@/application/queries/products";
 import { queryKeys } from "@/lib/queryKeys";
 import { useInvoiceItems } from "./useInvoiceItems";
 import { findBelowCostLines, type BelowCostLine } from "@/lib/pricing/belowCost";
+import { evaluateCreditLimit } from "@/lib/invoices/creditLimit";
 import { BelowCostConfirmDialog } from "./BelowCostConfirmDialog";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { useSaveShortcut } from "@/hooks/forms/useSaveShortcut";
@@ -98,6 +99,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
           internal_notes: (e as Record<string, unknown>).internal_notes as string || '',
           discount_amount: Number(e.discount_amount) || 0,
           tax_amount: Number(e.tax_amount) || 0,
+          credit_override_reason: '',
         }
       : {
           customer_id: prefillCustomerId || '',
@@ -108,6 +110,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
           internal_notes: '',
           discount_amount: 0,
           tax_amount: 0,
+          credit_override_reason: '',
         },
     toPayload: (v) => v,
     // Pre-MUTATE discipline: validate → server-validate (if creating) → transform → submit.
@@ -148,6 +151,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
         cash_register_id: data.cash_register_id || null,
         due_date: data.due_date || null,
         notes: data.notes?.trim() || null,
+        internal_notes: [data.internal_notes?.trim(), data.credit_override_reason?.trim() ? `سبب تجاوز حد الائتمان: ${data.credit_override_reason.trim()}` : null].filter(Boolean).join(' | ') || null,
         subtotal,
         discount_amount: discountAmount,
         tax_amount: taxAmount,
@@ -206,6 +210,19 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
   const belowCostConfirmed = useRef(false);
   const [belowCost, setBelowCost] = useState<BelowCostLine[] | null>(null);
   const gatedSubmit = async (e?: React.FormEvent) => {
+    // v5 item 9: an over-limit credit/installment invoice cannot be issued without a reason
+    const creditNow = evaluateCreditLimit({
+      creditLimit: customers.find((c) => c.id === form.getValues('customer_id'))?.credit_limit ?? null,
+      used: customers.find((c) => c.id === form.getValues('customer_id'))?.current_balance ?? 0,
+      newAmount: subtotal - (form.getValues('discount_amount') || 0) + (form.getValues('tax_amount') || 0),
+      paymentMethod: form.getValues('payment_method'),
+    });
+    if (creditNow.blocked && !String(form.getValues('credit_override_reason') ?? '').trim()) {
+      e?.preventDefault();
+      sonnerToast.error('الفاتورة تتجاوز حد الائتمان — اكتب سبب التجاوز أو رقم الموافقة');
+      scrollToFirstError(formRef.current ?? document);
+      return;
+    }
     if (!belowCostConfirmed.current) {
       const lines = findBelowCostLines(items, products);
       if (lines.length > 0) { e?.preventDefault(); setBelowCost(lines); return; }
@@ -255,7 +272,7 @@ const InvoiceFormDialog = ({ open, onOpenChange, invoice, prefillCustomerId }: I
 
   // ─── Wizard steps ────
   const Step1Header = (
-    <InvoiceFormHeader customers={customers} registers={registers} isEditing={isEditing} watch={watch} setValue={setValue} register={register} errors={errors} />
+    <InvoiceFormHeader customers={customers} registers={registers} isEditing={isEditing} total={total} watch={watch} setValue={setValue} register={register} errors={errors} />
   );
   const Step2Items = (
     <InvoiceItemsTable items={items} products={products} onAddItem={addItem} onUpdateItem={updateItem} onRemoveItem={removeItem} />

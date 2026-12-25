@@ -16,7 +16,7 @@ import FavoritesSection from '@/components/sidebar/FavoritesSection';
 import { arrayMove } from '@dnd-kit/sortable';
 import { DragEndEvent } from '@dnd-kit/core';
 import {
-  LayoutDashboard,
+  Gauge,
   Settings,
   LogOut,
   ChevronRight,
@@ -226,7 +226,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                       )}
                       onClick={() => handleNavigation('/dashboard')}
                     >
-                      <LayoutDashboard className="h-5 w-5" />
+                      <Gauge className="h-5 w-5" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="left">لوحة التحكم</TooltipContent>
@@ -240,7 +240,7 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   )}
                   onClick={() => handleNavigation('/dashboard')}
                 >
-                  <LayoutDashboard className="h-5 w-5" />
+                  <Gauge className="h-5 w-5" />
                   <span>لوحة التحكم</span>
                 </Button>
               )}
@@ -272,12 +272,12 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   variant={location.pathname.startsWith('/admin') ? 'secondary' : 'ghost'}
                   className={cn(
                     'w-full justify-start gap-3 h-10',
-                    location.pathname.startsWith('/admin') && 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                    location.pathname.startsWith('/admin') && 'bg-section-roles-soft text-section-roles-icon'
                   )}
                   onClick={() => handleNavigation('/admin/dashboard')}
                 >
-                  <div className="p-1.5 rounded-md bg-purple-500/10">
-                    <Shield className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                  <div className="p-1.5 rounded-md bg-section-roles-soft">
+                    <Shield className="h-4 w-4 text-section-roles-icon" />
                   </div>
                   <span>إدارة النظام</span>
                   <ChevronLeft className="me-auto h-4 w-4" />
