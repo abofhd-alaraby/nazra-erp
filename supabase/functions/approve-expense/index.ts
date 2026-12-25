@@ -198,17 +198,21 @@ serve(async (req) => {
       updateData.rejection_reason = approvalData.rejection_reason;
     }
 
-    const { error: updateError } = await supabaseAdmin
-      .from('expenses')
-      .update(updateData)
-      .eq('id', approvalData.expense_id);
+    // مسار الاعتماد مبقاش بيكتب الحالة هنا: approve_expense_posted بتكتب الحالة وترحّل القيد
+    // في معاملة واحدة (تحت، 6.5). مسار الرفض لسه هنا.
+    if (approvalData.action === 'reject') {
+      const { error: updateError } = await supabaseAdmin
+        .from('expenses')
+        .update(updateData)
+        .eq('id', approvalData.expense_id);
 
-    if (updateError) {
-      console.error('[approve-expense] Update error:', updateError);
-      return new Response(
-        JSON.stringify({ success: false, error: 'Failed to update expense', code: 'UPDATE_FAILED' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      if (updateError) {
+        console.error('[approve-expense] Update error:', updateError);
+        return new Response(
+          JSON.stringify({ success: false, error: 'Failed to update expense', code: 'UPDATE_FAILED' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     // 6. If approved, update cash register balance (if register_id exists)
@@ -247,25 +251,28 @@ serve(async (req) => {
       }
     }
 
-    // 6.5 Auto-post to GL on approval (idempotent at DB level).
+    // 6.5 Approve + post in one database transaction (approve_expense_posted).
+    // فشل القيد = المصروف مش معتمد، والمستدعي بياخد خطأ — مفيش نجاح من غير قيد.
     if (approvalData.action === 'approve') {
-      try {
-        const { postDocument } = await import('../_shared/posting.ts');
-        const expTenant = (expense as { tenant_id?: string }).tenant_id;
-        if (expTenant) {
-          const journalId = await postDocument(supabaseAdmin, {
-            event: 'expense.approved',
-            sourceType: 'expense',
-            sourceId: expense.id,
-            tenantId: expTenant,
-            ctx: { amount: Number(expense.amount) || 0 },
-            description: `مصروف رقم ${expense.expense_number}`,
-          });
-          console.log(`[approve-expense] Auto-posted journal ${journalId} for expense ${expense.id}`);
-        }
-      } catch (postErr) {
-        console.error('[approve-expense] Auto-posting failed (non-fatal):', postErr);
+      // supabaseAuth (جلسة المستخدم) مش supabaseAdmin: الدالة بترفض النداء بلا هوية مستخدم.
+      const { data: journalId, error: postError } = await supabaseAuth.rpc('approve_expense_posted', {
+        p_expense_id: expense.id,
+      });
+
+      if (postError) {
+        const code = (postError.message || '').split(':')[0].trim() || 'APPROVAL_FAILED';
+        const status = (code === 'PERMISSION_DENIED' || code === 'SERVICE_ROLE_ONLY') ? 403
+          : (code === 'EXPENSE_NOT_FOUND' || code === 'NOT_FOUND') ? 404
+          : code === 'ALREADY_APPROVED' ? 409
+          : 400;
+        console.error('[approve-expense] Approval+posting failed:', postError);
+        return new Response(
+          JSON.stringify({ success: false, error: postError.message, code }),
+          { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
       }
+
+      console.log(`[approve-expense] Approved expense ${expense.id} with journal ${journalId}`);
     }
 
     console.log('[approve-expense] Expense processed successfully');
