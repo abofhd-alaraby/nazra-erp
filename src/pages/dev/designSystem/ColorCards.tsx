@@ -25,8 +25,8 @@ interface CardProps {
 
 function Card({ title, note, children }: CardProps) {
   return (
-    <section className="rounded-lg border border-border bg-card px-4 py-[10px] shadow-sm">
-      <div className="mb-[10px] flex items-center justify-between gap-2">
+    <section className="rounded-lg border border-border bg-card px-4 py-2 shadow-sm">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-sm font-extrabold text-foreground">{title}</h3>
         <p className="text-xs font-semibold leading-[1.45] text-muted-foreground-strong">{note}</p>
       </div>
@@ -190,13 +190,13 @@ export function ColorCards({
           />
         </div>
 
-        <div className="mt-[10px] flex flex-col gap-[9px] border-t border-border pt-[10px]">
+        <div className="mt-2 flex flex-col gap-[9px] border-t border-border pt-2">
           <SliderLine label="التدرج" track="hue" value={seed.h} min={0} max={360} unit="°" onChange={setHue} />
           <SliderLine label="التشبع" track="sat" value={seed.s} min={0} max={100} unit="%" onChange={setSat} />
           <SliderLine label="الإضاءة" track="light" value={seed.l} min={0} max={100} unit="%" onChange={setLight} />
         </div>
 
-        <div className="mt-[11px] border-t border-border pt-[9px]">
+        <div className="mt-2 border-t border-border pt-2">
           <p className="mb-[7px] text-xs font-bold text-muted-foreground-strong">مشتقة من لون الشركة، وكل درجة استخدامها تحت</p>
           <div className="flex h-[14px] overflow-hidden rounded-sm">
             <div className="flex-1 bg-primary-soft" />
@@ -223,7 +223,7 @@ export function ColorCards({
       </Card>
 
       <Card title="لون المحايد" note="سلم محايد موثّق">
-        <div className="flex flex-col gap-[2px]">
+        <div className="flex flex-col gap-px">
           {neutralRamps.map((item) => {
             const active = item.key === ramp;
             return (
