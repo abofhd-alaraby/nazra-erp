@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePaymentCustomers, usePaymentInvoices } from "@/hooks/usePayments";
+import { usePaymentCustomers, usePaymentInvoices, useCashRegisters } from "@/hooks/usePayments";
 import { useDocumentFormExperience } from "@/hooks/forms/useDocumentFormExperience";
 import { DraftRestoreBanner } from "@/components/shared/forms/DraftRestoreBanner";
 import { UnsavedChangesDialog } from "@/components/shared/forms/UnsavedChangesDialog";
@@ -64,6 +64,7 @@ const defaultValues = (
   payment_date: new Date().toISOString().split('T')[0],
   reference_number: '',
   notes: '',
+  cash_register_id: '',
 });
 
 const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoiceId }: PaymentFormDialogProps) => {
@@ -92,9 +93,11 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
         customer_id: data.customer_id,
         invoice_id: data.invoice_id || undefined,
         amount: data.amount,
-        payment_method: data.payment_method as 'cash' | 'credit_card' | 'bank_transfer' | 'check',
+        payment_method: data.payment_method as 'cash' | 'bank_transfer' | 'credit' | 'advance_payment' | 'installment',
         reference_number: data.reference_number?.trim() || undefined,
         notes: data.notes?.trim() || undefined,
+        // الصندوق بيمشي للـEdge بس للكاش؛ غير الكاش بيتجاهله عمدًا (القاعدة نفسها بتتجاهله)
+        cash_register_id: data.payment_method === 'cash' ? (data.cash_register_id || undefined) : undefined,
       });
       if (!result.success) {
         throw new Error(getErrorMessage(result.code || 'PAYMENT_ERROR', result.error));
@@ -119,6 +122,8 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
 
   const experience = useDocumentFormExperience({ form, lines: null, restoreLines: () => {}, documentKey: 'payment_new', open, busy: isSubmitting, submit, close: () => onOpenChange(false) });
   const { data: customerInvoices = [] } = usePaymentInvoices(selectedCustomerId, open);
+  const { data: cashRegisters = [] } = useCashRegisters(open);
+  const selectedMethod = watch('payment_method');
   const customer = customers.find(customer => customer.id === selectedCustomerId);
 
   const selectedInvoice = customerInvoices.find(i => i.id === watch('invoice_id'));
@@ -136,8 +141,19 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
       )}
       <div className="grid grid-cols-2 gap-4">
         <div><Label htmlFor="amount">المبلغ (ج.م) *</Label><Input id="amount" aria-invalid={!!errors.amount} type="number" step="0.01" {...register('amount', { valueAsNumber: true })} /><FormFieldError error={errors.amount} /></div>
-        <div><Label>طريقة الدفع</Label><Select value={watch('payment_method')} onValueChange={(v: 'cash' | 'bank_transfer' | 'credit' | 'advance_payment' | 'installment') => setValue('payment_method', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map((m) => (<SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>))}</SelectContent></Select></div>
+        <div><Label>طريقة الدفع</Label><Select value={watch('payment_method')} onValueChange={(v: 'cash' | 'bank_transfer' | 'credit' | 'advance_payment' | 'installment') => { setValue('payment_method', v, { shouldDirty: true, shouldValidate: true }); if (v !== 'cash') setValue('cash_register_id', '', { shouldDirty: true, shouldValidate: true }); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map((m) => (<SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>))}</SelectContent></Select></div>
       </div>
+      {selectedMethod === 'cash' && (
+        <div>
+          <Label>الصندوق (الخزنة) *</Label>
+          <Select value={watch('cash_register_id') || ''} onValueChange={(v) => setValue('cash_register_id', v, { shouldDirty: true, shouldValidate: true })}>
+            <SelectTrigger aria-invalid={!!errors.cash_register_id}><SelectValue placeholder="اختر الصندوق" /></SelectTrigger>
+            <SelectContent>{cashRegisters.map((r) => (<SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>))}</SelectContent>
+          </Select>
+          <FormFieldError error={errors.cash_register_id} />
+          {cashRegisters.length === 0 && <p className="text-sm text-destructive mt-1">مفيش صندوق نشط — أضف صندوق من إعدادات الخزينة الأول</p>}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-4">
         <div><Label htmlFor="payment_date">تاريخ الدفع</Label><Input id="payment_date" type="date" {...register('payment_date')} /></div>
         <div><Label htmlFor="reference_number">رقم المرجع</Label><Input id="reference_number" {...register('reference_number')} placeholder="رقم الحوالة/الشيك" /></div>
@@ -182,3 +198,4 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
 };
 
 export default PaymentFormDialog;
+
