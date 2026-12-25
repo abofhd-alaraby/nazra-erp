@@ -145,7 +145,7 @@ export function DesignSystemEditor() {
   const spacing = Object.entries(spacingScale).slice(0, 14);
 
   return (
-    <div ref={rootRef} dir="rtl" className="min-h-screen bg-background p-4 text-foreground">
+    <div ref={rootRef} dir="rtl" className="min-h-screen bg-background p-4 text-foreground leading-[1.6]">
       <div className="flex items-start justify-between gap-4">
         <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
         <div className="flex items-center gap-3">
