@@ -178,7 +178,7 @@ export function DesignSystemEditor() {
           {tab === "identity" ? (
             <>
               <span className="hidden h-[26px] w-px bg-border sm:block" />
-              <div className="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-muted/40 p-0.5">
+              <div className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-muted/40 p-0.5">
                 {subTabs.map((item) => {
                   const active = item.key === subTab;
                   return (
