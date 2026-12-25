@@ -1,10 +1,13 @@
 # activity_logs package — notes the reviewer needs
 
 Package: `20261224190000_activity_logs_append_only_and_retention`
-Branch: `activity-logs-append-only-review-v4`, from `main` at `c937f3ee`: four commits that add the
-four files, then documentation and review-round commits on top. The earlier branches
-(`activity-logs-append-only-review`, `-v2`, `-v3`) are kept as history only; this one carries the
-state described below. The verify script runs 35 checks plus two numbered notes.
+Branch: `activity-logs-append-only-review-v4`, from `main` at `c937f3ee`. **Five delivery files**
+(the migration, the verify script, the rollback script, these notes, and the single-transaction
+runner) sit on a branch whose commit count is larger because each review round added commits on top;
+`compare` counts commits, not files, so the two numbers are different on purpose. The earlier
+branches (`activity-logs-append-only-review`, `-v2`, `-v3`) are kept as history only. The verify
+script runs **36 numbered checks** and prints **2 numbered notes** (9b and 25 when audit_trail is not
+installed); neither is a check and neither is a pass.
 Nothing here was measured against the published database; every number comes from a throwaway
 PostgreSQL 17.12 cluster restored from the export taken on 24 Dec 2026 at 03:37 EET, which held
 232 rows in `public.activity_logs` (226 under one tenant, 6 with `tenant_id` NULL) and 632 kB in the
@@ -70,12 +73,21 @@ table spans 11 days, so nothing in today's data is near either cutoff.
 `nazra_retention` is a `NOLOGIN` role with **no privilege on the table itself** and `EXECUTE` on the
 three retention functions only.
 
-**The scheduling role.** A scheduler cannot connect as `nazra_retention` itself (no login), so the
-runbook needs a login role that is a member of it. Verify check 20 does exactly that: it creates
-`nazra_retention_scheduler` as a login role, grants it `nazra_retention`, runs
-`run_activity_logs_retention(...)` from a session authorized as that role, proves the old row was
-deleted, and then proves all three guard triggers are still enabled afterwards. Locally that path
-works end to end. What is **not** proven is a real scheduler: see section 8. `public.activity_logs_retention_allowed()` is the single predicate:
+**The scheduling role is not created by this package.** A scheduler cannot connect as
+`nazra_retention` itself (no login), so something has to hold a login role that is a member of it.
+That is a **later design decision**, and this package creates no permanent login role. What verify
+check 20 does is create `nazra_retention_scheduler` **inside its own transaction**, grant it
+`nazra_retention`, run `run_activity_logs_retention(...)` from a session authorized as it, prove the
+old row went and the three guard triggers are still enabled, and then roll the whole thing back with
+everything else. It proves the membership path works; it leaves no role behind.
+
+**What privilege the migration itself needs on the role.** `nazra_retention` is created when absent
+and normalised to `NOLOGIN NOINHERIT` when present. Creating or altering a role needs `SUPERUSER` or
+`CREATEROLE`; the migration runs as the table owner, which on the snapshot is `postgres` and has it.
+If the deployment runs the migration as a lesser role, the role block fails and the transaction
+aborts — loudly, not silently. **The restore does not prove the live database's privilege model**:
+whether the role already exists there, and which role applies the migration, are facts about the
+live system that were never read (no query was made against it). `public.activity_logs_retention_allowed()` is the single predicate:
 a session authenticated as the table owner, or as a member of `nazra_retention`, may purge; nobody
 else. The guard, both retention paths and the maintenance wrapper all call that one function, so they
 cannot drift apart.
@@ -190,11 +202,14 @@ append-only" from "you have no privilege" without reading the message.
 
 ## 6. The SECURITY DEFINER assumption, stated and measured
 
-`public` holds 191 `SECURITY DEFINER` functions. Ten mention `activity_logs`: the four this package
-adds, and seven that were already there — `log_activity`, `log_bulk_operation`,
-`check_sod_violation`, `admin_set_user_active`, `guard_invoice_self_approval`,
-`save_role_section_permissions`, `save_user_permissions`. None of the seven updates, deletes or
-truncates the table; they insert or select. That is a check against `pg_proc.prosrc`, not an
+`public` holds 191 `SECURITY DEFINER` functions. **Thirteen** of them mention `activity_logs` in their
+source: **six** from this package (`activity_logs_append_only`, `activity_logs_redact`,
+`backfill_activity_logs_redaction`, `purge_old_activity_logs`, `purge_orphan_activity_logs`,
+`run_activity_logs_retention`) and **seven** that were already there — `log_activity`,
+`log_bulk_operation`, `check_sod_violation`, `admin_set_user_active`,
+`guard_invoice_self_approval`, `save_role_section_permissions`, `save_user_permissions`. Six plus
+seven is thirteen; an earlier draft said "ten, four of them ours", which was wrong on both numbers.
+None of the seven pre-existing ones updates, deletes or truncates the table; they insert or select. That is a check against `pg_proc.prosrc`, not an
 assumption, and verify check 19 re-runs it on whatever database the script is pointed at.
 
 **Check 19 is a textual screen, not a proof of coverage.** The regex reads function source, so it
@@ -215,9 +230,15 @@ self-check refuses to land if one does not.
 
 `src/pages/admin/UserPermissionsPage.tsx` (lines ~338–346) writes `action: 'user.lock' / 'user.unlock'`
 straight from the client with its own `user_id`. So `INSERT` stays with `authenticated`; the package
-only tightens the policy. The published policy allowed `user_id IS NULL`; it now requires
+only tightens the policy. The published policy's WITH CHECK allowed `user_id IS NULL`; it now requires
 `user_id = auth.uid()`, so a client row is written under the name of whoever wrote it. Verify checks
 8, 8b and 8c cover the three cases (own id allowed, someone else's refused, no author refused).
+
+**One honest qualification on the no-author case:** in the snapshot schema `activity_logs.user_id` is
+`NOT NULL`, so a row with no author could never have landed even under the old policy — the policy
+allowed it, the column did not. Check 8c still exercises it, and what it observes is the policy
+refusing with `42501` before the NOT NULL constraint is reached. So it documents the tightening and
+guards a future schema where the column becomes nullable; it is not evidence of a hole that existed.
 
 **What that screen actually does when the insert is refused** (read from the source at `c937f3ee`,
 lines 332–358, not from a run — the app test suite was not run, see section 12):
@@ -286,6 +307,12 @@ TRUNCATE on the log again and reopens the client INSERT policy to rows with no a
 the package can be undone on a test database, not as a resting place in production. Its header says
 so, and its final notice repeats it.
 
+**What a manual reversal does not undo:** it restores grants, policies, triggers and functions. It
+does **not** bring back rows the retention path deleted, and it does **not** un-redact values the
+redaction already masked or nulled — those values are gone from the table. Both facts follow from
+what the package does, not from a test: the redaction runs before the row is stored, and the purge
+deletes rows outright.
+
 **It is not a recovery path.** The change is applied by the single-transaction runner
 (`ops/run/20261224190000_runner.sql`), so a failure anywhere inside it aborts the whole file and the
 database is left exactly as it was — there is nothing to recover and the rollback script is not run.
@@ -323,6 +350,12 @@ stored; it does not narrow who can read it. That is the owner's decision, not th
   truncates the referencing table. That is exactly why the guard covers TRUNCATE, and why removing the
   grant alone would not have been enough. Check 3c proves it: as the table owner,
   `TRUNCATE public.tenants CASCADE` is refused by the guard with `ZA001`.
+- **A schema difference stops the migration instead of half-applying it.** The self-check at the end
+  of the migration asserts the objects it just created, the role's attributes, the grants and the
+  trigger set; on a database whose schema differs (a renamed column, an existing policy with another
+  name, a role that cannot be altered) it raises and the runner's transaction rolls back. That is the
+  intended behaviour, and it means a failed run on an unfamiliar database is a schema question to
+  answer, not a partial install to patch by hand.
 - The retention flag (`nazra.activity_retention`) is transaction-local, and both purge functions
   clear it on the failure path before re-raising, so a raise inside the delete loop cannot leave it
   `'on'` for the rest of the transaction. Verify check 24 attaches a trigger that raises on the first
@@ -401,14 +434,17 @@ the audit_trail package create it. Four rules follow, and the package implements
 
 ### The runbook, in words
 
-- **What exists:** the `NOLOGIN NOINHERIT` role `nazra_retention`, and a login role that is a member
-  of it. Verify check 20 creates the member as `nazra_retention_scheduler` and proves it can run
-  `public.run_activity_logs_retention(tenant, days)`; that member role is the one a scheduler must
-  use.
+- **What exists after this package:** the `NOLOGIN NOINHERIT` role `nazra_retention`, with `EXECUTE`
+  on the three retention functions and nothing else. **No login role is created.** Verify check 20
+  creates a temporary member (`nazra_retention_scheduler`) inside its transaction, proves the
+  membership path can run `public.run_activity_logs_retention(tenant, days)`, and rolls it back.
+- **What a later design has to add:** one login role, member of `nazra_retention`, used by whatever
+  runs retention. Creating it is a separate, deliberate step with its own review; this package does
+  not create it and the verify does not leave it behind.
 - **What does not exist:** a wired schedule. `pg_cron` is not installed on the local restore and was
   not queried on the published database, so whether it runs there is unverified (section 8). Until
-  it is wired, retention is a **manual, documented step**: connect as
-  `nazra_retention_scheduler`, run
+  it is wired, retention is a **manual, documented step**: connect as a member of `nazra_retention`
+  (the login role a later design adds), run
   `select public.run_activity_logs_retention('<tenant uuid>', 365);` once per tenant, daily, outside
   business hours, and keep the returned JSON with the run's date.
 - **"The member can run retention" and "a schedule is wired" are different statements.** The first is
@@ -416,7 +452,34 @@ the audit_trail package create it. Four rules follow, and the package implements
 - **Removing the role** is not part of any rollback. It is a cluster-level decision, recorded and
   taken deliberately, after both packages are known to be retired.
 
-## 18. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
+## 18. The runner: how the change is applied, and how it proves itself
+
+`ops/run/20261224190000_runner.sql` is the file that gets applied:
+
+    BEGIN;
+    <the migration file, byte for byte>
+    COMMIT;
+    <a read-only DO block that proves the result>
+
+The middle section is the migration file unchanged: its sha256 (`c427aed9...`) can be computed from
+the runner by slicing off the first seven bytes (`BEGIN;` plus newline) and the following `COMMIT;`
+line, and it must equal the migration file's own hash. That is checked by construction when the file
+is generated, and it can be re-checked at any time from the runner alone.
+
+**Why the trailing block exists.** The dashboard editor gives no exit code and does not distinguish a
+commit from a rollback. So the runner proves the outcome itself: the block looks for the guard
+function, the three enabled guard triggers, the redaction trigger, the role's attributes, the closed
+grants and the three retention functions. If the transaction above was rolled back, none of them
+exist, the block raises with the list of what is missing, and the editor shows an error. If they all
+exist it prints `APPLIED OK`. Nothing in it depends on `ON_ERROR_STOP` or on parsing the output of
+`COMMIT`.
+
+Measured on the restore: from the 24 Dec state the runner prints `APPLIED OK` and the verify script
+then passes 36 of 36; with a deliberate `select 1/0;` inserted before `COMMIT`, the run prints the
+division-by-zero error and then `RUNNER: the migration did NOT apply`, and the database is left
+exactly as it was.
+
+## 19. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
 
 That file came from an earlier round, was committed to a dead `audit-*` branch, and fixed the
 audit_trail gate's `current_user` problem by hand. audit_trail **v8** now carries that fix itself,
@@ -433,7 +496,7 @@ How that is checkable, rather than a claim:
 | the logic actually installed is v8's | verify check 25 reads the source of **`public.audit_trail_append_only()`** — the real v8 guard, not `audit_retention_allowed()` (that function does not exist in v8; an earlier version of this check looked for it and printed a misleading NOTE even when audit_trail was installed). The check strips comment lines first, because v8's comments mention `current_user` to explain why it is not used, then fails if the code mentions `current_user`, or lacks `session_user` or `to_regrole`. The NOTE now appears only when `public.audit_trail` does not exist at all |
 | if the file ever appears in a migrations directory | it is deleted, not applied; a migration directory that contains both it and the v8 file is a defect in the branch, not a choice |
 
-## 19. No row identifier from the export appears in any of these files
+## 20. No row identifier from the export appears in any of these files
 
 The verify script generates the identities it needs inside its own transaction: three users in
 `auth.users` with matching `profiles`, two tenants, and the memberships that make
