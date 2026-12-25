@@ -9,6 +9,7 @@ import { initializeTheme } from "@/lib/themeManager";
 import { measureWebVitals, logBundleInfo } from "@/lib/performanceMonitor";
 import { prefetchCommonRoutes } from "@/lib/prefetch";
 import { installGlobalErrorHandlers, drainBootstrapEvents, emitTelemetry } from "@/lib/runtimeTelemetry";
+import { initSentry } from "@/lib/sentry";
 import { markPhase } from "@/lib/bootMarks";
 
 let booted = false;
@@ -88,6 +89,12 @@ export function runClientBoot(): void {
   } catch (err) {
     // eslint-disable-next-line no-console
     console.warn("[boot] installGlobalErrorHandlers failed", err);
+  }
+  try {
+    initSentry();
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn("[boot] initSentry failed", err);
   }
   cleanupGhostServiceWorkers();
   try {
