@@ -484,7 +484,7 @@ the audit_trail package create it. Four rules follow, and the package implements
     match, and prints one of
       UNKNOWN: ... / NOT APPLIED: <what is missing> / ALREADY APPLIED / APPLIED OK /
       INCOMPLETE: ... / PRESENT, NOT BY THIS RUN
-      (counted at the end of this section: five state lines + five UNKNOWN lines = ten
+      (counted at the end of this section: five state lines + six UNKNOWN lines = eleven
        messages in six families)
     then marks the attempt finished (nazra.runner_finished = <nonce>)
 
@@ -506,17 +506,21 @@ carries a nonce drawn fresh for the attempt.
 5. The verdict requires the success marker **exactly** — `<nonce>:ok` for this attempt — not "any value
    other than unset". A record on the same nonce carrying anything else is not a success.
 
-**The finished mark is read before it is written, and the snapshot is tagged.** `nazra.runner_finished`
-is snapshotted into `nazra.runner_finished_before` in its own statement, before the verdict row runs,
-and the verdict reads that snapshot and writes the mark afterwards. Nothing depends on the order in
-which one statement's expressions are evaluated: no statement both reads and writes the same setting.
+**The finished mark is read twice, independently, before it is written.** `nazra.runner_finished` is
+read into `nazra.runner_finished_before` in one statement and into `nazra.runner_finished_now` in a
+second, separate statement; the verdict reads both and writes the mark afterwards. Nothing depends on
+the order in which one statement's expressions are evaluated: no statement both reads and writes the
+same setting.
 
-The snapshot is stored as `<nonce>:<value>`, and the verdict requires the tag to be this attempt's. **A
-snapshot that is missing, or that carries an older attempt's nonce, is not proof of anything**: the
-verdict then prints `UNKNOWN: the finished snapshot is not proven to be this attempt's — nothing is
-claimed`, and `APPLIED OK` is not available. That is what keeps the verdict's own correctness from
-resting on stage 0: stage 0 is what stops the migration, the verdict row is what decides what may be
-claimed about the run, and each has its own guard.
+Both reads are stored as `<nonce>:<value>`, and the verdict requires **both tags to be this attempt's
+and the two values to agree**. A snapshot that is missing, that carries an older attempt's nonce, or
+that disagrees with the second read is not proof of anything: the verdict prints `UNKNOWN: the finished
+snapshot is not proven to be this attempt's — nothing is claimed` or `UNKNOWN: the two reads of the
+finished mark disagree, so neither is trusted — nothing is claimed`, and `APPLIED OK` is not available.
+The agreement is what shows the snapshot is fresh rather than a leftover that happens to carry the same
+nonce. That is what keeps the verdict's own correctness from resting on stage 0: stage 0 is what stops
+the migration, the verdict row is what decides what may be claimed about the run, and each has its own
+guard.
 
 **Two states, kept apart.**
 
@@ -575,8 +579,8 @@ function `public.activity_logs_append_only()` exists; the three guard triggers e
 the redaction trigger exists; the role `nazra_retention` exists with `NOLOGIN` + `NOINHERIT`;
 `authenticated` holds no UPDATE, DELETE or TRUNCATE on the table; the three retention functions exist.
 On top of that it reads three session records and requires their nonce to match. That is the whole of
-its evidence, and the ten lines below are computed from nothing else — the five state lines
-(`NOT APPLIED`, `ALREADY APPLIED`, `APPLIED OK`, `INCOMPLETE`, `PRESENT, NOT BY THIS RUN`) and the five
+its evidence, and the eleven lines below are computed from nothing else — the five state lines
+(`NOT APPLIED`, `ALREADY APPLIED`, `APPLIED OK`, `INCOMPLETE`, `PRESENT, NOT BY THIS RUN`) and the six
 `UNKNOWN` lines.
 
 **The four readings in the test table are a different measurement.** "Rows, triggers, guard function,
@@ -643,18 +647,20 @@ row's own predicate.
 | (p) an attempt that stopped before its in-transaction check: the file without stage 3, then the verdict row | `-f` x2 | `INCOMPLETE: no confirmation was recorded from inside this attempt's transaction — the record is still <nonce>:unset ...` … then `UNKNOWN: the verdict for this attempt was already recorded ...` | 0 | 232 rows, 5 triggers, guard present, 6 policies |
 | (q) the snapshot statement removed, clean state, client continues | `-f` | `UNKNOWN: the finished snapshot is not proven to be this attempt's — nothing is claimed`; `APPLIED OK` appears nowhere (grep count 0) | 0 | 232 rows, 5 triggers, guard present, 6 policies (the migration did apply; the verdict refused to claim it) |
 | (r) one connection: attempt 1 complete, state dropped, attempt 2 with the snapshot statement removed — the session still holds attempt 1's tagged snapshot | `-f` x3 | `APPLIED OK` (attempt 1) … `UNKNOWN: the finished snapshot is not proven to be this attempt's — nothing is claimed` (attempt 2) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (s) one connection: attempt 1 complete, then attempt 2 with the setup skipped **and the second read removed** — the same nonce is reused and the session holds an old snapshot carrying it | `-f` x2 | `APPLIED OK` (attempt 1) … `UNKNOWN: the two reads of the finished mark disagree, so neither is trusted — nothing is claimed` (attempt 2) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (t) **limit, not a guard**: a client that runs only part of the file — setup skipped **and both reads skipped** | `-f` x2 | `APPLIED OK` … `APPLIED OK` (the second is not earned; see the paragraph below) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
 
 **The count, once, and what it counts.** Five **state lines** — `NOT APPLIED: <what is missing>`,
 `ALREADY APPLIED: ...`, `APPLIED OK: ...`, `INCOMPLETE: no confirmation was recorded from inside this
-attempt's transaction ...`, `PRESENT, NOT BY THIS RUN: ...` — plus five **`UNKNOWN` lines** — `no attempt
+attempt's transaction ...`, `PRESENT, NOT BY THIS RUN: ...` — plus six **`UNKNOWN` lines** — `no attempt
 nonce was recorded`, `the session setup did not take`, `the finished snapshot is not proven to be this
-attempt's`, `the verdict for this attempt was already recorded ... it is single-use`, `the prior state
-could not be read`. That is **ten messages in six families**, and it is the whole set the verdict row
-can print.
+attempt's`, `the two reads of the finished mark disagree`, `the verdict for this attempt was already
+recorded ... it is single-use`, `the prior state could not be read`. That is **eleven messages in six
+families**, and it is the whole set the verdict row can print.
 
-An earlier count in review said five families and seven messages, and an intermediate revision of these
-notes said nine; the file as it stands prints six families and ten messages. This list is taken from the
-code, line by line, and every other count in these notes has been made to match it.
+An earlier count in review said five families and seven messages, and intermediate revisions of these
+notes said nine and ten; the file as it stands prints six families and eleven messages. This list is
+taken from the code, line by line, and every other count in these notes has been made to match it.
 
 **How many times the state is read.** In a run with a counting wrapper around the check: 2 calls in
 total with stage 3 present (the prior read and stage 3's), 1 call with stage 3 removed — so stage 3
@@ -669,7 +675,17 @@ is absent; (k) a failed attempt after a successful one is judged non-success; (l
 take refuses; (n) a completely skipped setup cannot reuse an earlier attempt's finished nonce; (o) a retry after a
 completed verdict is refused and says so; (p) an attempt that stopped before its in-transaction check is
 reported as `INCOMPLETE`, not as a success and not as a retry; (q) and (r) a snapshot that is missing or
-carries an older attempt's nonce cannot produce `APPLIED OK`, even when the state really is applied. The `-f`
+carries an older attempt's nonce cannot produce `APPLIED OK`, even when the state really is applied;
+(s) a snapshot carrying this attempt's nonce but left by an earlier attempt is caught by the two reads
+disagreeing.
+
+**Run (t) is the measured limit.** A client that executes only part of the file — skipping the setup
+**and** both reads — leaves nothing fresh to read, so the verdict computes its line from values an
+earlier attempt left, and the second `APPLIED OK` above is not earned. No tested client behaves that
+way: `psql -c` runs the batch or stops at the first error, `psql -f` runs every statement, and the
+editor is handed the whole file. What the file cannot do is detect a client that silently drops
+statements; that case is outside what an SQL file can defend against, and it is recorded here rather
+than claimed away. The `-f`
 exit code of 0 in (d) to (n) is exactly why the row, and not the exit code, is the evidence there.
 
 **How it has to be run** (part of the instruction, not a footnote): the **dashboard SQL editor**, the
