@@ -63,13 +63,13 @@ WITH checks AS (
   UNION ALL
   SELECT 'approve_expense_posted body matches expected fingerprint',
          coalesce((SELECT md5(prosrc) FROM pg_proc
-                    WHERE oid = to_regprocedure('public.approve_expense_posted(uuid)')), '') = '2ef5ca0d5770bdd899ae736f3e8366fb',
-         'expected md5 2ef5ca0d5770bdd899ae736f3e8366fb'
+                    WHERE oid = to_regprocedure('public.approve_expense_posted(uuid)')), '') = '0c9e98a047290fc34808cfb92263a7a0',
+         'expected md5 0c9e98a047290fc34808cfb92263a7a0 (v8: SELF_APPROVAL + admin/accountant policy)'
   UNION ALL
   SELECT 'record_payment_posted body matches expected fingerprint',
          coalesce((SELECT md5(prosrc) FROM pg_proc
-                    WHERE oid = to_regprocedure('public.record_payment_posted(uuid)')), '') = '83ef4b1af6f79ae31b9f38d20a372a25',
-         'expected md5 83ef4b1af6f79ae31b9f38d20a372a25'
+                    WHERE oid = to_regprocedure('public.record_payment_posted(uuid)')), '') = '0ea9c51ef3848f720febf400292bcac8',
+         'expected md5 0ea9c51ef3848f720febf400292bcac8 (v8: section policy)'
   UNION ALL
   SELECT 'approve_expense_posted / record_payment_posted are SECURITY DEFINER + search_path=public',
          coalesce((SELECT prosecdef FROM pg_proc WHERE oid = to_regprocedure('public.approve_expense_posted(uuid)')), false)
@@ -80,22 +80,22 @@ WITH checks AS (
   UNION ALL
   SELECT 'create_payment_posted body matches expected fingerprint',
          coalesce((SELECT md5(prosrc) FROM pg_proc
-                    WHERE oid = to_regprocedure('public.create_payment_posted(jsonb)')), '') = '435a3bb1d7222f3c5cc0379de584d8a6',
-         'expected md5 435a3bb1d7222f3c5cc0379de584d8a6 (returns jsonb {payment_id,payment_number,journal_id})'
+                    WHERE oid = to_regprocedure('public.create_payment_posted(jsonb)')), '') = '9d9305e23c0baf0346f13e16160cb5e4',
+         'expected md5 9d9305e23c0baf0346f13e16160cb5e4 (v8: delegates to _payment_row_and_journal)'
   UNION ALL
   SELECT 'create_payment_posted is SECURITY DEFINER + search_path=public + grants',
          coalesce((SELECT prosecdef FROM pg_proc WHERE oid = to_regprocedure('public.create_payment_posted(jsonb)')), false)
          AND coalesce((SELECT proconfig FROM pg_proc WHERE oid = to_regprocedure('public.create_payment_posted(jsonb)')), '{}') @> ARRAY['search_path=public']
          AND has_function_privilege('authenticated','public.create_payment_posted(jsonb)','EXECUTE')
-         AND has_function_privilege('service_role','public.create_payment_posted(jsonb)','EXECUTE')
+         AND NOT has_function_privilege('service_role','public.create_payment_posted(jsonb)','EXECUTE')
          AND NOT has_function_privilege('anon','public.create_payment_posted(jsonb)','EXECUTE'),
-         'prosecdef + proconfig + grants (authenticated+service_role yes, anon no)'
+         'prosecdef + proconfig + grants (v8: authenticated only — service_role مسحوب)'
   UNION ALL
-  SELECT 'grants: authenticated + service_role can execute, anon cannot',
-         has_function_privilege('authenticated','public.post_document_atomic(text,text,uuid,jsonb)','EXECUTE')
+  SELECT 'grants: service_role only — authenticated revoked (v8 closes the direct-call bypass)',
+         NOT has_function_privilege('authenticated','public.post_document_atomic(text,text,uuid,jsonb)','EXECUTE')
          AND has_function_privilege('service_role','public.post_document_atomic(text,text,uuid,jsonb)','EXECUTE')
          AND NOT has_function_privilege('anon','public.post_document_atomic(text,text,uuid,jsonb)','EXECUTE'),
-         'unchanged from before this migration'
+         'v8: المسارات بتشتغل SECURITY DEFINER بصلاحية المالك، فمفيش داعي لمنح مستخدم مسجّل'
 )
 SELECT check_name,
        CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result,
@@ -113,20 +113,22 @@ WITH checks AS (
          coalesce((SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('public.post_document_atomic(text,text,uuid,jsonb)')), '') LIKE '%TENANT_MISMATCH%' AS c6,
          coalesce((SELECT prosecdef FROM pg_proc WHERE oid = to_regprocedure('public.post_document_atomic(text,text,uuid,jsonb)')), false) AS c7,
          coalesce((SELECT proconfig FROM pg_proc WHERE oid = to_regprocedure('public.post_document_atomic(text,text,uuid,jsonb)')), '{}') @> ARRAY['search_path=public'] AS c8,
-         has_function_privilege('authenticated','public.post_document_atomic(text,text,uuid,jsonb)','EXECUTE')
+         NOT has_function_privilege('authenticated','public.post_document_atomic(text,text,uuid,jsonb)','EXECUTE')
            AND has_function_privilege('service_role','public.post_document_atomic(text,text,uuid,jsonb)','EXECUTE')
            AND NOT has_function_privilege('anon','public.post_document_atomic(text,text,uuid,jsonb)','EXECUTE') AS c9,
          coalesce((SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.post_document_atomic(text,text,uuid,jsonb)')),'') = 'e0f9e4498746e3b73d81114a9aad151f' AS c10,
-         coalesce((SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.approve_expense_posted(uuid)')),'') = '2ef5ca0d5770bdd899ae736f3e8366fb' AS c11,
-         coalesce((SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.record_payment_posted(uuid)')),'') = '83ef4b1af6f79ae31b9f38d20a372a25' AS c12,
+         coalesce((SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.approve_expense_posted(uuid)')),'') = '0c9e98a047290fc34808cfb92263a7a0' AS c11,
+         coalesce((SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.record_payment_posted(uuid)')),'') = '0ea9c51ef3848f720febf400292bcac8' AS c12,
          has_function_privilege('authenticated','public.approve_expense_posted(uuid)','EXECUTE')
            AND NOT has_function_privilege('anon','public.approve_expense_posted(uuid)','EXECUTE')
+           AND NOT has_function_privilege('service_role','public.approve_expense_posted(uuid)','EXECUTE')
            AND has_function_privilege('authenticated','public.record_payment_posted(uuid)','EXECUTE')
-           AND NOT has_function_privilege('anon','public.record_payment_posted(uuid)','EXECUTE') AS c13,
-         coalesce((SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.create_payment_posted(jsonb)')),'') = '435a3bb1d7222f3c5cc0379de584d8a6' AS c14,
+           AND NOT has_function_privilege('anon','public.record_payment_posted(uuid)','EXECUTE')
+           AND NOT has_function_privilege('service_role','public.record_payment_posted(uuid)','EXECUTE') AS c13,
+         coalesce((SELECT md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure('public.create_payment_posted(jsonb)')),'') = '9d9305e23c0baf0346f13e16160cb5e4' AS c14,
          coalesce((SELECT prosecdef FROM pg_proc WHERE oid = to_regprocedure('public.create_payment_posted(jsonb)')), false)
            AND has_function_privilege('authenticated','public.create_payment_posted(jsonb)','EXECUTE')
-           AND has_function_privilege('service_role','public.create_payment_posted(jsonb)','EXECUTE')
+           AND NOT has_function_privilege('service_role','public.create_payment_posted(jsonb)','EXECUTE')
            AND NOT has_function_privilege('anon','public.create_payment_posted(jsonb)','EXECUTE') AS c15
 )
 SELECT CASE WHEN c1 AND c2 AND c3 AND c4 AND c5 AND c6 AND c7 AND c8 AND c9 AND c10 AND c11 AND c12 AND c13 AND c14 AND c15
