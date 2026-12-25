@@ -947,3 +947,58 @@ begin
 end
 $check$;
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- The proof, outside the transaction above.
+--
+-- The dashboard editor gives no exit code and does not say whether the file committed or rolled
+-- back, so the file proves the outcome itself: if the transaction above was rolled back, none of
+-- this exists, the block below raises, and the output says so in words. If it committed, the block
+-- prints APPLIED OK. Nothing here depends on ON_ERROR_STOP or on telling COMMIT from ROLLBACK.
+-- ---------------------------------------------------------------------------
+do $applied$
+declare
+  v_missing text[] := array[]::text[];
+  v_trig int;
+begin
+  if to_regprocedure('public.activity_logs_append_only()') is null then
+    v_missing := array_append(v_missing, 'the guard function public.activity_logs_append_only()');
+  end if;
+  select count(*) into v_trig
+    from pg_trigger t
+   where t.tgrelid = 'public.activity_logs'::regclass
+     and not t.tgisinternal
+     and t.tgname in ('activity_logs_no_update','activity_logs_no_delete','activity_logs_no_truncate')
+     and t.tgenabled = 'O';
+  if v_trig <> 3 then
+    v_missing := array_append(v_missing, '3 enabled guard triggers (found ' || v_trig || ')');
+  end if;
+  if not exists (select 1 from pg_trigger t
+                  where t.tgrelid = 'public.activity_logs'::regclass
+                    and not t.tgisinternal and t.tgname = 'activity_logs_redact') then
+    v_missing := array_append(v_missing, 'the redaction trigger activity_logs_redact');
+  end if;
+  if not exists (select 1 from pg_roles where rolname = 'nazra_retention'
+                   and rolcanlogin = false and rolinherit = false) then
+    v_missing := array_append(v_missing, 'the role nazra_retention with NOLOGIN + NOINHERIT');
+  end if;
+  if has_table_privilege('authenticated','public.activity_logs','UPDATE')
+     or has_table_privilege('authenticated','public.activity_logs','DELETE')
+     or has_table_privilege('authenticated','public.activity_logs','TRUNCATE') then
+    v_missing := array_append(v_missing, 'the closed UPDATE/DELETE/TRUNCATE grants for authenticated');
+  end if;
+  -- service_role is deliberately NOT in this list: it keeps its grants by design, and the guard is
+  -- what stops it. Asserting a closed ACL for it here would fail on a correct install.
+  if to_regprocedure('public.run_activity_logs_retention(uuid,integer,integer)') is null
+     or to_regprocedure('public.purge_old_activity_logs(uuid,integer,integer)') is null
+     or to_regprocedure('public.purge_orphan_activity_logs(integer,integer)') is null then
+    v_missing := array_append(v_missing, 'the three retention functions');
+  end if;
+
+  if array_length(v_missing, 1) > 0 then
+    raise exception 'RUNNER: the migration did NOT apply. Missing: %', array_to_string(v_missing, '; ')
+      using hint = 'The transaction above was rolled back, so the database is unchanged. Fix the cause and run the runner again.';
+  end if;
+  raise notice 'APPLIED OK: guard, redaction, retention role, closed grants and the three retention functions are all present';
+end
+$applied$;
