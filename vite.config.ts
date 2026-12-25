@@ -15,7 +15,7 @@ const BUILD_TIME = new Date().toISOString();
 const BUILD_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 // The commit this bundle was built from. Vercel exports VERCEL_GIT_COMMIT_SHA for every build;
 // VITE_COMMIT_SHA wins when set explicitly. "unknown" outside a git-backed build.
-const COMMIT_SHA = (process.env.VITE_COMMIT_SHA || process.env.VERCEL_GIT_COMMIT_SHA || "unknown")
+const COMMIT_SHA = (process.env.VITE_COMMIT_SHA || process.env.VERCEL_GIT_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || "unknown")
   .trim()
   .slice(0, 40) || "unknown";
 
