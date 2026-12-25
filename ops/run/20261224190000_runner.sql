@@ -1199,7 +1199,7 @@ select case
          when current_setting('nazra.runner_ready', true) is distinct from a.n || ':ok'
            then 'UNKNOWN: the session setup did not take — nothing is claimed'
          when f.before = a.n
-           then 'UNKNOWN: this attempt was already judged — a verdict row ran for this nonce before, and this is not a new attempt; nothing is claimed now'
+           then 'UNKNOWN: the verdict for this attempt was already recorded, so this row cannot prove anything now — it is single-use; nothing is claimed'
          when p.raw is null
            or substr(p.raw, 1, length(a.n) + 1) <> a.n || ':'
            or substr(p.raw, length(a.n) + 2) not in ('on', 'off')
