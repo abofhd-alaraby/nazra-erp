@@ -49,8 +49,10 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
-  IF NOT public.check_permission_item('payments.record') THEN
-    RAISE EXCEPTION 'PERMISSION_DENIED: تسجيل الدفعة يحتاج صلاحية «تسجيل الدفعات»'
+  -- نفس سياسة الـEdge بالحرف: صلاحية قسم المدفوعات (create). مفيش مفتاح payments.record
+  -- في permission_catalog، والـEdge بيستخدم check_section_permission من الأصل.
+  IF NOT public.check_section_permission(auth.uid(), 'payments', 'create') THEN
+    RAISE EXCEPTION 'PERMISSION_DENIED: تسجيل الدفعة يحتاج صلاحية إضافة في قسم المدفوعات'
       USING ERRCODE = '42501';
   END IF;
 
