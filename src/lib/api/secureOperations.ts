@@ -44,11 +44,18 @@ export interface PaymentData {
   customer_id: string;
   invoice_id?: string;
   amount: number;
-  payment_method: 'cash' | 'credit_card' | 'bank_transfer' | 'check';
+  /**
+   * قيم enum القاعدة الفعلية هي: cash · bank_transfer · credit · advance_payment · installment.
+   * 'credit_card' و'check' مابقوش موجودين في الـenum — سايبينهم هنا للتوافق مع نداءات قديمة،
+   * وأي نداء بيهم بيترفض من القاعدة. القيم الصحيحة هي الخمسة الأولى.
+   */
+  payment_method: 'cash' | 'bank_transfer' | 'credit' | 'advance_payment' | 'installment' | 'credit_card' | 'check';
   // Generated server-side by the trg_generate_payment_number BEFORE INSERT trigger.
   payment_number?: string;
   reference_number?: string;
   notes?: string;
+  /** صندوق النقدية — إلزامي للدفعة النقدية (الEdge بيرفض من غيره بـREGISTER_REQUIRED) */
+  cash_register_id?: string;
 }
 
 export interface ExpenseApprovalData {
@@ -392,3 +399,4 @@ export function getErrorMessage(code: string, fallback?: string): string {
 
   return messages[code] || fallback || 'حدث خطأ غير متوقع';
 }
+
