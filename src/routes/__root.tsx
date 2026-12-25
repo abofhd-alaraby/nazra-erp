@@ -123,7 +123,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", sizes: "167x167", href: "/icons/icon-192x192.png" },
       { rel: "apple-touch-startup-image", href: "/icons/icon-512x512.png" },
       { rel: "canonical", href: SITE_URL },
-      { rel: "preconnect", href: "https://npwofemokwddtutugmas.supabase.co" },
     ],
     scripts: [
       { children: THEME_BOOTSTRAP },
