@@ -123,7 +123,7 @@ const ActivityLogPage = () => {
       <Card>
         <CardContent className="p-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="relative lg:col-span-2">
+            <div className="relative min-w-0">
               <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="بحث..."
@@ -160,18 +160,22 @@ const ActivityLogPage = () => {
                 <SelectItem value="purchase_order">أوامر شراء</SelectItem>
               </SelectContent>
             </Select>
-            <div className="flex gap-2">
+            {/* The two date fields need room: they take two grid columns (search
+                keeps one) and may shrink instead of pushing past the card edge. */}
+            <div className="flex min-w-0 gap-2 lg:col-span-2">
               <Input
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-auto"
+                aria-label="من تاريخ"
+                className="min-w-0 flex-1"
               />
               <Input
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-auto"
+                aria-label="إلى تاريخ"
+                className="min-w-0 flex-1"
               />
             </div>
           </div>
