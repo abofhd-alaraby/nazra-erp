@@ -310,7 +310,7 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
   return (
     <section
       className={cn(
-        "flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm",
+        "flex flex-col overflow-hidden rounded-lg border border-border bg-card text-foreground shadow-sm",
         mode === "dark" && "dark",
         full ? "fixed inset-3 z-50" : "h-full min-h-[560px]",
         pinned && !full && "sticky top-2",
