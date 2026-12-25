@@ -127,7 +127,7 @@ function InvoiceScreen({ mobile }: { mobile: boolean }) {
     <>
       <ScreenBar title="فواتير المبيعات" actions={[{ label: "تصدير" }, { label: "فاتورة جديدة", primary: true }]} />
       <div className="flex flex-1 flex-col overflow-hidden px-3 py-[10px]">
-        <table className="w-full border-collapse" style={{ fontSize: "var(--ds-table-size)" }}>
+        <table className="w-full flex-1 border-collapse" style={{ fontSize: "var(--ds-table-size)" }}>
           <thead>
             <tr>
               <TableHead width="13%">رقم</TableHead>
@@ -307,7 +307,7 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
       className={cn(
         "flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm",
         mode === "dark" && "dark",
-        full ? "fixed inset-3 z-50" : "h-full min-h-[560px]",
+        full ? "fixed inset-3 z-50" : "h-full",
         pinned && !full && "sticky top-2",
       )}
       data-theme={mode === "hc" ? "high-contrast" : undefined}

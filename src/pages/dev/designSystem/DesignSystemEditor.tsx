@@ -211,7 +211,7 @@ export function DesignSystemEditor() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 items-start gap-[14px] xl:grid-cols-[400px_minmax(0,1fr)]">
+            <div className="grid min-h-[calc(100vh-80px)] grid-cols-1 items-stretch gap-[14px] xl:grid-cols-[400px_minmax(0,1fr)]">
               <div className="min-w-0">
                 {tab === "identity" && subTab === "colors" ? (
                   <ColorCards
