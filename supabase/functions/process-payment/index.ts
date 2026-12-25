@@ -117,6 +117,14 @@ serve(async (req) => {
       );
     }
 
+    // 0.5 النقدي لازم يكون له صندوق — نفس شرط القاعدة (REGISTER_REQUIRED)
+    if (paymentData.payment_method === 'cash' && !paymentData.cash_register_id) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'الدفعة النقدية لازم يكون لها صندوق', code: 'REGISTER_REQUIRED' }),
+        { status: 400, headers: respHeaders }
+      );
+    }
+
     // 1. Check permission
     console.log('[process-payment] Checking section permission...');
     const { data: hasPermission } = await supabaseAuth.rpc('check_section_permission', {
