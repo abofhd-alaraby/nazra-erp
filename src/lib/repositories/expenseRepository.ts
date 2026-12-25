@@ -68,11 +68,11 @@ export const expenseRepository = {
   },
 
   async create(input: ExpenseInput): Promise<void> {
-    const expense_number = `EXP-${Date.now()}`;
+    // expense_number: بيتولّد في القاعدة عبر assign_doc_number (BEFORE INSERT trigger).
+    // ممنوع توليده في الواجهة — `EXP-${Date.now()}` كان بيتجاوز الترقيم الموحّد.
     const { error } = await supabase.from("expenses").insert({
       ...input,
       amount: round2(input.amount),
-      expense_number,
       register_id:
         input.payment_method === "cash" ? input.register_id ?? null : null,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -160,3 +160,4 @@ export const expenseRepository = {
     return data.user?.id ?? null;
   },
 };
+
