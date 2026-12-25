@@ -253,7 +253,7 @@ export function DesignSystemEditor() {
               </div>
             </div>
 
-            {tab === "identity" ? (
+            {tab === "identity" && subTab === "theme" ? (
               <div className="mt-6 flex flex-col gap-6">
                 <Reference title="الألوان الدلالية" note="كل لون مربوط بمتغير CSS واحد، وتغييره هنا يغيّر الشاشات كلها">
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">

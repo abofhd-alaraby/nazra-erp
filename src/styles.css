@@ -1172,3 +1172,23 @@
   border: 2px solid hsl(var(--primary));
   box-shadow: var(--shadow-sm);
 }
+/* Track gradients for the seed colour: hue, saturation and lightness read as
+   what they change, so the slider is legible before it is dragged. */
+.ds-range-hue::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+}
+.ds-range-hue::-moz-range-track {
+  background: linear-gradient(to left, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+}
+.ds-range-sat::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, hsl(var(--muted-foreground) / 0.45), hsl(var(--primary)));
+}
+.ds-range-sat::-moz-range-track {
+  background: linear-gradient(to left, hsl(var(--muted-foreground) / 0.45), hsl(var(--primary)));
+}
+.ds-range-lig::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, #000000, hsl(var(--primary)), #ffffff);
+}
+.ds-range-lig::-moz-range-track {
+  background: linear-gradient(to left, #000000, hsl(var(--primary)), #ffffff);
+}

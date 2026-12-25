@@ -188,9 +188,9 @@ export function ColorCards({
         </div>
 
         <div className="mt-[10px] flex flex-col gap-[9px] border-t border-border pt-[10px]">
-          <SliderLine label="التدرج" value={seed.h} min={0} max={360} unit="°" onChange={setHue} />
-          <SliderLine label="التشبع" value={seed.s} min={0} max={100} unit="%" onChange={setSat} />
-          <SliderLine label="الإضاءة" value={seed.l} min={0} max={100} unit="%" onChange={setLight} />
+          <SliderLine label="التدرج" track="hue" value={seed.h} min={0} max={360} unit="°" onChange={setHue} />
+          <SliderLine label="التشبع" track="sat" value={seed.s} min={0} max={100} unit="%" onChange={setSat} />
+          <SliderLine label="الإضاءة" track="light" value={seed.l} min={0} max={100} unit="%" onChange={setLight} />
         </div>
 
         <div className="mt-[11px] border-t border-border pt-[9px]">
@@ -347,7 +347,7 @@ export function ColorCards({
               </>
             ) : (
               <>
-                كل العناصر فوق الحد، أقلها{" "}
+                كل العناصر فوق الحد — أقلها{" "}
                 <b className="text-foreground">
                   <bdi dir="ltr" className="tabular-nums">
                     {summary.min}:1
@@ -373,6 +373,7 @@ export function ColorCards({
 
 function SliderLine({
   label,
+  track,
   value,
   min,
   max,
@@ -380,6 +381,7 @@ function SliderLine({
   onChange,
 }: {
   label: string;
+  track: "hue" | "sat" | "light";
   value: number;
   min: number;
   max: number;
@@ -395,7 +397,12 @@ function SliderLine({
         max={max}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="ds-range h-[22px] w-full"
+        className={cn(
+          "ds-range h-[22px] w-full",
+          track === "hue" && "ds-range-hue",
+          track === "sat" && "ds-range-sat",
+          track === "light" && "ds-range-lig",
+        )}
         aria-label={label}
       />
       <span className="flex h-[26px] items-center text-body font-extrabold tabular-nums text-foreground">
