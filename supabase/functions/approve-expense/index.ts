@@ -231,9 +231,9 @@ serve(async (req) => {
 
       if (postError) {
         const code = (postError.message || '').split(':')[0].trim() || 'APPROVAL_FAILED';
-        const status = (code === 'PERMISSION_DENIED' || code === 'SERVICE_ROLE_ONLY') ? 403
+        const status = (code === 'PERMISSION_DENIED' || code === 'SERVICE_ROLE_ONLY' || code === 'SELF_APPROVAL') ? 403
           : (code === 'EXPENSE_NOT_FOUND' || code === 'NOT_FOUND') ? 404
-          : code === 'ALREADY_APPROVED' ? 409
+          : (code === 'ALREADY_APPROVED' || code === 'ALREADY_POSTED') ? 409
           : 400;
         console.error('[approve-expense] Approval+posting failed:', postError);
         return new Response(
