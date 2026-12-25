@@ -45,6 +45,25 @@ mis-owned state, so a silent failure is not possible:
 
 Expected final notice: `CHECK OK: grant table locked, guard reads it, 4 triggers present`.
 
+## How it must be applied: one transaction, stop at the first error
+
+Apply the file as a **single transaction with stop-on-first-error** — the same way
+`psql -v ON_ERROR_STOP=1 -1 -f <file>` does, or a client that wraps the whole file
+in one explicit transaction and aborts on the first error. Every check in this
+package is written as a `raise exception`, which aborts the transaction, so a
+failed check leaves the database exactly as it was: no replaced function, no new
+table, no changed privilege.
+
+This is deliberately different from how v8 was applied. v8 went in through the
+Supabase SQL Editor as one batch: the editor does not render `RAISE NOTICE`, and
+its behaviour on an error in the middle of a batch is not a property this package
+can point at. Nothing in v8 was proven atomic; v9 asks for the mode where it is.
+
+The privilege check on the grant table runs **before** any function is replaced,
+so a table that a client role can reach stops the migration while nothing has
+changed yet. The remaining checks run after the replacement, and they are safe
+there because the same transaction rolls the replacement back.
+
 ## Read-only check after apply
 
 ```sql
