@@ -140,6 +140,7 @@ declare n text := current_setting('nazra.runner_nonce', true);
 begin
   if n is null or n = ''
      or current_setting('nazra.runner_ready', true) is distinct from n || ':ok'
+     or current_setting('nazra.runner_finished', true) = n
      or p is null
      or substr(p, 1, length(n) + 1) <> n || ':'
      or substr(p, length(n) + 2) not in ('on', 'off') then
@@ -1111,15 +1112,21 @@ $check$;
 -- the verdict row below is the signal for a client that does not.
 -- ---------------------------------------------------------------------------
 do $post$
+declare m text;
 begin
-  -- Record what this transaction itself reads, before COMMIT, tagged with this attempt's id. The
-  -- setting is rolled back with an aborted transaction, so the verdict row can tell "this attempt's
-  -- transaction confirmed it" apart from "the state is there but this attempt never confirmed it".
+  -- ONE read of the state, used for the record and for the refusal alike, so the two can never
+  -- disagree. The record is a marker for this attempt, at session level: '<nonce>:ok' when nothing is
+  -- missing, '<nonce>:missing' otherwise. It is rolled back with an aborted transaction, so the
+  -- verdict row can tell "this attempt's transaction confirmed it" apart from "the state is there but
+  -- this attempt never confirmed it".
+  m := pg_temp.runner_missing();
   perform set_config('nazra.runner_in',
-                     current_setting('nazra.runner_nonce') || ':' || pg_temp.runner_missing(),
+                     current_setting('nazra.runner_nonce') || ':' ||
+                     case when m = '' then 'ok' else 'missing' end,
                      false);
-  if pg_temp.runner_missing() <> '' then
-    raise exception 'RUNNER: the migration did NOT apply. Missing: %', pg_temp.runner_missing();
+  if m is distinct from '' then
+    raise exception 'RUNNER: the migration did NOT apply. Missing: %',
+      coalesce(m, '(the state check returned no value)');
   end if;
 end
 $post$;
@@ -1180,6 +1187,8 @@ select case
            then 'UNKNOWN: no attempt nonce was recorded — nothing is claimed'
          when current_setting('nazra.runner_ready', true) is distinct from a.n || ':ok'
            then 'UNKNOWN: the session setup did not take — nothing is claimed'
+         when current_setting('nazra.runner_finished', true) = a.n
+           then 'UNKNOWN: this attempt was never started — its nonce was already finished by an earlier run; nothing is claimed'
          when p.raw is null
            or substr(p.raw, 1, length(a.n) + 1) <> a.n || ':'
            or substr(p.raw, length(a.n) + 2) not in ('on', 'off')
@@ -1188,10 +1197,11 @@ select case
            then 'NOT APPLIED: ' || m.list
          when substr(p.raw, length(a.n) + 2) = 'on'
            then 'ALREADY APPLIED: the state was already in place before this run; nothing was applied by it'
-         when i.raw is not null
-           and substr(i.raw, 1, length(a.n) + 1) = a.n || ':'
-           and substr(i.raw, length(a.n) + 2) <> 'unset'
+         when i.raw = a.n || ':ok'
            then 'APPLIED OK: the state was not applied before this run, and it is applied now, in this transaction'
          else 'PRESENT, NOT BY THIS RUN: the state is there now, but no in-transaction record for this attempt was found (absent, or it came back without this attempt''s nonce); nothing is claimed about this run'
-       end as result
+       end as result,
+       -- Mark this attempt finished in the same row: an attempt whose setup is skipped next time
+       -- reuses this nonce, and stage 0 then refuses it instead of trusting the values it left.
+       set_config('nazra.runner_finished', coalesce(a.n, ''), false) as attempt_finished
   from missing m, attempt a, prior p, in_txn i;
