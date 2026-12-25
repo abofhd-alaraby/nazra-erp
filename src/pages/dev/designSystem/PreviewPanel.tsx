@@ -359,7 +359,7 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
                 "flex h-7 items-center gap-[5px] rounded-sm border px-[10px] text-xs font-bold",
                 pinned
                   ? "border-primary/25 bg-primary-soft text-primary-text"
-                  : "border-border bg-card text-muted-foreground",
+                  : "border-border bg-card ds-soft-label",
               )}
             >
               <Pin className="h-3 w-3" />
@@ -370,16 +370,16 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
 
         <div className="flex flex-nowrap items-center gap-[13px]">
           <div className="flex items-center gap-[7px]">
-            <span className="whitespace-nowrap text-xs font-bold text-muted-foreground">الشاشة</span>
+            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">الشاشة</span>
             <Segmented options={screens} value={screen} onChange={(value) => onScreen(value)} />
           </div>
           <div className="flex items-center gap-[7px]">
-            <span className="whitespace-nowrap text-xs font-bold text-muted-foreground">الجهاز</span>
+            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">الجهاز</span>
             <Segmented options={devices} value={device} onChange={setDevice} />
           </div>
           <span className="h-5 w-px shrink-0 bg-border" />
           <div className="flex items-center gap-[7px]">
-            <span className="whitespace-nowrap text-xs font-bold text-muted-foreground">معاينة الوضع</span>
+            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">معاينة الوضع</span>
             <Segmented options={modes} value={mode} onChange={(value) => onMode(value)} />
           </div>
         </div>
@@ -423,7 +423,7 @@ function Segmented<T extends string>({
             onClick={() => onChange(option.key)}
             className={cn(
               "flex h-[26px] items-center whitespace-nowrap rounded-sm px-[9px] text-xs font-bold",
-              active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              active ? "bg-primary text-primary-foreground" : "ds-soft-label hover:text-foreground",
             )}
           >
             {option.label}

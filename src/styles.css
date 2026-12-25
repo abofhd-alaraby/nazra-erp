@@ -1197,6 +1197,13 @@
    The tint stays the status colour at 15% on the card; the text is the
    text-safe status tone pulled one step toward the body colour, so each chip
    clears 4.5:1 on its own tint instead of sitting at 4.17-4.28:1. */
+/* Preview labels that are quiet but still readable in every mode: the muted
+   tone pulled a third of the way to the body colour, so it clears 4.5:1 in the
+   light preview without going dark in the dark one. */
+.ds-soft-label {
+  color: color-mix(in srgb, hsl(var(--muted-foreground)) 70%, hsl(var(--foreground)));
+}
+
 /* The page's own status badge: same rule as the chips, so the orange text
    clears 4.5:1 on its own tint instead of sitting at 4.43:1. */
 .ds-badge-warning {
