@@ -17,8 +17,16 @@
 -- (المفاتيح دي موجودة في posting_account_map لكل شركة؛ لو مفتاح ناقص، post_document_atomic
 -- بترفض برسالة «لم يتم العثور على الحساب» — رفض صريح، مش نجاح صامت.)
 --
--- الصلاحيات: expenses.approve و payments.record. لو الاسم مختلف عندك، عدّله في السطر
--- المعلّم — النداء بيرجع PERMISSION_DENIED مش بيكمل.
+-- الصلاحيات (v8): اعتماد المصروف = admin أو accountant أو مفتاح expenses.approve — نفس شرط
+-- الـEdge بالحرف (approve-expense بيفحص has_role admin/accountant)، والمفتاح بيوسّع مش بيستبدل.
+-- تسجيل الدفعة = check_section_permission(auth.uid(),'payments','create') — نفس اللي الـEdge
+-- بيستخدمه، ومفيش مفتاح payments.record في الكتالوج أصلًا.
+--
+-- منع اعتماد الشخص لمصروفه: SELF_APPROVAL لو auth.uid() = expenses.created_by (نفس شرط
+-- trg_guard_invoice_self_approval على الفواتير).
+--
+-- المنح (v8): authenticated بس. اتشال service_role لأن المسار كله بيشترط هوية مستخدم
+-- (SERVICE_ROLE_ONLY)، ومنحه كان سطح زيادة بلا استخدام.
 
 BEGIN;
 
@@ -35,7 +43,7 @@ DECLARE
 BEGIN
   PERFORM set_config('app.writer', 'approve_expense_posted', true);
 
-  SELECT e.id, e.tenant_id, e.expense_number, e.amount, e.status, e.payment_method
+  SELECT e.id, e.tenant_id, e.expense_number, e.amount, e.status, e.payment_method, e.created_by
     INTO v_exp
     FROM public.expenses e WHERE e.id = p_expense_id
     FOR UPDATE;
@@ -56,8 +64,19 @@ BEGIN
   IF v_exp.tenant_id IS DISTINCT FROM public.get_current_tenant() THEN
     RAISE EXCEPTION 'NOT_FOUND: المصروف غير موجود في مستأجرك';
   END IF;
-  IF NOT public.check_permission_item('expenses.approve') THEN
+  -- نفس شرط الـEdge: admin أو accountant أو مفتاح expenses.approve (توسيع مش استبدال)
+  IF NOT (
+       public.has_role(auth.uid(), 'admin'::public.app_role)
+    OR public.has_role(auth.uid(), 'accountant'::public.app_role)
+    OR public.check_permission_item('expenses.approve')
+  ) THEN
     RAISE EXCEPTION 'PERMISSION_DENIED: اعتماد المصروف يحتاج صلاحية «اعتماد المصروفات»'
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- مفيش اعتماد ذاتي: اللي أنشأ المصروف مايعتمدوش
+  IF v_exp.created_by IS NOT NULL AND v_exp.created_by = auth.uid() THEN
+    RAISE EXCEPTION 'SELF_APPROVAL: مينفعش تعتمد مصروف أنت اللي أنشأته — اعتماده لازم يكون من حد تاني'
       USING ERRCODE = '42501';
   END IF;
 
@@ -131,8 +150,8 @@ BEGIN
   IF v_pay.tenant_id IS DISTINCT FROM public.get_current_tenant() THEN
     RAISE EXCEPTION 'NOT_FOUND: الدفعة غير موجودة في مستأجرك';
   END IF;
-  IF NOT public.check_permission_item('payments.record') THEN
-    RAISE EXCEPTION 'PERMISSION_DENIED: تسجيل الدفعة يحتاج صلاحية «تسجيل الدفعات»'
+  IF NOT public.check_section_permission(auth.uid(), 'payments', 'create') THEN
+    RAISE EXCEPTION 'PERMISSION_DENIED: تسجيل الدفعة يحتاج صلاحية إضافة في قسم المدفوعات'
       USING ERRCODE = '42501';
   END IF;
 
@@ -164,8 +183,8 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.approve_expense_posted(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.approve_expense_posted(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.approve_expense_posted(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.record_payment_posted(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.record_payment_posted(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.record_payment_posted(uuid) TO authenticated;
 
 COMMIT;

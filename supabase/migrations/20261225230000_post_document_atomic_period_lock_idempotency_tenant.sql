@@ -55,7 +55,7 @@
 --   زمن الترحيل (٦٠ فاتورة، p50)                  قبل: 1.57–1.60ms    بعد: 1.62–1.65ms (فرق داخل تشتت القياس)
 --
 -- بصمة الدالة قبل: prosrc len=6127 · md5=5ec39936c29ba953a6a73501b4863d61
--- بصمة الدالة بعد: prosrc len=9331 · md5=3404df244f924ed73b2e87bcb3a9b8b7
+-- بصمة الدالة بعد: prosrc len=9409 · md5=e0f9e4498746e3b73d81114a9aad151f (مقاسة بـmd5(prosrc) من القاعدة)
 --
 -- أثر متوقع:
 --   • أي كود بينادي post_document_atomic بـsource_type غير invoice/expense/payment هيقف
