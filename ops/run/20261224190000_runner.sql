@@ -1,17 +1,22 @@
 -- ---------------------------------------------------------------------------
 -- RUNNER: apply the migration, and prove it from inside the transaction.
 --
---   (before the transaction)  read the state once, and keep that answer in a session temp table;
+--   (before the transaction)  read the state once and record that answer in a session setting;
 --   BEGIN;
---     stage 0, inside the transaction:  the state is already applied  -> RAISE;
---                                       the exception aborts the transaction, so the migration below
---                                       never runs, and COMMIT turns into ROLLBACK;
+--     stage 0, inside the transaction:  prior state unknown          -> RAISE (nothing is claimed);
+--                                       prior state "already applied" -> RAISE;
+--                                       either exception aborts the transaction, so the migration
+--                                       below never runs and COMMIT becomes ROLLBACK;
 --     <the migration file, byte for byte>
 --     stage 3, inside the transaction, before COMMIT:  the state is not there  -> RAISE;
 --                                       the same mechanism: abort, and COMMIT becomes ROLLBACK;
 --   COMMIT;
---   the verdict row, after the transaction: it runs the same state check itself and prints
---     APPLIED OK / ALREADY APPLIED / NOT APPLIED: <what is missing>.
+--   the verdict row, after the transaction: it reads the state and the prior-state setting itself
+--   and prints one of
+--     UNKNOWN: the prior state could not be read — nothing is claimed
+--     NOT APPLIED: <what is missing>
+--     ALREADY APPLIED: ...
+--     APPLIED OK: ...
 --
 -- Why the checks sit inside the transaction: an exception aborts the transaction, and PostgreSQL
 -- turns a COMMIT on an aborted transaction into ROLLBACK, so the database cannot end up half-applied
@@ -19,19 +24,23 @@
 -- error. A client that stops shows the exception. A client that continues past it (`psql -f`) rolls
 -- back at COMMIT and then reads the verdict row, which looks at the database as it stands.
 --
--- The temp table and the temp function are created BEFORE the transaction on purpose: objects made
--- inside it are rolled back with it, and the verdict row has to still be able to read the state after
--- a rollback.
+-- Why the prior state is a session setting and not a temp table: `current_setting(name, true)` returns
+-- NULL when the setting was never made, and NULL is exactly the "unknown" this file has to be able to
+-- see. A temp table that was never created cannot be read at all — the read itself errors — so it
+-- cannot express "unknown". The setting is session-scoped and survives a rollback, which a temp object
+-- created inside the transaction would not.
+--
+-- The verdict row carries its own copy of the state check instead of calling pg_temp.runner_missing(),
+-- because it has to still run when the temp function does not exist. The two copies are identical; if
+-- one changes, the other changes with it.
 --
 -- MEASURED on a restore of the 24 Dec 2026 export in a throwaway PostgreSQL 17.12 cluster, with
 -- `psql`: (a) clean state -> APPLIED OK; (b) already applied -> the exception, state unchanged;
 -- (c) deliberate `select 1/0;` before COMMIT -> the exception, state unchanged; (d) the same failing
--- file sent with `psql -f` -> last row `NOT APPLIED: <what is missing>`. The dashboard SQL editor was
--- NOT measured. See ops/notes section 18.
+-- file sent with `psql -f` -> last row `NOT APPLIED: <what is missing>`; (f) a pre-transaction read
+-- that never recorded an answer, with `psql -f` -> last row `UNKNOWN: ...`. The dashboard SQL editor
+-- was NOT measured. See ops/notes section 18.
 -- ---------------------------------------------------------------------------
-create temp table if not exists runner_pre_state(pre_applied boolean) on commit preserve rows;
-delete from runner_pre_state;
-
 create or replace function pg_temp.runner_missing() returns text
  language sql stable as $f$
   select coalesce(string_agg(m, '; '), '')
@@ -67,18 +76,28 @@ create or replace function pg_temp.runner_missing() returns text
     ) s
 $f$;
 
-insert into runner_pre_state values (pg_temp.runner_missing() = '');
+-- The prior-state read. If this statement does not run, the setting is never made, every read of it
+-- returns NULL, and the run is refused as UNKNOWN instead of being judged on a guess.
+select set_config('nazra.runner_pre_applied',
+                  case when pg_temp.runner_missing() = '' then 'on' else 'off' end,
+                  false) as prior_state_recorded;
 
 BEGIN;
 
 -- ---------------------------------------------------------------------------
--- RUNNER, stage 0 of 3, inside the transaction: refuse to apply what is already applied.
--- "The state is present" is also true of an install from last week, so the file reads the state
--- before it runs. Raising here aborts the transaction, so the migration below is never executed.
+-- RUNNER, stage 0 of 3, inside the transaction: refuse an unknown prior state, and refuse to apply
+-- what is already applied. "The state is present" is also true of an install from last week, so the
+-- file reads the state before it runs. Raising here aborts the transaction, so the migration below is
+-- never executed.
 -- ---------------------------------------------------------------------------
 do $pre$
+declare v text := current_setting('nazra.runner_pre_applied', true);
 begin
-  if (select pre_applied from runner_pre_state) then
+  if v is null then
+    raise exception 'RUNNER: the prior state could not be read, so nothing is claimed'
+      using hint = 'The pre-transaction read did not record an answer. This run is refused and the migration did not run.';
+  end if;
+  if v = 'on' then
     raise exception 'RUNNER: already applied, nothing to do'
       using hint = 'The state this file installs is already present. This run was aborted before the migration ran, so this file changed nothing.';
   end if;
@@ -1053,16 +1072,57 @@ $post$;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
--- The verdict row, outside the transaction. It re-runs the same state check itself, so it is the
--- database that decides the line, not the fact that the file got this far:
+-- The verdict row, outside the transaction. It reads the state and the prior-state setting itself, so
+-- the database decides the line, not the fact that the file got this far:
+--   prior state unknown                 -> UNKNOWN: nothing is claimed
 --   state missing                       -> NOT APPLIED: <what is missing>
 --   state present, present before too   -> ALREADY APPLIED
 --   state present, absent before        -> APPLIED OK
+-- It does not claim that this attempt installed the state; it states what it read before the run and
+-- what it reads now.
 -- ---------------------------------------------------------------------------
+with missing as (
+  select coalesce(string_agg(m, '; '), '') as list
+    from (
+      select 'the guard function public.activity_logs_append_only()' as m
+       where to_regprocedure('public.activity_logs_append_only()') is null
+      union all
+      select '3 enabled guard triggers (found ' || count(*) || ')'
+        from pg_trigger t
+       where t.tgrelid = 'public.activity_logs'::regclass and not t.tgisinternal
+         and t.tgname in ('activity_logs_no_update','activity_logs_no_delete','activity_logs_no_truncate')
+         and t.tgenabled = 'O'
+      having count(*) <> 3
+      union all
+      select 'the redaction trigger activity_logs_redact'
+       where not exists (select 1 from pg_trigger t
+                          where t.tgrelid = 'public.activity_logs'::regclass
+                            and not t.tgisinternal and t.tgname = 'activity_logs_redact')
+      union all
+      select 'the role nazra_retention with NOLOGIN + NOINHERIT'
+       where not exists (select 1 from pg_roles
+                          where rolname = 'nazra_retention' and rolcanlogin = false and rolinherit = false)
+      union all
+      select 'the closed UPDATE/DELETE/TRUNCATE grants for authenticated'
+       where has_table_privilege('authenticated','public.activity_logs','UPDATE')
+          or has_table_privilege('authenticated','public.activity_logs','DELETE')
+          or has_table_privilege('authenticated','public.activity_logs','TRUNCATE')
+      union all
+      select 'the three retention functions'
+       where to_regprocedure('public.run_activity_logs_retention(uuid,integer,integer)') is null
+          or to_regprocedure('public.purge_old_activity_logs(uuid,integer,integer)') is null
+          or to_regprocedure('public.purge_orphan_activity_logs(integer,integer)') is null
+    ) s
+), prior as (
+  select current_setting('nazra.runner_pre_applied', true) as v
+)
 select case
-         when pg_temp.runner_missing() <> ''
-           then 'NOT APPLIED: ' || pg_temp.runner_missing()
-         when (select pre_applied from runner_pre_state)
-           then 'ALREADY APPLIED: the state was already in place before this run; nothing was applied'
-         else 'APPLIED OK: not applied before, applied now, in one transaction'
-       end as result;
+         when p.v is null
+           then 'UNKNOWN: the prior state could not be read — nothing is claimed'
+         when m.list <> ''
+           then 'NOT APPLIED: ' || m.list
+         when p.v = 'on'
+           then 'ALREADY APPLIED: the state was already in place before this run; nothing was applied by it'
+         else 'APPLIED OK: the state was not applied before this run, and it is applied now, in this transaction'
+       end as result
+  from missing m, prior p;
