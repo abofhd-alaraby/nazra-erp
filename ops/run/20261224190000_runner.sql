@@ -1063,6 +1063,10 @@ $check$;
 -- ---------------------------------------------------------------------------
 do $post$
 begin
+  -- Record what this transaction itself reads, before COMMIT. The setting is rolled back with an
+  -- aborted transaction, so the verdict row can tell "the transaction confirmed it" apart from
+  -- "the state is there but this transaction never confirmed it".
+  perform set_config('nazra.runner_in_txn_missing', pg_temp.runner_missing(), false);
   if pg_temp.runner_missing() <> '' then
     raise exception 'RUNNER: the migration did NOT apply. Missing: %', pg_temp.runner_missing();
   end if;
@@ -1115,6 +1119,8 @@ with missing as (
     ) s
 ), prior as (
   select current_setting('nazra.runner_pre_applied', true) as v
+), in_txn as (
+  select current_setting('nazra.runner_in_txn_missing', true) as r
 )
 select case
          when p.v is null
@@ -1123,6 +1129,9 @@ select case
            then 'NOT APPLIED: ' || m.list
          when p.v = 'on'
            then 'ALREADY APPLIED: the state was already in place before this run; nothing was applied by it'
-         else 'APPLIED OK: the state was not applied before this run, and it is applied now, in this transaction'
+         when i.r = ''
+           then 'APPLIED OK: the state was not applied before this run, and it is applied now, in this transaction'
+         else 'PRESENT, NOT BY THIS RUN: the state is there now, but the in-transaction check did not confirm it (in-transaction reading: '
+              || coalesce(nullif(i.r, ''), 'not recorded, the transaction did not reach stage 3') || '); nothing is claimed about this run'
        end as result
-  from missing m, prior p;
+  from missing m, prior p, in_txn i;
