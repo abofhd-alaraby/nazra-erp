@@ -105,7 +105,7 @@ export function ColorCards({
   const ratio = TARGET_RATIO[target];
 
   return (
-    <div className="flex flex-col gap-[5px]">
+    <div className="flex h-full flex-col justify-between gap-[5px]">
       <Card title="لون الشركة" note="البذرة اللي منها بيتولّد كل حاجة">
         <div className="flex items-center gap-[10px]">
           <span
