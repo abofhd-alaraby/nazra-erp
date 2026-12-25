@@ -47,6 +47,68 @@
 
 BEGIN;
 
+-- ===== ٠) تحقق الخزنة (مشترك) + قفل تعديل الدفعة المرحّلة =====
+CREATE OR REPLACE FUNCTION public._assert_cash_register(p_tenant uuid, p_register uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_reg record;
+BEGIN
+  SELECT r.id, r.tenant_id, r.is_active INTO v_reg
+    FROM public.cash_registers r WHERE r.id = p_register;
+
+  IF v_reg.id IS NULL THEN
+    RAISE EXCEPTION 'REGISTER_NOT_FOUND: الصندوق غير موجود' USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_reg.tenant_id IS DISTINCT FROM p_tenant THEN
+    RAISE EXCEPTION 'REGISTER_TENANT_MISMATCH: الصندوق بتاع شركة تانية' USING ERRCODE = '42501';
+  END IF;
+  IF NOT v_reg.is_active THEN
+    RAISE EXCEPTION 'REGISTER_INACTIVE: الصندوق مقفول — افتحه أو اختار صندوق تاني'
+      USING ERRCODE = 'check_violation';
+  END IF;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public._assert_cash_register(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+
+-- قفل تعديل الدفعة المرحّلة: المبلغ/الطريقة/الخزنة. قبل كده الخزنة مكانت مقفولة، فتغييرها
+-- بعد الترحيل كان بيسيب حركة خزنة على صندوق قديم — إعادة مزامنة صامتة. دلوقتي ممنوع.
+CREATE OR REPLACE FUNCTION public.prevent_posted_payment_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF public._has_posted_journal('payment', OLD.id) THEN
+      RAISE EXCEPTION 'لا يمكن حذف دفعة مرحّلة محاسبياً. أنشئ دفعة استرداد عكسية بدلاً من ذلك.'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  IF public._has_posted_journal('payment', NEW.id) THEN
+    IF (NEW.amount IS DISTINCT FROM OLD.amount)
+       OR (NEW.customer_id IS DISTINCT FROM OLD.customer_id)
+       OR (NEW.invoice_id IS DISTINCT FROM OLD.invoice_id)
+       OR (NEW.payment_method IS DISTINCT FROM OLD.payment_method)
+       OR (NEW.payment_date IS DISTINCT FROM OLD.payment_date)
+       OR (NEW.cash_register_id IS DISTINCT FROM OLD.cash_register_id)
+    THEN
+      RAISE EXCEPTION 'لا يمكن تعديل البيانات المالية لدفعة مرحّلة (المبلغ/الطريقة/الخزنة/التاريخ). أنشئ دفعة عكسية بدلاً من ذلك.'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
 -- ===== ١) المساعد: صف دفعة + تحديث الفاتورة + قيد، في نفس المعاملة =====
 CREATE OR REPLACE FUNCTION public._payment_row_and_journal(
   p_tenant uuid,
@@ -229,6 +291,15 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
+  -- الخزنة: النقدي بس، ولازم تكون موجودة ونشطة ومن نفس الشركة
+  IF v_method = 'cash' THEN
+    IF NULLIF(p_payload->>'cash_register_id','') IS NULL THEN
+      RAISE EXCEPTION 'REGISTER_REQUIRED: الدفعة النقدية لازم يكون لها صندوق'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    PERFORM public._assert_cash_register(v_tenant, (p_payload->>'cash_register_id')::uuid);
+  END IF;
+
   RETURN public._payment_row_and_journal(
     v_tenant, v_invoice.id, v_amount, v_method, v_payment_date,
     NULLIF(p_payload->>'reference_number',''),
@@ -309,6 +380,15 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
+  -- الخزنة: النقدي بس، ولازم تكون موجودة ونشطة ومن نفس الشركة
+  IF v_method = 'cash' THEN
+    IF v_register IS NULL THEN
+      RAISE EXCEPTION 'REGISTER_REQUIRED: التسوية النقدية لازم يكون لها صندوق'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    PERFORM public._assert_cash_register(v_tenant, v_register);
+  END IF;
+
   -- ترتيب ثابت للقفل: نفس ترتيب id في كل الجلسات، فمفيش deadlock بين تسويتين متزامنتين.
   SELECT array_agg(DISTINCT (a->>'invoice_id')::uuid) INTO v_ids
     FROM jsonb_array_elements(p_payload->'allocations') a;
@@ -385,20 +465,33 @@ SET search_path TO 'public'
 AS $function$
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    IF NEW.cash_register_id IS NOT NULL THEN
-      PERFORM 1 FROM public.cash_registers r WHERE r.id = NEW.cash_register_id FOR UPDATE;
-      IF NOT FOUND THEN
-        RAISE EXCEPTION 'CASH_REGISTER_NOT_FOUND: الصندوق غير موجود' USING ERRCODE = 'P0002';
-      END IF;
-      INSERT INTO public.cash_transactions (
-        tenant_id, register_id, transaction_type, amount, balance_after,
-        reference_type, reference_id, description, created_by
-      ) VALUES (
-        NEW.tenant_id, NEW.cash_register_id, 'income', NEW.amount, 0,
-        'payment', NEW.id,
-        'تحصيل: ' || COALESCE(NEW.payment_number, NEW.id::text), NEW.created_by
-      );
+    -- حركة للنقدي بس: أي طريقة دفع تانية مالهاش أثر على الخزنة حتى لو الحقل اتملى
+    IF NEW.payment_method <> 'cash'::public.payment_method OR NEW.cash_register_id IS NULL THEN
+      RETURN NULL;
     END IF;
+
+    PERFORM 1 FROM public.cash_registers r WHERE r.id = NEW.cash_register_id FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'REGISTER_NOT_FOUND: الصندوق غير موجود' USING ERRCODE = 'check_violation';
+    END IF;
+
+    -- ★ idempotency جوه التريجر: لو فيه حركة لنفس الدفعة، مفيش إدخال تاني ومفيش خطأ.
+    -- الفحص هنا مش بره، عشان لو كاتب قديم لسه شغال بعد التريجر مايعملش تكرار.
+    IF EXISTS (
+      SELECT 1 FROM public.cash_transactions t
+       WHERE t.reference_type = 'payment' AND t.reference_id = NEW.id
+    ) THEN
+      RETURN NULL;
+    END IF;
+
+    INSERT INTO public.cash_transactions (
+      tenant_id, register_id, transaction_type, amount, balance_after,
+      reference_type, reference_id, description, created_by
+    ) VALUES (
+      NEW.tenant_id, NEW.cash_register_id, 'income', NEW.amount, 0,
+      'payment', NEW.id,
+      'تحصيل: ' || COALESCE(NEW.payment_number, NEW.id::text), NEW.created_by
+    );
     RETURN NULL;
   ELSIF TG_OP = 'DELETE' THEN
     DELETE FROM public.cash_transactions t
