@@ -178,7 +178,7 @@ export function DesignSystemEditor() {
           {tab === "identity" ? (
             <>
               <span className="hidden h-[26px] w-px bg-border sm:block" />
-              <div className="flex flex-wrap gap-1.5">
+              <div className="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-muted/40 p-0.5">
                 {subTabs.map((item) => {
                   const active = item.key === subTab;
                   return (
@@ -188,10 +188,10 @@ export function DesignSystemEditor() {
                       aria-pressed={active}
                       onClick={() => setSubTab(item.key)}
                       className={cn(
-                        "flex h-8 items-center rounded-md border px-[11px] text-xs font-bold",
+                        "flex h-[26px] items-center rounded-sm px-2.5 text-xs font-semibold",
                         active
-                          ? "border-primary/25 bg-primary-soft text-primary-text"
-                          : "border-border bg-card text-muted-foreground hover:text-foreground",
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       {item.label}
