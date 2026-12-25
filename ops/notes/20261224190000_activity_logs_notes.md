@@ -570,6 +570,22 @@ errors must not be ignored: a run that skips the setup block, or swallows the er
 run this file can make any claim about. **Sending the file once is not evidence that the editor
 executed the setup**; only the verdict row is, and only for the attempt whose nonce it names.
 
+**A named run path, and how it is verified.** A run path counts only when all four of these are true,
+and each of them is checked rather than assumed:
+
+1. **one database session — new, and verified to be the one that ran the file**;
+2. **the whole file, at the certified fingerprint** — not a selection of it, not a rewritten copy;
+3. **the transaction boundary preserved** — no commit between statements, no wrapper of the client's own;
+4. **an actual stop at the first error**, with that error or the verdict row shown.
+
+**The evidence has to come from that same run path, on a test database** — not from presenting the file
+in full and calling it verified. Until a path has been exercised that way, it is not a certified run
+path, and no result measured elsewhere transfers to it.
+
+**What the extra defences are, and are not.** A time anchor on the setup is **not proof that the setup
+ran**; a residue check is **additional defence, not a substitute** for a new session or for stopping at
+a refusal. Neither of them turns an unverified path into a verified one.
+
 **Which line you see depends on the client.** A client that stops at the first error shows the
 exception and nothing else; a client that keeps going ends on the verdict row. The choice between them
 is the client's, not the file's.
@@ -616,9 +632,11 @@ snapshot**, with `psql`, using two clients:
   `-f` files in one `psql` invocation share one connection, which is how the same-session runs below
   were made.
 
-The **dashboard SQL editor is the path the runbook names, and it was NOT measured.** Nothing in this
-section is evidence about the editor, and nothing in it is a statement about the published database or
-about any environment other than that restore.
+The **dashboard SQL editor is NOT a certified run path, and it was not measured.** It is named in the
+runbook as the place the file is pasted, but its behaviour — session reuse, how it splits statements,
+whether it commits between them, what it shows on error — is unverified here, so nothing in this section
+is evidence about it, and its results are not transferable to it. Nothing in this section is a statement
+about the published database or about any environment other than that restore either.
 
 **"The run ended on an error and no verdict row appeared" is not evidence that the client stopped.**
 It can equally be the server refusing to execute the rest of a multi-statement batch.
@@ -688,13 +706,17 @@ statements; that case is outside what an SQL file can defend against, and it is 
 than claimed away. The `-f`
 exit code of 0 in (d) to (n) is exactly why the row, and not the exit code, is the evidence there.
 
-**How it has to be run** (part of the instruction, not a footnote): the **dashboard SQL editor**, the
-whole file **pasted and run in one go**, in **one session**, with **no outer wrapper** (no
-`BEGIN`/`COMMIT` of your own, no per-statement commit), and errors **shown** — the setup block included,
-its error not ignored. The one-session and no-per-statement-commit conditions are what make the
-transaction boundary real; stage 0, stage 3 and the verdict row also use a `pg_temp` function and four
-session settings, which live for the session. If the editor split the file across sessions, the verdict
-row fails loudly or says `UNKNOWN`.
+**How it has to be run** (part of the instruction, not a footnote): the whole file, at the certified
+fingerprint, in **one session that is verified as the one that ran it**, with **no outer wrapper** (no
+`BEGIN`/`COMMIT` of your own, no per-statement commit), **stopping at the first error**, with that error
+or the verdict row **shown** — the setup block included, its error not ignored. Those are the four
+conditions above, and they are what make the transaction boundary real; stage 0, stage 3 and the verdict
+row also use a `pg_temp` function and four session settings, which live for the session. If the run
+splits across sessions, the verdict row fails loudly or says `UNKNOWN`.
+
+**No client is certified by these notes.** `psql -c` and `psql -f` against the restore are what was
+measured; the dashboard SQL editor is not measured, and a run path becomes certified only by being
+exercised under the four conditions on a test database.
 
 ## 19. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
 
