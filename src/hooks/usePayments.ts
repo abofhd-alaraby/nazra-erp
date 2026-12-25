@@ -33,6 +33,14 @@ export function usePaymentInvoices(customerId: string, open: boolean) {
   return useQuery({ queryKey: ['customer-unpaid-invoices', customerId], queryFn: () => paymentRepository.listUnpaidInvoices(customerId), enabled: open && !!customerId });
 }
 
+export function useCashRegisters(open: boolean) {
+  return useQuery({
+    queryKey: ['cash-registers-active'],
+    queryFn: () => paymentRepository.listActiveCashRegisters(),
+    enabled: open,
+  });
+}
+
 export function usePaymentsList(
   filters: PaymentFilters,
   page: number,
@@ -60,3 +68,4 @@ export function useDeletePayment() {
     },
   });
 }
+
