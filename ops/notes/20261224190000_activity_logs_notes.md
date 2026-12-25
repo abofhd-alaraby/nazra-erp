@@ -479,11 +479,13 @@ the audit_trail package create it. Four rules follow, and the package implements
                                         for the refusal alike; records '<nonce>:ok' or
                                         '<nonce>:missing'; raises if anything is missing
     COMMIT;
+    snapshot of the finished mark, in its own statement (nazra.runner_finished_before)
     the verdict row, after the transaction: reads the state and the records, requires the nonce to
     match, and prints one of
       UNKNOWN: ... / NOT APPLIED: <what is missing> / ALREADY APPLIED / APPLIED OK /
-      PRESENT, NOT BY THIS RUN
-    and marks the attempt finished (nazra.runner_finished = <nonce>) in the same row
+      INCOMPLETE: ... / PRESENT, NOT BY THIS RUN
+      (six families, nine distinct lines — listed at the end of this section)
+    then marks the attempt finished (nazra.runner_finished = <nonce>)
 
 **Why a nonce, and why session level.** A session-level setting written inside a transaction that is
 rolled back falls back to the value it held before — which may be an older attempt's. A
@@ -501,8 +503,32 @@ carries a nonce drawn fresh for the attempt.
 4. Stage 3 reads the state **once** and uses that one result both for the record and for the refusal,
    so the two cannot disagree. The record is a marker, `<nonce>:ok` or `<nonce>:missing`.
 5. The verdict requires the success marker **exactly** — `<nonce>:ok` for this attempt — not "any value
-   other than unset". A record on the same nonce carrying anything else is not a success. The verdict
-   then marks the attempt finished, and stage 0 refuses a nonce that is already finished.
+   other than unset". A record on the same nonce carrying anything else is not a success.
+
+**The finished mark is read before it is written.** `nazra.runner_finished` is snapshotted into
+`nazra.runner_finished_before` in its own statement, before the verdict row runs, and the verdict reads
+that snapshot and writes the mark afterwards. Nothing depends on the order in which one statement's
+expressions are evaluated: no statement both reads and writes the same setting.
+
+**Two states, kept apart.**
+
+- **A retry after a completed verdict.** The snapshot already equals this attempt's nonce, so the
+  verdict for it was already recorded. The verdict prints `UNKNOWN: the verdict for this attempt was
+  already recorded, so this row cannot prove anything now — it is single-use; nothing is claimed`, and
+  stage 0 refuses the same nonce inside the transaction. **The verdict row is single-use**: it records
+  its own use, and a second run of it cannot produce a verdict about anything. The line says what it
+  can see — that a verdict for this nonce already exists — and makes no claim about the original
+  attempt.
+- **An attempt that stopped before its in-transaction check.** The nonce was never finished, but the
+  attempt never reached stage 3, so the record is still `<nonce>:unset`. The verdict says
+  `INCOMPLETE: this attempt stopped before its in-transaction check — the record is still
+  <nonce>:unset, and no verdict was recorded for it until now`. That is not the same thing as a retry,
+  and it is not reported as success.
+
+**The limit of the reuse test.** Run (o) covers a retry after a verdict row has run. It does **not**
+cover a run that committed and then stopped before the verdict row: in that case the finished mark is
+absent, and nothing in the file proves that re-running it on the same session is safe. The absence of a
+finished mark means "no verdict was recorded", not "the attempt did not happen".
 
 A record with an older nonce, the literal `<nonce>:unset`, an empty value or a missing value is
 **unknown** — none of them is read as success. When the in-transaction record is absent or comes back
@@ -597,9 +623,18 @@ row's own predicate.
 | (i) one connection: applied, state dropped, broken prior-state read | `-f` x3 | `APPLIED OK` … `UNKNOWN: the prior state could not be read — nothing is claimed` | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
 | (j) the same shape, second attempt is the full file | `-f` x3 | `APPLIED OK` … `APPLIED OK` | 0 | 232 rows, 5 triggers, guard present, 6 policies |
 | (k) one connection: attempt 1 applied, state dropped, attempt 2 fails before `COMMIT` | `-f` x3 | `APPLIED OK` … `NOT APPLIED: ...` | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
-| (l) the setup never took (`nazra.runner_pre` never initialised) | `-f` | `UNKNOWN: the session setup did not take — nothing is claimed`; `APPLIED OK` appears nowhere (grep count 0) | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
-| (m) in-transaction marker on the same nonce but not `ok` | `-f` | `PRESENT, NOT BY THIS RUN: ...`; `APPLIED OK` appears nowhere (grep count 0) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
-| (n) one connection: attempt 1 complete, then a second attempt with the whole setup block skipped — the session still holds attempt 1's consistent values | `-f` x2 | `APPLIED OK` (attempt 1) … `UNKNOWN: this attempt was never started — its nonce was already finished by an earlier run; nothing is claimed` (attempt 2) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (l) **partial** setup failure — the setup never took (`nazra.runner_pre` never initialised); this is one injected failure, not every possible one | `-f` | `UNKNOWN: the session setup did not take — nothing is claimed`; `APPLIED OK` appears nowhere (grep count 0) | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
+| (m) in-transaction marker on the same nonce but not `ok` | `-f` | `PRESENT, NOT BY THIS RUN: ... the in-transaction record for this attempt is <nonce>:pending, which is not this attempt's success mark ...`; `APPLIED OK` appears nowhere (grep count 0) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (n) one connection: attempt 1 complete, then a second attempt with the whole setup block skipped — the session still holds attempt 1's consistent values | `-f` x2 | `APPLIED OK` (attempt 1) … `UNKNOWN: this attempt was already judged — ...` (attempt 2) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (o) retry after a completed verdict: the full run, then the verdict row twice on the same connection | `-f` x3 | `APPLIED OK` … `UNKNOWN: this attempt was already judged — a verdict row ran for this nonce before ...` … the same line again | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (p) an attempt that stopped before its in-transaction check: the file without stage 3, then the verdict row | `-f` x2 | `INCOMPLETE: this attempt stopped before its in-transaction check — the record is still <nonce>:unset ...` … then `UNKNOWN: this attempt was already judged — ...` | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+
+**The nine lines the verdict can print**, and nothing else: `UNKNOWN: no attempt nonce was recorded`;
+`UNKNOWN: the session setup did not take`; `UNKNOWN: the verdict for this attempt was already recorded
+... it is single-use`; `UNKNOWN: the prior state could not be read`; `NOT APPLIED: <what is missing>`;
+`ALREADY APPLIED: ...`; `APPLIED OK: ...`; `INCOMPLETE: this attempt stopped before its in-transaction
+check ...`; `PRESENT, NOT BY THIS RUN: ...`. An earlier note counted five families and seven lines; the
+file as it stands emits six families and nine lines, and this list is the count.
 
 **How many times the state is read.** In a run with a counting wrapper around the check: 2 calls in
 total with stage 3 present (the prior read and stage 3's), 1 call with stage 3 removed — so stage 3
@@ -611,7 +646,9 @@ rolled-back transaction; (g) and (m) present-without-a-confirmed-marker is not "
 (h) three consecutive attempts on one connection give three different correct lines; (i) an earlier
 attempt's records cannot stand in for this one's; (j) a fresh nonce still applies when the state really
 is absent; (k) a failed attempt after a successful one is judged non-success; (l) a setup that did not
-take refuses; (n) a completely skipped setup cannot reuse an earlier attempt's finished nonce. The `-f`
+take refuses; (n) a completely skipped setup cannot reuse an earlier attempt's finished nonce; (o) a retry after a
+completed verdict is refused and says so; (p) an attempt that stopped before its in-transaction check is
+reported as `INCOMPLETE`, not as a success and not as a retry. The `-f`
 exit code of 0 in (d) to (n) is exactly why the row, and not the exit code, is the evidence there.
 
 **How it has to be run** (part of the instruction, not a footnote): the **dashboard SQL editor**, the
