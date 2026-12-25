@@ -24,6 +24,12 @@ when a member of `nazra_retention` called it.
 Apply in that order. v9 does not touch the v8 objects other than replacing the
 guard and the retention function bodies.
 
+The migration verifies the grant table rather than trusting it: if
+`private.audit_retention_grant` already exists, its owner, its three columns, their
+types and nullability, and its primary key are checked and a mismatch raises with a
+message naming what is wrong, before any function is replaced. Expected notice:
+`SHAPE OK: grant table owned by postgres, three columns, primary key on xid`.
+
 ## Apply
 
 Run the file. It ends with a self-check block that raises on a half-applied or
@@ -34,7 +40,8 @@ mis-owned state, so a silent failure is not possible:
 - the grant table has no grantee other than its owner,
 - the purge function writes the grant table,
 - the four package triggers are still present,
-- the guard is owned by the table owner.
+- the guard is owned by the table owner,
+- the retention function is owned by the table owner and is SECURITY DEFINER.
 
 Expected final notice: `CHECK OK: grant table locked, guard reads it, 4 triggers present`.
 
@@ -94,3 +101,45 @@ table. It brings the v8 hole back with it; use it only to undo v9, not to live.
   it; a client role gets 42501. Unchanged from v8.
 - A role that is a member of `nazra_retention` keeps the retention window
   (365 days) as its only deletion power, and only through the function.
+
+## Why there is no separate cleanup job
+
+The grant row is written and removed inside the same transaction as the DELETE it
+authorises, and the function removes it on its own success path before it returns.
+Nothing outside that call can leave a row behind, so a sweeper would have nothing
+to sweep, and it would itself become a second writer of the grant table, which is
+the thing this package exists to remove.
+
+What happens in each case:
+
+- **Success:** insert the row, run the DELETE, delete the row, return. The door is
+  shut again before control returns to the caller, so a caller that runs purge()
+  and then issues its own DELETE in the same transaction gets P0001 (measured,
+  case V12 in the evidence file).
+- **The function raises mid-way:** cleanup is not a handler and not a second code
+  path; it is the rollback of the same transaction. The error aborts the
+  transaction, so the insert is rolled back with everything else. If the caller catches the error in a
+  PL/pgSQL `EXCEPTION` block, that block is a subtransaction and the insert is
+  rolled back with it. Either way no row survives.
+- **The transaction rolls back after a successful purge:** the insert and the
+  removal are rolled back together, so the table returns to its pre-call state,
+  which is empty.
+- **The backend dies mid-call:** the transaction aborts and the row is never
+  committed.
+- **A leftover row could not be reused even if one existed:** the row is keyed by
+  `pg_current_xact_id()` and `pg_backend_pid()`, and the guard matches both. A
+  transaction id is never reused, so a row from an earlier transaction can never
+  open the door for a later one.
+
+Steady state is therefore zero rows, and at most one row per concurrent purge
+while a purge is actually running.
+
+## The grant table is never opened to a client
+
+The package contains five `REVOKE ALL` statements on the table (PUBLIC, anon,
+authenticated, service_role, nazra_retention) and no `GRANT` on it at all; the only
+`GRANT` statements in the file are `EXECUTE` on the purge function to `postgres`
+and `nazra_retention`. The guard reads the table as its owner because it is
+SECURITY DEFINER, so no client role needs any privilege on it. The self-check at
+the end of the migration refuses to finish if any grantee other than the owner
+appears in the table's ACL.
