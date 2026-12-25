@@ -1,3 +1,67 @@
+
+-- ---------------------------------------------------------------------------
+-- RUNNER, stage 0 of 3: read the state before anything is applied.
+--
+-- The output is a RESULT ROW, not a notice: the dashboard editor does not show RAISE NOTICE, so
+-- everything this file has to say is a SELECT that returns a row.
+--
+-- If the state is already in place, the run stops here. "APPLIED OK" further down therefore means
+-- exactly one thing: it was NOT applied before, and it IS applied after, in one transaction. A run
+-- over an existing install cannot be mistaken for a fresh success.
+-- ---------------------------------------------------------------------------
+create temp table if not exists runner_pre_state(pre_applied boolean) on commit preserve rows;
+delete from runner_pre_state;
+
+create or replace function pg_temp.runner_missing() returns text
+ language sql stable as $f$
+  select coalesce(string_agg(m, '; '), '')
+    from (
+      select 'the guard function public.activity_logs_append_only()' as m
+       where to_regprocedure('public.activity_logs_append_only()') is null
+      union all
+      select '3 enabled guard triggers (found ' || count(*) || ')'
+        from pg_trigger t
+       where t.tgrelid = 'public.activity_logs'::regclass and not t.tgisinternal
+         and t.tgname in ('activity_logs_no_update','activity_logs_no_delete','activity_logs_no_truncate')
+         and t.tgenabled = 'O'
+      having count(*) <> 3
+      union all
+      select 'the redaction trigger activity_logs_redact'
+       where not exists (select 1 from pg_trigger t
+                          where t.tgrelid = 'public.activity_logs'::regclass
+                            and not t.tgisinternal and t.tgname = 'activity_logs_redact')
+      union all
+      select 'the role nazra_retention with NOLOGIN + NOINHERIT'
+       where not exists (select 1 from pg_roles
+                          where rolname = 'nazra_retention' and rolcanlogin = false and rolinherit = false)
+      union all
+      select 'the closed UPDATE/DELETE/TRUNCATE grants for authenticated'
+       where has_table_privilege('authenticated','public.activity_logs','UPDATE')
+          or has_table_privilege('authenticated','public.activity_logs','DELETE')
+          or has_table_privilege('authenticated','public.activity_logs','TRUNCATE')
+      union all
+      select 'the three retention functions'
+       where to_regprocedure('public.run_activity_logs_retention(uuid,integer,integer)') is null
+          or to_regprocedure('public.purge_old_activity_logs(uuid,integer,integer)') is null
+          or to_regprocedure('public.purge_orphan_activity_logs(integer,integer)') is null
+    ) s
+$f$;
+
+insert into runner_pre_state values (pg_temp.runner_missing() = '');
+
+select case when (select pre_applied from runner_pre_state)
+            then 'RUNNER: already applied, nothing to do'
+            else 'RUNNER: not applied yet, proceeding' end as result;
+
+do $pre$
+begin
+  if (select pre_applied from runner_pre_state) then
+    raise exception 'RUNNER: already applied, nothing to do'
+      using hint = 'The state this file installs is already present. Nothing was changed.';
+  end if;
+end
+$pre$;
+
 BEGIN;
 -- 20261224190000  activity_logs: redaction, append-only guard, retention, tightened policies
 --
@@ -946,59 +1010,29 @@ begin
   raise notice 'CHECK OK: retention role, redaction, guard, retention paths, policies and grants are in place';
 end
 $check$;
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
--- The proof, outside the transaction above.
+-- RUNNER, stage 3 of 3: prove the result, as a row first and then as an error.
 --
--- The dashboard editor gives no exit code and does not say whether the file committed or rolled
--- back, so the file proves the outcome itself: if the transaction above was rolled back, none of
--- this exists, the block below raises, and the output says so in words. If it committed, the block
--- prints APPLIED OK. Nothing here depends on ON_ERROR_STOP or on telling COMMIT from ROLLBACK.
+-- The row is emitted before the error on purpose: a client that stops on the first error still has
+-- the row in its output, and a client that does not stop still sees it. Nothing here depends on
+-- ON_ERROR_STOP, on an exit code, or on telling COMMIT from ROLLBACK.
 -- ---------------------------------------------------------------------------
-do $applied$
-declare
-  v_missing text[] := array[]::text[];
-  v_trig int;
-begin
-  if to_regprocedure('public.activity_logs_append_only()') is null then
-    v_missing := array_append(v_missing, 'the guard function public.activity_logs_append_only()');
-  end if;
-  select count(*) into v_trig
-    from pg_trigger t
-   where t.tgrelid = 'public.activity_logs'::regclass
-     and not t.tgisinternal
-     and t.tgname in ('activity_logs_no_update','activity_logs_no_delete','activity_logs_no_truncate')
-     and t.tgenabled = 'O';
-  if v_trig <> 3 then
-    v_missing := array_append(v_missing, '3 enabled guard triggers (found ' || v_trig || ')');
-  end if;
-  if not exists (select 1 from pg_trigger t
-                  where t.tgrelid = 'public.activity_logs'::regclass
-                    and not t.tgisinternal and t.tgname = 'activity_logs_redact') then
-    v_missing := array_append(v_missing, 'the redaction trigger activity_logs_redact');
-  end if;
-  if not exists (select 1 from pg_roles where rolname = 'nazra_retention'
-                   and rolcanlogin = false and rolinherit = false) then
-    v_missing := array_append(v_missing, 'the role nazra_retention with NOLOGIN + NOINHERIT');
-  end if;
-  if has_table_privilege('authenticated','public.activity_logs','UPDATE')
-     or has_table_privilege('authenticated','public.activity_logs','DELETE')
-     or has_table_privilege('authenticated','public.activity_logs','TRUNCATE') then
-    v_missing := array_append(v_missing, 'the closed UPDATE/DELETE/TRUNCATE grants for authenticated');
-  end if;
-  -- service_role is deliberately NOT in this list: it keeps its grants by design, and the guard is
-  -- what stops it. Asserting a closed ACL for it here would fail on a correct install.
-  if to_regprocedure('public.run_activity_logs_retention(uuid,integer,integer)') is null
-     or to_regprocedure('public.purge_old_activity_logs(uuid,integer,integer)') is null
-     or to_regprocedure('public.purge_orphan_activity_logs(integer,integer)') is null then
-    v_missing := array_append(v_missing, 'the three retention functions');
-  end if;
+select case
+         when pg_temp.runner_missing() <> ''
+           then 'RUNNER: the migration did NOT apply. Missing: ' || pg_temp.runner_missing()
+         when (select pre_applied from runner_pre_state)
+           then 'RUNNER: already applied, nothing to do'
+         else 'APPLIED OK: not applied before, applied now, in one transaction'
+       end as result;
 
-  if array_length(v_missing, 1) > 0 then
-    raise exception 'RUNNER: the migration did NOT apply. Missing: %', array_to_string(v_missing, '; ')
+do $post$
+begin
+  if pg_temp.runner_missing() <> '' then
+    raise exception 'RUNNER: the migration did NOT apply. Missing: %', pg_temp.runner_missing()
       using hint = 'The transaction above was rolled back, so the database is unchanged. Fix the cause and run the runner again.';
   end if;
-  raise notice 'APPLIED OK: guard, redaction, retention role, closed grants and the three retention functions are all present';
 end
-$applied$;
+$post$;
