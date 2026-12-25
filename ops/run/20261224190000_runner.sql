@@ -1,13 +1,13 @@
 
 -- ---------------------------------------------------------------------------
--- RUNNER, stage 0 of 3: read the state before anything is applied.
+-- RUNNER, stage 0 of 3: read the state before anything is applied, and stop if it is already there.
 --
--- The output is a RESULT ROW, not a notice: the dashboard editor does not show RAISE NOTICE, so
--- everything this file has to say is a SELECT that returns a row.
---
--- If the state is already in place, the run stops here. "APPLIED OK" further down therefore means
--- exactly one thing: it was NOT applied before, and it IS applied after, in one transaction. A run
--- over an existing install cannot be mistaken for a fresh success.
+-- One thing to know about how this file is sent: a client that runs the whole file as ONE batch
+-- (the dashboard editor, or psql -c with the whole file) keeps only the LAST statement's result and
+-- aborts the rest of the batch on the first error. So:
+--   * the decisive result is the last statement of the file, a SELECT;
+--   * every refusal is an exception, because an exception is what a batch client always shows.
+-- If the state is already in place, this stage raises and the rest of the batch never runs.
 -- ---------------------------------------------------------------------------
 create temp table if not exists runner_pre_state(pre_applied boolean) on commit preserve rows;
 delete from runner_pre_state;
@@ -48,10 +48,6 @@ create or replace function pg_temp.runner_missing() returns text
 $f$;
 
 insert into runner_pre_state values (pg_temp.runner_missing() = '');
-
-select case when (select pre_applied from runner_pre_state)
-            then 'RUNNER: already applied, nothing to do'
-            else 'RUNNER: not applied yet, proceeding' end as result;
 
 do $pre$
 begin
@@ -1014,20 +1010,13 @@ $check$;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
--- RUNNER, stage 3 of 3: prove the result, as a row first and then as an error.
+-- RUNNER, stage 3 of 3: prove the result.
 --
--- The row is emitted before the error on purpose: a client that stops on the first error still has
--- the row in its output, and a client that does not stop still sees it. Nothing here depends on
--- ON_ERROR_STOP, on an exit code, or on telling COMMIT from ROLLBACK.
+-- The check raises, and the exception is the signal: it is what a batch client always displays. The
+-- last statement of the file is the SELECT that prints the verdict, so a client that keeps only the
+-- final result still shows it. On success the file ends with that row; on failure it ends with the
+-- exception naming what is missing.
 -- ---------------------------------------------------------------------------
-select case
-         when pg_temp.runner_missing() <> ''
-           then 'RUNNER: the migration did NOT apply. Missing: ' || pg_temp.runner_missing()
-         when (select pre_applied from runner_pre_state)
-           then 'RUNNER: already applied, nothing to do'
-         else 'APPLIED OK: not applied before, applied now, in one transaction'
-       end as result;
-
 do $post$
 begin
   if pg_temp.runner_missing() <> '' then
@@ -1036,3 +1025,7 @@ begin
   end if;
 end
 $post$;
+
+select case when (select pre_applied from runner_pre_state)
+            then 'RUNNER: already applied, nothing to do'
+            else 'APPLIED OK: not applied before, applied now, in one transaction' end as result;
