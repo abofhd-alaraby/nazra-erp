@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -17,7 +16,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, CreditCard, Receipt } from '@/ui/icons';
 import { formatDate, formatNumber } from '@/lib/format';
 
-
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,13 +23,38 @@ interface Props {
   preselectedCustomerId?: string;
 }
 
+/** ترجمة أكواد فشل settle_invoices_atomic لرسائل عربية. */
+const SETTLE_ERRORS: Record<string, string> = {
+  SERVICE_ROLE_ONLY: 'الجلسة منتهية — سجّل الدخول من جديد.',
+  NO_TENANT: 'مفيش شركة محددة في الجلسة — اختار الشركة الأول.',
+  PERMISSION_DENIED: 'مالكش صلاحية «تسجيل الدفعات».',
+  CUSTOMER_REQUIRED: 'اختار العميل الأول.',
+  NO_ALLOCATIONS: 'مفيش فواتير محددة للتسوية.',
+  DUPLICATE_INVOICE: 'نفس الفاتورة متكررة في التوزيع — أعد تحميل الصفحة.',
+  INVALID_AMOUNT: 'في توزيع بمبلغ غير صحيح.',
+  INVOICE_NOT_FOUND: 'فاتورة من اللي اخترتها مش موجودة — أعد تحميل الصفحة.',
+  TENANT_MISMATCH: 'في فاتورة بتاعة شركة تانية — مش مسموح بتسويتها من هنا.',
+  CUSTOMER_MISMATCH: 'في فاتورة لعميل تاني — كل التوزيعات لازم تكون لنفس العميل.',
+  DOCUMENT_CLOSED: 'في فاتورة ملغية — شيلها من التحديد.',
+  AMOUNT_EXCEEDS_DUE: 'التوزيع أكبر من المتبقي على فاتورة — المبالغ اتغيرت، أعد تحميل الصفحة.',
+};
+
+function settleErrorMessage(message: string): string {
+  const code = Object.keys(SETTLE_ERRORS).find((k) => message.includes(k));
+  if (code) return SETTLE_ERRORS[code];
+  if (message.includes('duplicate key') || message.includes('23505')) {
+    return 'حصل تعارض مع تسوية تانية في نفس اللحظة — أعد المحاولة.';
+  }
+  return 'تعذّرت التسوية — مفيش أي دفعة اتسجلت. جرّب تاني.';
+}
+
 export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, preselectedCustomerId }: Props) {
   const { toast } = useToast();
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [customerId, setCustomerId] = useState(preselectedCustomerId || '');
   const [totalAmount, setTotalAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<string>('cash');
+  const [cashRegisterId, setCashRegisterId] = useState<string>('');
   const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(new Set());
 
   const { data: customers = [] } = useQuery({
@@ -57,6 +80,19 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
     enabled: !!customerId && open,
   });
 
+  const { data: cashRegisters = [] } = useQuery({
+    queryKey: ['cash-registers-settlement'],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('cash_registers')
+        .select('id, name')
+        .eq('is_active', true)
+        .order('name');
+      return data || [];
+    },
+    enabled: open && paymentMethod === 'cash',
+  });
+
   const distribution = useMemo(() => {
     const amount = parseFloat(totalAmount) || 0;
     let remaining = amount;
@@ -73,7 +109,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
     for (const inv of sorted) {
       if (remaining <= 0) break;
       if (selectedInvoices.size > 0 && !selectedInvoices.has(inv.id)) continue;
-      
+
       const balance = Number(inv.total_amount) - Number(inv.paid_amount || 0);
       const allocated = Math.min(remaining, balance);
       result.push({
@@ -87,34 +123,39 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
     return { allocations: result, remaining };
   }, [totalAmount, openInvoices, selectedInvoices]);
 
+  const hasLeftover = distribution.remaining > 0.009;
+  const needsRegister = paymentMethod === 'cash' && !cashRegisterId;
+
   const settleMutation = useMutation({
     mutationFn: async () => {
-      const { data: tenantData } = await supabase.rpc('get_current_tenant');
-
-      for (const alloc of distribution.allocations) {
-        if (alloc.allocated <= 0) continue;
-        const { error } = await supabase.from('payments').insert({
+      // نداء واحد: القاعدة بتسجل الدفعات والقيود في معاملة واحدة، أو مفيش حاجة خالص.
+      const { data, error } = await supabase.rpc('settle_invoices_atomic', {
+        p_payload: {
           customer_id: customerId,
-          invoice_id: alloc.invoiceId,
-          amount: alloc.allocated,
-          payment_method: paymentMethod as 'cash' | 'bank_transfer' | 'credit' | 'advance_payment' | 'installment',
-          payment_number: '',
-          created_by: user?.id,
-          tenant_id: tenantData ?? undefined,
-        });
-        if (error) throw error;
-      }
+          payment_method: paymentMethod,
+          cash_register_id: paymentMethod === 'cash' ? cashRegisterId || null : null,
+          allocations: distribution.allocations
+            .filter((a) => a.allocated > 0)
+            .map((a) => ({ invoice_id: a.invoiceId, amount: Number(a.allocated.toFixed(2)) })),
+        },
+      });
+      if (error) throw new Error(error.message || 'SETTLE_FAILED');
+      return data as { total: number; count: number } | null;
     },
-    onSuccess: () => {
-      toast({ title: 'تم تسوية الفواتير بنجاح' });
+    onSuccess: (data) => {
+      toast({
+        title: 'تمت التسوية',
+        description: data ? `${data.count} دفعة بإجمالي ${formatNumber(Number(data.total))} ج.م` : undefined,
+      });
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-registers'] });
       onOpenChange(false);
       onSuccess();
     },
-    onError: () => {
-      toast({ title: 'خطأ في عملية التسوية', variant: 'destructive' });
+    onError: (err: Error) => {
+      toast({ title: 'تعذّرت التسوية', description: settleErrorMessage(err.message), variant: 'destructive' });
     },
   });
 
@@ -127,6 +168,11 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
   };
 
   const totalBalance = openInvoices.reduce((s, inv) => s + (Number(inv.total_amount) - Number(inv.paid_amount || 0)), 0);
+  const submitBlocked = !customerId
+    || distribution.allocations.length === 0
+    || hasLeftover
+    || needsRegister
+    || settleMutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -162,7 +208,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
             </div>
             <div>
               <Label>طريقة الدفع</Label>
-              <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+              <Select value={paymentMethod} onValueChange={(v) => { setPaymentMethod(v); if (v !== 'cash') setCashRegisterId(''); }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">نقدي</SelectItem>
@@ -172,6 +218,23 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
               </Select>
             </div>
           </div>
+
+          {paymentMethod === 'cash' && (
+            <div>
+              <Label>الصندوق *</Label>
+              <Select value={cashRegisterId} onValueChange={setCashRegisterId}>
+                <SelectTrigger><SelectValue placeholder="اختر الصندوق" /></SelectTrigger>
+                <SelectContent>
+                  {cashRegisters.map(r => (
+                    <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {cashRegisters.length === 0 && (
+                <p className="text-xs text-warning mt-1">مفيش صندوق مفتوح — افتح صندوق أو غيّر طريقة الدفع.</p>
+              )}
+            </div>
+          )}
 
           {customerId && openInvoices.length > 0 && (
             <div>
@@ -206,9 +269,10 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
                   );
                 })}
               </div>
-              {distribution.remaining > 0 && parseFloat(totalAmount) > 0 && (
-                <p className="text-xs text-warning mt-2">
-                  متبقي غير موزع: {formatNumber(distribution.remaining)} ج.م (سيُسجل كرصيد للعميل)
+              {hasLeftover && (
+                <p className="text-xs text-destructive mt-2">
+                  متبقي غير موزع: {formatNumber(distribution.remaining)} ج.م — التسوية مش بتسجل رصيد دائن،
+                  قلّل المبلغ أو اختار فواتير أكتر.
                 </p>
               )}
             </div>
@@ -222,7 +286,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
           <Button variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
           <Button
             onClick={() => settleMutation.mutate()}
-            disabled={!customerId || distribution.allocations.length === 0 || settleMutation.isPending}
+            disabled={submitBlocked}
           >
             {settleMutation.isPending && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
             تسوية {distribution.allocations.length} فاتورة
