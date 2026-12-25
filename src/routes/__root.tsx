@@ -30,7 +30,6 @@ const SITE_DESCRIPTION =
   "نظام ERP متكامل لإدارة العملاء والمبيعات والمخزون والمحاسبة - يعمل بدون إنترنت مع دعم تعدد الشركات";
 const SITE_URL = "https://erpsmartarabic1.lovable.app/";
 const OG_IMAGE = "https://erpsmartarabic1.lovable.app/og-image.jpg";
-const CAIRO_CSS = "https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap";
 
 const CSP =
   "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.gpteng.co; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
@@ -124,12 +123,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", sizes: "167x167", href: "/icons/icon-192x192.png" },
       { rel: "apple-touch-startup-image", href: "/icons/icon-512x512.png" },
       { rel: "canonical", href: SITE_URL },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "preconnect", href: "https://npwofemokwddtutugmas.supabase.co" },
-      { rel: "dns-prefetch", href: "https://fonts.googleapis.com" },
-      { rel: "dns-prefetch", href: "https://fonts.gstatic.com" },
-      { rel: "stylesheet", href: CAIRO_CSS },
     ],
     scripts: [
       { children: THEME_BOOTSTRAP },

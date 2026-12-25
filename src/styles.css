@@ -7,8 +7,8 @@
 @source "../src";
 @import "tw-animate-css";
 @import "./styles/motion.css";
-/* Cairo, local copy (variable font, wght 200-1000). Served from public/fonts.
-   The Google Fonts <link> in src/routes/__root.tsx stays as a fallback. */
+/* Cairo, local copy (variable font, wght 200-1000). Served from public/fonts,
+   so the UI font never depends on an external CDN. */
 @font-face {
   font-family: 'Cairo';
   font-style: normal;

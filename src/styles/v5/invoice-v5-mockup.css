@@ -1,5 +1,6 @@
 /* ---- scoped from mockup nazra-base.css ---- */
-@font-face{font-family:'Cairo';src:url('fonts/Cairo.ttf') format('truetype');font-weight:200 900;font-style:normal;font-display:block}.nzv5 *{box-sizing:border-box;margin:0;padding:0}.nzv5{
+/* Cairo is declared once, globally, in src/styles.css (bundled woff2 in public/fonts). */
+.nzv5 *{box-sizing:border-box;margin:0;padding:0}.nzv5{
 --primary:#2463EB;--primary-600:#1D4FD8;--primary-soft:#EEF3FF;--primary-line:#C9D9FD;
 --purple:#895AF6;--purple-soft:#F2EDFF;--purple-line:#DDD0FE;
 --bg:#F5F7FB;--card:#fff;--border:#E1E7EF;--border-2:#EDF1F7;
