@@ -25,8 +25,8 @@ interface CardProps {
 
 function Card({ title, note, children }: CardProps) {
   return (
-    <section className="rounded-lg border border-border bg-card px-4 py-2 shadow-sm">
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <section className="rounded-lg border border-border bg-card px-4 py-[10px] shadow-sm">
+      <div className="mb-[10px] flex items-center justify-between gap-2">
         <h3 className="text-sm font-extrabold text-foreground">{title}</h3>
         <p className="text-xs font-semibold leading-[1.45] text-muted-foreground-strong">{note}</p>
       </div>
@@ -105,7 +105,7 @@ export function ColorCards({
   const ratio = TARGET_RATIO[target];
 
   return (
-    <div className="flex h-full flex-col justify-between gap-[5px]">
+    <div className="flex flex-col gap-[5px]">
       <Card title="لون الشركة" note="البذرة اللي منها بيتولّد كل حاجة">
         <div className="flex items-center gap-[10px]">
           <span
@@ -190,13 +190,13 @@ export function ColorCards({
           />
         </div>
 
-        <div className="mt-2 flex flex-col gap-[9px] border-t border-border pt-2">
+        <div className="mt-[10px] flex flex-col gap-[9px] border-t border-border pt-[10px]">
           <SliderLine label="التدرج" track="hue" value={seed.h} min={0} max={360} unit="°" onChange={setHue} />
           <SliderLine label="التشبع" track="sat" value={seed.s} min={0} max={100} unit="%" onChange={setSat} />
           <SliderLine label="الإضاءة" track="light" value={seed.l} min={0} max={100} unit="%" onChange={setLight} />
         </div>
 
-        <div className="mt-2 border-t border-border pt-2">
+        <div className="mt-[11px] border-t border-border pt-[9px]">
           <p className="mb-[7px] text-xs font-bold text-muted-foreground-strong">مشتقة من لون الشركة، وكل درجة استخدامها تحت</p>
           <div className="flex h-[14px] overflow-hidden rounded-sm">
             <div className="flex-1 bg-primary-soft" />
@@ -233,7 +233,7 @@ export function ColorCards({
                 aria-pressed={active}
                 onClick={() => onRamp(item.key)}
                 className={cn(
-                  "flex items-start gap-[9px] rounded-sm border px-[7px] py-1 text-start",
+                  "flex items-start gap-[9px] rounded-sm border px-[7px] py-[5px] text-start",
                   active ? "border-primary/45 bg-primary-soft/45" : "border-transparent hover:bg-muted/40",
                 )}
               >
@@ -271,7 +271,7 @@ export function ColorCards({
             { label: "الحدود", hex: activeRamp.readout[readoutMode].border, fill: activeRamp.preview[readoutMode]["--border"] },
           ].map((item) => (
             <div key={item.label} className="min-w-0 flex-1">
-              <div className="mb-0.5 flex items-baseline justify-between gap-[5px]">
+              <div className="mb-1 flex items-baseline justify-between gap-[5px]">
                 <b className="text-xs font-extrabold text-foreground">{item.label}</b>
                 <i className="text-xs font-bold not-italic text-muted-foreground-strong">
                   <bdi dir="ltr" className="tabular-nums">
@@ -280,7 +280,7 @@ export function ColorCards({
                 </i>
               </div>
               <div
-                className="h-5 rounded-sm ring-1 ring-inset ring-border"
+                className="h-6 rounded-sm ring-1 ring-inset ring-border"
                 style={{ background: `hsl(${item.fill})` }}
               />
             </div>
@@ -304,7 +304,7 @@ export function ColorCards({
                 aria-pressed={active}
                 onClick={() => onTarget(option.key)}
                 className={cn(
-                  "flex h-11 flex-col items-center justify-center gap-px rounded-md border",
+                  "flex h-12 flex-col items-center justify-center gap-px rounded-md border",
                   active ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted/40",
                 )}
               >

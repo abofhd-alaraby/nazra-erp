@@ -212,7 +212,7 @@ export function DesignSystemEditor() {
         ) : (
           <>
             <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-3 xl:grid-cols-[400px_minmax(0,1fr)]">
-              <div className="flex min-w-0 flex-col xl:overflow-y-auto">
+              <div className="min-w-0 xl:overflow-y-auto">
                 {tab === "identity" && subTab === "colors" ? (
                   <ColorCards
                     seed={seed}
