@@ -286,6 +286,13 @@ TRUNCATE on the log again and reopens the client INSERT policy to rows with no a
 the package can be undone on a test database, not as a resting place in production. Its header says
 so, and its final notice repeats it.
 
+**It is not a recovery path.** The change is applied by the single-transaction runner
+(`ops/run/20261224190000_runner.sql`), so a failure anywhere inside it aborts the whole file and the
+database is left exactly as it was — there is nothing to recover and the rollback script is not run.
+If the migration lands and something is later found wrong, the answer is a forward fix, not this
+script. The script is a **reversal tool for a test database**, run deliberately, by hand, with the
+understanding that its end state is less safe than the state it removes.
+
 ## 11. Open exposure recorded, not decided here
 
 A tenant admin can read every `activity_logs` row of his tenant, including the `old_values` /
