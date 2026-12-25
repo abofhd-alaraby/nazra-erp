@@ -1134,6 +1134,15 @@ $post$;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
+-- Snapshot of the finished mark, read in its own statement BEFORE the verdict row writes it. The
+-- verdict must not read and write the same setting in one statement: nothing here relies on the order
+-- in which a single statement's expressions are evaluated.
+-- ---------------------------------------------------------------------------
+select set_config('nazra.runner_finished_before',
+                  coalesce(current_setting('nazra.runner_finished', true), ''),
+                  false) as finished_before;
+
+-- ---------------------------------------------------------------------------
 -- The verdict row, outside the transaction. It reads the state and the prior-state setting itself, so
 -- the database decides the line, not the fact that the file got this far:
 --   prior state unknown                 -> UNKNOWN: nothing is claimed
@@ -1181,14 +1190,16 @@ with missing as (
   select current_setting('nazra.runner_pre', true) as raw
 ), in_txn as (
   select current_setting('nazra.runner_in', true) as raw
+), finished as (
+  select coalesce(current_setting('nazra.runner_finished_before', true), '') as before
 )
 select case
          when a.n is null or a.n = ''
            then 'UNKNOWN: no attempt nonce was recorded — nothing is claimed'
          when current_setting('nazra.runner_ready', true) is distinct from a.n || ':ok'
            then 'UNKNOWN: the session setup did not take — nothing is claimed'
-         when current_setting('nazra.runner_finished', true) = a.n
-           then 'UNKNOWN: this attempt was never started — its nonce was already finished by an earlier run; nothing is claimed'
+         when f.before = a.n
+           then 'UNKNOWN: this attempt was already judged — a verdict row ran for this nonce before, and this is not a new attempt; nothing is claimed now'
          when p.raw is null
            or substr(p.raw, 1, length(a.n) + 1) <> a.n || ':'
            or substr(p.raw, length(a.n) + 2) not in ('on', 'off')
@@ -1199,9 +1210,13 @@ select case
            then 'ALREADY APPLIED: the state was already in place before this run; nothing was applied by it'
          when i.raw = a.n || ':ok'
            then 'APPLIED OK: the state was not applied before this run, and it is applied now, in this transaction'
-         else 'PRESENT, NOT BY THIS RUN: the state is there now, but no in-transaction record for this attempt was found (absent, or it came back without this attempt''s nonce); nothing is claimed about this run'
+         when i.raw is null or i.raw = a.n || ':unset'
+           then 'INCOMPLETE: this attempt stopped before its in-transaction check — the record is still '
+                || coalesce(nullif(i.raw, ''), 'missing') || ', and no verdict was recorded for it until now'
+         else 'PRESENT, NOT BY THIS RUN: the state is there now, but the in-transaction record for this attempt is '
+              || coalesce(nullif(i.raw, ''), 'missing') || ', which is not this attempt''s success mark; nothing is claimed about this run'
        end as result,
        -- Mark this attempt finished in the same row: an attempt whose setup is skipped next time
        -- reuses this nonce, and stage 0 then refuses it instead of trusting the values it left.
        set_config('nazra.runner_finished', coalesce(a.n, ''), false) as attempt_finished
-  from missing m, attempt a, prior p, in_txn i;
+  from missing m, attempt a, prior p, in_txn i, finished f;
