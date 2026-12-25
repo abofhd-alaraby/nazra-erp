@@ -10,12 +10,17 @@ const corsHeaders = {
 
 interface PaymentData {
   customer_id: string;
-  invoice_id?: string;
+  /** إلزامي: كل دفعة لازم تكون على فاتورة — القاعدة بترفض غير كده بـINVOICE_REQUIRED */
+  invoice_id: string;
   amount: number;
   payment_method: 'cash' | 'credit_card' | 'bank_transfer' | 'check';
   payment_number: string;
   reference_number?: string;
   notes?: string;
+  /** تاريخ الدفعة اللي اختاره المستخدم (YYYY-MM-DD). لو غايب، القاعدة بتستخدم تاريخ النهارده. */
+  payment_date?: string;
+  /** صندوق النقدية — لو موجود، التريجر بيسجل حركة income في cash_transactions */
+  cash_register_id?: string;
 }
 
 interface PaymentResult {
@@ -100,6 +105,14 @@ serve(async (req) => {
     if (!paymentData) {
       return new Response(
         JSON.stringify({ success: false, error: 'Missing payment_data', code: 'MISSING_DATA' }),
+        { status: 400, headers: respHeaders }
+      );
+    }
+
+    // 0. invoice_id إلزامي — الدالة في القاعدة بترفض غير كده كمان (INVOICE_REQUIRED)
+    if (!paymentData.invoice_id) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'كل دفعة لازم تكون على فاتورة', code: 'INVOICE_REQUIRED' }),
         { status: 400, headers: respHeaders }
       );
     }
@@ -214,12 +227,15 @@ serve(async (req) => {
     // مستخدم (SERVICE_ROLE_ONLY)، فنداء service_role هيفشل دايماً.
     const { data: posted, error: postError } = await supabaseAuth.rpc('create_payment_posted', {
       p_payload: {
-        invoice_id: paymentData.invoice_id || null,
+        invoice_id: paymentData.invoice_id,
+        customer_id: paymentData.customer_id,
         amount: paymentData.amount,
         payment_method: paymentData.payment_method,
         reference_number: paymentData.reference_number || null,
         notes: paymentData.notes || null,
-        payment_date: new Date().toISOString().split('T')[0],
+        // تاريخ المستخدم بيتنقل زي ما هو — مبنستبدلوش بتاريخ النهارده
+        payment_date: paymentData.payment_date || new Date().toISOString().split('T')[0],
+        cash_register_id: paymentData.cash_register_id || null,
       },
     });
 
@@ -227,6 +243,7 @@ serve(async (req) => {
       const code = (postError.message || '').split(':')[0].trim() || 'PAYMENT_FAILED';
       const status = (code === 'PERMISSION_DENIED' || code === 'SERVICE_ROLE_ONLY') ? 403
         : (code === 'INVOICE_NOT_FOUND' || code === 'NOT_FOUND') ? 404
+        : (code === 'INVOICE_PAID' || code === 'PERIOD_NOT_OPEN') ? 409
         : 400;
       console.error('[process-payment] Payment+posting failed:', postError);
       return new Response(
