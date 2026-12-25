@@ -456,40 +456,48 @@ the audit_trail package create it. Four rules follow, and the package implements
 
 `ops/run/20261224190000_runner.sql` is the file that gets applied, in three stages:
 
-    stage 0  read the state and refuse if it is already applied (outside any transaction)
+    stage 0  read the state; raise if it is already applied
     stage 1  BEGIN; <the migration file, byte for byte>; COMMIT;
-    stage 3  prove the result, as a row first and then as an error
+    stage 3  raise if the result is not there, then the last statement prints the verdict
 
 The middle section is the migration file unchanged: its sha256 (`c427aed9...`) can be recomputed from
-the runner alone by slicing from the byte after the `BEGIN;` line for exactly 52,846 bytes, and it
-must equal the migration file's own hash. That was checked when the file was generated, and again on
-the pushed bytes by fetching the raw file and hashing the slice in the browser.
+the runner alone by taking the 52,846 bytes that start immediately after the `BEGIN;` line, and it
+must equal the migration file's own hash. That was checked when the file was generated and again on
+the pushed bytes, by fetching the raw file and hashing that slice in the browser.
 
-**Why stage 0 exists.** `APPLIED OK` on its own would only say "the state is present", which is also
-true of an install that happened last week. Stage 0 records the state before anything runs, and the
-file stops with `RUNNER: already applied, nothing to do` if it is already there. So `APPLIED OK`
-means exactly one thing: **it was not applied before, and it is applied now, in one transaction.** A
-re-run over an existing install cannot be mistaken for a fresh success, and it changes nothing.
+**Two client behaviours decided the shape of this file.** A client that sends the whole file as one
+batch, which is what the dashboard editor does and what `psql -X -q -c "$(cat runner.sql)"` does,
+keeps only the **last** statement's result and **aborts the rest of the batch on the first error**. So:
 
-**Why stage 3 emits a row before it raises.** The dashboard editor does not show `RAISE NOTICE`, so
-every message this file has to deliver is a `SELECT ... AS result` row. The row is emitted first and
-the error second, so a client that stops on the first error still has the row in its output, and one
-that does not stop sees it too. Nothing depends on `ON_ERROR_STOP`, on an exit code, or on telling
-`COMMIT` from `ROLLBACK`.
+- every refusal is an **exception**, because an exception is the one thing a batch client always
+  shows;
+- the decisive verdict is the **last statement of the file**, a `SELECT`, so a client that keeps only
+  the final result still displays it.
 
-**Measured on the restore, all three paths:**
+**Why stage 0 exists.** "The state is present" is also true of an install from last week, so the file
+records the state before it runs and refuses if the work is already done. `APPLIED OK` therefore means
+exactly one thing: it was not applied before, and it is applied now, in one transaction.
 
-| run | output | state afterwards |
-| --- | --- | --- |
-| clean 24 Dec state | `RUNNER: not applied yet, proceeding` then `APPLIED OK: not applied before, applied now, in one transaction` | migrated; verify passes 36 of 36 |
-| clean state with a deliberate `select 1/0;` before `COMMIT` | `division by zero`, then the row `RUNNER: the migration did NOT apply. Missing: ...`, then the same text as an error | unchanged: no package function, one trigger (the pre-existing one) |
-| re-run over the applied state | `RUNNER: already applied, nothing to do`, then the same as an error | unchanged |
+**Measured on the restore, each scenario run as one batch** (`psql -X -q -d restore -c "$(cat
+ops/run/20261224190000_runner.sql)"`):
 
-**How it has to be run** (this is part of the instruction, not a footnote): the **dashboard SQL
-editor**, **one session for the whole file**, the whole file **pasted and run in one go**, with **no
-outer wrapper** (no `BEGIN`/`COMMIT` of your own, no per-statement commit), and errors **shown**.
-Stage 0 and stage 3 use a `pg_temp` function, which lives for the session: a runner split across two
-sessions fails loudly at stage 3 rather than reporting a result it cannot support.
+| run | last line of output | exit | state afterwards |
+| --- | --- | --- | --- |
+| (a) clean 24 Dec state | `APPLIED OK: not applied before, applied now, in one transaction` | 0 | migrated; verify passes 36 of 36 |
+| (b) re-run over the applied state | `ERROR: RUNNER: already applied, nothing to do` | 1 | identical catalog counts before and after (triggers 5, package functions 7, policies 6) |
+| (c) clean state, deliberate `select 1/0;` before `COMMIT` | `ERROR: division by zero` | 1 | unchanged: 1 trigger, 0 package functions |
+
+In (c) the batch stops at the failing statement, so stage 3 never runs and the `did NOT apply` row
+never prints: the error itself is the signal, and the state proves the transaction rolled back. Run
+the same file statement-by-statement (a client that continues after errors, `psql -f`) and stage 3
+does print `RUNNER: the migration did NOT apply. Missing: ...` before raising. Both behaviours are
+correct; which one you see depends on the client, not on the package.
+
+**How it has to be run** (part of the instruction, not a footnote): the **dashboard SQL editor**, the
+whole file **pasted and run in one go**, in **one session**, with **no outer wrapper** (no
+`BEGIN`/`COMMIT` of your own, no per-statement commit), and errors **shown**. Stage 0 and stage 3 use
+a `pg_temp` function, which lives for the session: splitting the file across two sessions fails
+loudly at stage 3 rather than reporting a verdict it cannot support.
 
 ## 19. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
 
