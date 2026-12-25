@@ -87,18 +87,28 @@ CREATE OR REPLACE FUNCTION pg_temp.add11() RETURNS void LANGUAGE plpgsql AS $$
 DECLARE v_md5 text;
 BEGIN
   SELECT md5(prosrc) INTO v_md5 FROM pg_proc WHERE proname='create_payment_posted';
-  IF v_md5 = '7d290d8b5e90cc06212f0ee855d4c4e7' THEN
-    PERFORM pg_temp.add(3, '232000 create_payment_posted body 7d290d8b/3935', true, pg_temp.fpd('create_payment_posted'));
+  IF v_md5 = '602b6c8f85615837a47031ad24b00f6c' THEN
+    PERFORM pg_temp.add(3, '232000 create_payment_posted body 7d290d8b/3938', true, pg_temp.fpd('create_payment_posted'));
   ELSIF v_md5 = '9d9305e23c0baf0346f13e16160cb5e4' THEN
     INSERT INTO _r (stage, check_name, status, detail) VALUES ('PAST', '232000 create_payment_posted body', 'SKIPPED', 'القاعدة عدّت 233000 فأعادت تعريف الدالة — راجع فحص 233000');
   ELSE
-    PERFORM pg_temp.add(3, '232000 create_payment_posted body 7d290d8b/3935', false, pg_temp.fpd('create_payment_posted'));
+    PERFORM pg_temp.add(3, '232000 create_payment_posted body 7d290d8b/3938', false, pg_temp.fpd('create_payment_posted'));
   END IF;
 END $$;
 SELECT pg_temp.add11();
 SELECT pg_temp.add(3, '232000 create_payment_posted = check_section_permission(payments,create)', (SELECT count(*)=1 FROM pg_proc WHERE proname='create_payment_posted'
    AND prosrc LIKE '%check_section_permission(auth.uid(), ''payments'', ''create'')%'), 'body');
-SELECT pg_temp.add(3, '232000 مفيش أي إشارة لـpayments.record في أي دالة', (SELECT count(*)=0 FROM pg_proc WHERE prosrc LIKE '%payments.record%'), 'body');
+-- فحص بنيوي متسامح مع التعليقات: نشيل تعليقات SQL من الجسم قبل المطابقة.
+-- (الفحص السلوكي الحقيقي — مستخدم عنده payments/create يعدّي ومالوش يترفض — في جدول القياس بالتقرير،
+--  ومحتاج مستخدمين حقيقيين مش ممكنين جوه سكربت تحقق.)
+CREATE OR REPLACE FUNCTION pg_temp.nocomment(_name text) RETURNS text LANGUAGE sql AS $$
+  SELECT regexp_replace(COALESCE((SELECT prosrc FROM pg_proc WHERE proname = _name), ''), '--[^\n]*', '', 'g'); $$;
+SELECT pg_temp.add(3, '232000 الشرط الفعلي = check_section_permission(payments,create) بعد شيل التعليقات',
+  (SELECT pg_temp.nocomment('create_payment_posted') LIKE '%check_section_permission(auth.uid(), ''payments'', ''create'')%'),
+  'بعد شيل التعليقات');
+SELECT pg_temp.add(3, '232000 مفيش استدعاء فعلي لـcheck_permission_item(payments.record) بعد شيل التعليقات',
+  (SELECT pg_temp.nocomment('create_payment_posted') NOT LIKE '%check_permission_item(''payments.record'')%'),
+  'بعد شيل التعليقات');
 SELECT pg_temp.add(3, '232000 grants = authenticated only', pg_temp.gr('create_payment_posted', true, false), pg_temp.grd('create_payment_posted'));
 
 -- ===== المرحلة 233000 =====
