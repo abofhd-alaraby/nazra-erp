@@ -47,6 +47,19 @@ export const paymentRepository = {
     if (error) throw mapRepoError(error);
     return data ?? [];
   },
+  /**
+   * الصناديق النشطة للشركة الحالية — منتقي الخزنة في شاشة الدفعة.
+   * RLS بيحدّها بالمستأجر، والفلتر على is_active هنا لأن التريجر بيرفض صندوق موقوف.
+   */
+  async listActiveCashRegisters() {
+    const { data, error } = await supabase
+      .from('cash_registers')
+      .select('id, name, current_balance, is_active')
+      .eq('is_active', true)
+      .order('name');
+    if (error) throw mapRepoError(error);
+    return data ?? [];
+  },
   async listUnpaidInvoices(customerId: string) {
     const { data, error } = await supabase.from('invoices').select('*').eq('customer_id', customerId).neq('payment_status', 'paid').order('created_at', { ascending: false });
     if (error) throw mapRepoError(error);
@@ -105,3 +118,4 @@ export const paymentRepository = {
     if (error) throw mapRepoError(error, "تعذّر حذف الدفعة.");
   },
 };
+
