@@ -114,6 +114,29 @@ for (const check of CHECKS) {
   console.log(`  ${ok} ${check.name.padEnd(32)} ${display}`);
 }
 
+// MCP manifest ↔ environment consistency (docs/mcp/STATUS.md).
+// .lovable/mcp/manifest.json is generated from VITE_SUPABASE_PROJECT_ID; when the two
+// drift apart the MCP OAuth issuer points at another project and every token is
+// rejected. Skipped when the variable is unset (CI sets placeholders only).
+const mcpManifestPath = resolve(process.cwd(), ".lovable/mcp/manifest.json");
+const mcpProjectId = (process.env["VITE_SUPABASE_PROJECT_ID"] ?? dotenv["VITE_SUPABASE_PROJECT_ID"] ?? "").trim();
+if (mcpProjectId && existsSync(mcpManifestPath)) {
+  try {
+    const manifest = JSON.parse(readFileSync(mcpManifestPath, "utf8")) as { auth?: { issuer?: string } };
+    const expectedIssuer = `https://${mcpProjectId}.supabase.co/auth/v1`;
+    const actualIssuer = (manifest.auth?.issuer ?? "").trim();
+    if (actualIssuer !== expectedIssuer) {
+      errors.push(`.lovable/mcp/manifest.json auth.issuer is "${actualIssuer || "(empty)"}" but VITE_SUPABASE_PROJECT_ID implies "${expectedIssuer}"`);
+      console.log(`  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch`);
+    } else {
+      console.log(`  \x1b[32m✓\x1b[0m ${"mcp manifest issuer".padEnd(32)} matches VITE_SUPABASE_PROJECT_ID`);
+    }
+  } catch (err) {
+    errors.push(`.lovable/mcp/manifest.json is not readable JSON: ${(err as Error).message}`);
+    console.log(`  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} unreadable`);
+  }
+}
+
 console.log("");
 
 if (errors.length === 0) {
