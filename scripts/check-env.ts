@@ -8,12 +8,21 @@
  * Wired into the `prebuild` hook via scripts/generate-sitemap.ts so it
  * runs automatically before every `vite build` and `vite dev`.
  *
+ * Coverage note: no CI workflow executes this check. `.github/workflows/ci.yml`
+ * runs typecheck, lint and unit tests only (it never builds), and the only
+ * workflow that builds (`.github/workflows/ux3a-wave1-gate.yml`) sets
+ * SKIP_ENV_CHECK=1, which stops scripts/generate-sitemap.ts before this script
+ * runs. The path that actually executes it is a Vercel build via `prebuild`,
+ * so a failure here is a deploy blocker. CI does type-check this file and run
+ * the scripts/lib unit tests (tsconfig.scripts.json, vitest.config.ts).
+ *
  * Override with --warn to print problems without failing
  * (useful for local debugging).
  */
 
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { checkMcpManifest } from "./lib/mcp-manifest.ts";
 
 type Severity = "required" | "optional";
 
@@ -115,35 +124,41 @@ for (const check of CHECKS) {
 }
 
 // MCP manifest ↔ environment consistency (docs/mcp/STATUS.md).
-// .lovable/mcp/manifest.json is generated from VITE_SUPABASE_PROJECT_ID; when the two
-// drift apart the MCP OAuth issuer points at another project and every token is
-// rejected. Skipped when the variable is unset (CI sets placeholders only).
-// Mismatch is a warning by default (the manifest is pinned until its MCP-wave ADR
-// lands). Set STRICT_ENV_CHECK=1 to make it fatal once the manifest is fixed.
-const mcpManifestPath = resolve(process.cwd(), ".lovable/mcp/manifest.json");
-const mcpProjectId = (process.env["VITE_SUPABASE_PROJECT_ID"] ?? dotenv["VITE_SUPABASE_PROJECT_ID"] ?? "").trim();
-if (mcpProjectId && existsSync(mcpManifestPath)) {
-  try {
-    const manifest = JSON.parse(readFileSync(mcpManifestPath, "utf8")) as { auth?: { issuer?: string } };
-    const expectedIssuer = `https://${mcpProjectId}.supabase.co/auth/v1`;
-    const actualIssuer = (manifest.auth?.issuer ?? "").trim();
-    if (actualIssuer !== expectedIssuer) {
-      const detail = `.lovable/mcp/manifest.json auth.issuer is "${actualIssuer || "(empty)"}" but VITE_SUPABASE_PROJECT_ID implies "${expectedIssuer}"`;
-      if (process.env["STRICT_ENV_CHECK"]) {
-        errors.push(detail);
-        console.log(`  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch`);
-      } else {
-        console.log(`  \x1b[33m!\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch (warning only)`);
-        console.log(`    ${detail}`);
-        console.log("    الـmanifest محتاج تحديث — البند متسجل. Set STRICT_ENV_CHECK=1 to fail the build once the ADR lands.");
-      }
+// The manifest issuer is generated from VITE_SUPABASE_PROJECT_ID, so the two must
+// agree or MCP clients are pointed at another project. Missing inputs skip the
+// check: CI and fresh checkouts carry no project ref and no manifest.
+const MCP_MANIFEST_PATH = resolve(process.cwd(), ".lovable/mcp/manifest.json");
+const mcpResult = checkMcpManifest({
+  projectId: (process.env["VITE_SUPABASE_PROJECT_ID"] ?? dotenv["VITE_SUPABASE_PROJECT_ID"] ?? "").trim(),
+  manifestText: existsSync(MCP_MANIFEST_PATH) ? readFileSync(MCP_MANIFEST_PATH, "utf8") : null,
+});
+
+switch (mcpResult.status) {
+  case "ok":
+    console.log(`  \x1b[32m✓\x1b[0m ${"mcp manifest issuer".padEnd(32)} matches VITE_SUPABASE_PROJECT_ID`);
+    break;
+  case "skipped":
+    // Deliberate: no project ref or no manifest means nothing to compare.
+    break;
+  case "invalid":
+    // Deliberate: a corrupt manifest always fails the build, strict or not — it
+    // is a broken repository state, not a policy toggle.
+    errors.push(mcpResult.detail);
+    console.log(`  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} unreadable manifest`);
+    break;
+  case "mismatch":
+    // Warning by default: the manifest stays pinned to the old project until its
+    // MCP-wave ADR is approved (docs/mcp/STATUS.md). STRICT_ENV_CHECK=1 turns this
+    // into a build failure once the manifest is updated.
+    if (process.env["STRICT_ENV_CHECK"] === "1") {
+      errors.push(mcpResult.detail);
+      console.log(`  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch`);
     } else {
-      console.log(`  \x1b[32m✓\x1b[0m ${"mcp manifest issuer".padEnd(32)} matches VITE_SUPABASE_PROJECT_ID`);
+      console.log(`  \x1b[33m!\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch (warning only)`);
+      console.log(`    ${mcpResult.detail}`);
+      console.log("    الـmanifest محتاج تحديث — البند متسجل. Set STRICT_ENV_CHECK=1 to fail the build once the ADR lands.");
     }
-  } catch (err) {
-    errors.push(`.lovable/mcp/manifest.json is not readable JSON: ${(err as Error).message}`);
-    console.log(`  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} unreadable`);
-  }
+    break;
 }
 
 console.log("");

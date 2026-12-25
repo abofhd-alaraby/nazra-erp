@@ -53,7 +53,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.scripts.json",
     "fitness:design-tokens": "node scripts/fitness/run-design-guards.mjs",
     "fitness:design-tokens:update": "node scripts/fitness/check-design-tokens.mjs --update-baseline",
     "fitness:rtl-baseline": "node scripts/fitness/check-rtl-logical-baseline.mjs",
