@@ -6,8 +6,8 @@ Branch: `activity-logs-append-only-review-v4`, from `main` at `c937f3ee`. **Five
 runner) sit on a branch whose commit count is larger because each review round added commits on top;
 `compare` counts commits, not files, so the two numbers are different on purpose. The earlier
 branches (`activity-logs-append-only-review`, `-v2`, `-v3`) are kept as history only. The verify
-script runs **36 numbered checks** and prints **2 numbered notes** (9b and 25 when audit_trail is not
-installed); neither is a check and neither is a pass.
+script runs **36 numbered checks** and prints **six numbered notes** (9, 9b, 10, 19, 20, and 25 only
+when audit_trail is not installed); a note is neither a check nor a pass.
 Nothing here was measured against the published database; every number comes from a throwaway
 PostgreSQL 17.12 cluster restored from the export taken on 24 Dec 2026 at 03:37 EET, which held
 232 rows in `public.activity_logs` (226 under one tenant, 6 with `tenant_id` NULL) and 632 kB in the
@@ -209,8 +209,15 @@ source: **six** from this package (`activity_logs_append_only`, `activity_logs_r
 `log_bulk_operation`, `check_sod_violation`, `admin_set_user_active`,
 `guard_invoice_self_approval`, `save_role_section_permissions`, `save_user_permissions`. Six plus
 seven is thirteen; an earlier draft said "ten, four of them ours", which was wrong on both numbers.
-None of the seven pre-existing ones updates, deletes or truncates the table; they insert or select. That is a check against `pg_proc.prosrc`, not an
-assumption, and verify check 19 re-runs it on whatever database the script is pointed at.
+None of the seven pre-existing ones updates, deletes or truncates the table; they insert or select.
+That is a check against `pg_proc.prosrc`, not an assumption, and verify check 19 re-runs it on
+whatever database the script is pointed at.
+
+**The migration file's own header still carries the older wording** ("Ten mention activity_logs: the
+four this package adds ... and seven that were already there"). It is left exactly as it is on
+purpose: the migration's sha256 `c427aed9...` is the fingerprint this package is delivered with, and
+editing a comment inside it would change that fingerprint. The corrected count is the one in this
+section — thirteen, six of them this package's — and this note is where the correction lives.
 
 **Check 19 is a textual screen, not a proof of coverage.** The regex reads function source, so it
 cannot see a statement built at run time (`execute format(...)`) and it cannot see the table reached
@@ -462,15 +469,22 @@ the audit_trail package create it. Four rules follow, and the package implements
       stage 0, inside the transaction:  prior state unknown          -> RAISE (nothing is claimed)
                                         prior state "already applied" -> RAISE
       <the migration file, byte for byte>
-      stage 3, inside the transaction, before COMMIT:  state not there -> RAISE
+      stage 3, inside the transaction, before COMMIT:  records its own reading in
+                                        nazra.runner_in_txn_missing, then raises if the state is not there
     COMMIT;
-    the verdict row, after the transaction: reads the state and the prior-state setting itself and
-    prints one of UNKNOWN / NOT APPLIED: <what is missing> / ALREADY APPLIED / APPLIED OK
+    the verdict row, after the transaction: reads the state, the prior-state setting and the
+    in-transaction reading, and prints one of
+      UNKNOWN / NOT APPLIED: <what is missing> / ALREADY APPLIED / APPLIED OK / PRESENT, NOT BY THIS RUN
 
-**Why the checks sit inside the transaction.** An exception aborts the transaction, and PostgreSQL
-turns a COMMIT on an aborted transaction into ROLLBACK, so a failed check cannot leave a half-applied
-database behind, whichever client sent the file. That is the design; it does not rest on the client
-stopping at the first error.
+**Where the guarantee actually comes from.** The rollback on a failed check is the **server's**
+behaviour, not the runner's: an exception aborts the transaction and PostgreSQL turns a COMMIT on an
+aborted transaction into ROLLBACK. It holds under two conditions, and both are part of how the file
+must be run: **one session**, and a **preserved transaction boundary** — the editor must not commit
+between statements and must not wrap the file in its own transaction.
+
+**Which line you see depends on the client.** A client that stops at the first error shows the
+exception and nothing else; a client that keeps going ends on the verdict row. The file is built so
+that either way the line you get is true, but the choice between them is the client's, not the file's.
 
 **Why the prior state is a session setting, not a temp table.** `current_setting(name, true)` returns
 NULL when the setting was never made, and NULL is exactly the "unknown" this file has to be able to
@@ -479,18 +493,36 @@ so it cannot express "unknown". The setting is session-scoped and survives a rol
 created inside the transaction would not.
 
 **The verdict row does not claim more than it read.** It never says "this run installed the state"
-because the state is there afterwards. It says what it read before the run and what it reads now:
+because the state is there afterwards. It says what it read before the run, what the transaction
+itself read before COMMIT, and what it reads now:
 
     prior state unknown                  -> UNKNOWN: the prior state could not be read — nothing is claimed
     state missing                        -> NOT APPLIED: <what is missing>
     state present, present before too    -> ALREADY APPLIED: ... nothing was applied by it
-    state present, absent before         -> APPLIED OK: the state was not applied before this run, and
+    state present, absent before, and the in-transaction read also found it present
+                                         -> APPLIED OK: the state was not applied before this run, and
                                             it is applied now, in this transaction
+    state present, absent before, but no in-transaction reading
+                                         -> PRESENT, NOT BY THIS RUN: ... nothing is claimed about this run
 
 `UNKNOWN` outranks everything: with an unread prior state, neither `APPLIED OK` nor `ALREADY APPLIED`
 can be printed. The verdict row carries its own copy of the state check instead of calling
 `pg_temp.runner_missing()`, because it has to still run when the temp function does not exist; the two
 copies are identical and change together.
+
+**What the verdict row does and does not establish.** It reads four things: the row count of
+`public.activity_logs`, the number of non-internal triggers on it, whether the guard function exists,
+and the policy count. That is the whole of its evidence. It does not prove that this attempt installed
+**every** definition the migration creates — grants, role attributes, function bodies, policy
+expressions are not in its four readings. The separate verify script is what reviews that drift, and
+it reads more than the runner does. The state can also differ between the two reads: the verdict row
+runs after COMMIT, the verify script later still. The in-transaction reading recorded in stage 3 is
+what keeps the verdict from mistaking "present now" for "present because of this transaction".
+
+**"No permanent change" is not "no change at all".** A refused run leaves session settings and a
+`pg_temp` function behind in that session, and the pre-transaction statements have already run. What
+the tests below establish is that nothing **permanent** changed — the four readings — not that the
+session is untouched.
 
 The middle section is the migration file unchanged: its sha256 (`c427aed9...`) can be recomputed from
 the runner alone by taking the 52,846 bytes that start immediately after the marker line
@@ -498,28 +530,27 @@ the runner alone by taking the 52,846 bytes that start immediately after the mar
 the migration file's own hash. Checked when the file was generated, and again on the pushed bytes by
 fetching the raw file and hashing that slice.
 
-**What was measured, and what was not.** Everything below was measured on a restore of the 24 Dec
-snapshot with `psql`, using two clients:
+**What was measured, and what was not.** Everything below was measured **on a restore of the 24 Dec
+snapshot**, with `psql`, using two clients:
 
 - `psql -X -q -c "$(cat runner.sql)"` — one batch. It keeps only the last statement's result, and the
   **server** stops processing the rest of the batch at the first error;
 - `psql -X -q -f runner.sql` — every statement sent on its own, so it **continues past errors**.
 
 The **dashboard SQL editor is the path the runbook names, and it was NOT measured.** Its behaviour is
-unknown here, which is why the file does not rest on it: every refusal is an exception (a batch client
-always shows that), and the last statement is a verdict row that reads the state itself.
+unknown here, which is why the file does not rest on it. Nothing in this section is a statement about
+the published database or about any environment other than that restore.
 
 **"The run ended on an error and no verdict row appeared" is not evidence that the client stopped.**
 It can equally be the server refusing to execute the rest of a multi-statement batch. The output alone
 does not tell the two apart, which is exactly why the file does not rest on the distinction.
 
 **Why stage 0 exists.** "The state is present" is also true of an install from last week, so the file
-records the state before it runs and refuses if the work is already done. `APPLIED OK` therefore means
-exactly one thing: it was not applied before, and it is applied now, in one transaction.
+records the state before it runs and refuses if the work is already done.
 
 **Measured on the restore.** "State afterwards" is limited to what was actually read: the row count of
 `public.activity_logs`, the number of non-internal triggers on it, whether the guard function exists,
-and the policy count. It is not a claim that nothing else in the database changed.
+and the policy count.
 
 | run | client | last line of output | exit | state afterwards (the four things read) |
 | --- | --- | --- | --- | --- |
@@ -530,20 +561,23 @@ and the policy count. It is not a claim that nothing else in the database change
 | (d2) failure after the migration bytes and before stage 3 | `-f` | `NOT APPLIED: ...` (stage 3's `DO` itself reported `current transaction is aborted`) | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
 | (e) already-applied state | `-f` | `ALREADY APPLIED: the state was already in place before this run; nothing was applied by it` | 0 | 232 rows, 5 triggers, guard present, 6 policies |
 | (f) prior-state read broken on purpose (`select 1/0;` in place of the `set_config`) | `-f` | `UNKNOWN: the prior state could not be read — nothing is claimed` | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
+| (g) in-transaction reading removed, everything else intact | `-f` | `PRESENT, NOT BY THIS RUN: the state is there now, but the in-transaction check did not confirm it (in-transaction reading: not recorded, the transaction did not reach stage 3); nothing is claimed about this run` | 0 | 232 rows, 5 triggers, guard present, 6 policies |
 
-Run (f) is the one that closes the last hole: with no recorded prior state the file refuses, the
-migration never runs, and the verdict row says `UNKNOWN` — `APPLIED OK` appears nowhere in the output
-(grep count 0). Runs (d) and (d2) close the earlier one: nothing stops the file at the failed
-statement there, and a verdict written as a constant would have printed `APPLIED OK` over a
-rolled-back transaction. The `-f` exit code of 0 in (d), (d2) and (f) is exactly why the row, and not
-the exit code, is the evidence there.
+Run (f) closes the "judged on a guess" hole: with no recorded prior state the file refuses, the
+migration never runs, and the verdict row says `UNKNOWN` — `APPLIED OK` appears nowhere in that output
+(grep count 0). Runs (d) and (d2) close the earlier one: nothing stops the file at the failed statement
+there, and a verdict written as a constant would have printed `APPLIED OK` over a rolled-back
+transaction. Run (g) closes the third: a state that is present without an in-transaction confirmation
+is not reported as applied by this run. The `-f` exit code of 0 in (d), (d2), (f) and (g) is exactly
+why the row, and not the exit code, is the evidence there.
 
 **How it has to be run** (part of the instruction, not a footnote): the **dashboard SQL editor**, the
 whole file **pasted and run in one go**, in **one session**, with **no outer wrapper** (no
-`BEGIN`/`COMMIT` of your own, no per-statement commit), and errors **shown**. Stage 0, stage 3 and the
-verdict row use a `pg_temp` function and a session setting, which live for the session: if the editor
-split the file across sessions, the verdict row fails loudly or says `UNKNOWN` — it never prints
-`APPLIED OK` it cannot back with the state.
+`BEGIN`/`COMMIT` of your own, no per-statement commit), and errors **shown**. The one-session and
+no-per-statement-commit conditions are what make the transaction boundary real; stage 0, stage 3 and
+the verdict row also use a `pg_temp` function and two session settings, which live for the session. If
+the editor split the file across sessions, the verdict row fails loudly or says `UNKNOWN` — it never
+prints `APPLIED OK` it cannot back with the state.
 
 ## 19. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
 
@@ -557,7 +591,7 @@ How that is checkable, rather than a claim:
 
 | check | how |
 | --- | --- |
-| the file is not in this package's delivery | this branch carries four files (`compare` says 4 files changed) and none of them is it |
+| the file is not in this package's delivery | this branch carries five delivery files and none of them is it. The `compare` page says five files changed; that page is a comparison of this branch against `c937f3ee`, not a sixth deliverable |
 | it is not on `main` | `git log --oneline -- supabase/migrations/20261224195000_audit_retention_gate_session_user.sql` on `main` returns nothing |
 | the logic actually installed is v8's | verify check 25 reads the source of **`public.audit_trail_append_only()`** — the real v8 guard, not `audit_retention_allowed()` (that function does not exist in v8; an earlier version of this check looked for it and printed a misleading NOTE even when audit_trail was installed). The check strips comment lines first, because v8's comments mention `current_user` to explain why it is not used, then fails if the code mentions `current_user`, or lacks `session_user` or `to_regrole`. The NOTE now appears only when `public.audit_trail` does not exist at all |
 | if the file ever appears in a migrations directory | it is deleted, not applied; a migration directory that contains both it and the v8 file is a defect in the branch, not a choice |
