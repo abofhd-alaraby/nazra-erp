@@ -1144,13 +1144,22 @@ select set_config('nazra.runner_finished_before',
                   coalesce(current_setting('nazra.runner_finished', true), ''),
                   false) as finished_before;
 
+-- A SECOND, independent read of the same live value, written to its own setting. The verdict reads
+-- both and requires them to agree: two independent reads that match are what shows the snapshot is
+-- fresh, not a leftover carrying the same nonce.
+select set_config('nazra.runner_finished_now',
+                  coalesce(current_setting('nazra.runner_nonce', true), '') || ':' ||
+                  coalesce(current_setting('nazra.runner_finished', true), ''),
+                  false) as finished_now;
+
 -- ---------------------------------------------------------------------------
 -- The verdict row, outside the transaction. It reads the state and the recorded values itself, so the
--- database decides the line, not the fact that the file got this far. It prints one of TEN messages in
--- SIX families:
---   UNKNOWN    x5: no attempt nonce was recorded / the session setup did not take / the finished
---                   snapshot is not proven to be this attempt's / the verdict for this attempt was
---                   already recorded (single-use) / the prior state could not be read
+-- database decides the line, not the fact that the file got this far. It prints one of ELEVEN messages
+-- in SIX families:
+--   UNKNOWN    x6: no attempt nonce was recorded / the session setup did not take / the finished
+--                   snapshot is not proven to be this attempt's / the two reads of the finished mark
+--                   disagree / the verdict for this attempt was already recorded (single-use) /
+--                   the prior state could not be read
 --   NOT APPLIED   : <what is missing>
 --   ALREADY APPLIED
 --   APPLIED OK
@@ -1158,8 +1167,8 @@ select set_config('nazra.runner_finished_before',
 --   PRESENT, NOT BY THIS RUN
 -- What this row guarantees is its OWN correctness, not the migration's: stage 0 is what stops the
 -- migration; this row is what decides what may be claimed about the run. It refuses to say APPLIED OK
--- unless the finished snapshot is tagged with this attempt's nonce AND the in-transaction record is
--- this attempt's success mark.
+-- unless both reads of the finished mark are tagged with this attempt's nonce, agree with each other,
+-- AND the in-transaction record is this attempt's success mark.
 -- ---------------------------------------------------------------------------
 with missing as (
   select coalesce(string_agg(m, '; '), '') as list
@@ -1200,7 +1209,8 @@ with missing as (
 ), in_txn as (
   select current_setting('nazra.runner_in', true) as raw
 ), finished as (
-  select coalesce(current_setting('nazra.runner_finished_before', true), '') as raw
+  select coalesce(current_setting('nazra.runner_finished_before', true), '') as raw,
+         coalesce(current_setting('nazra.runner_finished_now', true), '') as now_raw
 )
 select case
          when a.n is null or a.n = ''
@@ -1208,7 +1218,10 @@ select case
          when current_setting('nazra.runner_ready', true) is distinct from a.n || ':ok'
            then 'UNKNOWN: the session setup did not take — nothing is claimed'
          when substr(f.raw, 1, length(a.n) + 1) is distinct from a.n || ':'
+           or substr(f.now_raw, 1, length(a.n) + 1) is distinct from a.n || ':'
            then 'UNKNOWN: the finished snapshot is not proven to be this attempt''s — nothing is claimed'
+         when substr(f.raw, length(a.n) + 2) is distinct from substr(f.now_raw, length(a.n) + 2)
+           then 'UNKNOWN: the two reads of the finished mark disagree, so neither is trusted — nothing is claimed'
          when substr(f.raw, length(a.n) + 2) = a.n
            then 'UNKNOWN: the verdict for this attempt was already recorded, so this row cannot prove anything now — it is single-use; nothing is claimed'
          when p.raw is null
