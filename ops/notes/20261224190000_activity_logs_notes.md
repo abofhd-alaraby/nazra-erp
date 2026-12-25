@@ -342,6 +342,11 @@ stored; it does not narrow who can read it. That is the owner's decision, not th
   separate one-file follow-up on branch `audit-append-only-redaction-review-v4`
   (`20261224195000_audit_retention_gate_session_user.sql`), because its retention gate had the same
   `current_user` problem.
+- Two privileges of the account that would run this file on the published database: its ownership of
+  `public.activity_logs`, and its right to create or alter the shared role `nazra_retention`. Neither
+  was read there, because nothing here touched the published database. What happens when either is
+  missing is in section 18: the first statement that needs it raises, the client stops, no verdict row
+  is printed, and nothing permanent changes.
 
 ## 13. Three properties worth knowing before reading the verify output
 
@@ -578,12 +583,39 @@ and each of them is checked rather than assumed:
 3. **the transaction boundary preserved** — no commit between statements, no wrapper of the client's own;
 4. **an actual stop at the first error**, with that error or the verdict row shown.
 
+**The certified path, named with its command.** The run path this package is certified on is `psql`
+with these settings, running the file whole:
+
+    psql -X -q -v ON_ERROR_STOP=1 -d <db> -f ops/run/20261224190000_runner.sql
+
+`-X` ignores any `psqlrc`, so no local setting joins the session; `-q` keeps the output to the results;
+`-v ON_ERROR_STOP=1` is the actual stop at the first error, and here it is the **client** that stops,
+not the server; `-f` sends the whole file over the one connection that `-d` opens, statement by
+statement, with no wrapper of its own. Nothing else is passed: no `-c`, no `--single-transaction`, no
+`BEGIN`/`COMMIT` around it. This exact path was exercised on the restore of the 24 Dec snapshot under
+the four conditions above; the readings are run (u) in the table below.
+
+**What that exercise showed, and what it did not.** The backend pid read at the start of the
+invocation and at the end was the same one (1080), and a second invocation opened a different one
+(1093): the session was single and new, and the pid is not a constant the file can print by itself. The
+file's sha256 before and after the run was unchanged (`2c28731a...`, 71,313 bytes). The verdict row
+printed `APPLIED OK` on its own nonce, and the verification script that followed read 36 PASS, 0 FAIL.
+The second invocation, over the applied state, exited 3 with `ERROR: RUNNER: already applied, nothing to
+do`, printed **no verdict row at all**, and left the state unchanged: that is the stop at the first
+error, measured on this path and not inferred.
+
+**Those two readings support the test, not the editor.** A stable pid and an `exit=3` with no verdict
+row say something about the client that was measured. They say nothing about the dashboard SQL editor,
+which stays outside the certified path until it is exercised the same way, under the same four
+conditions, on a test database.
+
 **The evidence has to come from that same run path, on a test database** — not from presenting the file
 in full and calling it verified. Until a path has been exercised that way, it is not a certified run
 path, and no result measured elsewhere transfers to it.
 
 **What the extra defences are, and are not.** A time anchor on the setup is **not proof that the setup
-ran**; a residue check is **additional defence, not a substitute** for a new session or for stopping at
+ran**; it is an operational note about when an attempt ran, not a guarantee that the attempt's setup
+took. A residue check is **additional defence, not a substitute** for a new session or for stopping at
 a refusal. Neither of them turns an unverified path into a verified one.
 
 **Which line you see depends on the client.** A client that stops at the first error shows the
@@ -624,19 +656,43 @@ the migration file's own hash. Checked when the file was generated, and again on
 fetching the raw file and hashing that slice.
 
 **What was measured, and what was not.** Everything below was measured **on a restore of the 24 Dec
-snapshot**, with `psql`, using two clients:
+snapshot**, with `psql`, using three clients:
 
 - `psql -X -q -c "$(cat runner.sql)"` — one batch. It keeps only the last statement's result, and the
   **server** stops processing the rest of the batch at the first error;
 - `psql -X -q -f runner.sql` — every statement sent on its own, so it **continues past errors**. Several
   `-f` files in one `psql` invocation share one connection, which is how the same-session runs below
-  were made.
+  were made;
+- `psql -X -q -v ON_ERROR_STOP=1 -d <db> -f ops/run/20261224190000_runner.sql` — the certified path, run
+  in one new session with the whole file and no wrapper. It is the only client here that both sends the
+  file statement by statement and stops at the first error; run (u) below is its measurement, and the
+  raw stdout and stderr of both of its invocations are kept with the test record.
 
 The **dashboard SQL editor is NOT a certified run path, and it was not measured.** It is named in the
 runbook as the place the file is pasted, but its behaviour — session reuse, how it splits statements,
 whether it commits between them, what it shows on error — is unverified here, so nothing in this section
 is evidence about it, and its results are not transferable to it. Nothing in this section is a statement
 about the published database or about any environment other than that restore either.
+
+**Two privileges on the published database are not verified here, and they are worth reading before the
+file is run there.** This package never ran against the published database, so two things about the
+account that would run it there are unverified: its **ownership of `public.activity_logs`** (the
+triggers and policies are created on that table, so the account has to be able to alter it), and its
+**right to create or alter the role `nazra_retention`**, which is cluster level and shared with the
+audit_trail package (section 17). Both can be read there without touching a row.
+
+**If either is missing, the run fails safely.** The first statement that needs the privilege raises,
+`ON_ERROR_STOP` stops the client there, no verdict row is printed, and nothing permanent changes,
+because the work sits inside the transaction and it is the server that aborts it, turning the COMMIT
+into a ROLLBACK. That shape was measured on the restore for a refusal raised inside the transaction
+(stage 0's `already applied`, run (u2) above: `exit=3`, the error shown, no verdict row, state
+unchanged), not for a privilege error specifically; a privilege error takes the same path because it is
+the same abort, and what it would leave behind is a session holding a `pg_temp` function and four
+settings, which is what a refused run already leaves.
+
+**The raw evidence travels with the approval.** The exact commands and the unedited stdout and stderr of
+both invocations, plus the verification output, are kept with the test record; they are not among the
+five delivery files, and nothing in them is a claim about the published database.
 
 **"The run ended on an error and no verdict row appeared" is not evidence that the client stopped.**
 It can equally be the server refusing to execute the rest of a multi-statement batch.
@@ -667,6 +723,8 @@ row's own predicate.
 | (r) one connection: attempt 1 complete, state dropped, attempt 2 with the snapshot statement removed — the session still holds attempt 1's tagged snapshot | `-f` x3 | `APPLIED OK` (attempt 1) … `UNKNOWN: the finished snapshot is not proven to be this attempt's — nothing is claimed` (attempt 2) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
 | (s) one connection: attempt 1 complete, then attempt 2 with the setup skipped **and the second read removed** — the same nonce is reused and the session holds an old snapshot carrying it | `-f` x2 | `APPLIED OK` (attempt 1) … `UNKNOWN: the two reads of the finished mark disagree, so neither is trusted — nothing is claimed` (attempt 2) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
 | (t) **limit, not a guard**: a client that runs only part of the file — setup skipped **and both reads skipped** | `-f` x2 | `APPLIED OK` … `APPLIED OK` (the second is not earned; see the paragraph below) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (u) **the certified path**: `psql -X -q -v ON_ERROR_STOP=1 -d restore -f ops/run/20261224190000_runner.sql`, one new session, whole file, no wrapper, clean 24 Dec state | `-f` + `ON_ERROR_STOP=1` | `APPLIED OK: the state was not applied before this run, and it is applied now, in this transaction`; pid 1080 at the start and 1080 at the end; runner sha256 `2c28731a...` (71,313 bytes) unchanged before and after; verify that followed: 36 PASS, 0 FAIL | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (u2) the same path over the applied state: does the client really stop? | `-f` + `ON_ERROR_STOP=1` | `ERROR: RUNNER: already applied, nothing to do`; new session pid 1093; **no verdict row printed**, and the statement after the file never ran | 3 | 232 rows, 5 triggers, guard present, 6 policies |
 
 **The count, once, and what it counts.** Five **state lines** — `NOT APPLIED: <what is missing>`,
 `ALREADY APPLIED: ...`, `APPLIED OK: ...`, `INCOMPLETE: no confirmation was recorded from inside this
@@ -695,7 +753,9 @@ completed verdict is refused and says so; (p) an attempt that stopped before its
 reported as `INCOMPLETE`, not as a success and not as a retry; (q) and (r) a snapshot that is missing or
 carries an older attempt's nonce cannot produce `APPLIED OK`, even when the state really is applied;
 (s) a snapshot carrying this attempt's nonce but left by an earlier attempt is caught by the two reads
-disagreeing.
+disagreeing; (u) the certified path, exercised as it will be run, gives one verdict row from one session
+with the file unchanged, and the verification that follows passes 36 of 36; (u2) the same path over an
+applied state stops at the first error, prints no verdict row, and leaves the state as it was.
 
 **Run (t) is the measured limit.** A client that executes only part of the file — skipping the setup
 **and** both reads — leaves nothing fresh to read, so the verdict computes its line from values an
@@ -714,9 +774,12 @@ conditions above, and they are what make the transaction boundary real; stage 0,
 row also use a `pg_temp` function and four session settings, which live for the session. If the run
 splits across sessions, the verdict row fails loudly or says `UNKNOWN`.
 
-**No client is certified by these notes.** `psql -c` and `psql -f` against the restore are what was
-measured; the dashboard SQL editor is not measured, and a run path becomes certified only by being
-exercised under the four conditions on a test database.
+**One client is certified, and only one.** `psql` with `-X -q -v ON_ERROR_STOP=1 -d <db> -f
+ops/run/20261224190000_runner.sql` is certified: it was exercised under the four conditions on a test
+database, and run (u) is that measurement. `psql -c` and plain `psql -f` were measured too, but they
+are not the certified path, because neither one both sends the whole file over one connection and stops
+at the first error. The **dashboard SQL editor is not certified and was not measured**: nothing here is
+evidence about it, and a run path becomes certified only by being exercised that way on a test database.
 
 ## 19. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
 
