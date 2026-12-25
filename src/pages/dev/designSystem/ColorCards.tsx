@@ -233,7 +233,7 @@ export function ColorCards({
                 aria-pressed={active}
                 onClick={() => onRamp(item.key)}
                 className={cn(
-                  "flex items-start gap-[9px] rounded-sm border px-[7px] py-[5px] text-start",
+                  "flex items-start gap-[9px] rounded-sm border px-[7px] py-1 text-start",
                   active ? "border-primary/45 bg-primary-soft/45" : "border-transparent hover:bg-muted/40",
                 )}
               >
@@ -271,7 +271,7 @@ export function ColorCards({
             { label: "الحدود", hex: activeRamp.readout[readoutMode].border, fill: activeRamp.preview[readoutMode]["--border"] },
           ].map((item) => (
             <div key={item.label} className="min-w-0 flex-1">
-              <div className="mb-1 flex items-baseline justify-between gap-[5px]">
+              <div className="mb-0.5 flex items-baseline justify-between gap-[5px]">
                 <b className="text-xs font-extrabold text-foreground">{item.label}</b>
                 <i className="text-xs font-bold not-italic text-muted-foreground-strong">
                   <bdi dir="ltr" className="tabular-nums">
@@ -280,7 +280,7 @@ export function ColorCards({
                 </i>
               </div>
               <div
-                className="h-6 rounded-sm ring-1 ring-inset ring-border"
+                className="h-5 rounded-sm ring-1 ring-inset ring-border"
                 style={{ background: `hsl(${item.fill})` }}
               />
             </div>
@@ -304,7 +304,7 @@ export function ColorCards({
                 aria-pressed={active}
                 onClick={() => onTarget(option.key)}
                 className={cn(
-                  "flex h-12 flex-col items-center justify-center gap-px rounded-md border",
+                  "flex h-11 flex-col items-center justify-center gap-px rounded-md border",
                   active ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted/40",
                 )}
               >
