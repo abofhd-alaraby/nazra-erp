@@ -149,7 +149,7 @@ export function DesignSystemEditor() {
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
-          <span className="rounded-sm border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-bold text-warning-text">
+          <span className="ds-badge-warning rounded-sm border px-2 py-0.5 text-xs font-bold">
             معاينة فقط — مفيش حفظ
           </span>
         </div>

@@ -349,7 +349,7 @@ export function ColorCards({
               </>
             ) : (
               <>
-                كل النصوص المقيسة فوق الحد — أقلها{" "}
+                كل النصوص الظاهرة على الصفحة فوق الحد — أقلها{" "}
                 <b className="text-foreground">
                   <bdi dir="ltr" className="tabular-nums">
                     {summary.min}:1

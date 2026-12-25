@@ -1197,6 +1197,14 @@
    The tint stays the status colour at 15% on the card; the text is the
    text-safe status tone pulled one step toward the body colour, so each chip
    clears 4.5:1 on its own tint instead of sitting at 4.17-4.28:1. */
+/* The page's own status badge: same rule as the chips, so the orange text
+   clears 4.5:1 on its own tint instead of sitting at 4.43:1. */
+.ds-badge-warning {
+  border-color: color-mix(in srgb, hsl(var(--warning)) 40%, hsl(var(--card)));
+  background: color-mix(in srgb, hsl(var(--warning)) 10%, hsl(var(--card)));
+  color: color-mix(in srgb, hsl(var(--warning-text)) 80%, hsl(var(--foreground)));
+}
+
 .ds-chip {
   background: color-mix(in srgb, var(--ds-chip-colour) 15%, hsl(var(--card)));
   color: color-mix(in srgb, var(--ds-chip-text) 80%, hsl(var(--foreground)));

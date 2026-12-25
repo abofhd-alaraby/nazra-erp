@@ -9,15 +9,31 @@ function luminance([r, g, b]: [number, number, number]): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
+/**
+ * Any CSS colour to an sRGB quadruple. The browser normalises the string, so
+ * hsl(), oklch(), color(srgb …) and color-mix() results all land on the same
+ * scale. Parsing the string with a regex dropped every colour the browser
+ * reported in a form the pattern did not know, which is how the badges stayed
+ * out of the summary while it claimed to cover the page.
+ */
+let canvas: HTMLCanvasElement | null = null;
+let canvasCtx: CanvasRenderingContext2D | null = null;
+
 function parseColour(input: string): [number, number, number, number] | null {
-  const rgb = /rgba?\(([^)]+)\)/.exec(input);
-  if (rgb) {
-    const parts = rgb[1].split(/[\s,/]+/).filter(Boolean).map(Number);
-    return [parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1];
+  if (typeof document === "undefined") return null;
+  if (!canvas || !canvasCtx) {
+    canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    canvasCtx = canvas.getContext("2d", { willReadFrequently: true });
   }
-  const srgb = /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(input);
-  if (srgb) return [Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255, 1];
-  return null;
+  if (!canvasCtx) return null;
+  canvasCtx.clearRect(0, 0, 1, 1);
+  canvasCtx.fillStyle = "#010203";
+  canvasCtx.fillStyle = input;
+  canvasCtx.fillRect(0, 0, 1, 1);
+  const pixel = canvasCtx.getImageData(0, 0, 1, 1).data;
+  return [pixel[0], pixel[1], pixel[2], pixel[3] / 255];
 }
 
 /** The surface a text node actually sits on: every painted ancestor, composited. */
