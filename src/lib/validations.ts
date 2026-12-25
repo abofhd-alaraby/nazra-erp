@@ -195,6 +195,16 @@ export const paymentSchema = z.object({
   payment_date: z.string().min(1, 'تاريخ الدفع مطلوب'),
   reference_number: z.string().max(100).optional().or(z.literal('')),
   notes: z.string().max(2000).optional().or(z.literal('')),
+  /** الصندوق اللي استلم النقدية — إلزامي للكاش، ومتجاهَل لغير الكاش (نفس شرط الدالة في القاعدة) */
+  cash_register_id: z.string().uuid().optional().or(z.literal('')),
+}).superRefine((v, ctx) => {
+  if (v.payment_method === 'cash' && !v.cash_register_id) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['cash_register_id'],
+      message: 'الدفعة النقدية لازم يكون لها صندوق',
+    });
+  }
 });
 
 export type PaymentFormData = z.infer<typeof paymentSchema>;
@@ -266,3 +276,4 @@ export const categorySchema = z.object({
 });
 
 export type CategoryFormData = z.infer<typeof categorySchema>;
+
