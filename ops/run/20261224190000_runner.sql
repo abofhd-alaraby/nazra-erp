@@ -1148,9 +1148,9 @@ select set_config('nazra.runner_finished_before',
 -- The verdict row, outside the transaction. It reads the state and the recorded values itself, so the
 -- database decides the line, not the fact that the file got this far. It prints one of TEN messages in
 -- SIX families:
---   UNKNOWN    x4: no attempt nonce / the session setup did not take / the finished snapshot is not
---                   proven to be this attempt's / the verdict was already recorded (single-use) /
---                   the prior state could not be read
+--   UNKNOWN    x5: no attempt nonce was recorded / the session setup did not take / the finished
+--                   snapshot is not proven to be this attempt's / the verdict for this attempt was
+--                   already recorded (single-use) / the prior state could not be read
 --   NOT APPLIED   : <what is missing>
 --   ALREADY APPLIED
 --   APPLIED OK
