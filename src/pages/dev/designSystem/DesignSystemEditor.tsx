@@ -145,7 +145,7 @@ export function DesignSystemEditor() {
   const spacing = Object.entries(spacingScale).slice(0, 14);
 
   return (
-    <div ref={rootRef} dir="rtl" className="min-h-screen bg-background p-4 text-foreground leading-[1.6]">
+    <div ref={rootRef} dir="rtl" className="min-h-full bg-background p-3 text-foreground leading-[1.6]">
       <div className="flex items-start justify-between gap-4">
         <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
         <div className="flex items-center gap-3">
@@ -211,7 +211,7 @@ export function DesignSystemEditor() {
           </div>
         ) : (
           <>
-            <div className="grid min-h-[calc(100vh-80px)] grid-cols-1 items-stretch gap-[14px] xl:grid-cols-[400px_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 items-stretch gap-[14px] xl:grid-cols-[400px_minmax(0,1fr)]">
               <div className="min-w-0">
                 {tab === "identity" && subTab === "colors" ? (
                   <ColorCards

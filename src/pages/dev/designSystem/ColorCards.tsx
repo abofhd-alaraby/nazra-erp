@@ -64,6 +64,7 @@ export function ColorCards({
 }: ColorCardsProps) {
   const [copied, setCopied] = useState(false);
   const [method, setMethod] = useState<"code" | "eyedropper" | "image">("code");
+  const canPickFromScreen = typeof window !== "undefined" && "EyeDropper" in window;
   const fileRef = useRef<HTMLInputElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const hex = hslToHex(seed);
@@ -132,7 +133,7 @@ export function ColorCards({
           </button>
         </div>
 
-        <div className="mt-[10px] grid grid-cols-3 gap-1.5">
+        <div className={cn("mt-[10px] grid gap-1.5", canPickFromScreen ? "grid-cols-3" : "grid-cols-2")}>
           <button
             type="button"
             onClick={() => setMethod("code")}
@@ -147,20 +148,22 @@ export function ColorCards({
             <Code2 className="h-[13px] w-[13px]" />
             كود
           </button>
-          <button
-            type="button"
-            onClick={pickFromScreen}
-            aria-pressed={method === "eyedropper"}
-            className={cn(
-              "flex h-[34px] items-center justify-center gap-1.5 rounded-md border text-xs font-bold",
-              method === "eyedropper"
-                ? "border-primary/35 bg-primary-soft text-primary-text"
-                : "border-border bg-card text-foreground hover:bg-muted",
-            )}
-          >
-            <Pipette className="h-[13px] w-[13px]" />
-            قطّارة
-          </button>
+          {canPickFromScreen ? (
+            <button
+              type="button"
+              onClick={pickFromScreen}
+              aria-pressed={method === "eyedropper"}
+              className={cn(
+                "flex h-[34px] items-center justify-center gap-1.5 rounded-md border text-xs font-bold",
+                method === "eyedropper"
+                  ? "border-primary/35 bg-primary-soft text-primary-text"
+                  : "border-border bg-card text-foreground hover:bg-muted",
+              )}
+            >
+              <Pipette className="h-[13px] w-[13px]" />
+              قطّارة
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {
