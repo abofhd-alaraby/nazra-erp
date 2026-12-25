@@ -454,30 +454,42 @@ the audit_trail package create it. Four rules follow, and the package implements
 
 ## 18. The runner: how the change is applied, and how it proves itself
 
-`ops/run/20261224190000_runner.sql` is the file that gets applied:
+`ops/run/20261224190000_runner.sql` is the file that gets applied, in three stages:
 
-    BEGIN;
-    <the migration file, byte for byte>
-    COMMIT;
-    <a read-only DO block that proves the result>
+    stage 0  read the state and refuse if it is already applied (outside any transaction)
+    stage 1  BEGIN; <the migration file, byte for byte>; COMMIT;
+    stage 3  prove the result, as a row first and then as an error
 
-The middle section is the migration file unchanged: its sha256 (`c427aed9...`) can be computed from
-the runner by slicing off the first seven bytes (`BEGIN;` plus newline) and the following `COMMIT;`
-line, and it must equal the migration file's own hash. That is checked by construction when the file
-is generated, and it can be re-checked at any time from the runner alone.
+The middle section is the migration file unchanged: its sha256 (`c427aed9...`) can be recomputed from
+the runner alone by slicing from the byte after the `BEGIN;` line for exactly 52,846 bytes, and it
+must equal the migration file's own hash. That was checked when the file was generated, and again on
+the pushed bytes by fetching the raw file and hashing the slice in the browser.
 
-**Why the trailing block exists.** The dashboard editor gives no exit code and does not distinguish a
-commit from a rollback. So the runner proves the outcome itself: the block looks for the guard
-function, the three enabled guard triggers, the redaction trigger, the role's attributes, the closed
-grants and the three retention functions. If the transaction above was rolled back, none of them
-exist, the block raises with the list of what is missing, and the editor shows an error. If they all
-exist it prints `APPLIED OK`. Nothing in it depends on `ON_ERROR_STOP` or on parsing the output of
-`COMMIT`.
+**Why stage 0 exists.** `APPLIED OK` on its own would only say "the state is present", which is also
+true of an install that happened last week. Stage 0 records the state before anything runs, and the
+file stops with `RUNNER: already applied, nothing to do` if it is already there. So `APPLIED OK`
+means exactly one thing: **it was not applied before, and it is applied now, in one transaction.** A
+re-run over an existing install cannot be mistaken for a fresh success, and it changes nothing.
 
-Measured on the restore: from the 24 Dec state the runner prints `APPLIED OK` and the verify script
-then passes 36 of 36; with a deliberate `select 1/0;` inserted before `COMMIT`, the run prints the
-division-by-zero error and then `RUNNER: the migration did NOT apply`, and the database is left
-exactly as it was.
+**Why stage 3 emits a row before it raises.** The dashboard editor does not show `RAISE NOTICE`, so
+every message this file has to deliver is a `SELECT ... AS result` row. The row is emitted first and
+the error second, so a client that stops on the first error still has the row in its output, and one
+that does not stop sees it too. Nothing depends on `ON_ERROR_STOP`, on an exit code, or on telling
+`COMMIT` from `ROLLBACK`.
+
+**Measured on the restore, all three paths:**
+
+| run | output | state afterwards |
+| --- | --- | --- |
+| clean 24 Dec state | `RUNNER: not applied yet, proceeding` then `APPLIED OK: not applied before, applied now, in one transaction` | migrated; verify passes 36 of 36 |
+| clean state with a deliberate `select 1/0;` before `COMMIT` | `division by zero`, then the row `RUNNER: the migration did NOT apply. Missing: ...`, then the same text as an error | unchanged: no package function, one trigger (the pre-existing one) |
+| re-run over the applied state | `RUNNER: already applied, nothing to do`, then the same as an error | unchanged |
+
+**How it has to be run** (this is part of the instruction, not a footnote): the **dashboard SQL
+editor**, **one session for the whole file**, the whole file **pasted and run in one go**, with **no
+outer wrapper** (no `BEGIN`/`COMMIT` of your own, no per-statement commit), and errors **shown**.
+Stage 0 and stage 3 use a `pg_temp` function, which lives for the session: a runner split across two
+sessions fails loudly at stage 3 rather than reporting a result it cannot support.
 
 ## 19. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
 
