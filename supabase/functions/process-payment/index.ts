@@ -207,32 +207,38 @@ serve(async (req) => {
       }
     }
 
-    // 4. Create payment record
-    console.log('[process-payment] Creating payment record...');
-    const { data: payment, error: paymentError } = await supabaseAdmin
-      .from('payments')
-      .insert({
-        tenant_id: tenantId,
-        customer_id: paymentData.customer_id,
+    // 4. Create the payment row AND post its journal in ONE database transaction.
+    //    فشل الترحيل = صفر صفوف في payments، والمستدعي بياخد خطأ صريح.
+    console.log('[process-payment] Creating payment and posting its journal...');
+    // supabaseAuth (عميل بجلسة المستخدم) مش supabaseAdmin: الدالة بترفض النداء بلا هوية
+    // مستخدم (SERVICE_ROLE_ONLY)، فنداء service_role هيفشل دايماً.
+    const { data: posted, error: postError } = await supabaseAuth.rpc('create_payment_posted', {
+      p_payload: {
         invoice_id: paymentData.invoice_id || null,
         amount: paymentData.amount,
         payment_method: paymentData.payment_method,
-        payment_number: paymentData.payment_number,
         reference_number: paymentData.reference_number || null,
         notes: paymentData.notes || null,
-        created_by: userId,
-        payment_date: new Date().toISOString().split('T')[0]
-      })
-      .select()
-      .single();
+        payment_date: new Date().toISOString().split('T')[0],
+      },
+    });
 
-    if (paymentError) {
-      console.error('[process-payment] Error creating payment:', paymentError);
+    if (postError) {
+      const code = (postError.message || '').split(':')[0].trim() || 'PAYMENT_FAILED';
+      const status = (code === 'PERMISSION_DENIED' || code === 'SERVICE_ROLE_ONLY') ? 403
+        : (code === 'INVOICE_NOT_FOUND' || code === 'NOT_FOUND') ? 404
+        : 400;
+      console.error('[process-payment] Payment+posting failed:', postError);
       return new Response(
-        JSON.stringify({ success: false, error: 'Failed to create payment', code: 'CREATE_FAILED' }),
-        { status: 500, headers: respHeaders }
+        JSON.stringify({ success: false, error: postError.message, code }),
+        { status, headers: respHeaders }
       );
     }
+
+    const paymentId = (posted as { payment_id?: string })?.payment_id as string;
+    const paymentNumber = (posted as { payment_number?: string })?.payment_number as string;
+    const journalId = (posted as { journal_id?: string })?.journal_id as string;
+    console.log(`[process-payment] Payment ${paymentNumber} (${paymentId}) posted with journal ${journalId}`);
 
     // 5. The customer balance is recomputed by database triggers on payments (same transaction as the insert).
     // Read the balance the triggers computed
@@ -243,53 +249,14 @@ serve(async (req) => {
       .single();
     const newBalance = updatedCustomer?.current_balance ?? 0;
 
-    // 6. Update invoice if provided
-    if (invoice) {
-      console.log('[process-payment] Updating invoice...');
-      const newPaidAmount = (invoice.paid_amount || 0) + paymentData.amount;
-      const newPaymentStatus = newPaidAmount >= invoice.total_amount ? 'paid' : 
-                               newPaidAmount > 0 ? 'partial' : 'pending';
-
-      const { error: invoiceUpdateError } = await supabaseAdmin
-        .from('invoices')
-        .update({ 
-          paid_amount: newPaidAmount,
-          payment_status: newPaymentStatus
-        })
-        .eq('id', invoice.id)
-        .eq('tenant_id', tenantId);
-
-      if (invoiceUpdateError) {
-        console.error('[process-payment] Error updating invoice:', invoiceUpdateError);
-        // Don't fail - payment was created
-      }
-    }
-
-    // 7. Auto-post to GL (idempotent at DB level).
-    try {
-      const { postDocument } = await import('../_shared/posting.ts');
-      const event = paymentData.payment_method === 'cash' ? 'payment.received.cash' : 'payment.received';
-      const journalId = await postDocument(supabaseAdmin, {
-        event,
-        sourceType: 'payment',
-        sourceId: payment.id,
-        tenantId,
-        ctx: { amount: Number(paymentData.amount) || 0 },
-        description: `سداد رقم ${payment.payment_number}`,
-      });
-      console.log(`[process-payment] Auto-posted journal ${journalId} for payment ${payment.id}`);
-    } catch (postErr) {
-      console.error('[process-payment] Auto-posting failed (non-fatal):', postErr);
-    }
-
-    console.log('[process-payment] Payment processed successfully:', payment.id);
+    console.log('[process-payment] Payment processed successfully:', paymentId);
     const result: PaymentResult = {
       success: true,
-      payment_id: payment.id,
+      payment_id: paymentId,
       message: 'Payment processed successfully',
       details: {
-        payment_number: payment.payment_number,
-        amount: payment.amount,
+        payment_number: paymentNumber,
+        amount: paymentData.amount,
         customer_new_balance: newBalance
       }
     };
