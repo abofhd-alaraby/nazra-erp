@@ -1,0 +1,123 @@
+-- 20261225232000_create_payment_posted.sql
+--
+-- الغرض: صف الدفعة والقيد بتاعها في معاملة واحدة. فشل الترحيل = صفر صفوف في payments.
+-- قبل كده: الـEdge بيعمل insert للدفعة في معاملة، وبعدها بينادي الترحيل في معاملة تانية —
+-- فشل الترحيل كان بيسيب دفعة مسجلة بلا قيد.
+--
+-- الشكل زي approve_invoice_posted: هوية مستخدم إلزامية → فحص المستأجر والصلاحية →
+-- فحص الفاتورة (موجودة، نفس الشركة، مش ملغية، والمبلغ مش أكبر من المتبقي) → إدخال الصف
+-- (الترقيم بيتولد من trigger الموجود) → post_document_atomic → إرجاع رقم القيد.
+--
+-- الـpayload: {"invoice_id","amount","payment_method","payment_date"?,"reference_number"?,
+--              "notes"?,"cash_register_id"?}
+-- أي خطأ بيرجع ERRCODE صريح والمستدعي بيترجمه لرد HTTP؛ مفيش نجاح من غير قيد.
+
+BEGIN;
+
+CREATE OR REPLACE FUNCTION public.create_payment_posted(p_payload jsonb)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_tenant uuid;
+  v_invoice record;
+  v_payment_id uuid;
+  v_journal uuid;
+  v_amount numeric(15,2);
+  v_method text;
+  v_debit_key text;
+  v_due numeric(15,2);
+BEGIN
+  PERFORM set_config('app.writer', 'create_payment_posted', true);
+
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'SERVICE_ROLE_ONLY: create_payment_posted تحتاج هوية مستخدم — مفيش تسجيل بلا فاعل'
+      USING ERRCODE = '42501';
+  END IF;
+
+  v_tenant := public.get_current_tenant();
+  IF v_tenant IS NULL THEN
+    RAISE EXCEPTION 'NO_TENANT: الجلسة بلا مستأجر افتراضي — اختار شركة الأول'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  IF NOT public.check_permission_item('payments.record') THEN
+    RAISE EXCEPTION 'PERMISSION_DENIED: تسجيل الدفعة يحتاج صلاحية «تسجيل الدفعات»'
+      USING ERRCODE = '42501';
+  END IF;
+
+  v_amount := round(COALESCE((p_payload->>'amount')::numeric, 0), 2);
+  IF v_amount <= 0 THEN
+    RAISE EXCEPTION 'INVALID_AMOUNT: مبلغ الدفعة لازم يكون أكبر من صفر' USING ERRCODE = 'check_violation';
+  END IF;
+
+  v_method := COALESCE(NULLIF(p_payload->>'payment_method',''), 'cash');
+
+  SELECT i.id, i.tenant_id, i.invoice_number, i.status, i.approval_status, i.total_amount
+    INTO v_invoice
+    FROM public.invoices i
+   WHERE i.id = NULLIF(p_payload->>'invoice_id','')::uuid
+   FOR UPDATE;
+
+  IF v_invoice.id IS NULL THEN
+    RAISE EXCEPTION 'INVOICE_NOT_FOUND: الفاتورة غير موجودة' USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_invoice.tenant_id IS DISTINCT FROM v_tenant THEN
+    RAISE EXCEPTION 'NOT_FOUND: الفاتورة غير موجودة في مستأجرك';
+  END IF;
+  IF v_invoice.status = 'cancelled' THEN
+    RAISE EXCEPTION 'DOCUMENT_CLOSED: الفاتورة ملغية ولا يمكن السداد عليها' USING ERRCODE = 'check_violation';
+  END IF;
+
+  -- المتبقي على الفاتورة (نفس منطق الأرصدة: المدفوع من الدفعات، وإشعارات الدائن مستخرجة)
+  SELECT COALESCE(v_invoice.total_amount,0) - COALESCE(SUM(p.amount),0)
+    INTO v_due
+    FROM public.payments p
+   WHERE p.invoice_id = v_invoice.id;
+  IF v_amount > COALESCE(v_due, 0) + 0.01 THEN
+    RAISE EXCEPTION 'AMOUNT_EXCEEDS_DUE: المبلغ أكبر من المتبقي على الفاتورة (المتبقي %)', COALESCE(v_due,0)
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  INSERT INTO public.payments (
+    invoice_id, customer_id, amount, payment_method, payment_date,
+    reference_number, notes, cash_register_id, tenant_id, created_by
+  ) VALUES (
+    v_invoice.id,
+    (SELECT i.customer_id FROM public.invoices i WHERE i.id = v_invoice.id),
+    v_amount,
+    v_method::payment_method,
+    COALESCE(NULLIF(p_payload->>'payment_date','')::date, CURRENT_DATE),
+    NULLIF(p_payload->>'reference_number',''),
+    NULLIF(p_payload->>'notes',''),
+    NULLIF(p_payload->>'cash_register_id','')::uuid,
+    v_tenant,
+    auth.uid()
+  ) RETURNING id INTO v_payment_id;
+
+  v_debit_key := CASE WHEN v_method = 'cash' THEN 'CASH' ELSE 'BANK' END;
+
+  v_journal := public.post_document_atomic(
+    CASE WHEN v_method = 'cash' THEN 'payment.received.cash' ELSE 'payment.received' END,
+    'payment',
+    v_payment_id,
+    jsonb_build_object(
+      'tenant_id', v_tenant,
+      'description', 'سداد على فاتورة ' || COALESCE(v_invoice.invoice_number, v_invoice.id::text),
+      'lines', jsonb_build_array(
+        jsonb_build_object('account_code', v_debit_key, 'side', 'debit',  'amount', v_amount, 'memo', 'تحصيل — ' || COALESCE(v_invoice.invoice_number,'')),
+        jsonb_build_object('account_code', 'AR',        'side', 'credit', 'amount', v_amount, 'memo', 'ذمم العملاء — ' || COALESCE(v_invoice.invoice_number,''))
+      )
+    )
+  );
+
+  RETURN v_journal;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.create_payment_posted(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_payment_posted(jsonb) TO authenticated, service_role;
+
+COMMIT;
