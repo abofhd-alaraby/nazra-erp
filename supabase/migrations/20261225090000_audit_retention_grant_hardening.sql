@@ -64,6 +64,8 @@ do $shape$
 declare
   v_cols  text;
   v_owner text;
+  v_acl   aclitem[];
+  v_relowner oid;
   v_want  constant text := 'xid:xid8:true,pid:integer:true,created_at:timestamp with time zone:true';
 begin
   select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull,
@@ -83,6 +85,32 @@ begin
                     and k.contype = 'p'
                     and pg_get_constraintdef(k.oid) = 'PRIMARY KEY (xid)') then
     raise exception 'CHECK FAILED: private.audit_retention_grant has no PRIMARY KEY (xid)';
+  end if;
+
+  -- The retention function inserts xid and pid and lets created_at default. If an
+  -- existing table has lost that default, the shape would still look right and the
+  -- purge would fail only when it runs. Check the default here.
+  if not exists (select 1
+                   from pg_attrdef d
+                   join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+                  where d.adrelid = 'private.audit_retention_grant'::regclass
+                    and a.attname = 'created_at'
+                    and pg_get_expr(d.adbin, d.adrelid) = 'now()') then
+    raise exception 'CHECK FAILED: private.audit_retention_grant.created_at has no DEFAULT now()';
+  end if;
+
+  -- Privileges are checked HERE, before any function is replaced: a table that is
+  -- readable or writable by a client role must stop the migration while nothing has
+  -- changed yet. (The apply is a single transaction anyway, so a later failure would
+  -- also roll the replacement back; this ordering removes the question entirely.)
+  -- relacl carries the owner's own entry once any REVOKE has been applied, so the
+  -- test is "no grantee other than the owner" (grantee 0 is PUBLIC).
+  select c.relacl, c.relowner into v_acl, v_relowner
+    from pg_class c
+   where c.oid = 'private.audit_retention_grant'::regclass;
+  if v_acl is not null and exists (
+       select 1 from aclexplode(v_acl) a where a.grantee <> v_relowner) then
+    raise exception 'CHECK FAILED: private.audit_retention_grant grants to a role other than its owner: %', v_acl::text;
   end if;
 
   select pg_get_userbyid(c.relowner) into v_owner
@@ -217,16 +245,6 @@ begin
   end if;
   if v_src not like '%private.audit_retention_grant%' then
     raise exception 'CHECK FAILED: the guard does not read the grant table';
-  end if;
-
-  -- relacl carries the owner's own entry once any REVOKE has been applied, so
-  -- the check is "no grantee other than the owner" (grantee 0 is PUBLIC).
-  select c.relacl, c.relowner into v_acl, v_relowner
-    from pg_class c
-   where c.oid = to_regclass('private.audit_retention_grant');
-  if v_acl is not null and exists (
-       select 1 from aclexplode(v_acl) a where a.grantee <> v_relowner) then
-    raise exception 'CHECK FAILED: private.audit_retention_grant grants to a role other than its owner: %', v_acl::text;
   end if;
 
   select p.prosrc like '%private.audit_retention_grant%'
