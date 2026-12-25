@@ -456,29 +456,47 @@ the audit_trail package create it. Four rules follow, and the package implements
 
 `ops/run/20261224190000_runner.sql`, in this order:
 
-    (before the transaction)   read the state once, and keep that answer in a session temp table
+    (before the transaction)   read the state once and record that answer in a session setting
+                               (set_config('nazra.runner_pre_applied', 'on' | 'off', false))
     BEGIN;
-      stage 0, inside the transaction:  the state is already applied  -> RAISE
+      stage 0, inside the transaction:  prior state unknown          -> RAISE (nothing is claimed)
+                                        prior state "already applied" -> RAISE
       <the migration file, byte for byte>
-      stage 3, inside the transaction, before COMMIT:  the state is not there  -> RAISE
+      stage 3, inside the transaction, before COMMIT:  state not there -> RAISE
     COMMIT;
-    the verdict row, after the transaction: runs the same state check itself and prints
-      APPLIED OK / ALREADY APPLIED / NOT APPLIED: <what is missing>
+    the verdict row, after the transaction: reads the state and the prior-state setting itself and
+    prints one of UNKNOWN / NOT APPLIED: <what is missing> / ALREADY APPLIED / APPLIED OK
 
 **Why the checks sit inside the transaction.** An exception aborts the transaction, and PostgreSQL
 turns a COMMIT on an aborted transaction into ROLLBACK, so a failed check cannot leave a half-applied
 database behind, whichever client sent the file. That is the design; it does not rest on the client
 stopping at the first error.
 
-The temp table and the temp function are created **before** `BEGIN` on purpose: objects created
-inside the transaction are rolled back with it, and the verdict row has to be able to read the state
-after a rollback.
+**Why the prior state is a session setting, not a temp table.** `current_setting(name, true)` returns
+NULL when the setting was never made, and NULL is exactly the "unknown" this file has to be able to
+see and refuse. A temp table that was never created cannot be read at all — the read itself errors —
+so it cannot express "unknown". The setting is session-scoped and survives a rollback; a temp object
+created inside the transaction would not.
+
+**The verdict row does not claim more than it read.** It never says "this run installed the state"
+because the state is there afterwards. It says what it read before the run and what it reads now:
+
+    prior state unknown                  -> UNKNOWN: the prior state could not be read — nothing is claimed
+    state missing                        -> NOT APPLIED: <what is missing>
+    state present, present before too    -> ALREADY APPLIED: ... nothing was applied by it
+    state present, absent before         -> APPLIED OK: the state was not applied before this run, and
+                                            it is applied now, in this transaction
+
+`UNKNOWN` outranks everything: with an unread prior state, neither `APPLIED OK` nor `ALREADY APPLIED`
+can be printed. The verdict row carries its own copy of the state check instead of calling
+`pg_temp.runner_missing()`, because it has to still run when the temp function does not exist; the two
+copies are identical and change together.
 
 The middle section is the migration file unchanged: its sha256 (`c427aed9...`) can be recomputed from
 the runner alone by taking the 52,846 bytes that start immediately after the marker line
-`-- === 52,846 bytes, sha256 c427aed9...` — byte offset 5187 in the current runner — and it must
-equal the migration file's own hash. Checked when the file was generated, and again on the pushed
-bytes by fetching the raw file and hashing that slice.
+`-- === 52,846 bytes, sha256 c427aed9...` — byte offset 6492 in the current runner — and it must equal
+the migration file's own hash. Checked when the file was generated, and again on the pushed bytes by
+fetching the raw file and hashing that slice.
 
 **What was measured, and what was not.** Everything below was measured on a restore of the 24 Dec
 snapshot with `psql`, using two clients:
@@ -487,9 +505,9 @@ snapshot with `psql`, using two clients:
   **server** stops processing the rest of the batch at the first error;
 - `psql -X -q -f runner.sql` — every statement sent on its own, so it **continues past errors**.
 
-The **dashboard SQL editor was NOT measured**. It is the client the runbook names, so the file is
-written not to depend on how it behaves: every refusal is an exception (a batch client always shows
-that), and the last statement is a verdict row that reads the state itself.
+The **dashboard SQL editor is the path the runbook names, and it was NOT measured.** Its behaviour is
+unknown here, which is why the file does not rest on it: every refusal is an exception (a batch client
+always shows that), and the last statement is a verdict row that reads the state itself.
 
 **"The run ended on an error and no verdict row appeared" is not evidence that the client stopped.**
 It can equally be the server refusing to execute the rest of a multi-statement batch. The output alone
@@ -497,37 +515,35 @@ does not tell the two apart, which is exactly why the file does not rest on the 
 
 **Why stage 0 exists.** "The state is present" is also true of an install from last week, so the file
 records the state before it runs and refuses if the work is already done. `APPLIED OK` therefore means
-exactly one thing: it was not applied before, and it is applied now, in one transaction. If the state
-was already there before the run, the verdict row says `ALREADY APPLIED: ...` instead.
+exactly one thing: it was not applied before, and it is applied now, in one transaction.
 
-**Measured on the restore** (state read after each run in a new session: rows, triggers on the table,
-presence of the guard function, policy count):
+**Measured on the restore.** "State afterwards" is limited to what was actually read: the row count of
+`public.activity_logs`, the number of non-internal triggers on it, whether the guard function exists,
+and the policy count. It is not a claim that nothing else in the database changed.
 
-| run | client | last line of output | exit | state afterwards |
+| run | client | last line of output | exit | state afterwards (the four things read) |
 | --- | --- | --- | --- | --- |
-| (a) clean 24 Dec state | `-c` | `APPLIED OK: not applied before, applied now, in one transaction` | 0 | migrated; verify passes 36 of 36 |
-| (b) re-run over the applied state | `-c` | `ERROR: RUNNER: already applied, nothing to do` | 1 | unchanged: 232 rows, 5 triggers, guard present, 6 policies |
-| (c) clean state, deliberate `select 1/0;` before `COMMIT` | `-c` | `ERROR: division by zero` | 1 | unchanged: 232 rows, 1 trigger, no guard function, 6 policies |
-| (d) the same failing file | `-f` | `NOT APPLIED: the guard function public.activity_logs_append_only(); 3 enabled guard triggers (found 0); the redaction trigger activity_logs_redact; the closed UPDATE/DELETE/TRUNCATE grants for authenticated; the three retention functions` | 0 | unchanged: 232 rows, 1 trigger, no guard function, 6 policies |
-| (d2) failure after the migration bytes and before stage 3 | `-f` | `NOT APPLIED: ...` (stage 3's `DO` itself reported `current transaction is aborted`) | 0 | unchanged: 232 rows, 1 trigger, no guard function, 6 policies |
-| (e) already-applied state | `-f` | `ALREADY APPLIED: the state was already in place before this run; nothing was applied` | 0 | unchanged: 232 rows, 5 triggers, guard present, 6 policies |
+| (a) clean 24 Dec state | `-c` | `APPLIED OK: the state was not applied before this run, and it is applied now, in this transaction` | 0 | 232 rows, 5 triggers, guard present, 6 policies; verify passes 36 of 36 |
+| (b) re-run over the applied state | `-c` | `ERROR: RUNNER: already applied, nothing to do` | 1 | 232 rows, 5 triggers, guard present, 6 policies |
+| (c) clean state, deliberate `select 1/0;` before `COMMIT` | `-c` | `ERROR: division by zero` | 1 | 232 rows, 1 trigger, no guard function, 6 policies |
+| (d) the same failing file | `-f` | `NOT APPLIED: the guard function public.activity_logs_append_only(); 3 enabled guard triggers (found 0); the redaction trigger activity_logs_redact; the closed UPDATE/DELETE/TRUNCATE grants for authenticated; the three retention functions` | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
+| (d2) failure after the migration bytes and before stage 3 | `-f` | `NOT APPLIED: ...` (stage 3's `DO` itself reported `current transaction is aborted`) | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
+| (e) already-applied state | `-f` | `ALREADY APPLIED: the state was already in place before this run; nothing was applied by it` | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (f) prior-state read broken on purpose (`select 1/0;` in place of the `set_config`) | `-f` | `UNKNOWN: the prior state could not be read — nothing is claimed` | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
 
-How "unchanged" was established: by reading the state **after** the run, in a new session — not by
-comparing before/after counts and inferring from them. In (c), (d) and (d2) the rollback is the
-mechanism and the reading is the check that it happened; the runner does not claim the database is
-unchanged because a check failed.
-
-Runs (d) and (d2) are the ones that close the hole: in that mode nothing stops the file at the failed
-statement, and a verdict written as a constant would have printed `APPLIED OK` over a rolled-back
-transaction. The verdict row re-reads the state and names what is missing. The `-f` exit code of 0 in
-(d) and (d2) is exactly why the row, and not the exit code, is the evidence there.
+Run (f) is the one that closes the last hole: with no recorded prior state the file refuses, the
+migration never runs, and the verdict row says `UNKNOWN` — `APPLIED OK` appears nowhere in the output
+(grep count 0). Runs (d) and (d2) close the earlier one: nothing stops the file at the failed
+statement there, and a verdict written as a constant would have printed `APPLIED OK` over a
+rolled-back transaction. The `-f` exit code of 0 in (d), (d2) and (f) is exactly why the row, and not
+the exit code, is the evidence there.
 
 **How it has to be run** (part of the instruction, not a footnote): the **dashboard SQL editor**, the
 whole file **pasted and run in one go**, in **one session**, with **no outer wrapper** (no
 `BEGIN`/`COMMIT` of your own, no per-statement commit), and errors **shown**. Stage 0, stage 3 and the
-verdict row use a `pg_temp` function and a `pg_temp` table, which live for the session: if the editor
-split the file across sessions, the verdict row fails loudly (the temp objects are gone) instead of
-printing a verdict it cannot support. It never prints `APPLIED OK` it cannot back with the state.
+verdict row use a `pg_temp` function and a session setting, which live for the session: if the editor
+split the file across sessions, the verdict row fails loudly or says `UNKNOWN` — it never prints
+`APPLIED OK` it cannot back with the state.
 
 ## 19. `20261224195000_audit_retention_gate_session_user.sql` is superseded and must not run
 
