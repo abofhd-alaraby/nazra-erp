@@ -1,22 +1,36 @@
 -- ---------------------------------------------------------------------------
 -- RUNNER: apply the migration, and prove it from inside the transaction.
 --
---   (before the transaction)  read the state once and record that answer in a session setting;
+--   (before the transaction)  draw a nonce (a fresh uuid) at session level, write it to
+--                             nazra.runner_nonce, set nazra.runner_pre and nazra.runner_in to
+--                             '<nonce>:unset', and verify all three read back as written;
+--                             then read the state once and record it as '<nonce>:on|off';
 --   BEGIN;
---     stage 0, inside the transaction:  prior state unknown          -> RAISE (nothing is claimed);
+--     stage 0, inside the transaction:  no answer for THIS nonce -> RAISE (nothing is claimed);
 --                                       prior state "already applied" -> RAISE;
 --                                       either exception aborts the transaction, so the migration
 --                                       below never runs and COMMIT becomes ROLLBACK;
 --     <the migration file, byte for byte>
---     stage 3, inside the transaction, before COMMIT:  the state is not there  -> RAISE;
---                                       the same mechanism: abort, and COMMIT becomes ROLLBACK;
+--     stage 3, inside the transaction, before COMMIT:  records its own reading as
+--                                       '<nonce>:<what is missing>', then raises if anything is
+--                                       missing; the same mechanism: abort, COMMIT becomes ROLLBACK;
 --   COMMIT;
---   the verdict row, after the transaction: it reads the state and the prior-state setting itself
---   and prints one of
---     UNKNOWN: the prior state could not be read — nothing is claimed
+--   the verdict row, after the transaction: reads the state and both records, requires the nonce to
+--   match this attempt, and prints one of
+--     UNKNOWN: ...
 --     NOT APPLIED: <what is missing>
 --     ALREADY APPLIED: ...
 --     APPLIED OK: ...
+--     PRESENT, NOT BY THIS RUN: ...
+--
+-- Why a nonce, and why session level: a session-level setting written inside a transaction that is
+-- rolled back falls back to the value it had before — which may be an older attempt's. A transaction-
+-- local setting (SET LOCAL) disappears at COMMIT, and the verdict row runs after COMMIT and still has
+-- to read what the transaction recorded. So: session level, plus a nonce that every record carries and
+-- every read checks. A record with an older nonce, the literal '<nonce>:unset', an empty value or a
+-- missing value is "unknown" — none of them is read as success. The setup is verified right after it
+-- is written, before anything else runs: if it did not take, the file refuses instead of falling back
+-- to whatever the session held.
 --
 -- Why the checks sit inside the transaction: an exception aborts the transaction, and PostgreSQL
 -- turns a COMMIT on an aborted transaction into ROLLBACK, so the database cannot end up half-applied
@@ -76,10 +90,40 @@ create or replace function pg_temp.runner_missing() returns text
     ) s
 $f$;
 
--- The prior-state read. If this statement does not run, the setting is never made, every read of it
--- returns NULL, and the run is refused as UNKNOWN instead of being judged on a guess.
-select set_config('nazra.runner_pre_applied',
-                  case when pg_temp.runner_missing() = '' then 'on' else 'off' end,
+-- 1. The attempt nonce, session level, outside any transaction.
+select set_config('nazra.runner_nonce', gen_random_uuid()::text, false) as nonce;
+
+-- 2. Both records start at '<nonce>:unset'. Nothing here can inherit an older attempt's answer.
+select set_config('nazra.runner_pre', current_setting('nazra.runner_nonce') || ':unset', false) as pre_init;
+select set_config('nazra.runner_in',  current_setting('nazra.runner_nonce') || ':unset', false) as in_init;
+
+-- 3. The setup must be shown to have taken, and the attempt is marked ready in the SAME statement
+--    that checks it. If the check fails the statement raises, the mark is never written, and stage 0
+--    refuses inside the transaction — so a client that continues past the error cannot get the
+--    migration applied on the strength of a session value left over from before.
+do $setup$
+declare n text := current_setting('nazra.runner_nonce', true);
+        p text := current_setting('nazra.runner_pre', true);
+        i text := current_setting('nazra.runner_in', true);
+begin
+  if n is null or n = ''
+     or p is distinct from n || ':unset'
+     or i is distinct from n || ':unset' then
+    raise exception 'RUNNER: the session setup did not take, so nothing is claimed'
+      using hint = 'The attempt nonce or its two records did not read back as written. Nothing was applied.';
+  end if;
+  perform set_config('nazra.runner_ready', n || ':ok', false);
+end
+$setup$;
+
+-- 4. The prior-state read, recorded as '<nonce>:on|off' — and only if this attempt is marked ready.
+--    Without the mark the record stays at '<nonce>:unset', which every read treats as unknown.
+select set_config('nazra.runner_pre',
+                  case when current_setting('nazra.runner_ready', true)
+                            = current_setting('nazra.runner_nonce', true) || ':ok'
+                       then current_setting('nazra.runner_nonce') || ':' ||
+                            case when pg_temp.runner_missing() = '' then 'on' else 'off' end
+                       else coalesce(current_setting('nazra.runner_nonce', true), '') || ':unset' end,
                   false) as prior_state_recorded;
 
 BEGIN;
@@ -91,13 +135,18 @@ BEGIN;
 -- never executed.
 -- ---------------------------------------------------------------------------
 do $pre$
-declare v text := current_setting('nazra.runner_pre_applied', true);
+declare n text := current_setting('nazra.runner_nonce', true);
+        p text := current_setting('nazra.runner_pre', true);
 begin
-  if v is null then
+  if n is null or n = ''
+     or current_setting('nazra.runner_ready', true) is distinct from n || ':ok'
+     or p is null
+     or substr(p, 1, length(n) + 1) <> n || ':'
+     or substr(p, length(n) + 2) not in ('on', 'off') then
     raise exception 'RUNNER: the prior state could not be read, so nothing is claimed'
-      using hint = 'The pre-transaction read did not record an answer. This run is refused and the migration did not run.';
+      using hint = 'No prior-state answer was recorded for this attempt. This run is refused and the migration did not run.';
   end if;
-  if v = 'on' then
+  if substr(p, length(n) + 2) = 'on' then
     raise exception 'RUNNER: already applied, nothing to do'
       using hint = 'The state this file installs is already present. This run was aborted before the migration ran, so this file changed nothing.';
   end if;
@@ -1063,10 +1112,12 @@ $check$;
 -- ---------------------------------------------------------------------------
 do $post$
 begin
-  -- Record what this transaction itself reads, before COMMIT. The setting is rolled back with an
-  -- aborted transaction, so the verdict row can tell "the transaction confirmed it" apart from
-  -- "the state is there but this transaction never confirmed it".
-  perform set_config('nazra.runner_in_txn_missing', pg_temp.runner_missing(), false);
+  -- Record what this transaction itself reads, before COMMIT, tagged with this attempt's id. The
+  -- setting is rolled back with an aborted transaction, so the verdict row can tell "this attempt's
+  -- transaction confirmed it" apart from "the state is there but this attempt never confirmed it".
+  perform set_config('nazra.runner_in',
+                     current_setting('nazra.runner_nonce') || ':' || pg_temp.runner_missing(),
+                     false);
   if pg_temp.runner_missing() <> '' then
     raise exception 'RUNNER: the migration did NOT apply. Missing: %', pg_temp.runner_missing();
   end if;
@@ -1117,21 +1168,30 @@ with missing as (
           or to_regprocedure('public.purge_old_activity_logs(uuid,integer,integer)') is null
           or to_regprocedure('public.purge_orphan_activity_logs(integer,integer)') is null
     ) s
+), attempt as (
+  select current_setting('nazra.runner_nonce', true) as n
 ), prior as (
-  select current_setting('nazra.runner_pre_applied', true) as v
+  select current_setting('nazra.runner_pre', true) as raw
 ), in_txn as (
-  select current_setting('nazra.runner_in_txn_missing', true) as r
+  select current_setting('nazra.runner_in', true) as raw
 )
 select case
-         when p.v is null
+         when a.n is null or a.n = ''
+           then 'UNKNOWN: no attempt nonce was recorded — nothing is claimed'
+         when current_setting('nazra.runner_ready', true) is distinct from a.n || ':ok'
+           then 'UNKNOWN: the session setup did not take — nothing is claimed'
+         when p.raw is null
+           or substr(p.raw, 1, length(a.n) + 1) <> a.n || ':'
+           or substr(p.raw, length(a.n) + 2) not in ('on', 'off')
            then 'UNKNOWN: the prior state could not be read — nothing is claimed'
          when m.list <> ''
            then 'NOT APPLIED: ' || m.list
-         when p.v = 'on'
+         when substr(p.raw, length(a.n) + 2) = 'on'
            then 'ALREADY APPLIED: the state was already in place before this run; nothing was applied by it'
-         when i.r = ''
+         when i.raw is not null
+           and substr(i.raw, 1, length(a.n) + 1) = a.n || ':'
+           and substr(i.raw, length(a.n) + 2) <> 'unset'
            then 'APPLIED OK: the state was not applied before this run, and it is applied now, in this transaction'
-         else 'PRESENT, NOT BY THIS RUN: the state is there now, but the in-transaction check did not confirm it (in-transaction reading: '
-              || coalesce(nullif(i.r, ''), 'not recorded, the transaction did not reach stage 3') || '); nothing is claimed about this run'
+         else 'PRESENT, NOT BY THIS RUN: the state is there now, but no in-transaction record for this attempt was found (absent, or it came back without this attempt''s nonce); nothing is claimed about this run'
        end as result
-  from missing m, prior p, in_txn i;
+  from missing m, attempt a, prior p, in_txn i;
