@@ -146,15 +146,15 @@ export function DesignSystemEditor() {
 
   return (
     <div ref={rootRef} dir="rtl" className="flex h-full min-h-full flex-col bg-background p-2 text-foreground leading-[1.6]">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
           <span className="rounded-sm border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-bold text-warning-text">
             معاينة فقط — مفيش حفظ
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <nav className="flex gap-1.5">
+          <nav className="flex flex-wrap gap-1.5">
             {tabs.map((item) => {
               const active = item.key === tab;
               return (
@@ -177,8 +177,8 @@ export function DesignSystemEditor() {
           </nav>
           {tab === "identity" ? (
             <>
-              <span className="h-[26px] w-px bg-border" />
-              <div className="flex gap-1.5">
+              <span className="hidden h-[26px] w-px bg-border sm:block" />
+              <div className="flex flex-wrap gap-1.5">
                 {subTabs.map((item) => {
                   const active = item.key === subTab;
                   return (
