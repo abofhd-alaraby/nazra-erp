@@ -57,6 +57,47 @@ revoke all on private.audit_retention_grant from nazra_retention;
 comment on table private.audit_retention_grant is
   'One row per transaction currently running public.purge_old_audit_records(). Written and removed by that function only; read by public.audit_trail_append_only(). No role except the owner has any privilege on it.';
 
+-- The table may already exist (a re-run, or a hand-made one). Verify its shape
+-- and its owner here, with a message that says what is wrong, instead of letting
+-- a different table fail later inside the guard at DELETE time.
+do $shape$
+declare
+  v_cols  text;
+  v_owner text;
+  v_want  constant text := 'xid:xid8:true,pid:integer:true,created_at:timestamp with time zone:true';
+begin
+  select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull,
+                    ',' order by a.attnum)
+    into v_cols
+    from pg_attribute a
+   where a.attrelid = 'private.audit_retention_grant'::regclass
+     and a.attnum > 0
+     and not a.attisdropped;
+  if v_cols is distinct from v_want then
+    raise exception 'CHECK FAILED: private.audit_retention_grant has an unexpected shape: % (expected %)', v_cols, v_want;
+  end if;
+
+  if not exists (select 1
+                   from pg_constraint k
+                  where k.conrelid = 'private.audit_retention_grant'::regclass
+                    and k.contype = 'p'
+                    and pg_get_constraintdef(k.oid) = 'PRIMARY KEY (xid)') then
+    raise exception 'CHECK FAILED: private.audit_retention_grant has no PRIMARY KEY (xid)';
+  end if;
+
+  select pg_get_userbyid(c.relowner) into v_owner
+    from pg_class c
+   where c.oid = 'private.audit_retention_grant'::regclass;
+  if v_owner is distinct from (select pg_get_userbyid(relowner)
+                                 from pg_class
+                                where oid = 'public.audit_trail'::regclass) then
+    raise exception 'CHECK FAILED: private.audit_retention_grant is owned by %, not by the audit_trail owner', v_owner;
+  end if;
+
+  raise notice 'SHAPE OK: grant table owned by %, three columns, primary key on xid', v_owner;
+end
+$shape$;
+
 -- ---------------------------------------------------------------------------
 -- 2. The guard. SECURITY DEFINER so that it can read the grant table while the
 --    caller cannot; the function body itself performs no write and no dynamic
@@ -214,6 +255,24 @@ begin
      and c.oid = 'public.audit_trail'::regclass;
   if not v_owner_ok then
     raise exception 'CHECK FAILED: guard owner differs from table owner';
+  end if;
+
+  -- The retention function must be owned by the table owner as well. It is the
+  -- definer caller of the DELETE, so a different owner would run the retention
+  -- DELETE with an identity the guard does not recognise, and the grant it writes
+  -- would belong to the wrong role. v8 carried this same requirement; reading the
+  -- function body does not cover it, and neither does the guard's owner check.
+  select (pg_get_userbyid(p.proowner) = pg_get_userbyid(c.relowner))
+    into v_owner_ok
+    from pg_proc p, pg_class c
+   where p.oid = 'public.purge_old_audit_records()'::regprocedure
+     and c.oid = 'public.audit_trail'::regclass;
+  if not v_owner_ok then
+    raise exception 'CHECK FAILED: purge_old_audit_records owner differs from audit_trail owner';
+  end if;
+  if not (select p.prosecdef from pg_proc p
+           where p.oid = 'public.purge_old_audit_records()'::regprocedure) then
+    raise exception 'CHECK FAILED: purge_old_audit_records is not SECURITY DEFINER';
   end if;
 
   raise notice 'CHECK OK: grant table locked, guard reads it, 4 triggers present';
