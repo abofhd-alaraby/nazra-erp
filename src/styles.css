@@ -1229,6 +1229,6 @@
   --ds-chip-text: hsl(var(--warning-text));
 }
 .ds-chip-draft {
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground));
+  --ds-chip-colour: hsl(var(--muted-foreground));
+  --ds-chip-text: hsl(var(--muted-foreground));
 }
