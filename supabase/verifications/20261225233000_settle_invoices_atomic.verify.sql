@@ -38,12 +38,12 @@ $$;
 
 -- 01–09: وجود الدوال وبصمات أجسامها
 INSERT INTO _v (check_name, status, detail) SELECT '01 post_document_atomic body', CASE WHEN pg_temp.fp_ok('post_document_atomic',9409,'e0f9e4498746e3b73d81114a9aad151f') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('post_document_atomic');
-INSERT INTO _v (check_name, status, detail) SELECT '02 create_payment_posted body', CASE WHEN pg_temp.fp_ok('create_payment_posted',3706,'9d9305e23c0baf0346f13e16160cb5e4') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('create_payment_posted');
+INSERT INTO _v (check_name, status, detail) SELECT '02 create_payment_posted body', CASE WHEN pg_temp.fp_ok('create_payment_posted',4095,'c2d0d212a5107956583fb99228ccb258') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('create_payment_posted');
 INSERT INTO _v (check_name, status, detail) SELECT '03 approve_expense_posted body', CASE WHEN pg_temp.fp_ok('approve_expense_posted',3060,'0c9e98a047290fc34808cfb92263a7a0') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('approve_expense_posted');
 INSERT INTO _v (check_name, status, detail) SELECT '04 record_payment_posted body', CASE WHEN pg_temp.fp_ok('record_payment_posted',2319,'0ea9c51ef3848f720febf400292bcac8') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('record_payment_posted');
-INSERT INTO _v (check_name, status, detail) SELECT '05 settle_invoices_atomic body', CASE WHEN pg_temp.fp_ok('settle_invoices_atomic',4878,'a835f6350980512e5da9956444947e5b') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('settle_invoices_atomic');
+INSERT INTO _v (check_name, status, detail) SELECT '05 settle_invoices_atomic body', CASE WHEN pg_temp.fp_ok('settle_invoices_atomic',5209,'ba626d37178f425e67bb1a95e0eb70e5') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('settle_invoices_atomic');
 INSERT INTO _v (check_name, status, detail) SELECT '06 _payment_row_and_journal body', CASE WHEN pg_temp.fp_ok('_payment_row_and_journal',2331,'7ac98fbfdf4616b1d73f096ba3724c56') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('_payment_row_and_journal');
-INSERT INTO _v (check_name, status, detail) SELECT '07 sync_payment_cash_movement body', CASE WHEN pg_temp.fp_ok('sync_payment_cash_movement',903,'5a9c9cacff7233039ef90264383172d7') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('sync_payment_cash_movement');
+INSERT INTO _v (check_name, status, detail) SELECT '07 sync_payment_cash_movement body', CASE WHEN pg_temp.fp_ok('sync_payment_cash_movement',1380,'7f175ddcdf57306ad52d604a41adef0a') THEN 'PASS' ELSE 'FAIL' END, pg_temp.fp_detail('sync_payment_cash_movement');
 
 -- 08: التوقيعات
 INSERT INTO _v (check_name, status, detail)
@@ -58,9 +58,9 @@ FROM pg_proc p WHERE
 -- 09: كل الدوال SECURITY DEFINER + search_path
 INSERT INTO _v (check_name, status, detail)
 SELECT '09 SECURITY DEFINER + search_path on package functions',
-  CASE WHEN count(*) = 7 AND bool_and(p.prosecdef) AND bool_and(COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=public%') THEN 'PASS' ELSE 'FAIL' END,
+  CASE WHEN count(*) = 8 AND bool_and(p.prosecdef) AND bool_and(COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=public%') THEN 'PASS' ELSE 'FAIL' END,
   count(*)::text || ' functions, definer=' || bool_and(p.prosecdef)::text
-FROM pg_proc p WHERE p.proname IN ('post_document_atomic','create_payment_posted','approve_expense_posted','record_payment_posted','settle_invoices_atomic','_payment_row_and_journal','sync_payment_cash_movement');
+FROM pg_proc p WHERE p.proname IN ('post_document_atomic','create_payment_posted','approve_expense_posted','record_payment_posted','settle_invoices_atomic','_payment_row_and_journal','sync_payment_cash_movement','_assert_cash_register');
 
 -- 10–14: المنح (authenticated بس)
 INSERT INTO _v (check_name, status, detail) SELECT '10 grants settle = authenticated only', CASE WHEN pg_temp.grants_ok('settle_invoices_atomic', ARRAY['authenticated']) THEN 'PASS' ELSE 'FAIL' END, pg_temp.grants_detail('settle_invoices_atomic');
@@ -85,7 +85,7 @@ SELECT '16 no PUBLIC EXECUTE on any package function',
 FROM (
   SELECT count(*) FILTER (WHERE a.grantee = 0) AS bad
   FROM pg_proc p, LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
-  WHERE p.proname IN ('post_document_atomic','create_payment_posted','approve_expense_posted','record_payment_posted','settle_invoices_atomic','_payment_row_and_journal','sync_payment_cash_movement')
+  WHERE p.proname IN ('post_document_atomic','create_payment_posted','approve_expense_posted','record_payment_posted','settle_invoices_atomic','_payment_row_and_journal','sync_payment_cash_movement','_assert_cash_register')
 ) s;
 
 -- 17: trigger حركة الخزنة موجود على payments

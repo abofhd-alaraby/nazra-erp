@@ -61,7 +61,7 @@ BEGIN
   SELECT md5(prosrc) INTO v_body FROM pg_proc WHERE proname='create_payment_posted';
   IF v_auth THEN
     PERFORM pg_temp.add(1, '230000 grants: service_role yes, authenticated yes (بيتسحب في 233000)', pg_temp.gr('post_document_atomic', true, true), pg_temp.grd('post_document_atomic'));
-  ELSIF v_body = '9d9305e23c0baf0346f13e16160cb5e4' THEN
+  ELSIF v_body = 'c2d0d212a5107956583fb99228ccb258' THEN
     INSERT INTO _r (stage, check_name, status, detail) VALUES ('PAST', '230000 grants (authenticated)', 'SKIPPED', 'القاعدة عدّت 233000 فالمنح مسحوبة — الفحص مش قابل للتطبيق هنا');
   ELSE
     PERFORM pg_temp.add(1, '230000 grants: service_role yes, authenticated yes', false, pg_temp.grd('post_document_atomic'));
@@ -89,7 +89,7 @@ BEGIN
   SELECT md5(prosrc) INTO v_md5 FROM pg_proc WHERE proname='create_payment_posted';
   IF v_md5 = '602b6c8f85615837a47031ad24b00f6c' THEN
     PERFORM pg_temp.add(3, '232000 create_payment_posted body 7d290d8b/3938', true, pg_temp.fpd('create_payment_posted'));
-  ELSIF v_md5 = '9d9305e23c0baf0346f13e16160cb5e4' THEN
+  ELSIF v_md5 = 'c2d0d212a5107956583fb99228ccb258' THEN
     INSERT INTO _r (stage, check_name, status, detail) VALUES ('PAST', '232000 create_payment_posted body', 'SKIPPED', 'القاعدة عدّت 233000 فأعادت تعريف الدالة — راجع فحص 233000');
   ELSE
     PERFORM pg_temp.add(3, '232000 create_payment_posted body 7d290d8b/3938', false, pg_temp.fpd('create_payment_posted'));
@@ -112,15 +112,21 @@ SELECT pg_temp.add(3, '232000 مفيش استدعاء فعلي لـcheck_permiss
 SELECT pg_temp.add(3, '232000 grants = authenticated only', pg_temp.gr('create_payment_posted', true, false), pg_temp.grd('create_payment_posted'));
 
 -- ===== المرحلة 233000 =====
-SELECT pg_temp.add(4, '233000 create_payment_posted body 9d9305e2/3706 (بعد إعادة التعريف)', pg_temp.fp('create_payment_posted',3706,'9d9305e23c0baf0346f13e16160cb5e4'), pg_temp.fpd('create_payment_posted'));
-SELECT pg_temp.add(4, '233000 settle_invoices_atomic body a835f635/4878', pg_temp.fp('settle_invoices_atomic',4878,'a835f6350980512e5da9956444947e5b'), pg_temp.fpd('settle_invoices_atomic'));
+SELECT pg_temp.add(4, '233000 create_payment_posted body c2d0d212/4095 (بعد إعادة التعريف)', pg_temp.fp('create_payment_posted',4095,'c2d0d212a5107956583fb99228ccb258'), pg_temp.fpd('create_payment_posted'));
+SELECT pg_temp.add(4, '233000 settle_invoices_atomic body ba626d37/5209', pg_temp.fp('settle_invoices_atomic',5209,'ba626d37178f425e67bb1a95e0eb70e5'), pg_temp.fpd('settle_invoices_atomic'));
 SELECT pg_temp.add(4, '233000 _payment_row_and_journal body 7ac98fbf/2331', pg_temp.fp('_payment_row_and_journal',2331,'7ac98fbfdf4616b1d73f096ba3724c56'), pg_temp.fpd('_payment_row_and_journal'));
-SELECT pg_temp.add(4, '233000 sync_payment_cash_movement body 5a9c9cac/903', pg_temp.fp('sync_payment_cash_movement',903,'5a9c9cacff7233039ef90264383172d7'), pg_temp.fpd('sync_payment_cash_movement'));
+SELECT pg_temp.add(4, '233000 sync_payment_cash_movement body 7f175ddc/1380 (idempotent + cash-only)', pg_temp.fp('sync_payment_cash_movement',1380,'7f175ddcdf57306ad52d604a41adef0a'), pg_temp.fpd('sync_payment_cash_movement'));
 SELECT pg_temp.add(4, '233000 trg_sync_payment_cash_movement موجود (INSERT+DELETE)', (SELECT count(*)=1 FROM pg_trigger WHERE tgrelid='public.payments'::regclass AND tgname='trg_sync_payment_cash_movement' AND NOT tgisinternal AND (tgtype & 4)=4 AND (tgtype & 8)=8), 'trigger');
 SELECT pg_temp.add(4, '233000 post_document_atomic مبقاش ممنوح لـauthenticated (الثغرة اتقفلت)', pg_temp.gr('post_document_atomic', false, true), pg_temp.grd('post_document_atomic'));
 SELECT pg_temp.add(4, '233000 settle + helper + trigger fn منحهم صح', pg_temp.gr('settle_invoices_atomic', true, false)
    AND pg_temp.gr('_payment_row_and_journal', false, false) AND pg_temp.gr('sync_payment_cash_movement', false, false),
    pg_temp.grd('settle_invoices_atomic') || ' | ' || pg_temp.grd('_payment_row_and_journal'));
+
+SELECT pg_temp.add(4, '233000 _assert_cash_register body 02c0cfbc/601', pg_temp.fp('_assert_cash_register',601,'02c0cfbc3344931326ada1a678f92010'), pg_temp.fpd('_assert_cash_register'));
+SELECT pg_temp.add(4, '233000 prevent_posted_payment_mutation بيقفل الخزنة كمان (25bb3a32/920)', pg_temp.fp('prevent_posted_payment_mutation',920,'25bb3a32b72bce254b746a65554018b1'), pg_temp.fpd('prevent_posted_payment_mutation'));
+SELECT pg_temp.add(4, '233000 التريجر idempotent (فحص وجود حركة لنفس الدفعة جوه التريجر)', (SELECT count(*)=1 FROM pg_proc WHERE proname='sync_payment_cash_movement' AND prosrc LIKE '%reference_id = NEW.id%' AND prosrc LIKE '%RETURN NULL;%'), 'body');
+SELECT pg_temp.add(4, '233000 التريجر للنقدي بس (payment_method <> cash يرجع)', (SELECT count(*)=1 FROM pg_proc WHERE proname='sync_payment_cash_movement' AND prosrc LIKE '%NEW.payment_method <> ''cash''%'), 'body');
+SELECT pg_temp.add(4, '233000 الدالتين بيتحققوا من الخزنة (_assert_cash_register)', (SELECT count(*)=2 FROM pg_proc WHERE proname IN ('create_payment_posted','settle_invoices_atomic') AND prosrc LIKE '%_assert_cash_register%'), 'body');
 
 SELECT n, status, check_name, detail FROM _r ORDER BY n;
 SELECT 'STAGE ' || :'stage' || ': ' || count(*) FILTER (WHERE status='PASS') || ' PASS / '
