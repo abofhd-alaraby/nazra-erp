@@ -33,9 +33,20 @@ privilege refusal. The two are deliberately different events and stay distinguis
 | V18 | the table owner calls purge | succeeded; only rows older than 365 days removed |
 | V19 | purge called twice in one transaction | both calls succeeded; grant table back to zero rows |
 | V20 | closing state check | grant table zero rows, audit_trail 361 rows, five triggers enabled |
+| V21 | a grant row left behind by a finished transaction, then a DELETE by a member of nazra_retention holding DELETE | refused, P0001 — the row belongs to an earlier transaction id and does not open the door; the row was removed afterwards |
+| V22 | the retention role absent by name, then a DELETE by a client role holding DELETE | refused, P0001 — the guard refuses on its own exception, not with "role does not exist" |
 
-V1–V19 are behavioural cases; V20 is the closing state check. V15 carries two
-sub-cases (read and write), so the table has 21 rows for 20 numbers.
+V1–V19 and V21–V22 are behavioural cases; V20 is the closing state check. V15
+carries two sub-cases (read and write), so the table has 23 rows for 22 numbers.
+
+## Why the closing check counts five triggers while the migration checks four
+
+The migration verifies the four triggers it owns by name. The closing state check
+compares every non-internal trigger on `audit_trail`, which is five: the four package
+triggers plus `set_tenant_id_default`. That fifth one is not this package's: the
+pre-apply export of 2026-12-24 already lists it (`BEFORE INSERT ... FOR EACH ROW`),
+and it is unchanged and enabled (`O`) before and after v9 and before and after the
+rollback.
 
 ## Round trip
 
