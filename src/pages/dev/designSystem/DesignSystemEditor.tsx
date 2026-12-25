@@ -145,7 +145,7 @@ export function DesignSystemEditor() {
   const spacing = Object.entries(spacingScale).slice(0, 14);
 
   return (
-    <div ref={rootRef} dir="rtl" className="min-h-full bg-background p-2 text-foreground leading-[1.6]">
+    <div ref={rootRef} dir="rtl" className="flex h-full min-h-full flex-col bg-background p-2 text-foreground leading-[1.6]">
       <div className="flex items-start justify-between gap-4">
         <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
         <div className="flex items-center gap-3">
@@ -199,7 +199,7 @@ export function DesignSystemEditor() {
         </div>
       </div>
 
-      <div className="mt-2">
+      <div className="mt-2 flex min-h-0 flex-1 flex-col">
         {tab === "verify" ? (
           <div className="flex flex-col gap-6">
             <Reference title="التباين المقاس" note="نسب WCAG محسوبة من نفس متغيرات CSS في السمة الحالية، مش أرقام مكتوبة">
@@ -211,8 +211,8 @@ export function DesignSystemEditor() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-[400px_minmax(0,1fr)]">
-              <div className="min-w-0">
+            <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-3 xl:grid-cols-[400px_minmax(0,1fr)]">
+              <div className="min-w-0 xl:overflow-y-auto">
                 {tab === "identity" && subTab === "colors" ? (
                   <ColorCards
                     seed={seed}
