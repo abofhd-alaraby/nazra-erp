@@ -484,7 +484,8 @@ the audit_trail package create it. Four rules follow, and the package implements
     match, and prints one of
       UNKNOWN: ... / NOT APPLIED: <what is missing> / ALREADY APPLIED / APPLIED OK /
       INCOMPLETE: ... / PRESENT, NOT BY THIS RUN
-      (six families, nine distinct lines — listed at the end of this section)
+      (counted at the end of this section: five state lines + four UNKNOWN lines = nine
+       messages in six families)
     then marks the attempt finished (nazra.runner_finished = <nonce>)
 
 **Why a nonce, and why session level.** A session-level setting written inside a transaction that is
@@ -564,7 +565,9 @@ function `public.activity_logs_append_only()` exists; the three guard triggers e
 the redaction trigger exists; the role `nazra_retention` exists with `NOLOGIN` + `NOINHERIT`;
 `authenticated` holds no UPDATE, DELETE or TRUNCATE on the table; the three retention functions exist.
 On top of that it reads three session records and requires their nonce to match. That is the whole of
-its evidence, and the five possible lines are computed from nothing else.
+its evidence, and the nine lines below are computed from nothing else — the five state lines
+(`NOT APPLIED`, `ALREADY APPLIED`, `APPLIED OK`, `INCOMPLETE`, `PRESENT, NOT BY THIS RUN`) and the four
+`UNKNOWN` lines.
 
 **The four readings in the test table are a different measurement.** "Rows, triggers, guard function,
 policies" are what the **separate verification** reads, in a new session, after the run — they are not
@@ -625,16 +628,20 @@ row's own predicate.
 | (k) one connection: attempt 1 applied, state dropped, attempt 2 fails before `COMMIT` | `-f` x3 | `APPLIED OK` … `NOT APPLIED: ...` | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
 | (l) **partial** setup failure — the setup never took (`nazra.runner_pre` never initialised); this is one injected failure, not every possible one | `-f` | `UNKNOWN: the session setup did not take — nothing is claimed`; `APPLIED OK` appears nowhere (grep count 0) | 0 | 232 rows, 1 trigger, no guard function, 6 policies |
 | (m) in-transaction marker on the same nonce but not `ok` | `-f` | `PRESENT, NOT BY THIS RUN: ... the in-transaction record for this attempt is <nonce>:pending, which is not this attempt's success mark ...`; `APPLIED OK` appears nowhere (grep count 0) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
-| (n) one connection: attempt 1 complete, then a second attempt with the whole setup block skipped — the session still holds attempt 1's consistent values | `-f` x2 | `APPLIED OK` (attempt 1) … `UNKNOWN: this attempt was already judged — ...` (attempt 2) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
-| (o) retry after a completed verdict: the full run, then the verdict row twice on the same connection | `-f` x3 | `APPLIED OK` … `UNKNOWN: this attempt was already judged — a verdict row ran for this nonce before ...` … the same line again | 0 | 232 rows, 5 triggers, guard present, 6 policies |
-| (p) an attempt that stopped before its in-transaction check: the file without stage 3, then the verdict row | `-f` x2 | `INCOMPLETE: this attempt stopped before its in-transaction check — the record is still <nonce>:unset ...` … then `UNKNOWN: this attempt was already judged — ...` | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (n) one connection: attempt 1 complete, then a second attempt with the whole setup block skipped — the session still holds attempt 1's consistent values | `-f` x2 | `APPLIED OK` (attempt 1) … `UNKNOWN: the verdict for this attempt was already recorded ... it is single-use; nothing is claimed` (attempt 2) | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (o) retry after a completed verdict: the full run, then the verdict row twice on the same connection | `-f` x3 | `APPLIED OK` … `UNKNOWN: the verdict for this attempt was already recorded ... it is single-use` … the same line again | 0 | 232 rows, 5 triggers, guard present, 6 policies |
+| (p) an attempt that stopped before its in-transaction check: the file without stage 3, then the verdict row | `-f` x2 | `INCOMPLETE: this attempt stopped before its in-transaction check — the record is still <nonce>:unset ...` … then `UNKNOWN: the verdict for this attempt was already recorded ...` | 0 | 232 rows, 5 triggers, guard present, 6 policies |
 
-**The nine lines the verdict can print**, and nothing else: `UNKNOWN: no attempt nonce was recorded`;
-`UNKNOWN: the session setup did not take`; `UNKNOWN: the verdict for this attempt was already recorded
-... it is single-use`; `UNKNOWN: the prior state could not be read`; `NOT APPLIED: <what is missing>`;
-`ALREADY APPLIED: ...`; `APPLIED OK: ...`; `INCOMPLETE: this attempt stopped before its in-transaction
-check ...`; `PRESENT, NOT BY THIS RUN: ...`. An earlier note counted five families and seven lines; the
-file as it stands emits six families and nine lines, and this list is the count.
+**The count, once, and what it counts.** Five **state lines** — `NOT APPLIED: <what is missing>`,
+`ALREADY APPLIED: ...`, `APPLIED OK: ...`, `INCOMPLETE: this attempt stopped before its in-transaction
+check ...`, `PRESENT, NOT BY THIS RUN: ...` — plus four **`UNKNOWN` lines** — `no attempt nonce was
+recorded`, `the session setup did not take`, `the verdict for this attempt was already recorded ... it
+is single-use`, `the prior state could not be read`. That is **nine messages in six families**, and it
+is the whole set the verdict row can print.
+
+An earlier count in review said five families and seven messages. The file as it stands prints six
+families and nine messages; this list is taken from the code, line by line, and every other count in
+these notes has been made to match it.
 
 **How many times the state is read.** In a run with a counting wrapper around the check: 2 calls in
 total with stage 3 present (the prior read and stage 3's), 1 call with stage 3 removed — so stage 3
