@@ -49,8 +49,8 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
-  -- نفس سياسة الـEdge بالحرف: صلاحية قسم المدفوعات (create). مفيش مفتاح payments.record
-  -- في permission_catalog، والـEdge بيستخدم check_section_permission من الأصل.
+  -- نفس سياسة الـEdge بالحرف: صلاحية قسم المدفوعات (create). مفيش مفتاح مخصص لتسجيل
+  -- الدفعة في permission_catalog، والـEdge بيستخدم check_section_permission من الأصل.
   IF NOT public.check_section_permission(auth.uid(), 'payments', 'create') THEN
     RAISE EXCEPTION 'PERMISSION_DENIED: تسجيل الدفعة يحتاج صلاحية إضافة في قسم المدفوعات'
       USING ERRCODE = '42501';
@@ -132,6 +132,6 @@ $function$;
 -- المنح صريحة: مفيش PUBLIC ولا anon. authenticated لازم لأن دالة الـEdge بتنادي بجلسة
 -- المستخدم (auth.uid()) والدالة بترفض النداء بلا هوية؛ service_role للسكربتات الإدارية.
 REVOKE ALL ON FUNCTION public.create_payment_posted(jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_payment_posted(jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_payment_posted(jsonb) TO authenticated;
 
 COMMIT;
