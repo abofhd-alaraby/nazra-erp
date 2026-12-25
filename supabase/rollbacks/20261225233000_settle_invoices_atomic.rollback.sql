@@ -24,6 +24,41 @@ DROP FUNCTION IF EXISTS public.settle_invoices_atomic(jsonb);
 REVOKE ALL ON FUNCTION public._payment_row_and_journal(uuid,uuid,numeric,text,date,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 DROP FUNCTION IF EXISTS public._payment_row_and_journal(uuid,uuid,numeric,text,date,text,text,uuid);
 
+REVOKE ALL ON FUNCTION public._assert_cash_register(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+DROP FUNCTION IF EXISTS public._assert_cash_register(uuid,uuid);
+
+-- رجوع قفل تعديل الدفعة المرحّلة لحالته قبل 233000 (بلا cash_register_id — زي الأصل)
+CREATE OR REPLACE FUNCTION public.prevent_posted_payment_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF public._has_posted_journal('payment', OLD.id) THEN
+      RAISE EXCEPTION 'لا يمكن حذف دفعة مرحّلة محاسبياً. أنشئ دفعة استرداد عكسية بدلاً من ذلك.'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  IF public._has_posted_journal('payment', NEW.id) THEN
+    IF (NEW.amount IS DISTINCT FROM OLD.amount)
+       OR (NEW.customer_id IS DISTINCT FROM OLD.customer_id)
+       OR (NEW.invoice_id IS DISTINCT FROM OLD.invoice_id)
+       OR (NEW.payment_method IS DISTINCT FROM OLD.payment_method)
+       OR (NEW.payment_date IS DISTINCT FROM OLD.payment_date)
+    THEN
+      RAISE EXCEPTION 'لا يمكن تعديل البيانات المالية لدفعة مرحّلة. أنشئ دفعة عكسية بدلاً من ذلك.'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
 -- حركة الخزنة للدفعة: التريجر والدالة الاتنين بيتمسحوا (الحركات المسجلة قبل الرجوع بتفضل
 -- في cash_transactions — مفيش حذف بيانات).
 DROP TRIGGER IF EXISTS trg_sync_payment_cash_movement ON public.payments;
