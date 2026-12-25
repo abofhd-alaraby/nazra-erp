@@ -2,11 +2,17 @@
 -- ---------------------------------------------------------------------------
 -- RUNNER, stage 0 of 3: read the state before anything is applied, and stop if it is already there.
 --
--- One thing to know about how this file is sent: a client that runs the whole file as ONE batch
--- (the dashboard editor, or psql -c with the whole file) keeps only the LAST statement's result and
--- aborts the rest of the batch on the first error. So:
---   * the decisive result is the last statement of the file, a SELECT;
+-- How this file is sent, and what was actually measured. On the restore, the whole file run as ONE
+-- batch with `psql -X -q -c "$(cat runner.sql)"` keeps only the LAST statement's result and aborts the
+-- rest of the batch on the first error; a client that continues after errors (`psql -f`) runs every
+-- statement instead. The dashboard SQL editor's behaviour was NOT measured here — what was measured
+-- is `psql -c` against a restore of the 24 Dec snapshot. The file is written so that either behaviour
+-- ends on a truthful verdict:
+--   * the decisive result is the last statement of the file, a SELECT, and it derives the verdict from
+--     the state it reads at that moment — not from a constant, and not from "we got this far";
 --   * every refusal is an exception, because an exception is what a batch client always shows.
+-- A client that stops at the first error shows that exception. A client that keeps going past it ends
+-- on a verdict row that says `NOT APPLIED: <what is missing>` instead of claiming success.
 -- If the state is already in place, this stage raises and the rest of the batch never runs.
 -- ---------------------------------------------------------------------------
 create temp table if not exists runner_pre_state(pre_applied boolean) on commit preserve rows;
@@ -1013,19 +1019,25 @@ COMMIT;
 -- RUNNER, stage 3 of 3: prove the result.
 --
 -- The check raises, and the exception is the signal: it is what a batch client always displays. The
--- last statement of the file is the SELECT that prints the verdict, so a client that keeps only the
--- final result still shows it. On success the file ends with that row; on failure it ends with the
--- exception naming what is missing.
+-- last statement of the file then runs the same state check again itself and prints the verdict from
+-- what it finds, so the row is honest both for a client that stops at the exception and for one that
+-- continues past it:
+--   state present, absent before this run -> 'APPLIED OK: not applied before, applied now, in one transaction'
+--   state present, already there before  -> 'ALREADY APPLIED: ...'
+--   state absent                         -> 'NOT APPLIED: <what is missing>'
 -- ---------------------------------------------------------------------------
 do $post$
 begin
   if pg_temp.runner_missing() <> '' then
-    raise exception 'RUNNER: the migration did NOT apply. Missing: %', pg_temp.runner_missing()
-      using hint = 'The transaction above was rolled back, so the database is unchanged. Fix the cause and run the runner again.';
+    raise exception 'RUNNER: the migration did NOT apply. Missing: %', pg_temp.runner_missing();
   end if;
 end
 $post$;
 
-select case when (select pre_applied from runner_pre_state)
-            then 'RUNNER: already applied, nothing to do'
-            else 'APPLIED OK: not applied before, applied now, in one transaction' end as result;
+select case
+         when pg_temp.runner_missing() <> ''
+           then 'NOT APPLIED: ' || pg_temp.runner_missing()
+         when (select pre_applied from runner_pre_state)
+           then 'ALREADY APPLIED: the state was already in place before this run; nothing was applied'
+         else 'APPLIED OK: not applied before, applied now, in one transaction'
+       end as result;
