@@ -35,8 +35,7 @@ BEGIN
   CREATE TEMP TABLE _paid_before ON COMMIT DROP AS
     SELECT i.id, i.invoice_number, i.paid_amount, i.payment_status FROM public.invoices i;
 
-  -- both target rows, with the invoice number each one is supposed to carry
-  -- {{INVOICE_ID_A}} معرّف فاتورة على الحي — محجوب من المستودع العام، يتحدد وقت التشغيل
+  -- معرّفات محجوبة من المستودع العام — تتحدد وقت التشغيل
   SELECT count(*) INTO v_found
     FROM public.invoices i
    WHERE (i.id = '{{INVOICE_ID_A}}'::uuid AND i.invoice_number = '{{INVOICE_NUMBER_A}}')
@@ -45,11 +44,9 @@ BEGIN
   RAISE NOTICE 'ONETIME required_rows=% found_rows=%', v_required, v_found;
 
   IF v_found <> v_required THEN
-    -- A build from the migrations alone does not carry the two live invoices, so this one-time
-    -- correction has nothing to correct there. Skipping it keeps the migration installable from
-    -- scratch; on the published database both rows exist and the correction runs as before.
-    RAISE NOTICE 'ONETIME_TARGET_ROWS_MISSING: % of % target rows present - fresh build, one-time correction skipped', v_found, v_required;
-    RETURN;
+    RAISE EXCEPTION 'ONETIME_TARGET_ROWS_MISSING'
+      USING ERRCODE = '42501',
+            DETAIL  = format('required %s row(s), found %s: every target id must exist with its expected invoice number before this file runs', v_required, v_found);
   END IF;
 
   PERFORM public.recompute_invoice_paid_amount('{{INVOICE_ID_A}}'::uuid, NULL);

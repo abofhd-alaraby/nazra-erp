@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-adapter-error-boundary",
-  "adr": "UX-2B Wave 1.5 / ADR-0012",
-  "scope": "src/infrastructure + src/application",
-  "scannedFiles": 51,
-  "violations": [],
-  "pass": true
-}

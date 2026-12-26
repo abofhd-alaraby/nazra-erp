@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-integration-scope",
-  "baselineVersion": "UX-1E",
-  "scannedFiles": 15,
-  "violations": [],
-  "pass": true
-}

@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-domain-api-stability",
-  "adr": "ADR-0011 (Wave 6 A3)",
-  "scannedFiles": 1199,
-  "externalImports": 23,
-  "violations": [],
-  "pass": true
-}
