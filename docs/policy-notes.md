@@ -29,3 +29,12 @@ Cannot be changed from the migration role (permission denied). Functions created
 - request_type and approval_chains.entity_type are free text. There is no CHECK, enum or FK. If a chain's entity_type is spelled differently from request_type, the chain never matches, approvers never see the request, and it stays pending with no error. Open item (P2): list the valid values from code, then add a CHECK on both columns.
 - Valid values in code today (chain screen, ApprovalChainsPage.tsx:38): invoice, expense, purchase_order, journal. request_type default is 'invoice'. No src/ code inserts into approval_requests; src/ only reads it (approvalRepository, financialApprovalRepository), so request_type writers outside src/ are not inventoried yet.
 - Audit: audit_trail has 0 rows for approval_requests and the table has no audit trigger, so deletes here are not logged.
+
+## Expenses: self-approval is allowed, and it must show in the activity log (decided 2026-12-04)
+Owner decisions, recorded as voice notes on 2026-12-04 (WhatsApp message ids, EET):
+- **Self-approval of an expense is allowed.** 2026-12-04 15:01:30 · `wamid.HBgMMjAxMjgwMjQ3NjQ0FQIAEhggQUNBQUI3RkIwNjA3MzQ5MzI2RkUxMEFEMDAwNTJBMjEA`
+- **Its condition: it must be visible in the activity log.** 2026-12-04 15:15:09 · `wamid.HBgMMjAxMjgwMjQ3NjQ0FQIAEhggQUNDNTY0NjBCRTRENDUyQjFBOTgxNzUzNDAwRkE5RjMA`
+- **The approval permission can be granted to a named user, not only to a fixed role.** 2026-12-04 15:46:43 · `wamid.HBgMMjAxMjgwMjQ3NjQ0FQIAEhggQUNCQTVCMTlCOTI3NjcyNThFMDAwQURFMDkyOUZGMkIA`
+- **Self-rejection: no recorded decision.** Current behaviour stands until one is recorded: a non-admin cannot reject their own expense (`SELF_APPROVAL`), admins can. Changing who may reject is its own decision, not part of the approval decision above.
+
+Nothing else about expense approval is decided or recorded here. Implementation: `approve_expense_posted` writes the explicit `expense_self_approved` activity row; `reject_expense_posted` writes `expense_rejected` in the same transaction as the status change.
