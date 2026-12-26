@@ -5,7 +5,7 @@
 --
 -- الحالة المقيسة قبل الترحيل:
 --   · الشجرة المزروعة ٢٩ حسابًا، كلها tenant_id = NULL ما عدا 1250 و1290.
---   · صفوف posting_account_map العشرة للمستأجر a0000000…0001 بتشاور كلها على حسابات عامة.
+--   · صفوف posting_account_map العشرة للمستأجر المزروع بتشاور كلها على حسابات عامة.
 --   · recalc_account_balance بترفض أي حساب tenant_id بتاعه مش المستأجر الحالي (RAISE 'NOT_FOUND')
 --     لأي مستخدم مسجّل — وsettle_invoices_atomic بترفض أي تسوية بلا هوية مستخدم (SERVICE_ROLE_ONLY)،
 --     يعني الشرط دايماً شغال في مسار التسوية.
@@ -14,7 +14,12 @@
 --
 -- التغيير:
 --   ١) recalc_account_balance: الشرط يقبل الحساب العام —
---      (t.tenant_id is null or t.tenant_id = get_current_tenant()).
+--      (t.tenant_id is null or t.tenant_id = get_current_tenant()) — ومعه القاعدة المشتركة
+--      public.compat_global_allowed(get_current_tenant(), p_account_id): وضع existing، و(تثبيت فيه
+--      مستأجر واحد، أو الحساب مربوط بالمستأجر ده ومش مربوط بأي مستأجر تاني). نفس الدالة اللي
+--      resolve_posting_account بيناديها — قاعدة واحدة مكتوبة مرة واحدة.
+--      Compatibility path for existing installations. Not proven isolation, and not a launch-scope
+--      decision. Under review. الشركات الجديدة بتاخد شجرة ملكها من التزويد، وما بتمرش على المسار ده.
 --   ٢) post_document_atomic: الحل عبر public.resolve_posting_account بدل تكرار البحث
 --      (خريطة ← شجرة المستأجر بالكود ← الشجرة العامة بالكود ← NULL).
 --   لا تغيير في ensure_credit_note_posting_accounts: شرطها أصلًا (tenant_id = v_tenant OR tenant_id IS NULL).
@@ -23,13 +28,36 @@
 --     ومقيس إنها بتفشل قبل أي إسناد: {"success": false, "error": "type \"normal_balance_type\" does not exist",
 --     "sqlstate": "42704"} — النوع اللي بتصبّه مش موجود في السكيما أصلًا. عيب قائم في الدالة، مش من الترحيل، ومش بيتصلح هنا.
 --
--- بنود مفتوحة (مش من نطاق الترحيل ده):
---   · chart_of_accounts_code_key = UNIQUE (code) على مستوى الجدول بيمنع أي شركة من حساب بكود
---     موجود في الشجرة العامة. يعني شجرة خاصة لكل شركة مش ممكنة دلوقتي — قرار مؤجل، مش عيب في الترحيل.
---   · إنشاء مستخدم في auth.users بيرمي CUSTOM_ROLE_REQUIRED لأن handle_new_user بيسند دور «مشاهد»
---     وهو مش مزروع (custom_roles فيها ٥ أدوار، مفيش «مشاهد»). مقيس على البناء — يعني أي تثبيت جديد
---     مش قادر يعمل مستخدم. فجوة تثبيت مسجّلة، مش بتتصلح هنا.
+-- مُقرَّر ومنفّذ في 20261226200000 (مش بنود مفتوحة):
+--   أ. «الشركة» = صف المستأجر: مفيش جدول companies/organizations/branches في السكيما (مقيس)،
+--      وcompany_settings مربوط بـtenant_id. أي شركة تانية = مستأجر تاني.
+--   ب. حالة التثبيت صريحة في public.installation_settings (صف واحد، mode = 'existing' | 'fresh')،
+--      وresolve بيقراها بدل استنتاج الحالة من صفوف الخريطة.
+--   ج. مسار إصلاح الخريطة الجزئية: public.repair_posting_accounts(uuid) — أداة إدارية idempotent،
+--      بترمي PARTIAL_MAP_NEEDS_MANUAL_REVIEW لو المستأجر عنده حسابات وخريطة جزئية.
+--   هـ. Engineering decisions taken under delegated technical authority. Not Mohamed's decisions,
+--      and not a launch-scope decision.
 --
+--   د. تشخيص الأب المعكوس: private.account_tree_diagnostics — تقرير للقراءة بس، بلا تعديل تلقائي.
+--
+-- بنود مفتوحة (١٣ بندًا):
+--   1. تعريف الرصيد مكتوب مرة واحدة في 20261226200000: الرصيد مرتبط بصف الحساب، والحساب العام
+--      مسار توافق لتثبيت قائم فيه شركة واحدة. مفيش تعريف تاني هنا.
+--   2. الرصيد المشترك على الحساب العام: isolation غير مُثبت — under review.
+--   3. إعادة الحساب أوسع من الحل: recalc_account_balance بتجمّع قيود journal_entries على مستوى
+--      account_id بلا بُعد مستأجر، وتكتب current_balance على صف الحساب. ضبط الحل (resolve) ما
+--      بيضبطش التجميع نفسه. ده جوهر بند التعدد، ومش بيتحل في الترحيل ده.
+--   4. تعريف current_balance ما اتغيّرش وما اتحوّلش لرصيد لكل شركة — بند التعدد.
+--   5. المستأجر الموجود اللي صفوفه بتشاور على حسابات عامة: مسار توافق معلن، ومعالجته بند التعدد.
+--   6. مستأجر خريطته فاضية ومالوش حسابات خاصة: الحل بالمفتاح بيرجّع NULL (فشل بصوت عالي) لحد ما
+--      يتصلّح بـrepair_posting_accounts أو يتزوّد.
+--   7. إنشاء مستخدم جديد بيرمي CUSTOM_ROLE_REQUIRED لأن handle_new_user بيسند دور غير مزروع.
+--   8. ensure_logistics_posting_accounts بترمي type normal_balance_type does not exist (42704) — عيب قائم.
+--   9. الشجرة العامة قالب: لو ناقصة، التزويد بيرمي TEMPLATE_INCOMPLETE بدل ربط بحساب مشترك.
+--  10. الـbackfill بيزوّد المستأجرين اللي خريطتهم فاضية تمامًا بس؛ خريطة جزئية ما بتتصلحش تلقائيًا.
+--  11. مفيش إصلاح تلقائي لشجرة قائمة فيها دورة أو أب لمستأجر تاني — التقرير بيشخّص بس.
+--  12. الربط المزدوج (حساب عام مربوط بأكتر من مستأجر) بيترفض للاتنين، وفكّ الربط إجراء يدوي — مفيش أداة له.
+--  13. باقي بنود المراجعة الأخيرة: محتاج نصها الحرفي من التقرير — ما بيتكتبش من الذاكرة.
 -- Rollback: out of scope for this review.
 
 BEGIN;
@@ -60,6 +88,14 @@ BEGIN
      where t.id = p_account_id and (t.tenant_id is null or t.tenant_id = public.get_current_tenant())
   ) then
     raise exception 'NOT_FOUND';
+  end if;
+
+  -- نفس القاعدة المشتركة اللي resolve بيناديها: وضع existing + (مستأجر واحد أو الحساب ملك ده ومش مربوط بغيره).
+  if exists (select 1 from public.chart_of_accounts t
+              where t.id = p_account_id and t.tenant_id is null)
+     and not public.compat_global_allowed(public.get_current_tenant(), p_account_id) then
+    raise exception 'GLOBAL_ACCOUNT_NOT_ALLOWED: الحساب % عام ومش مسموح للمستأجر الحالي — الشجرة لازم تكون ملك الشركة، والحساب المشترك مش مسار تعدد شركات', p_account_id
+      using errcode = 'check_violation';
   end if;
 
   IF p_account_id IS NULL THEN RETURN; END IF;
