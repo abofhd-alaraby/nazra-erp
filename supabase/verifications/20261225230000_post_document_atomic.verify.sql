@@ -5,6 +5,34 @@
 -- كل سطر بيطلع PASS أو FAIL، وآخر سطر الحصيلة. لو فيه FAIL واحد على الأقل، الترحيل مش مكتمل.
 
 BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- Retirement gate (a mechanism, not a note).
+-- Every check below asserts an exact v8 function body. This package
+-- (20261226120000 / 20261226121000) and the v56 package change some of those bodies, so on a
+-- healthy current database these checks fail falsely — and a verifier that cries wolf teaches
+-- people to ignore it. The gate stops the run with one clear message instead.
+-- Condition (exact): any function body this file asserts no longer matches its declared
+-- fingerprint. It does NOT fire when a function is missing: that is a real failure and the
+-- checks below report it.
+-- ---------------------------------------------------------------------------
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES
+      ('post_document_atomic','e0f9e4498746e3b73d81114a9aad151f'),
+      ('approve_expense_posted','0c9e98a047290fc34808cfb92263a7a0'),
+      ('record_payment_posted','0ea9c51ef3848f720febf400292bcac8'),
+      ('create_payment_posted','9d9305e23c0baf0346f13e16160cb5e4')
+    ) AS e(fn, md5)
+    JOIN pg_proc p ON p.proname = e.fn
+    WHERE md5(p.prosrc) <> e.md5
+  ) THEN
+    RAISE EXCEPTION 'VERIFY RETIRED: this file asserts the v8 contract (exact function bodies from 20261225*). That contract ended at migration 20261226120000 and at least one asserted body no longer matches, so these checks would fail falsely on a healthy database. Run supabase/verifications/20261226120000_expense_approval.behaviour.verify.sql instead.';
+  END IF;
+END $$;
+
 SET TRANSACTION READ ONLY;
 
 WITH checks AS (
