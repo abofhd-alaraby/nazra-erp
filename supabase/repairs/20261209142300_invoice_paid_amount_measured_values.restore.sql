@@ -1,3 +1,4 @@
+-- معرّفات محجوبة من المستودع العام — تتحدد وقت التشغيل
 -- 20261209142300_invoice_paid_amount_measured_values.restore.sql · sha256(lines 2..N) = e8352ef2dc29fb9778c092735edf1c7d08146e07377431dfab408de0f5707c3c
 --
 -- Data restore for the two invoice rows corrected by the one-time block inside 20261209142300_invoice_paid_amount_single_writer.sql.
@@ -23,7 +24,7 @@ BEGIN
   UPDATE public.invoices
      SET paid_amount = 15000.00,
          payment_status = 'partial'::public.payment_status
-   WHERE id = '6744b791-8599-4e55-9e22-c07dd96127e0'::uuid
+   WHERE id = '{{INVOICE_ID_A}}'::uuid
      AND invoice_number = 'INV-2026-00002'
      AND paid_amount = 16450.00
      AND payment_status = 'partial'::public.payment_status;
@@ -32,7 +33,7 @@ BEGIN
   IF v_n = 0 THEN
     SELECT paid_amount, payment_status INTO r
       FROM public.invoices
-     WHERE id = '6744b791-8599-4e55-9e22-c07dd96127e0'::uuid
+     WHERE id = '{{INVOICE_ID_A}}'::uuid
        AND invoice_number = 'INV-2026-00002';
     IF NOT FOUND THEN
       RAISE NOTICE 'RESTORE INV-2026-00002 SKIPPED: no row with that id and invoice number';
@@ -70,7 +71,7 @@ BEGIN
            b.approval_status AS before_approval, i.approval_status AS now_approval
       FROM public.invoices i
       JOIN _before b ON b.id = i.id
-     WHERE i.id IN ('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid,
+     WHERE i.id IN ('{{INVOICE_ID_A}}'::uuid,
                     '7e577012-0000-4000-8000-000000000000'::uuid)
      ORDER BY i.invoice_number
   LOOP
@@ -83,7 +84,7 @@ BEGIN
   SELECT count(*) INTO v_n
     FROM _before b
     JOIN public.invoices i ON i.id = b.id
-   WHERE b.id NOT IN ('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid,
+   WHERE b.id NOT IN ('{{INVOICE_ID_A}}'::uuid,
                       '7e577012-0000-4000-8000-000000000000'::uuid)
      AND (b.paid_amount    IS DISTINCT FROM i.paid_amount
        OR b.payment_status IS DISTINCT FROM i.payment_status
