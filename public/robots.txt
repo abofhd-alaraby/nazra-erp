@@ -19,4 +19,4 @@ Disallow: /notifications
 Disallow: /tasks
 Disallow: /search
 
-Sitemap: https://erpsmartarabic1.lovable.app/sitemap.xml
+Sitemap: https://nazra-erp.pages.dev/sitemap.xml

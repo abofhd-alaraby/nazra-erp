@@ -61,9 +61,11 @@ function truncate(s: string, max: number): string {
 
 // Static brand-safe fallback used if SVG rendering fails or inputs are
 // missing — guarantees social previews never end up broken.
+// Keep in sync with src/lib/site.ts — this Deno function is deployed on its own
+// and cannot import the app bundle. Override with OG_FALLBACK_IMAGE_URL.
 const FALLBACK_IMAGE_URL =
   Deno.env.get("OG_FALLBACK_IMAGE_URL") ??
-  "https://erpsmartarabic1.lovable.app/og-image.jpg";
+  "https://nazra-erp.pages.dev/og-image.jpg";
 
 function fallbackResponse(): Response {
   return new Response(null, {
@@ -137,7 +139,7 @@ Deno.serve((req) => {
         font-size="32" fill="${accent}" font-weight="700" direction="rtl">${meta}</text>` : ""}
 
   <text x="1100" y="585" text-anchor="end" font-family="Cairo, Arial, sans-serif"
-        font-size="20" fill="#64748b" direction="rtl">erpsmartarabic1.lovable.app</text>
+        font-size="20" fill="#64748b" direction="rtl">nazra-erp.pages.dev</text>
 </svg>`;
 
     const etag = `"${TEMPLATE_VERSION}-${fnv1a(`${title}|${subtitle}|${meta}|${variant}`)}"`;

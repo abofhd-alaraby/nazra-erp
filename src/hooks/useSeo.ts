@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, matchPath } from '@/lib/router-compat';
+import { SITE_URL as SITE_ORIGIN } from '@/lib/site';
 
-const SITE_ORIGIN = 'https://erpsmartarabic1.lovable.app';
 /**
  * Bump when any og-*.jpg file in /public is regenerated. Appended as a query
  * param to bust browser, CDN, and social-scraper caches without renaming files.

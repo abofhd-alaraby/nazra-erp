@@ -11,4 +11,4 @@ Nazra is an Arabic-first, RTL ERP platform for small and mid-sized businesses. I
 
 ## Optional
 
-- [Published app](https://erpsmartarabic1.lovable.app/): Live deployment.
+- [Published app](https://nazra-erp.pages.dev/): Live deployment.
