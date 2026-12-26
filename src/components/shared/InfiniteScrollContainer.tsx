@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface InfiniteScrollContainerProps<T> {

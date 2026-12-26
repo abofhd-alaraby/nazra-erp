@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, ShieldCheck, XCircle } from "lucide-react";
+import { Loader2, ShieldCheck, XCircle } from "@/ui/icons";
 
 // Narrow local typing for the beta supabase.auth.oauth namespace.
 type AuthOAuth = {

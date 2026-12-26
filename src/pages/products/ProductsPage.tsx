@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Package, AlertTriangle, Layers, Upload } from "lucide-react";
+import { Plus, Search, Package, AlertTriangle, Layers, Upload } from "@/ui/icons";
 import ProductFormDialog from "@/components/products/ProductFormDialog";
 import ProductImportDialog from "@/components/products/ProductImportDialog";
 import { ExportWithTemplateButton } from "@/components/export/ExportWithTemplateButton";
@@ -126,7 +126,7 @@ const ProductsPage = () => {
         <div className="space-y-5">
           {/* 1. Search — primary, top of view */}
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="بحث بالاسم أو الكود..."
               value={list.searchQuery}
@@ -140,7 +140,7 @@ const ProductsPage = () => {
           <ScrollArea className="w-full">
             <div className="flex gap-2.5 pb-1">
               {[
-                { icon: Package, value: list.stats.total, label: 'الإجمالي', color: 'text-primary', bgColor: 'bg-primary/10' },
+                { icon: Package, value: list.stats.total, label: 'الإجمالي', color: 'text-primary-text', bgColor: 'bg-primary/10' },
                 { icon: Package, value: list.stats.active, label: 'نشط', color: 'text-success', bgColor: 'bg-success/10' },
                 { icon: AlertTriangle, value: list.stats.lowStock, label: 'مخزون منخفض', color: 'text-warning', bgColor: 'bg-warning/10' },
                 { icon: Layers, value: list.stats.categories, label: 'التصنيفات', color: 'text-info', bgColor: 'bg-info/10' },
@@ -151,7 +151,7 @@ const ProductsPage = () => {
                       <div className={`p-1.5 rounded-md ${stat.bgColor}`}><stat.icon className={`h-3.5 w-3.5 ${stat.color}`} /></div>
                       <div className="min-w-0">
                         <p className="text-base font-bold tabular-nums leading-tight">{stat.value}</p>
-                        <p className="text-[11px] text-muted-foreground leading-tight truncate">{stat.label}</p>
+                        <p className="text-2xs text-muted-foreground leading-tight truncate">{stat.label}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -168,7 +168,7 @@ const ProductsPage = () => {
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { icon: Package, value: list.stats.total, label: 'إجمالي المنتجات', bgColor: 'bg-primary/10', color: 'text-primary' },
+              { icon: Package, value: list.stats.total, label: 'إجمالي المنتجات', bgColor: 'bg-primary/10', color: 'text-primary-text' },
               { icon: Package, value: list.stats.active, label: 'منتجات نشطة', bgColor: 'bg-success/10', color: 'text-success' },
               { icon: AlertTriangle, value: list.stats.lowStock, label: 'مخزون منخفض', bgColor: 'bg-warning/10', color: 'text-warning' },
               { icon: Layers, value: list.stats.categories, label: 'التصنيفات', bgColor: 'bg-info/10', color: 'text-info' },
@@ -185,7 +185,7 @@ const ProductsPage = () => {
           <Card><CardContent className="p-3 md:p-4">
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="بحث بالاسم أو الكود..." value={list.searchQuery} onChange={(e) => list.setSearchQuery(e.target.value)} className="pe-10" />
               </div>
               <Select value={list.categoryFilter} onValueChange={list.setCategoryFilter}>

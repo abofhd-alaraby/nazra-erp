@@ -1,5 +1,5 @@
  import React, { forwardRef } from 'react';
-import { Check, ChevronDown, Building2 } from 'lucide-react';
+import { Check, ChevronDown, Building2 } from '@/ui/icons';
 import {
   DropdownMenu,
   DropdownMenuContent,

@@ -6,12 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { AlertTriangle, Search, Merge, Loader2 } from "lucide-react";
+import { AlertTriangle, Search, Merge, Loader2 } from "@/ui/icons";
 import { toast } from "sonner";
 import CustomerAvatar from "@/components/customers/shared/CustomerAvatar";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { customerSearchRepo } from "@/application/queries/customer-search";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 
@@ -85,7 +87,7 @@ const CustomerMergeDialog = ({ open, onOpenChange }: CustomerMergeDialogProps) =
         {step === 'search' && (
           <div className="space-y-4">
             <div className="relative">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input placeholder="ابحث بالاسم أو الهاتف..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pe-10" />
             </div>
             {primaryId && (
@@ -113,7 +115,7 @@ const CustomerMergeDialog = ({ open, onOpenChange }: CustomerMergeDialogProps) =
                         <p className="font-medium text-sm truncate">{customer.name}</p>
                         <p className="text-xs text-muted-foreground">{customer.phone || 'بدون هاتف'}</p>
                       </div>
-                      <span className="text-xs text-muted-foreground">{Number(customer.current_balance || 0).toLocaleString()} ج.م</span>
+                      <span className="text-xs text-muted-foreground">{formatNumber(Number(customer.current_balance || 0))} ج.م</span>
                     </CardContent>
                   </Card>
                 ))}

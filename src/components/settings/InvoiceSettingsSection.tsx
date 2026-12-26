@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Receipt, Save, Loader2, Info, Type, Trash2 } from 'lucide-react';
+import { Receipt, Save, Loader2, Info, Type, Trash2 } from '@/ui/icons';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AVAILABLE_FONTS } from '@/lib/arabicFont';
 import type { PdfFontKey } from '@/lib/arabicFont';
@@ -203,7 +203,7 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
                     setPdfFont(font.key);
                     onDataChange?.();
                   }}
-                  className={`p-4 border-2 rounded-xl text-right transition-all ${
+                  className={`p-4 border-2 rounded-xl text-start transition-all ${
                     isSelected
                       ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
                       : 'border-border hover:border-primary/40 hover:bg-muted/50'

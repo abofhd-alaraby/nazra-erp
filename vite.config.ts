@@ -13,6 +13,11 @@ import type { Plugin } from "vite";
 // Build stamp computed once per build (EnvironmentBadge / AboutSystemCard / update detection).
 const BUILD_TIME = new Date().toISOString();
 const BUILD_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+// The commit this bundle was built from. Vercel exports VERCEL_GIT_COMMIT_SHA for every build;
+// VITE_COMMIT_SHA wins when set explicitly. "unknown" outside a git-backed build.
+const COMMIT_SHA = (process.env.VITE_COMMIT_SHA || process.env.VERCEL_GIT_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || "unknown")
+  .trim()
+  .slice(0, 40) || "unknown";
 
 /** Emits /version.json with the same buildId/buildTime inlined into the bundle. */
 function versionJsonPlugin(): Plugin {
@@ -24,7 +29,7 @@ function versionJsonPlugin(): Plugin {
         if (fs.existsSync(publicDir)) {
           fs.writeFileSync(
             path.join(publicDir, "version.json"),
-            JSON.stringify({ buildId: BUILD_ID, buildTime: BUILD_TIME }, null, 2),
+            JSON.stringify({ buildId: BUILD_ID, buildTime: BUILD_TIME, commitSha: COMMIT_SHA }, null, 2),
           );
         }
       } catch {
@@ -65,6 +70,7 @@ export default defineConfig({
     define: {
       __BUILD_TIME__: JSON.stringify(BUILD_TIME),
       __BUILD_ID__: JSON.stringify(BUILD_ID),
+      __COMMIT_SHA__: JSON.stringify(COMMIT_SHA),
     },
     plugins: [prodKnowledgeStubPlugin(), versionJsonPlugin(), mcpPlugin()],
   },

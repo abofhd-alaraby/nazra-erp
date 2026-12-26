@@ -6,6 +6,8 @@ import {
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 import { ChartErrorBoundary } from "@/components/shared/ChartErrorBoundary";
+import { formatCompactNumber, formatNumber } from '@/lib/format';
+
 
 interface MonthlyData {
   month: string;
@@ -44,7 +46,7 @@ const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<
       <p className="font-medium text-foreground mb-1">{payload[0]?.payload?.month}</p>
       {payload.map((p, i) => (
         <p key={i} className="text-sm" style={{ color: p.color }}>
-          {p.name}: <span className="font-medium">{(p.value || 0).toLocaleString()} ج.م</span>
+          {p.name}: <span className="font-medium">{formatNumber((p.value || 0))} ج.م</span>
         </p>
       ))}
     </div>
@@ -87,7 +89,7 @@ const SupplierPurchasesChartRPC = ({ chartData }: SupplierPurchasesChartRPCProps
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis dataKey="monthLabel" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
-                    <YAxis tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
+                    <YAxis tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickFormatter={v => formatCompactNumber(v)} />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend />
                     <Area type="monotone" dataKey="purchase_total" name="المشتريات" stroke="hsl(var(--primary))" fill="url(#supplierPurchaseGrad)" strokeWidth={2} />
@@ -111,9 +113,9 @@ const SupplierPurchasesChartRPC = ({ chartData }: SupplierPurchasesChartRPCProps
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={topProducts} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis type="number" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
+                    <XAxis type="number" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickFormatter={v => formatCompactNumber(v)} />
                     <YAxis type="category" dataKey="product_name" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} width={120} />
-                    <Tooltip formatter={(v: number) => [`${v.toLocaleString()} ج.م`, 'القيمة']} />
+                    <Tooltip formatter={(v: number) => [`${formatNumber(v)} ج.م`, 'القيمة']} />
                     <Bar dataKey="total_cost" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>

@@ -7,6 +7,7 @@ import {
   defaultThemeConfig,
   ThemeConfig 
 } from '@/lib/themeManager';
+import { resetBrandTokens } from '@/lib/brandTokens';
 
 describe('hexToHsl', () => {
   it('should convert red (#ff0000) to HSL correctly', () => {
@@ -74,6 +75,8 @@ describe('applyTheme', () => {
     document.documentElement.className = '';
     document.documentElement.style.cssText = '';
     document.body.style.cssText = '';
+    document.getElementById('user-brand-tokens')?.remove();
+    resetBrandTokens();
   });
 
   it('should apply dark theme', () => {
@@ -93,10 +96,55 @@ describe('applyTheme', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
-  it('should apply primary color', () => {
+  it('should apply a chosen primary colour as a token override, never inline', () => {
     applyTheme({ primaryColor: '#ff0000' });
-    const style = document.documentElement.style.getPropertyValue('--primary');
-    expect(style).toContain('0');
+    // The root element keeps no inline custom property: an inline one would beat
+    // the stylesheet and freeze the colour across every theme.
+    expect(document.documentElement.style.getPropertyValue('--primary')).toBe('');
+    const override = document.getElementById('user-brand-tokens');
+    expect(override).not.toBeNull();
+    expect(override?.textContent).toContain('--primary: 0 100% 50%;');
+    // One rule per theme layer, so dark / high-contrast still move the colour.
+    expect(override?.textContent).toContain(':root.dark');
+    expect(override?.textContent).toContain('[data-theme="high-contrast"]');
+  });
+
+  it('should clear the override when the colour is not an explicit choice', () => {
+    applyTheme({ primaryColor: '#ff0000' });
+    expect(document.getElementById('user-brand-tokens')).not.toBeNull();
+    applyTheme({ primaryColor: '' });
+    expect(document.getElementById('user-brand-tokens')).toBeNull();
+  });
+
+  it('should ignore the colour the old boot writer used as a default', () => {
+    applyTheme({ primaryColor: '#2563eb' });
+    expect(document.getElementById('user-brand-tokens')).toBeNull();
+  });
+
+  it('should never write --accent: it is a surface token, not a brand colour', () => {
+    applyTheme({ accentColor: '#16a34a' });
+    const css = document.getElementById('user-brand-tokens')?.textContent ?? '';
+    // 76 `bg-accent` classes read --accent as a surface. The chosen accent is
+    // carried as --brand-accent, which no class consumes yet.
+    expect(css).toContain('--brand-accent:');
+    expect(css).not.toContain('--accent:');
+    expect(css).not.toContain('--accent-text');
+    expect(css).not.toContain('--accent-soft');
+  });
+
+  it('should keep the accent when a later call only changes the primary', () => {
+    applyTheme({ accentColor: '#16a34a' });
+    applyTheme({ primaryColor: '#ff0000' });
+    const css = document.getElementById('user-brand-tokens')?.textContent ?? '';
+    expect(css).toContain('--primary: 0 100% 50%;');
+    expect(css).toContain('--brand-accent:');
+  });
+
+  it('should leave the token override alone on a theme-only change', () => {
+    applyTheme({ primaryColor: '#16a34a' });
+    const before = document.getElementById('user-brand-tokens')?.textContent;
+    applyTheme({ theme: 'dark' });
+    expect(document.getElementById('user-brand-tokens')?.textContent).toBe(before);
   });
 
   it('should apply font family', () => {
@@ -200,8 +248,10 @@ describe('getThemeFromLocalStorage', () => {
 describe('defaultThemeConfig', () => {
   it('should have correct default values', () => {
     expect(defaultThemeConfig.theme).toBe('system');
-    expect(defaultThemeConfig.primaryColor).toBe('#2563eb');
-    expect(defaultThemeConfig.accentColor).toBe('#8b5cf6');
+    // Empty on purpose: the tokens in styles.css own the colours until the user
+    // picks one (a non-empty value is applied as a token override).
+    expect(defaultThemeConfig.primaryColor).toBe('');
+    expect(defaultThemeConfig.accentColor).toBe('');
     expect(defaultThemeConfig.fontFamily).toBe('Cairo');
     expect(defaultThemeConfig.fontSize).toBe('medium');
     expect(defaultThemeConfig.sidebarCompact).toBe(false);

@@ -7,10 +7,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { ShieldCheck, Eye, Search } from 'lucide-react';
+import { ShieldCheck, Eye, Search } from '@/ui/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuditTrail } from '@/hooks/admin';
 import type { AuditTrailEntry } from '@/application/queries/admin';
+import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 type AuditEntry = AuditTrailEntry;
 
@@ -61,7 +63,7 @@ const AuditTrailPage = () => {
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="بحث (جدول، حقل، معرّف)"
               value={search}
@@ -110,7 +112,7 @@ const AuditTrailPage = () => {
               <TableBody>
                 {filtered.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="text-xs">{new Date(row.created_at).toLocaleString('ar-EG-u-nu-latn')}</TableCell>
+                    <TableCell className="text-xs">{formatDateTimeWithSeconds(new Date(row.created_at))}</TableCell>
                     <TableCell><Badge variant="outline">{row.table_name}</Badge></TableCell>
                     <TableCell>
                       <Badge variant={row.operation === 'DELETE' ? 'destructive' : row.operation === 'INSERT' ? 'default' : 'secondary'}>

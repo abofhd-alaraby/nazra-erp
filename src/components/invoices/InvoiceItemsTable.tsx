@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,8 +16,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
+
 
 type Product = Database['public']['Tables']['products']['Row'];
 
@@ -109,7 +111,7 @@ export function InvoiceItemsTable({
                             onChange={(e) => onUpdateItem(index, 'quantity', parseInt(e.target.value) || 0)}
                           />
                           {qtyInvalid && (
-                            <p id={qtyErrorId} role="alert" className="text-[10px] text-destructive">
+                            <p id={qtyErrorId} role="alert" className="text-2xs text-destructive">
                               الكمية يجب أن تكون 1 أو أكثر
                             </p>
                           )}
@@ -135,7 +137,7 @@ export function InvoiceItemsTable({
                     />
                   </TableCell>
                   <TableCell>
-                    <span className="font-bold">{item.total_price.toLocaleString()}</span>
+                    <span className="font-bold">{formatNumber(item.total_price, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </TableCell>
                   <TableCell>
                     <Button

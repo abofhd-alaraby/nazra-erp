@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, RefreshCw, Upload } from 'lucide-react';
+import { Loader2, RefreshCw, Upload } from '@/ui/icons';
 import { toast } from 'sonner';
 import {
   getAggregateMetrics,
@@ -14,6 +14,7 @@ import {
 import { flushPdfMetrics } from '@/lib/pdf/diagnostics/telemetryFlush';
 import { isPdfEngineV2Enabled } from '@/lib/pdf/featureFlags';
 
+import { formatPercent } from '@/lib/format';
 /**
  * Admin-facing live view of PDF export health (success/failure counts,
  * avg duration, last error per docType). Listens to the in-memory
@@ -80,7 +81,7 @@ export function PdfHealthPanel() {
           <Stat label="نجاحات" value={agg.totalSuccesses} tone="success" />
           <Stat label="إخفاقات" value={agg.totalFailures} tone={agg.totalFailures ? 'danger' : 'muted'} />
           <Stat label="متوسط الزمن" value={`${agg.avgDurationMs} ms`} />
-          <Stat label="معدل الخطأ" value={`${(agg.errorRate * 100).toFixed(2)}%`} tone={agg.errorRate > 0.05 ? 'danger' : 'muted'} />
+          <Stat label="معدل الخطأ" value={`${formatPercent(agg.errorRate, 2)}`} tone={agg.errorRate > 0.05 ? 'danger' : 'muted'} />
         </div>
 
         {snapshot.length === 0 ? (
@@ -90,7 +91,7 @@ export function PdfHealthPanel() {
         ) : (
           <div className="overflow-auto rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-right">
+              <thead className="bg-muted/50 text-start">
                 <tr>
                   <th className="px-3 py-2">النوع</th>
                   <th className="px-3 py-2">نجاح</th>

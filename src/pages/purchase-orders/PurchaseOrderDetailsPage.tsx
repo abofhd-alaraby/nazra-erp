@@ -15,7 +15,7 @@ import {
 import {
   ArrowRight, ClipboardList, Printer, Edit, Package, Activity, Paperclip,
   Truck, Calendar, DollarSign, CreditCard, MoreVertical,
-} from "lucide-react";
+} from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { FileUpload } from "@/components/shared/FileUpload";
 import { AttachmentsList } from "@/components/shared/AttachmentsList";
@@ -30,6 +30,8 @@ import { MobileDetailItems, type DetailItemData } from "@/components/mobile/Mobi
 import MobileDetailSection from "@/components/mobile/MobileDetailSection";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePurchaseOrderDetails } from "@/hooks/usePurchaseOrders";
+import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 const statusLabels: Record<string, string> = { draft: 'مسودة', pending: 'قيد الانتظار', approved: 'معتمد', cancelled: 'ملغي', completed: 'مكتمل' };
 const statusColors: Record<string, string> = { draft: 'bg-muted text-muted-foreground', pending: 'bg-warning/10 text-warning border-warning/20', approved: 'bg-success/10 text-success border-success/20', cancelled: 'bg-destructive/10 text-destructive border-destructive/20', completed: 'bg-info/10 text-info border-info/20' };
@@ -71,21 +73,21 @@ const PurchaseOrderDetailsPage = () => {
   const remainingAmount = totalAmount - paidAmount;
 
   const mobileStats = [
-    { icon: DollarSign, value: totalAmount.toLocaleString(), label: 'إجمالي الأمر', color: 'text-primary' },
-    { icon: CreditCard, value: paidAmount.toLocaleString(), label: 'المدفوع', color: 'text-success' },
-    { icon: DollarSign, value: remainingAmount.toLocaleString(), label: 'المتبقي', color: 'text-warning' },
+    { icon: DollarSign, value: formatNumber(totalAmount), label: 'إجمالي الأمر', color: 'text-primary' },
+    { icon: CreditCard, value: formatNumber(paidAmount), label: 'المدفوع', color: 'text-success' },
+    { icon: DollarSign, value: formatNumber(remainingAmount), label: 'المتبقي', color: 'text-warning' },
     { icon: Package, value: orderItems.length, label: 'عدد البنود', color: 'text-info' },
   ];
 
   const itemCards: DetailItemData[] = (orderItems as Array<{id: string; quantity: number; unit_price: number; total_price: number; products: {id: string; name: string} | null; product_variants: {id: string; name: string} | null}>).map(item => ({
     id: item.id, title: item.products?.name || 'منتج محذوف', subtitle: item.product_variants?.name,
-    value: `${Number(item.total_price).toLocaleString()} ج.م`,
-    details: [{ label: 'الكمية', value: String(item.quantity) }, { label: 'السعر', value: `${Number(item.unit_price).toLocaleString()}` }],
+    value: `${formatNumber(Number(item.total_price))} ج.م`,
+    details: [{ label: 'الكمية', value: String(item.quantity) }, { label: 'السعر', value: `${formatNumber(Number(item.unit_price))}` }],
   }));
 
   const paymentCards: DetailItemData[] = (payments as Array<{id: string; payment_number: string; payment_date: string; amount: number; payment_method: string; reference_number: string | null}>).map(p => ({
-    id: p.id, title: p.payment_number, value: `${Number(p.amount).toLocaleString()} ج.م`,
-    details: [{ label: 'التاريخ', value: new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn') }, { label: 'الطريقة', value: paymentMethodLabels[p.payment_method] || p.payment_method }],
+    id: p.id, title: p.payment_number, value: `${formatNumber(Number(p.amount))} ج.م`,
+    details: [{ label: 'التاريخ', value: formatDate(new Date(p.payment_date)) }, { label: 'الطريقة', value: paymentMethodLabels[p.payment_method] || p.payment_method }],
   }));
 
   const mobileActions = (
@@ -109,7 +111,7 @@ const PurchaseOrderDetailsPage = () => {
         <CardContent className="p-4 md:p-6">
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 md:gap-6">
             <div className="flex items-start gap-3 md:gap-4">
-              <div className="p-3 md:p-4 rounded-2xl bg-primary/10"><ClipboardList className="h-8 w-8 md:h-10 md:w-10 text-primary" /></div>
+              <div className="p-3 md:p-4 rounded-2xl bg-primary/10"><ClipboardList className="h-8 w-8 md:h-10 md:w-10 text-primary-text" /></div>
               <div>
                 <div className="flex items-center gap-2 md:gap-3 mb-2 flex-wrap">
                   <h1 className="text-xl md:text-2xl font-bold font-mono">{order.order_number}</h1>
@@ -117,8 +119,8 @@ const PurchaseOrderDetailsPage = () => {
                 </div>
                 {order.suppliers && <div className="flex items-center gap-2 text-muted-foreground"><Truck className="h-4 w-4" /><EntityLink type="supplier" id={order.suppliers.id}>{order.suppliers.name}</EntityLink></div>}
                 <div className="flex items-center gap-3 md:gap-4 mt-2 text-sm text-muted-foreground flex-wrap">
-                  <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</span>
-                  {order.expected_date && <span className="flex items-center gap-1"><Package className="h-4 w-4" />التوريد: {new Date(order.expected_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>}
+                  <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{formatDate(new Date(order.created_at))}</span>
+                  {order.expected_date && <span className="flex items-center gap-1"><Package className="h-4 w-4" />التوريد: {formatDate(new Date(order.expected_date))}</span>}
                 </div>
               </div>
             </div>
@@ -136,9 +138,9 @@ const PurchaseOrderDetailsPage = () => {
       {/* Stats */}
       {isMobile ? <MobileStatsScroll stats={mobileStats} /> : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-primary/10"><DollarSign className="h-5 w-5 text-primary" /></div><div><p className="text-2xl font-bold">{totalAmount.toLocaleString()}</p><p className="text-sm text-muted-foreground">إجمالي الأمر</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-success/10"><CreditCard className="h-5 w-5 text-success" /></div><div><p className="text-2xl font-bold">{paidAmount.toLocaleString()}</p><p className="text-sm text-muted-foreground">المدفوع</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-warning/10"><DollarSign className="h-5 w-5 text-warning" /></div><div><p className="text-2xl font-bold">{remainingAmount.toLocaleString()}</p><p className="text-sm text-muted-foreground">المتبقي</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-primary/10"><DollarSign className="h-5 w-5 text-primary-text" /></div><div><p className="text-2xl font-bold">{formatNumber(totalAmount)}</p><p className="text-sm text-muted-foreground">إجمالي الأمر</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-success/10"><CreditCard className="h-5 w-5 text-success" /></div><div><p className="text-2xl font-bold">{formatNumber(paidAmount)}</p><p className="text-sm text-muted-foreground">المدفوع</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-warning/10"><DollarSign className="h-5 w-5 text-warning" /></div><div><p className="text-2xl font-bold">{formatNumber(remainingAmount)}</p><p className="text-sm text-muted-foreground">المتبقي</p></div></div></CardContent></Card>
           <Card><CardContent className="p-4"><div className="flex items-center gap-3"><div className="p-2 rounded-lg bg-info/10"><Package className="h-5 w-5 text-info" /></div><div><p className="text-2xl font-bold">{orderItems.length}</p><p className="text-sm text-muted-foreground">عدد البنود</p></div></div></CardContent></Card>
         </div>
       )}
@@ -150,9 +152,9 @@ const PurchaseOrderDetailsPage = () => {
             <MobileDetailItems items={itemCards} emptyIcon={<Package className="h-12 w-12 text-muted-foreground/50" />} emptyMessage="لا توجد بنود" />
             {orderItems.length > 0 && (
               <div className="mt-3 p-3 rounded-lg bg-muted/50 space-y-1 text-sm">
-                <div className="flex justify-between"><span>المجموع الفرعي</span><span>{Number(order.subtotal).toLocaleString()} ج.م</span></div>
-                {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{Number(order.tax_amount).toLocaleString()} ج.م</span></div>}
-                <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>
+                <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
+                <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
               </div>
             )}
           </MobileDetailSection>
@@ -164,8 +166,8 @@ const PurchaseOrderDetailsPage = () => {
               <div className="space-y-2">
                 {(activities as Array<{id: string; action: string; created_at: string}>).map((a) => (
                   <div key={a.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/50">
-                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary" /></div>
-                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
+                    <div className="p-1.5 rounded-full bg-primary/10 shrink-0"><Activity className="h-3 w-3 text-primary-text" /></div>
+                    <div className="min-w-0"><p className="text-xs font-medium">{a.action}</p><p className="text-[10px] text-muted-foreground">{formatDateTimeWithSeconds(new Date(a.created_at))}</p></div>
                   </div>
                 ))}
               </div>
@@ -202,9 +204,9 @@ const PurchaseOrderDetailsPage = () => {
                   <MobileDetailItems items={itemCards} emptyIcon={<Package className="h-12 w-12 text-muted-foreground/50" />} emptyMessage="لا توجد بنود في هذا الأمر" />
                   {orderItems.length > 0 && (
                     <div className="mt-4 p-3 rounded-lg bg-muted/50 space-y-1 text-sm">
-                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{Number(order.subtotal).toLocaleString()} ج.م</span></div>
-                      {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{Number(order.tax_amount).toLocaleString()} ج.م</span></div>}
-                      <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>
+                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                      {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
+                      <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
                     </div>
                   )}
                 </>
@@ -217,8 +219,8 @@ const PurchaseOrderDetailsPage = () => {
                         {(orderItems as Array<{id: string; quantity: number; unit_price: number; total_price: number; products: {id: string; name: string} | null; product_variants: {id: string; name: string} | null}>).map(item => (
                           <TableRow key={item.id}>
                             <TableCell><div className="flex flex-col"><EntityLink type="product" id={item.products?.id}>{item.products?.name || 'منتج محذوف'}</EntityLink>{item.product_variants && <span className="text-xs text-muted-foreground">{item.product_variants.name}</span>}</div></TableCell>
-                            <TableCell>{item.quantity}</TableCell><TableCell>{Number(item.unit_price).toLocaleString()} ج.م</TableCell>
-                            <TableCell className="font-bold">{Number(item.total_price).toLocaleString()} ج.م</TableCell>
+                            <TableCell>{item.quantity}</TableCell><TableCell>{formatNumber(Number(item.unit_price))} ج.م</TableCell>
+                            <TableCell className="font-bold">{formatNumber(Number(item.total_price))} ج.م</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -226,9 +228,9 @@ const PurchaseOrderDetailsPage = () => {
                   ) : <div className="text-center py-8"><Package className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" /><p className="text-muted-foreground">لا توجد بنود في هذا الأمر</p></div>}
                   {orderItems.length > 0 && (
                     <div className="mt-6 p-4 rounded-lg bg-muted/50 space-y-2 text-sm">
-                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{Number(order.subtotal).toLocaleString()} ج.م</span></div>
-                      {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{Number(order.tax_amount).toLocaleString()} ج.م</span></div>}
-                      <div className="flex justify-between font-bold text-lg pt-2 border-t"><span>الإجمالي</span><span>{totalAmount.toLocaleString()} ج.م</span></div>
+                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                      {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
+                      <div className="flex justify-between font-bold text-lg pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
                     </div>
                   )}
                 </>
@@ -253,8 +255,8 @@ const PurchaseOrderDetailsPage = () => {
                     {(payments as Array<{id: string; payment_number: string; payment_date: string; amount: number; payment_method: string; reference_number: string | null}>).map(p => (
                       <TableRow key={p.id}>
                         <TableCell className="font-mono">{p.payment_number}</TableCell>
-                        <TableCell>{new Date(p.payment_date).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
-                        <TableCell className="font-bold text-success">{Number(p.amount).toLocaleString()} ج.م</TableCell>
+                        <TableCell>{formatDate(new Date(p.payment_date))}</TableCell>
+                        <TableCell className="font-bold text-success">{formatNumber(Number(p.amount))} ج.م</TableCell>
                         <TableCell>{paymentMethodLabels[p.payment_method]}</TableCell>
                         <TableCell>{p.reference_number || '-'}</TableCell>
                       </TableRow>
@@ -276,8 +278,8 @@ const PurchaseOrderDetailsPage = () => {
                 <div className="space-y-4">
                   {(activities as Array<{id: string; action: string; created_at: string}>).map(a => (
                     <div key={a.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-                      <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary" /></div>
-                      <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString('ar-EG-u-nu-latn')}</p></div>
+                      <div className="p-2 rounded-full bg-primary/10"><Activity className="h-4 w-4 text-primary-text" /></div>
+                      <div className="flex-1"><p className="text-sm font-medium">{a.action}</p><p className="text-xs text-muted-foreground">{formatDateTimeWithSeconds(new Date(a.created_at))}</p></div>
                     </div>
                   ))}
                 </div>

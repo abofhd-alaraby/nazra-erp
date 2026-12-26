@@ -1,3 +1,4 @@
+import { CURRENCY_SUFFIX, formatMoney, formatPercent } from '@/lib/format';
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -71,12 +72,12 @@ const ProductFormDialog = ({ open, onOpenChange, product }: ProductFormDialogPro
 
   const onSubmit = (data: ProductFormData) => mutation.mutate(data);
   const profitMargin = watch('selling_price') - watch('cost_price');
-  const profitPercent = watch('cost_price') > 0 ? ((profitMargin / watch('cost_price')) * 100).toFixed(1) : 0;
+  const profitPercent = watch('cost_price') > 0 ? formatPercent(profitMargin / watch('cost_price'), 1) : '0%';
 
   const Step1Basic = (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="md:col-span-2"><Label htmlFor="name">اسم المنتج *</Label><Input id="name" {...register('name')} placeholder="أدخل اسم المنتج" />{errors.name && <p className="text-sm text-destructive mt-1">{errors.name.message}</p>}</div>
+        <div className="md:col-span-2"><Label htmlFor="name">اسم المنتج *</Label><Input id="name" {...register('name')} placeholder="أدخل اسم المنتج" />{errors.name && <p className="text-sm text-destructive-text mt-1">{errors.name.message}</p>}</div>
         <div><Label htmlFor="sku">كود المنتج (SKU)</Label><Input id="sku" {...register('sku')} placeholder="مثال: PRD-001" /></div>
         <div><Label>التصنيف</Label><Select value={watch('category_id')} onValueChange={(v) => setValue('category_id', v)}><SelectTrigger><SelectValue placeholder="اختر التصنيف" /></SelectTrigger><SelectContent>{categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
         <div className="md:col-span-2"><Label htmlFor="description">الوصف</Label><Textarea id="description" {...register('description')} placeholder="وصف المنتج..." rows={3} /></div>
@@ -89,9 +90,9 @@ const ProductFormDialog = ({ open, onOpenChange, product }: ProductFormDialogPro
   const Step2Pricing = (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div><Label htmlFor="cost_price">سعر التكلفة (ج.م)</Label><Input id="cost_price" type="number" step="0.01" {...register('cost_price', { valueAsNumber: true })} placeholder="0" /></div>
-        <div><Label htmlFor="selling_price">سعر البيع (ج.م)</Label><Input id="selling_price" type="number" step="0.01" {...register('selling_price', { valueAsNumber: true })} placeholder="0" /></div>
-        <div className="md:col-span-2 p-4 bg-muted rounded-lg"><div className="flex justify-between items-center"><span>هامش الربح:</span><span className={`font-bold ${profitMargin >= 0 ? 'text-success' : 'text-destructive'}`}>{profitMargin.toLocaleString()} ج.م ({profitPercent}%)</span></div></div>
+        <div><Label htmlFor="cost_price">سعر التكلفة ({CURRENCY_SUFFIX})</Label><Input id="cost_price" type="number" step="0.01" {...register('cost_price', { valueAsNumber: true })} placeholder="0" /></div>
+        <div><Label htmlFor="selling_price">سعر البيع ({CURRENCY_SUFFIX})</Label><Input id="selling_price" type="number" step="0.01" {...register('selling_price', { valueAsNumber: true })} placeholder="0" /></div>
+        <div className="md:col-span-2 p-4 bg-muted rounded-lg"><div className="flex justify-between items-center"><span>هامش الربح:</span><span className={`font-bold ${profitMargin >= 0 ? 'text-success-text' : 'text-destructive-text'}`}>{formatMoney(profitMargin)} ({profitPercent}%)</span></div></div>
         <div><Label htmlFor="min_stock">الحد الأدنى للمخزون</Label><Input id="min_stock" type="number" {...register('min_stock', { valueAsNumber: true })} placeholder="0" /></div>
       </div>
     </div>

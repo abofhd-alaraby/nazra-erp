@@ -23,6 +23,8 @@ import { useToast } from "@/hooks/use-toast";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { mapRepoError } from "@/lib/repositories/_base";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'];
 
@@ -122,7 +124,7 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
                 <SelectContent>
                   {suppliers?.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
-                      {s.name} (رصيد: {(s.current_balance || 0).toLocaleString()} ج.م)
+                      {s.name} (رصيد: {formatNumber((s.current_balance || 0))} ج.م)
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -134,7 +136,7 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
             <div className="p-3 bg-muted rounded-lg">
               <p className="font-medium">{supplier.name}</p>
               <p className="text-sm text-muted-foreground">
-                الرصيد الحالي: {(supplier.current_balance || 0).toLocaleString()} ج.م
+                الرصيد الحالي: {formatNumber((supplier.current_balance || 0))} ج.م
               </p>
             </div>
           )}

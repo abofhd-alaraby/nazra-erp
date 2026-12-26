@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { customerRepository, type CustomerHealthResult } from '@/application/queries/customers';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { Shield, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
+import { Shield, ShieldAlert, ShieldCheck, ShieldX } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 type HealthData = CustomerHealthResult;
@@ -17,7 +17,7 @@ const gradeConfig = {
   good: {
     label: 'جيد',
     icon: Shield,
-    className: 'bg-primary/10 text-primary border-primary/30',
+    className: 'bg-primary/10 text-primary-text border-primary/30',
   },
   warning: {
     label: 'تحذير',
@@ -60,7 +60,7 @@ export const CustomerHealthBadge = memo(function CustomerHealthBadge({
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Badge variant="outline" className={cn('gap-1 text-[10px] px-1.5 py-0.5', config.className)}>
+          <Badge variant="outline" className={cn('gap-1 text-3xs px-1.5 py-0.5', config.className)}>
             <Icon className="h-3 w-3" />
             {health.score}
           </Badge>

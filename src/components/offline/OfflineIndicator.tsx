@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { Wifi, WifiOff, RefreshCw, Cloud, CloudOff, Check } from 'lucide-react';
+import { Wifi, WifiOff, RefreshCw, Cloud, CloudOff, Check } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -150,7 +150,7 @@ export default function OfflineIndicator({
                 </span>
                 {/* Progress indicator */}
                 {isSyncing && (
-                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-info/20 overflow-hidden rounded-b">
+                  <div className="absolute bottom-0 end-0 start-0 h-0.5 bg-info/20 overflow-hidden rounded-b">
                     <div className="h-full bg-info animate-progress w-full" />
                   </div>
                 )}

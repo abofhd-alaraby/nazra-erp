@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Layers } from 'lucide-react';
+import { Layers } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 export default function AppInitSkeleton() {

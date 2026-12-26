@@ -3,12 +3,16 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customerRelationsRepo } from "@/lib/repositories/customerRelationsRepo";
 import { customerProfileRepository } from "@/lib/repositories/customerProfileRepository";
 import { computeProfileMetrics, creditUsePercent } from "@/lib/customers/profileMetrics";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
 
 /** Query layer for the v19 profile; shares cache keys with useCustomerDetail. */
 export function useCustomerProfileV19(customerId: string | undefined, creditLimit: number | null | undefined) {
   const qc = useQueryClient();
   const enabled = !!customerId;
-  const invoicesQ = useQuery({ queryKey: ['customer-invoices', customerId], queryFn: () => customerRelationsRepo.findInvoices(customerId!), enabled, staleTime: 60000 });
+  // Same key as useCustomerDetail: the money flag is part of it, so the two
+  // profiles never read each other's answer.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
+  const invoicesQ = useQuery({ queryKey: ['customer-invoices', customerId, canSeeInvoiceMoney], queryFn: () => customerRelationsRepo.findInvoices(customerId!, canSeeInvoiceMoney), enabled, staleTime: 60000 });
   const paymentsQ = useQuery({ queryKey: ['customer-payments', customerId], queryFn: () => customerRelationsRepo.findPayments(customerId!), enabled, staleTime: 60000 });
   const creditNotesQ = useQuery({ queryKey: ['customer-credit-notes', customerId], queryFn: () => customerRelationsRepo.findCreditNotes(customerId!), enabled, staleTime: 60000 });
   const ordersQ = useQuery({ queryKey: ['customer-sales-orders', customerId], queryFn: () => customerRelationsRepo.findSalesOrders(customerId!), enabled, staleTime: 60000 });

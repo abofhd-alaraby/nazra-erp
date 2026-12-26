@@ -1,4 +1,4 @@
-import { X, AlertTriangle, Info, CheckCircle, Bell } from 'lucide-react';
+import { X, AlertTriangle, Info, CheckCircle, Bell } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -105,7 +105,7 @@ export function AlertBannerContainer({
   if (alerts.length === 0) return null;
 
   return (
-    <div className={cn('fixed top-0 left-0 right-0 z-50', className)}>
+    <div className={cn('fixed top-0 end-0 start-0 z-50', className)}>
       {alerts.map((alert) => (
         <AlertBanner
           key={alert.id}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@/lib/router-compat';
-import { Search } from 'lucide-react';
+import { Search } from '@/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';

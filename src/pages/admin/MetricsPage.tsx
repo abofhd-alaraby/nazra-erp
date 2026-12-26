@@ -12,7 +12,7 @@ import {
   MonitorSmartphone,
   Shield,
   TrendingUp,
-} from 'lucide-react';
+} from '@/ui/icons';
 import {
   LineChart,
   Line,
@@ -23,6 +23,8 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { useSystemMetrics } from '@/hooks/admin';
+import { formatDate, formatTime } from '@/lib/format';
+
 
 const MetricsPage = () => {
   const { user } = useAuth();
@@ -65,7 +67,7 @@ const MetricsPage = () => {
     .slice(0, 20)
     .reverse()
     .map((m) => ({
-      time: new Date(m.recorded_at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
+      time: formatTime(new Date(m.recorded_at)),
       latency: Math.round(m.metric_value),
     }));
 

@@ -131,7 +131,7 @@ function PinchZoom({
       
       {/* مؤشر المقياس */}
       {scale > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 text-white text-xs px-3 py-1.5 rounded-full">
+        <div className="absolute bottom-4 end-1/2 -translate-x-1/2 bg-black/70 text-white text-xs px-3 py-1.5 rounded-full">
           {Math.round(scale * 100)}%
         </div>
       )}

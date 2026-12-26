@@ -24,7 +24,7 @@ import {
   Smartphone,
   Gauge,
   FileText,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 export interface SettingsTab {
   id: string;
@@ -98,7 +98,7 @@ export function DesktopSidebar({
 
         {/* Search */}
         <div className="relative mb-4">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="البحث في الإعدادات..."
             value={searchQuery}
@@ -120,14 +120,14 @@ export function DesktopSidebar({
                   key={tab.id}
                   onClick={() => onTabChange(tab.id)}
                   className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-right',
+                    'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-start',
                     activeTab === tab.id
                       ? 'bg-primary text-primary-foreground shadow-sm'
                       : 'hover:bg-muted'
                   )}
                 >
                   <TabIcon className="h-4 w-4 shrink-0" />
-                  <div className="flex-1 text-right">
+                  <div className="flex-1 text-start">
                     <span className="font-medium">{tab.label}</span>
                     {tab.description && (
                       <p className={cn(
@@ -159,14 +159,14 @@ export function DesktopSidebar({
                       key={tab.id}
                       onClick={() => onTabChange(tab.id)}
                       className={cn(
-                        'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-right',
+                        'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-start',
                         activeTab === tab.id
                           ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'hover:bg-muted'
                       )}
                     >
                       <TabIcon className="h-4 w-4 shrink-0" />
-                      <div className="flex-1 text-right">
+                      <div className="flex-1 text-start">
                         <span className="font-medium">{tab.label}</span>
                         {tab.description && (
                           <p className={cn(
@@ -233,7 +233,7 @@ export const MobileSettingsList = forwardRef<HTMLDivElement, MobileSettingsListP
 
       {/* Search */}
       <div className="relative">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="البحث في الإعدادات..."
           value={searchQuery}
@@ -259,7 +259,7 @@ export const MobileSettingsList = forwardRef<HTMLDivElement, MobileSettingsListP
                 <div className={cn('p-2.5 rounded-xl text-white', tab.color || 'bg-primary')}>
                   <TabIcon className="h-5 w-5" />
                 </div>
-                <div className="flex-1 text-right">
+                <div className="flex-1 text-start">
                   <p className="font-medium">{tab.label}</p>
                   {tab.description && (
                     <p className="text-xs text-muted-foreground">{tab.description}</p>
@@ -291,7 +291,7 @@ export const MobileSettingsList = forwardRef<HTMLDivElement, MobileSettingsListP
                   <div className={cn('p-2.5 rounded-xl text-white', tab.color || 'bg-primary')}>
                     <TabIcon className="h-5 w-5" />
                   </div>
-                  <div className="flex-1 text-right">
+                  <div className="flex-1 text-start">
                     <p className="font-medium">{tab.label}</p>
                     {tab.description && (
                       <p className="text-xs text-muted-foreground">{tab.description}</p>

@@ -2,6 +2,9 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAlertSettings } from './useAlertSettings';
+import { formatNumber } from '@/lib/format';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
+
 
 export type AlertType =
   | 'credit_exceeded'
@@ -38,13 +41,31 @@ const PRIORITY: Record<AlertType, number> = {
   new_customer: 8,
 };
 
+// The customer columns these alerts read. The two money fields are optional
+// because a refused role never asks for them.
+interface AlertCustomerRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  current_balance?: number | null;
+  credit_limit?: number | null;
+  last_transaction_date: string | null;
+  last_communication_at: string | null;
+  last_activity_at: string | null;
+  is_active: boolean;
+  vip_level: string | null;
+  created_at: string;
+  invoice_count_cached: number | null;
+}
+
 // Typed joined invoice row
 interface InvoiceWithCustomer {
   id: string;
   customer_id: string;
   invoice_number: string;
-  total_amount: number;
-  paid_amount: number | null;
+  // Absent for a role the money gate refuses: the columns are never requested.
+  total_amount?: number | null;
+  paid_amount?: number | null;
   due_date: string | null;
   created_at: string;
   customers: { name: string; phone: string | null } | null;
@@ -52,40 +73,84 @@ interface InvoiceWithCustomer {
 
 export function useCustomerAlerts(enabled = true) {
   const { settings } = useAlertSettings();
+  // Balance and credit alerts are money: a role the gate refuses gets neither the
+  // columns nor the alerts built from them. The two flags are part of each query
+  // key so a cached answer is never reused across two roles.
+  const { canSeeCustomerMoney, canSeeInvoiceMoney } = useMoneyVisibility();
 
   const { data: customers } = useQuery({
-    queryKey: ['customer-alerts-data'],
+    queryKey: ['customer-alerts-data', canSeeCustomerMoney],
     queryFn: async () => {
-      const { data } = await supabase
+      // total_purchases_cached was selected and never read: dropped for every role.
+      // customers no longer returns the two money columns, and customers_safe has
+      // neither last_communication_at nor invoice_count_cached, so the money comes
+      // from the view and joins on id. The view masks the value for a role that may
+      // not see it: NULL closes the alert quietly, with no error and no refusal.
+      const base = supabase
         .from('customers')
-        .select('id, name, phone, current_balance, credit_limit, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached, total_purchases_cached')
+        .select('id, name, phone, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
         .eq('is_active', true);
-      return data || [];
+      if (!canSeeCustomerMoney) {
+        const { data } = await base;
+        return (data || []).map(c => ({ ...c, current_balance: null, credit_limit: null })) as AlertCustomerRow[];
+      }
+      const [{ data: rows }, { data: money }] = await Promise.all([
+        base,
+        supabase
+          .from('customers_safe')
+          .select('id, current_balance, credit_limit')
+          .eq('is_active', true),
+      ]);
+      const moneyById = new Map((money || []).map(m => [m.id, m]));
+      return (rows || []).map(c => ({
+        ...c,
+        current_balance: moneyById.get(c.id)?.current_balance ?? null,
+        credit_limit: moneyById.get(c.id)?.credit_limit ?? null,
+      })) as AlertCustomerRow[];
     },
     staleTime: 300000,
     enabled,
   });
 
   const { data: overdueInvoices } = useQuery({
-    queryKey: ['overdue-invoices-alerts'],
+    queryKey: ['overdue-invoices-alerts', canSeeInvoiceMoney],
     queryFn: async () => {
+      if (!canSeeInvoiceMoney) {
+        const { data } = await supabase
+          .from('invoices')
+          .select('id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
+          .neq('payment_status', 'paid')
+          .not('due_date', 'is', null)
+          .lt('due_date', new Date().toISOString());
+        return (data || []) as InvoiceWithCustomer[];
+      }
       const { data } = await supabase
         .from('invoices')
         .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
         .neq('payment_status', 'paid')
         .not('due_date', 'is', null)
         .lt('due_date', new Date().toISOString());
-      return (data || []) as unknown as InvoiceWithCustomer[];
+      return (data || []) as InvoiceWithCustomer[];
     },
     staleTime: 300000,
     enabled,
   });
 
   const { data: upcomingInvoices } = useQuery({
-    queryKey: ['upcoming-due-invoices-alerts', settings.upcomingDueDays],
+    queryKey: ['upcoming-due-invoices-alerts', settings.upcomingDueDays, canSeeInvoiceMoney],
     queryFn: async () => {
       const now = new Date();
       const futureDate = new Date(now.getTime() + settings.upcomingDueDays * 86400000);
+      if (!canSeeInvoiceMoney) {
+        const { data } = await supabase
+          .from('invoices')
+          .select('id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
+          .neq('payment_status', 'paid')
+          .not('due_date', 'is', null)
+          .gte('due_date', now.toISOString())
+          .lte('due_date', futureDate.toISOString());
+        return (data || []) as InvoiceWithCustomer[];
+      }
       const { data } = await supabase
         .from('invoices')
         .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
@@ -93,7 +158,7 @@ export function useCustomerAlerts(enabled = true) {
         .not('due_date', 'is', null)
         .gte('due_date', now.toISOString())
         .lte('due_date', futureDate.toISOString());
-      return (data || []) as unknown as InvoiceWithCustomer[];
+      return (data || []) as InvoiceWithCustomer[];
     },
     staleTime: 300000,
     enabled: enabled && settings.enableUpcomingDue,
@@ -129,16 +194,18 @@ export function useCustomerAlerts(enabled = true) {
     const shouldInclude = (sev: AlertSeverity) => severityOrder.indexOf(sev) <= minIdx;
 
     // 1. Credit exceeded
-    if (settings.enableCreditExceeded) {
+    if (settings.enableCreditExceeded && canSeeCustomerMoney) {
       customers?.forEach(c => {
-        const balance = Number(c.current_balance || 0);
-        const limit = Number(c.credit_limit || 0);
+        // القيمتين مش في نتيجة الاستعلام (صلاحية مسحوبة): بترجع undefined،
+        // فالتنبيه بيقفل بهدوء — لا خطأ ولا رسالة «مش من حقك».
+        const balance = Number((c as { current_balance?: number | null }).current_balance || 0);
+        const limit = Number((c as { credit_limit?: number | null }).credit_limit || 0);
         if (limit > 0 && balance >= limit && shouldInclude('error')) {
           result.push({
             type: 'credit_exceeded', severity: 'error', priority: PRIORITY.credit_exceeded,
             customerId: c.id, customerName: c.name, customerPhone: c.phone,
             amount: balance,
-            message: `العميل "${c.name}" تجاوز حد الائتمان (${balance.toLocaleString()} / ${limit.toLocaleString()} ج.م)`,
+            message: `العميل "${c.name}" تجاوز حد الائتمان (${formatNumber(balance)} / ${formatNumber(limit)} ج.م)`,
           });
         }
       });
@@ -155,7 +222,9 @@ export function useCustomerAlerts(enabled = true) {
             type: 'overdue_payment', severity: sev, priority: PRIORITY.overdue_payment,
             customerId: inv.customer_id, customerName,
             customerPhone: inv.customers?.phone,
-            amount: Number(inv.total_amount || 0) - Number(inv.paid_amount || 0),
+            ...(canSeeInvoiceMoney
+              ? { amount: Number(inv.total_amount || 0) - Number(inv.paid_amount || 0) }
+              : {}),
             message: `فاتورة ${inv.invoice_number} متأخرة ${daysOverdue} يوم — ${customerName}`,
           });
         }
@@ -163,10 +232,12 @@ export function useCustomerAlerts(enabled = true) {
     }
 
     // 3. Credit approaching
-    if (settings.enableCreditApproaching) {
+    if (settings.enableCreditApproaching && canSeeCustomerMoney) {
       customers?.forEach(c => {
-        const balance = Number(c.current_balance || 0);
-        const limit = Number(c.credit_limit || 0);
+        // القيمتين مش في نتيجة الاستعلام (صلاحية مسحوبة): بترجع undefined،
+        // فالتنبيه بيقفل بهدوء — لا خطأ ولا رسالة «مش من حقك».
+        const balance = Number((c as { current_balance?: number | null }).current_balance || 0);
+        const limit = Number((c as { credit_limit?: number | null }).credit_limit || 0);
         const threshold = limit * (settings.creditWarningPercent / 100);
         if (limit > 0 && balance >= threshold && balance < limit && shouldInclude('warning')) {
           const pct = Math.round((balance / limit) * 100);
@@ -174,7 +245,7 @@ export function useCustomerAlerts(enabled = true) {
             type: 'credit_approaching', severity: 'warning', priority: PRIORITY.credit_approaching,
             customerId: c.id, customerName: c.name, customerPhone: c.phone,
             amount: balance,
-            message: `العميل "${c.name}" وصل ${pct}% من حد الائتمان (${balance.toLocaleString()} / ${limit.toLocaleString()} ج.م)`,
+            message: `العميل "${c.name}" وصل ${pct}% من حد الائتمان (${formatNumber(balance)} / ${formatNumber(limit)} ج.م)`,
           });
         }
       });
@@ -263,7 +334,7 @@ export function useCustomerAlerts(enabled = true) {
     // Sort by priority (fixed severity ordering)
     result.sort((a, b) => a.priority - b.priority);
     return result;
-  }, [customers, overdueInvoices, upcomingInvoices, monthlySales, settings]);
+  }, [customers, overdueInvoices, upcomingInvoices, monthlySales, settings, canSeeCustomerMoney, canSeeInvoiceMoney]);
 
   // Group by type
   const alertsByType = useMemo(() => {

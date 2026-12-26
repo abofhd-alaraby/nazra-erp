@@ -6,7 +6,7 @@
  * @since UX-1C
  */
 import * as React from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 
 export interface SpinnerProps extends React.HTMLAttributes<HTMLSpanElement> {

@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { Plus, X, Users, Package, FileText, ShoppingCart, Truck, Receipt, ClipboardList, BarChart3, Wallet, Warehouse } from 'lucide-react';
+import { Plus, X, Users, Package, FileText, ShoppingCart, Truck, Receipt, ClipboardList, BarChart3, Wallet, Warehouse } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useNavigate, useLocation } from '@/lib/router-compat';
 import { haptics } from '@/lib/haptics';
@@ -112,7 +112,7 @@ export function FABMenu({ actions, defaultAction, className, pageContext }: FABM
           {
             icon: <FileText className="h-5 w-5" />,
             label: 'عرض سعر جديد',
-            onClick: () => navigate(`/quotations?action=new&t=${Date.now()}`, { replace: true }),
+            onClick: () => navigate('/quotes/new', { replace: true }),
             color: 'bg-amber-500 hover:bg-amber-600',
           },
           {
@@ -280,7 +280,7 @@ export function FABMenu({ actions, defaultAction, className, pageContext }: FABM
   };
 
   return (
-    <div className={cn('fixed bottom-[68px] left-3 z-40 md:hidden', className)}>
+    <div className={cn('fixed bottom-[68px] end-3 z-40 md:hidden', className)}>
       {/* Backdrop */}
       {isOpen && (
         <div
@@ -292,7 +292,7 @@ export function FABMenu({ actions, defaultAction, className, pageContext }: FABM
       {/* Action buttons */}
       <div
         className={cn(
-          'absolute bottom-14 left-0 flex flex-col-reverse gap-2.5 transition-all duration-200 z-50',
+          'absolute bottom-14 end-0 flex flex-col-reverse gap-2.5 transition-all duration-200 z-50',
           isOpen
             ? 'opacity-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 translate-y-4 pointer-events-none'

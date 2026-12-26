@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { TrendingUp, CreditCard, Wallet, ShoppingCart } from 'lucide-react';
+import { TrendingUp, CreditCard, Wallet, ShoppingCart } from '@/ui/icons';
 import SupplierTimelineDrawer from './SupplierTimelineDrawer';
+import { formatNumber } from '@/lib/format';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierKPICardsProps {
   supplierId: string;
@@ -17,10 +19,10 @@ const SupplierKPICards = ({ supplierId, totalPurchases, totalPayments, totalOuts
   const [drawerType, setDrawerType] = useState<KPIType | null>(null);
 
   const kpis: Array<{ key: KPIType; label: string; value: string; icon: typeof TrendingUp; color: string }> = [
-    { key: 'purchases', label: 'المشتريات', value: totalPurchases.toLocaleString(), icon: TrendingUp, color: 'text-primary' },
-    { key: 'payments', label: 'المدفوعات', value: totalPayments.toLocaleString(), icon: CreditCard, color: 'text-green-600' },
-    { key: 'outstanding', label: 'المستحق', value: totalOutstanding.toLocaleString(), icon: Wallet, color: totalOutstanding > 0 ? 'text-destructive' : 'text-green-600' },
-    { key: 'orders', label: 'الطلبات', value: orderCount.toString(), icon: ShoppingCart, color: 'text-blue-600' },
+    { key: 'purchases', label: 'المشتريات', value: formatNumber(totalPurchases), icon: TrendingUp, color: 'text-primary' },
+    { key: 'payments', label: 'المدفوعات', value: formatNumber(totalPayments), icon: CreditCard, color: SURFACE_TONE_CLASS.success.text },
+    { key: 'outstanding', label: 'المستحق', value: formatNumber(totalOutstanding), icon: Wallet, color: totalOutstanding > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text },
+    { key: 'orders', label: 'الطلبات', value: orderCount.toString(), icon: ShoppingCart, color: SURFACE_TONE_CLASS.primary.text },
   ];
 
   return (

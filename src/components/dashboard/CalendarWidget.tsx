@@ -4,9 +4,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CalendarDays, Receipt, FileText, ClipboardList, AlertCircle } from 'lucide-react';
+import { CalendarDays, Receipt, FileText, ClipboardList, AlertCircle } from '@/ui/icons';
 import { format, addDays, isToday, isTomorrow, isPast } from 'date-fns';
 import { ar } from 'date-fns/locale';
+import { formatNumber } from '@/lib/format';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
+
 
 interface CalendarEvent {
   id: string;
@@ -17,25 +20,63 @@ interface CalendarEvent {
   amount?: number;
 }
 
+// The columns each read returns. The amount column is optional because a role
+// the money gate refuses never asks for it.
+interface CalendarInvoiceRow {
+  id: string;
+  invoice_number: string;
+  due_date: string | null;
+  payment_status?: string | null;
+  total_amount?: number | null;
+}
+
+interface CalendarQuotationRow {
+  id: string;
+  quotation_number: string;
+  valid_until: string | null;
+  status?: string | null;
+  total_amount?: number | null;
+}
+
+interface CalendarOrderRow {
+  id: string;
+  order_number: string;
+  delivery_date: string | null;
+  status?: string | null;
+  total_amount?: number | null;
+}
+
 export function CalendarWidget() {
+  // The calendar prints an amount next to every invoice, quote and order that is
+  // due, so a role the money gate refuses must not receive those columns either:
+  // the flag is part of the query key, so the cache never mixes two answers.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
   const { data: events, isLoading } = useQuery({
-    queryKey: ['calendar-widget-events'],
+    queryKey: ['calendar-widget-events', canSeeInvoiceMoney],
     queryFn: async () => {
       const today = new Date();
       const nextWeek = addDays(today, 7);
 
       const [invoicesRes, quotationsRes, tasksRes, ordersRes] = await Promise.all([
-        supabase
-          .from('invoices')
-          .select('id, invoice_number, due_date, total_amount, payment_status')
+        (canSeeInvoiceMoney
+          ? supabase
+            .from('invoices')
+            .select('id, invoice_number, due_date, total_amount, payment_status')
+          : supabase
+            .from('invoices')
+            .select('id, invoice_number, due_date, payment_status'))
           .neq('payment_status', 'paid')
           .not('due_date', 'is', null)
           .lte('due_date', nextWeek.toISOString().split('T')[0])
           .order('due_date', { ascending: true })
           .limit(10),
-        supabase
-          .from('quotations')
-          .select('id, quotation_number, valid_until, total_amount, status')
+        (canSeeInvoiceMoney
+          ? supabase
+            .from('quotations')
+            .select('id, quotation_number, valid_until, total_amount, status')
+          : supabase
+            .from('quotations')
+            .select('id, quotation_number, valid_until, status'))
           .eq('status', 'pending')
           .not('valid_until', 'is', null)
           .lte('valid_until', nextWeek.toISOString().split('T')[0])
@@ -49,9 +90,13 @@ export function CalendarWidget() {
           .lte('due_date', nextWeek.toISOString().split('T')[0])
           .order('due_date', { ascending: true })
           .limit(10),
-        supabase
-          .from('sales_orders')
-          .select('id, order_number, delivery_date, total_amount, status')
+        (canSeeInvoiceMoney
+          ? supabase
+            .from('sales_orders')
+            .select('id, order_number, delivery_date, total_amount, status')
+          : supabase
+            .from('sales_orders')
+            .select('id, order_number, delivery_date, status'))
           .in('status', ['pending', 'approved'])
           .not('delivery_date', 'is', null)
           .lte('delivery_date', nextWeek.toISOString().split('T')[0])
@@ -60,9 +105,12 @@ export function CalendarWidget() {
       ]);
 
       const allEvents: CalendarEvent[] = [];
+      const invoiceRows = (invoicesRes.data || []) as CalendarInvoiceRow[];
+      const quotationRows = (quotationsRes.data || []) as CalendarQuotationRow[];
+      const orderRows = (ordersRes.data || []) as CalendarOrderRow[];
 
       // Process invoices
-      (invoicesRes.data || []).forEach(inv => {
+      invoiceRows.forEach(inv => {
         const dueDate = new Date(inv.due_date!);
         allEvents.push({
           id: `inv-${inv.id}`,
@@ -70,12 +118,12 @@ export function CalendarWidget() {
           date: dueDate,
           type: 'invoice_due',
           status: isPast(dueDate) && !isToday(dueDate) ? 'overdue' : isToday(dueDate) ? 'today' : 'upcoming',
-          amount: inv.total_amount,
+          amount: canSeeInvoiceMoney ? inv.total_amount ?? undefined : undefined,
         });
       });
 
       // Process quotations
-      (quotationsRes.data || []).forEach(q => {
+      quotationRows.forEach(q => {
         const expiryDate = new Date(q.valid_until!);
         allEvents.push({
           id: `quo-${q.id}`,
@@ -83,7 +131,7 @@ export function CalendarWidget() {
           date: expiryDate,
           type: 'quotation_expiry',
           status: isPast(expiryDate) && !isToday(expiryDate) ? 'overdue' : isToday(expiryDate) ? 'today' : 'upcoming',
-          amount: q.total_amount,
+          amount: canSeeInvoiceMoney ? q.total_amount ?? undefined : undefined,
         });
       });
 
@@ -100,7 +148,7 @@ export function CalendarWidget() {
       });
 
       // Process orders
-      (ordersRes.data || []).forEach(order => {
+      orderRows.forEach(order => {
         const deliveryDate = new Date(order.delivery_date!);
         allEvents.push({
           id: `order-${order.id}`,
@@ -108,7 +156,7 @@ export function CalendarWidget() {
           date: deliveryDate,
           type: 'order_delivery',
           status: isPast(deliveryDate) && !isToday(deliveryDate) ? 'overdue' : isToday(deliveryDate) ? 'today' : 'upcoming',
-          amount: order.total_amount,
+          amount: canSeeInvoiceMoney ? order.total_amount ?? undefined : undefined,
         });
       });
 
@@ -202,7 +250,7 @@ export function CalendarWidget() {
                     <p className="font-medium text-sm truncate">{event.title}</p>
                     <p className="text-xs text-muted-foreground">
                       {format(event.date, 'd MMMM', { locale: ar })}
-                      {event.amount && ` • ${event.amount.toLocaleString('ar-EG-u-nu-latn')} ج.م`}
+                      {event.amount && ` • ${formatNumber(event.amount)} ج.م`}
                     </p>
                   </div>
                   <Badge variant={getStatusColor(event.status)} className="text-xs shrink-0">

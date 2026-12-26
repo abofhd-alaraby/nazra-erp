@@ -6,7 +6,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useState } from 'react';
-import { UserX, Clock } from 'lucide-react';
+import { UserX, Clock } from '@/ui/icons';
+import { formatNumber } from '@/lib/format';
+
 
 export function InactiveCustomersReport() {
   const [period, setPeriod] = useState('90');
@@ -16,7 +18,7 @@ export function InactiveCustomersReport() {
     queryFn: async () => {
       const cutoff = new Date(Date.now() - parseInt(period) * 86400000).toISOString();
       const { data } = await supabase
-        .from('customers')
+        .from('customers_safe')
         .select('id, name, phone, governorate, current_balance, last_transaction_date')
         .eq('is_active', true)
         .or(`last_transaction_date.is.null,last_transaction_date.lt.${cutoff}`)
@@ -30,6 +32,7 @@ export function InactiveCustomersReport() {
     if (!customers) return { count: 0, totalBalance: 0 };
     return {
       count: customers.length,
+      // القيمة من الـview المقنّع: موجودة للمصرح له، NULL لغيره (بيسقط لصفر).
       totalBalance: customers.reduce((s, c) => s + Number(c.current_balance || 0), 0),
     };
   }, [customers]);
@@ -56,7 +59,7 @@ export function InactiveCustomersReport() {
           <Card className="px-4 py-2">
             <div>
               <p className="text-xl font-bold text-destructive">
-                {stats.totalBalance.toLocaleString('ar-EG-u-nu-latn')} ج.م
+                {formatNumber(stats.totalBalance)} ج.م
               </p>
               <p className="text-xs text-muted-foreground">أرصدة معلقة</p>
             </div>
@@ -100,9 +103,9 @@ export function InactiveCustomersReport() {
                         {c.governorate && <Badge variant="outline" className="text-xs">{c.governorate}</Badge>}
                       </div>
                     </div>
-                    <div className="text-left">
+                    <div className="text-end">
                       <p className="font-bold">
-                        {Number(c.current_balance || 0).toLocaleString('ar-EG-u-nu-latn')} ج.م
+                        {formatNumber(Number(c.current_balance || 0))} ج.م
                       </p>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3 w-3" />

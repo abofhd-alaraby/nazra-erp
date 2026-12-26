@@ -7,6 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { markPhase } from '@/lib/bootMarks';
 import { computeDso, DSO_PERIOD_DAYS } from '@/lib/dashboard/dso';
+import { isMoneyDeniedError, markMoneyDenied } from '@/lib/invoices/moneyAccess';
+import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
 // ============================================
 // Types
@@ -31,6 +33,8 @@ export interface FinancialKPIs {
   dsoDays: number | null;
   grossMarginValue: number;
   grossMarginPct: number;
+  /** Counts stay; the amounts behind them are not this caller's to see. */
+  moneyRestricted?: boolean;
 }
 
 export interface MonthlySalesPoint {
@@ -55,6 +59,10 @@ type InvoiceWithCustomer = {
 // ============================================
 
 export function useDashboardData() {
+  // The field permissions answer what the overview's money_restricted flag will
+  // say once the gate is applied in the database: until then this is the only
+  // answer, and either one refusing keeps the amounts off the wire.
+  const { canSeeInvoiceMoney } = useMoneyVisibility();
   // Single RPC returns counts + trend + monthly sales (Phase 3)
   const {
     data: overview,
@@ -63,21 +71,27 @@ export function useDashboardData() {
     refetch: refetchOverview,
     isFetching: isOverviewFetching,
   } = useQuery({
-    queryKey: ['dashboard-overview'],
+    queryKey: ['dashboard-overview', canSeeInvoiceMoney],
     queryFn: async () => {
       markPhase('first_rpc_start');
       const { data, error } = await supabase.rpc('get_dashboard_overview');
       if (error) throw error;
       markPhase('first_rpc_done');
-      const since = new Date(Date.now() - DSO_PERIOD_DAYS * 86400000).toISOString();
-      const { data: periodRows, error: salesError } = await supabase
-        .from('invoices')
-        .select('total_amount')
-        .gte('created_at', since)
-        .neq('status', 'cancelled');
-      if (salesError) throw salesError;
-      const periodSales = Math.round((periodRows ?? []).reduce((s, r) => s + Number(r.total_amount ?? 0), 0) * 100) / 100;
-      return { ...(data as object), period_sales_90: periodSales } as {
+      const restricted = (data as { money_restricted?: boolean } | null)?.money_restricted === true;
+      // A restricted caller gets counts only. Asking for invoice money would be
+      // refused, and the refusal would turn the whole dashboard into an error page.
+      let periodSales = 0;
+      if (!restricted && canSeeInvoiceMoney) {
+        const since = new Date(Date.now() - DSO_PERIOD_DAYS * 86400000).toISOString();
+        const { data: periodRows, error: salesError } = await supabase
+          .from('invoices')
+          .select('total_amount')
+          .gte('created_at', since)
+          .neq('status', 'cancelled');
+        if (salesError) throw salesError;
+        periodSales = Math.round((periodRows ?? []).reduce((s, r) => s + Number(r.total_amount ?? 0), 0) * 100) / 100;
+      }
+      return { ...(data as object), period_sales_90: periodSales, money_restricted: restricted } as {
         period_sales_90: number;
         customers_count: number;
         products_count: number;
@@ -85,7 +99,9 @@ export function useDashboardData() {
         quotations_count: number;
         current_period_invoices: number;
         previous_period_invoices: number;
-        monthly_sales: { month: string; sales: number }[];
+        monthly_sales?: { month: string; sales: number }[];
+        /** The money gate answered: this caller gets counts only, no amounts. */
+        money_restricted?: boolean;
         today_revenue?: number;
         mtd_revenue?: number;
         outstanding_ar?: number;
@@ -129,13 +145,14 @@ export function useDashboardData() {
         dsoDays: computeDso({ openReceivables: Number(overview.outstanding_ar ?? 0), periodSales: overview.period_sales_90, periodDays: DSO_PERIOD_DAYS }),
         grossMarginValue: Number(overview.gross_margin_value ?? 0),
         grossMarginPct: Number(overview.gross_margin_pct ?? 0),
+        moneyRestricted: overview.money_restricted === true,
       }
     : undefined;
 
   const monthlyNames = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const monthlySalesData: MonthlySalesPoint[] | undefined = overview
     ? (() => {
-        const map = new Map(overview.monthly_sales.map(m => [m.month, Number(m.sales)]));
+        const map = new Map((overview.monthly_sales ?? []).map(m => [m.month, Number(m.sales)]));
         const out: MonthlySalesPoint[] = [];
         for (let i = 5; i >= 0; i--) {
           const d = new Date();
@@ -165,6 +182,9 @@ export function useDashboardData() {
   const { data: recentInvoices } = useQuery({
     queryKey: ['dashboard-recent-invoices'],
     queryFn: async () => {
+      // The five rows feed a widget that prints an amount and hands it to the
+      // quick actions, so the columns stay until the widget can render without
+      // them; it is on the next-batch list in the inventory.
       const { data } = await supabase
         .from('invoices')
         .select('id, invoice_number, total_amount, paid_amount, payment_status, due_date, created_at, customer_id, customers(name)')
@@ -177,11 +197,17 @@ export function useDashboardData() {
   });
 
 
+  // A refused money read is a permission answer, not a failure: mark the
+  // session and stay quiet instead of showing the dashboard error banner.
+  const moneyDenied = isMoneyDeniedError(overviewError);
+  if (moneyDenied) markMoneyDenied();
+
   return {
     dashboardStats,
     financialKPIs,
+    moneyDenied,
     isStatsLoading,
-    overviewError: overviewError as Error | null,
+    overviewError: moneyDenied ? null : (overviewError as Error | null),
     isOverviewFetching,
     refetchOverview,
     monthlySalesData,

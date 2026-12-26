@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, AlertOctagon, Clock, TrendingUp, CalendarClock, Crown, TrendingDown, UserMinus, UserPlus } from 'lucide-react';
+import { Bell, AlertOctagon, Clock, TrendingUp, CalendarClock, Crown, TrendingDown, UserMinus, UserPlus } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
 import { useDismissedAlerts } from '@/hooks/useAlertSettings';
@@ -28,7 +28,7 @@ export const CustomerAlertsMobileTrigger = ({ alertsByType, totalAlerts, onFilte
         <button className="relative p-2 rounded-xl bg-background border border-border shadow-sm">
           <Bell className="h-5 w-5 text-muted-foreground" />
           {totalAlerts > 0 && (
-            <span className="absolute -top-1 -end-1 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1">
+            <span className="absolute -top-1 -end-1 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-3xs font-bold flex items-center justify-center px-1">
               {totalAlerts > 99 ? '99+' : totalAlerts}
             </span>
           )}

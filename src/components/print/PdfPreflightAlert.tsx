@@ -1,4 +1,4 @@
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle } from '@/ui/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export interface PreflightIssueLike {

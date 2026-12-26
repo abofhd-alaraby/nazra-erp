@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format';
 import { describe, it, expect } from 'vitest';
 import {
   computeInvoiceTotals,
@@ -42,7 +43,7 @@ describe('InvoiceHtmlTemplate', () => {
     expect(html).toContain('class="num"');
     expect(html).toContain('INV-2026-001');
     expect(html).toContain('عميل تجريبي');
-    expect(html).toContain('EGP');
+    expect(html).toContain('ج.م');
   });
 
   it('escapes HTML and strips bidi markers from inputs', () => {
@@ -76,7 +77,7 @@ describe('InvoiceHtmlTemplate', () => {
     const html = renderInvoiceHtml({ ...sample, previousBalance: 1000 });
     const { total } = computeInvoiceTotals(sample);
     expect(html).toContain('الرصيد السابق');
-    expect(html).toContain((Math.round((1000 + total) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }));
+    expect(html).toContain(formatNumber((Math.round((1000 + total) * 100) / 100), { minimumFractionDigits: 2 }));
   });
   it('omits balances block when previousBalance is not given', () => {
     expect(renderInvoiceHtml(sample)).not.toContain('الرصيد السابق');

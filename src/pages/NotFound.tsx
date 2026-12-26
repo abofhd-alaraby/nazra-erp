@@ -1,6 +1,6 @@
 import { useLocation } from "@/lib/router-compat";
 import { useEffect } from "react";
-import { Home, ArrowRight, Search } from "lucide-react";
+import { Home, ArrowRight, Search } from "@/ui/icons";
 import { Button } from "@/components/ui/button";
 import { usePageTitle } from "@/hooks/usePageTitle";
 

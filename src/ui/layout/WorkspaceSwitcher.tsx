@@ -1,7 +1,7 @@
 /**
  * WorkspaceSwitcher — popover listing registered workspaces.
  */
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown } from "@/ui/icons";
 import {
   Popover,
   PopoverContent,

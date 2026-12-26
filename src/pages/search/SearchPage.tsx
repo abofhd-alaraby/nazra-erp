@@ -25,7 +25,7 @@ import {
   Clock,
   X,
   Trash2,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 interface SearchResult {
   id: string;
@@ -203,7 +203,7 @@ export default function SearchPage() {
     switch (type) {
       case 'customer': return 'bg-info/10 text-info';
       case 'product': return 'bg-success/10 text-success';
-      case 'invoice': return 'bg-primary/10 text-primary';
+      case 'invoice': return 'bg-primary/10 text-primary-text';
       case 'quotation': return 'bg-warning/10 text-warning';
       case 'supplier': return 'bg-muted text-muted-foreground';
       default: return 'bg-muted text-muted-foreground';
@@ -240,7 +240,7 @@ export default function SearchPage() {
 
       {/* Search Input */}
       <div className="relative mb-6">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
         <Input
           placeholder="ابحث عن عميل، منتج، فاتورة..."
           value={query}
@@ -254,7 +254,7 @@ export default function SearchPage() {
           autoFocus
         />
         
-        <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+        <div className="absolute end-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
           {isLoading && (
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           )}

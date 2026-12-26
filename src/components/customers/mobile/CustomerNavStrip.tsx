@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from "react";
-import { ChevronRight, ChevronLeft, Users } from "lucide-react";
+import { ChevronRight, ChevronLeft, Users } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { tooltips } from "@/lib/uiCopy";
 

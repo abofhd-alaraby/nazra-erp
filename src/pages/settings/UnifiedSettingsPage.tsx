@@ -18,7 +18,7 @@ import {
 // Section Components
 import { PersonalInfoSection } from '@/components/settings/PersonalInfoSection';
 import { SecuritySection } from '@/components/settings/SecuritySection';
-import { ThemeCustomizer } from '@/components/settings/ThemeCustomizer';
+import { AppearanceEditor } from '@/components/settings/appearance/AppearanceEditor';
 import { NotificationSettings } from '@/components/settings/NotificationSettings';
 import { DocumentsSection } from '@/components/settings/DocumentsSection';
 import { CompanyInfoSection } from '@/components/settings/CompanyInfoSection';
@@ -154,7 +154,7 @@ const UnifiedSettingsPage = forwardRef<HTMLDivElement, React.HTMLAttributes<HTML
       case 'twofactor':
         return <TwoFactorSetup />;
       case 'appearance':
-        return <ThemeCustomizer onDataChange={() => setHasUnsavedChanges(true)} />;
+        return <AppearanceEditor onDataChange={() => setHasUnsavedChanges(true)} />;
       case 'notifications':
         return <NotificationSettings />;
       case 'documents':

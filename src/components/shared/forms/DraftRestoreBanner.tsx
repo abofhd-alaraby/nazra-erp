@@ -1,4 +1,4 @@
-import { History, Trash2 } from 'lucide-react';
+import { History, Trash2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 
 /** Draft restore bar (decision 345): user chooses restore or discard. */

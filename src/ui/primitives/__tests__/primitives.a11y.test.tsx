@@ -11,7 +11,7 @@ import {
   Spinner,
   Skeleton,
 } from "@/ui";
-import { X } from "lucide-react";
+import { X } from "@/ui/icons";
 
 describe("Primitives a11y", () => {
   it("IconButton sets aria-label on the button element", () => {

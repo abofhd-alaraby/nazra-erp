@@ -1,8 +1,14 @@
 import { mountInvoiceDocument } from './measure';
+import { MoneyOutputBlocked, type MoneyGrant } from '@/lib/invoices/moneyAccess';
 import { fullInvoiceHtml, type InvoiceV23Document } from './buildDocument';
 
 /** Print an isolated frame, not the ERP page or a second paper-size toolbar. */
-export async function printInvoiceV23(document: InvoiceV23Document): Promise<void> {
+function assertGrant(grant: MoneyGrant): void {
+  if (grant?.access !== 'allowed') throw new MoneyOutputBlocked('no money grant for this invoice output');
+}
+
+export async function printInvoiceV23(document: InvoiceV23Document, grant: MoneyGrant): Promise<void> {
+  assertGrant(grant);
   const { frame } = await mountInvoiceDocument(fullInvoiceHtml(document.html, document.css, document.title));
   const win = frame.contentWindow;
   if (!win) { frame.remove(); throw new Error('Print window unavailable'); }
@@ -13,7 +19,8 @@ export async function printInvoiceV23(document: InvoiceV23Document): Promise<voi
 }
 
 /** Rasterise one explicit sheet at a time using the already installed PDF tools. */
-export async function downloadInvoiceV23Pdf(document: InvoiceV23Document): Promise<Blob> {
+export async function downloadInvoiceV23Pdf(document: InvoiceV23Document, grant: MoneyGrant): Promise<Blob> {
+  assertGrant(grant);
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
   const mounted = await mountInvoiceDocument(fullInvoiceHtml(document.html, document.css, document.title));
   try {

@@ -27,7 +27,7 @@ import {
   Clock,
   Filter,
   ShieldCheck
-} from 'lucide-react';
+} from '@/ui/icons';
 import { ExpenseFormDialog } from '@/components/expenses/ExpenseFormDialog';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';

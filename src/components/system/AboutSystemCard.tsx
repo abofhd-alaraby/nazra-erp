@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Info, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Info, RefreshCw, CheckCircle2, AlertCircle } from '@/ui/icons';
 import { getBuildInfo, getEnvironmentLabel } from '@/lib/buildInfo';
 import { useToast } from '@/hooks/use-toast';
+import { formatDateTime } from '@/lib/format';
+import { SITE_URL } from '@/lib/site';
 
 /**
  * AboutSystemCard — surfaces the build stamp + environment so the user (and
@@ -23,14 +25,7 @@ export function AboutSystemCard() {
 
   const formatBuildTime = (iso: string) => {
     if (iso === 'unknown') return 'غير معروف';
-    try {
-      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(new Date(iso));
-    } catch {
-      return iso;
-    }
+    return formatDateTime(iso);
   };
 
   const checkForUpdate = async () => {
@@ -118,11 +113,8 @@ export function AboutSystemCard() {
           {!info.isProduction && (
             <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
               ⚠️ أنت تستخدم نسخة غير منشورة. للوصول إلى البيانات الفعلية افتح:
-              <a
-                href="https://erpsmartarabic.lovable.app"
-                className="text-primary hover:underline me-1"
-              >
-                erpsmartarabic.lovable.app
+              <a href={SITE_URL} className="text-primary hover:underline me-1">
+                {SITE_URL.replace(/^https?:\/\//, '')}
               </a>
             </p>
           )}

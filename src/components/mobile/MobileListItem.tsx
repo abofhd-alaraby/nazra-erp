@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ChevronLeft, Phone, Mail } from 'lucide-react';
+import { ChevronLeft, Phone, Mail } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface MobileListItemProps {
@@ -48,13 +48,13 @@ export const MobileListItem = memo(function MobileListItem({
           {(avatar || avatarFallback) && (
             <Avatar className="h-12 w-12 shrink-0">
               <AvatarImage src={avatar} alt={title} />
-              <AvatarFallback className="bg-primary/10 text-primary">
+              <AvatarFallback className="bg-primary/10 text-primary-text">
                 {avatarFallback}
               </AvatarFallback>
             </Avatar>
           )}
           {icon && !avatar && (
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary-text shrink-0">
               {icon}
             </div>
           )}

@@ -43,7 +43,7 @@ import {
   TableHead,
   TableCell,
 } from "@/ui";
-import { Settings } from "lucide-react";
+import { Settings } from "@/ui/icons";
 
 export function PrimitivesGallery() {
   return (

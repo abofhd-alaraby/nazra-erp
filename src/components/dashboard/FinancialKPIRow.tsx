@@ -11,7 +11,7 @@ import {
   Hourglass,
   Percent,
   LucideIcon,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { cn } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import { prefetchByPath } from '@/lib/prefetch';
@@ -29,6 +29,8 @@ export interface FinancialKPIData {
   dsoDays: number | null;
   grossMarginValue: number;
   grossMarginPct: number;
+  /** The money gate answered: show the reason, never a zero standing in for an amount. */
+  moneyRestricted?: boolean;
 }
 
 interface FinancialKPIRowProps {
@@ -51,7 +53,7 @@ const fmtCurrency = (n: number) =>
   formatCompactEGP(n);
 
 const toneClasses: Record<KpiCard['tone'], { ring: string; icon: string; bg: string }> = {
-  primary: { ring: 'border-primary/20', icon: 'text-primary', bg: 'bg-primary/10' },
+  primary: { ring: 'border-primary/20', icon: 'text-primary-text', bg: 'bg-primary/10' },
   success: { ring: 'border-success/20', icon: 'text-success', bg: 'bg-success/10' },
   warning: { ring: 'border-warning/20', icon: 'text-warning', bg: 'bg-warning/10' },
   destructive: {
@@ -61,6 +63,8 @@ const toneClasses: Record<KpiCard['tone'], { ring: string; icon: string; bg: str
   },
   info: { ring: 'border-accent/30', icon: 'text-accent-foreground', bg: 'bg-accent/40' },
 };
+
+const MONEY_RESTRICTED_LABEL = 'مش من حقك تشوف المبالغ';
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
@@ -87,10 +91,10 @@ const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
           <Icon className={cn('h-3.5 w-3.5 sm:h-5 sm:w-5', tone.icon)} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] sm:text-xs text-muted-foreground truncate leading-tight">{card.label}</p>
+          <p className="text-3xs sm:text-xs text-muted-foreground truncate leading-tight">{card.label}</p>
           <p data-amount={card.exact !== undefined ? "" : undefined} title={card.exact} dir={card.exact && card.value !== '—' ? "ltr" : undefined} className="text-sm sm:text-xl font-bold mt-0.5 truncate tabular-nums leading-tight">{card.value}</p>
           {card.hint && (
-            <p className="text-[9px] sm:text-[11px] text-muted-foreground mt-0.5 truncate leading-tight">{card.hint}</p>
+            <p className="text-3xs sm:text-2xs text-muted-foreground mt-0.5 truncate leading-tight">{card.hint}</p>
           )}
         </div>
       </CardContent>
@@ -213,6 +217,16 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     },
   ];
 
+  // A restricted caller keeps the counts (بانتظار الاعتماد) and loses every amount:
+  // the card says why instead of showing 0, which would read as a real balance.
+  const withRestriction: KpiCard[] = data.moneyRestricted
+    ? cards.map((c) =>
+        c.label === 'بانتظار الاعتماد'
+          ? c
+          : { label: c.label, value: MONEY_RESTRICTED_LABEL, icon: c.icon, tone: c.tone, href: c.href },
+      )
+    : cards;
+
   // Mobile labels (shorter) for chip strip
   const mobileLabels: Record<string, string> = {
     'إيرادات اليوم': 'اليوم',
@@ -225,7 +239,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     'بانتظار الاعتماد': 'اعتمادات',
   };
 
-  const visibleCards = cards.filter((c) => cardAllowed(c.label));
+  const visibleCards = withRestriction.filter((c) => cardAllowed(c.label));
 
   return (
     <>

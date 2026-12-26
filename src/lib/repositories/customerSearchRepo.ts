@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
 import { customerWriteSchema } from "@/lib/validations";
+import { CUSTOMER_SELECT } from '@/lib/repositories/customerColumns';
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 type CustomerInsert = Database['public']['Tables']['customers']['Insert'];
@@ -33,13 +34,34 @@ export const customerSearchRepo = {
   // Search
   // ============================================
 
-  async searchPreview(searchTerm: string): Promise<Customer[]> {
+  /**
+   * Five matches for the search dropdown.
+   *
+   * The balance column is asked for only when the caller says the viewer may see
+   * it: a role the money gate refuses gets the same five customers without the
+   * amount, so nothing about the balance reaches the browser.
+   */
+  async searchPreview(searchTerm: string, canSeeBalance = true): Promise<Customer[]> {
     if (!searchTerm || searchTerm.length < 2) return [];
     const s = sanitizeSearch(searchTerm);
+    const filter = `name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,tax_number.ilike.%${s}%`;
+    // Two literal selects, not one ternary: the typed client parses the column
+    // string and cannot read a union of two of them.
+    // The amount comes from customers_safe, the view that masks it for a role
+    // that may not see it; the branch stays so a refused role never asks for it.
+    if (!canSeeBalance) {
+      const { data, error } = await supabase
+        .from('customers')
+        .select('id, name, phone, governorate, customer_type, image_url, vip_level')
+        .or(filter)
+        .limit(5);
+      if (error) throw error;
+      return (data || []) as Customer[];
+    }
     const { data, error } = await supabase
-      .from('customers')
+      .from('customers_safe')
       .select('id, name, phone, governorate, customer_type, image_url, current_balance, vip_level')
-      .or(`name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,tax_number.ilike.%${s}%`)
+      .or(filter)
       .limit(5);
     if (error) throw error;
     return (data || []) as Customer[];
@@ -50,7 +72,7 @@ export const customerSearchRepo = {
     const s = sanitizeSearch(searchTerm);
     const { data, error } = await supabase
       .from('customers')
-      .select('*')
+      .select(CUSTOMER_SELECT)
       .or(`name.ilike.%${s}%,phone.ilike.%${s}%`)
       .order('name')
       .limit(20);
@@ -124,7 +146,7 @@ export const customerSearchRepo = {
     while (offset < maxRecords) {
       const { data, error } = await supabase
         .from('customers')
-        .select('*')
+        .select(CUSTOMER_SELECT)
         .order('created_at', { ascending: false })
         .range(offset, offset + batchSize - 1);
       if (error) throw error;
@@ -141,10 +163,10 @@ export const customerSearchRepo = {
   async prefetchCustomer(id: string): Promise<Customer | null> {
     const { data } = await supabase
       .from('customers')
-      .select('*')
+      .select(CUSTOMER_SELECT)
       .eq('id', id)
       .single();
-    return data;
+    return data as unknown as Customer | null;
   },
 
   async prefetchAddresses(customerId: string) {

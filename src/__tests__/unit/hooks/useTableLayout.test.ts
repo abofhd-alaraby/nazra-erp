@@ -32,6 +32,7 @@ describe('table layout contract', () => {
       order: ['remaining', 'invoice_number'],
       density: 'compact',
       bodyHeight: 620,
+      // The summary band folds away, so the collapse flag is part of the state.
       summaryCollapsed: false,
     });
   });

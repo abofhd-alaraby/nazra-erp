@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle } from '@/ui/icons';
 import { useWhatsAppShare } from '@/hooks/useWhatsAppShare';
 import { cn } from '@/lib/utils';
 

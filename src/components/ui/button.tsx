@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2 } from "@/ui/icons";
 
 import { cn } from "@/lib/utils";
 
@@ -34,12 +35,40 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  /**
+   * The action is in flight (design-system plan, item 6 — the "loading"
+   * state). The button keeps its width, becomes disabled and announces
+   * `aria-busy`, so a click that is already running never looks ignored and
+   * is never fired twice.
+   */
+  loading?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, loading = false, disabled, children, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
-    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />;
+    return (
+      <Comp
+        className={cn(buttonVariants({ variant, size, className }), loading && "cursor-progress")}
+        ref={ref}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
+        data-loading={loading || undefined}
+        {...props}
+      >
+        {asChild ? (
+          // Slot takes exactly one React element. Handing it the spinner slot as
+          // well (a `false` when idle) made every <Button asChild> throw
+          // "Slot failed to slot onto its children" and take its page down.
+          children
+        ) : (
+          <>
+            {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {children}
+          </>
+        )}
+      </Comp>
+    );
   },
 );
 Button.displayName = "Button";

@@ -9,8 +9,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import ImageUpload from '@/components/shared/ImageUpload';
-import { Save, Receipt, FileText, Package, Clock } from 'lucide-react';
+import { Save, Receipt, FileText, Package, Clock } from '@/ui/icons';
 import { useQuery } from '@tanstack/react-query';
+import { formatDate } from '@/lib/format';
+
 
 const roleLabels: Record<string, string> = {
   admin: 'مدير النظام',
@@ -131,7 +133,7 @@ export function PersonalInfoSection({
               size="xl"
               fallback={formData.full_name || profile?.full_name || userEmail || '?'}
             />
-            <div className="flex-1 text-center md:text-right">
+            <div className="flex-1 text-center md:text-start">
               <h2 className="text-2xl font-bold">{formData.full_name || profile?.full_name || 'المستخدم'}</h2>
               <p className="text-muted-foreground">{userEmail}</p>
               <div className="flex items-center justify-center md:justify-start gap-2 mt-2">
@@ -140,7 +142,7 @@ export function PersonalInfoSection({
                 )}
                 {profile?.last_login_at && (
                   <span className="text-sm text-muted-foreground">
-                    آخر دخول: {new Date(profile.last_login_at).toLocaleDateString('ar-EG-u-nu-latn')}
+                    آخر دخول: {formatDate(new Date(profile.last_login_at))}
                   </span>
                 )}
               </div>

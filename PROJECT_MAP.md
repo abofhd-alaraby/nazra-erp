@@ -84,14 +84,24 @@ it is idempotent (duplicate default rows previously broke `get_current_tenant()`
 
 ## 6. Deployment (preview environment)
 
-- Frontend: Vercel project pointed at this repo; env `VITE_SUPABASE_URL`,
-  `VITE_SUPABASE_PUBLISHABLE_KEY` (anon), and the project ref.
-- DB: 182 migrations replayed with `psql` (not `supabase db push` — the history
-  table does not match the files).
-- Edge functions: `npx supabase functions deploy` for all 15, with
+The full path is `docs/DEPLOYMENT_GUIDE.md`; every deploy gets a row in
+`docs/deployment/DEPLOYMENT-LOG.md`. In short:
+
+- Frontend: a host project pointed at this repo; `VITE_SUPABASE_URL` and
+  `VITE_SUPABASE_PUBLISHABLE_KEY` (anon) come from the host environment.
+- DB: the migrations are replayed with `psql` in filename order (260 files on
+  2026-12-08 — `ls -1 supabase/migrations/*.sql | wc -l`), **then** the hand
+  repairs in `supabase/repairs/`, in the order `supabase/repairs/README.md`
+  gives. `supabase db push` is not the path: the history table does not match
+  the files. `supabase/pending/` is applied only on an explicit decision.
+- Edge functions: `npx supabase functions deploy`, with
   `SUPABASE_SERVICE_ROLE_KEY` set as a function secret.
 - Auth: Site URL + redirect URLs must be the deployment domain, otherwise
   sign-in links bounce to localhost.
+- After every migration: `DB_URL=... npm run check:grants`, then a row in the log.
+- `supabase/config.toml` carries a `project_id` that is not necessarily the
+  database you are deploying to. Pass the target explicitly.
+- Drift between this file, the repo and the live database: `docs/deployment/DRIFT-MAP.md`.
 
 ## 7. Known drift: what the migrations do not give you
 

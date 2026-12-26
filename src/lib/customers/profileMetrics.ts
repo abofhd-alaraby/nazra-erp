@@ -30,6 +30,22 @@ export function overdueDays(inv: MetricInvoice, now: number = Date.now()): numbe
   return Math.max(0, Math.floor((now - ref) / DAY));
 }
 
+/**
+ * Whether an invoice still owes something.
+ *
+ * `remaining` is the answer when the amount columns arrived. A role the money
+ * gate refuses never gets total_amount or paid_amount, so the same subtraction
+ * yields 0 for every row and the open count would read 0 whatever the truth is.
+ * payment_status is not a money field and arrives for every role, so it decides
+ * first and the subtraction is only the fallback.
+ */
+export function isOpenInvoice(inv: MetricInvoice, remaining: number): boolean {
+  const status = inv.payment_status;
+  if (status === 'paid') return false;
+  if (status === 'partial' || status === 'unpaid') return true;
+  return remaining > 0;
+}
+
 export interface ProfileMetrics {
   outstanding: number;
   overdueAmount: number;
@@ -50,7 +66,7 @@ export function computeProfileMetrics(invoices: MetricInvoice[], now: number = D
     total += Number(inv.total_amount ?? 0);
     paid += Math.min(Number(inv.paid_amount ?? 0), Number(inv.total_amount ?? 0));
     const rem = invoiceRemaining(inv);
-    if (rem <= 0) continue;
+    if (!isOpenInvoice(inv, rem)) continue;
     openCount++;
     outstanding += rem;
     const age = Math.max(0, Math.floor((now - new Date(inv.created_at).getTime()) / DAY));
@@ -70,6 +86,31 @@ export function computeProfileMetrics(invoices: MetricInvoice[], now: number = D
   };
 }
 
+/**
+ * Arabic counts change the noun with the number: one, two, 3-10, and 11+ each
+ * take a different form. Rendering "1 فواتير" is wrong on a screen people read.
+ */
+function countPhrase(n: number, zero: string, one: string, two: string, few: string, many: string): string {
+  if (n <= 0) return zero;
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n <= 10) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
+
+/**
+ * `form` is the case the phrase sits in: the dual changes after a preposition
+ * ("على فاتورتين مفتوحتين") but stands alone as "فاتورتان مفتوحتان".
+ */
+export function openInvoicesPhrase(n: number, form: 'nominative' | 'genitive' = 'nominative'): string {
+  const two = form === 'genitive' ? 'فاتورتين مفتوحتين' : 'فاتورتان مفتوحتان';
+  return countPhrase(n, 'لا فواتير مفتوحة', 'فاتورة واحدة مفتوحة', two, 'فواتير مفتوحة', 'فاتورة مفتوحة');
+}
+
+export function overdueDaysPhrase(n: number): string {
+  return countPhrase(n, 'لا أيام', 'يوم واحد', 'يومين', 'أيام', 'يومًا');
+}
+
 export function buildSummarySentence(args: {
   name: string; outstanding: number; openCount: number;
   lastPayment?: { amount: number; date: string } | null; oldestOverdueDays: number;
@@ -78,13 +119,13 @@ export function buildSummarySentence(args: {
 }): string {
   // A role without the money field permission still gets the summary, without amounts.
   if (args.hideMoney) {
-    const parts = [`${args.name}: ${args.openCount} فواتير مفتوحة.`];
-    if (args.oldestOverdueDays > 0) parts.push(`أقدم دين متأخر ${args.oldestOverdueDays} يوم.`);
+    const parts = [`${args.name}: ${openInvoicesPhrase(args.openCount)}.`];
+    if (args.oldestOverdueDays > 0) parts.push(`أقدم دين متأخر ${overdueDaysPhrase(args.oldestOverdueDays)}.`);
     return parts.join(' ');
   }
-  const parts = [`${args.name} مدين بـ ${args.fmt(args.outstanding)} على ${args.openCount} فواتير.`];
+  const parts = [`${args.name} مدين بـ ${args.fmt(args.outstanding)} على ${openInvoicesPhrase(args.openCount, 'genitive')}.`];
   if (args.lastPayment) parts.push(`آخر دفعة ${args.fmt(args.lastPayment.amount)} يوم ${args.lastPayment.date}.`);
   else parts.push('لا توجد دفعات مسجلة.');
-  if (args.oldestOverdueDays > 0) parts.push(`أقدم دين متأخر ${args.oldestOverdueDays} يوم.`);
+  if (args.oldestOverdueDays > 0) parts.push(`أقدم دين متأخر ${overdueDaysPhrase(args.oldestOverdueDays)}.`);
   return parts.join(' ');
 }

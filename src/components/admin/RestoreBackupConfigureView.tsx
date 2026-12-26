@@ -13,7 +13,7 @@ import {
   AlertTriangle,
   ShieldAlert,
   Lock,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { SENSITIVE_TABLE_NAMES, type RestoreMode } from './restoreBackup.constants';
 
 interface FileBucketEntry {

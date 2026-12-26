@@ -16,12 +16,36 @@ type CustomerReminder = Database['public']['Tables']['customer_reminders']['Row'
 type CustomerCommunication = Database['public']['Tables']['customer_communications']['Row'];
 type ActivityLog = Database['public']['Tables']['activity_logs']['Row'];
 
+/**
+ * Every invoice column the customer profile actually reads, minus the five money
+ * columns. Used when the viewer may not see amounts, so the numbers never leave
+ * the database instead of being fetched and hidden at render.
+ */
+const INVOICE_COLUMNS_WITHOUT_MONEY =
+  'approval_status, approved_at, approved_by, created_at, created_by, customer_id, due_date, id, invoice_number, notes, order_id, payment_method, payment_status, rejection_reason, status, submitted_at, tenant_id, updated_at';
+
 export const customerRelationsRepo = {
   // ============================================
   // Invoices
   // ============================================
 
-  async findInvoices(customerId: string): Promise<Invoice[]> {
+  /**
+   * The customer's invoices. `canSeeMoney` is the caller's field-permission answer:
+   * false asks for the same rows without the amount columns.
+   */
+  async findInvoices(customerId: string, canSeeMoney = true): Promise<Invoice[]> {
+    // Two literal selects, not one ternary: the typed client parses the column
+    // string, and a union of two strings is not a column list it can read.
+    if (!canSeeMoney) {
+      const { data, error } = await supabase
+        .from('invoices')
+        .select(INVOICE_COLUMNS_WITHOUT_MONEY)
+        .eq('customer_id', customerId)
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return (data || []) as Invoice[];
+    }
     const { data, error } = await supabase
       .from('invoices')
       .select('*')
@@ -32,9 +56,19 @@ export const customerRelationsRepo = {
     return (data || []) as Invoice[];
   },
 
-  async findInvoicesPaginated(customerId: string, page: number, pageSize: number): Promise<{ data: Invoice[]; count: number }> {
+  async findInvoicesPaginated(customerId: string, page: number, pageSize: number, canSeeMoney = true): Promise<{ data: Invoice[]; count: number }> {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
+    if (!canSeeMoney) {
+      const { data, count, error } = await supabase
+        .from('invoices')
+        .select(INVOICE_COLUMNS_WITHOUT_MONEY, { count: 'exact' })
+        .eq('customer_id', customerId)
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      if (error) throw error;
+      return { data: (data || []) as Invoice[], count: count || 0 };
+    }
     const { data, count, error } = await supabase
       .from('invoices')
       .select('*', { count: 'exact' })

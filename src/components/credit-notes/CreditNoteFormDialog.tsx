@@ -32,12 +32,14 @@ import {
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle } from '@/ui/icons';
 import {
   formatReturnOverdraw,
   formatInvalidQty,
   parseDbOverdraw,
 } from '@/lib/credit-notes/overdrawMessages';
+import { formatNumber } from '@/lib/format';
+
 
 interface Props {
   open: boolean;
@@ -263,7 +265,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
                 <SelectContent>
                   {invoices.map((inv: any) => (
                     <SelectItem key={inv.id} value={inv.id}>
-                      {inv.invoice_number} — {Number(inv.total_amount).toLocaleString()} ج.م
+                      {inv.invoice_number} — {formatNumber(Number(inv.total_amount))} ج.م
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -309,7 +311,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
                               )}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {Number(l.unit_price).toLocaleString()} × {l.original_qty}
+                              {formatNumber(Number(l.unit_price))} × {l.original_qty}
                             </span>
                           </div>
                           <div className="text-xs text-muted-foreground mt-1">
@@ -356,7 +358,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
                                 </span>
                                 {!l.error && (
                                   <span className="text-xs text-muted-foreground">
-                                    = {round2(l.unit_price * l.return_qty).toLocaleString()} ج.م
+                                    = {formatNumber(round2(l.unit_price * l.return_qty))} ج.م
                                   </span>
                                 )}
                               </div>
@@ -382,7 +384,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
               {hasSelection && (
                 <div className="px-3 py-2 border-t bg-muted/40 flex items-center justify-between">
                   <span className="text-sm font-medium">إجمالي المرتجع</span>
-                  <span className="text-base font-bold">{totalAmount.toLocaleString()} ج.م</span>
+                  <span className="text-base font-bold">{formatNumber(totalAmount)} ج.م</span>
                 </div>
               )}
             </div>

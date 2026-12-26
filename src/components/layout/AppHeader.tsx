@@ -1,6 +1,6 @@
 import { useTenant } from '@/hooks/useTenant';
 import { Badge } from '@/components/ui/badge';
-import { Building2 } from 'lucide-react';
+import { Building2 } from '@/ui/icons';
 import AdminMenu from './AdminMenu';
 import QuickActions from '@/components/navigation/QuickActions';
 import OfflineIndicator from '@/components/offline/OfflineIndicator';

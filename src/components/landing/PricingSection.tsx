@@ -2,7 +2,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check } from 'lucide-react';
+import { Check } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 const plans = [
@@ -86,7 +86,7 @@ export function PricingSection() {
               )}
             >
               {plan.popular && (
-                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-l from-primary to-violet-500">
+                <Badge className="absolute -top-3 end-1/2 -translate-x-1/2 bg-gradient-to-l from-primary to-violet-500">
                   الأكثر شيوعاً
                 </Badge>
               )}

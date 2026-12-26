@@ -24,10 +24,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { Loader2, RefreshCw, Send, X, Eye } from 'lucide-react';
+import { Loader2, RefreshCw, Send, X, Eye } from '@/ui/icons';
 import { supabase } from '@/integrations/supabase/client';
 import { useEnqueuePdfExport } from '@/hooks/useEnqueuePdfExport';
 
+import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
 interface PdfJobRow {
   id: string;
   doc_type: string;
@@ -225,7 +226,7 @@ export default function PdfJobsPage() {
           ) : (
             <div className="overflow-auto rounded-md border">
               <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-right">
+                <thead className="bg-muted/50 text-start">
                   <tr>
                     <th className="px-3 py-2">المعرّف</th>
                     <th className="px-3 py-2">النوع</th>
@@ -245,7 +246,7 @@ export default function PdfJobsPage() {
                         <Badge variant={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
                       </td>
                       <td className="px-3 py-2 text-xs">{durationMs(r.started_at, r.completed_at)}</td>
-                      <td className="px-3 py-2 text-xs">{new Date(r.created_at).toLocaleString('ar')}</td>
+                      <td className="px-3 py-2 text-xs">{formatDateTimeWithSeconds(new Date(r.created_at))}</td>
                       <td className="px-3 py-2 text-xs max-w-[260px] truncate">
                         {r.file_url ? (
                           <a href={r.file_url} target="_blank" rel="noreferrer" className="text-primary underline">
@@ -364,7 +365,7 @@ function TimelineRow({ label, ts }: { label: string; ts: string | null }) {
   return (
     <div className="flex justify-between">
       <span className="text-muted-foreground">{label}</span>
-      <span className="font-mono">{ts ? new Date(ts).toLocaleString('ar') : '—'}</span>
+      <span className="font-mono">{ts ? formatDateTimeWithSeconds(new Date(ts)) : '—'}</span>
     </div>
   );
 }

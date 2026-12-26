@@ -1,8 +1,17 @@
-// Theme Manager - Handles CSS variable updates and theme persistence
+// Theme Manager - Handles theme mode and the brand-colour override.
+//
+// The colours themselves live in `src/styles.css` (one value per theme layer).
+// This module only decides *which* theme layer applies and, when the user has
+// chosen a brand colour, hands it to `brandTokens` — it never writes a token
+// inline on an element, because an inline custom property would beat the
+// stylesheet and freeze the colour across every theme.
+import { applyBrandTokens, hexToHsl, LEGACY_DEFAULT_COLORS } from './brandTokens';
 
 export interface ThemeConfig {
   theme: 'light' | 'dark' | 'system';
+  /** Empty means "the theme owns the colour". */
   primaryColor: string;
+  /** Empty means "the theme owns the colour". */
   accentColor: string;
   fontFamily: string;
   fontSize: 'small' | 'medium' | 'large';
@@ -11,50 +20,16 @@ export interface ThemeConfig {
 
 export const defaultThemeConfig: ThemeConfig = {
   theme: 'system',
-  primaryColor: '#2563eb',
-  accentColor: '#8b5cf6',
+  // No colour: the tokens in styles.css are the source of truth. A value here
+  // is a colour the user picked, applied by `brandTokens`.
+  primaryColor: '',
+  accentColor: '',
   fontFamily: 'Cairo',
   fontSize: 'medium',
   sidebarCompact: false,
 };
 
-// Convert hex to HSL
-export function hexToHsl(hex: string): { h: number; s: number; l: number } {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!result) return { h: 222, s: 47, l: 51 };
-
-  let r = parseInt(result[1], 16) / 255;
-  let g = parseInt(result[2], 16) / 255;
-  let b = parseInt(result[3], 16) / 255;
-
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  let h = 0;
-  let s = 0;
-  const l = (max + min) / 2;
-
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r:
-        h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-        break;
-      case g:
-        h = ((b - r) / d + 2) / 6;
-        break;
-      case b:
-        h = ((r - g) / d + 4) / 6;
-        break;
-    }
-  }
-
-  return {
-    h: Math.round(h * 360),
-    s: Math.round(s * 100),
-    l: Math.round(l * 100),
-  };
-}
+export { hexToHsl, LEGACY_DEFAULT_COLORS };
 
 // Apply theme to document
 export function applyTheme(config: Partial<ThemeConfig>) {
@@ -70,21 +45,11 @@ export function applyTheme(config: Partial<ThemeConfig>) {
     }
   }
 
-  // Apply primary color
-  if (config.primaryColor) {
-    const hsl = hexToHsl(config.primaryColor);
-    root.style.setProperty('--primary', `${hsl.h} ${hsl.s}% ${hsl.l}%`);
-    // Generate foreground color based on lightness
-    const foregroundL = hsl.l > 65 ? 10 : 98;
-    root.style.setProperty('--primary-foreground', `${hsl.h} ${hsl.s}% ${foregroundL}%`);
-  }
-
-  // Apply accent color
-  if (config.accentColor) {
-    const hsl = hexToHsl(config.accentColor);
-    root.style.setProperty('--accent', `${hsl.h} ${hsl.s}% ${hsl.l}%`);
-    const foregroundL = hsl.l > 65 ? 10 : 98;
-    root.style.setProperty('--accent-foreground', `${hsl.h} ${hsl.s}% ${foregroundL}%`);
+  // Apply brand colours as a token override (never inline on the root element).
+  // Only touched when the caller actually has an opinion about the colour, so a
+  // theme-only change never clears an override that is already in place.
+  if (config.primaryColor !== undefined || config.accentColor !== undefined) {
+    applyBrandTokens({ primary: config.primaryColor, accent: config.accentColor });
   }
 
   // Apply font family
@@ -149,7 +114,7 @@ export const availableFonts = [
   { value: 'IBM Plex Sans Arabic', label: 'IBM Plex Sans Arabic' },
 ];
 
-// Preset colors
+// Preset colours offered by the appearance screen.
 export const presetColors = [
   { value: '#2563eb', label: 'أزرق' },
   { value: '#16a34a', label: 'أخضر' },
@@ -160,3 +125,96 @@ export const presetColors = [
   { value: '#be185d', label: 'وردي' },
   { value: '#4f46e5', label: 'نيلي' },
 ];
+
+/**
+ * The four app themes (design source: v16 desktop appearance screen).
+ *
+ * A theme is a whole look, not just a colour: picking one moves the primary
+ * colour, the surface palette, the radius, the density and the type together.
+ * The ratios below are the measured primary-on-background contrast from the
+ * design, reproduced by `contrastRatio(primary, background)`.
+ */
+export type ThemeDensity = 'compact' | 'comfortable' | 'wide';
+
+export interface ThemePalette {
+  id: string;
+  name: string;
+  primary: string;
+  ink: string;
+  background: string;
+  surface: string;
+  muted: string;
+  radius: number;
+  density: ThemeDensity;
+  fontFamily: string;
+  fontSize: number;
+  ratio: number;
+  dark: boolean;
+}
+
+export const themePalettes: ThemePalette[] = [
+  {
+    id: 'nazra',
+    name: 'نظرة',
+    primary: '#2362EC',
+    ink: '#17202F',
+    background: '#F0F3FD',
+    surface: '#FFFFFF',
+    muted: '#5C6B81',
+    radius: 12,
+    density: 'comfortable',
+    fontFamily: 'Cairo',
+    fontSize: 14,
+    ratio: 4.7,
+    dark: false,
+  },
+  {
+    id: 'ofoq',
+    name: 'أفق',
+    primary: '#0E7C3D',
+    ink: '#0A1E16',
+    background: '#EDF7F0',
+    surface: '#FFFFFF',
+    muted: '#63736B',
+    radius: 16,
+    density: 'wide',
+    fontFamily: 'Cairo',
+    fontSize: 14,
+    ratio: 4.8,
+    dark: false,
+  },
+  {
+    id: 'raml',
+    name: 'رمل',
+    primary: '#B5540B',
+    ink: '#221A10',
+    background: '#FBF6ED',
+    surface: '#FFFFFF',
+    muted: '#746E64',
+    radius: 4,
+    density: 'compact',
+    fontFamily: 'Cairo',
+    fontSize: 14,
+    ratio: 4.6,
+    dark: false,
+  },
+  {
+    id: 'layli',
+    name: 'ليلي',
+    primary: '#E4ECF8',
+    ink: '#E4ECF8',
+    background: '#0A1026',
+    surface: '#192846',
+    muted: '#898F9E',
+    radius: 12,
+    density: 'comfortable',
+    fontFamily: 'Cairo',
+    fontSize: 14,
+    ratio: 15.8,
+    dark: true,
+  },
+];
+
+/** The white a contrast ratio is measured against. Kept here with the palettes
+ *  so feature code never carries a colour literal of its own. */
+export const contrastWhite = '#FFFFFF';

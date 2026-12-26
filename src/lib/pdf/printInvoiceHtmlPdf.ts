@@ -24,6 +24,7 @@ import { composeRenderPayload } from './templates/TemplateComposer';
 import { htmlPdfEngine } from './engine/HtmlPdfEngine';
 import { buildDocFilename } from './utils/filename';
 
+import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
 export type PrintOutput = 'save' | 'blob';
 
 export interface PrintInvoicePdfOptions {
@@ -78,7 +79,7 @@ export async function printInvoiceHtmlPdf(
     ...data,
     previousBalance: raw.previousBalance ?? data.previousBalance,
     printedBy: raw.printedBy ?? data.printedBy,
-    printedAt: raw.printedAt ?? data.printedAt ?? new Date().toLocaleString('en-GB', { hour12: false }),
+    printedAt: raw.printedAt ?? data.printedAt ?? formatDateTimeWithSeconds(new Date(), { hour12: false }),
     company: {
       ...data.company,
       logoUrl: data.company.logoUrl ?? config.header?.logoUrl,

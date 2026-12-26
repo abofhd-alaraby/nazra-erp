@@ -2,13 +2,13 @@ import { useNavigate } from "@/lib/router-compat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { Eye, Printer } from "lucide-react";
+import { Eye, Printer } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { DataTableHeader } from "@/components/ui/data-table-header";
 import { DataTableActions } from "@/components/ui/data-table-actions";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, Plus } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
 
 type PurchaseOrder = Database['public']['Tables']['purchase_orders']['Row'] & {
@@ -16,6 +16,8 @@ type PurchaseOrder = Database['public']['Tables']['purchase_orders']['Row'] & {
 };
 
 import type { SortConfig } from '@/hooks/useTableSort';
+import { formatDate, formatNumber } from '@/lib/format';
+
 type AnyFilterValue = string | string[] | { min?: unknown; max?: unknown } | undefined;
 
 interface PurchaseOrderTableProps {
@@ -80,7 +82,7 @@ export const PurchaseOrderTable = ({
             />
             <DataTableHeader label="تاريخ التوريد" />
             <DataTableHeader label="تاريخ الإنشاء" sortKey="created_at" sortConfig={sortConfig} onSort={requestSort} />
-            <DataTableHeader label="إجراءات" className="text-left" />
+            <DataTableHeader label="إجراءات" className="text-end" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -94,10 +96,10 @@ export const PurchaseOrderTable = ({
                   <EntityLink type="supplier" id={order.supplier_id}>{order.suppliers.name}</EntityLink>
                 ) : '-'}
               </TableCell>
-              <TableCell><span className="font-bold">{Number(order.total_amount).toLocaleString()} ج.م</span></TableCell>
+              <TableCell><span className="font-bold">{formatNumber(Number(order.total_amount))} ج.م</span></TableCell>
               <TableCell><Badge className={statusColors[order.status]}>{statusLabels[order.status]}</Badge></TableCell>
-              <TableCell>{order.expected_date ? new Date(order.expected_date).toLocaleDateString('ar-EG-u-nu-latn') : '-'}</TableCell>
-              <TableCell>{new Date(order.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</TableCell>
+              <TableCell>{order.expected_date ? formatDate(new Date(order.expected_date)) : '-'}</TableCell>
+              <TableCell>{formatDate(new Date(order.created_at))}</TableCell>
               <TableCell>
                 <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <Button variant="ghost" size="icon" onClick={() => navigate(`/purchase-orders/${order.id}`)}>

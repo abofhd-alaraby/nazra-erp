@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { ListErrorState } from '@/components/shared/ListErrorState';
 import { VirtualizedMobileList } from '@/components/table/VirtualizedMobileList';
 import { useListState } from '@/hooks/useListState';
-import { Plus, FolderTree, Pencil, Trash2 } from 'lucide-react';
+import { Plus, FolderTree, Pencil, Trash2 } from '@/ui/icons';
 import { ExpenseCategoryFormDialog } from '@/components/expenses/ExpenseCategoryFormDialog';
 import {
   useAllExpenseCategories,

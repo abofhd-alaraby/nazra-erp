@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Download, Loader2, FileSpreadsheet, FileText, FileDown } from "lucide-react";
+import { Download, Loader2, FileSpreadsheet, FileText, FileDown } from "@/ui/icons";
 import { toast } from "sonner";
 
 export interface SupplierExportOptions {
@@ -104,13 +104,13 @@ export function SupplierExportDialog({ open, onOpenChange, onExport, totalCount,
                   onClick={() => setFormat(opt.value)}
                   className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border text-xs transition-all ${
                     format === opt.value
-                      ? 'border-primary bg-primary/5 text-primary'
+                      ? 'border-primary bg-primary/5 text-primary-text'
                       : 'border-border hover:bg-accent text-muted-foreground'
                   }`}
                 >
                   <opt.icon className="h-5 w-5" />
                   <span className="font-medium">{opt.label}</span>
-                  <span className="text-[10px]">{opt.desc}</span>
+                  <span className="text-3xs">{opt.desc}</span>
                 </button>
               ))}
             </div>

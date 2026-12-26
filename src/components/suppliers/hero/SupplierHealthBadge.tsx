@@ -2,17 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { supplierRepository } from '@/application/queries/suppliers';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { HeartPulse } from 'lucide-react';
+import { HeartPulse } from '@/ui/icons';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 interface SupplierHealthBadgeProps {
   supplierId: string;
 }
 
 const gradeConfig: Record<string, { label: string; color: string; bg: string }> = {
-  excellent: { label: 'ممتاز', color: 'text-green-700 dark:text-green-400', bg: 'bg-green-500/10 border-green-500/20' },
-  good: { label: 'جيد', color: 'text-blue-700 dark:text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
-  warning: { label: 'تحذير', color: 'text-amber-700 dark:text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
-  critical: { label: 'حرج', color: 'text-red-700 dark:text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
+  excellent: { label: 'ممتاز', color: SURFACE_TONE_CLASS.success.text, bg: 'bg-success/10 border-success/20' },
+  good: { label: 'جيد', color: SURFACE_TONE_CLASS.primary.text, bg: 'bg-primary/10 border-primary/20' },
+  warning: { label: 'تحذير', color: SURFACE_TONE_CLASS.warning.text, bg: 'bg-warning/10 border-warning/20' },
+  critical: { label: 'حرج', color: SURFACE_TONE_CLASS.destructive.text, bg: 'bg-destructive/10 border-destructive/20' },
 };
 
 const SupplierHealthBadge = ({ supplierId }: SupplierHealthBadgeProps) => {
@@ -36,7 +37,7 @@ const SupplierHealthBadge = ({ supplierId }: SupplierHealthBadgeProps) => {
             {config.label} ({health.score}%)
           </Badge>
         </TooltipTrigger>
-        <TooltipContent side="bottom" className="max-w-xs text-right" dir="rtl">
+        <TooltipContent side="bottom" className="max-w-xs text-start" dir="rtl">
           <p className="font-bold mb-1">تقييم صحة المورد: {health.score}%</p>
           {recommendations.length > 0 && (
             <ul className="text-xs space-y-0.5">

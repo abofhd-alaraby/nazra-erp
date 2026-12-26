@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { Save, Database, RefreshCw, Trash2, HardDrive } from 'lucide-react';
+import { Save, Database, RefreshCw, Trash2, HardDrive } from '@/ui/icons';
 import { clearSyncQueue, getCachedData } from '@/lib/offlineStorage';
 
 interface OfflineSettingsData {

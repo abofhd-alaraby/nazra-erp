@@ -16,7 +16,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Users, Shield, Search, UserCheck, UserX, KeyRound, Check, X } from 'lucide-react';
+import { Users, Shield, Search, UserCheck, UserX, KeyRound, Check, X } from '@/ui/icons';
 import { AdminPageSkeleton } from '@/components/shared/AdminPageSkeleton';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -190,7 +190,7 @@ export default function UserManagementPage() {
         <TabsContent value="users" className="space-y-3 mt-4">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="بحث بالاسم أو الهاتف..."
                 value={search}
@@ -232,7 +232,7 @@ export default function UserManagementPage() {
                           <div className="flex items-center gap-3">
                             <Avatar className="h-9 w-9">
                               <AvatarImage src={p?.avatar_url ?? undefined} />
-                              <AvatarFallback className="bg-primary/10 text-primary text-sm">{initials}</AvatarFallback>
+                              <AvatarFallback className="bg-primary/10 text-primary-text text-sm">{initials}</AvatarFallback>
                             </Avatar>
                             <div>
                               <div className="font-medium flex items-center gap-2">

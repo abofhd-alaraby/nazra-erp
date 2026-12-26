@@ -3,7 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import { DENSITY_CLASS, type TableLayout } from '@/hooks/useTableLayout';
 import { Button } from '@/components/ui/button';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp } from '@/ui/icons';
 
 export interface WorkspaceColumn<T> {
   key: string;
@@ -26,8 +26,8 @@ export function WorkspaceTable<T extends { id: string }>({ rows, columns, layout
     return column ? [column] : [];
   });
   const pinned = (index: number, key: string) => cn(
-    index === 0 && 'sticky right-0 z-10 bg-card',
-    key === 'actions' && 'sticky left-0 z-10 bg-card',
+    index === 0 && 'sticky start-0 z-10 bg-card',
+    key === 'actions' && 'sticky end-0 z-10 bg-card',
   );
   return (
     <div className="max-w-full overflow-auto" style={{ maxHeight: layout.bodyHeight || undefined }}>

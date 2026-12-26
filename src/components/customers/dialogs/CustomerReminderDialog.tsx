@@ -9,12 +9,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogHeader, ResponsiveDialogTitle, ResponsiveDialogFooter } from "@/components/ui/responsive-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Bell, Plus, Clock, Check, FileText, ArrowLeft, AlarmClock, CalendarClock, Pencil } from "lucide-react";
+import { Bell, Plus, Clock, Check, FileText, ArrowLeft, AlarmClock, CalendarClock, Pencil } from "@/ui/icons";
 import { toast } from "sonner";
 import { customerRelationsRepo } from "@/application/queries/customer-relations";
 import SharedEmptyState from "@/components/shared/SharedEmptyState";
 import { cn } from "@/lib/utils";
 import { tooltips } from "@/lib/uiCopy";
+import { formatDate } from '@/lib/format';
+
 
 interface CustomerReminderDialogProps {
   customerId: string;
@@ -154,13 +156,13 @@ export default function CustomerReminderSection({ customerId }: CustomerReminder
           <div className="flex items-center flex-wrap gap-2 mt-1">
             <Clock className="h-3 w-3 text-muted-foreground" />
             <span className={cn("text-xs", dateClass)}>
-              {date.toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric' })}
+              {formatDate(date, { year: 'numeric', month: 'short', day: 'numeric' })}
             </span>
-            {group === 'overdue' && <Badge variant="destructive" className="text-[10px] h-4">متأخر</Badge>}
-            {group === 'today' && <Badge className="text-[10px] h-4 bg-warning text-warning-foreground hover:bg-warning">اليوم</Badge>}
-            {rec && <Badge variant="outline" className="text-[10px] h-4">{rec}</Badge>}
+            {group === 'overdue' && <Badge variant="destructive" className="text-3xs h-4">متأخر</Badge>}
+            {group === 'today' && <Badge className="text-3xs h-4 bg-warning text-warning-foreground hover:bg-warning">اليوم</Badge>}
+            {rec && <Badge variant="outline" className="text-3xs h-4">{rec}</Badge>}
             {r.linked_invoice_id && (
-              <Badge variant="secondary" className="text-[10px] h-4 gap-1">
+              <Badge variant="secondary" className="text-3xs h-4 gap-1">
                 <FileText className="h-2.5 w-2.5" />مرتبط بفاتورة
               </Badge>
             )}
@@ -296,7 +298,7 @@ export default function CustomerReminderSection({ customerId }: CustomerReminder
                     <p className="text-sm line-through break-words">{r.note}</p>
                     <span className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                       <Check className="h-3 w-3" />
-                      {new Date(r.reminder_date).toLocaleDateString('ar-EG-u-nu-latn')}
+                      {formatDate(new Date(r.reminder_date))}
                     </span>
                   </div>
                 </div>

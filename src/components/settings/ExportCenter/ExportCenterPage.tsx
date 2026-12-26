@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@/lib/router-compat';
-import { Download, FileText, FileSpreadsheet, Database, ListChecks, RotateCcw, ExternalLink, Palette, History } from 'lucide-react';
+import { Download, FileText, FileSpreadsheet, Database, ListChecks, RotateCcw, ExternalLink, Palette, History } from '@/ui/icons';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import { RenderProfileSection } from './RenderProfileSection';
 import { AuditTimelinePanel } from './AuditTimelinePanel';
 import { useExportSettings } from '@/hooks/useExportSettings';
 
+import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
 interface JobRow {
   id: string;
   doc_type: string;
@@ -194,7 +195,7 @@ export function ExportCenterPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="text-xs text-muted-foreground border-b">
-                      <tr className="text-right">
+                      <tr className="text-start">
                         <th className="py-2 px-2">النوع</th>
                         <th className="py-2 px-2">الحالة</th>
                         <th className="py-2 px-2">التاريخ</th>
@@ -207,7 +208,7 @@ export function ExportCenterPage() {
                           <td className="py-2 px-2 font-medium">{j.doc_type}</td>
                           <td className="py-2 px-2">{statusBadge(j.status)}</td>
                           <td className="py-2 px-2 text-muted-foreground" dir="ltr">
-                            {new Date(j.created_at).toLocaleString('ar')}
+                            {formatDateTimeWithSeconds(new Date(j.created_at))}
                           </td>
                           <td className="py-2 px-2">
                             {j.file_url ? (

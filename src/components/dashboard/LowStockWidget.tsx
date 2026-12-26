@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
-import { Package, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { Package, AlertTriangle, ArrowLeft } from '@/ui/icons';
 import { useNavigate } from '@/lib/router-compat';
 
 interface LowStockProduct {

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ShieldCheck, Loader2 } from 'lucide-react';
+import { ShieldCheck, Loader2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 
 interface InvoiceValidationProps {

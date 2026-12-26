@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, ArrowLeft } from "lucide-react";
+import { ArrowRight, ArrowLeft } from "@/ui/icons";
 
 interface HeroNavigationProps {
   onBack: () => void;

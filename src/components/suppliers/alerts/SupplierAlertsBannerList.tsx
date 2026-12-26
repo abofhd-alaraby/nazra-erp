@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { AlertOctagon, TrendingUp, UserMinus, Settings } from 'lucide-react';
+import { AlertOctagon, TrendingUp, UserMinus, Settings } from '@/ui/icons';
 import { useNavigate } from '@/lib/router-compat';
 import { cn } from '@/lib/utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import type { SupplierAlertType, SupplierAlert } from '@/hooks/suppliers/useSupplierAlerts';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 const ALERT_CONFIG: Record<SupplierAlertType, { label: string; icon: React.ComponentType<{ className?: string }>; color: string; bgColor: string }> = {
-  credit_exceeded: { label: 'تجاوز الائتمان', icon: AlertOctagon, color: 'text-destructive', bgColor: 'bg-destructive/10' },
-  high_balance: { label: 'رصيد مرتفع', icon: TrendingUp, color: 'text-amber-600 dark:text-amber-400', bgColor: 'bg-amber-500/10' },
-  inactive: { label: 'غير نشط', icon: UserMinus, color: 'text-blue-600 dark:text-blue-400', bgColor: 'bg-blue-500/10' },
-  overdue_orders: { label: 'أوامر متأخرة', icon: AlertOctagon, color: 'text-orange-600 dark:text-orange-400', bgColor: 'bg-orange-500/10' },
+  credit_exceeded: { label: 'تجاوز الائتمان', icon: AlertOctagon, color: 'text-destructive-text', bgColor: 'bg-destructive/10' },
+  high_balance: { label: 'رصيد مرتفع', icon: TrendingUp, color: SURFACE_TONE_CLASS.warning.text, bgColor: 'bg-warning/10' },
+  inactive: { label: 'غير نشط', icon: UserMinus, color: SURFACE_TONE_CLASS.neutral.text, bgColor: 'bg-muted' },
+  overdue_orders: { label: 'أوامر متأخرة', icon: AlertOctagon, color: SURFACE_TONE_CLASS.destructive.text, bgColor: 'bg-destructive/10' },
 };
 
 const TYPE_ORDER: SupplierAlertType[] = ['credit_exceeded', 'high_balance', 'overdue_orders', 'inactive'];

@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { format, startOfMonth, endOfMonth, differenceInMinutes, parseISO } from 'date-fns';
 import { ar } from 'date-fns/locale';
-import { Clock, LogIn, LogOut, Calendar, Users, Timer, Search, FileText } from 'lucide-react';
+import { Clock, LogIn, LogOut, Calendar, Users, Timer, Search, FileText } from '@/ui/icons';
 import LeaveRequestDialog from '@/components/attendance/LeaveRequestDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { DataCard } from '@/components/mobile/DataCard';
@@ -135,7 +135,7 @@ const AttendancePage = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10"><Clock className="h-5 w-5 text-primary" /></div>
+              <div className="p-2 rounded-lg bg-primary/10"><Clock className="h-5 w-5 text-primary-text" /></div>
               <div>
                 <p className="text-sm text-muted-foreground">الحاضرون الآن</p>
                 <p className="text-2xl font-bold">{activeSessions.length}</p>
@@ -229,7 +229,7 @@ const AttendancePage = () => {
           <div className="flex flex-col sm:flex-row gap-3">
             <Input type="month" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} className="w-auto" />
             <div className="relative flex-1 max-w-sm">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input placeholder="بحث بالاسم..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pe-9" />
             </div>
             <Select value={selectedEmployeeFilter} onValueChange={setSelectedEmployeeFilter}>

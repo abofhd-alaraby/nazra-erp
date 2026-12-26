@@ -14,7 +14,9 @@ import {
 import {
   ChevronDown, ChevronLeft, ExternalLink, Loader2, RotateCcw, FileX,
   Receipt, TrendingDown,
-} from 'lucide-react';
+} from '@/ui/icons';
+import { formatNumber } from '@/lib/format';
+
 
 type CreditNoteRow = {
   id: string;
@@ -243,7 +245,7 @@ export default function ReturnsReportPage() {
         <KpiCard
           icon={TrendingDown}
           label="قيمة المرتجعات المؤكدة"
-          value={`${totals.confirmedReturns.toLocaleString()} ج.م`}
+          value={`${formatNumber(totals.confirmedReturns)} ج.م`}
           tone="destructive"
         />
         <KpiCard icon={FileX} label="فواتير مُرجَعة بالكامل" value={totals.fullyReturned} tone="warning" />
@@ -290,9 +292,9 @@ export default function ReturnsReportPage() {
                     <TableHead className="w-10"></TableHead>
                     <TableHead>الفاتورة</TableHead>
                     <TableHead>العميل</TableHead>
-                    <TableHead className="text-left">إجمالي الفاتورة</TableHead>
-                    <TableHead className="text-left">قيمة المرتجع</TableHead>
-                    <TableHead className="text-left">% المرتجع</TableHead>
+                    <TableHead className="text-end">إجمالي الفاتورة</TableHead>
+                    <TableHead className="text-end">قيمة المرتجع</TableHead>
+                    <TableHead className="text-end">% المرتجع</TableHead>
                     <TableHead className="text-center">إشعارات</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
@@ -330,13 +332,13 @@ export default function ReturnsReportPage() {
                               {s.customer_name}
                             </Link>
                           </TableCell>
-                          <TableCell className="text-left tabular-nums">
-                            {s.invoice_total.toLocaleString()} ج.م
+                          <TableCell className="text-end tabular-nums">
+                            {formatNumber(s.invoice_total)} ج.م
                           </TableCell>
-                          <TableCell className="text-left tabular-nums text-destructive font-medium">
-                            {s.total_returned.toLocaleString()} ج.م
+                          <TableCell className="text-end tabular-nums text-destructive font-medium">
+                            {formatNumber(s.total_returned)} ج.م
                           </TableCell>
-                          <TableCell className="text-left">
+                          <TableCell className="text-end">
                             <Badge variant={pct >= 100 ? 'destructive' : pct >= 50 ? 'secondary' : 'outline'}>
                               {pct}%
                             </Badge>
@@ -367,12 +369,12 @@ export default function ReturnsReportPage() {
                                           : c.status === 'cancelled' ? 'outline'
                                           : 'secondary'
                                         }
-                                        className="text-[10px] py-0"
+                                        className="text-3xs py-0"
                                       >
                                         {c.status === 'confirmed' ? 'مؤكد' : c.status === 'cancelled' ? 'ملغى' : 'مسودة'}
                                       </Badge>
                                       <span className="text-muted-foreground tabular-nums">
-                                        {Number(c.amount).toLocaleString()} ج.م
+                                        {formatNumber(Number(c.amount))} ج.م
                                       </span>
                                       <ExternalLink className="h-3 w-3 text-muted-foreground" />
                                     </Link>
@@ -393,7 +395,7 @@ export default function ReturnsReportPage() {
                                         <TableHead className="text-center">الكمية الأصلية</TableHead>
                                         <TableHead className="text-center">المُرتجعة</TableHead>
                                         <TableHead className="text-center">المتبقية</TableHead>
-                                        <TableHead className="text-left">سعر الوحدة</TableHead>
+                                        <TableHead className="text-end">سعر الوحدة</TableHead>
                                         <TableHead className="text-center">الحالة</TableHead>
                                       </TableRow>
                                     </TableHeader>
@@ -413,16 +415,16 @@ export default function ReturnsReportPage() {
                                                 {i.remaining_qty}
                                               </span>
                                             </TableCell>
-                                            <TableCell className="text-left tabular-nums">
-                                              {i.unit_price.toLocaleString()} ج.م
+                                            <TableCell className="text-end tabular-nums">
+                                              {formatNumber(i.unit_price)} ج.م
                                             </TableCell>
                                             <TableCell className="text-center">
                                               {fully ? (
-                                                <Badge variant="destructive" className="text-[10px]">مُرجع كامل</Badge>
+                                                <Badge variant="destructive" className="text-3xs">مُرجع كامل</Badge>
                                               ) : partial ? (
-                                                <Badge variant="secondary" className="text-[10px]">مُرجع جزئي</Badge>
+                                                <Badge variant="secondary" className="text-3xs">مُرجع جزئي</Badge>
                                               ) : (
-                                                <Badge variant="outline" className="text-[10px]">لا يوجد</Badge>
+                                                <Badge variant="outline" className="text-3xs">لا يوجد</Badge>
                                               )}
                                             </TableCell>
                                           </TableRow>
@@ -466,7 +468,7 @@ function KpiCard({
   tone?: 'primary' | 'destructive' | 'warning' | 'success';
 }) {
   const toneMap: Record<string, string> = {
-    primary: 'text-primary bg-primary/10',
+    primary: 'text-primary-text bg-primary/10',
     destructive: 'text-destructive bg-destructive/10',
     warning: 'text-warning bg-warning/10',
     success: 'text-success bg-success/10',

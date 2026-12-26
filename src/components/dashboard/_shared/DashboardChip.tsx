@@ -1,13 +1,14 @@
 import React, { memo } from 'react';
 import { useNavigate } from '@/lib/router-compat';
 import { cn } from '@/lib/utils';
-import { TrendingUp, TrendingDown, type LucideIcon } from 'lucide-react';
+import { TrendingUp, TrendingDown, type LucideIcon } from '@/ui/icons';
 import { prefetchByPath } from '@/lib/prefetch';
 
+import { formatPercent } from '@/lib/format';
 export type ChipTone = 'primary' | 'success' | 'warning' | 'destructive' | 'info' | 'muted';
 
 const toneClasses: Record<ChipTone, { icon: string; count: string; bg: string }> = {
-  primary: { icon: 'text-primary', count: 'bg-primary/15 text-primary', bg: 'bg-primary/5 border-primary/20 hover:bg-primary/10' },
+  primary: { icon: 'text-primary-text', count: 'bg-primary/15 text-primary-text', bg: 'bg-primary/5 border-primary/20 hover:bg-primary/10' },
   success: { icon: 'text-success', count: 'bg-success/15 text-success', bg: 'bg-success/5 border-success/20 hover:bg-success/10' },
   warning: { icon: 'text-warning', count: 'bg-warning/15 text-warning', bg: 'bg-warning/5 border-warning/20 hover:bg-warning/10' },
   destructive: { icon: 'text-destructive', count: 'bg-destructive/15 text-destructive', bg: 'bg-destructive/5 border-destructive/25 hover:bg-destructive/10' },
@@ -26,7 +27,7 @@ interface DashboardChipProps {
 
 /**
  * Compact chip matching CustomerStatsBar pattern.
- * h-9 px-3 rounded-lg, icon h-3.5, value pill h-[18px] text-[10px].
+ * h-9 px-3 rounded-lg, icon h-3.5, value pill h-[18px] text-3xs.
  */
 export const DashboardChip = memo(function DashboardChip({
   label,
@@ -58,7 +59,7 @@ export const DashboardChip = memo(function DashboardChip({
       <span className="truncate max-w-[110px]">{label}</span>
       <span
         className={cn(
-          'text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums',
+          'text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1.5 tabular-nums',
           t.count,
         )}
       >
@@ -67,12 +68,12 @@ export const DashboardChip = memo(function DashboardChip({
       {trend !== null && trend !== undefined && (
         <span
           className={cn(
-            'inline-flex items-center gap-0.5 text-[10px] tabular-nums',
+            'inline-flex items-center gap-0.5 text-3xs tabular-nums',
             trend >= 0 ? 'text-success' : 'text-destructive',
           )}
         >
           {trend >= 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
-          {Math.abs(trend).toFixed(0)}%
+          {formatPercent(Math.abs(trend) / 100, 0)}
         </span>
       )}
     </button>

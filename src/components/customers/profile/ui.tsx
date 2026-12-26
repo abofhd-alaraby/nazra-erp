@@ -1,9 +1,9 @@
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 
 export type Tone = 'primary' | 'success' | 'warning' | 'destructive' | 'violet' | 'muted';
 const TONE: Record<Tone, string> = {
-  primary: 'bg-primary/10 text-primary',
+  primary: 'bg-primary/10 text-primary-text',
   success: 'bg-success/10 text-success',
   warning: 'bg-warning/15 text-warning',
   destructive: 'bg-destructive/10 text-destructive',
@@ -11,7 +11,7 @@ const TONE: Record<Tone, string> = {
   muted: 'bg-muted text-muted-foreground',
 };
 const PILL: Record<Tone, string> = {
-  primary: 'border-primary/20 bg-primary/10 text-primary',
+  primary: 'border-primary/20 bg-primary/10 text-primary-text',
   success: 'border-success/20 bg-success/10 text-success',
   warning: 'border-warning/30 bg-warning/10 text-warning',
   destructive: 'border-destructive/20 bg-destructive/10 text-destructive',
@@ -27,7 +27,7 @@ export function TintedIcon({ icon: Icon, tone = 'primary', size = 'md', classNam
 }
 
 export function Pill({ tone = 'muted', className, children }: { tone?: Tone; className?: string; children: React.ReactNode }) {
-  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-4', PILL[tone], className)}>{children}</span>;
+  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-2xs font-semibold leading-4', PILL[tone], className)}>{children}</span>;
 }
 
 export const cardCls = 'rounded-xl border border-border bg-card shadow-xs print-card';

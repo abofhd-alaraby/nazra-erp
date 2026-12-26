@@ -18,12 +18,14 @@ import {
   CheckCircle,
   XCircle,
   AlertTriangle,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { toast } from 'sonner';
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 import { format } from 'date-fns';
 import { logErrorSafely, getSafeErrorMessage } from '@/lib/errorHandler';
 import { ImportOptionsDialog, type ImportMode } from './ImportOptionsDialog';
+import { formatNumber } from '@/lib/format';
+
 
 // Table definitions with match keys for smart import
 const tables = [
@@ -329,7 +331,7 @@ export function BackupTab() {
         <CardContent className="space-y-6">
           <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
             <span>إجمالي السجلات</span>
-            <span className="font-bold">{totalRecords.toLocaleString()}</span>
+            <span className="font-bold">{formatNumber(totalRecords)}</span>
           </div>
 
           <div className="flex gap-2">
@@ -360,7 +362,7 @@ export function BackupTab() {
                       <span className="text-sm">{table.label}</span>
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {tableCounts[table.name]?.toLocaleString() || 0}
+                      {formatNumber(tableCounts[table.name] ?? 0)}
                     </span>
                   </div>
                 ))}

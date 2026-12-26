@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { useLocation, useNavigate, Link } from '@/lib/router-compat';
-import { ChevronLeft, ArrowRight } from 'lucide-react';
+import { ChevronLeft, ArrowRight } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   Breadcrumb,

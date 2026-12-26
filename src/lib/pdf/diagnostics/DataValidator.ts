@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PdfValidationError } from './errors';
+import { formatMoney } from '@/lib/format';
 
 /**
  * Pre-flight validators for documents fed into the PDF engine.
@@ -66,7 +67,7 @@ export function validateDocumentForPdf(raw: unknown): ValidatedDocument {
     const expected = doc.subtotal + tax - discount;
     if (Math.abs(expected - doc.total) > TOTAL_TOLERANCE) {
       issues.push(
-        `المجموع غير متطابق: متوقع ${expected.toFixed(2)} والفعلي ${doc.total.toFixed(2)}`,
+        `المجموع غير متطابق: متوقع ${formatMoney(expected, { withSuffix: false })} والفعلي ${formatMoney(doc.total, { withSuffix: false })}`,
       );
     }
   }

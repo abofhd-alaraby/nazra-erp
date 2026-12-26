@@ -1,11 +1,13 @@
+import { formatDate, formatMoney } from '@/lib/format';
 import React, { memo, useState, lazy, Suspense, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CreditCard, Plus, Wallet, Banknote } from "lucide-react";
+import { CreditCard, Plus, Wallet, Banknote } from "@/ui/icons";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { ServerPagination } from "@/components/shared/ServerPagination";
 import type { Database } from "@/integrations/supabase/types";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 const PaymentFormDialog = lazy(() => import("@/components/payments/PaymentFormDialog"));
 
@@ -19,11 +21,13 @@ const methodLabels: Record<string, string> = {
   check: 'شيك',
 };
 
+// A payment method is a category, not a state: the label carries the meaning,
+// the tone only separates the chips from each other.
 const methodColors: Record<string, string> = {
-  cash: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-  bank_transfer: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  credit: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  check: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+  cash: SURFACE_TONE_CLASS.success.badge,
+  bank_transfer: SURFACE_TONE_CLASS.primary.badge,
+  credit: SURFACE_TONE_CLASS.warning.badge,
+  check: SURFACE_TONE_CLASS.violet.badge,
 };
 
 interface CustomerTabPaymentsProps {
@@ -85,10 +89,10 @@ export const CustomerTabPayments = memo(function CustomerTabPayments({
             {/* Summary Bar */}
             <div className="grid grid-cols-2 gap-2 p-3 mb-4 rounded-lg bg-muted/50 border text-sm">
               <div className="flex items-center gap-1.5">
-                <Wallet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <Wallet className={`h-4 w-4 ${SURFACE_TONE_CLASS.success.text}`} />
                 <span className="text-muted-foreground">الإجمالي:</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  {totalAmount.toLocaleString()} ج.م
+                <span className={`font-bold ${SURFACE_TONE_CLASS.success.text}`}>
+                  {formatMoney(totalAmount)}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -112,13 +116,13 @@ export const CustomerTabPayments = memo(function CustomerTabPayments({
                         {methodLabels[payment.payment_method] || payment.payment_method}
                       </Badge>
                     </div>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      {Number(payment.amount).toLocaleString()} ج.م
+                    <span className={`font-bold ${SURFACE_TONE_CLASS.success.text}`}>
+                      {formatMoney(Number(payment.amount))}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-muted-foreground flex-wrap">
-                    <span>{new Date(payment.payment_date).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                    <span>{formatDate(payment.payment_date)}</span>
                     {payment.invoice_id && (
                       <>
                         <span>•</span>

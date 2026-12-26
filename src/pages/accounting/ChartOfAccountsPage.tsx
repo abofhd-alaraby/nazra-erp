@@ -32,8 +32,10 @@ import {
   Scale,
   TrendingUp,
   TrendingDown,
-} from "lucide-react";
+} from "@/ui/icons";
 import AccountFormDialog from "@/components/accounting/AccountFormDialog";
+import { formatNumber } from '@/lib/format';
+
 
 type Account = {
   id: string;
@@ -191,7 +193,7 @@ const ChartOfAccountsPage = () => {
               account.current_balance < 0 ? "text-destructive" : ""
             }`}
           >
-            {Number(account.current_balance).toLocaleString()} ج.م
+            {formatNumber(Number(account.current_balance))} ج.م
           </TableCell>
           <TableCell>
             <Badge variant={account.is_active ? "default" : "secondary"}>
@@ -321,7 +323,7 @@ const ChartOfAccountsPage = () => {
       <Card>
         <CardContent className="p-4">
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="بحث بالكود أو الاسم..."
               value={searchQuery}

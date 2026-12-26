@@ -13,7 +13,7 @@ import {
   ShoppingCart,
   Package,
   Plus,
-} from 'lucide-react';
+} from '@/ui/icons';
 
 const quickActions = [
   { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-blue-500/10' },
@@ -29,7 +29,7 @@ interface MobileQuickActionsProps {
 export function MobileQuickActions({ onNavigate }: MobileQuickActionsProps) {
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-3xs text-muted-foreground">
         <Plus className="h-2.5 w-2.5" />
         <span>إنشاء سريع</span>
       </div>
@@ -51,7 +51,7 @@ export function MobileQuickActions({ onNavigate }: MobileQuickActionsProps) {
                     aria-label={tooltips.quickCreate(action.title)}
                   >
                     <Icon className="h-4 w-4" />
-                    <span className="text-[9px]">{action.title}</span>
+                    <span className="text-3xs">{action.title}</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top">{tooltips.quickCreate(action.title)}</TooltipContent>

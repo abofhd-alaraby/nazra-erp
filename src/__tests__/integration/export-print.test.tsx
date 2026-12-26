@@ -6,6 +6,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+
 
 // Create a proper class constructor mock
 class MockJsPDF {
@@ -144,13 +146,13 @@ describe('PDF Export Tests / اختبارات تصدير PDF', () => {
     });
 
     it('should format Arabic numbers correctly', () => {
-      const arabicNumber = (123456.78).toLocaleString('ar-EG-u-nu-latn');
+      const arabicNumber = formatNumber((123456.78));
       expect(arabicNumber).toBeDefined();
     });
 
     it('should format dates in Arabic locale', () => {
       const date = new Date('2024-01-15');
-      const arabicDate = date.toLocaleDateString('ar-EG-u-nu-latn');
+      const arabicDate = formatDate(date);
       expect(arabicDate).toBeDefined();
     });
   });
@@ -299,10 +301,7 @@ describe('Excel Export Tests / اختبارات تصدير Excel', () => {
     });
 
     it('should format currency values', () => {
-      const formattedPrice = mockProducts[0].selling_price.toLocaleString('ar-EG-u-nu-latn', {
-        style: 'currency',
-        currency: 'EGP',
-      });
+      const formattedPrice = formatMoney(mockProducts[0].selling_price);
       expect(formattedPrice).toBeDefined();
     });
   });

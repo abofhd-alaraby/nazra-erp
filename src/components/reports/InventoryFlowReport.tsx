@@ -4,8 +4,10 @@ import { reportsQueryService } from '@/lib/queries/reportsQueryService';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { ArrowDownCircle, ArrowUpCircle, ArrowLeftRight, Package, AlertTriangle } from 'lucide-react';
+import { ArrowDownCircle, ArrowUpCircle, ArrowLeftRight, Package, AlertTriangle } from '@/ui/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface InventoryFlowReportProps {
   startDate: Date;
@@ -64,7 +66,7 @@ export function InventoryFlowReport({ startDate, endDate }: InventoryFlowReportP
     const dailyData: Record<string, { date: string; in: number; out: number }> = {};
 
     data.movements.forEach(m => {
-      const date = new Date(m.created_at).toLocaleDateString('ar-EG-u-nu-latn', { 
+      const date = formatDate(new Date(m.created_at), { 
         month: 'short', 
         day: 'numeric' 
       });
@@ -166,7 +168,7 @@ export function InventoryFlowReport({ startDate, endDate }: InventoryFlowReportP
                   <div>
                     <p className="text-sm text-muted-foreground">{stat.title}</p>
                     <p className="text-2xl font-bold mt-1">
-                      {stat.value.toLocaleString('ar-EG-u-nu-latn')} {stat.suffix || 'وحدة'}
+                      {formatNumber(stat.value)} {stat.suffix || 'وحدة'}
                     </p>
                   </div>
                   <div className={`h-12 w-12 rounded-xl ${stat.bgColor} flex items-center justify-center`}>

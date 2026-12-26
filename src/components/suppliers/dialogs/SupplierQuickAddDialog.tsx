@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supplierRepository } from "@/application/queries/suppliers";
 import { toast } from "sonner";
-import { Loader2, ArrowLeft } from "lucide-react";
+import { Loader2, ArrowLeft } from "@/ui/icons";
 import { egyptGovernorates } from "@/lib/egyptLocations";
 
 interface SupplierQuickAddDialogProps {

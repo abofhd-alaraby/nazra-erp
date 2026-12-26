@@ -1,6 +1,6 @@
 import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
-import { Layers, LayoutGrid } from 'lucide-react';
+import { Layers, LayoutGrid } from '@/ui/icons';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { cn } from '@/lib/utils';
 import { haptics } from '@/lib/haptics';
@@ -89,11 +89,11 @@ export default function MobileHeader({ onMenuOpen }: MobileHeaderProps) {
       {/* Left Side — Branding + User (RTL) */}
       <div className="flex items-center gap-1.5">
         {!isOnline && (
-          <span className="flex items-center gap-1 text-[10px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/20">
+          <span className="flex items-center gap-1 text-3xs font-medium text-amber-600 dark:text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/20">
             <span className="h-1 w-1 rounded-full bg-amber-500 animate-pulse" />
             غير متصل
             {pendingCount > 0 && (
-              <span className="bg-amber-500 text-white rounded-full px-1 min-w-[16px] text-center text-[9px] font-bold">
+              <span className="bg-amber-500 text-white rounded-full px-1 min-w-[16px] text-center text-3xs font-bold">
                 {pendingCount}
               </span>
             )}

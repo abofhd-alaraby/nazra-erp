@@ -20,7 +20,7 @@ import {
   Trash2,
   ArrowLeftRight,
   X,
-} from 'lucide-react';
+} from '@/ui/icons';
 import type { Json } from '@/integrations/supabase/types';
 
 interface ConflictingAction {
@@ -195,7 +195,7 @@ const SodRulesPage = () => {
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3 flex-1">
-                      <div className="p-2.5 rounded-xl bg-amber-500/10 mt-0.5">
+                      <div className="p-2.5 rounded-xl bg-warning/10 mt-0.5">
                         <AlertTriangle className="h-5 w-5 text-amber-500" />
                       </div>
                       <div className="flex-1 min-w-0">

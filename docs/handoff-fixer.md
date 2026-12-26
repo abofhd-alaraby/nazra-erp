@@ -1,3 +1,5 @@
+> Placeholders. Substitute real identifiers from your own environment before running.
+
 # Handoff: Nazra copy, DB fixer (written 2026-12-04 ~13:00 Cairo)
 
 ## Rules (from Mohamed via main)
@@ -19,9 +21,9 @@
 - Vercel: https://nazra-erp-abofhd-alaraby.vercel.app (Hobby; use the `?_vercel_share=` link).
 
 ## Test data
-Test tenant a0000000-0000-0000-0000-000000000001; second tenant b5e4cdad-474d-45a9-a1ff-16162da5a093; real tenant 9b59cbbf-36d6-498c-97bd-86f0d167ac48 (0 rows, never touch).
-Users: admin f8460ec5-42df-4b3e-822c-7e1acb9e1be2; accountant 61f80fbb-3081-4a56-8a67-5c246efb2721; sales (custom role) 342bf2d6-cc17-4fec-b27f-e83c767912ea; warehouse 40d32370-ce7b-40f4-86f4-392690e549bf; hr b0af4b0d-46f7-471b-9be1-54083efd707e; viewer c59020ca-e2ae-4f67-8f1a-5ed3cfb1da8f.
-Docs: invoice with posted journal e1e3047f-a687-4d34-b3bf-ef9106c9289b; approved invoice 3d1f43d3-f9c8-4630-98cf-008f47e6f924; posted purchase invoice 2860f261-a9b4-4922-b5f8-1e017cbd11e8; converted quote 68e218e4-8bf0-4b4a-9802-23914d14a0fe.
+Test tenant a0000000-0000-0000-0000-000000000001; second tenant {{TENANT_B}}; real tenant {{TENANT_REAL}} (0 rows, never touch).
+Users: admin {{USER_ADMIN_ID}}; accountant {{USER_ACCOUNTANT_ID}}; sales (custom role) {{USER_SALES_ID}}; warehouse {{USER_WAREHOUSE_ID}}; hr {{USER_HR_ID}}; viewer {{USER_VIEWER_ID}}.
+Docs: invoice with posted journal {{INVOICE_POSTED_ID}}; approved invoice {{INVOICE_APPROVED_ID}}; posted purchase invoice {{PURCHASE_INVOICE_POSTED_ID}}; converted quote {{QUOTE_CONVERTED_ID}}.
 
 ## Applied migrations (this session, newest last; commits)
 - 20261204340000 / 350000 (ffb75c1); 360000 FIX-022 approval_requests insert check, user_roles tenant join, atomic post_purchase_invoice (3dd54c8)

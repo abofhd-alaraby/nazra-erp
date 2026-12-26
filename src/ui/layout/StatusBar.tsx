@@ -2,6 +2,7 @@
  * StatusBar — slot host + workspace-declared status items.
  */
 import { cn } from "@/lib/utils";
+import { SURFACE_TONE_CLASS } from "@/ui/composites";
 import { useSlotRegistry } from "../providers/shell-services";
 import { useWorkspace } from "../hooks/useWorkspace";
 import { resolveIcon } from "./icon";
@@ -10,9 +11,9 @@ import type { StatusItem } from "./types";
 const toneClass: Record<NonNullable<StatusItem["tone"]>, string> = {
   neutral: "text-muted-foreground",
   info: "text-primary",
-  success: "text-success",
-  warning: "text-warning",
-  danger: "text-destructive",
+  success: SURFACE_TONE_CLASS.success.text,
+  warning: SURFACE_TONE_CLASS.warning.text,
+  danger: SURFACE_TONE_CLASS.destructive.text,
 };
 
 export function StatusBar({ className }: { className?: string }) {

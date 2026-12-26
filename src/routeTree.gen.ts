@@ -17,6 +17,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as PlatformRouteImport } from './routes/platform'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as Char91__dev__Char93InvoiceV5RouteImport } from './routes/[__dev__]/invoice-v5'
 import { Route as Char91__integration__Char93Ux1eRouteImport } from './routes/[__integration__]/ux1e'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
@@ -25,6 +26,7 @@ import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppCollectionsRouteImport } from './routes/_app/collections'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppDesignSystemRouteImport } from './routes/_app/design-system'
 import { Route as AppExpenseCategoriesRouteImport } from './routes/_app/expense-categories'
 import { Route as AppExpensesRouteImport } from './routes/_app/expenses'
 import { Route as AppInstallRouteImport } from './routes/_app/install'
@@ -86,6 +88,7 @@ import { Route as AppGoodsReceiptsIndexRouteImport } from './routes/_app/goods-r
 import { Route as AppGoodsReceiptsIdRouteImport } from './routes/_app/goods-receipts/$id'
 import { Route as AppInvoicesIndexRouteImport } from './routes/_app/invoices/index'
 import { Route as AppInvoicesIdRouteImport } from './routes/_app/invoices/$id'
+import { Route as AppInvoicesNewRouteImport } from './routes/_app/invoices/new'
 import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
 import { Route as AppProductsIdRouteImport } from './routes/_app/products/$id'
 import { Route as AppPurchaseInvoicesIndexRouteImport } from './routes/_app/purchase-invoices/index'
@@ -158,6 +161,12 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char91__dev__Char93InvoiceV5Route =
+  Char91__dev__Char93InvoiceV5RouteImport.update({
+    id: '/__dev__/invoice-v5',
+    path: '/__dev__/invoice-v5',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const Char91__integration__Char93Ux1eRoute =
   Char91__integration__Char93Ux1eRouteImport.update({
     id: '/__integration__/ux1e',
@@ -197,6 +206,11 @@ const AppCollectionsRoute = AppCollectionsRouteImport.update({
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDesignSystemRoute = AppDesignSystemRouteImport.update({
+  id: '/design-system',
+  path: '/design-system',
   getParentRoute: () => AppRoute,
 } as any)
 const AppExpenseCategoriesRoute = AppExpenseCategoriesRouteImport.update({
@@ -505,6 +519,11 @@ const AppInvoicesIdRoute = AppInvoicesIdRouteImport.update({
   path: '/invoices/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInvoicesNewRoute = AppInvoicesNewRouteImport.update({
+  id: '/invoices/new',
+  path: '/invoices/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProductsIndexRoute = AppProductsIndexRouteImport.update({
   id: '/products/',
   path: '/products/',
@@ -681,6 +700,7 @@ export interface FileRoutesByFullPath {
   '/landing': typeof LandingRoute
   '/platform': typeof PlatformRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
+  '/__dev__/invoice-v5': typeof Char91__dev__Char93InvoiceV5Route
   '/__integration__/ux1e': typeof Char91__integration__Char93Ux1eRoute
   '/admin': typeof AppAdminRouteWithChildren
   '/approvals': typeof AppApprovalsRoute
@@ -689,6 +709,7 @@ export interface FileRoutesByFullPath {
   '/categories': typeof AppCategoriesRoute
   '/collections': typeof AppCollectionsRoute
   '/dashboard': typeof AppDashboardRoute
+  '/design-system': typeof AppDesignSystemRoute
   '/expense-categories': typeof AppExpenseCategoriesRoute
   '/expenses': typeof AppExpensesRoute
   '/install': typeof AppInstallRoute
@@ -742,6 +763,7 @@ export interface FileRoutesByFullPath {
   '/employees/$id': typeof AppEmployeesIdRoute
   '/goods-receipts/$id': typeof AppGoodsReceiptsIdRoute
   '/invoices/$id': typeof AppInvoicesIdRoute
+  '/invoices/new': typeof AppInvoicesNewRoute
   '/products/$id': typeof AppProductsIdRoute
   '/purchase-invoices/$id': typeof AppPurchaseInvoicesIdRoute
   '/purchase-invoices/approvals': typeof AppPurchaseInvoicesApprovalsRoute
@@ -790,6 +812,7 @@ export interface FileRoutesByTo {
   '/index': typeof Char91indexChar93Route
   '/landing': typeof LandingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/__dev__/invoice-v5': typeof Char91__dev__Char93InvoiceV5Route
   '/__integration__/ux1e': typeof Char91__integration__Char93Ux1eRoute
   '/approvals': typeof AppApprovalsRoute
   '/attachments': typeof AppAttachmentsRoute
@@ -797,6 +820,7 @@ export interface FileRoutesByTo {
   '/categories': typeof AppCategoriesRoute
   '/collections': typeof AppCollectionsRoute
   '/dashboard': typeof AppDashboardRoute
+  '/design-system': typeof AppDesignSystemRoute
   '/expense-categories': typeof AppExpenseCategoriesRoute
   '/expenses': typeof AppExpensesRoute
   '/install': typeof AppInstallRoute
@@ -850,6 +874,7 @@ export interface FileRoutesByTo {
   '/employees/$id': typeof AppEmployeesIdRoute
   '/goods-receipts/$id': typeof AppGoodsReceiptsIdRoute
   '/invoices/$id': typeof AppInvoicesIdRoute
+  '/invoices/new': typeof AppInvoicesNewRoute
   '/products/$id': typeof AppProductsIdRoute
   '/purchase-invoices/$id': typeof AppPurchaseInvoicesIdRoute
   '/purchase-invoices/approvals': typeof AppPurchaseInvoicesApprovalsRoute
@@ -901,6 +926,7 @@ export interface FileRoutesById {
   '/landing': typeof LandingRoute
   '/platform': typeof PlatformRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
+  '/__dev__/invoice-v5': typeof Char91__dev__Char93InvoiceV5Route
   '/__integration__/ux1e': typeof Char91__integration__Char93Ux1eRoute
   '/_app/admin': typeof AppAdminRouteWithChildren
   '/_app/approvals': typeof AppApprovalsRoute
@@ -909,6 +935,7 @@ export interface FileRoutesById {
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/collections': typeof AppCollectionsRoute
   '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/design-system': typeof AppDesignSystemRoute
   '/_app/expense-categories': typeof AppExpenseCategoriesRoute
   '/_app/expenses': typeof AppExpensesRoute
   '/_app/install': typeof AppInstallRoute
@@ -962,6 +989,7 @@ export interface FileRoutesById {
   '/_app/employees/$id': typeof AppEmployeesIdRoute
   '/_app/goods-receipts/$id': typeof AppGoodsReceiptsIdRoute
   '/_app/invoices/$id': typeof AppInvoicesIdRoute
+  '/_app/invoices/new': typeof AppInvoicesNewRoute
   '/_app/products/$id': typeof AppProductsIdRoute
   '/_app/purchase-invoices/$id': typeof AppPurchaseInvoicesIdRoute
   '/_app/purchase-invoices/approvals': typeof AppPurchaseInvoicesApprovalsRoute
@@ -1013,6 +1041,7 @@ export interface FileRouteTypes {
     | '/landing'
     | '/platform'
     | '/reset-password'
+    | '/__dev__/invoice-v5'
     | '/__integration__/ux1e'
     | '/admin'
     | '/approvals'
@@ -1021,6 +1050,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/collections'
     | '/dashboard'
+    | '/design-system'
     | '/expense-categories'
     | '/expenses'
     | '/install'
@@ -1074,6 +1104,7 @@ export interface FileRouteTypes {
     | '/employees/$id'
     | '/goods-receipts/$id'
     | '/invoices/$id'
+    | '/invoices/new'
     | '/products/$id'
     | '/purchase-invoices/$id'
     | '/purchase-invoices/approvals'
@@ -1122,6 +1153,7 @@ export interface FileRouteTypes {
     | '/index'
     | '/landing'
     | '/reset-password'
+    | '/__dev__/invoice-v5'
     | '/__integration__/ux1e'
     | '/approvals'
     | '/attachments'
@@ -1129,6 +1161,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/collections'
     | '/dashboard'
+    | '/design-system'
     | '/expense-categories'
     | '/expenses'
     | '/install'
@@ -1182,6 +1215,7 @@ export interface FileRouteTypes {
     | '/employees/$id'
     | '/goods-receipts/$id'
     | '/invoices/$id'
+    | '/invoices/new'
     | '/products/$id'
     | '/purchase-invoices/$id'
     | '/purchase-invoices/approvals'
@@ -1232,6 +1266,7 @@ export interface FileRouteTypes {
     | '/landing'
     | '/platform'
     | '/reset-password'
+    | '/__dev__/invoice-v5'
     | '/__integration__/ux1e'
     | '/_app/admin'
     | '/_app/approvals'
@@ -1240,6 +1275,7 @@ export interface FileRouteTypes {
     | '/_app/categories'
     | '/_app/collections'
     | '/_app/dashboard'
+    | '/_app/design-system'
     | '/_app/expense-categories'
     | '/_app/expenses'
     | '/_app/install'
@@ -1293,6 +1329,7 @@ export interface FileRouteTypes {
     | '/_app/employees/$id'
     | '/_app/goods-receipts/$id'
     | '/_app/invoices/$id'
+    | '/_app/invoices/new'
     | '/_app/products/$id'
     | '/_app/purchase-invoices/$id'
     | '/_app/purchase-invoices/approvals'
@@ -1344,6 +1381,7 @@ export interface RootRouteChildren {
   LandingRoute: typeof LandingRoute
   PlatformRoute: typeof PlatformRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
+  Char91__dev__Char93InvoiceV5Route: typeof Char91__dev__Char93InvoiceV5Route
   Char91__integration__Char93Ux1eRoute: typeof Char91__integration__Char93Ux1eRoute
   DevPdfJobsRoute: typeof DevPdfJobsRoute
   DevPdfSandboxRoute: typeof DevPdfSandboxRoute
@@ -1410,6 +1448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/__dev__/invoice-v5': {
+      id: '/__dev__/invoice-v5'
+      path: '/__dev__/invoice-v5'
+      fullPath: '/__dev__/invoice-v5'
+      preLoaderRoute: typeof Char91__dev__Char93InvoiceV5RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/__integration__/ux1e': {
       id: '/__integration__/ux1e'
       path: '/__integration__/ux1e'
@@ -1464,6 +1509,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/design-system': {
+      id: '/_app/design-system'
+      path: '/design-system'
+      fullPath: '/design-system'
+      preLoaderRoute: typeof AppDesignSystemRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/expense-categories': {
@@ -1893,6 +1945,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInvoicesIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/invoices/new': {
+      id: '/_app/invoices/new'
+      path: '/invoices/new'
+      fullPath: '/invoices/new'
+      preLoaderRoute: typeof AppInvoicesNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/products/': {
       id: '/_app/products/'
       path: '/products'
@@ -2189,6 +2248,7 @@ interface AppRouteChildren {
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppCollectionsRoute: typeof AppCollectionsRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppDesignSystemRoute: typeof AppDesignSystemRoute
   AppExpenseCategoriesRoute: typeof AppExpenseCategoriesRoute
   AppExpensesRoute: typeof AppExpensesRoute
   AppInstallRoute: typeof AppInstallRoute
@@ -2216,6 +2276,7 @@ interface AppRouteChildren {
   AppEmployeesIdRoute: typeof AppEmployeesIdRoute
   AppGoodsReceiptsIdRoute: typeof AppGoodsReceiptsIdRoute
   AppInvoicesIdRoute: typeof AppInvoicesIdRoute
+  AppInvoicesNewRoute: typeof AppInvoicesNewRoute
   AppProductsIdRoute: typeof AppProductsIdRoute
   AppPurchaseInvoicesIdRoute: typeof AppPurchaseInvoicesIdRoute
   AppPurchaseInvoicesApprovalsRoute: typeof AppPurchaseInvoicesApprovalsRoute
@@ -2255,6 +2316,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCategoriesRoute: AppCategoriesRoute,
   AppCollectionsRoute: AppCollectionsRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppDesignSystemRoute: AppDesignSystemRoute,
   AppExpenseCategoriesRoute: AppExpenseCategoriesRoute,
   AppExpensesRoute: AppExpensesRoute,
   AppInstallRoute: AppInstallRoute,
@@ -2282,6 +2344,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEmployeesIdRoute: AppEmployeesIdRoute,
   AppGoodsReceiptsIdRoute: AppGoodsReceiptsIdRoute,
   AppInvoicesIdRoute: AppInvoicesIdRoute,
+  AppInvoicesNewRoute: AppInvoicesNewRoute,
   AppProductsIdRoute: AppProductsIdRoute,
   AppPurchaseInvoicesIdRoute: AppPurchaseInvoicesIdRoute,
   AppPurchaseInvoicesApprovalsRoute: AppPurchaseInvoicesApprovalsRoute,
@@ -2348,6 +2411,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandingRoute: LandingRoute,
   PlatformRoute: PlatformRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
+  Char91__dev__Char93InvoiceV5Route: Char91__dev__Char93InvoiceV5Route,
   Char91__integration__Char93Ux1eRoute: Char91__integration__Char93Ux1eRoute,
   DevPdfJobsRoute: DevPdfJobsRoute,
   DevPdfSandboxRoute: DevPdfSandboxRoute,

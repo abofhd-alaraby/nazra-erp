@@ -26,7 +26,9 @@ import {
   Copy,
   Eye,
   EyeOff,
-} from "lucide-react";
+} from "@/ui/icons";
+import { formatDate } from '@/lib/format';
+
 
 const TwoFactorSetup = () => {
   const { toast } = useToast();
@@ -226,7 +228,7 @@ const TwoFactorSetup = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="absolute top-2 left-2 z-10"
+                  className="absolute top-2 end-2 z-10"
                   onClick={() => setShowBackupCodes(!showBackupCodes)}
                 >
                   {showBackupCodes ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -298,7 +300,7 @@ const TwoFactorSetup = () => {
                 <p className="text-sm text-muted-foreground">
                   تم التفعيل في{" "}
                   {settings.enabled_at
-                    ? new Date(settings.enabled_at).toLocaleDateString("ar-EG-u-nu-latn")
+                    ? formatDate(new Date(settings.enabled_at))
                     : "-"}
                 </p>
               </div>

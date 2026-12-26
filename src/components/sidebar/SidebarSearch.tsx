@@ -1,5 +1,5 @@
 import { memo, useRef, useEffect } from 'react';
-import { Search, X, Command } from 'lucide-react';
+import { Search, X, Command } from '@/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -43,7 +43,7 @@ function SidebarSearch({
 
   return (
     <div className="relative">
-      <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+      <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
       <Input
         ref={inputRef}
         type="text"
@@ -56,7 +56,7 @@ function SidebarSearch({
           'transition-colors duration-200'
         )}
       />
-      <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+      <div className="absolute end-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
         {value ? (
           <Button
             variant="ghost"
@@ -67,7 +67,7 @@ function SidebarSearch({
             <X className="h-3 w-3" />
           </Button>
         ) : (
-          <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground bg-muted rounded px-1.5 py-0.5">
+          <div className="flex items-center gap-0.5 text-3xs text-muted-foreground bg-muted rounded px-1.5 py-0.5">
             <Command className="h-2.5 w-2.5" />
             <span>K</span>
           </div>

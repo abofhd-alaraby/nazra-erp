@@ -6,7 +6,7 @@
  * scrollable body. Presentation only.
  */
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, RotateCcw, Settings2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, RotateCcw, Settings2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -44,7 +44,7 @@ export function TableViewOptions({ layout, columns }: TableViewOptionsProps) {
         <Button variant="outline" size="sm" className="h-9 gap-2 px-3" aria-label="تخصيص عرض الجدول">
           <Settings2 className="h-4 w-4" />
           <span>عرض الجدول</span>
-          <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+          <span className="rounded-sm bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
             {DENSITY_LABEL[layout.density]}
           </span>
         </Button>
@@ -153,7 +153,7 @@ export function TableViewOptions({ layout, columns }: TableViewOptionsProps) {
 
         <Separator />
         <div className="flex justify-between p-2">
-          <span className="self-center px-1 text-[11px] text-muted-foreground">
+          <span className="self-center px-1 text-2xs text-muted-foreground">
             اسحب حدّ العمود لتغيير عرضه
           </span>
           <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={layout.reset}>

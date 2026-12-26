@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { useLocation } from '@/lib/router-compat';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from '@/ui/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
 import { ADMIN_ONLY_PREFIXES, sectionForPath } from '@/lib/navSectionMap';

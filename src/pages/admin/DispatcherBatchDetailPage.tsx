@@ -11,8 +11,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowRight, CheckCircle2, AlertTriangle, SkipForward, Clock } from 'lucide-react';
+import { ArrowRight, CheckCircle2, AlertTriangle, SkipForward, Clock } from '@/ui/icons';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { formatDateTime, formatNumber } from '@/lib/format';
+
 
 interface BatchRow {
   id: string;
@@ -42,7 +44,7 @@ interface ExecRow {
   executed_at: string;
 }
 
-const fmtTime = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { hour12: false });
+const fmtTime = (iso: string) => formatDateTime(new Date(iso), { hour12: false });
 
 const statusBadge = (s: ExecRow['status']) => {
   if (s === 'processed') return <Badge className="bg-success text-success-foreground">ناجح</Badge>;
@@ -170,7 +172,7 @@ export default function DispatcherBatchDetailPage() {
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
-                  <tr className="text-right">
+                  <tr className="text-start">
                     <th className="p-2 font-medium">وقت التنفيذ</th>
                     <th className="p-2 font-medium">نوع الحدث</th>
                     <th className="p-2 font-medium">معرّف الكيان</th>

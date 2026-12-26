@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/format';
 import { useEffect, useState, useRef } from "react";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,7 +19,7 @@ import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 import { customerSchema, type CustomerFormData } from "@/lib/validations";
 import { verifyPermissionOnServer, verifyFinancialLimit } from "@/lib/api/secureOperations";
 import type { Database } from "@/integrations/supabase/types";
-import { User, Phone, MapPin, Wallet, AlertTriangle } from "lucide-react";
+import { User, Phone, MapPin, Wallet, AlertTriangle } from "@/ui/icons";
 import { AdaptiveContainer } from "@/components/mobile/AdaptiveContainer";
 import { FullScreenForm } from "@/components/mobile/FullScreenForm";
 import { useFormWizard } from "@/hooks/useFormWizard";
@@ -32,6 +33,7 @@ import CustomerFormBasicInfo from "@/components/customers/form/CustomerFormBasic
 import CustomerFormContact from "@/components/customers/form/CustomerFormContact";
 import CustomerFormLocation from "@/components/customers/form/CustomerFormLocation";
 import CustomerFormFinancial from "@/components/customers/form/CustomerFormFinancial";
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 type CustomerCategory = Database['public']['Tables']['customer_categories']['Row'];
@@ -115,9 +117,9 @@ const CustomerFormDialog = ({ open, onOpenChange, customer }: CustomerFormDialog
   );
 
   const duplicateWarning = (nameDuplicates.length > 0 || phoneDuplicates.length > 0) ? (
-    <Alert variant="default" className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20">
-      <AlertTriangle className="h-4 w-4 text-amber-600" />
-      <AlertDescription className="text-xs text-amber-700 dark:text-amber-400">
+    <Alert variant="default" className="border-warning/30 bg-warning/10">
+      <AlertTriangle className={`h-4 w-4 ${SURFACE_TONE_CLASS.warning.text}`} />
+      <AlertDescription className={`text-xs ${SURFACE_TONE_CLASS.warning.text}`}>
         {nameDuplicates.length > 0 && (
           <p>⚠️ يوجد عميل مشابه بالاسم: {nameDuplicates.map(d => d.name).join('، ')}</p>
         )}
@@ -232,7 +234,7 @@ const CustomerFormDialog = ({ open, onOpenChange, customer }: CustomerFormDialog
     if (data.credit_limit && data.credit_limit > 0) {
       const creditAllowed = await verifyFinancialLimit('credit', data.credit_limit);
       if (!creditAllowed) {
-        toast({ title: "تجاوز الحد المسموح", description: `الحد الائتماني (${data.credit_limit.toLocaleString()} ج.م) يتجاوز الحد المسموح لك`, variant: "destructive" });
+        toast({ title: "تجاوز الحد المسموح", description: `الحد الائتماني (${formatMoney(data.credit_limit)}) يتجاوز الحد المسموح لك`, variant: "destructive" });
         return;
       }
     }

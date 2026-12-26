@@ -1,5 +1,6 @@
+import { formatDate, formatNumber } from '@/lib/format';
 import { memo, type ReactNode } from 'react';
-import { Crown, MessageCircle, FileText, CreditCard, Edit2 } from 'lucide-react';
+import { Crown, MessageCircle, FileText, CreditCard, Edit2 } from '@/ui/icons';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -7,12 +8,12 @@ import CustomerAvatar from '@/components/customers/shared/CustomerAvatar';
 import { HighlightText } from '@/components/shared/HighlightText';
 import { isRowActivationTarget } from '@/hooks/useListShortcuts';
 import { cn } from '@/lib/utils';
-import { vipLabels, typeLabels, getBalanceColor } from '@/lib/customerConstants';
+import { vipLabels, typeLabels, getBalanceColor, vipColors } from '@/lib/customerConstants';
+import { SURFACE_TONE_CLASS } from '@/ui/composites';
 import type { Customer } from '@/lib/customerConstants';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
 import { ColumnFilterHeader, type ColumnFilters, type FilterOption } from '@/components/ui/column-filter';
 import { DENSITY_CLASS, type TableLayout } from '@/hooks/useTableLayout';
+import { densityRowStyle } from '@/ui/composites';
 import { DataTableHeader } from '@/components/ui/data-table-header';
 import { CUSTOMER_TABLE_COLUMNS } from './customerTableColumns';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
@@ -25,12 +26,6 @@ import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
  */
 
 const NUMERIC_COLUMNS = new Set(['balance', 'credit_limit', 'purchases']);
-
-const vipPillStyle: Record<string, string> = {
-  silver: 'bg-muted text-muted-foreground',
-  gold: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
-  platinum: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300',
-};
 
 export interface CustomerTableProps {
   customers: Customer[];
@@ -104,7 +99,7 @@ function CustomerTableInner({
                 </button>
                 {alertCount > 0 && (
                   <span
-                    className="inline-flex items-center justify-center min-w-[16px] h-4 rounded-full bg-destructive/10 text-destructive text-[10px] font-bold px-1"
+                    className="inline-flex items-center justify-center min-w-[16px] h-4 rounded-full bg-destructive/10 text-destructive-text text-3xs font-bold px-1"
                     aria-label={`${alertCount} تنبيه`}
                   >
                     {alertCount}
@@ -112,7 +107,7 @@ function CustomerTableInner({
                 )}
               </div>
               {customer.city && (
-                <span className="text-[11px] text-muted-foreground truncate block">{customer.city}</span>
+                <span className="text-2xs text-muted-foreground truncate block">{customer.city}</span>
               )}
             </div>
           </div>
@@ -122,8 +117,8 @@ function CustomerTableInner({
       case 'vip':
         return customer.vip_level && customer.vip_level !== 'regular' ? (
           <span className={cn(
-            'inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full',
-            vipPillStyle[customer.vip_level],
+            'inline-flex items-center gap-0.5 text-3xs font-semibold px-1.5 py-0.5 rounded-full',
+            vipColors[customer.vip_level],
           )}>
             <Crown className="h-2.5 w-2.5" aria-hidden />
             {vipLabels[customer.vip_level]}
@@ -155,36 +150,36 @@ function CustomerTableInner({
           : <span className="text-muted-foreground">—</span>;
       case 'balance':
         return (
-          <span className={cn('font-bold text-sm tabular-nums', getBalanceColor(balance, creditLimit))}>
-            {balance.toLocaleString()}
+          <span className={cn('font-bold text-sm tabular-nums', getBalanceColor(balance))}>
+            {formatNumber(balance)}
           </span>
         );
       case 'credit_limit':
-        return <span className="text-xs tabular-nums">{creditLimit > 0 ? creditLimit.toLocaleString() : '—'}</span>;
+        return <span className="text-xs tabular-nums">{creditLimit > 0 ? formatNumber(creditLimit) : '—'}</span>;
       case 'purchases':
-        return <span className="text-xs tabular-nums">{Number(customer.total_purchases_cached || 0).toLocaleString()}</span>;
+        return <span className="text-xs tabular-nums">{formatNumber(Number(customer.total_purchases_cached || 0))}</span>;
       case 'last_activity':
         return (
-          <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+          <span className="text-2xs text-muted-foreground whitespace-nowrap">
             {customer.last_activity_at
-              ? format(new Date(customer.last_activity_at), 'd MMM yyyy', { locale: ar })
+              ? formatDate(customer.last_activity_at)
               : '—'}
           </span>
         );
       case 'created_at':
         return (
-          <span className="text-[11px] text-muted-foreground whitespace-nowrap">
-            {format(new Date(customer.created_at), 'd MMM yyyy', { locale: ar })}
+          <span className="text-2xs text-muted-foreground whitespace-nowrap">
+            {formatDate(customer.created_at)}
           </span>
         );
       case 'status': {
         const isActive = customer.is_active !== false;
         return (
           <span className={cn(
-            'inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full',
-            isActive ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground',
+            'inline-flex items-center gap-1 text-2xs font-medium px-2 py-0.5 rounded-full',
+            isActive ? SURFACE_TONE_CLASS.success.soft : SURFACE_TONE_CLASS.neutral.soft,
           )}>
-            <span className={cn('h-1.5 w-1.5 rounded-full', isActive ? 'bg-emerald-500' : 'bg-muted-foreground/50')} aria-hidden />
+            <span className={cn('h-1.5 w-1.5 rounded-full', isActive ? 'bg-success' : 'bg-muted-foreground/50')} aria-hidden />
             {isActive ? 'نشط' : 'غير نشط'}
           </span>
         );
@@ -251,13 +246,14 @@ function CustomerTableInner({
                 onClick={(e) => { if (isRowActivationTarget(e.target)) onNavigate(customer.id); }}
                 onMouseEnter={() => onRowHover?.(customer.id)}
                 onMouseLeave={() => onRowLeave?.()}
+                style={densityRowStyle(layout.density)}
                 className={cn(
-                   'h-14 cursor-pointer group',
+                   'cursor-pointer group',
                   customer.is_active === false && 'opacity-70',
                   errorCustomerIds?.has(customer.id) && 'bg-destructive/5',
                 )}
               >
-                <TableCell className="py-2">
+                <TableCell>
                   <Checkbox
                     checked={selected}
                     onCheckedChange={(checked) => onToggleSelect(customer.id, !!checked)}
@@ -265,11 +261,11 @@ function CustomerTableInner({
                   />
                 </TableCell>
                 {columns.map(column => (
-                  <TableCell key={column.key} className={cn('py-2', NUMERIC_COLUMNS.has(column.key) && 'text-end')}>
+                  <TableCell key={column.key} className={cn(NUMERIC_COLUMNS.has(column.key) && 'text-end')}>
                     {renderCell(customer, column.key)}
                   </TableCell>
                 ))}
-                <TableCell className="py-2">
+                <TableCell>
                    <div className="flex items-center justify-end gap-0.5 opacity-80 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     {onNewInvoice && (
                        <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={`فاتورة جديدة لـ${customer.name}`}
@@ -286,7 +282,7 @@ function CustomerTableInner({
                     {customer.phone && onWhatsApp && (
                        <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={`واتساب ${customer.name}`}
                         onClick={() => onWhatsApp(customer.phone!)}>
-                        <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <MessageCircle className={cn('h-3.5 w-3.5', SURFACE_TONE_CLASS.success.text)} />
                       </Button>
                     )}
                     {onEdit && (

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, Link2, AlertCircle } from 'lucide-react';
+import { Loader2, Link2, AlertCircle } from '@/ui/icons';
 
 interface ProtocolAction {
   type: string;

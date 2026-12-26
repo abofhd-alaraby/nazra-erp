@@ -10,6 +10,7 @@ import {
   Settings,
   Lock,
   Activity,
+  History,
   DollarSign,
   Download,
   Database,
@@ -20,8 +21,11 @@ import {
   Building2,
   CheckCircle,
   Gauge,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { useAdminDashboardCounters } from '@/hooks/admin';
+import { sectionPaletteFor } from '@/lib/sectionPalette';
+import { formatTime, formatTimeWithSeconds } from '@/lib/format';
+
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -38,20 +42,21 @@ const AdminDashboard = () => {
   const alerts = counters?.alerts ?? [];
 
   // Quick access sections
+  // Colour comes from `adminSectionPalette`; the tile itself stays neutral.
   const adminSections = [
-    { title: 'إدارة الأدوار', icon: Lock, href: '/admin/roles', color: 'text-purple-500', bgColor: 'bg-purple-500/10' },
-    { title: 'إدارة الصلاحيات', icon: Shield, href: '/admin/permissions', color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
-    { title: 'تخصيص الأقسام', icon: Settings, href: '/admin/customizations', color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
-    { title: 'مركز إدارة المستخدمين', icon: Users, href: '/admin/user-management', color: 'text-indigo-500', bgColor: 'bg-indigo-500/10' },
-    { title: 'إدارة المستخدمين', icon: Users, href: '/admin/users', color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
-    { title: 'سجل النشاطات', icon: Activity, href: '/admin/activity-log', color: 'text-pink-500', bgColor: 'bg-pink-500/10' },
-    { title: 'الحدود المالية', icon: DollarSign, href: '/admin/role-limits', color: 'text-yellow-500', bgColor: 'bg-yellow-500/10' },
-    { title: 'قوالب التصدير', icon: Download, href: '/admin/export-templates', color: 'text-cyan-500', bgColor: 'bg-cyan-500/10' },
-    { title: 'النسخ الاحتياطي', icon: Database, href: '/admin/backup', color: 'text-red-500', bgColor: 'bg-red-500/10' },
-    { title: 'إدارة الشركات', icon: Building2, href: '/admin/tenants', color: 'text-violet-500', bgColor: 'bg-violet-500/10' },
-    { title: 'سلسلة الموافقات', icon: CheckCircle, href: '/admin/approval-chains', color: 'text-green-500', bgColor: 'bg-green-500/10' },
-    { title: 'مقاييس الأداء', icon: Gauge, href: '/admin/metrics', color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
-    { title: 'قواعد فصل المهام', icon: AlertTriangle, href: '/admin/sod-rules', color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
+    { title: 'إدارة الأدوار', icon: Lock, href: '/admin/roles' },
+    { title: 'إدارة الصلاحيات', icon: Shield, href: '/admin/permissions' },
+    { title: 'تخصيص الأقسام', icon: Settings, href: '/admin/customizations' },
+    { title: 'مركز إدارة المستخدمين', icon: Users, href: '/admin/user-management' },
+    { title: 'إدارة المستخدمين', icon: Users, href: '/admin/users' },
+    { title: 'سجل النشاطات', icon: History, href: '/admin/activity-log' },
+    { title: 'الحدود المالية', icon: DollarSign, href: '/admin/role-limits' },
+    { title: 'قوالب التصدير', icon: Download, href: '/admin/export-templates' },
+    { title: 'النسخ الاحتياطي', icon: Database, href: '/admin/backup' },
+    { title: 'إدارة الشركات', icon: Building2, href: '/admin/tenants' },
+    { title: 'سلسلة الموافقات', icon: CheckCircle, href: '/admin/approval-chains' },
+    { title: 'مقاييس الأداء', icon: Gauge, href: '/admin/metrics' },
+    { title: 'قواعد فصل المهام', icon: AlertTriangle, href: '/admin/sod-rules' },
   ];
 
   const actionLabels: Record<string, string> = {
@@ -100,8 +105,8 @@ const AdminDashboard = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-purple-500/10">
-                <Shield className="h-5 w-5 text-purple-500" />
+              <div className="p-2 rounded-lg bg-section-roles-soft">
+                <Shield className="h-5 w-5 text-section-roles-icon" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{userStats?.activeRoles || 0}</p>
@@ -113,8 +118,8 @@ const AdminDashboard = () => {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-emerald-500/10">
-                <Activity className="h-5 w-5 text-emerald-500" />
+              <div className="p-2 rounded-lg bg-success/10">
+                <Activity className="h-5 w-5 text-success-text" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{recentActivities.length}</p>
@@ -146,19 +151,22 @@ const AdminDashboard = () => {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {adminSections.map((section) => (
-                <Button
-                  key={section.href}
-                  variant="outline"
-                  className="h-auto py-4 flex flex-col gap-2 hover:border-primary transition-colors"
-                  onClick={() => navigate(section.href)}
-                >
-                  <div className={`p-2 rounded-lg ${section.bgColor}`}>
-                    <section.icon className={`h-5 w-5 ${section.color}`} />
-                  </div>
-                  <span className="text-xs font-medium">{section.title}</span>
-                </Button>
-              ))}
+              {adminSections.map((section) => {
+                const palette = sectionPaletteFor(section.href);
+                return (
+                  <Button
+                    key={section.href}
+                    variant="outline"
+                    className="h-auto py-4 flex flex-col gap-2 hover:border-primary transition-colors"
+                    onClick={() => navigate(section.href)}
+                  >
+                    <div className="p-2 rounded-lg" style={{ backgroundColor: palette.square }}>
+                      <section.icon className="h-5 w-5" style={{ color: palette.icon }} />
+                    </div>
+                    <span className="text-xs font-medium">{section.title}</span>
+                  </Button>
+                );
+              })}
             </div>
           </CardContent>
         </Card>
@@ -236,14 +244,14 @@ const AdminDashboard = () => {
                   >
                     <div className="flex items-center gap-3">
                       <div className={`p-2 rounded-full ${
-                        activity.action === 'create' ? 'bg-emerald-500/10' :
-                        activity.action === 'update' ? 'bg-blue-500/10' :
+                        activity.action === 'create' ? 'bg-success/10' :
+                        activity.action === 'update' ? 'bg-primary/10' :
                         activity.action === 'delete' ? 'bg-destructive/10' :
                         'bg-muted'
                       }`}>
                         <Activity className={`h-4 w-4 ${
-                          activity.action === 'create' ? 'text-emerald-500' :
-                          activity.action === 'update' ? 'text-blue-500' :
+                          activity.action === 'create' ? 'text-success-text' :
+                          activity.action === 'update' ? 'text-info-text' :
                           activity.action === 'delete' ? 'text-destructive' :
                           'text-muted-foreground'
                         }`} />
@@ -259,7 +267,7 @@ const AdminDashboard = () => {
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      {new Date(activity.created_at).toLocaleTimeString('ar-EG-u-nu-latn')}
+                      {formatTimeWithSeconds(new Date(activity.created_at))}
                     </div>
                   </div>
                 ))}

@@ -35,7 +35,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Label } from '@/components/ui/label';
-import { Plus, Pencil, Trash2, Shield, Loader2, Copy, Users } from 'lucide-react';
+import { Plus, Pencil, Trash2, Shield, Loader2, Copy, Users } from '@/ui/icons';
 import { AdminPageSkeleton } from '@/components/shared/AdminPageSkeleton';
 
 interface CustomRole {

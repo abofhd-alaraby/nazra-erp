@@ -1,4 +1,6 @@
 import { getCompanySettings } from '@/lib/pdfGeneratorLazy';
+import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 export interface ExportColumn { key: string; label: string }
 
@@ -18,7 +20,7 @@ export async function createWorkspaceWorkbook({ data, columns, title, companyNam
   const worksheet = XLSX.utils.aoa_to_sheet([
     [companyName || title],
     [title],
-    [`تاريخ الاستخراج: ${date.toLocaleString('ar-EG-u-nu-latn')}`],
+    [`تاريخ الاستخراج: ${formatDateTimeWithSeconds(date)}`],
     [], [], [],
     columns.map(column => column.label),
     ...exportMatrix(data, columns),

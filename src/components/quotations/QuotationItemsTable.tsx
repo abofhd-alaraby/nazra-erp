@@ -15,8 +15,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Product = Database['public']['Tables']['products']['Row'];
 
@@ -135,7 +137,7 @@ export function QuotationItemsTable({
                     />
                   </TableCell>
                   <TableCell>
-                    <span className="font-bold">{item.total_price.toLocaleString()}</span>
+                    <span className="font-bold">{formatNumber(item.total_price)}</span>
                   </TableCell>
                   <TableCell>
                     <Button

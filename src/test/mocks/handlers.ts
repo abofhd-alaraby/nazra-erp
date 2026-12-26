@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 
-const SUPABASE_URL = 'https://npwofemokwddtutugmas.supabase.co';
+// A local, throwaway address: these handlers never reach a real project.
+const SUPABASE_URL = 'http://127.0.0.1:54321';
 
 // Mock data
 export const mockCustomers = [

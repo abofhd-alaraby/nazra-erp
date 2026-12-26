@@ -1,7 +1,7 @@
 import { useParams, useNavigate, useLocation } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, XCircle } from "@/ui/icons";
 import {
   useGoodsReceiptDetails,
   usePostGoodsReceipt,
@@ -22,6 +22,8 @@ import {
   PurchaseInvoiceStatusBadge,
   MatchingStatusBadge,
 } from "@/components/logistics/StatusBadges";
+import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 type Kind = "goods-receipts" | "delivery-notes" | "purchase-invoices";
 
@@ -56,7 +58,7 @@ function ItemsTable({ items, columns }: { items: any[]; columns: { key: string; 
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-muted-foreground border-b">
-          <tr className="text-right">
+          <tr className="text-start">
             <th className="p-2">المنتج</th>
             {columns.map((c) => <th key={c.key} className="p-2">{c.label}</th>)}
           </tr>
@@ -65,7 +67,7 @@ function ItemsTable({ items, columns }: { items: any[]; columns: { key: string; 
           {items.map((it: any) => (
             <tr key={it.id} className="border-b">
               <td className="p-2">{it.products?.name ?? "—"} <span className="text-xs text-muted-foreground">{it.products?.sku}</span></td>
-              {columns.map((c) => <td key={c.key} className="p-2">{Number(it[c.key] ?? 0).toLocaleString()}</td>)}
+              {columns.map((c) => <td key={c.key} className="p-2">{formatNumber(Number(it[c.key] ?? 0))}</td>)}
             </tr>
           ))}
         </tbody>
@@ -90,7 +92,7 @@ function GRDetails({ id, navigate }: { id: string; navigate: ReturnType<typeof u
         <div><div className="text-xs text-muted-foreground">أمر الشراء</div><div className="font-medium">{h.purchase_orders?.order_number ?? "—"}</div></div>
         <div><div className="text-xs text-muted-foreground">التاريخ</div><div className="font-medium">{h.received_date}</div></div>
         <div><div className="text-xs text-muted-foreground">الحالة</div><GoodsReceiptStatusBadge status={h.status} /></div>
-        <div><div className="text-xs text-muted-foreground">تاريخ الترحيل</div><div className="font-medium">{h.posted_at ? new Date(h.posted_at).toLocaleString("ar-EG-u-nu-latn") : "—"}</div></div>
+        <div><div className="text-xs text-muted-foreground">تاريخ الترحيل</div><div className="font-medium">{h.posted_at ? formatDateTimeWithSeconds(new Date(h.posted_at)) : "—"}</div></div>
         {h.notes && <div className="col-span-full"><div className="text-xs text-muted-foreground">ملاحظات</div><div>{h.notes}</div></div>}
       </Card>
       <Card className="p-4">
@@ -165,8 +167,8 @@ function PIDetails({ id, navigate }: { id: string; navigate: ReturnType<typeof u
         <div><div className="text-xs text-muted-foreground">أمر الشراء</div><div className="font-medium">{h.purchase_orders?.order_number ?? "—"}</div></div>
         <div><div className="text-xs text-muted-foreground">تاريخ الفاتورة</div><div className="font-medium">{h.invoice_date}</div></div>
         <div><div className="text-xs text-muted-foreground">الاستحقاق</div><div className="font-medium">{h.due_date ?? "—"}</div></div>
-        <div><div className="text-xs text-muted-foreground">الإجمالي</div><div className="font-bold text-lg">{Number(h.total_amount).toLocaleString()}</div></div>
-        <div><div className="text-xs text-muted-foreground">المدفوع</div><div className="font-medium">{Number(h.paid_amount).toLocaleString()}</div></div>
+        <div><div className="text-xs text-muted-foreground">الإجمالي</div><div className="font-bold text-lg">{formatNumber(Number(h.total_amount))}</div></div>
+        <div><div className="text-xs text-muted-foreground">المدفوع</div><div className="font-medium">{formatNumber(Number(h.paid_amount))}</div></div>
         <div><div className="text-xs text-muted-foreground">الحالة</div><PurchaseInvoiceStatusBadge status={h.status} /></div>
         <div><div className="text-xs text-muted-foreground">المطابقة الثلاثية</div><MatchingStatusBadge status={h.matching_status} /></div>
         {h.approval_required && (

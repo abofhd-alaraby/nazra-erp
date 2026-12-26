@@ -17,7 +17,7 @@
  * primary-tinted funnel and a value counter.
  */
 import * as React from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Filter, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, Filter, Search, X } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -326,13 +326,13 @@ export function ColumnFilterHeader({
                 size="sm"
                 className={cn(
                   'h-7 shrink-0 gap-1 px-1.5',
-                  active && 'bg-primary/10 text-primary hover:bg-primary/15',
+                  active && 'bg-primary/10 text-primary-text hover:bg-primary/15',
                 )}
                 aria-label={`تصفية ${label}`}
               >
                 <Filter className={cn('h-3.5 w-3.5', active && 'fill-current')} />
                 {activeCount > 1 && (
-                  <span className="rounded-sm bg-primary/15 px-1 text-[10px] font-semibold tabular-nums text-primary">
+                  <span className="rounded-sm bg-primary/15 px-1 text-[10px] font-semibold tabular-nums text-primary-text">
                     {activeCount}
                   </span>
                 )}
@@ -524,6 +524,7 @@ export function ColumnFilterHeader({
                         <Input
                           type="date"
                           value={draft.from ?? ''}
+                          invalid={!!rangeError}
                           onChange={(e) => setDraft((d) => ({ ...d, kind: 'date', preset: undefined, from: e.target.value }))}
                           className="h-8 text-sm"
                         />
@@ -577,6 +578,7 @@ export function ColumnFilterHeader({
                             type="number"
                             inputMode="decimal"
                             value={draft.to ?? ''}
+                            invalid={!!rangeError}
                             onChange={(e) => setDraft((d) => ({ ...d, kind: 'number', to: e.target.value }))}
                             className="h-8 text-sm"
                           />
@@ -611,7 +613,7 @@ export function ColumnFilterHeader({
             if (cellRef.current && onResize) onResize(resizeKey, measureColumnWidth(cellRef.current));
             else onAutoFit?.(resizeKey);
           }}
-          className="absolute inset-y-1 left-0 w-1.5 cursor-col-resize rounded-full bg-transparent transition-colors hover:bg-primary/40"
+          className="absolute inset-y-1 end-0 w-1.5 cursor-col-resize rounded-full bg-transparent transition-colors hover:bg-primary/40"
         />
       )}
     </TableHead>

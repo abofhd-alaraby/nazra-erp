@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { useNavigate } from '@/lib/router-compat';
-import { Plus, Receipt, Users, ShoppingCart, FileText, Package, Truck } from 'lucide-react';
+import { Plus, Receipt, Users, ShoppingCart, FileText, Package, Truck } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -24,7 +24,7 @@ const quickActions: QuickAction[] = [
     icon: Receipt,
     href: '/invoices?action=new',
     color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-500/10 hover:bg-blue-500/20',
+    bgColor: 'bg-primary/10 hover:bg-primary/20',
     section: 'invoices',
     roles: ['admin', 'sales', 'accountant'],
   },
@@ -49,9 +49,9 @@ const quickActions: QuickAction[] = [
   {
     title: 'عرض سعر',
     icon: FileText,
-    href: '/quotations?action=new',
+    href: '/quotes/new',
     color: 'text-amber-600 dark:text-amber-400',
-    bgColor: 'bg-amber-500/10 hover:bg-amber-500/20',
+    bgColor: 'bg-warning/10 hover:bg-warning/20',
     roles: ['admin', 'sales'],
   },
   {
@@ -105,7 +105,7 @@ function QuickActions({ collapsed = false }: QuickActionsProps) {
                   className={cn('h-9 w-full', action.bgColor, action.color)}
                   onClick={() => navigate(action.href)}
                 >
-                  <Plus className="h-3 w-3 absolute top-1 left-1" />
+                  <Plus className="h-3 w-3 absolute top-1 end-1" />
                   <Icon className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
@@ -140,7 +140,7 @@ function QuickActions({ collapsed = false }: QuickActionsProps) {
                   onClick={() => navigate(action.href)}
                 >
                   <Icon className="h-4 w-4" />
-                  <span className="text-[10px] leading-tight truncate w-full text-center">
+                  <span className="text-3xs leading-tight truncate w-full text-center">
                     {action.title.split(' ')[0]}
                   </span>
                 </Button>

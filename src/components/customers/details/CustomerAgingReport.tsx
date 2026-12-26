@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Clock, AlertTriangle } from "lucide-react";
+import { Clock, AlertTriangle } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { customerRepository } from "@/application/queries/customers";
+import { formatNumber } from '@/lib/format';
+
 
 interface AgingBucket {
   label: string;
@@ -91,7 +93,7 @@ export default function CustomerAgingReport({ customerId }: CustomerAgingReportP
           تقرير أعمار الديون
         </CardTitle>
         <CardDescription>
-          إجمالي المستحقات: {totalOutstanding.toLocaleString()} ج.م من {totalCount} فاتورة
+          إجمالي المستحقات: {formatNumber(totalOutstanding)} ج.م من {totalCount} فاتورة
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -107,10 +109,10 @@ export default function CustomerAgingReport({ customerId }: CustomerAgingReportP
                 </div>
                 <div className="flex items-center gap-3">
                   {bucket.count > 0 && (
-                    <Badge variant="outline" className="text-[10px]">{bucket.count} فاتورة</Badge>
+                    <Badge variant="outline" className="text-3xs">{bucket.count} فاتورة</Badge>
                   )}
                   <span className={cn("font-bold", bucket.color)}>
-                    {bucket.amount.toLocaleString()} ج.م
+                    {formatNumber(bucket.amount)} ج.م
                   </span>
                 </div>
               </div>
@@ -124,7 +126,7 @@ export default function CustomerAgingReport({ customerId }: CustomerAgingReportP
           <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 mt-4">
             <AlertTriangle className="h-4 w-4 text-destructive shrink-0" />
             <p className="text-xs text-destructive">
-              {buckets[3].amount.toLocaleString()} ج.م متأخرة أكثر من 90 يوم - يُنصح بالمتابعة فوراً
+              {formatNumber(buckets[3].amount)} ج.م متأخرة أكثر من 90 يوم - يُنصح بالمتابعة فوراً
             </p>
           </div>
         )}

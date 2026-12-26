@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, Settings, Users, Crown, Save, Loader2 } from 'lucide-react';
+import { Building2, Settings, Users, Crown, Save, Loader2 } from '@/ui/icons';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,8 @@ import { useTenant } from '@/hooks/useTenant';
 import { logErrorSafely } from '@/lib/errorHandler';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { formatDate } from '@/lib/format';
+
 
 export function TenantSettings() {
   const { tenant, refreshTenant, isLoading } = useTenant();
@@ -165,7 +167,7 @@ export function TenantSettings() {
                 onChange={(e) => handleInputChange('slug', e.target.value)}
                 placeholder="company-slug"
                 dir="ltr"
-                className="text-left"
+                className="text-end"
               />
             </div>
           </div>
@@ -178,7 +180,7 @@ export function TenantSettings() {
               onChange={(e) => handleInputChange('domain', e.target.value)}
               placeholder="example.com"
               dir="ltr"
-              className="text-left"
+              className="text-end"
             />
             <p className="text-xs text-muted-foreground">
               يمكنك ربط نطاقك الخاص للوصول إلى النظام
@@ -221,11 +223,11 @@ export function TenantSettings() {
             </div>
             <div>
               <span className="text-muted-foreground">تاريخ الإنشاء:</span>
-              <p className="mt-1">{new Date(tenant.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</p>
+              <p className="mt-1">{formatDate(new Date(tenant.created_at))}</p>
             </div>
             <div>
               <span className="text-muted-foreground">آخر تحديث:</span>
-              <p className="mt-1">{new Date(tenant.updated_at).toLocaleDateString('ar-EG-u-nu-latn')}</p>
+              <p className="mt-1">{formatDate(new Date(tenant.updated_at))}</p>
             </div>
             <div>
               <span className="text-muted-foreground">الحالة:</span>

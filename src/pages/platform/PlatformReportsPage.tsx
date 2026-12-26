@@ -3,7 +3,9 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3 } from '@/ui/icons';
+import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+
 
 type AuditLog = Database['public']['Tables']['platform_audit_logs']['Row'];
 
@@ -63,7 +65,7 @@ export default function PlatformReportsPage() {
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {(log.created_at ? new Date(log.created_at).toLocaleString('ar-EG-u-nu-latn') : '—')}
+                  {(log.created_at ? formatDateTimeWithSeconds(new Date(log.created_at)) : '—')}
                 </span>
               </div>
             ))}

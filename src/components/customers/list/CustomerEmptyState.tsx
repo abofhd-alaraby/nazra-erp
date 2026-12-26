@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, Plus, FileSpreadsheet, TrendingUp } from 'lucide-react';
+import { Users, Plus, FileSpreadsheet, TrendingUp } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 
 interface CustomerEmptyStateProps {
@@ -49,15 +49,15 @@ export function CustomerEmptyState({ hasActiveFilters, onClearFilters, onAdd, on
       {/* Steps */}
       <div className="flex items-center gap-6 mb-6 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
-          <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px] font-bold">1</span>
+          <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-3xs font-bold">1</span>
           أضف أول عميل
         </div>
         <div className="flex items-center gap-2">
-          <span className="h-6 w-6 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-[10px] font-bold">2</span>
+          <span className="h-6 w-6 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-3xs font-bold">2</span>
           أنشئ فاتورة
         </div>
         <div className="flex items-center gap-2">
-          <span className="h-6 w-6 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-[10px] font-bold">3</span>
+          <span className="h-6 w-6 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-3xs font-bold">3</span>
           تابع المبيعات
         </div>
       </div>

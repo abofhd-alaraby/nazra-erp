@@ -10,7 +10,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Package } from "lucide-react";
+import { Package } from "@/ui/icons";
+import { formatNumber } from '@/lib/format';
+
 
 interface SupplierProductsTabProps {
   supplierId: string;
@@ -63,10 +65,10 @@ const SupplierProductsTab = ({ supplierId }: SupplierProductsTabProps) => {
                   <TableCell className="font-mono text-sm text-muted-foreground">
                     {stat.product?.sku || '-'}
                   </TableCell>
-                  <TableCell>{stat.totalQuantity.toLocaleString()}</TableCell>
-                  <TableCell>{stat.averagePrice.toLocaleString()} ج.م</TableCell>
+                  <TableCell>{formatNumber(stat.totalQuantity)}</TableCell>
+                  <TableCell>{formatNumber(stat.averagePrice)} ج.م</TableCell>
                   <TableCell className="font-bold text-primary">
-                    {stat.totalValue.toLocaleString()} ج.م
+                    {formatNumber(stat.totalValue)} ج.م
                   </TableCell>
                   <TableCell>{stat.orderCount}</TableCell>
                 </TableRow>

@@ -12,7 +12,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { Eye, Printer, BellPlus, ExternalLink, Loader2 } from 'lucide-react';
+import { Eye, Printer, BellPlus, ExternalLink, Loader2 } from '@/ui/icons';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,6 +22,8 @@ import { useTenant } from '@/hooks/useTenant';
 import { useQuickActionSize, getQuickActionClasses } from '@/hooks/useQuickActionSize';
 import { cn } from '@/lib/utils';
 import { tooltips } from '@/lib/uiCopy';
+import { formatDate, formatNumber } from '@/lib/format';
+
 
 interface Props {
   invoiceId: string;
@@ -35,7 +37,7 @@ interface Props {
   createdAt: string;
 }
 
-const fmt = (n: number) => `${n.toLocaleString('ar-EG-u-nu-latn')} ج.م`;
+const fmt = (n: number) => `${formatNumber(n)} ج.م`;
 
 function statusMeta(status: string) {
   if (status === 'paid') return { label: 'مدفوع', variant: 'default' as const };
@@ -148,7 +150,7 @@ export const InvoiceQuickActions = memo(function InvoiceQuickActions(props: Prop
                 onClick={(e) => { stop(e); setDetailsOpen(true); }}
                 aria-label={tooltips.viewInvoiceDetails}
                 className={cn(
-                  'inline-flex items-center justify-center rounded-full bg-primary/10 text-primary active:scale-90 transition-transform hover:bg-primary/15',
+                  'inline-flex items-center justify-center rounded-full bg-primary/10 text-primary-text active:scale-90 transition-transform hover:bg-primary/15',
                   qa.button,
                 )}
               >
@@ -206,36 +208,36 @@ export const InvoiceQuickActions = memo(function InvoiceQuickActions(props: Prop
           side="bottom"
           className="rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)+1rem)] max-h-[85vh] overflow-y-auto"
         >
-          <SheetHeader className="text-right">
+          <SheetHeader className="text-start">
             <SheetTitle className="text-base flex items-center gap-2">
               فاتورة {invoiceNumber}
-              <Badge variant={meta.variant} className="text-[10px]">{meta.label}</Badge>
+              <Badge variant={meta.variant} className="text-3xs">{meta.label}</Badge>
             </SheetTitle>
             <SheetDescription className="text-xs">{customerName}</SheetDescription>
           </SheetHeader>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-lg border bg-muted/40 p-3">
-              <p className="text-[11px] text-muted-foreground">الإجمالي</p>
+              <p className="text-2xs text-muted-foreground">الإجمالي</p>
               <p className="text-base font-bold tabular-nums mt-1">{fmt(totalAmount)}</p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-3">
-              <p className="text-[11px] text-muted-foreground">المدفوع</p>
+              <p className="text-2xs text-muted-foreground">المدفوع</p>
               <p className="text-base font-bold tabular-nums mt-1 text-success">{fmt(amountPaid || 0)}</p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-3">
-              <p className="text-[11px] text-muted-foreground">المتبقي</p>
+              <p className="text-2xs text-muted-foreground">المتبقي</p>
               <p className={cn('text-base font-bold tabular-nums mt-1', remaining > 0 ? 'text-destructive' : 'text-success')}>
                 {fmt(remaining)}
               </p>
             </div>
             <div className="rounded-lg border bg-muted/40 p-3">
-              <p className="text-[11px] text-muted-foreground">الاستحقاق</p>
+              <p className="text-2xs text-muted-foreground">الاستحقاق</p>
               <p className="text-sm font-semibold mt-1">
-                {dueDate ? new Date(dueDate).toLocaleDateString('ar-EG-u-nu-latn') : '—'}
+                {dueDate ? formatDate(new Date(dueDate)) : '—'}
               </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
-                أُنشئت {new Date(createdAt).toLocaleDateString('ar-EG-u-nu-latn')}
+              <p className="text-3xs text-muted-foreground mt-0.5">
+                أُنشئت {formatDate(new Date(createdAt))}
               </p>
             </div>
           </div>

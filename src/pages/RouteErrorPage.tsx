@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, RefreshCw, Home, WifiOff, Wifi, Bug, Copy, Check, Loader2 } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Home, WifiOff, Wifi, Bug, Copy, Check, Loader2 } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { emitTelemetry, getBufferedEvents } from '@/lib/runtimeTelemetry';

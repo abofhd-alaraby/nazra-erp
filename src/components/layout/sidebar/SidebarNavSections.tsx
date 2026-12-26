@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo } from 'react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import {
   DndContext,
@@ -15,34 +15,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import {
-  Users,
-  Package,
-  PackageCheck,
-  PackageMinus,
-  BookOpen,
-  FileText,
-  ShoppingCart,
-  Warehouse,
-  Truck,
-  Settings,
-  Receipt,
-  CreditCard,
-  FolderTree,
-  ClipboardList,
-  BarChart3,
-  Bell,
-  CheckSquare,
-  Wallet,
-  Briefcase,
-  RefreshCw,
-  RotateCcw,
-  DollarSign,
-  ArrowLeftRight,
-  CalendarCheck,
-  Landmark,
-  TrendingUp,
-} from 'lucide-react';
+import { sectionsFor, sectionIconColors, type NavLeaf } from '@/lib/navTree';
 import NavItemWithBadge from '@/components/sidebar/NavItemWithBadge';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
 import { sectionForPath } from '@/lib/navSectionMap';
@@ -62,15 +35,8 @@ const SECTION_TO_GROUP: Record<string, string> = {
   system: 'workspace',
 };
 
-interface NavItem {
-  title: string;
-  icon: React.ElementType;
-  href: string;
-  roles?: string[];
-  countKey?: string;
+export interface NavItem extends NavLeaf {
   countColor?: 'default' | 'destructive' | 'warning' | 'success' | 'info';
-  /** Sidebar group this item belongs to; used for permission-aware grouping. */
-  section?: string;
 }
 
 export interface NavSection {
@@ -82,86 +48,27 @@ export interface NavSection {
   items: NavItem[];
 }
 
-// Section icon colors for visual distinction
-export const sectionIconColors = {
-  sales: { icon: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-500/10', hover: 'hover:bg-blue-500/20' },
-  inventory: { icon: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-500/10', hover: 'hover:bg-emerald-500/20' },
-  finance: { icon: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-500/10', hover: 'hover:bg-orange-500/20' },
-  system: { icon: 'text-slate-600 dark:text-slate-400', bg: 'bg-slate-500/10', hover: 'hover:bg-slate-500/20' },
+export { sectionIconColors };
+
+// Badge tone per count key, in this surface's own vocabulary.
+const COUNT_COLOR: Record<string, NavItem['countColor']> = {
+  pendingQuotations: 'info',
+  pendingSalesOrders: 'warning',
+  pendingInvoices: 'destructive',
+  lowStockAlerts: 'warning',
+  pendingPurchaseOrders: 'info',
+  openTasks: 'success',
+  unreadNotifications: 'info',
 };
 
-// الهيكل الجديد: 4 أقسام رئيسية
-export const defaultNavSections: NavSection[] = [
-  {
-    id: 'sales',
-    title: 'المبيعات والعملاء',
-    icon: ShoppingCart,
-    color: sectionIconColors.sales.icon,
-    bgColor: sectionIconColors.sales.bg,
-    items: [
-      { title: 'العملاء', icon: Users, href: '/customers', section: 'customers', roles: ['admin', 'sales'] },
-      { title: 'عروض الأسعار', icon: FileText, href: '/quotes', section: 'sales_orders', roles: ['admin', 'sales'], countKey: 'pendingQuotations', countColor: 'info' },
-      { title: 'أوامر البيع', icon: ShoppingCart, href: '/sales-orders', section: 'sales_orders', roles: ['admin', 'sales'], countKey: 'pendingSalesOrders', countColor: 'warning' },
-      { title: 'الفواتير', icon: Receipt, href: '/invoices', section: 'invoices', roles: ['admin', 'sales', 'accountant'], countKey: 'pendingInvoices', countColor: 'destructive' },
-      { title: 'المرتجعات', icon: RotateCcw, href: '/credit-notes', section: 'invoices', roles: ['admin', 'sales', 'accountant'] },
-      { title: 'التحصيل', icon: CreditCard, href: '/payments', section: 'payments', roles: ['admin', 'accountant'] },
-      { title: 'مسار الدورة', icon: Truck, href: '/sales-pipeline', section: 'sales_orders', roles: ['admin', 'sales'] },
-    ],
-  },
-  {
-    id: 'inventory',
-    title: 'المخزون والمشتريات',
-    icon: Warehouse,
-    color: sectionIconColors.inventory.icon,
-    bgColor: sectionIconColors.inventory.bg,
-    items: [
-      { title: 'المنتجات', icon: Package, href: '/products', section: 'products', roles: ['admin', 'warehouse'] },
-      { title: 'التصنيفات', icon: FolderTree, href: '/categories', section: 'inventory', roles: ['admin', 'warehouse'] },
-      { title: 'قوائم الأسعار', icon: ArrowLeftRight, href: '/price-lists', section: 'products', roles: ['admin', 'sales'] },
-      { title: 'المخزون', icon: Warehouse, href: '/inventory', section: 'inventory', roles: ['admin', 'warehouse'], countKey: 'lowStockAlerts', countColor: 'warning' },
-      { title: 'الموردين', icon: Truck, href: '/suppliers', section: 'suppliers', roles: ['admin', 'warehouse'] },
-      { title: 'أوامر الشراء', icon: ClipboardList, href: '/purchase-orders', section: 'purchase_orders', roles: ['admin', 'warehouse'], countKey: 'pendingPurchaseOrders', countColor: 'info' },
-      { title: 'إيصالات استلام', icon: PackageCheck, href: '/goods-receipts', section: 'inventory', roles: ['admin', 'warehouse'] },
-      { title: 'إذونات تسليم', icon: PackageMinus, href: '/delivery-notes', section: 'inventory', roles: ['admin', 'warehouse', 'sales'] },
-      { title: 'فواتير المشتريات', icon: FileText, href: '/purchase-invoices', section: 'purchase_orders', roles: ['admin', 'warehouse', 'accountant'] },
-    ],
-  },
-  {
-    id: 'finance',
-    title: 'المالية',
-    icon: DollarSign,
-    color: sectionIconColors.finance.icon,
-    bgColor: sectionIconColors.finance.bg,
-    items: [
-      { title: 'الخزينة', icon: Wallet, href: '/treasury', section: 'treasury', roles: ['admin', 'accountant'] },
-      { title: 'المصروفات', icon: Receipt, href: '/expenses', section: 'expenses', roles: ['admin', 'accountant'] },
-      { title: 'مدفوعات الموردين', icon: Wallet, href: '/supplier-payments', section: 'suppliers', roles: ['admin', 'accountant'] },
-      { title: 'التحصيلات', icon: Landmark, href: '/collections', section: 'payments', roles: ['admin', 'accountant'] },
-      { title: 'دليل الحسابات', icon: BookOpen, href: '/accounting/chart-of-accounts', section: 'accounting', roles: ['admin', 'accountant'] },
-      { title: 'القيود اليومية', icon: FileText, href: '/accounting/journals', section: 'accounting', roles: ['admin', 'accountant'] },
-      { title: 'سجل الترحيل المحاسبي', icon: BookOpen, href: '/accounting/posting-log', section: 'accounting', roles: ['admin', 'accountant'] },
-      { title: 'التقارير', icon: BarChart3, href: '/reports', section: 'reports', roles: ['admin', 'accountant'] },
-      { title: 'تقارير المبيعات', icon: TrendingUp, href: '/reports/sales', roles: ['admin', 'accountant', 'sales'] },
-      { title: 'تقرير المرتجعات', icon: RotateCcw, href: '/reports/returns', roles: ['admin', 'accountant', 'sales'] },
-      { title: 'مؤشرات الأداء', icon: ArrowLeftRight, href: '/kpis', roles: ['admin', 'accountant'] },
-    ],
-  },
-  {
-    id: 'system',
-    title: 'النظام',
-    icon: Settings,
-    color: sectionIconColors.system.icon,
-    bgColor: sectionIconColors.system.bg,
-    items: [
-      { title: 'الموظفين', icon: Briefcase, href: '/employees', section: 'employees', roles: ['admin', 'hr'] },
-      { title: 'الحضور والانصراف', icon: CalendarCheck, href: '/attendance', section: 'attendance', roles: ['admin', 'hr'] },
-      { title: 'المهام', icon: CheckSquare, href: '/tasks', countKey: 'openTasks', countColor: 'success' },
-      { title: 'الإشعارات', icon: Bell, href: '/notifications', countKey: 'unreadNotifications', countColor: 'info' },
-      { title: 'حالة المزامنة', icon: RefreshCw, href: '/sync' },
-      { title: 'الإعدادات', icon: Settings, href: '/settings' },
-    ],
-  },
-];
+// The shared tree, as the desktop sidebar renders it.
+export const defaultNavSections: NavSection[] = sectionsFor('desktop').map((group) => ({
+  ...group,
+  items: group.items.map((item) => ({
+    ...item,
+    countColor: item.countKey ? COUNT_COLOR[item.countKey] : undefined,
+  })),
+}));
 
 interface SidebarNavSectionsProps {
   orderedSections: NavSection[];

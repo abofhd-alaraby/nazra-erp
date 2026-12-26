@@ -33,7 +33,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
 import { useAuth } from '@/hooks/useAuth';
 import ImageUpload from '@/components/shared/ImageUpload';
-import { User, Briefcase, Wallet, AlertCircle } from 'lucide-react';
+import { User, Briefcase, Wallet, AlertCircle } from '@/ui/icons';
 import { AdaptiveContainer } from "@/components/mobile/AdaptiveContainer";
 import { FullScreenForm } from "@/components/mobile/FullScreenForm";
 

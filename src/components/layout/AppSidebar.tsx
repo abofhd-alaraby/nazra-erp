@@ -16,7 +16,7 @@ import FavoritesSection from '@/components/sidebar/FavoritesSection';
 import { arrayMove } from '@dnd-kit/sortable';
 import { DragEndEvent } from '@dnd-kit/core';
 import {
-  LayoutDashboard,
+  Gauge,
   Settings,
   LogOut,
   ChevronRight,
@@ -27,7 +27,7 @@ import {
   Shield,
   Search,
   RotateCcw,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { TenantSelector } from '@/components/tenant';
 import SidebarNavSections, { defaultNavSections, type NavSection } from './sidebar/SidebarNavSections';
 
@@ -132,8 +132,8 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
     <TooltipProvider delayDuration={0}>
       <aside
         className={cn(
-          'fixed right-0 top-0 z-40 h-screen border-l bg-sidebar transition-all duration-300',
-          collapsed ? 'w-[70px]' : 'w-[280px]'
+          'fixed start-0 top-0 z-40 h-screen border-l bg-sidebar transition-all duration-300',
+          collapsed ? 'w-[70px]' : 'w-[230px]'
         )}
       >
         <div className="flex h-full flex-col">
@@ -222,11 +222,11 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                       size="icon"
                       className={cn(
                         'w-full h-10',
-                        isItemActive('/dashboard') && 'bg-primary/10 text-primary hover:bg-primary/15'
+                        isItemActive('/dashboard') && 'bg-primary/10 text-primary-text hover:bg-primary/15'
                       )}
                       onClick={() => handleNavigation('/dashboard')}
                     >
-                      <LayoutDashboard className="h-5 w-5" />
+                      <Gauge className="h-5 w-5" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="left">لوحة التحكم</TooltipContent>
@@ -236,11 +236,11 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   variant={isItemActive('/dashboard') ? 'secondary' : 'ghost'}
                   className={cn(
                     'w-full justify-start gap-3 h-10',
-                    isItemActive('/dashboard') && 'bg-primary/10 text-primary hover:bg-primary/15'
+                    isItemActive('/dashboard') && 'bg-primary/10 text-primary-text hover:bg-primary/15'
                   )}
                   onClick={() => handleNavigation('/dashboard')}
                 >
-                  <LayoutDashboard className="h-5 w-5" />
+                  <Gauge className="h-5 w-5" />
                   <span>لوحة التحكم</span>
                 </Button>
               )}
@@ -272,12 +272,12 @@ function AppSidebar({ collapsed, onToggle, isDark, onThemeToggle }: AppSidebarPr
                   variant={location.pathname.startsWith('/admin') ? 'secondary' : 'ghost'}
                   className={cn(
                     'w-full justify-start gap-3 h-10',
-                    location.pathname.startsWith('/admin') && 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                    location.pathname.startsWith('/admin') && 'bg-section-roles-soft text-section-roles-icon'
                   )}
                   onClick={() => handleNavigation('/admin/dashboard')}
                 >
-                  <div className="p-1.5 rounded-md bg-purple-500/10">
-                    <Shield className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                  <div className="p-1.5 rounded-md bg-section-roles-soft">
+                    <Shield className="h-4 w-4 text-section-roles-icon" />
                   </div>
                   <span>إدارة النظام</span>
                   <ChevronLeft className="me-auto h-4 w-4" />

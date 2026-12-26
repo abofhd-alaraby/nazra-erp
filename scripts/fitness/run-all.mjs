@@ -52,6 +52,7 @@ const ACTIVE = [
   "check-no-new-adaptiveshell-imports.mjs",
   // UX-3A Wave 2 Batch A (enforcing — Sprint 1 close)
   "check-no-raw-colors.mjs",
+  "check-design-system-inventory.mjs",
   "check-typography-tokens.mjs",
   "check-spacing-elevation.mjs",
   "check-no-new-ui-kit-imports.mjs",
@@ -65,7 +66,6 @@ const ACTIVE = [
 
 const PENDING = [
   // UX-3A Wave 2 (remaining warn — flips to enforcing at Wave 2 close)
-  "check-design-system-inventory.mjs",
   // UX-3A Wave 2 Closure — Phase C (warn mode)
   "check-component-loc-budget.mjs",
   "check-component-props-budget.mjs",

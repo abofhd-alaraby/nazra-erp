@@ -1,4 +1,4 @@
-import { Bell, Check, X } from 'lucide-react';
+import { Bell, Check, X } from '@/ui/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

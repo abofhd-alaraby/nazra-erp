@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@/ui/icons";
 import { AdaptiveContainer } from "@/components/mobile/AdaptiveContainer";
 import { FullScreenForm } from "@/components/mobile/FullScreenForm";
 import { logErrorSafely } from "@/lib/errorHandler";
@@ -32,6 +32,8 @@ import { useFormDialog } from "@/hooks/useFormDialog";
 import { useMutationToast } from "@/hooks/useMutationToast";
 import FormFieldError from "@/components/shared/FormFieldError";
 import type { Database } from "@/integrations/supabase/types";
+import { formatNumber } from '@/lib/format';
+
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 type Invoice = Database['public']['Tables']['invoices']['Row'];
@@ -130,7 +132,7 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
       <div><Label>العميل *</Label><Select value={watch('customer_id')} onValueChange={(value) => { setValue('customer_id', value, { shouldDirty: true, shouldValidate: true }); setValue('invoice_id', '', { shouldDirty: true }); }}><SelectTrigger aria-invalid={!!errors.customer_id}><SelectValue placeholder="اختر العميل" /></SelectTrigger><SelectContent>{customers.filter(c => c.id).map((c) => (<SelectItem key={c.id} value={c.id ?? ''}>{c.name}</SelectItem>))}</SelectContent></Select><FormFieldError error={errors.customer_id} /></div>
       {customer && <dl className="grid grid-cols-2 gap-2 rounded-md bg-muted p-3 text-sm"><dt>الرصيد</dt><dd><Amount value={customer.current_balance} /></dd><dt>الائتمان المتبقي</dt><dd><Amount value={Number(customer.credit_limit || 0) - Number(customer.current_balance || 0)} /></dd><dt>الهاتف</dt><dd dir="ltr">{customer.phone || '-'}</dd></dl>}
       {selectedCustomerId && customerInvoices.length > 0 && (
-        <div><Label>الفاتورة (اختياري)</Label><Select value={watch('invoice_id')} onValueChange={(v) => setValue('invoice_id', v === 'none' ? '' : v)}><SelectTrigger><SelectValue placeholder="اختر الفاتورة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون فاتورة محددة</SelectItem>{customerInvoices.map((inv) => (<SelectItem key={inv.id} value={inv.id}>{inv.invoice_number} - متبقي: {(Number(inv.total_amount) - Number(inv.paid_amount || 0)).toLocaleString()} ج.م</SelectItem>))}</SelectContent></Select>{selectedInvoice && <p className="text-sm text-muted-foreground mt-1">المتبقي على الفاتورة: {invoiceRemaining.toLocaleString()} ج.م</p>}</div>
+        <div><Label>الفاتورة (اختياري)</Label><Select value={watch('invoice_id')} onValueChange={(v) => setValue('invoice_id', v === 'none' ? '' : v)}><SelectTrigger><SelectValue placeholder="اختر الفاتورة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون فاتورة محددة</SelectItem>{customerInvoices.map((inv) => (<SelectItem key={inv.id} value={inv.id}>{inv.invoice_number} - متبقي: {formatNumber((Number(inv.total_amount) - Number(inv.paid_amount || 0)))} ج.م</SelectItem>))}</SelectContent></Select>{selectedInvoice && <p className="text-sm text-muted-foreground mt-1">المتبقي على الفاتورة: {formatNumber(invoiceRemaining)} ج.م</p>}</div>
       )}
       <div className="grid grid-cols-2 gap-4">
         <div><Label htmlFor="amount">المبلغ (ج.م) *</Label><Input id="amount" aria-invalid={!!errors.amount} type="number" step="0.01" {...register('amount', { valueAsNumber: true })} /><FormFieldError error={errors.amount} /></div>

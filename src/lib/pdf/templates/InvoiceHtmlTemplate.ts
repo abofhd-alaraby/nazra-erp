@@ -5,6 +5,7 @@
  * and LTR direction inside RTL cells.
  */
 
+import { currencySymbol, formatNumber } from '@/lib/format';
 export interface InvoiceLine {
   description: string;
   quantity: number;
@@ -60,7 +61,7 @@ function r2(n: number): number {
 }
 
 function fmtNum(n: number): string {
-  return r2(n).toLocaleString('en-US', {
+  return formatNumber(r2(n), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -90,7 +91,7 @@ export function computeInvoiceTotals(data: InvoiceHtmlData): InvoiceTotals {
 
 export function renderInvoiceHtml(data: InvoiceHtmlData): string {
   const totals = computeInvoiceTotals(data);
-  const currency = esc(data.currency ?? 'EGP');
+  const currency = esc(currencySymbol(data.currency));
 
   const rows = data.items
     .map((it, i) => {

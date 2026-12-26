@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format';
 /**
  * Unified messages for "return quantity exceeds available" errors.
  * Used by:
@@ -18,8 +19,8 @@ export const fmtQty = (n: number): string => {
   const r = round2(n);
   // Whole numbers stay whole; otherwise show up to 2 decimals
   return Number.isInteger(r)
-    ? r.toLocaleString('ar-EG-u-nu-latn')
-    : r.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+    ? formatNumber(r)
+    : formatNumber(r, { maximumFractionDigits: 2, minimumFractionDigits: 0 });
 };
 
 export interface OverdrawContext {

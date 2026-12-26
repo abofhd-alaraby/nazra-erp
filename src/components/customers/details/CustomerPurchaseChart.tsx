@@ -4,6 +4,8 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { format, parseISO } from "date-fns";
 import { ar } from "date-fns/locale";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { formatCompactNumber, formatNumber } from '@/lib/format';
+
 
 interface MonthlyData {
   month: string;
@@ -62,10 +64,10 @@ const CustomerPurchaseChart = ({ monthlyData = [] }: CustomerPurchaseChartProps)
           <BarChart data={chartData} margin={margins}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
             <XAxis dataKey="month" className="text-xs" tick={{ fontSize: tickFontSize }} interval={isMobile ? 1 : 0} />
-            <YAxis className="text-xs" tick={{ fontSize: tickFontSize }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} width={isMobile ? 35 : 50} />
+            <YAxis className="text-xs" tick={{ fontSize: tickFontSize }} tickFormatter={v => formatCompactNumber(v)} width={isMobile ? 35 : 50} />
             <Tooltip
               formatter={(value: number, name: string) => [
-                `${value.toLocaleString()} ج.م`,
+                `${formatNumber(value)} ج.م`,
                 name === 'purchases' ? 'المشتريات' : 'المدفوعات'
               ]}
               contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: isMobile ? 12 : 14 }}

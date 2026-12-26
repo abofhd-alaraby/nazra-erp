@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Search, X, Filter } from 'lucide-react';
+import { Search, X, Filter } from '@/ui/icons';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -63,7 +63,7 @@ export function StickySearchBar({
     >
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             ref={inputRef}
             type="search"
@@ -76,7 +76,7 @@ export function StickySearchBar({
             <Button
               variant="ghost"
               size="icon"
-              className="absolute left-1 top-1/2 -translate-y-1/2 h-8 w-8"
+              className="absolute end-1 top-1/2 -translate-y-1/2 h-8 w-8"
               onClick={() => onChange('')}
             >
               <X className="h-4 w-4" />

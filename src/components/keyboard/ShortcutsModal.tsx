@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { Keyboard, RotateCcw, Navigation, Zap, Globe } from 'lucide-react';
+import { Keyboard, RotateCcw, Navigation, Zap, Globe } from '@/ui/icons';
 import { useCustomShortcuts, ShortcutDefinition } from '@/hooks/useCustomShortcuts';
 import { cn } from '@/lib/utils';
 

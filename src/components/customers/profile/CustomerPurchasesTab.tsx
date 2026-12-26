@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { ChevronDown, ChevronUp, Search, X, Filter, Check, Clock, AlertTriangle, RotateCcw, ArrowUpDown } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { formatEGP } from "@/lib/format/money";
+import { ChevronDown, ChevronUp, Search, X, Filter, Check, Clock, AlertTriangle, RotateCcw, ArrowUpDown } from "@/ui/icons";
+import type { LucideIcon } from "@/ui/icons";
+import { formatEGP, formatTableAmount } from "@/lib/format/money";
 import { invoiceRemaining, overdueDays } from "@/lib/customers/profileMetrics";
 import { customerProfileRepository } from "@/lib/repositories/customerProfileRepository";
 import type { CustomerProfileV19 } from "@/hooks/customers/useCustomerProfileV19";
@@ -16,13 +16,15 @@ import { ExpandableInvoiceRow } from "./ExpandableInvoiceRow";
 import { fmtDate } from "./methods";
 import { Pill, type Tone } from "./ui";
 import { cn } from "@/lib/utils";
+import { formatDate } from '@/lib/format';
+
 
 type Kind = 'invoice' | 'return' | 'order';
 type Doc = { key: string; kind: Kind; id: string; number: string; subtitle: string; date: string; total: number; remaining: number; status: string; paidPct: number | null; od: number };
 type SortKey = 'number' | 'date' | 'total' | 'remaining' | 'status';
 const KIND_AR: Record<Kind, string> = { invoice: 'فاتورة بيع', return: 'مرتجع بيع', order: 'أمر بيع' };
 const STATUS_AR: Record<string, string> = { paid: 'مدفوعة', partial: 'سداد جزئي', pending: 'غير مدفوعة', overdue: 'متأخرة', cancelled: 'ملغاة', draft: 'مسودة', approved: 'معتمد', completed: 'مكتمل', confirmed: 'مؤكد', return: 'مرتجع' };
-const fmtShort = (d: string) => new Date(d).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' });
+const fmtShort = (d: string) => formatDate(new Date(d), { day: 'numeric', month: 'long' });
 
 function look(d: Doc): { tone: Tone; bar: string; icon: LucideIcon; label: string } {
   if (d.kind === 'return') return { tone: 'primary', bar: 'bg-primary', icon: RotateCcw, label: 'مرتجع' };
@@ -87,10 +89,10 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-56">
             <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث في المشتريات" className="h-9 rounded-lg ps-8 text-[13px]" aria-label="بحث في المشتريات" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث في المشتريات" className="h-9 rounded-lg ps-8 text-sm" aria-label="بحث في المشتريات" />
           </div>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="h-9 w-36 rounded-lg text-[13px]" aria-label="الحالة">
+            <SelectTrigger className="h-9 w-36 rounded-lg text-sm" aria-label="الحالة">
               <span className="text-muted-foreground">الحالة:</span><b>{status === 'all' ? 'الكل' : STATUS_AR[status]}</b>
             </SelectTrigger>
             <SelectContent>
@@ -99,13 +101,13 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
             </SelectContent>
           </Select>
           <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border-2 border-primary px-3 text-[13px] font-bold text-primary hover:bg-primary/5">
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border-2 border-primary px-3 text-sm font-bold text-primary-text hover:bg-primary/5">
             <Filter className="h-3.5 w-3.5" />تصفية
           </button>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{last3 ? 'يعرض آخر 3 شهور' : 'يعرض كل الفترات'} · {shown.length} من {docs.length} مستند</span>
-          <button type="button" onClick={() => setLast3(false)} className="h-8 rounded-full border border-primary/40 px-3 text-xs font-bold text-primary hover:bg-primary/5">عرض الكل ({docs.length})</button>
+          <button type="button" onClick={() => setLast3(false)} className="h-8 rounded-full border border-primary/40 px-3 text-xs font-bold text-primary-text hover:bg-primary/5">عرض الكل ({docs.length})</button>
         </div>
       </div>
 
@@ -114,7 +116,7 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
           <span className="text-muted-foreground">النوع:</span>
           {(['all', 'invoice', 'return', 'order'] as const).map((k) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-              className={cn("h-7 rounded-full border px-3 font-semibold", kind === k ? "border-primary bg-primary/10 text-primary" : "border-border")}>
+              className={cn("h-7 rounded-full border px-3 font-semibold", kind === k ? "border-primary bg-primary/10 text-primary-text" : "border-border")}>
               {k === 'all' ? 'الكل' : KIND_AR[k]}
             </button>
           ))}
@@ -132,7 +134,7 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
       )}
 
       {sel.size > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-[13px] no-print">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-sm no-print">
           <span className="flex items-center gap-2"><Check className="h-4 w-4 rounded bg-primary p-0.5 text-primary-foreground" />تم تحديد <b className="text-primary">{sel.size} فاتورة</b> {canSeeCustomerMoney && <>· إجمالي المتبقي <b className="text-primary">{formatEGP(selRemaining)}</b></>}</span>
           <span className="flex gap-2">
             <button type="button" onClick={() => onPay(sel.size === 1 ? [...sel][0] : undefined)} className="h-8 rounded-full bg-success px-4 text-xs font-bold text-success-foreground hover:bg-success/90">تسجيل دفعة واحدة للمحدد</button>
@@ -142,14 +144,18 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border">
-        <table className="w-full table-fixed text-[13px]">
-          <colgroup><col className="w-11" /><col className="w-[19%]" /><col /><col /><col /><col /><col /><col className="w-[17%]" /><col className="w-10" /></colgroup>
+      {/* The money cells are nowrap, and table-fixed gives every column a share of
+          whatever width is left: below ~50rem the amount is wider than its column
+          and paints over the status pill beside it. The floor keeps each column at
+          least as wide as its content, and the wrapper scrolls instead of overlapping. */}
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full min-w-[34rem] table-fixed text-sm">
+          <colgroup><col className="w-8" /><col className="w-[16%]" /><col /><col /><col /><col /><col /><col className="w-[17%]" /><col className="w-10" /></colgroup>
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr className="border-b border-border">
               <th className="p-2.5 no-print"><Checkbox checked={allSel} onCheckedChange={() => setSel(allSel ? new Set() : new Set(selectable.map((d) => d.id)))} aria-label="تحديد الكل" /></th>
               <Th k="number">رقم المستند</Th><Th>النوع</Th><Th k="date">التاريخ</Th><Th>الأصناف</Th>
-              {canSeeCustomerMoney && <><Th k="total">الإجمالي</Th><Th k="remaining">المتبقي</Th></>}<Th k="status">الحالة</Th>
+              {canSeeCustomerMoney && <><Th k="total">الإجمالي (ج.م)</Th><Th k="remaining">المتبقي (ج.م)</Th></>}<Th k="status">الحالة</Th>
               <th className="no-print"><span className="sr-only">توسيع</span></th>
             </tr>
           </thead>
@@ -167,20 +173,20 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
                       <span className={cn("absolute inset-y-0 start-0 w-1", lk.bar)} aria-hidden />
                       {d.kind === 'invoice' && <Checkbox checked={sel.has(d.id)} onCheckedChange={() => toggleSel(d.id)} aria-label={`تحديد ${d.number}`} />}
                     </td>
-                    <td className="p-2.5"><div className="truncate font-bold tabular-nums">{d.number}</div>{d.subtitle && <div className="truncate text-[11px] text-muted-foreground">{d.subtitle}</div>}</td>
+                    <td className="p-2.5"><div className="truncate font-bold tabular-nums">{d.number}</div>{d.subtitle && <div className="truncate text-2xs text-muted-foreground">{d.subtitle}</div>}</td>
                     <td className="p-2.5">{KIND_AR[d.kind]}</td>
                     <td className="p-2.5">{fmtShort(d.date)}</td>
                     <td className="p-2.5">{items !== undefined ? `${items} ${items === 1 ? 'صنف' : 'أصناف'}` : '—'}</td>
-                    {canSeeCustomerMoney && <td className="whitespace-nowrap p-2.5 text-[12.5px] font-bold tabular-nums">{formatEGP(d.total)}</td>}
-                    {canSeeCustomerMoney && <td className={cn("whitespace-nowrap p-2.5 text-[12.5px] font-bold tabular-nums", d.remaining > 0 ? (d.status === 'overdue' ? 'text-destructive' : 'text-warning') : '')}>
-                      {d.kind === 'invoice' ? (d.remaining > 0 ? formatEGP(d.remaining) : '0') : '—'}
+                    {canSeeCustomerMoney && <td className="whitespace-nowrap px-1.5 py-2.5 text-xs font-bold tabular-nums">{formatTableAmount(d.total, { withSymbol: false })}</td>}
+                    {canSeeCustomerMoney && <td className={cn("whitespace-nowrap px-1.5 py-2.5 text-xs font-bold tabular-nums", d.remaining > 0 ? (d.status === 'overdue' ? 'text-destructive' : 'text-warning') : '')}>
+                      {d.kind === 'invoice' ? (d.remaining > 0 ? formatTableAmount(d.remaining, { withSymbol: false }) : '0') : '—'}
                     </td>}
                     <td className="p-2.5">
                       <Pill tone={lk.tone}><Icon className="h-3 w-3" />{lk.label}</Pill>
                       {canSeeCustomerMoney && d.paidPct !== null ? (
                         <div className="mt-1 w-20">
                           <div className="h-1 overflow-hidden rounded-full bg-muted"><div className={cn("h-full", lk.bar)} style={{ width: `${d.paidPct}%` }} /></div>
-                          <div className="mt-0.5 text-[11px] text-muted-foreground">مدفوع {d.paidPct}%</div>
+                          <div className="mt-0.5 text-2xs text-muted-foreground">مدفوع {d.paidPct}%</div>
                         </div>
                       ) : <div className={cn("mt-1 h-1 w-20 rounded-full", lk.bar)} />}
                     </td>
@@ -207,7 +213,7 @@ export function CustomerPurchasesTab({ profile, customerName, customerPhone, onP
         </table>
       </div>
       {last3 && shown.length < docs.length && (
-        <div className="text-center no-print"><button type="button" onClick={() => setLast3(false)} className="text-[13px] font-bold text-primary hover:underline">عرض كل المستندات ({docs.length})</button></div>
+        <div className="text-center no-print"><button type="button" onClick={() => setLast3(false)} className="text-sm font-bold text-primary hover:underline">عرض كل المستندات ({docs.length})</button></div>
       )}
     </div>
   );

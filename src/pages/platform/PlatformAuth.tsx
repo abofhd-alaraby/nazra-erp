@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { Loader2, Eye, EyeOff, Shield, Layers, ArrowRight } from 'lucide-react';
+import { Loader2, Eye, EyeOff, Shield, Layers, ArrowRight } from '@/ui/icons';
 
 export default function PlatformAuth() {
   const navigate = useNavigate();
@@ -80,7 +80,7 @@ export default function PlatformAuth() {
                   placeholder="admin@platform.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="text-left"
+                  className="text-end"
                   dir="ltr"
                 />
               </div>
@@ -94,13 +94,13 @@ export default function PlatformAuth() {
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="text-left ps-10"
+                    className="text-end ps-10"
                     dir="ltr"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>

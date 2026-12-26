@@ -18,7 +18,7 @@ import {
   Sparkles,
   HardDrive,
   Shield
-} from 'lucide-react';
+} from '@/ui/icons';
 
 // PWA Version
 const PWA_VERSION = '2.0.0';

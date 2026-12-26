@@ -15,7 +15,7 @@ import {
   Loader2,
   Printer,
   Share2,
-} from "lucide-react";
+} from "@/ui/icons";
 import { toast } from "sonner";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { generatePDF } from "@/lib/pdfGeneratorLazy";

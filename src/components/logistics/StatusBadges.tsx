@@ -19,7 +19,7 @@ const dnLabels: Record<DeliveryNoteStatus, { label: string; cls: string }> = {
 const piLabels: Record<PurchaseInvoiceStatus, { label: string; cls: string }> = {
   draft: { label: "مسودة", cls: "bg-muted text-muted-foreground" },
   posted: { label: "مرحّلة", cls: "bg-success/15 text-success border-success/30" },
-  paid: { label: "مدفوعة", cls: "bg-primary/15 text-primary border-primary/30" },
+  paid: { label: "مدفوعة", cls: "bg-primary/15 text-primary-text border-primary/30" },
   cancelled: { label: "ملغاة", cls: "bg-destructive/15 text-destructive border-destructive/30" },
 };
 

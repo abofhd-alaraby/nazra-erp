@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { User, Building2, Leaf } from 'lucide-react';
+import { User, Building2, Leaf } from '@/ui/icons';
 import { cn } from '@/lib/utils';
 
 interface CustomerAvatarProps {
@@ -35,27 +35,27 @@ const badgeSizeClasses = {
 
 const typeConfig = {
   individual: {
-    gradient: 'bg-gradient-to-br from-blue-500 to-blue-700',
+    gradient: 'bg-gradient-to-br from-primary/70 to-primary',
     icon: User,
-    badgeBg: 'bg-blue-600',
+    badgeBg: 'bg-primary',
   },
   company: {
-    gradient: 'bg-gradient-to-br from-emerald-500 to-emerald-700',
+    gradient: 'bg-gradient-to-br from-success/70 to-success',
     icon: Building2,
-    badgeBg: 'bg-emerald-600',
+    badgeBg: 'bg-success',
   },
   farm: {
-    gradient: 'bg-gradient-to-br from-amber-600 to-green-700',
+    gradient: 'bg-gradient-to-br from-warning/80 to-success',
     icon: Leaf,
-    badgeBg: 'bg-green-600',
+    badgeBg: 'bg-success',
   },
 };
 
 const vipBorderColors: Record<string, string> = {
   regular: 'border-border',
-  silver: 'border-zinc-400 dark:border-zinc-500',
-  gold: 'border-amber-500 dark:border-amber-400',
-  platinum: 'border-purple-500 dark:border-purple-400',
+  silver: 'border-muted-foreground/40',
+  gold: 'border-warning/60',
+  platinum: 'border-violet/60',
 };
 
 // Detect Arabic to avoid split-letter rendering ("فع" instead of "فا")

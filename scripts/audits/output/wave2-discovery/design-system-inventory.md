@@ -1,11 +1,11 @@
 # Design System Inventory (Wave 2)
 
-Generated: 2026-09-16T20:57:02.780Z
+Generated: 2026-12-22T13:14:59.024Z
 
 ## Totals
-- hexColor: 194
-- rgbColor: 0
+- hexColor: 374
+- rgbColor: 26
 - hslColor: 5
-- fontFamily: 10
-- boxShadow: 9
-- arbitraryPx: 424
+- fontFamily: 24
+- boxShadow: 55
+- arbitraryPx: 299

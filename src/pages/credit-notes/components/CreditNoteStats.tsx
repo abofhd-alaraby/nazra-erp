@@ -1,6 +1,8 @@
 import { Card, CardContent } from '@/components/ui/card';
-import { RotateCcw, FileText } from 'lucide-react';
+import { RotateCcw, FileText } from '@/ui/icons';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { formatNumber } from '@/lib/format';
+
 
 interface Props {
   total: number;
@@ -33,7 +35,7 @@ export function CreditNoteStats({ total, totalAmount, confirmed }: Props) {
               <FileText className="h-5 w-5 text-destructive" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{totalAmount.toLocaleString()}</p>
+              <p className="text-2xl font-bold">{formatNumber(totalAmount)}</p>
               <p className="text-sm text-muted-foreground">إجمالي المبلغ</p>
             </div>
           </div>

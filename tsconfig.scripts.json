@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["scripts/check-env.ts", "scripts/lib/**/*.ts"],
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true
+  }
+}

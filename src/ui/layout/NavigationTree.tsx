@@ -3,7 +3,7 @@
  * respects permissions, feature flags, hidden, order. Token-only styling.
  */
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import type { NavNode } from "./types";
 import { resolveIcon } from "./icon";
@@ -138,7 +138,7 @@ function NavNodeItem({
           <>
             <span className="flex-1 truncate">{node.title}</span>
             {node.badge !== undefined && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary-text">
                 {node.badge}
               </span>
             )}

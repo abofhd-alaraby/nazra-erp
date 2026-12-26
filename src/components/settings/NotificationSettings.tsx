@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useNotificationPreferences } from '@/hooks/useNotificationPreferences';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
-import { Bell, Volume2, Mail, Moon, BellRing, Settings2, Smartphone, Loader2 } from 'lucide-react';
+import { Bell, Volume2, Mail, Moon, BellRing, Settings2, Smartphone, Loader2 } from '@/ui/icons';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ResetSettingsButton } from './ResetSettingsButton';

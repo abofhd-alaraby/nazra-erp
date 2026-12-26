@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Users, Building2, Crown, DollarSign, UserCheck, UserX, TrendingUp, X } from "lucide-react";
+import { Users, Building2, Crown, DollarSign, UserCheck, UserX, TrendingUp, X } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { tooltips } from "@/lib/uiCopy";
 
@@ -79,7 +79,7 @@ export const CustomerStatsBar = memo(function CustomerStatsBar({ stats, isMobile
               {ChipIcon && <ChipIcon className="h-3.5 w-3.5" />}
               {chip.label}
               <span className={cn(
-                'text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 tabular-nums',
+                'text-3xs font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 tabular-nums',
                 isActive ? 'bg-primary-foreground/20' : 'bg-muted',
               )}>
                 {chip.count}

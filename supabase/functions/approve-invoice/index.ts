@@ -195,24 +195,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    // For approve/reject, need admin or accountant role
-    const { data: isAdmin } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
-
-    if (!isAdmin && !isAccountant) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'ليس لديك صلاحية للموافقة على الفواتير', code: 'NO_PERMISSION' }),
-        { status: 403, headers: respHeaders }
-      );
-    }
-
-    // Prevent self-approval
-    if (invoice.created_by === userId && action === 'approve') {
-      return new Response(
-        JSON.stringify({ success: false, error: 'لا يمكنك الموافقة على فاتورتك الخاصة', code: 'SELF_APPROVAL' }),
-        { status: 403, headers: respHeaders }
-      );
-    }
+    // السلطة على الاعتماد بقت في القاعدة وحدها: approve_invoice_posted بتفحص
+    // check_permission_item('invoices.approve'). الـedge مبقالوش أي فحص دور —
+    // بيبعت النداء ويفسّر الأكواد بس. مسار الاعتماد بلا فحص دور هنا — السلطة في القاعدة.
+    // مسار الرفض ليه فحصه لوحده تحت (مؤقت).
 
     // Validate current status
     if (invoice.approval_status !== 'pending') {
@@ -223,49 +209,27 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'approve') {
-      // Approve the invoice
-      const { error: updateError } = await supabase
-        .from('invoices')
-        .update({
-          approval_status: 'approved',
-          approved_at: new Date().toISOString(),
-          approved_by: userId,
-          rejection_reason: null
-        })
-        .eq('id', invoice_id);
+      // اعتماد + ترحيل القيد في معاملة واحدة جوه القاعدة.
+      // approve_invoice_posted بترفض أي حالة غير pending، وبتعمل القيد بنفس معاملة الاعتماد،
+      // وأي فشل في الترحيل بيرجّع الاعتماد كله لورا (الفاتورة تفضل pending وبلا قيد).
+      const { data: journalId, error: approveError } = await supabase.rpc('approve_invoice_posted', {
+        _invoice_id: invoice_id
+      });
 
-      if (updateError) {
-        console.error('[approve-invoice] Approval error:', updateError);
-        throw updateError;
+      if (approveError) {
+        const code = (approveError.message || '').split(':')[0].trim() || 'APPROVAL_FAILED';
+        const status = (code === 'PERMISSION_DENIED' || code === 'SERVICE_ROLE_ONLY') ? 403
+          : (code === 'INVOICE_NOT_FOUND' || code === 'NOT_FOUND') ? 404
+          : code === 'ALREADY_APPROVED' ? 409
+          : 400;
+        console.error('[approve-invoice] Approval failed:', approveError);
+        return new Response(
+          JSON.stringify({ success: false, error: approveError.message, code }),
+          { status, headers: respHeaders }
+        );
       }
 
-      // Auto-post to GL via atomic engine (idempotent at DB level).
-      try {
-        const { postDocument } = await import('../_shared/posting.ts');
-        const tenantId = (invoice as { tenant_id?: string }).tenant_id;
-        if (!tenantId) {
-          console.warn('[approve-invoice] invoice has no tenant_id; skipping auto-posting');
-        } else {
-          const journalId = await postDocument(supabaseAdmin, {
-            event: 'invoice.approved',
-            sourceType: 'invoice',
-            sourceId: invoice_id,
-            tenantId,
-            ctx: {
-              total_amount: Number(invoice.total_amount) || 0,
-              subtotal: Number(invoice.subtotal ?? invoice.total_amount) || 0,
-              tax_amount: Number(invoice.tax_amount) || 0,
-            },
-            description: `فاتورة مبيعات رقم ${invoice.invoice_number} - ${invoice.customers?.name || 'عميل'}`,
-          });
-          console.log(`[approve-invoice] Auto-posted journal ${journalId} for invoice ${invoice_id}`);
-        }
-      } catch (journalErr) {
-        // Failure already audited inside post_document_atomic's EXCEPTION block.
-        console.error('[approve-invoice] Auto-posting failed (non-fatal):', journalErr);
-      }
-
-
+      console.log(`[approve-invoice] Invoice ${invoice_id} approved with journal ${journalId}`);
       console.log(`[approve-invoice] Invoice ${invoice_id} approved by ${userId}`);
 
       return new Response(
@@ -279,6 +243,17 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'reject') {
+      // مسار الرفض لسه في الـedge ومفيش له سلطة في القاعدة — الفحص هنا مؤقت لحد ما الرفض ياخد صلاحية في القاعدة.
+      const { data: isAdmin } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
+      const { data: isAccountant } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+
+      if (!isAdmin && !isAccountant) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'ليس لديك صلاحية للموافقة على الفواتير', code: 'NO_PERMISSION' }),
+          { status: 403, headers: respHeaders }
+        );
+      }
+
       // Reject the invoice
       const { error: updateError } = await supabase
         .from('invoices')
