@@ -695,10 +695,10 @@ BEGIN
   CREATE TEMP TABLE _paid_before ON COMMIT DROP AS
     SELECT i.id, i.invoice_number, i.paid_amount, i.payment_status FROM public.invoices i;
 
-  -- both target rows, with the invoice number each one is supposed to carry
+  -- معرّفات محجوبة من المستودع العام — تتحدد وقت التشغيل
   SELECT count(*) INTO v_found
     FROM public.invoices i
-   WHERE (i.id = '6744b791-8599-4e55-9e22-c07dd96127e0'::uuid AND i.invoice_number = 'INV-2026-00002')
+   WHERE (i.id = '{{INVOICE_ID_A}}'::uuid AND i.invoice_number = '{{INVOICE_NUMBER_A}}')
       OR (i.id = '7e577012-0000-4000-8000-000000000000'::uuid AND i.invoice_number = 'TEST-INV-012');
 
   RAISE NOTICE 'ONETIME required_rows=% found_rows=%', v_required, v_found;
@@ -709,7 +709,7 @@ BEGIN
             DETAIL  = format('required %s row(s), found %s: every target id must exist with its expected invoice number before this file runs', v_required, v_found);
   END IF;
 
-  PERFORM public.recompute_invoice_paid_amount('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid, NULL);
+  PERFORM public.recompute_invoice_paid_amount('{{INVOICE_ID_A}}'::uuid, NULL);
   PERFORM public.recompute_invoice_paid_amount('7e577012-0000-4000-8000-000000000000'::uuid, NULL);
 
   FOR r IN
@@ -739,7 +739,7 @@ BEGIN
     JOIN public.invoices i ON i.id = b.id
    WHERE (b.paid_amount    IS DISTINCT FROM i.paid_amount
        OR b.payment_status IS DISTINCT FROM i.payment_status)
-     AND i.id NOT IN ('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid,
+     AND i.id NOT IN ('{{INVOICE_ID_A}}'::uuid,
                       '7e577012-0000-4000-8000-000000000000'::uuid);
 
   RAISE NOTICE 'ONETIME required_rows=% changed_rows=% changed_outside_the_two_ids=%',
