@@ -331,29 +331,41 @@ function UserPermissionsPageInner() {
 
   const toggleActive = useMutation({
     mutationFn: async (active: boolean) => {
-      const { error } = await supabase.from('profiles').update({ is_active: active }).eq('id', userId);
-      if (error) throw error;
-      const { data: tenantData } = await supabase.rpc('get_current_tenant');
-      const { data: auth } = await supabase.auth.getUser();
-      await supabase.from('activity_logs').insert({
-        tenant_id: tenantData as unknown as string,
-        // activity_logs.user_id is NOT NULL; this action always runs with a signed-in admin.
-        user_id: (auth?.user?.id ?? null) as unknown as string,
-        action: active ? 'user.unlock' : 'user.lock',
-        entity_type: 'user',
-        entity_id: userId,
-        entity_name: person?.full_name ?? person?.email ?? userId,
-        old_values: { is_active: !active },
-        new_values: { is_active: active },
+      if (!userId) {
+        throw new Error('معرّف المستخدم غير صالح');
+      }
+      // التحديث والتسجيل في نفس الدالة على السيرفر: العميل مش بيكتب في activity_logs مباشرة
+      const { data, error } = await supabase.rpc('admin_set_user_active', {
+        _user_id: userId,
+        _active: active,
       });
+      // الخطأ بيتفحص هنا: من غيره الشاشة بتقول «تم» والكتابة فاشلة
+      if (error) throw error;
+      // الحالة بتتأكد من رد السيرفر، مش من الحالة المحلية
+      if (data !== true) {
+        throw new Error('السيرفر لم يؤكد تغيير الحالة');
+      }
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users-overview'] });
-      toast.success('تم تحديث حالة الحساب');
+      queryClient.invalidateQueries({ queryKey: ['user-permission-matrix', userId] });
+      // الرسالة على رد النداء، مش على قراءة جديدة: «تم تنفيذ الطلب» مش «الحالة اتغيّرت»
+      toast.success('تم تنفيذ طلب تغيير الحالة');
     },
-    onError: (error: unknown) => {
+    onError: async (error: unknown) => {
       logErrorSafely('UserPermissionsPage.toggleActive', error);
-      toast.error(getSafeErrorMessage(error));
+      // الخطأ مش إثبات فشل: نعيد قراءة الحالة من السيرفر ونعرض اللي رجع فعلًا.
+      // refetchQueries في v5 بيرجّع نتائج ولا يرمي، فالفشل بيتحدد من حالة النتيجة
+      try {
+        const results = await queryClient.refetchQueries({ queryKey: ['admin-users-overview'] });
+        const rereadFailed = results.length === 0 || results.some((r) => r.status === 'error');
+        toast.error(rereadFailed
+          ? 'تعذّر التأكد من الحالة، حدّث الصفحة'
+          : 'تعذّر تأكيد تغيير الحالة — الحالة المعروضة هي آخر حالة من السيرفر');
+      } catch {
+        toast.error('تعذّر التأكد من الحالة، حدّث الصفحة');
+      }
     },
   });
 
