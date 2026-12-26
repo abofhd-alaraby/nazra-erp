@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-repository-failure-taxonomy",
-  "adr": "ADR-0010",
-  "scannedFiles": 1,
-  "violations": [],
-  "pass": true
-}

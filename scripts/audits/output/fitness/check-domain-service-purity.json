@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-domain-service-purity",
-  "adr": "ADR-0011",
-  "scannedFiles": 0,
-  "violations": [],
-  "pass": true
-}

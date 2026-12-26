@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-composition-root-uniqueness",
-  "adr": "ADR-0004",
-  "rootsFound": [],
-  "violations": [],
-  "pass": true
-}

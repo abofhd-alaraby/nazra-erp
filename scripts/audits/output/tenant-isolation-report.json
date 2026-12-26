@@ -30,7 +30,7 @@
       }
     ],
     "probe": {
-      "actor": "a4362a0d-1182-413e-8abd-550658a95f6a",
+      "actor": "00000000-0000-4000-8000-0000000000a1",
       "actorMembership": "member of company A only",
       "companyA": "a0000000-0000-0000-0000-000000000001",
       "companyB": "b0000000-0000-0000-0000-000000000002"

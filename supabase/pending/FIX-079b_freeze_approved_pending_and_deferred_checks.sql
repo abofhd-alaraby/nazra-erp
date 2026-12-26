@@ -1,3 +1,4 @@
+-- معرّفات محجوبة من المستودع العام — قيم وهمية صريحة، تتحدد من الهدف وقت التشغيل
 -- FIX-079 part 2. NOT APPLIED.
 -- Scope of Mohamed's decision (12:48, clarified 12:49): editing lines of APPROVED SALES INVOICES stays allowed.
 -- Freezing approved/pending lines for the OTHER document tables (purchase orders, sales orders, quotes,
@@ -46,6 +47,6 @@ BEGIN
 END $$;
 -- CREATE CONSTRAINT TRIGGER trg_total_matches_lines AFTER INSERT OR UPDATE OF subtotal ON public.invoices
 --   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_document_total_matches_lines('invoice_items','invoice_id');
--- Existing violations to clean first: sales_orders ZZ-CTRL-SO (9f8c5fdc-5d00-4a43-aa02-2e0a3dada8a8) and
--- purchase_orders ZZ-CTRL-PO (96e6ac4b-1362-4bc6-9d72-c7236d1dea18): test control rows, created 2026-12-04.
+-- Existing violations to clean first: sales_orders ZZ-CTRL-SO (00000000-0000-4000-8000-000000000002) and
+-- purchase_orders ZZ-CTRL-PO (00000000-0000-4000-8000-000000000001): test control rows, created 2026-12-04.
 -- Journal balance (debit = credit) is already checked by validate_journal_before_post / trg_journal_posted_balance.

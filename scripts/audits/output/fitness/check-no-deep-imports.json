@@ -1,7 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-no-deep-imports",
-  "scannedFiles": 1103,
-  "violations": [],
-  "pass": true
-}

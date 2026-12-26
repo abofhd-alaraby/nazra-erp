@@ -37,3 +37,18 @@ preview/dist/
 # python bytecode from audit scripts
 __pycache__/
 *.pyc
+
+# Audit outputs are measurements, not sources. Only files a guard or a workflow reads stay tracked.
+scripts/audits/output/**/*.json
+scripts/audits/output/*.json
+scripts/audits/output/**/*.csv
+scripts/audits/output/.determinism/
+!scripts/audits/output/tenant-isolation-report.json
+!scripts/audits/output/architecture-fingerprint.json
+!scripts/audits/output/baseline-*.json
+!scripts/audits/output/ux3a-wave1-lock.json
+!scripts/audits/output/ux3a-drift/**
+!scripts/audits/output/finance-coverage/**
+!scripts/audits/output/wave2-discovery/design-system-inventory.json
+!scripts/audits/output/wave2-discovery/raw-colors-allowlist.json
+!scripts/audits/output/wave2-discovery/ui-kit-allowlist.json

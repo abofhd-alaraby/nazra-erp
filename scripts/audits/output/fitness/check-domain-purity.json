@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-domain-purity",
-  "adr": "ADR-0011",
-  "scope": "src/domain/finance",
-  "scannedFiles": 19,
-  "violations": [],
-  "pass": true
-}
