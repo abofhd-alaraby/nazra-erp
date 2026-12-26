@@ -10,6 +10,8 @@
  * If `title` is missing or the env var is not configured, we return a static
  * brand-safe fallback image instead of a broken URL.
  */
+import { SITE_URL as SITE_ORIGIN } from '@/lib/site';
+
 export interface OgImageParams {
   title?: string;
   subtitle?: string;
@@ -18,7 +20,6 @@ export interface OgImageParams {
 }
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SITE_ORIGIN = 'https://erpsmartarabic1.lovable.app';
 const OG_IMAGE_VERSION =
   (import.meta.env.VITE_OG_IMAGE_VERSION as string | undefined)?.trim() || '2';
 

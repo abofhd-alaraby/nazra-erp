@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, AlertTriangle, FlaskConical } from '@/ui/icons';
 import { detectEnvironment, getEnvironmentLabel } from '@/lib/buildInfo';
 import { cn } from '@/lib/utils';
+import { SITE_URL } from '@/lib/site';
 
 /**
  * EnvironmentBadge — a thin, dismissible banner that warns the user when they
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils';
  *   The same project is served from THREE different URLs:
  *     1. The in-editor preview          (development)
  *     2. `id-preview--*.lovable.app`   (preview — Lovable Cloud Dev backend)
- *     3. `erpsmartarabic.lovable.app`   (production — what end users see)
+ *     3. the published site              (production — what end users see)
  *
  *   Each one talks to a DIFFERENT backend with DIFFERENT data, so when a
  *   developer/tester switches between them they often think the app is broken
@@ -67,7 +68,7 @@ export function EnvironmentBadge() {
         </span>
         {isPreview && (
           <a
-            href="https://erpsmartarabic.lovable.app"
+            href={SITE_URL}
             className="hidden sm:inline underline underline-offset-2 hover:opacity-80 shrink-0"
           >
             افتح النسخة الرسمية

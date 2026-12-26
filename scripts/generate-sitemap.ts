@@ -13,6 +13,7 @@
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { SITE_URL, absoluteUrl } from "../src/lib/site";
 
 // Block the build if required environment variables are missing or invalid.
 // Runs before sitemap generation so a misconfigured project fails fast with
@@ -28,7 +29,7 @@ if (!process.env.SKIP_ENV_CHECK) {
 }
 
 
-const BASE_URL = "https://erpsmartarabic1.lovable.app";
+const BASE_URL = SITE_URL;
 
 interface SitemapEntry {
   path: string;
@@ -98,6 +99,34 @@ function buildSitemap(entries: SitemapEntry[]): string {
 const known = new Set(PUBLIC_ROUTES.map((r) => r.path));
 warnOnUnlistedRoutes(known);
 
+/**
+ * The other public files are static assets served verbatim, so they cannot
+ * import SITE_URL. Each carries one absolute reference to this site; rewrite
+ * it here so the build keeps them on the same address as the sitemap.
+ */
+function syncStaticReferences(): void {
+  const robotsPath = resolve("public/robots.txt");
+  if (existsSync(robotsPath)) {
+    const before = readFileSync(robotsPath, "utf8");
+    const after = before.replace(/^Sitemap:.*$/m, `Sitemap: ${absoluteUrl("/sitemap.xml")}`);
+    if (after !== before) {
+      writeFileSync(robotsPath, after);
+      console.log("[sitemap] updated the Sitemap line in public/robots.txt");
+    }
+  }
+
+  const llmsPath = resolve("public/llms.txt");
+  if (existsSync(llmsPath)) {
+    const before = readFileSync(llmsPath, "utf8");
+    const after = before.replace(/\[Published app\]\([^)]*\)/, `[Published app](${absoluteUrl("/")})`);
+    if (after !== before) {
+      writeFileSync(llmsPath, after);
+      console.log("[sitemap] updated the published-app link in public/llms.txt");
+    }
+  }
+}
+
 const xml = buildSitemap(PUBLIC_ROUTES);
 writeFileSync(resolve("public/sitemap.xml"), xml);
+syncStaticReferences();
 console.log(`[sitemap] wrote ${PUBLIC_ROUTES.length} entries to public/sitemap.xml`);

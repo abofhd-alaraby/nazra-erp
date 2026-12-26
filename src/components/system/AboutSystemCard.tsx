@@ -6,6 +6,7 @@ import { Info, RefreshCw, CheckCircle2, AlertCircle } from '@/ui/icons';
 import { getBuildInfo, getEnvironmentLabel } from '@/lib/buildInfo';
 import { useToast } from '@/hooks/use-toast';
 import { formatDateTime } from '@/lib/format';
+import { SITE_URL } from '@/lib/site';
 
 /**
  * AboutSystemCard — surfaces the build stamp + environment so the user (and
@@ -112,11 +113,8 @@ export function AboutSystemCard() {
           {!info.isProduction && (
             <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
               ⚠️ أنت تستخدم نسخة غير منشورة. للوصول إلى البيانات الفعلية افتح:
-              <a
-                href="https://erpsmartarabic.lovable.app"
-                className="text-primary hover:underline me-1"
-              >
-                erpsmartarabic.lovable.app
+              <a href={SITE_URL} className="text-primary hover:underline me-1">
+                {SITE_URL.replace(/^https?:\/\//, '')}
               </a>
             </p>
           )}
