@@ -356,10 +356,11 @@ function UserPermissionsPageInner() {
     onError: async (error: unknown) => {
       logErrorSafely('UserPermissionsPage.toggleActive', error);
       // الخطأ مش إثبات فشل: نعيد قراءة الحالة من السيرفر ونعرض اللي رجع فعلًا.
-      // refetchQueries في v5 بيرجّع نتائج ولا يرمي، فالفشل بيتحدد من حالة النتيجة
+      // refetchQueries في v5 بترجّع Promise<void>، فالحالة بتتقرأ بـgetQueryState بعد الـawait
       try {
-        const results = await queryClient.refetchQueries({ queryKey: ['admin-users-overview'] });
-        const rereadFailed = results.length === 0 || results.some((r) => r.status === 'error');
+        await queryClient.refetchQueries({ queryKey: ['admin-users-overview'] });
+        const state = queryClient.getQueryState(['admin-users-overview']);
+        const rereadFailed = !state || state.status === 'error';
         toast.error(rereadFailed
           ? 'تعذّر التأكد من الحالة، حدّث الصفحة'
           : 'تعذّر تأكيد تغيير الحالة — الحالة المعروضة هي آخر حالة من السيرفر');
