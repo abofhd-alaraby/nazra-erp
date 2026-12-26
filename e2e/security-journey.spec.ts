@@ -7,6 +7,18 @@
 
 import { test, expect } from '@playwright/test';
 
+/**
+ * The project this journey targets comes from the environment, never from the
+ * source. A host written into the file is how a test ends up posting to a
+ * project nobody meant to touch, so there is no default and no fallback: with
+ * the variable unset the API test skips itself and says why.
+ */
+const TARGET_SUPABASE_URL = (
+  process.env.E2E_SUPABASE_URL ??
+  process.env.SUPABASE_URL ??
+  ""
+).replace(/\/+$/, "");
+
 test.describe('Security Journey Tests', () => {
   test.describe('Authentication & Authorization', () => {
     test('should redirect unauthenticated users to login page', async ({ page }) => {
@@ -78,6 +90,10 @@ test.describe('Security Journey Tests', () => {
 
   test.describe('API Security', () => {
     test('should reject unauthenticated API calls to edge functions', async ({ request }) => {
+      test.skip(
+        TARGET_SUPABASE_URL === "",
+        'E2E_SUPABASE_URL is not set — no project is targeted, so this test does not run.',
+      );
       // Try calling edge functions without auth token
       const endpoints = [
         '/functions/v1/validate-invoice',
@@ -88,7 +104,7 @@ test.describe('Security Journey Tests', () => {
 
       for (const endpoint of endpoints) {
         try {
-          const response = await request.post(`https://npwofemokwddtutugmas.supabase.co${endpoint}`, {
+          const response = await request.post(`${TARGET_SUPABASE_URL}${endpoint}`, {
             data: { test: 'data' },
             headers: {
               'Content-Type': 'application/json',
