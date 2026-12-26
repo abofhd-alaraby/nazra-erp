@@ -11,6 +11,14 @@
 BEGIN;
 
 -- ---------------------------------------------------------------------------
+-- Stage marker ownership. The marker below is ONE known body fingerprint
+-- (3487 / 8223b17ea98b289c50aed762abadaba8), not "anything after 20261226120000". Any migration
+-- that changes the body of approve_expense_posted MUST update this marker here, in the sibling
+-- verifier, and the 261200 fingerprints in verify_stage.sql, in the same change. A stale marker
+-- does not fail loudly: it silently re-enables a retired verifier. The marker is a full-body md5,
+-- never a partial text difference.
+-- ---------------------------------------------------------------------------
+-- ---------------------------------------------------------------------------
 -- Retirement gate — ONE stage marker, not "any difference".
 -- The only signal used is the body of the function that migration 20261226120000 is defined to
 -- change: approve_expense_posted. When its body equals the post-20261226120000 body
@@ -25,7 +33,15 @@ BEGIN
               WHERE p.oid = to_regprocedure('public.approve_expense_posted(uuid)')
                 AND md5(p.prosrc) = '8223b17ea98b289c50aed762abadaba8')
   THEN
-    RAISE EXCEPTION 'VERIFY RETIRED: this file asserts the v8 contract (function bodies as of 20261225*). The stage marker shows migration 20261226120000 is applied (approve_expense_posted body 8223b17ea98b289c50aed762abadaba8), so these checks describe a superseded state and would fail falsely. Run supabase/verifications/20261226120000_expense_approval.behaviour.verify.sql instead.';
+    RAISE EXCEPTION '%',
+      'VERIFY RETIRED: this file asserts the v8 contract (approve_expense_posted body 0c9e98a0/3060). The approve body now matches the post-20261226120000 fingerprint (3487 / 8223b17ea98b289c50aed762abadaba8), so these checks describe a superseded state. ' ||
+      CASE
+        WHEN COALESCE((SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid = to_regprocedure('public.reject_expense_posted(uuid,text)')), '') = 'd5464124eb37ee2387985d4d3f92cb35'
+          THEN 'Measured: approve and reject bodies both match the shipped post-migration fingerprints (3487 / 8223b17e…, 3382 / d5464124…). The full behaviour verifier expects exactly this pair: supabase/verifications/20261226120000_expense_approval.behaviour.verify.sql. Bodies prove bodies, not which migrations are recorded: read the migration log on this database.'
+        WHEN to_regprocedure('public.reject_expense_posted(uuid,text)') IS NULL
+          THEN 'Measured: approve body matches the post-20261226120000 fingerprint; reject_expense_posted is absent, so the full behaviour verifier cannot run (it calls that function). Until it exists, use the stage-1 fingerprint check from the deployment order: SELECT length(prosrc), md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure(''public.approve_expense_posted(uuid)''); expect 3487 / 8223b17ea98b289c50aed762abadaba8. Which migrations are recorded as applied: read the migration log on this database.'
+        ELSE 'Measured: approve body matches the post-20261226120000 fingerprint; reject_expense_posted exists with a different body (shipped 3382 / d5464124eb37ee2387985d4d3f92cb35, found ' || COALESCE((SELECT length(p.prosrc)::text || ' / ' || md5(p.prosrc) FROM pg_proc p WHERE p.oid = to_regprocedure('public.reject_expense_posted(uuid,text)')), 'unknown') || '). The full behaviour verifier may not match this state. Read the migration log and the function body before choosing a verifier.'
+      END;
   END IF;
 END $$;
 

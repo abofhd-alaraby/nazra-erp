@@ -8,7 +8,7 @@
 --
 -- **النتيجة دي جزئية بطبيعتها:** الفحوص اللي مراحلها لاحقة بتطلع `SKIPPED`، فالسطر
 -- `STAGE <n>: x PASS / y FAIL / z SKIPPED` **مش «الحالة النهائية»** — هو حالة **مرحلة واحدة**.
--- الحالة النهائية = تشغيل بمرحلة `236000` على قاعدة الحزمة كاملة.
+-- الحالة النهائية = تشغيل بمرحلة `261200` على قاعدة الحزمة كاملة (آخر مرحلة في الخريطة).
 -- `SKIPPED` مش PASS ومش FAIL — الخلاصة بتعدّ PASS وFAIL بس، و**صفر منفّذ = فشل**.
 --
 -- **رمز الخروج:** مع `\set ON_ERROR_STOP on` (في أول الملف) أي `RAISE EXCEPTION` بيوقف psql
@@ -93,18 +93,33 @@ SELECT pg_temp.add(1, '230000 uq_dpl_source_event index', EXISTS (SELECT 1 FROM 
 
 -- ===== المرحلة 231000 =====
 
--- حدّ المرحلة (20261226120000) — رسالة واحدة تفرّق بين حالتين، لأن الفاحص الكامل بيعتمد على
--- RPC الرفض من 121000: بعد 120000 لوحده ⇒ فحص بصمة المرحلة الأولى؛ بعد الاتنين ⇒ الفاحص الكامل.
-CREATE OR REPLACE FUNCTION pg_temp.retire_msg() RETURNS text LANGUAGE sql AS $$
-  SELECT CASE WHEN to_regprocedure('public.reject_expense_posted(uuid,text)') IS NOT NULL
-    THEN 'اتقاعد في 20261226120000. الحالة: الترحيلان مطبقان (120000+121000) ⇒ شغّل الفاحص الكامل supabase/verifications/20261226120000_expense_approval.behaviour.verify.sql'
-    ELSE 'اتقاعد في 20261226120000. الحالة: 120000 لوحده (121000 لسه) ⇒ شغّل فحص بصمة المرحلة الأولى من DEPLOY_ORDER: SELECT length(prosrc), md5(prosrc) FROM pg_proc WHERE proname=''approve_expense_posted''; ⇒ 3487 / 8223b17ea98b289c50aed762abadaba8. الفاحص الكامل محتاج 121000 كمان.'
-  END $$;
--- حدّ المرحلة: بعد 120000 الجسم بقى 8223b17e/3487، فالفحص ده (عقد v8) بيتقاعد بدل فشل زائف.
+-- ---------------------------------------------------------------------------
+-- Stage marker ownership (read this before changing approve_expense_posted).
+-- The 261200 marker is ONE known body fingerprint (3487 / 8223b17ea98b289c50aed762abadaba8),
+-- not "anything after 20261226120000". Any migration that changes the body of
+-- approve_expense_posted MUST update this fingerprint, the 261200 fingerprints below, and the
+-- retirement markers in 20261225230000_post_document_atomic.verify.sql and
+-- 20261225233000_settle_invoices_atomic.verify.sql. That rule is part of the migration.
+-- The marker is a full-body md5, never a partial text difference.
+-- ---------------------------------------------------------------------------
+-- حدّ المرحلة (20261226120000). الشرط على **توقيع مؤهّل** وبصمة الجسم، مش على اسم مجرد ولا على
+-- مجرد وجود دالة. الرسالة بتقول اللي اتحقق فعلًا، مش استنتاجًا.
+CREATE OR REPLACE FUNCTION pg_temp.approve_md5() RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid = to_regprocedure('public.approve_expense_posted(uuid)'); $$;
+CREATE OR REPLACE FUNCTION pg_temp.reject_md5() RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid = to_regprocedure('public.reject_expense_posted(uuid,text)'); $$;
+CREATE OR REPLACE FUNCTION pg_temp.retire_msg() RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT 'اتقاعد في 20261226120000: بصمة approve_expense_posted مطابقة لما بعد الترحيل (3487 / 8223b17ea98b289c50aed762abadaba8). '
+      || CASE
+           WHEN pg_temp.reject_md5() = 'd5464124eb37ee2387985d4d3f92cb35'
+             THEN 'المقاس: بصمتا الاعتماد والرفض مطابقتين للبصمات اللي نزلت مع الترحيلين (3487 / 8223b17e…، 3382 / d5464124…). الفاحص السلوكي الكامل متوقع نفس الزوج ده: supabase/verifications/20261226120000_expense_approval.behaviour.verify.sql. البصمات تثبت الأجسام بس، مش أي ترحيلات مسجّلة — راجع سجل الترحيلات على القاعدة دي.'
+           WHEN to_regprocedure('public.reject_expense_posted(uuid,text)') IS NULL
+             THEN 'المقاس: بصمة الاعتماد مطابقة لما بعد الترحيل، ودالة reject_expense_posted مش موجودة — يعني الفاحص السلوكي الكامل مش هيقدر يشتغل (بيناديها). لحد ما توجد: فحص بصمة المرحلة الأولى من DEPLOY_ORDER: SELECT length(prosrc), md5(prosrc) FROM pg_proc WHERE oid = to_regprocedure(''public.approve_expense_posted(uuid)''); ⇒ 3487 / 8223b17e…. وأي ترحيلات مسجّلة: راجع سجل الترحيلات على القاعدة دي.'
+           ELSE 'المقاس: بصمة الاعتماد مطابقة لما بعد الترحيل، ودالة reject_expense_posted موجودة بجسم مختلف (اللي نزل: 3382 / d5464124…، الموجود: ' || COALESCE((SELECT length(p.prosrc)::text || ' / ' || md5(p.prosrc) FROM pg_proc p WHERE p.oid = to_regprocedure('public.reject_expense_posted(uuid,text)')), 'unknown') || '). الفاحص الكامل ممكن ما يطابقش الحالة دي. راجع سجل الترحيلات وجسم الدالة قبل ما تختار الفاحص.'
+         END $$;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname='approve_expense_posted'
-              AND md5(p.prosrc) = '8223b17ea98b289c50aed762abadaba8') THEN
+  IF pg_temp.approve_md5() = '8223b17ea98b289c50aed762abadaba8' THEN
     INSERT INTO _r (stage, check_name, status, detail)
     VALUES ('RETIRED', '231000 approve_expense_posted body 0c9e98a0/3060', 'SKIPPED', pg_temp.retire_msg());
   ELSE
@@ -112,11 +127,9 @@ BEGIN
   END IF;
 END $$;
 SELECT pg_temp.add(2, '231000 record_payment_posted body 0ea9c51e/2319', pg_temp.fp('record_payment_posted',2319,'0ea9c51ef3848f720febf400292bcac8'), pg_temp.fpd('record_payment_posted'), true);
--- حدّ المرحلة لنفس السبب: النص اتشال بشكل مقصود في 120000.
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname='approve_expense_posted'
-              AND md5(p.prosrc) = '8223b17ea98b289c50aed762abadaba8') THEN
+  IF pg_temp.approve_md5() = '8223b17ea98b289c50aed762abadaba8' THEN
     INSERT INTO _r (stage, check_name, status, detail)
     VALUES ('RETIRED', '231000 SELF_APPROVAL guard موجود', 'SKIPPED', pg_temp.retire_msg());
   ELSE
@@ -191,34 +204,44 @@ SELECT pg_temp.add(5, '234000 trg_prevent_posted_payment_mutation مربوط و�
           AND t.tgname='trg_prevent_posted_payment_mutation' AND t.tgenabled='O' AND (t.tgtype & 2)=2 AND (t.tgtype & 16)=16), 'trigger');
 
 -- ===== المرحلة 261200 ===== حزمة اعتماد/رفض المصروفات (20261226120000 + 20261226121000)
--- بتتضاف بس لما المرحلة تكون 261200، عشان صفوف المراحل القديمة تفضل زي ما هي بالحرف.
--- أي تعديل في جسم دالة في الحزمة لازم يحدّث البصمة هنا، وإلا الفحص هيفشل — وده المقصود.
-CREATE OR REPLACE FUNCTION pg_temp.probe_callable(_fn text) RETURNS boolean LANGUAGE plpgsql AS $$
-BEGIN
-  IF _fn = 'reject_expense_posted' THEN
-    PERFORM public.reject_expense_posted('00000000-0000-0000-0000-0000000000ff', 'probe');
-  ELSE
-    PERFORM public.approve_expense_posted('00000000-0000-0000-0000-0000000000ff');
-  END IF;
-  RETURN false;
-EXCEPTION WHEN others THEN
-  RETURN SQLERRM LIKE 'EXPENSE_NOT_FOUND%' OR SQLERRM LIKE 'SERVICE_ROLE_ONLY%';
-END $$;
+-- **كتالوجي بالكامل**: بصمات على التوقيع المؤهّل، وجود دوال، صلاحيات، ونصوص حراس.
+-- صفر كتابة على كائنات التطبيق، وصفر نداء لدوال التطبيق. الكتابة الوحيدة في السكربت كله هي
+-- صفوف النتائج في الجدول المؤقت `_r` (و`_s` لرتبة المرحلة) — كائنات جلسة، بتختفي مع المعاملة. الفحص السلوكي مكانه الملف المستقل 20261226120000_expense_approval.behaviour.verify.sql
+-- على نسخة اختبار، مش أمر تشغيل على هدف.
+-- بتتضاف بس لما المرحلة تكون 261200، عشان صفوف المراحل القديمة تفضل مطابقة بالحرف.
+CREATE OR REPLACE FUNCTION pg_temp.fpq(_sig text, _len int, _md5 text) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT count(*) = 1 AND bool_and(length(p.prosrc) = _len) AND bool_and(md5(p.prosrc) = _md5)
+  FROM pg_proc p WHERE p.oid = to_regprocedure(_sig); $$;
+CREATE OR REPLACE FUNCTION pg_temp.fpqd(_sig text) RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(string_agg(length(p.prosrc)::text || ' / ' || md5(p.prosrc), ','), 'not found')
+  FROM pg_proc p WHERE p.oid = to_regprocedure(_sig); $$;
+CREATE OR REPLACE FUNCTION pg_temp.body_has(_sig text, _needle text) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(bool_or(p.prosrc LIKE '%' || _needle || '%'), false)
+  FROM pg_proc p WHERE p.oid = to_regprocedure(_sig); $$;
+CREATE OR REPLACE FUNCTION pg_temp.grq(_sig text, _auth boolean, _svc boolean) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT count(*) = 1
+     AND bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE') = _auth)
+     AND bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE') = _svc)
+     AND bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE'))
+  FROM pg_proc p WHERE p.oid = to_regprocedure(_sig); $$;
+CREATE OR REPLACE FUNCTION pg_temp.grqd(_sig text) RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(string_agg('anon=' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
+    || ' authenticated=' || has_function_privilege('authenticated', p.oid, 'EXECUTE')::text
+    || ' service_role=' || has_function_privilege('service_role', p.oid, 'EXECUTE')::text, ','), 'not found')
+  FROM pg_proc p WHERE p.oid = to_regprocedure(_sig); $$;
 
 DO $$
 BEGIN
   IF current_setting('app.stage') = '261200' THEN
-    PERFORM pg_temp.add(7, '261200 approve_expense_posted body 8223b17e/3487', pg_temp.fp('approve_expense_posted',3487,'8223b17ea98b289c50aed762abadaba8'), pg_temp.fpd('approve_expense_posted'), true);
-    PERFORM pg_temp.add(7, '261200 reject_expense_posted body d5464124/3382', pg_temp.fp('reject_expense_posted',3382,'d5464124eb37ee2387985d4d3f92cb35'), pg_temp.fpd('reject_expense_posted'), true);
-    PERFORM pg_temp.add(7, '261200 approve بيكتب صف expense_self_approved', (SELECT count(*)=1 FROM pg_proc WHERE proname='approve_expense_posted' AND prosrc LIKE '%expense_self_approved%'), 'body');
-    PERFORM pg_temp.add(7, '261200 reject بيكتب صف expense_rejected', (SELECT count(*)=1 FROM pg_proc WHERE proname='reject_expense_posted' AND prosrc LIKE '%expense_rejected%'), 'body');
-    PERFORM pg_temp.add(7, '261200 reject بيحتفظ ببوابة SELF_APPROVAL (الرفض الذاتي مش اتغيّر)', (SELECT count(*)=1 FROM pg_proc WHERE proname='reject_expense_posted' AND prosrc LIKE '%SELF_APPROVAL%'), 'body');
-    PERFORM pg_temp.add(7, '261200 approve فيه شرط هوية SERVICE_ROLE_ONLY', (SELECT count(*)=1 FROM pg_proc WHERE proname='approve_expense_posted' AND prosrc LIKE '%SERVICE_ROLE_ONLY%'), 'body');
-    PERFORM pg_temp.add(7, '261200 reject فيه شرط هوية SERVICE_ROLE_ONLY', (SELECT count(*)=1 FROM pg_proc WHERE proname='reject_expense_posted' AND prosrc LIKE '%SERVICE_ROLE_ONLY%'), 'body');
-    PERFORM pg_temp.add(7, '261200 منح approve = authenticated فقط', pg_temp.gr('approve_expense_posted', true, false), pg_temp.grd('approve_expense_posted'));
-    PERFORM pg_temp.add(7, '261200 منح reject = authenticated فقط', pg_temp.gr('reject_expense_posted', true, false), pg_temp.grd('reject_expense_posted'));
-    PERFORM pg_temp.add(7, '261200 سلوك: approve قابل للنداء وبيرفض مستندًا غير موجود', pg_temp.probe_callable('approve_expense_posted'), 'probe');
-    PERFORM pg_temp.add(7, '261200 سلوك: reject قابل للنداء وبيرفض مستندًا غير موجود', pg_temp.probe_callable('reject_expense_posted'), 'probe');
+    PERFORM pg_temp.add(7, '261200 approve_expense_posted body 8223b17e/3487', pg_temp.fpq('public.approve_expense_posted(uuid)',3487,'8223b17ea98b289c50aed762abadaba8'), pg_temp.fpqd('public.approve_expense_posted(uuid)'), true);
+    PERFORM pg_temp.add(7, '261200 reject_expense_posted body d5464124/3382', pg_temp.fpq('public.reject_expense_posted(uuid,text)',3382,'d5464124eb37ee2387985d4d3f92cb35'), pg_temp.fpqd('public.reject_expense_posted(uuid,text)'), true);
+    PERFORM pg_temp.add(7, '261200 approve بيكتب صف expense_self_approved', pg_temp.body_has('public.approve_expense_posted(uuid)','expense_self_approved'), 'body');
+    PERFORM pg_temp.add(7, '261200 reject بيكتب صف expense_rejected', pg_temp.body_has('public.reject_expense_posted(uuid,text)','expense_rejected'), 'body');
+    PERFORM pg_temp.add(7, '261200 reject بيحتفظ ببوابة SELF_APPROVAL (الرفض الذاتي مش اتغيّر)', pg_temp.body_has('public.reject_expense_posted(uuid,text)','SELF_APPROVAL'), 'body');
+    PERFORM pg_temp.add(7, '261200 approve فيه شرط هوية SERVICE_ROLE_ONLY', pg_temp.body_has('public.approve_expense_posted(uuid)','SERVICE_ROLE_ONLY'), 'body');
+    PERFORM pg_temp.add(7, '261200 reject فيه شرط هوية SERVICE_ROLE_ONLY', pg_temp.body_has('public.reject_expense_posted(uuid,text)','SERVICE_ROLE_ONLY'), 'body');
+    PERFORM pg_temp.add(7, '261200 منح approve = authenticated فقط', pg_temp.grq('public.approve_expense_posted(uuid)', true, false), pg_temp.grqd('public.approve_expense_posted(uuid)'));
+    PERFORM pg_temp.add(7, '261200 منح reject = authenticated فقط', pg_temp.grq('public.reject_expense_posted(uuid,text)', true, false), pg_temp.grqd('public.reject_expense_posted(uuid,text)'));
   END IF;
 END $$;
 
