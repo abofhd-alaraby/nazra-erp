@@ -1,3 +1,15 @@
+-- ===================================================================================
+-- HISTORICAL RECORD ONLY — DO NOT RUN.
+-- سجل تاريخي فقط — لا يُشغَّل على أي قاعدة.
+--
+-- Executed on the published database before it was folded into the migrations.
+-- مُنفَّذ على قاعدة الإنتاج في وقته. تاريخ إضافته للمستودع: 2026-12-04 (تاريخ التنفيذ على الإنتاج غير مسجَّل).
+-- Measured on a clean build (280/280 migrations) on 2026-12-26: مرفوض — انحدار في الحراسة
+-- REGRESSION: replaces save_quotation_with_items with an older body that drops the POSTED_DOCUMENT_FROZEN guard, the private.enforce_field status policy and the status whitelist, and switches the section permission from sales_orders to quotes
+--
+-- A production data repair never runs on a fresh database and never belongs in a migration.
+-- الإصلاحات لا تُشغَّل على قاعدة نظيفة، ولا تدخل ملفات الترحيل. الترحيلات هي المصدر الوحيد للمخطط.
+-- ===================================================================================
 CREATE OR REPLACE FUNCTION public.save_quotation_with_items(p_id uuid, p_header jsonb, p_items jsonb)
  RETURNS uuid
  LANGUAGE plpgsql

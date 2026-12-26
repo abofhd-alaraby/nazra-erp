@@ -1,3 +1,15 @@
+-- ===================================================================================
+-- HISTORICAL RECORD ONLY — DO NOT RUN.
+-- سجل تاريخي فقط — لا يُشغَّل على أي قاعدة.
+--
+-- Executed on the published database before it was folded into the migrations.
+-- مُنفَّذ على قاعدة الإنتاج في وقته. تاريخ إضافته للمستودع: 2026-12-04 (تاريخ التنفيذ على الإنتاج غير مسجَّل).
+-- Measured on a clean build (280/280 migrations) on 2026-12-26: بلا أثر على البناء · جزء التنظيف غير قابل للقياس
+-- no effect on a clean build; its duplicate-period cleanup has nothing to clean without business data
+--
+-- A production data repair never runs on a fresh database and never belongs in a migration.
+-- الإصلاحات لا تُشغَّل على قاعدة نظيفة، ولا تدخل ملفات الترحيل. الترحيلات هي المصدر الوحيد للمخطط.
+-- ===================================================================================
 ALTER TABLE public.fiscal_periods ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'open';
 UPDATE public.fiscal_periods SET status = CASE WHEN is_closed THEN 'closed' ELSE 'open' END;
 CREATE OR REPLACE FUNCTION public.sync_fiscal_period_status() RETURNS trigger

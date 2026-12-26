@@ -1,3 +1,15 @@
+-- ===================================================================================
+-- HISTORICAL RECORD ONLY — DO NOT RUN.
+-- سجل تاريخي فقط — لا يُشغَّل على أي قاعدة.
+--
+-- Executed on the published database before it was folded into the migrations.
+-- مُنفَّذ على قاعدة الإنتاج في وقته. تاريخ إضافته للمستودع: 2026-12-04 (تاريخ التنفيذ على الإنتاج غير مسجَّل).
+-- Measured on a clean build (280/280 migrations) on 2026-12-26: بلا أثر على بناء نظيف
+-- no effect on a clean build - the table is already created by the migrations
+--
+-- A production data repair never runs on a fresh database and never belongs in a migration.
+-- الإصلاحات لا تُشغَّل على قاعدة نظيفة، ولا تدخل ملفات الترحيل. الترحيلات هي المصدر الوحيد للمخطط.
+-- ===================================================================================
 CREATE TABLE IF NOT EXISTS public.approval_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   entity_id uuid NOT NULL,

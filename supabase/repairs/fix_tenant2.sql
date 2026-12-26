@@ -1,3 +1,15 @@
+-- ===================================================================================
+-- HISTORICAL RECORD ONLY — DO NOT RUN.
+-- سجل تاريخي فقط — لا يُشغَّل على أي قاعدة.
+--
+-- Executed on the published database before it was folded into the migrations.
+-- مُنفَّذ على قاعدة الإنتاج في وقته. تاريخ إضافته للمستودع: 2026-12-04 (تاريخ التنفيذ على الإنتاج غير مسجَّل).
+-- Measured on a clean build (280/280 migrations) on 2026-12-26: بلا أثر على بناء نظيف
+-- no effect - handle_new_user is already the current version
+--
+-- A production data repair never runs on a fresh database and never belongs in a migration.
+-- الإصلاحات لا تُشغَّل على قاعدة نظيفة، ولا تدخل ملفات الترحيل. الترحيلات هي المصدر الوحيد للمخطط.
+-- ===================================================================================
 DELETE FROM public.user_tenants WHERE user_id='a4362a0d-1182-413e-8abd-550658a95f6a' AND tenant_id='9b59cbbf-36d6-498c-97bd-86f0d167ac48';
 DELETE FROM public.tenants WHERE id='9b59cbbf-36d6-498c-97bd-86f0d167ac48' AND NOT EXISTS (SELECT 1 FROM public.user_tenants ut WHERE ut.tenant_id='9b59cbbf-36d6-498c-97bd-86f0d167ac48');
 CREATE UNIQUE INDEX IF NOT EXISTS user_tenants_one_default_per_user ON public.user_tenants(user_id) WHERE is_default;
