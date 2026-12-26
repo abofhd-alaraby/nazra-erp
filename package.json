@@ -63,7 +63,12 @@
   },
   "overrides": {
     "rolldown": "1.2.1",
-    "dompurify": "^3.4.17"
+    "dompurify": "^3.4.17",
+    "hono": "4.13.26",
+    "postcss-selector-parser": "6.1.6",
+    "@lovable.dev/mcp-js": {
+      "esbuild": "0.28.2"
+    }
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
