@@ -13,6 +13,29 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 
+/**
+ * The generated `Database` type is built from the schema that is applied to the
+ * database. `tenant_appearance.draft`, `tenant_appearance_versions` and the two
+ * functions come from a migration that is not applied yet, so they are not in
+ * the generated types and a typed call would not compile. This untyped handle
+ * is the seam: regenerate the types once the migration has run, then delete it
+ * and the calls become typed again.
+ */
+interface LooseQuery {
+  select: (columns?: string) => LooseQuery;
+  update: (values: Record<string, unknown>) => LooseQuery;
+  not: (column: string, operator: string, value: unknown) => LooseQuery;
+  order: (column: string, options: { ascending: boolean }) => LooseQuery;
+  limit: (count: number) => LooseQuery;
+  maybeSingle: () => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  then: <T>(onFulfilled: (value: { data: unknown; error: { code?: string; message?: string } | null }) => T) => Promise<T>;
+}
+
+const db = supabase as unknown as {
+  from: (table: string) => LooseQuery;
+  rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+};
+
 export interface AppearanceVersion {
   version_no: number;
   published_at: string;
@@ -38,7 +61,7 @@ function describe(error: { code?: string; message?: string }): AppearanceState {
 }
 
 export async function loadAppearance(): Promise<AppearanceState> {
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("tenant_appearance")
     .select("draft, draft_updated_at")
     .maybeSingle();
@@ -59,7 +82,7 @@ export async function loadAppearance(): Promise<AppearanceState> {
 
 /** Writes the pending edit. Never touches the columns the screens read. */
 export async function saveDraft(draft: Record<string, unknown>): Promise<AppearanceState> {
-  const { error } = await supabase
+  const { error } = await db
     .from("tenant_appearance")
     .update({
       draft,
@@ -71,7 +94,7 @@ export async function saveDraft(draft: Record<string, unknown>): Promise<Appeara
 }
 
 export async function publishDraft(): Promise<{ ok: true; version: number } | { ok: false; state: AppearanceState }> {
-  const { data, error } = await supabase.rpc("publish_tenant_appearance");
+  const { data, error } = await db.rpc("publish_tenant_appearance");
   if (error) return { ok: false, state: describe(error) };
   const row = Array.isArray(data) ? data[0] : data;
   const version = Number((row as { version_no?: number } | null)?.version_no ?? 0);
@@ -80,13 +103,13 @@ export async function publishDraft(): Promise<{ ok: true; version: number } | { 
 
 /** A published version goes back into the draft, not onto the screens. */
 export async function restoreVersion(version: number): Promise<AppearanceState> {
-  const { error } = await supabase.rpc("restore_tenant_appearance_version", { p_version_no: version });
+  const { error } = await db.rpc("restore_tenant_appearance_version", { p_version_no: version });
   if (error) return describe(error);
   return { kind: "ready", hasDraft: true, draftUpdatedAt: new Date().toISOString() };
 }
 
 export async function listVersions(): Promise<AppearanceVersion[]> {
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("tenant_appearance_versions")
     .select("version_no, published_at, published_by")
     .order("version_no", { ascending: false })
