@@ -17,6 +17,11 @@ export interface EditorDraft {
   tableSize: number;
   lineHeight: number;
   radius: number;
+  density: "compact" | "comfortable" | "wide";
+  cardPadding: number;
+  borderWidth: number;
+  shadow: "none" | "soft" | "medium";
+  maxWidth: 1280 | 1440 | 1600;
   rowHeight: number;
   cellPadding: number;
   gap: number;
@@ -28,6 +33,11 @@ export const initialDraft: EditorDraft = {
   tableSize: 12,
   lineHeight: 1.6,
   radius: 12,
+  density: "comfortable",
+  cardPadding: 16,
+  borderWidth: 1,
+  shadow: "soft",
+  maxWidth: 1440,
   rowHeight: 40,
   cellPadding: 8,
   gap: 9,
@@ -413,6 +423,36 @@ export function TypePanel({
   );
 }
 
+const RADIUS_SCALE = [0, 4, 8, 12, 16, 20] as const;
+
+/** The per-role radii are read-only: they come from the scale and never drift. */
+const RADIUS_ROLES = [
+  { label: "الجداول", value: 4 },
+  { label: "الأزرار", value: 6 },
+  { label: "الكروت", value: 8 },
+  { label: "النوافذ", value: 12 },
+] as const;
+
+function RoleRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between border-b border-border py-1 text-xs font-semibold text-muted-foreground-strong last:border-b-0">
+      <span>{label}</span>
+      <b className="font-extrabold text-foreground" dir="ltr">
+        {value}
+      </b>
+    </div>
+  );
+}
+
+function Hint({ right, left }: { right: React.ReactNode; left: React.ReactNode }) {
+  return (
+    <div className="mt-2 flex items-center justify-between text-xs font-semibold text-muted-foreground-strong">
+      <span>{right}</span>
+      <span>{left}</span>
+    </div>
+  );
+}
+
 export function ShapePanel({
   draft,
   onChange,
@@ -422,51 +462,159 @@ export function ShapePanel({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Panel title="الاستدارة" note="المقياس ٨ · ١٠ · ١٢ · ١٦ · ٢٠">
-        <OptionGroup
-          label="نصف القطر"
-          options={[
-            { value: 8, label: "8" },
-            { value: 10, label: "10" },
-            { value: 12, label: "12" },
-            { value: 16, label: "16" },
-            { value: 20, label: "20" },
-          ]}
-          value={draft.radius}
-          onChange={(radius) => onChange({ radius })}
+      <Panel title="الانحناء" note="سلّم من التوكنز">
+        <div className="flex gap-1.5">
+          {RADIUS_SCALE.map((step) => {
+            const active = draft.radius === step;
+            return (
+              <button
+                key={step}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange({ radius: step })}
+                style={{ borderRadius: step }}
+                className={cn(
+                  "flex h-[34px] flex-1 items-center justify-center border text-2xs font-bold",
+                  active
+                    ? "border-primary bg-primary-soft text-foreground ring-2 ring-primary/20"
+                    : "border-border bg-surface-sunken text-muted-foreground-strong",
+                )}
+              >
+                {step === 20 ? "كامل" : step}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2">
+          {RADIUS_ROLES.map((role) => (
+            <RoleRow key={role.label} label={role.label} value={`${role.value}px`} />
+          ))}
+        </div>
+        <Hint
+          right={
+            <>
+              القيم الحالية للنظام <b className="text-foreground">12 · 4 · 6 · 8 · 12</b>
+            </>
+          }
+          left="مفيش تغيير لحد ما تتغيّر"
         />
       </Panel>
-      <Panel title="المسافات" note="حشو الخلية والصف والفجوة">
-        <div className="flex flex-col gap-2">
-          <SliderLine
-            label="حشو الخلية"
-            value={draft.cellPadding}
-            min={4}
-            max={16}
-            step={2}
-            unit="px"
-            onChange={(cellPadding) => onChange({ cellPadding })}
-          />
-          <SliderLine
-            label="ارتفاع الصف"
-            value={draft.rowHeight}
-            min={32}
-            max={56}
-            step={2}
-            unit="px"
-            onChange={(rowHeight) => onChange({ rowHeight })}
-          />
-          <SliderLine
-            label="الفجوة بين الكروت"
-            value={draft.gap}
-            min={4}
-            max={20}
-            step={1}
-            unit="px"
-            onChange={(gap) => onChange({ gap })}
-          />
-        </div>
+
+      <Panel title="الكثافة" note={draft.density === "comfortable" ? "مريح — النظام الحالي" : "بيتغيّر"}>
+        <OptionGroup
+          label=""
+          options={[
+            { value: "compact", label: "مضغوط" },
+            { value: "comfortable", label: "مريح" },
+            { value: "wide", label: "واسع" },
+          ]}
+          value={draft.density}
+          onChange={(density) => onChange({ density })}
+        />
+        <Hint
+          right={
+            <>
+              ارتفاع الصف <b className="text-foreground">{draft.rowHeight}px</b>
+            </>
+          }
+          left={
+            <>
+              حشو الجدول <b className="text-foreground">{draft.cellPadding}px</b>
+            </>
+          }
+        />
+      </Panel>
+
+      <Panel title="المسافات" note="واحدة في كل الشاشات">
+        <StackedSlider
+          label="حشو الكارت"
+          value={draft.cardPadding}
+          min={8}
+          max={24}
+          unit="px"
+          onChange={(cardPadding) => onChange({ cardPadding })}
+        />
+        <StackedSlider
+          label="الفراغ بين العناصر"
+          value={draft.gap}
+          min={4}
+          max={24}
+          unit="px"
+          onChange={(gap) => onChange({ gap })}
+        />
+        <Hint
+          right={
+            <>
+              وحدة المسافة <b className="text-foreground">4px</b>
+            </>
+          }
+          left={
+            <>
+              أقل مسافة مسموحة <b className="text-foreground">4px</b>
+            </>
+          }
+        />
+      </Panel>
+
+      <Panel title="الحدود" note="حقول وجداول">
+        <OptionGroup
+          label=""
+          options={[
+            { value: 1, label: "1px" },
+            { value: 2, label: "2px" },
+          ]}
+          value={draft.borderWidth}
+          onChange={(borderWidth) => onChange({ borderWidth })}
+        />
+        <Hint
+          right={
+            <>
+              الحالي <b className="text-foreground">{draft.borderWidth}px</b>
+            </>
+          }
+          left={
+            <>
+              الحد لازم يبان <b className="text-foreground">3:1</b>
+            </>
+          }
+        />
+      </Panel>
+
+      <Panel title="الظلال" note="الكروت والنوافذ">
+        <OptionGroup
+          label=""
+          options={[
+            { value: "none", label: "بلا" },
+            { value: "soft", label: "خفيف" },
+            { value: "medium", label: "متوسط" },
+          ]}
+          value={draft.shadow}
+          onChange={(shadow) => onChange({ shadow })}
+        />
+        <Hint right={<>الحالي <b className="text-foreground">خفيف</b></>} left="النوافذ أعلى من الكروت" />
+      </Panel>
+
+      <Panel title="أقصى عرض" note="للشاشات الكبيرة">
+        <OptionGroup
+          label=""
+          options={[
+            { value: 1280, label: "1280" },
+            { value: 1440, label: "1440" },
+            { value: 1600, label: "1600" },
+          ]}
+          value={draft.maxWidth}
+          onChange={(maxWidth) => onChange({ maxWidth })}
+        />
+        <Hint
+          right={
+            <>
+              الحالي <b className="text-foreground">{draft.maxWidth}px</b>
+            </>
+          }
+          left="تحته الشاشة بتتمدد"
+        />
       </Panel>
     </div>
   );
 }
+
