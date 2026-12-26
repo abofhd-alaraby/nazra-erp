@@ -28,8 +28,10 @@ function parseColour(input: string): [number, number, number, number] | null {
     canvasCtx = canvas.getContext("2d", { willReadFrequently: true });
   }
   if (!canvasCtx) return null;
+  // The browser is the parser: an unparsable colour leaves fillStyle alone, so
+  // ask CSS.supports first instead of seeding the context with a sentinel value.
+  if (typeof CSS !== "undefined" && !CSS.supports("color", input)) return null;
   canvasCtx.clearRect(0, 0, 1, 1);
-  canvasCtx.fillStyle = "#010203";
   canvasCtx.fillStyle = input;
   canvasCtx.fillRect(0, 0, 1, 1);
   const pixel = canvasCtx.getImageData(0, 0, 1, 1).data;
