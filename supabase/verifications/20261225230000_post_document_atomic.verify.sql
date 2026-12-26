@@ -7,29 +7,21 @@
 BEGIN;
 
 -- ---------------------------------------------------------------------------
--- Retirement gate (a mechanism, not a note).
--- Every check below asserts an exact v8 function body. This package
--- (20261226120000 / 20261226121000) and the v56 package change some of those bodies, so on a
--- healthy current database these checks fail falsely — and a verifier that cries wolf teaches
--- people to ignore it. The gate stops the run with one clear message instead.
--- Condition (exact): any function body this file asserts no longer matches its declared
--- fingerprint. It does NOT fire when a function is missing: that is a real failure and the
--- checks below report it.
+-- Retirement gate — ONE stage marker, not "any difference".
+-- The only signal used is the body of the function that migration 20261226120000 is defined to
+-- change: approve_expense_posted. When its body equals the post-20261226120000 body
+-- (8223b17ea98b289c50aed762abadaba8), this file's v8 assertions describe a superseded state.
+-- Any OTHER drift — in any of the functions asserted below, or in approve_expense_posted itself
+-- for a different reason — does NOT retire this file: those checks stay FAIL conditions and
+-- report the drift, which is exactly what a verifier is for.
 -- ---------------------------------------------------------------------------
 DO $$
 BEGIN
-  IF EXISTS (
-    SELECT 1
-    FROM (VALUES
-      ('post_document_atomic','e0f9e4498746e3b73d81114a9aad151f'),
-      ('approve_expense_posted','0c9e98a047290fc34808cfb92263a7a0'),
-      ('record_payment_posted','0ea9c51ef3848f720febf400292bcac8'),
-      ('create_payment_posted','9d9305e23c0baf0346f13e16160cb5e4')
-    ) AS e(fn, md5)
-    JOIN pg_proc p ON p.proname = e.fn
-    WHERE md5(p.prosrc) <> e.md5
-  ) THEN
-    RAISE EXCEPTION 'VERIFY RETIRED: this file asserts the v8 contract (exact function bodies from 20261225*). That contract ended at migration 20261226120000 and at least one asserted body no longer matches, so these checks would fail falsely on a healthy database. Run supabase/verifications/20261226120000_expense_approval.behaviour.verify.sql instead.';
+  IF EXISTS (SELECT 1 FROM pg_proc p
+              WHERE p.oid = to_regprocedure('public.approve_expense_posted(uuid)')
+                AND md5(p.prosrc) = '8223b17ea98b289c50aed762abadaba8')
+  THEN
+    RAISE EXCEPTION 'VERIFY RETIRED: this file asserts the v8 contract (function bodies as of 20261225*). The stage marker shows migration 20261226120000 is applied (approve_expense_posted body 8223b17ea98b289c50aed762abadaba8), so these checks describe a superseded state and would fail falsely. Run supabase/verifications/20261226120000_expense_approval.behaviour.verify.sql instead.';
   END IF;
 END $$;
 
