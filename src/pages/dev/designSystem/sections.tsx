@@ -33,9 +33,12 @@ export const initialDraft: EditorDraft = {
   gap: 9,
 };
 
-export const editorFonts = availableFonts.filter((font) =>
-  ["Cairo", "Tajawal", "IBM Plex Sans Arabic", "Almarai"].includes(font.value),
-);
+/** The four approved families, in the order the approved design lists them. */
+const FONT_ORDER = ["Cairo", "Tajawal", "IBM Plex Sans Arabic", "Almarai"];
+
+export const editorFonts = FONT_ORDER.map((name) =>
+  availableFonts.find((font) => font.value === name),
+).filter((font): font is (typeof availableFonts)[number] => Boolean(font));
 
 function Panel({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
