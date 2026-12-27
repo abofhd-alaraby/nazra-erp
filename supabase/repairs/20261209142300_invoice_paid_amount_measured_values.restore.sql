@@ -1,4 +1,7 @@
--- 20261209142300_invoice_paid_amount_measured_values.restore.sql · sha256(lines 2..N) = e8352ef2dc29fb9778c092735edf1c7d08146e07377431dfab408de0f5707c3c
+-- معرّفات محجوبة من المستودع العام — تتحدد وقت التشغيل
+-- 20261209142300_invoice_paid_amount_measured_values.restore.sql
+-- sha256(body, before the identifiers were redacted) = e8352ef2dc29fb9778c092735edf1c7d08146e07377431dfab408de0f5707c3c
+-- sha256(body, now)                                 = 2162ef63f7920dfba0674fe1f1b707e928f4643e97bde7afa9ec13c68ba195e4
 --
 -- Data restore for the two invoice rows corrected by the one-time block inside 20261209142300_invoice_paid_amount_single_writer.sql.
 -- Holds the measured before/after values of those rows. Not run anywhere. Not pushed.
@@ -19,25 +22,25 @@ BEGIN
     SELECT i.id, i.invoice_number, i.paid_amount, i.payment_status, i.status, i.approval_status
       FROM public.invoices i;
 
-  -- row 1: INV-2026-00002
+  -- row 1: {{INVOICE_NUMBER_A}}
   UPDATE public.invoices
      SET paid_amount = 15000.00,
          payment_status = 'partial'::public.payment_status
-   WHERE id = '6744b791-8599-4e55-9e22-c07dd96127e0'::uuid
-     AND invoice_number = 'INV-2026-00002'
+   WHERE id = '{{INVOICE_ID_A}}'::uuid
+     AND invoice_number = '{{INVOICE_NUMBER_A}}'
      AND paid_amount = 16450.00
      AND payment_status = 'partial'::public.payment_status;
   GET DIAGNOSTICS v_n = ROW_COUNT;
-  RAISE NOTICE 'RESTORE INV-2026-00002 rows=%', v_n;
+  RAISE NOTICE 'RESTORE {{INVOICE_NUMBER_A}} rows=%', v_n;
   IF v_n = 0 THEN
     SELECT paid_amount, payment_status INTO r
       FROM public.invoices
-     WHERE id = '6744b791-8599-4e55-9e22-c07dd96127e0'::uuid
-       AND invoice_number = 'INV-2026-00002';
+     WHERE id = '{{INVOICE_ID_A}}'::uuid
+       AND invoice_number = '{{INVOICE_NUMBER_A}}';
     IF NOT FOUND THEN
-      RAISE NOTICE 'RESTORE INV-2026-00002 SKIPPED: no row with that id and invoice number';
+      RAISE NOTICE 'RESTORE {{INVOICE_NUMBER_A}} SKIPPED: no row with that id and invoice number';
     ELSE
-      RAISE NOTICE 'RESTORE INV-2026-00002 SKIPPED: found paid_amount=% status=% but the guard expects 16450.00/partial - the row changed after the correction, nothing written', r.paid_amount, r.payment_status;
+      RAISE NOTICE 'RESTORE {{INVOICE_NUMBER_A}} SKIPPED: found paid_amount=% status=% but the guard expects 16450.00/partial - the row changed after the correction, nothing written', r.paid_amount, r.payment_status;
     END IF;
   END IF;
 
@@ -70,7 +73,7 @@ BEGIN
            b.approval_status AS before_approval, i.approval_status AS now_approval
       FROM public.invoices i
       JOIN _before b ON b.id = i.id
-     WHERE i.id IN ('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid,
+     WHERE i.id IN ('{{INVOICE_ID_A}}'::uuid,
                     '7e577012-0000-4000-8000-000000000000'::uuid)
      ORDER BY i.invoice_number
   LOOP
@@ -83,7 +86,7 @@ BEGIN
   SELECT count(*) INTO v_n
     FROM _before b
     JOIN public.invoices i ON i.id = b.id
-   WHERE b.id NOT IN ('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid,
+   WHERE b.id NOT IN ('{{INVOICE_ID_A}}'::uuid,
                       '7e577012-0000-4000-8000-000000000000'::uuid)
      AND (b.paid_amount    IS DISTINCT FROM i.paid_amount
        OR b.payment_status IS DISTINCT FROM i.payment_status
