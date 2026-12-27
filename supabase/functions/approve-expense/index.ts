@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { denialClient } from '../_shared/denialHook.ts';
 import { checkIdempotency, getIdempotencyKey, getCorrelationId } from "../_shared/idempotency.ts";
 
 const corsHeaders = {
@@ -65,7 +66,7 @@ serve(async (req) => {
     const userId = claimsData.claims.sub;
     console.log('[approve-expense] User authenticated:', userId);
 
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey);
 
     // Rate Limit Check
     console.log('[approve-expense] Checking rate limit...');
@@ -264,7 +265,10 @@ serve(async (req) => {
           console.log(`[approve-expense] Auto-posted journal ${journalId} for expense ${expense.id}`);
         }
       } catch (postErr) {
-        console.error('[approve-expense] Auto-posting failed (non-fatal):', postErr);
+        // a posting failure is a failure of the whole operation, never "non-fatal":
+        // the document is already saved, so the caller must see the error and retry.
+        console.error('[approve-expense] posting failed:', postErr);
+        throw postErr;
       }
     }
 

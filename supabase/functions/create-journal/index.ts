@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { denialClient } from '../_shared/denialHook.ts';
 import { checkIdempotency, getCorrelationId, getIdempotencyKey } from '../_shared/idempotency.ts';
 import { validateJournalDimensions } from '../_shared/journalDimensions.ts';
 
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
     );
 
     // Create admin client for operations
-    const supabaseAdmin = createClient(
+    const supabaseAdmin = denialClient(createClient,
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );

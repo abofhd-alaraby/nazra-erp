@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { denialClient } from '../_shared/denialHook.ts';
 import { checkIdempotency, getCorrelationId, getIdempotencyKey } from "../_shared/idempotency.ts";
 
 const corsHeaders = {
@@ -77,7 +78,7 @@ serve(async (req) => {
     const userId = claimsData.claims.sub;
     console.log('[process-payment] User authenticated:', userId);
 
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey);
 
     // Rate Limit Check
     console.log('[process-payment] Checking rate limit...');
@@ -207,90 +208,57 @@ serve(async (req) => {
       }
     }
 
-    // 4. Create payment record
-    console.log('[process-payment] Creating payment record...');
-    const { data: payment, error: paymentError } = await supabaseAdmin
-      .from('payments')
-      .insert({
-        tenant_id: tenantId,
+    // 4. Create AND post in one transaction.
+    // The previous shape inserted the payment, moved the cash and then tried to post the
+    // journal, swallowing any posting error as "non-fatal" — which is how payments ended up
+    // recorded with no ledger entry. create_payment_posted is atomic: if posting fails,
+    // nothing is written and the caller gets the error.
+    const { data: postedPaymentId, error: postError } = await supabaseAuth.rpc('create_payment_posted', {
+      p_payload: {
+        invoice_id: paymentData.invoice_id,
         customer_id: paymentData.customer_id,
-        invoice_id: paymentData.invoice_id || null,
         amount: paymentData.amount,
         payment_method: paymentData.payment_method,
         payment_number: paymentData.payment_number,
-        reference_number: paymentData.reference_number || null,
-        notes: paymentData.notes || null,
-        created_by: userId,
-        payment_date: new Date().toISOString().split('T')[0]
-      })
-      .select()
-      .single();
+        reference_number: paymentData.reference_number ?? null,
+        notes: paymentData.notes ?? null,
+        payment_date: new Date().toISOString().split('T')[0],
+      },
+    });
 
-    if (paymentError) {
-      console.error('[process-payment] Error creating payment:', paymentError);
+    if (postError || !postedPaymentId) {
+      console.error('[process-payment] Payment rejected, nothing written:', postError);
       return new Response(
-        JSON.stringify({ success: false, error: 'Failed to create payment', code: 'CREATE_FAILED' }),
-        { status: 500, headers: respHeaders }
+        JSON.stringify({
+          success: false,
+          error: postError?.message ?? 'Payment could not be posted',
+          code: postError?.code ?? 'POSTING_FAILED',
+        }),
+        { status: 422, headers: respHeaders }
       );
     }
 
-    // 5. The customer balance is recomputed by database triggers on payments (same transaction as the insert).
-    // Read the balance the triggers computed
+    const { data: storedPayment } = await supabaseAdmin
+      .from('payments')
+      .select('id, payment_number, amount')
+      .eq('id', postedPaymentId)
+      .single();
+
     const { data: updatedCustomer } = await supabaseAdmin
       .from('customers')
       .select('current_balance')
       .eq('id', paymentData.customer_id)
       .single();
-    const newBalance = updatedCustomer?.current_balance ?? 0;
 
-    // 6. Update invoice if provided
-    if (invoice) {
-      console.log('[process-payment] Updating invoice...');
-      const newPaidAmount = (invoice.paid_amount || 0) + paymentData.amount;
-      const newPaymentStatus = newPaidAmount >= invoice.total_amount ? 'paid' : 
-                               newPaidAmount > 0 ? 'partial' : 'pending';
-
-      const { error: invoiceUpdateError } = await supabaseAdmin
-        .from('invoices')
-        .update({ 
-          paid_amount: newPaidAmount,
-          payment_status: newPaymentStatus
-        })
-        .eq('id', invoice.id)
-        .eq('tenant_id', tenantId);
-
-      if (invoiceUpdateError) {
-        console.error('[process-payment] Error updating invoice:', invoiceUpdateError);
-        // Don't fail - payment was created
-      }
-    }
-
-    // 7. Auto-post to GL (idempotent at DB level).
-    try {
-      const { postDocument } = await import('../_shared/posting.ts');
-      const event = paymentData.payment_method === 'cash' ? 'payment.received.cash' : 'payment.received';
-      const journalId = await postDocument(supabaseAdmin, {
-        event,
-        sourceType: 'payment',
-        sourceId: payment.id,
-        tenantId,
-        ctx: { amount: Number(paymentData.amount) || 0 },
-        description: `سداد رقم ${payment.payment_number}`,
-      });
-      console.log(`[process-payment] Auto-posted journal ${journalId} for payment ${payment.id}`);
-    } catch (postErr) {
-      console.error('[process-payment] Auto-posting failed (non-fatal):', postErr);
-    }
-
-    console.log('[process-payment] Payment processed successfully:', payment.id);
+    console.log('[process-payment] Payment processed successfully:', postedPaymentId);
     const result: PaymentResult = {
       success: true,
-      payment_id: payment.id,
+      payment_id: postedPaymentId,
       message: 'Payment processed successfully',
       details: {
-        payment_number: payment.payment_number,
-        amount: payment.amount,
-        customer_new_balance: newBalance
+        payment_number: storedPayment?.payment_number ?? paymentData.payment_number,
+        amount: storedPayment?.amount ?? paymentData.amount,
+        customer_new_balance: updatedCustomer?.current_balance ?? 0
       }
     };
 

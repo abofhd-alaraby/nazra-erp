@@ -27,19 +27,19 @@ const round2 = (n: number): number => Math.round(Number(n) * 100) / 100;
 
 // Mirror of src/lib/financial-engine/posting.rules.ts — keep in sync.
 export const ACCOUNTS = {
-  CASH: '1010',
-  BANK: '1020',
-  ACCOUNTS_RECEIVABLE: '1130', // AR — 1100 is the parent "current assets" account in the chart
-  INVENTORY: '1200',
-  GR_IR_CLEARING: '1250',
-  TAX_INPUT: '1290',
-  ACCOUNTS_PAYABLE: '2100',
-  TAX_PAYABLE: '2200',
-  SALES_REVENUE: '4000',
-  SALES_RETURNS: '4100',
-  COST_OF_GOODS_SOLD: '5000',
-  INVENTORY_ADJUSTMENT: '5100',
-  OPERATING_EXPENSES: '6000',
+  CASH: 'CASH',
+  BANK: 'BANK',
+  ACCOUNTS_RECEIVABLE: 'AR',
+  INVENTORY: 'INVENTORY',
+  GR_IR_CLEARING: 'GR_IR',
+  TAX_INPUT: 'VAT_RECEIVABLE',
+  ACCOUNTS_PAYABLE: 'AP',
+  SALES_REVENUE: 'REVENUE',
+  COST_OF_GOODS_SOLD: 'COGS',
+  INVENTORY_ADJUSTMENT: 'INVENTORY',
+  OPERATING_EXPENSES: 'EXPENSE_DEFAULT',
+  TAX_PAYABLE: 'VAT_PAYABLE',
+  SALES_RETURNS: 'SALES_RETURNS',
 } as const;
 
 export const RULES: Record<string, RuleSpec> = {
