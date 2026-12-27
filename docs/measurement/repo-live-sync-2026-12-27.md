@@ -20,10 +20,38 @@ to the published database; nothing was merged and nothing was deployed.
   whitespace runs collapsed to one space, so a re-indented copy still counts as the same body. Each
   migration header carries `sha256` of the same normalized body, which is recomputable from the file.
 
-Reproduce: `scripts/audits/` holds nothing for this; the exact queries are in the header of each
-migration in this branch and in `docs/measurement/repo-live-sync-2026-12-27.queries.sql`.
+### Two builds, same answer
+
+The build is not clean, and the numbers above have to be read against that. Two runs:
+
+* **Build A — the repo as it stands.** 286 migration files; 5 of them abort partway. All five abort on
+  something the throwaway cluster cannot provide: three database extensions that are not installable
+  there, and one file whose own acceptance check depends on the platform's default privileges. The
+  statements after the abort in each file never ran.
+* **Build B — the same files with only those extension statements skipped.** 1 file still aborts (a
+  function call the skipped extension would have provided). Everything else runs.
+
+Both builds give the same comparison: **0 functions live-only, 0 triggers live-only, 4 functions
+repo-only, 1 body different.** So the partial build does not change the result, for a reason that
+holds generally: a file that aborts can only make the build *smaller*, and a smaller build can only
+produce *more* live-only objects, never fewer. A live-only count of zero measured on the smaller
+build therefore holds for the larger one too.
+
+What is still unverified is the opposite direction: objects the five files would have created *after*
+their abort point, which the published database may or may not have. They do not affect the
+live-only count, and they are listed under "not measured" below.
+
+The payment contract test ran on Build A. Its subject — the enum and the two payment tables — comes
+from files that apply successfully in both builds, so the test is measuring what it claims; it was
+re-run on the build that carries this branch's final state and passes there too.
 
 ## What this branch changes
+
+The files are new files; the effect on a build from scratch is **not** zero, and is meant not to be.
+Two of them change what a fresh build produces: the 29 duplicate tenant-default triggers stop being
+created, and the invoice-payment method list becomes one list instead of four values in the repo and
+five in production. Both changes move the build *towards* the published database, and both are
+visible in the before/after counts above rather than buried.
 
 | file | what it does |
 |---|---|
@@ -37,7 +65,9 @@ migration in this branch and in `docs/measurement/repo-live-sync-2026-12-27.quer
 | `supabase/tests/payment_method_contract.sql` · `src/__tests__/unit/domain/paymentMethods.test.ts` | the five values, an unknown value, and the drift guard |
 
 Result of the build after these files: **0 functions live-only, 0 triggers live-only, 0 trigger
-bodies different, 2 function bodies different on purpose** (below).
+bodies different, 1 function body different on purpose** (below). Counting is on this branch as
+committed: 15 of the 16 divergent bodies are replaced with the published body, and the one that
+remains is the stricter one the repo keeps.
 
 ## Every function that was not the same on both sides
 
@@ -119,9 +149,10 @@ same list and the expense one must not be widened by this work.
 
 ## Deliberate differences left in place
 
-* `public.save_role_section_permissions` — the repo body is stricter (it refuses a section name
-  outside the 18 the permissions screen carries). Applying it to the published database is a
-  behaviour change and needs its own review, so the repo keeps it and the difference stays visible.
+* `public.save_role_section_permissions` — the repo body is stricter: it refuses a permission row
+  whose section the screen does not carry. Applying it to the published database is a behaviour
+  change, so the repo keeps it and the difference stays visible and countable. The merge carries the
+  repo body; the published database keeps its own until that change is decided.
 * `public.ensure_credit_note_posting_accounts` — the repo body would also accept a shared account
   with `tenant_id IS NULL`; the published body requires the tenant's own row. Repo aligned to
   published.
@@ -138,12 +169,13 @@ same list and the expense one must not be widened by this work.
 These are repo defects, not deliberate differences. They are recorded so they are fixed on their own
 terms rather than quietly accepted as "the repo is different".
 
-1. **`public.ensure_logistics_posting_accounts` names a type that does not exist.** The repo body
-   casts to `normal_balance_type`; the database has `balance_type`. The published body is the one
-   that works. Any build that takes the repo body gets a function that fails at run time, so the
-   logistics account setup cannot work from the repo as it stands. Fix belongs with the
-   account-setup work, not with this sync — this branch deliberately keeps the published body so the
-   gap stays visible instead of being papered over.
+1. **The account-setup function depended on a type that exists nowhere.** The repo body cast to
+   `normal_balance_type`; neither the published database nor a build from scratch has that type — only
+   `balance_type` exists, and no migration creates the other one. So the repo body failed at run time
+   in every environment, and the account setup could never work from the repo. This branch **adopts
+   the published body**, which removes the defect from the build; the defect is recorded here so the
+   intended improvement is not mistaken for something already delivered. Fixing it — if a distinct
+   type is what was wanted — is its own item, on its own evidence.
 
 ## What is not measured here
 
