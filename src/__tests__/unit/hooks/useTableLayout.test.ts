@@ -43,7 +43,9 @@ describe('table layout contract', () => {
       widths: {},
       hidden: [],
       order: [],
-      density: 'medium',
+      // 'comfortable' is the shipped default and renders with the same row metrics that
+      // 'medium' used to; 'medium' survives only as an accepted input value.
+      density: 'comfortable',
       bodyHeight: 0,
       summaryCollapsed: false,
     });
