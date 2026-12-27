@@ -179,4 +179,12 @@ END;
 $$;
 
 -- 5. Enable pg_cron extension
-CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+-- pg_cron is the platform's scheduler, not something this schema depends on: nothing in this file
+-- calls cron.*. Enable it when the database ships it, and do not abort the build when it does not.
+DO $cron$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pg_cron unavailable here (%): skipped - this file does not use it', SQLERRM;
+END
+$cron$;

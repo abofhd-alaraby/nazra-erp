@@ -87,15 +87,32 @@ CREATE POLICY notifications_insert_tenant_safe ON public.notifications
 -- ============================================================
 -- PART 2: TOTP secret encryption (pgcrypto)
 -- ============================================================
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- pgcrypto is the platform's: enable it when present. The functions below call digest/pgp_sym_* at
+-- run time, so their bodies do not need it to exist while the schema is being created.
+DO $pgcrypto$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pgcrypto;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pgcrypto unavailable here (%): TOTP encryption is unavailable until it is installed', SQLERRM;
+END
+$pgcrypto$;
 
 ALTER TABLE public.user_2fa_settings
   ADD COLUMN IF NOT EXISTS secret_encrypted bytea;
 
+-- One-time encryption of any plaintext secret already stored. On a database with no such row there
+-- is nothing to do, and on one without pgcrypto the step says so instead of failing the build.
 DO $$
 DECLARE
   _key text;
+  _pending int;
 BEGIN
+  SELECT count(*) INTO _pending FROM public.user_2fa_settings
+   WHERE secret_key IS NOT NULL AND secret_encrypted IS NULL;
+  IF _pending = 0 THEN
+    RAISE NOTICE 'user_2fa_settings: no plaintext secret to encrypt, step skipped';
+    RETURN;
+  END IF;
   _key := COALESCE(current_setting('app.totp_master_key', true), '');
   IF _key = '' THEN
     _key := encode(digest('lovable_totp_v1_' || current_database(), 'sha256'), 'hex');
@@ -103,6 +120,8 @@ BEGIN
   UPDATE public.user_2fa_settings
   SET secret_encrypted = pgp_sym_encrypt(secret_key, _key)
   WHERE secret_key IS NOT NULL AND secret_encrypted IS NULL;
+EXCEPTION WHEN undefined_function THEN
+  RAISE EXCEPTION 'pgcrypto is required to encrypt % existing TOTP secret(s) but is not installed', _pending;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.decrypt_totp_secret(_user_id uuid)

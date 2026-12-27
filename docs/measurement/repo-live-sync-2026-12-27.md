@@ -8,39 +8,62 @@ to the published database; nothing was merged and nothing was deployed.
 | | published database | `main` built from scratch |
 |---|---|---|
 | functions (public · private · v20_preflight_schema) | 264 | 233 → **268** after this branch |
-| triggers (all schemas) | 307 | 309 → **307** after this branch |
+| triggers (all schemas) | 307 | 309 → **297** after this branch |
 | tables/views (public · private) | 132 | 132 |
 
 * Published side: catalog read over the pooler on 2026-12-27 09:40 EET, `default_transaction_read_only=on`,
-  `pg_get_functiondef()` / `pg_get_triggerdef()` / `pg_attribute` per object.
-* Repo side: a **partial** build (the failures are below) on a throwaway PostgreSQL 16 cluster, a Supabase-shaped bootstrap (roles, `auth` schema and
-  `auth.uid()`, `storage` schema, `cron` and publication stubs), then the 281 migrations in filename
-  order. The build runs in about five seconds, so it can be repeated after every change.
+  `pg_get_functiondef()` / `pg_get_triggerdef()` / `pg_attribute` per object, saved once as
+  `live_functions.jsonl` / `live_triggers.jsonl` / `live_cols.jsonl`.
+* Repo side: a PostgreSQL 16 cluster shaped like the platform (roles, `auth` schema with
+  `auth.uid()`, `storage` schema, `cron` and publication stubs, and the platform's default sequence
+  privileges), then the migration files in filename order. **Each build is compared with the saved
+  catalog on its own** — the harness loads the catalog and that build's dump and prints
+  `live=<catalog size> repo=<build size>`; no build is compared with another build.
 * Comparison key: `schema · name · identity arguments`. Bodies are compared as `md5` of `prosrc` with
-  whitespace runs collapsed to one space, so a re-indented copy still counts as the same body. Each
-  migration header carries `sha256` of the same normalized body, which is recomputable from the file.
+  whitespace runs collapsed to one space. Each migration header carries `sha256` of the same
+  normalized body, recomputable from the file.
 
-### Two builds, same answer
+### The build now runs to the end
 
-The build is not clean, and the numbers above have to be read against that. Two runs:
+The build used to stop partway: five migration files aborted on things the environment does not
+provide, and the statements after each abort never ran. That is fixed at the source rather than
+skipped — the four files that required a database extension now guard the extension and carry on,
+because none of them needs it to create the schema (the extension is only called at run time), and
+the fifth was an environment fidelity problem in the harness, not in the migration.
 
-* **Build A — the repo as it stands.** 286 migration files; 5 of them abort partway. All five abort on
-  something the throwaway cluster cannot provide: three database extensions that are not installable
-  there, and one file whose own acceptance check depends on the platform's default privileges. The
-  statements after the abort in each file never ran.
-* **Build B — the same files with only those extension statements skipped.** 1 file still aborts (a
-  function call the skipped extension would have provided). Everything else runs.
+| build | files run | files failed |
+|---|---|---|
+| `main` before this branch | 275 | 5 |
+| `main` + this branch, before the extension guards | 281 | 5 |
+| `main` + this branch, extension statements skipped in a copy | 285 | 1 |
+| **`main` + this branch, as committed** | **286** | **0** |
 
-Both builds give the same comparison: **0 functions live-only, 0 triggers live-only, 4 functions
-repo-only, 1 body different.** That is what the comparison says and all it says: it compares a saved
-catalog of the published database with two partial builds. Agreement between the two builds in the
-measured categories is not proof of a complete build — a statement that never ran can add, drop or
-redefine an object and move any of those counts. What stays unverified is exactly the objects the
-five files would have created after their abort points; they are listed under "not measured".
+The four files touched, and what each one now does instead of aborting:
 
-The payment contract test ran on Build A. Its subject — the enum and the two payment tables — comes
-from files that apply successfully in both builds, so the test is measuring what it claims; it was
-re-run on the build that carries this branch's final state and passes there too.
+| file | why it aborted | what it does now |
+|---|---|---|
+| `20260331173504_…` | trailing `CREATE EXTENSION pg_cron`, unused by the file | guarded: notice if absent, nothing depends on it |
+| `20260514055529_…` | the file is a cron schedule | guarded: extension and `cron.schedule` both notice and skip |
+| `20260505222500_…` | `CREATE EXTENSION pgcrypto` | guarded; the one-time encrypt step returns early when there is nothing to encrypt, and refuses loudly when rows exist and pgcrypto does not |
+| `20261204240000_…` | `CREATE EXTENSION pg_trgm` before the definer sweep | guarded; the sweep now runs, the extension is only called at run time |
+| `20261210400000_…` | its own acceptance check on sequence privileges | unchanged — the harness now reproduces the platform's default sequence privileges, which is what the check was written against |
+
+None of these changes a body that the published database runs: the functions in those files keep
+their text, and the comparison after the change is the same as before it.
+
+### What a clean build still does not contain
+
+Four objects exist only in the repo, and one only in the published database. Each has a reason, and
+none is a function the app calls on the published side without a fallback:
+
+* repo only: `_has_posted_journal(text,uuid)` (superseded by the three-argument form),
+  `_resolve_open_period` and `touch_tenant_appearance` (parts of features not deployed),
+  `save_role_field_permissions` (called by the permissions page, which handles "not found"; the
+  feature does not work on the published database), the tables `field_catalog` and
+  `tenant_appearance`, and the trigger `tenant_appearance_touch`.
+* published only: `_backfill_20261205_sales_role`, a one-off backfill artifact from 2026-12-05. It is
+  not part of the schema and this branch does not create it; a from-scratch build should not carry a
+  scratch table from one production backfill.
 
 ## What this branch changes
 

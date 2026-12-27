@@ -12,7 +12,15 @@
 
 -- find_duplicate_customers calls extensions.similarity(); pg_trgm was missing on this project, so the
 -- duplicate-customers screen failed for everyone (preexisting, not caused by the sweep).
-create extension if not exists pg_trgm with schema extensions;
+-- pg_trgm is the platform's; find_duplicate_customers calls extensions.similarity() at run time, not
+-- while the schema is created. Enable it when present and keep the sweep running when it is not.
+DO $trgm$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pg_trgm unavailable here (%): the duplicate-customers screen stays unavailable', SQLERRM;
+END
+$trgm$;
 
 CREATE OR REPLACE FUNCTION public.post_document_atomic(p_event text, p_source_type text, p_source_id uuid, p_context jsonb)
  RETURNS uuid
