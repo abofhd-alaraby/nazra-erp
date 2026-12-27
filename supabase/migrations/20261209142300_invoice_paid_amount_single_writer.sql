@@ -1,4 +1,6 @@
--- 20261209142300_invoice_paid_amount_single_writer.sql · sha256(lines 2..N) = 3ba684258d3b12509f0448176c922c7873b7695498dbb26351f1f494ac1fc814
+-- 20261209142300_invoice_paid_amount_single_writer.sql
+-- sha256(body, before the identifiers were redacted) = 3ba684258d3b12509f0448176c922c7873b7695498dbb26351f1f494ac1fc814
+-- sha256(body, now)                                 = 6e6d69e0ca33d24c9dfb7dcd775f8131ae40c06a2e47dd3bc848818d03bf0970
 --
 -- Single writer for public.invoices.paid_amount, and the BEFORE UPDATE guard that neutralises every other writer.
 -- APPLIED to the published database on 2026-12-09 12:23 UTC (14:23 EET), one transaction, on the order of the user's team.
@@ -695,10 +697,14 @@ BEGIN
   CREATE TEMP TABLE _paid_before ON COMMIT DROP AS
     SELECT i.id, i.invoice_number, i.paid_amount, i.payment_status FROM public.invoices i;
 
+  -- REDACTED: the live id and invoice number of the two target rows are replaced with
+  -- explicit fake values (00000000-0000-4000-8000-000000000000 / INV-0000-00000) so this file stays valid, executable SQL.
+  -- Substitute the real values at run time: as written this finds no rows and aborts
+  -- with ONETIME_TARGET_ROWS_MISSING before it changes anything.
   -- both target rows, with the invoice number each one is supposed to carry
   SELECT count(*) INTO v_found
     FROM public.invoices i
-   WHERE (i.id = '6744b791-8599-4e55-9e22-c07dd96127e0'::uuid AND i.invoice_number = 'INV-2026-00002')
+   WHERE (i.id = '00000000-0000-4000-8000-000000000000'::uuid AND i.invoice_number = 'INV-0000-00000')
       OR (i.id = '7e577012-0000-4000-8000-000000000000'::uuid AND i.invoice_number = 'TEST-INV-012');
 
   RAISE NOTICE 'ONETIME required_rows=% found_rows=%', v_required, v_found;
@@ -709,7 +715,7 @@ BEGIN
             DETAIL  = format('required %s row(s), found %s: every target id must exist with its expected invoice number before this file runs', v_required, v_found);
   END IF;
 
-  PERFORM public.recompute_invoice_paid_amount('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid, NULL);
+  PERFORM public.recompute_invoice_paid_amount('00000000-0000-4000-8000-000000000000'::uuid, NULL);
   PERFORM public.recompute_invoice_paid_amount('7e577012-0000-4000-8000-000000000000'::uuid, NULL);
 
   FOR r IN
@@ -739,7 +745,7 @@ BEGIN
     JOIN public.invoices i ON i.id = b.id
    WHERE (b.paid_amount    IS DISTINCT FROM i.paid_amount
        OR b.payment_status IS DISTINCT FROM i.payment_status)
-     AND i.id NOT IN ('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid,
+     AND i.id NOT IN ('00000000-0000-4000-8000-000000000000'::uuid,
                       '7e577012-0000-4000-8000-000000000000'::uuid);
 
   RAISE NOTICE 'ONETIME required_rows=% changed_rows=% changed_outside_the_two_ids=%',
