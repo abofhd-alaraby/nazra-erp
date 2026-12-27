@@ -13,7 +13,7 @@ to the published database; nothing was merged and nothing was deployed.
 
 * Published side: catalog read over the pooler on 2026-12-27 09:40 EET, `default_transaction_read_only=on`,
   `pg_get_functiondef()` / `pg_get_triggerdef()` / `pg_attribute` per object.
-* Repo side: a throwaway PostgreSQL 16 cluster, a Supabase-shaped bootstrap (roles, `auth` schema and
+* Repo side: a **partial** build (the failures are below) on a throwaway PostgreSQL 16 cluster, a Supabase-shaped bootstrap (roles, `auth` schema and
   `auth.uid()`, `storage` schema, `cron` and publication stubs), then the 281 migrations in filename
   order. The build runs in about five seconds, so it can be repeated after every change.
 * Comparison key: `schema · name · identity arguments`. Bodies are compared as `md5` of `prosrc` with
@@ -32,14 +32,11 @@ The build is not clean, and the numbers above have to be read against that. Two 
   function call the skipped extension would have provided). Everything else runs.
 
 Both builds give the same comparison: **0 functions live-only, 0 triggers live-only, 4 functions
-repo-only, 1 body different.** So the partial build does not change the result, for a reason that
-holds generally: a file that aborts can only make the build *smaller*, and a smaller build can only
-produce *more* live-only objects, never fewer. A live-only count of zero measured on the smaller
-build therefore holds for the larger one too.
-
-What is still unverified is the opposite direction: objects the five files would have created *after*
-their abort point, which the published database may or may not have. They do not affect the
-live-only count, and they are listed under "not measured" below.
+repo-only, 1 body different.** That is what the comparison says and all it says: it compares a saved
+catalog of the published database with two partial builds. Agreement between the two builds in the
+measured categories is not proof of a complete build — a statement that never ran can add, drop or
+redefine an object and move any of those counts. What stays unverified is exactly the objects the
+five files would have created after their abort points; they are listed under "not measured".
 
 The payment contract test ran on Build A. Its subject — the enum and the two payment tables — comes
 from files that apply successfully in both builds, so the test is measuring what it claims; it was
