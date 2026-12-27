@@ -8,6 +8,7 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { logErrorSafely, getSafeErrorMessage } from '@/lib/errorHandler';
+import type { InvoicePaymentMethod } from '@/domain/payments/paymentMethods';
 
 // ============================================
 // Types
@@ -44,7 +45,7 @@ export interface PaymentData {
   customer_id: string;
   invoice_id?: string;
   amount: number;
-  payment_method: 'cash' | 'credit_card' | 'bank_transfer' | 'check';
+  payment_method: InvoicePaymentMethod;
   // Generated server-side by the trg_generate_payment_number BEFORE INSERT trigger.
   payment_number?: string;
   reference_number?: string;

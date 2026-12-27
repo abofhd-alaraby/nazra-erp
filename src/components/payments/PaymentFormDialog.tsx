@@ -33,6 +33,7 @@ import { useMutationToast } from "@/hooks/useMutationToast";
 import FormFieldError from "@/components/shared/FormFieldError";
 import type { Database } from "@/integrations/supabase/types";
 import { formatNumber } from '@/lib/format';
+import { INVOICE_PAYMENT_METHODS, INVOICE_PAYMENT_METHOD_LABELS, type InvoicePaymentMethod } from '@/domain/payments/paymentMethods';
 
 
 type Customer = Database['public']['Tables']['customers']['Row'];
@@ -45,13 +46,12 @@ interface PaymentFormDialogProps {
   prefillInvoiceId?: string;
 }
 
-const paymentMethods = [
-  { value: 'cash', label: 'نقدي' },
-  { value: 'bank_transfer', label: 'تحويل بنكي' },
-  { value: 'credit', label: 'آجل' },
-  { value: 'advance_payment', label: 'دفعة مقدمة' },
-  { value: 'installment', label: 'تقسيط' },
-];
+// The options are the enum's five values, read from the one list the schema and the Edge function
+// use. A sixth value added anywhere else would be invisible here.
+const paymentMethods = INVOICE_PAYMENT_METHODS.map((value) => ({
+  value,
+  label: INVOICE_PAYMENT_METHOD_LABELS[value],
+}));
 
 const defaultValues = (
   prefillCustomerId?: string,
@@ -92,7 +92,7 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
         customer_id: data.customer_id,
         invoice_id: data.invoice_id || undefined,
         amount: data.amount,
-        payment_method: data.payment_method as 'cash' | 'credit_card' | 'bank_transfer' | 'check',
+        payment_method: data.payment_method,
         reference_number: data.reference_number?.trim() || undefined,
         notes: data.notes?.trim() || undefined,
       });
@@ -136,7 +136,7 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
       )}
       <div className="grid grid-cols-2 gap-4">
         <div><Label htmlFor="amount">المبلغ (ج.م) *</Label><Input id="amount" aria-invalid={!!errors.amount} type="number" step="0.01" {...register('amount', { valueAsNumber: true })} /><FormFieldError error={errors.amount} /></div>
-        <div><Label>طريقة الدفع</Label><Select value={watch('payment_method')} onValueChange={(v: 'cash' | 'bank_transfer' | 'credit' | 'advance_payment' | 'installment') => setValue('payment_method', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map((m) => (<SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>))}</SelectContent></Select></div>
+        <div><Label>طريقة الدفع</Label><Select value={watch('payment_method')} onValueChange={(v: InvoicePaymentMethod) => setValue('payment_method', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map((m) => (<SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>))}</SelectContent></Select></div>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div><Label htmlFor="payment_date">تاريخ الدفع</Label><Input id="payment_date" type="date" {...register('payment_date')} /></div>
