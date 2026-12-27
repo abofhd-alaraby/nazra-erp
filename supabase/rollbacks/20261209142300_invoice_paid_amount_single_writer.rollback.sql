@@ -1,4 +1,7 @@
--- 20261209142300_invoice_paid_amount_single_writer.rollback.sql · sha256(lines 2..N) = 2f10eb983b3c9d6f75d06e6eecdeddbca1072e24c14f33a6e349544d00ac53c1
+-- معرّفات محجوبة من المستودع العام — تتحدد وقت التشغيل
+-- 20261209142300_invoice_paid_amount_single_writer.rollback.sql
+-- sha256(body, before the identifiers were redacted) = 2f10eb983b3c9d6f75d06e6eecdeddbca1072e24c14f33a6e349544d00ac53c1
+-- sha256(body, now)                                 = eca91b1d0488a558cfa4464626c9b66b985c56801d1279b8f229af413c21c4c3
 --
 -- Rollback for 20261209142300_invoice_paid_amount_single_writer.sql.
 -- Takes public.invoices.paid_amount back to the writers that existed before 2026-12-09 12:23 UTC, and drops the guard trigger.
@@ -20,7 +23,7 @@ BEGIN
   CREATE TEMP TABLE _paid_before_rb ON COMMIT DROP AS
     SELECT i.id, i.invoice_number, i.paid_amount, i.payment_status FROM public.invoices i;
 
-  PERFORM public.recompute_invoice_paid_amount('6744b791-8599-4e55-9e22-c07dd96127e0'::uuid, NULL);
+  PERFORM public.recompute_invoice_paid_amount('{{INVOICE_ID_A}}'::uuid, NULL);
   PERFORM public.recompute_invoice_paid_amount('7e577012-0000-4000-8000-000000000000'::uuid, NULL);
 
   FOR r IN
