@@ -214,3 +214,38 @@ terms rather than quietly accepted as "the repo is different".
 * `src/__tests__/unit/domain/paymentMethods.test.ts` is written but **not run**: `npm ci` does not
   finish inside this environment, so the drift guard and the schema cases are unverified.
 * Nothing in this branch was run against the published database; no merge, no deploy.
+
+## Access-control pass (2026-12-27, same method, same build)
+
+Catalog of RLS state, policies, table/column/sequence grants and default privileges, read from the
+published database and from the clean build, compared per object.
+
+| layer | published | build | difference |
+|---|---|---|---|
+| RLS enabled/forced | 132 tables | 133 tables | 1: `public.user_limit_overrides` has RLS **on** in production and **off** in the build |
+| policies | 839 | 840 | 832 identical · 3 real logic differences · 4 production-only · 5 build-only |
+| table grants | 132 | 133 | `anon` can read 0 tables on either side; `authenticated` read differs on 1 |
+| column grants | 6 | 6 | identical |
+| sequence grants | 9 | 9 | production: `anon` has USAGE on 8 of 9 · build: 0 of 9 |
+| default privileges | 28 | 4 | the 24 missing are the platform's own (`supabase_admin`, `supabase_auth_admin`, storage/realtime/graphql) — not the repo's |
+
+**The 344 policy "differences" are 3.** 341 of them were the role list written in a different order
+(`[authenticated,anon]` vs `[anon,authenticated]`) — the same set. After normalising the expression
+and comparing roles as a set, 832 of 839 are identical.
+
+**The three real ones are all on `public.activity_logs`, and production is stricter in all three:**
+deleting is `false` in production and allowed for the caller's own tenant in the build; updating is
+`false` in production and allowed for the own tenant in the build; inserting requires
+`user_id = auth.uid()` in production and accepts a null `user_id` in the build.
+
+**Four policies exist only in production**, two of them blocking direct inserts into the cash-movement
+and payment tables (the build has no such block) and two guarding the per-user limits table.
+
+**`public.user_limit_overrides` is the weakest point found.** Production: RLS on, two policies, and
+`authenticated` holds SELECT only. Build: RLS off, no policies, and `authenticated` holds
+SELECT/INSERT/UPDATE/DELETE. On a fresh install any signed-in user could read and rewrite every
+user's financial ceilings, across companies, and delete the rows.
+
+**Sequences go the other way:** the repo revokes `anon` from all nine, production still exposes eight.
+
+Recorded as deviations to be fixed on their own terms; none of them is changed by this branch.
