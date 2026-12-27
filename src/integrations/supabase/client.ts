@@ -7,6 +7,13 @@ import { withDenialReporting, makeDenialReporter } from './denial-hook';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
+// A refusal with no platform correlation header still has to point at something:
+// one id per page session, never a fresh id per report.
+const pageCorrelationId =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `page-${Date.now()}`;
+
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
@@ -20,6 +27,8 @@ export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABL
     // every refused write is recorded, whichever screen issued it
     fetch: withDenialReporting(
       makeDenialReporter((fn, args) => supabase.rpc(fn as never, args as never)),
+      fetch,
+      () => pageCorrelationId,
     ),
   },
 });

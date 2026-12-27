@@ -15,6 +15,8 @@ export type Refusal = {
   message: string;
   table?: string | null;
   operation?: string | null;
+  /** Ties the record to the operation that was refused, when the platform gives us one. */
+  correlationId?: string | null;
 };
 
 /** Refusal classes worth recording: permission denied, check violation, raise. */
@@ -22,6 +24,16 @@ const REFUSAL_CODES = new Set(['42501', '23514', 'P0001']);
 
 /** The reporting call itself must never be reported, or a failure loops. */
 const REPORT_PATH = '/rpc/nz_app_record_denial';
+
+/** A report that has not answered in this long is abandoned: recording never stalls a request. */
+export const REPORT_TIMEOUT_MS = 2000;
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<T>((_resolve, reject) => setTimeout(() => reject(new Error('DENIAL_REPORT_TIMEOUT')), ms)),
+  ]);
+}
 
 function tableFromUrl(url: string): string | null {
   const m = /\/rest\/v1\/([A-Za-z0-9_]+)/.exec(url);
@@ -40,6 +52,7 @@ function operationFromMethod(method?: string): string {
 export function withDenialReporting(
   report: (r: Refusal) => Promise<unknown>,
   baseFetch: typeof fetch = fetch,
+  correlationId: () => string | null = () => null,
 ): typeof fetch {
   return async (input, init) => {
     const response = await baseFetch(input, init);
@@ -58,13 +71,19 @@ export function withDenialReporting(
     const sqlstate = String(body?.code ?? response.status);
     if (!REFUSAL_CODES.has(sqlstate)) return response;
 
-    // fire and forget: a reporting failure must never change what the caller sees
-    void report({
-      sqlstate,
-      message: (body?.message ?? response.statusText ?? 'refused').slice(0, 500),
-      table: tableFromUrl(url),
-      operation: operationFromMethod(init?.method),
-    }).catch(() => undefined);
+    // Fire and forget, bounded, and never allowed to change what the caller sees.
+    // The record this produces is UNCONFIRMED: nothing here proves it was stored.
+    const operationId = response.headers.get('x-correlation-id') ?? correlationId();
+    void withTimeout(
+      report({
+        sqlstate,
+        message: (body?.message ?? response.statusText ?? 'refused').slice(0, 500),
+        table: tableFromUrl(url),
+        operation: operationFromMethod(init?.method),
+        correlationId: operationId ? operationId.slice(0, 128) : null,
+      }),
+      REPORT_TIMEOUT_MS,
+    ).catch(() => undefined);
 
     return response;
   };
@@ -82,6 +101,7 @@ export function makeDenialReporter(rpc: (fn: string, args: Record<string, unknow
       p_operation: r.operation ?? null,
       p_message: r.message,
       p_actor: null,
+      p_correlation_id: r.correlationId ?? null,
     });
   };
 }
@@ -94,16 +114,17 @@ export function denialClient(
   createClient: (url: string, key: string, options?: Record<string, unknown>) => any,
   url: string,
   key: string,
-  options: Record<string, unknown> = {},
+  options: Record<string, unknown> & { correlationId?: string | null } = {},
 ) {
+  const { correlationId = null, ...clientOptions } = options;
   let client: any;
   const report = makeDenialReporter((fn, args) => client.rpc(fn, args));
-  const baseFetch = (options.fetch as typeof fetch) ?? fetch;
+  const baseFetch = (clientOptions.fetch as typeof fetch) ?? fetch;
   client = createClient(url, key, {
-    ...options,
+    ...clientOptions,
     global: {
-      ...((options.global as Record<string, unknown>) ?? {}),
-      fetch: withDenialReporting(report, baseFetch),
+      ...((clientOptions.global as Record<string, unknown>) ?? {}),
+      fetch: withDenialReporting(report, baseFetch, () => correlationId),
     },
   });
   return client;

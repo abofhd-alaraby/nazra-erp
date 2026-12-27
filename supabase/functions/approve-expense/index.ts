@@ -66,7 +66,7 @@ serve(async (req) => {
     const userId = claimsData.claims.sub;
     console.log('[approve-expense] User authenticated:', userId);
 
-    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey);
+    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey, { correlationId: getCorrelationId(req) });
 
     // Rate Limit Check
     console.log('[approve-expense] Checking rate limit...');
@@ -167,6 +167,51 @@ serve(async (req) => {
       );
     }
 
+    // 2.9 Repair path. The document was saved on an earlier attempt and only the posting
+    // failed; nothing else may run again — the status, the cash movement and the register
+    // are already written — so the journal is the only work left, and post_document_atomic
+    // returns the existing journal for this document instead of writing a second one.
+    if (approvalData.action === 'approve' && expense.status === 'approved') {
+      const repairTenant = (expense as { tenant_id?: string }).tenant_id;
+      if (!repairTenant) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Expense has no company', code: 'TENANT_MISSING' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      try {
+        const { postDocument } = await import('../_shared/posting.ts');
+        const journalId = await postDocument(supabaseAdmin, {
+          event: 'expense.approved',
+          sourceType: 'expense',
+          sourceId: expense.id,
+          tenantId: repairTenant,
+          ctx: { amount: Number(expense.amount) || 0 },
+          description: `مصروف رقم ${expense.expense_number}`,
+        });
+        console.log(`[approve-expense] Repaired posting for expense ${expense.id}: journal ${journalId}`);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: 'تم استكمال ترحيل المصروف',
+            details: { expense_number: expense.expense_number, journal_id: journalId, repaired: true },
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': getCorrelationId(req) } }
+        );
+      } catch (repairErr) {
+        console.error('[approve-expense] repair posting failed:', repairErr);
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'POSTING_STILL_FAILING',
+            error: 'المستند محفوظ ومعتمد، والترحيل لسه فاشل. مفيش تكرار للمستند — أعد المحاولة بعد مراجعة سبب الرفض.',
+            details: { expense_id: expense.id, posting_status: 'failed' },
+          }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': getCorrelationId(req) } }
+        );
+      }
+    }
+
     // 3. Check current status
     if (expense.status !== 'pending') {
       return new Response(
@@ -265,10 +310,25 @@ serve(async (req) => {
           console.log(`[approve-expense] Auto-posted journal ${journalId} for expense ${expense.id}`);
         }
       } catch (postErr) {
-        // a posting failure is a failure of the whole operation, never "non-fatal":
-        // the document is already saved, so the caller must see the error and retry.
-        console.error('[approve-expense] posting failed:', postErr);
-        throw postErr;
+        // Three states, three messages. This is the second one: the document is saved and
+        // the posting is known to have failed. Nothing is rolled back, so the caller must
+        // not be told the approval failed — and a retry of the same call re-enters through
+        // the repair path above, which posts the journal without writing the document again.
+        console.error('[approve-expense] saved but not posted:', postErr);
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'POSTED_FAILED_AFTER_SAVE',
+            error: 'المستند اتحفظ واعتمد، لكنه ما اترحّلش. إعادة المحاولة آمنة: بتستكمل الترحيل ومش بتكرر المستند.',
+            details: {
+              expense_id: expense.id,
+              expense_number: expense.expense_number,
+              posting_status: 'failed',
+              retry_safe: true,
+            },
+          }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
       }
     }
 

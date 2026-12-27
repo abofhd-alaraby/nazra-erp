@@ -192,6 +192,8 @@ export const paymentSchema = z.object({
   invoice_id: z.string().uuid().optional().or(z.literal('')),
   amount: z.number().min(0.01, 'المبلغ يجب أن يكون أكبر من صفر').max(1000000000, 'المبلغ كبير جداً'),
   payment_method: z.enum(['cash', 'bank_transfer', 'credit', 'advance_payment', 'installment']),
+  // the drawer that takes a cash receipt; empty means "the only active register, or refuse"
+  cash_register_id: z.string().uuid().optional().or(z.literal('')),
   payment_date: z.string().min(1, 'تاريخ الدفع مطلوب'),
   reference_number: z.string().max(100).optional().or(z.literal('')),
   notes: z.string().max(2000).optional().or(z.literal('')),
