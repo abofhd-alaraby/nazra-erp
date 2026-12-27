@@ -4,7 +4,8 @@ import { useDocumentFormExperience } from "@/hooks/forms/useDocumentFormExperien
 import { DraftRestoreBanner } from "@/components/shared/forms/DraftRestoreBanner";
 import { UnsavedChangesDialog } from "@/components/shared/forms/UnsavedChangesDialog";
 import { Amount } from "@/components/shared/amount/Amount";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
   DialogContent,
@@ -61,6 +62,7 @@ const defaultValues = (
   invoice_id: prefillInvoiceId || '',
   amount: 0,
   payment_method: 'cash',
+  cash_register_id: '',
   payment_date: new Date().toISOString().split('T')[0],
   reference_number: '',
   notes: '',
@@ -70,6 +72,23 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
   const queryClient = useQueryClient();
 
   const { data: customers = [] } = usePaymentCustomers(open);
+
+  // create_payment_posted refuses a cash payment with no drawer (REGISTER_REQUIRED).
+  // The drawer comes from the user: one register is named and used, several are a choice,
+  // none stops the cash payment with a message that says what is missing.
+  const { data: cashRegisters = [] } = useQuery({
+    queryKey: ['cash_registers', 'active', 'payment'],
+    enabled: open,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('cash_registers')
+        .select('id, name')
+        .eq('is_active', true)
+        .order('name');
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 
   const toast = useMutationToast({
     successTitle: 'تم تسجيل الدفعة بنجاح',
@@ -88,11 +107,18 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
     toPayload: (v) => v,
     mutationFn: async (values) => {
       const data = values as PaymentFormData;
+      const isCash = data.payment_method === 'cash';
+      const registerId = data.cash_register_id
+        || (cashRegisters.length === 1 ? cashRegisters[0].id : '');
+      if (isCash && !registerId) {
+        throw new Error('مفيش صندوق معرّف — لازم تحدد صندوق قبل الدفع النقدي.');
+      }
       const result = await processPayment({
         customer_id: data.customer_id,
         invoice_id: data.invoice_id || undefined,
         amount: data.amount,
         payment_method: data.payment_method as 'cash' | 'credit_card' | 'bank_transfer' | 'check',
+        cash_register_id: isCash ? registerId : undefined,
         reference_number: data.reference_number?.trim() || undefined,
         notes: data.notes?.trim() || undefined,
       });
@@ -138,6 +164,21 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
         <div><Label htmlFor="amount">المبلغ (ج.م) *</Label><Input id="amount" aria-invalid={!!errors.amount} type="number" step="0.01" {...register('amount', { valueAsNumber: true })} /><FormFieldError error={errors.amount} /></div>
         <div><Label>طريقة الدفع</Label><Select value={watch('payment_method')} onValueChange={(v: 'cash' | 'bank_transfer' | 'credit' | 'advance_payment' | 'installment') => setValue('payment_method', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{paymentMethods.map((m) => (<SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>))}</SelectContent></Select></div>
       </div>
+      {watch('payment_method') === 'cash' && (
+        <div>
+          <Label>الصندوق *</Label>
+          {cashRegisters.length === 0 ? (
+            <p className="text-sm text-destructive">مفيش صندوق معرّف — الدفع النقدي متوقف لحد ما تضيف صندوق.</p>
+          ) : cashRegisters.length === 1 ? (
+            <p className="text-sm">الصندوق: {cashRegisters[0].name}</p>
+          ) : (
+            <Select value={watch('cash_register_id') || ''} onValueChange={(v) => setValue('cash_register_id', v, { shouldDirty: true })}>
+              <SelectTrigger><SelectValue placeholder="اختر الصندوق" /></SelectTrigger>
+              <SelectContent>{cashRegisters.map((r) => (<SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>))}</SelectContent>
+            </Select>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-4">
         <div><Label htmlFor="payment_date">تاريخ الدفع</Label><Input id="payment_date" type="date" {...register('payment_date')} /></div>
         <div><Label htmlFor="reference_number">رقم المرجع</Label><Input id="reference_number" {...register('reference_number')} placeholder="رقم الحوالة/الشيك" /></div>
@@ -146,8 +187,12 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
     </form>
   );
 
+  // A cash payment with no drawer cannot be posted, so it is not offered: the field above
+  // says why, and the button does not pretend it will work.
+  const blockedForRegister = watch('payment_method') === 'cash' && cashRegisters.length === 0;
+
   const submitBtn = (
-    <Button disabled={isSubmitting} onClick={() => void experience.save()} className="flex-1 min-h-11">
+    <Button disabled={isSubmitting || blockedForRegister} onClick={() => void experience.save()} className="flex-1 min-h-11">
       {isSubmitting ? (<><ShieldCheck className="h-4 w-4 ms-2 animate-pulse" />جاري المعالجة...</>) : 'تسجيل الدفعة'}
     </Button>
   );
