@@ -249,3 +249,49 @@ user's financial ceilings, across companies, and delete the rows.
 **Sequences go the other way:** the repo revokes `anon` from all nine, production still exposes eight.
 
 Recorded as deviations to be fixed on their own terms; none of them is changed by this branch.
+
+## Deviations register (found by the access-control pass, none fixed here)
+
+Each one is a separate fix item with its own evidence. "Build only" means the published database
+already has the stricter version, so the risk is a fresh install, not today's production.
+
+1. **`public.activity_logs` — three policies where the build is weaker than production.**
+   delete: production `USING false`, build allows the caller's own tenant.
+   update: production `USING false WITH CHECK false`, build allows the caller's own tenant.
+   insert: production requires `user_id = auth.uid()`, build also accepts a null `user_id`.
+2. **`public.cash_transactions` — no policy blocking a direct insert in the build.** Production
+   carries one (`zzz_no_direct_cash_tx_insert`); the build has nothing.
+3. **`public.payments` — the same block is missing.** Production carries `zzz_no_direct_payment_insert`.
+4. **`public.user_limit_overrides` — RLS off in the build, on in production.** Production: RLS on,
+   two policies, `authenticated` holds SELECT. Build: RLS off, no policies, `authenticated` holds
+   SELECT/INSERT/UPDATE/DELETE, so a fresh install lets any signed-in user read and rewrite every
+   user's financial ceilings across companies. This is the same subject as the open item already on
+   the permissions package; the two records should be linked.
+
+Table grants: 131 objects differ, and about 110 of them are the harness not reproducing the platform's
+default table privileges (`authenticated` holds ALL in production, `adrw` in the build). The real
+ones are the three tables above plus `audit_trail` (production SELECT only, build grants write).
+`anon` can read no table on either side (0 of 132); production does carry grants on six views without
+SELECT, which is inert but worth understanding before it is closed.
+
+Sequences go the other way and belong to the permissions package, not to this branch: the repo revokes
+`anon` from all nine, while production still exposes eight — that one is a live risk today.
+
+## Roles: what the snapshot covers, and what it cannot support
+
+| | published | build |
+|---|---|---|
+| roles | 16 | 9 |
+| role memberships | 14 | 0 |
+| role/database `SET` settings | 10 | 0 |
+
+The seven production-only roles are the platform's (`pgbouncer`, `supabase_etl_admin`,
+`supabase_privileged_role`, `supabase_read_only_user`, `supabase_realtime_admin`,
+`supabase_replication_admin`, `supabase_storage_admin`). Five common roles differ in attributes, all
+of them bootstrap simplifications — the most important being that **`postgres` is a superuser in the
+build and is not one in production**.
+
+**Consequence, stated as a limit:** any finding that depends on a role's attributes, memberships or
+`SET` settings is **unverified** — in particular, privilege-escalation checks run against this build
+are run as a superuser, which is not the published database's state. Everything above rests on the
+catalog read at 2026-12-27 09:40 EET plus the role expansion at 09:50.
