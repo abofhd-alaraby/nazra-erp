@@ -122,9 +122,6 @@ same list and the expense one must not be widened by this work.
 * `public.save_role_section_permissions` — the repo body is stricter (it refuses a section name
   outside the 18 the permissions screen carries). Applying it to the published database is a
   behaviour change and needs its own review, so the repo keeps it and the difference stays visible.
-* `public.ensure_logistics_posting_accounts` — the repo body names `normal_balance_type`, a type
-  that does not exist in the database; the published body uses `balance_type`. The repo body is
-  broken, not newer. Left as is here because fixing it belongs with the account-setup work.
 * `public.ensure_credit_note_posting_accounts` — the repo body would also accept a shared account
   with `tenant_id IS NULL`; the published body requires the tenant's own row. Repo aligned to
   published.
@@ -135,6 +132,18 @@ same list and the expense one must not be widened by this work.
   does not work on the published database. Same for `restore_reference_contract` and
   `restore_table_contract`, called by the backup-restore path.
 * `tenant_appearance_touch` on `public.tenant_appearance` — that table is a repo-only feature.
+
+## Defects found while measuring — not fixed here
+
+These are repo defects, not deliberate differences. They are recorded so they are fixed on their own
+terms rather than quietly accepted as "the repo is different".
+
+1. **`public.ensure_logistics_posting_accounts` names a type that does not exist.** The repo body
+   casts to `normal_balance_type`; the database has `balance_type`. The published body is the one
+   that works. Any build that takes the repo body gets a function that fails at run time, so the
+   logistics account setup cannot work from the repo as it stands. Fix belongs with the
+   account-setup work, not with this sync — this branch deliberately keeps the published body so the
+   gap stays visible instead of being papered over.
 
 ## What is not measured here
 
@@ -147,4 +156,9 @@ same list and the expense one must not be widened by this work.
   not compared in this pass.
 * `20261204240000_definer_sweep_pass2.sql` fails on the missing `pg_trgm`, so any `search_path`
   hardening it applies is unverified here.
+* The SQL contract test was run on the from-scratch build: it passes, and its failure path was
+  exercised by running it with a deliberately wrong expected list — the assertion fired, so the
+  test can fail and is not a no-op.
+* `src/__tests__/unit/domain/paymentMethods.test.ts` is written but **not run**: `npm ci` does not
+  finish inside this environment, so the drift guard and the schema cases are unverified.
 * Nothing in this branch was run against the published database; no merge, no deploy.
