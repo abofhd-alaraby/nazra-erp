@@ -1,4 +1,6 @@
--- 20261209142300_invoice_paid_amount_single_writer.sql · sha256(lines 2..N) = 3ba684258d3b12509f0448176c922c7873b7695498dbb26351f1f494ac1fc814
+-- 20261209142300_invoice_paid_amount_single_writer.sql
+-- sha256(body, before the split) = 3ba684258d3b12509f0448176c922c7873b7695498dbb26351f1f494ac1fc814
+-- sha256(body, now)             = 2dabb920d67fa19894df3d343fc7117f3e6fdb917abde3fa2a912cad6f1ec3c5
 --
 -- Single writer for public.invoices.paid_amount, and the BEFORE UPDATE guard that neutralises every other writer.
 -- APPLIED to the published database on 2026-12-09 12:23 UTC (14:23 EET), one transaction, on the order of the user's team.

@@ -1,5 +1,7 @@
 -- معرّفات محجوبة من المستودع العام — تتحدد وقت التشغيل
--- 20261209142300_invoice_paid_amount_single_writer.rollback.sql · sha256(lines 2..N) = 2f10eb983b3c9d6f75d06e6eecdeddbca1072e24c14f33a6e349544d00ac53c1
+-- 20261209142300_invoice_paid_amount_single_writer.rollback.sql
+-- sha256(body, before the identifiers were redacted) = 2f10eb983b3c9d6f75d06e6eecdeddbca1072e24c14f33a6e349544d00ac53c1
+-- sha256(body, now)                                 = eca91b1d0488a558cfa4464626c9b66b985c56801d1279b8f229af413c21c4c3
 --
 -- Rollback for 20261209142300_invoice_paid_amount_single_writer.sql.
 -- Takes public.invoices.paid_amount back to the writers that existed before 2026-12-09 12:23 UTC, and drops the guard trigger.
