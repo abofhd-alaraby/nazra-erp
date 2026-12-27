@@ -102,6 +102,9 @@ export function makeDenialReporter(rpc: (fn: string, args: Record<string, unknow
       p_message: r.message,
       p_actor: null,
       p_correlation_id: r.correlationId ?? null,
+      // the browser cannot name the company for the server; the hook resolves it from
+      // the session and marks the row when it cannot
+      p_tenant_id: null,
     });
   };
 }

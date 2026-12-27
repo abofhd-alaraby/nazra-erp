@@ -187,8 +187,12 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
     </form>
   );
 
+  // A cash payment with no drawer cannot be posted, so it is not offered: the field above
+  // says why, and the button does not pretend it will work.
+  const blockedForRegister = watch('payment_method') === 'cash' && cashRegisters.length === 0;
+
   const submitBtn = (
-    <Button disabled={isSubmitting} onClick={() => void experience.save()} className="flex-1 min-h-11">
+    <Button disabled={isSubmitting || blockedForRegister} onClick={() => void experience.save()} className="flex-1 min-h-11">
       {isSubmitting ? (<><ShieldCheck className="h-4 w-4 ms-2 animate-pulse" />جاري المعالجة...</>) : 'تسجيل الدفعة'}
     </Button>
   );

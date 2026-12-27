@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { denialClient } from '../_shared/denialHook.ts';
+import { denialClient, type DenialContext } from '../_shared/denialHook.ts';
 import { checkIdempotency, getCorrelationId, getIdempotencyKey } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
@@ -21,6 +21,8 @@ Deno.serve(async (req) => {
   }
 
   const correlationId = getCorrelationId(req);
+  // filled in once the token is verified; the wrapper reads it at refusal time
+  const denialContext: DenialContext = { correlationId };
   const idempotencyKey = getIdempotencyKey(req);
   const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId };
 
@@ -45,7 +47,7 @@ Deno.serve(async (req) => {
     const supabaseAdmin = denialClient(createClient,
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-      { correlationId },
+      { context: () => denialContext },
     );
 
     // Verify user

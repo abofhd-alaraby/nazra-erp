@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { denialClient } from '../_shared/denialHook.ts';
+import { denialClient, type DenialContext } from '../_shared/denialHook.ts';
 import { checkIdempotency, getCorrelationId, getIdempotencyKey } from "../_shared/idempotency.ts";
 
 const corsHeaders = {
@@ -65,11 +65,15 @@ serve(async (req) => {
     }
 
     // Validate JWT
+    // Who is writing, read from the verified token as the request goes. The record has to
+    // name the caller and the company: a denial with neither is not audit evidence.
+    const denialContext: DenialContext = { correlationId };
+
     // create_payment_posted runs as the signed-in user, so this client is the one that
     // must be wrapped: a refusal on it has to be recorded like any other.
     const supabaseAuth = denialClient(createClient, supabaseUrl, supabaseAnonKey!, {
       global: { headers: { Authorization: authHeader } },
-      correlationId,
+      context: () => denialContext,
     });
 
     const token = authHeader.replace('Bearer ', '');
@@ -83,9 +87,14 @@ serve(async (req) => {
     }
 
     const userId = claimsData.claims.sub;
+    denialContext.actor = userId;
+    const claimTenant = (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
+    denialContext.tenantId = claimTenant;
     console.log('[process-payment] User authenticated:', userId);
 
-    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey);
+    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey, {
+      context: () => denialContext,
+    });
 
     // Rate Limit Check
     console.log('[process-payment] Checking rate limit...');
@@ -135,6 +144,7 @@ serve(async (req) => {
       .limit(1)
       .maybeSingle();
     const tenantId = (tenantRow as { tenant_id?: string } | null)?.tenant_id ?? '';
+    if (tenantId && !denialContext.tenantId) denialContext.tenantId = tenantId;
     if (!tenantId) {
       return new Response(
         JSON.stringify({ success: false, error: 'No tenant context', code: 'NO_TENANT' }),

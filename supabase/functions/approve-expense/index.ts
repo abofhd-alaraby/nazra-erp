@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { denialClient } from '../_shared/denialHook.ts';
+import { denialClient, type DenialContext } from '../_shared/denialHook.ts';
 import { checkIdempotency, getIdempotencyKey, getCorrelationId } from "../_shared/idempotency.ts";
 
 const corsHeaders = {
@@ -64,9 +64,13 @@ serve(async (req) => {
     }
 
     const userId = claimsData.claims.sub;
+    denialContext.actor = userId;
+    denialContext.tenantId = (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
     console.log('[approve-expense] User authenticated:', userId);
 
-    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey, { correlationId: getCorrelationId(req) });
+    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey, {
+      context: () => denialContext,
+    });
 
     // Rate Limit Check
     console.log('[approve-expense] Checking rate limit...');
@@ -136,6 +140,7 @@ serve(async (req) => {
     // Idempotency guard
     const idemKey = getIdempotencyKey(req);
     const correlationId = getCorrelationId(req);
+  const denialContext: DenialContext = { correlationId };
     if (idemKey) {
       const guard = await checkIdempotency(supabaseAdmin, {
         tenantId, userId,

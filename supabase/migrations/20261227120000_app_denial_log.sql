@@ -24,6 +24,8 @@ create table if not exists public.app_denial_log (
   operation text,
   message text,
   correlation_id text,
+  -- true when the writer had no company to name. A silent NULL is not the same fact.
+  tenant_unresolved boolean not null default false,
   constraint app_denial_log_sqlstate_len check (char_length(sqlstate) between 1 and 12),
   constraint app_denial_log_message_len check (message is null or char_length(message) <= 500),
   constraint app_denial_log_table_len check (table_name is null or char_length(table_name) <= 63),
@@ -57,7 +59,8 @@ create or replace function public.nz_app_record_denial(
   p_operation text default null,
   p_message text default null,
   p_actor uuid default null,
-  p_correlation_id text default null
+  p_correlation_id text default null,
+  p_tenant_id uuid default null
 ) returns uuid
 language plpgsql
 security definer
@@ -71,14 +74,15 @@ begin
     raise exception 'DENIAL_SQLSTATE_REQUIRED' using errcode = '22023';
   end if;
 
-  -- The tenant of the caller when there is one. An edge function reports with no
-  -- user identity, so its rows carry no tenant rather than a guessed one.
-  v_tenant := public.get_current_tenant();
+  -- The company the caller named explicitly (edge functions read it from the verified
+  -- token), else the company of the session. When neither resolves, the row says so.
+  v_tenant := coalesce(p_tenant_id, public.get_current_tenant());
 
   insert into public.app_denial_log (
-    tenant_id, actor, sqlstate, table_name, operation, message, correlation_id
+    tenant_id, tenant_unresolved, actor, sqlstate, table_name, operation, message, correlation_id
   ) values (
     v_tenant,
+    v_tenant is null,
     coalesce(auth.uid(), p_actor),
     left(p_sqlstate, 12),
     left(p_table, 63),
@@ -91,8 +95,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.nz_app_record_denial(text, text, text, text, uuid, text) from anon;
-grant execute on function public.nz_app_record_denial(text, text, text, text, uuid, text)
+revoke all on function public.nz_app_record_denial(text, text, text, text, uuid, text, uuid) from anon;
+grant execute on function public.nz_app_record_denial(text, text, text, text, uuid, text, uuid)
   to authenticated, service_role;
 
 comment on table public.app_denial_log is

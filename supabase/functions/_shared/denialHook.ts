@@ -17,6 +17,17 @@ export type Refusal = {
   operation?: string | null;
   /** Ties the record to the operation that was refused, when the platform gives us one. */
   correlationId?: string | null;
+  /** The caller the token was verified for. A record with no actor proves nothing. */
+  actor?: string | null;
+  /** The company the caller was working in, from the token. */
+  tenantId?: string | null;
+};
+
+/** Who is writing, read from the verified token — never left for the database to guess. */
+export type DenialContext = {
+  correlationId?: string | null;
+  actor?: string | null;
+  tenantId?: string | null;
 };
 
 /** Refusal classes worth recording: permission denied, check violation, raise. */
@@ -52,7 +63,7 @@ function operationFromMethod(method?: string): string {
 export function withDenialReporting(
   report: (r: Refusal) => Promise<unknown>,
   baseFetch: typeof fetch = fetch,
-  correlationId: () => string | null = () => null,
+  context: () => DenialContext = () => ({}),
 ): typeof fetch {
   return async (input, init) => {
     const response = await baseFetch(input, init);
@@ -73,7 +84,8 @@ export function withDenialReporting(
 
     // Fire and forget, bounded, and never allowed to change what the caller sees.
     // The record this produces is UNCONFIRMED: nothing here proves it was stored.
-    const operationId = response.headers.get('x-correlation-id') ?? correlationId();
+    const who = context();
+    const operationId = response.headers.get('x-correlation-id') ?? who.correlationId ?? null;
     void withTimeout(
       report({
         sqlstate,
@@ -81,6 +93,8 @@ export function withDenialReporting(
         table: tableFromUrl(url),
         operation: operationFromMethod(init?.method),
         correlationId: operationId ? operationId.slice(0, 128) : null,
+        actor: who.actor ?? null,
+        tenantId: who.tenantId ?? null,
       }),
       REPORT_TIMEOUT_MS,
     ).catch(() => undefined);
@@ -100,8 +114,9 @@ export function makeDenialReporter(rpc: (fn: string, args: Record<string, unknow
       p_table: r.table ?? null,
       p_operation: r.operation ?? null,
       p_message: r.message,
-      p_actor: null,
+      p_actor: r.actor ?? null,
       p_correlation_id: r.correlationId ?? null,
+      p_tenant_id: r.tenantId ?? null,
     });
   };
 }
@@ -114,9 +129,9 @@ export function denialClient(
   createClient: (url: string, key: string, options?: Record<string, unknown>) => any,
   url: string,
   key: string,
-  options: Record<string, unknown> & { correlationId?: string | null } = {},
+  options: Record<string, unknown> & { context?: () => DenialContext } = {},
 ) {
-  const { correlationId = null, ...clientOptions } = options;
+  const { context = () => ({}), ...clientOptions } = options;
   let client: any;
   const report = makeDenialReporter((fn, args) => client.rpc(fn, args));
   const baseFetch = (clientOptions.fetch as typeof fetch) ?? fetch;
@@ -124,7 +139,7 @@ export function denialClient(
     ...clientOptions,
     global: {
       ...((clientOptions.global as Record<string, unknown>) ?? {}),
-      fetch: withDenialReporting(report, baseFetch, () => correlationId),
+      fetch: withDenialReporting(report, baseFetch, context),
     },
   });
   return client;
