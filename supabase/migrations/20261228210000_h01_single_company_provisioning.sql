@@ -1308,6 +1308,27 @@ begin
     if _owner is distinct from (_res ->> 'tenant_id')::uuid then
       raise exception 'PROBE FAILED: الإسناد اختار الدور العام (%) بدل دور الشركة', _picked;
     end if;
+
+    -- الاختبار لازم يقارن زي بزي. الإسناد ممكن يختار دور الشركة لسبب تاني خالص
+    -- (base_role مختلف مثلاً) والاختبار يعدّي وهو مش بيثبت اللي عايزه. الاختبار
+    -- اللي بيعدّي لسبب غلط أخطر من اختبار بيفشل.
+    declare _g_id uuid; _g_base public.app_role; _t_base public.app_role;
+    begin
+      select id, base_role into _g_id, _g_base
+        from public.custom_roles
+       where tenant_id is null and name = 'مشاهد'
+       limit 1;
+      if _g_id is null then
+        raise exception 'PROBE FAILED: مفيش دور عام «مشاهد» — الاختبار مش بيقارن حاجة';
+      end if;
+      if _picked = _g_id then
+        raise exception 'PROBE FAILED: الإسناد اختار الدور العام «مشاهد» نفسه (%)', _picked;
+      end if;
+      select base_role into _t_base from public.custom_roles where id = _picked;
+      if _t_base is distinct from _g_base then
+        raise exception 'PROBE FAILED: base_role مش زي زي (شركة % · عام %) — المقارنة مش عادلة', _t_base, _g_base;
+      end if;
+    end;
   end;
 
   raise notice 'CHECK OK: تجهيز كامل = % حساب · % دور · % فترة · % مفتاح ترحيل · % · الإسناد اختار دور الشركة',
