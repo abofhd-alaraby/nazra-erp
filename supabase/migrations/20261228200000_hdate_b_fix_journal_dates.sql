@@ -1,5 +1,4 @@
 -- (ب) تصحيح تواريخ القيود القائمة لتاريخ المستند — مع تحديث الفترة المحاسبية
-begin;
 
 do $$
 declare _n int;
@@ -69,12 +68,19 @@ begin
     raise exception 'GUARD_NOT_REENABLED: العلم % — وقف', _en;
   end if;
   select id into _jid from public.journals where is_posted = true limit 1;
-  begin
-    update public.journals set journal_date = journal_date + 1 where id = _jid;
-  exception when others then _blocked := true;
-  end;
-  if not _blocked then
-    raise exception 'GUARD_NOT_ENFORCING: تعديل قيد مرحّل عدّى — وقف';
+  if _jid is null then
+    -- a build from scratch has no posted journal, so there is nothing to try to
+    -- mutate. Skipping is not a pass: it says so out loud and it is recorded in
+    -- the ledger note, the same way the gate reports cond2: skipped.
+    raise notice 'GUARD_SKIPPED: مفيش قيد مرحّل في القاعدة دي — اختبار المنع اتخطى';
+  else
+    begin
+      update public.journals set journal_date = journal_date + 1 where id = _jid;
+    exception when others then _blocked := true;
+    end;
+    if not _blocked then
+      raise exception 'GUARD_NOT_ENFORCING: تعديل قيد مرحّل عدّى — وقف';
+    end if;
   end if;
   select count(*) into _bad from public.journals j
     left join public.fiscal_periods fp on fp.id = j.fiscal_period_id
@@ -83,7 +89,10 @@ begin
   if _bad > 0 then
     raise exception 'PERIOD_DATE_INCONSISTENT: % قيد تاريخه بره فترته — وقف', _bad;
   end if;
-  raise notice 'الحماية شغالة (العلم %) · التعديل الممنوع اترفض · صفوف غير متسقة: %', _en, _bad;
+  if _jid is null then
+    raise notice 'الحماية شغالة (العلم %) · التعديل الممنوع ما اتجربش (مفيش قيد مرحّل) · صفوف غير متسقة: %', _en, _bad;
+  else
+    raise notice 'الحماية شغالة (العلم %) · التعديل الممنوع اترفض · صفوف غير متسقة: %', _en, _bad;
+  end if;
 end $$;
 
-commit;

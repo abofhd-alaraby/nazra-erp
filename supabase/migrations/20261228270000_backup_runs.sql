@@ -54,6 +54,25 @@ create table if not exists public.backup_runs (
   )
 );
 
+-- فحص الأعمدة الإلزامية قبل أي حاجة تانية. create table if not exists مش بتلمس
+-- جدول موجود، ودوال PL/pgSQL مش بتتحقق من الكتالوج وقت الإنشاء — فجدول موجود
+-- بنفس الاسم وناقصه عمود كان هيقع في نص الحزمة أول ما دالة تشتغل، مش في أولها.
+-- الفحص ده بينقل الفشل لأول الحزمة، فالرجوع بيبقى كامل مش نصّه.
+do $$
+declare _missing text;
+begin
+  select string_agg(c, ', ' order by c) into _missing
+    from unnest(array['id','kind','status','started_at','finished_at','location',
+                      'size_bytes','sha256','tables_count','rows_count','duration_ms',
+                      'error','detail']) as c
+   where not exists (select 1 from information_schema.columns
+                      where table_schema = 'public' and table_name = 'backup_runs'
+                        and column_name = c);
+  if _missing is not null then
+    raise exception 'H21 ABORTED: backup_runs موجودة وناقصها أعمدة: %', _missing;
+  end if;
+end $$;
+
 create index if not exists ix_backup_runs_started on public.backup_runs (started_at desc);
 create index if not exists ix_backup_runs_status on public.backup_runs (status, started_at desc);
 
