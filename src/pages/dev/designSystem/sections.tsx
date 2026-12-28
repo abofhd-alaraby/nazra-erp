@@ -29,7 +29,7 @@ export interface EditorDraft {
 
 export const initialDraft: EditorDraft = {
   fontFamily: "Cairo",
-  headingWeight: 700,
+  headingWeight: 600,
   tableSize: 12,
   lineHeight: 1.6,
   radius: 12,
@@ -453,7 +453,7 @@ export function TypePanel({
           label=""
           options={[
             { value: 400, label: "عادي 400" },
-            { value: 500, label: "متوسط 500" },
+            { value: 600, label: "متوسط 600" },
             { value: 700, label: "عريض 700" },
           ]}
           value={draft.headingWeight}
@@ -461,7 +461,7 @@ export function TypePanel({
         />
         <div className="mt-2 flex items-center justify-between text-xs font-semibold text-muted-foreground-strong">
           <span>
-            العناوين <b className="text-foreground">700</b>
+            العناوين <b className="text-foreground">{draft.headingWeight}</b>
           </span>
           <span>
             الجداول والنصوص <b className="text-foreground">400</b>
