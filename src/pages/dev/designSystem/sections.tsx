@@ -10,6 +10,7 @@ import { availableFonts, themePalettes } from "@/lib/themeManager";
 import { cn } from "@/lib/utils";
 import type { Hsl } from "./colorMath";
 import { hexToHsl, hslToHex } from "./colorMath";
+import { COMPANY_THEMES, themeContrast, type ThemeValues } from "./themes";
 
 export interface EditorDraft {
   fontFamily: string;
@@ -140,32 +141,6 @@ function SliderLine({
 }
 
 /** The four themes the company ships with. Nothing else is offered. */
-const COMPANY_THEMES = [
-  {
-    key: "nazra",
-    name: "نظرة",
-    note: "أزرق الشركة على محايد بارد — الوضع الافتراضي للشغل اليومي",
-    strip: ["#0B64F4", "#0F172A", "#64748B", "#CBD5E1", "#F8FAFC"],
-  },
-  {
-    key: "ofoq",
-    name: "أفق",
-    note: "أخضر هادي — شاشات أطول وقت على الشاشة",
-    strip: ["#0F766E", "#134E4A", "#5E8B87", "#C7DEDB", "#F7FBFA"],
-  },
-  {
-    key: "raml",
-    name: "رمل",
-    note: "دافئ وورقي — الفواتير والتقارير المطبوعة",
-    strip: ["#B45309", "#44403C", "#8A7F76", "#E7DED3", "#FDFAF5"],
-  },
-  {
-    key: "layli",
-    name: "ليلي",
-    note: "داكن — الشغل بالليل وشاشات المخزن",
-    strip: ["#6366F1", "#0B1020", "#94A3B8", "#334155", "#0F172A"],
-  },
-] as const;
 
 const MODES = [
   { value: "light", label: "فاتح" },
@@ -175,17 +150,19 @@ const MODES = [
 
 export function ThemesPanel({
   seed,
-  onSeed,
+  activeKey,
+  onApply,
   onMode,
 }: {
   seed: Hsl;
-  onSeed: (next: Hsl) => void;
+  activeKey: string | null;
+  onApply: (theme: ThemeValues) => void;
   onMode: (next: "light" | "dark" | "hc") => void;
 }) {
-  const [active, setActive] = useState<string>("nazra");
   const [defaultMode, setDefaultMode] = useState<"light" | "dark" | "hc">("light");
   const [newName, setNewName] = useState("");
   const [newThemeError, setNewThemeError] = useState<string | null>(null);
+  const active = COMPANY_THEMES.find((theme) => theme.key === activeKey) ?? null;
 
   const addTheme = () => {
     const name = newName.trim();
@@ -203,41 +180,73 @@ export function ThemesPanel({
       <Panel title="ثيمات الشركة" note={`${COMPANY_THEMES.length} ثيمات جاهزة`}>
         <div className="flex flex-col gap-1.5">
           {COMPANY_THEMES.map((theme) => {
-            const isActive = active === theme.key;
+            const isActive = activeKey === theme.key;
+            const check = themeContrast(theme);
             return (
               <button
                 key={theme.key}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => setActive(theme.key)}
+                disabled={!check.passes}
+                onClick={() => onApply(theme)}
                 className={cn(
                   "flex flex-col gap-1 rounded-md border px-2 py-1.5 text-start",
                   isActive ? "border-primary ring-2 ring-primary/25" : "border-border hover:border-primary/50",
+                  !check.passes && "cursor-not-allowed opacity-60",
                 )}
               >
-                <span className="flex gap-1" aria-hidden="true">
-                  {theme.strip.map((colour) => (
-                    <i key={colour} className="h-2.5 flex-1 rounded-sm" style={{ background: colour }} />
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-foreground">{theme.name}</span>
+                  <span className="flex items-center gap-1">
+                    {isActive ? (
+                      <em className="rounded-sm bg-primary-soft px-1.5 py-px text-2xs font-extrabold not-italic text-primary-text">
+                        نشط
+                      </em>
+                    ) : null}
+                    {theme.key === "nazra" ? (
+                      <em className="rounded-sm bg-muted px-1.5 py-px text-2xs font-extrabold not-italic text-muted-foreground">
+                        افتراضي
+                      </em>
+                    ) : null}
+                    {check.passes ? (
+                      <em className="rounded-sm bg-success/10 px-1.5 py-px text-2xs font-extrabold not-italic text-success-text">
+                        بيعدّي التباين
+                      </em>
+                    ) : (
+                      <em className="rounded-sm bg-destructive/10 px-1.5 py-px text-2xs font-extrabold not-italic text-destructive-text">
+                        مش بيعدّي — مش متاح
+                      </em>
+                    )}
+                  </span>
+                </span>
+                <span className="text-2xs leading-relaxed text-muted-foreground">{theme.note}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs font-semibold text-muted-foreground-strong">
+                  {check.pairs.map((pair) => (
+                    <span key={pair.label} className="flex items-center gap-1">
+                      <span>{pair.label}</span>
+                      <bdi dir="ltr" className="tabular-nums text-foreground">
+                        {pair.ratio.toFixed(2)}
+                      </bdi>
+                    </span>
                   ))}
                 </span>
-                <span className="text-xs font-extrabold text-foreground">{theme.name}</span>
-                <span className="text-2xs leading-relaxed text-muted-foreground">{theme.note}</span>
-                <span className="flex gap-1">
-                  {isActive ? (
-                    <em className="rounded-sm bg-primary-soft px-1.5 py-px text-2xs font-extrabold not-italic text-primary-text">
-                      نشط
-                    </em>
-                  ) : null}
-                  {theme.key === "nazra" ? (
-                    <em className="rounded-sm bg-muted px-1.5 py-px text-2xs font-extrabold not-italic text-muted-foreground">
-                      افتراضي
-                    </em>
-                  ) : null}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs font-semibold text-muted-foreground-strong">
+                  <span>{theme.fontFamily}</span>
+                  <span>·</span>
+                  <span>
+                    انحناء <bdi dir="ltr" className="tabular-nums">{theme.radius}px</bdi>
+                  </span>
+                  <span>·</span>
+                  <span>{theme.mode === "dark" ? "داكن" : theme.mode === "hc" ? "تباين عالي" : "فاتح"}</span>
                 </span>
               </button>
             );
           })}
         </div>
+        <p className="mt-2 text-2xs font-semibold leading-relaxed text-muted-foreground-strong">
+          الثيم بيغيّر لون الشركة والمحايد والوضع والخط والانحناء مع بعض. الأرقام فوق مقاسة من قيم الثيم نفسه: النص
+          والثانوي 4.5، الأبيض على لون الشركة 4.5، حدود الحقول 3.
+        </p>
       </Panel>
 
       <Panel title="سمة جديدة" note="لون العلامة واسم — وبس">
@@ -295,14 +304,18 @@ export function ThemesPanel({
       <Panel title="تعديلات على السمة" note="لو غيّرت قيمة بعد اختيار سمة">
         <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground-strong">
           <span>
-            السمة المختارة <b className="text-foreground">{COMPANY_THEMES.find((t) => t.key === active)?.name}</b>
+            السمة المختارة{" "}
+            <b className="text-foreground">{active ? active.name : "مفيش — القيم معدّلة"}</b>
           </span>
           <span>الرجوع لقيم السمة الأصلية</span>
         </div>
         <button
           type="button"
-          onClick={() => onSeed({ h: 217, s: 91, l: 50 })}
-          className="mt-2 text-xs font-extrabold text-primary-text underline underline-offset-[3px]"
+          disabled={!active}
+          onClick={() => {
+            if (active) onApply(active);
+          }}
+          className="mt-2 text-xs font-extrabold text-primary-text underline underline-offset-[3px] disabled:opacity-50"
         >
           رجوع
         </button>

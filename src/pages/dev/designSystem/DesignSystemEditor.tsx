@@ -29,6 +29,7 @@ import { extractLogoPalette } from "@/components/settings/appearance/logoPalette
 import { ColorCards, type ContrastTarget, type PreviewMode } from "./ColorCards";
 import { PreviewPanel, type ScreenKey } from "./PreviewPanel";
 import { initialDraft, ShapePanel, ThemesPanel, TypePanel, type EditorDraft } from "./sections";
+import { themeSeed, type ThemeValues } from "./themes";
 import { hexToHsl, hslToHex, type Hsl } from "./colorMath";
 import { useContrastSummary } from "./useContrastSummary";
 import { PublishBar } from "./PublishBar";
@@ -84,6 +85,7 @@ export function DesignSystemEditor() {
   const [target, setTarget] = useState<ContrastTarget>("aa");
   const [pinned, setPinned] = useState(false);
   const [draft, setDraft] = useState<EditorDraft>(initialDraft);
+  const [themeKey, setThemeKey] = useState<string | null>("nazra");
   const [logoBusy, setLogoBusy] = useState(false);
   const [store, setStore] = useState<AppearanceState>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
@@ -161,6 +163,22 @@ export function DesignSystemEditor() {
   );
 
   const updateDraft = (patch: Partial<EditorDraft>) => setDraft((current) => ({ ...current, ...patch }));
+
+  // A theme is a value set, not a second design system: the brand colour, the
+  // neutral ramp, the mode, the font family and the radius move together, and
+  // the layout numbers (row height, padding, gap, max width) are left exactly
+  // where the shape section put them.
+  const applyTheme = (theme: ThemeValues) => {
+    setSeed(themeSeed(theme));
+    setRamp(theme.ramp);
+    setMode(theme.mode);
+    setDraft((current) => ({ ...current, fontFamily: theme.fontFamily, radius: theme.radius }));
+    setThemeKey(theme.key);
+  };
+
+  // Any edit made by hand after a theme is chosen means the values are no longer
+  // that theme's values, so the panel stops calling them by its name.
+  const edited = () => setThemeKey(null);
 
   const handleLogo = async (file: File | undefined) => {
     if (!file) return;
@@ -356,9 +374,15 @@ export function DesignSystemEditor() {
                 {tab === "identity" && subTab === "colors" ? (
                   <ColorCards
                     seed={seed}
-                    onSeed={setSeed}
+                    onSeed={(next) => {
+                      edited();
+                      setSeed(next);
+                    }}
                     ramp={ramp}
-                    onRamp={setRamp}
+                    onRamp={(next) => {
+                      edited();
+                      setRamp(next);
+                    }}
                     mode={mode}
                     target={target}
                     onTarget={setTarget}
@@ -371,8 +395,12 @@ export function DesignSystemEditor() {
                 {tab === "identity" && subTab === "theme" ? (
                   <ThemesPanel
                     seed={seed}
-                    onSeed={setSeed}
-                    onMode={(next) => setMode(next)}
+                    activeKey={themeKey}
+                    onApply={applyTheme}
+                    onMode={(next) => {
+                      edited();
+                      setMode(next);
+                    }}
                   />
                 ) : null}
                 {tab === "type" ? <TypePanel draft={draft} onChange={updateDraft} /> : null}
