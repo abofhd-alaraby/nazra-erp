@@ -8,8 +8,19 @@
 -- مش ناقصين — مش موجودين خالص. يعني قاعدة مبنية من الريبو، سجل التدقيق فيها قابل للتعديل
 -- والحذف والتفريغ من غير أي محاولة حماية، والحقول الحساسة بتتخزن زي ما هي.
 --
--- المصدر: لقطة الكتالوج الحيّ 20261218000000_baseline_from_live.sql، والأجسام منقولة حرفيًا.
--- فرق واحد مقصود عن الحيّ: search_path بقى 'public', 'pg_temp' (الجسم ما اتلمسش).
+-- المصدر: لقطة الكتالوج الحيّ 20261218000000_baseline_from_live.sql.
+--
+-- **الفروق عن الحيّ — اثنان، ومحدّدان:**
+--   ١) search_path: كل الـ١٨ بقى فيه 'pg_temp' في الآخر. الحيّ فيه ٥ على 'pg_catalog' و١١ على
+--      'pg_catalog', 'public' و٢ على 'public'. بلا pg_temp، المخطط المؤقت بيتفحص الأول، فأي
+--      مستخدم داخل يقدر يغطي اسم بجدول مؤقت. التغيير في proconfig بس، الجسم ما اتلمسش.
+--   ٢) الجسمين activity_logs_append_only وaudit_trail_append_only: اتحوّلت قراءاتهم لكتالوج
+--      بوستجرس إلى pg_catalog.pg_proc / pg_catalog.pg_class / pg_catalog.pg_get_userbyid /
+--      pg_catalog.current_setting / pg_catalog.to_regprocedure. الحارس بيعدّ صفوف في pg_proc
+--      عشان يقرر لو المسح مشروع؛ pg_temp.pg_proc بصفّين بيرجّع count = 2، يعني الحارس بيسمح
+--      بالمسح للي عمله. **بصمتين الدولتين دول اتعاد حسابهم على الجسم المعدّل، فمش هيطابقوا الحيّ
+--      بالقصد** — والحي فيه نفس الثغرة، فالإصلاح هنا هو اللي يتنقل للحنّي بعد كده.
+-- باقي الـ١٦ جسم منقولين حرفيًا وبصماتهم زي الحيّ.
 --
 -- بصمات الأجسام — محسوبة على prosrc كما يُخزَّن بالحرف (شاملة سطر البدء وسطر الانتهاء):
 --   activity_logs_identifying_keys         sha256 d046caa39d2597a49c5cc9279410797bb7dd7cba89cc9ee7e94d978865b55306
@@ -40,10 +51,10 @@
 --                                          md5    70fab7ea578b003f1369f57629f85ab6
 --   backfill_activity_logs_redaction       sha256 3a571019e70963da0f3ad6a54aec2b02ecd1e3521e18b3563d24bf30dbe524c6
 --                                          md5    2e27bf61454f8d1164f9fd4499d180f0
---   activity_logs_append_only              sha256 498a728b4452ed89fcce240348882b36f552fffe0c51ad57eb217172c265109f
---                                          md5    d01178462a86b761de9ded945cbb8376
---   audit_trail_append_only                sha256 bc5b394b5f61999b895f569926ccff6de1695366f1fa1596c3fa3ec239e287ae
---                                          md5    297772f5c1c03e5f301090a6d60dde9c
+--   activity_logs_append_only              sha256 289e9f18ac51e02999575a1a97e6bb6ffe21c09af4d270f02266315df878938b
+--                                          md5    1175d74df03a35ad4ca0572ac06f54c9
+--   audit_trail_append_only                sha256 4a50a152891269899ad54b0bc931de8f2e0193e5b8f47fc1022e0ad6f62f44c7
+--                                          md5    4823f5886e57987aa25f9298ae3c864a
 --   block_client_expense_status_change     sha256 952f614bfa03cc9c355057d43a581091f1199d52e017ef2f4c79dd6443b1b2a7
 --                                          md5    a25bda0816585e9bc7fcd1a8fb3a4f0a
 --   force_client_expense_pending           sha256 6779a234adce4f222a432fedfb49c50731b5a6dde537170afe2ae633bcf75de2
@@ -70,7 +81,7 @@ CREATE OR REPLACE FUNCTION public.activity_logs_identifying_keys()
  RETURNS text[]
  LANGUAGE sql
  IMMUTABLE
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
   select array['national_id','bank_account','iban','account_number','card_number']::text[];
 $function$;
@@ -80,7 +91,7 @@ CREATE OR REPLACE FUNCTION public.activity_logs_secret_keys()
  RETURNS text[]
  LANGUAGE sql
  IMMUTABLE
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
   select array['password','password_hash','encrypted_password','password_salt','salt',
                 'secret_key','secret_encrypted','api_key','access_token','refresh_token',
@@ -95,7 +106,7 @@ CREATE OR REPLACE FUNCTION public.activity_logs_sensitive_keys()
  RETURNS text[]
  LANGUAGE sql
  IMMUTABLE
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
   select public.activity_logs_identifying_keys() || public.activity_logs_secret_keys();
 $function$;
@@ -105,7 +116,7 @@ CREATE OR REPLACE FUNCTION public.audit_masked_keys()
  RETURNS text[]
  LANGUAGE sql
  IMMUTABLE
- SET search_path TO 'pg_catalog'
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
   -- masked to the last four characters, not dropped: an auditor can still match the record
   select array['national_id','bank_account','iban','account_number','card_number']::text[];
@@ -116,7 +127,7 @@ CREATE OR REPLACE FUNCTION public.audit_sensitive_keys()
  RETURNS text[]
  LANGUAGE sql
  IMMUTABLE
- SET search_path TO 'pg_catalog'
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
   -- every key this package redacts: the five masked keys plus the credentials dropped to null
   select public.audit_masked_keys() || array[
@@ -134,7 +145,7 @@ CREATE OR REPLACE FUNCTION public.activity_logs_redact_row(p_row jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
  IMMUTABLE
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 declare
   v_out jsonb := p_row;
@@ -182,7 +193,7 @@ CREATE OR REPLACE FUNCTION public.audit_redact_row(p_row jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
  IMMUTABLE
- SET search_path TO 'pg_catalog'
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
 declare
   v_out jsonb := p_row;
@@ -233,7 +244,7 @@ CREATE OR REPLACE FUNCTION public.activity_logs_redact()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 begin
   new.old_values := public.activity_logs_redact_row(new.old_values);
@@ -247,7 +258,7 @@ CREATE OR REPLACE FUNCTION public.audit_trail_redact()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog'
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
 begin
   new.before_value := public.audit_redact_row(new.before_value);
@@ -261,7 +272,7 @@ CREATE OR REPLACE FUNCTION public.activity_logs_retention_allowed()
  RETURNS boolean
  LANGUAGE plpgsql
  STABLE
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 declare
   v_owner text;
@@ -290,7 +301,7 @@ CREATE OR REPLACE FUNCTION public.purge_old_activity_logs(p_tenant uuid, p_reten
  RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 declare
   v_total integer := 0;
@@ -346,7 +357,7 @@ CREATE OR REPLACE FUNCTION public.purge_orphan_activity_logs(p_retention_days in
  RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 declare
   v_total integer := 0;
@@ -397,7 +408,7 @@ CREATE OR REPLACE FUNCTION public.run_activity_logs_retention(p_tenant uuid, p_r
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 declare
   v_tenant_deleted integer;
@@ -443,7 +454,7 @@ CREATE OR REPLACE FUNCTION public.backfill_activity_logs_redaction()
  RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 declare
   v_n integer;
@@ -485,18 +496,18 @@ CREATE OR REPLACE FUNCTION public.activity_logs_append_only()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 begin
   if tg_op = 'DELETE'
-     and current_setting('nazra.activity_retention', true) = 'on'
+     and pg_catalog.current_setting('nazra.activity_retention', true) = 'on'
      and public.activity_logs_retention_allowed()
      and (select count(*)
-            from pg_proc p
-            join pg_class c on c.oid = 'public.activity_logs'::regclass
-           where p.oid = any (array[to_regprocedure('public.purge_old_activity_logs(uuid,integer,integer)'),
-                                    to_regprocedure('public.purge_orphan_activity_logs(integer,integer)')])
-             and pg_get_userbyid(p.proowner) = pg_get_userbyid(c.relowner)) = 2
+            from pg_catalog.pg_proc p
+            join pg_catalog.pg_class c on c.oid = 'public.activity_logs'::regclass
+           where p.oid = any (array[pg_catalog.to_regprocedure('public.purge_old_activity_logs(uuid,integer,integer)'),
+                                    pg_catalog.to_regprocedure('public.purge_orphan_activity_logs(integer,integer)')])
+             and pg_catalog.pg_get_userbyid(p.proowner) = pg_catalog.pg_get_userbyid(c.relowner)) = 2
   then
     return old;
   end if;
@@ -512,7 +523,7 @@ revoke all on function public.activity_logs_append_only() from public, anon, aut
 CREATE OR REPLACE FUNCTION public.audit_trail_append_only()
  RETURNS trigger
  LANGUAGE plpgsql
- SET search_path TO 'pg_catalog'
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
 begin
   -- This function is NOT SECURITY DEFINER, so current_user here is the role that is really
@@ -535,7 +546,7 @@ begin
   -- a role that is not the owner, and why the ownership question is recorded as a follow-up.
   if tg_op = 'DELETE'
      and current_setting('nazra.audit_retention', true) = 'on'
-     and (session_user = (select pg_get_userbyid(c.relowner)
+     and (session_user = (select pg_catalog.pg_get_userbyid(c.relowner)
                             from pg_class c
                            where c.oid = 'public.audit_trail'::regclass)
           -- to_regrole() instead of the role name: if the role is absent, pg_has_role() with a NULL
@@ -543,10 +554,10 @@ begin
           -- not exist". A missing role must read as a refusal, not as a broken guard.
           or pg_has_role(session_user, to_regrole('nazra_retention'), 'MEMBER'))
      and exists (select 1
-                   from pg_proc p
-                   join pg_class c on c.oid = 'public.audit_trail'::regclass
+                   from pg_catalog.pg_proc p
+                   join pg_catalog.pg_class c on c.oid = 'public.audit_trail'::regclass
                   where p.oid = 'public.purge_old_audit_records()'::regprocedure
-                    and pg_get_userbyid(p.proowner) = pg_get_userbyid(c.relowner))
+                    and pg_catalog.pg_get_userbyid(p.proowner) = pg_catalog.pg_get_userbyid(c.relowner))
   then
     return old;
   end if;
@@ -942,13 +953,13 @@ BEGIN
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_append_only';
-  IF md5(v_src) <> 'd01178462a86b761de9ded945cbb8376' THEN
-    RAISE EXCEPTION 'BODY CHANGED: activity_logs_append_only — expected % got %', 'd01178462a86b761de9ded945cbb8376', md5(v_src);
+  IF md5(v_src) <> '1175d74df03a35ad4ca0572ac06f54c9' THEN
+    RAISE EXCEPTION 'BODY CHANGED: activity_logs_append_only — expected % got %', '1175d74df03a35ad4ca0572ac06f54c9', md5(v_src);
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'audit_trail_append_only';
-  IF md5(v_src) <> '297772f5c1c03e5f301090a6d60dde9c' THEN
-    RAISE EXCEPTION 'BODY CHANGED: audit_trail_append_only — expected % got %', '297772f5c1c03e5f301090a6d60dde9c', md5(v_src);
+  IF md5(v_src) <> '4823f5886e57987aa25f9298ae3c864a' THEN
+    RAISE EXCEPTION 'BODY CHANGED: audit_trail_append_only — expected % got %', '4823f5886e57987aa25f9298ae3c864a', md5(v_src);
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'block_client_expense_status_change';
