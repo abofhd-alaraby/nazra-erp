@@ -14,7 +14,10 @@
 --   ١) search_path: كل الـ١٨ بقى فيه 'pg_temp' في الآخر. الحيّ فيه ٥ على 'pg_catalog' و١١ على
 --      'pg_catalog', 'public' و٢ على 'public'. بلا pg_temp، المخطط المؤقت بيتفحص الأول، فأي
 --      مستخدم داخل يقدر يغطي اسم بجدول مؤقت. التغيير في proconfig بس، الجسم ما اتلمسش.
---   ٢) الجسمين activity_logs_append_only وaudit_trail_append_only: اتحوّلت قراءاتهم لكتالوج
+--   ٢) **كل** قراءات كتالوج بوستجرس في الـ١٨ اتحوّلت لمؤهَّلة (pg_catalog.pg_proc · pg_class ·
+--      pg_trigger · pg_get_userbyid · current_setting · to_regprocedure). مش الحارسين بس:
+--      activity_logs_retention_allowed وrun_activity_logs_retention وbackfill_activity_logs_redaction
+--      وaudit_trail_append_only كانوا بيقروا pg_class/pg_trigger بلا تأهيل. الجسمين المعدّلين
 --      بوستجرس إلى pg_catalog.pg_proc / pg_catalog.pg_class / pg_catalog.pg_get_userbyid /
 --      pg_catalog.current_setting / pg_catalog.to_regprocedure. الحارس بيعدّ صفوف في pg_proc
 --      عشان يقرر لو المسح مشروع؛ pg_temp.pg_proc بصفّين بيرجّع count = 2، يعني الحارس بيسمح
@@ -41,20 +44,20 @@
 --                                          md5    8969e63d8e89de39cd1071634239857d
 --   audit_trail_redact                     sha256 232400ce98a697a5839ccd561218c53b457a7d3b8c6d259bde996d09ae1c5275
 --                                          md5    749b2d60e261237b461bd89e6a89625d
---   activity_logs_retention_allowed        sha256 c5e7a6e0ff27dd12f0dc15a8431b4c0a0183950165d95a7f867412d7bb08126a
---                                          md5    5e8f7e15f4bb5a0f0d5ad81e963ec795
+--   activity_logs_retention_allowed        sha256 70917958fbed7a82356beb4bd514e7632615b2573329169980b89abd81852f2e
+--                                          md5    c5c4096c7b5197cf246e8b02973ab39e
 --   purge_old_activity_logs                sha256 9e2cf82cce9acba4d3ab65e39d60b64721db08aa1a5e59313956f9c4d8fa0c2f
 --                                          md5    3e28cca6fc60f8cc39fe731f8f25d8e3
 --   purge_orphan_activity_logs             sha256 110d7a6b47445dba076e1ecb6c94d725b25adf172deeba38aabe380946505836
 --                                          md5    1d2a8b1746317cc6a79ecd8150800f3a
---   run_activity_logs_retention            sha256 d695e7905960a4de46ba335c962929018b079afd16b7f708e8bdfc8572d7a0b1
---                                          md5    70fab7ea578b003f1369f57629f85ab6
---   backfill_activity_logs_redaction       sha256 3a571019e70963da0f3ad6a54aec2b02ecd1e3521e18b3563d24bf30dbe524c6
---                                          md5    2e27bf61454f8d1164f9fd4499d180f0
+--   run_activity_logs_retention            sha256 a66fd5b678c978fd80a4231b7a0519ee0c376e94edf0fe0ab19702ec5400905f
+--                                          md5    457e849c8dac66aabe2e5c8fd4fbbc9b
+--   backfill_activity_logs_redaction       sha256 97441e21e3b863c62dfee0102a0174d2545c316b823dd09e011aeb0dd0912f7b
+--                                          md5    f798cb24b7ee7d054ec1beb23b624472
 --   activity_logs_append_only              sha256 289e9f18ac51e02999575a1a97e6bb6ffe21c09af4d270f02266315df878938b
 --                                          md5    1175d74df03a35ad4ca0572ac06f54c9
---   audit_trail_append_only                sha256 4a50a152891269899ad54b0bc931de8f2e0193e5b8f47fc1022e0ad6f62f44c7
---                                          md5    4823f5886e57987aa25f9298ae3c864a
+--   audit_trail_append_only                sha256 9e250375ba21bfff3d1bde9bb4a3a7a68ec7a1d6c680444c84536f035ccbb705
+--                                          md5    fa53a37383593a4f798b3076568fc46b
 --   block_client_expense_status_change     sha256 952f614bfa03cc9c355057d43a581091f1199d52e017ef2f4c79dd6443b1b2a7
 --                                          md5    a25bda0816585e9bc7fcd1a8fb3a4f0a
 --   force_client_expense_pending           sha256 6779a234adce4f222a432fedfb49c50731b5a6dde537170afe2ae633bcf75de2
@@ -278,8 +281,8 @@ declare
   v_owner text;
   v_role oid;
 begin
-  select pg_get_userbyid(c.relowner) into v_owner
-    from pg_class c where c.oid = 'public.activity_logs'::regclass;
+  select pg_catalog.pg_get_userbyid(c.relowner) into v_owner
+    from pg_catalog.pg_class c where c.oid = 'public.activity_logs'::regclass;
   -- The owner path is decided before the shared role is looked at, on purpose: if the role is
   -- missing, the owner must still be able to run retention, and the answer must not depend on the
   -- order of the conditions below.
@@ -430,7 +433,7 @@ begin
   select count(*),
          string_agg(t.tgname, ', ') filter (where t.tgenabled <> 'O')
     into v_present, v_disabled
-    from pg_trigger t
+    from pg_catalog.pg_trigger t
    where t.tgrelid = 'public.activity_logs'::regclass
      and t.tgname in ('activity_logs_no_update','activity_logs_no_delete','activity_logs_no_truncate')
      and not t.tgisinternal;
@@ -460,13 +463,13 @@ declare
   v_n integer;
   v_guarded boolean;
 begin
-  if session_user <> (select pg_get_userbyid(c.relowner)
-                        from pg_class c where c.oid = 'public.activity_logs'::regclass) then
+  if session_user <> (select pg_catalog.pg_get_userbyid(c.relowner)
+                        from pg_catalog.pg_class c where c.oid = 'public.activity_logs'::regclass) then
     raise exception 'PERMISSION_DENIED: the redaction backfill runs only as the table owner (session_user = %)', session_user
       using errcode = 'ZA002';
   end if;
 
-  v_guarded := exists (select 1 from pg_trigger
+  v_guarded := exists (select 1 from pg_catalog.pg_trigger
                         where tgrelid = 'public.activity_logs'::regclass
                           and tgname = 'activity_logs_no_update' and not tgisinternal);
   if v_guarded then
@@ -547,7 +550,7 @@ begin
   if tg_op = 'DELETE'
      and current_setting('nazra.audit_retention', true) = 'on'
      and (session_user = (select pg_catalog.pg_get_userbyid(c.relowner)
-                            from pg_class c
+                            from pg_catalog.pg_class c
                            where c.oid = 'public.audit_trail'::regclass)
           -- to_regrole() instead of the role name: if the role is absent, pg_has_role() with a NULL
           -- oid is NULL, so the gate refuses with its own exception instead of raising "role does
@@ -928,8 +931,8 @@ BEGIN
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_retention_allowed';
-  IF md5(v_src) <> '5e8f7e15f4bb5a0f0d5ad81e963ec795' THEN
-    RAISE EXCEPTION 'BODY CHANGED: activity_logs_retention_allowed — expected % got %', '5e8f7e15f4bb5a0f0d5ad81e963ec795', md5(v_src);
+  IF md5(v_src) <> 'c5c4096c7b5197cf246e8b02973ab39e' THEN
+    RAISE EXCEPTION 'BODY CHANGED: activity_logs_retention_allowed — expected % got %', 'c5c4096c7b5197cf246e8b02973ab39e', md5(v_src);
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'purge_old_activity_logs';
@@ -943,13 +946,13 @@ BEGIN
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'run_activity_logs_retention';
-  IF md5(v_src) <> '70fab7ea578b003f1369f57629f85ab6' THEN
-    RAISE EXCEPTION 'BODY CHANGED: run_activity_logs_retention — expected % got %', '70fab7ea578b003f1369f57629f85ab6', md5(v_src);
+  IF md5(v_src) <> '457e849c8dac66aabe2e5c8fd4fbbc9b' THEN
+    RAISE EXCEPTION 'BODY CHANGED: run_activity_logs_retention — expected % got %', '457e849c8dac66aabe2e5c8fd4fbbc9b', md5(v_src);
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'backfill_activity_logs_redaction';
-  IF md5(v_src) <> '2e27bf61454f8d1164f9fd4499d180f0' THEN
-    RAISE EXCEPTION 'BODY CHANGED: backfill_activity_logs_redaction — expected % got %', '2e27bf61454f8d1164f9fd4499d180f0', md5(v_src);
+  IF md5(v_src) <> 'f798cb24b7ee7d054ec1beb23b624472' THEN
+    RAISE EXCEPTION 'BODY CHANGED: backfill_activity_logs_redaction — expected % got %', 'f798cb24b7ee7d054ec1beb23b624472', md5(v_src);
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_append_only';
@@ -958,8 +961,8 @@ BEGIN
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'audit_trail_append_only';
-  IF md5(v_src) <> '4823f5886e57987aa25f9298ae3c864a' THEN
-    RAISE EXCEPTION 'BODY CHANGED: audit_trail_append_only — expected % got %', '4823f5886e57987aa25f9298ae3c864a', md5(v_src);
+  IF md5(v_src) <> 'fa53a37383593a4f798b3076568fc46b' THEN
+    RAISE EXCEPTION 'BODY CHANGED: audit_trail_append_only — expected % got %', 'fa53a37383593a4f798b3076568fc46b', md5(v_src);
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'block_client_expense_status_change';
