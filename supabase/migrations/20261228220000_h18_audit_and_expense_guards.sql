@@ -635,82 +635,230 @@ DECLARE
   v_oid oid;
   v_src text;
   v_bad text := '';
+  v_sig text := '';
 BEGIN
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_identifying_keys'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' activity_logs_identifying_keys'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'activity_logs_identifying_keys') THEN
+      v_sig := v_sig || ' activity_logs_identifying_keys';
+    ELSE
+      v_bad := v_bad || ' activity_logs_identifying_keys';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_secret_keys'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' activity_logs_secret_keys'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'activity_logs_secret_keys') THEN
+      v_sig := v_sig || ' activity_logs_secret_keys';
+    ELSE
+      v_bad := v_bad || ' activity_logs_secret_keys';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_sensitive_keys'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' activity_logs_sensitive_keys'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'activity_logs_sensitive_keys') THEN
+      v_sig := v_sig || ' activity_logs_sensitive_keys';
+    ELSE
+      v_bad := v_bad || ' activity_logs_sensitive_keys';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'audit_masked_keys'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' audit_masked_keys'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'audit_masked_keys') THEN
+      v_sig := v_sig || ' audit_masked_keys';
+    ELSE
+      v_bad := v_bad || ' audit_masked_keys';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'audit_sensitive_keys'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' audit_sensitive_keys'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'audit_sensitive_keys') THEN
+      v_sig := v_sig || ' audit_sensitive_keys';
+    ELSE
+      v_bad := v_bad || ' audit_sensitive_keys';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_redact_row'
      AND pg_get_function_identity_arguments(p.oid) = 'p_row jsonb';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' activity_logs_redact_row'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'activity_logs_redact_row') THEN
+      v_sig := v_sig || ' activity_logs_redact_row';
+    ELSE
+      v_bad := v_bad || ' activity_logs_redact_row';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'audit_redact_row'
      AND pg_get_function_identity_arguments(p.oid) = 'p_row jsonb';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' audit_redact_row'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'audit_redact_row') THEN
+      v_sig := v_sig || ' audit_redact_row';
+    ELSE
+      v_bad := v_bad || ' audit_redact_row';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_redact'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' activity_logs_redact'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'activity_logs_redact') THEN
+      v_sig := v_sig || ' activity_logs_redact';
+    ELSE
+      v_bad := v_bad || ' activity_logs_redact';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'audit_trail_redact'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' audit_trail_redact'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'audit_trail_redact') THEN
+      v_sig := v_sig || ' audit_trail_redact';
+    ELSE
+      v_bad := v_bad || ' audit_trail_redact';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_retention_allowed'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' activity_logs_retention_allowed'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'activity_logs_retention_allowed') THEN
+      v_sig := v_sig || ' activity_logs_retention_allowed';
+    ELSE
+      v_bad := v_bad || ' activity_logs_retention_allowed';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'purge_old_activity_logs'
-     AND pg_get_function_identity_arguments(p.oid) = 'p_tenant uuid, p_retention_days integer DEFAULT 365, p_batch integer DEFAULT 5000';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' purge_old_activity_logs'; END IF;
+     AND pg_get_function_identity_arguments(p.oid) = 'p_tenant uuid, p_retention_days integer, p_batch integer';
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'purge_old_activity_logs') THEN
+      v_sig := v_sig || ' purge_old_activity_logs';
+    ELSE
+      v_bad := v_bad || ' purge_old_activity_logs';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'purge_orphan_activity_logs'
-     AND pg_get_function_identity_arguments(p.oid) = 'p_retention_days integer DEFAULT 365, p_batch integer DEFAULT 5000';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' purge_orphan_activity_logs'; END IF;
+     AND pg_get_function_identity_arguments(p.oid) = 'p_retention_days integer, p_batch integer';
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'purge_orphan_activity_logs') THEN
+      v_sig := v_sig || ' purge_orphan_activity_logs';
+    ELSE
+      v_bad := v_bad || ' purge_orphan_activity_logs';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'run_activity_logs_retention'
-     AND pg_get_function_identity_arguments(p.oid) = 'p_tenant uuid, p_retention_days integer DEFAULT 365, p_batch integer DEFAULT 5000';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' run_activity_logs_retention'; END IF;
+     AND pg_get_function_identity_arguments(p.oid) = 'p_tenant uuid, p_retention_days integer, p_batch integer';
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'run_activity_logs_retention') THEN
+      v_sig := v_sig || ' run_activity_logs_retention';
+    ELSE
+      v_bad := v_bad || ' run_activity_logs_retention';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'backfill_activity_logs_redaction'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' backfill_activity_logs_redaction'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'backfill_activity_logs_redaction') THEN
+      v_sig := v_sig || ' backfill_activity_logs_redaction';
+    ELSE
+      v_bad := v_bad || ' backfill_activity_logs_redaction';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_append_only'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' activity_logs_append_only'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'activity_logs_append_only') THEN
+      v_sig := v_sig || ' activity_logs_append_only';
+    ELSE
+      v_bad := v_bad || ' activity_logs_append_only';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'audit_trail_append_only'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' audit_trail_append_only'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'audit_trail_append_only') THEN
+      v_sig := v_sig || ' audit_trail_append_only';
+    ELSE
+      v_bad := v_bad || ' audit_trail_append_only';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'block_client_expense_status_change'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' block_client_expense_status_change'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'block_client_expense_status_change') THEN
+      v_sig := v_sig || ' block_client_expense_status_change';
+    ELSE
+      v_bad := v_bad || ' block_client_expense_status_change';
+    END IF;
+  END IF;
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'force_client_expense_pending'
      AND pg_get_function_identity_arguments(p.oid) = '';
-  IF v_oid IS NULL THEN v_bad := v_bad || ' force_client_expense_pending'; END IF;
+  IF v_oid IS NULL THEN
+    -- فرق بين «مش موجودة خالص» و«موجودة بتوقيع مختلف»: الأول تبعية مكسورة، التاني تحقق فاشل
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.proname = 'force_client_expense_pending') THEN
+      v_sig := v_sig || ' force_client_expense_pending';
+    ELSE
+      v_bad := v_bad || ' force_client_expense_pending';
+    END IF;
+  END IF;
 
   IF v_bad <> '' THEN
-    RAISE EXCEPTION 'H18 VERIFY FAILED: دوال مش موجودة أو توقيع مختلف:%', v_bad;
+    RAISE EXCEPTION 'H18 VERIFY FAILED: دوال مش موجودة خالص بعد الترحيل:%', v_bad;
+  END IF;
+  IF v_sig <> '' THEN
+    RAISE EXCEPTION 'H18 VERIFY FAILED: دوال موجودة بتوقيع مختلف عن المتوقع:%', v_sig;
   END IF;
 
   IF EXISTS (
