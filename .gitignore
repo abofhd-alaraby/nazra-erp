@@ -52,3 +52,6 @@ scripts/audits/output/.determinism/
 !scripts/audits/output/wave2-discovery/design-system-inventory.json
 !scripts/audits/output/wave2-discovery/raw-colors-allowlist.json
 !scripts/audits/output/wave2-discovery/ui-kit-allowlist.json
+
+# local connection helper: credentials, never committed
+scripts/conn.sh
