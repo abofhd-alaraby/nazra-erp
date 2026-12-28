@@ -1,77 +1,49 @@
--- 20261216145000  delete the field-permission rows that no reader asks for
+-- 20261216145000  dead field-permission rows: REPORT ONLY, no delete
 --
--- MEASURED on the published export of 16 Dec 2026 03:34: role_field_permissions holds 10 rows, five
--- (section, field) pairs across two roles. Four of the five are read by the app:
--- invoices.money, invoices.total_amount, invoices.paid_amount, customers.money (useMoneyVisibility).
--- The fifth, `invoices.remaining`, is read by nothing: the screen builds its switches from its own
--- field list, and no gate reads the column. Two rows carry it — one for أمين مخزن, one for مشاهد,
--- both can_view = false.
+-- This number was first pushed with a DELETE. It is not applied anywhere, and the delete is withdrawn:
+-- removing a permission row is a decision, not a cleanup, and it saves nothing today. What is left is
+-- a report — it counts the rows that no reader asks for and says so, and changes nothing.
 --
--- A row nobody reads is worse than a missing row: the screen will show a switch, the admin will save
--- it, and nothing will change. So they go.
+-- MEASURED (published export 16 Dec 2026 03:34): role_field_permissions holds 10 rows, five
+-- (section, field) pairs across two roles. Four of the five are read by the app (useMoneyVisibility):
+-- invoices.money, invoices.total_amount, invoices.paid_amount, customers.money. The fifth,
+-- `invoices.remaining`, is read by nothing — the screen builds its switches from its own field list and
+-- no gate reads the column. Two rows carry it, both can_view = false (أمين مخزن, مشاهد).
 --
--- SCOPE: only rows whose (section, field_name) has no active row in public.field_catalog. Today that
--- is exactly the two `invoices.remaining` rows. When the money keys arrive they are seeded in
--- field_catalog first, so a legitimate row can never be caught by this delete on a later run.
+-- WHAT TO DO WITH THEM: nothing in this package. If they are ever removed, that is its own package with
+-- its own decision, and by then the same report below will say whether the count is still two.
 --
--- Runs after 20261216121000 (the catalogue). If the catalogue is missing, this refuses to run rather
--- than deleting on a guess.
+-- This migration creates no object, changes no row and writes no data. It is here so the number stays
+-- in the chain and nobody re-uses it for a delete.
 
-do $cleanup$
+do $report$
 declare
-  v_deleted int;
-  v_list text;
+  v_rows int;
+  v_pairs text;
+  v_total int;
 begin
-  if to_regclass('public.field_catalog') is null then
-    raise exception 'ABORTED: public.field_catalog does not exist. Apply 20261216143000 first; this migration will not delete rows on a guess.';
-  end if;
+  select count(*) into v_total from public.role_field_permissions;
 
-  select count(*), string_agg(section || '.' || field_name || ' (' || count::text || ')', ', ')
-    into v_deleted, v_list
+  select count(*), string_agg(section || '.' || field_name || ' (' || n::text || ' rows)', ', ')
+    into v_rows, v_pairs
     from (
-      select section, field_name, count(*) as count
-        from public.role_field_permissions rfp
-       where not exists (
-         select 1 from public.field_catalog fc
-          where fc.section = rfp.section
-            and fc.field_name = rfp.field_name
-            and fc.is_active)
+      select section, field_name, count(*) as n
+        from public.role_field_permissions
        group by section, field_name
-    ) s;
-
-  if v_deleted = 0 then
-    raise notice 'CLEANUP: nothing to delete — every field-permission row has an active catalogue field';
-    return;
-  end if;
-
-  raise notice 'CLEANUP: deleting % field-permission pair(s) with no reader: %', v_deleted, v_list;
-
-  delete from public.role_field_permissions rfp
+      having count(*) > 0
+    ) s
    where not exists (
      select 1 from public.field_catalog fc
-      where fc.section = rfp.section
-        and fc.field_name = rfp.field_name
-        and fc.is_active);
+      where fc.section = s.section and fc.field_name = s.field_name and fc.is_active);
 
-  raise notice 'CLEANUP: done';
-end
-$cleanup$;
+  raise notice 'REPORT 20261216145000: role_field_permissions has % rows in total', v_total;
 
--- Self-check: nothing that has no reader is left behind.
-do $chk$
-declare
-  v_left int;
-begin
-  select count(*) into v_left
-    from public.role_field_permissions rfp
-   where not exists (
-     select 1 from public.field_catalog fc
-      where fc.section = rfp.section
-        and fc.field_name = rfp.field_name
-        and fc.is_active);
-  if v_left > 0 then
-    raise exception 'CHECK FAILED: % row(s) still carry a field with no reader', v_left;
+  if v_rows is null or v_rows = 0 then
+    raise notice 'REPORT 20261216145000: every field-permission row is backed by an active catalogue field — nothing unused';
+  else
+    raise notice 'REPORT 20261216145000: % (section, field) pair(s) have no active reader: % — NOT deleted; a removal needs its own decision', v_rows, v_pairs;
   end if;
-  raise notice 'CHECK OK: every remaining field-permission row is backed by an active catalogue field';
+
+  raise notice 'REPORT 20261216145000: no rows changed, no object created';
 end
-$chk$;
+$report$;
