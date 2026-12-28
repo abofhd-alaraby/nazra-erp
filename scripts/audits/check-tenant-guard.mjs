@@ -174,3 +174,10 @@ console.log(
   `tenant-guard: OK — ${tenantTables} جدول شركة: ${protectedTables.length} الكتابة مفتوحة ومحمية بالتريجر · `
   + `${shapeOnly.length} الكتابة مقفولة بالصلاحيات فالتريجر شكل · ${exempt} مستثنى بسبب مكتوب · صفر ثغرة. التقرير: ${OUT}`,
 );
+// الأسماء، مش العدد: رقم من غير أسماء بيخلّي اللي بيقرا يفتح JSON أو يخمّن.
+if (shapeOnly.length) {
+  console.log(`tenant-guard: التريجر شكل على (${shapeOnly.length}): ${shapeOnly.join(", ")}`);
+}
+if (protectedTables.length) {
+  console.log(`tenant-guard: الكتابة مفتوحة ومحمية بالتريجر (${protectedTables.length}): ${protectedTables.join(", ")}`);
+}
