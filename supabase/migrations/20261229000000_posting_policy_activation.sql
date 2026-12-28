@@ -23,6 +23,25 @@ create table if not exists public.posting_policy_activation (
   evidence       text not null
 );
 
+-- نفس فحص الأعمدة الإلزامية اللي في migration_log وbackup_runs: الجدول موجود
+-- على المنشورة، فـcreate table if not exists مش بتعمل حاجة. لو عمود ناقص هناك،
+-- الخطأ كان هيطلع خام عند الـinsert في نص الحزمة؛ البلوك ده بيوقّفها في أولها
+-- برسالة بتسمّي العمود.
+do $chk$
+declare _missing text;
+begin
+  select string_agg(c, ', ' order by c) into _missing
+    from unnest(array['id','policy_key','policy_version','activated_at',
+                      'activated_by','evidence']) as c
+   where not exists (select 1 from information_schema.columns
+                      where table_schema = 'public'
+                        and table_name = 'posting_policy_activation'
+                        and column_name = c);
+  if _missing is not null then
+    raise exception 'POSTING_POLICY_ABORTED: الجدول موجود وناقصه أعمدة: %', _missing;
+  end if;
+end $chk$;
+
 alter table public.posting_policy_activation enable row level security;
 revoke all on public.posting_policy_activation from anon, authenticated;
 grant select, insert on public.posting_policy_activation to service_role;
@@ -30,7 +49,7 @@ grant select, insert on public.posting_policy_activation to service_role;
 -- صف التأسيس: موجود بس لو مفيش أي صف للسياسة دي.
 -- evidence بيقول إنه تأسيس لبناء من الصفر — مش إقرار قرار إنتاج على القاعدة دي.
 insert into public.posting_policy_activation (policy_key, policy_version, activated_by, evidence)
-select 'invoice_totals', 'v1', 'baseline seed (repo migration 20261228280000)',
+select 'invoice_totals', 'v1', 'baseline seed (repo migration 20261229000000)',
        'baseline seed — مفيش قياس على القاعدة دي. الصف ده بيوجد السياسة لبناء من الصفر؛ '
        || 'قرار التفعيل على المنشورة مسجّل في صف منفصل بمصدر نسخته ومراجعته.'
 where not exists (

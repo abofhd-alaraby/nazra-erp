@@ -93,9 +93,13 @@ create trigger migration_log_stamp before insert on public.migration_log
   for each row execute function public.migration_log_stamp();
 
 revoke all on public.migration_log from anon, authenticated;
+-- service_role كان ممنوح له delete/truncate/update — بالظبط اللي التريجرات بترفضه.
+-- النهاردة التريجرات بتمنع، بس ده دفاع بيلغي نفسه: disable trigger للصيانة ونسي
+-- يرجعها، وservice_role يبقى عنده وصول كامل لسجل المفروض إنه append-only.
+-- المنح يبقى قد اللي التريجرات بتسمحه: قراءة وإضافة وبس.
+revoke all on public.migration_log from service_role;
+grant select, insert on public.migration_log to service_role;
 grant all on public.migration_log to postgres;
-grant delete, insert, references, select, trigger, truncate, update
-  on public.migration_log to service_role;
 
 -- فحص سلوكي: الإضافة مسموحة، والتعديل والحذف والتفريغ مرفوضين.
 -- البلوك بيترجع في الآخر (PROBE_ROLLBACK) فمفيش صف بيفضل.
