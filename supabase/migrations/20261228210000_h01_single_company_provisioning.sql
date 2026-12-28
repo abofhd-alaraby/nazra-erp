@@ -429,13 +429,37 @@ $dup$;
 alter table public.custom_roles drop constraint if exists custom_roles_name_key;
 drop index if exists public.custom_roles_name_key;
 
--- coalesce بدل NULLS NOT DISTINCT: بيشتغل على أي إصدار، وبيغطي الأدوار
--- النظامية القديمة اللي tenant_id فيها NULL كمان.
+-- التمييز بين «عام» و«شركة» مقصود ومفروض، مش محسوب بـcoalesce. القيمة البديلة
+-- (coalesce(tenant_id, zero-uuid)) كانت بتخلط «عام» بشركة وهمية؛ قيدين جزئيين
+-- بدلها: واحد للعام وواحد للشركة، وكل واحد بيقول شرطه بنفسه.
+--
+-- التطبيع العربي: الأسماء بتتخزن وتتقارن بايت ببايت، من غير أي تطبيع — «أحمد»
+-- و«احمد» اسمين مختلفين، والهمزة والتاء المربوطة والمسافات وحالة الحرف كلها
+-- فروق حقيقية. ده سلوك القاعدة الحالي موثّقًا، مش قاعدة جديدة: أي تطبيع يحتاج
+-- قرار تسمية صريح، وفحص اصطدامات على المنشورة قبل التنفيذ.
+drop index if exists public.ux_custom_roles_tenant_name;
+create unique index if not exists ux_custom_roles_global_name
+  on public.custom_roles (name) where tenant_id is null;
 create unique index if not exists ux_custom_roles_tenant_name
-  on public.custom_roles (coalesce(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid), name);
+  on public.custom_roles (tenant_id, name) where tenant_id is not null;
 
+comment on index public.ux_custom_roles_global_name is
+  'H01: الاسم فريد بين الأدوار العامة (tenant_id is null).';
 comment on index public.ux_custom_roles_tenant_name is
   'H01: اسم الدور فريد داخل الشركة، مش على مستوى القاعدة — كل شركة محاسبها لوحدها.';
+
+-- مسارات الإدراج في الريبو اللي بتسيب tenant_id فاضي (أدوار عامة) مقصودة
+-- ومحصورة: 20251225000751 (الأدوار الأساسية القديمة) · 20261216150000
+-- (الدور العام «مشاهد») · واختبار الحزمة دي. أي مسار جديد بيسيب tenant_id فاضي
+-- بيدخل دورًا عامًا وياخد قيد العام — فالفرق لازم يكون مكتوب في المسار نفسه،
+-- والبلوك ده بيقول الأدوار العامة الموجودة بصوت عالي عشان الفرق يبان.
+do $globals$
+declare _n int; _list text;
+begin
+  select count(*), string_agg(name, ', ' order by name) into _n, _list
+    from public.custom_roles where tenant_id is null;
+  raise notice 'H01: أدوار عامة (tenant_id is null) = % [%] — أي دور شركة هنا بيبقى عام بالسهو', _n, coalesce(_list, '');
+end $globals$;
 
 -- ---------------------------------------------------------------------
 -- 4ب-٢) دليل الحسابات: نفس مشكلة اسم الدور، على رمز الحساب.
@@ -1237,6 +1261,7 @@ declare
   _roles int;
   _per int;
   _map int;
+  _made_global int := 0;
 begin
   begin
     insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at,
@@ -1290,6 +1315,9 @@ begin
   select 'مشاهد', null, false, true, 'sales'
    where not exists (select 1 from public.custom_roles
                       where tenant_id is null and name = 'مشاهد');
+  -- هل الدور العام من عندنا ولا موجود من قبل؟ الفرق بيفرّق في تفسير أي اختلاف
+  -- في base_role بعد كده.
+  get diagnostics _made_global = row_count;
 
   declare
     _u2 uuid := gen_random_uuid();
@@ -1325,12 +1353,19 @@ begin
         raise exception 'PROBE FAILED: الإسناد اختار الدور العام «مشاهد» نفسه (%)', _picked;
       end if;
       select base_role into _t_base from public.custom_roles where id = _picked;
-      -- سؤال صح، بس جوابه مش شرط تنفيذ: على المنشورة مفيش دور عام أصلاً والحزمة
-      -- بتعمله بـsales فالمقارنة متعادلة، وعلى بناء من الصفر الدور العام جاي من
-      -- ميجريشن تاني وbase_role بتاعه مش مضمون. notice بتقول الحقيقة من غير ما
-      -- توقف بناء سليم.
+      -- سؤال صح، بس جوابه مش شرط تنفيذ. والفرق بين حالتين لازم يبان في الرسالة:
+      --   متوقع: الدور العام من عندنا (زرعناه بـsales) — المقارنة متعادلة.
+      --   مفاجأة: الدور العام موجود من قبل بـbase_role مختلف — المقارنة مش عادلة،
+      --           والسبب مش الحزمة، والحزمة مش هتوقف عشانه.
       if _t_base is distinct from _g_base then
-        raise notice 'PROBE NOTE: base_role مش زي زي (شركة % · عام %) — المقارنة مش عادلة هنا', _t_base, _g_base;
+        if _made_global > 0 then
+          raise notice 'PROBE NOTE (unexpected): زرعنا الدور العام بـsales بس base_role الفعلي % مقابل % للشركة — حاجة غيّرته', _g_base, _t_base;
+        else
+          raise notice 'PROBE NOTE (unexpected): الدور العام «مشاهد» موجود من قبل بـbase_role % مختلف عن % لدور الشركة — المقارنة مش عادلة، والفرق مش من الحزمة', _g_base, _t_base;
+        end if;
+      else
+        raise notice 'PROBE NOTE (expected): base_role متساوي (%) — المقارنة عادلة، والدور العام %', _t_base,
+          case when _made_global > 0 then 'من عندنا' else 'موجود من قبل' end;
       end if;
     end;
   end;
