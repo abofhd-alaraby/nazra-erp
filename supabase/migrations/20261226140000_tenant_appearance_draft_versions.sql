@@ -148,6 +148,24 @@ $$;
 COMMENT ON FUNCTION public.nazra_contrast(TEXT, TEXT) IS
   'WCAG 2.1 contrast ratio between two #rrggbb colours. Used to gate publishing, not to advise.';
 
+-- The text on a colour is derived, never assumed: a mid-tone brand colour with
+-- white text is unreadable, and the same colour with black text passes. The gate
+-- is the pair (background, derived text) at 4.5:1 — not the colour against white.
+CREATE OR REPLACE FUNCTION public.nazra_best_text(p_background TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT CASE
+    WHEN public.nazra_contrast(p_background, '#FFFFFF') >= public.nazra_contrast(p_background, '#000000')
+      THEN '#FFFFFF'
+    ELSE '#000000'
+  END;
+$$;
+
+COMMENT ON FUNCTION public.nazra_best_text(TEXT) IS
+  'The text colour that reads best on this background: white or black, whichever contrasts more.';
+
 CREATE OR REPLACE FUNCTION public.nazra_check_appearance(p_values JSONB)
 RETURNS VOID
 LANGUAGE plpgsql
@@ -155,7 +173,7 @@ IMMUTABLE
 AS $$
 DECLARE
   v_colour TEXT;
-  v_size INTEGER;
+  v_size NUMERIC;
   v_weight INTEGER;
   v_line NUMERIC;
   v_density TEXT;
@@ -166,15 +184,17 @@ BEGIN
     RETURN;
   END IF;
 
-  v_colour := p_values->>'primary_color';
-  IF v_colour IS NOT NULL THEN
-    IF public.nazra_contrast(v_colour, '#FFFFFF') < 4.5 THEN
-      RAISE EXCEPTION 'لون الشركة مش بيعدّي التباين مع النص الأبيض (لازم 4.5:1 على الأقل) — النسبة: %',
-        round(public.nazra_contrast(v_colour, '#FFFFFF'), 2);
+  FOREACH v_colour IN ARRAY ARRAY[p_values->>'primary_color', p_values->>'accent_color']
+  LOOP
+    CONTINUE WHEN v_colour IS NULL;
+    IF public.nazra_contrast(v_colour, public.nazra_best_text(v_colour)) < 4.5 THEN
+      RAISE EXCEPTION 'اللون % مش بيعدّي 4.5:1 مع أفضل نص عليه (%) — النسبة: %',
+        v_colour, public.nazra_best_text(v_colour),
+        round(public.nazra_contrast(v_colour, public.nazra_best_text(v_colour)), 2);
     END IF;
-  END IF;
+  END LOOP;
 
-  v_size := (p_values->>'base_font_size')::INTEGER;
+  v_size := (p_values->>'base_font_size')::NUMERIC;
   IF v_size IS NOT NULL AND (v_size < 12 OR v_size > 18) THEN
     RAISE EXCEPTION 'حجم النص الأساسي لازم يكون بين 12 و18 — القيمة: %', v_size;
   END IF;
@@ -208,13 +228,41 @@ $$;
 COMMENT ON FUNCTION public.nazra_check_appearance(JSONB) IS
   'Rejects an appearance payload that breaks the agreed limits or the contrast gate. Called by the trigger on tenant_appearance, so the draft and the published columns are both covered.';
 
+-- The gate judges what this write changes, never the whole row: a company whose
+-- stored colour predates the gate must still be able to save, publish and
+-- restore. History is not on trial — a new value is.
+CREATE OR REPLACE FUNCTION public.nazra_changed_appearance(p_old JSONB, p_new JSONB)
+RETURNS JSONB
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT COALESCE(jsonb_object_agg(n.key, n.value), '{}'::jsonb)
+  FROM jsonb_each(p_new) AS n
+  WHERE p_old->n.key IS DISTINCT FROM n.value;
+$$;
+
 CREATE OR REPLACE FUNCTION public.nazra_tenant_appearance_guard()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  PERFORM public.nazra_check_appearance(NEW.draft);
-  PERFORM public.nazra_check_appearance(public.tenant_appearance_snapshot(NEW));
+  IF TG_OP = 'INSERT' THEN
+    PERFORM public.nazra_check_appearance(public.tenant_appearance_snapshot(NEW));
+    PERFORM public.nazra_check_appearance(NEW.draft);
+    RETURN NEW;
+  END IF;
+
+  PERFORM public.nazra_check_appearance(
+    public.nazra_changed_appearance(
+      public.tenant_appearance_snapshot(OLD),
+      public.tenant_appearance_snapshot(NEW)
+    )
+  );
+
+  IF NEW.draft IS DISTINCT FROM OLD.draft THEN
+    PERFORM public.nazra_check_appearance(NEW.draft);
+  END IF;
+
   RETURN NEW;
 END;
 $$;
@@ -262,6 +310,15 @@ BEGIN
   IF v_draft IS NULL THEN
     RAISE EXCEPTION 'nothing is waiting to be published';
   END IF;
+
+  -- Publishing is where a stored row that predates the gate gets caught: the
+  -- draft is judged together with the values it would replace, and the report
+  -- names the field that has to be fixed. Saving and restoring stay open.
+  BEGIN
+    PERFORM public.nazra_check_appearance(public.tenant_appearance_snapshot(v_row) || v_draft);
+  EXCEPTION WHEN OTHERS THEN
+    RAISE EXCEPTION 'النشر مرفوض — القيمة دي محتاجة تصليح قبل النشر: %', SQLERRM;
+  END;
 
   UPDATE public.tenant_appearance SET
     palette_id = COALESCE(v_draft->>'palette_id', palette_id),
