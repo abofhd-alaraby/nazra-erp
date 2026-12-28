@@ -192,7 +192,7 @@ export function useInvoicesList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [globalSearchExpression, filtersKey, customerFiltered, toast]);
 
-  const { data: totalCount = 0 } = useQuery({
+  const { data: totalCount = 0, error: countError } = useQuery({
     queryKey: ['invoices-count', debouncedSearch, filtersKey],
     queryFn: async () => {
       let query = supabase
@@ -215,7 +215,7 @@ export function useInvoicesList() {
    * PostgREST row cap, so a server-side aggregate is the durable answer once the
    * invoice count grows past it.
    */
-  const { data: filteredTotals } = useQuery({
+  const { data: filteredTotals, error: filteredTotalsError } = useQuery({
     queryKey: ['invoices-filtered-totals', debouncedSearch, filtersKey],
     queryFn: async () => {
       let query = supabase.from('invoices').select('total_amount, paid_amount');
@@ -286,7 +286,7 @@ export function useInvoicesList() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: stats } = useQuery({
+  const { data: stats, error: statsError } = useQuery({
     queryKey: ['invoices-stats'],
     queryFn: async () => {
       // due_date rides along with the amounts: the aging strip needs it for
@@ -349,12 +349,14 @@ export function useInvoicesList() {
   const handleAdd = useCallback(() => { setSelectedInvoice(null); setDialogOpen(true); }, []);
   const handleRefresh = useCallback(async () => { await refetch(); }, [refetch]);
 
+  // A dash, not a zero: these four chips are read as facts about the month.
+  const statValue = (value: number | string) => (statsError ? '—' : `${value}`);
   const statItems = useMemo(() => [
-    { label: 'إجمالي الفواتير', value: invoiceStats.total, color: 'text-primary-text', bgColor: 'bg-primary/10' },
-    { label: 'غير مدفوعة', value: invoiceStats.unpaid, color: 'text-destructive', bgColor: 'bg-destructive/10' },
-    { label: 'إجمالي المبيعات', value: `${formatNumber(invoiceStats.totalValue)}`, color: 'text-success', bgColor: 'bg-success/10' },
-    { label: 'مستحق التحصيل', value: `${formatNumber(invoiceStats.unpaidValue)}`, color: 'text-warning', bgColor: 'bg-warning/10' },
-  ], [invoiceStats]);
+    { label: 'إجمالي الفواتير', value: statValue(invoiceStats.total), color: 'text-primary-text', bgColor: 'bg-primary/10' },
+    { label: 'غير مدفوعة', value: statValue(invoiceStats.unpaid), color: 'text-destructive', bgColor: 'bg-destructive/10' },
+    { label: 'إجمالي المبيعات', value: statValue(formatNumber(invoiceStats.totalValue)), color: 'text-success', bgColor: 'bg-success/10' },
+    { label: 'مستحق التحصيل', value: statValue(formatNumber(invoiceStats.unpaidValue)), color: 'text-warning', bgColor: 'bg-warning/10' },
+  ], [invoiceStats, statsError]);
 
   return {
     searchQuery, setSearchQuery, debouncedSearch,
@@ -362,6 +364,9 @@ export function useInvoicesList() {
     printDialogOpen, setPrintDialogOpen, printInvoiceId, setPrintInvoiceId,
     canEdit, canDelete, invoices, isLoading, error: error as Error | null, refetch, sortedData, sortConfig, requestSort,
     columnFilters, totals, deleteMutation, handleEdit, handleAdd, handleRefresh,
+    statsError: (statsError as Error | null) ?? null,
+    totalsError: (filteredTotalsError as Error | null) ?? null,
+    countError: (countError as Error | null) ?? null,
     customerOptions, customerOptionsLoading, invoiceNumberOptions, invoiceNumberOptionsLoading,
     statItems, invoiceStats, agingRows, pagination, totalCount, duplicate, isDuplicating,
     selectedIds, toggleSelect, clearSelection, bulkPrint, isBulkPrinting,

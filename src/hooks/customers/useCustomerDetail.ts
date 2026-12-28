@@ -35,7 +35,7 @@ export function useCustomerDetail(id: string | undefined) {
   // === CORE: customer data ===
   // Use the customer record already cached by the list page as instant
   // placeholder data — eliminates the blank-header flash on mobile (improves LCP).
-  const { data: customer, isLoading } = useQuery({
+  const { data: customer, isLoading, error: customerError, refetch: refetchCustomer } = useQuery({
     queryKey: ['customer', id],
     queryFn: () => customerRepository.findById(id!),
     enabled: !!id,
@@ -53,14 +53,14 @@ export function useCustomerDetail(id: string | undefined) {
     },
   });
 
-  const { data: addresses = [] } = useQuery({
+  const { data: addresses = [], error: addressesError } = useQuery({
     queryKey: ['customer-addresses', id],
     queryFn: () => customerRepository.findAddresses(id!),
     enabled: !!id,
   });
 
   // === FINANCIAL SUMMARY via server-side RPC (replaces client-side calculation) ===
-  const { data: financialSummary } = useQuery({
+  const { data: financialSummary, error: financialError, refetch: refetchFinancial } = useQuery({
     queryKey: ['customer-financial-summary', id],
     queryFn: async (): Promise<FinancialSummary> => {
       const { data, error } = await supabase.rpc('get_customer_financial_summary', {
@@ -114,7 +114,7 @@ export function useCustomerDetail(id: string | undefined) {
 
   // Non-paginated invoices: header stats + financial tab + mobile feed
   const invoicesNeeded = needsForTab('invoices') || needsForTab('financial') || needsForMobile;
-  const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
+  const { data: invoices = [], isLoading: invoicesLoading, error: invoicesError, refetch: refetchInvoices } = useQuery({
     queryKey: ['customer-invoices', id, canSeeInvoiceMoney],
     queryFn: () => customerRelationsRepo.findInvoices(id!, canSeeInvoiceMoney),
     enabled: !!id && invoicesNeeded,
@@ -123,7 +123,7 @@ export function useCustomerDetail(id: string | undefined) {
   });
 
   // Paginated invoices: only the invoices tab actually paginates the table.
-  const { data: paginatedInvoices, isLoading: paginatedInvoicesLoading } = useQuery({
+  const { data: paginatedInvoices, isLoading: paginatedInvoicesLoading, error: paginatedInvoicesError, refetch: refetchPaginatedInvoices } = useQuery({
     queryKey: ['customer-invoices-paginated', id, invoicePage, invoicePageSize, canSeeInvoiceMoney],
     queryFn: () => customerRelationsRepo.findInvoicesPaginated(id!, invoicePage, invoicePageSize, canSeeInvoiceMoney),
     enabled: !!id && needsForTab('invoices'),
@@ -133,7 +133,7 @@ export function useCustomerDetail(id: string | undefined) {
   });
 
   const paymentsNeeded = needsForTab('payments') || needsForMobile;
-  const { data: payments = [], isLoading: paymentsLoading } = useQuery({
+  const { data: payments = [], isLoading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useQuery({
     queryKey: ['customer-payments', id],
     queryFn: () => customerRelationsRepo.findPayments(id!),
     enabled: !!id && paymentsNeeded,
@@ -141,7 +141,7 @@ export function useCustomerDetail(id: string | undefined) {
     refetchOnWindowFocus: false,
   });
 
-  const { data: paginatedPayments, isLoading: paginatedPaymentsLoading } = useQuery({
+  const { data: paginatedPayments, isLoading: paginatedPaymentsLoading, error: paginatedPaymentsError, refetch: refetchPaginatedPayments } = useQuery({
     queryKey: ['customer-payments-paginated', id, paymentPage, paymentPageSize],
     queryFn: () => customerRelationsRepo.findPaymentsPaginated(id!, paymentPage, paymentPageSize),
     enabled: !!id && needsForTab('payments'),
@@ -152,7 +152,7 @@ export function useCustomerDetail(id: string | undefined) {
 
   // Chart data — only the analytics tab needs it on desktop; on mobile it's
   // shown in the feed but only after the secondary stage (deferred).
-  const { data: chartData } = useQuery({
+  const { data: chartData, error: chartError, refetch: refetchChart } = useQuery({
     queryKey: ['customer-chart-data', id],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_customer_chart_data', { _customer_id: id! });
@@ -164,28 +164,28 @@ export function useCustomerDetail(id: string | undefined) {
     refetchOnWindowFocus: false,
   });
 
-  const { data: creditNotes = [] } = useQuery({
+  const { data: creditNotes = [], error: creditNotesError, refetch: refetchCreditNotes } = useQuery({
     queryKey: ['customer-credit-notes', id],
     queryFn: () => customerRelationsRepo.findCreditNotes(id!),
     enabled: !!id && (needsForTab('credit-notes') || needsForMobile),
     staleTime: 60000,
   });
 
-  const { data: salesOrders = [] } = useQuery({
+  const { data: salesOrders = [], error: salesOrdersError, refetch: refetchSalesOrders } = useQuery({
     queryKey: ['customer-sales-orders', id],
     queryFn: () => customerRelationsRepo.findSalesOrders(id!),
     enabled: !!id && (needsForTab('orders') || needsForMobile),
     staleTime: 60000,
   });
 
-  const { data: quotations = [] } = useQuery({
+  const { data: quotations = [], error: quotationsError, refetch: refetchQuotations } = useQuery({
     queryKey: ['customer-quotations', id],
     queryFn: () => customerRelationsRepo.findQuotations(id!),
     enabled: !!id && (needsForTab('quotations') || needsForMobile),
     staleTime: 60000,
   });
 
-  const { data: activities = [] } = useQuery({
+  const { data: activities = [], error: activitiesError, refetch: refetchActivities } = useQuery({
     queryKey: ['customer-activities', id],
     queryFn: () => customerRelationsRepo.findActivities(id!),
     // Activity log is bottom-of-page on mobile — defer to the secondary stage.
@@ -256,5 +256,35 @@ export function useCustomerDetail(id: string | undefined) {
     // Paginated data for tabs
     paginatedInvoices, invoicePage, invoicePageSize, goToInvoicePage,
     paginatedPayments, paymentPage, paymentPageSize, goToPaymentPage,
+    // Every read reports its own failure. Without this the page cannot tell a
+    // customer with no invoices from a read that never landed, and shows the
+    // first as fact on a money screen.
+    errors: {
+      customer: (customerError as Error | null) ?? null,
+      addresses: (addressesError as Error | null) ?? null,
+      financial: (financialError as Error | null) ?? null,
+      invoices: (invoicesError as Error | null) ?? null,
+      invoicesPaginated: (paginatedInvoicesError as Error | null) ?? null,
+      payments: (paymentsError as Error | null) ?? null,
+      paymentsPaginated: (paginatedPaymentsError as Error | null) ?? null,
+      chart: (chartError as Error | null) ?? null,
+      creditNotes: (creditNotesError as Error | null) ?? null,
+      salesOrders: (salesOrdersError as Error | null) ?? null,
+      quotations: (quotationsError as Error | null) ?? null,
+      activities: (activitiesError as Error | null) ?? null,
+    },
+    refetchAll: () => {
+      void refetchCustomer();
+      void refetchFinancial();
+      void refetchInvoices();
+      void refetchPaginatedInvoices();
+      void refetchPayments();
+      void refetchPaginatedPayments();
+      void refetchChart();
+      void refetchCreditNotes();
+      void refetchSalesOrders();
+      void refetchQuotations();
+      void refetchActivities();
+    },
   };
 }

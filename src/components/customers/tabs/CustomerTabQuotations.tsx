@@ -17,7 +17,9 @@ interface Quotation {
   total_amount: number;
 }
 
-export const CustomerTabQuotations = memo(function CustomerTabQuotations({ quotations }: { quotations: Quotation[] }) {
+export const CustomerTabQuotations = memo(function CustomerTabQuotations(
+  { quotations, unavailable = false }: { quotations: Quotation[]; unavailable?: boolean },
+) {
   const [qPage, setQPage] = useState(1);
   const qTotalPages = Math.max(1, Math.ceil(quotations.length / Q_PAGE_SIZE));
   const summary = useMemo(() => {
@@ -67,7 +69,7 @@ export const CustomerTabQuotations = memo(function CustomerTabQuotations({ quota
         )}
 
         {quotations.length === 0 ? (
-          <div className="text-center py-8"><Globe className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" /><p className="text-muted-foreground">لا توجد عروض أسعار</p></div>
+          <div className="text-center py-8"><Globe className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" /><p className="text-muted-foreground">{unavailable ? 'مقدرناش نجيب عروض الأسعار' : 'لا توجد عروض أسعار'}</p></div>
         ) : (
           <>
           <div className="space-y-2">

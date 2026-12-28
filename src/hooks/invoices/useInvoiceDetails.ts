@@ -15,7 +15,7 @@ export interface PaymentRow {
 export interface ActivityRow { id: string; action: string; created_at: string; }
 
 export function useInvoiceDetails(id: string | undefined) {
-  const { data: invoice, isLoading: loadingInvoice } = useQuery({
+  const { data: invoice, isLoading: loadingInvoice, error: invoiceError, refetch: refetchInvoice } = useQuery({
     queryKey: ['invoice', id],
     queryFn: async () => {
       if (!id) return null;
@@ -30,7 +30,7 @@ export function useInvoiceDetails(id: string | undefined) {
     enabled: !!id,
   });
 
-  const { data: invoiceItems = [] } = useQuery({
+  const { data: invoiceItems = [], error: itemsError, refetch: refetchItems } = useQuery({
     queryKey: ['invoice-items', id],
     queryFn: async () => {
       if (!id) return [];
@@ -47,7 +47,7 @@ export function useInvoiceDetails(id: string | undefined) {
     enabled: !!id,
   });
 
-  const { data: payments = [] } = useQuery({
+  const { data: payments = [], error: paymentsError, refetch: refetchPayments } = useQuery({
     queryKey: ['invoice-payments', id],
     queryFn: async (): Promise<PaymentRow[]> => {
       if (!id) return [];
@@ -60,7 +60,7 @@ export function useInvoiceDetails(id: string | undefined) {
     enabled: !!id,
   });
 
-  const { data: activities = [] } = useQuery({
+  const { data: activities = [], error: activitiesError, refetch: refetchActivities } = useQuery({
     queryKey: ['invoice-activities', id],
     queryFn: async (): Promise<ActivityRow[]> => {
       if (!id) return [];
@@ -83,5 +83,19 @@ export function useInvoiceDetails(id: string | undefined) {
   return {
     invoice, loadingInvoice, invoiceItems, payments, activities,
     totalAmount, paidAmount, remainingAmount, paymentProgress, isOverdue,
+    // A failed read is reported: the totals above would otherwise print zero on
+    // an invoice that has a real amount.
+    errors: {
+      invoice: (invoiceError as Error | null) ?? null,
+      items: (itemsError as Error | null) ?? null,
+      payments: (paymentsError as Error | null) ?? null,
+      activities: (activitiesError as Error | null) ?? null,
+    },
+    refetchAll: () => {
+      void refetchInvoice();
+      void refetchItems();
+      void refetchPayments();
+      void refetchActivities();
+    },
   };
 }

@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { CalendarDays, Receipt, FileText, ClipboardList, AlertCircle } from '@/ui/icons';
 import { format, addDays, isToday, isTomorrow, isPast } from 'date-fns';
 import { ar } from 'date-fns/locale';
@@ -51,7 +52,7 @@ export function CalendarWidget() {
   // due, so a role the money gate refuses must not receive those columns either:
   // the flag is part of the query key, so the cache never mixes two answers.
   const { canSeeInvoiceMoney } = useMoneyVisibility();
-  const { data: events, isLoading } = useQuery({
+  const { data: events, isLoading, error: eventsError, refetch: refetchEvents } = useQuery({
     queryKey: ['calendar-widget-events', canSeeInvoiceMoney],
     queryFn: async () => {
       const today = new Date();
@@ -103,6 +104,12 @@ export function CalendarWidget() {
           .order('delivery_date', { ascending: true })
           .limit(10),
       ]);
+
+      // A failed read must not empty the calendar silently: "لا توجد مواعيد
+      // قريبة" is a claim about the week, and a failed read cannot make it.
+      const firstError =
+        invoicesRes.error ?? quotationsRes.error ?? tasksRes.error ?? ordersRes.error;
+      if (firstError) throw firstError;
 
       const allEvents: CalendarEvent[] = [];
       const invoiceRows = (invoicesRes.data || []) as CalendarInvoiceRow[];
@@ -206,6 +213,30 @@ export function CalendarWidget() {
             {[1, 2, 3, 4].map(i => (
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
+          </div>
+        </CardContent>
+      </>
+    );
+  }
+
+  if (eventsError) {
+    return (
+      <>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <CalendarDays className="h-5 w-5" />
+            التقويم
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-6 px-4">
+            <p className="text-sm font-medium mb-1">مقدرناش نجيب مواعيد الأسبوع</p>
+            <p className="text-xs text-muted-foreground mb-3">
+              المواعيد مش معروضة بدل ما تبان فاضية.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => { void refetchEvents(); }}>
+              إعادة المحاولة
+            </Button>
           </div>
         </CardContent>
       </>

@@ -11,6 +11,8 @@ type CreditNote = Database['public']['Tables']['credit_notes']['Row'];
 
 interface CustomerTabCreditNotesProps {
   creditNotes: CreditNote[];
+  /** The read failed: the empty state must say so instead of "no credit notes". */
+  unavailable?: boolean;
 }
 
 const statusLabels: Record<string, string> = {
@@ -29,6 +31,7 @@ const statusColors: Record<string, string> = {
 
 export const CustomerTabCreditNotes = memo(function CustomerTabCreditNotes({
   creditNotes,
+  unavailable = false,
 }: CustomerTabCreditNotesProps) {
   const navigate = useNavigate();
 
@@ -36,7 +39,7 @@ export const CustomerTabCreditNotes = memo(function CustomerTabCreditNotes({
     return (
       <div className="text-center py-12 text-muted-foreground">
         <FileText className="h-12 w-12 mx-auto mb-3 opacity-30" />
-        <p>لا توجد إشعارات دائنة</p>
+        <p>{unavailable ? 'مقدرناش نجيب إشعارات الدائن' : 'لا توجد إشعارات دائنة'}</p>
       </div>
     );
   }

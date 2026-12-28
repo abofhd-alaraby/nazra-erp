@@ -46,7 +46,7 @@ export default function DispatcherBatchesPage() {
         .order('started_at', { ascending: false })
         .limit(200);
       if (error) throw error;
-      return (data || []) as BatchRow[];
+      return (data ?? []) as BatchRow[];
     },
     refetchInterval: 15_000,
   });

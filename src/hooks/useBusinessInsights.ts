@@ -20,23 +20,24 @@ export function useBusinessInsights() {
   const { errorAlerts, warningAlerts, infoAlerts } = useCustomerAlerts();
 
   // Low stock products — server-side aggregation (no full table scan on client)
-  const { data: lowStockProducts } = useQuery({
+  const { data: lowStockProducts, error: lowStockError } = useQuery({
     queryKey: ['insights-low-stock'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_low_stock_products');
-      if (error) return [];
+      if (error) throw error;
       return data ?? [];
     },
     staleTime: 300000,
   });
 
   // Unpaid invoices summary — server-side SUM/COUNT instead of fetching every row
-  const { data: cashFlowData } = useQuery({
+  const { data: cashFlowData, error: cashFlowError } = useQuery({
     queryKey: ['insights-cash-flow'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_unpaid_invoices_summary');
       if (isMoneyDeniedError(error)) { markMoneyDenied(); return null; }
-      if (error || !data || data.length === 0) return { totalUnpaid: 0, count: 0 };
+      if (error) throw error;
+      if (!data || data.length === 0) return { totalUnpaid: 0, count: 0 };
       const row = data[0] as { total_unpaid: number; invoice_count: number };
       return { totalUnpaid: Number(row.total_unpaid) || 0, count: Number(row.invoice_count) || 0 };
     },
@@ -111,6 +112,23 @@ export function useBusinessInsights() {
       });
     }
 
+    // A read that failed is not "all clear". This list is the one place a busy
+    // owner checks for trouble, so an unreadable section says so instead of
+    // telling them everything is under control.
+    const unreadable: string[] = [];
+    if (lowStockError) unreadable.push('المخزون');
+    if (cashFlowError) unreadable.push('المستحقات');
+    if (unreadable.length > 0) {
+      result.push({
+        id: 'unreadable',
+        type: 'cash_flow_risk',
+        severity: 'warning',
+        title: 'مقدرناش نقرا كل المؤشرات',
+        message: `تعذّرت قراءة: ${unreadable.join(' · ')} — المؤشرات دي مش معروضة، مش إنها سليمة.`,
+        action: { label: 'تحديث', href: '/' },
+      });
+    }
+
     // All clear
     if (result.length === 0) {
       result.push({
@@ -123,7 +141,7 @@ export function useBusinessInsights() {
     }
 
     return result;
-  }, [errorAlerts, warningAlerts, infoAlerts, lowStockProducts, cashFlowData]);
+  }, [errorAlerts, warningAlerts, infoAlerts, lowStockProducts, cashFlowData, lowStockError, cashFlowError]);
 
   return {
     insights,

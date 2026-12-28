@@ -34,25 +34,27 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
   const [paymentMethod, setPaymentMethod] = useState<string>('cash');
   const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(new Set());
 
-  const { data: customers = [] } = useQuery({
+  const { data: customers = [], error: customersError } = useQuery({
     queryKey: ['customers-settlement'],
     queryFn: async () => {
-      const { data } = await supabase.from('customers_safe').select('id, name').eq('is_active', true).order('name');
-      return data || [];
+      const { data, error } = await supabase.from('customers_safe').select('id, name').eq('is_active', true).order('name');
+      if (error) throw error;
+      return data ?? [];
     },
     enabled: open,
   });
 
-  const { data: openInvoices = [] } = useQuery({
+  const { data: openInvoices = [], error: invoicesError, refetch: refetchInvoices } = useQuery({
     queryKey: ['open-invoices-settlement', customerId],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('invoices')
         .select('id, invoice_number, total_amount, paid_amount, payment_status, due_date')
         .eq('customer_id', customerId)
         .in('payment_status', ['pending', 'partial'])
         .order('due_date', { ascending: true, nullsFirst: false });
-      return data || [];
+      if (error) throw error;
+      return data ?? [];
     },
     enabled: !!customerId && open,
   });
@@ -140,6 +142,11 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
         <div className="space-y-4">
           <div>
             <Label>العميل *</Label>
+            {customersError && (
+              <p className="text-xs text-destructive mt-1">
+                مقدرناش نجيب قايمة العملاء — اقفل النافذة وجرّب تاني.
+              </p>
+            )}
             <Select value={customerId} onValueChange={(v) => { setCustomerId(v); setSelectedInvoices(new Set()); }}>
               <SelectTrigger><SelectValue placeholder="اختر العميل" /></SelectTrigger>
               <SelectContent>
@@ -172,6 +179,22 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
               </Select>
             </div>
           </div>
+
+          {customerId && invoicesError && (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+              <p className="text-xs font-medium text-destructive mb-1">
+                مقدرناش نجيب فواتير العميل — الفواتير المفتوحة مش معروضة دلوقتي
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => { void refetchInvoices(); }}
+              >
+                إعادة المحاولة
+              </Button>
+            </div>
+          )}
 
           {customerId && openInvoices.length > 0 && (
             <div>
@@ -214,7 +237,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
             </div>
           )}
 
-          {customerId && openInvoices.length === 0 && (
+          {customerId && !invoicesError && openInvoices.length === 0 && (
             <p className="text-center text-muted-foreground py-4">لا توجد فواتير مفتوحة لهذا العميل</p>
           )}
         </div>
@@ -222,7 +245,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
           <Button variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
           <Button
             onClick={() => settleMutation.mutate()}
-            disabled={!customerId || distribution.allocations.length === 0 || settleMutation.isPending}
+            disabled={!customerId || !!invoicesError || distribution.allocations.length === 0 || settleMutation.isPending}
           >
             {settleMutation.isPending && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
             تسوية {distribution.allocations.length} فاتورة

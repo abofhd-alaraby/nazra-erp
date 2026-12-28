@@ -56,7 +56,10 @@ export function CashFlowReport({ startDate, endDate }: Props) {
   const totalOutflow = totalExpenses + totalSupplier;
   const netFlow = totalInflow - totalOutflow;
 
-  const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 0 }) + ' ج.م';
+  // Chart axis and tooltip: a bare number. The currency is stated once in the
+  // chart heading; repeating it on every tick is noise, and a hand-written
+  // suffix is not the active company's currency.
+  const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 0 });
 
   return (
     <div className="space-y-6">

@@ -207,7 +207,7 @@ const ProductsPage = () => {
       )}
 
 
-      <LoadMoreFooter shown={list.products.length} total={list.totalCount} hasMore={list.products.length < list.totalCount} loading={list.isFetching} onLoadMore={list.loadMore} />
+      <LoadMoreFooter shown={list.products.length} total={list.countError ? undefined : list.totalCount} hasMore={list.products.length < list.totalCount} loading={list.isFetching} onLoadMore={list.loadMore} />
       <ProductFormDialog open={list.dialogOpen} onOpenChange={list.setDialogOpen} product={list.selectedProduct} />
       <ProductImportDialog open={list.importDialogOpen} onOpenChange={list.setImportDialogOpen} />
     </div>

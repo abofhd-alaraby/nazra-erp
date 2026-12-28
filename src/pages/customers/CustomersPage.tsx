@@ -317,7 +317,8 @@ const CustomersPage = () => {
   });
 
   const filteredCount = list.totalCount;
-  const totalStatsCount = list.stats.total;
+  // undefined, not 0: the header renders a dash when the count could not be read.
+  const totalStatsCount = list.statsError ? undefined : list.stats.total;
 
   // Keyboard ownership (OPA-CUST-001 / C2) — presentation only.
   const [shortcutsOpen, setShortcutsOpen] = useState(false);

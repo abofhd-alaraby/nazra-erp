@@ -89,3 +89,25 @@ is callable with the anon key. New functions get PUBLIC execute by default, so e
 creates one needs `revoke execute ... from public, anon; grant execute ... to authenticated` (or
 `service_role` when only edge functions call it). It is not wired into the Vercel build because the
 build has no database credentials; this is a manual step.
+
+## قراءة الأرقام: الصفر رقم، والشرطة اعتراف
+
+Two rules every screen, report and widget follows. They exist because a failed
+read used to look exactly like an empty result, and a number that reads as fact
+is worse than a number that is missing.
+
+1. **A zero is a number, a dash is an admission.** When a read that feeds a
+   figure fails, the screen shows `—` or a named "could not read" state, never
+   `0`. "0 مبيعات" and "مش قادر أقرا المبيعات" are different sentences, and only
+   one of them is about the business.
+2. **"مفيش" and "مش قادر أقرا" never share a sentence.** Every queryFn captures
+   its error and the hook returns it (`errors`), so the screen can tell the two
+   apart. `if (error) return []` and `data || []` on a read are the same bug:
+   they turn a failure into an empty result.
+
+Corollary: an "all clear" message is only valid after a successful read. A
+warning screen that cannot read must warn, not reassure.
+
+Money display: `formatMoney` joins the amount and the currency with U+00A0 so a
+total never wraps mid-amount. That joiner is display-only. Any path that reads,
+exports (CSV/Excel) or copies a number passes `plain: true`.

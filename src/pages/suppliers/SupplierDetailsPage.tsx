@@ -92,7 +92,20 @@ const SupplierDetailsPage = () => {
     currentBalance, creditLimit, hasHighBalance, lastOrderDate,
     paginatedOrders, orderPage, orderPageSize, goToOrderPage,
     paginatedPayments, paymentPage, paymentPageSize, goToPaymentPage,
+    financialError, ordersError, paymentsError,
+    refetchFinancial, refetchOrders, refetchPayments,
   } = detail;
+
+  // "مفيش" and "مش قادر أقرا" are two different sentences on screen.
+  const unavailable = (label: string, onRetry: () => void) => (
+    <div className="text-center py-8 px-4">
+      <p className="font-medium mb-1">{label}</p>
+      <p className="text-sm text-muted-foreground mb-3">
+        البيانات مش معروضة بدل ما تبان صفر أو فاضية.
+      </p>
+      <Button size="sm" variant="outline" onClick={onRetry}>إعادة المحاولة</Button>
+    </div>
+  );
 
   // Per-supplier SEO with dynamic og:image
   useSeo(
@@ -180,20 +193,23 @@ const SupplierDetailsPage = () => {
     );
   }
 
-  const ordersData = paginatedOrders?.data || [];
-  const ordersCount = paginatedOrders?.count || 0;
+  const ordersData = paginatedOrders?.data ?? [];
+  const ordersCount = paginatedOrders?.count ?? 0;
   const ordersTotalPages = Math.ceil(ordersCount / orderPageSize);
-  const paymentsData = paginatedPayments?.data || [];
-  const paymentsCount = paginatedPayments?.count || 0;
+  const paymentsData = paginatedPayments?.data ?? [];
+  const paymentsCount = paginatedPayments?.count ?? 0;
 
   const renderMobileSection = () => {
     switch (mobileSection) {
       case 'info': return <Suspense fallback={<TabFallback />}><SupplierInfoTab supplier={supplier} /></Suspense>;
-      case 'financial': return <Suspense fallback={<TabFallback />}><SupplierFinancialSummary totalPurchases={totalPurchases} totalPayments={totalPayments} currentBalance={currentBalance} creditLimit={creditLimit} paymentTermsDays={supplier.payment_terms_days || 0} discountPercentage={supplier.discount_percentage || 0} dso={dso} paymentRatio={paymentRatio} /></Suspense>;
+      case 'financial': return financialError
+        ? unavailable('مقدرناش نجيب الملخص المالي للمورد', () => { void refetchFinancial(); })
+        : <Suspense fallback={<TabFallback />}><SupplierFinancialSummary totalPurchases={totalPurchases} totalPayments={totalPayments} currentBalance={currentBalance} creditLimit={creditLimit} paymentTermsDays={supplier.payment_terms_days || 0} discountPercentage={supplier.discount_percentage || 0} dso={dso} paymentRatio={paymentRatio} /></Suspense>;
       case 'orders': return (
         <Card>
           <CardContent className="p-4">
-            {ordersData.length > 0 ? ordersData.map(order => (
+            {ordersError ? unavailable('مقدرناش نجيب أوامر الشراء', () => { void refetchOrders(); })
+              : ordersData.length > 0 ? ordersData.map(order => (
               <div key={order.id} className="flex items-center justify-between py-3 border-b last:border-0 cursor-pointer" onClick={() => navigate(`/purchase-orders/${order.id}`)}>
                 <div>
                   <p className="font-mono text-sm font-medium">{order.order_number}</p>
@@ -208,7 +224,9 @@ const SupplierDetailsPage = () => {
           </CardContent>
         </Card>
       );
-      case 'payments': return <Suspense fallback={<TabFallback />}><SupplierPaymentsTab supplierId={id!} onAddPayment={() => setPaymentDialogOpen(true)} payments={paymentsData} totalCount={paymentsCount} currentPage={paymentPage} pageSize={paymentPageSize} onPageChange={goToPaymentPage} /></Suspense>;
+      case 'payments': return paymentsError
+        ? unavailable('مقدرناش نجيب مدفوعات المورد', () => { void refetchPayments(); })
+        : <Suspense fallback={<TabFallback />}><SupplierPaymentsTab supplierId={id!} onAddPayment={() => setPaymentDialogOpen(true)} payments={paymentsData} totalCount={paymentsCount} currentPage={paymentPage} pageSize={paymentPageSize} onPageChange={goToPaymentPage} /></Suspense>;
       case 'analytics': return (
         <div className="space-y-4">
           <Suspense fallback={<TabFallback />}><SupplierPurchasesChartRPC chartData={chartData} /></Suspense>
@@ -327,9 +345,11 @@ const SupplierDetailsPage = () => {
             </TabsContent>
 
             <TabsContent value="financial" className="mt-6">
-              <ChartErrorBoundary title="الملخص المالي"><Suspense fallback={<TabFallback />}>
+              <ChartErrorBoundary title="الملخص المالي">{financialError
+                ? unavailable('مقدرناش نجيب الملخص المالي للمورد', () => { void refetchFinancial(); })
+                : <Suspense fallback={<TabFallback />}>
                 <SupplierFinancialSummary totalPurchases={totalPurchases} totalPayments={totalPayments} currentBalance={currentBalance} creditLimit={creditLimit} paymentTermsDays={supplier.payment_terms_days || 0} discountPercentage={supplier.discount_percentage || 0} dso={dso} paymentRatio={paymentRatio} />
-              </Suspense></ChartErrorBoundary>
+              </Suspense>}</ChartErrorBoundary>
             </TabsContent>
 
             <TabsContent value="orders" className="mt-6">
@@ -340,7 +360,8 @@ const SupplierDetailsPage = () => {
                     <Button onClick={handleCreatePurchaseOrder} size="sm" className="gap-2"><ShoppingCart className="h-4 w-4" />أمر شراء جديد</Button>
                   </CardHeader>
                   <CardContent>
-                    {ordersData.length > 0 ? (
+                    {ordersError ? unavailable('مقدرناش نجيب أوامر الشراء', () => { void refetchOrders(); })
+                      : ordersData.length > 0 ? (
                       <>
                         <Table>
                           <TableHeader><TableRow><TableHead>رقم الأمر</TableHead><TableHead>التاريخ</TableHead><TableHead>المبلغ</TableHead><TableHead>الحالة</TableHead></TableRow></TableHeader>
@@ -368,9 +389,11 @@ const SupplierDetailsPage = () => {
             </TabsContent>
 
             <TabsContent value="payments" className="mt-6">
-              <ChartErrorBoundary title="المدفوعات"><Suspense fallback={<TabFallback />}>
+              <ChartErrorBoundary title="المدفوعات">{paymentsError
+                ? unavailable('مقدرناش نجيب مدفوعات المورد', () => { void refetchPayments(); })
+                : <Suspense fallback={<TabFallback />}>
                 <SupplierPaymentsTab supplierId={id!} onAddPayment={() => setPaymentDialogOpen(true)} payments={paymentsData} totalCount={paymentsCount} currentPage={paymentPage} pageSize={paymentPageSize} onPageChange={goToPaymentPage} />
-              </Suspense></ChartErrorBoundary>
+              </Suspense>}</ChartErrorBoundary>
             </TabsContent>
 
             <TabsContent value="statement" className="mt-6">

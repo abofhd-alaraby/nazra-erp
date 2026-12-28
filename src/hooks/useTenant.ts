@@ -17,6 +17,9 @@ export interface UseTenantReturn {
   tenantId: string | null;
   isLoading: boolean;
   error: Error | null;
+  // The two reads that scope every screen. Reported, never filled in with a default.
+  tenantIdError: Error | null;
+  userTenantsError: Error | null;
   
   // All user's tenants
   userTenants: UserTenant[];
@@ -49,7 +52,7 @@ export function useTenant(): UseTenantReturn {
   });
 
   // Fetch current tenant ID
-  const { data: tenantId } = useQuery({
+  const { data: tenantId, error: tenantIdError } = useQuery({
     queryKey: ['current-tenant-id'],
     queryFn: getCurrentTenantId,
     enabled: !!user,
@@ -60,6 +63,7 @@ export function useTenant(): UseTenantReturn {
   const {
     data: userTenants = [],
     isLoading: isLoadingTenants,
+    error: userTenantsError,
   } = useQuery({
     queryKey: ['user-tenants'],
     queryFn: getUserTenants,
@@ -107,6 +111,11 @@ export function useTenant(): UseTenantReturn {
   }, [refetchTenant]);
 
   return {
+    // The tenant id scopes every read in the app. If it could not be read the
+    // screens below would look empty rather than broken, and a silent default
+    // would cross tenants. The failure is reported, never filled in.
+    tenantIdError: (tenantIdError as Error | null) ?? null,
+    userTenantsError: (userTenantsError as Error | null) ?? null,
     tenant: tenant || null,
     tenantId: tenantId || null,
     isLoading: isLoadingTenant,

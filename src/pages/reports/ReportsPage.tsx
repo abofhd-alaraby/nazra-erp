@@ -57,9 +57,19 @@ export default function ReportsPage() {
     totalSales, paidAmount, unpaidAmount, invoiceCount,
     salesTrend, collectionTrend, salesData,
     salesError, refetchSales,
+    errors, refetchAll,
   } = useReportsData(startDate, endDate);
 
   const formatCurrency = (amount: number) => formatEGP(amount);
+  // Sections whose read failed, named on the page. A widget that could not read
+  // renders empty, and empty reads as "no data" unless the page says otherwise.
+  const failedSections = [
+    errors.topProducts ? 'أفضل المنتجات' : null,
+    errors.topCustomers ? 'أفضل العملاء' : null,
+    errors.lowStock ? 'نواقص المخزون' : null,
+    errors.paymentDistribution ? 'توزيع الدفع' : null,
+    errors.monthlyTrend ? 'الاتجاه الشهري' : null,
+  ].filter((section): section is string => Boolean(section));
   const isEmptyRange = invoiceCount === 0 && totalSales === 0;
   const widenTo90 = () => { setQuick(null); setCustomFrom(undefined); setCustomTo(undefined); setPeriod('90'); };
   const widenToYear = () => {
@@ -113,6 +123,17 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6" dir="rtl">
       <PageHeader title="التقارير والتحليلات" description="نظرة شاملة على أداء الأعمال" showBack />
+
+      {failedSections.length > 0 && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+          <p className="text-xs font-medium text-destructive mb-1">
+            مقدرناش نجيب: {failedSections.join(' · ')} — الأقسام دي مش معروضة، مش فاضية.
+          </p>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => refetchAll()}>
+            إعادة المحاولة
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-4">
         <Select value={period} onValueChange={(value) => { setPeriod(value); setQuick(null); setCustomFrom(undefined); setCustomTo(undefined); }}>
