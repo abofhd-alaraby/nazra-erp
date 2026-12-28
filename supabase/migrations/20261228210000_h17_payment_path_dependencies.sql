@@ -13,13 +13,16 @@
 -- فرق واحد مقصود عن الحيّ: search_path بقى 'public', 'pg_temp' (الجسم ما اتلمسش).
 --
 -- بصمات الأجسام — للمقارنة مع الحيّ، وللتحقق اللي بيفشل الترحيل:
---   _assert_cash_register                    sha256 fc286c88c97363bae83c852551a2a8c344399c14d2a83a44e8967184167ed2df
---                                            md5    304b767a1cc136b2fc56f78fe73fea04
---   guard_payment_customer_matches_invoice   sha256 a2de422060fb91ce23f84ef1bfc5ec980f83a80cdb5ea648d31a22c30150f199
---                                            md5    e63ac74e3c91b959c8c4a20404aed5d7
---   sync_payment_cash_movement               sha256 daa9ca0e118be7905c7bf9d7e6311811c469154cd61994b439fefc6bc88c2fc5
---                                            md5    434cae05da2c6b03e3766e5a6c54fd58
+--   _assert_cash_register                    sha256 83f5f4d8e05ec1770d3b0b63d11dcc897fbfc91a9857dda07815f7e180350f66
+--                                            md5    02c0cfbc3344931326ada1a678f92010
+--   guard_payment_customer_matches_invoice   sha256 b6900760af6b5609d25fe02e92ad2f986428a05cef19a1f37d262f7d4e926fdb
+--                                            md5    b1b134b5174f334e5835f56589e9deef
+--   sync_payment_cash_movement               sha256 070c7a8a5c9275d428877695385ecd976db477cead76660f6e5abe1a2854ffae
+--                                            md5    53c4917d818f238b21303add34a27d71
 -- التحقق بيقارن md5 لأنه مدمج في بوستجرس ومش محتاج pgcrypto (مكانها غير مضمون).
+-- البصمة محسوبة على prosrc كما يُخزَّن بالحرف: من أول سطر بعد $function$ لآخر سطر قبله،
+-- شاملًا سطر البدء وسطر الانتهاء. الحساب على نص pg_get_functiondef من غيرهم كان غلط،
+-- وأول تشغيل للهارنس مسكه: البصمة القديمة كانت محسوبة على الجسم بعد شيل السطرين.
 --
 -- مش جواه settle_invoices_atomic بالقصد: عليه حزمة قفل عند وكيل تاني، ولازم نسخة واحدة.
 -- لا يغيّر رقم مالي ولا يحذف صفوفًا. على المنشورة: كل دي موجودة بالفعل، فالترحيل لا يغيّر شيئًا.
@@ -214,18 +217,18 @@ BEGIN
   -- الأجسام زي المسجّل (نفس فكرة H10: شرط بيفشل، مش رقم بيتطبع)
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = '_assert_cash_register';
-  IF md5(v_src) <> '304b767a1cc136b2fc56f78fe73fea04' THEN
-    RAISE EXCEPTION 'BODY CHANGED: _assert_cash_register';
+  IF md5(v_src) <> '02c0cfbc3344931326ada1a678f92010' THEN
+    RAISE EXCEPTION 'BODY CHANGED: _assert_cash_register — expected % got %', '02c0cfbc3344931326ada1a678f92010', md5(v_src);
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'guard_payment_customer_matches_invoice';
-  IF md5(v_src) <> 'e63ac74e3c91b959c8c4a20404aed5d7' THEN
-    RAISE EXCEPTION 'BODY CHANGED: guard_payment_customer_matches_invoice';
+  IF md5(v_src) <> 'b1b134b5174f334e5835f56589e9deef' THEN
+    RAISE EXCEPTION 'BODY CHANGED: guard_payment_customer_matches_invoice — expected % got %', 'b1b134b5174f334e5835f56589e9deef', md5(v_src);
   END IF;
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'sync_payment_cash_movement';
-  IF md5(v_src) <> '434cae05da2c6b03e3766e5a6c54fd58' THEN
-    RAISE EXCEPTION 'BODY CHANGED: sync_payment_cash_movement';
+  IF md5(v_src) <> '53c4917d818f238b21303add34a27d71' THEN
+    RAISE EXCEPTION 'BODY CHANGED: sync_payment_cash_movement — expected % got %', '53c4917d818f238b21303add34a27d71', md5(v_src);
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_guard_payment_customer_matches_invoice' AND NOT tgisinternal) THEN
