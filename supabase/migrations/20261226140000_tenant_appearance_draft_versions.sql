@@ -209,8 +209,10 @@ BEGIN
   END IF;
 
   v_weight := (p_values->>'heading_weight')::INTEGER;
-  IF v_weight IS NOT NULL AND v_weight NOT IN (400, 500, 700) THEN
-    RAISE EXCEPTION 'وزن العناوين لازم يكون 400 أو 500 أو 700 — القيمة: %', v_weight;
+  -- 600 is the column default and the weight the live screens use, so it has
+  -- to pass: the guard follows the design, the design does not follow the guard.
+  IF v_weight IS NOT NULL AND v_weight NOT IN (400, 600, 700) THEN
+    RAISE EXCEPTION 'وزن العناوين لازم يكون 400 أو 600 أو 700 — القيمة: %', v_weight;
   END IF;
 
   v_line := (p_values->>'line_height')::NUMERIC;
@@ -235,51 +237,17 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.nazra_check_appearance(JSONB) IS
-  'Rejects an appearance payload that breaks the agreed limits or the contrast gate. Called by the trigger on tenant_appearance, so the draft and the published columns are both covered.';
+  'Rejects an appearance payload that breaks the agreed limits or the contrast gate. Called by publish_tenant_appearance() only: saving a draft is never blocked, publishing is the gate.';
 
--- The gate judges what this write changes, never the whole row: a company whose
--- stored colour predates the gate must still be able to save, publish and
--- restore. History is not on trial — a new value is.
-CREATE OR REPLACE FUNCTION public.nazra_changed_appearance(p_old JSONB, p_new JSONB)
-RETURNS JSONB
-LANGUAGE sql
-IMMUTABLE
-AS $$
-  SELECT COALESCE(jsonb_object_agg(n.key, n.value), '{}'::jsonb)
-  FROM jsonb_each(p_new) AS n
-  WHERE p_old->n.key IS DISTINCT FROM n.value;
-$$;
-
-CREATE OR REPLACE FUNCTION public.nazra_tenant_appearance_guard()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  IF TG_OP = 'INSERT' THEN
-    PERFORM public.nazra_check_appearance(public.tenant_appearance_snapshot(NEW));
-    PERFORM public.nazra_check_appearance(NEW.draft);
-    RETURN NEW;
-  END IF;
-
-  PERFORM public.nazra_check_appearance(
-    public.nazra_changed_appearance(
-      public.tenant_appearance_snapshot(OLD),
-      public.tenant_appearance_snapshot(NEW)
-    )
-  );
-
-  IF NEW.draft IS DISTINCT FROM OLD.draft THEN
-    PERFORM public.nazra_check_appearance(NEW.draft);
-  END IF;
-
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS tenant_appearance_guard ON public.tenant_appearance;
-CREATE TRIGGER tenant_appearance_guard
-  BEFORE INSERT OR UPDATE ON public.tenant_appearance
-  FOR EACH ROW EXECUTE FUNCTION public.nazra_tenant_appearance_guard();
+-- Saving is never gated; publishing is.
+--
+-- The gate used to hang off a trigger on the row, so a company whose stored
+-- colour predates the gate could not even save a draft: the write failed and
+-- publish then answered "nothing is waiting to be published". A draft is a
+-- scratchpad — it may hold a value that is not publishable yet, and the person
+-- editing has to be able to put it down and come back. So there is no trigger
+-- here: the only place the limits and the contrast gate are enforced is
+-- publish_tenant_appearance(), which refuses and names the field.
 
 -- ---------------------------------------------------------------
 -- Publish: draft -> live columns, and keep the snapshot.
