@@ -14,7 +14,7 @@ import {
   useConfirmCreditNote,
   useCancelCreditNote,
 } from '@/hooks/useCreditNotes';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 export default function CreditNoteDetailsPage() {
@@ -117,7 +117,7 @@ export default function CreditNoteDetailsPage() {
             ) : '—'}
             {cn.invoices?.total_amount != null && (
               <p className="text-xs text-muted-foreground mt-1">
-                إجمالي: {formatNumber(Number(cn.invoices.total_amount))} ج.م
+                إجمالي: {formatMoney(Number(cn.invoices.total_amount))}
               </p>
             )}
           </CardContent>
@@ -126,7 +126,7 @@ export default function CreditNoteDetailsPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">قيمة المرتجع</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold text-destructive">{formatNumber(Number(cn.amount))} ج.م</p>
+            <p className="text-2xl font-bold text-destructive">{formatMoney(Number(cn.amount))}</p>
           </CardContent>
         </Card>
       </div>
@@ -175,7 +175,7 @@ export default function CreditNoteDetailsPage() {
                     </div>
                     <div className="text-end shrink-0">
                       <p>{it.quantity} × {formatNumber(Number(it.unit_price))}</p>
-                      <p className="font-bold">{formatNumber(Number(it.total_price))} ج.م</p>
+                      <p className="font-bold">{formatMoney(Number(it.total_price))}</p>
                     </div>
                   </div>
                 );

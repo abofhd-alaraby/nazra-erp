@@ -66,9 +66,9 @@ const SupplierProductsTab = ({ supplierId }: SupplierProductsTabProps) => {
                     {stat.product?.sku || '-'}
                   </TableCell>
                   <TableCell>{formatNumber(stat.totalQuantity)}</TableCell>
-                  <TableCell>{formatNumber(stat.averagePrice)} ج.م</TableCell>
+                  <TableCell>{formatNumber(stat.averagePrice)}</TableCell>
                   <TableCell className="font-bold text-primary">
-                    {formatNumber(stat.totalValue)} ج.م
+                    {formatNumber(stat.totalValue)}
                   </TableCell>
                   <TableCell>{stat.orderCount}</TableCell>
                 </TableRow>

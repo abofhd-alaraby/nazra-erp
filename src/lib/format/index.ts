@@ -25,6 +25,17 @@ export const LOCALE = "ar-EG-u-nu-latn";
 export const CURRENCY_SUFFIX = "ج.م";
 
 /**
+ * The space between an amount and its currency suffix in display output.
+ * A no-break space (U+00A0) keeps "1,234.50" and "ج.م" on one line, so a total
+ * never wraps in the middle of an amount on a narrow card.
+ *
+ * Display only. U+00A0 breaks CSV and Excel columns, and parseFloat over a
+ * rendered amount returns NaN at the first one. Any path that reads, exports
+ * or copies a number passes `plain: true`, which uses a normal space.
+ */
+export const MONEY_JOINER = "\u00A0";
+
+/**
  * Display symbols for the ISO currencies a document may carry. The default is
  * EGP; a document with its own `currency` renders that symbol instead, so the
  * screen and the printed PDF say the same thing.
@@ -129,7 +140,13 @@ export function formatNumber(
 /** 125450.5 → "125,450.50 ج.م"; -1500 → "-1,500.00 ج.م". */
 export function formatMoney(
   value: number | string | null | undefined,
-  options: { withSuffix?: boolean; currency?: string | null; trimZeros?: boolean } = {},
+  options: {
+    withSuffix?: boolean;
+    currency?: string | null;
+    trimZeros?: boolean;
+    /** Machine-readable output: MONEY_JOINER becomes a normal space. */
+    plain?: boolean;
+  } = {},
 ): string {
   const amount = roundMoney(value);
   const code = options.currency ?? activeCurrency;
@@ -144,13 +161,19 @@ export function formatMoney(
     maximumFractionDigits: digits,
   }).format(Math.abs(amount)).replace(BIDI_MARKS, "");
   const signed = amount < 0 ? `-${text}` : text;
-  return options.withSuffix === false ? signed : `${signed} ${currencySymbol(code)}`;
+  if (options.withSuffix === false) return signed;
+  return `${signed}${options.plain ? " " : MONEY_JOINER}${currencySymbol(code)}`;
 }
 
 /** Table cell: zero (or empty) renders as "-". */
 export function formatTableAmount(
   value: number | string | null | undefined,
-  options: { withSuffix?: boolean; currency?: string | null; trimZeros?: boolean } = {},
+  options: {
+    withSuffix?: boolean;
+    currency?: string | null;
+    trimZeros?: boolean;
+    plain?: boolean;
+  } = {},
 ): string {
   if (value === null || value === undefined) return "-";
   const n = roundMoney(value);
@@ -161,9 +184,9 @@ export function formatTableAmount(
 /** KPI card: 1452380.5 → "1.45M ج.م", 850000 → "850K ج.م". */
 export function formatCompactMoney(
   value: number | string | null | undefined,
-  options: { currency?: string | null } = {},
+  options: { currency?: string | null; plain?: boolean } = {},
 ): string {
-  return `${formatCompactNumber(value)} ${currencySymbol(options.currency ?? activeCurrency)}`;
+  return `${formatCompactNumber(value)}${options.plain ? " " : MONEY_JOINER}${currencySymbol(options.currency ?? activeCurrency)}`;
 }
 
 /**
@@ -300,10 +323,10 @@ export type NumberOptions = Intl.NumberFormatOptions;
 /** main's name for a money string: 125450.5 → "125,450.50 ج.م". */
 export function formatCurrency(
   value: number | string | null | undefined,
-  options: { withSymbol?: boolean; digits?: number } = {},
+  options: { withSymbol?: boolean; digits?: number; plain?: boolean } = {},
 ): string {
   if (options.digits === undefined || options.digits === currencyExponent(activeCurrency)) {
-    return formatMoney(value, { withSuffix: options.withSymbol !== false });
+    return formatMoney(value, { withSuffix: options.withSymbol !== false, plain: options.plain });
   }
   // A non-default digit count: same rounding rule, explicit fraction digits.
   const amount = roundMoney(value);
@@ -314,13 +337,14 @@ export function formatCurrency(
     .format(Math.abs(amount))
     .replace(BIDI_MARKS, '');
   const signed = amount < 0 ? `-${text}` : text;
-  return options.withSymbol === false ? signed : `${signed} ${currencySymbol(activeCurrency)}`;
+  if (options.withSymbol === false) return signed;
+  return `${signed}${options.plain ? " " : MONEY_JOINER}${currencySymbol(activeCurrency)}`;
 }
 
 /** main's name for the compact KPI amount. */
 export function formatCompactCurrency(
   value: number | string | null | undefined,
-  options: { currency?: string | null } = {},
+  options: { currency?: string | null; plain?: boolean } = {},
 ): string {
   return formatCompactMoney(value, options);
 }

@@ -105,7 +105,7 @@ const SupplierPaymentsTab = ({
                       {format(new Date(payment.payment_date), "d MMM yyyy", { locale: ar })}
                     </TableCell>
                     <TableCell className="font-bold text-primary">
-                      {formatNumber(Number(payment.amount))} ج.م
+                      {formatNumber(Number(payment.amount))}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">

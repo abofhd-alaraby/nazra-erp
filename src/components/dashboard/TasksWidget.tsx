@@ -19,6 +19,9 @@ interface Task {
 
 interface TasksWidgetProps {
   tasks: Task[] | undefined;
+  /** The query failed. Render the failure, not an empty list and not a skeleton. */
+  error?: Error | null;
+  onRetry?: () => void;
 }
 
 const priorityTone = (p: string | null): AccentTone =>
@@ -30,7 +33,7 @@ const priorityLabel = (p: string | null) =>
 const priorityBadge = (p: string | null): 'destructive' | 'secondary' | 'default' =>
   p === 'high' ? 'destructive' : 'secondary';
 
-export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps) {
+export const TasksWidget = memo(function TasksWidget({ tasks, error, onRetry }: TasksWidgetProps) {
   const navigate = useNavigate();
 
   // Compact mobile header (CustomerPageHeader pattern)
@@ -69,6 +72,28 @@ export const TasksWidget = memo(function TasksWidget({ tasks }: TasksWidgetProps
       </Button>
     </CardHeader>
   );
+
+  if (error) {
+    return (
+      <>
+        {MobileHeader}
+        {DesktopHeader}
+        <CardContent className="px-3 pb-3 sm:px-6 sm:pb-6 min-h-[160px]">
+          <div className="text-center py-6 px-4">
+            <p className="text-sm font-medium mb-1">مقدرناش نجيب المهام</p>
+            <p className="text-xs text-muted-foreground mb-3">
+              حصل خطأ وأنت بتجيب المهام. جرّب تاني.
+            </p>
+            {onRetry && (
+              <Button size="sm" variant="outline" onClick={onRetry}>
+                إعادة المحاولة
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </>
+    );
+  }
 
   if (tasks === undefined) {
     return (

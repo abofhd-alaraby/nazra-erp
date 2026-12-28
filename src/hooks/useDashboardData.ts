@@ -164,33 +164,35 @@ export function useDashboardData() {
       })()
     : undefined;
 
-  const { data: tasks } = useQuery({
+  const { data: tasks, error: tasksError, refetch: refetchTasks } = useQuery({
     queryKey: ['dashboard-tasks'],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('tasks')
         .select('*')
         .eq('is_completed', false)
         .order('due_date', { ascending: true })
         .limit(5);
-      return data || [];
+      if (error) throw error;
+      return data ?? [];
     },
     staleTime: 60000,
     gcTime: 300000,
   });
 
-  const { data: recentInvoices } = useQuery({
+  const { data: recentInvoices, error: recentInvoicesError, refetch: refetchRecentInvoices } = useQuery({
     queryKey: ['dashboard-recent-invoices'],
     queryFn: async () => {
       // The five rows feed a widget that prints an amount and hands it to the
       // quick actions, so the columns stay until the widget can render without
       // them; it is on the next-batch list in the inventory.
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('invoices')
         .select('id, invoice_number, total_amount, paid_amount, payment_status, due_date, created_at, customer_id, customers(name)')
         .order('created_at', { ascending: false })
         .limit(5);
-      return (data || []) as unknown as InvoiceWithCustomer[];
+      if (error) throw error;
+      return (data ?? []) as unknown as InvoiceWithCustomer[];
     },
     staleTime: 60000,
     gcTime: 300000,
@@ -213,5 +215,12 @@ export function useDashboardData() {
     monthlySalesData,
     tasks,
     recentInvoices,
+    // A widget whose query failed must say so. The hook never hides the error
+    // behind an empty array: an empty list and a failed read look identical to
+    // the user, and only one of them is worth retrying.
+    tasksError: (tasksError as Error | null) ?? null,
+    refetchTasks,
+    recentInvoicesError: (recentInvoicesError as Error | null) ?? null,
+    refetchRecentInvoices,
   };
 }

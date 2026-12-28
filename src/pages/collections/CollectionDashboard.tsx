@@ -9,7 +9,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { differenceInDays, parseISO } from 'date-fns';
 import { AlertTriangle, Clock, DollarSign, Users, TrendingDown, CreditCard } from '@/ui/icons';
 import { DataCard } from '@/components/mobile/DataCard';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 const CollectionDashboard = () => {
@@ -151,7 +151,7 @@ const CollectionDashboard = () => {
                     <p className="text-xs text-muted-foreground">{debtor.count} فاتورة</p>
                   </div>
                 </div>
-                <span className="font-bold text-destructive">{formatNumber(debtor.total)} ج.م</span>
+                <span className="font-bold text-destructive">{formatMoney(debtor.total)}</span>
               </div>
             ))}
             {topDebtors.length === 0 && <p className="text-center text-muted-foreground py-4">لا توجد ديون مستحقة</p>}

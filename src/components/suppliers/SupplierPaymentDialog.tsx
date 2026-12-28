@@ -23,7 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { mapRepoError } from "@/lib/repositories/_base";
 import type { Database } from "@/integrations/supabase/types";
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'];
@@ -136,7 +136,7 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
             <div className="p-3 bg-muted rounded-lg">
               <p className="font-medium">{supplier.name}</p>
               <p className="text-sm text-muted-foreground">
-                الرصيد الحالي: {formatNumber((supplier.current_balance || 0))} ج.م
+                الرصيد الحالي: {formatMoney((supplier.current_balance || 0))}
               </p>
             </div>
           )}

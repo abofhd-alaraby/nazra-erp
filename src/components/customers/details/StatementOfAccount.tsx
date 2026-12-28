@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ListErrorState } from "@/components/shared/ListErrorState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,7 @@ import { toast } from "sonner";
 import { customerRepository } from "@/application/queries/customers";
 import { statementBalances } from '@/lib/finance/statementPresentation';
 import { useAuth } from '@/hooks/useAuth';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 interface StatementOfAccountProps {
@@ -41,7 +42,10 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
   const [currentPage, setCurrentPage] = useState(1);
 
   // Server-side statement via RPC — no 500 record limit
-  const { data: statementData = [], isPending, isFetching } = useQuery({
+  // The read is named so a failure can be shown as a failure. Without this the
+  // three summary boxes render 0.00 for a statement that never loaded, which
+  // reads as "this customer owes nothing".
+  const statementQuery = useQuery({
     queryKey: ['customer-statement', customerId, dateFrom, dateTo],
     queryFn: (): Promise<StatementRow[]> =>
       customerRepository.getStatement(customerId, {
@@ -52,6 +56,8 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
     staleTime: 60000,
     placeholderData: keepPreviousData,
   });
+  const statementData = statementQuery.data ?? [];
+  const { isPending, isFetching, error: statementError, refetch: refetchStatement } = statementQuery;
 
   useEffect(() => { setCurrentPage(1); }, [dateFrom, dateTo]);
 
@@ -96,6 +102,27 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
     return 'secondary';
   };
 
+  // A statement that failed to load is not a statement with no movements: show
+  // the failure and a retry instead of three zeros.
+  if (statementError) {
+    return (
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <Calendar className="h-5 w-5" />
+            كشف الحساب
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ListErrorState
+            error={statementError}
+            onRetry={() => { void refetchStatement(); }}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -113,11 +140,11 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
         <div className="grid grid-cols-3 gap-4">
           <div className="text-center p-3 rounded-lg bg-destructive/10">
             <p className="text-sm text-muted-foreground">إجمالي مدين</p>
-            <p className="text-lg font-bold text-destructive">{formatNumber(totalDebit)} ج.م</p>
+            <p className="text-lg font-bold text-destructive">{formatMoney(totalDebit)}</p>
           </div>
           <div className="text-center p-3 rounded-lg bg-success/10">
             <p className="text-sm text-muted-foreground">إجمالي دائن</p>
-            <p className="text-lg font-bold text-success">{formatNumber(totalCredit)} ج.م</p>
+            <p className="text-lg font-bold text-success">{formatMoney(totalCredit)}</p>
           </div>
           <div className={`text-center p-3 rounded-lg ${finalBalance > 0 ? 'bg-destructive/10' : 'bg-success/10'}`}>
             <p className="text-sm text-muted-foreground">الرصيد النهائي</p>

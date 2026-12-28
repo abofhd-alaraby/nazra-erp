@@ -1,6 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertTriangle, Info, Clock, TrendingDown } from "@/ui/icons";
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 interface SupplierAlertsBannerProps {
@@ -24,7 +24,7 @@ const SupplierAlertsBanner = ({
       variant: 'destructive',
       icon: <AlertTriangle className="h-4 w-4" />,
       title: 'رصيد مرتفع',
-      description: `الرصيد الحالي (${formatNumber(currentBalance)} ج.م) يتجاوز الحد المسموح.`,
+      description: `الرصيد الحالي (${formatMoney(currentBalance)}) يتجاوز الحد المسموح.`,
     });
   }
 
@@ -34,7 +34,7 @@ const SupplierAlertsBanner = ({
       variant: 'destructive',
       icon: <TrendingDown className="h-4 w-4" />,
       title: 'تجاوز حد الائتمان',
-      description: `الرصيد (${formatNumber(currentBalance)}) تجاوز حد الائتمان (${formatNumber(creditLimit)} ج.م).`,
+      description: `الرصيد (${formatNumber(currentBalance)}) تجاوز حد الائتمان (${formatMoney(creditLimit)}).`,
     });
   }
 

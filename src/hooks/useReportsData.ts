@@ -17,7 +17,9 @@ export function useReportsData(startDate: Date, endDate: Date) {
   const periodDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
   const previousStartDate = subDays(startDate, periodDays);
 
-  const { data: salesData, isLoading: loadingSales } = useQuery({
+  // Named so a failed read can be reported to the page instead of rendering
+  // zeros that read as "no money".
+  const salesQuery = useQuery({
     queryKey: ["sales-report", startDate.toISOString(), endDate.toISOString()],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -31,6 +33,7 @@ export function useReportsData(startDate: Date, endDate: Date) {
     },
     staleTime: STALE_TIME,
   });
+  const { data: salesData, isLoading: loadingSales } = salesQuery;
 
   const { data: prevSalesData } = useQuery({
     queryKey: ["prev-sales-report", previousStartDate.toISOString(), startDate.toISOString()],
@@ -193,6 +196,9 @@ export function useReportsData(startDate: Date, endDate: Date) {
 
   return {
     salesData, loadingSales,
+    /** The headline read failed: the page shows the reason and a retry, never zeros. */
+    salesError: (salesQuery.error as Error | null) ?? null,
+    refetchSales: salesQuery.refetch,
     topProducts, topCustomers, lowStockProducts,
     paymentDistribution, monthlyTrend,
     totalSales, paidAmount, unpaidAmount, invoiceCount,

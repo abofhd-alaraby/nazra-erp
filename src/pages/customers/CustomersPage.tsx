@@ -74,7 +74,10 @@ const CustomersPage = () => {
   const { hasPermission } = usePermissions();
   const { isMobile } = useResponsiveView();
   const [alertFilterType, setAlertFilterType] = useState<AlertType | null>(null);
-  const { alerts, alertsByType, totalAlerts, alertCountByCustomer, errorCustomerIds } = useCustomerAlerts();
+  const {
+    alerts, alertsByType, totalAlerts, alertCountByCustomer, errorCustomerIds,
+    alertsError, refetchAlerts,
+  } = useCustomerAlerts();
   useAlertNotifier(alerts, user?.id);
   const dialogRef = useRef<DialogManagerHandle>(null);
 
@@ -425,6 +428,19 @@ const CustomersPage = () => {
 
       {isMobile && layout.isMobileVisible('stats') && (
         <CustomerStatsBar stats={list.stats} isMobile={isMobile} activeFilter={quickFilter} onFilterChange={handleQuickFilter} />
+      )}
+
+      {/* Alerts failed: say so instead of leaving an empty alert area. A missing
+          credit-limit warning must never look like a customer who is fine. */}
+      {alertsError && (
+        <div className="mx-1 my-2 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+          <p className="text-xs font-medium text-destructive">
+            مقدرناش نجيب تنبيهات العملاء — التنبيهات مش معروضة دلوقتي
+          </p>
+          <Button size="sm" variant="outline" className="h-7 text-xs shrink-0" onClick={refetchAlerts}>
+            إعادة المحاولة
+          </Button>
+        </div>
       )}
 
       {/* Alert Banner - Desktop */}

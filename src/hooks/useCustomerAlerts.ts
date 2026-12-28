@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAlertSettings } from './useAlertSettings';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
 
 
@@ -78,7 +78,7 @@ export function useCustomerAlerts(enabled = true) {
   // key so a cached answer is never reused across two roles.
   const { canSeeCustomerMoney, canSeeInvoiceMoney } = useMoneyVisibility();
 
-  const { data: customers } = useQuery({
+  const { data: customers, error: customersError, refetch: refetchCustomers } = useQuery({
     queryKey: ['customer-alerts-data', canSeeCustomerMoney],
     queryFn: async () => {
       // total_purchases_cached was selected and never read: dropped for every role.
@@ -91,18 +91,21 @@ export function useCustomerAlerts(enabled = true) {
         .select('id, name, phone, last_transaction_date, last_communication_at, last_activity_at, is_active, vip_level, created_at, invoice_count_cached')
         .eq('is_active', true);
       if (!canSeeCustomerMoney) {
-        const { data } = await base;
-        return (data || []).map(c => ({ ...c, current_balance: null, credit_limit: null })) as AlertCustomerRow[];
+        const { data, error } = await base;
+        if (error) throw error;
+        return (data ?? []).map(c => ({ ...c, current_balance: null, credit_limit: null })) as AlertCustomerRow[];
       }
-      const [{ data: rows }, { data: money }] = await Promise.all([
+      const [{ data: rows, error: rowsError }, { data: money, error: moneyError }] = await Promise.all([
         base,
         supabase
           .from('customers_safe')
           .select('id, current_balance, credit_limit')
           .eq('is_active', true),
       ]);
-      const moneyById = new Map((money || []).map(m => [m.id, m]));
-      return (rows || []).map(c => ({
+      if (rowsError) throw rowsError;
+      if (moneyError) throw moneyError;
+      const moneyById = new Map((money ?? []).map(m => [m.id, m]));
+      return (rows ?? []).map(c => ({
         ...c,
         current_balance: moneyById.get(c.id)?.current_balance ?? null,
         credit_limit: moneyById.get(c.id)?.credit_limit ?? null,
@@ -112,53 +115,57 @@ export function useCustomerAlerts(enabled = true) {
     enabled,
   });
 
-  const { data: overdueInvoices } = useQuery({
+  const { data: overdueInvoices, error: overdueInvoicesError, refetch: refetchOverdueInvoices } = useQuery({
     queryKey: ['overdue-invoices-alerts', canSeeInvoiceMoney],
     queryFn: async () => {
       if (!canSeeInvoiceMoney) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('invoices')
           .select('id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
           .neq('payment_status', 'paid')
           .not('due_date', 'is', null)
           .lt('due_date', new Date().toISOString());
-        return (data || []) as InvoiceWithCustomer[];
+        if (error) throw error;
+        return (data ?? []) as InvoiceWithCustomer[];
       }
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('invoices')
         .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
         .neq('payment_status', 'paid')
         .not('due_date', 'is', null)
         .lt('due_date', new Date().toISOString());
-      return (data || []) as InvoiceWithCustomer[];
+      if (error) throw error;
+      return (data ?? []) as InvoiceWithCustomer[];
     },
     staleTime: 300000,
     enabled,
   });
 
-  const { data: upcomingInvoices } = useQuery({
+  const { data: upcomingInvoices, error: upcomingInvoicesError, refetch: refetchUpcomingInvoices } = useQuery({
     queryKey: ['upcoming-due-invoices-alerts', settings.upcomingDueDays, canSeeInvoiceMoney],
     queryFn: async () => {
       const now = new Date();
       const futureDate = new Date(now.getTime() + settings.upcomingDueDays * 86400000);
       if (!canSeeInvoiceMoney) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('invoices')
           .select('id, customer_id, invoice_number, due_date, created_at, customers(name, phone)')
           .neq('payment_status', 'paid')
           .not('due_date', 'is', null)
           .gte('due_date', now.toISOString())
           .lte('due_date', futureDate.toISOString());
-        return (data || []) as InvoiceWithCustomer[];
+        if (error) throw error;
+        return (data ?? []) as InvoiceWithCustomer[];
       }
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('invoices')
         .select('id, customer_id, invoice_number, total_amount, paid_amount, due_date, created_at, customers(name, phone)')
         .neq('payment_status', 'paid')
         .not('due_date', 'is', null)
         .gte('due_date', now.toISOString())
         .lte('due_date', futureDate.toISOString());
-      return (data || []) as InvoiceWithCustomer[];
+      if (error) throw error;
+      return (data ?? []) as InvoiceWithCustomer[];
     },
     staleTime: 300000,
     enabled: enabled && settings.enableUpcomingDue,
@@ -166,12 +173,13 @@ export function useCustomerAlerts(enabled = true) {
 
   // Monthly sales comparison for decline detection — server-side aggregation
   // (replaces 60-day full invoice fetch + client-side bucketing)
-  const { data: monthlySales } = useQuery({
+  const { data: monthlySales, error: monthlySalesError, refetch: refetchMonthlySales } = useQuery({
     queryKey: ['monthly-sales-alerts'],
     queryFn: async () => {
       const map = new Map<string, { recent: number; previous: number; name: string; phone: string | null }>();
       const { data, error } = await supabase.rpc('get_monthly_sales_decline');
-      if (error || !data) return map;
+      if (error) throw error;
+      if (!data) return map;
       (data as Array<{ customer_id: string; customer_name: string; customer_phone: string | null; recent_sales: number; previous_sales: number }>).forEach(row => {
         map.set(row.customer_id, {
           recent: Number(row.recent_sales) || 0,
@@ -205,7 +213,7 @@ export function useCustomerAlerts(enabled = true) {
             type: 'credit_exceeded', severity: 'error', priority: PRIORITY.credit_exceeded,
             customerId: c.id, customerName: c.name, customerPhone: c.phone,
             amount: balance,
-            message: `العميل "${c.name}" تجاوز حد الائتمان (${formatNumber(balance)} / ${formatNumber(limit)} ج.م)`,
+            message: `العميل "${c.name}" تجاوز حد الائتمان (${formatNumber(balance)} / ${formatMoney(limit)})`,
           });
         }
       });
@@ -245,7 +253,7 @@ export function useCustomerAlerts(enabled = true) {
             type: 'credit_approaching', severity: 'warning', priority: PRIORITY.credit_approaching,
             customerId: c.id, customerName: c.name, customerPhone: c.phone,
             amount: balance,
-            message: `العميل "${c.name}" وصل ${pct}% من حد الائتمان (${formatNumber(balance)} / ${formatNumber(limit)} ج.م)`,
+            message: `العميل "${c.name}" وصل ${pct}% من حد الائتمان (${formatNumber(balance)} / ${formatMoney(limit)})`,
           });
         }
       });
@@ -373,9 +381,22 @@ export function useCustomerAlerts(enabled = true) {
   const infoAlerts = alerts.filter(a => a.severity === 'info');
   const successAlerts = alerts.filter(a => a.severity === 'success');
 
+  // A failed read is reported, not swallowed into "no alerts". The banner that
+  // renders this says the alerts could not be loaded and offers a retry: a
+  // missing credit-limit warning must never look like a customer who is fine.
+  const alertsError =
+    (customersError ?? overdueInvoicesError ?? upcomingInvoicesError ?? monthlySalesError) as Error | null;
+
   return {
     alerts, alertsByType, errorAlerts, warningAlerts, infoAlerts, successAlerts,
     totalAlerts: alerts.length,
     alertedCustomerIds, alertCountByCustomer, errorCustomerIds,
+    alertsError: alertsError ?? null,
+    refetchAlerts: () => {
+      void refetchCustomers();
+      void refetchOverdueInvoices();
+      void refetchUpcomingInvoices();
+      void refetchMonthlySales();
+    },
   };
 }

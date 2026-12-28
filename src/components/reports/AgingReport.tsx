@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle, Clock, AlertCircle, CheckCircle } from '@/ui/icons';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { formatMoney, formatPercent } from '@/lib/format';
+import { formatMoney, formatNumber, formatPercent } from '@/lib/format';
 import { BasisNote } from '@/components/reports/BasisNote';
 
 
@@ -178,7 +178,7 @@ export function AgingReport() {
                     borderRadius: '8px'
                   }}
                   formatter={(value: number, name: string) => [
-                    formatMoney(value),
+                    formatNumber(value),
                     'المبلغ'
                   ]}
                 />
