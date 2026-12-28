@@ -106,9 +106,9 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE n.nspname = 'public' AND p.proname = 'get_platform_stats'
-       AND p.proconfig::text LIKE '%pg_temp%'
+       AND p.proconfig::text LIKE '%public, pg_temp%'
   ) THEN
-    RAISE EXCEPTION 'H16 VERIFY FAILED: search_path لازم يسمّي pg_temp صراحةً، وإلا مخطط مؤقت بيغطي public';
+    RAISE EXCEPTION 'H16 VERIFY FAILED: search_path لازم يكون public قبل pg_temp. pg_temp لوحدها موجودة في الترتيب الغلط (pg_temp, public) أخطر من غيابها، لأن المخطط المؤقت بيتفحص الأول';
   END IF;
   IF v_src NOT LIKE '%monthly_revenue_by_currency%' THEN
     RAISE EXCEPTION 'H16 VERIFY FAILED: النسخة القديمة لسه شغالة (مفيش تقسيم بالعملة)';
