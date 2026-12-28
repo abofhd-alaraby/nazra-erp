@@ -130,7 +130,7 @@ for f in "${files[@]}"; do
     supabase/migrations/*)
       # the runner owns the transaction. a migration that opens or closes one of its own commits
       # the runner's transaction early - that is the incident the runner was born from.
-      tx_line=$(grep -nE '^[[:space:]]*(BEGIN|COMMIT|ROLLBACK|START[[:space:]]+TRANSACTION)[[:space:]]*;' "$f" | head -1 | cut -d: -f1)
+      tx_line=$(grep -nEi '^[[:space:]]*(BEGIN|COMMIT|ROLLBACK|START[[:space:]]+TRANSACTION)[[:space:]]*;' "$f" | head -1 | cut -d: -f1)
       [ -n "$tx_line" ] && printf 'FAIL %s:%s transaction control in a migration - the runner owns the transaction, remove it\n' "$f" "$tx_line" >> "$msgs"
       ;;
     *)
