@@ -1,11 +1,8 @@
+import { corsHeaders } from "../_shared/cors.ts";
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers':
-    'authorization, x-client-info, apikey, content-type, x-dispatcher-secret, x-correlation-id',
-};
+// H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
+
 
 interface DomainEvent {
   id: string;

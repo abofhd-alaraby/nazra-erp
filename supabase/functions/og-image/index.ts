@@ -17,15 +17,13 @@
 // Twitter, WhatsApp, Slack, Telegram all render image/svg+xml previews.
 // Facebook/LinkedIn fall back to the static og-image.jpg in index.html.
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, if-none-match",
-  "Access-Control-Expose-Headers": "etag",
-};
+// H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
+
 
 // Bump when the SVG template changes so caches refresh.
 // Override at deploy time via the `OG_TEMPLATE_VERSION` runtime secret
 // without editing this file.
+import { corsHeaders } from "../_shared/cors.ts";
 const TEMPLATE_VERSION = (Deno.env.get("OG_TEMPLATE_VERSION") ?? "v2").trim();
 
 // FNV-1a 32-bit hash — small, dependency-free, good enough for ETag.
