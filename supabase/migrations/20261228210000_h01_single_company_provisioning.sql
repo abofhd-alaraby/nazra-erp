@@ -220,6 +220,21 @@ begin
   if _tenant_id is null then
     return null;
   end if;
+
+  -- H01: الدالتان ممنوحتان لـauthenticated. قبل كده أي مستخدم مسجّل كان يقدر
+  -- يسأل عن حالة اشتراك **أي شركة** بالـUUID. الشرط هنا: عضوية في الشركة، أو
+  -- مالك منصة، أو نداء داخلي بلا JWT (service role، الحارس، التجهيز، التشغيل).
+  -- الحارس بينادي `tenant_is_writable(get_current_tenant())` من جلسة العضو نفسه،
+  -- فالعضوية موجودة والفحص مش بيكسره — ده مقيس في القبول.
+  if auth.uid() is not null
+     and not exists (select 1 from public.user_tenants ut
+                      where ut.tenant_id = _tenant_id
+                        and ut.user_id = auth.uid())
+     and not coalesce(public.is_platform_admin(auth.uid()), false) then
+    raise exception 'TENANT_STATE_FORBIDDEN: مش عضو في الشركة دي.'
+      using errcode = '42501';
+  end if;
+
   select * into _t from public.tenants where id = _tenant_id;
   if _t.id is null then
     return null;
@@ -683,6 +698,31 @@ begin
 
   if exists (select 1 from public.platform_admins pa where pa.user_id = _uid and pa.is_active) then
     raise exception 'PLATFORM_ADMIN_IS_NOT_A_TENANT: مالك المنصة مش عضو في شركة' using errcode = '42501';
+  end if;
+
+  -- دعوة معلّقة على نفس البريد: الإنشاء بيتقفل. ده مش تحسين — ده اللي بيمنع
+  -- إن الدعوة تموت. لو المستخدم عمل شركته الأولى، الفهرس الفريد وحارس العضوية
+  -- بيمنعوا `redeem_invite` بعد كده، فالدعوة اللي اتعملتله بتبقى مستحيلة.
+  -- (بيتنفّذ dynamic لأن `invites` جاي من H04؛ قاعدة من غير H04 مش هتقع هنا.)
+  if to_regclass('public.invites') is not null then
+    declare
+      _has_invite boolean;
+    begin
+      execute $q$
+        select exists (
+          select 1 from public.invites i
+           where i.accepted_at is null
+             and i.revoked_at is null
+             and i.expires_at > now()
+             and lower(btrim(i.email)) = (select lower(btrim(u.email)) from auth.users u where u.id = $1)
+        )$q$
+        into _has_invite using _uid;
+
+      if coalesce(_has_invite, false) then
+        raise exception 'PENDING_INVITE: على بريدك دعوة معلّقة لشركة — افتح رابط الدعوة للانضمام، مش إنشاء شركة جديدة.'
+          using errcode = '42501';
+      end if;
+    end;
   end if;
 
   if _trial_days is null or _trial_days < 0 or _trial_days > 90 then
