@@ -24,6 +24,7 @@
 | 14 | search_path harden - always last | `supabase/migrations/20261229043000_search_path_harden.sql` | `374cfd91e74f215281fbeff235a3710d8ea077437dcc0d86842442c8ed786140` | `c06b17a5035392b30e3ee89e586a767362f6608fb9863bbbdda527235bf34d81` | ينزل | — |
 | 15 | search_path harden - always last | `supabase/rollbacks/20261229043000_search_path_harden_rollback.sql` | `743a38b5c2fe27297b6e008449f9b1ed1ec5f04edfa811797622bc285ea132ab` | `cedc3ad7d3a5e6ad9c4a7083dcc24c00ce02db29af5ed0b4520eef70ec2246a8` | ينزل | — |
 | 16 | search_path harden - always last | `supabase/verification/20261229043000_search_path_harden_fingerprints.txt` | `1fe1ce621dcaf04a95e6b185735af978282c7d1668388f3c7ab59c0f11a64a73` | `1fe1ce621dcaf04a95e6b185735af978282c7d1668388f3c7ab59c0f11a64a73` | ينزل | — |
+| 17 | h18 audit and expense guards (v3) | `supabase/migrations/20261228220000_h18_audit_and_expense_guards.sql` | `e2784a4b165b3d6547a6fa69a19353e1270b41a64e0a883f8a39fa1156a9c1b9` (md5 `09d32952dc737f5df055dba9da86f9fc`) | `957a6f2662ac58708c155fdf6e468a679c5183e77d3a70f7d3f463a9b2b0fdd7` | ينزل بعد تصريح | عدّت على الهارنس |
 
 ## الترتيب — مش اختيار
 
@@ -37,7 +38,7 @@
 
 | الحزمة | السبب |
 |---|---|
-| `20261228220000_h18_audit_and_expense_guards` (v2) | **فشلت على الهارنس**: التحقق بيشترط إن الـ١٨ كلهم `SECURITY DEFINER` و١١ منهم مش كذلك في الحي. v3 جاي. وكمان البصمة اللي وصلتني `09d46f7fe366df4cb75394157e6e3894426021875968ea285c0e58ef85491ece` **مش** اللي في المانيفست `a64a9b6b…` |
+| ~~`h18_audit_and_expense_guards` v2~~ | **مش في الفرع.** v2 فشل على الهارنس (بيشترط إن الـ١٨ كلهم `SECURITY DEFINER` و١١ منهم مش كذلك)، وبصمته اللي وصلتني `09d46f7f…` مش اللي في المانيفست `a64a9b6b…`. **اتبدل بـv3** فوق |
 | `20261228230000_l21_qualify_table_refs` | لازم يتولّد من جديد **بدون `merge_customers_atomic`**، وإلا اللي بيتنفّذ الآخر بيكسب. اللي عندي فيه النسخة القديمة |
 | `platform-revenue-currency-v3` | **ما وصلتش** — patch على فرع عند وكيل تاني |
 | `branch-fix-currency-hardcoded-in-source.diff` · `branch-fix-currency-format-5-files.diff` | وصلوا وبصمتهم مطابقة، بس دول **باتشات فروع أمامية** مش ملفات في الريبو. مكانهم فرعين، مش كوميت هنا |
