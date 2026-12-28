@@ -69,6 +69,12 @@ alter table public.tenants
   drop constraint if exists tenants_subscription_status_ck,
   drop constraint if exists tenants_grace_days_ck;
 
+-- 4ب-٠) فهرس الأدوار العامة **بيتشال** مع الرجوع. الحزمة بتعمل فهرسين
+--       (ux_custom_roles_global_name للعام وux_custom_roles_tenant_name للشركة)،
+--       والرجوع اللي بيسيب واحد بس بيسيب الحزمة مرجوعة نص رجوع: فهرس فريد على
+--       أسماء الأدوار العامة يفضل شغال بعد الرجوع، ومحدش يعرف هو جاي منين.
+drop index if exists public.ux_custom_roles_global_name;
+
 -- 4ب) الفريدان المقيّدان بالشركة **بيفضلوا** — مش بيرجعوا عالميين.
 --     `ux_custom_roles_tenant_name` و`ux_chart_of_accounts_tenant_code` على
 --     `(coalesce(tenant_id,0), name/code)`. إرجاع `unique(name)` العالمي بيمنع

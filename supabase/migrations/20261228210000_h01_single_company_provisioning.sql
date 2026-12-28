@@ -487,6 +487,10 @@ begin
 end
 $dup2$;
 
+-- chart_of_accounts فاضلة على coalesce، وده مقصود مش نسيان: الفحص اللي فوق
+-- محتاج custom_roles تفصل «عام» عن «شركة» لأن الإسناد بيختار بينهم؛ دليل
+-- الحسابات مفيهوش أدوار عامة، فالقيمة البديلة مكافئة وظيفيًا، ومفيش سبب نغيّرها
+-- في نفس الحزمة. لو اتغيّرت يومًا، تتغيّر لوحدها مع فحصها.
 alter table public.chart_of_accounts drop constraint if exists chart_of_accounts_code_key;
 drop index if exists public.chart_of_accounts_code_key;
 
@@ -1307,8 +1311,8 @@ begin
 
   -- دور عام (tenant_id NULL) بنفس الاسم: لازم ما يسبقش دور الشركة في الإسناد.
   -- الإدخال مشروط: الاختبار محتاج دورًا عامًا موجودًا، مش محتاج يدخّله. ميجريشن
-  -- أقدم (20261204083000) بيزرعه، والفهرس ux_custom_roles_tenant_name فريد على
-  -- (coalesce(tenant_id, zero-uuid), name)، فالإدخال الأعمى بيصطدم بـ23505 على
+  -- أقدم (20261204083000) بيزرعه، وفهرس الأدوار العامة ux_custom_roles_global_name
+  -- فريد على (name) where tenant_id is null — فالإدخال الأعمى بيصطدم بـ23505 على
   -- قاعدة مبنية من الصفر. البلوك كله بيترجع في الآخر (PROBE_ROLLBACK)، فلو
   -- الدور موجود الاختبار بيشتغل عليه وما بيتغيّرش.
   insert into public.custom_roles (name, tenant_id, is_system, is_active, base_role)
