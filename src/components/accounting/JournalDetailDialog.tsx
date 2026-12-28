@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/hooks/useAuth";
 import { CheckCircle, Clock, FileText, Send } from "@/ui/icons";
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 interface JournalDetailDialogProps {
@@ -148,13 +148,13 @@ const JournalDetailDialog = ({
             <div>
               <span className="text-sm text-muted-foreground">إجمالي المدين:</span>
               <span className="font-bold font-mono me-2">
-                {formatNumber(Number(journal.total_debit))} ج.م
+                {formatMoney(Number(journal.total_debit))}
               </span>
             </div>
             <div>
               <span className="text-sm text-muted-foreground">إجمالي الدائن:</span>
               <span className="font-bold font-mono me-2">
-                {formatNumber(Number(journal.total_credit))} ج.م
+                {formatMoney(Number(journal.total_credit))}
               </span>
             </div>
           </div>

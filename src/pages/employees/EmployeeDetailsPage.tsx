@@ -29,7 +29,7 @@ import EmployeeFormDialog from '@/components/employees/EmployeeFormDialog';
 import { FileUpload } from '@/components/shared/FileUpload';
 import { AttachmentsList } from '@/components/shared/AttachmentsList';
 import { DetailPageSkeleton } from '@/components/shared/DetailPageSkeleton';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 interface Employee {
@@ -364,7 +364,7 @@ export default function EmployeeDetailsPage() {
                   <div>
                     <p className="text-sm text-muted-foreground">الراتب الأساسي</p>
                     <p className="text-2xl font-bold">
-                      {employee.base_salary ? `${formatNumber(Number(employee.base_salary))} ج.م` : '-'}
+                      {employee.base_salary ? `${formatMoney(Number(employee.base_salary))}` : '-'}
                     </p>
                   </div>
                 </div>

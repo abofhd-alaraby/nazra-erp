@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Database } from "@/integrations/supabase/types";
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'];
@@ -36,7 +36,7 @@ export function useSupplierAlerts(suppliers: Supplier[]) {
           type: 'credit_exceeded',
           supplierId: s.id,
           supplierName: s.name,
-          message: `${s.name}: تجاوز حد الائتمان — ${formatNumber(balance)} / ${formatNumber(creditLimit)} ج.م`,
+          message: `${s.name}: تجاوز حد الائتمان — ${formatNumber(balance)} / ${formatMoney(creditLimit)}`,
           severity: 'critical',
         });
       }
@@ -47,7 +47,7 @@ export function useSupplierAlerts(suppliers: Supplier[]) {
           type: 'high_balance',
           supplierId: s.id,
           supplierName: s.name,
-          message: `${s.name}: رصيد مرتفع — ${formatNumber(balance)} ج.م`,
+          message: `${s.name}: رصيد مرتفع — ${formatMoney(balance)}`,
           severity: 'warning',
         });
       }

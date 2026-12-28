@@ -38,7 +38,7 @@ import {
   formatInvalidQty,
   parseDbOverdraw,
 } from '@/lib/credit-notes/overdrawMessages';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 interface Props {
@@ -265,7 +265,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
                 <SelectContent>
                   {invoices.map((inv: any) => (
                     <SelectItem key={inv.id} value={inv.id}>
-                      {inv.invoice_number} — {formatNumber(Number(inv.total_amount))} ج.م
+                      {inv.invoice_number} — {formatMoney(Number(inv.total_amount))}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -384,7 +384,7 @@ export default function CreditNoteFormDialog({ open, onOpenChange, onSuccess, pr
               {hasSelection && (
                 <div className="px-3 py-2 border-t bg-muted/40 flex items-center justify-between">
                   <span className="text-sm font-medium">إجمالي المرتجع</span>
-                  <span className="text-base font-bold">{formatNumber(totalAmount)} ج.م</span>
+                  <span className="text-base font-bold">{formatMoney(totalAmount)}</span>
                 </div>
               )}
             </div>

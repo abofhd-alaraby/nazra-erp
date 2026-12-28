@@ -71,6 +71,10 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
     monthlySalesData,
     tasks,
     recentInvoices,
+    tasksError,
+    refetchTasks,
+    recentInvoicesError,
+    refetchRecentInvoices,
   } = useDashboardData();
 
   useDashboardRealtime(tenantId);
@@ -150,9 +154,21 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
           </Suspense>
         );
       case 'tasks':
-        return wrap(<TasksWidget tasks={tasks} />);
+        return wrap(
+          <TasksWidget
+            tasks={tasks}
+            error={tasksError}
+            onRetry={() => { void refetchTasks(); }}
+          />
+        );
       case 'activities':
-        return wrap(<RecentInvoicesWidget invoices={recentInvoices} />);
+        return wrap(
+          <RecentInvoicesWidget
+            invoices={recentInvoices}
+            error={recentInvoicesError}
+            onRetry={() => { void refetchRecentInvoices(); }}
+          />
+        );
       case 'today_performance':
         return wrap(
           <Suspense fallback={skeleton('h-[240px] sm:h-[220px] lg:h-[220px]')}>
@@ -172,7 +188,7 @@ const Dashboard = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement
       default:
         return null;
     }
-  }, [statsLoading, dashboardStats, quickActions, handleQuickAction, monthlySalesData, tasks, recentInvoices, insights]);
+  }, [statsLoading, dashboardStats, quickActions, handleQuickAction, monthlySalesData, tasks, recentInvoices, insights, tasksError, refetchTasks, recentInvoicesError, refetchRecentInvoices]);
 
   // Block initial render only until auth + widget prefs are ready.
   if ((authLoading || widgetsLoading) && !dashboardStats) {

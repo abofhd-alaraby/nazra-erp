@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import type { Database } from "@/integrations/supabase/types";
 import { tooltips, regions } from "@/lib/uiCopy";
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
@@ -61,7 +61,7 @@ export const CustomerSmartAlerts = memo(function CustomerSmartAlerts({
       list.push({
         id: 'credit-exceeded',
         icon: AlertTriangle,
-        message: `تجاوز حد الائتمان — الرصيد ${formatNumber(currentBalance)} من أصل ${formatNumber(creditLimit)} ج.م`,
+        message: `تجاوز حد الائتمان — الرصيد ${formatNumber(currentBalance)} من أصل ${formatMoney(creditLimit)}`,
         action: 'تعديل الحد',
         variant: 'destructive',
         onAction: onEditCreditLimit,

@@ -32,7 +32,7 @@ import { MobileDetailItems, type DetailItemData } from "@/components/mobile/Mobi
 import MobileDetailSection from "@/components/mobile/MobileDetailSection";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSalesOrderDetails } from "@/hooks/useSalesOrders";
-import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber, formatMoney } from '@/lib/format';
 
 
 const statusLabels: Record<string, string> = { draft: 'مسودة', pending: 'قيد الانتظار', approved: 'معتمد', cancelled: 'ملغي', completed: 'مكتمل' };
@@ -84,7 +84,7 @@ const SalesOrderDetailsPage = () => {
 
   const itemCards: DetailItemData[] = (orderItems as Array<{id: string; quantity: number; unit_price: number; discount_percentage: number | null; total_price: number; products: {id: string; name: string} | null; product_variants: {id: string; name: string} | null}>).map(item => ({
     id: item.id, title: item.products?.name || 'منتج محذوف', subtitle: item.product_variants?.name,
-    value: `${formatNumber(Number(item.total_price))} ج.م`,
+    value: `${formatMoney(Number(item.total_price))}`,
     details: [{ label: 'الكمية', value: String(item.quantity) }, { label: 'السعر', value: `${formatNumber(Number(item.unit_price))}` }, ...(Number(item.discount_percentage || 0) > 0 ? [{ label: 'الخصم', value: `${item.discount_percentage}%` }] : [])],
   }));
 
@@ -165,17 +165,17 @@ const SalesOrderDetailsPage = () => {
             <MobileDetailItems items={itemCards} emptyIcon={<Package className="h-12 w-12 text-muted-foreground/50" />} emptyMessage="لا توجد بنود" />
             {orderItems.length > 0 && (
               <div className="mt-3 p-3 rounded-lg bg-muted/50 space-y-1 text-sm">
-                <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatMoney(Number(order.subtotal))}</span></div>
                 {Number(order.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{formatNumber(Number(order.discount_amount))} ج.م</span></div>}
                 {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
-                <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
+                <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatMoney(totalAmount)}</span></div>
               </div>
             )}
           </MobileDetailSection>
           <MobileDetailSection title="الفواتير المرتبطة" priority="medium" icon={<Receipt className="h-4 w-4" />} badge={invoices.length}>
             <MobileDetailItems
               items={(invoices as Array<{id: string; invoice_number: string; created_at: string; total_amount: number; payment_status: string}>).map(inv => ({
-                id: inv.id, title: inv.invoice_number, value: `${formatNumber(Number(inv.total_amount))} ج.م`,
+                id: inv.id, title: inv.invoice_number, value: `${formatMoney(Number(inv.total_amount))}`,
                 details: [{ label: 'التاريخ', value: formatDate(new Date(inv.created_at)) }],
                 badge: <Badge variant={inv.payment_status === 'paid' ? 'default' : 'secondary'}>{inv.payment_status === 'paid' ? 'مدفوع' : inv.payment_status === 'partial' ? 'جزئي' : 'غير مدفوع'}</Badge>,
               }))}
@@ -226,10 +226,10 @@ const SalesOrderDetailsPage = () => {
                   <MobileDetailItems items={itemCards} emptyIcon={<Package className="h-12 w-12 text-muted-foreground/50" />} emptyMessage="لا توجد بنود في هذا الأمر" />
                   {orderItems.length > 0 && (
                     <div className="mt-4 p-3 rounded-lg bg-muted/50 space-y-1 text-sm">
-                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatMoney(Number(order.subtotal))}</span></div>
                       {Number(order.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{formatNumber(Number(order.discount_amount))} ج.م</span></div>}
                       {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
-                      <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
+                      <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatMoney(totalAmount)}</span></div>
                     </div>
                   )}
                 </>
@@ -242,8 +242,8 @@ const SalesOrderDetailsPage = () => {
                         {(orderItems as Array<{id: string; quantity: number; unit_price: number; discount_percentage: number | null; total_price: number; products: {id: string; name: string} | null; product_variants: {id: string; name: string} | null}>).map(item => (
                           <TableRow key={item.id}>
                             <TableCell><div className="flex flex-col"><EntityLink type="product" id={item.products?.id}>{item.products?.name || 'منتج محذوف'}</EntityLink>{item.product_variants && <span className="text-xs text-muted-foreground">{item.product_variants.name}</span>}</div></TableCell>
-                            <TableCell>{item.quantity}</TableCell><TableCell>{formatNumber(Number(item.unit_price))} ج.م</TableCell>
-                            <TableCell>{Number(item.discount_percentage || 0)}%</TableCell><TableCell className="font-bold">{formatNumber(Number(item.total_price))} ج.م</TableCell>
+                            <TableCell>{item.quantity}</TableCell><TableCell>{formatNumber(Number(item.unit_price))}</TableCell>
+                            <TableCell>{Number(item.discount_percentage || 0)}%</TableCell><TableCell className="font-bold">{formatNumber(Number(item.total_price))}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -251,10 +251,10 @@ const SalesOrderDetailsPage = () => {
                   ) : <div className="text-center py-8"><Package className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" /><p className="text-muted-foreground">لا توجد بنود في هذا الأمر</p></div>}
                   {orderItems.length > 0 && (
                     <div className="mt-6 p-4 rounded-lg bg-muted/50 space-y-2 text-sm">
-                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatMoney(Number(order.subtotal))}</span></div>
                       {Number(order.discount_amount) > 0 && <div className="flex justify-between text-success"><span>الخصم</span><span>-{formatNumber(Number(order.discount_amount))} ج.م</span></div>}
                       {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
-                      <div className="flex justify-between font-bold text-lg pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
+                      <div className="flex justify-between font-bold text-lg pt-2 border-t"><span>الإجمالي</span><span>{formatMoney(totalAmount)}</span></div>
                     </div>
                   )}
                 </>
@@ -274,7 +274,7 @@ const SalesOrderDetailsPage = () => {
                 isMobile ? (
                   <MobileDetailItems
                     items={(invoices as Array<{id: string; invoice_number: string; created_at: string; total_amount: number; payment_status: string}>).map(inv => ({
-                      id: inv.id, title: inv.invoice_number, value: `${formatNumber(Number(inv.total_amount))} ج.م`,
+                      id: inv.id, title: inv.invoice_number, value: `${formatMoney(Number(inv.total_amount))}`,
                       details: [{ label: 'التاريخ', value: formatDate(new Date(inv.created_at)) }],
                       badge: <Badge variant={inv.payment_status === 'paid' ? 'default' : 'secondary'}>{inv.payment_status === 'paid' ? 'مدفوع' : inv.payment_status === 'partial' ? 'جزئي' : 'غير مدفوع'}</Badge>,
                     }))}
@@ -287,7 +287,7 @@ const SalesOrderDetailsPage = () => {
                         <TableRow key={inv.id}>
                           <TableCell><EntityLink type="invoice" id={inv.id}>{inv.invoice_number}</EntityLink></TableCell>
                           <TableCell>{formatDate(new Date(inv.created_at))}</TableCell>
-                          <TableCell className="font-bold">{formatNumber(Number(inv.total_amount))} ج.م</TableCell>
+                          <TableCell className="font-bold">{formatNumber(Number(inv.total_amount))}</TableCell>
                           <TableCell><Badge variant={inv.payment_status === 'paid' ? 'default' : 'secondary'}>{inv.payment_status === 'paid' ? 'مدفوع' : inv.payment_status === 'partial' ? 'جزئي' : 'غير مدفوع'}</Badge></TableCell>
                         </TableRow>
                       ))}

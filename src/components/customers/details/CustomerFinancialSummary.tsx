@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { TrendingUp, TrendingDown, CreditCard, Percent, Clock, Wallet, Star, Timer } from "@/ui/icons";
-import { formatNumber, formatPercent } from '@/lib/format';
+import { formatNumber, formatPercent, formatMoney } from '@/lib/format';
 
 
 interface CustomerFinancialSummaryProps {
@@ -39,21 +39,21 @@ const CustomerFinancialSummary = ({
     {
       icon: TrendingUp,
       label: 'إجمالي المشتريات',
-      value: `${formatNumber(totalPurchases)} ج.م`,
+      value: `${formatMoney(totalPurchases)}`,
       color: 'text-primary',
       bgColor: 'bg-primary/10',
     },
     {
       icon: TrendingDown,
       label: 'إجمالي المدفوعات',
-      value: `${formatNumber(totalPayments)} ج.م`,
+      value: `${formatMoney(totalPayments)}`,
       color: 'text-success',
       bgColor: 'bg-success/10',
     },
     {
       icon: Wallet,
       label: 'المستحق',
-      value: `${formatNumber(totalOutstanding)} ج.م`,
+      value: `${formatMoney(totalOutstanding)}`,
       color: totalOutstanding > 0 ? 'text-destructive' : 'text-success',
       bgColor: totalOutstanding > 0 ? 'bg-destructive/10' : 'bg-success/10',
     },

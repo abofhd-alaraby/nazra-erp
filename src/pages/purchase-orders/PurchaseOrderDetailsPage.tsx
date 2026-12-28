@@ -30,7 +30,7 @@ import { MobileDetailItems, type DetailItemData } from "@/components/mobile/Mobi
 import MobileDetailSection from "@/components/mobile/MobileDetailSection";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePurchaseOrderDetails } from "@/hooks/usePurchaseOrders";
-import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber, formatMoney } from '@/lib/format';
 
 
 const statusLabels: Record<string, string> = { draft: 'مسودة', pending: 'قيد الانتظار', approved: 'معتمد', cancelled: 'ملغي', completed: 'مكتمل' };
@@ -81,12 +81,12 @@ const PurchaseOrderDetailsPage = () => {
 
   const itemCards: DetailItemData[] = (orderItems as Array<{id: string; quantity: number; unit_price: number; total_price: number; products: {id: string; name: string} | null; product_variants: {id: string; name: string} | null}>).map(item => ({
     id: item.id, title: item.products?.name || 'منتج محذوف', subtitle: item.product_variants?.name,
-    value: `${formatNumber(Number(item.total_price))} ج.م`,
+    value: `${formatMoney(Number(item.total_price))}`,
     details: [{ label: 'الكمية', value: String(item.quantity) }, { label: 'السعر', value: `${formatNumber(Number(item.unit_price))}` }],
   }));
 
   const paymentCards: DetailItemData[] = (payments as Array<{id: string; payment_number: string; payment_date: string; amount: number; payment_method: string; reference_number: string | null}>).map(p => ({
-    id: p.id, title: p.payment_number, value: `${formatNumber(Number(p.amount))} ج.م`,
+    id: p.id, title: p.payment_number, value: `${formatMoney(Number(p.amount))}`,
     details: [{ label: 'التاريخ', value: formatDate(new Date(p.payment_date)) }, { label: 'الطريقة', value: paymentMethodLabels[p.payment_method] || p.payment_method }],
   }));
 
@@ -152,9 +152,9 @@ const PurchaseOrderDetailsPage = () => {
             <MobileDetailItems items={itemCards} emptyIcon={<Package className="h-12 w-12 text-muted-foreground/50" />} emptyMessage="لا توجد بنود" />
             {orderItems.length > 0 && (
               <div className="mt-3 p-3 rounded-lg bg-muted/50 space-y-1 text-sm">
-                <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatMoney(Number(order.subtotal))}</span></div>
                 {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
-                <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
+                <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatMoney(totalAmount)}</span></div>
               </div>
             )}
           </MobileDetailSection>
@@ -204,9 +204,9 @@ const PurchaseOrderDetailsPage = () => {
                   <MobileDetailItems items={itemCards} emptyIcon={<Package className="h-12 w-12 text-muted-foreground/50" />} emptyMessage="لا توجد بنود في هذا الأمر" />
                   {orderItems.length > 0 && (
                     <div className="mt-4 p-3 rounded-lg bg-muted/50 space-y-1 text-sm">
-                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatMoney(Number(order.subtotal))}</span></div>
                       {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
-                      <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
+                      <div className="flex justify-between font-bold text-base pt-2 border-t"><span>الإجمالي</span><span>{formatMoney(totalAmount)}</span></div>
                     </div>
                   )}
                 </>
@@ -219,8 +219,8 @@ const PurchaseOrderDetailsPage = () => {
                         {(orderItems as Array<{id: string; quantity: number; unit_price: number; total_price: number; products: {id: string; name: string} | null; product_variants: {id: string; name: string} | null}>).map(item => (
                           <TableRow key={item.id}>
                             <TableCell><div className="flex flex-col"><EntityLink type="product" id={item.products?.id}>{item.products?.name || 'منتج محذوف'}</EntityLink>{item.product_variants && <span className="text-xs text-muted-foreground">{item.product_variants.name}</span>}</div></TableCell>
-                            <TableCell>{item.quantity}</TableCell><TableCell>{formatNumber(Number(item.unit_price))} ج.م</TableCell>
-                            <TableCell className="font-bold">{formatNumber(Number(item.total_price))} ج.م</TableCell>
+                            <TableCell>{item.quantity}</TableCell><TableCell>{formatNumber(Number(item.unit_price))}</TableCell>
+                            <TableCell className="font-bold">{formatNumber(Number(item.total_price))}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -228,9 +228,9 @@ const PurchaseOrderDetailsPage = () => {
                   ) : <div className="text-center py-8"><Package className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" /><p className="text-muted-foreground">لا توجد بنود في هذا الأمر</p></div>}
                   {orderItems.length > 0 && (
                     <div className="mt-6 p-4 rounded-lg bg-muted/50 space-y-2 text-sm">
-                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatNumber(Number(order.subtotal))} ج.م</span></div>
+                      <div className="flex justify-between"><span>المجموع الفرعي</span><span>{formatMoney(Number(order.subtotal))}</span></div>
                       {Number(order.tax_amount) > 0 && <div className="flex justify-between"><span>الضريبة</span><span>{formatNumber(Number(order.tax_amount))} ج.م</span></div>}
-                      <div className="flex justify-between font-bold text-lg pt-2 border-t"><span>الإجمالي</span><span>{formatNumber(totalAmount)} ج.م</span></div>
+                      <div className="flex justify-between font-bold text-lg pt-2 border-t"><span>الإجمالي</span><span>{formatMoney(totalAmount)}</span></div>
                     </div>
                   )}
                 </>
@@ -256,7 +256,7 @@ const PurchaseOrderDetailsPage = () => {
                       <TableRow key={p.id}>
                         <TableCell className="font-mono">{p.payment_number}</TableCell>
                         <TableCell>{formatDate(new Date(p.payment_date))}</TableCell>
-                        <TableCell className="font-bold text-success">{formatNumber(Number(p.amount))} ج.م</TableCell>
+                        <TableCell className="font-bold text-success">{formatNumber(Number(p.amount))}</TableCell>
                         <TableCell>{paymentMethodLabels[p.payment_method]}</TableCell>
                         <TableCell>{p.reference_number || '-'}</TableCell>
                       </TableRow>

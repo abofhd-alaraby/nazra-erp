@@ -55,7 +55,7 @@ export const CustomerSummaryBar = memo(function CustomerSummaryBar({
     {
       id: 'debtors',
       label: 'إجمالي المستحق',
-      value: `${formatNumber(summary.totalDebt)} ج.م`,
+      value: `${formatNumber(summary.totalDebt)}`,
       sub: `${summary.debtorCount} عميل · اضغط للتصفية`,
       icon: Wallet,
       tone: 'destructive' as const,

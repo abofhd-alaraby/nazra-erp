@@ -34,7 +34,7 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { verifyPermissionOnServer } from "@/lib/api/secureOperations";
 import { useSalesOrdersList, useDeleteSalesOrder } from "@/hooks/useSalesOrders";
 import type { SalesOrderRow } from "@/application/queries/sales-orders";
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 type SalesOrder = SalesOrderRow;
@@ -130,7 +130,7 @@ const SalesOrdersPage = () => {
     { label: 'إجمالي الأوامر', value: stats.total, icon: ShoppingCart, color: 'text-primary-text', bgColor: 'bg-primary/10' },
     { label: 'قيد الانتظار', value: stats.pending, icon: RefreshCw, color: 'text-warning', bgColor: 'bg-warning/10' },
     { label: 'مكتملة', value: stats.completed, icon: ShoppingCart, color: 'text-success', bgColor: 'bg-success/10' },
-    { label: 'إجمالي القيمة', value: `${formatNumber(stats.totalValue)} ج.م`, icon: ShoppingCart, color: 'text-info', bgColor: 'bg-info/10' },
+    { label: 'إجمالي القيمة', value: `${formatMoney(stats.totalValue)}`, icon: ShoppingCart, color: 'text-info', bgColor: 'bg-info/10' },
   ];
 
   // Mobile View
@@ -208,7 +208,7 @@ const SalesOrdersPage = () => {
                   }}
                   icon={<ShoppingCart className="h-5 w-5" />}
                   fields={[
-                    { label: 'الإجمالي', value: `${formatNumber(Number(order.total_amount))} ج.م` },
+                    { label: 'الإجمالي', value: `${formatMoney(Number(order.total_amount))}` },
                     { label: 'التاريخ', value: formatDate(new Date(order.created_at)), icon: <Calendar className="h-4 w-4" /> },
                   ]}
                   onClick={() => navigate(`/sales-orders/${order.id}`)}
@@ -308,7 +308,7 @@ const SalesOrdersPage = () => {
                 </TableCell>
                 <TableCell>
                   <span className="font-bold">
-                    {formatNumber(Number(order.total_amount))} ج.م
+                    {formatNumber(Number(order.total_amount))}
                   </span>
                 </TableCell>
                 <TableCell>

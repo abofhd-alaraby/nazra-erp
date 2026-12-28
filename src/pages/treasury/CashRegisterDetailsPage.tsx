@@ -37,7 +37,7 @@ import type {
   CashRegisterRow,
   CashTransactionRow,
 } from '@/application/queries/treasury';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 type CashRegister = CashRegisterRow;
@@ -143,7 +143,7 @@ export default function CashRegisterDetailsPage() {
               <div>
                 <p className="text-sm text-muted-foreground">الرصيد الحالي</p>
                 <p className={`text-3xl font-bold ${Number(register.current_balance) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>
-                  {formatNumber(Number(register.current_balance))} ج.م
+                  {formatMoney(Number(register.current_balance))}
                 </p>
               </div>
             </div>
@@ -206,7 +206,7 @@ export default function CashRegisterDetailsPage() {
                       label: 'المبلغ', 
                       value: `${txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? '+' : '-'}${formatNumber(Number(txn.amount))} ج.م`,
                     },
-                    { label: 'الرصيد بعدها', value: `${formatNumber(Number(txn.balance_after))} ج.م` },
+                    { label: 'الرصيد بعدها', value: `${formatMoney(Number(txn.balance_after))}` },
                   ]}
                 />
               ))}
@@ -234,9 +234,9 @@ export default function CashRegisterDetailsPage() {
                     </TableCell>
                     <TableCell className={txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}>
                       {txn.transaction_type === 'income' || txn.transaction_type === 'transfer_in' ? '+' : '-'}
-                      {formatNumber(Number(txn.amount))} ج.م
+                      {formatNumber(Number(txn.amount))}
                     </TableCell>
-                    <TableCell>{formatNumber(Number(txn.balance_after))} ج.م</TableCell>
+                    <TableCell>{formatNumber(Number(txn.balance_after))}</TableCell>
                     <TableCell>{txn.description || '-'}</TableCell>
                     <TableCell>{format(new Date(txn.created_at), 'dd/MM/yyyy HH:mm', { locale: ar })}</TableCell>
                   </TableRow>

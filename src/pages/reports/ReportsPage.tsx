@@ -11,6 +11,7 @@ import PageHeader from "@/components/navigation/PageHeader";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { useReportsData } from "@/hooks/useReportsData";
+import { ListErrorState } from "@/components/shared/ListErrorState";
 
 // Lazy-loaded tab components
 import { SalesReportTab } from "@/components/reports/SalesReportTab";
@@ -55,6 +56,7 @@ export default function ReportsPage() {
     topProducts, topCustomers, lowStockProducts,
     totalSales, paidAmount, unpaidAmount, invoiceCount,
     salesTrend, collectionTrend, salesData,
+    salesError, refetchSales,
   } = useReportsData(startDate, endDate);
 
   const formatCurrency = (amount: number) => formatEGP(amount);
@@ -91,6 +93,19 @@ export default function ReportsPage() {
         {isMobile ? <MobileListSkeleton count={4} /> : (
           <div className="flex items-center justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>
         )}
+      </div>
+    );
+  }
+
+  // A failed read is not an empty month: say what failed and offer the retry.
+  if (salesError) {
+    return (
+      <div className="space-y-6" dir="rtl">
+        <PageHeader title="التقارير والتحليلات" description="نظرة شاملة على أداء الأعمال" showBack />
+        <ListErrorState
+          error={salesError}
+          onRetry={() => { void refetchSales(); }}
+        />
       </div>
     );
   }

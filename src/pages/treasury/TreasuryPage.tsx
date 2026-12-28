@@ -18,7 +18,7 @@ import {
 import { ListErrorState } from '@/components/shared/ListErrorState';
 import type { CashRegisterRow } from '@/application/queries/treasury';
 import { usePermissions } from '@/hooks/usePermissions';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 type CashRegister = CashRegisterRow;
@@ -82,7 +82,7 @@ export default function TreasuryPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي الرصيد</p>
-                <p className="text-xl font-bold">{formatNumber(totalBalance)} ج.م</p>
+                <p className="text-xl font-bold">{formatMoney(totalBalance)}</p>
               </div>
             </div>
           </CardContent>
@@ -183,7 +183,7 @@ export default function TreasuryPage() {
                 </CardHeader>
                 <CardContent>
                   <p className={`text-2xl font-bold mb-4 ${Number(register.current_balance) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>
-                    {formatNumber(Number(register.current_balance))} ج.م
+                    {formatMoney(Number(register.current_balance))}
                   </p>
                   <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
                     <Button 

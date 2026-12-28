@@ -7,7 +7,7 @@ import { ArrowLeft, Receipt, ChevronDown } from '@/ui/icons';
 import { InvoiceQuickActions } from './InvoiceQuickActions';
 import { DashboardListCard, type AccentTone } from './_shared/DashboardListCard';
 import { cn } from '@/lib/utils';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 interface InvoiceWithCustomer {
@@ -24,6 +24,9 @@ interface InvoiceWithCustomer {
 
 interface RecentInvoicesWidgetProps {
   invoices: InvoiceWithCustomer[] | undefined;
+  /** The query failed. Render the failure, not an empty list and not a skeleton. */
+  error?: Error | null;
+  onRetry?: () => void;
 }
 
 const statusTone = (s: string): AccentTone =>
@@ -67,7 +70,7 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
         trailing={
           <>
             <p className="font-bold text-sm tabular-nums leading-tight">
-              {formatNumber(invoice.total_amount)} ج.م
+              {formatMoney(invoice.total_amount)}
             </p>
             <div className="flex items-center gap-1">
               <Badge variant={statusVariant(invoice.payment_status)} className="text-3xs px-1.5 py-0 h-4">
@@ -116,7 +119,7 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
   );
 });
 
-export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoices }: RecentInvoicesWidgetProps) {
+export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoices, error, onRetry }: RecentInvoicesWidgetProps) {
   const navigate = useNavigate();
 
   const MobileHeader = (
@@ -153,6 +156,28 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
       </Button>
     </CardHeader>
   );
+
+  if (error) {
+    return (
+      <>
+        {MobileHeader}
+        {DesktopHeader}
+        <CardContent className="px-3 pb-3 sm:px-6 sm:pb-6 min-h-[180px]">
+          <div className="text-center py-6 px-4">
+            <p className="text-sm font-medium mb-1">مقدرناش نجيب آخر الفواتير</p>
+            <p className="text-xs text-muted-foreground mb-3">
+              حصل خطأ وأنت بتجيب الفواتير. جرّب تاني.
+            </p>
+            {onRetry && (
+              <Button size="sm" variant="outline" onClick={onRetry}>
+                إعادة المحاولة
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </>
+    );
+  }
 
   if (invoices === undefined) {
     return (
@@ -232,7 +257,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
 
               <div className="flex flex-col items-end shrink-0 min-w-0">
                 <p className="font-bold text-sm tabular-nums truncate leading-tight">
-                  {formatNumber(invoice.total_amount)} ج.م
+                  {formatMoney(invoice.total_amount)}
                 </p>
                 <Badge variant={statusVariant(invoice.payment_status)} className="text-xs mt-0.5 px-1.5 py-0 h-5">
                   {statusLabel(invoice.payment_status)}

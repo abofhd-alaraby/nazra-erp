@@ -9,7 +9,8 @@ import { TrendingUp, TrendingDown, DollarSign, Percent, RotateCcw, Clock, ArrowU
 import { format, subMonths, startOfMonth, endOfMonth, parseISO } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LineChart, Line, Legend } from 'recharts';
-import { formatNumber } from '@/lib/format';
+import { formatMoney, formatNumber } from '@/lib/format';
+import { ListErrorState } from '@/components/shared/ListErrorState';
 import { EXPENSE_COUNTED_STATUSES, SALES_COUNTED_STATUSES } from '@/lib/reports/inclusion';
 
 
@@ -32,19 +33,22 @@ const KPIDashboard = () => {
     return result;
   }, [monthsCount]);
 
-  // Fetch invoices for the period
-  const { data: invoices = [] } = useQuery({
+  // Fetch invoices for the period. The error is kept, not swallowed: a failed
+  // read must not reach the charts as a zero month.
+  const invoicesQuery = useQuery({
     queryKey: ['kpi-invoices', monthsCount],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('invoices')
         .select('total_amount, paid_amount, payment_status, created_at, subtotal, discount_amount, tax_amount, status')
         .gte('created_at', months[0].start)
         .in('status', SALES_COUNTED_STATUSES)
         .order('created_at');
+      if (error) throw error;
       return data || [];
     },
   });
+  const invoices = invoicesQuery.data ?? [];
 
   // Fetch payments
   const { data: payments = [] } = useQuery({
@@ -180,7 +184,7 @@ const KPIDashboard = () => {
       bgColor: (current?.grossMargin || 0) >= 30 ? 'bg-success/10' : 'bg-destructive/10',
     },
     {
-      title: 'صافي الربح', value: `${formatNumber((current?.netProfit || 0))} ج.م`, icon: DollarSign,
+      title: 'صافي الربح', value: `${formatMoney((current?.netProfit || 0))}`, icon: DollarSign,
       change: getChange(current?.netProfit || 0, previous?.netProfit || null),
       color: (current?.netProfit || 0) >= 0 ? 'text-emerald-600' : 'text-destructive',
       bgColor: (current?.netProfit || 0) >= 0 ? 'bg-success/10' : 'bg-destructive/10',
@@ -192,7 +196,7 @@ const KPIDashboard = () => {
       bgColor: inventoryTurnover >= 4 ? 'bg-success/10' : 'bg-warning/10',
     },
     {
-      title: 'متوسط الفاتورة', value: `${formatNumber((current?.avgInvoice || 0))} ج.م`, icon: BarChart3,
+      title: 'متوسط الفاتورة', value: `${formatMoney((current?.avgInvoice || 0))}`, icon: BarChart3,
       change: getChange(current?.avgInvoice || 0, previous?.avgInvoice || null),
       color: 'text-primary-text', bgColor: 'bg-primary/10',
     },
@@ -202,6 +206,15 @@ const KPIDashboard = () => {
       color: 'text-blue-600', bgColor: 'bg-blue-500/10',
     },
   ];
+
+  if (invoicesQuery.isError) {
+    return (
+      <ListErrorState
+        error={invoicesQuery.error}
+        onRetry={() => { void invoicesQuery.refetch(); }}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -259,7 +272,7 @@ const KPIDashboard = () => {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="month" />
                   <YAxis />
-                  <Tooltip formatter={(v: number) => formatNumber(v) + ' ج.م'} />
+                  <Tooltip formatter={(v: number) => formatNumber(v)} />
                   <Legend />
                   <Bar dataKey="revenue" name="الإيرادات" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="expenses" name="المصروفات" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { TrendingUp, TrendingDown, DollarSign, ShoppingCart, Minus, Percent } from '@/ui/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
-import { formatDate, formatNumber, formatPercent } from '@/lib/format';
+import { formatDate, formatNumber, formatPercent, formatMoney } from '@/lib/format';
 import { countsAsExpense } from '@/lib/reports/inclusion';
 
 
@@ -143,7 +143,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
                   <div>
                     <p className="text-sm text-muted-foreground">{stat.title}</p>
                     <p className="text-2xl font-bold mt-1">
-                      {formatNumber(stat.value)} ج.م
+                      {formatMoney(stat.value)}
                     </p>
                     {stat.suffix && (
                       <p className={`text-sm ${stat.color} mt-1`}>{stat.suffix}</p>
