@@ -20,6 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatCompactNumber, formatDate, formatMoney, formatPercent } from "@/lib/format";
+import { countsAsSale } from "@/lib/reports/inclusion";
 
 type PresetKey = "last7" | "last30" | "thisMonth" | "lastMonth" | "thisYear" | "custom";
 
@@ -82,7 +83,7 @@ async function fetchSalesMetrics(from: Date, to: Date): Promise<SalesMetrics> {
 
   const quotes = quotesRes.data ?? [];
   const orders = ordersRes.data ?? [];
-  const invoices = (invoicesRes.data ?? []).filter((i: any) => i.status !== "cancelled");
+  const invoices = (invoicesRes.data ?? []).filter(countsAsSale);
 
   const sum = (rows: any[]) => rows.reduce((s, r) => s + Number(r.total_amount || 0), 0);
 

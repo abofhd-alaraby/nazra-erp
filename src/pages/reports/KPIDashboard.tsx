@@ -10,6 +10,7 @@ import { format, subMonths, startOfMonth, endOfMonth, parseISO } from 'date-fns'
 import { ar } from 'date-fns/locale';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LineChart, Line, Legend } from 'recharts';
 import { formatNumber } from '@/lib/format';
+import { EXPENSE_COUNTED_STATUSES, SALES_COUNTED_STATUSES } from '@/lib/reports/inclusion';
 
 
 const KPIDashboard = () => {
@@ -37,9 +38,9 @@ const KPIDashboard = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from('invoices')
-        .select('total_amount, paid_amount, payment_status, created_at, subtotal, discount_amount, tax_amount')
+        .select('total_amount, paid_amount, payment_status, created_at, subtotal, discount_amount, tax_amount, status')
         .gte('created_at', months[0].start)
-        .neq('status', 'cancelled')
+        .in('status', SALES_COUNTED_STATUSES)
         .order('created_at');
       return data || [];
     },
@@ -51,8 +52,8 @@ const KPIDashboard = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from('payments')
-        .select('amount, payment_date, created_at')
-        .gte('created_at', months[0].start);
+        .select('amount, payment_date')
+        .gte('payment_date', months[0].start.slice(0, 10));
       return data || [];
     },
   });
@@ -63,9 +64,9 @@ const KPIDashboard = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from('expenses')
-        .select('amount, expense_date, created_at')
-        .gte('created_at', months[0].start)
-        .eq('status', 'approved');
+        .select('amount, expense_date')
+        .gte('expense_date', months[0].start.slice(0, 10))
+        .in('status', EXPENSE_COUNTED_STATUSES);
       return data || [];
     },
   });
@@ -79,14 +80,24 @@ const KPIDashboard = () => {
     },
   });
 
+  // Stock on hand: inventory value is quantity × cost, never a sum of unit costs.
+  const { data: stock = [] } = useQuery({
+    queryKey: ['kpi-stock'],
+    queryFn: async () => {
+      const { data } = await supabase.from('product_stock').select('product_id, quantity');
+      return data || [];
+    },
+  });
+
   // Fetch invoice items for COGS
   const { data: invoiceItems = [] } = useQuery({
     queryKey: ['kpi-invoice-items', monthsCount],
     queryFn: async () => {
       const { data } = await supabase
         .from('invoice_items')
-        .select('quantity, unit_price, total_price, created_at, products(cost_price)')
-        .gte('created_at', months[0].start);
+        .select('quantity, unit_price, total_price, created_at, products(cost_price), invoices!inner(status)')
+        .gte('created_at', months[0].start)
+        .in('invoices.status', SALES_COUNTED_STATUSES);
       return data || [];
     },
   });
@@ -95,8 +106,8 @@ const KPIDashboard = () => {
   const monthlyData = useMemo(() => {
     return months.map(month => {
       const monthInvoices = invoices.filter(i => i.created_at >= month.start && i.created_at <= month.end);
-      const monthPayments = payments.filter(p => p.created_at >= month.start && p.created_at <= month.end);
-      const monthExpenses = expenses.filter(e => e.created_at != null && e.created_at >= month.start && e.created_at <= month.end);
+      const monthPayments = payments.filter(p => p.payment_date != null && p.payment_date >= month.start.slice(0, 10) && p.payment_date <= month.end.slice(0, 10));
+      const monthExpenses = expenses.filter(e => e.expense_date != null && e.expense_date >= month.start.slice(0, 10) && e.expense_date <= month.end.slice(0, 10));
       const monthItems = invoiceItems.filter(item => item.created_at >= month.start && item.created_at <= month.end);
 
       const revenue = monthInvoices.reduce((s, i) => s + Number(i.total_amount), 0);
@@ -143,7 +154,14 @@ const KPIDashboard = () => {
   };
 
   // Inventory turnover
-  const inventoryValue = products.reduce((s, p) => s + Number(p.cost_price || 0), 0);
+  const stockByProduct = new Map<string, number>();
+  stock.forEach((row) => {
+    stockByProduct.set(row.product_id, (stockByProduct.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
+  });
+  const inventoryValue = products.reduce(
+    (sum, p) => sum + (stockByProduct.get(p.id) ?? 0) * Number(p.cost_price || 0),
+    0,
+  );
   const totalCOGS = monthlyData.reduce((s, m) => s + m.cogs, 0);
   const annualizedCOGS = (totalCOGS / monthsCount) * 12;
   const inventoryTurnover = inventoryValue > 0 ? Math.round((annualizedCOGS / inventoryValue) * 10) / 10 : 0;

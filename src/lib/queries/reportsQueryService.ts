@@ -18,6 +18,14 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import {
+  EXPENSE_COUNTED_STATUSES,
+  PURCHASE_COUNTED_STATUSES,
+  SALES_COUNTED_STATUSES,
+  localDateOnly,
+  startOfDayIso,
+  startOfNextDayIso,
+} from "@/lib/reports/inclusion";
 
 type ChartOfAccount = Database['public']['Tables']['chart_of_accounts']['Row'];
 
@@ -132,6 +140,7 @@ export const reportsQueryService = {
         customers(id, name, phone)
       `)
       .neq('payment_status', 'paid')
+      .in('status', SALES_COUNTED_STATUSES)
       .order('created_at', { ascending: true });
     if (error) throw error;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -148,7 +157,10 @@ export const reportsQueryService = {
       // No current_balance here: the report draws counts and sales only, and the
       // view returns money to every role until the column grants land.
       supabase.from('customers').select('id, name, governorate, is_active'),
-      supabase.from('invoices').select('total_amount, customer_id, customers(governorate)'),
+      supabase
+        .from('invoices')
+        .select('total_amount, customer_id, customers(governorate)')
+        .in('status', SALES_COUNTED_STATUSES),
     ]);
     if (customersRes.error) throw customersRes.error;
     if (invoicesRes.error) throw invoicesRes.error;
@@ -166,33 +178,34 @@ export const reportsQueryService = {
    * by date range; no calculations applied here.
    */
   async getIncomeStatementInputs(startDate: Date, endDate: Date): Promise<IncomeStatementInputs> {
-    const startStr = startDate.toISOString().split('T')[0];
-    const endStr = endDate.toISOString().split('T')[0];
+    // The period is two local-day instants, so the last day of the range is
+    // included in full and the boundary is the user's midnight, not UTC's.
+    const periodStart = startOfDayIso(startDate);
+    const periodEnd = startOfNextDayIso(endDate);
     const [invoicesRes, purchasesRes, expensesRes, paymentsRes] = await Promise.all([
       supabase
         .from('invoices')
         .select('total_amount, subtotal, tax_amount, discount_amount, status')
-        .gte('created_at', startStr)
-        .lte('created_at', endStr)
-        .neq('status', 'draft')
-        .neq('status', 'cancelled'),
+        .gte('created_at', periodStart)
+        .lt('created_at', periodEnd)
+        .in('status', SALES_COUNTED_STATUSES),
       supabase
-        .from('purchase_orders')
+        .from('purchase_invoices')
         .select('total_amount, subtotal, tax_amount, status')
-        .gte('created_at', startStr)
-        .lte('created_at', endStr)
-        .eq('status', 'completed'),
+        .gte('created_at', periodStart)
+        .lt('created_at', periodEnd)
+        .in('status', PURCHASE_COUNTED_STATUSES),
       supabase
         .from('expenses')
         .select(`amount, status, expense_categories (name)`)
-        .gte('expense_date', startStr)
-        .lte('expense_date', endStr)
-        .eq('status', 'approved'),
+        .gte('expense_date', localDateOnly(startDate))
+        .lte('expense_date', localDateOnly(endDate))
+        .in('status', EXPENSE_COUNTED_STATUSES),
       supabase
         .from('payments')
         .select('amount, payment_method')
-        .gte('payment_date', startStr)
-        .lte('payment_date', endStr),
+        .gte('payment_date', localDateOnly(startDate))
+        .lte('payment_date', localDateOnly(endDate)),
     ]);
     if (invoicesRes.error) throw invoicesRes.error;
     if (purchasesRes.error) throw purchasesRes.error;
@@ -244,24 +257,25 @@ export const reportsQueryService = {
    * Composed read: three parallel period reads for profitability KPIs.
    */
   async getProfitabilityInputs(startDate: Date, endDate: Date): Promise<ProfitabilityInputs> {
-    const startStr = startDate.toISOString();
-    const endStr = endDate.toISOString();
     const [invoicesRes, purchasesRes, expensesRes] = await Promise.all([
       supabase
         .from('invoices')
-        .select('total_amount, created_at, payment_status')
-        .gte('created_at', startStr)
-        .lte('created_at', endStr),
+        .select('total_amount, created_at, payment_status, status')
+        .gte('created_at', startOfDayIso(startDate))
+        .lt('created_at', startOfNextDayIso(endDate))
+        .in('status', SALES_COUNTED_STATUSES),
       supabase
-        .from('purchase_orders')
+        .from('purchase_invoices')
         .select('total_amount, created_at, status')
-        .gte('created_at', startStr)
-        .lte('created_at', endStr),
+        .gte('created_at', startOfDayIso(startDate))
+        .lt('created_at', startOfNextDayIso(endDate))
+        .in('status', PURCHASE_COUNTED_STATUSES),
       supabase
         .from('expenses')
         .select('amount, expense_date, status')
-        .gte('expense_date', startStr.split('T')[0])
-        .lte('expense_date', endStr.split('T')[0]),
+        .gte('expense_date', localDateOnly(startDate))
+        .lte('expense_date', localDateOnly(endDate))
+        .in('status', EXPENSE_COUNTED_STATUSES),
     ]);
     if (invoicesRes.error) throw invoicesRes.error;
     if (purchasesRes.error) throw purchasesRes.error;
