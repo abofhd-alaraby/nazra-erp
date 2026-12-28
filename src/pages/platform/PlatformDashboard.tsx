@@ -18,7 +18,7 @@ import {
   ArrowUpLeft,
 } from '@/ui/icons';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 interface PlatformStats {
@@ -31,6 +31,8 @@ interface PlatformStats {
   enterprise_tier: number;
   monthly_invoices: number;
   monthly_revenue: number;
+  /** الإيراد مقسوم بعملة كل شركة، لأن الرقم ده مجموع شركات مش رقم شركة واحدة. */
+  monthly_revenue_by_currency?: { currency: string; amount: number; invoices: number }[];
 }
 
 export default function PlatformDashboard() {
@@ -199,11 +201,32 @@ export default function PlatformDashboard() {
             <div className="text-center py-6">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <TrendingUp className="h-5 w-5 text-emerald-500" />
-                <span className="text-3xl font-bold">
-                  {formatNumber((stats?.monthly_revenue ?? 0))}
-                </span>
+                {(stats?.monthly_revenue_by_currency ?? []).length === 1 ? (
+                  <span className="text-3xl font-bold">
+                    {formatMoney(stats!.monthly_revenue_by_currency![0].amount, {
+                      currency: stats!.monthly_revenue_by_currency![0].currency,
+                    })}
+                  </span>
+                ) : (
+                  <span className="text-3xl font-bold">
+                    {formatNumber((stats?.monthly_revenue ?? 0))}
+                  </span>
+                )}
               </div>
-              <p className="text-sm text-muted-foreground">ج.م - آخر 30 يوم</p>
+              {(stats?.monthly_revenue_by_currency ?? []).length > 1 ? (
+                <div className="space-y-1">
+                  {(stats?.monthly_revenue_by_currency ?? []).map((row) => (
+                    <p key={row.currency} className="text-lg font-bold">
+                      {formatMoney(row.amount, { currency: row.currency })}
+                    </p>
+                  ))}
+                  <p className="text-sm text-muted-foreground">آخر 30 يوم — مش مجمّعة، الشركات بعملات مختلفة</p>
+                </div>
+              ) : (stats?.monthly_revenue_by_currency ?? []).length === 1 ? (
+                <p className="text-sm text-muted-foreground">آخر 30 يوم</p>
+              ) : (
+                <p className="text-sm text-muted-foreground">مفيش إيراد في آخر 30 يوم</p>
+              )}
               <p className="text-sm text-muted-foreground mt-1">
                 من {stats?.monthly_invoices ?? 0} فاتورة
               </p>
