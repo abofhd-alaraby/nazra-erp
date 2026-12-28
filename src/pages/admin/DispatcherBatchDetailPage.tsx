@@ -81,7 +81,7 @@ export default function DispatcherBatchDetailPage() {
         .eq('correlation_id', correlationId)
         .order('executed_at', { ascending: true });
       if (error) throw error;
-      return (data || []) as ExecRow[];
+      return (data ?? []) as ExecRow[];
     },
     enabled: !!correlationId,
   });

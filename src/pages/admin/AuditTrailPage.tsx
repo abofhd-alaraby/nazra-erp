@@ -28,12 +28,12 @@ const AuditTrailPage = () => {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<AuditEntry | null>(null);
 
-  const { data, isLoading } = useAuditTrail({
+  const { data, isLoading, error, refetch } = useAuditTrail({
     tableName: tableFilter !== 'all' ? tableFilter : undefined,
     operation: opFilter !== 'all' ? (opFilter as 'INSERT' | 'UPDATE' | 'DELETE') : undefined,
   });
 
-  const filtered = (data || []).filter((row) => {
+  const filtered = (data ?? []).filter((row) => {
     if (!search.trim()) return true;
     const s = search.toLowerCase();
     return (
@@ -43,7 +43,7 @@ const AuditTrailPage = () => {
     );
   });
 
-  const hasIp = (data || []).some((r) => Boolean(r.ip_address));
+  const hasIp = (data ?? []).some((r) => Boolean(r.ip_address));
 
   return (
     <div className="space-y-6">
@@ -91,10 +91,22 @@ const AuditTrailPage = () => {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>السجلات ({filtered.length})</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>السجلات ({error ? '—' : filtered.length})</CardTitle>
+        </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="space-y-2">{[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+          ) : error ? (
+            <div className="text-center py-8">
+              <p className="font-medium mb-1">مقدرناش نجيب سجل التدقيق</p>
+              <p className="text-sm text-muted-foreground mb-3">
+                السجل مش معروض بدل ما يبان إن مفيش عمليات مسجلة.
+              </p>
+              <Button size="sm" variant="outline" onClick={() => { void refetch(); }}>
+                إعادة المحاولة
+              </Button>
+            </div>
           ) : filtered.length === 0 ? (
             <p className="text-center text-muted-foreground py-8">لا توجد سجلات</p>
           ) : (

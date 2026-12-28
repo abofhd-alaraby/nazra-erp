@@ -57,7 +57,7 @@ export function useEmployeesList() {
   const filters = { search: debouncedSearch, department: departmentFilter, status: statusFilter };
 
   // Count query
-  const { data: totalCount = 0 } = useQuery({
+  const { data: totalCount = 0, error: countError } = useQuery({
     queryKey: ['employees-count', debouncedSearch, departmentFilter, statusFilter],
     queryFn: () => employeeRepository.count(filters),
   });
@@ -154,6 +154,7 @@ export function useEmployeesList() {
   ], []);
 
   return {
+    countError: (countError as Error | null) ?? null,
     // Data
     employees, filteredEmployees, totalCount, isLoading,
     // Stats

@@ -88,7 +88,7 @@ const InvoiceDetailsPage = () => {
   const canApprove = userRole === 'admin' || userRole === 'accountant';
 
   const {
-    invoice, loadingInvoice, invoiceItems, payments, activities,
+    invoice, loadingInvoice, invoiceItems, payments, activities, errors, refetchAll,
     totalAmount, paidAmount, remainingAmount, paymentProgress, isOverdue,
   } = useInvoiceDetails(id);
 
@@ -113,6 +113,20 @@ const InvoiceDetailsPage = () => {
   );
 
   if (loadingInvoice) return <DetailPageSkeleton variant="invoice" tabCount={4} />;
+
+  // The invoice header prints money. If the invoice read failed, printing the
+  // page would print zero totals on a real invoice.
+  if (errors.invoice) {
+    return (
+      <div className="space-y-4 p-4">
+        <p className="font-medium mb-1">مقدرناش نجيب الفاتورة</p>
+        <p className="text-sm text-muted-foreground mb-3">
+          بيانات الفاتورة مش معروضة بدل ما تبان صفر.
+        </p>
+        <Button size="sm" variant="outline" onClick={() => refetchAll()}>إعادة المحاولة</Button>
+      </div>
+    );
+  }
 
   if (!invoice) {
     return (

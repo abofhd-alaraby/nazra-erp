@@ -52,7 +52,7 @@ export function useProductsList() {
   };
 
 
-  const { data: totalCount = 0 } = useQuery({
+  const { data: totalCount = 0, error: countError } = useQuery({
     queryKey: ['products-count', debouncedSearch, categoryFilter],
     queryFn: async () => {
       const result = await productRepository.findAll(
@@ -81,12 +81,12 @@ export function useProductsList() {
     },
   });
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [], error: categoriesError } = useQuery({
     queryKey: ['product-categories'],
     queryFn: () => productRepository.findCategories(),
   });
 
-  const { data: stockData = [] } = useQuery({
+  const { data: stockData = [], error: stockError } = useQuery({
     queryKey: ['product-stock-summary'],
     queryFn: () => productRepository.findStockSummary(),
   });
@@ -135,6 +135,9 @@ export function useProductsList() {
   };
 
   return {
+    countError: (countError as Error | null) ?? null,
+    categoriesError: (categoriesError as Error | null) ?? null,
+    stockError: (stockError as Error | null) ?? null,
     searchQuery, setSearchQuery, categoryFilter, setCategoryFilter,
     dialogOpen, setDialogOpen, selectedProduct, deletingId, canCreate,
     importDialogOpen, setImportDialogOpen,

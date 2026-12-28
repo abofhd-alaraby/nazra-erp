@@ -37,7 +37,7 @@ export const EventDispatcherCard = () => {
         .order('hour', { ascending: false })
         .limit(20);
       if (error) throw error;
-      return (data || []) as MetricRow[];
+      return (data ?? []) as MetricRow[];
     },
     refetchInterval: 30_000,
   });
@@ -49,7 +49,7 @@ export const EventDispatcherCard = () => {
         .from('event_dispatcher_backlog')
         .select('*');
       if (error) throw error;
-      return (data || []) as BacklogRow[];
+      return (data ?? []) as BacklogRow[];
     },
     refetchInterval: 15_000,
   });

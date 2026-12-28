@@ -38,7 +38,7 @@ export function NotificationBell({ className }: NotificationBellProps) {
         .limit(5);
       
       if (error) throw error;
-      return data || [];
+      return data ?? [];
     },
     enabled: !!user?.id,
   });

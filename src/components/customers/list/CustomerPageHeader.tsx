@@ -31,12 +31,15 @@ interface CustomerPageHeaderProps {
 export const CustomerPageHeader = memo(function CustomerPageHeader({
   isMobile, canEdit, exportAllLoading,
   onAdd, onDuplicates, onMerge, onImport, onExportAll,
-  totalCount = 0, filteredCount,
+  totalCount, filteredCount,
   searchQuery, onSearchChange, mobileTitleSlot, layoutCustomizerSlot,
 }: CustomerPageHeaderProps) {
-  const countLabel = filteredCount != null && filteredCount !== totalCount
-    ? `${filteredCount} من ${totalCount}`
-    : `${totalCount}`;
+  // A dash, not a zero: an unreadable count is not "no customers".
+  const countLabel = totalCount == null
+    ? '—'
+    : filteredCount != null && filteredCount !== totalCount
+      ? `${filteredCount} من ${totalCount}`
+      : `${totalCount}`;
 
   if (isMobile) {
     return (

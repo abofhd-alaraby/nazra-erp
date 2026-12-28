@@ -440,8 +440,8 @@ function MobileCustomerView({
                 <MobileListSkeleton rows={5} ariaLabel="جارٍ تحميل الفواتير" />
               ) : (
                 <div className="space-y-4">
-                  <CustomerTabInvoices invoices={detail.invoices} customerId={customerId} totalPaymentsFromLedger={detail.totalPayments} onQuickPay={onQuickPay} creditNotes={detail.creditNotes} currentBalance={detail.currentBalance} paginatedData={detail.paginatedInvoices} currentPage={detail.invoicePage} pageSize={detail.invoicePageSize} onPageChange={detail.goToInvoicePage} />
-                  <CustomerTabCreditNotes creditNotes={detail.creditNotes} />
+                  <CustomerTabInvoices invoices={detail.invoices} customerId={customerId} totalPaymentsFromLedger={detail.totalPayments} onQuickPay={onQuickPay} creditNotes={detail.creditNotes} currentBalance={detail.currentBalance} paginatedData={detail.paginatedInvoices} currentPage={detail.invoicePage} pageSize={detail.invoicePageSize} onPageChange={detail.goToInvoicePage} unavailable={Boolean(detail.errors.invoices)} />
+                  <CustomerTabCreditNotes creditNotes={detail.creditNotes} unavailable={Boolean(detail.errors.creditNotes)} />
                 </div>
               )
             )}
@@ -449,7 +449,7 @@ function MobileCustomerView({
               (!detail.paginatedPayments && detail.payments.length === 0 && (detail.paginatedPaymentsLoading || detail.paymentsLoading)) ? (
                 <MobileListSkeleton rows={5} ariaLabel="جارٍ تحميل المدفوعات" />
               ) : (
-                <CustomerTabPayments payments={detail.payments} customerId={customerId} paginatedData={detail.paginatedPayments} currentPage={detail.paymentPage} pageSize={detail.paymentPageSize} onPageChange={detail.goToPaymentPage} />
+                <CustomerTabPayments payments={detail.payments} customerId={customerId} paginatedData={detail.paginatedPayments} currentPage={detail.paymentPage} pageSize={detail.paymentPageSize} onPageChange={detail.goToPaymentPage} unavailable={Boolean(detail.errors.payments)} />
               )
             )}
             {mobileSection === 'info' && (
@@ -469,7 +469,7 @@ function MobileCustomerView({
             )}
             {mobileSection === 'sales' && (
               <div className="space-y-4">
-                <CustomerTabQuotations quotations={detail.quotations} />
+                <CustomerTabQuotations quotations={detail.quotations} unavailable={Boolean(detail.errors.quotations)} />
                 <CustomerTabOrders salesOrders={detail.salesOrders} />
               </div>
             )}
@@ -657,6 +657,37 @@ const CustomerDetailsPage = () => {
         title={customer.name}
         backTo="/customers"
       />
+
+      {/* A failed read must say so on the page, not only in a toast that
+          disappears. The banner names the sections that could not be read, so a
+          customer who owes money never looks like a customer who is clear. */}
+      {(() => {
+        const labels: Record<string, string> = {
+          financial: 'الملخص المالي',
+          invoices: 'الفواتير',
+          payments: 'المدفوعات',
+          creditNotes: 'إشعارات الدائن',
+          salesOrders: 'أوامر البيع',
+          quotations: 'عروض الأسعار',
+          activities: 'النشاط',
+          addresses: 'العناوين',
+          chart: 'الرسوم',
+        };
+        const failed = Object.entries(detail.errors ?? {})
+          .filter(([key, value]) => Boolean(value) && labels[key])
+          .map(([key]) => labels[key]);
+        if (failed.length === 0) return null;
+        return (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+            <p className="text-xs font-medium text-destructive mb-1">
+              مقدرناش نجيب: {failed.join(' · ')} — الأقسام دي مش معروضة، مش فاضية.
+            </p>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => detail.refetchAll()}>
+              إعادة المحاولة
+            </Button>
+          </div>
+        );
+      })()}
 
       {isMobile ? (
         <MobileCustomerView

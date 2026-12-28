@@ -30,14 +30,14 @@ export function useSupplierDetail(id: string | undefined) {
   const paymentPageSize = 20;
 
   // === CORE: supplier data ===
-  const { data: supplier, isLoading } = useQuery({
+  const { data: supplier, isLoading, error: supplierError, refetch: refetchSupplier } = useQuery({
     queryKey: ['supplier', id],
     queryFn: () => supplierRepository.findById(id!),
     enabled: !!id,
   });
 
   // === FINANCIAL SUMMARY via server-side RPC ===
-  const { data: financialSummary } = useQuery({
+  const { data: financialSummary, error: financialError, refetch: refetchFinancial } = useQuery({
     queryKey: ['supplier-financial-summary', id],
     queryFn: async (): Promise<FinancialSummary> => {
       const { data, error } = await supabase.rpc('get_supplier_financial_summary', {
@@ -62,7 +62,7 @@ export function useSupplierDetail(id: string | undefined) {
   });
 
   // === CHART DATA via server-side RPC ===
-  const { data: chartData } = useQuery({
+  const { data: chartData, error: chartError } = useQuery({
     queryKey: ['supplier-chart-data', id],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_supplier_chart_data', { _supplier_id: id! });
@@ -78,7 +78,7 @@ export function useSupplierDetail(id: string | undefined) {
   });
 
   // === LAZY queries (paginated only) ===
-  const { data: paginatedOrders } = useQuery({
+  const { data: paginatedOrders, error: ordersError, refetch: refetchOrders } = useQuery({
     queryKey: ['supplier-orders-paginated', id, orderPage, orderPageSize],
     queryFn: () => supplierRelationsRepo.findPurchaseOrdersPaginated(id!, orderPage, orderPageSize),
     enabled: !!id && (isMobile || activeTab === 'orders'),
@@ -86,7 +86,7 @@ export function useSupplierDetail(id: string | undefined) {
     refetchOnWindowFocus: false,
   });
 
-  const { data: paginatedPayments } = useQuery({
+  const { data: paginatedPayments, error: paymentsError, refetch: refetchPayments } = useQuery({
     queryKey: ['supplier-payments-paginated', id, paymentPage, paymentPageSize],
     queryFn: () => supplierRelationsRepo.findPaymentsPaginated(id!, paymentPage, paymentPageSize),
     enabled: !!id && (isMobile || activeTab === 'payments'),
@@ -94,7 +94,7 @@ export function useSupplierDetail(id: string | undefined) {
     refetchOnWindowFocus: false,
   });
 
-  const { data: activities = [] } = useQuery({
+  const { data: activities = [], error: activitiesError } = useQuery({
     queryKey: ['supplier-activities', id],
     queryFn: () => supplierRelationsRepo.findActivities(id!),
     enabled: !!id && (isMobile || activeTab === 'activity'),
@@ -146,5 +146,17 @@ export function useSupplierDetail(id: string | undefined) {
     // Paginated
     paginatedOrders, orderPage, orderPageSize, goToOrderPage,
     paginatedPayments, paymentPage, paymentPageSize, goToPaymentPage,
+    // Every read reports its own failure. A page that receives only `data`
+    // cannot tell "no rows" from "could not read", and shows the first as fact.
+    supplierError: (supplierError as Error | null) ?? null,
+    financialError: (financialError as Error | null) ?? null,
+    chartError: (chartError as Error | null) ?? null,
+    ordersError: (ordersError as Error | null) ?? null,
+    paymentsError: (paymentsError as Error | null) ?? null,
+    activitiesError: (activitiesError as Error | null) ?? null,
+    refetchSupplier,
+    refetchFinancial,
+    refetchOrders,
+    refetchPayments,
   };
 }

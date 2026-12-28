@@ -35,7 +35,7 @@ export function useReportsData(startDate: Date, endDate: Date) {
   });
   const { data: salesData, isLoading: loadingSales } = salesQuery;
 
-  const { data: prevSalesData } = useQuery({
+  const { data: prevSalesData, error: prevSalesError, refetch: refetchPrevSales } = useQuery({
     queryKey: ["prev-sales-report", previousStartDate.toISOString(), startDate.toISOString()],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -50,7 +50,7 @@ export function useReportsData(startDate: Date, endDate: Date) {
     staleTime: STALE_TIME,
   });
 
-  const { data: topProducts } = useQuery({
+  const { data: topProducts, error: topProductsError, refetch: refetchTopProducts } = useQuery({
     queryKey: ["top-products", startDate.toISOString()],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -74,7 +74,7 @@ export function useReportsData(startDate: Date, endDate: Date) {
     staleTime: STALE_TIME,
   });
 
-  const { data: topCustomers } = useQuery({
+  const { data: topCustomers, error: topCustomersError, refetch: refetchTopCustomers } = useQuery({
     queryKey: ["top-customers", startDate.toISOString()],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -98,7 +98,7 @@ export function useReportsData(startDate: Date, endDate: Date) {
     staleTime: STALE_TIME,
   });
 
-  const { data: lowStockProducts } = useQuery({
+  const { data: lowStockProducts, error: lowStockError, refetch: refetchLowStock } = useQuery({
     queryKey: ["low-stock"],
     queryFn: async () => {
       const [{ data: products, error: productsError }, { data: stocks, error: stocksError }] = await Promise.all([
@@ -119,7 +119,7 @@ export function useReportsData(startDate: Date, endDate: Date) {
     staleTime: STALE_TIME,
   });
 
-  const { data: paymentDistribution } = useQuery({
+  const { data: paymentDistribution, error: paymentDistributionError, refetch: refetchPaymentDistribution } = useQuery({
     queryKey: ["payment-distribution", startDate.toISOString()],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -140,7 +140,7 @@ export function useReportsData(startDate: Date, endDate: Date) {
   });
 
   // Optimized: single batched query instead of 6 sequential ones
-  const { data: monthlyTrend } = useQuery({
+  const { data: monthlyTrend, error: monthlyTrendError, refetch: refetchMonthlyTrend } = useQuery({
     queryKey: ["monthly-trend"],
     queryFn: async () => {
       const months = Array.from({ length: 6 }, (_, i) => {
@@ -203,5 +203,25 @@ export function useReportsData(startDate: Date, endDate: Date) {
     paymentDistribution, monthlyTrend,
     totalSales, paidAmount, unpaidAmount, invoiceCount,
     salesTrend, collectionTrend,
+    // Every section reports its own failure. A widget that could not read renders
+    // empty, and empty reads as "no data" unless the page says otherwise.
+    errors: {
+      sales: (salesQuery.error as Error | null) ?? null,
+      previousSales: (prevSalesError as Error | null) ?? null,
+      topProducts: (topProductsError as Error | null) ?? null,
+      topCustomers: (topCustomersError as Error | null) ?? null,
+      lowStock: (lowStockError as Error | null) ?? null,
+      paymentDistribution: (paymentDistributionError as Error | null) ?? null,
+      monthlyTrend: (monthlyTrendError as Error | null) ?? null,
+    },
+    refetchAll: () => {
+      void salesQuery.refetch();
+      void refetchPrevSales();
+      void refetchTopProducts();
+      void refetchTopCustomers();
+      void refetchLowStock();
+      void refetchPaymentDistribution();
+      void refetchMonthlyTrend();
+    },
   };
 }

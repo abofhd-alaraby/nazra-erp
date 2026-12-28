@@ -37,6 +37,8 @@ interface CustomerTabPaymentsProps {
   currentPage?: number;
   pageSize?: number;
   onPageChange?: (page: number) => void;
+  /** The read failed: the empty state must say so instead of "no payments". */
+  unavailable?: boolean;
 }
 
 export const CustomerTabPayments = memo(function CustomerTabPayments({
@@ -46,6 +48,7 @@ export const CustomerTabPayments = memo(function CustomerTabPayments({
   currentPage = 1,
   pageSize = 20,
   onPageChange,
+  unavailable = false,
 }: CustomerTabPaymentsProps) {
   const [clientPage, setClientPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -79,7 +82,9 @@ export const CustomerTabPayments = memo(function CustomerTabPayments({
         {totalCount === 0 ? (
           <div className="text-center py-8">
             <CreditCard className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
-            <p className="text-muted-foreground mb-2">لا توجد مدفوعات لهذا العميل</p>
+            <p className="text-muted-foreground mb-2">
+              {unavailable ? 'مقدرناش نجيب مدفوعات العميل' : 'لا توجد مدفوعات لهذا العميل'}
+            </p>
             <Button size="sm" onClick={() => setDialogOpen(true)}>
               <CreditCard className="h-4 w-4 ms-2" />تسجيل أول دفعة
             </Button>

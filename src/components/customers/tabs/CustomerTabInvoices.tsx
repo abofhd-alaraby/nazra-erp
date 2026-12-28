@@ -48,6 +48,8 @@ interface CustomerTabInvoicesProps {
   currentPage?: number;
   pageSize?: number;
   onPageChange?: (page: number) => void;
+  /** The read failed: the empty state must say so instead of "no invoices". */
+  unavailable?: boolean;
 }
 
 export const CustomerTabInvoices = memo(function CustomerTabInvoices({
@@ -62,6 +64,7 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
   currentPage = 1,
   pageSize = 20,
   onPageChange,
+  unavailable = false,
 }: CustomerTabInvoicesProps) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -128,7 +131,9 @@ export const CustomerTabInvoices = memo(function CustomerTabInvoices({
         {invoices.length === 0 && (!paginatedData || paginatedData.count === 0) ? (
           <div className="text-center py-8">
             <FileText className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
-            <p className="text-muted-foreground mb-2">لا توجد فواتير لهذا العميل</p>
+            <p className="text-muted-foreground mb-2">
+              {unavailable ? 'مقدرناش نجيب فواتير العميل' : 'لا توجد فواتير لهذا العميل'}
+            </p>
             <Button size="sm" onClick={() => navigate('/invoices', { state: { prefillCustomerId: customerId } })}>
               <FileText className="h-4 w-4 ms-2" />إنشاء أول فاتورة
             </Button>

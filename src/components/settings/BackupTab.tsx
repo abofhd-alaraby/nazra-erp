@@ -64,12 +64,14 @@ export function BackupTab() {
   const { data: tableCounts = {}, isLoading } = useQuery({
     queryKey: ['backup-table-counts'],
     queryFn: async () => {
-      const counts: Record<string, number> = {};
+      // null means "could not read", which is not the same as 0. A zero here
+      // tells the user the table is empty and worth skipping in the export.
+      const counts: Record<string, number | null> = {};
       for (const table of tables) {
-        const { count } = await supabase
+        const { count, error } = await supabase
           .from(table.name as never)
           .select('*', { count: 'exact', head: true });
-        counts[table.name] = count || 0;
+        counts[table.name] = error ? null : (count ?? 0);
       }
       return counts;
     },
@@ -89,9 +91,24 @@ export function BackupTab() {
     setIsExporting(true);
     try {
       const allData: Record<string, any[]> = {};
+      // Same rule as BackupPage: a file missing a table is a false backup. The
+      // read error was not even destructured here, so a failed table used to
+      // land as an empty array and the export still reported success.
+      const failed: string[] = [];
       for (const tableName of selectedTables) {
-        const { data } = await supabase.from(tableName as never).select('*');
-        allData[tableName] = data || [];
+        const { data, error } = await supabase.from(tableName as never).select('*');
+        if (error) {
+          failed.push(tableName);
+          continue;
+        }
+        allData[tableName] = data ?? [];
+      }
+
+      if (failed.length > 0) {
+        toast.error(
+          `مقدرناش نصدّر ${failed.length} جدول (${failed.join('، ')}) — النسخة مش كاملة ومش اتصدّرت`,
+        );
+        return;
       }
 
       const fileName = `backup_${format(new Date(), 'yyyy-MM-dd_HH-mm')}`;
@@ -316,7 +333,9 @@ export function BackupTab() {
       }));
   };
 
-  const totalRecords = Object.values(tableCounts).reduce((sum, c) => sum + c, 0);
+  const countValues = Object.values(tableCounts);
+  const unavailableTables = countValues.filter(c => c === null).length;
+  const totalRecords = countValues.reduce<number>((sum, c) => sum + (typeof c === 'number' ? c : 0), 0);
 
   return (
     <>
@@ -331,7 +350,9 @@ export function BackupTab() {
         <CardContent className="space-y-6">
           <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
             <span>إجمالي السجلات</span>
-            <span className="font-bold">{formatNumber(totalRecords)}</span>
+            <span className="font-bold">
+              {unavailableTables > 0 ? '—' : formatNumber(totalRecords)}
+            </span>
           </div>
 
           <div className="flex gap-2">
@@ -362,7 +383,9 @@ export function BackupTab() {
                       <span className="text-sm">{table.label}</span>
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {formatNumber(tableCounts[table.name] ?? 0)}
+                      {tableCounts[table.name] === null
+                        ? '—'
+                        : formatNumber(tableCounts[table.name] ?? 0)}
                     </span>
                   </div>
                 ))}

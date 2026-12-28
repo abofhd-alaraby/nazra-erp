@@ -118,6 +118,10 @@ const BackupPage = () => {
     setIsExporting(true);
     try {
       const allData: Record<string, any[]> = {};
+      // A backup missing a table is worse than no backup: the file looks
+      // complete and the user stops worrying about it. Any failed read aborts
+      // the export and names the tables.
+      const failed: string[] = [];
 
       for (const tableName of selectedTables) {
         const { data, error } = await supabase
@@ -128,10 +132,18 @@ const BackupPage = () => {
           if (import.meta.env.DEV) {
             console.error(`Error fetching ${tableName}:`, error);
           }
+          failed.push(tableName);
           continue;
         }
 
-        allData[tableName] = data || [];
+        allData[tableName] = data ?? [];
+      }
+
+      if (failed.length > 0) {
+        toast.error(
+          `مقدرناش نصدّر ${failed.length} جدول (${failed.join('، ')}) — النسخة مش كاملة ومش اتصدّرت`,
+        );
+        return;
       }
 
       switch (exportFormat) {

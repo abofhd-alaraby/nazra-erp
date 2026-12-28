@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useState } from 'react';
@@ -13,17 +14,18 @@ import { formatNumber, formatMoney } from '@/lib/format';
 export function InactiveCustomersReport() {
   const [period, setPeriod] = useState('90');
 
-  const { data: customers, isLoading } = useQuery({
+  const { data: customers, isLoading, error: customersError, refetch: refetchCustomers } = useQuery({
     queryKey: ['inactive-customers', period],
     queryFn: async () => {
       const cutoff = new Date(Date.now() - parseInt(period) * 86400000).toISOString();
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('customers_safe')
         .select('id, name, phone, governorate, current_balance, last_transaction_date')
         .eq('is_active', true)
         .or(`last_transaction_date.is.null,last_transaction_date.lt.${cutoff}`)
         .order('last_transaction_date', { ascending: true, nullsFirst: true });
-      return data || [];
+      if (error) throw error;
+      return data ?? [];
     },
     staleTime: 60000,
   });
@@ -41,6 +43,20 @@ export function InactiveCustomersReport() {
     return <div className="space-y-4">
       {[1, 2, 3].map(i => <Skeleton key={i} className="h-20" />)}
     </div>;
+  }
+
+  if (customersError) {
+    return (
+      <div className="text-center py-10 px-4">
+        <p className="text-sm font-medium mb-1">مقدرناش نجيب العملاء غير النشطين</p>
+        <p className="text-xs text-muted-foreground mb-3">
+          التقرير مش معروض بدل ما يبان إن مفيش عملاء غير نشطين.
+        </p>
+        <Button size="sm" variant="outline" onClick={() => { void refetchCustomers(); }}>
+          إعادة المحاولة
+        </Button>
+      </div>
+    );
   }
 
   return (

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { TrendingUp, TrendingDown, Receipt, CreditCard, FileText, ShoppingCart } from '@/ui/icons';
 import { DashboardChip, type ChipTone } from './_shared/DashboardChip';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
@@ -15,7 +16,7 @@ export function TodayPerformanceWidget() {
   const { can } = useSectionAccess();
   const canFinancials = can('accounting', 'view') || can('reports', 'view');
 
-  const { data: todayStats, isLoading } = useQuery({
+  const { data: todayStats, isLoading, error: statsError, refetch: refetchStats } = useQuery({
     enabled: canFinancials,
     queryKey: ['today-performance'],
     queryFn: async () => {
@@ -63,6 +64,13 @@ export function TodayPerformanceWidget() {
           .gte('created_at', todayStr),
       ]);
 
+      // Six reads feed money figures. A failed one must not render as zero:
+      // "0 مبيعات النهارده" is a statement about the business, not about the read.
+      const firstError =
+        todayInvoicesRes.error ?? yesterdayInvoicesRes.error ?? todayPaymentsRes.error ??
+        yesterdayPaymentsRes.error ?? todayQuotationsRes.error ?? todayOrdersRes.error;
+      if (firstError) throw firstError;
+
       const todayInvoicesTotal = (todayInvoicesRes.data || []).reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
       const yesterdayInvoicesTotal = (yesterdayInvoicesRes.data || []).reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
       const todayPaymentsTotal = (todayPaymentsRes.data || []).reduce((sum, p) => sum + (p.amount || 0), 0);
@@ -106,6 +114,30 @@ export function TodayPerformanceWidget() {
           </div>
           <div className="hidden sm:grid grid-cols-2 gap-4">
             {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-24 rounded-lg" />)}
+          </div>
+        </CardContent>
+      </>
+    );
+  }
+
+  if (statsError) {
+    return (
+      <>
+        <div className="sm:hidden flex items-center justify-between px-3 pt-2.5 pb-1.5">
+          <h3 className="text-base font-bold">أداء اليوم</h3>
+        </div>
+        <CardHeader className="hidden sm:block px-6 pt-6 pb-1.5">
+          <CardTitle className="text-lg">أداء اليوم</CardTitle>
+        </CardHeader>
+        <CardContent className="px-3 pb-3 sm:px-6 sm:pb-6">
+          <div className="text-center py-6 px-4">
+            <p className="text-sm font-medium mb-1">مقدرناش نجيب أداء اليوم</p>
+            <p className="text-xs text-muted-foreground mb-3">
+              الأرقام مش معروضة بدل ما تبان صفر.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => { void refetchStats(); }}>
+              إعادة المحاولة
+            </Button>
           </div>
         </CardContent>
       </>

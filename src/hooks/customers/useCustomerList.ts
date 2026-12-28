@@ -61,7 +61,7 @@ export function useCustomerList(options: UseCustomerListOptions) {
   const totalCount = queryResult?.count || 0;
 
   // Stats query
-  const { data: stats } = useQuery({
+  const { data: stats, error: statsError } = useQuery({
     queryKey: ['customers-stats'],
     queryFn: async () => {
       const d = await customerRepository.getStats();
@@ -81,7 +81,7 @@ export function useCustomerList(options: UseCustomerListOptions) {
     refetchOnWindowFocus: false,
   });
 
-  const { data: filterOptionRows = [], isLoading: areFilterOptionsLoading } = useQuery({
+  const { data: filterOptionRows = [], isLoading: areFilterOptionsLoading, error: filterOptionsError } = useQuery({
     queryKey: ['customer-filter-options'],
     queryFn: () => customerRepository.listFilterOptions(),
     staleTime: 5 * 60 * 1000,
@@ -122,6 +122,8 @@ export function useCustomerList(options: UseCustomerListOptions) {
   }, []);
 
   return {
+    statsError: (statsError as Error | null) ?? null,
+    filterOptionsError: (filterOptionsError as Error | null) ?? null,
     customers,
     totalCount,
     isLoading,
