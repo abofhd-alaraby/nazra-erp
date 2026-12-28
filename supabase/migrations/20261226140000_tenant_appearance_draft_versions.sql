@@ -164,7 +164,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.nazra_best_text(TEXT) IS
-  'The text colour that reads best on this background: white or black, whichever contrasts more.';
+  'Display helper for surfaces that do derive their text colour. NOT an acceptance rule: the best of white and black is never below 4.58, so gating on it would accept every colour.';
 
 CREATE OR REPLACE FUNCTION public.nazra_check_appearance(p_values JSONB)
 RETURNS VOID
@@ -184,15 +184,24 @@ BEGIN
     RETURN;
   END IF;
 
-  FOREACH v_colour IN ARRAY ARRAY[p_values->>'primary_color', p_values->>'accent_color']
-  LOOP
-    CONTINUE WHEN v_colour IS NULL;
-    IF public.nazra_contrast(v_colour, public.nazra_best_text(v_colour)) < 4.5 THEN
-      RAISE EXCEPTION 'اللون % مش بيعدّي 4.5:1 مع أفضل نص عليه (%) — النسبة: %',
-        v_colour, public.nazra_best_text(v_colour),
-        round(public.nazra_contrast(v_colour, public.nazra_best_text(v_colour)), 2);
-    END IF;
-  END LOOP;
+  -- The brand colour is drawn with white text: buttons, tabs and the active
+  -- nav item in the approved screen. So the gate is the pair the design
+  -- actually uses, white on the colour — not the best of two texts. Deriving
+  -- the best text would make the floor 4.58 and the gate could never refuse
+  -- anything, which is a gate in name only.
+  v_colour := p_values->>'primary_color';
+  IF v_colour IS NOT NULL AND public.nazra_contrast(v_colour, '#FFFFFF') < 4.5 THEN
+    RAISE EXCEPTION 'لون الشركة % مش بيعدّي 4.5:1 مع النص الأبيض (النسبة %) — اختار درجة أغمق بنفس الدرجة والصبغة',
+      v_colour, round(public.nazra_contrast(v_colour, '#FFFFFF'), 2);
+  END IF;
+
+  -- The accent is drawn as text on the page surface, so it is measured that
+  -- way: the accent colour against the light page background.
+  v_colour := p_values->>'accent_color';
+  IF v_colour IS NOT NULL AND public.nazra_contrast(v_colour, '#F8FAFC') < 4.5 THEN
+    RAISE EXCEPTION 'لون التمييز % مش بيعدّي 4.5:1 كنص على خلفية الصفحة (النسبة %)',
+      v_colour, round(public.nazra_contrast(v_colour, '#F8FAFC'), 2);
+  END IF;
 
   v_size := (p_values->>'base_font_size')::NUMERIC;
   IF v_size IS NOT NULL AND (v_size < 12 OR v_size > 18) THEN
