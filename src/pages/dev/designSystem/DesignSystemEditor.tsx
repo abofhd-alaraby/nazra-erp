@@ -11,7 +11,7 @@
  * Nothing on this page writes to the database: the colours, the neutral ramp,
  * the type and the shape are a draft in memory and a preview.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   colorTokens,
   elevationTokens,
@@ -29,8 +29,10 @@ import { extractLogoPalette } from "@/components/settings/appearance/logoPalette
 import { ColorCards, type ContrastTarget, type PreviewMode } from "./ColorCards";
 import { PreviewPanel, type ScreenKey } from "./PreviewPanel";
 import { initialDraft, ShapePanel, ThemesPanel, TypePanel, type EditorDraft } from "./sections";
-import { hexToHsl, type Hsl } from "./colorMath";
+import { hexToHsl, hslToHex, type Hsl } from "./colorMath";
 import { useContrastSummary } from "./useContrastSummary";
+import { PublishBar } from "./PublishBar";
+import { loadAppearance, publishDraft, saveDraft, type AppearanceState } from "./appearanceStore";
 import type { RampKey } from "@/ui/tokens/neutralRamps";
 
 type Tab = "identity" | "type" | "shape" | "verify";
@@ -83,6 +85,57 @@ export function DesignSystemEditor() {
   const [pinned, setPinned] = useState(false);
   const [draft, setDraft] = useState<EditorDraft>(initialDraft);
   const [logoBusy, setLogoBusy] = useState(false);
+  const [store, setStore] = useState<AppearanceState>({ kind: "loading" });
+  const [busy, setBusy] = useState(false);
+  const [publishedVersion, setPublishedVersion] = useState<number | null>(null);
+  const baseline = useRef<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void loadAppearance().then((next) => {
+      if (alive) setStore(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const snapshot = JSON.stringify({ seed, ramp, mode, target, draft });
+  if (baseline.current === null) baseline.current = snapshot;
+  const dirty = snapshot !== baseline.current;
+
+  const handleSaveDraft = async () => {
+    setBusy(true);
+    const next = await saveDraft({
+      primary_color: hslToHex(seed),
+      font_family: draft.fontFamily,
+      base_font_size: draft.tableSize,
+      heading_weight: draft.headingWeight,
+      line_height: draft.lineHeight,
+      radius: draft.radius,
+      density: draft.density,
+      card_padding: draft.cardPadding,
+      gap: draft.gap,
+      row_height: draft.rowHeight,
+      table_padding: draft.cellPadding,
+      max_width: draft.maxWidth,
+    });
+    setStore(next);
+    setBusy(false);
+  };
+
+  const handlePublish = async () => {
+    setBusy(true);
+    const result = await publishDraft();
+    if (result.ok) {
+      setPublishedVersion(result.version);
+      setStore(await loadAppearance());
+      baseline.current = snapshot;
+    } else {
+      setStore(result.state);
+    }
+    setBusy(false);
+  };
 
   const summary = useContrastSummary(
     rootRef,
@@ -145,7 +198,7 @@ export function DesignSystemEditor() {
   const spacing = Object.entries(spacingScale).slice(0, 14);
 
   return (
-    <div ref={rootRef} dir="rtl" className="flex h-full min-h-full flex-col bg-background p-2 text-foreground leading-[1.6]">
+    <div ref={rootRef} dir="rtl" className="flex h-full flex-col overflow-hidden bg-background p-2 text-foreground leading-[1.6]">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
@@ -213,11 +266,92 @@ export function DesignSystemEditor() {
             <Reference title="الحالات" note="نفس مكوّنات الشاشات بحالاتها السبعة: عادي · مرور · ضغط · معطّل · تحميل · خطأ · فاضٍ">
               <StatesGallery />
             </Reference>
+            <Reference title="الألوان الدلالية" note="كل لون مربوط بمتغير CSS واحد، وتغييره هنا يغيّر الشاشات كلها">
+                              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+                                {colors.map((colour) => (
+                                  <div key={colour.name} className="rounded-md border border-border p-2">
+                                    <div className="mb-2 h-10 w-full rounded-sm border border-border" style={{ background: colour.value }} />
+                                    <div className="text-xs font-semibold text-foreground" dir="ltr">
+                                      {colour.name}
+                                    </div>
+                                    <div className="truncate text-xs text-muted-foreground-strong" dir="ltr">
+                                      {colour.value}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </Reference>
+                            <Reference title="سجل التغييرات" note="إيه اللي اتغير وإمتى — البنود اللي اتنفذت في نظام التصميم">
+                              <Changelog />
+                            </Reference>
+            <Reference title="مقياس الخط" note="مقياس واحد للنصوص، وأوزان محددة">
+                              <div className="flex flex-col gap-2">
+                                {typeSizes.map(([name, value]) => (
+                                  <div key={name} className="flex items-baseline gap-3 border-b border-border/50 pb-1">
+                                    <span className="w-16 shrink-0 text-xs text-muted-foreground-strong" dir="ltr">
+                                      {name}
+                                    </span>
+                                    <span style={{ fontSize: String(value) }}>فاتورة مبيعات، شركة أولاد الشيخ</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </Reference>
+            <Reference title="الاستدارة والظلال" note="المقياس ٨ · ١٠ · ١٢ · ١٦ · ٢٠">
+                              <div className="mb-6 flex flex-wrap items-end gap-4">
+                                {radii.map(([name, value]) => (
+                                  <div key={name} className="text-center">
+                                    <div className="mb-1 h-14 w-14 border border-border bg-muted" style={{ borderRadius: String(value) }} />
+                                    <span className="text-xs text-muted-foreground-strong" dir="ltr">
+                                      {name}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="flex flex-wrap gap-4">
+                                {shadows.map(([name, value]) => (
+                                  <div key={name} className="rounded-md bg-card p-3 text-center" style={{ boxShadow: String(value) }}>
+                                    <span className="text-xs text-muted-foreground-strong" dir="ltr">
+                                      {name}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </Reference>
+                            <Reference title="المسافات" note="شبكة 4px">
+                              <div className="flex flex-col gap-1">
+                                {spacing.map(([name, value]) => (
+                                  <div key={name} className="flex items-center gap-3">
+                                    <span className="w-10 shrink-0 text-xs text-muted-foreground-strong" dir="ltr">
+                                      {name}
+                                    </span>
+                                    <div className="h-3 rounded-sm bg-primary" style={{ width: String(value) }} />
+                                    <span className="text-xs text-muted-foreground-strong" dir="ltr">
+                                      {value}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </Reference>
+                            <Reference title="الحركة" note="مدد موحّدة للانتقالات">
+                              <div className="flex flex-wrap gap-2">
+                                {Object.entries(motionDuration).map(([name, value]) => (
+                                  <div key={name} className="rounded-md border border-border px-3 py-2 text-xs text-foreground" dir="ltr">
+                                    {name}: {String(value)}
+                                  </div>
+                                ))}
+                              </div>
+                            </Reference>
+                            <Reference title="المكوّنات الأساسية" note="Primitives — نفس الكود اللي الشاشات بتستخدمه">
+                              <PrimitivesGallery />
+                            </Reference>
+                            <Reference title="المكوّنات المركّبة" note="Composites — جداول ونماذج وحالات جاهزة">
+                              <CompositesGallery />
+                            </Reference>
           </div>
         ) : (
           <>
             <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-3 xl:grid-cols-[400px_minmax(0,1fr)]">
-              <div className="min-w-0 xl:overflow-y-auto">
+              <div className="min-w-0 pb-12 xl:overflow-y-auto">
                 {tab === "identity" && subTab === "colors" ? (
                   <ColorCards
                     seed={seed}
@@ -258,104 +392,22 @@ export function DesignSystemEditor() {
               </div>
             </div>
 
-            {tab === "identity" && subTab === "theme" ? (
-              <div className="mt-6 flex flex-col gap-6">
-                <Reference title="الألوان الدلالية" note="كل لون مربوط بمتغير CSS واحد، وتغييره هنا يغيّر الشاشات كلها">
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                    {colors.map((colour) => (
-                      <div key={colour.name} className="rounded-md border border-border p-2">
-                        <div className="mb-2 h-10 w-full rounded-sm border border-border" style={{ background: colour.value }} />
-                        <div className="text-xs font-semibold text-foreground" dir="ltr">
-                          {colour.name}
-                        </div>
-                        <div className="truncate text-xs text-muted-foreground-strong" dir="ltr">
-                          {colour.value}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </Reference>
-                <Reference title="سجل التغييرات" note="إيه اللي اتغير وإمتى — البنود اللي اتنفذت في نظام التصميم">
-                  <Changelog />
-                </Reference>
-              </div>
-            ) : null}
+            
 
-            {tab === "type" ? (
-              <div className="mt-6">
-                <Reference title="مقياس الخط" note="مقياس واحد للنصوص، وأوزان محددة">
-                  <div className="flex flex-col gap-2">
-                    {typeSizes.map(([name, value]) => (
-                      <div key={name} className="flex items-baseline gap-3 border-b border-border/50 pb-1">
-                        <span className="w-16 shrink-0 text-xs text-muted-foreground-strong" dir="ltr">
-                          {name}
-                        </span>
-                        <span style={{ fontSize: String(value) }}>فاتورة مبيعات، شركة أولاد الشيخ</span>
-                      </div>
-                    ))}
-                  </div>
-                </Reference>
-              </div>
-            ) : null}
+            
 
-            {tab === "shape" ? (
-              <div className="mt-6 flex flex-col gap-6">
-                <Reference title="الاستدارة والظلال" note="المقياس ٨ · ١٠ · ١٢ · ١٦ · ٢٠">
-                  <div className="mb-6 flex flex-wrap items-end gap-4">
-                    {radii.map(([name, value]) => (
-                      <div key={name} className="text-center">
-                        <div className="mb-1 h-14 w-14 border border-border bg-muted" style={{ borderRadius: String(value) }} />
-                        <span className="text-xs text-muted-foreground-strong" dir="ltr">
-                          {name}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap gap-4">
-                    {shadows.map(([name, value]) => (
-                      <div key={name} className="rounded-md bg-card p-3 text-center" style={{ boxShadow: String(value) }}>
-                        <span className="text-xs text-muted-foreground-strong" dir="ltr">
-                          {name}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </Reference>
-                <Reference title="المسافات" note="شبكة 4px">
-                  <div className="flex flex-col gap-1">
-                    {spacing.map(([name, value]) => (
-                      <div key={name} className="flex items-center gap-3">
-                        <span className="w-10 shrink-0 text-xs text-muted-foreground-strong" dir="ltr">
-                          {name}
-                        </span>
-                        <div className="h-3 rounded-sm bg-primary" style={{ width: String(value) }} />
-                        <span className="text-xs text-muted-foreground-strong" dir="ltr">
-                          {value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </Reference>
-                <Reference title="الحركة" note="مدد موحّدة للانتقالات">
-                  <div className="flex flex-wrap gap-2">
-                    {Object.entries(motionDuration).map(([name, value]) => (
-                      <div key={name} className="rounded-md border border-border px-3 py-2 text-xs text-foreground" dir="ltr">
-                        {name}: {String(value)}
-                      </div>
-                    ))}
-                  </div>
-                </Reference>
-                <Reference title="المكوّنات الأساسية" note="Primitives — نفس الكود اللي الشاشات بتستخدمه">
-                  <PrimitivesGallery />
-                </Reference>
-                <Reference title="المكوّنات المركّبة" note="Composites — جداول ونماذج وحالات جاهزة">
-                  <CompositesGallery />
-                </Reference>
-              </div>
-            ) : null}
+            
           </>
         )}
       </div>
+      <PublishBar
+        state={store}
+        dirty={dirty}
+        busy={busy}
+        publishedVersion={publishedVersion}
+        onSaveDraft={() => void handleSaveDraft()}
+        onPublish={() => void handlePublish()}
+      />
     </div>
   );
 }
