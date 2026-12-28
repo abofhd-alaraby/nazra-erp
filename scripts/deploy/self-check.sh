@@ -14,7 +14,9 @@
 #   4. migration filenames: 14-digit prefix, no duplicates
 #   6. a file that replaces public.save_invoice_with_items must name the live body md5 in its own
 #      text, and the check prints that file's body md5 and length next to the live one.
-#   5. one transaction per file: DDL ships only between BEGIN; and a closing COMMIT;/ROLLBACK; ,
+#   7. an example file (*.example) may name a secret variable but must leave it empty
+#   5. one transaction per file, for files under supabase/ only (a script under scripts/ is an
+#      operator query, not a migration): DDL ships only between BEGIN; and a closing COMMIT;/ROLLBACK; ,
 #      nothing changes after that closer. A read script (no DDL) opens BEGIN; , carries
 #      SET TRANSACTION READ ONLY; and closes with ROLLBACK;.
 #      sql-wrap-baseline.txt grandfathers the files that predate the rule, keyed by sha256.
@@ -27,7 +29,8 @@ trap 'rm -f "$out"' EXIT
 files=("$@")
 if [ ${#files[@]} -eq 0 ]; then
   mapfile -t files < <(ls -1 supabase/migrations/*.sql supabase/repairs/*.sql supabase/pending/*.sql \
-    docs/DEPLOYMENT_GUIDE.md docs/deployment/*.md 2>/dev/null | sort)
+    docs/DEPLOYMENT_GUIDE.md docs/deployment/*.md \
+    scripts/deploy/*.sh scripts/deploy/*.sql 2>/dev/null | sort)
 fi
 if [ ${#files[@]} -eq 0 ]; then printf 'nothing to check\n'; exit 2; fi
 
@@ -70,6 +73,9 @@ patterns=(
   'project-ref-assignment|PROJECT_REF[[:space:]]*=[[:space:]]*["'"'"']?[a-z0-9]{10,}'
 )
 for f in "${files[@]}"; do
+  # an example file is instructions, not a shipped credential: the host in it is a placeholder.
+  # what matters for it is rule 7, that no secret variable is filled in.
+  case "$f" in *.example) continue ;; esac
   [ -f "$f" ] || continue
   for entry in "${patterns[@]}"; do
     name="${entry%%|*}"; rx="${entry#*|}"
@@ -79,8 +85,9 @@ for f in "${files[@]}"; do
   done
 done
 
-# 4) migration filenames
-mig=$(ls -1 supabase/migrations/*.sql 2>/dev/null || true)
+# 4) migration filenames — only the files this run was given, so checking one file in /tmp does
+#    not report on the whole repository. A full-repo run passes them all and sees them all.
+mig=$(printf '%s\n' "${files[@]}" | grep -E '^supabase/migrations/.*\.sql$' || true)
 if [ -n "$mig" ]; then
   printf '%s\n' "$mig" | xargs -n1 basename | sed 's/_.*//' | sort | uniq -d | while read -r d; do
     printf 'FAIL migration prefix duplicated: %s\n' "$d"
@@ -104,6 +111,10 @@ prune=0; [ $# -eq 0 ] && [ -f "$basefile" ] && prune=1
 kept=$(mktemp) || exit 2
 for f in "${files[@]}"; do
   is_sql "$f" || continue; [ -f "$f" ] || continue
+  # the one-transaction rule is about a migration that runs against a database with data in it.
+  # a file under scripts/ is an operator query read with psql -f; forcing BEGIN;/ROLLBACK; around
+  # it would break it, not protect it (backup_gate.sql returns its verdict as the last line).
+  case "$f" in supabase/*) : ;; *) continue ;; esac
   has_ddl=0; grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$f" && has_ddl=1
   first=$(grep -vE '^[[:space:]]*(--|\\|$)' "$f" | head -1 | tr -d '[:space:]')
   closer_line=$(grep -nE '^[[:space:]]*(COMMIT|ROLLBACK);[[:space:]]*$' "$f" | tail -1 | cut -d: -f1)
@@ -156,9 +167,9 @@ fi
 rm -f "$kept"
 
 # 6) a file that replaces public.save_invoice_with_items must say which live body it started from
-live_ref="$(dirname "$0")/live-save-invoice-with-items.reference.sql"
-live_md5=$(sed -n '2s/.*md5=\([0-9a-f]\{32\}\).*/\1/p' "$live_ref" 2>/dev/null)
-live_len=$(sed -n '2s/.*len=\([0-9][0-9]*\).*/\1/p' "$live_ref" 2>/dev/null)
+live_ref="$(dirname "$0")/live-save-invoice-with-items.reference.md"
+live_md5=$(sed -n 's/.*md5=\([0-9a-f]\{32\}\).*/\1/p' "$live_ref" 2>/dev/null | head -1)
+live_len=$(sed -n 's/.*len=\([0-9][0-9]*\).*/\1/p' "$live_ref" 2>/dev/null | head -1)
 if [ -n "${live_md5:-}" ]; then
   for f in "${files[@]}"; do
     is_sql "$f" || continue; [ -f "$f" ] || continue
@@ -184,6 +195,24 @@ PYEOF
       || printf 'FAIL %s:1 replaces save_invoice_with_items without naming the live body md5 %s it was built from\n' "$f" "$live_md5" >> "$out"
   done
 fi
+
+# 7) an example file may name a secret variable but must leave it empty.
+#    The risk is not the example; it is someone filling it in and committing it. The example file
+#    exists to be copied, which makes it the one file a real value is most likely to land in.
+secret_rx='^(PGPASSWORD|PGPASS|PGSERVICEKEY|KEY|TOKEN|SECRET|API_KEY)$'
+for f in "${files[@]}"; do
+  case "$f" in *.example) : ;; *) continue ;; esac
+  [ -f "$f" ] || continue
+  grep -nE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$f" 2>/dev/null | while IFS= read -r line; do
+    ln=${line%%:*}
+    assign=${line#*:}
+    name=$(printf '%s' "$assign" | sed -E 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/')
+    val=$(printf '%s' "$assign" | sed -E 's/^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=//')
+    printf '%s' "$name" | grep -qE "$secret_rx" || continue
+    [ -z "$val" ] && continue
+    printf 'FAIL %s:%s secret variable %s has a value in an example file\n' "$f" "$ln" "$name"
+  done >> "$out"
+done
 
 issues=$(grep -c '^FAIL' "$out" || true)
 cat "$out"
