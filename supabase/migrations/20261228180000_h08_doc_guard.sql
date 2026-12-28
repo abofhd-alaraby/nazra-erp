@@ -5,7 +5,6 @@
 -- لا يغيّر أي رقم مالي، ولا يحذف صفوفًا، ولا يلمس RLS ولا المنح ولا دوال الترحيل.
 -- المرحلة الافتراضية بعد التنفيذ: observe (يسجّل ما كان سيُرفض، ولا يرفض شيئًا).
 -- ============================================================================
-\set ON_ERROR_STOP on
 
 DO $$ BEGIN
   RAISE NOTICE 'H08 execute | db=% | user=% | server=%', current_database(), current_user, current_setting('server_version');

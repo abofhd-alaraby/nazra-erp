@@ -15,6 +15,7 @@
 #   6. a file that replaces public.save_invoice_with_items must name the live body md5 in its own
 #      text, and the check prints that file's body md5 and length next to the live one.
 #   7. an example file (*.example) may name a secret variable but must leave it empty
+#   8. no psql meta-command (a line starting with a backslash) in a migration
 #   5. one transaction per file, for files under supabase/ only (a script under scripts/ is an
 #      operator query, not a migration): DDL ships only between BEGIN; and a closing COMMIT;/ROLLBACK; ,
 #      nothing changes after that closer. A read script (no DDL) opens BEGIN; , carries
@@ -211,6 +212,20 @@ for f in "${files[@]}"; do
     printf '%s' "$name" | grep -qE "$secret_rx" || continue
     [ -z "$val" ] && continue
     printf 'FAIL %s:%s secret variable %s has a value in an example file\n' "$f" "$ln" "$name"
+  done >> "$out"
+done
+
+# 8) no psql meta-commands in a migration.
+#    A line starting with a backslash is a client command: psql accepts it, and every other tool
+#    that applies the file does not. A migration that only psql can run is a migration that does
+#    not run where the repository is built. (h08 shipped one and the database build stopped there.)
+#    A doubled backslash at the start of a line is text, not a command, so it is not flagged.
+for f in "${files[@]}"; do
+  is_sql() { case "$1" in *.sql) return 0 ;; *) return 1 ;; esac; }
+  is_sql "$f" || continue; [ -f "$f" ] || continue
+  case "$f" in supabase/migrations/*) : ;; *) continue ;; esac
+  grep -nE '^[[:space:]]*\\[^\\]' "$f" 2>/dev/null | cut -d: -f1 | while read -r n; do
+    printf 'FAIL %s:%s psql meta-command in a migration (a line starting with a backslash)\n' "$f" "$n"
   done >> "$out"
 done
 
