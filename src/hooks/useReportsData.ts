@@ -2,6 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { subDays, startOfMonth, endOfMonth, subMonths, format } from "date-fns";
 import { ar } from "date-fns/locale";
+import {
+  PURCHASE_COUNTED_STATUSES,
+  SALES_COUNTED_STATUSES,
+  countsAsSale,
+  sumCollected,
+  sumOutstanding,
+  sumSales,
+} from "@/lib/reports/inclusion";
 
 const STALE_TIME = 5 * 60 * 1000; // 5 minutes
 
@@ -14,9 +22,10 @@ export function useReportsData(startDate: Date, endDate: Date) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invoices")
-        .select("total_amount, created_at, payment_status")
+        .select("total_amount, paid_amount, created_at, payment_status, status")
         .gte("created_at", startDate.toISOString())
-        .lte("created_at", endDate.toISOString());
+        .lte("created_at", endDate.toISOString())
+        .in("status", SALES_COUNTED_STATUSES);
       if (error) throw error;
       return data;
     },
@@ -28,9 +37,10 @@ export function useReportsData(startDate: Date, endDate: Date) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invoices")
-        .select("total_amount, payment_status")
+        .select("total_amount, paid_amount, payment_status, status")
         .gte("created_at", previousStartDate.toISOString())
-        .lt("created_at", startDate.toISOString());
+        .lt("created_at", startDate.toISOString())
+        .in("status", SALES_COUNTED_STATUSES);
       if (error) throw error;
       return data;
     },
@@ -42,8 +52,10 @@ export function useReportsData(startDate: Date, endDate: Date) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invoice_items")
-        .select(`quantity, total_price, products (name), invoices!inner (created_at)`)
-        .gte("invoices.created_at", startDate.toISOString());
+        .select(`quantity, total_price, products (name), invoices!inner (created_at, status)`)
+        .gte("invoices.created_at", startDate.toISOString())
+        .lte("invoices.created_at", endDate.toISOString())
+        .in("invoices.status", SALES_COUNTED_STATUSES);
       if (error) throw error;
 
       const productMap = new Map<string, { name: string; quantity: number; revenue: number }>();
@@ -65,7 +77,9 @@ export function useReportsData(startDate: Date, endDate: Date) {
       const { data, error } = await supabase
         .from("invoices")
         .select(`total_amount, customers (name)`)
-        .gte("created_at", startDate.toISOString());
+        .gte("created_at", startDate.toISOString())
+        .lte("created_at", endDate.toISOString())
+        .in("status", SALES_COUNTED_STATUSES);
       if (error) throw error;
 
       const customerMap = new Map<string, { name: string; total: number; count: number }>();
@@ -108,7 +122,9 @@ export function useReportsData(startDate: Date, endDate: Date) {
       const { data, error } = await supabase
         .from("invoices")
         .select("payment_status, total_amount")
-        .gte("created_at", startDate.toISOString());
+        .gte("created_at", startDate.toISOString())
+        .lte("created_at", endDate.toISOString())
+        .in("status", SALES_COUNTED_STATUSES);
       if (error) throw error;
 
       const statusMap = new Map<string, number>();
@@ -132,8 +148,21 @@ export function useReportsData(startDate: Date, endDate: Date) {
 
       // Batch: 2 queries instead of 12
       const [{ data: invoices }, { data: purchases }] = await Promise.all([
-        supabase.from("invoices").select("total_amount, created_at").gte("created_at", months[0].start).lte("created_at", months[5].end),
-        supabase.from("purchase_orders").select("total_amount, created_at").gte("created_at", months[0].start).lte("created_at", months[5].end),
+        supabase
+          .from("invoices")
+          .select("total_amount, created_at, status")
+          .gte("created_at", months[0].start)
+          .lte("created_at", months[5].end)
+          .in("status", SALES_COUNTED_STATUSES),
+        // Purchases are the supplier's purchase invoices, not the purchase order
+        // that started the flow, and they are measured on the same date field as
+        // sales (PERIOD_FIELD).
+        supabase
+          .from("purchase_invoices")
+          .select("total_amount, created_at, status")
+          .gte("created_at", months[0].start)
+          .lte("created_at", months[5].end)
+          .in("status", PURCHASE_COUNTED_STATUSES),
       ]);
 
       return months.map(({ month, start, end }) => {
@@ -150,12 +179,15 @@ export function useReportsData(startDate: Date, endDate: Date) {
   });
 
   // Computed stats
-  const totalSales = salesData?.reduce((sum, s) => sum + Number(s.total_amount), 0) || 0;
-  const paidAmount = salesData?.filter((s) => s.payment_status === "paid").reduce((sum, s) => sum + Number(s.total_amount), 0) || 0;
-  const unpaidAmount = totalSales - paidAmount;
-  const invoiceCount = salesData?.length || 0;
-  const prevTotalSales = prevSalesData?.reduce((sum, s) => sum + Number(s.total_amount), 0) || 0;
-  const prevPaidAmount = prevSalesData?.filter(s => s.payment_status === "paid").reduce((sum, s) => sum + Number(s.total_amount), 0) || 0;
+  // One definition for the three cards: the same counted rows, the same sums
+  // (see src/lib/reports/inclusion.ts). "المستحق" is what each invoice still
+  // owes, never the full total of the invoices that are not marked paid.
+  const totalSales = sumSales(salesData ?? []);
+  const paidAmount = sumCollected(salesData ?? []);
+  const unpaidAmount = sumOutstanding(salesData ?? []);
+  const invoiceCount = (salesData ?? []).filter(countsAsSale).length;
+  const prevTotalSales = sumSales(prevSalesData ?? []);
+  const prevPaidAmount = sumCollected(prevSalesData ?? []);
   const salesTrend = prevTotalSales > 0 ? ((totalSales - prevTotalSales) / prevTotalSales * 100) : null;
   const collectionTrend = prevPaidAmount > 0 ? ((paidAmount - prevPaidAmount) / prevPaidAmount * 100) : null;
 

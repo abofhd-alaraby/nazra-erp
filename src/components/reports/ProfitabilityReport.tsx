@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { TrendingUp, TrendingDown, DollarSign, ShoppingCart, Minus, Percent } from '@/ui/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
 import { formatDate, formatNumber, formatPercent } from '@/lib/format';
+import { countsAsExpense } from '@/lib/reports/inclusion';
 
 
 interface ProfitabilityReportProps {
@@ -27,7 +28,7 @@ export function ProfitabilityReport({ startDate, endDate }: ProfitabilityReportP
     const totalSales = data.invoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
     const totalPurchases = data.purchases.reduce((sum, po) => sum + (po.total_amount || 0), 0);
     const totalExpenses = data.expenses
-      .filter(exp => exp.status === 'approved')
+      .filter(countsAsExpense)
       .reduce((sum, exp) => sum + (exp.amount || 0), 0);
     
     const grossProfit = totalSales - totalPurchases;

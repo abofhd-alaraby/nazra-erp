@@ -17,6 +17,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { prefetchByPath } from '@/lib/prefetch';
 import { DashboardChip } from './_shared/DashboardChip';
 import { formatCompactEGP, formatEGP } from '@/lib/format/money';
+import { BasisNote } from '@/components/reports/BasisNote';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
 
 export interface FinancialKPIData {
@@ -92,7 +93,7 @@ const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-3xs sm:text-xs text-muted-foreground truncate leading-tight">{card.label}</p>
-          <p data-amount={card.exact !== undefined ? "" : undefined} title={card.exact} dir={card.exact && card.value !== '—' ? "ltr" : undefined} className="text-sm sm:text-xl font-bold mt-0.5 truncate tabular-nums leading-tight">{card.value}</p>
+          <p data-amount={card.exact !== undefined ? "" : undefined} title={card.exact} dir={card.exact && card.value !== '—' ? "ltr" : undefined} className="text-sm sm:text-lg xl:text-xl font-bold mt-0.5 whitespace-nowrap tabular-nums leading-tight">{card.value}</p>
           {card.hint && (
             <p className="text-3xs sm:text-2xs text-muted-foreground mt-0.5 truncate leading-tight">{card.hint}</p>
           )}
@@ -137,7 +138,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
           ))}
         </div>
         {/* Desktop: card grid skeleton */}
-        <div className="hidden md:grid md:grid-cols-4 lg:grid-cols-8 gap-3">
+        <div className="hidden md:grid md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-[92px] rounded-lg" />
           ))}
@@ -258,11 +259,14 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
       </div>
 
       {/* Desktop: original card grid */}
-      <div className="hidden md:grid md:grid-cols-4 lg:grid-cols-8 gap-3">
+      {/* Cards keep a floor width of 11rem, so a card never squeezes its amount
+          into an ellipsis: the row wraps to a second line instead. */}
+      <div className="hidden md:grid md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
         {visibleCards.map((c) => (
           <KpiCardView key={c.label} card={c} />
         ))}
       </div>
+      <BasisNote figure="salesOutstanding" className="hidden md:block mt-1" />
     </>
   );
 });

@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle, Clock, AlertCircle, CheckCircle } from '@/ui/icons';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { formatNumber, formatPercent } from '@/lib/format';
+import { formatMoney, formatPercent } from '@/lib/format';
+import { BasisNote } from '@/components/reports/BasisNote';
 
 
 interface AgingBucket {
@@ -123,7 +124,7 @@ export function AgingReport() {
                   <div className="flex-1">
                     <p className="text-sm text-muted-foreground">{bucket.label}</p>
                     <p className="text-2xl font-bold mt-1">
-                      {formatNumber(bucket.totalAmount)} ج.م
+                      {formatMoney(bucket.totalAmount)}
                     </p>
                     <div className="flex items-center gap-2 mt-2">
                       <Badge variant="secondary" className="text-xs">
@@ -159,7 +160,8 @@ export function AgingReport() {
         <CardHeader>
           <CardTitle>توزيع أعمار الديون</CardTitle>
           <CardDescription>
-            إجمالي المستحقات: {formatNumber(totalOutstanding)} ج.م
+            إجمالي المستحقات: {formatMoney(totalOutstanding)}
+            <BasisNote figure="salesOutstanding" className="mt-1" />
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -176,7 +178,7 @@ export function AgingReport() {
                     borderRadius: '8px'
                   }}
                   formatter={(value: number, name: string) => [
-                    formatNumber(value) + ' ج.م',
+                    formatMoney(value),
                     'المبلغ'
                   ]}
                 />
@@ -224,7 +226,7 @@ export function AgingReport() {
                         </div>
                         <div className="text-end">
                           <p className="font-bold">
-                            {formatNumber(invoice.remainingAmount)} ج.م
+                            {formatMoney(invoice.remainingAmount)}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             متأخر {invoice.daysPastDue} يوم

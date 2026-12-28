@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Scale, AlertCircle, CheckCircle2 } from '@/ui/icons';
 import { formatEGP } from '@/lib/format/money';
 import { formatDate } from '@/lib/format';
+import { BasisNote } from '@/components/reports/BasisNote';
 
 
 interface TrialBalanceReportProps {
@@ -112,7 +113,9 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
     );
   }
 
-  const formatCurrency = (amount: number) => formatEGP(amount, { withSymbol: false });
+  // The currency suffix is part of the formatted value, so the number and its
+  // currency can never be separated or written twice.
+  const formatCurrency = (amount: number) => formatEGP(amount);
 
   return (
     <div className="space-y-6">
@@ -132,13 +135,14 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   حتى تاريخ: {formatDate(asOfDate)}
+                  <BasisNote figure="receivablesLedger" className="mt-1" />
                 </p>
               </div>
             </div>
             <div className="text-end">
               <p className="text-sm text-muted-foreground">الفرق</p>
               <p className={`text-xl font-bold ${isBalanced ? 'text-success' : 'text-destructive'}`}>
-                {formatCurrency(Math.abs(totals.debit - totals.credit))} ج.م
+                {formatCurrency(Math.abs(totals.debit - totals.credit))}
               </p>
             </div>
           </div>
@@ -155,7 +159,7 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي المدين</p>
-                <p className="text-2xl font-bold">{formatCurrency(totals.debit)} ج.م</p>
+                <p className="text-2xl font-bold">{formatCurrency(totals.debit)}</p>
               </div>
             </div>
           </CardContent>
@@ -168,7 +172,7 @@ export function TrialBalanceReport({ asOfDate }: TrialBalanceReportProps) {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي الدائن</p>
-                <p className="text-2xl font-bold">{formatCurrency(totals.credit)} ج.م</p>
+                <p className="text-2xl font-bold">{formatCurrency(totals.credit)}</p>
               </div>
             </div>
           </CardContent>
