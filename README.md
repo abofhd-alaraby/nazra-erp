@@ -67,6 +67,7 @@ npm run dev
 - `docs/DATABASE_SCHEMA.md` — مخطط قاعدة البيانات.
 - `docs/API_DOCUMENTATION.md` — مرجع Edge Functions.
 - `docs/DEPLOYMENT_GUIDE.md` — دليل النشر للإنتاج.
+- `docs/MIGRATION_BUILD_TRAPS.md` — مصايد بناء الميجريشنز: اقراه قبل ما تصلّح بناءً واقع.
 
 ## الأمان
 
