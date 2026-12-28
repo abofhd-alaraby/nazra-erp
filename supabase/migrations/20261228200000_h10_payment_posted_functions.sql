@@ -258,8 +258,21 @@ BEGIN
     RAISE EXCEPTION 'H10 VERIFY FAILED: _payment_row_and_journal مش بتحدّث invoices.paid_amount';
   END IF;
 
-  -- md5 (مدمج في بوستجرس) بدل sha256 (محتاج pgcrypto): التحقق مايعتمدش على امتداد.
-  RAISE NOTICE 'H10 VERIFY | row_md5=% | pay_md5=%',
-    md5((SELECT prosrc FROM pg_proc WHERE oid = v_row)),
-    md5((SELECT prosrc FROM pg_proc WHERE oid = v_pay));
+  -- البصمة شرط بيفشل، مش رقم بيتطبع: الرقم اللي بيتطبع محدش بيبص عليه، والحزمة كلها
+  -- واقفة على «الجسم ما اتلمسش». المقارنة بنفس أبجدية الهيدر (sha256، ٦٤ حرف).
+  -- digest(..., 'sha256') بدل sha256() لأن هارنس البناء عنده pgcrypto مبسّطة فيها digest بس،
+  -- والنتيجة نفسها بالظبط. convert_to(..., 'UTF8') مش ::bytea لأن نص الدالة عربي: التحويل
+  -- المباشر بيقرا النص كإدخال bytea مش كبايتات UTF-8.
+  IF encode(digest(convert_to((SELECT prosrc FROM pg_proc WHERE oid = v_row), 'UTF8'), 'sha256'), 'hex')
+     <> '2c0f30484a3078e78d25eda7b8fcb9d9929057252fe734e5bd05db8c3694152a' THEN
+    RAISE EXCEPTION 'BODY CHANGED: _payment_row_and_journal — الجسم اتغيّر، البصمة مش هي المسجّلة في الهيدر';
+  END IF;
+  IF encode(digest(convert_to((SELECT prosrc FROM pg_proc WHERE oid = v_pay), 'UTF8'), 'sha256'), 'hex')
+     <> '82717fd7ec92a58d31e7f09dd0e78ad6556620a080928f7ab4527208808f372c' THEN
+    RAISE EXCEPTION 'BODY CHANGED: create_payment_posted — الجسم اتغيّر، البصمة مش هي المسجّلة في الهيدر';
+  END IF;
+
+  RAISE NOTICE 'H10 VERIFY | row_sha256=% | pay_sha256=%',
+    left(encode(digest(convert_to((SELECT prosrc FROM pg_proc WHERE oid = v_row), 'UTF8'), 'sha256'), 'hex'), 16),
+    left(encode(digest(convert_to((SELECT prosrc FROM pg_proc WHERE oid = v_pay), 'UTF8'), 'sha256'), 'hex'), 16);
 END $$;
