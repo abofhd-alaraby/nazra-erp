@@ -24,7 +24,7 @@ import {
   useConfirmCreditNote,
   useCancelCreditNote,
 } from '@/hooks/useCreditNotes';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 
 
 const PAGE_SIZE = 25;
@@ -142,7 +142,7 @@ export default function CreditNotesPage() {
                   variant: cn.status === 'confirmed' ? 'default' : 'secondary',
                 }}
                 fields={[
-                  { label: 'المبلغ', value: <span className="font-bold text-destructive">{formatNumber(Number(cn.amount))} ج.م</span> },
+                  { label: 'المبلغ', value: <span className="font-bold text-destructive">{formatMoney(Number(cn.amount))}</span> },
                   { label: 'الفاتورة', value: cn.invoices?.invoice_number || '-' },
                   { label: 'التاريخ', value: formatDate(new Date(cn.created_at)) },
                 ]}

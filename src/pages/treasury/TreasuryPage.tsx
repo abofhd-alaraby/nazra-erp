@@ -18,7 +18,7 @@ import {
 import { ListErrorState } from '@/components/shared/ListErrorState';
 import type { CashRegisterRow } from '@/application/queries/treasury';
 import { usePermissions } from '@/hooks/usePermissions';
-import { formatNumber, formatMoney } from '@/lib/format';
+import { formatMoney } from '@/lib/format';
 
 
 type CashRegister = CashRegisterRow;
@@ -96,7 +96,7 @@ export default function TreasuryPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إيرادات اليوم</p>
-                <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{formatNumber((todayStats?.income || 0))} ج.م</p>
+                <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{formatMoney((todayStats?.income || 0))}</p>
               </div>
             </div>
           </CardContent>
@@ -110,7 +110,7 @@ export default function TreasuryPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">مصروفات اليوم</p>
-                <p className="text-xl font-bold text-destructive">{formatNumber((todayStats?.expense || 0))} ج.م</p>
+                <p className="text-xl font-bold text-destructive">{formatMoney((todayStats?.expense || 0))}</p>
               </div>
             </div>
           </CardContent>
@@ -125,7 +125,7 @@ export default function TreasuryPage() {
               <div>
                 <p className="text-sm text-muted-foreground">صافي اليوم</p>
                 <p className={`text-xl font-bold ${(todayStats?.net || 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>
-                  {formatNumber((todayStats?.net || 0))} ج.م
+                  {formatMoney((todayStats?.net || 0))}
                 </p>
               </div>
             </div>

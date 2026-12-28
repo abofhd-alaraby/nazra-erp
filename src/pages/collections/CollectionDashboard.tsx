@@ -95,7 +95,7 @@ const CollectionDashboard = () => {
               <div>
                 <p className="text-sm text-muted-foreground">متأخرة</p>
                 <p className="text-xl font-bold text-destructive">{stats.overdue}</p>
-                <p className="text-xs text-muted-foreground">{formatNumber(stats.overdueAmount)} ج.م</p>
+                <p className="text-xs text-muted-foreground">{formatMoney(stats.overdueAmount)}</p>
               </div>
             </div>
           </CardContent>
@@ -107,7 +107,7 @@ const CollectionDashboard = () => {
               <div>
                 <p className="text-sm text-muted-foreground">تستحق قريباً</p>
                 <p className="text-xl font-bold text-amber-600">{stats.dueSoon}</p>
-                <p className="text-xs text-muted-foreground">{formatNumber(stats.dueSoonAmount)} ج.م</p>
+                <p className="text-xs text-muted-foreground">{formatMoney(stats.dueSoonAmount)}</p>
               </div>
             </div>
           </CardContent>
@@ -170,7 +170,7 @@ const CollectionDashboard = () => {
               <div key={bucket.label} className="space-y-1">
                 <div className="flex justify-between text-sm">
                   <span>{bucket.label}</span>
-                  <span className="font-medium">{formatNumber(bucket.value)} ج.م</span>
+                  <span className="font-medium">{formatMoney(bucket.value)}</span>
                 </div>
                 <div className="h-2 rounded-full bg-muted overflow-hidden">
                   <div className={`h-full rounded-full ${bucket.color}`}
@@ -192,7 +192,7 @@ const CollectionDashboard = () => {
                 const remaining = Number(inv.total_amount) - Number(inv.paid_amount || 0);
                 return (
                   <DataCard key={inv.id} title={cust?.name || ''} subtitle={inv.invoice_number}
-                    badge={{ text: `${formatNumber(remaining)} ج.م`, variant: 'destructive' }}
+                    badge={{ text: `${formatMoney(remaining)}`, variant: 'destructive' }}
                     fields={[
                       { label: 'الاستحقاق', value: inv.due_date || '—' },
                     ]}

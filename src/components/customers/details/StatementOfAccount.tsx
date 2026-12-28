@@ -148,7 +148,7 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
           </div>
           <div className={`text-center p-3 rounded-lg ${finalBalance > 0 ? 'bg-destructive/10' : 'bg-success/10'}`}>
             <p className="text-sm text-muted-foreground">الرصيد النهائي</p>
-            <p className={`text-lg font-bold ${finalBalance > 0 ? 'text-destructive' : 'text-success'}`}>{formatNumber(finalBalance)} ج.م</p>
+            <p className={`text-lg font-bold ${finalBalance > 0 ? 'text-destructive' : 'text-success'}`}>{formatMoney(finalBalance)}</p>
           </div>
         </div>
 
