@@ -1,4 +1,5 @@
 import { corsHeaders } from "../_shared/cors.ts";
+import { deadlockResponseBody, isDeadlock } from "../_shared/paymentErrors.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { denialClient, type DenialContext } from '../_shared/denialHook.ts';
@@ -253,6 +254,21 @@ serve(async (req) => {
     });
 
     const posted = (postedRaw ?? null) as PostedPayment | null;
+
+    // 40P01 is the one refusal that says nothing about the request: the payment and the
+    // invoice-deletion path lock the same two rows in opposite order. Nothing was written,
+    // so the user gets a sentence they can act on instead of a Postgres code.
+    if (isDeadlock(postError)) {
+      console.warn('[process-payment] Deadlock with another writer, nothing written', {
+        correlationId,
+        userId,
+        invoiceId: paymentData.invoice_id ?? null,
+      });
+      return new Response(
+        JSON.stringify(deadlockResponseBody()),
+        { status: 409, headers: respHeaders }
+      );
+    }
 
     if (postError || !posted?.payment_id) {
       console.error('[process-payment] Payment rejected, nothing written:', postError);
