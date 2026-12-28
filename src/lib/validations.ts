@@ -1,4 +1,13 @@
 import { z } from "zod";
+import {
+  INVOICE_PAYMENT_METHODS,
+  type InvoicePaymentMethod,
+} from "../../supabase/functions/_shared/payment-methods";
+
+// The five values of public.payment_method, from the one shared list.
+const paymentMethodSchema = z.enum(
+  [...INVOICE_PAYMENT_METHODS] as [InvoicePaymentMethod, ...InvoicePaymentMethod[]],
+);
 
 // Common validation helpers
 const phoneRegex = /^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]*$/;
@@ -83,7 +92,7 @@ export type ProductFormData = z.infer<typeof productSchema>;
 // Invoice validation schema
 export const invoiceFormSchema = z.object({
   customer_id: z.string().uuid('يجب اختيار العميل'),
-  payment_method: z.enum(['cash', 'bank_transfer', 'credit', 'advance_payment', 'installment']),
+  payment_method: paymentMethodSchema,
   // the drawer that takes a cash receipt; empty means "the only active register, or refuse"
   cash_register_id: z.string().uuid().optional().or(z.literal('')),
   due_date: z.string().optional().or(z.literal('')),
@@ -191,7 +200,7 @@ export const paymentSchema = z.object({
   customer_id: z.string().uuid('يجب اختيار العميل'),
   invoice_id: z.string().uuid().optional().or(z.literal('')),
   amount: z.number().min(0.01, 'المبلغ يجب أن يكون أكبر من صفر').max(1000000000, 'المبلغ كبير جداً'),
-  payment_method: z.enum(['cash', 'bank_transfer', 'credit', 'advance_payment', 'installment']),
+  payment_method: paymentMethodSchema,
   // the drawer that takes a cash receipt; empty means "the only active register, or refuse"
   cash_register_id: z.string().uuid().optional().or(z.literal('')),
   payment_date: z.string().min(1, 'تاريخ الدفع مطلوب'),

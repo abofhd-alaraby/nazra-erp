@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, CreditCard, Receipt } from '@/ui/icons';
 import { formatDate, formatNumber, formatMoney } from '@/lib/format';
+import type { InvoicePaymentMethod } from '../../../supabase/functions/_shared/payment-methods';
 
 
 interface Props {
@@ -97,7 +98,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
           customer_id: customerId,
           invoice_id: alloc.invoiceId,
           amount: alloc.allocated,
-          payment_method: paymentMethod as 'cash' | 'bank_transfer' | 'credit' | 'advance_payment' | 'installment',
+          payment_method: paymentMethod as InvoicePaymentMethod,
           payment_number: '',
           created_by: user?.id,
           tenant_id: tenantData ?? undefined,
