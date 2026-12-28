@@ -5,7 +5,8 @@ import { tooltips } from "@/lib/uiCopy";
 
 interface Props {
   filteredCount: number;
-  totalCount: number;
+  /** undefined means the count could not be read — not zero. */
+  totalCount?: number;
   hasActiveFilters?: boolean;
   sortLabel?: string;
   onExpand: () => void;
@@ -18,9 +19,14 @@ interface Props {
 export const CollapsedSummaryBar = memo(function CollapsedSummaryBar({
   filteredCount, totalCount, hasActiveFilters, sortLabel, onExpand, className,
 }: Props) {
-  const showCount = filteredCount !== totalCount
-    ? `${filteredCount} من ${totalCount}`
-    : `${totalCount} عميل`;
+  // Zero is a number; a dash is an admission. When the stats read failed the
+  // count is unknown, and saying "0 عميل" would be a lie the screen can't back.
+  const showCount =
+    totalCount === undefined
+      ? "—"
+      : filteredCount !== totalCount
+        ? `${filteredCount} من ${totalCount}`
+        : `${totalCount} عميل`;
 
   return (
     <button

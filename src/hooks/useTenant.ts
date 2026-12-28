@@ -17,6 +17,9 @@ export interface UseTenantReturn {
   tenantId: string | null;
   isLoading: boolean;
   error: Error | null;
+  // The two reads that scope every screen. Reported, never filled in with a default.
+  tenantIdError: Error | null;
+  userTenantsError: Error | null;
   
   // All user's tenants
   userTenants: UserTenant[];
