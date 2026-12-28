@@ -18,7 +18,7 @@ import {
 import { sectionsFor, sectionIconColors, type NavLeaf } from '@/lib/navTree';
 import NavItemWithBadge from '@/components/sidebar/NavItemWithBadge';
 import { useSectionAccess } from '@/hooks/useSectionAccess';
-import { sectionForPath } from '@/lib/navSectionMap';
+import { classifyRoute } from '@/lib/navSectionMap';
 import DraggableNavSection from '@/components/sidebar/DraggableNavSection';
 import { prefetchGroup } from '@/lib/prefetch';
 
@@ -103,15 +103,32 @@ function SidebarNavSections({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  // Two independent filters: the legacy role list, and the effective section
-  // permission resolved by the database. A user only sees an item when both allow it.
+  // Two independent filters: the legacy role list, and the route inventory
+  // (src/lib/navSectionMap.ts). A user only sees an item when both allow it.
+  // An item whose route nobody classified is hidden, not shown and then refused.
   const filterItems = (items: NavItem[]) => {
     return items.filter(item => {
       if (item.roles) {
         if (!userRole) return false;
         if (!item.roles.includes(userRole)) return false;
       }
-      return canSection(sectionForPath(item.href), 'view');
+      const route = classifyRoute(item.href);
+      switch (route.kind) {
+        case 'unmapped':
+          if (import.meta.env.DEV) {
+            console.warn(
+              '[SidebarNavSections] nav item is not classified in src/lib/navSectionMap.ts:',
+              item.href
+            );
+          }
+          return false;
+        case 'admin':
+          return userRole === 'admin';
+        case 'section':
+          return canSection(route.section, 'view');
+        default:
+          return true;
+      }
     });
   };
 
