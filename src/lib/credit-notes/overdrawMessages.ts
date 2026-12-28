@@ -1,4 +1,4 @@
-import { formatNumber } from '@/lib/format';
+import { currencySymbol, displayCurrency, formatNumber } from '@/lib/format';
 /**
  * Unified messages for "return quantity exceeds available" errors.
  * Used by:
@@ -9,7 +9,8 @@ import { formatNumber } from '@/lib/format';
  * Keep wording, units, and rounding consistent across all surfaces.
  */
 
-const CURRENCY = 'ج.م';
+// العملة النشطة وقت بناء الرسالة، مش ثابت في المصدر: كانت 'ج.م' مكتوبة هنا،
+// فأي رسالة بتتطبع بعملة غير عملة الشركة. getter عشان الشكل اللي بيقراه أي مستهلك يفضل زي ما هو.
 
 /** Round to 2 decimal places using the project standard formula */
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -135,4 +136,8 @@ export function parseDbOverdraw(raw: string, resolver?: DbOverdrawResolver): str
   return null;
 }
 
-export const CREDIT_NOTE_MSG = { CURRENCY };
+export const CREDIT_NOTE_MSG = {
+  get CURRENCY() {
+    return currencySymbol(displayCurrency());
+  },
+};

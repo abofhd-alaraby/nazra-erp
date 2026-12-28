@@ -105,7 +105,9 @@ export async function generateStatementPdf(options: StatementPdfOptions): Promis
   const company = await getCompanySettings();
   const primary = company?.primary_color ? hexToRgb(company.primary_color) : { r: 37, g: 99, b: 235 };
   const fontKey = (company?.pdf_font as PdfFontKey) || 'cairo';
-  const currency = 'ج.م';
+  // العملة من إعدادات الشركة، زي أي مكان تاني. قبل كده كان 'ج.م' مكتوبة في المصدر،
+  // فكشف الحساب اللي بيروح للعميل كان بيطبع جنيه حتى لو الشركة بعملة تانية.
+  const currency = company?.currency?.trim() || 'ج.م';
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const hasFont = await setupFont(doc, fontKey);
