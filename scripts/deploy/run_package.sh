@@ -1,26 +1,22 @@
 #!/usr/bin/env bash
 # run_package.sh — the only way a package reaches the published database.
 #
-#   ./run_package.sh <file.sql> <expected_sha256> [<function_regex_for_signature>]
+#   APPLY=1 ./run_package.sh <file.sql> <expected_sha256> [<function_regex_for_signature>]
+#   ./run_package.sh <file.sql> <expected_sha256>          # dry run (default): always rolls back
 #
 # Why it exists: on 2026-12-28 a dry run leaked into production. psql exited on an error before its
 # rollback ran, and the transaction-mode pooler kept the transaction open on the server connection.
-# The file was correct and the review was correct; the execution was not the reviewed one.
 #
-# SCOPE OF THE GUARANTEE, stated plainly:
-#   this guarantees an explicit ROLLBACK on a SQL error, on the same connection, in the same session.
-#   It does NOT guarantee rollback if the connection is killed from outside (kill -9, network cut):
-#   To make the guarantee real, the runner uses the DIRECT connection (port 5432) and only falls back
-#   to the pooler (6543) if 5432 refuses; the fallback is printed, because a fallback run carries the
-#   weaker guarantee above. Measured 2026-12-28 15:46: 5432 connects (it had failed earlier with
-#   EMAXCONNSESSION under load, so the fallback exists for that case).
-#
-# What it guarantees:
+# Guarantees:
 #   1. no expected hash -> no execution
 #   2. hash mismatch -> stops before opening a connection
-#   3. one connection, one transaction, explicit ROLLBACK on any error (not relying on psql exiting)
-#   4. after success: an independent signature taken FROM THE DATABASE
-#   5. one migration_log row carrying expected hash, computed hash, database signature and result
+#   3. the package must be plain SQL (no begin/commit) — the runner owns the transaction
+#   4. psql --single-transaction -v ON_ERROR_STOP=1: any error in ANY statement rolls the whole
+#      transaction back and psql exits non-zero. Judgement is on the exit code, not on :ERROR
+#      (which only reflects the last statement).
+#   5. D-422: no run without a successful backup newer than the last schema change and < 24h old
+#   6. the claim after a failure is exactly what was measured: "catalog signature unchanged"
+#      covering functions, tables/columns, constraints, triggers, policies, types, RLS flags
 set -uo pipefail
 FILE="${1:?usage: run_package.sh <file.sql> <expected_sha256> [fn_regex]}"
 EXPECT="${2:?expected sha256 is required - no hash, no execution}"
@@ -35,26 +31,12 @@ if [ "$ACTUAL" != "$EXPECT" ]; then
   exit 2
 fi
 
-# A package must be plain SQL: the runner owns the transaction. A file that carries its own
-# begin/commit silently commits the runner's transaction early — that is how the 2026-12-28
-# credit-note trigger reached production during a dry run.
-if grep -Eq '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback)[[:space:]]*;' "$FILE"; then
+# A package must be plain SQL: the runner owns the transaction. -i: case-insensitive,
+# because BEGIN;/COMMIT; in upper case is just as fatal as lower case.
+if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback)[[:space:]]*;' "$FILE"; then
   echo "FAIL: package contains transaction control (begin/commit/rollback). Remove it — the runner owns the transaction."
-  grep -nE '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback)[[:space:]]*;' "$FILE" | head -5
+  grep -Eni '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback)[[:space:]]*;' "$FILE" | head -5
   exit 2
-fi
-
-# D-422: لا تنفيذ بلا نسخة احتياطية أحدث من آخر تغيير على القاعدة.
-# القفل ميكانيكي: الانضباط بيتفلت في ليلة فيها أربع حزم في ساعة.
-# يُتخطى على نسخة القياس المحلية (127.0.0.1) لأنها مش قاعدة منشورة.
-if [ "${PGHOST:-127.0.0.1}" != "127.0.0.1" ]; then
-  GATE=$(psql -X -At -f "$(dirname "$0")/backup_gate.sql" 2>&1 | tail -1)
-  case "$GATE" in
-    OK\|*) : ;;
-    *) echo "REFUSED (D-422): $GATE"; echo "  اعمل نسخة احتياطية ناجحة الأول، وبعدها أعد المحاولة."; exit 4 ;;
-  esac
-else
-  echo "NOTE (D-422): نسخة قياس محلية — بوابة النسخة الاحتياطية متخطاة."
 fi
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -65,77 +47,94 @@ if [ ! -f "$HERE/../conn.sh" ]; then
   exit 2
 fi
 . "$HERE/../conn.sh"
+# 5432 إجباري. مفيش fallback للـpooler: الـpooler في وضع transaction بيسيب المعاملة مفتوحة
+# على السيرفر بعد ما العميل يموت — وده بالظبط اللي الحادثة الأصلية كانت عنده.
 export PGPORT=5432
-if ! /usr/bin/psql -X -At -c 'select 1' >/dev/null 2>&1; then
-  echo "NOTE: direct connection on 5432 refused — falling back to the pooler on 6543."
-  echo "      Rollback is still explicit on SQL error, but a killed connection is not covered."
-  export PGPORT=6543
-fi
 PSQL=/usr/bin/psql
-
-# pre-state: row counts of the tables this package is expected to touch are captured by the caller's
-# own dry run; here we capture the catalogue signature so a leak is visible.
-BEFORE=$($PSQL -X -At -c "select md5(string_agg(x,'|' order by x)) from (select 'F:'||proname||':'||md5(prosrc) x from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public') t")
-
-MARK="MARK$$_$RANDOM$RANDOM"
-RUNNER=$(mktemp)
-# Safe default: a run is a DRY run unless APPLY=1 is passed explicitly.
-# The mistake then costs a skipped execution, not an unplanned one.
-if [ "${APPLY:-0}" != "1" ]; then DRY=1; fi
-
-if [ "${DRY:-0}" = "1" ]; then
-cat > "$RUNNER" <<SQL
-\\set ON_ERROR_STOP off
-\\set QUIET on
-begin;
-\\i $FILE
-\\if :ERROR
-  \\echo 'FAILMARK_${MARK}'
-\\endif
-rollback;
-\\echo 'DRYRUN_ROLLED_BACK'
-SQL
-else
-cat > "$RUNNER" <<SQL
-\\set ON_ERROR_STOP off
-\\set QUIET on
-begin;
-\\i $FILE
-\\if :ERROR
-  \\echo 'FAILMARK_${MARK}'
-  rollback;
-  \\echo 'PACKAGE_ROLLBACK_DONE'
-\\else
-  commit;
-  \\echo 'PACKAGE_COMMITTED'
-\endif
-SQL
+if [ -z "${PGHOST:-}" ]; then
+  echo "REFUSED: PGHOST فاضي بعد conn.sh — مش عارف أنا متصل بمين، فمش هنفذ."
+  exit 4
 fi
-OUT=$($PSQL -X -At -f "$RUNNER" 2>&1); RC=$?
-rm -f "$RUNNER"
-# psql's \quit does not take an exit code on this version, so a per-run random marker is the signal.
-# The marker carries $MARK, generated for this run only, so text inside a package cannot fake it.
-case "$OUT" in *"FAILMARK_${MARK}"*) RC=3 ;; esac
+if ! $PSQL -X -At -c 'select 1' >/dev/null 2>&1; then
+  echo "REFUSED: الاتصال المباشر على 5432 فشل. مش هنبادل ضمان الرجوع بالسهولة — جرّب بعد شوية."
+  exit 4
+fi
 
-AFTER=$($PSQL -X -At -c "select md5(string_agg(x,'|' order by x)) from (select 'F:'||proname||':'||md5(prosrc) x from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public') t")
+# D-422: no run without a successful backup newer than the last schema change and < 24h old.
+GATE=$($PSQL -X -At -f "$HERE/backup_gate.sql" 2>&1 | tail -1)
+case "$GATE" in
+  OK\|*) : ;;
+  *) echo "REFUSED (D-422): $GATE"
+     echo "  اعمل نسخة احتياطية ناجحة الأول، وبعدها أعد المحاولة."
+     exit 4 ;;
+esac
+
+# Catalog signature: what the claim covers is what is measured.
+CATSIG_SQL="
+select md5(string_agg(x, '|' order by x)) from (
+  select 'F:'||p.proname||':'||md5(p.prosrc) x
+    from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'
+  union all
+  select 'C:'||c.relname||':'||c.relkind::text||':'||c.relrowsecurity::text||':'||c.relforcerowsecurity::text
+    from pg_class c join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname='public' and c.relkind in ('r','v','m','p','f')
+  union all
+  select 'A:'||c.relname||'.'||a.attname||':'||format_type(a.atttypid,a.atttypmod)||':'||a.attnotnull::text||':'||coalesce(pg_get_expr(d.adbin,d.adrelid),'')
+    from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace
+    left join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum
+   where n.nspname='public' and a.attnum>0 and not a.attisdropped and c.relkind in ('r','v','m','p','f')
+  union all
+  select 'T:'||t.tgname||':'||t.tgrelid::regclass::text||':'||t.tgenabled::text
+    from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname='public' and not t.tgisinternal
+  union all
+  select 'P:'||pol.polname||':'||pol.polrelid::regclass::text||':'||pol.polcmd::text||':'||coalesce(pg_get_expr(pol.polqual,pol.polrelid),'')||':'||coalesce(pg_get_expr(pol.polwithcheck,pol.polrelid),'')
+    from pg_policy pol join pg_class c on c.oid=pol.polrelid join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname='public'
+  union all
+  select 'K:'||con.conname||':'||con.conrelid::regclass::text||':'||pg_get_constraintdef(con.oid)
+    from pg_constraint con join pg_class c on c.oid=con.conrelid join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname='public'
+  union all
+  select 'Y:'||t.typname||':'||t.typtype::text
+    from pg_type t join pg_namespace n on n.oid=t.typnamespace where n.nspname='public'
+) s"
+
+BEFORE=$($PSQL -X -At -c "$CATSIG_SQL")
+
+if [ "${APPLY:-0}" = "1" ]; then
+  OUT=$($PSQL -X -At --single-transaction -v ON_ERROR_STOP=1 -f "$FILE" 2>&1); RC=$?
+else
+  # dry run: same package, plus a deliberate error at the end so the whole transaction rolls back.
+  WRAP=$(mktemp)
+  cat "$FILE" > "$WRAP"
+  printf '\ndo $$ begin raise exception %s; end $$;\n' "'DRYRUN_ROLLBACK'" >> "$WRAP"
+  OUT=$($PSQL -X -At --single-transaction -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=$?
+  rm -f "$WRAP"
+fi
+
+AFTER=$($PSQL -X -At -c "$CATSIG_SQL")
+
+if [ "${APPLY:-0}" != "1" ]; then
+  echo "DRY RUN: rolled back, nothing committed, no migration_log row."
+  echo "  catalog before  : $BEFORE"
+  echo "  catalog after   : $AFTER"
+  [ "$BEFORE" = "$AFTER" ] && echo "  catalog signature unchanged (functions, tables/columns, constraints, triggers, policies, types, RLS flags): YES" \
+                           || echo "  catalog signature unchanged (functions, tables/columns, constraints, triggers, policies, types, RLS flags): NO"
+  echo "$OUT" | grep -Ei 'error|exception' | head -10
+  exit 0
+fi
 
 if [ $RC -ne 0 ]; then
-  echo "RESULT: FAILED (exit $RC) — package rolled back, published state unchanged: $([ "$BEFORE" = "$AFTER" ] && echo YES || echo NO)"
+  echo "RESULT: FAILED (psql exit $RC) — package rolled back."
+  echo "  catalog signature unchanged (functions, tables/columns, constraints, triggers, policies, types, RLS flags): $([ "$BEFORE" = "$AFTER" ] && echo YES || echo NO)"
   echo "$OUT" | tail -20
   exit 3
 fi
 
 SIG=$($PSQL -X -At -v pat="'$PAT'" -f "$HERE/signature.sql" 2>&1 | grep '^SIG_' | tr '\n' ' ')
 NAME=$(basename "$FILE" .sql)
-if [ "${DRY:-0}" = "1" ]; then
-  echo "DRY RUN: rolled back, nothing committed, no migration_log row."
-  echo "  catalog before  : $BEFORE"
-  echo "  catalog after   : $AFTER"
-  [ "$BEFORE" = "$AFTER" ] && echo "  state restored  : YES" || echo "  state restored  : NO"
-  echo "$OUT" | tail -10
-  exit 0
-fi
-$PSQL -X -At -q -c "insert into migration_log (filename,file_sha256,file_lines,environment,applied_at,touched_objects,note) values ('$NAME','$ACTUAL',$(wc -l < "$FILE"),'published',now(),'{}','run_package.sh: expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE after_catalog=$AFTER signature=[$SIG]') on conflict (filename,file_sha256) do nothing" >/dev/null
+$PSQL -X -At -q -c "insert into migration_log (filename,file_sha256,file_lines,environment,applied_at,touched_objects,note) values ('$NAME','$ACTUAL',$(wc -l < "$FILE"),'published',now(),'{}','run_package.sh v3: expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE after_catalog=$AFTER signature=[$SIG]') on conflict (filename,file_sha256) do nothing" >/dev/null
 
 echo "RESULT: OK"
 echo "  expected sha256 : $EXPECT"
