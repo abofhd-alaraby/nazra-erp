@@ -199,7 +199,7 @@ export function DesignSystemEditor() {
 
   return (
     <div ref={rootRef} dir="rtl" className="flex h-full flex-col overflow-hidden bg-background p-2 text-foreground leading-[1.6]">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-2">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-extrabold tracking-[-0.2px] text-foreground">{title}</h1>
