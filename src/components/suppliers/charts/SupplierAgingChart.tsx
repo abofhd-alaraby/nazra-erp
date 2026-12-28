@@ -54,7 +54,7 @@ export function SupplierAgingChart({ supplierId }: SupplierAgingChartProps) {
             <Pie data={chartPieces} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="value" nameKey="name" paddingAngle={3}>
               {chartPieces.map((d, i) => <Cell key={i} fill={d.color} />)}
             </Pie>
-            <Tooltip formatter={(v: number) => `${formatNumber(v)} ج.م`} contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: 12 }} />
+            <Tooltip formatter={(v: number) => formatNumber(v)} contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: 12 }} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
           </PieChart>
         </ResponsiveContainer>

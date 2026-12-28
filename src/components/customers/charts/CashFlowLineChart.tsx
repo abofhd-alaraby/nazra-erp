@@ -54,7 +54,7 @@ export function CashFlowLineChart({ monthlyData = [] }: CashFlowLineChartProps) 
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
             <XAxis dataKey="month" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 10 }} tickFormatter={v => formatCompactNumber(v)} width={40} />
-            <Tooltip formatter={(v: number) => `${formatNumber(v)} ج.م`} contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: 12 }} />
+            <Tooltip formatter={(v: number) => formatNumber(v)} contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: 12 }} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Line type="monotone" dataKey="المشتريات_التراكمية" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
             <Line type="monotone" dataKey="المدفوعات_التراكمية" stroke="hsl(var(--success))" strokeWidth={2} dot={false} />

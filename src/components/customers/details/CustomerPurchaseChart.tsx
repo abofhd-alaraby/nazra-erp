@@ -67,7 +67,7 @@ const CustomerPurchaseChart = ({ monthlyData = [] }: CustomerPurchaseChartProps)
             <YAxis className="text-xs" tick={{ fontSize: tickFontSize }} tickFormatter={v => formatCompactNumber(v)} width={isMobile ? 35 : 50} />
             <Tooltip
               formatter={(value: number, name: string) => [
-                `${formatNumber(value)} ج.م`,
+                formatNumber(value),
                 name === 'purchases' ? 'المشتريات' : 'المدفوعات'
               ]}
               contentStyle={{ direction: 'rtl', borderRadius: '8px', fontSize: isMobile ? 12 : 14 }}
