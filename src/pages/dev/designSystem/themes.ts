@@ -11,6 +11,16 @@
  * the appearance migration uses at publish: text on the page background at
  * 4.5:1, the white the design draws on the brand colour at 4.5:1, and the
  * control border at 3:1. A theme that fails a pair is not offered.
+ *
+ * A new theme has to define all six, or it is not a theme:
+ *
+ *   brand colour · neutral ramp · mode · font family · radius · control border
+ *
+ * The control border is on that list on purpose. A theme that inherits the
+ * value it replaces inherits that value's defect: --border-strong measures
+ * 2.4:1 in every ramp, so a theme that says nothing about its control edge
+ * ships an edge nobody can see. The values are not decoration — they are the
+ * reason the theme can be offered at all.
  */
 import { neutralRamps, type RampKey } from "@/ui/tokens/neutralRamps";
 import { contrastRatio, hexToHsl, hslToHex, parseTriplet } from "./colorMath";

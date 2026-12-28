@@ -408,6 +408,7 @@ export function DesignSystemEditor() {
               </div>
               <div className="min-w-0">
                 <PreviewPanel
+                  seed={seed}
                   ramp={ramp}
                   mode={mode}
                   onMode={setMode}

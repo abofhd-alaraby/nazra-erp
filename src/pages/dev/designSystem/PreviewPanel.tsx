@@ -10,6 +10,7 @@ import { Maximize2, Pin } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { rampByKey, type RampKey } from "@/ui/tokens/neutralRamps";
 import type { ContrastTarget, PreviewMode } from "./ColorCards";
+import type { Hsl } from "./colorMath";
 import type { EditorDraft } from "./sections";
 
 export type ScreenKey = "inv" | "grid" | "dash";
@@ -271,6 +272,7 @@ function DashScreen({ mobile }: { mobile: boolean }) {
 }
 
 interface PreviewPanelProps {
+  seed: Hsl;
   ramp: RampKey;
   mode: PreviewMode;
   onMode: (mode: PreviewMode) => void;
@@ -282,7 +284,7 @@ interface PreviewPanelProps {
   onPin: (pinned: boolean) => void;
 }
 
-export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinned, onPin }: PreviewPanelProps) {
+export function PreviewPanel({ seed, ramp, mode, onMode, screen, onScreen, draft, pinned, onPin }: PreviewPanelProps) {
   const [device, setDevice] = useState<Device>("desk");
   const [zoom, setZoom] = useState(1);
   const [full, setFull] = useState(false);
@@ -290,8 +292,24 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
   const mobile = device === "mob";
 
   const rampVars = mode === "hc" ? {} : (activeRamp.preview[mode] as CSSProperties);
+  // The brand colour is part of what a theme changes, so the preview has to
+  // read it: --primary and the two steps derived from it. White stays the text
+  // on the brand colour in every mode, because that is the pair the design
+  // draws and the pair the publish gate measures.
+  const brand = {
+    "--primary": `${seed.h} ${seed.s}% ${seed.l}%`,
+    "--primary-foreground": "0 0% 100%",
+    "--primary-text":
+      mode === "dark"
+        ? `${seed.h} ${seed.s}% ${Math.min(96, seed.l + 18)}%`
+        : `${seed.h} ${seed.s}% ${Math.max(8, seed.l - 10)}%`,
+    "--primary-soft":
+      mode === "dark" ? `${seed.h} ${Math.max(10, Math.round(seed.s * 0.5))}% 22%` : `${seed.h} ${seed.s}% 96%`,
+  } as CSSProperties;
+
   const scope = {
     ...rampVars,
+    ...brand,
     "--ds-row-h": `${draft.rowHeight}px`,
     "--ds-cell-px": `${draft.cellPadding}px`,
     "--ds-table-size": `${draft.tableSize}px`,
