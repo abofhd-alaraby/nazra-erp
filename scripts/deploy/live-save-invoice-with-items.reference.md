@@ -1,5 +1,12 @@
-# live prosrc of public.save_invoice_with_items, read from the published database on 2026-12-08
-# md5=3b0d0a3081a769ddefa80838bdaa6eb9 len=11567
+# live body of `public.save_invoice_with_items`
+
+md5=3b0d0a3081a769ddefa80838bdaa6eb9 len=11567  (read from the published database on 2026-12-08)
+
+This is a reference, not a script: it is the prosrc of the function as it runs on the
+published database, kept so a migration that replaces the function can say which body it
+was built from. Nothing executes it.
+
+```sql
 
 DECLARE
   v_id     uuid;
@@ -236,3 +243,4 @@ BEGIN
 
   RETURN v_id;
 END 
+```
