@@ -4,7 +4,7 @@ on:
   push:
   pull_request:
 
-# Four independent jobs, one per gate.
+# Five independent jobs, one per gate.
 #
 # They used to run as steps in a single job, so the first failure hid
 # everything after it: Lint (which has ~48k pre-existing formatting findings on
@@ -62,3 +62,41 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Lint
         run: bun run lint
+
+  tenant-guard:
+    name: Tenant write guard
+    runs-on: ubuntu-latest
+    # H01 attaches the read-only write guard to every company table at install
+    # time, and its own check proves that coverage once. A table added by a
+    # later migration never re-runs H01, so this gate asks the same question on
+    # every change.
+    #
+    # The database is built HERE, from the migrations in this commit, with the
+    # Supabase CLI (Docker is available on the runner). No external secret and
+    # no shared database: the gate is bound to the commit it is judging. Asking
+    # some other database what it looks like would go green on a stale schema,
+    # which is exactly the hole this gate exists to close.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - name: Build the database from this commit's migrations
+        run: |
+          npx --yes supabase@2 start
+          npx --yes supabase@2 db reset --yes
+
+      - name: Tenant write guard coverage
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "tenant-guard: مقدرتش أقرأ DB_URL من supabase status — البوابة مش هتقول أخضر من غير قاعدة."
+            exit 2
+          fi
+          SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
