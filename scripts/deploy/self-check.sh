@@ -16,10 +16,16 @@
 #      text, and the check prints that file's body md5 and length next to the live one.
 #   7. an example file (*.example) may name a secret variable but must leave it empty
 #   8. no psql meta-command (a line starting with a backslash) in a migration
-#   5. one transaction per file, for files under supabase/ only (a script under scripts/ is an
-#      operator query, not a migration): DDL ships only between BEGIN; and a closing COMMIT;/ROLLBACK; ,
-#      nothing changes after that closer. A read script (no DDL) opens BEGIN; , carries
-#      SET TRANSACTION READ ONLY; and closes with ROLLBACK;.
+#   5. who owns the transaction, for files under supabase/ only (a script under scripts/ is an
+#      operator query read with psql -f, not a migration):
+#        supabase/migrations/  the runner owns the transaction. A BEGIN;/COMMIT;/ROLLBACK;/START
+#          TRANSACTION; of its own commits the runner's transaction early, and that is the incident
+#          the runner was born from. A migration that fails mid-file under supabase db reset fails
+#          loudly, which is what we want - not a silent partial apply. So: transaction control in a
+#          migration is a FAIL.
+#        everything else under supabase/  DDL ships only between BEGIN; and a closing COMMIT;/ROLLBACK; ,
+#          nothing changes after that closer. A read script (no DDL) opens BEGIN; , carries
+#          SET TRANSACTION READ ONLY; and closes with ROLLBACK;.
 #      sql-wrap-baseline.txt grandfathers the files that predate the rule, keyed by sha256.
 #
 # exit: 0 clean · 1 issues found · 2 nothing to check
@@ -98,11 +104,14 @@ if [ -n "$mig" ]; then
   done >> "$out"
 fi
 
-# 5) one transaction around shipped SQL
-#    a .sql that ships DDL opens with BEGIN; , has a closing COMMIT; or ROLLBACK; , and runs no
-#    DDL after that closer. A read script has no DDL and only needs the closer. Lines after the
-#    closer may only read: a marker select or a psql meta-command. Files listed with their current
-#    sha256 in sql-wrap-baseline.txt are grandfathered, and an edited file loses the exemption.
+# 5) who owns the transaction
+#    a migration under supabase/migrations/ must carry none: the runner owns the transaction and a
+#    BEGIN;/COMMIT; in the file commits the runner's transaction early.
+#    every other .sql under supabase/ keeps the old rule: a file that ships DDL opens with BEGIN; ,
+#    has a closing COMMIT; or ROLLBACK; , and runs no DDL after that closer; a read script has no
+#    DDL and opens BEGIN; , carries SET TRANSACTION READ ONLY; and closes with ROLLBACK;.
+#    Files listed with their current sha256 in sql-wrap-baseline.txt are grandfathered, and an
+#    edited file loses the exemption.
 basefile="$(dirname "$0")/sql-wrap-baseline.txt"
 declare -A waived=()
 if [ -f "$basefile" ]; then
@@ -112,50 +121,63 @@ prune=0; [ $# -eq 0 ] && [ -f "$basefile" ] && prune=1
 kept=$(mktemp) || exit 2
 for f in "${files[@]}"; do
   is_sql "$f" || continue; [ -f "$f" ] || continue
-  # the one-transaction rule is about a migration that runs against a database with data in it.
   # a file under scripts/ is an operator query read with psql -f; forcing BEGIN;/ROLLBACK; around
   # it would break it, not protect it (backup_gate.sql returns its verdict as the last line).
   case "$f" in supabase/*) : ;; *) continue ;; esac
-  has_ddl=0; grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$f" && has_ddl=1
-  first=$(grep -vE '^[[:space:]]*(--|\\|$)' "$f" | head -1 | tr -d '[:space:]')
-  closer_line=$(grep -nE '^[[:space:]]*(COMMIT|ROLLBACK);[[:space:]]*$' "$f" | tail -1 | cut -d: -f1)
-  bad=0
-  [ "$has_ddl" = 1 ] && [ "$first" != "BEGIN;" ] && bad=1
-  [ -z "$closer_line" ] && bad=1
-  # a read script: no DDL, so it opens BEGIN; , sets the transaction read only before any query,
-  # and closes with ROLLBACK;
-  if [ "$has_ddl" = 0 ]; then
-    [ "$first" = "BEGIN;" ] || bad=1
-    grep -qE '^[[:space:]]*SET[[:space:]]+TRANSACTION[[:space:]]+READ[[:space:]]+ONLY;[[:space:]]*$' "$f" || bad=1
-    [ -n "$closer_line" ] && grep -qE '^[[:space:]]*ROLLBACK;[[:space:]]*$' "$f" || bad=1
-  fi
-  if [ -n "$closer_line" ]; then
-    tail_from=$((closer_line + 1))
-    if tail -n +"$tail_from" "$f" | grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]'; then bad=1; fi
-  fi
   h=$(sha256sum "$f" | cut -d' ' -f1)
+  msgs=$(mktemp) || exit 2
+  case "$f" in
+    supabase/migrations/*)
+      # the runner owns the transaction. a migration that opens or closes one of its own commits
+      # the runner's transaction early - that is the incident the runner was born from.
+      tx_line=$(grep -nE '^[[:space:]]*(BEGIN|COMMIT|ROLLBACK|START[[:space:]]+TRANSACTION)[[:space:]]*;' "$f" | head -1 | cut -d: -f1)
+      [ -n "$tx_line" ] && printf 'FAIL %s:%s transaction control in a migration - the runner owns the transaction, remove it\n' "$f" "$tx_line" >> "$msgs"
+      ;;
+    *)
+      has_ddl=0; grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' "$f" && has_ddl=1
+      first=$(grep -vE '^[[:space:]]*(--|\\|$)' "$f" | head -1 | tr -d '[:space:]')
+      closer_line=$(grep -nE '^[[:space:]]*(COMMIT|ROLLBACK);[[:space:]]*$' "$f" | tail -1 | cut -d: -f1)
+      bad=0
+      [ "$has_ddl" = 1 ] && [ "$first" != "BEGIN;" ] && bad=1
+      [ -z "$closer_line" ] && bad=1
+      # a read script: no DDL, so it opens BEGIN; , sets the transaction read only before any query,
+      # and closes with ROLLBACK;
+      if [ "$has_ddl" = 0 ]; then
+        [ "$first" = "BEGIN;" ] || bad=1
+        grep -qE '^[[:space:]]*SET[[:space:]]+TRANSACTION[[:space:]]+READ[[:space:]]+ONLY;[[:space:]]*$' "$f" || bad=1
+        [ -n "$closer_line" ] && grep -qE '^[[:space:]]*ROLLBACK;[[:space:]]*$' "$f" || bad=1
+      fi
+      if [ -n "$closer_line" ]; then
+        tail_from=$((closer_line + 1))
+        if tail -n +"$tail_from" "$f" | grep -qE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]'; then bad=1; fi
+      fi
+      [ "$bad" = 1 ] || { rm -f "$msgs"; continue; }
+      if [ "$has_ddl" = 1 ] && [ "$first" != "BEGIN;" ]; then
+        printf 'FAIL %s:1 ships DDL but does not open with BEGIN;\n' "$f" >> "$msgs"
+      fi
+      if [ "$has_ddl" = 0 ]; then
+        [ "$first" = "BEGIN;" ] || printf 'FAIL %s:1 a read script must open with BEGIN;\n' "$f" >> "$msgs"
+        grep -qE '^[[:space:]]*SET[[:space:]]+TRANSACTION[[:space:]]+READ[[:space:]]+ONLY;[[:space:]]*$' "$f" \
+          || printf 'FAIL %s:%s a read script must carry SET TRANSACTION READ ONLY; right after BEGIN;\n' "$f" "$(wc -l < "$f")" >> "$msgs"
+        grep -qE '^[[:space:]]*ROLLBACK;[[:space:]]*$' "$f" \
+          || printf 'FAIL %s:%s a read script must close with ROLLBACK;\n' "$f" "$(wc -l < "$f")" >> "$msgs"
+      fi
+      if [ -z "$closer_line" ]; then
+        printf 'FAIL %s:%s no closing COMMIT; or ROLLBACK; anywhere in the file\n' "$f" "$(wc -l < "$f")" >> "$msgs"
+      else
+        tail -n +"$((closer_line + 1))" "$f" | grep -nE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' | while IFS=: read -r n _; do
+          printf 'FAIL %s:%s DDL after the closing statement at line %s\n' "$f" "$((closer_line + n))" "$closer_line"
+        done >> "$msgs"
+      fi
+      ;;
+  esac
+  [ -s "$msgs" ] || { rm -f "$msgs"; continue; }
   if [ "${waived[$f]:-}" = "$h" ]; then
-    [ "$bad" = 1 ] && printf '%s  %s\n' "$h" "$f" >> "$kept"
-    continue
-  fi
-  [ "$bad" = 1 ] || continue
-  if [ "$has_ddl" = 1 ] && [ "$first" != "BEGIN;" ]; then
-    printf 'FAIL %s:1 ships DDL but does not open with BEGIN;\n' "$f" >> "$out"
-  fi
-  if [ "$has_ddl" = 0 ]; then
-    [ "$first" = "BEGIN;" ] || printf 'FAIL %s:1 a read script must open with BEGIN;\n' "$f" >> "$out"
-    grep -qE '^[[:space:]]*SET[[:space:]]+TRANSACTION[[:space:]]+READ[[:space:]]+ONLY;[[:space:]]*$' "$f" \
-      || printf 'FAIL %s:%s a read script must carry SET TRANSACTION READ ONLY; right after BEGIN;\n' "$f" "$(wc -l < "$f")" >> "$out"
-    grep -qE '^[[:space:]]*ROLLBACK;[[:space:]]*$' "$f" \
-      || printf 'FAIL %s:%s a read script must close with ROLLBACK;\n' "$f" "$(wc -l < "$f")" >> "$out"
-  fi
-  if [ -z "$closer_line" ]; then
-    printf 'FAIL %s:%s no closing COMMIT; or ROLLBACK; anywhere in the file\n' "$f" "$(wc -l < "$f")" >> "$out"
+    printf '%s  %s\n' "$h" "$f" >> "$kept"
   else
-    tail -n +"$((closer_line + 1))" "$f" | grep -nE '^[[:space:]]*(CREATE|DROP|ALTER)[[:space:]]' | while IFS=: read -r n _; do
-      printf 'FAIL %s:%s DDL after the closing statement at line %s\n' "$f" "$((closer_line + n))" "$closer_line"
-    done >> "$out"
+    cat "$msgs" >> "$out"
   fi
+  rm -f "$msgs"
 done
 if [ "$prune" = 1 ]; then
   before=$(grep -c . "$basefile" || true); after=$(grep -c . "$kept" || true)

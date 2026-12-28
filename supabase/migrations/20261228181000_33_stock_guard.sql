@@ -7,8 +7,6 @@
 -- البنود: 3.3 (سالب) · 3.1 (الرصيد مش من الحركات)
 -- المرحلة: كل الفحوص فعّالة فورًا (لا مرحلة observe) لأنها تمنع فساد بيانات لا تغيير واجهة.
 -- ============================================================================
-\set ON_ERROR_STOP on
-BEGIN;
 
 DO $$ BEGIN
   RAISE NOTICE '3.3 execute | db=% | user=%', current_database(), current_user;
@@ -174,5 +172,3 @@ BEGIN
       OR (ns.nspname='public' AND p.proname='nz_stock_adjust');
   RAISE NOTICE '3.3 VERIFY | triggers=% funcs=%', n_trg, n_fn;
 END $$;
-
-COMMIT;
