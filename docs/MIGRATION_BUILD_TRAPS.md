@@ -82,3 +82,13 @@ select pg_get_serial_sequence('public.migration_log', 'id');
   يختبر عليه. `GUARD_SKIPPED` في الـnotice، والسبب في `migration_log.note`.
 - **صف في `migration_log` من جوه ميجريشن لازم يحتمي من غياب الجدول**: الجدول من الرانر، مش من
   الريبو تاريخيًا. `to_regclass('public.migration_log') is null` ⇒ notice وتخطي.
+
+- **أداة اسمها أوسع من نطاقها**: `scripts/deploy/self-check.sh` من غير وسائط بيفحص
+  `supabase/migrations/` و`supabase/repairs/` و`supabase/pending/` و`docs/DEPLOYMENT_GUIDE.md`
+  و`docs/deployment/*.md` و`scripts/deploy/*.sh` و`scripts/deploy/*.sql` بس.
+  **`supabase/rollbacks/` و`supabase/seeds/` و`supabase/tests/` و`supabase/verification/` و
+  `supabase/functions/` بره النطاق** — ٤ مجلدات SQL من ٦. وملفات الرجوع الـ٢٥ كلها من غير
+  `BEGIN;`/`COMMIT;`، والقاعدة اللي بتفرض التحكم في المعاملة على الميجريشنز **مش** بتتطبق
+  عليها. النتيجة: تشغيل `self-check` على ملف رجوع بالطريقة اللي بتشتغل بيها على ميجريشن
+  بيدي FAIL كاذب (طبّق قاعدة الميجريشن على ملف مش ميجريشن)، وسكوت حقيقي على المجلدات
+  المنسية. **الاسم بيقول «بيفحص»، واللي بيفحصه ٤ مجلدات من ٦** — يا يتوسّع يا يتسمّى بنطاقه.
