@@ -70,3 +70,46 @@ export function parseTriplet(triplet: string): Hsl {
 export function hslVar(name: string): string {
   return `hsl(var(${name}))`;
 }
+
+/**
+ * WCAG 2.1 relative luminance of a #rrggbb colour. The same arithmetic as
+ * nazra_hex_luminance() in the appearance migration: sRGB channel / 255, the
+ * 0.03928 knee, 0.2126/0.7152/0.0722.
+ */
+export function hexLuminance(hex: string): number {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return 0;
+  const n = parseInt(match[1], 16);
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return (
+    0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
+  );
+}
+
+/** WCAG 2.1 contrast ratio between two #rrggbb colours — nazra_contrast(). */
+export function contrastRatio(a: string, b: string): number {
+  const la = hexLuminance(a);
+  const lb = hexLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/**
+ * The nearest darker shade of the same hue and saturation that clears the
+ * white-text gate the migration enforces.
+ *
+ * A refusal has to come with a way out: the editor shows the shade and its
+ * ratio, so nobody has to guess how much darker "darker" is. Lightness steps by
+ * 1%, so this returns the closest passing colour rather than jumping to the far
+ * end of the scale. It never widens the gate: the ratio it measures with is the
+ * same one nazra_contrast() measures at publish.
+ */
+export function nearestReadable(seed: Hsl, background = "#FFFFFF", min = 4.5): Hsl | null {
+  for (let lightness = Math.min(100, seed.l) - 1; lightness >= 0; lightness -= 1) {
+    const candidate: Hsl = { h: seed.h, s: seed.s, l: lightness };
+    if (contrastRatio(hslToHex(candidate), background) >= min) return candidate;
+  }
+  return null;
+}

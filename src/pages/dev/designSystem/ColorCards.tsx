@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Code2, Copy, Image as ImageIcon, Pipette } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { neutralRamps, rampByKey, type RampKey } from "@/ui/tokens/neutralRamps";
-import { hexToHsl, hslToHex, type Hsl } from "./colorMath";
+import { contrastRatio, hexToHsl, hslToHex, nearestReadable, type Hsl } from "./colorMath";
 import type { ContrastSummary } from "./useContrastSummary";
 
 export type PreviewMode = "light" | "dark" | "hc";
@@ -103,6 +103,12 @@ export function ColorCards({
   const setLight = (l: number) => onSeed({ ...seed, l });
 
   const ratio = TARGET_RATIO[target];
+  // The gate the migration enforces is white text on the brand colour, so that
+  // is the pair measured here. When it fails, the card offers the nearest
+  // darker shade that passes — a refusal with no way out is a dead end.
+  const whiteOnBrand = contrastRatio(hex, "#FFFFFF");
+  const suggestion = whiteOnBrand < 4.5 ? nearestReadable(seed) : null;
+  const suggestionHex = suggestion ? hslToHex(suggestion) : null;
 
   return (
     <div className="flex flex-col gap-[5px]">
@@ -195,6 +201,38 @@ export function ColorCards({
           <SliderLine label="التشبع" track="sat" value={seed.s} min={0} max={100} unit="%" onChange={setSat} />
           <SliderLine label="الإضاءة" track="light" value={seed.l} min={0} max={100} unit="%" onChange={setLight} />
         </div>
+
+        {suggestion && suggestionHex ? (
+          <div className="mt-[9px] rounded-md border border-warning/45 bg-warning/5 px-2.5 py-[7px]">
+            <p className="text-xs font-bold text-warning-text">
+              النص الأبيض على اللون ده نسبته{" "}
+              <bdi dir="ltr" className="tabular-nums">
+                {whiteOnBrand.toFixed(2)}
+              </bdi>{" "}
+              — أقل من 4.5، فالنشر هيرفضه
+            </p>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
+                أقرب درجة بتعدّي
+                <span
+                  className="h-3.5 w-3.5 shrink-0 rounded-sm border border-border"
+                  style={{ background: suggestionHex }}
+                />
+                <bdi dir="ltr">{suggestionHex}</bdi>
+                <bdi dir="ltr" className="tabular-nums text-muted-foreground-strong">
+                  {contrastRatio(suggestionHex, "#FFFFFF").toFixed(2)}
+                </bdi>
+              </span>
+              <button
+                type="button"
+                onClick={() => onSeed(suggestion)}
+                className="h-7 shrink-0 rounded-md border border-border bg-card px-2.5 text-xs font-bold text-foreground hover:bg-muted"
+              >
+                استخدمها
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <div className="mt-[11px] border-t border-border pt-[9px]">
           <p className="mb-[7px] text-xs font-bold text-muted-foreground-strong">مشتقة من لون الشركة، وكل درجة استخدامها تحت</p>
