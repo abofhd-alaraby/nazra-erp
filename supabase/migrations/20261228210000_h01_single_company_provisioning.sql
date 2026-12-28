@@ -1281,8 +1281,15 @@ begin
   end if;
 
   -- دور عام (tenant_id NULL) بنفس الاسم: لازم ما يسبقش دور الشركة في الإسناد.
+  -- الإدخال مشروط: الاختبار محتاج دورًا عامًا موجودًا، مش محتاج يدخّله. ميجريشن
+  -- أقدم (20261204083000) بيزرعه، والفهرس ux_custom_roles_tenant_name فريد على
+  -- (coalesce(tenant_id, zero-uuid), name)، فالإدخال الأعمى بيصطدم بـ23505 على
+  -- قاعدة مبنية من الصفر. البلوك كله بيترجع في الآخر (PROBE_ROLLBACK)، فلو
+  -- الدور موجود الاختبار بيشتغل عليه وما بيتغيّرش.
   insert into public.custom_roles (name, tenant_id, is_system, is_active, base_role)
-  values ('مشاهد', null, false, true, 'sales');
+  select 'مشاهد', null, false, true, 'sales'
+   where not exists (select 1 from public.custom_roles
+                      where tenant_id is null and name = 'مشاهد');
 
   declare
     _u2 uuid := gen_random_uuid();
