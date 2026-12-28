@@ -120,6 +120,45 @@ export async function postDocument(supabaseAdmin: any, opts: {
       lines: built.lines,
     },
   });
-  if (error) throw error;
+  if (error) {
+    // سجل الفشل لازم يعيش بعد الرفع: الكتابة جوّه الدالة بتترجّع مع الجملة الفاشلة،
+    // فبنسجّله هنا في نداء منفصل قبل ما نرفع الخطأ.
+    // الحالة بتتحدد بالدليل: خطأ رجع من القاعدة (بـSQLSTATE) = فشل مؤكد.
+    // خطأ بلا SQLSTATE (شبكة/مهلة/انقطاع) = مجهول — إحنا مش عارفين، ومش هنكتب «فشل».
+    const POSTING_LOG_TIMEOUT_MS = 2000; // جزء من العقد: المتصل بيسيب الانتظار بعده
+    const definite = typeof (error as { code?: string }).code === 'string' && (error as { code?: string }).code !== '';
+    try {
+      const deadline = new Date(Date.now() + POSTING_LOG_TIMEOUT_MS).toISOString();
+      // logCall ما بيرفضش أبدًا: الفشل بيتحوّل لنتيجة، فلو المهلة كسبت السباق
+      // مايفضلش وعد مرفوض شغال في الخلفية يطلع كخطأ غير معالَج بعد ما الأصل اترفع.
+      const logCall = Promise.resolve(
+        supabaseAdmin.rpc('nz_log_posting_failure', {
+          p_source_type: opts.sourceType,
+          p_source_id: opts.sourceId,
+          p_event: opts.event,
+          p_reason: error.message ?? String(error),
+          p_status: definite ? 'failed' : 'unknown',
+          p_sqlstate: definite ? (error as { code?: string }).code : null,
+          p_tenant_id: opts.tenantId,
+          p_deadline: deadline,
+        }),
+      ).then(
+        (res) => res as { error?: { message?: string; code?: string } | null },
+        (rejection) => ({ error: { message: String(rejection) } }),
+      );
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('nz_log_posting_failure timeout')), POSTING_LOG_TIMEOUT_MS));
+      const logged = await Promise.race([logCall, timeout]);
+      if (logged.error) {
+        // رصد مستقل لفشل التسجيل نفسه — منفصل عن رصد فشل الترحيل.
+        console.error('[posting][log-failure] posting-failure log rejected by DB:', logged.error.message ?? logged.error.code);
+      }
+    } catch (logErr) {
+      // مهلة التسجيل مش دليل إن السطر مش هيتكتب: الطلب بيفضل شغال وممكن يوصل متأخر
+      // ويتسجّل بـ[late]. فبنقول «مش عارفين»، مش «فشل التسجيل».
+      console.error('[posting][log-failure] posting-failure log still pending after timeout; it may land late:', logErr);
+    }
+    throw error;
+  }
   return data as string;
 }
