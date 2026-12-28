@@ -8,7 +8,8 @@
 --
 --   check 1  search_path hijack surface : SECURITY DEFINER functions whose
 --            search_path is missing or does not end with pg_temp, AND whose body
---            reads a public/private table by an unqualified name. Must be zero.
+--            reads ANY relation by an unqualified name - every schema, because
+--            pg_temp is searched before pg_catalog. Must be zero.
 --   check 2  definer RPC without an external test : SECURITY DEFINER functions
 --            callable by authenticated/anon. Reported, not failed — a function
 --            reachable from the API needs a test that calls it, not just a
@@ -18,17 +19,47 @@
 --            install must provision its chart before it is called deployed.
 
 \echo '--- check 1: search_path hijack surface (must return zero rows) ---'
+-- ============================================================================
+-- check 1 (مصحّح) — سطح خطف search_path
+-- بيختلف عن النسخة الأصلية في تلات حاجات، كلها من عيب اتلقى فعلًا:
+-- ١) العلاقات بقت من كل المخططات، مش من public/private بس.
+--    السبب: pg_temp بيتدوّر **قبل pg_catalog** للعلاقات. فدالة SECURITY DEFINER
+--    بتقرا `from pg_proc` بلا تأهيل قابلة للخطف زيها زي `from customers`.
+--    الحالة الحقيقية: activity_logs_append_only وaudit_trail_append_only —
+--    الدالتين اللي بيمنعوا مسح سجل التدقيق — بيقروا pg_proc وpg_class بلا
+--    تأهيل. النسخة الأصلية رجّعت صفر عليهم وهي مش شايفة المشكلة.
+-- ٢) التعليقات بتتشال قبل المطابقة. تعليق بيذكر `from customers` كان بيطلّع
+--    صف، والفحص الأحمر الدايم بيتم تجاهله.
+-- ٣) المطابقة بحدود كلمة على اسم العلاقة، مش substring.
+-- بيرجّع صفوف بس لما يكون فيه عيب ⇒ الـCI بيفشل على "أي صف رجع".
+-- ============================================================================
+
 with rels as (
-  select c.relname
-    from pg_class c join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname in ('public','private') and c.relkind in ('r','v','m','p','f')
+  select distinct c.relname
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+   where c.relkind in ('r','v','m','p','f')
+     and n.nspname not in ('information_schema')
+     and n.nspname not like 'pg_toast%'
+     and n.nspname not like 'pg_temp%'
 ), secdef as (
-  select p.oid, p.proname, p.prosecdef, p.proconfig, p.prosrc
-    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  select p.oid, p.proname, p.proconfig,
+         -- شيل التعليقات: -- لآخر السطر، و/* ... */
+         regexp_replace(
+           regexp_replace(p.prosrc, '--[^\n]*', '', 'g'),
+           '/\*.*?\*/', '', 'gs') as body
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public','private') and p.prosecdef
 )
 select s.proname,
-       coalesce(array_to_string(s.proconfig, '|'), '(none)') as proconfig
+       coalesce(array_to_string(s.proconfig, '|'), '(none)') as proconfig,
+       (select r.relname
+          from rels r
+         where s.body ~* ('\m(from|join|into|update|delete[[:space:]]+from|truncate|lock[[:space:]]+table)[[:space:]]+'
+                          || r.relname || '\M')
+         order by length(r.relname) desc
+         limit 1) as first_unqualified_relation
   from secdef s
  where not exists (
          select 1 from unnest(coalesce(s.proconfig, array[]::text[])) cfg
@@ -37,7 +68,8 @@ select s.proname,
        )
    and exists (
          select 1 from rels r
-          where s.prosrc ~* ('\m(from|join|into|update|delete[[:space:]]+from|truncate|lock[[:space:]]+table)[[:space:]]+' || r.relname || '\M')
+          where s.body ~* ('\m(from|join|into|update|delete[[:space:]]+from|truncate|lock[[:space:]]+table)[[:space:]]+'
+                           || r.relname || '\M')
        )
  order by 1;
 

@@ -26,6 +26,19 @@ status=$?
 if [ $status -ne 0 ]; then
   echo "db-checks: psql خرج بـ$status — الفحص مكمّلش، مش أخضر."
   printf '%s\n' "$out"
+
+# Fail closed on a missing section: a check that never ran must not read as a
+# check that passed. If the file loses its markers, the gate says so and stops.
+missing=0
+for marker in "--- check 1" "--- check 2" "--- check 3"; do
+  if ! grep -q -- "^${marker}" <<< "$out"; then
+    echo "db-checks: قسم «$marker» مش موجود في المخرَج — الفحص مكمّلش، مش أخضر."
+    missing=1
+  fi
+done
+if [ $missing -ne 0 ]; then
+  exit 2
+fi
   exit 2
 fi
 
