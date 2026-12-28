@@ -35,6 +35,15 @@
 · `payment_counter_lock_order` بعد `h10` (`20261228200000` ← `20261229040000`).
 · `merge_customers_fix` و`l20_fix` بعد `l21` (`20261228230000`) — والاتنين ليهم بادئة أحدث منه.
 · `h07_b1_posting_atomic` على `20261228235900` زي ما اتطلب.
+| 18 | platform revenue currency v3 | `supabase/migrations/20261228203000_h16_platform_stats_currency.sql` | `d1e18d1046dce1e93792232e47325754abec3304b4440d278ace6e7b8137057b` (md5 `779f36e412b64ebccc18ad91d9248db7`) | `720fd2eb7964b53398333bce45411075c8df1cb344e9e30d92253d6947ef1853` | ينزل بعد تصريح | اتحقق |
+| 19 | platform revenue currency v3 — rollback | `supabase/rollbacks/20261228203000_h16_platform_stats_currency_rollback.sql` | `c06fa96bff566148f6573a3f1934ad3c91871bde2aab8e343a427a26f29e802c` (md5 `8f82fb683c1131d575ee3c943c08ce13`) | `70b4bda0eba968086b6118a4ede1ba74737619d1673d0ea5f3c477f4bdb8bc2a` | — | — |
+
+## ملاحظة على `platform-revenue-currency-v3`
+
+· الحارس بيقرا `proconfig` ويتحقق من **الترتيب** `'%public, pg_temp%'`، مش مجرد وجود `pg_temp` —
+  لأن `(pg_temp, public)` أخطر من غيابها: المخطط المؤقت بيتفحص الأول، فالخطف ممكن برضه.
+· `monthly_revenue` القديم لسه بيرجع **مجموع مختلط**، والواجهة بتقرأ المفتاح الجديد. ده مقصود
+  ومكتوب في الهيدر: التغيير الكاسر مؤجل.
 
 ## ملاحظة على `l20_fix` — الأربعة الأغلفة
 
@@ -51,7 +60,7 @@
 |---|---|
 | ~~`h18_audit_and_expense_guards` v2~~ | **مش في الفرع.** v2 فشل على الهارنس (بيشترط إن الـ١٨ كلهم `SECURITY DEFINER` و١١ منهم مش كذلك)، وبصمته اللي وصلتني `09d46f7f…` مش اللي في المانيفست `a64a9b6b…`. **اتبدل بـv3** فوق |
 | `20261228230000_l21_qualify_table_refs` | **مش محتاجة تتولّد — `l20_fix` هي هي.** `l20` اتولّدت بدون `merge_customers_atomic` من `main@882e9c5e`: ٢٠ دالة و٢٠ حارس خط أساس. `l21` (٢١ دالة، فيها النسخة القديمة) **متتكومتش خالص** |
-| `platform-revenue-currency-v3` | **ما وصلتش** — patch على فرع عند وكيل تاني |
+| ~~`platform-revenue-currency-v3`~~ | **وصلت واتكومتت** (صف ١٨ و١٩). الـUI بتاعها (`PlatformBillingPage` · `PlatformDashboard`) في فرعها الأصلي `fix/platform-revenue-currency`، مش هنا |
 | `branch-fix-currency-hardcoded-in-source.diff` · `branch-fix-currency-format-5-files.diff` | وصلوا وبصمتهم مطابقة، بس دول **باتشات فروع أمامية** مش ملفات في الريبو. مكانهم فرعين، مش كوميت هنا |
 
 ## ملاحظة على `ci_checks`
