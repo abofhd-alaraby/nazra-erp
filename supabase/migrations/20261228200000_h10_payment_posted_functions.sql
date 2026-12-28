@@ -8,9 +8,15 @@
 --
 -- المصدر: لقطة الكتالوج الحيّ supabase/migrations/20261218000000_baseline_from_live.sql
 -- (فرع chore/install-bundle)، والأجسام منقولة حرفيًا من pg_get_functiondef.
--- بصمة الجسم (sha256) — للمقارنة مع الحيّ:
---   _payment_row_and_journal  2c0f30484a3078e78d25eda7b8fcb9d9929057252fe734e5bd05db8c3694152a
---   create_payment_posted     82717fd7ec92a58d31e7f09dd0e78ad6556620a080928f7ab4527208808f372c
+-- بصمة الجسم — للمقارنة مع الحيّ، وللتحقق اللي بيفشل الترحيل:
+--   _payment_row_and_journal  sha256 2c0f30484a3078e78d25eda7b8fcb9d9929057252fe734e5bd05db8c3694152a
+--                             md5    a8fe73f10ef0e0b0a272e0f76492569c
+--   create_payment_posted     sha256 82717fd7ec92a58d31e7f09dd0e78ad6556620a080928f7ab4527208808f372c
+--                             md5    4a2e6698c49f04f911feee60bcb17596
+-- التحقق جوه الترحيل بيقارن md5 (مدمج في بوستجرس) مش sha256، لأن sha256 محتاج pgcrypto
+-- ومكان pgcrypto (public ولا extensions) مش مضمون: الترحيل هيفشل بـ«function digest does not exist»
+-- على قاعدة pgcrypto فيها في extensions. وده نفس عيلة «بصمة بتتقارن بأبجدية تانية»: شرط بيرمي
+-- خطأ غلط بدل ما يحكم. sha256 مسجّل فوق للمقارنة مع الكتالوج الحيّ.
 --
 -- لا يغيّر أي رقم مالي، ولا يحذف صفوفًا، ولا يلمس RLS ولا سياسة، ولا يعدّل أي دالة تانية.
 -- على المنشورة: CREATE OR REPLACE بنفس الجسم = لا تغيير (الدالتان موجودتان بالفعل).
@@ -258,21 +264,14 @@ BEGIN
     RAISE EXCEPTION 'H10 VERIFY FAILED: _payment_row_and_journal مش بتحدّث invoices.paid_amount';
   END IF;
 
-  -- البصمة شرط بيفشل، مش رقم بيتطبع: الرقم اللي بيتطبع محدش بيبص عليه، والحزمة كلها
-  -- واقفة على «الجسم ما اتلمسش». المقارنة بنفس أبجدية الهيدر (sha256، ٦٤ حرف).
-  -- digest(..., 'sha256') بدل sha256() لأن هارنس البناء عنده pgcrypto مبسّطة فيها digest بس،
-  -- والنتيجة نفسها بالظبط. convert_to(..., 'UTF8') مش ::bytea لأن نص الدالة عربي: التحويل
-  -- المباشر بيقرا النص كإدخال bytea مش كبايتات UTF-8.
-  IF encode(digest(convert_to((SELECT prosrc FROM pg_proc WHERE oid = v_row), 'UTF8'), 'sha256'), 'hex')
-     <> '2c0f30484a3078e78d25eda7b8fcb9d9929057252fe734e5bd05db8c3694152a' THEN
+  -- البصمة شرط بيفشل، مش رقم بيتطبع. المقارنة بـmd5 لأنه مدمج في بوستجرس ومحتاجش امتداد،
+  -- فمفيش حالة تفشل فيها الحزمة بسبب مكان pgcrypto. sha256 مسجّل في الهيدر للمقارنة مع الحيّ.
+  IF md5((SELECT prosrc FROM pg_proc WHERE oid = v_row)) <> 'a8fe73f10ef0e0b0a272e0f76492569c' THEN
     RAISE EXCEPTION 'BODY CHANGED: _payment_row_and_journal — الجسم اتغيّر، البصمة مش هي المسجّلة في الهيدر';
   END IF;
-  IF encode(digest(convert_to((SELECT prosrc FROM pg_proc WHERE oid = v_pay), 'UTF8'), 'sha256'), 'hex')
-     <> '82717fd7ec92a58d31e7f09dd0e78ad6556620a080928f7ab4527208808f372c' THEN
+  IF md5((SELECT prosrc FROM pg_proc WHERE oid = v_pay)) <> '4a2e6698c49f04f911feee60bcb17596' THEN
     RAISE EXCEPTION 'BODY CHANGED: create_payment_posted — الجسم اتغيّر، البصمة مش هي المسجّلة في الهيدر';
   END IF;
 
-  RAISE NOTICE 'H10 VERIFY | row_sha256=% | pay_sha256=%',
-    left(encode(digest(convert_to((SELECT prosrc FROM pg_proc WHERE oid = v_row), 'UTF8'), 'sha256'), 'hex'), 16),
-    left(encode(digest(convert_to((SELECT prosrc FROM pg_proc WHERE oid = v_pay), 'UTF8'), 'sha256'), 'hex'), 16);
+  RAISE NOTICE 'H10 VERIFY | bodies match the header fingerprint (md5)';
 END $$;
