@@ -4,35 +4,57 @@
 -- البوابة (scripts/audits/check-tenant-guard.mjs) بتطلب `trg_tenant_write_guard`
 -- على أي جدول public فيه عمود tenant_id، أو إعفاء مكتوب في
 -- private.tenant_guard_exempt. الجدول ده عنده tenant_id وقيد
--- (tenant_id is not null)، فمكانه مع الـ٨٤ المحميين مش مع المستثنيين: الإعفاء
--- للجداول اللي مفيهاش بُعد شركة، مش للجداول اللي لسه ما اتغطتش.
+-- (tenant_id is not null)، فمكانه مع المحميين مش مع المستثنيين.
 --
--- الحارس نفسه public.guard_tenant_write()، وبيعمل حاجة واحدة: بيمنع الكتابة
--- لما تكون الشركة الحالية في وضع مش قابل للكتابة (read_only/انتهاء السماح).
--- **وهو مش بيقارن tenant_id الصف بالشركة الحالية** — التريجر statement-level،
--- ومش شايف الصفوف. عزل الصفوف بين الشركات شغل RLS، والجدول RLS مفعّلة عليه
--- بصفر سياسات، يعني غير المالك مش بيكتب فيه أصلًا.
+-- الحارس نفسه public.guard_tenant_write()، ومصدره H01 (20261228210000). وH01
+-- ممكن تكون لسه ما اتنفذتش على قاعدة معينة — على المنشورة بالذات. فالحزمة دي
+-- **بتفحص وجود الدالة قبل ما تركب التريجر**:
+--   · موجودة ⇒ التريجر بيتركب.
+--   · مش موجودة ⇒ notice مسمّى والتخطي، ومفيش فشل.
 --
--- الفحص جوّه الملف بيقيس اللي الحارس بيعمله فعلًا: كتابة مشروعة (مالك، من غير
--- جلسة مستخدم) لازم تعدّي. مفيش هنا محاكاة جلسة مستخدم مصادَق — عشان تعمل كده
--- محتاج مستخدم وعضوية وشركة بحالة معينة، وده بيحوّل الفحص لتجهيز بيانات مش
--- لفحص حارس. الحارس مربوط بنفس الدالة على ٨٤ جدول، فربطه هنا هو نفس الربط.
+-- والتخطي مقصود ومؤقت: على بناء من الصفر الدالة موجودة (H01 بتتنفذ قبل دي)،
+-- والحزمة دي هي اللي بتغطي repair_metrics_snapshot لأن حلقة H01 بتلف على
+-- الجداول اللي موجودة وقت تنفيذها والجدول ده بيتعمل بعدها. وعلى المنشورة H01
+-- لما تتنفذ هتلاقي الجدول وتزرعله التريجر بنفسها.
+--
+-- القاعدة اللي الحزمة دي اتولدت منها: أي ميجريشن بيعتمد على كائن بيعمله ميجريشن
+-- تاني لازم يفحص وجوده. الترتيب في الريبو مش ضمان إن الكائن موجود على كل قاعدة —
+-- على المنشورة الترتيب مش بيتطبق زي الريبو.
+--
+-- الحارس بيعمل حاجة واحدة: بيمنع الكتابة لما تكون الشركة الحالية مش قابلة
+-- للكتابة (read_only/انتهاء السماح). **وهو مش بيقارن tenant_id الصف بالشركة
+-- الحالية** — التريجر statement-level ومش شايف الصفوف. عزل الصفوف بين الشركات
+-- شغل RLS.
 --
 -- لا begin ولا commit: الرانر بيملك المعاملة.
 -- ============================================================================
 
-drop trigger if exists trg_tenant_write_guard on public.repair_metrics_snapshot;
-create trigger trg_tenant_write_guard
-  before insert or update or delete or truncate on public.repair_metrics_snapshot
-  for each statement execute function public.guard_tenant_write();
+do $guard$
+begin
+  if to_regprocedure('public.guard_tenant_write()') is null then
+    raise notice 'TENANT_GUARD_ABSENT: guard_tenant_write() مش موجودة على القاعدة دي — التريجر اتخطى (H01 هيزرعه لما تتنفذ)';
+    return;
+  end if;
+
+  execute 'drop trigger if exists trg_tenant_write_guard on public.repair_metrics_snapshot';
+  execute 'create trigger trg_tenant_write_guard '
+       || 'before insert or update or delete or truncate on public.repair_metrics_snapshot '
+       || 'for each statement execute function public.guard_tenant_write()';
+end $guard$;
 
 -- الفحص: التريجر موجود وبينادي الدالة الصح، والكتابة المشروعة بتعدّي.
+-- لو الدالة مش موجودة، التريجر مش موجود عن قصد — الفحص بيتخطى ويقول ليه.
 do $probe$
 declare
   _def text;
   _t uuid;
   _n int;
 begin
+  if to_regprocedure('public.guard_tenant_write()') is null then
+    raise notice 'repair_metrics_snapshot: الحارس مش مركّب (guard_tenant_write مش موجودة) — الفحص اتخطى';
+    return;
+  end if;
+
   select pg_get_triggerdef(t.oid) into _def
     from pg_trigger t
    where t.tgrelid = 'public.repair_metrics_snapshot'::regclass

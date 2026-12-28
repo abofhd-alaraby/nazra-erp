@@ -6,9 +6,13 @@
 --
 -- **الرجوع بيرجّع القيود، مش القدرات.** اللي بيتشال: فهرس العضوية الواحدة
 -- وحارسه · حارس الكتابة على جداول الشركة · حارس مالك المنصة · دوال `platform_*`
--- · قيدَي الاشتراك على `tenants`. اللي **بيفضل شغال**: `provision_tenant` +
--- `private.provision_tenant_core` · أعمدة الاشتراك اللي بيحتاجها · الفريدان
--- المقيّدان بالشركة `(coalesce(tenant_id,0), …)` · دالتا الحالة.
+-- · قيدَي الاشتراك على `tenants` · **فهرس الأدوار العامة
+-- `ux_custom_roles_global_name`** (الحزمة بتعمله والرجوع بيشيله، وإلا بيفضل فهرس
+-- فريد على أسماء الأدوار العامة شغال بعد الرجوع ومحدش يعرف هو جاي منين).
+-- اللي **بيفضل شغال**: `provision_tenant` + `private.provision_tenant_core` ·
+-- أعمدة الاشتراك اللي بيحتاجها · `ux_custom_roles_tenant_name` على
+-- `(tenant_id, name) where tenant_id is not null` ·
+-- `ux_chart_of_accounts_tenant_code` على `(coalesce(tenant_id,0), code)` · دالتا الحالة.
 --
 -- السبب: لو القدرات سقطت مع القيود، مفيش أي طريقة لإنشاء شركة — `provision_tenant`
 -- مسقوطة، و`handle_new_user` بروفايل فقط، والتريجران مقفولين، والفريد العالمي
@@ -75,15 +79,25 @@ alter table public.tenants
 --       أسماء الأدوار العامة يفضل شغال بعد الرجوع، ومحدش يعرف هو جاي منين.
 drop index if exists public.ux_custom_roles_global_name;
 
--- 4ب) الفريدان المقيّدان بالشركة **بيفضلوا** — مش بيرجعوا عالميين.
---     `ux_custom_roles_tenant_name` و`ux_chart_of_accounts_tenant_code` على
---     `(coalesce(tenant_id,0), name/code)`. إرجاع `unique(name)` العالمي بيمنع
---     الشركة التانية من أول دور، وإرجاع `unique(code)` بيمنع أول تجهيز تاني.
---     يعني الرجوع كان هيسدّ التجهيز مرتين من مسارين مستقلين — وده اللي اتصلّح.
+-- 4ب) الفريدان المقيّدان بالشركة **بيفضلوا** — مش بيرجعوا عالميين، وشكلهم مختلف
+--     لأن الحاجة اللي بيحموها مختلفة:
+--       · `ux_custom_roles_tenant_name` فهرس جزئي على
+--         `(tenant_id, name) where tenant_id is not null`. **الأدوار العامة
+--         (tenant_id is null) مش عليها أي تفرد بعد الرجوع** — لأن الرجوع هو نفسه
+--         اللي بيشيل `ux_custom_roles_global_name`. يعني اسمان عامان متطابقان
+--         مسموحين بعد الرجوع، وده الثمن المقصود: الرجوع بيرجّع الحالة اللي كانت
+--         قبل الحزمة، وكانت بلا تفرد على العام.
+--       · `ux_chart_of_accounts_tenant_code` على
+--         `(coalesce(tenant_id,0), code)` — دليل الحسابات مفيهوش حسابات عامة،
+--         فالقيمة البديلة مكافئة هنا.
+--     إرجاع `unique(name)` العالمي على الأدوار بيمنع الشركة التانية من أول دور،
+--     وإرجاع `unique(code)` على الحسابات بيمنع أول تجهيز تاني — يعني الرجوع كان
+--     هيسدّ التجهيز مرتين من مسارين مستقلين.
 
 -- 4ج) assign_new_user_role: **مش بترجع لنسختها القديمة — مقصود.**
---     النسخة القديمة بتختار الدور بالاسم من غير فلتر شركة. بعد ما الفريد بقى
---     `(coalesce(tenant_id,0), name)` فيه صفوف بنفس الاسم لكل شركة، والنسخة
+--     النسخة القديمة بتختار الدور بالاسم من غير فلتر شركة. بعد ما فهرس الشركة
+--     بقى `(tenant_id, name) where tenant_id is not null` فيه صفوف بنفس الاسم
+--     لكل شركة، والنسخة
 --     القديمة هتاخد صف عشوائي (ومن غير `desc nulls last` بتاخد الصف العالمي
 --     `tenant_id is null`) — يعني تسند للمستخدم دور شركة تانية. ده عيب اتصلح،
 --     والرجوع مش بيفتحه. نسخة الحزمة بتفضل شغالة.
@@ -251,6 +265,12 @@ begin
 
   if exists (select 1 from pg_constraint where conname in ('custom_roles_name_key','chart_of_accounts_code_key')) then
     raise exception 'ROLLBACK INCOMPLETE: الفريد العالمي رجع — الشركة التانية هتفشل عند أول دور.';
+  end if;
+
+  -- لو الـdrop فوق عمل no-op (اسم غلط، أو الفهرس اتعمل باسم تاني)، الرجوع بيطبع
+  -- نجاح وهو نص رجوع. الفحص ده بيسأل الكتالوج، مش بيثق في السطر اللي فوق.
+  if exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'ux_custom_roles_global_name') then
+    raise exception 'ROLLBACK INCOMPLETE: ux_custom_roles_global_name لسه موجود — فهرس فريد على أسماء الأدوار العامة شغال بعد الرجوع.';
   end if;
 
   -- اسم التريجر مش اسم الدالة: trg_tenant_write_guard. لو حلقة الـdrop فوق فاتتها
