@@ -55,11 +55,17 @@ CREATE POLICY "Admins can insert their tenant appearance versions"
     tenant_id = get_current_tenant()
     AND EXISTS (
       SELECT 1 FROM public.user_roles ur
-      WHERE ur.user_id = auth.uid() AND ur.role = 'admin'
+      WHERE ur.user_id = auth.uid()
+        AND ur.role = 'admin'
+        AND ur.tenant_id = get_current_tenant()
     )
   );
 
--- No UPDATE or DELETE policy: the history is append-only.
+-- No UPDATE or DELETE policy: the history is append-only. A missing policy is
+-- not enough on its own — TRUNCATE and the rest bypass RLS — so the grant is
+-- taken away as well.
+REVOKE TRUNCATE, TRIGGER, REFERENCES, UPDATE, DELETE
+  ON public.tenant_appearance_versions FROM authenticated, anon;
 
 -- ---------------------------------------------------------------
 -- The editable columns, in one place so publish and restore agree.
@@ -97,6 +103,127 @@ $$;
 COMMENT ON FUNCTION public.tenant_appearance_snapshot(public.tenant_appearance) IS
   'The appearance columns as a JSONB snapshot. The draft, every version row and the publish step all use this shape.';
 
+
+-- ---------------------------------------------------------------
+-- The measurement, in the database.
+--
+-- D-432 says a theme only becomes available once it clears the contrast
+-- measurement, and a check that lives in the editor is skipped by every other
+-- writer. This one runs on the row itself, so the draft and the published
+-- columns are held to the same numbers.
+-- ---------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.nazra_hex_luminance(p_hex TEXT)
+RETURNS NUMERIC
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  r NUMERIC;
+  g NUMERIC;
+  b NUMERIC;
+BEGIN
+  IF p_hex !~* '^#[0-9a-f]{6}$' THEN
+    RAISE EXCEPTION 'اللون لازم يكون بصيغة #rrggbb — القيمة: %', p_hex;
+  END IF;
+  r := ('x' || substr(p_hex, 2, 2))::bit(8)::INT / 255.0;
+  g := ('x' || substr(p_hex, 4, 2))::bit(8)::INT / 255.0;
+  b := ('x' || substr(p_hex, 6, 2))::bit(8)::INT / 255.0;
+  r := CASE WHEN r <= 0.03928 THEN r / 12.92 ELSE power((r + 0.055) / 1.055, 2.4) END;
+  g := CASE WHEN g <= 0.03928 THEN g / 12.92 ELSE power((g + 0.055) / 1.055, 2.4) END;
+  b := CASE WHEN b <= 0.03928 THEN b / 12.92 ELSE power((b + 0.055) / 1.055, 2.4) END;
+  RETURN 0.2126 * r + 0.7152 * g + 0.0722 * b;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.nazra_contrast(p_foreground TEXT, p_background TEXT)
+RETURNS NUMERIC
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT (greatest(a, b) + 0.05) / (least(a, b) + 0.05)
+  FROM (SELECT public.nazra_hex_luminance(p_foreground) AS a,
+               public.nazra_hex_luminance(p_background) AS b) AS pair;
+$$;
+
+COMMENT ON FUNCTION public.nazra_contrast(TEXT, TEXT) IS
+  'WCAG 2.1 contrast ratio between two #rrggbb colours. Used to gate publishing, not to advise.';
+
+CREATE OR REPLACE FUNCTION public.nazra_check_appearance(p_values JSONB)
+RETURNS VOID
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  v_colour TEXT;
+  v_size INTEGER;
+  v_weight INTEGER;
+  v_line NUMERIC;
+  v_density TEXT;
+  v_role TEXT;
+  v_value NUMERIC;
+BEGIN
+  IF p_values IS NULL THEN
+    RETURN;
+  END IF;
+
+  v_colour := p_values->>'primary_color';
+  IF v_colour IS NOT NULL THEN
+    IF public.nazra_contrast(v_colour, '#FFFFFF') < 4.5 THEN
+      RAISE EXCEPTION 'لون الشركة مش بيعدّي التباين مع النص الأبيض (لازم 4.5:1 على الأقل) — النسبة: %',
+        round(public.nazra_contrast(v_colour, '#FFFFFF'), 2);
+    END IF;
+  END IF;
+
+  v_size := (p_values->>'base_font_size')::INTEGER;
+  IF v_size IS NOT NULL AND (v_size < 12 OR v_size > 18) THEN
+    RAISE EXCEPTION 'حجم النص الأساسي لازم يكون بين 12 و18 — القيمة: %', v_size;
+  END IF;
+
+  v_weight := (p_values->>'heading_weight')::INTEGER;
+  IF v_weight IS NOT NULL AND v_weight NOT IN (400, 500, 700) THEN
+    RAISE EXCEPTION 'وزن العناوين لازم يكون 400 أو 500 أو 700 — القيمة: %', v_weight;
+  END IF;
+
+  v_line := (p_values->>'line_height')::NUMERIC;
+  IF v_line IS NOT NULL AND (v_line < 1.4 OR v_line > 2) THEN
+    RAISE EXCEPTION 'ارتفاع السطر لازم يكون بين 1.4 و2 — القيمة: %', v_line;
+  END IF;
+
+  v_density := p_values->>'density';
+  IF v_density IS NOT NULL AND v_density NOT IN ('compact', 'comfortable', 'wide') THEN
+    RAISE EXCEPTION 'الكثافة لازم تكون compact أو comfortable أو wide — القيمة: %', v_density;
+  END IF;
+
+  IF p_values ? 'role_sizes' THEN
+    FOR v_role, v_value IN SELECT key, (value #>> '{}')::NUMERIC FROM jsonb_each(p_values->'role_sizes')
+    LOOP
+      IF v_value < 12 OR v_value > 24 THEN
+        RAISE EXCEPTION 'مقاس الدور % لازم يكون بين 12 و24 — القيمة: %', v_role, v_value;
+      END IF;
+    END LOOP;
+  END IF;
+END;
+$$;
+
+COMMENT ON FUNCTION public.nazra_check_appearance(JSONB) IS
+  'Rejects an appearance payload that breaks the agreed limits or the contrast gate. Called by the trigger on tenant_appearance, so the draft and the published columns are both covered.';
+
+CREATE OR REPLACE FUNCTION public.nazra_tenant_appearance_guard()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM public.nazra_check_appearance(NEW.draft);
+  PERFORM public.nazra_check_appearance(public.tenant_appearance_snapshot(NEW));
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS tenant_appearance_guard ON public.tenant_appearance;
+CREATE TRIGGER tenant_appearance_guard
+  BEFORE INSERT OR UPDATE ON public.tenant_appearance
+  FOR EACH ROW EXECUTE FUNCTION public.nazra_tenant_appearance_guard();
+
 -- ---------------------------------------------------------------
 -- Publish: draft -> live columns, and keep the snapshot.
 -- ---------------------------------------------------------------
@@ -104,7 +231,7 @@ CREATE OR REPLACE FUNCTION public.publish_tenant_appearance()
 RETURNS public.tenant_appearance_versions
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = 'public', 'pg_temp'
 AS $$
 DECLARE
   v_tenant UUID := get_current_tenant();
@@ -119,7 +246,9 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM public.user_roles ur
-    WHERE ur.user_id = auth.uid() AND ur.role = 'admin'
+    WHERE ur.user_id = auth.uid()
+      AND ur.role = 'admin'
+      AND ur.tenant_id = v_tenant
   ) THEN
     RAISE EXCEPTION 'only an admin publishes the company look';
   END IF;
@@ -185,7 +314,7 @@ CREATE OR REPLACE FUNCTION public.restore_tenant_appearance_version(p_version_no
 RETURNS public.tenant_appearance
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = 'public', 'pg_temp'
 AS $$
 DECLARE
   v_tenant UUID := get_current_tenant();
@@ -198,7 +327,9 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM public.user_roles ur
-    WHERE ur.user_id = auth.uid() AND ur.role = 'admin'
+    WHERE ur.user_id = auth.uid()
+      AND ur.role = 'admin'
+      AND ur.tenant_id = v_tenant
   ) THEN
     RAISE EXCEPTION 'only an admin restores a version';
   END IF;
