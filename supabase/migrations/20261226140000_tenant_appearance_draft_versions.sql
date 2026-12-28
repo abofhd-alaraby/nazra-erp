@@ -25,6 +25,16 @@ ALTER TABLE public.tenant_appearance
 COMMENT ON COLUMN public.tenant_appearance.draft IS
   'Pending appearance edit, same shape as the live columns. NULL means nothing is waiting to be published.';
 
+-- 500 was a weight an earlier build of the editor could store. The design uses
+-- 400/600/700 (600 is the column default), so the publish gate refuses 500 and
+-- a company carrying it would be blocked by a value nobody touched in the
+-- session. The migration is the only place that knows 500 was a product
+-- artefact rather than a choice, so it normalises it here. On a table with no
+-- such rows this statement changes nothing.
+UPDATE public.tenant_appearance
+   SET heading_weight = 600
+ WHERE heading_weight NOT IN (400, 600, 700);
+
 CREATE TABLE IF NOT EXISTS public.tenant_appearance_versions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
@@ -109,8 +119,10 @@ COMMENT ON FUNCTION public.tenant_appearance_snapshot(public.tenant_appearance) 
 --
 -- D-432 says a theme only becomes available once it clears the contrast
 -- measurement, and a check that lives in the editor is skipped by every other
--- writer. This one runs on the row itself, so the draft and the published
--- columns are held to the same numbers.
+-- writer. This one lives in the database and runs at publish, so no writer
+-- reaches the screens without passing it. The same arithmetic is repeated in
+-- the editor's colorMath.ts, so the suggestion offered there is the shade this
+-- function will accept.
 -- ---------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.nazra_hex_luminance(p_hex TEXT)
 RETURNS NUMERIC
@@ -148,9 +160,12 @@ $$;
 COMMENT ON FUNCTION public.nazra_contrast(TEXT, TEXT) IS
   'WCAG 2.1 contrast ratio between two #rrggbb colours. Used to gate publishing, not to advise.';
 
--- The text on a colour is derived, never assumed: a mid-tone brand colour with
--- white text is unreadable, and the same colour with black text passes. The gate
--- is the pair (background, derived text) at 4.5:1 — not the colour against white.
+-- The text a surface should carry, white or black, whichever reads better.
+--
+-- This is a display helper only. It is NOT an acceptance rule and must not be
+-- used as one: the best of white and black is never below 4.58, so a gate built
+-- on it would accept every colour and refuse nothing. The gate above judges the
+-- pair the approved design actually draws — white text on the brand colour.
 CREATE OR REPLACE FUNCTION public.nazra_best_text(p_background TEXT)
 RETURNS TEXT
 LANGUAGE sql
