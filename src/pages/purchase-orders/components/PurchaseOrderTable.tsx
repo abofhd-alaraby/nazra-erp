@@ -96,7 +96,7 @@ export const PurchaseOrderTable = ({
                   <EntityLink type="supplier" id={order.supplier_id}>{order.suppliers.name}</EntityLink>
                 ) : '-'}
               </TableCell>
-              <TableCell><span className="font-bold">{formatNumber(Number(order.total_amount))} ج.م</span></TableCell>
+              <TableCell><span className="font-bold">{formatNumber(Number(order.total_amount))}</span></TableCell>
               <TableCell><Badge className={statusColors[order.status]}>{statusLabels[order.status]}</Badge></TableCell>
               <TableCell>{order.expected_date ? formatDate(new Date(order.expected_date)) : '-'}</TableCell>
               <TableCell>{formatDate(new Date(order.created_at))}</TableCell>

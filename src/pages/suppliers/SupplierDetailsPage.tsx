@@ -200,7 +200,7 @@ const SupplierDetailsPage = () => {
                   <p className="text-xs text-muted-foreground">{formatDate(new Date(order.created_at))}</p>
                 </div>
                 <div className="text-end">
-                  <p className="font-bold text-sm">{formatNumber(Number(order.total_amount))} ج.م</p>
+                  <p className="font-bold text-sm">{formatMoney(Number(order.total_amount))}</p>
                   {getStatusBadge(order.status)}
                 </div>
               </div>
@@ -349,7 +349,7 @@ const SupplierDetailsPage = () => {
                               <TableRow key={order.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/purchase-orders/${order.id}`)}>
                                 <TableCell className="font-medium font-mono">{order.order_number}</TableCell>
                                 <TableCell>{formatDate(new Date(order.created_at))}</TableCell>
-                                <TableCell className="font-bold">{formatNumber(Number(order.total_amount))} ج.م</TableCell>
+                                <TableCell className="font-bold">{formatNumber(Number(order.total_amount))}</TableCell>
                                 <TableCell>{getStatusBadge(order.status)}</TableCell>
                               </TableRow>
                             ))}
@@ -433,7 +433,7 @@ const SupplierDetailsPage = () => {
 };
 
 import { ChartErrorBoundary as PageErrorBoundary } from "@/components/shared/ChartErrorBoundary";
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 const SupplierDetailsPageWithErrorBoundary = () => (
   <PageErrorBoundary title="تفاصيل المورد"><SupplierDetailsPage /></PageErrorBoundary>

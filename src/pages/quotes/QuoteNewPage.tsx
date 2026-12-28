@@ -25,7 +25,7 @@ import { settingsRepository } from "@/lib/repositories/settingsRepository";
 import { LivePreviewPanel } from "@/components/settings/ExportCenter/LivePreviewPanel";
 import { useLivePreviewProfile } from "@/components/settings/ExportCenter/useLivePreviewProfile";
 import { QuotationPrintView } from "@/components/print/QuotationPrintView";
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 type Product = Database["public"]["Tables"]["products"]["Row"];
@@ -209,7 +209,7 @@ export default function QuoteNewPage() {
           <div className="space-y-3 bg-muted p-4 rounded-lg">
             <div className="flex justify-between">
               <span>المجموع الفرعي:</span>
-              <span className="font-bold">{formatNumber(subtotal)} ج.م</span>
+              <span className="font-bold">{formatMoney(subtotal)}</span>
             </div>
             <div className="flex items-center justify-between gap-2">
               <span>الخصم:</span>
@@ -223,7 +223,7 @@ export default function QuoteNewPage() {
             </div>
             <div className="flex items-center justify-between gap-2">
               <span>بعد الخصم:</span>
-              <span>{formatNumber(totalAfterDiscount)} ج.م</span>
+              <span>{formatMoney(totalAfterDiscount)}</span>
             </div>
             <div className="flex items-center justify-between gap-2">
               <span>ضريبة القيمة المضافة (14%):</span>
@@ -241,7 +241,7 @@ export default function QuoteNewPage() {
             </div>
             <div className="flex justify-between text-lg border-t pt-3">
               <span className="font-bold">الإجمالي:</span>
-              <span className="font-bold text-primary">{formatNumber(grandTotal)} ج.م</span>
+              <span className="font-bold text-primary">{formatMoney(grandTotal)}</span>
             </div>
           </div>
         </div>

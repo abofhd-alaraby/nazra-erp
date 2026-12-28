@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useState } from 'react';
 import { UserX, Clock } from '@/ui/icons';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 export function InactiveCustomersReport() {
@@ -59,7 +59,7 @@ export function InactiveCustomersReport() {
           <Card className="px-4 py-2">
             <div>
               <p className="text-xl font-bold text-destructive">
-                {formatNumber(stats.totalBalance)} ج.م
+                {formatMoney(stats.totalBalance)}
               </p>
               <p className="text-xs text-muted-foreground">أرصدة معلقة</p>
             </div>

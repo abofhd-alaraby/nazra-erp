@@ -21,7 +21,7 @@ import { useLongPress } from "@/hooks/useLongPress";
 import { haptics } from "@/lib/haptics";
 import { toast } from "sonner";
 import { tooltips, regions } from "@/lib/uiCopy";
-import { formatNumber, formatPercent } from '@/lib/format';
+import { formatNumber, formatPercent, formatMoney } from '@/lib/format';
 
 
 type Invoice = Database['public']['Tables']['invoices']['Row'];
@@ -326,7 +326,7 @@ export const CustomerMobileProfile = memo(function CustomerMobileProfile({
             </SheetHeader>
             <div className="space-y-3 mt-4 pb-4 text-sm">
               <Row label="الحد الكلي" value={`${formatNumber(creditLimit)} ج.م`} />
-              <Row label="الرصيد الحالي" value={`${formatNumber(currentBalance)} ج.م`} valueClass={balanceIsDebit ? "text-destructive" : "text-success"} />
+              <Row label="الرصيد الحالي" value={`${formatMoney(currentBalance)}`} valueClass={balanceIsDebit ? "text-destructive" : "text-success"} />
               <Row
                 label="المتاح للسحب"
                 value={`${Math.round((creditLimit - currentBalance) * 100) / 100} ج.م`}

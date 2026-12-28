@@ -5,7 +5,7 @@ import { Progress } from "@/components/ui/progress";
 import { Clock, AlertTriangle } from "@/ui/icons";
 import { cn } from "@/lib/utils";
 import { customerRepository } from "@/application/queries/customers";
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 interface AgingBucket {
@@ -93,7 +93,7 @@ export default function CustomerAgingReport({ customerId }: CustomerAgingReportP
           تقرير أعمار الديون
         </CardTitle>
         <CardDescription>
-          إجمالي المستحقات: {formatNumber(totalOutstanding)} ج.م من {totalCount} فاتورة
+          إجمالي المستحقات: {formatMoney(totalOutstanding)} من {totalCount} فاتورة
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

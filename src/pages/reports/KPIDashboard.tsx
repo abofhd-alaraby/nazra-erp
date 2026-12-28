@@ -9,7 +9,7 @@ import { TrendingUp, TrendingDown, DollarSign, Percent, RotateCcw, Clock, ArrowU
 import { format, subMonths, startOfMonth, endOfMonth, parseISO } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LineChart, Line, Legend } from 'recharts';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 import { EXPENSE_COUNTED_STATUSES, SALES_COUNTED_STATUSES } from '@/lib/reports/inclusion';
 
 
@@ -180,7 +180,7 @@ const KPIDashboard = () => {
       bgColor: (current?.grossMargin || 0) >= 30 ? 'bg-success/10' : 'bg-destructive/10',
     },
     {
-      title: 'صافي الربح', value: `${formatNumber((current?.netProfit || 0))} ج.م`, icon: DollarSign,
+      title: 'صافي الربح', value: `${formatMoney((current?.netProfit || 0))}`, icon: DollarSign,
       change: getChange(current?.netProfit || 0, previous?.netProfit || null),
       color: (current?.netProfit || 0) >= 0 ? 'text-emerald-600' : 'text-destructive',
       bgColor: (current?.netProfit || 0) >= 0 ? 'bg-success/10' : 'bg-destructive/10',
@@ -192,7 +192,7 @@ const KPIDashboard = () => {
       bgColor: inventoryTurnover >= 4 ? 'bg-success/10' : 'bg-warning/10',
     },
     {
-      title: 'متوسط الفاتورة', value: `${formatNumber((current?.avgInvoice || 0))} ج.م`, icon: BarChart3,
+      title: 'متوسط الفاتورة', value: `${formatMoney((current?.avgInvoice || 0))}`, icon: BarChart3,
       change: getChange(current?.avgInvoice || 0, previous?.avgInvoice || null),
       color: 'text-primary-text', bgColor: 'bg-primary/10',
     },

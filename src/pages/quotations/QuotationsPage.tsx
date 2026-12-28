@@ -35,7 +35,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { MobileListSkeleton, MobileStatSkeleton } from "@/components/mobile/MobileListSkeleton";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { Database } from "@/integrations/supabase/types";
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 type Quotation = Database['public']['Tables']['quotations']['Row'];
@@ -229,7 +229,7 @@ const QuotationsPage = () => {
                   }}
                   icon={<FileText className="h-5 w-5" />}
                   fields={[
-                    { label: 'الإجمالي', value: `${formatNumber(Number(quotation.total_amount))} ج.م` },
+                    { label: 'الإجمالي', value: `${formatMoney(Number(quotation.total_amount))}` },
                     { label: 'صالح حتى', value: quotation.valid_until ? formatDate(new Date(quotation.valid_until)) : '-', icon: <Calendar className="h-4 w-4" /> },
                   ]}
                   onClick={() => navigate(`/quotations/${quotation.id}`)}
@@ -332,7 +332,7 @@ const QuotationsPage = () => {
                 </TableCell>
                 <TableCell>
                   <span className="font-bold">
-                    {formatNumber(Number(quotation.total_amount))} ج.م
+                    {formatNumber(Number(quotation.total_amount))}
                   </span>
                 </TableCell>
                 <TableCell>

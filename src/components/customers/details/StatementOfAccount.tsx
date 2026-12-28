@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { customerRepository } from "@/application/queries/customers";
 import { statementBalances } from '@/lib/finance/statementPresentation';
 import { useAuth } from '@/hooks/useAuth';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 interface StatementOfAccountProps {
@@ -113,11 +113,11 @@ const StatementOfAccount = ({ customerName, customerId }: StatementOfAccountProp
         <div className="grid grid-cols-3 gap-4">
           <div className="text-center p-3 rounded-lg bg-destructive/10">
             <p className="text-sm text-muted-foreground">إجمالي مدين</p>
-            <p className="text-lg font-bold text-destructive">{formatNumber(totalDebit)} ج.م</p>
+            <p className="text-lg font-bold text-destructive">{formatMoney(totalDebit)}</p>
           </div>
           <div className="text-center p-3 rounded-lg bg-success/10">
             <p className="text-sm text-muted-foreground">إجمالي دائن</p>
-            <p className="text-lg font-bold text-success">{formatNumber(totalCredit)} ج.م</p>
+            <p className="text-lg font-bold text-success">{formatMoney(totalCredit)}</p>
           </div>
           <div className={`text-center p-3 rounded-lg ${finalBalance > 0 ? 'bg-destructive/10' : 'bg-success/10'}`}>
             <p className="text-sm text-muted-foreground">الرصيد النهائي</p>

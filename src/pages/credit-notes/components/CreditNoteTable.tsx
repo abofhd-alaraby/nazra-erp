@@ -54,7 +54,7 @@ export function CreditNoteTable({ creditNotes, canManage, onConfirm, onCancel, p
               <TableCell>{cn.customers?.name || '-'}</TableCell>
               <TableCell>{cn.invoices?.invoice_number || '-'}</TableCell>
               <TableCell className="font-bold text-destructive">
-                {formatNumber(Number(cn.amount))} ج.م
+                {formatNumber(Number(cn.amount))}
               </TableCell>
               <TableCell className="max-w-[200px] truncate">{cn.reason || '-'}</TableCell>
               <TableCell>

@@ -3,7 +3,7 @@ import { ClipboardList, Plus, Calendar } from "@/ui/icons";
 import { DataCard } from "@/components/mobile/DataCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import type { Database } from "@/integrations/supabase/types";
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 type PurchaseOrder = Database['public']['Tables']['purchase_orders']['Row'] & {
@@ -49,7 +49,7 @@ export const PurchaseOrderMobileList = ({
           }}
           icon={<ClipboardList className="h-5 w-5" />}
           fields={[
-            { label: 'الإجمالي', value: `${formatNumber(Number(order.total_amount))} ج.م` },
+            { label: 'الإجمالي', value: `${formatMoney(Number(order.total_amount))}` },
             { label: 'التاريخ', value: formatDate(new Date(order.created_at)), icon: <Calendar className="h-4 w-4" /> },
           ]}
           onClick={() => navigate(`/purchase-orders/${order.id}`)}

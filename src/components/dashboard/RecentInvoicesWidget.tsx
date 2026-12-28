@@ -7,7 +7,7 @@ import { ArrowLeft, Receipt, ChevronDown } from '@/ui/icons';
 import { InvoiceQuickActions } from './InvoiceQuickActions';
 import { DashboardListCard, type AccentTone } from './_shared/DashboardListCard';
 import { cn } from '@/lib/utils';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 interface InvoiceWithCustomer {
@@ -67,7 +67,7 @@ const MobileInvoiceRow = memo(function MobileInvoiceRow({
         trailing={
           <>
             <p className="font-bold text-sm tabular-nums leading-tight">
-              {formatNumber(invoice.total_amount)} ج.م
+              {formatMoney(invoice.total_amount)}
             </p>
             <div className="flex items-center gap-1">
               <Badge variant={statusVariant(invoice.payment_status)} className="text-3xs px-1.5 py-0 h-4">
@@ -232,7 +232,7 @@ export const RecentInvoicesWidget = memo(function RecentInvoicesWidget({ invoice
 
               <div className="flex flex-col items-end shrink-0 min-w-0">
                 <p className="font-bold text-sm tabular-nums truncate leading-tight">
-                  {formatNumber(invoice.total_amount)} ج.م
+                  {formatMoney(invoice.total_amount)}
                 </p>
                 <Badge variant={statusVariant(invoice.payment_status)} className="text-xs mt-0.5 px-1.5 py-0 h-5">
                   {statusLabel(invoice.payment_status)}

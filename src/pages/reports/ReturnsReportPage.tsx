@@ -15,7 +15,7 @@ import {
   ChevronDown, ChevronLeft, ExternalLink, Loader2, RotateCcw, FileX,
   Receipt, TrendingDown,
 } from '@/ui/icons';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatMoney } from '@/lib/format';
 
 
 type CreditNoteRow = {
@@ -245,7 +245,7 @@ export default function ReturnsReportPage() {
         <KpiCard
           icon={TrendingDown}
           label="قيمة المرتجعات المؤكدة"
-          value={`${formatNumber(totals.confirmedReturns)} ج.م`}
+          value={`${formatMoney(totals.confirmedReturns)}`}
           tone="destructive"
         />
         <KpiCard icon={FileX} label="فواتير مُرجَعة بالكامل" value={totals.fullyReturned} tone="warning" />
@@ -333,10 +333,10 @@ export default function ReturnsReportPage() {
                             </Link>
                           </TableCell>
                           <TableCell className="text-end tabular-nums">
-                            {formatNumber(s.invoice_total)} ج.م
+                            {formatNumber(s.invoice_total)}
                           </TableCell>
                           <TableCell className="text-end tabular-nums text-destructive font-medium">
-                            {formatNumber(s.total_returned)} ج.م
+                            {formatNumber(s.total_returned)}
                           </TableCell>
                           <TableCell className="text-end">
                             <Badge variant={pct >= 100 ? 'destructive' : pct >= 50 ? 'secondary' : 'outline'}>
@@ -416,7 +416,7 @@ export default function ReturnsReportPage() {
                                               </span>
                                             </TableCell>
                                             <TableCell className="text-end tabular-nums">
-                                              {formatNumber(i.unit_price)} ج.م
+                                              {formatNumber(i.unit_price)}
                                             </TableCell>
                                             <TableCell className="text-center">
                                               {fully ? (

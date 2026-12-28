@@ -193,7 +193,7 @@ const ChartOfAccountsPage = () => {
               account.current_balance < 0 ? "text-destructive" : ""
             }`}
           >
-            {formatNumber(Number(account.current_balance))} ج.م
+            {formatNumber(Number(account.current_balance))}
           </TableCell>
           <TableCell>
             <Badge variant={account.is_active ? "default" : "secondary"}>

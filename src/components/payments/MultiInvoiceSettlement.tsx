@@ -15,7 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, CreditCard, Receipt } from '@/ui/icons';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from '@/lib/format';
 
 
 interface Props {
@@ -177,7 +177,7 @@ export default function MultiInvoiceSettlement({ open, onOpenChange, onSuccess, 
             <div>
               <div className="flex items-center justify-between mb-2">
                 <Label>الفواتير المفتوحة ({openInvoices.length})</Label>
-                <Badge variant="outline">إجمالي: {formatNumber(totalBalance)} ج.م</Badge>
+                <Badge variant="outline">إجمالي: {formatMoney(totalBalance)}</Badge>
               </div>
               <div className="space-y-2 max-h-[250px] overflow-y-auto border rounded-lg p-2">
                 {openInvoices.map(inv => {
