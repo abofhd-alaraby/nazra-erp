@@ -14,6 +14,13 @@
  * `private.tenant_guard_exempt`, which the package creates and seeds, so the
  * two checks cannot drift apart.
  *
+ * The gate asks who can write before it asks what stops them. A table whose
+ * write privileges are already revoked from `authenticated` and `anon` is not
+ * protected by a trigger; a trigger there is shape, not protection. And a table
+ * with a trigger and a wide grant is protected by nothing at all. Checking for
+ * the mechanism instead of the protection reports wrong in both directions, so
+ * the classification is: exposure (who can write) first, guard second.
+ *
  * Exit codes — each one names a different person to fix it:
  *   0  every company table is guarded (insert/update/delete AND truncate)
  *   1  a hole in this commit: the tables are printed and written to the report
@@ -74,8 +81,26 @@ if (hasExempt !== "t") {
   );
 }
 
-const UNGUARDED_SQL = `
+const CLASSIFY_SQL = `
 select c.relname
+       || E'\\t' || (case when exists (
+            select 1 from pg_trigger t
+             where t.tgrelid = c.oid
+               and t.tgname = 'trg_tenant_write_guard'
+               and not t.tgisinternal
+          ) then 't' else 'f' end)
+       || E'\\t' || (case when to_regrole('authenticated') is null then 'f'
+            when has_table_privilege('authenticated', c.oid, 'INSERT')
+              or has_table_privilege('authenticated', c.oid, 'UPDATE')
+              or has_table_privilege('authenticated', c.oid, 'DELETE')
+              or has_table_privilege('authenticated', c.oid, 'TRUNCATE')
+            then 't' else 'f' end)
+       || E'\\t' || (case when to_regrole('anon') is null then 'f'
+            when has_table_privilege('anon', c.oid, 'INSERT')
+              or has_table_privilege('anon', c.oid, 'UPDATE')
+              or has_table_privilege('anon', c.oid, 'DELETE')
+              or has_table_privilege('anon', c.oid, 'TRUNCATE')
+            then 't' else 'f' end)
   from pg_class c
   join pg_namespace n on n.oid = c.relnamespace
   join pg_attribute a on a.attrelid = c.oid
@@ -85,12 +110,6 @@ select c.relname
    and a.attnum > 0
    and not a.attisdropped
    and not exists (select 1 from private.tenant_guard_exempt e where e.table_name = c.relname)
-   and not exists (
-     select 1 from pg_trigger t
-      where t.tgrelid = c.oid
-        and t.tgname = 'trg_tenant_write_guard'
-        and not t.tgisinternal
-   )
  order by c.relname`;
 
 const NO_TRUNCATE_SQL = `
@@ -109,19 +128,29 @@ const rows = (sql) => {
   return out ? out.split("\n").filter(Boolean) : [];
 };
 
-const unguarded = rows(UNGUARDED_SQL);
-const noTruncate = rows(NO_TRUNCATE_SQL);
-const guarded = Number(psql(
-  "select count(*) from pg_trigger where tgname = 'trg_tenant_write_guard' and not tgisinternal",
-));
+const classified = rows(CLASSIFY_SQL).map((line) => {
+  const [table, hasTrigger, authWrite, anonWrite] = line.split("\t");
+  const exposed = authWrite === "t" || anonWrite === "t";
+  return { table, hasTrigger: hasTrigger === "t", authWrite: authWrite === "t", anonWrite: anonWrite === "t", exposed };
+});
+
+const exposed = classified.filter((r) => r.exposed);
+const unguarded = exposed.filter((r) => !r.hasTrigger).map((r) => r.table);
+const protectedTables = exposed.filter((r) => r.hasTrigger).map((r) => r.table);
+const shapeOnly = classified.filter((r) => !r.exposed && r.hasTrigger).map((r) => r.table);
+const noTruncate = rows(NO_TRUNCATE_SQL).filter((t) => protectedTables.includes(t));
 const exempt = Number(psql("select count(*) from private.tenant_guard_exempt"));
+const tenantTables = classified.length;
 
 const report = {
   generated_at: new Date().toISOString(),
-  guarded_tables: guarded,
-  exempt_tables: exempt,
+  tenant_tables: tenantTables,
+  write_exposed: exposed.length,
+  protected_by_trigger: protectedTables,
+  shape_only_trigger: shapeOnly,
   unguarded_tables: unguarded,
   truncate_not_covered: noTruncate,
+  exempt_tables: exempt,
   passed: unguarded.length === 0 && noTruncate.length === 0,
 };
 
@@ -130,15 +159,18 @@ writeFileSync(OUT, `${JSON.stringify(report, null, 2)}\n`);
 
 if (!report.passed) {
   if (unguarded.length) {
-    console.error(`tenant-guard: جداول شركة من غير حارس كتابة (${unguarded.length}): ${unguarded.join(", ")}`);
+    console.error(
+      `tenant-guard: جداول الشركة يقدر يكتب فيها ومفيش حارس (${unguarded.length}): ${unguarded.join(", ")}`,
+    );
   }
   if (noTruncate.length) {
     console.error(`tenant-guard: حارس الكتابة مش بيغطي TRUNCATE على (${noTruncate.length}): ${noTruncate.join(", ")}`);
   }
-  console.error("tenant-guard: الحل — أضف الجدول لـprivate.tenant_guard_exempt بسبب مكتوب، أو غطّيه بالتريجر.");
+  console.error("tenant-guard: الحل — غطّي الجدول بالتريجر، أو اسحب صلاحيات الكتابة منه، أو ضيفه لـprivate.tenant_guard_exempt بسبب مكتوب.");
   process.exit(1);
 }
 
 console.log(
-  `tenant-guard: OK — ${guarded} جدول محمي، ${exempt} مستثنى بسبب مكتوب، صفر ثغرة. التقرير: ${OUT}`,
+  `tenant-guard: OK — ${tenantTables} جدول شركة: ${protectedTables.length} الكتابة مفتوحة ومحمية بالتريجر · `
+  + `${shapeOnly.length} الكتابة مقفولة بالصلاحيات فالتريجر شكل · ${exempt} مستثنى بسبب مكتوب · صفر ثغرة. التقرير: ${OUT}`,
 );
