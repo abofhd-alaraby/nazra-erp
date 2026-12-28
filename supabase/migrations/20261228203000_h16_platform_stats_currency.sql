@@ -9,6 +9,8 @@
 -- مفاتيح الدالة القديمة كلها زي ما هي (مافيش كسر لمستهلك تاني)، والمنح مش بتتغيّر
 -- لأن CREATE OR REPLACE بيحافظ على صلاحيات الدالة.
 --
+-- monthly_revenue القديم لسه موجود ولازم يتقرأ كـ«مجموع مختلط» لو فيه أكتر من عملة؛
+-- أي مستهلك جديد يستخدم monthly_revenue_by_currency ومش monthly_revenue.
 -- ما بيغيّرش أي رقم محفوظ، ولا بيكتب صف، ولا بيلمس RLS ولا صلاحيات.
 -- ============================================================================
 
@@ -20,14 +22,14 @@ CREATE OR REPLACE FUNCTION public.get_platform_stats()
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   result jsonb;
   v_by_currency jsonb;
   v_currency_count int;
 BEGIN
-  IF NOT is_platform_admin() THEN
+  IF NOT public.is_platform_admin() THEN
     RAISE EXCEPTION 'Access denied: not a platform admin';
   END IF;
 
@@ -43,7 +45,7 @@ BEGIN
         SELECT s.currency
           FROM public.company_settings s
          WHERE s.tenant_id = i.tenant_id
-         ORDER BY s.updated_at DESC NULLS LAST
+         ORDER BY s.updated_at DESC NULLS LAST, s.id DESC
          LIMIT 1
       ) cs ON true
      WHERE i.created_at > now() - interval '30 days'
@@ -101,10 +103,17 @@ BEGIN
   IF NOT v_def THEN
     RAISE EXCEPTION 'H16 VERIFY FAILED: get_platform_stats() لازم تكون SECURITY DEFINER';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = 'get_platform_stats'
+       AND p.proconfig::text LIKE '%pg_temp%'
+  ) THEN
+    RAISE EXCEPTION 'H16 VERIFY FAILED: search_path لازم يسمّي pg_temp صراحةً، وإلا مخطط مؤقت بيغطي public';
+  END IF;
   IF v_src NOT LIKE '%monthly_revenue_by_currency%' THEN
     RAISE EXCEPTION 'H16 VERIFY FAILED: النسخة القديمة لسه شغالة (مفيش تقسيم بالعملة)';
   END IF;
-  IF v_src NOT LIKE '%monthly_revenue%' THEN
+  IF v_src NOT LIKE '%''monthly_revenue''%' THEN
     RAISE EXCEPTION 'H16 VERIFY FAILED: مفتاح monthly_revenue القديم ضاع';
   END IF;
   RAISE NOTICE 'H16 VERIFY | get_platform_stats ok | md5=%', md5(v_src);

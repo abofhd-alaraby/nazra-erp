@@ -10,12 +10,12 @@ CREATE OR REPLACE FUNCTION public.get_platform_stats()
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   result jsonb;
 BEGIN
-  IF NOT is_platform_admin() THEN
+  IF NOT public.is_platform_admin() THEN
     RAISE EXCEPTION 'Access denied: not a platform admin';
   END IF;
 
