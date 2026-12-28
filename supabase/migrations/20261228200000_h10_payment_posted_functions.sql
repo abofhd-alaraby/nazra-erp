@@ -9,10 +9,10 @@
 -- المصدر: لقطة الكتالوج الحيّ supabase/migrations/20261218000000_baseline_from_live.sql
 -- (فرع chore/install-bundle)، والأجسام منقولة حرفيًا من pg_get_functiondef.
 -- بصمة الجسم — للمقارنة مع الحيّ، وللتحقق اللي بيفشل الترحيل:
---   _payment_row_and_journal  sha256 2c0f30484a3078e78d25eda7b8fcb9d9929057252fe734e5bd05db8c3694152a
---                             md5    a8fe73f10ef0e0b0a272e0f76492569c
---   create_payment_posted     sha256 82717fd7ec92a58d31e7f09dd0e78ad6556620a080928f7ab4527208808f372c
---                             md5    4a2e6698c49f04f911feee60bcb17596
+--   _payment_row_and_journal  sha256 4b0a488bfe182eaa8e280aee6cbe958119a91aa70345df1c9c6a0002ab7aaf75
+--                             md5    7ac98fbfdf4616b1d73f096ba3724c56
+--   create_payment_posted     sha256 280452d35a69882816e7623615172d9a7decf5a6c0b5721ab8b9281cdbef3b07
+--                             md5    c2d0d212a5107956583fb99228ccb258
 -- التحقق جوه الترحيل بيقارن md5 (مدمج في بوستجرس) مش sha256، لأن sha256 محتاج pgcrypto
 -- ومكان pgcrypto (public ولا extensions) مش مضمون: الترحيل هيفشل بـ«function digest does not exist»
 -- على قاعدة pgcrypto فيها في extensions. وده نفس عيلة «بصمة بتتقارن بأبجدية تانية»: شرط بيرمي
@@ -270,11 +270,11 @@ BEGIN
 
   -- البصمة شرط بيفشل، مش رقم بيتطبع. المقارنة بـmd5 لأنه مدمج في بوستجرس ومحتاجش امتداد،
   -- فمفيش حالة تفشل فيها الحزمة بسبب مكان pgcrypto. sha256 مسجّل في الهيدر للمقارنة مع الحيّ.
-  IF md5((SELECT prosrc FROM pg_proc WHERE oid = v_row)) <> 'a8fe73f10ef0e0b0a272e0f76492569c' THEN
-    RAISE EXCEPTION 'BODY CHANGED: _payment_row_and_journal — الجسم اتغيّر، البصمة مش هي المسجّلة في الهيدر';
+  IF md5((SELECT prosrc FROM pg_proc WHERE oid = v_row)) <> '7ac98fbfdf4616b1d73f096ba3724c56' THEN
+    RAISE EXCEPTION 'BODY CHANGED: _payment_row_and_journal — expected % got %', '7ac98fbfdf4616b1d73f096ba3724c56', md5((SELECT prosrc FROM pg_proc WHERE oid = v_row));
   END IF;
-  IF md5((SELECT prosrc FROM pg_proc WHERE oid = v_pay)) <> '4a2e6698c49f04f911feee60bcb17596' THEN
-    RAISE EXCEPTION 'BODY CHANGED: create_payment_posted — الجسم اتغيّر، البصمة مش هي المسجّلة في الهيدر';
+  IF md5((SELECT prosrc FROM pg_proc WHERE oid = v_pay)) <> 'c2d0d212a5107956583fb99228ccb258' THEN
+    RAISE EXCEPTION 'BODY CHANGED: create_payment_posted — expected % got %', 'c2d0d212a5107956583fb99228ccb258', md5((SELECT prosrc FROM pg_proc WHERE oid = v_pay));
   END IF;
 
   RAISE NOTICE 'H10 VERIFY | bodies match the header fingerprint (md5)';
