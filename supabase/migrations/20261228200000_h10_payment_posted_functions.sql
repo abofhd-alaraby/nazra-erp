@@ -15,6 +15,12 @@
 -- لا يغيّر أي رقم مالي، ولا يحذف صفوفًا، ولا يلمس RLS ولا سياسة، ولا يعدّل أي دالة تانية.
 -- على المنشورة: CREATE OR REPLACE بنفس الجسم = لا تغيير (الدالتان موجودتان بالفعل).
 -- على قاعدة مبنية من الريبو: بقت موجودة، وده المقصود.
+--
+-- فرق واحد مقصود عن الحيّ: search_path بقى 'public', 'pg_temp' بدل 'public'.
+-- الجسم (prosrc) ما اتغيّرش ولا حرف، فبصماته فوق لسه صحيحة؛ اللي اتغيّر proconfig بس.
+-- السبب: بوستجرس بيفحص المخطط المؤقت الأول لما pg_temp مش مذكورة، فأي مستخدم داخل يقدر
+-- يعمل pg_temp.post_document_atomic أو pg_temp._assert_cash_register ويغطي الدالة الحقيقية
+-- جوه دالة SECURITY DEFINER بتشتغل بصلاحيات أعلى. ذكرها في الآخر بيقفل ده من غير لمس الجسم.
 -- ============================================================================
 
 DO $$ BEGIN
@@ -29,7 +35,7 @@ CREATE OR REPLACE FUNCTION public._payment_row_and_journal(p_tenant uuid, p_invo
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_payment_id uuid;
@@ -112,7 +118,7 @@ CREATE OR REPLACE FUNCTION public.create_payment_posted(p_payload jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
   v_tenant uuid;
