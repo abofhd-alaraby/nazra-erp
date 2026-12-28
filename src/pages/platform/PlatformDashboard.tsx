@@ -203,20 +203,16 @@ export default function PlatformDashboard() {
                 <TrendingUp className="h-5 w-5 text-emerald-500" />
                 {(stats?.monthly_revenue_by_currency ?? []).length === 1 ? (
                   <span className="text-3xl font-bold">
-                    {formatMoney(stats!.monthly_revenue_by_currency![0].amount, {
-                      currency: stats!.monthly_revenue_by_currency![0].currency,
+                    {formatMoney((stats?.monthly_revenue_by_currency ?? [])[0].amount, {
+                      currency: (stats?.monthly_revenue_by_currency ?? [])[0].currency,
                     })}
                   </span>
-                ) : (
-                  <span className="text-3xl font-bold">
-                    {formatNumber((stats?.monthly_revenue ?? 0))}
-                  </span>
-                )}
+                ) : null}
               </div>
               {(stats?.monthly_revenue_by_currency ?? []).length > 1 ? (
                 <div className="space-y-1">
                   {(stats?.monthly_revenue_by_currency ?? []).map((row) => (
-                    <p key={row.currency} className="text-lg font-bold">
+                    <p key={row.currency} className="text-2xl font-bold">
                       {formatMoney(row.amount, { currency: row.currency })}
                     </p>
                   ))}
@@ -225,7 +221,7 @@ export default function PlatformDashboard() {
               ) : (stats?.monthly_revenue_by_currency ?? []).length === 1 ? (
                 <p className="text-sm text-muted-foreground">آخر 30 يوم</p>
               ) : (
-                <p className="text-sm text-muted-foreground">مفيش إيراد في آخر 30 يوم</p>
+                <p className="text-sm font-medium text-muted-foreground">مفيش إيراد في آخر 30 يوم</p>
               )}
               <p className="text-sm text-muted-foreground mt-1">
                 من {stats?.monthly_invoices ?? 0} فاتورة
