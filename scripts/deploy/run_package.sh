@@ -58,6 +58,12 @@ else
 fi
 
 HERE=$(cd "$(dirname "$0")" && pwd)
+if [ ! -f "$HERE/../conn.sh" ]; then
+  echo "FAIL: conn.sh مش موجود — انسخه من conn.sh.example:"
+  echo "      cp scripts/conn.sh.example scripts/conn.sh && chmod 600 scripts/conn.sh"
+  echo "      (conn.sh مش في الريبو لأنه فيه بيانات اتصال.)"
+  exit 2
+fi
 . "$HERE/../conn.sh"
 export PGPORT=5432
 if ! /usr/bin/psql -X -At -c 'select 1' >/dev/null 2>&1; then

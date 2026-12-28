@@ -1,0 +1,19 @@
+# conn.sh.example — انسخه إلى conn.sh واملا القيم. conn.sh مش بيتحط في الريبو.
+#
+#   cp scripts/conn.sh.example scripts/conn.sh && chmod 600 scripts/conn.sh
+#
+# conn.sh بيتقرا من run_package.sh. apply_package.sh بياخد نفس المتغيّرات من البيئة، فمحتاج تصدّرها قبله.
+# ممنوع تحط أي سر هنا — القيم دي أمثلة فاضية.
+
+# مضيف القاعدة (Supabase: aws-1-<region>.pooler.supabase.com)
+export PGHOST=
+# 5432 = اتصال مباشر (الضمانة الكاملة) · 6543 = pooler في وضع المعاملات (أضعف)
+export PGPORT=5432
+export PGDATABASE=postgres
+export PGUSER=
+export PGPASSWORD=
+# مطلوب لـSupabase
+export PGSSLMODE=require
+
+# بديل: اقرا القيم من vault/secret manager بدل ما تكتبها هنا
+# export PGPASSWORD="$(cat /path/to/secret)"
