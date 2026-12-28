@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { usePaymentCustomers, usePaymentInvoices } from "@/hooks/usePayments";
 import { useDocumentFormExperience } from "@/hooks/forms/useDocumentFormExperience";
 import { DraftRestoreBanner } from "@/components/shared/forms/DraftRestoreBanner";
@@ -34,6 +34,11 @@ import { useMutationToast } from "@/hooks/useMutationToast";
 import FormFieldError from "@/components/shared/FormFieldError";
 import type { Database } from "@/integrations/supabase/types";
 import { formatNumber, formatMoney } from '@/lib/format';
+import {
+  DEADLOCK_REPEAT_MESSAGE,
+  DEADLOCK_REPEAT_THRESHOLD,
+  DEADLOCK_RETRY,
+} from '../../../supabase/functions/_shared/paymentErrors';
 
 
 type Customer = Database['public']['Tables']['customers']['Row'];
@@ -90,6 +95,10 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
     },
   });
 
+  // Consecutive deadlocks in this dialog. Reset by a success and by closing the dialog,
+  // so the second "try again" is only ever said for the same attempt sequence.
+  const deadlockStreak = useRef(0);
+
   const toast = useMutationToast({
     successTitle: 'تم تسجيل الدفعة بنجاح',
     successDescription: 'تم تحديث رصيد العميل والفاتورة تلقائياً',
@@ -123,8 +132,18 @@ const PaymentFormDialog = ({ open, onOpenChange, prefillCustomerId, prefillInvoi
         notes: data.notes?.trim() || undefined,
       });
       if (!result.success) {
+        // A deadlock is the one refusal that is worth retrying, and also the one that must
+        // stop being a retry advice once it repeats: the counter lives here, in the dialog,
+        // because the Edge has no memory of the previous attempt.
+        if (result.code === DEADLOCK_RETRY) {
+          deadlockStreak.current += 1;
+          if (deadlockStreak.current >= DEADLOCK_REPEAT_THRESHOLD) {
+            throw new Error(DEADLOCK_REPEAT_MESSAGE);
+          }
+        }
         throw new Error(getErrorMessage(result.code || 'PAYMENT_ERROR', result.error));
       }
+      deadlockStreak.current = 0;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payments'] });
