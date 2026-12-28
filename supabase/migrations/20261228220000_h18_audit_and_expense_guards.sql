@@ -67,6 +67,9 @@
 -- الترتيب: مفاتيح الحقول أولًا، بعدها التعمية، بعدها الحارس والصيانة، بعدها حارسا المصاريف،
 -- بعدها التريجرات. plpgsql بيحلّ الأسماء وقت التشغيل، فالترتيب للقراءة مش للصحة.
 --
+-- prosecdef: الحي فيه **7 definer** و**11 invoker**، والتحقق بيقارن كل دالة بالمتوقع
+-- بتاعها من الكتالوج، مش شرط مجمّع. الشرط المجمّع بيفشل حزمة صح.
+--
 -- حد التسليم بالنص: **الأجسام منقولة من السيرفر ومتحققة بالبصمة. بلوك التحقق والتراجع
 -- مكتوبين ومش متشغّلين. الحزمة بلا قياس، ومحتاجة هارنس.**
 -- لا يغيّر رقم مالي ولا يحذف صفوفًا. على المنشورة: كل دي موجودة بالفعل، فالترحيل لا يغيّر شيئًا.
@@ -650,6 +653,7 @@ DECLARE
   v_src text;
   v_bad text := '';
   v_sig text := '';
+  v_def text := '';
 BEGIN
   SELECT p.oid INTO v_oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.proname = 'activity_logs_identifying_keys'
@@ -875,13 +879,83 @@ BEGIN
     RAISE EXCEPTION 'H18 VERIFY FAILED: دوال موجودة بتوقيع مختلف عن المتوقع:%', v_sig;
   END IF;
 
-  IF EXISTS (
-    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname = 'public'
-       AND p.proname IN ('activity_logs_identifying_keys', 'activity_logs_secret_keys', 'activity_logs_sensitive_keys', 'audit_masked_keys', 'audit_sensitive_keys', 'activity_logs_redact_row', 'audit_redact_row', 'activity_logs_redact', 'audit_trail_redact', 'activity_logs_retention_allowed', 'purge_old_activity_logs', 'purge_orphan_activity_logs', 'run_activity_logs_retention', 'backfill_activity_logs_redaction', 'activity_logs_append_only', 'audit_trail_append_only', 'block_client_expense_status_change', 'force_client_expense_pending')
-       AND NOT p.prosecdef
-  ) THEN
-    RAISE EXCEPTION 'H18 VERIFY FAILED: كل الدوال لازم تكون SECURITY DEFINER';
+  -- prosecdef المتوقع لكل دالة على حدة، من الكتالوج الحيّ. الحي نفسه فيه ٧ definer و١١ invoker:
+  -- الشرط المعمّم «الكل definer» بيفشل حزمة صح، وبيوجّه التشخيص لناحية غلط.
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'activity_logs_identifying_keys') IS DISTINCT FROM false THEN
+    v_def := v_def || ' activity_logs_identifying_keys(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'activity_logs_secret_keys') IS DISTINCT FROM false THEN
+    v_def := v_def || ' activity_logs_secret_keys(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'activity_logs_sensitive_keys') IS DISTINCT FROM false THEN
+    v_def := v_def || ' activity_logs_sensitive_keys(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'audit_masked_keys') IS DISTINCT FROM false THEN
+    v_def := v_def || ' audit_masked_keys(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'audit_sensitive_keys') IS DISTINCT FROM false THEN
+    v_def := v_def || ' audit_sensitive_keys(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'activity_logs_redact_row') IS DISTINCT FROM false THEN
+    v_def := v_def || ' activity_logs_redact_row(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'audit_redact_row') IS DISTINCT FROM false THEN
+    v_def := v_def || ' audit_redact_row(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'activity_logs_redact') IS DISTINCT FROM true THEN
+    v_def := v_def || ' activity_logs_redact(definer)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'audit_trail_redact') IS DISTINCT FROM true THEN
+    v_def := v_def || ' audit_trail_redact(definer)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'activity_logs_retention_allowed') IS DISTINCT FROM false THEN
+    v_def := v_def || ' activity_logs_retention_allowed(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'purge_old_activity_logs') IS DISTINCT FROM true THEN
+    v_def := v_def || ' purge_old_activity_logs(definer)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'purge_orphan_activity_logs') IS DISTINCT FROM true THEN
+    v_def := v_def || ' purge_orphan_activity_logs(definer)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'run_activity_logs_retention') IS DISTINCT FROM true THEN
+    v_def := v_def || ' run_activity_logs_retention(definer)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'backfill_activity_logs_redaction') IS DISTINCT FROM true THEN
+    v_def := v_def || ' backfill_activity_logs_redaction(definer)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'activity_logs_append_only') IS DISTINCT FROM true THEN
+    v_def := v_def || ' activity_logs_append_only(definer)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'audit_trail_append_only') IS DISTINCT FROM false THEN
+    v_def := v_def || ' audit_trail_append_only(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'block_client_expense_status_change') IS DISTINCT FROM false THEN
+    v_def := v_def || ' block_client_expense_status_change(invoker)';
+  END IF;
+  IF (SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proname = 'force_client_expense_pending') IS DISTINCT FROM false THEN
+    v_def := v_def || ' force_client_expense_pending(invoker)';
+  END IF;
+
+  IF v_def <> '' THEN
+    RAISE EXCEPTION 'H18 VERIFY FAILED: prosecdef مش زي الحيّ (المتوقع: definer/invoker لكل واحدة):%', v_def;
   END IF;
 
   SELECT prosrc INTO v_src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
