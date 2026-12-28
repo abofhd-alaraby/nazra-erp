@@ -9,7 +9,7 @@ import { Check } from "@/ui/icons";
 import { availableFonts, themePalettes } from "@/lib/themeManager";
 import { cn } from "@/lib/utils";
 import type { Hsl } from "./colorMath";
-import { hexToHsl } from "./colorMath";
+import { hexToHsl, hslToHex } from "./colorMath";
 
 export interface EditorDraft {
   fontFamily: string;
@@ -139,6 +139,40 @@ function SliderLine({
   );
 }
 
+/** The four themes the company ships with. Nothing else is offered. */
+const COMPANY_THEMES = [
+  {
+    key: "nazra",
+    name: "نظرة",
+    note: "أزرق الشركة على محايد بارد — الوضع الافتراضي للشغل اليومي",
+    strip: ["#0B64F4", "#0F172A", "#64748B", "#CBD5E1", "#F8FAFC"],
+  },
+  {
+    key: "ofoq",
+    name: "أفق",
+    note: "أخضر هادي — شاشات أطول وقت على الشاشة",
+    strip: ["#0F766E", "#134E4A", "#5E8B87", "#C7DEDB", "#F7FBFA"],
+  },
+  {
+    key: "raml",
+    name: "رمل",
+    note: "دافئ وورقي — الفواتير والتقارير المطبوعة",
+    strip: ["#B45309", "#44403C", "#8A7F76", "#E7DED3", "#FDFAF5"],
+  },
+  {
+    key: "layli",
+    name: "ليلي",
+    note: "داكن — الشغل بالليل وشاشات المخزن",
+    strip: ["#6366F1", "#0B1020", "#94A3B8", "#334155", "#0F172A"],
+  },
+] as const;
+
+const MODES = [
+  { value: "light", label: "فاتح" },
+  { value: "dark", label: "داكن" },
+  { value: "hc", label: "تباين عالي" },
+] as const;
+
 export function ThemesPanel({
   seed,
   onSeed,
@@ -146,61 +180,138 @@ export function ThemesPanel({
 }: {
   seed: Hsl;
   onSeed: (next: Hsl) => void;
-  onMode: (mode: "light" | "dark") => void;
+  onMode: (next: "light" | "dark" | "hc") => void;
 }) {
+  const [active, setActive] = useState<string>("nazra");
+  const [defaultMode, setDefaultMode] = useState<"light" | "dark" | "hc">("light");
+  const [newName, setNewName] = useState("");
+  const [newThemeError, setNewThemeError] = useState<string | null>(null);
+
+  const addTheme = () => {
+    const name = newName.trim();
+    if (name.length < 2) {
+      setNewThemeError("اكتب اسم للسمة الأول");
+      return;
+    }
+    // A new theme is the brand colour and a name. Nothing else is offered, so
+    // the contrast the company ships is the contrast that was measured.
+    setNewThemeError("السمة الجديدة لازم تعدّي قياس التباين قبل ما تبقى متاحة — القياس لسه ما اتعملش.");
+  };
+
   return (
-    <Panel title="السمات" note={`${themePalettes.length} سمات جاهزة`}>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-4">
-        {themePalettes.map((palette) => {
-          const parsed = hexToHsl(palette.primary);
-          const active = parsed ? Math.abs(parsed.h - seed.h) < 3 : false;
-          return (
-            <button
-              key={palette.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                if (parsed) onSeed(parsed);
-                onMode(palette.dark ? "dark" : "light");
-              }}
-              className={cn(
-                "flex flex-col gap-1.5 rounded-md border p-2 text-start",
-                active ? "border-primary ring-2 ring-primary/25" : "border-border hover:border-primary/50 hover:bg-muted/40",
-              )}
-            >
-              <span
-                className="relative block h-14 overflow-hidden rounded-sm border border-border/60"
-                style={{ backgroundColor: palette.background }}
+    <div className="flex flex-col gap-2">
+      <Panel title="ثيمات الشركة" note={`${COMPANY_THEMES.length} ثيمات جاهزة`}>
+        <div className="flex flex-col gap-1.5">
+          {COMPANY_THEMES.map((theme) => {
+            const isActive = active === theme.key;
+            return (
+              <button
+                key={theme.key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActive(theme.key)}
+                className={cn(
+                  "flex flex-col gap-1 rounded-md border px-2 py-1.5 text-start",
+                  isActive ? "border-primary ring-2 ring-primary/25" : "border-border hover:border-primary/50",
+                )}
               >
-                <span className="absolute inset-x-2 top-2 h-2 rounded-full" style={{ backgroundColor: palette.primary }} />
-                <span className="absolute inset-x-2 top-5 h-2 rounded-full" style={{ backgroundColor: palette.surface }} />
-                <span className="absolute inset-x-5 top-8 h-2 rounded-full" style={{ backgroundColor: palette.muted }} />
-              </span>
-              <span className="flex items-center justify-between gap-1">
-                <span className="text-xs font-extrabold text-foreground">{palette.name}</span>
-                {active ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-1.5 py-0.5 text-xs font-bold text-primary-text">
-                    <Check className="h-3 w-3" />
-                    الحالي
-                  </span>
-                ) : null}
-              </span>
-              <span className="text-xs font-semibold text-muted-foreground-strong" dir="ltr">
-                {palette.primary} · {palette.ratio}:1
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </Panel>
+                <span className="flex gap-1" aria-hidden="true">
+                  {theme.strip.map((colour) => (
+                    <i key={colour} className="h-2.5 flex-1 rounded-sm" style={{ background: colour }} />
+                  ))}
+                </span>
+                <span className="text-xs font-extrabold text-foreground">{theme.name}</span>
+                <span className="text-2xs leading-relaxed text-muted-foreground">{theme.note}</span>
+                <span className="flex gap-1">
+                  {isActive ? (
+                    <em className="rounded-sm bg-primary-soft px-1.5 py-px text-2xs font-extrabold not-italic text-primary-text">
+                      نشط
+                    </em>
+                  ) : null}
+                  {theme.key === "nazra" ? (
+                    <em className="rounded-sm bg-muted px-1.5 py-px text-2xs font-extrabold not-italic text-muted-foreground">
+                      افتراضي
+                    </em>
+                  ) : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Panel>
+
+      <Panel title="سمة جديدة" note="لون العلامة واسم — وبس">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-7 w-7 shrink-0 rounded-md border border-border"
+            style={{ background: hslToHex(seed) }}
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={newName}
+            onChange={(event) => {
+              setNewName(event.target.value);
+              setNewThemeError(null);
+            }}
+            placeholder="اسم السمة"
+            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-xs font-semibold text-foreground"
+          />
+          <button
+            type="button"
+            onClick={addTheme}
+            className="h-8 shrink-0 rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground"
+          >
+            إضافة
+          </button>
+        </div>
+        {newThemeError ? (
+          <p className="mt-2 text-xs font-bold text-destructive-text">{newThemeError}</p>
+        ) : (
+          <p className="mt-2 text-xs font-semibold text-muted-foreground-strong">
+            السمة الجديدة بتاخد لون الشركة الحالي، ولازم تعدّي قياس التباين قبل ما تبقى متاحة.
+          </p>
+        )}
+      </Panel>
+
+      <Panel title="الوضع" note="الموظف بيختار لنفسه">
+        <OptionGroup
+          label=""
+          options={MODES.map((mode) => ({ value: mode.value, label: mode.label }))}
+          value={defaultMode}
+          onChange={(next) => {
+            setDefaultMode(next);
+            onMode(next);
+          }}
+        />
+        <div className="mt-2 flex items-center justify-between text-xs font-semibold text-muted-foreground-strong">
+          <span>
+            الافتراضي للمستخدمين الجدد <b className="text-foreground">{MODES.find((m) => m.value === defaultMode)?.label}</b>
+          </span>
+          <span>الأدمن مش بيقفل الأوضاع</span>
+        </div>
+      </Panel>
+
+      <Panel title="تعديلات على السمة" note="لو غيّرت قيمة بعد اختيار سمة">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground-strong">
+          <span>
+            السمة المختارة <b className="text-foreground">{COMPANY_THEMES.find((t) => t.key === active)?.name}</b>
+          </span>
+          <span>الرجوع لقيم السمة الأصلية</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => onSeed({ h: 217, s: 91, l: 50 })}
+          className="mt-2 text-xs font-extrabold text-primary-text underline underline-offset-[3px]"
+        >
+          رجوع
+        </button>
+      </Panel>
+    </div>
   );
 }
 
-const FONT_SAMPLES = "فاتورة 1042 · شركة أولاد الشيخ";
 
-const uploadedFonts: string[] = [];
-
-/** A stacked field: the label above, the control and its value on one line. */
 function StackedSlider({
   label,
   value,
@@ -242,6 +353,10 @@ function StackedSlider({
     </div>
   );
 }
+
+const FONT_SAMPLES = "فاتورة 1042 · شركة أولاد الشيخ";
+
+const uploadedFonts: string[] = [];
 
 /** True when the loaded face actually draws Arabic, not the fallback's boxes. */
 function drawsArabic(family: string): boolean {

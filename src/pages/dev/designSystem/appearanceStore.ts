@@ -57,7 +57,11 @@ function describe(error: { code?: string; message?: string }): AppearanceState {
       reason: "الحفظ مش مفعّل على القاعدة دي بعد — ميجريشن المسودة والنسخ لسه ما اتطبّقش.",
     };
   }
-  return { kind: "error", message: error.message ?? "تعذّر الوصول لبيانات المظهر" };
+  const message = error.message ?? "";
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    return { kind: "error", message: "مش قادر أوصل للسيرفر — الحفظ والنشر مش متاحين دلوقتي." };
+  }
+  return { kind: "error", message: "تعذّر الوصول لبيانات المظهر." };
 }
 
 export async function loadAppearance(): Promise<AppearanceState> {
