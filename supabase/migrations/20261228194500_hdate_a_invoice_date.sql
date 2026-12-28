@@ -1,3 +1,10 @@
+-- NOTES (recorded 2026-12-28, after execution on production):
+-- 1. After this package, posting CAN fail when a document date falls outside an open fiscal
+--    period. Before it, that failure was impossible. Anyone closing a period must know that
+--    closing it now blocks posting documents dated inside it.
+-- 2. DEFAULT CURRENT_DATE is a bridge, not a fix: the invoice screen does not send invoice_date
+--    yet, so an invoice recorded with an older document date gets today's date.
+-- 3. Rollback drops the column and loses every invoice_date recorded after this package ran.
 -- (أ) العمود + المسار الجديد — آمن: مفيش تغيير في أي قيد قائم
 alter table public.invoices add column if not exists invoice_date date;
 
