@@ -111,11 +111,11 @@ jobs:
     # checks ran" from reading as green; the skip ceiling is what stops a build with
     # fewer privileges from skipping its way to green.
     #
-    # continue-on-error is TEMPORARY and is a measurement, not a verdict: the check
-    # needs a real auth.uid(), and whether the file sets the JWT claims itself on a
-    # clean local build is unknown until it runs. Remove this line as soon as a run
-    # reports ok=25 bad=0 skips=0 - recorded in the PR description so it is not
-    # forgotten.
+    # continue-on-error is TEMPORARY: it stays until the first green run, and it is
+    # removed in a follow-up commit the moment a run reports ok=25 bad=0 skips=0.
+    # The removal then sits in the branch history right next to the run that
+    # justified it, instead of reading as housekeeping. Recorded in the PR
+    # description so it is not forgotten.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
