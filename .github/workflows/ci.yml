@@ -207,6 +207,12 @@ jobs:
           echo "--- what the environment actually looks like after that file"
           psql -X -q -At -c "select 'extension '||extname||' in '||extnamespace::regnamespace from pg_extension order by extname"
           psql -X -q -At -c "show search_path"
+          # A digest that returns 32 hex chars for 'sha256' is a shim, not sha256.
+          # Anything in the system that fingerprints a file would then produce a
+          # different value here than on the published database.
+          len=$(psql -X -q -At -c "select length(encode(digest('x','sha256'),'hex'))")
+          echo "sha256 digest length: $len"
+          if [ "$len" != "64" ]; then echo "digest('sha256') returned $len hex chars, expected 64 — a shim is answering, not sha256"; exit 3; fi
 
       - name: Apply the files with the production runner
         run: |
