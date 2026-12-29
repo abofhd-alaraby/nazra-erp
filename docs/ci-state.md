@@ -71,3 +71,19 @@ ledger rows: 286 · phase rows: 571 (before=286 after=285)
 **الخلاصة: البناء بيتغيّر مع إصدار القاعدة. مش عيب في الرانر، ومش فرق بيئة شريمي — الاتنين بيستخدموا `local_supabase_env.sql` نفسه.** والقرار (القايمة تتكتب صريحة) مسجّل في `docs/install-completion.md`، مش منفّذ.
 
 **وأول رقم في التشغيل ده كان `FILES=342` بدل `286`** بعد إصلاح العدّ — فالرقم بقى بيقيس الملفات على القرص.
+
+## ٧) مسار الدفع أخضر على 17.12 (2026-12-29)
+
+run `52536911540` · الرأس `e41bffff` · جوب **Deploy runner: ✓ نجح**.
+
+```
+APPLIED=343 · FILES=343 · ROWS=347 · EXTRA=4 (20261228180000_h08_doc_guard, 20261228181000_33_stock_guard, 20261228183000_h15_quote_single_path, 20261228205000_hdate_b_fix_journal_dates) · PHASE_ROWS=686 (before=343 after=343) · FAILED=none
+role_section_baseline rows: 46
+distinct roles: accountant,admin,hr,sales,warehouse
+policies in public: 845
+ledger rows: 347 · phase rows: 686
+```
+
+**`EXTRA=4` بأسماء الملفات، مش برقم:** أربع صفوف في الليدجر مالهاش ملف في `supabase/migrations` — دول مدخلين من مسار تاني (حزمة `20261228180000` وما بعدها) ومش موجودين في الشجرة.
+
+**تصحيح لسطر سابق في الملف:** قلنا «الـCI بيثبت بناء الملفات، مش تنفيذ الوظائف المجدولة». **اللوج بيقول أكتر من كده:** `cron job 1 starting: SELECT public.refresh_mv_dashboard_counts();` ثم `cron job 1 completed: 1 row` — الجدولة اشتغلت مرة واحدة أثناء التشغيل. **يعني الـCI بيثبت جدولة واحدة اشتغلت، مش إن كل وظيفة هتشتغل في وقتها.** الحد الأدق: دورة واحدة اتشغلت، والباقي لأ.
