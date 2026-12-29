@@ -56,7 +56,10 @@ applied=0
 failed=""
 files=()
 
-for f in $(ls "$DIR"/*.sql 2>/dev/null | sort); do
+# LC_ALL=C: الترتيب لازم يكون بايتات، مش لغة النظام. ملفين بنفس بادئة الوقت
+# بيتبادلوا مكانهم لما LC_COLLATE يتغيّر، ونفس الملفات تتطبّق بترتيب مختلف على
+# جهازين — والترتيب هو اللي بيحدد إذا كان ملف بيلاقي اللي قبله ولا لأ.
+for f in $(ls "$DIR"/*.sql 2>/dev/null | LC_ALL=C sort); do
   b=$(basename "$f")
   files+=("$b")
   sha=$(sha256sum "$f" | cut -d' ' -f1)

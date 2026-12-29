@@ -203,3 +203,15 @@ jobs:
           files=$(echo "$line"  | sed -E 's/.*FILES=([0-9]+).*/\1/')
           if [ "$before" != "$after" ]; then echo "unpaired phase rows: before=$before after=$after"; exit 1; fi
           if [ "$before" != "$files" ]; then echo "phase rows ($before) do not match files ($files)"; exit 1; fi
+
+      - name: What the database looked like when the runner stopped
+        if: always()
+        # The same repository built by the installer's environment reached the end;
+        # this one stopped on a baseline gate. The numbers below are what tells the
+        # two environments apart, so they are printed even when the build failed.
+        run: |
+          psql -X -q -At -c "select 'role_section_baseline rows: '||count(*) from public.role_section_baseline" || true
+          psql -X -q -At -c "select 'policies in public: '||count(*) from pg_policies where schemaname='public'" || true
+          psql -X -q -At -c "select 'section policies: '||policyname||' on '||tablename from pg_policies where schemaname='public' and (coalesce(qual,'')||coalesce(with_check,'')) like '%check_section_permission%' order by tablename, policyname" || true
+          psql -X -q -At -c "select 'ledger rows: '||count(*) from public.migration_log" || true
+          psql -X -q -At -c "select 'phase rows: '||count(*) from public.migration_apply_phase" || true
