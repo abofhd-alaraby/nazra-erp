@@ -24,6 +24,8 @@ export interface InvoicePrintSettings {
     customer: boolean;
     payment: boolean;
     discountRow: boolean;
+    /** سطر الضريبة في صندوق الإجماليات. بيتقفل لما الفاتورة نفسها مفيهاش ضريبة. */
+    taxRow: boolean;
     paidRow: boolean;
     notes: boolean;
     signatures: boolean;
@@ -63,6 +65,9 @@ export const DEFAULT_INVOICE_PRINT_SETTINGS: InvoicePrintSettings = {
     customer: true,
     payment: true,
     discountRow: true,
+    // مفعّل افتراضيًا. الرسم بيقفله لو الفاتورة نفسها مفيهاش ضريبة، فالشركة اللي
+    // معدلها صفر مابتطبعش السطر من غير ما حد يقفله.
+    taxRow: true,
     paidRow: true,
     notes: true,
     signatures: true,
@@ -93,6 +98,7 @@ export function resolveSettings(
   return {
     ...DEFAULT_INVOICE_PRINT_SETTINGS,
     columns: DEFAULT_COLUMNS.map((c) => ({ ...c })),
+    sections: { ...DEFAULT_INVOICE_PRINT_SETTINGS.sections },
     primaryColor: COLOR_RE.test(color) ? color : DEFAULT_PRIMARY,
   };
 }

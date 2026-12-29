@@ -1,5 +1,5 @@
 import type { InvoiceV23Data } from "./model";
-import { formatMoney } from "./model";
+import { formatMoney, formatRate } from "./model";
 import {
   visibleColumns,
   type InvoicePrintSettings,
@@ -100,6 +100,12 @@ function bottom(d: InvoiceV23Data, s: InvoicePrintSettings): string {
   if (s.sections.discountRow)
     rows.push(
       `<div class="trow"><span>الخصم</span><span class="num">${formatMoney(d.discount)}</span></div>`,
+    );
+  // سطر الضريبة: بمفتاح في إعدادات الطباعة، ومقفول إجباريًا لما المبلغ صفر —
+  // «ضريبة 0.00» أسوأ من سطر مش موجود.
+  if (s.sections.taxRow && d.tax > 0)
+    rows.push(
+      `<div class="trow"><span>${d.taxRate > 0 ? `الضريبة ${formatRate(d.taxRate)}%` : "الضريبة"}</span><span class="num">${formatMoney(d.tax)}</span></div>`,
     );
   rows.push(
     `<div class="trow bold"><span>إجمالي الفاتورة</span><span class="num">${formatMoney(d.total)}</span></div>`,

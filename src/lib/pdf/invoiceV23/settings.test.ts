@@ -28,6 +28,30 @@ describe("invoice v23 defaults", () => {
       "#abcdef",
     );
   });
+  it("keeps the tax row switch on by default; the document decides the rest", () => {
+    expect(resolveSettings(null).sections.taxRow).toBe(true);
+    expect(resolveSettings({ primary_color: "#dc2626" }).sections.taxRow).toBe(true);
+  });
+
+  it("carries the stored tax and its snapshot rate into the print document", () => {
+    const d = toInvoiceV23Data(
+      {
+        invoice_number: "QA-2",
+        created_at: "2026-12-29",
+        subtotal: 1000,
+        tax_amount: 140,
+        tax_rate: 14,
+        total_amount: 1140,
+        paid_amount: 0,
+      },
+      [],
+      null,
+    );
+    expect(d.tax).toBe(140);
+    expect(d.taxRate).toBe(14);
+    expect(d.total).toBe(1140);
+  });
+
   it("displays stored totals and two-decimal remaining without changing tax calculations", () => {
     const d = toInvoiceV23Data(
       {
