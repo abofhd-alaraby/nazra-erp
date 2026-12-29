@@ -364,15 +364,35 @@ serve(async (req) => {
       supabaseAdmin.rpc("restore_reference_contract", { _tables: tables }),
     ]);
     if (columnsErr || referencesErr) {
-      // A contract that is missing is a deployment state, not a user mistake, and it has
-      // to say so: the raw English throw reached the user as "فشل الاستعادة: Restore
-      // contract unavailable", which names nothing and helps nobody.
-      console.error("[restore-backup] restore contract unavailable:", columnsErr?.message ?? referencesErr?.message);
+      // Two different things arrive here and they must not share one sentence:
+      //
+      //   1. The contract answered about THIS request - the table is outside the import
+      //      list, the table does not exist, the list was empty. Those come back as
+      //      RESTORE_* messages, and the message is the useful part: it names the table.
+      //   2. The contract could not run at all - the functions are not published, or
+      //      service_role cannot execute them. That is a deployment state.
+      //
+      // Collapsing both into "Restore contract unavailable" sends whoever reads it to
+      // look for a missing function that is right there, and hides which table was
+      // refused. The message is carried through in both cases; only the code and the
+      // status differ.
+      const err = columnsErr ?? referencesErr;
+      const message = err?.message ?? "";
+      const contractAnswered = /^RESTORE_[A-Z_]+:/.test(message) || message.includes("RESTORE_IMPORT_DISABLED");
+      if (contractAnswered) {
+        console.error("[restore-backup] restore contract refused:", err?.code ?? "", message);
+        return jsonResponse(
+          { success: false, error: message, code: "RESTORE_CONTRACT_REFUSED" },
+          400,
+        );
+      }
+      console.error("[restore-backup] restore contract unavailable:", err?.code ?? "", message);
       return jsonResponse(
         {
           success: false,
-          error: "مسار الاستعادة غير مهيأ على هذه القاعدة بعد: دوال العقد (restore_table_contract / restore_reference_contract) غير منشورة. لم يُكتب أي شيء.",
+          error: "مسار الاستعادة غير مهيأ على هذه القاعدة بعد: دوال العقد (restore_table_contract / restore_reference_contract) غير منشورة أو غير متاحة لـservice_role. لم يُكتب أي شيء.",
           code: "RESTORE_CONTRACT_UNAVAILABLE",
+          details: message,
         },
         503,
       );
@@ -390,7 +410,7 @@ serve(async (req) => {
         if (error) {
           console.error("[restore-backup] reference validation unavailable:", error.message);
           return jsonResponse(
-            { success: false, error: "تعذّر التحقق من المراجع الآن، ولم يُكتب أي شيء", code: "RESTORE_VALIDATION_UNAVAILABLE" },
+            { success: false, error: "تعذّر التحقق من المراجع الآن، ولم يُكتب أي شيء", code: "RESTORE_VALIDATION_UNAVAILABLE", details: error.message },
             503,
           );
         }
@@ -409,7 +429,7 @@ serve(async (req) => {
         if (error) {
           console.error("[restore-backup] ownership validation unavailable:", error.message);
           return jsonResponse(
-            { success: false, error: "تعذّر التحقق من ملكية السجلات الآن، ولم يُكتب أي شيء", code: "RESTORE_VALIDATION_UNAVAILABLE" },
+            { success: false, error: "تعذّر التحقق من ملكية السجلات الآن، ولم يُكتب أي شيء", code: "RESTORE_VALIDATION_UNAVAILABLE", details: error.message },
             503,
           );
         }
