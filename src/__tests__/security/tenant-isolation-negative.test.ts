@@ -45,11 +45,24 @@ const SNAPSHOT_PATH = resolve(
 const DB_URL = process.env.SUPABASE_DB_URL || process.env.DB_URL;
 
 /**
+ * The report `scripts/audits/tenant-isolation-audit.mjs` writes. Only the keys
+ * this suite asserts on are typed; everything else in the JSON is ignored
+ * rather than carried in as `any`.
+ */
+interface AuditReport {
+  summary?: Record<string, number>;
+  tables?: TableRow[];
+  crossTenantProbes?: { results?: ProbeResult[] };
+  tenantAuthority?: Array<{ proname: string; uses_jwt_identity: boolean }>;
+  failures?: string[];
+}
+
+/**
  * Runs the audit into a scratch directory and returns the report it wrote.
  * Throws with the audit's own stderr when the run fails, so a broken audit is
  * never mistaken for a clean one.
  */
-function generateReport(): Record<string, any> {
+function generateReport(): AuditReport {
   const dir = mkdtempSync(join(tmpdir(), "tenant-isolation-audit-"));
   const out = join(dir, "tenant-isolation-report.json");
   try {
@@ -73,7 +86,7 @@ function generateReport(): Record<string, any> {
   return JSON.parse(readFileSync(out, "utf8"));
 }
 
-const report: Record<string, any> | null = DB_URL ? generateReport() : null;
+const report: AuditReport | null = DB_URL ? generateReport() : null;
 const hasEvidence = report !== null;
 
 if (!DB_URL) {
@@ -105,7 +118,7 @@ interface TableRow {
   grant_service?: boolean;
 }
 
-const rep = (report ?? {}) as Record<string, any>;
+const rep: AuditReport = report ?? {};
 const summary = (rep.summary ?? {}) as Record<string, number>;
 const probes = (rep.crossTenantProbes?.results ?? []) as ProbeResult[];
 const tables = (rep.tables ?? []) as TableRow[];
@@ -114,103 +127,108 @@ const failures = (rep.failures ?? []) as string[];
 const NOT_APPLICABLE = /not applicable/i;
 const BROKEN_PROBE = /does not exist|syntax error|undefined|invalid input/i;
 
-describe.skipIf(!hasEvidence)(
-  "BND-05 · cross-tenant denial (X-7)",
-  () => {
-    it("probed something, and counted every probe", () => {
-      expect(probes.length, "the audit probed no table").toBeGreaterThan(0);
-      expect(summary.x7_probe_tables).toBe(probes.length);
-      expect(summary.x7_probe_failures).toBe(0);
-    });
+describe.skipIf(!hasEvidence)("BND-05 · cross-tenant denial (X-7)", () => {
+  it("probed something, and counted every probe", () => {
+    expect(probes.length, "the audit probed no table").toBeGreaterThan(0);
+    expect(summary.x7_probe_tables).toBe(probes.length);
+    expect(summary.x7_probe_failures).toBe(0);
+  });
 
-    it("no probe saw a single foreign row", () => {
-      const leaking = probes
-        .filter((p) => (p.foreign_rows_visible ?? 0) > 0)
-        .map((p) => `${p.table_name} (${p.foreign_rows_visible})`);
-      expect(
-        leaking,
-        `tables that exposed another tenant's rows: ${leaking.join(", ")}`,
-      ).toEqual([]);
-    });
+  it("no probe saw a single foreign row", () => {
+    const leaking = probes
+      .filter((p) => (p.foreign_rows_visible ?? 0) > 0)
+      .map((p) => `${p.table_name} (${p.foreign_rows_visible})`);
+    expect(
+      leaking,
+      `tables that exposed another tenant's rows: ${leaking.join(", ")}`,
+    ).toEqual([]);
+  });
 
-    it("every probe denied read, update and delete", () => {
-      const open = probes
-        .filter(
-          (p) =>
-            p.select_denied !== true ||
-            p.update_denied !== true ||
-            p.delete_denied !== true,
-        )
-        .map(
-          (p) =>
-            `${p.table_name}: select=${p.select_denied} update=${p.update_denied} delete=${p.delete_denied}`,
-        );
-      expect(open, `verbs not denied: ${open.join(" | ")}`).toEqual([]);
-    });
-
-    it("the insert verb is denied wherever it was probed, and its absence is recorded", () => {
-      const notProbed = probes
-        .filter((p) => p.insert_denied === null)
-        .map((p) => p.table_name);
-      const unexplained = probes
-        .filter((p) => p.insert_denied === null)
-        .filter((p) => !NOT_APPLICABLE.test(p.note ?? ""))
-        .map((p) => `${p.table_name}: ${p.note ?? "no reason recorded"}`);
-      expect(
-        unexplained,
-        `insert was not probed and no reason was recorded: ${unexplained.join(" | ")}`,
-      ).toEqual([]);
-      // Recorded, not hidden: this count is what the gate does NOT cover.
-      console.info(
-        `[BND-05] insert probe not applicable on ${notProbed.length}/${probes.length} tables: ${notProbed.join(", ")}`,
+  it("every probe denied read, update and delete", () => {
+    const open = probes
+      .filter(
+        (p) =>
+          p.select_denied !== true ||
+          p.update_denied !== true ||
+          p.delete_denied !== true,
+      )
+      .map(
+        (p) =>
+          `${p.table_name}: select=${p.select_denied} update=${p.update_denied} delete=${p.delete_denied}`,
       );
+    expect(open, `verbs not denied: ${open.join(" | ")}`).toEqual([]);
+  });
+
+  it("the insert verb is denied wherever it was probed, and its absence is recorded", () => {
+    const notProbed = probes
+      .filter((p) => p.insert_denied === null)
+      .map((p) => p.table_name);
+    const unexplained = probes
+      .filter((p) => p.insert_denied === null)
+      .filter((p) => !NOT_APPLICABLE.test(p.note ?? ""))
+      .map((p) => `${p.table_name}: ${p.note ?? "no reason recorded"}`);
+    expect(
+      unexplained,
+      `insert was not probed and no reason was recorded: ${unexplained.join(" | ")}`,
+    ).toEqual([]);
+    // Recorded, not hidden: this count is what the gate does NOT cover.
+    console.info(
+      `[BND-05] insert probe not applicable on ${notProbed.length}/${probes.length} tables: ${notProbed.join(", ")}`,
+    );
+  });
+
+  it("every denial came from a policy, not from a broken probe", () => {
+    const broken = probes
+      .filter((p) => BROKEN_PROBE.test(p.note ?? ""))
+      .map((p) => `${p.table_name}: ${p.note}`);
+    expect(
+      broken,
+      `a probe that errors is not a probe that denied: ${broken.join(" | ")}`,
+    ).toEqual([]);
+  });
+});
+
+describe.skipIf(!hasEvidence)(
+  "BND-05 · structural gaps are recorded, not hidden",
+  () => {
+    it("carries one evidence row per tenant-scoped table", () => {
+      expect(summary.tenantScopedTables).toBeGreaterThan(0);
+      expect(tables.length).toBe(summary.tenantScopedTables);
     });
 
-    it("every denial came from a policy, not from a broken probe", () => {
-      const broken = probes
-        .filter((p) => BROKEN_PROBE.test(p.note ?? ""))
-        .map((p) => `${p.table_name}: ${p.note}`);
+    it("every table without RLS is named in the failures", () => {
+      const withoutRls = tables
+        .filter((t) => !t.rls_enabled)
+        .map((t) => t.table_name);
+      expect(summary.x2_rls_enabled).toBe(
+        summary.tenantScopedTables - withoutRls.length,
+      );
+      const named = failures
+        .filter((f) => f.endsWith("X-2 rls"))
+        .map((f) => f.slice(0, f.indexOf(":")));
+      expect(named.sort()).toEqual(withoutRls.sort());
+    });
+
+    it("accounts for every recorded failure", () => {
+      expect(failures.length).toBe(summary.failures);
+      const exemptions = failures.filter((f) =>
+        f.endsWith("missing tenant_id without exemption"),
+      ).length;
+      expect(summary.unexplainedExemptions).toBe(exemptions);
+    });
+
+    it("X-5 tenant identity is derived server-side from the JWT", () => {
+      const fn = (rep.tenantAuthority ?? []).find(
+        (f) => f.proname === "get_current_tenant",
+      );
       expect(
-        broken,
-        `a probe that errors is not a probe that denied: ${broken.join(" | ")}`,
-      ).toEqual([]);
+        fn,
+        "get_current_tenant is not in the authority inventory",
+      ).toBeDefined();
+      expect(fn!.uses_jwt_identity).toBe(true);
     });
   },
 );
-
-describe.skipIf(!hasEvidence)("BND-05 · structural gaps are recorded, not hidden", () => {
-  it("carries one evidence row per tenant-scoped table", () => {
-    expect(summary.tenantScopedTables).toBeGreaterThan(0);
-    expect(tables.length).toBe(summary.tenantScopedTables);
-  });
-
-  it("every table without RLS is named in the failures", () => {
-    const withoutRls = tables.filter((t) => !t.rls_enabled).map((t) => t.table_name);
-    expect(summary.x2_rls_enabled).toBe(
-      summary.tenantScopedTables - withoutRls.length,
-    );
-    const named = failures
-      .filter((f) => f.endsWith("X-2 rls"))
-      .map((f) => f.slice(0, f.indexOf(":")));
-    expect(named.sort()).toEqual(withoutRls.sort());
-  });
-
-  it("accounts for every recorded failure", () => {
-    expect(failures.length).toBe(summary.failures);
-    const exemptions = failures.filter((f) =>
-      f.endsWith("missing tenant_id without exemption"),
-    ).length;
-    expect(summary.unexplainedExemptions).toBe(exemptions);
-  });
-
-  it("X-5 tenant identity is derived server-side from the JWT", () => {
-    const fn = (
-      rep.tenantAuthority as Array<{ proname: string; uses_jwt_identity: boolean }>
-    ).find((f) => f.proname === "get_current_tenant");
-    expect(fn, "get_current_tenant is not in the authority inventory").toBeDefined();
-    expect(fn!.uses_jwt_identity).toBe(true);
-  });
-});
 
 /**
  * Always runs, with or without a database. These two assertions are what make
