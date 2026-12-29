@@ -288,8 +288,16 @@ $ds$;
 -- ---------------------------------------------------------------------
 do $gr$
 declare
-  _open   text;
-  _policy text;
+  _open      text;
+  _policy    text;
+  _policy_all text;
+  _inventory text;
+  _base_fp   text;
+  _fp_now    text;
+  _miss_bad  text;
+  _extra     text;
+  _changed   text;
+  _dropped   text;
 begin
   select string_agg(c.relname, ' · ') into _open
     from pg_class c
@@ -322,11 +330,75 @@ begin
      and p.tablename in ('tenants','user_tenants')
      and p.cmd = 'ALL';
 
-  if _policy is not null then
-    raise notice 'ROLLBACK §6 (معلن): سياسة ALL موجودة (%) — الحزمة سابتها لأنها بتغطي SELECT، وبرجوع المنح بترجع تسمح بالكتابة للدور اللي فيها. ده حال ما قبل H01، ومكتوب هنا عشان محدش يفكر إنه أثر جديد.', _policy;
+  _policy_all := _policy;
+
+  -- الحالة المقاسة كلها، مش الحكم العام: كل سياسة على الجدولين، بترتيب ثابت.
+  select string_agg(p.tablename || ':' || p.policyname || '[' || p.cmd || ']', ' · ' order by p.tablename, p.policyname)
+    into _inventory
+    from pg_policies p
+   where p.schemaname = 'public'
+     and p.tablename in ('tenants','user_tenants');
+
+  if _policy_all is not null then
+    raise notice 'ROLLBACK §6 (معلن): سياسة ALL موجودة (%) — الحزمة سابتها لأنها بتغطي SELECT، وبرجوع المنح بترجع تسمح بالكتابة للدور اللي فيها. الحكم المقاس دلوقتي: المنح اللي بترجع **بتفتح كتابة مباشرة** من الدور اللي في السياسة دي.', _policy_all;
+  else
+    raise notice 'ROLLBACK §6 (مقيس): مفيش سياسة كتابة خالصة ومفيش سياسة ALL على الجدولين — المنح اللي بترجع مالهاش مسار كتابة سياسة، فـprovision_tenant هو المسار الوحيد في اللحظة دي.';
   end if;
 
-  raise notice 'ROLLBACK §6: RLS مفعّل على tenants وuser_tenants، ومفيش سياسة كتابة — المنح خاملة وprovision_tenant المسار الوحيد.';
+  -- المقارنة بخط الأساس: الأصل مش إعلان. البريفلايت سجّل السياسات قبل H01، والرجوع
+  -- بيقارن. الفرق المسموح الوحيد هو السياسات اللي الحزمة §2 شالتها بنفسها
+  -- (cmd = INSERT/UPDATE/DELETE على الجدولين) — دول معلن في الهيدر إنهم مش بيرجعوا.
+  -- أي فرق تاني بيوقف الرجوع ويعلن الفرق بالاسم.
+  if to_regclass('private.policy_baseline') is null or to_regclass('private.policy_baseline_meta') is null then
+    raise notice 'ROLLBACK §6: مفيش خط أساس سياسات على القاعدة دي (البريفلايت ماتشغّلش قبل H01). الحالة الحالية المقاسة: %. مش بقدر أثبت إنها الأصل — الحكم هنا بيعلن الحالة بس، ولو عايز إثبات شغّل البريفلايت قبل الحزمة في المرة الجاية.', coalesce(_inventory, 'مفيش أي سياسة');
+  else
+    select m.fingerprint into _base_fp from private.policy_baseline_meta m where m.id = 1;
+
+    -- خط الأساس نفسه لازم يكون زي ما اتسجل، وإلا المقارنة بتبقى بحاجة مش موثوقة
+    select md5(string_agg(x, '|' order by x)) into _fp_now
+      from (select b.table_name || ':' || b.policy_name || ':' || b.cmd || ':' ||
+                   coalesce(b.permissive, '') || ':' || coalesce(array_to_string(b.roles, ','), '') || ':' ||
+                   coalesce(b.qual, '') || ':' || coalesce(b.with_check, '') as x
+              from private.policy_baseline b) t;
+
+    if _base_fp is distinct from coalesce(_fp_now, '<فاضي>') then
+      raise exception 'ROLLBACK ABORTED: خط الأساس نفسه اتغيّر بعد تسجيله (البصمة المسجّلة=% · المحسوبة=%). المقارنة بجدول متعدّل مش إثبات.',
+        _base_fp, coalesce(_fp_now, '<فاضي>');
+    end if;
+
+    with cur as (
+      select p.tablename as t, p.policyname as n, p.cmd as c, coalesce(p.permissive, '') as pm,
+             coalesce(array_to_string(p.roles, ','), '') as r, coalesce(p.qual, '') as q, coalesce(p.with_check, '') as w
+        from pg_policies p
+       where p.schemaname = 'public' and p.tablename in ('tenants','user_tenants')
+    ), base as (
+      select b.table_name as t, b.policy_name as n, b.cmd as c, coalesce(b.permissive, '') as pm,
+             coalesce(array_to_string(b.roles, ','), '') as r, coalesce(b.qual, '') as q, coalesce(b.with_check, '') as w
+        from private.policy_baseline b
+    )
+    select
+      (select string_agg(base.t || ':' || base.n || '[' || base.c || ']', ' · ' order by base.t, base.n)
+         from base left join cur on cur.t = base.t and cur.n = base.n
+        where cur.t is null and base.c not in ('INSERT','UPDATE','DELETE')),
+      (select string_agg(cur.t || ':' || cur.n || '[' || cur.c || ']', ' · ' order by cur.t, cur.n)
+         from cur left join base on base.t = cur.t and base.n = cur.n
+        where base.t is null),
+      (select string_agg(base.t || ':' || base.n || '[' || base.c || ']', ' · ' order by base.t, base.n)
+         from base join cur on cur.t = base.t and cur.n = base.n
+        where (base.c, base.pm, base.r, base.q, base.w) is distinct from (cur.c, cur.pm, cur.r, cur.q, cur.w)),
+      (select string_agg(base.t || ':' || base.n || '[' || base.c || ']', ' · ' order by base.t, base.n)
+         from base left join cur on cur.t = base.t and cur.n = base.n
+        where cur.t is null and base.c in ('INSERT','UPDATE','DELETE'))
+      into _miss_bad, _extra, _changed, _dropped;
+
+    if _miss_bad is not null or _extra is not null or _changed is not null then
+      raise exception 'ROLLBACK ABORTED: السياسات اختلفت عن خط الأساس بشكل مش من صنع الحزمة — ناقصة ومش من اللي شالته: % · زيادة: % · تعريفها اتغيّر: %. الحالة دي مش الأصل ومش حال ما بعد H01، فمفيش منح بترجع عليها.',
+        coalesce(_miss_bad, '-'), coalesce(_extra, '-'), coalesce(_changed, '-');
+    end if;
+
+    raise notice 'ROLLBACK §6 (مقيس): الحالة مطابقة لخط الأساس (بصمة %) بعد استثناء اللي الحزمة شالته بنفسها: %. الحالة الحالية: %',
+      _base_fp, coalesce(_dropped, 'مفيش'), coalesce(_inventory, 'مفيش أي سياسة');
+  end if;
 end
 $gr$;
 

@@ -61,6 +61,9 @@ declare
   _list text;
   _n2   int;
   _list2 text;
+  _base_fp  text;
+  _base_n   int;
+  _base_cur int;
 begin
   select count(*), string_agg(x.user_id::text || ' (' || x.c || ' شركات)', ', ')
     into _n, _list
@@ -91,6 +94,29 @@ begin
   end if;
 
   raise notice 'H01 preflight: صفر مالك منصة نشط عضو في شركة — الحارس مش بيحمي صف مكسور من الأول.';
+
+  -- خط أساس السياسات: الرجوع بيمقارن بيه، فلو مش موجود الرجوع مش هيقدر يثبت إن
+  -- الحالة اللي سابها هي الأصل. الحزمة مش بتسجّله بنفسها — التسجيل قبلها هو اللي
+  -- بيدّي معنى للمقارنة. البريفلايت: 20261228205900_h01_policy_baseline_preflight.sql
+  if to_regclass('private.policy_baseline_meta') is null
+     or to_regclass('private.policy_baseline') is null then
+    raise exception 'H01 ABORTED: مفيش خط أساس سياسات (private.policy_baseline). شغّل البريفلايت 20261228205900_h01_policy_baseline_preflight.sql قبل الحزمة. مفيش أي تغيير اتعمل.';
+  end if;
+
+  select m.fingerprint, m.row_count into _base_fp, _base_n
+    from private.policy_baseline_meta m where m.id = 1;
+
+  if _base_fp is null then
+    raise exception 'H01 ABORTED: جدول خط الأساس موجود وبلا بصمة — البريفلايت ما خلّصش. مفيش أي تغيير اتعمل.';
+  end if;
+
+  select count(*) into _base_cur from private.policy_baseline;
+  if _base_cur <> _base_n then
+    raise exception 'H01 ABORTED: خط الأساس ناقص — البصمة بتقول % صف والجدول فيه %. أعد تشغيل البريفلايت بعد مراجعة الجدول.',
+      _base_n, _base_cur;
+  end if;
+
+  raise notice 'H01 preflight: خط أساس السياسات موجود (بصمة % · % صف).', _base_fp, _base_n;
 end
 $pre$;
 
