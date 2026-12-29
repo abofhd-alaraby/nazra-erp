@@ -113,3 +113,17 @@ ledger rows: 347 · phase rows: 686
 - الرانر بيكتب صف تصحيح لكل صف بيئته غلط، وبيطبع `ENV_CORRECTIONS=<عدد>`.
 - البوابة: صف بيئته غلط ومالوش صف تصحيح → `ENV_UNCORRECTED` وفشل بالاسم.
 - و`ENV_UNEXPECTED` بيفضل: أي ميجريشن جديد بيكتب عمود البيئة بنفسه يوقف البناء بالاسم.
+
+### نتيجة التشغيل بعد التصحيح
+
+run `52538063132` · الرأس `2710d833` · **Deploy runner: ✓ نجح**
+
+```
+APPLIED=344 · FILES=344 · ROWS=348 · EXTRA=0 · PHASE_ROWS=688 (before=344 after=344) · ENV_WRONG=4 (20261228180000_h08_doc_guard, 20261228181000_33_stock_guard, 20261228183000_h15_quote_single_path, 20261228205000_hdate_b_fix_journal_dates) · ENV_CORRECTIONS=4 · FAILED=none
+role_section_baseline rows: 46
+distinct roles: accountant,admin,hr,sales,warehouse
+```
+
+**`EXTRA=0` بعد التطبيع** — الأربعة مبقوش يتعدّوا كملفات ناقصة. **`ENV_WRONG=4` و`ENV_CORRECTIONS=4`:** أربع صفوف بيئتها غلط، وأربع صفوف تصحيح مسجّلة بأسمائها. **الغلط مكشوف ومصحّح، ومفيش صف اتشال.**
+
+**وعيب ظهر وأنا بضيف الجدول:** `migration_log_corrections_id_seq` أخد منح `anon` الافتراضي، فبوابة `20261210400000` وقفت البناء بـ`EXTRA_SEQ_WITH_ANON`. **البوابة شغالة** — السطر الناقص كان في الـbootstrap (الجدول اتسحب منه، التسلسل لأ). اتصلح.
