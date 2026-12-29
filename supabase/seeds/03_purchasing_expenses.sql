@@ -80,7 +80,7 @@ begin
         perform set_config('request.jwt.claims', json_build_object('sub', v_user, 'role', 'authenticated')::text, true);
         perform post_purchase_invoice(v_pi);
       exception when others then
-        raise notice 'post_purchase_invoice skipped for % : %', v_pi, sqlerrm;
+        raise exception 'post_purchase_invoice failed for % : %', v_pi, sqlerrm;
       end;
     end if;
   end loop;
@@ -93,7 +93,10 @@ begin
       perform set_config('request.jwt.claims', json_build_object('sub', v_user, 'role', 'authenticated')::text, true);
       perform record_supplier_payment(v_sup.id, 5000 * i, 'cash', current_date - (5 - i), 'TST-PAY-'||lpad(i::text,4,'0'), 'TEST-SEED');
     exception when others then
-      raise notice 'record_supplier_payment skipped % : %', v_sup.id, sqlerrm;
+      -- التخطّي مش نتيجة: أي خطوة بتفشل في الـseed لازم توقف السكربت. الإشعار
+      -- اللي بيكمّل كان بيخلّي مدفوعات الموردين ما تتزرعش أبدًا والتقرير يقول
+      -- stage3 done.
+      raise exception 'record_supplier_payment failed for % : %', v_sup.id, sqlerrm;
     end;
   end loop;
 
