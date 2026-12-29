@@ -186,9 +186,14 @@ const BackupPage = () => {
           <p className="text-muted-foreground">تصدير واستيراد بيانات النظام</p>
         </div>
         <div className="flex gap-2">
+          {/* Restore stays. It used to call two SQL functions the published database did
+              not have, so it never ran; the contract package
+              (20261229120000_restore_contracts_and_tenant_guard) makes the call succeed.
+              The label now matches what the dialog does - a backup, reviewed before it is
+              written - instead of "from a file", which said nothing about the risk. */}
           <Button variant="outline" onClick={() => setRestoreOpen(true)}>
             <Upload className="h-4 w-4 ms-2" />
-            استعادة من ملف
+            استعادة نسخة احتياطية
           </Button>
         </div>
       </div>

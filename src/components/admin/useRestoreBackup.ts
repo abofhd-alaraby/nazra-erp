@@ -19,6 +19,31 @@ import {
   type RestoreResult,
 } from './restoreBackup.constants';
 
+
+/**
+ * useRestoreBackup — the client half of the restore flow.
+ *
+ * The flow, in the order it happens:
+ *   configure  pick the file, parse it, choose tables and a mode. Tables the server will
+ *              never accept are not offered at all (FORBIDDEN_TABLE_NAMES); tables that
+ *              can change access or accounting need an explicit opt-in
+ *              (SENSITIVE_TABLE_NAMES), and `replace` needs its own confirmation.
+ *   review     show exactly what will be written, table by table, before anything is sent.
+ *   results    per-table counts, the rejected-foreign-tenant rows, and the rollback button.
+ *
+ * What the server does with what this hook sends (supabase/functions/restore-backup):
+ *   authenticates, resolves one tenant, refuses tables outside the whitelist, validates
+ *   every row against the two SQL contracts, rewrites every row with the caller's
+ *   tenant_id, takes a snapshot, then writes. A failure before the snapshot means nothing
+ *   was written; a failure after it leaves the snapshot rollback-able.
+ *
+ * Two things this hook must not hide:
+ *   - A 503 from the server is a state of the deployment (the contract package has not
+ *     landed), not a user error. The server's own message is shown, not a generic one.
+ *   - Rollback is possible while the snapshot row is still 'active'. The review step says
+ *     so instead of claiming the write cannot be undone.
+ */
+
 interface UseRestoreBackupOptions {
   knownTables: { name: string; label: string }[];
   onClose: () => void;
@@ -269,7 +294,11 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
       const finishedAt = new Date();
 
       if (error) {
-        toast.error(`فشل الاستعادة: ${getSafeErrorMessage(error)}`);
+        // The server sends a code and an Arabic message for the states it knows about
+        // (a contract that has not been deployed, a check that could not run). Showing a
+        // generic message instead would erase the only thing that explains them.
+        const serverMessage = await readFunctionErrorMessage(error);
+        toast.error(serverMessage || `فشل الاستعادة: ${getSafeErrorMessage(error)}`);
         setStep('configure');
         return;
       }
@@ -459,4 +488,16 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
     handleRollback,
     setStep,
   };
+}
+
+/** Read the JSON body of a failed Edge Function response, if it has one. */
+async function readFunctionErrorMessage(error: unknown): Promise<string | null> {
+  const context = (error as { context?: Response }).context;
+  if (!context || typeof context.clone !== 'function') return null;
+  try {
+    const body = (await context.clone().json()) as { error?: unknown };
+    return typeof body?.error === 'string' && body.error.trim() ? body.error : null;
+  } catch {
+    return null;
+  }
 }
