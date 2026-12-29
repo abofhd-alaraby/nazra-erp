@@ -28,15 +28,15 @@ serve(async (req) => {
 
   console.log('[approve-expense] Request received');
 
-  try {
-    // Declared before the first use: these were declared 120 lines below their first
-    // use, so every request that reached the rate-limit branch threw before it got there.
-    const correlationId = getCorrelationId(req);
-    const denialContext: DenialContext = { correlationId };
-    // Every refusal carries the id that ties it to the server log, including the ones that
-    // say "we could not check" - those need it most.
-    const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId };
+  // Declared outside the try: a const declared inside it is not in scope in the catch,
+  // so the catch block itself threw and the 500 left without CORS and without the id.
+  // Every refusal carries the id that ties it to the server log, including the ones that
+  // say "we could not check" - those need it most.
+  const correlationId = getCorrelationId(req);
+  const denialContext: DenialContext = { correlationId };
+  const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId };
 
+  try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
@@ -194,6 +194,9 @@ serve(async (req) => {
         { status: 403, headers: respHeaders }
       );
     }
+    // The log line for a later refusal must name the company the request was scoped to;
+    // leaving this until the end left it null on every refusal in between.
+    denialContext.tenantId = tenantId;
 
     // Idempotency guard
     const idemKey = getIdempotencyKey(req);
@@ -412,7 +415,6 @@ serve(async (req) => {
     );
 
   } catch (error) {
-    console.error('[approve-expense] Unexpected error:', error);
     console.error('[approve-expense] Unexpected error:', error);
     return new Response(
       JSON.stringify({ success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' }),

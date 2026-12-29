@@ -8,12 +8,12 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
-  try {
-    // Every response carries the id that ties it to the server log - the ones that say
-    // "we could not check" need it most.
-    const correlationId = getCorrelationId(req)
-    const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId }
+  // Outside the try on purpose: the catch needs these too, and a const declared inside
+  // the try is not in scope there - the error path threw an error of its own.
+  const correlationId = getCorrelationId(req)
+  const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId }
 
+  try {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {
       console.error('No Authorization header')
