@@ -492,3 +492,21 @@ debit 4120: before=0     after=25.00
 **النتيجة على البناء: ٩ دوال** — عيلة `create_journal_for_*` كلها (`invoice`, `payment`, `purchase_invoice`, `supplier_payment`, `goods_receipt`, `delivery_note`), و`reverse_journal_for_credit_note`, `reverse_stock_for_credit_note`, `nz_dispatch_events`.
 
 كلهم **بند قديم في السجل**، مش عيب تثبيت. مسجّلين صريحين في `_links.known` بسببهم. **متصلحوش** لأن تصليحهم تغيير مسار خطأ على مسار فلوس — محتاج قرار وإصلاح منفصل.
+
+## التسعة: مين بينادي ومين بيقرا الرد
+
+**الفحص السادس لقي ٩ دوال بترجّع `success:true` ومفيش فيها `raise`. القياس على المستدعين بيقسّمهم تلاتة مختلفة تمامًا:**
+
+| الدالة | مين بيناديها | المستدعي بيقرا الرد؟ | الحكم |
+|---|---|---|---|
+| `record_supplier_payment` | `create_journal_for_supplier_payment` | **لأ** — `PERFORM` والتعليق بيقول «Never blocks the payment» | **حرج: دفعة مورد بتتسجل من غير قيد** |
+| `cancel_credit_note` | `reverse_journal_for_credit_note` | بيمسك الاستثناء في `v_journal_result`، **ثم بيكمّل ويحوّل الحالة لـ`cancelled` ويرجّع `success:true`** | **حرج: إلغاء مرتجع من غير عكس قيده** |
+| `confirm_credit_note` | `reverse_stock_for_credit_note` + `create_journal_for_credit_note` | بيحوّل لـ`confirmed` الأول، بيمسك الاتنين، **ويرجّع `success:true`** | **حرج: تأكيد مرتجع من غير عكس مخزون ولا قيد** |
+| `post_goods_receipt` | `create_journal_for_goods_receipt` | أيوه — `RAISE` جوّه البلوك، و`EXCEPTION WHEN OTHERS` بيرجّع **`success:false`** مع سبب | سليم |
+| `post_delivery_note` | `create_journal_for_delivery_note` | نفس النمط | سليم |
+| `post_purchase_invoice` | `create_journal_for_purchase_invoice` | `RAISE EXCEPTION 'JOURNAL_FAILED'` | سليم |
+| `nz_dispatch_events` | الكرون | بيقرا `->>'success'` وبيسجّل الحدث `failed` | سليم |
+
+**`post_goods_receipt` مش من الصنف الحرج.** الـ`RAISE` جوّه بلوك بيمسك كل حاجة، بس الـhandler بيرجّع `success:false` مع السبب قبل ما يعمل `RAISE` لأي حاجة تانية. يعني الفشل بيوصل للمستدعي.
+
+**التلاتة الحرجة بس هما اللي يتصلحوا.** الإصلاح واحد للثلاثة: `success:false` مع سبب، و`raise` لما الفشل بيسيب البيانات غلط — يعني `record_supplier_payment` ميتنفّذش من غير قيد، و`cancel_credit_note`/`confirm_credit_note` ميتحوّلوش لحالة نهائية قبل ما القيد والمخزون ينجحوا.

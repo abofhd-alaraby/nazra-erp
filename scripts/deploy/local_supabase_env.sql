@@ -46,7 +46,15 @@ do $$ begin
   end if;
 end $$;
 
-create extension if not exists pgcrypto with schema public;
+-- pgcrypto في extensions زي سوبابيز بالظبط، مش في public.
+-- لما كانت في public، حراسة FIX-051 كانت بتعدّ ٢٨ دالة pgcrypto كإنها مكشوفة،
+-- الملف كان بيرمي، والـrollback كان بيرجّع revoke على storage_tenant_from_path —
+-- فالدالة تفضل anon-executable في البناء. تعرض حقيقي سببه سطر واحد هنا.
+create extension if not exists pgcrypto with schema extensions;
+-- سوبابيز بتحط extensions في search_path بتاع الدور، عشان نداءات زي digest() و
+-- crypt() تتصرّف من غير تأهيل. من غير السطر ده الميجريشنز اللي بتناديها
+-- بتفشل بعد ما pgcrypto تنتقل من public.
+alter role postgres set search_path to "$user", public, extensions;
 create extension if not exists pg_trgm with schema extensions;
 create extension if not exists pg_cron with schema pg_catalog;
 
@@ -123,23 +131,4 @@ create or replace function storage.filename(name text) returns text language sql
 $$;
 alter table storage.objects enable row level security;
 alter table storage.buckets enable row level security;
--- local shim artifacts: real pgcrypto lives in the extensions schema on Supabase,
--- so its functions must not be anon-executable in public (the repo's FIX-051 guard counts them)
-do $shim_revokes$
-declare f text;
-begin
-  -- Only on this local shim: the revokes below exist because pgcrypto is created
-  -- in public here, while on Supabase it lives in extensions. Guarded by
-  -- to_regprocedure so the same file runs on an image where pgcrypto is already
-  -- in extensions: there public.crypt does not exist and a bare revoke aborts
-  -- the build (measured: 'function public.crypt(text, text) does not exist').
-  foreach f in array array[
-    'crypt(text,text)', 'digest(text,text)', 'digest(bytea,text)', 'gen_salt(text)',
-    'gen_random_bytes(integer)', 'hmac(text,text,text)',
-    'pgp_sym_encrypt(text,text)', 'pgp_sym_decrypt(bytea,text)'
-  ] loop
-    if to_regprocedure('public.' || f) is not null then
-      execute format('revoke execute on function public.%s from public, anon, authenticated', f);
-    end if;
-  end loop;
-end $shim_revokes$;
+-- pgcrypto بقى في extensions، فمفيش حاجة تستاهل شيم الـrevoke هنا.
