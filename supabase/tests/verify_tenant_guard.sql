@@ -910,3 +910,39 @@ begin
     raise notice 'RSLT fail FAIL_BLOCK_S15: % (sqlstate %)', sqlerrm, sqlstate;
   end;
 end $$;
+
+-- ١١) بيئة الفحص: **بتتطبع كرقم**، مش بتتفسر. السطر اللي تحت بيطلع `env=0` لو البيئة سليمة.
+--     الشرط في الـworkflow هو `env = 0`، فلازم الرقم يطلع من الملف نفسه.
+--     اتنين هما اللي بيخلوا أي فحص عديم المعنى: اتصال مش قابل للكتابة، و`auth.uid()`
+--     مش بيقرا الـJWT (الحزام الإضافي بيبقى غير مقيس وأي «رفض» بيبقى لسبب تاني).
+do $$
+declare
+  _w boolean := false;
+  _uid uuid;
+  _bad text := '';
+begin
+  begin
+    create temp table if not exists _env_probe(x int) on commit drop;
+    insert into _env_probe values (1);
+    _w := true;
+  exception when others then
+    _bad := _bad || 'connection:' || sqlerrm || ' · ';
+  end;
+
+  begin
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001"}', true);
+    _uid := auth.uid();
+    perform set_config('request.jwt.claims', '', true);
+    if _uid is null then
+      _bad := _bad || 'auth.uid()=null · ';
+    end if;
+  exception when others then
+    _bad := _bad || 'auth.uid():' || sqlerrm || ' · ';
+  end;
+
+  if not _w or _bad <> '' then
+    raise notice 'RSLT env=1 ENV_UNSOUND: %', nullif(_bad, '');
+  else
+    raise notice 'RSLT env=0 ENV_OK: اتصال قابل للكتابة · auth.uid() بيقرا request.jwt.claims';
+  end if;
+end $$;

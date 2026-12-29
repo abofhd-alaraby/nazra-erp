@@ -23,17 +23,23 @@ psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=0 \
 ok=$(grep -c 'RSLT ok' /tmp/verify_tenant_guard.out)
 refused=$(grep -c 'RSLT fail' /tmp/verify_tenant_guard.out)
 skips=$(grep -c 'RSLT skip' /tmp/verify_tenant_guard.out)
-# انهيار بيئة/اتصال، مش رفض مقصود: أي خطأ مش موسوم RSLT fail
-env=$(grep -E 'psql: error|ERROR:' /tmp/verify_tenant_guard.out | grep -vc 'RSLT fail')
-[ "$env" -eq 0 ]      || { echo "ENV_ERROR: $env — الفحص ما اشتغلش"; exit 1; }
+# البيئة: الملف نفسه بيطبعها كرقم (env=0 سليمة · env=1 مش سليمة · مفيش سطر = غير مقيسة = فشل)
+env=$(grep -o 'RSLT env=[0-9]*' /tmp/verify_tenant_guard.out | tail -1 | cut -d= -f2)
+# وحزام تاني: أي خطأ خام مش موسوم RSLT fail (نظريًا مش بيحصل بعد عزل الفحوص)
+raw=$(grep -E 'psql: error|ERROR:' /tmp/verify_tenant_guard.out | grep -vc 'RSLT fail' || true)
+total=$(grep -c "RSLT o[k]" supabase/tests/verify_tenant_guard.sql)
+echo "TOTAL_CHECKS=$total · ok=$ok · fail=$refused · skips=$skips · env=${env:-unset} · raw=$raw"
+[ "$total" -gt 0 ]    || { echo "NO_CHECKS: total=0 — الملف مفيهوش ولا فحص"; exit 1; }
+[ "${env:-1}" -eq 0 ] || { echo "ENV_ERROR: env=${env:-unset} — البيئة مش سليمة، الفحص مش دليل"; exit 1; }
+[ "$raw" -eq 0 ]      || { echo "RAW_ERRORS: $raw"; exit 1; }
 [ "$refused" -eq 0 ]  || { echo "REFUSED: $refused حالة رفض مقصود"; exit 1; }
 [ "$skips" -le 4 ]    || { echo "SKIP_OVER_LIMIT: $skips"; exit 1; }
-total=$(grep -c "RSLT o[k]" verify_tenant_guard.sql); echo "TOTAL_CHECKS=$total"
 [ "$ok" -ge $((total - skips)) ] || { echo "FAIL: ok=$ok total=$total skips=$skips"; exit 1; }
 ```
 - `ON_ERROR_STOP=0` مقصود: الفحص بيكمّل ويطلّع كل الفشل مش أول واحد. **ولما الحكم بيتنقل من كود الخروج لـ`grep`، الـ`grep` نفسه بيبقى الضابط — فلازم يتصمم كضابط.**
 - **النتائج مهيكلة:** كل سطر نتيجة بيبدأ بـ`RSLT ok` · `RSLT fail` · `RSLT skip` — مطابقة على **وسم**، مش على نص حر. والانهيار البيئي (`psql: error` · أي `ERROR:` مش موسوم) بيتعدّ لوحده، فالتقرير بيفرّق بين **رفض مقصود** و**بيئة مكسورة**.
-- **شرطين، مش شرط:** `env = 0` و`refused = 0` لوحدهم بيعدّوا على ملف فاضي. **`ok >= total - skips` هو اللي بيمنع «صفر فحص = صفر فشل»** — و`psql` بيطبع أخطاءه القاتلة بحروف صغيرة (`psql: error: could not open file …` · `psql: error: connection … failed`)، فمن غير الشرط الإيجابي ده الاتنين بيدّوا أخضر.
+- **البيئة غير السليمة بتنزّل العدادات، واللي بيمسكها `env` مش `fail`:** قِسْتها على اتصال `default_transaction_read_only=on` → `RSLT env=1` والفحص نزل لـ`ok=10 fail=2` بدل ٢٦/٠. يعني `ok` و`fail` لوحدهم مش دليل على إن البيئة صح، والسطر اللي بيقول `env` هو اللي بيمسكها.
+- **`env` بقى مطبوع من الملف، مش مستنتج:** آخر سطر `RSLT env=<n>` في المخرج هو الحكم (`0` سليمة · `1` مش سليمة). غياب السطر = غير مقيسة = فشل، لأن غياب القياس مش نجاح. **`ok >= total - skips` هو اللي بيمنع «صفر فحص = صفر فشل»** — و`psql` بيطبع أخطاءه القاتلة بحروف صغيرة (`psql: error: could not open file …` · `psql: error: connection … failed`)، فمن غير الشرط الإيجابي ده الاتنين بيدّوا أخضر.
 - **حد أقصى للسكيب: ٤.** الأربعة دول بالظبط اللي محتاجين دور أعلى (٣ · ٤ · ١٢ + خط أساس العزل). **من غير الحد ده، بيئة مفيهاش صلاحيات كانت هتسكّيب كل الحالات وتطلع خضراء بصفر فحص** — نفس «فحص بيعدّي وهو مش بيفحص». فوق الحد الأمر بيطلع `SKIP_OVER_LIMIT` وأحمر.
 - **`total` بيتحسب من الملف، مش مكتوب:** `total=$(grep -c "RSLT o[k]" verify_tenant_guard.sql)` = ٢٦ النهاردة (كل فحص مستقل بيطبع سطر `RSLT` واحد؛ والحالة ١٢ فحصين فبتطبع سطرين لو اتخطّت). الرانر بيطبع `TOTAL_CHECKS`، والشرط `ok >= total - skips` مع `bad = 0` و`env = 0`. **رقم مكتوب بالإيد بيفضل ثابت بعد ما الحالات تزيد، أو يستحيل يتحقق لما الحدود تختلف.** لو الحالات زادت، الرقم يزيد معاها. **رقم بيفضل ثابت بعد ما الحالات تزيد هو نفسه فحص بيعدّي وهو مش شغّال.**
 - **شرط «جلسة مستقلة، ممنوع `-1`» مسؤولية الرانر، مش حارس SQL.** مفيش حاجة جوّه الملف تمنع حد من لفّه في معاملة خارجية؛ الـCI هو اللي بيفرضه (لما البند يتقفل).

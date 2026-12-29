@@ -107,16 +107,22 @@ jobs:
     # Runs supabase/tests/verify_tenant_guard.sql against a database built from this
     # commit's migrations, with the recipe in DELIVERY-ORDER.md: ON_ERROR_STOP=0 (the
     # file rolls its own blocks back and must not be wrapped in one transaction),
-    # bad=0, skips<=4, and ok >= 25 - skips. The positive count is what stops "zero
-    # checks ran" from reading as green; the skip ceiling is what stops a build with
-    # fewer privileges from skipping its way to green.
+    # env=0, bad=0, skips<=4, and ok >= total - skips.
     #
-    # continue-on-error is TEMPORARY: it stays until the first green run, and it is
-    # removed in a follow-up commit the moment a run reports ok=25 bad=0 skips=0.
-    # The removal then sits in the branch history right next to the run that
-    # justified it, instead of reading as housekeeping. Recorded in the PR
-    # description so it is not forgotten.
-    continue-on-error: true
+    # `total` is counted from the test file itself, not typed here: a check that
+    # disappears takes the threshold down with it, instead of a fixed 25 leaving
+    # room for one missing check to read as green. The positive count is what stops
+    # "zero checks ran" from reading as green; the skip ceiling is what stops a
+    # build with fewer privileges from skipping its way to green.
+    #
+    # `env` is printed by the test file as `RSLT env=0|1`. It used to be inferred
+    # from unlabelled ERROR lines, which is zero in every case — a condition that
+    # looked like it measured something. A missing env line fails now: not measured
+    # is not green.
+    #
+    # continue-on-error was removed in the commit that follows the first green run
+    # (ok=26 · skips=0 · bad=0 · TOTAL=26), so the removal sits next to the run that
+    # justified it instead of reading as housekeeping.
     steps:
       - uses: actions/checkout@v4
 
@@ -140,20 +146,31 @@ jobs:
           OUT="$RUNNER_TEMP/verify_tenant_guard.out"
           psql "$DB_URL" -X -q -v ON_ERROR_STOP=0 \
                -f supabase/tests/verify_tenant_guard.sql 2>&1 | tee "$OUT"
-          ok=$(grep -c 'OK_' "$OUT" || true)
-          skips=$(grep -c 'SKIP_ELEVATED' "$OUT" || true)
-          bad=$(grep -cE 'FAIL_|ERROR:|psql: error:' "$OUT" || true)
+          # العدّ من سطور RSLT المهيكلة. العدد الكلي من الملف نفسه — مش رقم مكتوب هنا.
+          ok=$(grep -c 'RSLT ok' "$OUT" || true)
+          refused=$(grep -c 'RSLT fail' "$OUT" || true)
+          skips=$(grep -c 'RSLT skip' "$OUT" || true)
+          env=$(grep -o 'RSLT env=[0-9]*' "$OUT" | tail -1 | cut -d= -f2)
+          env=${env:-unset}
+          # حزام تاني: خطأ خام مش موسوم RSLT fail (بعد عزل الفحوص نظريًا مش بيحصل)
+          raw=$(grep -E 'psql: error|ERROR:' "$OUT" | grep -vc 'RSLT fail' || true)
+          bad=$((refused + raw))
+          total=$(grep -c "RSLT o[k]" supabase/tests/verify_tenant_guard.sql || true)
           {
             echo ""
             echo "### verify_tenant_guard"
             echo ""
-            echo "| ok | skips | bad |"
-            echo "|---|---|---|"
-            echo "| $ok | $skips | $bad |"
+            echo "| total | ok | fail | skips | env | raw errors |"
+            echo "|---|---|---|---|---|---|"
+            echo "| $total | $ok | $refused | $skips | $env | $raw |"
+            echo ""
+            echo "TOTAL_CHECKS=$total"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$bad" -ne 0 ]; then echo "FAIL: bad=$bad"; exit 1; fi
+          if [ "$total" -le 0 ]; then echo "NO_CHECKS: total=$total — الملف مفيهوش ولا فحص"; exit 1; fi
+          if [ "$env" != "0" ]; then echo "ENV_ERROR: env=$env — البيئة مش سليمة، الفحص مش دليل"; exit 1; fi
+          if [ "$bad" -ne 0 ]; then echo "FAIL: bad=$bad (fail=$refused · raw=$raw)"; exit 1; fi
           if [ "$skips" -gt 4 ]; then echo "SKIP_OVER_LIMIT: skips=$skips > 4 — البيئة مش هي البيئة المقصودة"; exit 1; fi
-          if [ "$ok" -lt $((25 - skips)) ]; then echo "FAIL: ok=$ok < $((25 - skips))"; exit 1; fi
+          if [ "$ok" -lt $((total - skips)) ]; then echo "FAIL: ok=$ok < $((total - skips)) (total=$total skips=$skips)"; exit 1; fi
 
       - name: Stop local Supabase
         if: always()
