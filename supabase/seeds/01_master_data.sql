@@ -81,5 +81,21 @@ begin
     (v_tenant,'اختبار - تركيب عنبر 6×30','TEST-SEED زيارة مزرعة النيل','high', current_date + 3),
     (v_tenant,'اختبار - متابعة دفعة مورد الأعلاف','TEST-SEED تحصيل','medium', current_date + 7);
 
+  -- الفترة المحاسبية للسنة الحالية: بدونها أي قيد بتاريخ السنة دي بيترفض
+  -- (enforce_fiscal_period_open). الفترات اللي بتتفتح تلقائيًا على المستأجر
+  -- الجديد هي 2027 و2028، فالـseed على 2026 كان بيفشل عند أول قيد افتتاحي.
+  insert into fiscal_periods (tenant_id, name, start_date, end_date, status, is_closed)
+  select v_tenant,
+         'السنة المالية ' || extract(year from current_date)::int,
+         make_date(extract(year from current_date)::int, 1, 1),
+         make_date(extract(year from current_date)::int, 12, 31),
+         'open', false
+   where not exists (
+     select 1 from fiscal_periods f
+      where f.tenant_id = v_tenant
+        and f.start_date <= make_date(extract(year from current_date)::int, 1, 1)
+        and f.end_date   >= make_date(extract(year from current_date)::int, 12, 31)
+   );
+
   raise notice 'stage1 done for tenant %', v_tenant;
 end $$;
