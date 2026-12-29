@@ -75,14 +75,52 @@ else
   echo "NOTE (D-422): نسخة قياس محلية — بوابة النسخة الاحتياطية متخطاة."
 fi
 
-LOG=$(mktemp)
+# اللوج في مكان ثابت مش mktemp: الأثر لازم يفضل بعد ما الشل يقفل.
+# APPLY_LOG_DIR يحدد المكان؛ الافتراضي /var/log/nazra-deploy ولو مش قابل للكتابة
+# بيرجع لـ$TMPDIR. الاسم فيه الوقت واسم الملف عشان كل تنفيذ يبقى له ملف.
+LOG_DIR="${APPLY_LOG_DIR:-/var/log/nazra-deploy}"
+mkdir -p "$LOG_DIR" 2>/dev/null || LOG_DIR="${TMPDIR:-/tmp}"
+LOG="$LOG_DIR/apply_package.$(date +%Y%m%dT%H%M%S).$(basename "$FILE").log"
+: > "$LOG" 2>/dev/null || { echo "FAIL: cannot write log $LOG"; exit 2; }
+echo "log            : $LOG"
+
 psql -h "${PGHOST:-127.0.0.1}" -p "${PGPORT:-5434}" -U "${PGUSER:-postgres}" -X -1 -v ON_ERROR_STOP=0 -f "$FILE" > "$LOG" 2>&1
 RC=$?
+
+# صف في migration_log من السكربت نفسه — الأثر في القاعدة مش في /tmp.
+# القيد الفريد (filename, file_sha256) معناه: ملف اتنفّذ بنجاح قبل كده ما ينفعش
+# يتكتب له صف تاني. فالفشل بعد نجاح سابق بيتسجل في اللوج الثابت بس، والسكربت
+# بيقول ده صريح بدل ما يسكت.
+record_ledger() {
+  local verdict="$1" rc="$2"
+  local sha lines env base out
+  sha=$(sha256sum "$FILE" | cut -d' ' -f1)
+  lines=$(wc -l < "$FILE" | tr -d ' ')
+  env="${APPLY_ENVIRONMENT:-published}"
+  base=$(basename "$FILE")
+  out=$(psql -h "${PGHOST:-127.0.0.1}" -p "${PGPORT:-5434}" -U "${PGUSER:-postgres}" \
+        -X -At -v ON_ERROR_STOP=1 \
+        -v f="$base" -v s="$sha" -v l="$lines" -v e="$env" \
+        -v n="$verdict: rc=$rc · log=$LOG" \
+        -c "insert into public.migration_log(filename, file_sha256, file_lines, environment, note)
+            values (:'f', :'s', :'l'::int, :'e', :'n')
+            on conflict (filename, file_sha256) do nothing
+            returning id" 2>&1)
+  if [ $? -ne 0 ]; then
+    echo "LEDGER: مفيش صف اتكتب — $out"
+  elif [ -n "$out" ]; then
+    echo "LEDGER: صف $verdict اتكتب في migration_log (id=$out)"
+  else
+    echo "LEDGER: صف موجود بالفعل لنفس (filename, sha256) — مفيش كتابة (السجل append-only). التفاصيل في $LOG"
+  fi
+}
 
 if judge "$RC" "$LOG"; then
   echo "RESULT: OK — no errors in the output and psql exited 0"
   tail -5 "$LOG"
+  record_ledger "APPLY" "$RC"
   exit 0
 fi
 echo "RESULT: FAILED — rolled back by -1"
+record_ledger "ROLLBACK" "$RC"
 exit 3
