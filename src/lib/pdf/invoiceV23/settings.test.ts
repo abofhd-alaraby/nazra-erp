@@ -30,7 +30,9 @@ describe("invoice v23 defaults", () => {
   });
   it("keeps the tax row switch on by default; the document decides the rest", () => {
     expect(resolveSettings(null).sections.taxRow).toBe(true);
-    expect(resolveSettings({ primary_color: "#dc2626" }).sections.taxRow).toBe(true);
+    expect(resolveSettings({ primary_color: "#dc2626" }).sections.taxRow).toBe(
+      true,
+    );
   });
 
   it("carries the stored tax and its snapshot rate into the print document", () => {
