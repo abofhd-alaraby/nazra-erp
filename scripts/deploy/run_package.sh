@@ -31,13 +31,17 @@ if [ "$ACTUAL" != "$EXPECT" ]; then
   exit 2
 fi
 
-# A package must be plain SQL: the runner owns the transaction. -i: case-insensitive,
-# because BEGIN;/COMMIT; in upper case is just as fatal as lower case.
-if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback)[[:space:]]*;' "$FILE"; then
-  echo "FAIL: package contains transaction control (begin/commit/rollback). Remove it — the runner owns the transaction."
-  grep -Eni '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback)[[:space:]]*;' "$FILE" | head -5
-  exit 2
+# Mode detection: the file owns its transaction or the runner does — never both.
+# -i: case-insensitive, because BEGIN;/COMMIT; in upper case is just as real as lower case.
+TXN_RE='^[[:space:]]*(begin|start[[:space:]]+transaction)[[:space:]]*;'
+if grep -Eqi "$TXN_RE" "$FILE"; then
+  MODE=file-transaction
+  TXN_FLAGS=""
+else
+  MODE=wrapped-1
+  TXN_FLAGS="--single-transaction"
 fi
+echo "MODE: $MODE"
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 if [ ! -f "$HERE/../conn.sh" ]; then
@@ -103,15 +107,22 @@ select md5(string_agg(x, '|' order by x)) from (
 BEFORE=$($PSQL -X -At -c "$CATSIG_SQL")
 
 if [ "${APPLY:-0}" = "1" ]; then
-  OUT=$($PSQL -X -At --single-transaction -v ON_ERROR_STOP=1 -f "$FILE" 2>&1); RC=$?
+  OUT=$($PSQL -X -At $TXN_FLAGS -v ON_ERROR_STOP=1 -f "$FILE" 2>&1); RC=$?
 else
   # dry run: same package, plus a deliberate error at the end so the whole transaction rolls back.
   WRAP=$(mktemp)
   cat "$FILE" > "$WRAP"
   printf '\ndo $$ begin raise exception %s; end $$;\n' "'DRYRUN_ROLLBACK'" >> "$WRAP"
-  OUT=$($PSQL -X -At --single-transaction -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=$?
+  OUT=$($PSQL -X -At $TXN_FLAGS -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=$?
   rm -f "$WRAP"
 fi
+
+# Judgement counts errors, not only the exit code: a raise inside do aborts the block, not the
+# file, so a package can exit 0 and still carry an error in the log.
+ERR_RE='psql: error|ERROR:|FATAL|error:|exception'
+WARN_RE='there is already a transaction in progress|there is no transaction in progress'
+ERRORS=$(printf '%s\n' "$OUT" | grep -Eic "$ERR_RE" || true)
+WARNINGS=$(printf '%s\n' "$OUT" | grep -Eic "$WARN_RE" || true)
 
 AFTER=$($PSQL -X -At -c "$CATSIG_SQL")
 
@@ -121,14 +132,18 @@ if [ "${APPLY:-0}" != "1" ]; then
   echo "  catalog after   : $AFTER"
   [ "$BEFORE" = "$AFTER" ] && echo "  catalog signature unchanged (functions, tables/columns, constraints, triggers, policies, types, RLS flags): YES" \
                            || echo "  catalog signature unchanged (functions, tables/columns, constraints, triggers, policies, types, RLS flags): NO"
+  echo "  mode            : $MODE"
+  [ "$WARNINGS" -gt 0 ] && printf '%s\n' "$OUT" | grep -Ei "$WARN_RE" | sed 's/^/  warning: /'
   echo "$OUT" | grep -Ei 'error|exception' | head -10
   exit 0
 fi
 
-if [ $RC -ne 0 ]; then
-  echo "RESULT: FAILED (psql exit $RC) — package rolled back."
+[ "$WARNINGS" -gt 0 ] && printf '%s\n' "$OUT" | grep -Ei "$WARN_RE" | sed 's/^/  warning: /'
+
+if [ $RC -ne 0 ] || [ "$ERRORS" -gt 0 ]; then
+  echo "RESULT: FAIL (rc=$RC · errors=$ERRORS · warnings=$WARNINGS) · mode=$MODE"
   echo "  catalog signature unchanged (functions, tables/columns, constraints, triggers, policies, types, RLS flags): $([ "$BEFORE" = "$AFTER" ] && echo YES || echo NO)"
-  echo "$OUT" | tail -20
+  echo "$OUT" | grep -Ei "$ERR_RE" | head -10
   exit 3
 fi
 
@@ -136,7 +151,7 @@ SIG=$($PSQL -X -At -v pat="'$PAT'" -f "$HERE/signature.sql" 2>&1 | grep '^SIG_' 
 NAME=$(basename "$FILE" .sql)
 $PSQL -X -At -q -c "insert into migration_log (filename,file_sha256,file_lines,environment,applied_at,touched_objects,note) values ('$NAME','$ACTUAL',$(wc -l < "$FILE"),'published',now(),'{}','run_package.sh v3: expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE after_catalog=$AFTER signature=[$SIG]') on conflict (filename,file_sha256) do nothing" >/dev/null
 
-echo "RESULT: OK"
+echo "RESULT: PASS (rc=$RC · errors=$ERRORS · warnings=$WARNINGS) · mode=$MODE"
 echo "  expected sha256 : $EXPECT"
 echo "  computed sha256 : $ACTUAL"
 echo "  catalog before  : $BEFORE"

@@ -1,4 +1,5 @@
 -- =====================================================================
+-- runner     : أي رانر (الملف بيملك المعاملة — begin; أول عبارة وcommit; آخر سطر)
 -- H01 — «سياق شركة واحد» (4.7 · 4.22) + تجهيز الشركة الجديدة ذرّيًا
 --        + دورة حياة الاشتراك (تجربة ← نشِط ← سماح ← قراءة فقط) + مالك المنصة برّه الشركات
 -- package id : H01-v1
@@ -23,9 +24,16 @@
 --                في شركة مش بتاعته، وبعدها provision_tenant بيرفضه). ده DDL على auth:
 --                لو الدور مش مسموح له، الحزمة بتقف بـraise صريح ومبتكملش.
 --              · public.assign_new_user_role() → بحث بالاسم مقيّد بالشركة
+--              (create_invite وswitch_user_tenant وrecompute_* مش بتلمس هنا — شوف
+--               ميجريشن الانحراف 20261228205100: المنشورة هي الحقيقة، والريبو بيتقى عليها.)
 -- does NOT touch: أي عمود مبالغ · أي دالة ترحيل (post_document_atomic وأخواتها) · redeem_invite
---              · get_current_tenant · أي منح قائم · جداول/أعمدة/سياسات auth (auth.users
+--              · get_current_tenant · جداول/أعمدة/سياسات auth (auth.users
 --              بيتلمس في نقطة واحدة بس: إسقاط التريجر المذكور فوق)
+-- ALSO CREATES: private.demo_seed (علامة البيانات التجريبية) · بيانات تجريبية مع كل
+--              تجهيز (عميل · منتج · فاتورة **مسودة**، بلا قيد وبلا ترقيم حقيقي).
+-- CHANGES GRANTS (مش «مفيش منح»): بيسحب insert/update/delete على tenants وuser_tenants
+--              من authenticated وanon، وبيسيب select. الرجوع بيرجّع الكتابة — فالمنح
+--              جزء من الحزمة ومكتوبة هنا بدل ما تتفهم غلط.
 -- ملاحظة: مفيش begin/commit هنا. التنفيذ بـ psql -1 (معاملة واحدة) أو من داخل معاملة الاختبار.
 --
 -- ⚠ اللي بيمنع سباق «عضويتين في نفس اللحظة» هو الفهرس الفريد
@@ -36,6 +44,13 @@
 --   لكل جدول في آخر الملف، وأي جدول شركة جديد من غير حارس بيوقف الترحيل.
 -- =====================================================================
 
+-- كل بلوك في الملف ده بيعمل raise (٦٥ raise في ١٧٤٨ سطر). مع ON_ERROR_STOP=off
+-- الـraise بيوقف البلوك بس والرانر بيكمّل اللي بعده — يعني الحزمة بتفشل وبتطبّق
+-- نصّها. الضمانة دلوقتي من الملف نفسه: begin; هنا وcommit; آخر سطر، فكل raise
+-- بيرجّع الصفر. ومفيش أوامر psql في الملف: مسار بناء القاعدة في الـCI مش psql،
+-- و`\set` بتوصل لبارسر SQL (اتقاست في الـCI: syntax error at or near "\" · 42601).
+begin;
+
 -- ---------------------------------------------------------------------
 -- 0) فحص مسبق: قيد «مستخدم واحد = شركة واحدة» مش بينفع يتفرض على بيانات فيها
 --    مستخدم في أكتر من شركة. بنقف ونقول الأسماء، مش بنختار بدل حد.
@@ -44,6 +59,11 @@ do $pre$
 declare
   _n    int;
   _list text;
+  _n2   int;
+  _list2 text;
+  _base_fp  text;
+  _base_n   int;
+  _base_cur int;
 begin
   select count(*), string_agg(x.user_id::text || ' (' || x.c || ' شركات)', ', ')
     into _n, _list
@@ -58,14 +78,71 @@ begin
   end if;
 
   raise notice 'H01 preflight: صفر مستخدم في أكتر من شركة — القيد آمن.';
+
+  -- «مفيش مسار» ≠ «مفيش صف». حارس §6 بيمنع الكتابة الجديدة بس؛ صف مالك منصة موجود
+  -- من قبل الحارس بيفضل زي ما هو. لو فيه مالك منصة نشط عضو شركة، الـinvariant اللي
+  -- §6 كله مبني عليه مكسور من أول يوم، والحزمة بتعدّي وهي فاكرة إنها حمته.
+  select count(*), string_agg(pa.user_id::text, ', ')
+    into _n2, _list2
+    from public.platform_admins pa
+    join public.user_tenants ut on ut.user_id = pa.user_id
+   where pa.is_active;
+
+  if _n2 > 0 then
+    raise exception 'H01 ABORTED: % مالك منصة نشط عضو في شركة (%). الحارس بيمنع الكتابة الجديدة ومش بيصلّح صفوف قديمة — القرار قبل التنفيذ.',
+      _n2, _list2;
+  end if;
+
+  raise notice 'H01 preflight: صفر مالك منصة نشط عضو في شركة — الحارس مش بيحمي صف مكسور من الأول.';
+
+  -- خط أساس السياسات: الرجوع بيمقارن بيه، فلو مش موجود الرجوع مش هيقدر يثبت إن
+  -- الحالة اللي سابها هي الأصل. الحزمة مش بتسجّله بنفسها — التسجيل قبلها هو اللي
+  -- بيدّي معنى للمقارنة. البريفلايت: 20261228205900_h01_policy_baseline_preflight.sql
+  if to_regclass('private.policy_baseline_meta') is null
+     or to_regclass('private.policy_baseline') is null then
+    raise exception 'H01 ABORTED: مفيش خط أساس سياسات (private.policy_baseline). شغّل البريفلايت 20261228205900_h01_policy_baseline_preflight.sql قبل الحزمة. مفيش أي تغيير اتعمل.';
+  end if;
+
+  select m.fingerprint, m.row_count into _base_fp, _base_n
+    from private.policy_baseline_meta m where m.id = 1;
+
+  if _base_fp is null then
+    raise exception 'H01 ABORTED: جدول خط الأساس موجود وبلا بصمة — البريفلايت ما خلّصش. مفيش أي تغيير اتعمل.';
+  end if;
+
+  select count(*) into _base_cur from private.policy_baseline;
+  if _base_cur <> _base_n then
+    raise exception 'H01 ABORTED: خط الأساس ناقص — البصمة بتقول % صف والجدول فيه %. أعد تشغيل البريفلايت بعد مراجعة الجدول.',
+      _base_n, _base_cur;
+  end if;
+
+  raise notice 'H01 preflight: خط أساس السياسات موجود (بصمة % · % صف).', _base_fp, _base_n;
 end
 $pre$;
 
 -- ---------------------------------------------------------------------
 -- 1) القيد في القاعدة: صف عضوية واحد لكل مستخدم
 -- ---------------------------------------------------------------------
-create unique index if not exists ux_user_tenants_one_per_user
-  on public.user_tenants (user_id);
+-- `create unique index if not exists` بيعدّي بصمت لو فيه فهرس بالاسم بتعريف
+-- تاني (مش unique، أو على عمود تاني) — والفحص الذاتي بعدين بيعدّ بالاسم فيقول
+-- أخضر على أهم قيد في الحزمة. بنفحص التعريف مش الاسم.
+do $idx$
+declare
+  _def text;
+begin
+  select pg_get_indexdef(c.oid) into _def
+    from pg_class c
+   where c.relnamespace = 'public'::regnamespace
+     and c.relname = 'ux_user_tenants_one_per_user'
+     and c.relkind = 'i';
+
+  if _def is null then
+    execute 'create unique index ux_user_tenants_one_per_user on public.user_tenants (user_id)';
+  elsif _def not ilike '%unique%' or _def not ilike '%(user_id)%' then
+    raise exception 'H01 ABORTED: فهرس ux_user_tenants_one_per_user موجود بتعريف تاني — مش هعدّي وأنا فاكر إن القيد متفرض. التعريف: %', _def;
+  end if;
+end
+$idx$;
 
 comment on index public.ux_user_tenants_one_per_user is
   'H01: مستخدم واحد = شركة واحدة. قرار محمد ٢٠٢٦-١٢-٢٨. القيد في القاعدة، مش اتفاق في الكود.';
@@ -122,16 +199,53 @@ create trigger trg_user_tenants_single_company
 --    الإنشاء بقى من provision_tenant() بس، والتعديل من دوال المنصة بس.
 -- ---------------------------------------------------------------------
 do $pol$
-declare r record;
+declare
+  r record;
+  _dropped int := 0;
+  _kept    int := 0;
+  _open    text;
+  _noselect text;
 begin
+  -- ⚠ سياسة `ALL` بتغطي SELECT كمان. إسقاطها بياخد معاه الرؤية وبيسيب القايمة
+  -- فاضية بصمت (RLS شغال + صفر سياسة قراءة = صفر صفوف). والكتابة مش محتاجة
+  -- إسقاطها: المنح بتتسحب تحت، وسياسة ALL بلا منحة كتابة زخرفية. فبنسقط
+  -- INSERT/UPDATE/DELETE بس، وبنسيب ALL مكانه.
   for r in
     select tablename, policyname from pg_policies
      where schemaname = 'public'
        and tablename in ('user_tenants', 'tenants')
-       and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+       and cmd in ('INSERT', 'UPDATE', 'DELETE')
   loop
     execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
+    _dropped := _dropped + 1;
   end loop;
+
+  select count(*) into _kept from pg_policies
+   where schemaname = 'public' and tablename in ('user_tenants', 'tenants')
+     and cmd in ('SELECT', 'ALL');
+
+  -- شرطان قبل أي منحة قراءة: RLS شغال، وسياسة بتغطي SELECT موجودة.
+  -- RLS مقفول ⇒ كل مستخدم مسجّل بيقرا كل العضويات وكل الشركات.
+  select string_agg(c.relname, ' · ') into _open
+    from pg_class c
+   where c.relnamespace = 'public'::regnamespace
+     and c.relname in ('user_tenants', 'tenants')
+     and not c.relrowsecurity;
+  if _open is not null then
+    raise exception 'H01 ABORTED: RLS مش مفعّل على % — منحة SELECT هتفتح كل الصفوف. مفيش تغيير اتعمل.', _open;
+  end if;
+
+  select string_agg(x.tbl, ' · ') into _noselect
+    from (values ('user_tenants'), ('tenants')) x(tbl)
+   where not exists (
+     select 1 from pg_policies p
+      where p.schemaname = 'public' and p.tablename = x.tbl
+        and p.cmd in ('SELECT', 'ALL'));
+  if _noselect is not null then
+    raise exception 'H01 ABORTED: مفيش سياسة بتغطي SELECT على % — القايمة هتفضى بصمت بعد المنحة.', _noselect;
+  end if;
+
+  raise notice 'H01 §2: أسقطت % سياسة كتابة · سبت % سياسة بتغطي SELECT · RLS شغال على الجدولين', _dropped, _kept;
 end
 $pol$;
 
@@ -140,30 +254,9 @@ revoke insert, update, delete on public.tenants      from authenticated, anon;
 grant select on public.user_tenants to authenticated;
 grant select on public.tenants      to authenticated;
 
--- switch_user_tenant: بيبدّل is_default بين عضويتين. مع عضوية واحدة بقى بلا معنى،
--- وأي نداء ليه معناه العميل لسه بيفترض نموذج قديم — بنرفضه بصوت عالي بدل ما يرجّع false بهدوء.
-create or replace function public.switch_user_tenant(_user_id uuid, _tenant_id uuid)
-returns boolean
-language plpgsql
-security definer
-set search_path to 'public', 'pg_temp'
-as $fn$
-begin
-  if _user_id is null or _user_id <> auth.uid() then
-    raise exception 'NOT_YOUR_ACCOUNT' using errcode = '42501';
-  end if;
-  if not exists (select 1 from public.user_tenants ut
-                  where ut.user_id = _user_id and ut.tenant_id = _tenant_id) then
-    raise exception 'NOT_A_MEMBER' using errcode = '42501';
-  end if;
-  -- عضوية واحدة = الشركة الحالية هي الشركة الوحيدة. مفيش تبديل.
-  raise exception 'ONE_COMPANY_PER_USER: مفيش تبديل شركات — الحساب تابع لشركة واحدة'
-    using errcode = '42501';
-end
-$fn$;
-
-revoke all on function public.switch_user_tenant(uuid, uuid) from public, anon;
-grant execute on function public.switch_user_tenant(uuid, uuid) to authenticated;
+-- switch_user_tenant: **مش بتلمس هنا.** النسخة المنشورة فيها فحص auth.uid()
+-- (مقيس على المنشورة ٢٩ ديسمبر)، وميجريشن الانحراف 20261228205100 هو اللي بيحطها
+-- في الريبو. الحزمة دي مش بتكتبها ولا بترجّعها — عشان مايبقاش فيه نسختين بيتنافسوا.
 
 -- ---------------------------------------------------------------------
 -- 3) دورة حياة الاشتراك: تجربة ١٤ يوم ← نشِط ← سماح ← قراءة فقط.
@@ -290,6 +383,38 @@ revoke all on function public.tenant_is_writable(uuid) from public, anon;
 grant execute on function public.tenant_is_writable(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
+-- 3ب) توكن التجهيز: دليل معاملة، مش علم جلسة
+--     العلم (`h01.provisioning`) كان قيمة جلسة، و`set_config` متاحة لـauthenticated
+--     في بوستجرس — يعني الحارس اللي هو حد الشركة بين المستأجرين كان معلّق على قيمة
+--     يقدر أي عميل يظبطها. التوكن صف في جدول خاص مفيش عليه أي منحة، فمفيش عميل
+--     يقدر يزرعه؛ والمطابقة على (pid, xid) بتخلّيه خاص بالجلسة والمعاملة.
+--     `pg_current_xact_id_if_assigned()` في الفحص (مش `txid_current()`): التانية
+--     بتخصّص XID، والحارس بيفحص في كل كتابة — تخصيص XID من مسار قراءة بيضغط
+--     على wraparound. والكتابة دايمًا ليها XID، فالحارس بيشوف رقم.
+-- ---------------------------------------------------------------------
+do $tok$
+begin
+  if to_regclass('private.provisioning_token') is null then
+    execute 'create table private.provisioning_token (
+               pid        int primary key,
+               xid        bigint not null,
+               created_at timestamptz not null default now())';
+  else
+    if (select count(*) from information_schema.columns
+         where table_schema='private' and table_name='provisioning_token'
+           and column_name in ('pid','xid','created_at')) <> 3 then
+      raise exception 'H01 ABORTED: private.provisioning_token موجود بتعريف تاني — مش هعدّي.';
+    end if;
+  end if;
+  execute 'alter table private.provisioning_token enable row level security';
+  execute 'revoke all on private.provisioning_token from public, anon, authenticated';
+end
+$tok$;
+
+comment on table private.provisioning_token is
+  'H01: توكن مسار التجهيز — صف واحد لكل جلسة بتجهّز شركة. صفر منح لـanon/authenticated/public، فمفيش عميل يقدر يزرعه.';
+
+-- ---------------------------------------------------------------------
 -- 4) القراءة فقط على مستوى القاعدة، مش على مستوى الواجهة.
 --    الحارس statement-level على كل جدول شركة: تكلفته صفر تقريبًا (مرة لكل جملة،
 --    مش لكل صف)، وبيمسك كل مسار — PostgREST وكل دالة definer — لأن التريجر بيشتغل
@@ -317,7 +442,20 @@ begin
 
   _tenant := public.get_current_tenant();
   if _tenant is null then
-    return null; -- مسار تسجيل/تجهيز: الشركة لسه مش موجودة، provision_tenant بيتحقق بنفسه
+    -- جلسة بلا شركة مش «مسموح»: أي مستخدم مسجّل بلا عضوية كان بيعدّي الحارس
+    -- على كل جداول الشركة. المسار الوحيد المسموح هو التجهيز، وبيعلن نفسه بتوكن
+    -- صف في private.provisioning_token — مش بعلم جلسة يقدر أي عميل يرفعه.
+    -- مطابقة على (pid, xid). ولو مفيش XID مخصّص ⇒ NULL ⇒ **رفض**، مش تعدية:
+    -- «مفيش دليل» مش «مطابق».
+    if exists (
+         select 1 from private.provisioning_token t
+          where t.pid = pg_backend_pid()
+            and t.xid = pg_current_xact_id_if_assigned()::text::bigint
+       ) then
+      return null;
+    end if;
+    raise exception 'NO_TENANT_CONTEXT: الجلسة بلا شركة — % على % مرفوض. مسار التجهيز بس هو اللي بيعدّي.',
+      TG_OP, TG_TABLE_NAME using errcode = '42501';
   end if;
 
   _state := public.tenant_subscription_state(_tenant);
@@ -519,14 +657,17 @@ set search_path to 'public', 'pg_temp'
 as $fn$
 declare
   v_name text := case when p_is_owner then 'مدير النظام' else 'مشاهد' end;
-  v_role public.app_role := case when p_is_owner then 'admin'::public.app_role else 'sales'::public.app_role end;
+  -- الدور مش ثابت في الكود: بيتاخد من `base_role` بتاع الدور المخصص اللي
+  -- اتسند فعلًا. الحارس بيشترط تطابق `user_roles.role` مع `base_role`، فأي
+  -- قيمة ثابتة هنا بتختلف عن التصنيف الحقيقي في أول تغيير ليه.
+  v_role public.app_role;
   v_id uuid;
 begin
   if p_user_id is null or p_tenant_id is null then
     raise exception 'ASSIGN_INPUT_NULL: user أو tenant فاضي' using errcode = '42501';
   end if;
 
-  select cr.id into v_id
+  select cr.id, cr.base_role into v_id, v_role
     from public.custom_roles cr
    where cr.name = v_name
      and (cr.tenant_id = p_tenant_id or cr.tenant_id is null)
@@ -573,8 +714,14 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 begin
+  -- `profiles.full_name` = NOT NULL. تسجيل بالتليفون مالوش بريد، فـ
+  -- `split_part(NULL,'@',1)` بيرجّع NULL والإدراج بيفشل — يعني التسجيل يتقفل
+  -- للحالة دي. الاحتياطي الأخير بيقفلها.
   insert into public.profiles (id, full_name)
-  values (NEW.id, coalesce(nullif(NEW.raw_user_meta_data ->> 'full_name', ''), split_part(NEW.email, '@', 1)))
+  values (NEW.id,
+          coalesce(nullif(NEW.raw_user_meta_data ->> 'full_name', ''),
+                   nullif(split_part(coalesce(NEW.email, ''), '@', 1), ''),
+                   'مستخدم'))
   on conflict (id) do nothing;
   return NEW;
 end
@@ -587,7 +734,7 @@ $fn$;
 -- شركة ثابتة بالـUUID: `a0000000-0000-0000-0000-000000000001`. يعني أي حد
 -- بيعمل حساب بيدخل شركة مش بتاعته، بعضوية `is_default = true` — وده بيكسر
 -- «مستخدم واحد = شركة واحدة» من أول تسجيل، وبيدي عضوية في شركة قائمة لأي حد
--- يعمل حساب. على المنشورة الشركة دي هي شركة محمد.
+-- يعمل حساب. على المنشورة الشركة دي شركة قائمة.
 --
 -- النسخة دي بتحترم بس شركة **معلنة صراحة** في بيانات المستخدم (مسار الدعوة).
 -- مفيش دعوة = مفيش عضوية: الشركة بتيجي من provision_tenant.
@@ -664,6 +811,38 @@ end
 $fn$;
 
 -- ---------------------------------------------------------------------
+-- 4هـ) علامة البيانات التجريبية
+--     مش عمود على customers/products/invoices: ده تغيير سكيما على ٣ جداول،
+--     وinvoices عليها ٢٥ تريجر. والتنظيف بالاسم («عميل تجريبي») بيموت أول ما
+--     حد يغيّر الاسم. صف لكل كائن بيدّي حذف بالمعرّف، وبيتمسح مع الرجوع،
+--     ومش بيلمس جداول الأعمال.
+-- ---------------------------------------------------------------------
+do $ds$
+begin
+  if to_regclass('private.demo_seed') is null then
+    execute 'create table private.demo_seed (
+               tenant_id  uuid not null references public.tenants(id) on delete cascade,
+               table_name text not null,
+               row_id     uuid not null,
+               created_at timestamptz not null default now(),
+               primary key (table_name, row_id))';
+  else
+    -- `create table if not exists` بيعدّي بصمت على تعريف تاني — بنفحص الأعمدة.
+    if (select count(*) from information_schema.columns
+         where table_schema='private' and table_name='demo_seed'
+           and column_name in ('tenant_id','table_name','row_id','created_at')) <> 4 then
+      raise exception 'H01 ABORTED: private.demo_seed موجود بتعريف تاني — مش هعدّي وأنا فاكر إن العلامة شغالة.';
+    end if;
+  end if;
+  execute 'alter table private.demo_seed enable row level security';
+  execute 'revoke all on private.demo_seed from public, anon, authenticated';
+end
+$ds$;
+
+comment on table private.demo_seed is
+  'H01: علامة البيانات التجريبية — صف لكل كائن اتزرع مع تجهيز الشركة. الحذف بالمعرّف، مش بالاسم.';
+
+-- ---------------------------------------------------------------------
 -- 5) التجهيز الذرّي: شركة + مالكها + الفترة المحاسبية + دليل الحسابات + الأدوار
 --    في معاملة واحدة. الفشل في أي خطوة = مفيش شركة نصّ-جاهزة.
 --
@@ -693,6 +872,9 @@ declare
   _roles   int := 0;
   _res     jsonb;
   _state   text;
+  _demo_cust uuid;
+  _demo_prod uuid;
+  _demo_inv  uuid;
   -- نفس الستة اللي الشركة الموجودة عندها بالاسم، عشان أي كود بيدوّر على
   -- «مشاهد» أو «مدير النظام» يلاقيهم في كل شركة، ومحدش يخترع أسماء جديدة.
   _sys_roles text[][] := array[
@@ -708,6 +890,12 @@ begin
   if _uid is null then
     raise exception 'NOT_AUTHENTICATED' using errcode = '42501';
   end if;
+
+  -- علم مسار التجهيز: الحارس بيسمح بجلسة بلا شركة لو العلم ده مرفوع بس.
+  -- is_local = true ⇒ بيرجع تلقائيًا بانتهاء المعاملة، وبنشيله صريح في الآخر.
+  insert into private.provisioning_token (pid, xid)
+  values (pg_backend_pid(), pg_current_xact_id()::text::bigint)
+  on conflict (pid) do update set xid = excluded.xid, created_at = now();
 
   _name := btrim(coalesce(_company_name, ''));
   if length(_name) < 2 then
@@ -816,6 +1004,34 @@ begin
      and not exists (select 1 from public.role_section_permissions rsp
                       where rsp.role_id = cr.id and rsp.section = v.section);
 
+  -- (هـ-٣) «مشاهد» لازم يغطي خط أساس `sales` بالكامل — بعدّ ومقارنة، وفشل مش تحذير.
+  --
+  -- السبب: `custom_roles.base_role` بتاع «مشاهد» = 'sales' (مفيش `viewer` في
+  -- `app_role`)، و`user_roles.role` لازم يطابقه عشان `guard_user_roles_custom_role`.
+  -- و`user_permission_matrix` بتعرض `role_baseline` محسوبة من `ur.role` ده. فالنهاردة
+  -- الصلاحيات الصريحة بتغطي خط الأساس، وبكره أي قسم يتضاف لخط أساس sales هيظهر
+  -- لـ«مشاهد» بلا قرار من حد. الشرط ده بيحوّل التسرّب الصامت لفشل تجهيز مسمّى.
+  declare
+    _uncovered text;
+  begin
+    select string_agg(b.section, ', ' order by b.section) into _uncovered
+      from public.role_section_baseline b
+     where b.role = 'sales'
+       and not exists (
+         select 1
+           from public.role_section_permissions rsp
+           join public.custom_roles cr on cr.id = rsp.role_id
+          where cr.tenant_id = _tid
+            and cr.name = 'مشاهد'
+            and rsp.section = b.section
+            and rsp.can_view);
+
+    if _uncovered is not null then
+      raise exception 'VIEWER_BASELINE_UNCOVERED: «مشاهد» مش مغطي أقسام من خط أساس sales: % — التجهيز اتوقف عشان الصلاحية دي متتسرّبش صامتة.', _uncovered
+        using errcode = '42501';
+    end if;
+  end;
+
   -- (و) دليل الحسابات: نفس الـ٢٧ حساب القياسي اللي بيزرعه 20260203063444،
   --     بس بـ tenant_id الشركة. (الحسابات المزروعة القديمة بـNULL مش بتتلمس.)
   insert into public.chart_of_accounts (tenant_id, code, name, name_en, account_type, normal_balance, description)
@@ -916,7 +1132,44 @@ begin
   values (_tid, _name, 'EGP')
   on conflict do nothing;
 
+  -- -------------------------------------------------------------------
+  -- بيانات تجريبية — عشان أول شاشة تبان شغالة، مش فاضية.
+  -- نفس معاملة التجهيز: لو أي خطوة فشلت، الشركة كلها بترجع.
+  -- فاتورة **مسودة**: approval_status='draft' ⇒ trg_require_invoice_journal
+  -- بيفرض القيد على 'approved' بس، فالبيانات التجريبية ما بتدخلش محاسبة ولا
+  -- اعتماد ولا حراسه. والرقم 'DEMO-…' مش من شكل INV-… فمش بياخد رقم من
+  -- الترقيم الحقيقي (assign_doc_number بيتدخّل على الأشكال المولّدة بس).
+  -- -------------------------------------------------------------------
+  insert into public.customers (tenant_id, name)
+  values (_tid, 'عميل تجريبي')
+  returning id into _demo_cust;
+  insert into private.demo_seed (tenant_id, table_name, row_id)
+  values (_tid, 'customers', _demo_cust);
+
+  insert into public.products (tenant_id, name, selling_price)
+  values (_tid, 'منتج تجريبي', 100)
+  returning id into _demo_prod;
+  insert into private.demo_seed (tenant_id, table_name, row_id)
+  values (_tid, 'products', _demo_prod);
+
+  insert into public.invoices
+    (tenant_id, customer_id, invoice_number, status, approval_status,
+     subtotal, discount_amount, tax_amount, total_amount, notes)
+  values
+    (_tid, _demo_cust, 'DEMO-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)),
+     'pending', 'draft', 100, 0, 0, 100, 'فاتورة تجريبية — مش محاسبة ولا ترحيل')
+  returning id into _demo_inv;
+
+  insert into public.invoice_items (tenant_id, invoice_id, product_id, quantity, unit_price, total_price)
+  values (_tid, _demo_inv, _demo_prod, 1, 100, 100);
+
+  insert into private.demo_seed (tenant_id, table_name, row_id)
+  values (_tid, 'invoices', _demo_inv);
+
   _state := public.tenant_subscription_state(_tid);
+
+  -- التجهيز خلص: التوكن بيتشال، والحارس بيرجع يشتغل عادي على الجلسة دي.
+  delete from private.provisioning_token where pid = pg_backend_pid();
 
   return jsonb_build_object(
     'tenant_id',        _tid,
@@ -928,8 +1181,14 @@ begin
     'accounts_created', _acc,
     'roles_created',    _roles,
     'periods',          (select count(*) from public.fiscal_periods fp where fp.tenant_id = _tid),
-    'posting_keys',     (select count(*) from public.posting_account_map m where m.tenant_id = _tid)
+    'posting_keys',     (select count(*) from public.posting_account_map m where m.tenant_id = _tid),
+    'demo_rows',        (select count(*) from private.demo_seed d where d.tenant_id = _tid)
   );
+exception
+  when others then
+    -- لو التجهيز فشل والساعي مسك الخطأ وكمل، التوكن ما يفضلش معلّق في الجلسة.
+    delete from private.provisioning_token where pid = pg_backend_pid();
+    raise;
 end
 $fn$;
 
@@ -975,7 +1234,11 @@ as $fn$
 declare
   _t uuid;
 begin
-  if TG_OP = 'UPDATE' and NEW.is_active is not true then
+  -- الاستثناء مقصور على تعطيل نفس المستخدم. تعديل `user_id` مع `is_active=false`
+  -- كان بيعدّي: صف معطّل يتوجّه لأي مستخدم، وبعدها تفعيله بيعدّي الفحص لو
+  -- المستخدم مش عضو شركة — يعني مالك منصة من غير أي تدقيق.
+  if TG_OP = 'UPDATE' and NEW.is_active is not true
+     and NEW.user_id is not distinct from OLD.user_id then
     return NEW;
   end if;
   select ut.tenant_id into _t from public.user_tenants ut where ut.user_id = NEW.user_id limit 1;
@@ -1155,10 +1418,16 @@ declare
   _unguarded text;
   _no_trunc text;
 begin
-  select count(*) into _idx from pg_indexes
-   where schemaname = 'public' and indexname = 'ux_user_tenants_one_per_user';
+  -- الفحص على التعريف مش على الاسم: فهرس بالاسم ده بتعريف تاني بيمر من عدّ الاسم.
+  select count(*) into _idx from pg_index i
+    join pg_class c on c.oid = i.indexrelid
+   where c.relname = 'ux_user_tenants_one_per_user'
+     and c.relnamespace = 'public'::regnamespace
+     and i.indisunique
+     and i.indnatts = 1
+     and (select attname from pg_attribute a where a.attrelid = c.oid and a.attnum = 1) = 'user_id';
   if _idx <> 1 then
-    raise exception 'CHECK FAILED: قيد العضوية الواحدة مش موجود';
+    raise exception 'CHECK FAILED: قيد العضوية الواحدة مش موجود بتعريفه الصح (فريد على user_id)';
   end if;
 
   select count(*) into _trg from pg_trigger
@@ -1210,49 +1479,99 @@ end
 $chk$;
 
 -- 7ب) سلوكيًا: عضوية تانية لنفس المستخدم بترفض (داخل معاملة فرعية بتتراجع)
+--     الفحص بيثبت **السبب** مش النتيجة: رفض بأي سبب تاني (عمود NOT NULL جديد، صلاحية،
+--     قيد مختلف) مش دليل على قيد الشركة الواحدة — وبيوقف الحزمة بدل ما يعديها.
+--     على قاعدة المنشورة الشركة الأولى هي a0000000-0000-0000-0000-000000000001 (شركة
+--     قائمة). الفحص بيقرا منها للقراءة بس: مفيش أي تعديل أو مسح لصفوفها، وكل الإدراج
+--     في معاملة فرعية بترجع. والتراجع نفسه مقيس بعدّادات قبل/بعد، مش نوتس.
 do $probe1$
 declare
   _uid  uuid;
   _t1   uuid;
   _t2   uuid;
+  _t_before  int;
+  _ut_before int;
+  _t_after   int;
+  _ut_after  int;
+  _denied    text;
 begin
-  select id into _t1 from public.tenants order by created_at nulls last limit 1;
-  if _t1 is null then
-    raise notice 'PROBE SKIPPED: مفيش شركة في القاعدة';
-    return;
-  end if;
-  select user_id into _uid from public.user_tenants where tenant_id = _t1 limit 1;
-  if _uid is null then
-    raise notice 'PROBE SKIPPED: مفيش عضو في الشركة الأولى';
-    return;
-  end if;
+  select count(*) into _t_before  from public.tenants;
+  select count(*) into _ut_before from public.user_tenants;
 
-  begin
-    insert into public.tenants (name, slug) values ('__probe_second_company__', '__probe_second_company__')
-    returning id into _t2;
-    insert into public.user_tenants (user_id, tenant_id, role, is_default)
-    values (_uid, _t2, 'member', false);
-    raise exception 'PROBE FAILED: العضوية التانية عدّت';
+  begin  -- ↓ المعاملة الفرعية: كل اللي بيتزرع جواها بيرجع في آخرها
+    -- الفحص بيعمل بياناته بنفسه بدل ما يتخطى: قاعدة فاضية (بناء جديد) كانت
+    -- بتخلّي الفحص ده «PROBE SKIPPED» ويمشي — يعني أهم قيد في الحزمة بلا دليل
+    -- على بناء نظيف. كل اللي بيتزرع هنا بيرجع في آخر البلوك.
+    select id into _t1 from public.tenants order by created_at nulls last limit 1;
+    if _t1 is null then
+      insert into public.tenants (name, slug)
+      values ('__probe_first_company__', '__probe_first_company__')
+      returning id into _t1;
+    end if;
+
+    select user_id into _uid from public.user_tenants where tenant_id = _t1 limit 1;
+    if _uid is null then
+      _uid := gen_random_uuid();
+      begin
+        insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at,
+                                raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+        values (_uid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+                'h01-probe1-' || _uid::text || '@example.invalid', now(),
+                '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now());
+      exception
+        when insufficient_privilege then
+          raise exception 'PROBE FAILED: مقدرتش أزرع مستخدم صناعي للفحص ٧ب — صلاحية ناقصة على auth.users (%).', sqlerrm;
+      end;
+      insert into public.user_tenants (user_id, tenant_id, role, is_default)
+      values (_uid, _t1, 'member', true);
+    end if;
+
+    begin
+      insert into public.tenants (name, slug) values ('__probe_second_company__', '__probe_second_company__')
+      returning id into _t2;
+      insert into public.user_tenants (user_id, tenant_id, role, is_default)
+      values (_uid, _t2, 'member', false);
+      _denied := null;
+    exception
+      when others then
+        _denied := sqlstate || '|' || sqlerrm;
+    end;
+
+    -- تصنيف السبب: الحارس بيرمي 23505 برسالة ONE_COMPANY_PER_USER، والفهرس بيرمي
+    -- 23505 بيسمّي نفسه. أي سبب تاني (NOT NULL، check، صلاحية) = القيد ما اتجربش.
+    if _denied is null then
+      raise exception 'PROBE FAILED: العضوية التانية عدّت — القيد مش متفرض.';
+    elsif split_part(_denied, '|', 1) in ('23505', 'P0001')
+      and split_part(_denied, '|', 2) like 'ONE_COMPANY_PER_USER%' then
+      raise notice 'CHECK OK: العضوية التانية اترفضت من الحارس (SQLSTATE %) — %',
+        split_part(_denied, '|', 1), split_part(split_part(_denied, '|', 2), E'\n', 1);
+    elsif split_part(_denied, '|', 1) = '23505'
+      and split_part(_denied, '|', 2) like '%ux_user_tenants_one_per_user%' then
+      raise notice 'CHECK OK: العضوية التانية اترفضت من الفهرس الفريد — %',
+        split_part(split_part(_denied, '|', 2), E'\n', 1);
+    else
+      raise exception 'PROBE FAILED: العضوية التانية اترفضت لسبب مش قيد الشركة الواحدة (SQLSTATE|رسالة = %) — القيد ما اتجربش.', _denied;
+    end if;
+
+    raise exception 'PROBE_ROLLBACK';
   exception
     when others then
-      if sqlerrm like 'PROBE FAILED%' then
+      if sqlerrm <> 'PROBE_ROLLBACK' then
         raise;
-      end if;
-      if sqlerrm like 'ONE_COMPANY_PER_USER%' then
-        raise notice 'CHECK OK: العضوية التانية اترفضت (%)', split_part(sqlerrm, E'\n', 1);
-      else
-        raise notice 'CHECK OK: العضوية التانية اترفضت بسبب %', sqlerrm;
       end if;
   end;
 
-  raise exception 'PROBE_ROLLBACK';
-exception
-  when others then
-    if sqlerrm = 'PROBE_ROLLBACK' then
-      raise notice 'PROBE ROLLED BACK: القاعدة زي ما كانت';
-    else
-      raise;
-    end if;
+  -- قياس التراجع، مش شهادة عليه.
+  select count(*) into _t_after  from public.tenants;
+  select count(*) into _ut_after from public.user_tenants;
+  if _t_after <> _t_before then
+    raise exception 'PROBE FAILED: tenants مش رجع للعدد اللي كان (% ← %).', _t_before, _t_after;
+  end if;
+  if _ut_after <> _ut_before then
+    raise exception 'PROBE FAILED: user_tenants مش رجع للعدد اللي كان (% ← %).', _ut_before, _ut_after;
+  end if;
+  raise notice 'PROBE ROLLED BACK (مقيس): tenants % = % · user_tenants % = %',
+    _t_before, _t_after, _ut_before, _ut_after;
 end
 $probe1$;
 
@@ -1274,9 +1593,9 @@ begin
             'h01-probe-' || _uid::text || '@example.invalid', now(),
             '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now());
   exception
-    when others then
-      raise notice 'PROBE SKIPPED: مقدرتش أزرع مستخدم صناعي (%)', sqlerrm;
-      return;
+    when insufficient_privilege then
+      -- فحص بيتخطى = مفيش فحص. الحزمة مش بتنزل بلا دليل سلوكي على التجهيز.
+      raise exception 'PROBE FAILED: مقدرتش أزرع مستخدم صناعي — صلاحية ناقصة على auth.users (%). التنفيذ لازم يكون بدور عنده DDL على auth.users.', sqlerrm;
   end;
 
   _res := private.provision_tenant_core(_uid, 'شركة فحص H01', 'فحص', null, 14);
@@ -1290,8 +1609,9 @@ begin
   select count(*) into _map from public.posting_account_map
    where tenant_id = (_res ->> 'tenant_id')::uuid;
 
-  if _acc < 27 then
-    raise exception 'PROBE FAILED: % حساب بس في دليل الحسابات', _acc;
+  -- الدالة بتزرع ٣١ حساب (٢٧ قياسي + ٤). أرضية ٢٧ كانت بتعدّي لو الأربعة سقطوا.
+  if _acc <> 31 then
+    raise exception 'PROBE FAILED: دليل الحسابات فيه % حساب (المتوقع ٣١)', _acc;
   end if;
   if _roles < 6 then
     raise exception 'PROBE FAILED: % دور نظامي بس', _roles;
@@ -1453,3 +1773,6 @@ $note$;
 -- الريبو، وأي حساب مثبت جوّاه بيبقى حساب مالك منصة في كل نسخة. الهوية الحقيقية
 -- موجودة في سجل التنفيذ عند مالك القاعدة وفي fixture سكربت القبول، مش هنا.
 -- =====================================================================
+
+-- آخر الملف: قفل المعاملة. أي raise فوق هنا بيرجّع الصفر.
+commit;

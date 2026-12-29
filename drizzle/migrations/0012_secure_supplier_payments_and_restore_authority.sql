@@ -1,3 +1,4 @@
+-- SUPERSEDED by supabase/migrations/20261229120000_restore_contracts_and_tenant_guard.sql
 CREATE OR REPLACE FUNCTION public.record_supplier_payment(
   _supplier_id uuid,
   _amount numeric,

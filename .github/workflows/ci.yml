@@ -63,6 +63,19 @@ jobs:
       - name: Lint
         run: bun run lint
 
+  migration-commit-guard:
+    name: Migration commit guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checker self-test
+        # الفاحص نفسه محروس: commit في النص مرفوض، وفي الآخر مقبول.
+        run: bash scripts/deploy/check-migration-commits.sh --self-test
+      - name: No commit; before the end of a migration
+        # ملف فيه commit; في النص بيسيب نص الشغل متعمول commit لو اللي بعده فشل،
+        # والسجل بيقول نجاح. الاستثناء الوحيد موثّق بالاسم والبصمة جوه السكربت.
+        run: bash scripts/deploy/check-migration-commits.sh
+
   tenant-guard:
     name: Tenant write guard
     runs-on: ubuntu-latest
@@ -85,8 +98,18 @@ jobs:
 
       - name: Build the database from this commit's migrations
         run: |
-          npx --yes supabase@2 start
+          # بدء الستاك بيعمل bind لبورتات ثابتة (54324 لواحد). لو البورت كان مشغول
+          # (حاوية سايبة على نفس الهوست) التشغيل بيفشل بالكامل. محاولة تانية بعد
+          # تنظيف الستاك بتخلي الفشل ده فشل حقيقي مش سباق بورت.
+          npx --yes supabase@2 start \
+            || { npx --yes supabase@2 stop --no-backup || true; sleep 5; npx --yes supabase@2 start; }
           npx --yes supabase@2 db reset --yes
+
+      - name: Deploy script self-test
+        # الحكم على نتيجة التنفيذ (RC + psql: error) هو اللي بيمنع «حزمة ناجحة وهي
+        # ما لمستش القاعدة». الاختبار ده بلا قاعدة وبلا شبكة، وأي تراجع في المنطق
+        # بيسقط هنا بدل ما يظهر في تسجيل نجاح على المنشورة.
+        run: bash scripts/deploy/apply_package.sh --self-test
 
       - name: Tenant write guard coverage
         run: |
@@ -96,6 +119,96 @@ jobs:
             exit 2
           fi
           SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
+
+  verify-tenant-guard:
+    name: Tenant guard verification
+    # اتنين jobs بيقوموا ستاك سوبابيز كامل. لو اشتغلوا مع بعض على نفس الهوست بيتخانقوا
+    # على بورت ثابت (54324) وواحد فيهم بيسقط بسبب مش شغله. الترتيب بيمنع السباق،
+    # و if: always() بيمنع إن فشل الأول يسكّت التاني.
+    needs: tenant-guard
+    if: always()
+    runs-on: ubuntu-latest
+    # Runs supabase/tests/verify_tenant_guard.sql against a database built from this
+    # commit's migrations, with the recipe in DELIVERY-ORDER.md: ON_ERROR_STOP=0 (the
+    # file rolls its own blocks back and must not be wrapped in one transaction),
+    # env=0, bad=0, skips<=4, and ok >= total - skips.
+    #
+    # `total` is counted from the test file itself, not typed here: a check that
+    # disappears takes the threshold down with it, instead of a fixed 25 leaving
+    # room for one missing check to read as green. The positive count is what stops
+    # "zero checks ran" from reading as green; the skip ceiling is what stops a
+    # build with fewer privileges from skipping its way to green.
+    #
+    # `env` is printed by the test file as `RSLT env=0|1`. It used to be inferred
+    # from unlabelled ERROR lines, which is zero in every case — a condition that
+    # looked like it measured something. A missing env line fails now: not measured
+    # is not green.
+    #
+    # continue-on-error was removed in the commit that follows the first green run
+    # (ok=26 · skips=0 · bad=0 · TOTAL=26), so the removal sits next to the run that
+    # justified it instead of reading as housekeeping.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - name: Build the database from this commit's migrations
+        run: |
+          # بدء الستاك بيعمل bind لبورتات ثابتة (54324 لواحد). لو البورت كان مشغول
+          # (حاوية سايبة على نفس الهوست) التشغيل بيفشل بالكامل. محاولة تانية بعد
+          # تنظيف الستاك بتخلي الفشل ده فشل حقيقي مش سباق بورت.
+          npx --yes supabase@2 start \
+            || { npx --yes supabase@2 stop --no-backup || true; sleep 5; npx --yes supabase@2 start; }
+          npx --yes supabase@2 db reset --yes
+
+      - name: verify_tenant_guard.sql
+        run: |
+          set -o pipefail
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "verify-tenant-guard: مقدرتش أقرأ DB_URL من supabase status — الفحص مش هينزل أخضر من غير قاعدة." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 2
+          fi
+          OUT="$RUNNER_TEMP/verify_tenant_guard.out"
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=0 \
+               -f supabase/tests/verify_tenant_guard.sql 2>&1 | tee "$OUT"
+          # العدّ من سطور RSLT المهيكلة. العدد الكلي من الملف نفسه — مش رقم مكتوب هنا.
+          ok=$(grep -c 'RSLT ok' "$OUT" || true)
+          refused=$(grep -c 'RSLT fail' "$OUT" || true)
+          skips=$(grep -c 'RSLT skip' "$OUT" || true)
+          env=$(grep -o 'RSLT env=[0-9]*' "$OUT" | tail -1 | cut -d= -f2)
+          env=${env:-unset}
+          # حزام تاني: خطأ خام مش موسوم RSLT fail (بعد عزل الفحوص نظريًا مش بيحصل)
+          raw=$(grep -E 'psql: error|ERROR:' "$OUT" | grep -vc 'RSLT fail' || true)
+          bad=$((refused + raw))
+          total=$(grep -c "RSLT o[k]" supabase/tests/verify_tenant_guard.sql || true)
+          {
+            echo ""
+            echo "### verify_tenant_guard"
+            echo ""
+            echo "| declared (from file) | executed ok | fail | skips | env | raw errors |"
+            echo "|---|---|---|---|---|---|"
+            echo "| $total | $ok | $refused | $skips | $env | $raw |"
+            echo ""
+            echo "TOTAL_CHECKS=$total"
+            echo "EXECUTED_OK=$ok"
+            echo "SKIPS=$skips"
+            echo ""
+            echo "**Measured values (from this run):**"
+            echo ""
+            grep -o 'MEASURED_[A-Z_]*: .*' "$OUT" | sed 's/^/- /' || true
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$total" -le 0 ]; then echo "NO_CHECKS: total=$total — الملف مفيهوش ولا فحص"; exit 1; fi
+          if [ "$env" != "0" ]; then echo "ENV_ERROR: env=$env — البيئة مش سليمة، الفحص مش دليل"; exit 1; fi
+          if [ "$bad" -ne 0 ]; then echo "FAIL: bad=$bad (fail=$refused · raw=$raw)"; exit 1; fi
+          if [ "$skips" -gt 4 ]; then echo "SKIP_OVER_LIMIT: skips=$skips > 4 — البيئة مش هي البيئة المقصودة"; exit 1; fi
+          if [ "$ok" -lt $((total - skips)) ]; then echo "FAIL: ok=$ok < $((total - skips)) (total=$total skips=$skips)"; exit 1; fi
 
       - name: Stop local Supabase
         if: always()
