@@ -1,7 +1,13 @@
--- رجوع H19 · 7.7ب — إعادة customers_safe إلى تعريفها قبل الحزمة
--- يتحقق أولًا أن الـview في حالة ما بعد الحزمة (63cbf35dc3b711980c15ce57854130ad) ثم يعيد الحالة الأصلية (dff395599c71eec10252e75b7d6a808b).
--- بصمة بعد الرجوع: ac28654510332f110755dd684e1f3224
--- لا begin/commit داخل الملف: الرانر يدير المعاملة.
+-- Rollback for 20261229103000_customers_safe_view_shared_condition.sql | sha256 of lines 2..N = e50c6d779eb2483f8cbe188f4950aae43f7f64b351407241903c08fc6593dccd
+-- يعيد customers_safe إلى تعريفها قبل الحزمة، ويتحقق قبل وبعد.
+-- BEGIN/COMMIT مقصودان: الرجوع يُشغَّل يدويًا بـpsql -f، بلا رانر يلفّه، فبدون معاملة
+-- يبقى فشل في النصف = قاعدة نصف مرجوعة. والـCOMMIT هو آخر سطر: لا رسالة نجاح بعده.
+-- بصمة (تعريف + خصائص + صلاحيات) بعد الرجوع: ac28654510332f110755dd684e1f3224
+-- md5 التعريف: قبل الحزمة dff395599c71eec10252e75b7d6a808b · بعد الحزمة 63cbf35dc3b711980c15ce57854130ad
+\set ON_ERROR_STOP on
+BEGIN;
+set local lock_timeout='5s';
+
 do $pre$
 declare d text; o text[];
 begin
@@ -65,3 +71,18 @@ SELECT id,
     last_transaction_date
    FROM customers c
   WHERE tenant_id = get_current_tenant();
+
+do $post$
+declare d text; o text[];
+begin
+  select pg_get_viewdef('public.customers_safe'::regclass, true) into d;
+  select reloptions into o from pg_class where relname='customers_safe';
+  if md5(btrim(rtrim(d,';'))) <> 'dff395599c71eec10252e75b7d6a808b' then
+    raise exception 'POSTCHECK: view definition after rollback is not the pre-fix definition';
+  end if;
+  if not ('security_invoker=true' = any(o)) then
+    raise exception 'POSTCHECK: security_invoker lost after rollback';
+  end if;
+end $post$;
+
+COMMIT;
