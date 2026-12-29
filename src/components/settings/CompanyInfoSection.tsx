@@ -25,6 +25,10 @@ interface CompanySettings {
   phone2: string | null;
   email: string | null;
   tax_number: string | null;
+  /** معدل ضريبة القيمة المضافة للشركة. صفر = غير مسجلة. NULL = ماتحددش. */
+  vat_rate: number | null;
+  /** آخر تأكيد للمعدل. بيتصفّر على القاعدة مع أي تغيير في المعدل. */
+  vat_rate_confirmed_at?: string | null;
   logo_url: string | null;
   currency: string;
   primary_color: string | null;
@@ -38,6 +42,7 @@ const defaultSettings: CompanySettings = {
   phone2: "",
   email: "",
   tax_number: "",
+  vat_rate: null,
   logo_url: null,
   currency: "ج.م",
   primary_color: "#2563eb",
@@ -100,7 +105,10 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
     },
   });
 
-  const updateField = (field: keyof CompanySettings, value: string | null) => {
+  const updateField = (
+    field: keyof CompanySettings,
+    value: string | number | null,
+  ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     onDataChange?.();
   };
@@ -224,6 +232,33 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
               placeholder="أدخل الرقم الضريبي"
               dir="ltr"
             />
+          </div>
+
+          {/* VAT rate — إعداد الشركة، مش رقم في الكود */}
+          <div className="space-y-2">
+            <Label htmlFor="vat_rate">معدل ضريبة القيمة المضافة ٪</Label>
+            <Input
+              id="vat_rate"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={100}
+              step={0.01}
+              value={formData.vat_rate ?? ""}
+              onChange={(e) =>
+                updateField(
+                  "vat_rate",
+                  e.target.value === "" ? null : Number(e.target.value),
+                )
+              }
+              placeholder="14"
+              dir="ltr"
+            />
+            <p className="text-xs text-muted-foreground">
+              صفر = الشركة مش مسجلة في القيمة المضافة: الفاتورة تطلع بلا ضريبة،
+              وسطر الضريبة يختفي من الشاشة والطباعة والقيد. أي تغيير هنا بيلغي
+              التأكيد السابق ويطلب تأكيد جديد.
+            </p>
           </div>
 
           {/* Colors */}

@@ -6,6 +6,7 @@
  */
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Outlet, useLocation } from "@/lib/router-compat";
+import { VatRateNotice } from "@/components/settings/VatRateNotice";
 import SectionGuard from "@/components/shared/SectionGuard";
 import { cn } from "@/lib/utils";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
@@ -110,6 +111,7 @@ export function AdaptiveShell({
           </div>
 
           <main className="container-wide p-2.5 lg:p-6">
+            <VatRateNotice />
             <PageErrorBoundary>
               <Suspense fallback={<PageLoadingState />}>
                 <PageTransition direction="fade" duration="fast">

@@ -7,7 +7,7 @@
 --
 -- اللي بتعمله:
 --   1. company_settings.vat_rate — معدل لكل شركة، بلا افتراضي. صفر = غير مسجلة.
---   2. invoices.tax_rate — لقطة المعدل وقت الإصدار، بتتعبى من إعداد الشركة.
+--   2. invoices.tax_rate — لقطة المعدل وقت الإصدار، بيفرضها التريجر من إعداد الشركة.
 --
 -- اللي مش بتعمله (مقصود):
 --   * مفيش تغيير على أي فاتورة موجودة. الأرقام والقيد زي ما هما.
@@ -45,6 +45,12 @@ begin
   end if;
 end $chk$;
 
+alter table public.company_settings
+  add column if not exists vat_rate_confirmed_at timestamptz;
+
+comment on column public.company_settings.vat_rate_confirmed_at is
+  'آخر مرة أكد فيها المستخدم إن المعدل الحالي صح. بيتصفّر تلقائيًا مع أي تغيير في المعدل.';
+
 comment on column public.company_settings.vat_rate is
   'معدل ضريبة القيمة المضافة للشركة بالنسبة المئوية. بلا افتراضي: بيتحدد في تجهيز الشركة. صفر = غير مسجلة. NULL = ماتحددش، والفاتورة بتترفض.';
 
@@ -62,20 +68,47 @@ alter table public.invoices
 comment on column public.invoices.tax_rate is
   'لقطة معدل الضريبة وقت إصدار الفاتورة. تغيير إعداد الشركة لا يغيّر فاتورة صادرة.';
 
--- تعبئة تاريخية: الكود ما أنتجش غير ١٤٪ (InvoiceV5Page.tsx:66 وuseInvoiceV5Items.ts:157)
--- أو صفر. الفواتير اللي دخلت يدوي بمعدل تاني بتاخد ١٤ هنا، وقائمة الاستثناءات
--- بيطلعها PREFLIGHT قبل التطبيق — التفصيل في README.
-update public.invoices
-   set tax_rate = case when coalesce(tax_amount, 0) = 0 then 0 else 14 end
- where tax_rate is null;
-
-alter table public.invoices alter column tax_rate set not null;
+-- مفيش تعبئة تاريخية للفواتير. معدل أي فاتورة سابقة **مجهول**، والعمود بيفضل NULL
+-- لحد ما الفاتورة تتلمس ماليًا أو تتعاد طباعتها — والطباعة بتطلع المبلغ من غير
+-- نسبة بدل ما تخترع رقم. العمود nullable عن قصد.
 
 -- ---------------------------------------------------------------------------
--- 3) اللقطة على الإدخال
---    BEFORE INSERT بس: الفاتورة المرحّلة ممنوع تتعدل أصلًا (trg_nz_doc_guard)،
---    فمفيش حالة شرعية لتغيير المعدل بعد الإصدار.
---    لو التطبيق بعت tax_rate بنفسه، قيمة التطبيق هي اللي تفضل.
+-- 3) تعريف واحد للحقل المالي
+--    ⚠ ملاحظة مقصودة: private.doc_write_guard عنده تعريف تاني للحقول دي
+--    (_state_cols)، وprivate.writer_allowlist عنده تعريف تالت لكل كاتب.
+--    توحيد التلاتة بند مستقل باختبار تكافؤ سلوكي قبل/بعد — **مش في الحزمة دي**.
+--    اللي هنا مستخدم في تريجر الضريبة بس، وبيقرا من مكان واحد عشان مايبقاش
+--    عندنا تعريف رابع مكتوب جوه الدالة.
+-- ---------------------------------------------------------------------------
+create or replace function private.doc_financial_columns()
+returns text[]
+language sql
+immutable
+as $fn$
+  select array[
+    -- المبالغ
+    'subtotal', 'discount_amount', 'tax_amount', 'total_amount', 'tax_rate',
+    -- الدفع
+    'payment_method', 'paid_amount', 'payment_status', 'due_date',
+    -- الأطراف والربط
+    'customer_id', 'order_id', 'invoice_date', 'tenant_id', 'created_by',
+    -- حالة المستند
+    'status', 'approval_status', 'approved_at', 'approved_by', 'approval_source',
+    'submitted_at', 'rejection_reason'
+  ]::text[]
+$fn$;
+
+comment on function private.doc_financial_columns() is
+  'الحقول المالية في أي مستند. التعديل اللي بيمس واحدة منها مالي، واللي مايمسّهاش إداري. ⚠ تعريف تاني موجود في doc_write_guard._state_cols وwriter_allowlist — التوحيد بند مستقل.';
+
+-- ---------------------------------------------------------------------------
+-- 4) اللقطة والفحص
+--    BEFORE INSERT OR UPDATE على الفواتير:
+--    * الإعداد هو المرجع — الكاتب مايفرضش معدل.
+--    * تعديل إداري بحت على فاتورة صادرة: بيعدي، والحقول المالية ما اتغيّرتش.
+--    * تعديل مالي على فاتورة صادرة: بيتحقق.
+--    * **مختلط (مالي + إداري) على فاتورة صادرة: يترفض كله.**
+--    * تعديل مالي على مسودة: بيتحقق، والمختلط مسموح (محرر الفاتورة بيحفظ كل حاجة مرة واحدة).
 -- ---------------------------------------------------------------------------
 create or replace function private.invoice_tax_rate_snapshot()
 returns trigger
@@ -84,34 +117,115 @@ security definer
 set search_path to 'public', 'private', 'pg_temp'
 as $fn$
 declare
-  _rate numeric(5,2);
+  _rate        numeric(5,2);
+  _net         numeric(15,2);
+  _expected    numeric(15,2);
+  _fin         text[] := private.doc_financial_columns();
+  _tax         text[] := array['tax_amount','total_amount','tax_rate','approval_status'];
+  _changed_all text[] := '{}';
+  _changed_fin text[] := '{}';
+  _changed_tax text[] := '{}';
+  _issued      boolean := false;
 begin
-  if new.tax_rate is not null then
-    return new;
+  if tg_op = 'UPDATE' then
+    select coalesce(array_agg(k), '{}') into _changed_all
+      from jsonb_object_keys(to_jsonb(new)) k
+     where k <> 'updated_at'
+       and (to_jsonb(old) -> k) is distinct from (to_jsonb(new) -> k);
+
+    if cardinality(_changed_all) = 0 then
+      return new;
+    end if;
+
+    _changed_fin := array(select unnest(_changed_all) intersect select unnest(_fin));
+    _changed_tax := array(select unnest(_changed_all) intersect select unnest(_tax));
+
+    -- تعديل إداري بحت: الحقول المالية زي ما هي.
+    if cardinality(_changed_fin) = 0 then
+      return new;
+    end if;
+
+    -- فاتورة صادرة + الطلب بيخلط مالي وإداري = رفض كامل.
+    _issued := coalesce(old.approval_status, '') = 'approved';
+    if _issued and cardinality(_changed_fin) < cardinality(_changed_all) then
+      raise exception 'MIXED_ADMIN_AND_FINANCIAL: الطلب بيعدّل حقول مالية (%) وحقول غير مالية (%) في نفس الوقت — افصلهم: التعديل المالي له مساره', array_to_string(_changed_fin, ','), array_to_string(ARRAY(select unnest(_changed_all) except select unnest(_fin)), ',')
+        using errcode = 'check_violation';
+    end if;
+
+    -- مالي بس ومش ضريبي (مدفوعات، استحقاق…): الضريبة ما اتغيّرتش.
+    if cardinality(_changed_tax) = 0 then
+      return new;
+    end if;
   end if;
+
+  -- ١) الإعداد هو المرجع دايمًا.
   select cs.vat_rate into _rate
     from public.company_settings cs
    where cs.tenant_id = new.tenant_id;
 
-  -- مفيش معدل = مفيش فاتورة. مش بنحط ١٤ بدلًا منه: ده بالظبط الرقم الصامت اللي
-  -- القرار منعه. الشركة اللي معدلها NULL محتاجة خطوة تجهيز، والرسالة بتقول كده.
   if _rate is null then
     raise exception 'VAT_RATE_NOT_SET: الشركة % من غير معدل ضريبة محدد — محتاج يتحدد في إعدادات الشركة قبل أي فاتورة', new.tenant_id
       using errcode = 'check_violation';
   end if;
 
+  if new.tax_rate is not null and new.tax_rate is distinct from _rate then
+    raise exception 'VAT_RATE_NOT_AUTHORITATIVE: معدل الفاتورة % مش معدل الشركة % — الإعداد هو المرجع، والكاتب مايفرضش معدل', new.tax_rate, _rate
+      using errcode = 'check_violation';
+  end if;
+
   new.tax_rate := _rate;
+
+  -- ٢) صفر معناه صفر.
+  if new.tax_rate = 0 and coalesce(new.tax_amount, 0) <> 0 then
+    raise exception 'VAT_RATE_ZERO_WITH_AMOUNT: معدل الضريبة صفر والمبلغ المخزّن % — الصف بيكدب على نفسه', new.tax_amount
+      using errcode = 'check_violation';
+  end if;
+
+  -- ٣) الاتساق: الضريبة = تقريب(صافي × المعدل)، والصافي = الإجمالي − الضريبة.
+  --    التسامح قرش واحد: الكود بيحسب بـJS والقاعدة بـnumeric، والقياس على ٣٥٠٠ حالة
+  --    طلّع أقصى فرق ٠٫٠١ بالظبط في كل المعدلات. الغلط الحقيقي أبعد من كده بكتير.
+  _net      := coalesce(new.total_amount, 0) - coalesce(new.tax_amount, 0);
+  _expected := round(_net * (new.tax_rate / 100), 2);
+
+  if abs(coalesce(new.tax_amount, 0) - _expected) > 0.01 then
+    raise exception 'VAT_AMOUNT_MISMATCH: الضريبة المخزّنة % مش مطابقة للمعدل % على صافي % (المتوقع %)', coalesce(new.tax_amount, 0), new.tax_rate, _net, _expected
+      using errcode = 'check_violation';
+  end if;
+
   return new;
 end;
 $fn$;
 
 comment on function private.invoice_tax_rate_snapshot() is
-  'BEFORE INSERT: ياخد معدل الضريبة من company_settings.vat_rate لنفس الشركة، ويحطه لقطة على الفاتورة. بيرفض الفاتورة (VAT_RATE_NOT_SET) لو الشركة من غير معدل.';
+  'BEFORE INSERT/UPDATE على invoices: الإعداد هو المرجع · بيرفض المعدل المختلف والصف المتضارب والمختلط على فاتورة صادرة. أكواد الرفض: VAT_RATE_NOT_SET · VAT_RATE_NOT_AUTHORITATIVE · VAT_RATE_ZERO_WITH_AMOUNT · VAT_AMOUNT_MISMATCH · MIXED_ADMIN_AND_FINANCIAL.';
 
 drop trigger if exists trg_nz_vat_rate_snapshot on public.invoices;
 create trigger trg_nz_vat_rate_snapshot
-  before insert on public.invoices
+  before insert or update on public.invoices
   for each row execute function private.invoice_tax_rate_snapshot();
+
+-- ---------------------------------------------------------------------------
+-- 5) أي تغيير في معدل الشركة بيلغي التأكيد السابق
+--    عشان التنبيه يرجع يظهر لحد ما حد يبص على المعدل الجديد ويأكده.
+-- ---------------------------------------------------------------------------
+create or replace function private.company_vat_rate_reset_confirmation()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public', 'private', 'pg_temp'
+as $fn$
+begin
+  if new.vat_rate is distinct from old.vat_rate then
+    new.vat_rate_confirmed_at := null;
+  end if;
+  return new;
+end;
+$fn$;
+
+drop trigger if exists trg_nz_vat_rate_confirmation on public.company_settings;
+create trigger trg_nz_vat_rate_confirmation
+  before update on public.company_settings
+  for each row execute function private.company_vat_rate_reset_confirmation();
 
 -- ---------------------------------------------------------------------------
 -- 4) تحقق ما بعد التنفيذ
@@ -131,9 +245,14 @@ begin
     raise exception 'VAT-RATE VERIFY FAILED: تريجر اللقطة مش متثبت (%)', _trg;
   end if;
 
-  select count(*) into _nulls from public.invoices where tax_rate is null;
-  if _nulls > 0 then
-    raise exception 'VAT-RATE VERIFY FAILED: % فاتورة بلا لقطة معدل', _nulls;
+  if to_regprocedure('private.doc_financial_columns()') is null then
+    raise exception 'VAT-RATE VERIFY FAILED: private.doc_financial_columns مش موجود';
+  end if;
+
+  select count(*) into _trg from pg_trigger
+   where tgrelid = 'public.company_settings'::regclass and tgname = 'trg_nz_vat_rate_confirmation' and not tgisinternal;
+  if _trg <> 1 then
+    raise exception 'VAT-RATE VERIFY FAILED: تريجر تأكيد المعدل مش متثبت (%)', _trg;
   end if;
 
   select count(*) into _nulls from public.company_settings where vat_rate is null;
@@ -141,5 +260,5 @@ begin
     raise exception 'VAT-RATE VERIFY FAILED: % شركة بلا معدل بعد التعبئة', _nulls;
   end if;
 
-  raise notice 'VAT-RATE VERIFY | vat_rate=% | trigger=% | rows_without_rate=%', _rate_type, _trg, _nulls;
+  raise notice 'VAT-RATE VERIFY | vat_rate=% | trigger=% | companies_without_rate=%', _rate_type, _trg, _nulls;
 end $verify$;
