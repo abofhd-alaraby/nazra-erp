@@ -111,10 +111,9 @@ jobs:
           DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
           if [ -z "$DB_URL" ]; then echo "no DB_URL"; exit 2; fi
           npx --yes supabase@2 gen types typescript --db-url "$DB_URL" > /tmp/types.gen.ts
-          echo "===TYPES-BEGIN==="
-          base64 -w0 /tmp/types.gen.ts
-          echo
-          echo "===TYPES-END==="
+          echo "===TYPES-DIFF-BEGIN==="
+          diff -u src/integrations/supabase/types.ts /tmp/types.gen.ts || true
+          echo "===TYPES-DIFF-END==="
 
       - name: Tenant write guard coverage
         run: |
