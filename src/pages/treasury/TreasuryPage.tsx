@@ -49,7 +49,9 @@ export default function TreasuryPage() {
       setIsRegisterDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+    // hasPermission is false while the permissions load; without it the link is
+    // dropped on the first render and the effect never runs again.
+  }, [searchParams, setSearchParams, hasPermission]);
 
   const { data: registers, isLoading, error, refetch } = useCashRegisters();
   const { data: todayStats } = useTreasuryBalances();
