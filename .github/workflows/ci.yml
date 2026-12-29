@@ -117,12 +117,11 @@ jobs:
           PG_META_GENERATE_TYPES_DETECT_ONE_TO_ONE_RELATIONSHIPS=true \
           PG_META_PORT=1337 \
             node node_modules/@supabase/postgres-meta/dist/server/server.js > /tmp/pmeta.log 2>&1 &
-          for i in $(seq 1 25); do
-            sleep 2
-            if curl -sf "http://127.0.0.1:1337/generators/typescript?included_schemas=public&detect_one_to_one_relationships=true" -o /tmp/types.gen.ts; then break; fi
-          done
-          echo "--- postgres-meta log ---"
-          tail -25 /tmp/pmeta.log || true
+          sleep 10
+          CODE=$(curl -s --max-time 300 -o /tmp/types.gen.ts -w "%{http_code}" "http://127.0.0.1:1337/generators/typescript?included_schemas=public&detect_one_to_one_relationships=true" || echo "curl-failed")
+          echo "HTTPCODE=$CODE"
+          echo "--- postgres-meta log head ---"
+          head -5 /tmp/pmeta.log || true
           echo "--- node version ---"
           node -v
           echo "GENBYTES=$(wc -c < /tmp/types.gen.ts) GENLINES=$(wc -l < /tmp/types.gen.ts)"
