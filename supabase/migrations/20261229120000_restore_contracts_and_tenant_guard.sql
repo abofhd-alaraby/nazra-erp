@@ -97,6 +97,8 @@
 --
 -- كل تعبئة (`NULL → قيمة`) بتتسجل في `audit_trail` بـ`changed_fields = {tenant_id}` و`user_id = auth.uid()`
 --   (NULL في تعبئة وظائف التشغيل). لو السجل فشل، التعبئة بتفشل.
+--   التعبئة مسموحة **لدور التشغيل بس** (عضوية في `tenant_guard_config.ops_role`، افتراضي `postgres`)،
+--   ومسارها المسمّى `public.fill_tenant_id(...)`. `db_role` في السجل = `current_user`.
 --   `audit_trail.tenant_id` عليه FK لـ`tenants(id)` ⇒ **الشركة لازم تكون موجودة قبل التعبئة**. ترتيب إلزامي.
 --
 -- النطاق: DDL بس. صفر تغيير في بيانات موجودة.
@@ -290,8 +292,21 @@ begin
                          and ('authenticated' = any(roles) or 'public' = any(roles))
                          and cmd in ('UPDATE','ALL')
                          and (coalesce(qual,'') ilike '%tenant_id%'
-                              or coalesce(with_check,'') ilike '%tenant_id%')) >= 1,
-      format('insert=%s · update=%s (RESTRICTIVE على authenticated/public بشرط tenant_id)',
+                              or coalesce(with_check,'') ilike '%tenant_id%')) >= 1
+      -- وبصمة تعبير السياسات: المطابقة النصية لوحدها بتعدّي أي تعبير بيذكر tenant_id
+      -- (مثال: `tenant_id is not null` — بيذكر العمود وبيسيب كل حاجة تعدّي).
+      -- البصمة دي بتتزرع وقت التركيب من التعريف الحقيقي، فأي تغيير في التعبير بيقفل البوابة
+      -- لحد ما يتعمله تحديث متعمّد.
+      and md5(coalesce((
+            select string_agg(coalesce(qual,'') || '|' || coalesce(with_check,''), ';' order by policyname)
+              from pg_policies
+             where schemaname = 'public' and tablename = 'system_settings'
+               -- نفس فلتر البصمة المخزّنة: سياسات الكتابة بس (INSERT/UPDATE/ALL).
+               -- سياسة SELECT أو DELETE جديدة على الجدول مش بتخص عزل الكتابة، ومش بتقفل البوابة.
+               and cmd in ('INSERT','UPDATE','ALL')
+          ), ''))
+          = coalesce((select value from public.tenant_guard_config where key = 'settings_isolation_fp'), '~none~'),
+      format('insert=%s · update=%s (RESTRICTIVE على authenticated/public بشرط tenant_id + بصمة التعبير)',
              count(*) filter (where permissive = 'RESTRICTIVE'
                                 and ('authenticated' = any(roles) or 'public' = any(roles))
                                 and cmd in ('INSERT','ALL')),
@@ -506,15 +521,160 @@ revoke all on function public.restore_reference_contract(text[]) from public, an
 grant execute on function public.restore_reference_contract(text[]) to service_role;
 
 -- ---------------------------------------------------------------------
+-- ٣-ب) دور التشغيل + العملية المسمّاة للتعبئة.
+--     التصريح بالتعبئة **إيجابي**: «إنت عضو في دور التشغيل؟» — مش «إنت مالكش هوية؟».
+--     `current_user` بيتغيّر بـ`SET ROLE` بس، و`SET ROLE` محتاج عضوية — فدور التطبيق
+--     (`service_role`) مش قادر يتحوّل لدور التشغيل ولا يزوّر التصريح.
+--     والدور نفسه في صف إعدادات (مش مخبوز في الدالة) عشان الاستثناء مايموتش في مكان مش باين.
+-- ---------------------------------------------------------------------
+create table if not exists public.tenant_guard_config (
+  key        text primary key,
+  value      text not null,
+  updated_at timestamptz not null default now()
+);
+insert into public.tenant_guard_config(key, value)
+values ('ops_role', 'postgres')
+on conflict (key) do nothing;
+revoke all on table public.tenant_guard_config from public, anon, authenticated, service_role;
+-- طبقة تانية تحت المنحة: الجدول ده جذر ثقة الحارس (اسم دور التشغيل + بصمات الكائنات).
+-- RLS مفعّل بلا سياسات = منع كامل لغير المالك، فلو المنحة اتزحلقت بعدين الجدول يفضل مقفول.
+alter table public.tenant_guard_config enable row level security;
+
+-- بصمة تعبير سياسات system_settings كما هي وقت التركيب — شرط الجاهزية السادس بيقارن بيها.
+insert into public.tenant_guard_config(key, value)
+select 'settings_isolation_fp',
+       md5(coalesce(string_agg(coalesce(qual,'') || '|' || coalesce(with_check,''), ';' order by policyname), ''))
+  from pg_policies
+ where schemaname = 'public' and tablename = 'system_settings'
+   -- سياسات الكتابة بس: العزل اللي البوابة بتعتمد عليه هو منع authenticated من زرع صف
+   -- بلا شركة (INSERT/UPDATE). سياسة SELECT أو DELETE جديدة مش بتخص الشرط ده،
+   -- ولو دخلت في البصمة كانت أي سياسة قراءة جديدة هتقفل البوابة من غير سبب.
+   and cmd in ('INSERT','UPDATE','ALL')
+-- do update مش do nothing: إعادة التركيب بعد تعديل شرعي لازم تصلّح البصمة.
+-- do nothing كانت بتسيب البوابة مقفولة للأبد ومحدش يعرف يفتحها غير بحذف الصف بالإيد.
+on conflict (key) do update set value = excluded.value, updated_at = now();
+
+create or replace function public.tenant_guard_ops_role()
+returns name
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce(
+           (select value from public.tenant_guard_config where key = 'ops_role'),
+           'postgres'
+         )::name
+$$;
+-- القارئ نفسه متاح للكل عن قصد: بيرجّع اسم دور وبس، ومحتاجه الحارس عشان يفحص العضوية
+-- باسم المستدعي (الحارس INVOKER). لو كان مسحوب، أي دور غير postgres هيتوقف بـ
+-- «permission denied for function» بدل رسالة الرفض المقصودة — رفض لسبب غلط.
+grant execute on function public.tenant_guard_ops_role() to public;
+
+-- العملية المسمّاة: المسار الوحيد المسموح للتعبئة من التطبيق/الأدوات.
+-- SECURITY DEFINER مالكها postgres ⇒ `current_user` جوّاها = postgres ⇒ الحارس بيسمح.
+-- EXECUTE مسحوب من كل أدوار التطبيق ⇒ مفيش تعبئة من `service_role`.
+create or replace function public.fill_tenant_id(_table regclass, _id uuid, _tenant uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  _n integer;
+begin
+  if _tenant is null then
+    raise exception 'FILL_TENANT_ID: _tenant مطلوب' using errcode = '22023';
+  end if;
+  if _table::oid not in (
+    select c.oid from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+  ) then
+    raise exception 'FILL_TENANT_ID: % مش جدول عادي في public — الدالة دي بتشتغل على جداول بس', _table
+      using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from pg_attribute
+     where attrelid = _table and attname = 'id' and attnum > 0 and not attisdropped
+  ) then
+    raise exception 'FILL_TENANT_ID: % مفيهاش عمود id — استخدم المسار المناسب للجدول', _table
+      using errcode = '42703';
+  end if;
+  -- صف مفتاح البوابة (system_settings.restore_import) عايش في نفس الجدول ومقصود يبقى بلا شركة.
+  -- تعبئته بتقفل البوابة بصمت (البوابة بتقرا صفوف tenant_id NULL). فبنيستثناه هنا،
+  -- في أي مسار بيستدعي الدالة — مش في fix_seed بس.
+  if _table = 'public.system_settings'::regclass and exists (
+    select 1 from public.system_settings
+     where id = _id and setting_key = 'restore_import'
+  ) then
+    raise exception 'FILL_TENANT_ID: صف مفتاح البوابة (restore_import) مستثنى — تعبئته بتقفل مسار الاستيراد'
+      using errcode = '42501';
+  end if;
+  execute format('update %s set tenant_id = $1 where id = $2 and tenant_id is null', _table)
+    using _tenant, _id;
+  get diagnostics _n = row_count;
+  return _n;
+end
+$$;
+revoke all on function public.fill_tenant_id(regclass, uuid, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.fill_tenant_id(regclass, uuid, uuid) to postgres;
+
+-- نفس العملية على مستوى الجدول (تعبئة كل الصفوف اللي بلا شركة) — المسار اللي بيستدعيه
+-- supabase/repairs/fix_seed.sql بدل `UPDATE … SET tenant_id` المباشر.
+create or replace function public.fill_tenant_id(_table regclass, _tenant uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  _n integer;
+begin
+  if _tenant is null then
+    raise exception 'FILL_TENANT_ID: _tenant مطلوب' using errcode = '22023';
+  end if;
+  if _table::oid not in (
+    select c.oid from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+  ) then
+    raise exception 'FILL_TENANT_ID: % مش جدول عادي في public — الدالة دي بتشتغل على جداول بس', _table
+      using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from pg_attribute
+     where attrelid = _table and attname = 'tenant_id' and attnum > 0 and not attisdropped
+  ) then
+    raise exception 'FILL_TENANT_ID: % مفيهاش عمود tenant_id', _table using errcode = '42703';
+  end if;
+  -- استثناء صف مفتاح البوابة: عايش في system_settings ومقصود يبقى بلا شركة.
+  -- تعبئته بتخلي البوابة تقرا صفر صف ⇒ مقفولة، وsettings_single_row يفضل أخضر (صفر بيعدّي).
+  if _table = 'public.system_settings'::regclass then
+    execute 'update public.system_settings set tenant_id = $1 where tenant_id is null
+               and setting_key is distinct from ''restore_import''' using _tenant;
+  else
+    execute format('update %s set tenant_id = $1 where tenant_id is null', _table) using _tenant;
+  end if;
+  get diagnostics _n = row_count;
+  return _n;
+end
+$$;
+revoke all on function public.fill_tenant_id(regclass, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.fill_tenant_id(regclass, uuid) to postgres;
+
+-- ---------------------------------------------------------------------
 -- ٤) حارس عدم تغيير الشركة.
 --    نفس نمط الحراس الموجودين (SECURITY DEFINER + search_path ثابت + RAISE EXCEPTION بكود).
 --    ملاحظة مهمة: الحارس ده بيمنع تغيير tenant_id على صف موجود، وده اللي بيمنع
 --    "نقل" صف من شركة لشركة عبر UPDATE. الحذف/الإدخال مش متأثرين.
 -- ---------------------------------------------------------------------
+-- SECURITY INVOKER مقصود: `current_user` جوّه دالة DEFINER بيرجّع مالك الدالة مش المستدعي،
+-- ففحص الدور لازم يتنفّذ بصلاحية المستدعي عشان يقول الحقيقة. الكتابة في audit_trail
+-- محتاجة INSERT للدور ده — `postgres` عنده، وأي دور تشغيل تاني لازم يتدّى الصلاحية دي.
 create or replace function public.prevent_tenant_reassignment()
 returns trigger
 language plpgsql
-security definer
 set search_path = public, pg_temp
 as $$
 declare
@@ -537,6 +697,14 @@ begin
   --    **لوظائف التشغيل بس**. التصريح مش عام للدور: لو فيه مستخدم تطبيق في السياق
   --    (auth.uid() مش فاضي) التعبئة بتترفض — عشان مين اللي بيقول «دي ملكيتي» يبقى معروف.
   if old.tenant_id is null and new.tenant_id is not null then
+    -- تصريح إيجابي: عضوية في دور التشغيل. `SET ROLE` محتاج عضوية، فمفيش تزوير.
+    if not pg_has_role(current_user, public.tenant_guard_ops_role(), 'MEMBER') then
+      raise exception 'TENANT_FILL_NOT_AUTHORIZED: %.tenant_id fill من الدور % — لازم عضوية في دور التشغيل %',
+        tg_table_name, current_user, public.tenant_guard_ops_role()
+        using errcode = '42501';
+    end if;
+
+    -- حزام إضافي: لو فيه مستخدم تطبيق في السياق، التعبئة مرفوضة حتى لو الدور تشغيلي.
     if auth.uid() is not null then
       raise exception 'TENANT_FILL_BY_APP_USER_BLOCKED: %.tenant_id fill من مستخدم تطبيق (uid=%) — التعبئة وظيفة تشغيل مش إجراء مستخدم',
         tg_table_name, auth.uid()
@@ -596,7 +764,7 @@ begin
             _record_id,
             'UPDATE',
             jsonb_build_object('tenant_id', null),
-            jsonb_build_object('tenant_id', new.tenant_id, 'db_role', session_user),
+            jsonb_build_object('tenant_id', new.tenant_id, 'db_role', current_user),
             array['tenant_id']);
   end if;
 
@@ -631,6 +799,46 @@ begin
   raise notice 'TENANT_GUARD_TRIGGERS_CREATED=%', _made;
 end
 $$;
+
+-- ٦) بصمات الكائنات اللي الحزمة عملتها — الرجوع بيقارن بيها قبل أي DROP.
+--    كائن بنفس الاسم بتعريف مختلف = مش بتاعنا، والرجوع بيقف بدل ما يمسح شغل حد تاني.
+--
+--    **البصمة بتتحسب من إيه بالحرف** (ونفس التعبير في ملف الرجوع، لازم يفضلوا متطابقين):
+--      md5( signature || '|' || proconfig || '|' || prosecdef || '|' || provolatile
+--           || '|' || proisstrict || '|' || prosrc )
+--    - signature = p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
+--      ⇒ اسم غير مؤهَّل + أنواع الوسائط. **مش `oid::regprocedure::text`**: دي بترسم الاسم
+--      بالسكيما لما تكون مش مرئية وبدونها لما تكون مرئية، فالبصمة كانت بتتغيّر مع `search_path`
+--      بتاع الجلسة، والرجوع كان بيرفض بـ«مفيش بصمة» وهو شغّال صح.
+--    - proconfig = كلاسات SET (search_path …) مفكوكة نص. ثابت.
+--    - prosecdef / provolatile / proisstrict ⇒ خصائص الأمان والسلوك. **مهمة**: تغيير
+--      `security definer` أو `search_path` مش بيلمس prosrc، فالبصمة لازم تشوفهم.
+--    - prosrc = نص جسم الدالة.
+--    **مش داخل البصمة عن قصد:** OID · proowner (المالك) · ACL · اسم schema الحالي للجلسة.
+--    دي اللي بتتغيّر من بيئة لبيئة، ولو دخلت كان الرجوع هيرفض في كل بيئة ومحدش هيعرف ليه.
+insert into public.tenant_guard_config(key, value)
+select 'fp:' || (p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'),
+       md5(
+         (p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')')
+         || '|' || coalesce(array_to_string(p.proconfig, ','), '')
+         || '|' || p.prosecdef::text
+         || '|' || p.provolatile::text
+         || '|' || p.proisstrict::text
+         || '|' || p.prosrc
+       )
+  from pg_proc p
+ where p.pronamespace = 'public'::regnamespace
+   and p.proname in ('restore_import_tables','restore_table_contract','restore_reference_contract',
+                     'restore_import_gate','restore_import_readiness','prevent_tenant_reassignment',
+                     'fill_tenant_id','tenant_guard_ops_role')
+on conflict (key) do update set value = excluded.value, updated_at = now();
+
+do $$
+declare _n int;
+begin
+  select count(*) into _n from public.tenant_guard_config where key like 'fp:%';
+  raise notice 'TENANT_GUARD_FINGERPRINTS=%', _n;
+end $$;
 
 
 -- =====================================================================

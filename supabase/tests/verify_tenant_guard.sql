@@ -105,8 +105,10 @@ begin
   raise notice 'OK_IMPORT_LIST: % جدول، مطابقة للقائمة المثبّتة', cardinality(_db);
 end $$;
 
--- ٤) التريجر: موجود · مفعّل · BEFORE · ROW · UPDATE · على الدالة الصح · وبيغطي عمود tenant_id
---    (tgattr فاضي = التريجر على كل أعمدة UPDATE، وده بيغطي tenant_id كمان — مقبول)
+-- ٤) التريجر: موجود · مفعّل · BEFORE · ROW · UPDATE · على الدالة الصح · **وعلى عمود tenant_id بالظبط**.
+--    tgattr فاضي (تريجر على كل الأعمدة) مرفوض: بيغطي tenant_id، بس بيشغّل الحارس على كل UPDATE
+--    في الجدول — كلفة على مسار مش محتاج الحارس، وشكل مختلف عن اللي الحزمة بتنشئه.
+--    (الحالة اللي بتثبت إن الحارس مش بيشتغل على عمود تاني: حالة ١٢ في بلوك الحارس.)
 do $$
 declare _n int; _names text; _bad int; _bad_names text;
 begin
@@ -133,10 +135,7 @@ begin
                 and (t.tgtype & 1) = 1
                 and (t.tgtype & 16) = 16
                 and t.tgfoid = to_regprocedure('public.prevent_tenant_reassignment()')
-                and (t.tgattr::text = ''
-                     or case when t.tgattr::text = '' then true
-                             else w.attnum = any (string_to_array(t.tgattr::text, ' ')::int2[])
-                        end)
+                and t.tgattr::text = w.attnum::text
            ) as has_guard
       from want w
   )
@@ -165,12 +164,9 @@ begin
      and (t.tgenabled <> 'O'
           or (t.tgtype & 2) <> 2 or (t.tgtype & 1) <> 1 or (t.tgtype & 16) <> 16
           or t.tgfoid <> to_regprocedure('public.prevent_tenant_reassignment()')
-          or not (t.tgattr::text = ''
-                  or case when t.tgattr::text = '' then true
-                          else w.attnum = any (string_to_array(t.tgattr::text, ' ')::int2[])
-                     end));
+          or t.tgattr::text is distinct from w.attnum::text);
   if coalesce(_bad, 0) > 0 then
-    raise exception 'FAIL_TRIGGER_SHAPE: % تريجر موجود بشكل غلط (معطّل/بعدي/جملة/دالة تانية/عمود غلط) — %', _bad, _bad_names;
+    raise exception 'FAIL_TRIGGER_SHAPE: % تريجر موجود بشكل غلط (معطّل/بعدي/جملة/دالة تانية/مش على tenant_id بالظبط) — %', _bad, _bad_names;
   end if;
   raise notice 'OK_TRIGGER: كل جدول فيه tenant_id عليه حارس فعّال';
 end $$;
@@ -286,7 +282,46 @@ begin
   raise notice 'OK_AUDIT_INSERT_SHAPE: مفيش عمود إلزامي تاسع على audit_trail';
 end $$;
 
--- ٧) سلوك الحارس — خمس حالات، جوّه معاملة بتترجع. شرط التعبئة محمي باختبار، مش بس بسطر في دالة.
+-- ٦-ج) بصمة تعبير سياسات system_settings — شرط الجاهزية السادس بيقارن بيها.
+--     المطابقة النصية لوحدها بتعدّي أي تعبير بيذكر tenant_id (مثال: `tenant_id is not null`).
+do $$
+declare _live text; _stored text;
+begin
+  select md5(coalesce(string_agg(coalesce(qual,'') || '|' || coalesce(with_check,''), ';' order by policyname), ''))
+    into _live
+    from pg_policies where schemaname = 'public' and tablename = 'system_settings'
+     and cmd in ('INSERT','UPDATE','ALL');
+  select value into _stored from public.tenant_guard_config where key = 'settings_isolation_fp';
+  if _stored is null then
+    raise exception 'FAIL_SETTINGS_POLICY_FP: مفيش بصمة محفوظة لسياسات system_settings — شرط الجاهزية السادس مش محروس';
+  end if;
+  if _live <> _stored then
+    raise exception 'FAIL_SETTINGS_POLICY_FP: تعبير السياسات اتغيّر بعد التركيب (live=% · stored=%) — البوابة هتقفل، وده يحتاج قرار مش تحديث صامت', _live, _stored;
+  end if;
+  raise notice 'OK_SETTINGS_POLICY_FP: بصمة تعبير السياسات مطابقة (%)', _live;
+end $$;
+
+-- ٦-د) الـFK اللي ترتيب «الشركة الأول، التعبئة بعدها» بيعتمد عليه: audit_trail.tenant_id → tenants(id)
+do $$
+declare _def text;
+begin
+  select pg_get_constraintdef(c.oid) into _def
+    from pg_constraint c
+   where c.conrelid = 'public.audit_trail'::regclass
+     and c.conname = 'audit_trail_tenant_id_fkey'
+     and c.contype = 'f';
+  if _def is null then
+    raise exception 'FAIL_AUDIT_FK: audit_trail_tenant_id_fkey مش موجودة كقيد FK — ترتيب الشركة/التعبئة مش محروس';
+  end if;
+  if _def not like '%FOREIGN KEY (tenant_id) REFERENCES tenants(id)%' then
+    raise exception 'FAIL_AUDIT_FK: القيد موجود بشكل مختلف: %', _def;
+  end if;
+  raise notice 'OK_AUDIT_FK: audit_trail.tenant_id → tenants(id) موجودة ومطابقة';
+end $$;
+
+-- ٧) سلوك الحارس — عشر حالات، جوّه معاملة بتترجع. التصريح بالتعبئة محمي باختبار،
+--    مش بس بسطر في دالة. القاعدة: التعبئة لدور التشغيل بس (عضوية في tenant_guard_config.ops_role)،
+--    ومسارها المسمّى public.fill_tenant_id(...)، و`service_role` مش قادر لا يعبّي ولا ينفّذ الدالة.
 begin;
 do $$
 declare
@@ -294,38 +329,108 @@ declare
   _u uuid := 'b0000000-0000-0000-0000-000000000002';
   _probe  text := '__guard_probe_'  || replace(gen_random_uuid()::text, '-', '');
   _probe2 text := '__guard_probe2_' || replace(gen_random_uuid()::text, '-', '');
+  _probe3 text := '__guard_probe3_' || replace(gen_random_uuid()::text, '-', '');
+  _probe4 text := '__guard_probe4_' || replace(gen_random_uuid()::text, '-', '');
+  _probe5 text := '__guard_probe5_' || replace(gen_random_uuid()::text, '-', '');
   _rid uuid := gen_random_uuid();
+  _pid uuid;
   _ok boolean;
   _uid uuid;
+  _n integer;
 begin
-  -- تجهيز: صفّين بلا شركة، بتخطي التريجرز
+  -- تجهيز: خمس صفوف بلا شركة، بتخطي التريجرز
   set local session_replication_role = replica;
   insert into public.system_settings(setting_key, setting_value, category, description)
-  values (_probe, '{}'::jsonb, 'probe', 'guard test'), (_probe2, '{}'::jsonb, 'probe', 'guard test');
+  values (_probe, '{}'::jsonb, 'probe', 'guard test'),
+         (_probe2, '{}'::jsonb, 'probe', 'guard test'),
+         (_probe3, '{}'::jsonb, 'probe', 'guard test'),
+         (_probe4, '{}'::jsonb, 'probe', 'guard test'),
+         (_probe5, '{}'::jsonb, 'probe', 'guard test');
   set local session_replication_role = origin;
 
-  -- ١) NULL -> قيمة: لازم يعدّي، ويكتب سطر في audit_trail (مش activity_logs)
-  update public.system_settings set tenant_id = _t where setting_key = _probe and tenant_id is null;
+  -- ١) التعبئة من المسار المسمّى كـpostgres: تعدّي، وسطر تدقيق واحد صحيح
+  select id into _pid from public.system_settings where setting_key = _probe;
+  _n := public.fill_tenant_id('public.system_settings'::regclass, _pid, _t);
+  if _n <> 1 then
+    raise exception 'FAIL_FILL_NAMED_OP: fill_tenant_id رجّع % بدل ١', _n;
+  end if;
   select count(*) = 1 into _ok
     from public.audit_trail
    where table_name = 'system_settings' and operation = 'UPDATE'
+     and record_id = _pid
      and after_value ->> 'tenant_id' = _t::text
+     and after_value ->> 'db_role' = 'postgres'
      and changed_fields @> array['tenant_id']
-     and user_id is null
-     and after_value ->> 'db_role' is not null
-     and record_id = (select id from public.system_settings where setting_key = _probe);
+     and user_id is null;
   if not _ok then
-    raise exception 'FAIL_GUARD_FILL_LOG: التعبئة عدّت بلا سطر audit_trail صحيح (changed_fields={tenant_id}، user_id NULL، db_role)';
+    raise exception 'FAIL_FILL_NAMED_OP_LOG: التعبئة عدّت بلا سطر audit_trail صحيح (record_id/db_role/tenant_id)';
   end if;
-  select count(*) = 0 into _ok
-    from public.activity_logs
-   where entity_type = 'system_settings' and action = 'tenant_fill';
+  select count(*) = 0 into _ok from public.activity_logs where action = 'tenant_fill';
   if not _ok then
-    raise exception 'FAIL_GUARD_FILL_LOG_PLACE: الحارس لسه بيكتب في activity_logs';
+    raise exception 'FAIL_GUARD_FILL_PLACE: الحارس لسه بيكتب في activity_logs';
   end if;
-  raise notice 'OK_GUARD_FILL: NULL -> قيمة عدّى + سطر audit_trail (changed_fields={tenant_id}، user_id NULL)';
+  raise notice 'OK_FILL_NAMED_OP: fill_tenant_id عدّى + سطر audit_trail (db_role=postgres، changed_fields={tenant_id})';
 
-  -- ٢) قيمة -> قيمة: لازم يرمي 42501
+  -- ٢) التعبئة بـUPDATE مباشر من دور التشغيل: مسار تشغيلي شرعي، بيعدّي
+  update public.system_settings set tenant_id = _t where setting_key = _probe2 and tenant_id is null;
+  select count(*) = 1 into _ok from public.audit_trail
+   where table_name = 'system_settings' and after_value ->> 'db_role' = 'postgres'
+     and record_id = (select id from public.system_settings where setting_key = _probe2);
+  if not _ok then
+    raise exception 'FAIL_FILL_DIRECT_OPS: UPDATE مباشر من postgres عدّى بلا سطر تدقيق';
+  end if;
+  raise notice 'OK_FILL_DIRECT_OPS: UPDATE مباشر من دور التشغيل عدّى واتسجل';
+
+  -- ٣) التعبئة من service_role (الثقب اللي اتقاس): تترفض من الحارس نفسه.
+  --    البيئة لازم تطابق المنشورة: service_role عنده BYPASSRLS هناك (مقيس من 15-roles.tsv).
+  --    لو ناقص هنا، RLS بيرفض الأول والحارس مش بيتنفّذ — يعني الأخضر بيبقى لسبب غلط.
+  if not (select rolbypassrls from pg_roles where rolname = 'service_role') then
+    begin
+      alter role service_role bypassrls;
+    exception when others then
+      raise exception 'FAIL_FILL_SERVICE_ROLE_ENV: service_role مش عنده BYPASSRLS هنا ومش قادر أضبطه (%) — البيئة مش مطابقة للمنشورة', sqlerrm;
+    end;
+  end if;
+  begin
+    set local role service_role;
+    set local request.jwt.claims = '{"role":"service_role"}';
+    update public.system_settings set tenant_id = _t where setting_key = _probe3 and tenant_id is null;
+    reset role;
+    raise exception 'FAIL_FILL_SERVICE_ROLE: التعبئة من service_role عدّت';
+  exception
+    when sqlstate '42501' then
+      reset role;
+      if sqlerrm not like 'TENANT_FILL_NOT_AUTHORIZED%' then
+        raise exception 'FAIL_FILL_SERVICE_ROLE_MASKED: اترفض لسبب تاني مش الحارس: %', sqlerrm;
+      end if;
+      raise notice 'OK_FILL_SERVICE_ROLE: التعبئة من service_role اترفضت (TENANT_FILL_NOT_AUTHORIZED)';
+    when others then
+      reset role;
+      raise;
+  end;
+  reset role;
+
+  -- ٤) service_role مش قادر ينفّذ fill_tenant_id أصلًا (EXECUTE مسحوب)
+  begin
+    set local role service_role;
+    perform public.fill_tenant_id('public.system_settings'::regclass,
+                                  (select id from public.system_settings where setting_key = _probe4), _t);
+    reset role;
+    raise exception 'FAIL_FILL_EXECUTE_GRANT: service_role قدر ينفّذ fill_tenant_id';
+  exception
+    when insufficient_privilege then
+      reset role;
+      if sqlerrm not like '%fill_tenant_id%' then
+        raise exception 'FAIL_FILL_EXECUTE_MASKED: اترفض لسبب تاني مش صلاحية الدالة: %', sqlerrm;
+      end if;
+      raise notice 'OK_FILL_EXECUTE_REVOKED: service_role مش قادر ينفّذ fill_tenant_id';
+    when others then
+      reset role;
+      raise;
+  end;
+  reset role;
+
+  -- ٥) قيمة -> قيمة: تترفض
   begin
     update public.system_settings set tenant_id = _u where setting_key = _probe;
     raise exception 'FAIL_GUARD_REASSIGN: قيمة -> قيمة عدّت';
@@ -333,7 +438,7 @@ begin
   end;
   raise notice 'OK_GUARD_REASSIGN: قيمة -> قيمة اترفضت';
 
-  -- ٣) قيمة -> NULL: لازم يرمي 42501
+  -- ٦) قيمة -> NULL: تترفض
   begin
     update public.system_settings set tenant_id = null where setting_key = _probe;
     raise exception 'FAIL_GUARD_CLEAR: قيمة -> NULL عدّت';
@@ -341,32 +446,32 @@ begin
   end;
   raise notice 'OK_GUARD_CLEAR: قيمة -> NULL اترفضت';
 
-  -- ٤) NULL -> NULL: لازم يعدّي
-  update public.system_settings set tenant_id = null where setting_key = _probe2;
+  -- ٧) NULL -> NULL: بتعدّي
+  update public.system_settings set tenant_id = null where setting_key = _probe3;
   raise notice 'OK_GUARD_NULL_NULL: NULL -> NULL عدّى';
 
-  -- ٥) تعبئة بمستخدم تطبيق (auth.uid() مليان): لازم تترفض
+  -- ٨) تعبئة بمستخدم تطبيق في السياق (auth.uid() مليان): تترفض حتى من دور التشغيل
   perform set_config('request.jwt.claims',
                      json_build_object('sub', _u::text, 'role', 'authenticated')::text, true);
   select auth.uid() into _uid;
   if _uid is null then
-    raise exception 'FAIL_FILL_AUTH_UNMEASURED: auth.uid() مش بتقرا JWT في البيئة دي — التصريح بالتعبئة مش مقيس';
+    raise exception 'FAIL_FILL_AUTH_UNMEASURED: auth.uid() مش بتقرا JWT في البيئة دي — الحزام الإضافي مش مقيس';
   end if;
   begin
-    update public.system_settings set tenant_id = _t where setting_key = _probe2 and tenant_id is null;
-    raise exception 'FAIL_GUARD_FILL_APP_USER: تعبئة من مستخدم تطبيق عدّت';
+    update public.system_settings set tenant_id = _t where setting_key = _probe3 and tenant_id is null;
+    raise exception 'FAIL_GUARD_FILL_APP_USER: تعبئة بـauth.uid() عدّت';
   exception when sqlstate '42501' then null;
   end;
   raise notice 'OK_GUARD_FILL_APP_USER: تعبئة بـauth.uid() اترفضت';
 
-  -- ٦) السجل لو فشل، التعبئة تفشل. تريجر مؤقت بيرمي على audit_trail، وجوّه المعاملة دي بس.
+  -- ٩) السجل لو فشل، التعبئة تفشل
   perform set_config('request.jwt.claims', '', true);
   create or replace function public.__verify_block_audit() returns trigger language plpgsql as
     $fn$ begin raise exception 'LOG_DOWN'; end $fn$;
   create trigger __verify_block_audit before insert on public.audit_trail
     for each row execute function public.__verify_block_audit();
   begin
-    update public.system_settings set tenant_id = _t where setting_key = _probe2 and tenant_id is null;
+    update public.system_settings set tenant_id = _t where setting_key = _probe3 and tenant_id is null;
     raise exception 'FAIL_GUARD_LOG_PROPAGATION: التعبئة عدّت رغم إن السجل فشل';
   exception when sqlstate 'P0001' then
     if sqlerrm like 'FAIL_GUARD_LOG_PROPAGATION%' then raise; end if;
@@ -375,10 +480,8 @@ begin
   drop trigger __verify_block_audit on public.audit_trail;
   drop function public.__verify_block_audit();
 
-  -- ٧) الحارس ميسيبش أثر على توقيت معاملة المتصل.
-  --    لازم نمرّ على مسار البصمة، أي على جدول مفتاحه مش `id uuid`: `system_settings` مفتاحه `id`،
-  --    فالتوقيت مش بيتلمس أصلًا والاختبار عليه بيعدّي حتى لو الرجوع مش موجود.
-  --    `_backfill_20261205_sales_role` مفتاحه `user_role_id` ⇒ بيدخل مسار الهاش.
+  -- ١٠) الحارس ميسيبش أثر على توقيت معاملة المتصل.
+  --     لازم نمرّ على مسار البصمة: system_settings مفتاحه id ⇒ مش بيلمس التوقيت أصلًا.
   set local session_replication_role = replica;
   insert into public._backfill_20261205_sales_role(user_role_id, tenant_id) values (_rid, null);
   set local session_replication_role = origin;
@@ -388,6 +491,42 @@ begin
     raise exception 'FAIL_GUARD_TZ_LEAK: الحارس ساب التوقيت % بدل Africa/Cairo بعد التعبئة', current_setting('TimeZone');
   end if;
   raise notice 'OK_GUARD_TZ_RESTORED: التوقيت رجع Africa/Cairo بعد التعبئة (مسار البصمة)';
+
+  -- ١١) fix_seed بعد زرع مفتاح البوابة: المفتاح يفضل بلا شركة، والبوابة تفضل false.
+  --     المفتاح عايش في system_settings — نفس الجدول اللي fill_tenant_id بتعبّيه،
+  --     فأي تعبئة بتاخده بتقفل مسار الاستيراد بصمت (البوابة بتقرا صفوف tenant_id NULL).
+  insert into public.system_settings(setting_key, setting_value, category, description)
+  values ('restore_import', '{"enabled": false}'::jsonb, 'restore', 'gate')
+  on conflict do nothing;
+  _n := public.fill_tenant_id('public.system_settings'::regclass, _t);
+  select count(*) into _ok from public.system_settings
+   where setting_key = 'restore_import' and tenant_id is null;
+  if not coalesce(_ok, false) then
+    raise exception 'FAIL_FIX_SEED_CLOSES_GATE: صف المفتاح اتعبّى — البوابة هتقرا صفر صف وتقفل بصمت';
+  end if;
+  if public.restore_import_gate() is distinct from false then
+    raise exception 'FAIL_FIX_SEED_CLOSES_GATE: البوابة رجّعت true بعد تعبئة system_settings';
+  end if;
+  raise notice 'OK_FIX_SEED_SAFE: تعبئة system_settings مالمستش صف المفتاح، والبوابة false';
+
+  -- ١٢) الحارس مابيشتغلش على تحديث مش بيلمس tenant_id — وده آخر حالة، لأنها بتستبدل الدالة.
+  --     الكناري بيرمي لو اشتغل: تعدية تحديث عمود تاني = الحارس ما اشتغلش؛
+  --     ورميه على tenant_id = الكناري نفسه شغّال، فالتعدية اللي فوق مش دليل كدّاب.
+  create or replace function public.prevent_tenant_reassignment() returns trigger
+    language plpgsql as $fn$ begin raise exception 'CANARY_GUARD_FIRED'; end $fn$;
+  begin
+    update public.system_settings set setting_value = setting_value where setting_key = _probe;
+    raise notice 'OK_GUARD_NOT_FIRED_ON_OTHER_COLUMN: تحديث عمود تاني عدّى والحارس ما اشتغلش';
+  exception when others then
+    raise exception 'FAIL_GUARD_FIRED_ON_OTHER_COLUMN: الحارس اشتغل على تحديث مش بيلمس tenant_id (%)', sqlerrm;
+  end;
+  begin
+    update public.system_settings set tenant_id = tenant_id where setting_key = _probe;
+    raise exception 'FAIL_CANARY_INERT: الكناري ماشتغلش على tenant_id — التعدية اللي فوق مش دليل';
+  exception when sqlstate 'P0001' then
+    if sqlerrm like 'FAIL_CANARY_INERT%' then raise; end if;
+    raise notice 'OK_CANARY: الكناري اشتغل على tenant_id (فالتعدية اللي فوق حقيقية)';
+  end;
 end $$;
 rollback;
 
@@ -411,6 +550,25 @@ begin
   raise notice 'INFO_GATE_STATE: enabled=% · gate=% · شروط غير مكتملة=% · [%]%',
     coalesce(_enabled,'(المفتاح غير مزروع)'), coalesce(_gate::text,'غير مقيس'), coalesce(_bad,0), coalesce(_detail,'-'), _why;
 end $$;
+
+-- ٨-ب) بناء من غير صف تفعيل ⇒ البوابة **false**. الحذف جوّه معاملة بتترجع، فالبلوك بيشتغل
+--     على أي قاعدة (منشورة فيها صف، أو بناء نظيف) من غير ما يغيّر حاجة.
+begin;
+do $$
+declare _n int; _g boolean;
+begin
+  delete from public.system_settings where setting_key = 'restore_import';
+  select count(*) into _n from public.system_settings where setting_key = 'restore_import';
+  if _n <> 0 then
+    raise exception 'FAIL_GATE_CLEAN_BUILD: مش قادر أوصل لحالة صفر صف (%)', _n;
+  end if;
+  _g := public.restore_import_gate();
+  if _g is distinct from false then
+    raise exception 'FAIL_GATE_CLEAN_BUILD: restore_import_gate() رجّعت % من غير صف تفعيل — المفروض false', _g;
+  end if;
+  raise notice 'OK_GATE_CLEAN_BUILD: صفر صف تفعيل ⇒ البوابة false';
+end $$;
+rollback;
 
 -- ٨) مفاتيح أجنبية مركّبة بين جداول الاستيراد → **فشل** (الدالة بتبلّغ الأحادية بس)
 do $$

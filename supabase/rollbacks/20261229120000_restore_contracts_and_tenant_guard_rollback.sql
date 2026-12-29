@@ -7,6 +7,20 @@
 -- الاتنين مش رجوع: الأول بيفشل، والتاني بيمسح حماية من غير ما يقول.
 -- فالملف ده بيمشي بالترتيب الصح: التريجرات صراحة واحدة واحدة، وبعدهم الدوال.
 --
+-- **الكائنات اللي الحزمة بتبنيها ٩ دوال + جدول واحد، والرجوع بيسقطهم كلهم:**
+--   restore_import_tables · restore_table_contract · restore_reference_contract ·
+--   restore_import_gate · restore_import_readiness · prevent_tenant_reassignment ·
+--   fill_tenant_id(regclass, uuid, uuid) · fill_tenant_id(regclass, uuid) · tenant_guard_ops_role
+--   + جدول tenant_guard_config (فيه اسم دور التشغيل وبصمات الكائنات — سايب ورا = إعادة تركيب
+--     بتاخد إعداد قديم).
+--
+-- **التحقق قبل الحذف:** الحزمة بتخزّن بصمة md5 لتعريف كل دالة في tenant_guard_config
+-- (`fp:<signature>`). الرجوع بيقارن تعريف كل كائن موجود بالبصمة قبل أي DROP:
+--   مطابق  ⇒ الكائن بتاعنا، يتشال.
+--   مختلف أو مفيش بصمة ⇒ `ROLLBACK_OBJECT_MISMATCH` ووقف. مش بنمسح كائن مش متأكدين منه.
+-- والتريجرات نفسها بتتحقق بنفس الطريقة: الدالة اللي بتشغّلها لازم تكون دالة الحزمة، وشكلها
+-- BEFORE ROW UPDATE على عمود tenant_id بالظبط.
+--
 -- القاعدة الميكانيكية في الـCI: الكلمة ممنوعة في **كود** ملفات الرجوع (تعليقات مستثناة):
 --   grep -v '^[[:space:]]*--' file.sql | grep -in cascade   → أي نتيجة = مرفوض.
 --
@@ -14,6 +28,10 @@
 -- مش كخطوة أولى عند مشكلة. إقفال المفتاح (system_settings.restore_import.enabled=false)
 -- بيوقف المسار من غير ما يشيل حارس.
 -- =====================================================================
+
+-- إيقاف عند أول خطأ: من غير السطر ده، psql بيكمّل بعد `ROLLBACK_OBJECT_MISMATCH`
+-- وينفّذ الإسقاطات اللي بعده — يعني الرفض بيقول «وقفت» والملف بيكمّل شغل.
+\set ON_ERROR_STOP on
 
 -- ٠) قبل أي حاجة: البوابة لازم تكون مقفولة. رجوع من غير إقفال = نافذة كتابة أثناء الرجوع.
 do $$
@@ -32,6 +50,87 @@ begin
     raise exception 'ROLLBACK_REFUSED: المفتاح مفتوح — اقفل system_settings.restore_import.enabled الأول';
   end if;
   raise notice 'ROLLBACK_PRECONDITION_OK: المفتاح مقفول';
+end $$;
+
+-- ٠-ب) تحقق الكائنات **قبل** أي DROP: كل كائن موجود لازم يطابق اللي الحزمة كتبته.
+do $$
+declare
+  r record;
+  _fp text;
+  _pkg_names text[] := array['restore_import_tables','restore_table_contract','restore_reference_contract',
+                             'restore_import_gate','restore_import_readiness','prevent_tenant_reassignment',
+                             'fill_tenant_id','tenant_guard_ops_role'];
+  _found int := 0;
+  _tbl int := 0;
+begin
+  if to_regclass('public.tenant_guard_config') is null then
+    select count(*) into _tbl
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.proname = any(_pkg_names);
+    if _tbl > 0 then
+      raise exception 'ROLLBACK_OBJECT_MISMATCH: في % دالة من الحزمة موجودة وجدول البصمات مش موجود — مش قادر أتحقق، ومش همسح', _tbl;
+    end if;
+    raise notice 'ROLLBACK_OBJECTS_ABSENT: مفيش كائنات من الحزمة';
+    return;
+  end if;
+
+  for r in
+    -- نفس تعبير البصمة اللي في الحزمة بالحرف (اتنين لازم يفضلوا متطابقين):
+    --   md5(signature || '|' || proconfig || '|' || prosecdef || '|' || provolatile
+    --       || '|' || proisstrict || '|' || prosrc)
+    --   signature = proname || '(' || pg_get_function_identity_arguments(oid) || ')'
+    --   (مش oid::regprocedure::text — دي بتتأثر بـsearch_path بتاع الجلسة)
+    -- مش داخل: OID · المالك · ACL · schema الجلسة — بيتغيّروا من بيئة لبيئة.
+    select (p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')') as sig,
+           md5(
+             (p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')')
+             || '|' || coalesce(array_to_string(p.proconfig, ','), '')
+             || '|' || p.prosecdef::text
+             || '|' || p.provolatile::text
+             || '|' || p.proisstrict::text
+             || '|' || p.prosrc
+           ) as live
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname = any(_pkg_names)
+  loop
+    select value into _fp from public.tenant_guard_config where key = 'fp:' || r.sig;
+    if _fp is null then
+      raise exception 'ROLLBACK_OBJECT_MISMATCH: مفيش بصمة محفوظة لـ% — مش بنمسح كائن مش متأكدين إن الحزمة عملته', r.sig;
+    end if;
+    if _fp <> r.live then
+      raise exception 'ROLLBACK_OBJECT_MISMATCH: تعريف % اتغيّر بعد الحزمة — وقف', r.sig;
+    end if;
+    _found := _found + 1;
+  end loop;
+
+  -- التريجرات: الدالة لازم تكون دالة الحزمة، والشكل BEFORE ROW UPDATE على tenant_id بالظبط.
+  for r in
+    select c.relname,
+           (t.tgfoid = to_regprocedure('public.prevent_tenant_reassignment()')) as is_pkg_fn,
+           t.tgtype,
+           (select count(*) from pg_attribute a
+             where a.attrelid = t.tgrelid and a.attnum = any(t.tgattr)) as ncols,
+           (select a.attname from pg_attribute a
+             where a.attrelid = t.tgrelid and a.attnum = any(t.tgattr)) as col
+      from pg_trigger t
+      join pg_class c on c.oid = t.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where t.tgname = 'zz_prevent_tenant_reassignment'
+       and not t.tgisinternal
+       and n.nspname = 'public'
+  loop
+    -- مقارنة بالـoid مش بالنص: `tgfoid::regprocedure::text` بيرسم الاسم بالسكيما أو بدونها
+    -- حسب `search_path` بتاع الجلسة، فكان بيرفض في جلسة `search_path=pg_catalog` وهو شغّال صح.
+    if not r.is_pkg_fn then
+      raise exception 'ROLLBACK_OBJECT_MISMATCH: التريجر على % بيشغّل دالة تانية مش دالة الحزمة', r.relname;
+    end if;
+    if r.tgtype <> 19 or r.ncols <> 1 or r.col <> 'tenant_id' then
+      raise exception 'ROLLBACK_OBJECT_MISMATCH: شكل التريجر على % مختلف (tgtype=%, أعمدة=%)', r.relname, r.tgtype, r.ncols;
+    end if;
+  end loop;
+
+  raise notice 'ROLLBACK_OBJECTS_VERIFIED: % دالة مطابقة للبصمة · التريجرات مطابقة للشكل', _found;
 end $$;
 
 -- ١) جرد التريجرات الموجودة (مرجع في المخرجات)
@@ -79,26 +178,45 @@ begin
   raise notice 'ROLLBACK_TRIGGERS_CLEAR';
 end $$;
 
--- ٤) الدوال — من الأعلى اعتمادًا للأقل
+-- ٤) الدوال — من الأعلى اعتمادًا للأقل.
+--    fill_tenant_id بتستدعي الحارس، فتتسقط قبله.
+drop function if exists public.fill_tenant_id(regclass, uuid, uuid);
+drop function if exists public.fill_tenant_id(regclass, uuid);
+drop function if exists public.prevent_tenant_reassignment();
 drop function if exists public.restore_import_gate();
 drop function if exists public.restore_import_readiness();
 drop function if exists public.restore_table_contract(text[]);
 drop function if exists public.restore_reference_contract(text[]);
 drop function if exists public.restore_import_tables();
-drop function if exists public.prevent_tenant_reassignment();
+drop function if exists public.tenant_guard_ops_role();
 
--- ٥) تأكيد النهاية: الستة مش موجودين
+-- ٥) جدول الإعدادات آخر حاجة (بصمات الكائنات كانت لازمة للتحقق فوق)
+drop table if exists public.tenant_guard_config;
+
+-- ٦) صف مفتاح التفعيل: الرجوع بيشيله. صف مقفول فاضل بعد الرجوع أثر بيوهم إن الحزمة لسه ليها وجود،
+--    وإعادة التركيب بعدها بتقرا صف قديم بدل ما تبدأ نضيف.
 do $$
-declare _n int; _names text;
+declare _n int;
+begin
+  delete from public.system_settings where setting_key = 'restore_import';
+  get diagnostics _n = row_count;
+  raise notice 'ROLLBACK_ACTIVATION_ROWS_DELETED=%', _n;
+end $$;
+
+-- ٧) تأكيد النهاية: ٩ دوال + الجدول مش موجودين
+do $$
+declare _n int; _names text; _tbl boolean;
 begin
   select count(*), string_agg(x.name, ', ' order by x.name) into _n, _names
     from (values ('restore_import_tables'),('restore_table_contract'),
                  ('restore_reference_contract'),('prevent_tenant_reassignment'),
-                 ('restore_import_readiness'),('restore_import_gate')) as x(name)
+                 ('restore_import_readiness'),('restore_import_gate'),
+                 ('fill_tenant_id'),('tenant_guard_ops_role')) as x(name)
    where exists (select 1 from pg_proc p
                   where p.pronamespace = 'public'::regnamespace and p.proname = x.name);
-  if _n > 0 then
-    raise exception 'ROLLBACK_INCOMPLETE: % دالة لسه موجودة — %', _n, _names;
+  _tbl := to_regclass('public.tenant_guard_config') is not null;
+  if _n > 0 or _tbl then
+    raise exception 'ROLLBACK_INCOMPLETE: % دالة لسه موجودة (%) · جدول الإعدادات موجود=%', _n, coalesce(_names,'—'), _tbl;
   end if;
-  raise notice 'ROLLBACK_DONE: صفر تريجر · صفر دالة';
+  raise notice 'ROLLBACK_DONE: صفر تريجر · صفر دالة · جدول الإعدادات مشيل · صف التفعيل مشيل';
 end $$;

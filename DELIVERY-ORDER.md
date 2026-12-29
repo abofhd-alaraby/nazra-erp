@@ -7,10 +7,28 @@
 | # | اللي ينزل | حالته لو اللي بعده ما نزلش | إيه اللي بيتغيّر في البيئة |
 |---|---|---|---|
 | ١ | حزمة `20261229120000_restore_contracts_and_tenant_guard.sql` | **مفيش مسار كتابة اتفتح.** المفتاح مش مزروع أصلًا ⇒ `restore_import_gate()` = false | ٦ دوال + ١٠٠ تريجر حارس + صفر تغيير بيانات |
-| ٢ | فحص البوابة `verify_tenant_guard.sql` في الـCI | لو الفحص ما اتضافش، الخطوة ٣ بتبقى بلا شبكة | فحص بيفشل بصوت عالي |
+| ٢ | فحص البوابة `verify_tenant_guard.sql` — **بيتغلّب يدويًا أو من الرانر. ربطه بالـCI بند مفتوح** (الـCI الحالي بينادي `check-tenant-guard.mjs` بس، مش الملف ده) | لو الفحص ما اتشغّلش، الخطوة ٣ بتبقى بلا شبكة | فحص بيفشل بصوت عالي — **لما حد يشغّله** |
 | ٣ | التحقق في البيئة المقصودة (تحت) — **كتابة داخل معاملة بترجع**: صفوف probe في `system_settings`، ودالة وتريجر مؤقتين على `audit_trail`، وكل حاجة بتترجع في آخر البلوك | لو شرط ناقص، المفتاح ما يتفتحش | **كتابة داخل معاملة بترجع** |
 | ٤ | فتح المفتاح: `system_settings.restore_import.enabled = true` | المسار بيفضل مقفول | **أول لحظة يبقى فيها الاستيراد ممكن** |
 | ٥ | الواجهة (الاسم «استيراد بيانات» + المعاينة) | المسار شغال والواجهة القديمة لسه باسم «استعادة» | تجربة المستخدم بس |
+
+### إزاي الفحص بيتشغّل (الأمر بالحرف)
+
+الملف فيه بلوكات `begin; … rollback;` جوّاه، فممنوع `--single-transaction` / `-1`:
+```bash
+# من جذر الريبو، على قاعدة فيها الميجريشن مطبَّق
+set -o pipefail
+psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=0 \
+     -f supabase/tests/verify_tenant_guard.sql 2>&1 | tee /tmp/verify_tenant_guard.out
+ok=$(grep -c 'OK_' /tmp/verify_tenant_guard.out)
+bad=$(grep -cE 'FAIL_|ERROR:|psql: error:' /tmp/verify_tenant_guard.out)
+[ "$bad" -eq 0 ] && [ "$ok" -ge 24 ] || exit 1
+```
+- `ON_ERROR_STOP=0` مقصود: الفحص بيكمّل ويطلّع كل الفشل مش أول واحد. **ولما الحكم بيتنقل من كود الخروج لـ`grep`، الـ`grep` نفسه بيبقى الضابط — فلازم يتصمم كضابط.**
+- **شرطين، مش شرط:** `bad = 0` لوحده بيعدّي على ملف فاضي. **`ok >= 24` هو اللي بيمنع «صفر فحص = صفر فشل»** — و`psql` بيطبع أخطاءه القاتلة بحروف صغيرة (`psql: error: could not open file …` · `psql: error: connection … failed`)، فمن غير الشرط الإيجابي ده الاتنين بيدّوا أخضر.
+- **الرقم ٢٤ = عدد سطور `OK_` في الفحص الحالي.** لو الحالات زادت، الرقم يزيد معاها. **رقم بيفضل ثابت بعد ما الحالات تزيد هو نفسه فحص بيعدّي وهو مش شغّال.**
+- **شرط «جلسة مستقلة، ممنوع `-1`» مسؤولية الرانر، مش حارس SQL.** مفيش حاجة جوّه الملف تمنع حد من لفّه في معاملة خارجية؛ الـCI هو اللي بيفرضه (لما البند يتقفل).
+- **الحد ده مقبول بشرط واحد:** الفحص لازم يتشغّل **بالدور اللي هينفّذ فعلًا** في البيئة المقصودة. سطر `ENV: db=… · user=… · server_addr=…` في أول مخرج الفحص بيثبت مين اللي شغّله — لو `user` مش دور التنفيذ الحقيقي، النتيجة مش دليل.
 
 ### خطوة ٣ بالتفصيل — قياس على المنشورة قبل فتح المفتاح
 1. `select * from public.restore_import_readiness();` — الست شروط كلهم `true`. أي `null` = **مقفول**.
@@ -22,11 +40,15 @@
 4. `select count(*) from public.system_settings where setting_key='restore_import' and tenant_id is null;` = ٠ أو ١، مش أكتر.
 
 **قاعدة الحارس:**
-- `NULL → قيمة` **مسموحة** (تعبئة) — بس **لوظائف التشغيل**: لو `auth.uid()` مش فاضي (طلب جاي من التطبيق) التعبئة بتترفض بـ`TENANT_FILL_BY_APP_USER_BLOCKED`.
+- `NULL → قيمة` مسموحة **لدور التشغيل بس**. التصريح **إيجابي**: عضوية في الدور اللي في `public.tenant_guard_config.ops_role` (افتراضي `postgres`) — `pg_has_role(current_user, ops_role, 'MEMBER')`. غير كده: `TENANT_FILL_NOT_AUTHORIZED`. `service_role` مش عضو في `postgres`، و`SET ROLE` محتاج عضوية ⇒ مش قادر يزوّر التصريح (الثقب ده كان مقيس ومقفول).
+- **المسار المسمّى:** `public.fill_tenant_id(_table regclass, _id uuid, _tenant uuid)` لصف واحد، و`fill_tenant_id(_table regclass, _tenant uuid)` لكل الصفوف بلا شركة (اللي بيستدعيه `fix_seed.sql`). `SECURITY DEFINER` مالكها `postgres`، `EXECUTE` مسحوب من `public`/`anon`/`authenticated`/`service_role`.
+- **`UPDATE` مباشر من دور التشغيل مسموح** (مسار تشغيلي شرعي)، والاتنين بيتسجلوا في نفس المكان.
+- لو دور التشغيل مش `postgres`: لازم يكون **مالك الجداول أو عنده `BYPASSRLS`** و**`INSERT` على `audit_trail`** — وإلا التعبئة بتعدّي على صفر صفوف من غير أي خطأ (RLS بيفلتر الصفوف قبل الحارس).
+- حزام إضافي: لو `auth.uid()` مش فاضي (طلب جاي من التطبيق) التعبئة بتترفض بـ`TENANT_FILL_BY_APP_USER_BLOCKED` حتى من دور تشغيلي.
 - **أي تغيير على صف مالك أصلًا مرفوض**: `قيمة → قيمة` و`قيمة → NULL`.
 - `NULL → NULL` مسموحة (مفيش تغيير).
-- السبب في السماح بالتعبئة: `supabase/repairs/fix_seed.sql` (البند ٣ في `supabase/repairs/README.md`) بيعبّي ٨ جداول بـ`UPDATE … WHERE tenant_id IS NULL` — مسار شرعي لازم يفضل شغال.
-- **كل تعبئة بتتسجل في `audit_trail`** — المكان الواحد اللي بيتسأل فيه «مين غيّر الصف ده؟»: `operation='UPDATE'`، `changed_fields={tenant_id}`، `before_value/after_value` فيهم `tenant_id`، والمنفّذ في `after_value.db_role`، و`user_id = auth.uid()` (يعني **NULL** في تعبئة وظائف التشغيل — زي `track_changes` بالظبط؛ `audit_trail` فيه ٨٥٨ صف بـ`user_id NULL` أصلًا).
+- السبب في السماح بالتعبئة: `supabase/repairs/fix_seed.sql` (البند ٣ في `supabase/repairs/README.md`) بيعبّي ٨ جداول — مسار شرعي لازم يفضل شغال. **النسخة الجديدة (`fix_seed_v2.sql`) بتستدعي `fill_tenant_id` بدل `UPDATE` مباشر، وهيدرها بيقول إنها محتاجة اتصال مالك.**
+- **كل تعبئة بتتسجل في `audit_trail`** — المكان الواحد اللي بيتسأل فيه «مين غيّر الصف ده؟»: `operation='UPDATE'`، `changed_fields={tenant_id}`، `before_value/after_value` فيهم `tenant_id`، و**`after_value.db_role = current_user`** (يعني `postgres` للتشغيل، و`service_role` لو الصلاحية اتغيّرت بكرة — السجل بيفرّقهم)، و`user_id = auth.uid()` (يعني **NULL** في تعبئة وظائف التشغيل — زي `track_changes` بالظبط؛ `audit_trail` فيه ٨٥٨ صف بـ`user_id NULL` أصلًا).
 - **ولو السجل فشل، التعبئة بتفشل.** الحارس مش بيعمل `exception` حول الكتابة.
 - `record_id` = **مفتاح الصف مش محتواه**. ٩٦ جدول مفتاحهم `id uuid` ⇒ `record_id` = قيمة الصف نفسها. ٣ جداول بمفتاح مختلف (`invoice_events(event_id)` · `_backfill_20261205_sales_role(user_role_id)` · `document_counters(tenant_id, prefix, doc_year)`) ⇒ بصمة md5 من أعمدة المفتاح. جدول واحد بلا PK (`repair_metrics_snapshot`) ⇒ بصمة من المحتوى، **حد معروف**: بتتغيّر لو الصف نفسه اتغيّر.
 - **`audit_trail.tenant_id` عليه FK لـ`tenants(id)` (مقيس)** ⇒ التعبئة بقت معتمدة على وجود صف الشركة. **الترتيب الإلزامي: الشركة الأول، التعبئة بعدها.**
@@ -35,6 +57,19 @@
 - الحارس على جداول `public` بس. `tenant_id` بره `public` موجود في schema `private` في **٥ جداول**: `fiscal_period_guard` · `fiscal_period_run_tenant` · `fiscal_period_seed_log` · `security_events` · `state_log` — **مش محمية بالحارس ده**، ولو اتحرّك فيها tenant_id مفيش منع.
 - التريجرات الـ٨٧ الموجودة (`set_tenant_id_default`) **تعبئة** مش **منع**. الحارس ده أول واحد من نوعه.
 - مفتاح البوابة: `system_settings` فيه `id uuid NOT NULL` (مقيس ٢٠٢٦-١٢-٢٩)، لكن البوابة **مش بتعتمد عليه**: صف واحد بالظبط أو مقفول.
+
+**حدود مكتوبة (مش مغطّاة):**
+- **ربط البوابة بدالة الحافة:** البوابة متحقق منها **على مستوى الدوال** (`restore_table_contract` · `restore_reference_contract` بتناديها). الربط بدالة الحافة `restore-backup` (TypeScript) **متحقق بالقراءة مش بالتنفيذ** — والفحص مش بينادي دالة حافة. **اختباره بند في فرع الواجهة**، ومش مدّعى إنه مغطّى هنا.
+- **إزالة `SECURITY DEFINER` من دالتي العقد** ليست شرط جاهزية. **بند مفتوح**، مرهون بتحقق بقاء صلاحية المستدعين الشرعيين بالضبط.
+- **`fill_tenant_id` مش بتعبّي صف مفتاح البوابة** (`system_settings.restore_import`) — مستثنى جوّه الدالة، لأن تعبئته بتخلي البوابة تقرا صفر صف وتقفل بصمت، و`settings_single_row` بيفضل أخضر (صفر صف بيعدّي). الاستثناء في الدالة مش في `fix_seed`، فأي مسار تاني بيستدعيها آمن.
+- **بصمة الكائنات:** `md5(signature ‖ proconfig ‖ prosecdef ‖ provolatile ‖ proisstrict ‖ prosrc)` — من غير OID ولا المالك ولا ACL ولا schema الجلسة (دي اللي بتتغيّر من بيئة لبيئة). `prosecdef`/`proconfig` داخلين عن قصد: تغيير `security definer` أو `search_path` مش بيلمس جسم الدالة، والبصمة لازم تشوفه. وبصمة السياسات بتستخدم `coalesce(qual,'')` و`coalesce(with_check,'')` قبل الـmd5 — `NULL` مش بيدخل الـhash.
+- **الرجوع بيتشغّل بأمره:**
+```bash
+psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 \
+     -f supabase/rollbacks/20261229120000_restore_contracts_and_tenant_guard_rollback.sql
+```
+الملف نفسه فيه `\set ON_ERROR_STOP on` كمان — الاتنين مع بعض، لأن `-v` على سطر الأوامر بيتخطّاه أي رانر بيلفّ الملف، و`\set` جوّه الملف بيتخطّاه أي رانر بيمرّر الملف كـSQL خام.
+- **الرجوع** بيسقط ٩ دوال + جدول `tenant_guard_config` + **صف مفتاح التفعيل**، وبيمسح صف التفعيل ده بيقول عدّهم في مخرجه (`ROLLBACK_ACTIVATION_ROWS_DELETED`). وقبل أي `DROP` بيقارن تعريف كل كائن ببصمة md5 خزّنتها الحزمة (`fp:<signature>`): مختلف ⇒ `ROLLBACK_OBJECT_MISMATCH` ووقف. الملف فيه `\set ON_ERROR_STOP on` — من غيره الرفض بيقول «وقفت» وpsql بيكمّل الإسقاطات.
 
 **ملاحظات تشغيل للفحص:**
 - الفحص بيتشغّل **كجلسة مستقلة** — ممنوع `psql -1` أو جوّه معاملة: بلوكات الحارس بتعمل `rollback`، وده جوّه معاملة خارجية بيرجّعها ويمسح اللي قبلها.
