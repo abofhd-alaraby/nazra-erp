@@ -106,20 +106,37 @@ jobs:
           npx --yes supabase@2 start
           npx --yes supabase@2 db reset --yes
 
-      - name: Which generator version produced types.ts
+      - name: Regenerate types.ts with postgres-meta 1.1.0
         run: |
           DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
-          echo "DBURL_SET=${DB_URL:+yes}"
-          for v in 1.207.9 1.223.10 1.226.4; do
-            echo "=== HELP $v ==="
-            npx --yes supabase@$v gen types --help 2>&1 | grep -i "db-url\|schema" | head -5
-            if SUPABASE_DB_URL="$DB_URL" npx --yes supabase@$v gen types typescript --db-url "$DB_URL" --schema public > /tmp/t-$v.ts 2>/tmp/e-$v.txt; then
-              echo "GENRESULT version=$v lines=$(wc -l < /tmp/t-$v.ts) difflines=$(diff /tmp/t-$v.ts src/integrations/supabase/types.ts | wc -l)"
-            else
-              echo "GENFAIL version=$v"
-              grep -v "npm warn" /tmp/e-$v.txt | head -12
-            fi
+          if [ -z "$DB_URL" ]; then echo "no DB_URL"; exit 2; fi
+          npm ci --no-audit --no-fund
+          npm i --no-save --no-audit --no-fund @supabase/postgres-meta@1.1.0
+          PG_META_DB_URL="$DB_URL" PG_META_GENERATE_TYPES=typescript \
+          PG_META_GENERATE_TYPES_INCLUDED_SCHEMAS=public \
+          PG_META_GENERATE_TYPES_DETECT_ONE_TO_ONE_RELATIONSHIPS=true \
+          PG_META_PORT=1337 \
+            node node_modules/@supabase/postgres-meta/dist/server/server.js > /tmp/pmeta.log 2>&1 &
+          for i in $(seq 1 20); do
+            sleep 2
+            if curl -sf "http://127.0.0.1:1337/generators/typescript?included_schemas=public&detect_one_to_one_relationships=true" -o /tmp/types.gen.ts; then break; fi
           done
+          echo "GENBYTES=$(wc -c < /tmp/types.gen.ts) GENLINES=$(wc -l < /tmp/types.gen.ts)"
+          echo "GENSHA=$(sha256sum /tmp/types.gen.ts | cut -d' ' -f1)"
+          head -2 /tmp/types.gen.ts
+          cp /tmp/types.gen.ts src/integrations/supabase/types.ts
+          npm run typecheck > /tmp/tc.txt 2>&1 || true
+          echo "TCCOUNT=$(grep -c 'error TS' /tmp/tc.txt || true)"
+          echo "TCFILES=$(grep -o '^[^(]*' /tmp/tc.txt | grep -c '\.tsx\?$' || true)"
+          grep 'error TS' /tmp/tc.txt | sed 's/(\([0-9]*\),\([0-9]*\)).*error/ \1:\2 error/' | sort | uniq -c | sort -rn | head -60 || true
+          grep 'error TS' /tmp/tc.txt | head -80 || true
+
+      - name: Upload generated types
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: generated-types
+          path: /tmp/types.gen.ts
 
       - name: Tenant write guard coverage
         run: |
