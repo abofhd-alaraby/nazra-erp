@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -109,28 +110,36 @@ export function usePermissions() {
    * Check permission locally (for UI hints only)
    * NOTE: This is NOT authoritative - use verifyPermissionOnServer for critical operations
    */
-  const hasPermission = (
-    section: string,
-    action: "view" | "create" | "edit" | "delete",
-  ): boolean => {
-    if (isAdmin) return true;
+  // useCallback, not a plain function: callers put this in effect dependency
+  // arrays. A function re-created every render makes those effects run every
+  // render, which is why they were left out of the arrays in the first place —
+  // and leaving it out is what dropped the ?action=new deep links while the
+  // permissions were still loading.
+  const hasPermission = useCallback(
+    (
+      section: string,
+      action: "view" | "create" | "edit" | "delete",
+    ): boolean => {
+      if (isAdmin) return true;
 
-    const permission = sectionPermissions?.find((p) => p.section === section);
-    if (!permission) return false;
+      const permission = sectionPermissions?.find((p) => p.section === section);
+      if (!permission) return false;
 
-    switch (action) {
-      case "view":
-        return permission.can_view ?? false;
-      case "create":
-        return permission.can_create ?? false;
-      case "edit":
-        return permission.can_edit ?? false;
-      case "delete":
-        return permission.can_delete ?? false;
-      default:
-        return false;
-    }
-  };
+      switch (action) {
+        case "view":
+          return permission.can_view ?? false;
+        case "create":
+          return permission.can_create ?? false;
+        case "edit":
+          return permission.can_edit ?? false;
+        case "delete":
+          return permission.can_delete ?? false;
+        default:
+          return false;
+      }
+    },
+    [isAdmin, sectionPermissions],
+  );
 
   const canViewField = (section: string, fieldName: string): boolean => {
     if (isAdmin) return true;
