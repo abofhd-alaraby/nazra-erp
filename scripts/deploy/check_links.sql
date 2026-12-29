@@ -86,16 +86,109 @@ where not exists (
   where n.nspname = 'public' and p.proname = m[1]
 );
 
+
+-- ٤. عمود حالة يقدر العميل يكتبه ومفيش تريجر بيمسكه.
+--    الشرط الحقيقي مش «فيه عمود status»، هو: عميل عادي يقدر يوصله ويكتبه؟
+--    يعني: جدول عليه سياسة UPDATE لـauthenticated + GRANT على العمود + مفيش
+--    تريجر بيفحص العمود. ده بالظبط شكل ثقب `expenses` قبل ما يتقفل.
+create table _links.status_without_enforcement as
+with st as (
+  select c.oid as relid, c.relname as table_name, a.attname as col, a.attnum
+  from pg_attribute a
+  join pg_class c on c.oid = a.attrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'r'
+    and a.attnum > 0 and not a.attisdropped
+    and a.attname in ('status','approval_status','posting_status','state')
+), client_writable as (
+  select distinct st.relid, st.col
+  from st
+  where exists (
+      select 1 from pg_policies pol
+      where pol.schemaname = 'public' and pol.tablename = st.table_name
+        and pol.cmd in ('UPDATE','ALL')
+        and 'authenticated' = any(pol.roles)
+    )
+    and exists (
+      select 1 from information_schema.column_privileges cp
+      where cp.table_schema = 'public' and cp.table_name = st.table_name
+        and cp.column_name = st.col and cp.grantee = 'authenticated'
+        and cp.privilege_type = 'UPDATE'
+    )
+), enforced as (
+  select distinct t.tgrelid as relid, st.col
+  from pg_trigger t
+  join pg_proc p on p.oid = t.tgfoid
+  join st on st.relid = t.tgrelid
+  where not t.tgisinternal
+    and p.prosrc ilike '%' || st.col || '%'
+)
+select cw.table_name::text as function_name,
+       'STATUS_WITHOUT_ENFORCEMENT'::text as problem,
+       ('العميل عنده UPDATE على ' || cw.col || ' ومفيش تريجر بيمسك الحالة')::text as detail
+from (select distinct st.table_name, st.col from client_writable cw join st on st.relid = cw.relid and st.col = cw.col) cw
+where not exists (
+  select 1 from enforced e
+  join st s2 on s2.relid = e.relid and s2.col = e.col
+  where s2.table_name = cw.table_name and s2.col = cw.col
+);
+
+
+-- ٥. عمود عليه DEFAULT وفيه تريجر BEFORE INSERT بيكتب عليه = تعارض داخلي.
+--    الـdefault بيكسب، والتريجر بيدوّر على قيمة مش هتيجي، فبيسيبها ومش بيعمل
+--    حاجة. ده مش «ناقص» — ده «موجود ومتعارض مع نفسه»، والفحص اللي بيدوّر على
+--    الناقص مش هيمسكه أبدًا.
+create table _links.default_masks_trigger as
+with defs as (
+  select c.relname as table_name, a.attname as col, pg_get_expr(d.adbin, d.adrelid) as default_expr
+  from pg_attrdef d
+  join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+  join pg_class c on c.oid = d.adrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'r'
+), bi as (
+  select c.relname as table_name, t.tgname, p.proname, p.prosrc,
+         pg_get_triggerdef(t.oid) as tgdef
+  from pg_trigger t
+  join pg_class c on c.oid = t.tgrelid
+  join pg_proc p on p.oid = t.tgfoid
+  where not t.tgisinternal and (t.tgtype & 2) = 2   -- BEFORE
+    and (t.tgtype & 4) = 4                            -- INSERT
+)
+select d.table_name::text as function_name,
+       'DEFAULT_MASKS_TRIGGER'::text as problem,
+       ('العمود ' || d.col || ' عليه default ' || left(d.default_expr, 60)
+        || ' والتريجر ' || bi.tgname || ' بيكتب عليه')::text as detail
+from defs d
+join bi on bi.table_name = d.table_name
+        and d.col not in ('id','created_at','updated_at')
+        -- الـdefault اللي بيولّد قيمة (رقم مستند) هو اللي بيتعارض مع تريجر
+        -- بيرقّم. default ثابت أو get_current_tenant() مش من الصنف ده.
+        and d.default_expr ~* '(nextval|next_doc_number|to_char|lpad|\|\|)'
+        -- العمود ممكن ييجي من TG_ARGV في تعريف التريجر مش من جسم الدالة
+        and (bi.tgdef ilike '%''' || d.col || '''%'
+             or bi.prosrc ilike '%new.' || d.col || '%'
+             or bi.prosrc ilike '%''' || d.col || '''%');
+
 -- الاستثناءات المسموحة: بتتكتب هنا بالاسم والسبب. مفيش استثناء مخفي.
 create table _links.known(problem text, function_name text, reason text);
 insert into _links.known values
   ('MISSING_TRIGGER', 'auto_assign_default_tenant',
-   'كود ميت: الدالة موجودة على لايف كمان ومفيش تريجر بيركّبها. مش عيب تثبيت — بند منفصل.');
+   'كود ميت: الدالة موجودة على لايف كمان ومفيش تريجر بيركّبها. مش عيب تثبيت — بند منفصل رقم ٤.'),
+  ('STATUS_WITHOUT_ENFORCEMENT', 'approval_records',        'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
+  ('STATUS_WITHOUT_ENFORCEMENT', 'dispatcher_event_executions','عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
+  ('STATUS_WITHOUT_ENFORCEMENT', 'domain_events',            'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
+  ('STATUS_WITHOUT_ENFORCEMENT', 'payment_promises',         'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
+  ('STATUS_WITHOUT_ENFORCEMENT', 'pdf_export_jobs',          'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
+  ('STATUS_WITHOUT_ENFORCEMENT', 'restore_snapshots',        'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
+  ('STATUS_WITHOUT_ENFORCEMENT', 'tenant_projects',           'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)');
 
 create table _links.all_findings as
 select 'MISSING_TRIGGER'::text problem, function_name, detail from _links.missing_trigger
 union all select 'MISSING_UNIQUE_INDEX', function_name, detail from _links.missing_unique_index
-union all select 'CRON_MISSING_FUNCTION', function_name, detail from _links.cron_calls_missing_function;
+union all select 'CRON_MISSING_FUNCTION', function_name, detail from _links.cron_calls_missing_function
+union all select 'STATUS_WITHOUT_ENFORCEMENT', function_name, detail from _links.status_without_enforcement
+union all select 'DEFAULT_MASKS_TRIGGER', function_name, detail from _links.default_masks_trigger;
 
 \echo '--- وصلات ناقصة (بتوقف):'
 select a.problem, a.function_name, a.detail
