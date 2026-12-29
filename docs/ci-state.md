@@ -1,0 +1,43 @@
+# حالة الـCI — الفرع `fix/illness4-install-gaps`
+
+آخر تحديث: 2026-12-29 · الرأس: `e6f890c4b17dec367f68294d2d895205ab16ed9c`
+آخر تشغيل: run `52534763879` على نفس الـSHA.
+
+## ١) نتيجة التشغيل الأخير
+
+| الجوب | النتيجة | المخرج |
+|---|---|---|
+| Type check | **✓ نجح** | — |
+| Tests | ✗ فشل | `Failed to resolve import "../../../scripts/audits/output/tenant-isolation-report.json"` — الملف مش متتبّع (اتشال في `c536debc`)، والاختبار لسه بيستورده. `Test Files 1 failed \| 219 passed` · `Tests 1944 passed \| 5 skipped` |
+| Lint | ✗ فشل | 51855 مشكلة قبل دمج main. **بعد الدمج لسه أحمر — الرقم الجديد لسه ما اتقاسش** |
+| Design tokens | ✗ فشل | `findings=867 budget=867 target=700 by 2027-01-31 → ok` (المخزون عدّى بعد دمج main) · `[check-no-raw-colors] allowlist=0 current=21 unlisted=21` · `[check-design-tokens] 11 file(s) over budget` |
+| Deploy runner | ✗ فشل | `APPLIED=285 · FILES=286 · ROWS=286 · EXTRA=0 · PHASE_ROWS=571 (before=286 after=285) · FAILED=20261216151000_invoice_money_rpc_gate.sql` — `ERROR: BASELINE_MISSING: مفيش صف role_section_baseline لـ(accountant, invoices, view)` |
+| Tenant write guard | شغال وقت الكتابة | — |
+| Fitness (design-guards ضمن Design tokens) | ✗ | 1/4 عدّى |
+
+## ٢) البنود المفتوحة، بالترتيب
+
+1. **`APPLIED=` كامل من الـdeploy runner.** آخر رقم ٢٨٥ من ٢٨٦، والوقف عند `20261216151000_invoice_money_rpc_gate.sql` بسبب `BASELINE_MISSING` — **بيان أساس (`role_section_baseline`) مش في الملفات.** البند الحقيقي: هل الصف بيتزرع من seed مش داخل `supabase/migrations`؟ لو أيوة، البناء من الملفات لوحده ما يقدرش يخلص، ولازم يتقال.
+2. **فرق في العدّ لم يتفسّر:** الـCI شاف **`FILES=286`**، والـ`git ls-tree` على نفس الـSHA بيقول **٣٤٢** ملف `.sql` في `supabase/migrations`. **٥٦ ملف فرق.** لازم يتفسّر قبل ما نثق في حساب الرانر: رانر بيشوف ٥٦ ملف أقل بصمت هو نفس المرض اللي بنقفله.
+3. **خطوة توليد المخرجات قبل البوابات + اختبار الضاد.** الأوامر موجودة في `package.json` (`ux1e:build-evidence` = `audit:snapshot-contracts` + `audit:adapter-coverage` + `audit:ux2-readiness` + `audit:evidence-index`). **مش متأكد إنها بتولّد `tenant-isolation-report.json` و`raw-colors-allowlist.json`** — يتأكد بأمر واحد، وبعدها تتضاف الخطوة، وتتختبر بمنع الملف والتأكد إن البوابة بتفشل بصوت عالي.
+4. **الـ١١ ملف بتوع `check-design-tokens`** — أسماء وحدود وفرق، مش رقم.
+
+## ٣) اللي اتصلح في مسار الدفع النهاردة
+
+| الملف | اللي اتغيّر |
+|---|---|
+| `scripts/deploy/apply_files.sh` | اتصال القاعدة من البيئة بس (`PGHOST`/`PGPORT`/`PGUSER`/`PGDATABASE`) ويرفض بـ4 لو واحد ناقص · `--help` · سطر «مش idempotent» · `EXTRA` بيطبع الأسماء (كان شرطه دايمًا false، والاستعلام بقى `not in (...)` لأن `psql` مش بيعوّض `:'var'` جوه `-c`) · صلاحية `755` |
+| `scripts/deploy/bootstrap_log.sql` | بينشئ `migration_log` و`migration_apply_phase` قبل أول ملف، وبيسحب منح `env` الافتراضي |
+| `supabase/migrations/20261229160000_migration_apply_phase.sql` | جدول الأطوار، append-only بتريجر على update/delete/truncate، `service_role` عليه `SELECT` بس |
+| `supabase/migrations/20261229161000_money_impl_from_live.sql` · `20261229162000_activity_audit_family_from_live.sql` · `20261229163000_activity_audit_triggers_from_live.sql` · `20261229164000_activity_retention_trio_from_live.sql` | منقولة من الكتالوج الحيّ |
+| `scripts/deploy/local_supabase_env.sql` | الـ`revoke` على `pgcrypto` بقى محروس بـ`to_regprocedure`: على صورة سوبابيز `pgcrypto` في `extensions` مش في `public`، والسطر كان بيوقف البناء |
+| `package.json` | `"packageManager": "npm@10.9.9"` · سكربت `deploy` = `apply_files.sh` |
+| `.github/workflows/ci.yml` | جوب `deploy-runner`: `services: postgres` بصورة `supabase/postgres:17.12.0.013` · تفريغ `public` → `local_supabase_env.sql` → `apply_files.sh` → تأكيد `FAILED=none` و`before=after` وعدد الأطوار = عدد الملفات · وفحص إن السكربت بيرفض من غير اتصال |
+
+## ٤) حاجات اتكتشفت بالطريق، ومكتوبة عشان محدش يعيد اكتشافها
+
+- **`supabase start` في الـCI مش مضمون:** `public.ecr.aws` بيرجّع `Data limit exceeded`، والجوب بيموت قبل ما يشغّل حاجة. الحل: صورة من Docker Hub.
+- **صورة سوبابيز بتتعامل مع `supabase_admin` كسوبر يوزر، مش `postgres`:** `FATAL: role "supabase_admin" does not exist` لو السيرفس اتعمل بـ`postgres`.
+- **الصورة بتدّي الأدوار والامتدادات و`auth.uid()`، مش `storage.buckets` ولا جداول `auth`:** دول من `local_supabase_env.sql`.
+- **الـCI بيثبت بناء الملفات، مش تنفيذ الوظائف المجدولة.** `pg_cron` موجود في الصورة، بس محدش بيشغّل ساعة الجدولة. إثبات التنفيذ محتاج مرة واحدة على قاعدة حقيقية بدورة كاملة.
+- **`bun.lock` اتشال:** القفل الوحيد `package-lock.json`، والـCI بيثبت بـ`npm ci` في ٤ مواضع، وصفر `bun install --frozen-lockfile`.
