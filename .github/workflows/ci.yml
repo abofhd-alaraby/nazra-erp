@@ -85,7 +85,11 @@ jobs:
 
       - name: Build the database from this commit's migrations
         run: |
-          npx --yes supabase@2 start
+          # بدء الستاك بيعمل bind لبورتات ثابتة (54324 لواحد). لو البورت كان مشغول
+          # (حاوية سايبة على نفس الهوست) التشغيل بيفشل بالكامل. محاولة تانية بعد
+          # تنظيف الستاك بتخلي الفشل ده فشل حقيقي مش سباق بورت.
+          npx --yes supabase@2 start \
+            || { npx --yes supabase@2 stop --no-backup || true; sleep 5; npx --yes supabase@2 start; }
           npx --yes supabase@2 db reset --yes
 
       - name: Tenant write guard coverage
@@ -103,6 +107,11 @@ jobs:
 
   verify-tenant-guard:
     name: Tenant guard verification
+    # اتنين jobs بيقوموا ستاك سوبابيز كامل. لو اشتغلوا مع بعض على نفس الهوست بيتخانقوا
+    # على بورت ثابت (54324) وواحد فيهم بيسقط بسبب مش شغله. الترتيب بيمنع السباق،
+    # و if: always() بيمنع إن فشل الأول يسكّت التاني.
+    needs: tenant-guard
+    if: always()
     runs-on: ubuntu-latest
     # Runs supabase/tests/verify_tenant_guard.sql against a database built from this
     # commit's migrations, with the recipe in DELIVERY-ORDER.md: ON_ERROR_STOP=0 (the
@@ -132,7 +141,11 @@ jobs:
 
       - name: Build the database from this commit's migrations
         run: |
-          npx --yes supabase@2 start
+          # بدء الستاك بيعمل bind لبورتات ثابتة (54324 لواحد). لو البورت كان مشغول
+          # (حاوية سايبة على نفس الهوست) التشغيل بيفشل بالكامل. محاولة تانية بعد
+          # تنظيف الستاك بتخلي الفشل ده فشل حقيقي مش سباق بورت.
+          npx --yes supabase@2 start \
+            || { npx --yes supabase@2 stop --no-backup || true; sleep 5; npx --yes supabase@2 start; }
           npx --yes supabase@2 db reset --yes
 
       - name: verify_tenant_guard.sql
