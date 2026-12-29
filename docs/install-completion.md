@@ -159,3 +159,35 @@ psql -d <db> -f scripts/deploy/local_supabase_env.sql
 - بعد حذف تخطيط `VAT_PAYABLE` (عيب حقيقي) مع القرار المسجّل موجود: الاتنين ظهروا بتصنيفين صح، والـgate رمى على `MISSING_KEY:VAT_PAYABLE` بس.
 - إغلاق صف السجل: المشكلة رجعت `DEFECT` والـgate رمى.
 - صف قرار على مفتاح تاني: ماغطاش المشكلة، وماخلقش finding وهمي.
+
+## تريجرات الدفعات: موجودين على لايف، مش موجودين في الملفات
+
+| التريجر | التوقيت | الجدول |
+|---|---|---|
+| `trg_guard_payment_customer_matches_invoice` | BEFORE INSERT OR UPDATE | `payments` |
+| `trg_sync_payment_cash_movement` | AFTER INSERT OR DELETE | `payments` |
+
+الدالتين كانوا اتنقلوا في `20261229172000` بس محدش ركّب عليهم تريجر. موجودين ومش موصولين = الحماية مكتوبة ومش شغالة.
+
+**والفهرس كان ناقص كمان، وده اللي بيكشفه التريجر مش بيكفيه.** `sync_payment_cash_movement` بتكتب بـ`ON CONFLICT (reference_type, reference_id) WHERE reference_type='payment'`، والـON CONFLICT محتاج فهرس فريد مطابق. الفهرس ده موجود على لايف باسم `uq_cash_tx_payment_ref` ومش موجود في الملفات. من غيره التريجر بيفشل وقت التشغيل:
+
+```
+ERROR: there is no unique or exclusion constraint matching the ON CONFLICT specification
+```
+
+يعني **أي دفعة نقدية بتترفض**. الفهرس في `20261229180000` قبل التريجرات.
+
+### القياس (`349/349 · FAILED=none`)
+
+| # | الاختبار | النتيجة |
+|---|---|---|
+| A | إدخال دفعة بعميل مختلف عن عميل الفاتورة | مرفوض `INVOICE_CUSTOMER_MISMATCH` |
+| B | تعديل دفعة لعميل مختلف | مرفوض `INVOICE_CUSTOMER_MISMATCH` |
+| C | دفعة نقدية على صندوق → حركة خزنة | حركة واحدة بـ7.50 بالظبط |
+| C2 | حركة تانية لنفس الدفعة | مرفوضة `uq_cash_tx_payment_ref` |
+| D | دفعة `bank_transfer` | صفر حركات |
+| E | حذف الدفعة النقدية | الحركة اتمسحت معاها |
+
+### مش موجود على لايف أصلًا — بند منفصل
+
+`client_expenses` مفيهاش **ولا تريجر** على لايف (`0`)، والدالتين `block_client_expense_status_change` و`force_client_expense_pending` موجودين ومش موصولين. مش عيب تثبيت: العيب موجود في الإنتاج نفسه. **مش وصلتهم في البناء** لأن كده البناء هيبقى أشد من لايف، وده تغيير سلوك محتاج قرار. مسجّل كبند منفصل.
