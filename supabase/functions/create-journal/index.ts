@@ -146,8 +146,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Authorization completes before anything else touches state: the idempotency guard
-    // below writes, and a write must not happen before the caller is authorised.
+    // Authorization completes before any business-state write. The rate-limit counter
+    // above has already written: that is accounting for the request, not a change to the
+    // document, so it runs first on purpose. The idempotency guard below is business
+    // state, and it waits for this check.
     // Check permission - only admin or accountant
     // has_role is granted to authenticated, not to service_role: on the admin client it
     // answers permission denied with null data, which reads as "no role" and refused
