@@ -1,7 +1,7 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '@/hooks/useAuth';
-import { settingsRepository } from '@/lib/repositories/settingsRepository';
+import { createContext, useContext, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { settingsRepository } from "@/lib/repositories/settingsRepository";
 import {
   currencySymbol,
   displayCurrency,
@@ -9,9 +9,9 @@ import {
   formatMoney,
   formatTableAmount,
   setDisplayCurrency,
-} from '@/lib/format';
+} from "@/lib/format";
 
-const FALLBACK = 'EGP';
+const FALLBACK = "EGP";
 
 /**
  * Reads `company_settings.currency` once per signed-in user and hands it to the
@@ -36,8 +36,14 @@ interface CurrencyContextValue {
   currency: string;
   /** Display symbol, e.g. "ج.م". */
   symbol: string;
-  money: (value: number | string | null | undefined, opts?: { withSuffix?: boolean }) => string;
-  tableAmount: (value: number | string | null | undefined, opts?: { withSuffix?: boolean }) => string;
+  money: (
+    value: number | string | null | undefined,
+    opts?: { withSuffix?: boolean },
+  ) => string;
+  tableAmount: (
+    value: number | string | null | undefined,
+    opts?: { withSuffix?: boolean },
+  ) => string;
   compact: (value: number | string | null | undefined) => string;
 }
 
@@ -46,7 +52,7 @@ const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 export function CurrencyProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { data } = useQuery({
-    queryKey: ['company-currency', user?.id ?? 'anon'],
+    queryKey: ["company-currency", user?.id ?? "anon"],
     queryFn: readCurrency,
     enabled: !!user,
     retry: false,
@@ -65,7 +71,11 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     compact: (v) => formatCompactMoney(v, { currency }),
   };
 
-  return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;
+  return (
+    <CurrencyContext.Provider value={value}>
+      {children}
+    </CurrencyContext.Provider>
+  );
 }
 
 /** Explicit access for a component that needs the code or symbol itself. */

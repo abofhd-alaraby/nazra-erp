@@ -1,23 +1,23 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
-import { useVirtualList } from '@/hooks/useVirtualList';
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { renderHook, act } from "@testing-library/react";
+import { useVirtualList } from "@/hooks/useVirtualList";
 
-describe('useVirtualList', () => {
-  const createItems = (count: number) => 
+describe("useVirtualList", () => {
+  const createItems = (count: number) =>
     Array.from({ length: count }, (_, i) => ({ id: i, name: `Item ${i}` }));
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('should be defined', () => {
+  it("should be defined", () => {
     expect(useVirtualList).toBeDefined();
   });
 
-  it('should return required properties', () => {
+  it("should return required properties", () => {
     const items = createItems(100);
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight: 50 })
+    const { result } = renderHook(() =>
+      useVirtualList({ items, itemHeight: 50 }),
     );
 
     expect(result.current.containerRef).toBeDefined();
@@ -28,24 +28,22 @@ describe('useVirtualList', () => {
     expect(result.current.innerStyle).toBeDefined();
   });
 
-  it('should calculate totalHeight correctly', () => {
+  it("should calculate totalHeight correctly", () => {
     const items = createItems(100);
     const itemHeight = 50;
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight })
-    );
+    const { result } = renderHook(() => useVirtualList({ items, itemHeight }));
 
     expect(result.current.totalHeight).toBe(items.length * itemHeight);
   });
 
-  it('should only render visible items plus overscan', () => {
+  it("should only render visible items plus overscan", () => {
     const items = createItems(1000);
     const itemHeight = 50;
     const containerHeight = 400;
     const overscan = 5;
 
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight, overscan, containerHeight })
+    const { result } = renderHook(() =>
+      useVirtualList({ items, itemHeight, overscan, containerHeight }),
     );
 
     // At scroll position 0:
@@ -55,10 +53,10 @@ describe('useVirtualList', () => {
     expect(result.current.virtualItems.length).toBeGreaterThanOrEqual(8);
   });
 
-  it('should include item data in virtualItems', () => {
+  it("should include item data in virtualItems", () => {
     const items = createItems(10);
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight: 50, containerHeight: 200 })
+    const { result } = renderHook(() =>
+      useVirtualList({ items, itemHeight: 50, containerHeight: 200 }),
     );
 
     result.current.virtualItems.forEach((virtualItem) => {
@@ -68,15 +66,15 @@ describe('useVirtualList', () => {
     });
   });
 
-  it('should set correct position styles for items', () => {
+  it("should set correct position styles for items", () => {
     const items = createItems(10);
     const itemHeight = 50;
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight, containerHeight: 200 })
+    const { result } = renderHook(() =>
+      useVirtualList({ items, itemHeight, containerHeight: 200 }),
     );
 
     result.current.virtualItems.forEach((virtualItem) => {
-      expect(virtualItem.style.position).toBe('absolute');
+      expect(virtualItem.style.position).toBe("absolute");
       expect(virtualItem.style.height).toBe(itemHeight);
       expect(virtualItem.style.top).toBe(virtualItem.index * itemHeight);
       expect(virtualItem.style.left).toBe(0);
@@ -84,64 +82,62 @@ describe('useVirtualList', () => {
     });
   });
 
-  it('should return container style with correct properties', () => {
+  it("should return container style with correct properties", () => {
     const containerHeight = 400;
-    const { result } = renderHook(() => 
-      useVirtualList({ 
-        items: createItems(100), 
-        itemHeight: 50, 
-        containerHeight 
-      })
+    const { result } = renderHook(() =>
+      useVirtualList({
+        items: createItems(100),
+        itemHeight: 50,
+        containerHeight,
+      }),
     );
 
     expect(result.current.containerStyle.height).toBe(containerHeight);
-    expect(result.current.containerStyle.overflow).toBe('auto');
+    expect(result.current.containerStyle.overflow).toBe("auto");
   });
 
-  it('should return inner style with correct properties', () => {
+  it("should return inner style with correct properties", () => {
     const items = createItems(100);
     const itemHeight = 50;
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight })
-    );
+    const { result } = renderHook(() => useVirtualList({ items, itemHeight }));
 
     expect(result.current.innerStyle.height).toBe(items.length * itemHeight);
-    expect(result.current.innerStyle.position).toBe('relative');
+    expect(result.current.innerStyle.position).toBe("relative");
   });
 
-  it('should handle empty items array', () => {
-    const { result } = renderHook(() => 
-      useVirtualList({ items: [], itemHeight: 50 })
+  it("should handle empty items array", () => {
+    const { result } = renderHook(() =>
+      useVirtualList({ items: [], itemHeight: 50 }),
     );
 
     expect(result.current.virtualItems).toEqual([]);
     expect(result.current.totalHeight).toBe(0);
   });
 
-  it('should handle single item', () => {
+  it("should handle single item", () => {
     const items = createItems(1);
     const itemHeight = 50;
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight, containerHeight: 400 })
+    const { result } = renderHook(() =>
+      useVirtualList({ items, itemHeight, containerHeight: 400 }),
     );
 
     expect(result.current.virtualItems.length).toBe(1);
     expect(result.current.virtualItems[0].item).toEqual(items[0]);
   });
 
-  it('should use default containerHeight when not provided', () => {
-    const { result } = renderHook(() => 
-      useVirtualList({ items: createItems(100), itemHeight: 50 })
+  it("should use default containerHeight when not provided", () => {
+    const { result } = renderHook(() =>
+      useVirtualList({ items: createItems(100), itemHeight: 50 }),
     );
 
     // Default containerHeight is 400
     expect(result.current.containerStyle.height).toBe(400);
   });
 
-  it('should use default overscan when not provided', () => {
+  it("should use default overscan when not provided", () => {
     const items = createItems(1000);
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight: 50, containerHeight: 400 })
+    const { result } = renderHook(() =>
+      useVirtualList({ items, itemHeight: 50, containerHeight: 400 }),
     );
 
     // Default overscan is 5, so we should have some extra items rendered
@@ -149,38 +145,42 @@ describe('useVirtualList', () => {
     const expectedMin = visibleCount; // at least visible items
     const expectedMax = visibleCount + 10 + 1; // visible + 2*overscan + 1
 
-    expect(result.current.virtualItems.length).toBeGreaterThanOrEqual(expectedMin);
+    expect(result.current.virtualItems.length).toBeGreaterThanOrEqual(
+      expectedMin,
+    );
     expect(result.current.virtualItems.length).toBeLessThanOrEqual(expectedMax);
   });
 
-  it('should handle scroll events', () => {
+  it("should handle scroll events", () => {
     const items = createItems(1000);
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight: 50, containerHeight: 400 })
+    const { result } = renderHook(() =>
+      useVirtualList({ items, itemHeight: 50, containerHeight: 400 }),
     );
 
-    const initialVirtualItems = result.current.virtualItems.map(v => v.index);
+    const initialVirtualItems = result.current.virtualItems.map((v) => v.index);
 
     // Simulate scroll
     const mockScrollEvent = {
-      currentTarget: { scrollTop: 500 }
+      currentTarget: { scrollTop: 500 },
     } as React.UIEvent<HTMLDivElement>;
 
     act(() => {
       result.current.handleScroll(mockScrollEvent);
     });
 
-    const scrolledVirtualItems = result.current.virtualItems.map(v => v.index);
+    const scrolledVirtualItems = result.current.virtualItems.map(
+      (v) => v.index,
+    );
 
     // After scrolling 500px with 50px items, we should see different items
     expect(scrolledVirtualItems).not.toEqual(initialVirtualItems);
     expect(scrolledVirtualItems[0]).toBeGreaterThan(initialVirtualItems[0]);
   });
 
-  it('should clamp indices to valid range', () => {
+  it("should clamp indices to valid range", () => {
     const items = createItems(10);
-    const { result } = renderHook(() => 
-      useVirtualList({ items, itemHeight: 50, containerHeight: 400 })
+    const { result } = renderHook(() =>
+      useVirtualList({ items, itemHeight: 50, containerHeight: 400 }),
     );
 
     result.current.virtualItems.forEach((virtualItem) => {
@@ -189,10 +189,10 @@ describe('useVirtualList', () => {
     });
   });
 
-  it('should update when items change', () => {
+  it("should update when items change", () => {
     const { result, rerender } = renderHook(
       ({ items }) => useVirtualList({ items, itemHeight: 50 }),
-      { initialProps: { items: createItems(10) } }
+      { initialProps: { items: createItems(10) } },
     );
 
     expect(result.current.totalHeight).toBe(500);

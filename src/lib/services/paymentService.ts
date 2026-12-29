@@ -7,15 +7,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { verifyPermissionOnServer } from "@/lib/api/secureOperations";
 import type { Database } from "@/integrations/supabase/types";
 
-type Payment = Database['public']['Tables']['payments']['Row'];
-type PaymentMethod = Database['public']['Enums']['payment_method'];
+type Payment = Database["public"]["Tables"]["payments"]["Row"];
+type PaymentMethod = Database["public"]["Enums"]["payment_method"];
 
 // ============================================
 // Permission Checks
 // ============================================
 
 export async function canDeletePayment(): Promise<boolean> {
-  return verifyPermissionOnServer('payments', 'delete');
+  return verifyPermissionOnServer("payments", "delete");
 }
 
 // ============================================
@@ -28,9 +28,9 @@ export async function canDeletePayment(): Promise<boolean> {
  */
 export async function deletePayment(id: string): Promise<void> {
   const hasPermission = await canDeletePayment();
-  if (!hasPermission) throw new Error('UNAUTHORIZED');
+  if (!hasPermission) throw new Error("UNAUTHORIZED");
 
-  const { error } = await supabase.from('payments').delete().eq('id', id);
+  const { error } = await supabase.from("payments").delete().eq("id", id);
   if (error) throw error;
 }
 
@@ -46,16 +46,16 @@ export interface PaymentStats {
 }
 
 export function calculatePaymentStats(
-  payments: Pick<Payment, 'amount' | 'payment_method'>[]
+  payments: Pick<Payment, "amount" | "payment_method">[],
 ): PaymentStats {
   return {
     total: payments.length,
     totalAmount: payments.reduce((sum, p) => sum + Number(p.amount), 0),
     cash: payments
-      .filter((p) => p.payment_method === 'cash')
+      .filter((p) => p.payment_method === "cash")
       .reduce((sum, p) => sum + Number(p.amount), 0),
     bank: payments
-      .filter((p) => p.payment_method === 'bank_transfer')
+      .filter((p) => p.payment_method === "bank_transfer")
       .reduce((sum, p) => sum + Number(p.amount), 0),
   };
 }

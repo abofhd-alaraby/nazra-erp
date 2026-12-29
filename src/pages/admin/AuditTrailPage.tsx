@@ -1,36 +1,71 @@
-import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Button } from '@/components/ui/button';
-import { ShieldCheck, Eye, Search } from '@/ui/icons';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useAuditTrail } from '@/hooks/admin';
-import type { AuditTrailEntry } from '@/application/queries/admin';
-import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
-
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { ShieldCheck, Eye, Search } from "@/ui/icons";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuditTrail } from "@/hooks/admin";
+import type { AuditTrailEntry } from "@/application/queries/admin";
+import {
+  formatDateTime,
+  formatDateTimeWithSeconds,
+  formatNumber,
+} from "@/lib/format";
 
 type AuditEntry = AuditTrailEntry;
 
 const TABLES = [
-  'invoices', 'payments', 'credit_notes', 'journals', 'journal_entries',
-  'expenses', 'supplier_payments', 'purchase_orders', 'customers', 'suppliers',
-  'employees', 'custom_roles', 'role_section_permissions', 'role_limits',
+  "invoices",
+  "payments",
+  "credit_notes",
+  "journals",
+  "journal_entries",
+  "expenses",
+  "supplier_payments",
+  "purchase_orders",
+  "customers",
+  "suppliers",
+  "employees",
+  "custom_roles",
+  "role_section_permissions",
+  "role_limits",
 ];
 
 const AuditTrailPage = () => {
-  const [tableFilter, setTableFilter] = useState<string>('all');
-  const [opFilter, setOpFilter] = useState<string>('all');
-  const [search, setSearch] = useState('');
+  const [tableFilter, setTableFilter] = useState<string>("all");
+  const [opFilter, setOpFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<AuditEntry | null>(null);
 
   const { data, isLoading } = useAuditTrail({
-    tableName: tableFilter !== 'all' ? tableFilter : undefined,
-    operation: opFilter !== 'all' ? (opFilter as 'INSERT' | 'UPDATE' | 'DELETE') : undefined,
+    tableName: tableFilter !== "all" ? tableFilter : undefined,
+    operation:
+      opFilter !== "all"
+        ? (opFilter as "INSERT" | "UPDATE" | "DELETE")
+        : undefined,
   });
 
   const filtered = (data || []).filter((row) => {
@@ -72,14 +107,22 @@ const AuditTrailPage = () => {
             />
           </div>
           <Select value={tableFilter} onValueChange={setTableFilter}>
-            <SelectTrigger><SelectValue placeholder="الجدول" /></SelectTrigger>
+            <SelectTrigger>
+              <SelectValue placeholder="الجدول" />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">جميع الجداول</SelectItem>
-              {TABLES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+              {TABLES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={opFilter} onValueChange={setOpFilter}>
-            <SelectTrigger><SelectValue placeholder="العملية" /></SelectTrigger>
+            <SelectTrigger>
+              <SelectValue placeholder="العملية" />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">جميع العمليات</SelectItem>
               <SelectItem value="INSERT">إنشاء</SelectItem>
@@ -91,12 +134,20 @@ const AuditTrailPage = () => {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>السجلات ({filtered.length})</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>السجلات ({filtered.length})</CardTitle>
+        </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="space-y-2">{[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+            <div className="space-y-2">
+              {[...Array(5)].map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
           ) : filtered.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">لا توجد سجلات</p>
+            <p className="text-center text-muted-foreground py-8">
+              لا توجد سجلات
+            </p>
           ) : (
             <Table>
               <TableHeader>
@@ -112,20 +163,41 @@ const AuditTrailPage = () => {
               <TableBody>
                 {filtered.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="text-xs">{formatDateTimeWithSeconds(new Date(row.created_at))}</TableCell>
-                    <TableCell><Badge variant="outline">{row.table_name}</Badge></TableCell>
+                    <TableCell className="text-xs">
+                      {formatDateTimeWithSeconds(new Date(row.created_at))}
+                    </TableCell>
                     <TableCell>
-                      <Badge variant={row.operation === 'DELETE' ? 'destructive' : row.operation === 'INSERT' ? 'default' : 'secondary'}>
+                      <Badge variant="outline">{row.table_name}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          row.operation === "DELETE"
+                            ? "destructive"
+                            : row.operation === "INSERT"
+                              ? "default"
+                              : "secondary"
+                        }
+                      >
                         {row.operation}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {(row.changed_fields || []).slice(0, 3).join(', ') || '—'}
-                      {(row.changed_fields || []).length > 3 && ` +${(row.changed_fields || []).length - 3}`}
+                      {(row.changed_fields || []).slice(0, 3).join(", ") || "—"}
+                      {(row.changed_fields || []).length > 3 &&
+                        ` +${(row.changed_fields || []).length - 3}`}
                     </TableCell>
-                    {hasIp && <TableCell className="text-xs">{row.ip_address || '—'}</TableCell>}
+                    {hasIp && (
+                      <TableCell className="text-xs">
+                        {row.ip_address || "—"}
+                      </TableCell>
+                    )}
                     <TableCell>
-                      <Button size="sm" variant="ghost" onClick={() => setSelected(row)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setSelected(row)}
+                      >
                         <Eye className="w-4 h-4" />
                       </Button>
                     </TableCell>
@@ -148,13 +220,14 @@ const AuditTrailPage = () => {
                 <div>
                   <h4 className="font-bold mb-2">قبل (Before)</h4>
                   <pre className="bg-muted p-3 rounded overflow-auto">
-                    {JSON.stringify(selected.before_value, null, 2) || 'لا يوجد'}
+                    {JSON.stringify(selected.before_value, null, 2) ||
+                      "لا يوجد"}
                   </pre>
                 </div>
                 <div>
                   <h4 className="font-bold mb-2">بعد (After)</h4>
                   <pre className="bg-muted p-3 rounded overflow-auto">
-                    {JSON.stringify(selected.after_value, null, 2) || 'لا يوجد'}
+                    {JSON.stringify(selected.after_value, null, 2) || "لا يوجد"}
                   </pre>
                 </div>
               </div>

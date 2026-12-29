@@ -18,14 +18,18 @@ const OUT = resolve(
 );
 
 const KERNEL_DIR = resolve(ROOT, "src/shared-kernel/errors");
-const SCAN_OTHER = ["src/domain", "src/application", "src/infrastructure", "src/ui", "src/composition"];
+const SCAN_OTHER = [
+  "src/domain",
+  "src/application",
+  "src/infrastructure",
+  "src/ui",
+  "src/composition",
+];
 
 // Counts only true DECLARATIONS (function/const/let/var). Re-exports via
 // `export { isRetryable } from "..."` in barrel files are not declarations.
-const EXPORT_DECL =
-  /export\s+(?:function|const|let|var)\s+isRetryable\b/;
-const REIMPL =
-  /(?:function|const|let|var)\s+isRetryable\b\s*[=(]/;
+const EXPORT_DECL = /export\s+(?:function|const|let|var)\s+isRetryable\b/;
+const REIMPL = /(?:function|const|let|var)\s+isRetryable\b\s*[=(]/;
 
 function gather(dir) {
   return walk(dir);
@@ -55,7 +59,10 @@ if (kernelExporters.length !== 1) {
   });
 }
 for (const r of reimplementations) {
-  violations.push({ file: r, why: "Re-implementation of isRetryable outside shared-kernel/errors" });
+  violations.push({
+    file: r,
+    why: "Re-implementation of isRetryable outside shared-kernel/errors",
+  });
 }
 
 const report = {

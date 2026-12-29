@@ -28,9 +28,9 @@
  *   - Watermark layer is always rendered behind document content via
  *     `z-index: 0` (shared layer) vs `> *` content (z-index: 1).
  */
-import type { PdfConfig } from '../config/pdfConfigSchema';
-import { buildTypographyRulesCss } from '../arabic/typographyRules';
-import { buildWatermarkImageCss, withWatermarkImage } from './watermarkImage';
+import type { PdfConfig } from "../config/pdfConfigSchema";
+import { buildTypographyRulesCss } from "../arabic/typographyRules";
+import { buildWatermarkImageCss, withWatermarkImage } from "./watermarkImage";
 
 // ---------------------------------------------------------------------------
 // Slot-based body composer
@@ -59,10 +59,10 @@ export function composeDocumentBody(slots: DocumentBodySlots): string {
   const parts = [
     slots.headerSlot,
     slots.bodySlot,
-    slots.summarySlot ?? '',
-    slots.footerSlot ?? '',
+    slots.summarySlot ?? "",
+    slots.footerSlot ?? "",
   ].filter(Boolean);
-  return `<section class="${slots.rootClass}">\n${parts.join('\n')}\n</section>`;
+  return `<section class="${slots.rootClass}">\n${parts.join("\n")}\n</section>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -100,14 +100,15 @@ export function composeRenderPayload(
     descenderSafe: true,
   });
   const wm = config.watermark;
-  const wmCss = wm.enabled && wm.imageUrl
-    ? buildWatermarkImageCss({
-        imageUrl: wm.imageUrl,
-        opacity: wm.opacity,
-        rotation: wm.rotation,
-        tiled: wm.tiled,
-      })
-    : '';
+  const wmCss =
+    wm.enabled && wm.imageUrl
+      ? buildWatermarkImageCss({
+          imageUrl: wm.imageUrl,
+          opacity: wm.opacity,
+          rotation: wm.rotation,
+          tiled: wm.tiled,
+        })
+      : "";
   const css = `${typoCss}\n${bodyCss}\n${wmCss}`;
   const composedHtml = withWatermarkImage(
     html,

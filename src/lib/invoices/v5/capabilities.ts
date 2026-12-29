@@ -13,7 +13,7 @@
  * and, when one is missing, renders that field as not-available-yet and refuses
  * input, instead of losing it.
  */
-import { supabase } from '@/integrations/supabase/client';
+import { supabase } from "@/integrations/supabase/client";
 
 export interface V5Persistence {
   creditOverrideReason: boolean;
@@ -30,12 +30,13 @@ export const V5_PERSISTENCE_MISSING: V5Persistence = {
 };
 
 export async function probeV5Persistence(): Promise<V5Persistence> {
-  const probe = (column: string) => supabase.from('invoices').select(column).limit(1);
+  const probe = (column: string) =>
+    supabase.from("invoices").select(column).limit(1);
   const [reason, warehouse, salesRep, customerReference] = await Promise.all([
-    probe('credit_override_reason'),
-    probe('warehouse_id'),
-    probe('sales_rep_id'),
-    probe('customer_reference'),
+    probe("credit_override_reason"),
+    probe("warehouse_id"),
+    probe("sales_rep_id"),
+    probe("customer_reference"),
   ]);
   return {
     creditOverrideReason: !reason.error,

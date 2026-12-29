@@ -33,7 +33,7 @@ export function StatusBar({ className }: { className?: string }) {
     <footer
       className={cn(
         "flex h-8 items-center gap-3 border-t border-border bg-muted/40 px-3 text-xs",
-        className
+        className,
       )}
       aria-label="Status"
     >
@@ -46,7 +46,7 @@ export function StatusBar({ className }: { className?: string }) {
               key={it.id}
               className={cn(
                 "inline-flex items-center gap-1",
-                toneClass[it.tone ?? "neutral"]
+                toneClass[it.tone ?? "neutral"],
               )}
             >
               <Icon className="size-3.5" aria-hidden="true" />

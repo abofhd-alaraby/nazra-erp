@@ -58,8 +58,7 @@ import {
   useUpdatePurchaseOrder,
 } from "@/hooks/usePurchaseOrders";
 import type { Database } from "@/integrations/supabase/types";
-import { formatNumber, formatMoney } from '@/lib/format';
-
+import { formatNumber, formatMoney } from "@/lib/format";
 
 type PurchaseOrder = Database["public"]["Tables"]["purchase_orders"]["Row"];
 
@@ -82,7 +81,10 @@ const schema = z.object({
   supplier_id: z.string().min(1, "المورد مطلوب"),
   expected_date: z.string().optional().default(""),
   notes: z.string().optional().default(""),
-  tax_amount: z.coerce.number().min(0, "الضريبة لا يمكن أن تكون سالبة").default(0),
+  tax_amount: z.coerce
+    .number()
+    .min(0, "الضريبة لا يمكن أن تكون سالبة")
+    .default(0),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -167,24 +169,40 @@ const PurchaseOrderFormDialog = ({
       }));
 
       if (isEditing && order) {
-        await updateMut.mutateAsync({ id: order.id, header, items: itemsPayload });
+        await updateMut.mutateAsync({
+          id: order.id,
+          header,
+          items: itemsPayload,
+        });
       } else {
         await createMut.mutateAsync({ header, items: itemsPayload });
       }
     },
     // Toasts + cache invalidations are handled inside the create/update hooks.
-    onSuccess: () => { experience.clearDraft(); onOpenChange(false); },
+    onSuccess: () => {
+      experience.clearDraft();
+      onOpenChange(false);
+    },
   });
 
   const experience = useDocumentFormExperience({
-    form, lines: items, restoreLines: setItems,
-    documentKey: `purchase_order_${order?.id ?? 'new'}`,
-    open, busy: isSubmitting, submit, close: () => onOpenChange(false),
+    form,
+    lines: items,
+    restoreLines: setItems,
+    documentKey: `purchase_order_${order?.id ?? "new"}`,
+    open,
+    busy: isSubmitting,
+    submit,
+    close: () => onOpenChange(false),
     linesDirty: JSON.stringify(items) !== baselineItems,
     onInvalid: () => wizard.goToStep(0),
   });
-  const draftBanner = experience.hasDraft
-    ? <DraftRestoreBanner onRestore={experience.restore} onDiscard={experience.clearDraft} /> : null;
+  const draftBanner = experience.hasDraft ? (
+    <DraftRestoreBanner
+      onRestore={experience.restore}
+      onDiscard={experience.clearDraft}
+    />
+  ) : null;
 
   // Sync line items when entity changes (external state — outside the hook contract).
   useEffect(() => {
@@ -195,12 +213,12 @@ const PurchaseOrderFormDialog = ({
         .then((rows) => {
           if (cancelled) return;
           const loaded = rows.map((i) => ({
-              product_id: i.product_id,
-              product_name: i.products?.name || "",
-              quantity: Number(i.quantity),
-              unit_price: Number(i.unit_price),
-              total_price: Number(i.total_price),
-            }));
+            product_id: i.product_id,
+            product_name: i.products?.name || "",
+            quantity: Number(i.quantity),
+            unit_price: Number(i.unit_price),
+            total_price: Number(i.total_price),
+          }));
           setItems(loaded);
           setBaselineItems(JSON.stringify(loaded));
         })
@@ -221,10 +239,20 @@ const PurchaseOrderFormDialog = ({
   const addItem = () =>
     setItems([
       ...items,
-      { product_id: "", product_name: "", quantity: 1, unit_price: 0, total_price: 0 },
+      {
+        product_id: "",
+        product_name: "",
+        quantity: 1,
+        unit_price: 0,
+        total_price: 0,
+      },
     ]);
 
-  const updateItem = (index: number, field: keyof OrderItem, value: string | number) => {
+  const updateItem = (
+    index: number,
+    field: keyof OrderItem,
+    value: string | number,
+  ) => {
     const n = [...items];
     n[index] = { ...n[index], [field]: value };
     if (field === "product_id") {
@@ -237,7 +265,8 @@ const PurchaseOrderFormDialog = ({
     n[index].total_price = round2(n[index].quantity * n[index].unit_price);
     setItems(n);
   };
-  const removeItem = (index: number) => setItems(items.filter((_, i) => i !== index));
+  const removeItem = (index: number) =>
+    setItems(items.filter((_, i) => i !== index));
 
   const subtotal = round2(items.reduce((s, i) => s + i.total_price, 0));
   const taxAmount = Number(form.watch("tax_amount")) || 0;
@@ -266,7 +295,10 @@ const PurchaseOrderFormDialog = ({
           <TableBody>
             {items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                <TableCell
+                  colSpan={5}
+                  className="text-center text-muted-foreground py-8"
+                >
                   لا توجد منتجات
                 </TableCell>
               </TableRow>
@@ -296,7 +328,11 @@ const PurchaseOrderFormDialog = ({
                       min="1"
                       value={item.quantity}
                       onChange={(e) =>
-                        updateItem(index, "quantity", parseInt(e.target.value) || 1)
+                        updateItem(
+                          index,
+                          "quantity",
+                          parseInt(e.target.value) || 1,
+                        )
                       }
                     />
                   </TableCell>
@@ -306,12 +342,18 @@ const PurchaseOrderFormDialog = ({
                       step="0.01"
                       value={item.unit_price}
                       onChange={(e) =>
-                        updateItem(index, "unit_price", parseFloat(e.target.value) || 0)
+                        updateItem(
+                          index,
+                          "unit_price",
+                          parseFloat(e.target.value) || 0,
+                        )
                       }
                     />
                   </TableCell>
                   <TableCell>
-                    <span className="font-bold">{formatNumber(item.total_price)}</span>
+                    <span className="font-bold">
+                      {formatNumber(item.total_price)}
+                    </span>
                   </TableCell>
                   <TableCell>
                     <Button
@@ -339,10 +381,16 @@ const PurchaseOrderFormDialog = ({
         <Select
           value={form.watch("supplier_id")}
           onValueChange={(v) =>
-            form.setValue("supplier_id", v, { shouldValidate: true, shouldDirty: true })
+            form.setValue("supplier_id", v, {
+              shouldValidate: true,
+              shouldDirty: true,
+            })
           }
         >
-          <SelectTrigger aria-label="المورد" aria-invalid={!!form.formState.errors.supplier_id}>
+          <SelectTrigger
+            aria-label="المورد"
+            aria-invalid={!!form.formState.errors.supplier_id}
+          >
             <SelectValue placeholder="اختر المورد" />
           </SelectTrigger>
           <SelectContent>
@@ -357,7 +405,11 @@ const PurchaseOrderFormDialog = ({
       </div>
       <div>
         <Label htmlFor="expected_date">تاريخ التوريد المتوقع</Label>
-        <Input id="expected_date" type="date" {...form.register("expected_date")} />
+        <Input
+          id="expected_date"
+          type="date"
+          {...form.register("expected_date")}
+        />
       </div>
     </div>
   );
@@ -397,7 +449,15 @@ const PurchaseOrderFormDialog = ({
   );
 
   const wizardSteps = [
-    { title: "بيانات المورد", content: <>{draftBanner}{Step1}</> },
+    {
+      title: "بيانات المورد",
+      content: (
+        <>
+          {draftBanner}
+          {Step1}
+        </>
+      ),
+    },
     { title: "المنتجات", content: ItemsTable },
     { title: "المجاميع", content: Step3 },
   ];
@@ -410,7 +470,13 @@ const PurchaseOrderFormDialog = ({
             {isEditing ? "تعديل أمر الشراء" : "أمر شراء جديد"}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={event => { event.preventDefault(); void experience.save(); }} className="space-y-6">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void experience.save();
+          }}
+          className="space-y-6"
+        >
           {draftBanner}
           {Step1}
           {ItemsTable}
@@ -442,7 +508,16 @@ const PurchaseOrderFormDialog = ({
     />
   );
 
-  return <><AdaptiveContainer desktop={desktopForm} mobile={mobileForm} /><UnsavedChangesDialog open={experience.confirmOpen} onOpenChange={experience.setConfirmOpen} onConfirm={experience.confirmLeave} /></>;
+  return (
+    <>
+      <AdaptiveContainer desktop={desktopForm} mobile={mobileForm} />
+      <UnsavedChangesDialog
+        open={experience.confirmOpen}
+        onOpenChange={experience.setConfirmOpen}
+        onConfirm={experience.confirmLeave}
+      />
+    </>
+  );
 };
 
 export default PurchaseOrderFormDialog;

@@ -1,7 +1,7 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Eye, Bell, Check, X } from '@/ui/icons';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Eye, Bell, Check, X } from "@/ui/icons";
 
 interface LivePreviewCardProps {
   primaryColor: string;
@@ -19,9 +19,12 @@ export function LivePreviewCard({
 }: LivePreviewCardProps) {
   const getFontSize = () => {
     switch (fontSize) {
-      case 'small': return '0.875rem';
-      case 'large': return '1.125rem';
-      default: return '1rem';
+      case "small":
+        return "0.875rem";
+      case "large":
+        return "1.125rem";
+      default:
+        return "1rem";
     }
   };
 
@@ -35,33 +38,37 @@ export function LivePreviewCard({
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Preview Card */}
-        <div 
+        <div
           className="p-4 rounded-lg border-2 space-y-3"
-          style={{ 
+          style={{
             fontFamily,
             fontSize: getFontSize(),
-            borderColor: `${primaryColor}30`
+            borderColor: `${primaryColor}30`,
           }}
         >
           {/* Header Preview */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div 
+              <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm font-bold"
                 style={{ backgroundColor: primaryColor }}
               >
                 م
               </div>
               <div>
-                <p className="font-semibold" style={{ fontFamily }}>عنوان البطاقة</p>
-                <p className="text-xs text-muted-foreground">وصف قصير للبطاقة</p>
+                <p className="font-semibold" style={{ fontFamily }}>
+                  عنوان البطاقة
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  وصف قصير للبطاقة
+                </p>
               </div>
             </div>
-            <Badge 
-              style={{ 
+            <Badge
+              style={{
                 backgroundColor: `${accentColor}20`,
                 color: accentColor,
-                borderColor: accentColor
+                borderColor: accentColor,
               }}
               variant="outline"
             >
@@ -87,20 +94,16 @@ export function LivePreviewCard({
             <Button
               size="sm"
               variant="outline"
-              style={{ 
+              style={{
                 borderColor: accentColor,
-                color: accentColor
+                color: accentColor,
               }}
               className="hover:opacity-80"
             >
               <X className="h-3 w-3 ms-1" />
               إلغاء
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-muted-foreground"
-            >
+            <Button size="sm" variant="ghost" className="text-muted-foreground">
               <Bell className="h-3 w-3 ms-1" />
               تذكير
             </Button>
@@ -113,11 +116,11 @@ export function LivePreviewCard({
               <span style={{ color: primaryColor }}>75%</span>
             </div>
             <div className="h-2 bg-muted rounded-full overflow-hidden">
-              <div 
+              <div
                 className="h-full rounded-full transition-all"
-                style={{ 
-                  width: '75%',
-                  background: `linear-gradient(90deg, ${primaryColor}, ${accentColor})`
+                style={{
+                  width: "75%",
+                  background: `linear-gradient(90deg, ${primaryColor}, ${accentColor})`,
                 }}
               />
             </div>
@@ -127,12 +130,12 @@ export function LivePreviewCard({
         {/* Color Swatches */}
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>الألوان المطبقة:</span>
-          <div 
+          <div
             className="w-5 h-5 rounded-full border-2 border-white shadow-sm"
             style={{ backgroundColor: primaryColor }}
             title="اللون الأساسي"
           />
-          <div 
+          <div
             className="w-5 h-5 rounded-full border-2 border-white shadow-sm"
             style={{ backgroundColor: accentColor }}
             title="لون التمييز"

@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react';
-import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { Wifi, WifiOff, RefreshCw, Cloud, CloudOff, Check } from '@/ui/icons';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
+import { useEffect, useState } from "react";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { Wifi, WifiOff, RefreshCw, Cloud, CloudOff, Check } from "@/ui/icons";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { getSyncQueueCount } from '@/lib/offlineStorage';
-import { toast } from 'sonner';
+} from "@/components/ui/tooltip";
+import { getSyncQueueCount } from "@/lib/offlineStorage";
+import { toast } from "sonner";
 
 interface OfflineIndicatorProps {
   pendingCount?: number;
@@ -39,7 +39,7 @@ export default function OfflineIndicator({
           const count = await getSyncQueueCount();
           setInternalPendingCount(count);
         } catch (error) {
-          console.error('Error fetching sync queue count:', error);
+          console.error("Error fetching sync queue count:", error);
         }
       };
 
@@ -53,8 +53,11 @@ export default function OfflineIndicator({
   // Show toast when online status changes
   useEffect(() => {
     if (wasOffline && isOnline) {
-      toast.success('تم استعادة الاتصال بالإنترنت', {
-        description: pendingCount > 0 ? `${pendingCount} تغيير في انتظار المزامنة` : undefined,
+      toast.success("تم استعادة الاتصال بالإنترنت", {
+        description:
+          pendingCount > 0
+            ? `${pendingCount} تغيير في انتظار المزامنة`
+            : undefined,
       });
     }
   }, [isOnline, wasOffline, pendingCount]);
@@ -68,13 +71,13 @@ export default function OfflineIndicator({
     try {
       await onSync();
       setSyncSuccess(true);
-      toast.success('تمت المزامنة بنجاح');
-      
+      toast.success("تمت المزامنة بنجاح");
+
       // Reset success indicator after 2 seconds
       setTimeout(() => setSyncSuccess(false), 2000);
     } catch (error) {
-      console.error('Sync failed:', error);
-      toast.error('فشلت المزامنة، سيتم إعادة المحاولة');
+      console.error("Sync failed:", error);
+      toast.error("فشلت المزامنة، سيتم إعادة المحاولة");
     } finally {
       setIsSyncing(false);
     }
@@ -93,10 +96,10 @@ export default function OfflineIndicator({
           <TooltipTrigger asChild>
             <div
               className={cn(
-                'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-300',
+                "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-300",
                 isOnline
-                  ? 'bg-success/10 text-success'
-                  : 'bg-warning/10 text-warning animate-pulse'
+                  ? "bg-success/10 text-success"
+                  : "bg-warning/10 text-warning animate-pulse",
               )}
             >
               {isOnline ? (
@@ -114,8 +117,8 @@ export default function OfflineIndicator({
           </TooltipTrigger>
           <TooltipContent>
             {isOnline
-              ? 'أنت متصل بالإنترنت'
-              : 'أنت غير متصل - البيانات محفوظة محلياً'}
+              ? "أنت متصل بالإنترنت"
+              : "أنت غير متصل - البيانات محفوظة محلياً"}
           </TooltipContent>
         </Tooltip>
 
@@ -127,11 +130,11 @@ export default function OfflineIndicator({
                 variant="ghost"
                 size="sm"
                 className={cn(
-                  'h-7 gap-1.5 text-xs relative',
-                  isOnline 
-                    ? 'text-info hover:text-info hover:bg-info/10' 
-                    : 'text-warning hover:text-warning hover:bg-warning/10',
-                  syncSuccess && 'text-success'
+                  "h-7 gap-1.5 text-xs relative",
+                  isOnline
+                    ? "text-info hover:text-info hover:bg-info/10"
+                    : "text-warning hover:text-warning hover:bg-warning/10",
+                  syncSuccess && "text-success",
                 )}
                 onClick={handleSync}
                 disabled={!isOnline || isSyncing}
@@ -146,7 +149,7 @@ export default function OfflineIndicator({
                   <CloudOff className="h-3.5 w-3.5" />
                 )}
                 <span className="tabular-nums">
-                  {syncSuccess ? 'تمت المزامنة' : `${pendingCount} معلق`}
+                  {syncSuccess ? "تمت المزامنة" : `${pendingCount} معلق`}
                 </span>
                 {/* Progress indicator */}
                 {isSyncing && (
@@ -157,15 +160,13 @@ export default function OfflineIndicator({
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {syncSuccess ? (
-                'تمت مزامنة جميع التغييرات'
-              ) : isSyncing ? (
-                'جاري المزامنة...'
-              ) : isOnline ? (
-                'اضغط لمزامنة التغييرات الآن'
-              ) : (
-                'سيتم المزامنة تلقائياً عند الاتصال'
-              )}
+              {syncSuccess
+                ? "تمت مزامنة جميع التغييرات"
+                : isSyncing
+                  ? "جاري المزامنة..."
+                  : isOnline
+                    ? "اضغط لمزامنة التغييرات الآن"
+                    : "سيتم المزامنة تلقائياً عند الاتصال"}
             </TooltipContent>
           </Tooltip>
         )}

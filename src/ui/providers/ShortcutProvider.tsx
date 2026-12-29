@@ -54,7 +54,8 @@ function eventKey(e: KeyboardEvent): string {
   if (e.altKey) parts.push("alt");
   if (e.shiftKey) parts.push("shift");
   const k = e.key.toLowerCase();
-  if (k !== "control" && k !== "meta" && k !== "alt" && k !== "shift") parts.push(k);
+  if (k !== "control" && k !== "meta" && k !== "alt" && k !== "shift")
+    parts.push(k);
   return parts.sort().join("+");
 }
 
@@ -114,15 +115,21 @@ export function ShortcutProvider({ children }: ShortcutProviderProps) {
       list: () => Array.from(bindings.current.values()),
       pushDialogScope,
     }),
-    [register, pushDialogScope]
+    [register, pushDialogScope],
   );
 
-  return <ShortcutContext.Provider value={value}>{children}</ShortcutContext.Provider>;
+  return (
+    <ShortcutContext.Provider value={value}>
+      {children}
+    </ShortcutContext.Provider>
+  );
 }
 
 export function useShortcutRegistry(): ShortcutContextValue {
   const ctx = useContext(ShortcutContext);
   if (!ctx)
-    throw new Error("useShortcutRegistry must be used within <ShortcutProvider>");
+    throw new Error(
+      "useShortcutRegistry must be used within <ShortcutProvider>",
+    );
   return ctx;
 }

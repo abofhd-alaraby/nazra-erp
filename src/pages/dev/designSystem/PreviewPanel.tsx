@@ -75,20 +75,34 @@ const movements: Array<[string, string]> = [
   ["فاتورة 1040", "7,200"],
 ];
 
-const cellStyle = { height: "var(--ds-row-h)", paddingInline: "var(--ds-cell-px)" } as CSSProperties;
+const cellStyle = {
+  height: "var(--ds-row-h)",
+  paddingInline: "var(--ds-cell-px)",
+} as CSSProperties;
 const cellClass = "border-b border-border/60";
 
 function StatusChip({ status }: { status: StatusKey }) {
   const style = statusStyles[status];
   return (
-    <span className={cn("inline-flex h-[23px] items-center gap-[5px] rounded-sm px-2 text-xs font-bold", style.className)}>
+    <span
+      className={cn(
+        "inline-flex h-[23px] items-center gap-[5px] rounded-sm px-2 text-xs font-bold",
+        style.className,
+      )}
+    >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {style.label}
     </span>
   );
 }
 
-function ScreenBar({ title, actions }: { title: string; actions: Array<{ label: string; primary?: boolean }> }) {
+function ScreenBar({
+  title,
+  actions,
+}: {
+  title: string;
+  actions: Array<{ label: string; primary?: boolean }>;
+}) {
   return (
     <div className="flex items-center justify-between border-b border-border bg-card px-[13px] py-[11px]">
       <h4 className="text-sm font-extrabold text-foreground">{title}</h4>
@@ -111,7 +125,13 @@ function ScreenBar({ title, actions }: { title: string; actions: Array<{ label: 
   );
 }
 
-function TableHead({ children, width }: { children: React.ReactNode; width: string }) {
+function TableHead({
+  children,
+  width,
+}: {
+  children: React.ReactNode;
+  width: string;
+}) {
   return (
     <th
       className="border-b border-border text-start text-xs font-bold text-muted-foreground"
@@ -123,12 +143,21 @@ function TableHead({ children, width }: { children: React.ReactNode; width: stri
 }
 
 function InvoiceScreen({ mobile }: { mobile: boolean }) {
-  const total = invoices.reduce((sum, row) => sum + Number(row[3].replace(/,/g, "")), 0);
+  const total = invoices.reduce(
+    (sum, row) => sum + Number(row[3].replace(/,/g, "")),
+    0,
+  );
   return (
     <>
-      <ScreenBar title="فواتير المبيعات" actions={[{ label: "تصدير" }, { label: "فاتورة جديدة", primary: true }]} />
+      <ScreenBar
+        title="فواتير المبيعات"
+        actions={[{ label: "تصدير" }, { label: "فاتورة جديدة", primary: true }]}
+      />
       <div className="flex flex-1 flex-col overflow-hidden px-3 py-[10px]">
-        <table className="w-full flex-1 border-collapse" style={{ fontSize: "var(--ds-table-size)" }}>
+        <table
+          className="w-full flex-1 border-collapse"
+          style={{ fontSize: "var(--ds-table-size)" }}
+        >
           <thead>
             <tr>
               <TableHead width="13%">رقم</TableHead>
@@ -141,14 +170,31 @@ function InvoiceScreen({ mobile }: { mobile: boolean }) {
           <tbody>
             {invoices.map(([id, customer, status, total, date]) => (
               <tr key={id}>
-                <td className={cn(cellClass, "font-bold tabular-nums")} style={cellStyle}>{id}</td>
-                <td className={cellClass} style={cellStyle}>{customer}</td>
+                <td
+                  className={cn(cellClass, "font-bold tabular-nums")}
+                  style={cellStyle}
+                >
+                  {id}
+                </td>
+                <td className={cellClass} style={cellStyle}>
+                  {customer}
+                </td>
                 <td className={cellClass} style={cellStyle}>
                   <StatusChip status={status} />
                 </td>
-                <td className={cn(cellClass, "font-bold tabular-nums")} style={cellStyle}>{total}</td>
+                <td
+                  className={cn(cellClass, "font-bold tabular-nums")}
+                  style={cellStyle}
+                >
+                  {total}
+                </td>
                 {mobile ? null : (
-                  <td className={cn(cellClass, "text-muted-foreground")} style={cellStyle}>{date}</td>
+                  <td
+                    className={cn(cellClass, "text-muted-foreground")}
+                    style={cellStyle}
+                  >
+                    {date}
+                  </td>
                 )}
               </tr>
             ))}
@@ -158,7 +204,11 @@ function InvoiceScreen({ mobile }: { mobile: boolean }) {
       <div className="flex items-center justify-between border-t border-border bg-card px-[13px] py-[9px] text-xs font-bold text-muted-foreground">
         <span>{invoices.length} فاتورة</span>
         <span>
-          الإجمالي <b className="text-body text-foreground tabular-nums">{total.toLocaleString("en-US")}</b> ج.م
+          الإجمالي{" "}
+          <b className="text-body text-foreground tabular-nums">
+            {total.toLocaleString("en-US")}
+          </b>{" "}
+          ج.م
         </span>
       </div>
     </>
@@ -172,9 +222,15 @@ function GridScreen({ mobile }: { mobile: boolean }) {
   );
   return (
     <>
-      <ScreenBar title="الأصناف" actions={[{ label: "تصدير" }, { label: "صنف جديد", primary: true }]} />
+      <ScreenBar
+        title="الأصناف"
+        actions={[{ label: "تصدير" }, { label: "صنف جديد", primary: true }]}
+      />
       <div className="flex flex-1 flex-col overflow-hidden px-3 py-[10px]">
-        <table className="w-full border-collapse" style={{ fontSize: "var(--ds-table-size)" }}>
+        <table
+          className="w-full border-collapse"
+          style={{ fontSize: "var(--ds-table-size)" }}
+        >
           <thead>
             <tr>
               <TableHead width="16%">الكود</TableHead>
@@ -187,11 +243,28 @@ function GridScreen({ mobile }: { mobile: boolean }) {
           <tbody>
             {items.map(([code, name, stock, price, status]) => (
               <tr key={code}>
-                <td className={cn(cellClass, "font-bold tabular-nums")} style={cellStyle}>{code}</td>
-                <td className={cellClass} style={cellStyle}>{name}</td>
-                <td className={cn(cellClass, "font-bold tabular-nums")} style={cellStyle}>{stock}</td>
+                <td
+                  className={cn(cellClass, "font-bold tabular-nums")}
+                  style={cellStyle}
+                >
+                  {code}
+                </td>
+                <td className={cellClass} style={cellStyle}>
+                  {name}
+                </td>
+                <td
+                  className={cn(cellClass, "font-bold tabular-nums")}
+                  style={cellStyle}
+                >
+                  {stock}
+                </td>
                 {mobile ? null : (
-                  <td className={cn(cellClass, "font-bold tabular-nums")} style={cellStyle}>{price}</td>
+                  <td
+                    className={cn(cellClass, "font-bold tabular-nums")}
+                    style={cellStyle}
+                  >
+                    {price}
+                  </td>
                 )}
                 <td className={cellClass} style={cellStyle}>
                   <StatusChip status={status} />
@@ -204,7 +277,11 @@ function GridScreen({ mobile }: { mobile: boolean }) {
       <div className="flex items-center justify-between border-t border-border bg-card px-[13px] py-[9px] text-xs font-bold text-muted-foreground">
         <span>{items.length} صنف</span>
         <span>
-          قيمة المخزون <b className="text-body text-foreground tabular-nums">{stockValue.toLocaleString("en-US")}</b> ج.م
+          قيمة المخزون{" "}
+          <b className="text-body text-foreground tabular-nums">
+            {stockValue.toLocaleString("en-US")}
+          </b>{" "}
+          ج.م
         </span>
       </div>
     </>
@@ -213,17 +290,40 @@ function GridScreen({ mobile }: { mobile: boolean }) {
 
 function DashScreen({ mobile }: { mobile: boolean }) {
   const kpis = [
-    { label: "مبيعات اليوم", value: "48,250", hint: "+12%", tone: "text-success-text" },
-    { label: "فواتير متأخرة", value: "3", hint: "تحتاج متابعة", tone: "text-destructive-text" },
-    { label: "عملاء نشطين", value: "126", hint: "هذا الشهر", tone: "text-muted-foreground" },
-    { label: "مخزون منخفض", value: "7", hint: "أصناف", tone: "text-warning-text" },
+    {
+      label: "مبيعات اليوم",
+      value: "48,250",
+      hint: "+12%",
+      tone: "text-success-text",
+    },
+    {
+      label: "فواتير متأخرة",
+      value: "3",
+      hint: "تحتاج متابعة",
+      tone: "text-destructive-text",
+    },
+    {
+      label: "عملاء نشطين",
+      value: "126",
+      hint: "هذا الشهر",
+      tone: "text-muted-foreground",
+    },
+    {
+      label: "مخزون منخفض",
+      value: "7",
+      hint: "أصناف",
+      tone: "text-warning-text",
+    },
   ];
   return (
     <>
       <ScreenBar title="لوحة التحكم" actions={[{ label: "هذا الشهر" }]} />
       <div className="flex flex-1 flex-col overflow-hidden px-3 py-[10px]">
         <div
-          className={cn("mb-[11px] grid", mobile ? "grid-cols-2" : "grid-cols-4")}
+          className={cn(
+            "mb-[11px] grid",
+            mobile ? "grid-cols-2" : "grid-cols-4",
+          )}
           style={{ gap: "var(--ds-gap)" }}
         >
           {kpis.map((kpi) => (
@@ -232,26 +332,49 @@ function DashScreen({ mobile }: { mobile: boolean }) {
               className="rounded-md border border-border bg-card p-[10px]"
               style={{ borderRadius: "var(--ds-radius)" }}
             >
-              <span className="block text-xs font-bold text-muted-foreground">{kpi.label}</span>
-              <b className="mt-0.5 block text-lg font-extrabold tabular-nums text-foreground">{kpi.value}</b>
-              <i className={cn("text-xs font-bold not-italic", kpi.tone)}>{kpi.hint}</i>
+              <span className="block text-xs font-bold text-muted-foreground">
+                {kpi.label}
+              </span>
+              <b className="mt-0.5 block text-lg font-extrabold tabular-nums text-foreground">
+                {kpi.value}
+              </b>
+              <i className={cn("text-xs font-bold not-italic", kpi.tone)}>
+                {kpi.hint}
+              </i>
             </div>
           ))}
         </div>
         <div
-          className={cn("grid", mobile ? "grid-cols-1" : "grid-cols-[1.4fr_1fr]")}
+          className={cn(
+            "grid",
+            mobile ? "grid-cols-1" : "grid-cols-[1.4fr_1fr]",
+          )}
           style={{ gap: "var(--ds-gap)" }}
         >
-          <div className="border border-border bg-card p-[11px]" style={{ borderRadius: "var(--ds-radius)" }}>
-            <h5 className="mb-[9px] text-xs font-extrabold text-foreground">المبيعات آخر ٦ أيام</h5>
+          <div
+            className="border border-border bg-card p-[11px]"
+            style={{ borderRadius: "var(--ds-radius)" }}
+          >
+            <h5 className="mb-[9px] text-xs font-extrabold text-foreground">
+              المبيعات آخر ٦ أيام
+            </h5>
             <div className="flex h-[110px] items-end gap-[9px]">
               {bars.map((height) => (
-                <div key={height} className="flex-1 rounded-t-sm bg-primary/90" style={{ height: `${height}%` }} />
+                <div
+                  key={height}
+                  className="flex-1 rounded-t-sm bg-primary/90"
+                  style={{ height: `${height}%` }}
+                />
               ))}
             </div>
           </div>
-          <div className="border border-border bg-card p-[11px]" style={{ borderRadius: "var(--ds-radius)" }}>
-            <h5 className="mb-[9px] text-xs font-extrabold text-foreground">آخر الحركات</h5>
+          <div
+            className="border border-border bg-card p-[11px]"
+            style={{ borderRadius: "var(--ds-radius)" }}
+          >
+            <h5 className="mb-[9px] text-xs font-extrabold text-foreground">
+              آخر الحركات
+            </h5>
             <div className="flex flex-col gap-2">
               {movements.map(([label, value]) => (
                 <div
@@ -259,7 +382,9 @@ function DashScreen({ mobile }: { mobile: boolean }) {
                   className="flex items-center justify-between border-b border-border/60 pb-[7px] text-xs last:border-b-0 last:pb-0"
                 >
                   <span className="text-foreground">{label}</span>
-                  <b className="font-extrabold tabular-nums text-foreground">{value}</b>
+                  <b className="font-extrabold tabular-nums text-foreground">
+                    {value}
+                  </b>
                 </div>
               ))}
             </div>
@@ -282,14 +407,24 @@ interface PreviewPanelProps {
   onPin: (pinned: boolean) => void;
 }
 
-export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinned, onPin }: PreviewPanelProps) {
+export function PreviewPanel({
+  ramp,
+  mode,
+  onMode,
+  screen,
+  onScreen,
+  draft,
+  pinned,
+  onPin,
+}: PreviewPanelProps) {
   const [device, setDevice] = useState<Device>("desk");
   const [zoom, setZoom] = useState(1);
   const [full, setFull] = useState(false);
   const activeRamp = rampByKey(ramp);
   const mobile = device === "mob";
 
-  const rampVars = mode === "hc" ? {} : (activeRamp.preview[mode] as CSSProperties);
+  const rampVars =
+    mode === "hc" ? {} : (activeRamp.preview[mode] as CSSProperties);
   const scope = {
     ...rampVars,
     "--ds-row-h": `${draft.rowHeight}px`,
@@ -301,7 +436,8 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
     lineHeight: draft.lineHeight,
   } as CSSProperties;
 
-  const cycleZoom = () => setZoom((current) => (current === 1 ? 0.75 : current === 0.75 ? 0.5 : 1));
+  const cycleZoom = () =>
+    setZoom((current) => (current === 1 ? 0.75 : current === 0.75 ? 0.5 : 1));
   const cycleScreen = () => {
     const index = screens.findIndex((item) => item.key === screen);
     onScreen(screens[(index + 1) % screens.length].key);
@@ -370,17 +506,31 @@ export function PreviewPanel({ ramp, mode, onMode, screen, onScreen, draft, pinn
 
         <div className="flex flex-nowrap items-center gap-[13px]">
           <div className="flex items-center gap-[7px]">
-            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">الشاشة</span>
-            <Segmented options={screens} value={screen} onChange={(value) => onScreen(value)} />
+            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">
+              الشاشة
+            </span>
+            <Segmented
+              options={screens}
+              value={screen}
+              onChange={(value) => onScreen(value)}
+            />
           </div>
           <div className="flex items-center gap-[7px]">
-            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">الجهاز</span>
+            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">
+              الجهاز
+            </span>
             <Segmented options={devices} value={device} onChange={setDevice} />
           </div>
           <span className="h-5 w-px shrink-0 bg-border" />
           <div className="flex items-center gap-[7px]">
-            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">معاينة الوضع</span>
-            <Segmented options={modes} value={mode} onChange={(value) => onMode(value)} />
+            <span className="whitespace-nowrap text-xs font-bold ds-soft-label">
+              معاينة الوضع
+            </span>
+            <Segmented
+              options={modes}
+              value={mode}
+              onChange={(value) => onMode(value)}
+            />
           </div>
         </div>
       </div>
@@ -423,7 +573,9 @@ function Segmented<T extends string>({
             onClick={() => onChange(option.key)}
             className={cn(
               "flex h-[26px] items-center whitespace-nowrap rounded-sm px-[9px] text-xs font-bold",
-              active ? "bg-primary text-primary-foreground" : "ds-soft-label hover:text-foreground",
+              active
+                ? "bg-primary text-primary-foreground"
+                : "ds-soft-label hover:text-foreground",
             )}
           >
             {option.label}

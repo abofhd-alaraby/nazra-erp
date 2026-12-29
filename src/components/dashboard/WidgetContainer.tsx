@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect } from "react";
 import {
   DndContext,
   closestCenter,
@@ -7,16 +7,16 @@ import {
   useSensor,
   useSensors,
   DragEndEvent,
-} from '@dnd-kit/core';
+} from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   rectSortingStrategy,
-} from '@dnd-kit/sortable';
-import { DraggableWidget, WidgetConfig } from './DraggableWidget';
-import { Button } from '@/components/ui/button';
-import { Settings2, Check, X } from '@/ui/icons';
+} from "@dnd-kit/sortable";
+import { DraggableWidget, WidgetConfig } from "./DraggableWidget";
+import { Button } from "@/components/ui/button";
+import { Settings2, Check, X } from "@/ui/icons";
 
 interface WidgetContainerProps {
   widgets: WidgetConfig[];
@@ -34,14 +34,16 @@ export function WidgetContainer({
   const [isCustomizing, setIsCustomizing] = useState(false);
   const [localWidgets, setLocalWidgets] = useState<WidgetConfig[]>(widgets);
   const [isMobile, setIsMobile] = useState(
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false,
   );
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
+    const mq = window.matchMedia("(max-width: 767px)");
     const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
   }, []);
 
   const sensors = useSensors(
@@ -52,7 +54,7 @@ export function WidgetContainer({
     }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
-    })
+    }),
   );
 
   const handleDragEnd = useCallback((event: DragEndEvent) => {
@@ -62,10 +64,12 @@ export function WidgetContainer({
       setLocalWidgets((items) => {
         const oldIndex = items.findIndex((item) => item.id === active.id);
         const newIndex = items.findIndex((item) => item.id === over.id);
-        const newItems = arrayMove(items, oldIndex, newIndex).map((item, index) => ({
-          ...item,
-          order: index,
-        }));
+        const newItems = arrayMove(items, oldIndex, newIndex).map(
+          (item, index) => ({
+            ...item,
+            order: index,
+          }),
+        );
         return newItems;
       });
     }
@@ -74,8 +78,8 @@ export function WidgetContainer({
   const handleToggleWidget = useCallback((id: string) => {
     setLocalWidgets((items) =>
       items.map((item) =>
-        item.id === id ? { ...item, enabled: !item.enabled } : item
-      )
+        item.id === id ? { ...item, enabled: !item.enabled } : item,
+      ),
     );
   }, []);
 
@@ -103,17 +107,26 @@ export function WidgetContainer({
         <div className="flex justify-end gap-2">
           {isCustomizing ? (
             <>
-              <Button variant="outline" size="sm" onClick={handleCancel} disabled={isSaving}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCancel}
+                disabled={isSaving}
+              >
                 <X className="h-4 w-4 ms-2" />
                 إلغاء
               </Button>
               <Button size="sm" onClick={handleSave} disabled={isSaving}>
                 <Check className="h-4 w-4 ms-2" />
-                {isSaving ? 'جاري الحفظ...' : 'حفظ التغييرات'}
+                {isSaving ? "جاري الحفظ..." : "حفظ التغييرات"}
               </Button>
             </>
           ) : (
-            <Button variant="outline" size="sm" onClick={handleStartCustomizing}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleStartCustomizing}
+            >
               <Settings2 className="h-4 w-4 ms-2" />
               تخصيص لوحة التحكم
             </Button>
@@ -126,7 +139,10 @@ export function WidgetContainer({
         collisionDetection={closestCenter}
         onDragEnd={handleDragEnd}
       >
-        <SortableContext items={sortedWidgets.map(w => w.id)} strategy={rectSortingStrategy}>
+        <SortableContext
+          items={sortedWidgets.map((w) => w.id)}
+          strategy={rectSortingStrategy}
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
             {sortedWidgets.map((widget) => (
               <DraggableWidget

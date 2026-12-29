@@ -1,5 +1,11 @@
 import { memo } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { FilterDrawer, FilterSection } from "@/components/filters/FilterDrawer";
 import { egyptGovernorates } from "@/lib/egyptLocations";
@@ -26,10 +32,23 @@ interface CustomerFilterDrawerProps {
 }
 
 export const CustomerFilterDrawer = memo(function CustomerFilterDrawer({
-  open, onOpenChange, activeFiltersCount, onApply, onReset,
-  tempType, setTempType, tempVip, setTempVip,
-  tempGovernorate, setTempGovernorate, tempStatus, setTempStatus,
-  tempNoCommDays, setTempNoCommDays, tempInactiveDays, setTempInactiveDays,
+  open,
+  onOpenChange,
+  activeFiltersCount,
+  onApply,
+  onReset,
+  tempType,
+  setTempType,
+  tempVip,
+  setTempVip,
+  tempGovernorate,
+  setTempGovernorate,
+  tempStatus,
+  setTempStatus,
+  tempNoCommDays,
+  setTempNoCommDays,
+  tempInactiveDays,
+  setTempInactiveDays,
 }: CustomerFilterDrawerProps) {
   return (
     <FilterDrawer
@@ -42,7 +61,9 @@ export const CustomerFilterDrawer = memo(function CustomerFilterDrawer({
     >
       <FilterSection title="نوع العميل">
         <Select value={tempType} onValueChange={setTempType}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">الكل</SelectItem>
             <SelectItem value="individual">فرد</SelectItem>
@@ -53,25 +74,39 @@ export const CustomerFilterDrawer = memo(function CustomerFilterDrawer({
       </FilterSection>
       <FilterSection title="مستوى VIP">
         <Select value={tempVip} onValueChange={setTempVip}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">الكل</SelectItem>
-            {vipOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            {vipOptions.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </FilterSection>
       <FilterSection title="المحافظة">
         <Select value={tempGovernorate} onValueChange={setTempGovernorate}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">كل المحافظات</SelectItem>
-            {egyptGovernorates.map(gov => <SelectItem key={gov} value={gov}>{gov}</SelectItem>)}
+            {egyptGovernorates.map((gov) => (
+              <SelectItem key={gov} value={gov}>
+                {gov}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </FilterSection>
       <FilterSection title="الحالة">
         <Select value={tempStatus} onValueChange={setTempStatus}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">الكل</SelectItem>
             <SelectItem value="active">نشط</SelectItem>
@@ -81,14 +116,18 @@ export const CustomerFilterDrawer = memo(function CustomerFilterDrawer({
       </FilterSection>
       <FilterSection title="بدون تواصل منذ (أيام)">
         <Input
-          type="number" min={0} placeholder="مثال: 30"
+          type="number"
+          min={0}
+          placeholder="مثال: 30"
           value={tempNoCommDays}
           onChange={(e) => setTempNoCommDays(e.target.value)}
         />
       </FilterSection>
       <FilterSection title="بدون نشاط منذ (أيام)">
         <Input
-          type="number" min={0} placeholder="مثال: 60"
+          type="number"
+          min={0}
+          placeholder="مثال: 60"
           value={tempInactiveDays}
           onChange={(e) => setTempInactiveDays(e.target.value)}
         />

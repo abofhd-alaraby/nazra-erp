@@ -13,7 +13,8 @@ declare const __BUILD_TIME__: string | undefined;
 declare const __BUILD_ID__: string | undefined;
 declare const __COMMIT_SHA__: string | undefined;
 
-export type EnvironmentKind = 'development' | 'preview' | 'production' | 'sandbox';
+export type EnvironmentKind =
+  "development" | "preview" | "production" | "sandbox";
 
 /**
  * Detect which environment the app is running in based on the host name.
@@ -24,16 +25,16 @@ export type EnvironmentKind = 'development' | 'preview' | 'production' | 'sandbo
  *  - `sandbox`     : in-editor preview iframe (only when window is undefined)
  */
 export function detectEnvironment(): EnvironmentKind {
-  if (typeof window === 'undefined') return 'sandbox';
+  if (typeof window === "undefined") return "sandbox";
   const host = window.location.hostname;
 
-  if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local')) {
-    return 'development';
+  if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".local")) {
+    return "development";
   }
-  if (host.includes('id-preview--') && host.endsWith('.lovable.app')) {
-    return 'preview';
+  if (host.includes("id-preview--") && host.endsWith(".lovable.app")) {
+    return "preview";
   }
-  return 'production';
+  return "production";
 }
 
 export interface BuildInfo {
@@ -55,11 +56,13 @@ export function getBuildInfo(): BuildInfo {
   if (cached) return cached;
   const env = detectEnvironment();
   cached = {
-    buildTime: typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : 'unknown',
-    buildId: typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'dev',
-    commitSha: typeof __COMMIT_SHA__ !== 'undefined' ? __COMMIT_SHA__ : 'unknown',
+    buildTime:
+      typeof __BUILD_TIME__ !== "undefined" ? __BUILD_TIME__ : "unknown",
+    buildId: typeof __BUILD_ID__ !== "undefined" ? __BUILD_ID__ : "dev",
+    commitSha:
+      typeof __COMMIT_SHA__ !== "undefined" ? __COMMIT_SHA__ : "unknown",
     environment: env,
-    isProduction: env === 'production',
+    isProduction: env === "production",
   };
   return cached;
 }
@@ -67,9 +70,13 @@ export function getBuildInfo(): BuildInfo {
 /** Human-readable Arabic label for the current environment. */
 export function getEnvironmentLabel(env: EnvironmentKind): string {
   switch (env) {
-    case 'development': return 'وضع التطوير';
-    case 'preview':     return 'بيئة المعاينة';
-    case 'sandbox':     return 'صندوق المحرر';
-    case 'production':  return 'النسخة المنشورة';
+    case "development":
+      return "وضع التطوير";
+    case "preview":
+      return "بيئة المعاينة";
+    case "sandbox":
+      return "صندوق المحرر";
+    case "production":
+      return "النسخة المنشورة";
   }
 }

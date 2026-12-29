@@ -34,7 +34,9 @@ const URL_ = process.env.VITE_SUPABASE_URL;
 const ANON = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const JWT = process.env.LOVABLE_BROWSER_SUPABASE_ACCESS_TOKEN;
 if (!DB || !URL_ || !ANON || !JWT) {
-  console.error("[cert-rev-journal-proof] missing DB url / project url / anon key / user JWT");
+  console.error(
+    "[cert-rev-journal-proof] missing DB url / project url / anon key / user JWT",
+  );
   process.exit(2);
 }
 
@@ -42,7 +44,8 @@ const T = "bbbbbbbb-0000-0000-0000-00000000000a"; // throw-away foreign tenant
 const P = "bbbbbbbb-0000-0000-0000-00000000000f"; // its open fiscal period
 const J = "bbbbbbbb-0000-0000-0000-00000000000b"; // a journal owned by it
 
-const sql = (s) => execFileSync("psql", [DB, "-At", "-c", s], { encoding: "utf8" }).trim();
+const sql = (s) =>
+  execFileSync("psql", [DB, "-At", "-c", s], { encoding: "utf8" }).trim();
 
 async function rest(path, init) {
   const r = await fetch(`${URL_}/rest/v1/${path}`, {
@@ -74,49 +77,76 @@ const results = [];
 let actingTenant = null;
 try {
   cleanup();
-  sql(`insert into public.tenants (id,name,slug,is_active) values ('${T}','CERT-REV foreign tenant','cert-rev-foreign',true);`);
+  sql(
+    `insert into public.tenants (id,name,slug,is_active) values ('${T}','CERT-REV foreign tenant','cert-rev-foreign',true);`,
+  );
   sql(`insert into public.fiscal_periods (id,tenant_id,name,start_date,end_date,is_closed)
        values ('${P}','${T}','CERT-REV period', current_date - 1, current_date + 1, false);`);
   const account = sql(`select id from public.chart_of_accounts limit 1;`);
   sql(`insert into public.journals (id,tenant_id,journal_number,journal_date,description,fiscal_period_id,is_posted,total_debit,total_credit)
        values ('${J}','${T}','CERT-REV-1', current_date, 'cert-rev parent','${P}', false, 0, 0);`);
 
-  const who = await rest("rpc/get_current_tenant", { method: "POST", body: "{}" });
+  const who = await rest("rpc/get_current_tenant", {
+    method: "POST",
+    body: "{}",
+  });
   actingTenant = who.body.replaceAll('"', "");
 
   // Test A — ordinary payload, foreign tenant
   const a = await rest("journals", {
     method: "POST",
     body: JSON.stringify({
-      tenant_id: T, journal_date: new Date().toISOString().slice(0, 10),
-      description: "cert-rev test A", is_posted: false, total_debit: 0, total_credit: 0,
+      tenant_id: T,
+      journal_date: new Date().toISOString().slice(0, 10),
+      description: "cert-rev test A",
+      is_posted: false,
+      total_debit: 0,
+      total_credit: 0,
     }),
   });
-  results.push({ test: "A", intent: "foreign tenant_id + ordinary payload", ...a });
+  results.push({
+    test: "A",
+    intent: "foreign tenant_id + ordinary payload",
+    ...a,
+  });
 
   // Test B — payload satisfying the business trigger, foreign tenant
   const b = await rest("journals", {
     method: "POST",
     body: JSON.stringify({
-      tenant_id: T, journal_date: new Date().toISOString().slice(0, 10),
-      description: "cert-rev test B", fiscal_period_id: P,
-      is_posted: false, total_debit: 0, total_credit: 0,
+      tenant_id: T,
+      journal_date: new Date().toISOString().slice(0, 10),
+      description: "cert-rev test B",
+      fiscal_period_id: P,
+      is_posted: false,
+      total_debit: 0,
+      total_credit: 0,
     }),
   });
-  results.push({ test: "B", intent: "foreign tenant_id + trigger-satisfying payload", ...b });
+  results.push({
+    test: "B",
+    intent: "foreign tenant_id + trigger-satisfying payload",
+    ...b,
+  });
 
   // Test C — journal_entries child row under a foreign-tenant journal
   const c = await rest("journal_entries", {
     method: "POST",
     body: JSON.stringify({
-      tenant_id: T, journal_id: J, line_number: 1, account_id: account,
-      debit_amount: 0, credit_amount: 0,
+      tenant_id: T,
+      journal_id: J,
+      line_number: 1,
+      account_id: account,
+      debit_amount: 0,
+      credit_amount: 0,
     }),
   });
   results.push({ test: "C", intent: "foreign journal_entries insert", ...c });
 
   // Test D — read visibility
-  const d = await rest(`journals?tenant_id=eq.${T}&select=id`, { method: "GET" });
+  const d = await rest(`journals?tenant_id=eq.${T}&select=id`, {
+    method: "GET",
+  });
   results.push({ test: "D", intent: "SELECT foreign-tenant journals", ...d });
 } finally {
   cleanup();
@@ -124,9 +154,12 @@ try {
 
 const denied = (r) => r.status >= 400 || r.body === "[]";
 const classify = (r) => {
-  if (r.test === "D") return r.body === "[]" ? "DENIED (0 rows)" : "VISIBLE — FAILURE";
+  if (r.test === "D")
+    return r.body === "[]" ? "DENIED (0 rows)" : "VISIBLE — FAILURE";
   if (!denied(r)) return "ACCEPTED — FAILURE";
-  return /42501|row-level security/i.test(r.body) ? "DENIED BY RLS" : "DENIED (other)";
+  return /42501|row-level security/i.test(r.body)
+    ? "DENIED BY RLS"
+    : "DENIED (other)";
 };
 
 const record = {
@@ -139,7 +172,9 @@ const record = {
   actingTenant,
   foreignTenant: T,
   results: results.map((r) => ({ ...r, verdict: classify(r) })),
-  failures: results.filter((r) => classify(r).includes("FAILURE")).map((r) => r.test),
+  failures: results
+    .filter((r) => classify(r).includes("FAILURE"))
+    .map((r) => r.test),
 };
 
 mkdirSync(dirname(OUT), { recursive: true });

@@ -20,7 +20,9 @@ import { createHash } from "node:crypto";
 
 const ROOT = process.cwd();
 const OUT_DIR = join(ROOT, "scripts/audits/output");
-const baseline = JSON.parse(readFileSync(join(OUT_DIR, "f0-frontend-baseline.json"), "utf8"));
+const baseline = JSON.parse(
+  readFileSync(join(OUT_DIR, "f0-frontend-baseline.json"), "utf8"),
+);
 const all = baseline.violations;
 const actual = all.filter((v) => v.classification === "ACTUAL_VIOLATION");
 
@@ -31,7 +33,10 @@ for (const f of readdirSync(FACADE_DIR)) {
   if (!f.endsWith(".ts") || f === "index.ts") continue;
   const src = readFileSync(join(FACADE_DIR, f), "utf8");
   for (const m of src.matchAll(/from\s+"@\/lib\/repositories\/([^"]+)"/g)) {
-    facadeByRepo.set(`lib/repositories/${m[1]}.ts`, `@/application/queries/${f.replace(/\.ts$/, "")}`);
+    facadeByRepo.set(
+      `lib/repositories/${m[1]}.ts`,
+      `@/application/queries/${f.replace(/\.ts$/, "")}`,
+    );
   }
 }
 
@@ -41,21 +46,25 @@ const VERIFICATION =
 const F1_RULES = {
   "pages→repositories": {
     batch: "F1-A",
-    cause: "Presentation (page) binds directly to the repository layer instead of the approved application surface.",
+    cause:
+      "Presentation (page) binds directly to the repository layer instead of the approved application surface.",
   },
   "components→repositories": {
     batch: "F1-B",
-    cause: "Presentation (component) binds directly to the repository layer instead of the approved application surface.",
+    cause:
+      "Presentation (component) binds directly to the repository layer instead of the approved application surface.",
   },
 };
 const F2_RULES = {
   "pages→supabase-client": {
     batch: "F2-C",
-    cause: "Presentation (page) performs data access against the database client directly; no data-layer function exists for the path.",
+    cause:
+      "Presentation (page) performs data access against the database client directly; no data-layer function exists for the path.",
   },
   "components→supabase-client": {
     batch: "F2-D",
-    cause: "Presentation (component) performs data access against the database client directly; no data-layer function exists for the path.",
+    cause:
+      "Presentation (component) performs data access against the database client directly; no data-layer function exists for the path.",
   },
 };
 
@@ -117,7 +126,14 @@ const f1Blocked = f1Items.filter((i) => i.state === "BLOCKED");
 const scopeHash = createHash("sha256")
   .update(
     JSON.stringify(
-      f1Items.map((i) => [i.id, i.batch, i.file, i.currentEdge, i.state, i.approvedTargetSurface]),
+      f1Items.map((i) => [
+        i.id,
+        i.batch,
+        i.file,
+        i.currentEdge,
+        i.state,
+        i.approvedTargetSurface,
+      ]),
     ),
   )
   .digest("hex");
@@ -130,7 +146,10 @@ const f1 = {
   generatedAt: new Date().toISOString(),
   predecessor: { unit: "F0-NAZRA-001", state: "ACCEPTED (human review)" },
   humanDecision: "F1 Scope Review — ACCEPTED WITH CONSTRAINT (Constraints 1–5)",
-  authorizedBatches: { "F1-A": rowsFor("pages→repositories").length, "F1-B": rowsFor("components→repositories").length },
+  authorizedBatches: {
+    "F1-A": rowsFor("pages→repositories").length,
+    "F1-B": rowsFor("components→repositories").length,
+  },
   authorizedItemCount: f1Items.length,
   readyItemCount: f1Ready.length,
   blockedItemCount: f1Blocked.length,
@@ -144,8 +163,11 @@ const f1 = {
     total: all.length,
     ACTUAL_VIOLATION: actual.length,
     TRANSITIONAL: all.filter((v) => v.classification === "TRANSITIONAL").length,
-    FALSE_POSITIVE: all.filter((v) => v.classification === "FALSE_POSITIVE").length,
-    LEGITIMATE_EXCEPTION: all.filter((v) => v.classification === "LEGITIMATE_EXCEPTION").length,
+    FALSE_POSITIVE: all.filter((v) => v.classification === "FALSE_POSITIVE")
+      .length,
+    LEGITIMATE_EXCEPTION: all.filter(
+      (v) => v.classification === "LEGITIMATE_EXCEPTION",
+    ).length,
     note: "155 is not a reduction target. Only ACTUAL_VIOLATION rows may enter scope.",
   },
   constraints: [
@@ -161,9 +183,12 @@ const f1 = {
     trackBFilesInScope: trackBViolation.length,
     result: trackBViolation.length === 0 ? "PASS" : "STOP",
   },
-  allItemsAreActualViolations: f1Items.every((i) => i.classification === "ACTUAL_VIOLATION"),
+  allItemsAreActualViolations: f1Items.every(
+    (i) => i.classification === "ACTUAL_VIOLATION",
+  ),
   scopeHash,
-  scopeHashAlgorithm: "sha256 over [id, batch, file, currentEdge, state, approvedTargetSurface] of all 37 items",
+  scopeHashAlgorithm:
+    "sha256 over [id, batch, file, currentEdge, state, approvedTargetSurface] of all 37 items",
   items: f1Items,
 };
 
@@ -183,7 +208,8 @@ for (const rule of ["pages→supabase-client", "components→supabase-client"]) 
       currentEdge: `${rule}: src/${row.from} → src/${row.to}`,
       classification: "ACTUAL_VIOLATION",
       rootCause: c.cause,
-      targetSurface: "UNDECIDED — requires a separate architectural decision in F2",
+      targetSurface:
+        "UNDECIDED — requires a separate architectural decision in F2",
       queryServiceDecision:
         "DEFERRED — simple CRUD → repository only; composed/orchestrated read → Query Service. Never for symmetry.",
     });
@@ -197,49 +223,80 @@ const f2 = {
   generatedAt: f1.generatedAt,
   parent: "F0-NAZRA-001 classification (95 ACTUAL_VIOLATION rows)",
   itemCount: f2Items.length,
-  batches: { "F2-C": rowsFor("pages→supabase-client").length, "F2-D": rowsFor("components→supabase-client").length },
+  batches: {
+    "F2-C": rowsFor("pages→supabase-client").length,
+    "F2-D": rowsFor("components→supabase-client").length,
+  },
   note: "Listed so the 58 infrastructure leaks remain visible and tracked. Mutation is prohibited until F2 is separately authorized and hashed.",
   items: f2Items,
 };
 
 mkdirSync(OUT_DIR, { recursive: true });
-writeFileSync(join(OUT_DIR, "f1-scope-001.json"), JSON.stringify(f1, null, 2) + "\n");
-writeFileSync(join(OUT_DIR, "f2-scope-candidate.json"), JSON.stringify(f2, null, 2) + "\n");
+writeFileSync(
+  join(OUT_DIR, "f1-scope-001.json"),
+  JSON.stringify(f1, null, 2) + "\n",
+);
+writeFileSync(
+  join(OUT_DIR, "f2-scope-candidate.json"),
+  JSON.stringify(f2, null, 2) + "\n",
+);
 
 // ---------------- markdown: F1 ----------------
 const L = [];
 L.push("# F1_SCOPE_001 — FROZEN AUTHORIZED SCOPE (37 items)");
 L.push("");
-L.push("> Generated by `scripts/audits/f1-scope-001.mjs`. **No source file was modified by scope generation.**");
+L.push(
+  "> Generated by `scripts/audits/f1-scope-001.mjs`. **No source file was modified by scope generation.**",
+);
 L.push("> Human decision: **F1 Scope Review — ACCEPTED WITH CONSTRAINT**.");
 L.push("");
 L.push(`- **Scope hash (SHA-256, FROZEN):** \`${scopeHash}\``);
-L.push("- **Hash input:** `[id, batch, file, currentEdge, state, approvedTargetSurface]` over exactly the 37 F1-A/F1-B items.");
+L.push(
+  "- **Hash input:** `[id, batch, file, currentEdge, state, approvedTargetSurface]` over exactly the 37 F1-A/F1-B items.",
+);
 L.push("- **Predecessor:** `F0-NAZRA-001` — ACCEPTED.");
 L.push("- **Evidence:** `scripts/audits/output/f1-scope-001.json`");
-L.push("- **Explicitly excluded:** the 58 F2-C/F2-D items — see `F2_SCOPE_CANDIDATE.md` (**NOT AUTHORIZED**).");
+L.push(
+  "- **Explicitly excluded:** the 58 F2-C/F2-D items — see `F2_SCOPE_CANDIDATE.md` (**NOT AUTHORIZED**).",
+);
 L.push("");
 L.push("## 1. Authorized scope");
 L.push("");
 L.push("| Batch | Rule | Items | Authorization |");
 L.push("|---|---|---:|---|");
-L.push(`| F1-A | pages→repositories | ${f1.authorizedBatches["F1-A"]} | AUTHORIZED |`);
-L.push(`| F1-B | components→repositories | ${f1.authorizedBatches["F1-B"]} | AUTHORIZED |`);
+L.push(
+  `| F1-A | pages→repositories | ${f1.authorizedBatches["F1-A"]} | AUTHORIZED |`,
+);
+L.push(
+  `| F1-B | components→repositories | ${f1.authorizedBatches["F1-B"]} | AUTHORIZED |`,
+);
 L.push(`| **F1 total** | | **${f1Items.length}** | **FROZEN** |`);
-L.push(`| F2-C | pages→supabase-client | ${f2.batches["F2-C"]} | NOT AUTHORIZED |`);
-L.push(`| F2-D | components→supabase-client | ${f2.batches["F2-D"]} | NOT AUTHORIZED |`);
+L.push(
+  `| F2-C | pages→supabase-client | ${f2.batches["F2-C"]} | NOT AUTHORIZED |`,
+);
+L.push(
+  `| F2-D | components→supabase-client | ${f2.batches["F2-D"]} | NOT AUTHORIZED |`,
+);
 L.push(`| F2 total | | ${f2Items.length} | CANDIDATE ONLY |`);
 L.push("");
 L.push("## 2. Pre-mutation gate results");
 L.push("");
 L.push("| Gate | Result |");
 L.push("|---|---|");
-L.push(`| Every item classified ACTUAL_VIOLATION | ${f1.allItemsAreActualViolations ? "PASS" : "STOP"} |`);
-L.push(`| Track A / Track B intersection (domain, finance app, RLS, migrations) | ${f1.trackSeparationCheck.result} (${trackBViolation.length} files) |`);
-L.push(`| Approved target surface already exists | ${f1Ready.length}/${f1Items.length} READY — ${f1Blocked.length} BLOCKED (STOP per Constraint 6) |`);
+L.push(
+  `| Every item classified ACTUAL_VIOLATION | ${f1.allItemsAreActualViolations ? "PASS" : "STOP"} |`,
+);
+L.push(
+  `| Track A / Track B intersection (domain, finance app, RLS, migrations) | ${f1.trackSeparationCheck.result} (${trackBViolation.length} files) |`,
+);
+L.push(
+  `| Approved target surface already exists | ${f1Ready.length}/${f1Items.length} READY — ${f1Blocked.length} BLOCKED (STOP per Constraint 6) |`,
+);
 L.push(`| New Query Services required by F1 | 0 (Constraint 7) |`);
 L.push("");
-L.push(`**Executable F1 mutation window = ${f1Ready.length} items.** The remaining ${f1Blocked.length} items are frozen in scope but carry state \`BLOCKED\`: their approved target surface does not exist, and F1 is forbidden from inventing one. They are reported as findings, not silently dropped, and require a separate human decision.`);
+L.push(
+  `**Executable F1 mutation window = ${f1Ready.length} items.** The remaining ${f1Blocked.length} items are frozen in scope but carry state \`BLOCKED\`: their approved target surface does not exist, and F1 is forbidden from inventing one. They are reported as findings, not silently dropped, and require a separate human decision.`,
+);
 L.push("");
 L.push("## 3. Binding constraints");
 L.push("");
@@ -249,21 +306,35 @@ L.push("## 4. Items — READY (executable)");
 L.push("");
 L.push("| ID | Batch | File | Current edge target | Approved target surface |");
 L.push("|---|---|---|---|---|");
-for (const i of f1Ready) L.push(`| ${i.id} | ${i.batch} | \`${i.file}\` | \`${i.importedModule}\` | \`${i.approvedTargetSurface}\` |`);
+for (const i of f1Ready)
+  L.push(
+    `| ${i.id} | ${i.batch} | \`${i.file}\` | \`${i.importedModule}\` | \`${i.approvedTargetSurface}\` |`,
+  );
 L.push("");
 L.push("## 5. Items — BLOCKED (STOP, no mutation)");
 L.push("");
 L.push("| ID | Batch | File | Current edge target | STOP reason |");
 L.push("|---|---|---|---|---|");
-for (const i of f1Blocked) L.push(`| ${i.id} | ${i.batch} | \`${i.file}\` | \`${i.importedModule}\` | ${i.stopReason} |`);
+for (const i of f1Blocked)
+  L.push(
+    `| ${i.id} | ${i.batch} | \`${i.file}\` | \`${i.importedModule}\` | ${i.stopReason} |`,
+  );
 L.push("");
 L.push("## 6. Per-item execution contract (applies to every READY item)");
 L.push("");
-L.push("1. Pre-mutation item-scope verification (`scripts/audits/verify-item-scope.mjs`).");
-L.push("2. Exact import-specifier redirect only — no other line in the file may change.");
+L.push(
+  "1. Pre-mutation item-scope verification (`scripts/audits/verify-item-scope.mjs`).",
+);
+L.push(
+  "2. Exact import-specifier redirect only — no other line in the file may change.",
+);
 L.push("3. Post-mutation verification: typecheck, fitness, Vitest, dep-graph.");
-L.push("4. Exit condition: the forbidden edge is absent and no new forbidden edge appears.");
-L.push("5. Any behavioural difference is recorded as a finding and the item is reverted — never adjusted outside scope.");
+L.push(
+  "4. Exit condition: the forbidden edge is absent and no new forbidden edge appears.",
+);
+L.push(
+  "5. Any behavioural difference is recorded as a finding and the item is reverted — never adjusted outside scope.",
+);
 L.push("");
 L.push("## 7. Status");
 L.push("");
@@ -285,16 +356,26 @@ writeFileSync(join(ROOT, "docs/governance/F1_SCOPE_001.md"), L.join("\n"));
 const M = [];
 M.push("# F2_SCOPE_CANDIDATE — NOT AUTHORIZED");
 M.push("");
-M.push("> Candidate scope only. **No authorization. No frozen scope hash. Mutation prohibited.**");
-M.push("> Generated by `scripts/audits/f1-scope-001.mjs`; evidence: `scripts/audits/output/f2-scope-candidate.json`.");
+M.push(
+  "> Candidate scope only. **No authorization. No frozen scope hash. Mutation prohibited.**",
+);
+M.push(
+  "> Generated by `scripts/audits/f1-scope-001.mjs`; evidence: `scripts/audits/output/f2-scope-candidate.json`.",
+);
 M.push("");
-M.push(`- **Items:** ${f2Items.length} (F2-C pages→supabase-client = ${f2.batches["F2-C"]}, F2-D components→supabase-client = ${f2.batches["F2-D"]})`);
-M.push("- **Reason for separation:** F1 removes wrong architectural edges over surfaces that already exist. F2 must first *decide and build* the correct Application/Data-Access surface. Freezing both under one hash would merge two different execution phases.");
+M.push(
+  `- **Items:** ${f2Items.length} (F2-C pages→supabase-client = ${f2.batches["F2-C"]}, F2-D components→supabase-client = ${f2.batches["F2-D"]})`,
+);
+M.push(
+  "- **Reason for separation:** F1 removes wrong architectural edges over surfaces that already exist. F2 must first *decide and build* the correct Application/Data-Access surface. Freezing both under one hash would merge two different execution phases.",
+);
 M.push("");
 M.push("## Required F2 decision sequence (before any authorization)");
 M.push("");
 M.push("1. Determine the correct Application/Query surface per call site.");
-M.push("2. Implement only necessary abstractions — simple CRUD gets a repository function, never a Query Service for symmetry.");
+M.push(
+  "2. Implement only necessary abstractions — simple CRUD gets a repository function, never a Query Service for symmetry.",
+);
 M.push("3. Produce a separate F2 scope document and its own SHA-256 hash.");
 M.push("4. Human review, then authorization.");
 M.push("");
@@ -304,8 +385,13 @@ M.push("| ID | Batch | File |");
 M.push("|---|---|---|");
 for (const i of f2Items) M.push(`| ${i.id} | ${i.batch} | \`${i.file}\` |`);
 M.push("");
-writeFileSync(join(ROOT, "docs/governance/F2_SCOPE_CANDIDATE.md"), M.join("\n"));
+writeFileSync(
+  join(ROOT, "docs/governance/F2_SCOPE_CANDIDATE.md"),
+  M.join("\n"),
+);
 
-console.log(`[F1] frozen items=${f1Items.length} ready=${f1Ready.length} blocked=${f1Blocked.length}`);
+console.log(
+  `[F1] frozen items=${f1Items.length} ready=${f1Ready.length} blocked=${f1Blocked.length}`,
+);
 console.log(`[F1] scopeHash=${scopeHash}`);
 console.log(`[F2] candidate items=${f2Items.length} (NOT AUTHORIZED)`);

@@ -71,13 +71,22 @@ function singleFor(table: string) {
 
 function builder(table: string): unknown {
   const rows = rowsFor(table);
-  const result = { data: rows, error: null, count: rows.length, status: 200, statusText: "OK" };
+  const result = {
+    data: rows,
+    error: null,
+    count: rows.length,
+    status: 200,
+    statusText: "OK",
+  };
   const chain: unknown = new Proxy(
     {},
     {
       get(_target, prop) {
-        if (prop === "then") return (resolve: (v: unknown) => void) => Promise.resolve(result).then(resolve);
-        if (prop === "single" || prop === "maybeSingle") return () => singleFor(table);
+        if (prop === "then")
+          return (resolve: (v: unknown) => void) =>
+            Promise.resolve(result).then(resolve);
+        if (prop === "single" || prop === "maybeSingle")
+          return () => singleFor(table);
         if (prop === "throwOnError") return () => chain;
         return (..._args: unknown[]) => chain;
       },
@@ -90,8 +99,16 @@ export const supabase = {
   from: (table: string) => builder(table),
   rpc: async () => ({ data: null, error: null }),
   auth: {
-    getSession: async () => ({ data: { session: { user: { id: "00000000-0000-0000-0000-000000000001" } } }, error: null }),
-    getUser: async () => ({ data: { user: { id: "00000000-0000-0000-0000-000000000001" } }, error: null }),
+    getSession: async () => ({
+      data: {
+        session: { user: { id: "00000000-0000-0000-0000-000000000001" } },
+      },
+      error: null,
+    }),
+    getUser: async () => ({
+      data: { user: { id: "00000000-0000-0000-0000-000000000001" } },
+      error: null,
+    }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     signOut: async () => ({ error: null }),
   },
@@ -103,6 +120,11 @@ export const supabase = {
     return channel;
   },
   removeChannel: async () => {},
-  storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: () => ({ data: { publicUrl: "" } }) }) },
+  storage: {
+    from: () => ({
+      upload: async () => ({ error: null }),
+      getPublicUrl: () => ({ data: { publicUrl: "" } }),
+    }),
+  },
   functions: { invoke: async () => ({ data: null, error: null }) },
 };

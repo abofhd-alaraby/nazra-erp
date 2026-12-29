@@ -32,14 +32,16 @@ export function buildWatermarkImageCss(opts: {
   scale?: number;
   tiled?: boolean;
 }): string {
-  if (!opts.imageUrl) return '';
+  if (!opts.imageUrl) return "";
   const opacity = Math.max(0, Math.min(1, opts.opacity ?? 0.08));
   const rotation = opts.rotation ?? 0;
   const scale = Math.max(0.1, Math.min(3, opts.scale ?? 1));
-  const tiledSize = opts.tiled ? `${Math.round(20 * scale)}%` : `${Math.round(50 * scale)}%`;
+  const tiledSize = opts.tiled
+    ? `${Math.round(20 * scale)}%`
+    : `${Math.round(50 * scale)}%`;
   return `
 .pdf-watermark-bg {
-  background-image: url("${opts.imageUrl.replace(/"/g, '&quot;')}");
+  background-image: url("${opts.imageUrl.replace(/"/g, "&quot;")}");
   opacity: ${opacity};
   transform: rotate(${rotation}deg);
   background-size: ${tiledSize};
@@ -54,6 +56,6 @@ export function withWatermarkImage(
   tiled: boolean,
 ): string {
   if (!imageUrl) return html;
-  const cls = tiled ? 'pdf-watermark-bg tiled' : 'pdf-watermark-bg';
+  const cls = tiled ? "pdf-watermark-bg tiled" : "pdf-watermark-bg";
   return `<div class="${cls}" aria-hidden="true"></div>${html}`;
 }

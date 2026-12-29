@@ -14,7 +14,8 @@ const KEYS = {
   all: ["credit-notes"] as const,
   list: (filters: CreditNoteFilters, page: number) =>
     ["credit-notes", "list", filters, page] as const,
-  count: (filters: CreditNoteFilters) => ["credit-notes", "count", filters] as const,
+  count: (filters: CreditNoteFilters) =>
+    ["credit-notes", "count", filters] as const,
   detail: (id: string) => ["credit-note", id] as const,
   items: (id: string) => ["credit-note-items", id] as const,
   journal: (id: string) => ["credit-note-journal", id] as const,
@@ -27,7 +28,11 @@ export function useCreditNotesCount(filters: CreditNoteFilters) {
   });
 }
 
-export function useCreditNotesList(filters: CreditNoteFilters, page: number, pageSize: number) {
+export function useCreditNotesList(
+  filters: CreditNoteFilters,
+  page: number,
+  pageSize: number,
+) {
   return useQuery<CreditNoteListResult>({
     queryKey: KEYS.list(filters, page),
     queryFn: () => creditNoteRepository.list({ filters, page, pageSize }),
@@ -74,7 +79,7 @@ function useInvalidateAll(id?: string) {
 export function useConfirmCreditNote(id?: string) {
   const invalidate = useInvalidateAll(id);
   return useMutation({
-    meta: { successMessage: 'تم اعتماد إشعار الدائن' },
+    meta: { successMessage: "تم اعتماد إشعار الدائن" },
     mutationFn: (cnId: string) => creditNoteRepository.confirm(cnId),
     onSuccess: invalidate,
   });
@@ -83,7 +88,7 @@ export function useConfirmCreditNote(id?: string) {
 export function useCancelCreditNote(id?: string) {
   const invalidate = useInvalidateAll(id);
   return useMutation({
-    meta: { successMessage: 'تم إلغاء إشعار الدائن' },
+    meta: { successMessage: "تم إلغاء إشعار الدائن" },
     mutationFn: (cnId: string) => creditNoteRepository.cancel(cnId),
     onSuccess: invalidate,
   });

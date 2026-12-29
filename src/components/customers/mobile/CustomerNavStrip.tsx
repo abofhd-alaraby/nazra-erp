@@ -18,7 +18,12 @@ interface CustomerNavStripProps {
  * RTL: ChevronRight = previous (visually to the right), ChevronLeft = next.
  */
 export const CustomerNavStrip = memo(function CustomerNavStrip({
-  hasPrev, hasNext, onPrev, onNext, positionLabel, autoHide = true,
+  hasPrev,
+  hasNext,
+  onPrev,
+  onNext,
+  positionLabel,
+  autoHide = true,
 }: CustomerNavStripProps) {
   const [hidden, setHidden] = useState(false);
 
@@ -42,7 +47,8 @@ export const CustomerNavStrip = memo(function CustomerNavStrip({
       className={cn(
         "flex items-center justify-between bg-card/60 backdrop-blur border rounded-lg px-2 py-1.5 text-xs",
         "transition-all duration-200 origin-top",
-        hidden && "opacity-0 -translate-y-2 pointer-events-none h-0 py-0 overflow-hidden border-transparent",
+        hidden &&
+          "opacity-0 -translate-y-2 pointer-events-none h-0 py-0 overflow-hidden border-transparent",
       )}
       aria-hidden={hidden}
     >
@@ -53,7 +59,9 @@ export const CustomerNavStrip = memo(function CustomerNavStrip({
         aria-label={tooltips.prevCustomer}
         className={cn(
           "inline-flex items-center gap-1 px-2 h-9 min-h-9 rounded-md font-medium transition-colors",
-          hasPrev ? "text-foreground hover:bg-muted active:scale-95" : "text-muted-foreground/40",
+          hasPrev
+            ? "text-foreground hover:bg-muted active:scale-95"
+            : "text-muted-foreground/40",
         )}
       >
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -70,7 +78,9 @@ export const CustomerNavStrip = memo(function CustomerNavStrip({
         aria-label={tooltips.nextCustomer}
         className={cn(
           "inline-flex items-center gap-1 px-2 h-9 min-h-9 rounded-md font-medium transition-colors",
-          hasNext ? "text-foreground hover:bg-muted active:scale-95" : "text-muted-foreground/40",
+          hasNext
+            ? "text-foreground hover:bg-muted active:scale-95"
+            : "text-muted-foreground/40",
         )}
       >
         التالي

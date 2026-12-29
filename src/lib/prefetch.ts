@@ -23,41 +23,41 @@ type RouteImport = () => Promise<unknown>;
 // `pathToRoute` below — they form the only public API surface.
 const routeImports: Record<string, RouteImport> = {
   // Sales group ──────────────────────────────────────────────────────────────
-  dashboard: () => import('@/pages/Dashboard'),
-  customers: () => import('@/pages/customers/CustomersPage'),
-  'customer-details': () => import('@/pages/customers/CustomerDetailsPage'),
-  invoices: () => import('@/pages/invoices/InvoicesPage'),
-  'invoice-details': () => import('@/pages/invoices/InvoiceDetailsPage'),
-  quotations: () => import('@/pages/quotations/QuotationsPage'),
-  'sales-orders': () => import('@/pages/sales-orders/SalesOrdersPage'),
-  'credit-notes': () => import('@/pages/credit-notes/CreditNotesPage'),
-  payments: () => import('@/pages/payments/PaymentsPage'),
-  collections: () => import('@/pages/collections/CollectionDashboard'),
-  'price-lists': () => import('@/pages/pricing/PriceListsPage'),
+  dashboard: () => import("@/pages/Dashboard"),
+  customers: () => import("@/pages/customers/CustomersPage"),
+  "customer-details": () => import("@/pages/customers/CustomerDetailsPage"),
+  invoices: () => import("@/pages/invoices/InvoicesPage"),
+  "invoice-details": () => import("@/pages/invoices/InvoiceDetailsPage"),
+  quotations: () => import("@/pages/quotations/QuotationsPage"),
+  "sales-orders": () => import("@/pages/sales-orders/SalesOrdersPage"),
+  "credit-notes": () => import("@/pages/credit-notes/CreditNotesPage"),
+  payments: () => import("@/pages/payments/PaymentsPage"),
+  collections: () => import("@/pages/collections/CollectionDashboard"),
+  "price-lists": () => import("@/pages/pricing/PriceListsPage"),
 
   // Inventory group ──────────────────────────────────────────────────────────
-  products: () => import('@/pages/products/ProductsPage'),
-  'product-details': () => import('@/pages/products/ProductDetailsPage'),
-  categories: () => import('@/pages/categories/CategoriesPage'),
-  inventory: () => import('@/pages/inventory/InventoryPage'),
-  suppliers: () => import('@/pages/suppliers/SuppliersPage'),
-  'purchase-orders': () => import('@/pages/purchase-orders/PurchaseOrdersPage'),
+  products: () => import("@/pages/products/ProductsPage"),
+  "product-details": () => import("@/pages/products/ProductDetailsPage"),
+  categories: () => import("@/pages/categories/CategoriesPage"),
+  inventory: () => import("@/pages/inventory/InventoryPage"),
+  suppliers: () => import("@/pages/suppliers/SuppliersPage"),
+  "purchase-orders": () => import("@/pages/purchase-orders/PurchaseOrdersPage"),
 
   // Finance group ────────────────────────────────────────────────────────────
-  treasury: () => import('@/pages/treasury/TreasuryPage'),
-  expenses: () => import('@/pages/expenses/ExpensesPage'),
-  reports: () => import('@/pages/reports/ReportsPage'),
+  treasury: () => import("@/pages/treasury/TreasuryPage"),
+  expenses: () => import("@/pages/expenses/ExpensesPage"),
+  reports: () => import("@/pages/reports/ReportsPage"),
 
   // Workspace group ──────────────────────────────────────────────────────────
-  tasks: () => import('@/pages/tasks/TasksPage'),
-  notifications: () => import('@/pages/notifications/NotificationsPage'),
-  search: () => import('@/pages/search/SearchPage'),
-  employees: () => import('@/pages/employees/EmployeesPage'),
-  attendance: () => import('@/pages/attendance/AttendancePage'),
-  sync: () => import('@/pages/sync/SyncStatusPage'),
+  tasks: () => import("@/pages/tasks/TasksPage"),
+  notifications: () => import("@/pages/notifications/NotificationsPage"),
+  search: () => import("@/pages/search/SearchPage"),
+  employees: () => import("@/pages/employees/EmployeesPage"),
+  attendance: () => import("@/pages/attendance/AttendancePage"),
+  sync: () => import("@/pages/sync/SyncStatusPage"),
 
   // Settings ─────────────────────────────────────────────────────────────────
-  settings: () => import('@/pages/settings/UnifiedSettingsPage'),
+  settings: () => import("@/pages/settings/UnifiedSettingsPage"),
 };
 
 // Track which routes have already been prefetched this session — avoid
@@ -71,22 +71,37 @@ const prefetchedGroups = new Set<string>();
 
 const routeToGroup: Record<string, string> = {
   // sales-core (customers + billing + payments — the daily path)
-  customers: 'sales-core', 'customer-details': 'sales-core',
-  invoices: 'sales-core', 'invoice-details': 'sales-core',
-  'credit-notes': 'sales-core', payments: 'sales-core',
+  customers: "sales-core",
+  "customer-details": "sales-core",
+  invoices: "sales-core",
+  "invoice-details": "sales-core",
+  "credit-notes": "sales-core",
+  payments: "sales-core",
   // sales-ops (quotations, orders, collections, pricing — operational)
-  quotations: 'sales-ops', 'sales-orders': 'sales-ops',
-  collections: 'sales-ops', 'price-lists': 'sales-ops',
+  quotations: "sales-ops",
+  "sales-orders": "sales-ops",
+  collections: "sales-ops",
+  "price-lists": "sales-ops",
   // inventory
-  products: 'inventory', 'product-details': 'inventory', categories: 'inventory',
-  inventory: 'inventory', suppliers: 'inventory', 'purchase-orders': 'inventory',
+  products: "inventory",
+  "product-details": "inventory",
+  categories: "inventory",
+  inventory: "inventory",
+  suppliers: "inventory",
+  "purchase-orders": "inventory",
   // finance
-  treasury: 'finance', expenses: 'finance', reports: 'finance',
+  treasury: "finance",
+  expenses: "finance",
+  reports: "finance",
   // workspace
-  tasks: 'workspace', notifications: 'workspace', search: 'workspace',
-  employees: 'workspace', attendance: 'workspace', sync: 'workspace',
+  tasks: "workspace",
+  notifications: "workspace",
+  search: "workspace",
+  employees: "workspace",
+  attendance: "workspace",
+  sync: "workspace",
   // settings
-  settings: 'settings',
+  settings: "settings",
 };
 
 // Cross-group prefetch hints: when a user warms group X, what other group is
@@ -97,8 +112,8 @@ const routeToGroup: Record<string, string> = {
 //   - Conversely, opening a quotation often leads to converting it into an
 //     invoice — so warm sales-core when the user is in sales-ops.
 const groupAffinity: Record<string, string[]> = {
-  'sales-core': ['sales-ops'],
-  'sales-ops': ['sales-core'],
+  "sales-core": ["sales-ops"],
+  "sales-ops": ["sales-core"],
 };
 
 /**
@@ -111,10 +126,16 @@ function getAdaptiveFlags(): {
   prefetchOnIdle: boolean;
 } {
   try {
-    const raw = typeof localStorage !== 'undefined'
-      ? localStorage.getItem('adaptive-settings:v1')
-      : null;
-    if (!raw) return { prefetchEnabled: true, prefetchOnHover: true, prefetchOnIdle: true };
+    const raw =
+      typeof localStorage !== "undefined"
+        ? localStorage.getItem("adaptive-settings:v1")
+        : null;
+    if (!raw)
+      return {
+        prefetchEnabled: true,
+        prefetchOnHover: true,
+        prefetchOnIdle: true,
+      };
     const s = JSON.parse(raw);
     return {
       prefetchEnabled: s.prefetchEnabled ?? true,
@@ -122,7 +143,11 @@ function getAdaptiveFlags(): {
       prefetchOnIdle: s.prefetchOnIdle ?? true,
     };
   } catch {
-    return { prefetchEnabled: true, prefetchOnHover: true, prefetchOnIdle: true };
+    return {
+      prefetchEnabled: true,
+      prefetchOnHover: true,
+      prefetchOnIdle: true,
+    };
   }
 }
 
@@ -133,15 +158,18 @@ function getAdaptiveFlags(): {
  * Respects user's adaptive performance settings: if prefetch is disabled
  * (e.g. data-saver mode), this becomes a no-op.
  */
-export function prefetchRoute(routeName: string, opts: { source?: 'hover' | 'idle' | 'boot' } = {}): void {
+export function prefetchRoute(
+  routeName: string,
+  opts: { source?: "hover" | "idle" | "boot" } = {},
+): void {
   if (prefetchedRoutes.has(routeName)) return;
 
   // Honor user settings
   const flags = getAdaptiveFlags();
   if (!flags.prefetchEnabled) return;
-  if (opts.source === 'hover' && !flags.prefetchOnHover) return;
-  if (opts.source === 'idle' && !flags.prefetchOnIdle) return;
-  if (opts.source === 'boot' && !flags.prefetchOnIdle) return;
+  if (opts.source === "hover" && !flags.prefetchOnHover) return;
+  if (opts.source === "idle" && !flags.prefetchOnIdle) return;
+  if (opts.source === "boot" && !flags.prefetchOnIdle) return;
 
   const group = routeToGroup[routeName];
   if (group && prefetchedGroups.has(group)) {
@@ -165,9 +193,11 @@ export function prefetchRoute(routeName: string, opts: { source?: 'hover' | 'idl
     });
   };
 
-  if (typeof window === 'undefined') return;
-  if ('requestIdleCallback' in window) {
-    (window as Window & typeof globalThis).requestIdleCallback(run, { timeout: 2000 });
+  if (typeof window === "undefined") return;
+  if ("requestIdleCallback" in window) {
+    (window as Window & typeof globalThis).requestIdleCallback(run, {
+      timeout: 2000,
+    });
   } else {
     setTimeout(run, 50);
   }
@@ -176,7 +206,10 @@ export function prefetchRoute(routeName: string, opts: { source?: 'hover' | 'idl
 /**
  * Prefetch multiple routes
  */
-export function prefetchRoutes(routeNames: string[], opts?: { source?: 'hover' | 'idle' | 'boot' }): void {
+export function prefetchRoutes(
+  routeNames: string[],
+  opts?: { source?: "hover" | "idle" | "boot" },
+): void {
   routeNames.forEach((name) => prefetchRoute(name, opts));
 }
 
@@ -184,14 +217,17 @@ export function prefetchRoutes(routeNames: string[], opts?: { source?: 'hover' |
  * Prefetch common routes after initial load
  */
 export function prefetchCommonRoutes(): void {
-  if (typeof window === 'undefined') return;
-  if ('requestIdleCallback' in window) {
+  if (typeof window === "undefined") return;
+  if ("requestIdleCallback" in window) {
     (window as Window & typeof globalThis).requestIdleCallback(
-      () => prefetchRoutes(['dashboard', 'customers'], { source: 'boot' }),
+      () => prefetchRoutes(["dashboard", "customers"], { source: "boot" }),
       { timeout: 5000 },
     );
   } else {
-    setTimeout(() => prefetchRoutes(['dashboard', 'customers'], { source: 'boot' }), 3000);
+    setTimeout(
+      () => prefetchRoutes(["dashboard", "customers"], { source: "boot" }),
+      3000,
+    );
   }
 }
 
@@ -205,7 +241,7 @@ export function createPrefetchHandler(routeName: string): () => void {
   return () => {
     if (prefetched) return;
     prefetched = true;
-    prefetchRoute(routeName, { source: 'hover' });
+    prefetchRoute(routeName, { source: "hover" });
   };
 }
 
@@ -221,37 +257,37 @@ export function isPrefetched(routeName: string): boolean {
  * detail (`/customers/:id`) variants.
  */
 const pathToRoute: Record<string, string> = {
-  '/': 'dashboard',
-  '/customers': 'customers',
-  '/products': 'products',
-  '/invoices': 'invoices',
-  '/quotations': 'quotations',
-  '/sales-orders': 'sales-orders',
-  '/credit-notes': 'credit-notes',
-  '/payments': 'payments',
-  '/collections': 'collections',
-  '/price-lists': 'price-lists',
-  '/categories': 'categories',
-  '/inventory': 'inventory',
-  '/suppliers': 'suppliers',
-  '/purchase-orders': 'purchase-orders',
-  '/treasury': 'treasury',
-  '/expenses': 'expenses',
-  '/reports': 'reports',
-  '/tasks': 'tasks',
-  '/notifications': 'notifications',
-  '/search': 'search',
-  '/employees': 'employees',
-  '/attendance': 'attendance',
-  '/sync': 'sync',
-  '/settings': 'settings',
+  "/": "dashboard",
+  "/customers": "customers",
+  "/products": "products",
+  "/invoices": "invoices",
+  "/quotations": "quotations",
+  "/sales-orders": "sales-orders",
+  "/credit-notes": "credit-notes",
+  "/payments": "payments",
+  "/collections": "collections",
+  "/price-lists": "price-lists",
+  "/categories": "categories",
+  "/inventory": "inventory",
+  "/suppliers": "suppliers",
+  "/purchase-orders": "purchase-orders",
+  "/treasury": "treasury",
+  "/expenses": "expenses",
+  "/reports": "reports",
+  "/tasks": "tasks",
+  "/notifications": "notifications",
+  "/search": "search",
+  "/employees": "employees",
+  "/attendance": "attendance",
+  "/sync": "sync",
+  "/settings": "settings",
 };
 
 export function getRouteNameFromPath(pathname: string): string | null {
   // Try exact match first.
   if (pathToRoute[pathname]) return pathToRoute[pathname];
   // Then top-level segment fallback (e.g. /customers/abc-123 → customers).
-  const top = '/' + pathname.split('/').filter(Boolean)[0];
+  const top = "/" + pathname.split("/").filter(Boolean)[0];
   return pathToRoute[top] ?? null;
 }
 
@@ -282,10 +318,12 @@ export function prefetchGroup(group: string): void {
   // likely" groups, not critical. Pushing them behind the primary group's
   // network request avoids bandwidth contention on mobile.
   const related = groupAffinity[group];
-  if (related && typeof window !== 'undefined') {
+  if (related && typeof window !== "undefined") {
     const warmRelated = () => related.forEach((g) => prefetchGroup(g));
-    if ('requestIdleCallback' in window) {
-      (window as Window & typeof globalThis).requestIdleCallback(warmRelated, { timeout: 4000 });
+    if ("requestIdleCallback" in window) {
+      (window as Window & typeof globalThis).requestIdleCallback(warmRelated, {
+        timeout: 4000,
+      });
     } else {
       setTimeout(warmRelated, 1500);
     }

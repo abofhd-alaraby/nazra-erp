@@ -25,11 +25,7 @@
  */
 
 export type ListStateKind =
-  | 'loading'
-  | 'error'
-  | 'empty-filtered'
-  | 'empty'
-  | 'data';
+  "loading" | "error" | "empty-filtered" | "empty" | "data";
 
 export interface UseListStateInput<T> {
   data: T[] | undefined | null;
@@ -53,21 +49,23 @@ export function useListState<T>({
 
   // Loading wins only when we have no cached data yet — otherwise we show
   // the previous list with a background refresh, matching TanStack defaults.
-  if (isLoading && items.length === 0) return 'loading';
+  if (isLoading && items.length === 0) return "loading";
 
   // Errors take precedence over empty states so the user gets a retry path.
-  if (error && items.length === 0) return 'error';
+  if (error && items.length === 0) return "error";
 
   if (items.length === 0) {
-    return hasFilters ? 'empty-filtered' : 'empty';
+    return hasFilters ? "empty-filtered" : "empty";
   }
 
-  return 'data';
+  return "data";
 }
 
 /** Convenience helper — keeps the "is the search box active" check uniform. */
-export function isSearchActive(searchQuery: string | undefined | null): boolean {
-  return (searchQuery ?? '').trim().length > 0;
+export function isSearchActive(
+  searchQuery: string | undefined | null,
+): boolean {
+  return (searchQuery ?? "").trim().length > 0;
 }
 
 export default useListState;

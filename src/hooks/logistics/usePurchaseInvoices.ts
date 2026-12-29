@@ -38,7 +38,9 @@ export function usePurchaseInvoicesList(search = "") {
   return useQuery({
     queryKey: ["purchase-invoices", search],
     queryFn: async () =>
-      (await purchaseInvoiceRepository.list(search)) as unknown as PurchaseInvoiceRow[],
+      (await purchaseInvoiceRepository.list(
+        search,
+      )) as unknown as PurchaseInvoiceRow[],
   });
 }
 
@@ -47,7 +49,9 @@ export function usePurchaseInvoiceDetails(id: string | undefined) {
     queryKey: ["purchase-invoice", id],
     enabled: !!id,
     queryFn: async () =>
-      (await purchaseInvoiceRepository.findById(id!)) as unknown as PurchaseInvoiceRow | null,
+      (await purchaseInvoiceRepository.findById(
+        id!,
+      )) as unknown as PurchaseInvoiceRow | null,
   });
   const items = useQuery({
     queryKey: ["purchase-invoice-items", id],
@@ -60,13 +64,15 @@ export function usePurchaseInvoiceDetails(id: string | undefined) {
 export function useCreatePurchaseInvoice() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (draft: PurchaseInvoiceDraft) => purchaseInvoiceRepository.create(draft),
+    mutationFn: (draft: PurchaseInvoiceDraft) =>
+      purchaseInvoiceRepository.create(draft),
     onSuccess: (h) => {
       toast.success(`تم إنشاء فاتورة المشتريات ${h.invoice_number}`);
       qc.invalidateQueries({ queryKey: ["purchase-invoices"] });
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (e: any) => toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء الفاتورة"),
+    onError: (e: any) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء الفاتورة"),
   });
 }
 
@@ -82,7 +88,8 @@ export function usePostPurchaseInvoice() {
         no_receipt: "لا يوجد إيصال استلام — يتطلب موافقة",
         pending: "قيد المعالجة",
       };
-      const label = labels[res.matching_status as MatchingStatus] || "تم الترحيل";
+      const label =
+        labels[res.matching_status as MatchingStatus] || "تم الترحيل";
       if (res.approval_required) toast.warning(`تم الترحيل — ${label}`);
       else toast.success(`تم الترحيل — ${label}`);
       qc.invalidateQueries({ queryKey: ["purchase-invoices"] });

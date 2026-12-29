@@ -11,7 +11,7 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
-import type { InsertOf } from '@/integrations/supabase/insertTypes';
+import type { InsertOf } from "@/integrations/supabase/insertTypes";
 import type { Database } from "@/integrations/supabase/types";
 import { mapRepoError } from "./_base";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
@@ -25,7 +25,6 @@ type QuotationItemInsert = Tables["quotation_items"]["Insert"];
 export type LegacyQuotationWithCustomer = QuotationRow & {
   customers: Tables["customers"]["Row"] | null;
 };
-
 
 export type LegacyQuotationItemWithRefs = QuotationItemRow & {
   products?: { id: string; name: string; sku: string | null } | null;
@@ -75,9 +74,7 @@ export const legacyQuotationsRepository = {
   async listItems(quotationId: string): Promise<LegacyQuotationItemWithRefs[]> {
     const { data, error } = await supabase
       .from("quotation_items")
-      .select(
-        "*, products(id, name, sku), product_variants(id, name)",
-      )
+      .select("*, products(id, name, sku), product_variants(id, name)")
       .eq("quotation_id", quotationId);
     if (error) throw mapRepoError(error, "تعذّر تحميل بنود عرض السعر.");
     return (data ?? []) as LegacyQuotationItemWithRefs[];
@@ -97,11 +94,15 @@ export const legacyQuotationsRepository = {
   // tenant_id / quotation_number are filled by BEFORE INSERT triggers, so callers may omit them.
   async create(
     header: InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>,
-    items: Array<InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>>,
+    items: Array<
+      InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>
+    >,
   ): Promise<QuotationRow> {
     const { data: newQuotation, error: hErr } = await supabase
       .from("quotations")
-      .insert(header as Omit<QuotationInsert, "id" | "created_at" | "updated_at">)
+      .insert(
+        header as Omit<QuotationInsert, "id" | "created_at" | "updated_at">,
+      )
       .select()
       .single();
     if (hErr || !newQuotation)
@@ -135,11 +136,15 @@ export const legacyQuotationsRepository = {
   async updateWithItems(
     id: string,
     header: InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>,
-    items: Array<InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>>,
+    items: Array<
+      InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>
+    >,
   ): Promise<string> {
     const { error: hErr } = await supabase
       .from("quotations")
-      .update(header as Omit<QuotationInsert, "id" | "created_at" | "updated_at">)
+      .update(
+        header as Omit<QuotationInsert, "id" | "created_at" | "updated_at">,
+      )
       .eq("id", id);
     if (hErr) throw mapRepoError(hErr, "تعذّر تحديث عرض السعر.");
 
@@ -173,5 +178,9 @@ export const legacyQuotationsRepository = {
   },
 };
 
-export type LegacyQuotationHeaderPayload = InsertOf<Omit<QuotationInsert, "id" | "created_at" | "updated_at">>;
-export type LegacyQuotationItemInputPayload = InsertOf<Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">>;
+export type LegacyQuotationHeaderPayload = InsertOf<
+  Omit<QuotationInsert, "id" | "created_at" | "updated_at">
+>;
+export type LegacyQuotationItemInputPayload = InsertOf<
+  Omit<QuotationItemInsert, "id" | "quotation_id" | "created_at">
+>;

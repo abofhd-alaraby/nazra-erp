@@ -1,0 +1,15 @@
+node_modules
+dist
+build
+.output
+.vinxi
+.lovable
+.wrangler
+coverage
+.tmp
+public
+supabase/migrations
+supabase/rollbacks
+package-lock.json
+bun.lock
+*.md

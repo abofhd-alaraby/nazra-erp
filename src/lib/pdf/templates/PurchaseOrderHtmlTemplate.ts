@@ -5,7 +5,7 @@
  * String in / string out — no DOM access, runs in tests.
  */
 
-import { currencySymbol, formatNumber } from '@/lib/format';
+import { currencySymbol, formatNumber } from "@/lib/format";
 export interface PurchaseOrderLine {
   description: string;
   sku?: string;
@@ -41,13 +41,13 @@ export interface PurchaseOrderHtmlData {
 }
 
 function esc(s: unknown): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '');
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "");
 }
 
 function r2(n: number): number {
@@ -95,29 +95,29 @@ export function renderPurchaseOrderHtml(data: PurchaseOrderHtmlData): string {
       return `
       <tr>
         <td class="num">${i + 1}</td>
-        <td>${esc(it.description)}${it.sku ? `<div class="sku">SKU: <span class="num">${esc(it.sku)}</span></div>` : ''}</td>
+        <td>${esc(it.description)}${it.sku ? `<div class="sku">SKU: <span class="num">${esc(it.sku)}</span></div>` : ""}</td>
         <td class="num">${fmtNum(it.quantity)}</td>
         <td class="num">${fmtNum(it.unitPrice)}</td>
         <td class="num">${fmtNum(total)}</td>
       </tr>`;
     })
-    .join('');
+    .join("");
 
   return `
 <section class="purchase-order">
   <header class="po-head">
     <div class="buyer">
-      ${data.buyer.logoUrl ? `<img class="logo" src="${esc(data.buyer.logoUrl)}" alt="" />` : ''}
+      ${data.buyer.logoUrl ? `<img class="logo" src="${esc(data.buyer.logoUrl)}" alt="" />` : ""}
       <h1>${esc(data.buyer.name)}</h1>
-      ${data.buyer.address ? `<div>${esc(data.buyer.address)}</div>` : ''}
-      ${data.buyer.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.buyer.taxNumber)}</span></div>` : ''}
-      ${data.buyer.phone ? `<div>هاتف: <span class="num">${esc(data.buyer.phone)}</span></div>` : ''}
+      ${data.buyer.address ? `<div>${esc(data.buyer.address)}</div>` : ""}
+      ${data.buyer.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.buyer.taxNumber)}</span></div>` : ""}
+      ${data.buyer.phone ? `<div>هاتف: <span class="num">${esc(data.buyer.phone)}</span></div>` : ""}
     </div>
     <div class="meta">
       <h2>أمر شراء</h2>
       <div>رقم الأمر: <span class="num">${esc(data.orderNumber)}</span></div>
       <div>تاريخ الإصدار: <span class="num">${esc(data.issueDate)}</span></div>
-      ${data.expectedDeliveryDate ? `<div>تاريخ التسليم المتوقع: <span class="num">${esc(data.expectedDeliveryDate)}</span></div>` : ''}
+      ${data.expectedDeliveryDate ? `<div>تاريخ التسليم المتوقع: <span class="num">${esc(data.expectedDeliveryDate)}</span></div>` : ""}
     </div>
   </header>
 
@@ -125,11 +125,11 @@ export function renderPurchaseOrderHtml(data: PurchaseOrderHtmlData): string {
     <div class="party supplier">
       <h3>المورد</h3>
       <div><strong>${esc(data.supplier.name)}</strong></div>
-      ${data.supplier.address ? `<div>${esc(data.supplier.address)}</div>` : ''}
-      ${data.supplier.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.supplier.taxNumber)}</span></div>` : ''}
-      ${data.supplier.contact ? `<div>المسؤول: ${esc(data.supplier.contact)}</div>` : ''}
+      ${data.supplier.address ? `<div>${esc(data.supplier.address)}</div>` : ""}
+      ${data.supplier.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.supplier.taxNumber)}</span></div>` : ""}
+      ${data.supplier.contact ? `<div>المسؤول: ${esc(data.supplier.contact)}</div>` : ""}
     </div>
-    ${data.shippingAddress ? `<div class="party shipping"><h3>عنوان التسليم</h3><div>${esc(data.shippingAddress)}</div></div>` : ''}
+    ${data.shippingAddress ? `<div class="party shipping"><h3>عنوان التسليم</h3><div>${esc(data.shippingAddress)}</div></div>` : ""}
   </section>
 
   <table class="items" data-pdf-chunk>
@@ -155,8 +155,8 @@ export function renderPurchaseOrderHtml(data: PurchaseOrderHtmlData): string {
     </tbody>
   </table>
 
-  ${data.paymentTerms ? `<section class="terms"><h4>شروط الدفع</h4><p>${esc(data.paymentTerms)}</p></section>` : ''}
-  ${data.notes ? `<section class="notes"><h4>ملاحظات</h4><p>${esc(data.notes)}</p></section>` : ''}
+  ${data.paymentTerms ? `<section class="terms"><h4>شروط الدفع</h4><p>${esc(data.paymentTerms)}</p></section>` : ""}
+  ${data.notes ? `<section class="notes"><h4>ملاحظات</h4><p>${esc(data.notes)}</p></section>` : ""}
 
   <footer class="signatures">
     <div class="sig"><div class="line"></div><div>المُعِدّ</div></div>
@@ -166,7 +166,7 @@ export function renderPurchaseOrderHtml(data: PurchaseOrderHtmlData): string {
 </section>`;
 }
 
-import { WATERMARK_IMAGE_BASE_CSS } from './watermarkImage';
+import { WATERMARK_IMAGE_BASE_CSS } from "./watermarkImage";
 
 export const PURCHASE_ORDER_HTML_CSS = `
 .purchase-order { padding: 4px; position: relative; }
@@ -193,4 +193,4 @@ ${WATERMARK_IMAGE_BASE_CSS}
 .purchase-order > * { position: relative; z-index: 1; }
 `;
 
-export { buildWatermarkImageCss, withWatermarkImage } from './watermarkImage';
+export { buildWatermarkImageCss, withWatermarkImage } from "./watermarkImage";

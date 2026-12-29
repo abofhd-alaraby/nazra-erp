@@ -35,18 +35,13 @@ export function FieldArray<TItem>({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {items.map((item, idx) => (
-        <div
-          key={idx}
-          className="flex items-start gap-2 rounded-md border p-3"
-        >
+        <div key={idx} className="flex items-start gap-2 rounded-md border p-3">
           <div className="flex-1">{renderItem(item, idx)}</div>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() =>
-              onChange(items.filter((_, i) => i !== idx))
-            }
+            onClick={() => onChange(items.filter((_, i) => i !== idx))}
           >
             {removeLabel}
           </Button>

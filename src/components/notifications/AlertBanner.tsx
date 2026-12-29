@@ -1,9 +1,9 @@
-import { X, AlertTriangle, Info, CheckCircle, Bell } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { X, AlertTriangle, Info, CheckCircle, Bell } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface AlertBannerProps {
-  type?: 'info' | 'warning' | 'error' | 'success';
+  type?: "info" | "warning" | "error" | "success";
   title: string;
   message?: string;
   action?: {
@@ -16,29 +16,29 @@ interface AlertBannerProps {
 
 const alertStyles = {
   info: {
-    bg: 'bg-info/10 border-info/20',
-    text: 'text-info',
+    bg: "bg-info/10 border-info/20",
+    text: "text-info",
     icon: Info,
   },
   warning: {
-    bg: 'bg-warning/10 border-warning/20',
-    text: 'text-warning',
+    bg: "bg-warning/10 border-warning/20",
+    text: "text-warning",
     icon: AlertTriangle,
   },
   error: {
-    bg: 'bg-destructive/10 border-destructive/20',
-    text: 'text-destructive',
+    bg: "bg-destructive/10 border-destructive/20",
+    text: "text-destructive",
     icon: AlertTriangle,
   },
   success: {
-    bg: 'bg-success/10 border-success/20',
-    text: 'text-success',
+    bg: "bg-success/10 border-success/20",
+    text: "text-success",
     icon: CheckCircle,
   },
 };
 
 export function AlertBanner({
-  type = 'info',
+  type = "info",
   title,
   message,
   action,
@@ -51,17 +51,19 @@ export function AlertBanner({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 px-4 py-3 border-b animate-slide-down',
+        "flex items-center gap-3 px-4 py-3 border-b animate-slide-down",
         styles.bg,
-        className
+        className,
       )}
     >
-      <Icon className={cn('h-5 w-5 shrink-0', styles.text)} />
-      
+      <Icon className={cn("h-5 w-5 shrink-0", styles.text)} />
+
       <div className="flex-1 min-w-0">
-        <p className={cn('text-sm font-medium', styles.text)}>{title}</p>
+        <p className={cn("text-sm font-medium", styles.text)}>{title}</p>
         {message && (
-          <p className="text-xs text-muted-foreground mt-0.5 truncate">{message}</p>
+          <p className="text-xs text-muted-foreground mt-0.5 truncate">
+            {message}
+          </p>
         )}
       </div>
 
@@ -69,7 +71,7 @@ export function AlertBanner({
         <Button
           variant="ghost"
           size="sm"
-          className={cn('shrink-0', styles.text)}
+          className={cn("shrink-0", styles.text)}
           onClick={action.onClick}
         >
           {action.label}
@@ -105,7 +107,7 @@ export function AlertBannerContainer({
   if (alerts.length === 0) return null;
 
   return (
-    <div className={cn('fixed top-0 end-0 start-0 z-50', className)}>
+    <div className={cn("fixed top-0 end-0 start-0 z-50", className)}>
       {alerts.map((alert) => (
         <AlertBanner
           key={alert.id}

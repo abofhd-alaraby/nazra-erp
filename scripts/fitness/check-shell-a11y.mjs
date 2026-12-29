@@ -17,12 +17,15 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-shell-a11y.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-shell-a11y.json",
+);
 const SCAN_DIR = resolve(ROOT, "src/ui/layout");
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-    a.name.localeCompare(b.name)
+    a.name.localeCompare(b.name),
   )) {
     const p = resolve(dir, entry.name);
     if (entry.isDirectory()) walk(p, out);
@@ -49,12 +52,16 @@ for (const file of files) {
     findings.push({ file: rel, rule: "img-alt", severity: "error" });
   for (const m of code.matchAll(TABINDEX_POSITIVE)) {
     if (Number(m[1]) > 0)
-      findings.push({ file: rel, rule: "tabindex-positive", severity: "warning" });
+      findings.push({
+        file: rel,
+        rule: "tabindex-positive",
+        severity: "warning",
+      });
   }
 }
 
 findings.sort(
-  (a, b) => a.file.localeCompare(b.file) || a.rule.localeCompare(b.rule)
+  (a, b) => a.file.localeCompare(b.file) || a.rule.localeCompare(b.rule),
 );
 
 const errors = findings.filter((f) => f.severity === "error");
@@ -75,6 +82,6 @@ const status = report.pass ? "PASS" : "FAIL";
 console.log(
   `[fitness:shell-a11y] ${status} — scanned=${files.length} warnings=${
     findings.length - errors.length
-  } errors=${errors.length}`
+  } errors=${errors.length}`,
 );
 if (!report.pass) process.exit(1);

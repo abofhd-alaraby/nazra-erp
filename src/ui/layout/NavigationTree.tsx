@@ -43,7 +43,7 @@ export function NavigationTree({
     <ul
       className={cn(
         "flex flex-col gap-0.5",
-        depth > 0 && "ms-3 border-s border-border ps-2"
+        depth > 0 && "ms-3 border-s border-border ps-2",
       )}
       role="tree"
     >
@@ -90,7 +90,7 @@ function NavNodeItem({
             "flex w-full items-center gap-2 rounded-md px-2 py-1.5",
             "text-sm font-medium text-muted-foreground",
             "hover:bg-accent hover:text-accent-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
           <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -100,7 +100,7 @@ function NavNodeItem({
               <ChevronDown
                 className={cn(
                   "size-4 transition-transform",
-                  open ? "rotate-0" : "-rotate-90 rtl:rotate-90"
+                  open ? "rotate-0" : "-rotate-90 rtl:rotate-90",
                 )}
                 aria-hidden="true"
               />
@@ -128,7 +128,7 @@ function NavNodeItem({
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           isActive
             ? "bg-accent text-accent-foreground font-medium"
-            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
         )}
         title={collapsed ? node.title : undefined}
         aria-label={node.title}

@@ -1,11 +1,21 @@
-import { ReactNode } from 'react';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { ArrowRight, ArrowLeft, Check } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+import { ReactNode } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { ArrowRight, ArrowLeft, Check } from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 interface FormStep {
   title: string;
@@ -51,7 +61,7 @@ export function FullScreenForm({
   onSubmit,
   progress,
   isSubmitting,
-  submitLabel = 'حفظ',
+  submitLabel = "حفظ",
 }: FullScreenFormProps) {
   const isMobile = useIsMobile();
 
@@ -67,8 +77,12 @@ export function FullScreenForm({
           <div
             key={i}
             className={cn(
-              'h-1.5 rounded-full transition-all duration-300',
-              i === activeStep ? 'w-6 bg-primary' : i < activeStep ? 'w-3 bg-primary/50' : 'w-3 bg-muted-foreground/20',
+              "h-1.5 rounded-full transition-all duration-300",
+              i === activeStep
+                ? "w-6 bg-primary"
+                : i < activeStep
+                  ? "w-3 bg-primary/50"
+                  : "w-3 bg-muted-foreground/20",
             )}
           />
         ))}
@@ -103,15 +117,11 @@ export function FullScreenForm({
             disabled={isSubmitting}
             onClick={onSubmit}
           >
-            {isSubmitting ? 'جاري الحفظ...' : submitLabel}
+            {isSubmitting ? "جاري الحفظ..." : submitLabel}
             <Check className="h-4 w-4 me-2" />
           </Button>
         ) : (
-          <Button
-            type="button"
-            className="flex-1 min-h-11"
-            onClick={onNext}
-          >
+          <Button type="button" className="flex-1 min-h-11" onClick={onNext}>
             التالي
             <ArrowRight className="h-4 w-4 me-2" />
           </Button>
@@ -121,7 +131,9 @@ export function FullScreenForm({
   ) : null;
 
   const currentContent = isWizard ? steps[activeStep]?.content : children;
-  const currentTitle = isWizard ? `${title} — ${steps[activeStep]?.title}` : title;
+  const currentTitle = isWizard
+    ? `${title} — ${steps[activeStep]?.title}`
+    : title;
   const renderedFooter = isWizard ? wizardFooter : footer;
 
   if (isMobile) {
@@ -129,10 +141,7 @@ export function FullScreenForm({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="bottom"
-          className={cn(
-            'h-[95vh] flex flex-col p-0 rounded-t-xl',
-            className
-          )}
+          className={cn("h-[95vh] flex flex-col p-0 rounded-t-xl", className)}
         >
           {/* Header */}
           <SheetHeader className="flex-shrink-0 border-b bg-background sticky top-0 z-10">
@@ -148,7 +157,9 @@ export function FullScreenForm({
               >
                 <ArrowRight className="h-5 w-5" />
               </Button>
-              <SheetTitle className="text-lg font-semibold">{currentTitle}</SheetTitle>
+              <SheetTitle className="text-lg font-semibold">
+                {currentTitle}
+              </SheetTitle>
               <div className="w-10" />
             </div>
           </SheetHeader>
@@ -172,17 +183,15 @@ export function FullScreenForm({
   // Desktop: Regular dialog
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('max-w-2xl max-h-[85vh] flex flex-col', className)}>
+      <DialogContent
+        className={cn("max-w-2xl max-h-[85vh] flex flex-col", className)}
+      >
         <DialogHeader>
           <DialogTitle>{currentTitle}</DialogTitle>
         </DialogHeader>
-        <div className="flex-1 overflow-y-auto py-4">
-          {currentContent}
-        </div>
+        <div className="flex-1 overflow-y-auto py-4">{currentContent}</div>
         {renderedFooter && (
-          <div className="flex-shrink-0 border-t pt-4">
-            {renderedFooter}
-          </div>
+          <div className="flex-shrink-0 border-t pt-4">{renderedFooter}</div>
         )}
       </DialogContent>
     </Dialog>

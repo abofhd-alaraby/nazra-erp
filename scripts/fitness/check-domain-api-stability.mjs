@@ -22,7 +22,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SRC = resolve(ROOT, "src");
 const FINANCE = "src/domain/finance/";
-const OUT = resolve(__dirname, "../audits/output/fitness/check-domain-api-stability.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-domain-api-stability.json",
+);
 const IMPORT_RE = /from\s+["']([^"']+)["']/g;
 
 const violations = [];
@@ -38,7 +41,8 @@ for (const f of walk(SRC)) {
     const spec = m[1];
     if (!spec.startsWith("@/domain/finance")) continue;
     externalImports++;
-    if (spec === "@/domain/finance" || spec === "@/domain/finance/index") continue;
+    if (spec === "@/domain/finance" || spec === "@/domain/finance/index")
+      continue;
     violations.push({
       file: rel,
       import: spec,
@@ -67,6 +71,7 @@ console.log(
   `[fitness:domain-api-stability] ${status} — scanned=${scannedFiles} ext-imports=${externalImports} violations=${violations.length}`,
 );
 if (!report.pass) {
-  for (const v of violations) console.log(`  ${v.file} — ${v.why} (${v.import})`);
+  for (const v of violations)
+    console.log(`  ${v.file} — ${v.why} (${v.import})`);
   process.exit(1);
 }

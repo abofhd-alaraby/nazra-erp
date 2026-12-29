@@ -10,7 +10,10 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { useNotificationProvider, useSlotRegistry } from "../providers/shell-services";
+import {
+  useNotificationProvider,
+  useSlotRegistry,
+} from "../providers/shell-services";
 import type { Notification } from "./types";
 
 export function NotificationCenter() {
@@ -59,12 +62,14 @@ export function NotificationCenter() {
                 key={n.id}
                 className={cn(
                   "rounded-md px-2 py-2 text-sm",
-                  !n.read && "bg-accent/40"
+                  !n.read && "bg-accent/40",
                 )}
               >
                 <div className="font-medium">{n.title}</div>
                 {n.description && (
-                  <div className="text-xs text-muted-foreground">{n.description}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {n.description}
+                  </div>
                 )}
               </li>
             ))}

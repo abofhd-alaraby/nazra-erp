@@ -37,6 +37,8 @@ describe("ADR-0029 UI API Uniformity — Primitives (Wave 2.5 warn)", () => {
     const src = readFileSync(file, "utf8");
     const isForwardRef = /React\.forwardRef|forwardRef\s*[<(]/.test(src);
     if (!isForwardRef) return;
-    expect(src, `${file} uses forwardRef without displayName`).toMatch(/\.displayName\s*=\s*["']/);
+    expect(src, `${file} uses forwardRef without displayName`).toMatch(
+      /\.displayName\s*=\s*["']/,
+    );
   });
 });

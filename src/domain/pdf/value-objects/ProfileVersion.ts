@@ -10,7 +10,7 @@ export interface VersionedRecord {
 }
 
 export class VersionConflictError extends Error {
-  readonly code = 'VERSION_CONFLICT';
+  readonly code = "VERSION_CONFLICT";
   constructor(
     readonly expected: number,
     readonly actual: number,
@@ -19,9 +19,9 @@ export class VersionConflictError extends Error {
     super(
       message ??
         `تعارض في الإصدار: المتوقع ${expected} والفعلي ${actual}. ` +
-          'قام مستخدم آخر بتعديل هذه الإعدادات. أعد التحميل ثم حاول مرة أخرى.',
+          "قام مستخدم آخر بتعديل هذه الإعدادات. أعد التحميل ثم حاول مرة أخرى.",
     );
-    this.name = 'VersionConflictError';
+    this.name = "VersionConflictError";
   }
 }
 
@@ -36,6 +36,9 @@ export function assertVersionMatch(expected: number, actual: number): void {
   }
 }
 
-export function isNewerVersion(a: VersionedRecord, b: VersionedRecord): boolean {
+export function isNewerVersion(
+  a: VersionedRecord,
+  b: VersionedRecord,
+): boolean {
   return a.version > b.version;
 }

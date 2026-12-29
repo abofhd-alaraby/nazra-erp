@@ -22,7 +22,10 @@ import { walk } from "./_lib/walk.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const DOMAIN = resolve(ROOT, "src/domain");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-repository-failure-taxonomy.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-repository-failure-taxonomy.json",
+);
 const TEST_RE = /\/(__tests__|__integration__|__mocks__)\//;
 const REPO_FILE_RE = /\/ports\/.*Repo(?:sitory)?\.ts$/;
 

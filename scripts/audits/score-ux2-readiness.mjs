@@ -10,7 +10,13 @@
  *   overall in [85,95) OR only minor/major     → "READY WITH RISKS"
  *   any `blocker` finding                       → "BLOCKED"
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  existsSync,
+  readdirSync,
+} from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +28,11 @@ const OUT = resolve(EVID, "ux2-readiness.json");
 
 function readJson(p, fallback) {
   if (!existsSync(p)) return fallback;
-  try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fallback; }
+  try {
+    return JSON.parse(readFileSync(p, "utf8"));
+  } catch {
+    return fallback;
+  }
 }
 
 function fitnessAll() {
@@ -47,7 +57,9 @@ for (const k of Array.isArray(known) ? known : []) {
   if (k.severity in severityCounts) severityCounts[k.severity]++;
 }
 
-const success = readJson(resolve(EVID, "success-criteria.json"), { composites: [] });
+const success = readJson(resolve(EVID, "success-criteria.json"), {
+  composites: [],
+});
 const compTotal = success.composites?.length ?? 0;
 const compMet = success.composites?.filter((c) => c.met).length ?? 0;
 const successPct = compTotal ? pct(compMet, compTotal) : 0;
@@ -72,7 +84,9 @@ const scores = {
 
 const overall =
   Math.round(
-    (Object.values(scores).reduce((a, b) => a + b, 0) / Object.keys(scores).length) * 10,
+    (Object.values(scores).reduce((a, b) => a + b, 0) /
+      Object.keys(scores).length) *
+      10,
   ) / 10;
 
 let verdict = "UX-2 READY";
@@ -92,4 +106,6 @@ const out = {
 
 mkdirSync(EVID, { recursive: true });
 writeFileSync(OUT, JSON.stringify(out, null, 2) + "\n");
-console.log(`[audit:ux2-readiness] ${verdict} — overall=${overall} fitness=${fitness.pass}/${fitness.total} success=${compMet}/${compTotal}`);
+console.log(
+  `[audit:ux2-readiness] ${verdict} — overall=${overall} fitness=${fitness.pass}/${fitness.total} success=${compMet}/${compTotal}`,
+);

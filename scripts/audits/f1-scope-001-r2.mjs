@@ -21,7 +21,8 @@ import { createHash } from "node:crypto";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT_DIR = join(ROOT, "scripts/audits/output");
 const PRED_FILE = join(OUT_DIR, "f1-scope-001.json");
-const PRED_HASH = "2b4e37a030945bdbd922c8eb50a412e8fe1b95b512e4d3b86faf301d8ff652aa";
+const PRED_HASH =
+  "2b4e37a030945bdbd922c8eb50a412e8fe1b95b512e4d3b86faf301d8ff652aa";
 
 const pred = JSON.parse(readFileSync(PRED_FILE, "utf8"));
 
@@ -77,7 +78,8 @@ const BARREL_SYMBOL_OWNER = {
   supplierRepository: "supplierRepository",
 };
 
-const BARREL_RE = /import\s*(type\s*)?\{([^}]+)\}\s*from\s*["']@\/lib\/repositories["']/g;
+const BARREL_RE =
+  /import\s*(type\s*)?\{([^}]+)\}\s*from\s*["']@\/lib\/repositories["']/g;
 
 function barrelSymbols(file) {
   const abs = join(ROOT, file);
@@ -86,7 +88,11 @@ function barrelSymbols(file) {
   const out = [];
   for (const m of src.matchAll(BARREL_RE)) {
     for (const raw of m[2].split(",")) {
-      const sym = raw.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0].trim();
+      const sym = raw
+        .trim()
+        .replace(/^type\s+/, "")
+        .split(/\s+as\s+/)[0]
+        .trim();
       if (sym) out.push(sym);
     }
   }
@@ -109,7 +115,9 @@ const items = pred.items.map((src) => {
       return item;
     }
     if (syms.length === 0) {
-      drift.push(`${src.id}: no @/lib/repositories barrel import found in ${src.file}`);
+      drift.push(
+        `${src.id}: no @/lib/repositories barrel import found in ${src.file}`,
+      );
       return item;
     }
     const owners = [];
@@ -127,7 +135,11 @@ const items = pred.items.map((src) => {
     const repo = src.importedModule.split("/").pop();
     const facade = FACADE_BY_REPO[repo];
     if (facade) targets = [facade];
-    symbolResolution[src.id] = { file: src.file, repository: repo, owners: [repo] };
+    symbolResolution[src.id] = {
+      file: src.file,
+      repository: repo,
+      owners: [repo],
+    };
   }
 
   if (targets.length === 0) {
@@ -140,7 +152,8 @@ const items = pred.items.map((src) => {
   item.approvedTargetSurface = targets.join(" + ");
 
   for (const t of targets) {
-    if (!facadesRequired.has(t)) facadesRequired.set(t, { facade: t, consumers: [] });
+    if (!facadesRequired.has(t))
+      facadesRequired.set(t, { facade: t, consumers: [] });
     facadesRequired.get(t).consumers.push(src.id);
   }
   return item;
@@ -152,7 +165,11 @@ function check(name, ok, detail) {
   gate.push({ check: name, result: ok ? "PASS" : "FAIL", detail });
   if (!ok) drift.push(`${name}: ${detail}`);
 }
-check("predecessor hash matches F1_SCOPE_001", pred.scopeHash === PRED_HASH, pred.scopeHash);
+check(
+  "predecessor hash matches F1_SCOPE_001",
+  pred.scopeHash === PRED_HASH,
+  pred.scopeHash,
+);
 check("item count == 37", items.length === 37, String(items.length));
 check(
   "IDs unchanged",
@@ -187,24 +204,42 @@ check(
 const scopeHash = createHash("sha256")
   .update(
     JSON.stringify(
-      items.map((i) => [i.id, i.batch, i.file, i.currentEdge, i.state, i.approvedTargetSurface]),
+      items.map((i) => [
+        i.id,
+        i.batch,
+        i.file,
+        i.currentEdge,
+        i.state,
+        i.approvedTargetSurface,
+      ]),
     ),
   )
   .digest("hex");
 
 const existingFacades = new Set(
   [
-    "attendance", "customer-search", "customers", "expenses", "products",
-    "purchase-orders", "quotations", "reference", "sales-orders", "suppliers",
-    "treasury", "admin",
+    "attendance",
+    "customer-search",
+    "customers",
+    "expenses",
+    "products",
+    "purchase-orders",
+    "quotations",
+    "reference",
+    "sales-orders",
+    "suppliers",
+    "treasury",
+    "admin",
   ].map((n) => `@/application/queries/${n}`),
 );
-const facadeList = [...facadesRequired.values()].map((f) => ({
-  ...f,
-  exists: existingFacades.has(f.facade),
-  provenance: `${f.facade} ← pure re-export of src/lib/repositories/${Object.entries(FACADE_BY_REPO).find(([, v]) => v === f.facade)?.[0]}.ts`,
-  consumerCount: f.consumers.length,
-})).sort((a, b) => a.facade.localeCompare(b.facade));
+const facadeList = [...facadesRequired.values()]
+  .map((f) => ({
+    ...f,
+    exists: existingFacades.has(f.facade),
+    provenance: `${f.facade} ← pure re-export of src/lib/repositories/${Object.entries(FACADE_BY_REPO).find(([, v]) => v === f.facade)?.[0]}.ts`,
+    consumerCount: f.consumers.length,
+  }))
+  .sort((a, b) => a.facade.localeCompare(b.facade));
 
 const ready = items.filter((i) => i.state === "READY").length;
 const blocked = items.filter((i) => i.state === "BLOCKED").length;
@@ -213,11 +248,15 @@ const gateResult = drift.length === 0 ? "PASS" : "SCOPE DRIFT — STOP";
 const out = {
   schemaVersion: 1,
   unit: "F1-SCOPE-001-R2",
-  status: gateResult === "PASS" ? "REVISED SCOPE — AWAITING HUMAN AUTHORIZATION FOR SOURCE MUTATION" : "SCOPE DRIFT REPORT",
+  status:
+    gateResult === "PASS"
+      ? "REVISED SCOPE — AWAITING HUMAN AUTHORIZATION FOR SOURCE MUTATION"
+      : "SCOPE DRIFT REPORT",
   mode: "SCOPE REVISION ONLY — this script performs no source mutation",
   generatedAt: new Date().toISOString(),
   predecessor: { unit: "F1-SCOPE-001", scopeHash: PRED_HASH },
-  humanDecision: "F1 Batched Execution Model — APPROVED FOR R2 PREPARATION (2026-09-03)",
+  humanDecision:
+    "F1 Batched Execution Model — APPROVED FOR R2 PREPARATION (2026-09-03)",
   revisionReason:
     "Facade Rule authorized: a minimal pure re-export facade may be created when required to remediate an approved F1 edge. Supersedes C6 for facade-resolvable items only.",
   mutableFields: ["state", "approvedTargetSurface"],
@@ -243,13 +282,18 @@ const out = {
   items,
 };
 
-writeFileSync(join(OUT_DIR, "f1-scope-001-r2.json"), JSON.stringify(out, null, 2) + "\n");
+writeFileSync(
+  join(OUT_DIR, "f1-scope-001-r2.json"),
+  JSON.stringify(out, null, 2) + "\n",
+);
 
 // ---------------- Markdown ----------------
 const L = [];
 L.push("# F1_SCOPE_001-R2 — REVISED SCOPE (37 items)");
 L.push("");
-L.push("> Generated by `scripts/audits/f1-scope-001-r2.mjs`. **No source file was modified.**");
+L.push(
+  "> Generated by `scripts/audits/f1-scope-001-r2.mjs`. **No source file was modified.**",
+);
 L.push("");
 L.push(`- **Predecessor:** \`F1_SCOPE_001\` — hash \`${PRED_HASH}\``);
 L.push(`- **New scope hash (SHA-256):** \`${scopeHash}\``);
@@ -279,17 +323,23 @@ L.push(`| Items | 37 | ${items.length} |`);
 L.push("");
 L.push("## 3. Facades");
 L.push("");
-L.push(`Reused: **${out.facadesReused}** · To create (pure re-export): **${out.facadesToCreate}**`);
+L.push(
+  `Reused: **${out.facadesReused}** · To create (pure re-export): **${out.facadesToCreate}**`,
+);
 L.push("");
 L.push("| Facade | Exists | Consumers | Provenance |");
 L.push("|---|---|---:|---|");
 for (const f of facadeList) {
-  L.push(`| \`${f.facade}\` | ${f.exists ? "yes" : "NEW"} | ${f.consumerCount} | ${f.provenance} |`);
+  L.push(
+    `| \`${f.facade}\` | ${f.exists ? "yes" : "NEW"} | ${f.consumerCount} | ${f.provenance} |`,
+  );
 }
 L.push("");
 L.push("## 4. Items");
 L.push("");
-L.push("| ID | Batch | File | Current edge module | State | Approved target surface |");
+L.push(
+  "| ID | Batch | File | Current edge module | State | Approved target surface |",
+);
 L.push("|---|---|---|---|---|---|");
 for (const i of items) {
   L.push(
@@ -303,15 +353,21 @@ L.push("| ID | File | Symbols | Owning repository |");
 L.push("|---|---|---|---|");
 for (const [id, r] of Object.entries(symbolResolution)) {
   if (!r.symbols) continue;
-  L.push(`| ${id} | \`${r.file}\` | ${r.symbols.join(", ")} | ${r.owners.join(", ")} |`);
+  L.push(
+    `| ${id} | \`${r.file}\` | ${r.symbols.join(", ")} | ${r.owners.join(", ")} |`,
+  );
 }
 L.push("");
 L.push("## 6. Next step");
 L.push("");
-L.push("No source mutation is permitted by this document. Human authorization of the R2 scope hash is required before F1-A / F1-B execution.");
+L.push(
+  "No source mutation is permitted by this document. Human authorization of the R2 scope hash is required before F1-A / F1-B execution.",
+);
 L.push("");
 writeFileSync(join(ROOT, "docs/governance/F1_SCOPE_001_R2.md"), L.join("\n"));
 
-console.log(`[F1-R2] gate=${gateResult} ready=${ready} blocked=${blocked} facadesNew=${out.facadesToCreate}`);
+console.log(
+  `[F1-R2] gate=${gateResult} ready=${ready} blocked=${blocked} facadesNew=${out.facadesToCreate}`,
+);
 console.log(`[F1-R2] scopeHash=${scopeHash}`);
 if (gateResult !== "PASS") process.exit(1);

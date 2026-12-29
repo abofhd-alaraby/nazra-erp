@@ -1,8 +1,8 @@
-import { memo, useState } from 'react';
-import { Layers, Search, X } from '@/ui/icons';
-import { SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { memo, useState } from "react";
+import { Layers, Search, X } from "@/ui/icons";
+import { SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 interface MobileDrawerHeaderProps {
   searchQuery: string;
@@ -29,7 +29,9 @@ function MobileDrawerHeader({
             <Layers className="h-4 w-4 text-white" />
           </div>
           <div>
-            <SheetTitle className="text-start text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</SheetTitle>
+            <SheetTitle className="text-start text-sm bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">
+              نظرة
+            </SheetTitle>
             <p className="text-3xs text-muted-foreground">نظام إدارة الأعمال</p>
           </div>
         </div>

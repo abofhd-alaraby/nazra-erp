@@ -44,8 +44,15 @@ describe("Shell Invariants", () => {
 
       bus.emit("workspace:changed", { workspaceId: "finance", previous: null });
       bus.emit("sidebar:collapsed", { collapsed: true });
-      bus.emit("theme:changed", { mode: "dark", variant: "default", dir: "rtl" });
-      bus.emit("command:executed", { commandId: "go.home", workspaceId: "finance" });
+      bus.emit("theme:changed", {
+        mode: "dark",
+        variant: "default",
+        dir: "rtl",
+      });
+      bus.emit("command:executed", {
+        commandId: "go.home",
+        workspaceId: "finance",
+      });
 
       for (const payload of captured) {
         expect(payload).toBeTypeOf("object");
@@ -93,7 +100,10 @@ describe("Shell Invariants", () => {
         cmd({ id: "named", priority: 50, group: "A" }),
         cmd({ id: "bare", priority: 50 }),
       ];
-      expect(deterministicSort(input).map((c) => c.id)).toEqual(["bare", "named"]);
+      expect(deterministicSort(input).map((c) => c.id)).toEqual([
+        "bare",
+        "named",
+      ]);
     });
   });
 

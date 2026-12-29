@@ -47,7 +47,11 @@ export function ChartSkeleton({
           ) : (
             <div className="flex items-end justify-between gap-2 h-full pt-4 pb-2">
               {[60, 40, 80, 55, 70, 35, 90, 50].map((h, i) => (
-                <Skeleton key={i} className="flex-1" style={{ height: `${h}%` }} />
+                <Skeleton
+                  key={i}
+                  className="flex-1"
+                  style={{ height: `${h}%` }}
+                />
               ))}
             </div>
           )}

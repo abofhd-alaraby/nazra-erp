@@ -35,9 +35,23 @@ const LAYER_ORDER = [
 ];
 const LAYER_INDEX = Object.fromEntries(LAYER_ORDER.map((l, i) => [l, i]));
 
-const FORBIDDEN_FROM_UX = [/^@\/domain\//, /^@\/application\//, /^@\/infrastructure\//, /^@\/integrations\/supabase\//];
-const FORBIDDEN_FROM_KERNEL = [/^react(\/|$)/, /^react-dom(\/|$)/, /^@\/integrations\/supabase\//];
-const FORBIDDEN_FROM_DS = [/^@\/ux\//, /^@\/platform\//, /^@\/features\//, /^@\/pages\//];
+const FORBIDDEN_FROM_UX = [
+  /^@\/domain\//,
+  /^@\/application\//,
+  /^@\/infrastructure\//,
+  /^@\/integrations\/supabase\//,
+];
+const FORBIDDEN_FROM_KERNEL = [
+  /^react(\/|$)/,
+  /^react-dom(\/|$)/,
+  /^@\/integrations\/supabase\//,
+];
+const FORBIDDEN_FROM_DS = [
+  /^@\/ux\//,
+  /^@\/platform\//,
+  /^@\/features\//,
+  /^@\/pages\//,
+];
 
 const EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"]);
 
@@ -59,7 +73,8 @@ function layerOf(absFile) {
   return top in LAYER_INDEX ? top : null;
 }
 
-const IMPORT_RE = /(?:^|\n)\s*(?:import\s[^;'"]*from\s*|import\s*|export\s[^;'"]*from\s*)['"]([^'"]+)['"]/g;
+const IMPORT_RE =
+  /(?:^|\n)\s*(?:import\s[^;'"]*from\s*|import\s*|export\s[^;'"]*from\s*)['"]([^'"]+)['"]/g;
 function importsOf(src) {
   const out = [];
   let m;
@@ -85,19 +100,30 @@ for (const abs of files) {
     // R3 Kernel purity
     if (layer === "kernel") {
       for (const rx of FORBIDDEN_FROM_KERNEL)
-        if (rx.test(spec)) violations.push({ rel, rule: "R3/kernel-purity", spec });
+        if (rx.test(spec))
+          violations.push({ rel, rule: "R3/kernel-purity", spec });
     }
     // R5 DS purity
     if (layer === "design-system") {
       for (const rx of FORBIDDEN_FROM_DS)
-        if (rx.test(spec)) violations.push({ rel, rule: "R5/design-system-purity", spec });
+        if (rx.test(spec))
+          violations.push({ rel, rule: "R5/design-system-purity", spec });
     }
     // R1 no back-edges (only for `@/<layer>/…` imports)
     const m = /^@\/([^/]+)\//.exec(spec);
     if (m) {
       const targetLayer = m[1];
-      if (targetLayer in LAYER_INDEX && LAYER_INDEX[targetLayer] > LAYER_INDEX[layer]) {
-        violations.push({ rel, rule: "R1/no-back-edge", spec, from: layer, to: targetLayer });
+      if (
+        targetLayer in LAYER_INDEX &&
+        LAYER_INDEX[targetLayer] > LAYER_INDEX[layer]
+      ) {
+        violations.push({
+          rel,
+          rule: "R1/no-back-edge",
+          spec,
+          from: layer,
+          to: targetLayer,
+        });
       }
     }
     // R4 features must not deep-import platform
@@ -120,6 +146,7 @@ console.log(`${tag} ${violations.length} violation(s):`);
 for (const v of violations.slice(0, 200)) {
   console.log(`  ${v.rule} :: ${v.rel} -> ${v.spec}`);
 }
-if (violations.length > 200) console.log(`  … and ${violations.length - 200} more`);
+if (violations.length > 200)
+  console.log(`  … and ${violations.length - 200} more`);
 
 process.exit(MODE === "enforcing" ? 1 : 0);

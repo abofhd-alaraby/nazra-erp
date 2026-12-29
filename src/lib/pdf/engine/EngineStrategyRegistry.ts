@@ -11,11 +11,11 @@
  * shipping (`jspdf`, `html2pdf`). A fresh registry can be created for
  * tests via `new EngineStrategyRegistry()`.
  */
-import type { IPdfEngine } from './IPdfEngine';
-import { jsPdfEngine } from './JsPdfEngine';
-import { htmlPdfEngine } from './HtmlPdfEngine';
+import type { IPdfEngine } from "./IPdfEngine";
+import { jsPdfEngine } from "./JsPdfEngine";
+import { htmlPdfEngine } from "./HtmlPdfEngine";
 
-export type EngineId = IPdfEngine['id'];
+export type EngineId = IPdfEngine["id"];
 
 export class EngineStrategyRegistry {
   private readonly engines = new Map<EngineId, IPdfEngine>();

@@ -3,10 +3,10 @@ import {
   AVAILABLE_FONTS,
   type PdfFontKey,
   type FontConfig,
-} from '@/lib/arabicFont';
-import { PdfFontLoadError } from '../diagnostics/errors';
-import { getPdfFontPreference, DEFAULT_PDF_FONT } from './fontPreference';
-import { getCachedFont, putCachedFont } from './fontCache';
+} from "@/lib/arabicFont";
+import { PdfFontLoadError } from "../diagnostics/errors";
+import { getPdfFontPreference, DEFAULT_PDF_FONT } from "./fontPreference";
+import { getCachedFont, putCachedFont } from "./fontCache";
 
 /**
  * Dynamic font registry on top of the legacy loadArabicFont().
@@ -28,7 +28,7 @@ const _memCache = new Map<PdfFontKey, LoadedFont>();
 const _inflight = new Map<PdfFontKey, Promise<LoadedFont>>();
 
 /** Hard fallback chain — Cairo first (modern default), Amiri last (most reliable shaping). */
-const FALLBACK_ORDER: PdfFontKey[] = ['cairo', 'amiri'];
+const FALLBACK_ORDER: PdfFontKey[] = ["cairo", "amiri"];
 
 export function listAvailableFonts(): FontConfig[] {
   return AVAILABLE_FONTS;
@@ -43,7 +43,8 @@ async function loadOne(key: PdfFontKey): Promise<LoadedFont> {
   if (_memCache.has(key)) return _memCache.get(key)!;
   if (_inflight.has(key)) return _inflight.get(key)!;
 
-  const config = AVAILABLE_FONTS.find((f) => f.key === key) ?? AVAILABLE_FONTS[0];
+  const config =
+    AVAILABLE_FONTS.find((f) => f.key === key) ?? AVAILABLE_FONTS[0];
   const p = (async () => {
     // Tier 2: persistent IndexedDB cache.
     let base64: string | null = null;
@@ -96,6 +97,6 @@ export async function resolveFont(preferred?: PdfFontKey): Promise<LoadedFont> {
   }
   throw new PdfFontLoadError(
     initial,
-    `no font available after trying ${chain.join(', ')}: ${(lastError as Error)?.message ?? 'unknown'}`,
+    `no font available after trying ${chain.join(", ")}: ${(lastError as Error)?.message ?? "unknown"}`,
   );
 }

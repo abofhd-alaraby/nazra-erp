@@ -9,8 +9,8 @@ import {
 } from "@/ui/icons";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
-import { formatMoney } from '@/lib/format';
-import { SURFACE_TONE_CLASS } from '@/ui/composites';
+import { formatMoney } from "@/lib/format";
+import { SURFACE_TONE_CLASS } from "@/ui/composites";
 
 interface SupplierStatsCardsProps {
   totalOrders: number;
@@ -83,12 +83,16 @@ const SupplierStatsCards = ({
                 <stat.icon className={`h-5 w-5 ${stat.color}`} />
               </div>
               {stat.alert && (
-                <AlertTriangle className={`h-4 w-4 animate-pulse ${SURFACE_TONE_CLASS.destructive.text}`} />
+                <AlertTriangle
+                  className={`h-4 w-4 animate-pulse ${SURFACE_TONE_CLASS.destructive.text}`}
+                />
               )}
             </div>
             <div className="mt-3">
               <p className="text-xs text-muted-foreground">{stat.title}</p>
-              <p className={`text-lg font-bold mt-1 ${stat.alert ? SURFACE_TONE_CLASS.warning.text : ''}`}>
+              <p
+                className={`text-lg font-bold mt-1 ${stat.alert ? SURFACE_TONE_CLASS.warning.text : ""}`}
+              >
                 {stat.value}
               </p>
             </div>

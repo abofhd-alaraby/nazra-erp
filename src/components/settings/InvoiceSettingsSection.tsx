@@ -1,36 +1,44 @@
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Receipt, Save, Loader2, Info, Type, Trash2 } from '@/ui/icons';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AVAILABLE_FONTS } from '@/lib/arabicFont';
-import type { PdfFontKey } from '@/lib/arabicFont';
-import { setPdfFontPreference } from '@/lib/pdf/fonts/fontPreference';
-import { clearFontDiskCache } from '@/lib/pdf/fonts/fontCache';
-import { clearFontCache as clearFontMemCache } from '@/lib/pdf/fonts/fontRegistry';
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Receipt, Save, Loader2, Info, Type, Trash2 } from "@/ui/icons";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AVAILABLE_FONTS } from "@/lib/arabicFont";
+import type { PdfFontKey } from "@/lib/arabicFont";
+import { setPdfFontPreference } from "@/lib/pdf/fonts/fontPreference";
+import { clearFontDiskCache } from "@/lib/pdf/fonts/fontCache";
+import { clearFontCache as clearFontMemCache } from "@/lib/pdf/fonts/fontRegistry";
 
 interface InvoiceSettingsSectionProps {
   onDataChange?: () => void;
 }
 
-export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionProps) {
+export function InvoiceSettingsSection({
+  onDataChange,
+}: InvoiceSettingsSectionProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [currency, setCurrency] = useState('ج.م');
-  const [pdfFont, setPdfFont] = useState<PdfFontKey>('cairo');
+  const [currency, setCurrency] = useState("ج.م");
+  const [pdfFont, setPdfFont] = useState<PdfFontKey>("cairo");
 
   // Fetch settings
   const { data: settings, isLoading } = useQuery({
-    queryKey: ['company-settings'],
+    queryKey: ["company-settings"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('company_settings')
-        .select('*')
+        .from("company_settings")
+        .select("*")
         .limit(1)
         .maybeSingle();
       if (error) throw error;
@@ -56,24 +64,24 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
     mutationFn: async () => {
       if (settings?.id) {
         const { error } = await supabase
-          .from('company_settings')
+          .from("company_settings")
           .update({ currency, pdf_font: pdfFont })
-          .eq('id', settings.id);
+          .eq("id", settings.id);
         if (error) throw error;
       } else {
         const { error } = await supabase
-          .from('company_settings')
-          .insert({ company_name: 'شركتي', currency, pdf_font: pdfFont });
+          .from("company_settings")
+          .insert({ company_name: "شركتي", currency, pdf_font: pdfFont });
         if (error) throw error;
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['company-settings'] });
+      queryClient.invalidateQueries({ queryKey: ["company-settings"] });
       setPdfFontPreference(pdfFont);
-      toast({ title: 'تم حفظ إعدادات الفواتير بنجاح' });
+      toast({ title: "تم حفظ إعدادات الفواتير بنجاح" });
     },
     onError: () => {
-      toast({ title: 'فشل حفظ الإعدادات', variant: 'destructive' });
+      toast({ title: "فشل حفظ الإعدادات", variant: "destructive" });
     },
   });
 
@@ -100,7 +108,9 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
               </div>
               <div>
                 <CardTitle>إعدادات الفواتير</CardTitle>
-                <CardDescription>تخصيص العملة وإعدادات الفواتير الافتراضية</CardDescription>
+                <CardDescription>
+                  تخصيص العملة وإعدادات الفواتير الافتراضية
+                </CardDescription>
               </div>
             </div>
             <Button onClick={handleSave} disabled={updateMutation.isPending}>
@@ -141,10 +151,10 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
           <div className="p-4 border rounded-lg space-y-3">
             <Label className="block">أمثلة على العملات الشائعة</Label>
             <div className="flex flex-wrap gap-2">
-              {['ج.م'].map((curr) => (
+              {["ج.م"].map((curr) => (
                 <Button
                   key={curr}
-                  variant={currency === curr ? 'default' : 'outline'}
+                  variant={currency === curr ? "default" : "outline"}
                   size="sm"
                   onClick={() => {
                     setCurrency(curr);
@@ -188,7 +198,9 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
             </div>
             <div>
               <CardTitle>خط PDF والمطبوعات</CardTitle>
-              <CardDescription>اختر الخط المستخدم في ملفات PDF والمستندات المصدّرة</CardDescription>
+              <CardDescription>
+                اختر الخط المستخدم في ملفات PDF والمستندات المصدّرة
+              </CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -205,14 +217,18 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
                   }}
                   className={`p-4 border-2 rounded-xl text-start transition-all ${
                     isSelected
-                      ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-                      : 'border-border hover:border-primary/40 hover:bg-muted/50'
+                      ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+                      : "border-border hover:border-primary/40 hover:bg-muted/50"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${
-                      isSelected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-                    }`}>
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full ${
+                        isSelected
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
                       {font.displayName}
                     </span>
                     {isSelected && (
@@ -225,7 +241,9 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
                   >
                     {font.arabicName}
                   </p>
-                  <p className="text-xs text-muted-foreground">{font.description}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {font.description}
+                  </p>
                 </button>
               );
             })}
@@ -237,17 +255,21 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
             <div className="bg-background border rounded-lg p-4 space-y-2">
               <link
                 rel="stylesheet"
-                href={`https://fonts.googleapis.com/css2?family=${AVAILABLE_FONTS.find(f => f.key === pdfFont)?.googleFontFamily || 'Cairo:wght@400;700'}&display=swap`}
+                href={`https://fonts.googleapis.com/css2?family=${AVAILABLE_FONTS.find((f) => f.key === pdfFont)?.googleFontFamily || "Cairo:wght@400;700"}&display=swap`}
               />
               <p
                 className="text-lg"
-                style={{ fontFamily: `'${AVAILABLE_FONTS.find(f => f.key === pdfFont)?.displayName || 'Cairo'}', sans-serif` }}
+                style={{
+                  fontFamily: `'${AVAILABLE_FONTS.find((f) => f.key === pdfFont)?.displayName || "Cairo"}', sans-serif`,
+                }}
               >
                 بسم الله الرحمن الرحيم - فاتورة رقم ١٢٣٤
               </p>
               <p
                 className="text-sm text-muted-foreground"
-                style={{ fontFamily: `'${AVAILABLE_FONTS.find(f => f.key === pdfFont)?.displayName || 'Cairo'}', sans-serif` }}
+                style={{
+                  fontFamily: `'${AVAILABLE_FONTS.find((f) => f.key === pdfFont)?.displayName || "Cairo"}', sans-serif`,
+                }}
               >
                 هذا النص يوضح شكل الخط المختار في المستندات المطبوعة وملفات PDF
               </p>
@@ -257,8 +279,8 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
           <Alert>
             <Info className="h-4 w-4" />
             <AlertDescription>
-              سيتم تطبيق الخط المختار على جميع ملفات PDF والمستندات المصدّرة من النظام.
-              تأكد من الضغط على "حفظ" لتطبيق التغييرات.
+              سيتم تطبيق الخط المختار على جميع ملفات PDF والمستندات المصدّرة من
+              النظام. تأكد من الضغط على "حفظ" لتطبيق التغييرات.
             </AlertDescription>
           </Alert>
 
@@ -275,7 +297,7 @@ export function InvoiceSettingsSection({ onDataChange }: InvoiceSettingsSectionP
               onClick={async () => {
                 clearFontMemCache();
                 await clearFontDiskCache();
-                toast({ title: 'تم مسح ذاكرة الخطوط' });
+                toast({ title: "تم مسح ذاكرة الخطوط" });
               }}
             >
               <Trash2 className="h-4 w-4 ms-2" />

@@ -13,7 +13,9 @@ function mockSelectChain(rows: unknown[]) {
     select: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
-    maybeSingle: vi.fn().mockResolvedValue({ data: rows[0] ?? null, error: null }),
+    maybeSingle: vi
+      .fn()
+      .mockResolvedValue({ data: rows[0] ?? null, error: null }),
     single: vi.fn().mockResolvedValue({ data: rows[0] ?? null, error: null }),
     then: (cb: (v: { data: unknown; error: null }) => unknown) =>
       cb({ data: rows, error: null }),
@@ -61,7 +63,10 @@ describe("coaRepository", () => {
     const selectMock = vi.fn().mockReturnThis();
     const singleMock = vi
       .fn()
-      .mockResolvedValue({ data: { id: "abc", current_balance: 0 }, error: null });
+      .mockResolvedValue({
+        data: { id: "abc", current_balance: 0 },
+        error: null,
+      });
 
     fromMock.mockReturnValueOnce({
       update: updateMock,

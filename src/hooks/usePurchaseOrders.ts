@@ -21,7 +21,8 @@ export function usePurchaseOrdersList(
 ) {
   return useQuery({
     queryKey: [...LIST_KEY, filters, range],
-    queryFn: async () => (await purchaseOrderRepository.list(filters, range)).data,
+    queryFn: async () =>
+      (await purchaseOrderRepository.list(filters, range)).data,
   });
 }
 
@@ -71,7 +72,8 @@ export function useCreatePurchaseOrder() {
       qc.invalidateQueries({ queryKey: LIST_KEY });
       qc.invalidateQueries({ queryKey: COUNT_KEY });
     },
-    onError: (e) => toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء أمر الشراء"),
+    onError: (e) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء أمر الشراء"),
   });
 }
 
@@ -93,7 +95,8 @@ export function useUpdatePurchaseOrder() {
       qc.invalidateQueries({ queryKey: ["purchase-order", vars.id] });
       qc.invalidateQueries({ queryKey: ["purchase-order-items", vars.id] });
     },
-    onError: (e) => toast.error(getSafeErrorMessage(e) || "تعذّر تحديث أمر الشراء"),
+    onError: (e) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر تحديث أمر الشراء"),
   });
 }
 
@@ -106,6 +109,7 @@ export function useDeletePurchaseOrder() {
       qc.invalidateQueries({ queryKey: LIST_KEY });
       qc.invalidateQueries({ queryKey: COUNT_KEY });
     },
-    onError: (e) => toast.error(getSafeErrorMessage(e) || "تعذّر حذف أمر الشراء"),
+    onError: (e) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر حذف أمر الشراء"),
   });
 }

@@ -31,18 +31,22 @@ export function contrastRatio(a: string, b: string): number {
 export const AA_NORMAL = 4.5;
 export const AA_LARGE = 3;
 
-export function grade(ratio: number): 'aa' | 'large' | 'fail' {
-  if (ratio >= AA_NORMAL) return 'aa';
-  if (ratio >= AA_LARGE) return 'large';
-  return 'fail';
+export function grade(ratio: number): "aa" | "large" | "fail" {
+  if (ratio >= AA_NORMAL) return "aa";
+  if (ratio >= AA_LARGE) return "large";
+  return "fail";
 }
 
 function toHex(r: number, g: number, b: number): string {
   return (
-    '#' +
+    "#" +
     [r, g, b]
-      .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
-      .join('')
+      .map((v) =>
+        Math.max(0, Math.min(255, Math.round(v)))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
       .toUpperCase()
   );
 }
@@ -73,11 +77,22 @@ export function mixHex(a: string, b: string, weight: number): string {
 
 /** Six steps under the primary: two tints, the colour, three shades. */
 export function ramp(hex: string): string[] {
-  return [shade(hex, 0.82), shade(hex, 0.6), shade(hex, 0.34), hex, shade(hex, -0.24), shade(hex, -0.46)];
+  return [
+    shade(hex, 0.82),
+    shade(hex, 0.6),
+    shade(hex, 0.34),
+    hex,
+    shade(hex, -0.24),
+    shade(hex, -0.46),
+  ];
 }
 
 /** The nearest darker step of the same colour that clears the target ratio. */
-export function nearestAcceptable(hex: string, against: string, target = AA_NORMAL): string {
+export function nearestAcceptable(
+  hex: string,
+  against: string,
+  target = AA_NORMAL,
+): string {
   let candidate = hex;
   for (let step = 1; step <= 40; step += 1) {
     candidate = shade(hex, -step * 0.02);

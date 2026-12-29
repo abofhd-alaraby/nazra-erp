@@ -4,7 +4,10 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { coaRepository, type AccountRow } from "@/lib/repositories/coaRepository";
+import {
+  coaRepository,
+  type AccountRow,
+} from "@/lib/repositories/coaRepository";
 import { queryPresets } from "@/lib/queryConfig";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 

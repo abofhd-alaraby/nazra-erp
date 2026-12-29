@@ -156,7 +156,7 @@
   cursor: pointer;
 }
 
-.nzv5 .dash[aria-disabled='true'] {
+.nzv5 .dash[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
 }
@@ -187,7 +187,7 @@
 
 /* a field the database cannot store yet: visible, labelled, and refusing input */
 .nzv5 .nzv5-field-locked {
-  background: #F8FAFC;
+  background: #f8fafc;
   border-style: dashed;
 }
 
@@ -668,7 +668,7 @@
 /* a hint is never mistaken for what the customer will read */
 .nzv5 .nzv5-textarea::placeholder,
 .nzv5 .nzv5-input::placeholder {
-  color: #A3AEBF;
+  color: #a3aebf;
   font-style: italic;
   font-weight: 400;
 }
@@ -683,7 +683,7 @@
   font-size: 8.5px;
   font-weight: 700;
   color: var(--muted-2);
-  background: #F1F5F9;
+  background: #f1f5f9;
   border-radius: 5px;
   padding: 0 4px;
   line-height: 14px;
@@ -691,8 +691,8 @@
 
 /* the % / amount choice has to read as a choice, with the default obvious */
 .nzv5 .xseg {
-  background: #F4F6FA;
-  border-color: #DDE4EE;
+  background: #f4f6fa;
+  border-color: #dde4ee;
 }
 .nzv5 .xseg .xs {
   color: var(--muted);
@@ -702,7 +702,7 @@
   background: var(--primary);
   color: #fff;
   font-weight: 800;
-  box-shadow: 0 1px 3px rgba(36,99,235,.35);
+  box-shadow: 0 1px 3px rgba(36, 99, 235, 0.35);
 }
 
 /* the price-list name is information, not a control: no pill, no colour */

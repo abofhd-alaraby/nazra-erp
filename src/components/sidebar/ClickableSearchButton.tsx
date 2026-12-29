@@ -1,8 +1,8 @@
-import { memo, useState, useRef, useEffect } from 'react';
-import { Search, X, Command } from '@/ui/icons';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { memo, useState, useRef, useEffect } from "react";
+import { Search, X, Command } from "@/ui/icons";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ClickableSearchButtonProps {
   value: string;
@@ -15,7 +15,7 @@ function ClickableSearchButton({
   value,
   onChange,
   onClear,
-  placeholder = 'ابحث في القائمة...',
+  placeholder = "ابحث في القائمة...",
 }: ClickableSearchButtonProps) {
   const [isActive, setIsActive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -23,18 +23,18 @@ function ClickableSearchButton({
   // Handle keyboard shortcut (Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
         setIsActive(true);
       }
-      if (e.key === 'Escape' && isActive) {
+      if (e.key === "Escape" && isActive) {
         setIsActive(false);
         onClear();
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isActive, onClear]);
 
   // Focus input when activated
@@ -61,8 +61,8 @@ function ClickableSearchButton({
       <Button
         variant="outline"
         className={cn(
-          'w-full justify-start gap-2 h-9 text-sm bg-muted/50 border-transparent',
-          'hover:bg-muted hover:border-border text-muted-foreground'
+          "w-full justify-start gap-2 h-9 text-sm bg-muted/50 border-transparent",
+          "hover:bg-muted hover:border-border text-muted-foreground",
         )}
         onClick={() => setIsActive(true)}
       >
@@ -87,9 +87,9 @@ function ClickableSearchButton({
         onBlur={handleBlur}
         placeholder={placeholder}
         className={cn(
-          'pe-9 ps-9 h-9 text-sm bg-background border-border',
-          'focus:ring-2 focus:ring-primary/20',
-          'transition-all duration-200'
+          "pe-9 ps-9 h-9 text-sm bg-background border-border",
+          "focus:ring-2 focus:ring-primary/20",
+          "transition-all duration-200",
         )}
       />
       <Button

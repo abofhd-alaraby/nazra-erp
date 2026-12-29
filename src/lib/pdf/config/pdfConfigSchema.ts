@@ -8,22 +8,25 @@
  * Backwards-compatible with existing `PageConfig` — `toPageConfig()`
  * derives the legacy shape from a full `PdfConfig`.
  */
-import { z } from 'zod';
-import { AVAILABLE_FONTS, type PdfFontKey } from '@/lib/arabicFont';
+import { z } from "zod";
+import { AVAILABLE_FONTS, type PdfFontKey } from "@/lib/arabicFont";
 import {
   type PageConfig,
   type PageMargins,
   PAPER_DIMENSIONS_MM,
-} from './PageConfig';
+} from "./PageConfig";
 
-const fontKeys = AVAILABLE_FONTS.map((f) => f.key) as [PdfFontKey, ...PdfFontKey[]];
+const fontKeys = AVAILABLE_FONTS.map((f) => f.key) as [
+  PdfFontKey,
+  ...PdfFontKey[],
+];
 
 export const paperSizeSchema = z.union([
-  z.enum(['A3', 'A4', 'A5', 'Letter', 'Legal']),
+  z.enum(["A3", "A4", "A5", "Letter", "Legal"]),
   z.object({
     width: z.number().positive().max(2000),
     height: z.number().positive().max(2000),
-    unit: z.enum(['mm', 'pt']).default('mm'),
+    unit: z.enum(["mm", "pt"]).default("mm"),
   }),
 ]);
 
@@ -35,7 +38,7 @@ export const marginsSchema = z.object({
 });
 
 export const typographySchema = z.object({
-  fontKey: z.enum(fontKeys).default('cairo' as PdfFontKey),
+  fontKey: z.enum(fontKeys).default("cairo" as PdfFontKey),
   baseFontSizePx: z.number().min(8).max(24).default(12),
   /** Larger than usual to fit Arabic descenders + tashkeel. */
   lineHeight: z.number().min(1).max(3).default(1.7),
@@ -52,8 +55,10 @@ export const headerFooterSchema = z.object({
 
 export const pageNumbersSchema = z.object({
   enabled: z.boolean().default(true),
-  format: z.enum(['x/y', 'page-x-of-y', 'x']).default('x/y'),
-  position: z.enum(['footer-left', 'footer-center', 'footer-right']).default('footer-center'),
+  format: z.enum(["x/y", "page-x-of-y", "x"]).default("x/y"),
+  position: z
+    .enum(["footer-left", "footer-center", "footer-right"])
+    .default("footer-center"),
 });
 
 export const watermarkSchema = z.object({
@@ -66,8 +71,14 @@ export const watermarkSchema = z.object({
 });
 
 export const brandingSchema = z.object({
-  primaryColor: z.string().regex(/^#?[0-9a-fA-F]{3,8}$/).default('#111111'),
-  secondaryColor: z.string().regex(/^#?[0-9a-fA-F]{3,8}$/).default('#f1f1f2'),
+  primaryColor: z
+    .string()
+    .regex(/^#?[0-9a-fA-F]{3,8}$/)
+    .default("#111111"),
+  secondaryColor: z
+    .string()
+    .regex(/^#?[0-9a-fA-F]{3,8}$/)
+    .default("#f1f1f2"),
   companyName: z.string().max(200).optional(),
   taxNumber: z.string().max(40).optional(),
 });
@@ -80,23 +91,38 @@ export const behaviorSchema = z.object({
 });
 
 export const pdfConfigSchema = z.object({
-  page: z.object({
-    size: paperSizeSchema.default('A4'),
-    orientation: z.enum(['portrait', 'landscape']).default('portrait'),
-    margins: marginsSchema.default({ top: 15, right: 12, bottom: 15, left: 12 }),
-  }).default({}),
+  page: z
+    .object({
+      size: paperSizeSchema.default("A4"),
+      orientation: z.enum(["portrait", "landscape"]).default("portrait"),
+      margins: marginsSchema.default({
+        top: 15,
+        right: 12,
+        bottom: 15,
+        left: 12,
+      }),
+    })
+    .default({}),
   typography: typographySchema.default({
-    fontKey: 'cairo' as PdfFontKey,
+    fontKey: "cairo" as PdfFontKey,
     baseFontSizePx: 12,
     lineHeight: 1.7,
     letterSpacing: 0,
   }),
-  header: headerFooterSchema.default({ enabled: false, height: 20, showOnFirstPage: true }),
-  footer: headerFooterSchema.default({ enabled: false, height: 18, showOnFirstPage: true }),
+  header: headerFooterSchema.default({
+    enabled: false,
+    height: 20,
+    showOnFirstPage: true,
+  }),
+  footer: headerFooterSchema.default({
+    enabled: false,
+    height: 18,
+    showOnFirstPage: true,
+  }),
   pageNumbers: pageNumbersSchema.default({
     enabled: true,
-    format: 'x/y',
-    position: 'footer-center',
+    format: "x/y",
+    position: "footer-center",
   }),
   watermark: watermarkSchema.default({
     enabled: false,
@@ -105,8 +131,8 @@ export const pdfConfigSchema = z.object({
     tiled: false,
   }),
   branding: brandingSchema.default({
-    primaryColor: '#111111',
-    secondaryColor: '#f1f1f2',
+    primaryColor: "#111111",
+    secondaryColor: "#f1f1f2",
   }),
   behavior: behaviorSchema.default({
     embedFonts: true,
@@ -132,7 +158,7 @@ export function tryBuildPdfConfig(partial?: unknown) {
 /** Derive the legacy `PageConfig` shape used by existing engines. */
 export function toPageConfig(cfg: PdfConfig): PageConfig {
   const size = cfg.page.size;
-  if (typeof size === 'string') {
+  if (typeof size === "string") {
     return {
       size,
       orientation: cfg.page.orientation,
@@ -143,7 +169,7 @@ export function toPageConfig(cfg: PdfConfig): PageConfig {
   // The HtmlPdfEngine reads format directly so this is informational.
   const a4 = PAPER_DIMENSIONS_MM.A4;
   return {
-    size: size.width > a4.width ? 'A3' : 'A4',
+    size: size.width > a4.width ? "A3" : "A4",
     orientation: cfg.page.orientation,
     margins: cfg.page.margins as PageMargins,
   };

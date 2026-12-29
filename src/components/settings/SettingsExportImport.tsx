@@ -2,17 +2,30 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Upload, AlertTriangle, CheckCircle, FileJson, Settings2, Loader2 } from "@/ui/icons";
+import {
+  Download,
+  Upload,
+  AlertTriangle,
+  CheckCircle,
+  FileJson,
+  Settings2,
+  Loader2,
+} from "@/ui/icons";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-import { formatDate } from '@/lib/format';
-
+import { formatDate } from "@/lib/format";
 
 interface ExportedSettings {
   version: string;
@@ -37,12 +50,28 @@ interface ExportedSettings {
 }
 
 const exportOptions = [
-  { id: 'appearance', label: 'إعدادات المظهر', description: 'الثيم، الألوان، الخطوط' },
-  { id: 'sidebar', label: 'تخصيص القائمة', description: 'ترتيب وتفضيلات القائمة الجانبية' },
-  { id: 'favorites', label: 'الصفحات المفضلة', description: 'قائمة الصفحات المفضلة' },
-  { id: 'notifications', label: 'إعدادات الإشعارات', description: 'تفضيلات التنبيهات' },
-  { id: 'tables', label: 'إعدادات الجداول', description: 'تخصيص عرض الجداول' },
-  { id: 'dashboard', label: 'لوحة التحكم', description: 'ترتيب الويدجت' },
+  {
+    id: "appearance",
+    label: "إعدادات المظهر",
+    description: "الثيم، الألوان، الخطوط",
+  },
+  {
+    id: "sidebar",
+    label: "تخصيص القائمة",
+    description: "ترتيب وتفضيلات القائمة الجانبية",
+  },
+  {
+    id: "favorites",
+    label: "الصفحات المفضلة",
+    description: "قائمة الصفحات المفضلة",
+  },
+  {
+    id: "notifications",
+    label: "إعدادات الإشعارات",
+    description: "تفضيلات التنبيهات",
+  },
+  { id: "tables", label: "إعدادات الجداول", description: "تخصيص عرض الجداول" },
+  { id: "dashboard", label: "لوحة التحكم", description: "ترتيب الويدجت" },
 ];
 
 export function SettingsExportImport() {
@@ -51,21 +80,28 @@ export function SettingsExportImport() {
   const queryClient = useQueryClient();
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-  const [importPreview, setImportPreview] = useState<ExportedSettings | null>(null);
-  const [selectedOptions, setSelectedOptions] = useState<string[]>(exportOptions.map(o => o.id));
+  const [importPreview, setImportPreview] = useState<ExportedSettings | null>(
+    null,
+  );
+  const [selectedOptions, setSelectedOptions] = useState<string[]>(
+    exportOptions.map((o) => o.id),
+  );
 
   const toggleOption = (optionId: string) => {
-    setSelectedOptions(prev => 
-      prev.includes(optionId) 
-        ? prev.filter(id => id !== optionId)
-        : [...prev, optionId]
+    setSelectedOptions((prev) =>
+      prev.includes(optionId)
+        ? prev.filter((id) => id !== optionId)
+        : [...prev, optionId],
     );
   };
 
   const handleExport = async () => {
     if (!user?.id) return;
     if (selectedOptions.length === 0) {
-      toast({ title: 'اختر إعداداً واحداً على الأقل للتصدير', variant: 'destructive' });
+      toast({
+        title: "اختر إعداداً واحداً على الأقل للتصدير",
+        variant: "destructive",
+      });
       return;
     }
     setIsExporting(true);
@@ -95,39 +131,52 @@ export function SettingsExportImport() {
 
       // Build preferences based on selected options
       if (preferences) {
-        if (selectedOptions.includes('appearance')) {
+        if (selectedOptions.includes("appearance")) {
           exportData.preferences.theme = preferences.theme || undefined;
-          exportData.preferences.primary_color = preferences.primary_color || undefined;
-          exportData.preferences.accent_color = preferences.accent_color || undefined;
-          exportData.preferences.font_family = preferences.font_family || undefined;
+          exportData.preferences.primary_color =
+            preferences.primary_color || undefined;
+          exportData.preferences.accent_color =
+            preferences.accent_color || undefined;
+          exportData.preferences.font_family =
+            preferences.font_family || undefined;
           exportData.preferences.font_size = preferences.font_size || undefined;
-          exportData.preferences.sidebar_compact = preferences.sidebar_compact || undefined;
+          exportData.preferences.sidebar_compact =
+            preferences.sidebar_compact || undefined;
         }
-        if (selectedOptions.includes('sidebar')) {
-          exportData.preferences.sidebar_order = preferences.sidebar_order as string[] | undefined;
-          exportData.preferences.collapsed_sections = preferences.collapsed_sections as string[] | undefined;
+        if (selectedOptions.includes("sidebar")) {
+          exportData.preferences.sidebar_order = preferences.sidebar_order as
+            string[] | undefined;
+          exportData.preferences.collapsed_sections =
+            preferences.collapsed_sections as string[] | undefined;
         }
-        if (selectedOptions.includes('favorites')) {
-          exportData.preferences.favorite_pages = preferences.favorite_pages as string[] | undefined;
+        if (selectedOptions.includes("favorites")) {
+          exportData.preferences.favorite_pages = preferences.favorite_pages as
+            string[] | undefined;
         }
-        if (selectedOptions.includes('notifications')) {
-          exportData.preferences.notification_settings = preferences.notification_settings as Record<string, unknown> | undefined;
+        if (selectedOptions.includes("notifications")) {
+          exportData.preferences.notification_settings =
+            preferences.notification_settings as
+              Record<string, unknown> | undefined;
         }
-        if (selectedOptions.includes('tables')) {
-          exportData.preferences.table_settings = preferences.table_settings as Record<string, unknown> | undefined;
+        if (selectedOptions.includes("tables")) {
+          exportData.preferences.table_settings = preferences.table_settings as
+            Record<string, unknown> | undefined;
         }
       }
 
-      if (selectedOptions.includes('dashboard') && dashboardSettings) {
+      if (selectedOptions.includes("dashboard") && dashboardSettings) {
         exportData.dashboardSettings = {
-          widgets: typeof dashboardSettings.widgets === 'string' 
-            ? JSON.parse(dashboardSettings.widgets)
-            : dashboardSettings.widgets as unknown[],
+          widgets:
+            typeof dashboardSettings.widgets === "string"
+              ? JSON.parse(dashboardSettings.widgets)
+              : (dashboardSettings.widgets as unknown[]),
         };
       }
 
       // Create and download file
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+        type: "application/json",
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -139,7 +188,7 @@ export function SettingsExportImport() {
 
       toast({ title: "تم تصدير الإعدادات بنجاح" });
     } catch (error) {
-      logErrorSafely('SettingsExportImport', error);
+      logErrorSafely("SettingsExportImport", error);
       toast({ title: "حدث خطأ أثناء التصدير", variant: "destructive" });
     } finally {
       setIsExporting(false);
@@ -154,7 +203,7 @@ export function SettingsExportImport() {
     reader.onload = (e) => {
       try {
         const data = JSON.parse(e.target?.result as string);
-        
+
         // Validate structure
         if (!data.version || !data.preferences) {
           throw new Error("Invalid file format");
@@ -189,11 +238,21 @@ export function SettingsExportImport() {
         font_family: importPreview.preferences.font_family,
         font_size: importPreview.preferences.font_size,
         sidebar_compact: importPreview.preferences.sidebar_compact,
-        sidebar_order: importPreview.preferences.sidebar_order ? JSON.stringify(importPreview.preferences.sidebar_order) : null,
-        favorite_pages: importPreview.preferences.favorite_pages ? JSON.stringify(importPreview.preferences.favorite_pages) : null,
-        collapsed_sections: importPreview.preferences.collapsed_sections ? JSON.stringify(importPreview.preferences.collapsed_sections) : null,
-        notification_settings: importPreview.preferences.notification_settings ? JSON.stringify(importPreview.preferences.notification_settings) : null,
-        table_settings: importPreview.preferences.table_settings ? JSON.stringify(importPreview.preferences.table_settings) : null,
+        sidebar_order: importPreview.preferences.sidebar_order
+          ? JSON.stringify(importPreview.preferences.sidebar_order)
+          : null,
+        favorite_pages: importPreview.preferences.favorite_pages
+          ? JSON.stringify(importPreview.preferences.favorite_pages)
+          : null,
+        collapsed_sections: importPreview.preferences.collapsed_sections
+          ? JSON.stringify(importPreview.preferences.collapsed_sections)
+          : null,
+        notification_settings: importPreview.preferences.notification_settings
+          ? JSON.stringify(importPreview.preferences.notification_settings)
+          : null,
+        table_settings: importPreview.preferences.table_settings
+          ? JSON.stringify(importPreview.preferences.table_settings)
+          : null,
       };
 
       if (existing) {
@@ -207,12 +266,15 @@ export function SettingsExportImport() {
 
       // Update dashboard settings if present
       if (importPreview.dashboardSettings) {
-        await supabase
-          .from("user_dashboard_settings")
-          .upsert([{
-            user_id: user.id,
-            widgets: JSON.stringify(importPreview.dashboardSettings.widgets),
-          }], { onConflict: "user_id" });
+        await supabase.from("user_dashboard_settings").upsert(
+          [
+            {
+              user_id: user.id,
+              widgets: JSON.stringify(importPreview.dashboardSettings.widgets),
+            },
+          ],
+          { onConflict: "user_id" },
+        );
       }
 
       // Invalidate queries to refresh data
@@ -225,7 +287,7 @@ export function SettingsExportImport() {
       // Reload page to apply theme
       window.location.reload();
     } catch (error) {
-      logErrorSafely('SettingsExportImport', error);
+      logErrorSafely("SettingsExportImport", error);
       toast({ title: "حدث خطأ أثناء الاستيراد", variant: "destructive" });
     } finally {
       setIsImporting(false);
@@ -235,13 +297,19 @@ export function SettingsExportImport() {
   const getImportPreviewItems = () => {
     if (!importPreview) return [];
     const items = [];
-    
-    if (importPreview.preferences.theme) items.push(`الثيم: ${importPreview.preferences.theme}`);
-    if (importPreview.preferences.primary_color) items.push('الألوان المخصصة');
-    if (importPreview.preferences.font_family) items.push(`الخط: ${importPreview.preferences.font_family}`);
-    if (importPreview.preferences.favorite_pages?.length) items.push(`${importPreview.preferences.favorite_pages.length} صفحة مفضلة`);
-    if (importPreview.dashboardSettings?.widgets?.length) items.push(`${importPreview.dashboardSettings.widgets.length} ويدجت`);
-    
+
+    if (importPreview.preferences.theme)
+      items.push(`الثيم: ${importPreview.preferences.theme}`);
+    if (importPreview.preferences.primary_color) items.push("الألوان المخصصة");
+    if (importPreview.preferences.font_family)
+      items.push(`الخط: ${importPreview.preferences.font_family}`);
+    if (importPreview.preferences.favorite_pages?.length)
+      items.push(
+        `${importPreview.preferences.favorite_pages.length} صفحة مفضلة`,
+      );
+    if (importPreview.dashboardSettings?.widgets?.length)
+      items.push(`${importPreview.dashboardSettings.widgets.length} ويدجت`);
+
     return items;
   };
 
@@ -254,9 +322,7 @@ export function SettingsExportImport() {
             <Download className="h-5 w-5 text-primary" />
             تصدير الإعدادات
           </CardTitle>
-          <CardDescription>
-            اختر الإعدادات التي تريد تصديرها
-          </CardDescription>
+          <CardDescription>اختر الإعدادات التي تريد تصديرها</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Export Options */}
@@ -265,10 +331,10 @@ export function SettingsExportImport() {
               <label
                 key={option.id}
                 className={cn(
-                  'flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all touch-target',
+                  "flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all touch-target",
                   selectedOptions.includes(option.id)
-                    ? 'border-primary bg-primary/5'
-                    : 'border-muted hover:border-primary/50'
+                    ? "border-primary bg-primary/5"
+                    : "border-muted hover:border-primary/50",
                 )}
               >
                 <Checkbox
@@ -278,14 +344,19 @@ export function SettingsExportImport() {
                 />
                 <div>
                   <p className="font-medium text-sm">{option.label}</p>
-                  <p className="text-xs text-muted-foreground">{option.description}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {option.description}
+                  </p>
                 </div>
               </label>
             ))}
           </div>
 
           <div className="flex items-center gap-3">
-            <Button onClick={handleExport} disabled={isExporting || selectedOptions.length === 0}>
+            <Button
+              onClick={handleExport}
+              disabled={isExporting || selectedOptions.length === 0}
+            >
               {isExporting ? (
                 <>
                   <Loader2 className="h-4 w-4 ms-2 animate-spin" />
@@ -298,15 +369,15 @@ export function SettingsExportImport() {
                 </>
               )}
             </Button>
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               size="sm"
-              onClick={() => setSelectedOptions(exportOptions.map(o => o.id))}
+              onClick={() => setSelectedOptions(exportOptions.map((o) => o.id))}
             >
               تحديد الكل
             </Button>
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               size="sm"
               onClick={() => setSelectedOptions([])}
             >
@@ -331,7 +402,9 @@ export function SettingsExportImport() {
           <div className="bg-amber-50 dark:bg-amber-950/20 p-4 rounded-lg border border-amber-200 dark:border-amber-800 flex items-start gap-3">
             <AlertTriangle className="h-5 w-5 text-amber-500 mt-0.5 shrink-0" />
             <div className="text-sm">
-              <p className="font-medium text-amber-700 dark:text-amber-400">تحذير</p>
+              <p className="font-medium text-amber-700 dark:text-amber-400">
+                تحذير
+              </p>
               <p className="text-amber-600 dark:text-amber-500">
                 سيتم استبدال الإعدادات الموجودة في الملف بالإعدادات الحالية
               </p>
@@ -359,7 +432,7 @@ export function SettingsExportImport() {
                   ملف صالح للاستيراد
                 </span>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div className="flex items-center gap-2">
                   <FileJson className="h-4 w-4 text-muted-foreground" />
@@ -367,7 +440,9 @@ export function SettingsExportImport() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Settings2 className="h-4 w-4 text-muted-foreground" />
-                  <span>التاريخ: {formatDate(new Date(importPreview.exportedAt))}</span>
+                  <span>
+                    التاريخ: {formatDate(new Date(importPreview.exportedAt))}
+                  </span>
                 </div>
               </div>
 
@@ -394,7 +469,10 @@ export function SettingsExportImport() {
                     </>
                   )}
                 </Button>
-                <Button variant="outline" onClick={() => setImportPreview(null)}>
+                <Button
+                  variant="outline"
+                  onClick={() => setImportPreview(null)}
+                >
                   إلغاء
                 </Button>
               </div>

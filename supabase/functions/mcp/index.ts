@@ -3,7 +3,13 @@
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
 // <define:import.meta.env>
-var define_import_meta_env_default = { MODE: "production", BASE_URL: "/", DEV: false, PROD: true, SSR: false };
+var define_import_meta_env_default = {
+  MODE: "production",
+  BASE_URL: "/",
+  DEV: false,
+  PROD: true,
+  SSR: false,
+};
 
 // src/lib/mcp/index.ts
 import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.20.1";
@@ -13,39 +19,74 @@ import { createClient } from "npm:@supabase/supabase-js@^2.89.0";
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.20.1";
 import { z } from "npm:zod@^3.25.76";
 function supabaseForUser(ctx) {
-  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+  return createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_PUBLISHABLE_KEY,
+    {
+      global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    },
+  );
 }
 var list_customers_default = defineTool({
   name: "list_customers",
   title: "List customers",
-  description: "List customers visible to the signed-in user (scoped by tenant RLS). Optionally filter by name/phone/email.",
+  description:
+    "List customers visible to the signed-in user (scoped by tenant RLS). Optionally filter by name/phone/email.",
   inputSchema: {
-    search: z.string().trim().optional().describe("Optional fuzzy search across name, phone, and email."),
-    limit: z.number().int().min(1).max(100).default(25).describe("Max rows to return (1-100)."),
-    only_active: z.boolean().default(true).describe("Return only active customers when true.")
+    search: z
+      .string()
+      .trim()
+      .optional()
+      .describe("Optional fuzzy search across name, phone, and email."),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(25)
+      .describe("Max rows to return (1-100)."),
+    only_active: z
+      .boolean()
+      .default(true)
+      .describe("Return only active customers when true."),
   },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   handler: async ({ search, limit, only_active }, ctx) => {
     if (!ctx.isAuthenticated()) {
-      return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
+      return {
+        content: [{ type: "text", text: "Not authenticated" }],
+        isError: true,
+      };
     }
     const supabase = supabaseForUser(ctx);
-    let q = supabase.from("customers").select("id,name,phone,email,city,current_balance,credit_limit,is_active,last_transaction_date").order("last_activity_at", { ascending: false, nullsFirst: false }).limit(limit);
+    let q = supabase
+      .from("customers")
+      .select(
+        "id,name,phone,email,city,current_balance,credit_limit,is_active,last_transaction_date",
+      )
+      .order("last_activity_at", { ascending: false, nullsFirst: false })
+      .limit(limit);
     if (only_active) q = q.eq("is_active", true);
     if (search && search.length > 0) {
       const s = `%${search.replace(/[,()."\\:*%]/g, " ").trim()}%`;
       q = q.or(`name.ilike.${s},phone.ilike.${s},email.ilike.${s}`);
     }
     const { data, error } = await q;
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    if (error)
+      return {
+        content: [{ type: "text", text: error.message }],
+        isError: true,
+      };
     return {
       content: [{ type: "text", text: JSON.stringify(data ?? []) }],
-      structuredContent: { customers: data ?? [] }
+      structuredContent: { customers: data ?? [] },
     };
-  }
+  },
 });
 
 // src/lib/mcp/tools/list-recent-invoices.ts
@@ -53,34 +94,66 @@ import { createClient as createClient2 } from "npm:@supabase/supabase-js@^2.89.0
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.20.1";
 import { z as z2 } from "npm:zod@^3.25.76";
 function supabaseForUser2(ctx) {
-  return createClient2(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+  return createClient2(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_PUBLISHABLE_KEY,
+    {
+      global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    },
+  );
 }
 var list_recent_invoices_default = defineTool2({
   name: "list_recent_invoices",
   title: "List recent invoices",
-  description: "List the most recent invoices visible to the signed-in user (scoped by tenant RLS).",
+  description:
+    "List the most recent invoices visible to the signed-in user (scoped by tenant RLS).",
   inputSchema: {
-    limit: z2.number().int().min(1).max(100).default(20).describe("Max invoices to return (1-100)."),
-    status: z2.string().trim().optional().describe("Optional invoice status filter (e.g. draft, posted, paid, cancelled).")
+    limit: z2
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(20)
+      .describe("Max invoices to return (1-100)."),
+    status: z2
+      .string()
+      .trim()
+      .optional()
+      .describe(
+        "Optional invoice status filter (e.g. draft, posted, paid, cancelled).",
+      ),
   },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   handler: async ({ limit, status }, ctx) => {
     if (!ctx.isAuthenticated()) {
-      return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
+      return {
+        content: [{ type: "text", text: "Not authenticated" }],
+        isError: true,
+      };
     }
     const supabase = supabaseForUser2(ctx);
-    let q = supabase.from("invoices").select("*").order("created_at", { ascending: false }).limit(limit);
+    let q = supabase
+      .from("invoices")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(limit);
     if (status) q = q.eq("status", status);
     const { data, error } = await q;
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    if (error)
+      return {
+        content: [{ type: "text", text: error.message }],
+        isError: true,
+      };
     return {
       content: [{ type: "text", text: JSON.stringify(data ?? []) }],
-      structuredContent: { invoices: data ?? [] }
+      structuredContent: { invoices: data ?? [] },
     };
-  }
+  },
 });
 
 // src/lib/mcp/tools/search-products.ts
@@ -88,47 +161,84 @@ import { createClient as createClient3 } from "npm:@supabase/supabase-js@^2.89.0
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.20.1";
 import { z as z3 } from "npm:zod@^3.25.76";
 function supabaseForUser3(ctx) {
-  return createClient3(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+  return createClient3(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_PUBLISHABLE_KEY,
+    {
+      global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    },
+  );
 }
 var search_products_default = defineTool3({
   name: "search_products",
   title: "Search products",
-  description: "Search the product catalog visible to the signed-in user by name or SKU.",
+  description:
+    "Search the product catalog visible to the signed-in user by name or SKU.",
   inputSchema: {
-    search: z3.string().trim().min(1).describe("Fuzzy search across product name and SKU."),
-    limit: z3.number().int().min(1).max(50).default(20).describe("Max products to return (1-50).")
+    search: z3
+      .string()
+      .trim()
+      .min(1)
+      .describe("Fuzzy search across product name and SKU."),
+    limit: z3
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(20)
+      .describe("Max products to return (1-50)."),
   },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   handler: async ({ search, limit }, ctx) => {
     if (!ctx.isAuthenticated()) {
-      return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
+      return {
+        content: [{ type: "text", text: "Not authenticated" }],
+        isError: true,
+      };
     }
     const supabase = supabaseForUser3(ctx);
     const s = `%${search.replace(/[,()."\\:*%]/g, " ").trim()}%`;
-    const { data, error } = await supabase.from("products").select("*").or(`name.ilike.${s},sku.ilike.${s}`).limit(limit);
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .or(`name.ilike.${s},sku.ilike.${s}`)
+      .limit(limit);
+    if (error)
+      return {
+        content: [{ type: "text", text: error.message }],
+        isError: true,
+      };
     return {
       content: [{ type: "text", text: JSON.stringify(data ?? []) }],
-      structuredContent: { products: data ?? [] }
+      structuredContent: { products: data ?? [] },
     };
-  }
+  },
 });
 
 // src/lib/mcp/index.ts
-var projectRef = define_import_meta_env_default.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
+var projectRef =
+  define_import_meta_env_default.VITE_SUPABASE_PROJECT_ID ??
+  "project-ref-unset";
 var mcp_default = defineMcp({
   name: "nazra-erp-mcp",
   title: "Nazra ERP",
   version: "0.1.0",
-  instructions: "Tools for the Nazra ERP workspace. Use `list_customers` to find customers, `search_products` to look up items in the catalog, and `list_recent_invoices` to review recent sales invoices. All results are scoped to the signed-in user's tenant.",
+  instructions:
+    "Tools for the Nazra ERP workspace. Use `list_customers` to find customers, `search_products` to look up items in the catalog, and `list_recent_invoices` to review recent sales invoices. All results are scoped to the signed-in user's tenant.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
-    acceptedAudiences: "authenticated"
+    acceptedAudiences: "authenticated",
   }),
-  tools: [list_customers_default, search_products_default, list_recent_invoices_default]
+  tools: [
+    list_customers_default,
+    search_products_default,
+    list_recent_invoices_default,
+  ],
 });
 
 // lovable-mcp-supabase-entry.ts

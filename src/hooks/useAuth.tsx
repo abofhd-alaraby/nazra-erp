@@ -1,12 +1,23 @@
-import { useState, useEffect, useCallback, createContext, useContext, useRef, ReactNode } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
-import { toast } from '@/hooks/use-toast';
-import { emitTelemetry } from '@/lib/runtimeTelemetry';
-import { markAccountInactiveReason, markAuthReasonIfAbsent } from '@/lib/accountInactive';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  createContext,
+  useContext,
+  useRef,
+  ReactNode,
+} from "react";
+import { User, Session } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import { toast } from "@/hooks/use-toast";
+import { emitTelemetry } from "@/lib/runtimeTelemetry";
+import {
+  markAccountInactiveReason,
+  markAuthReasonIfAbsent,
+} from "@/lib/accountInactive";
 
-type AppRole = Database['public']['Enums']['app_role'];
+type AppRole = Database["public"]["Enums"]["app_role"];
 
 interface AuthContextType {
   user: User | null;
@@ -19,7 +30,11 @@ interface AuthContextType {
   /** Re-runs the initial session bootstrap. UI uses this for a Retry button. */
   retryInit: () => void;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+  ) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
 }
 
@@ -43,7 +58,8 @@ const SESSION_INIT_TIMEOUT_MS = 8000;
  *   - server     → 5xx from Supabase
  *   - unknown    → catch-all so we never miss a category
  */
-type AuthErrorKind = 'offline' | 'timeout' | 'permission' | 'server' | 'unknown';
+type AuthErrorKind =
+  "offline" | "timeout" | "permission" | "server" | "unknown";
 
 interface AuthErrorMeta {
   kind: AuthErrorKind;
@@ -52,48 +68,55 @@ interface AuthErrorMeta {
 }
 
 function classifyAuthError(err: Error): AuthErrorMeta {
-  const msg = (err.message || '').toLowerCase();
+  const msg = (err.message || "").toLowerCase();
   const status = (err as Error & { status?: number }).status;
 
   // Offline takes priority — network state is the cheapest, most reliable signal.
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return {
-      kind: 'offline',
-      title: 'لا يوجد اتصال بالإنترنت',
+      kind: "offline",
+      title: "لا يوجد اتصال بالإنترنت",
       description: 'تأكد من اتصالك بشبكة الإنترنت ثم اضغط "إعادة المحاولة".',
     };
   }
-  if (msg.includes('timed out') || msg.includes('timeout')) {
+  if (msg.includes("timed out") || msg.includes("timeout")) {
     return {
-      kind: 'timeout',
-      title: 'انتهت مهلة الاتصال',
-      description: 'الخادم يستجيب ببطء. تحقق من جودة الشبكة وحاول مجدداً.',
+      kind: "timeout",
+      title: "انتهت مهلة الاتصال",
+      description: "الخادم يستجيب ببطء. تحقق من جودة الشبكة وحاول مجدداً.",
     };
   }
   if (
-    status === 401 || status === 403 ||
-    msg.includes('jwt') || msg.includes('refresh token') ||
-    msg.includes('not authorized') || msg.includes('invalid token')
+    status === 401 ||
+    status === 403 ||
+    msg.includes("jwt") ||
+    msg.includes("refresh token") ||
+    msg.includes("not authorized") ||
+    msg.includes("invalid token")
   ) {
     return {
-      kind: 'permission',
-      title: 'انتهت صلاحية الجلسة',
-      description: 'يجب تسجيل الدخول من جديد للمتابعة.',
+      kind: "permission",
+      title: "انتهت صلاحية الجلسة",
+      description: "يجب تسجيل الدخول من جديد للمتابعة.",
     };
   }
-  if ((status && status >= 500) || msg.includes('failed to fetch') || msg.includes('networkerror')) {
+  if (
+    (status && status >= 500) ||
+    msg.includes("failed to fetch") ||
+    msg.includes("networkerror")
+  ) {
     // `Failed to fetch` is what browsers throw when DNS/CORS/5xx makes the
     // request unreachable while the user is technically "online".
     return {
-      kind: 'server',
-      title: 'الخادم غير متاح حالياً',
-      description: 'حدث خلل مؤقت في الخادم. سنحاول استعادة الاتصال تلقائياً.',
+      kind: "server",
+      title: "الخادم غير متاح حالياً",
+      description: "حدث خلل مؤقت في الخادم. سنحاول استعادة الاتصال تلقائياً.",
     };
   }
   return {
-    kind: 'unknown',
-    title: 'تعذّر التحقق من الجلسة',
-    description: 'حدث خطأ غير متوقع. حاول مجدداً أو سجّل الدخول من جديد.',
+    kind: "unknown",
+    title: "تعذّر التحقق من الجلسة",
+    description: "حدث خطأ غير متوقع. حاول مجدداً أو سجّل الدخول من جديد.",
   };
 }
 
@@ -115,19 +138,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fetchUserRole = useCallback(async (userId: string) => {
     try {
       const { data, error } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', userId)
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
         .maybeSingle();
 
       if (error) {
-        if (import.meta.env.DEV) console.error('Error fetching user role:', error);
+        if (import.meta.env.DEV)
+          console.error("Error fetching user role:", error);
         return;
       }
 
       setUserRole(data?.role ?? null);
     } catch (error) {
-      if (import.meta.env.DEV) console.error('Error fetching user role:', error);
+      if (import.meta.env.DEV)
+        console.error("Error fetching user role:", error);
     }
   }, []);
 
@@ -138,9 +163,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // enforced by set_user_active; this is what the person sees.
   const enforceActivation = useCallback(async (userId: string) => {
     const { data: profile, error } = await supabase
-      .from('profiles')
-      .select('is_active')
-      .eq('id', userId)
+      .from("profiles")
+      .select("is_active")
+      .eq("id", userId)
       .maybeSingle();
 
     if (error || !profile) return;
@@ -148,16 +173,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     markAccountInactiveReason();
     toast({
-      variant: 'destructive',
-      title: 'الحساب معطّل',
-      description: 'تم إيقاف حسابك. تواصل مع المسؤول لإعادة تفعيله.',
+      variant: "destructive",
+      title: "الحساب معطّل",
+      description: "تم إيقاف حسابك. تواصل مع المسؤول لإعادة تفعيله.",
     });
     await supabase.auth.signOut();
     setUser(null);
     setSession(null);
     setUserRole(null);
   }, []);
-
 
   useEffect(() => {
     let cancelled = false;
@@ -170,54 +194,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // 1. Set up auth state listener FIRST (per Supabase guidance — avoids race
     //    where a sign-in event fires before our listener is attached).
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-        if (cancelled) return;
-        if (_event === 'SIGNED_OUT' && !userInitiatedSignOutRef.current) {
-          markAuthReasonIfAbsent('expired');
-        }
-        const token = nextSession?.access_token ?? null;
-        // Skip work if this session is identical to the one we just bootstrapped.
-        if (token && token === lastProcessedToken) {
-          setLoading(false);
-          return;
-        }
-        lastProcessedToken = token;
-        setSession(nextSession);
-        setUser(nextSession?.user ?? null);
-
-        // Defer role fetching to avoid a Supabase auth-callback deadlock.
-        if (nextSession?.user) {
-          setTimeout(() => {
-            fetchUserRole(nextSession.user.id);
-            enforceActivation(nextSession.user.id);
-          }, 0);
-        } else {
-          setUserRole(null);
-        }
-
-        // A live auth event always means the network is reachable — clear any
-        // earlier init error so the UI can dismiss the recovery banner.
-        if (initError) setInitError(null);
-        // Any auth callback also means we're past the bootstrap blank-slate.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (cancelled) return;
+      if (_event === "SIGNED_OUT" && !userInitiatedSignOutRef.current) {
+        markAuthReasonIfAbsent("expired");
+      }
+      const token = nextSession?.access_token ?? null;
+      // Skip work if this session is identical to the one we just bootstrapped.
+      if (token && token === lastProcessedToken) {
         setLoading(false);
-      },
-    );
+        return;
+      }
+      lastProcessedToken = token;
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+
+      // Defer role fetching to avoid a Supabase auth-callback deadlock.
+      if (nextSession?.user) {
+        setTimeout(() => {
+          fetchUserRole(nextSession.user.id);
+          enforceActivation(nextSession.user.id);
+        }, 0);
+      } else {
+        setUserRole(null);
+      }
+
+      // A live auth event always means the network is reachable — clear any
+      // earlier init error so the UI can dismiss the recovery banner.
+      if (initError) setInitError(null);
+      // Any auth callback also means we're past the bootstrap blank-slate.
+      setLoading(false);
+    });
 
     // 2. THEN check for an existing session — but with a hard timeout AND a
     //    .catch() so a failure (DNS, CORS, 5xx, offline) NEVER leaves us
     //    stranded on the global loading screen.
     const finish = (err: Error | null, nextSession: Session | null) => {
       if (cancelled) return;
-      if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
 
       if (err) {
         const meta = classifyAuthError(err);
         setInitError(err);
-        emitTelemetry('unhandled_error', `auth_init: ${err.message}`, {
+        emitTelemetry("unhandled_error", `auth_init: ${err.message}`, {
           errorName: err.name,
           errorStack: err.stack,
-          metadata: { source: 'AuthProvider.getSession', kind: meta.kind },
+          metadata: { source: "AuthProvider.getSession", kind: meta.kind },
         });
         // Show the toast once per app load — repeated retries shouldn't spam.
         if (!errorToastShownRef.current) {
@@ -226,9 +253,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // re-authentication rather than a retry — we keep `destructive`
           // styling for hard failures and use `default` for transient ones
           // (offline/timeout) to avoid alarming the user unnecessarily.
-          const isHard = meta.kind === 'permission' || meta.kind === 'unknown';
+          const isHard = meta.kind === "permission" || meta.kind === "unknown";
           toast({
-            variant: isHard ? 'destructive' : 'default',
+            variant: isHard ? "destructive" : "default",
             title: meta.title,
             description: meta.description,
           });
@@ -248,10 +275,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     timeoutId = setTimeout(() => {
-      finish(new Error(`getSession timed out after ${SESSION_INIT_TIMEOUT_MS}ms`), null);
+      finish(
+        new Error(`getSession timed out after ${SESSION_INIT_TIMEOUT_MS}ms`),
+        null,
+      );
     }, SESSION_INIT_TIMEOUT_MS);
 
-    supabase.auth.getSession()
+    supabase.auth
+      .getSession()
       .then(({ data: { session: nextSession }, error }) => {
         if (error) {
           finish(error as Error, null);
@@ -282,7 +313,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
     return { error: error as Error | null };
   };
 
@@ -313,7 +347,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, session, loading, userRole, initError, retryInit, signIn, signUp, signOut }}
+      value={{
+        user,
+        session,
+        loading,
+        userRole,
+        initError,
+        retryInit,
+        signIn,
+        signUp,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>
@@ -323,7 +367,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 }

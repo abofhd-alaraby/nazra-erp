@@ -22,11 +22,17 @@ export type AccountTreeNode = AccountRow & {
 
 const round2 = (n: number): number => Math.round(Number(n) * 100) / 100;
 
-function normalizeBalances<T extends { current_balance: number | null }>(row: T): T {
+function normalizeBalances<T extends { current_balance: number | null }>(
+  row: T,
+): T {
   return { ...row, current_balance: round2(row.current_balance ?? 0) };
 }
 
-function buildTree(rows: AccountRow[], parentId: string | null = null, depth = 0): AccountTreeNode[] {
+function buildTree(
+  rows: AccountRow[],
+  parentId: string | null = null,
+  depth = 0,
+): AccountTreeNode[] {
   return rows
     .filter((r) => r.parent_id === parentId)
     .map((r) => ({
@@ -47,7 +53,11 @@ export const coaRepository = {
 
   async getActiveFlat(): Promise<AccountRow[]> {
     const data = await unwrap(
-      supabase.from("chart_of_accounts").select("*").eq("is_active", true).order("code"),
+      supabase
+        .from("chart_of_accounts")
+        .select("*")
+        .eq("is_active", true)
+        .order("code"),
       "تعذّر تحميل الحسابات النشطة.",
     );
     return (data ?? []).map(normalizeBalances);
@@ -83,10 +93,16 @@ export const coaRepository = {
    * The balance is not part of the payload: the database computes it from posted journals.
    */
   async upsertAccount(
-    payload: (Omit<AccountInsert, "current_balance"> | Omit<AccountUpdate, "current_balance">) & { id?: string },
+    payload: (
+      | Omit<AccountInsert, "current_balance">
+      | Omit<AccountUpdate, "current_balance">
+    ) & { id?: string },
   ): Promise<AccountRow> {
     if (payload.id) {
-      const { id, ...update } = payload as Omit<AccountUpdate, "current_balance"> & { id: string };
+      const { id, ...update } = payload as Omit<
+        AccountUpdate,
+        "current_balance"
+      > & { id: string };
       const { data, error } = await supabase
         .from("chart_of_accounts")
         .update(update)

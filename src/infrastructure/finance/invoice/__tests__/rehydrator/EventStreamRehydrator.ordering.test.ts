@@ -12,7 +12,10 @@ import {
   EventStreamRehydrator,
 } from "../../index";
 import type { PersistedEventRow } from "../../codec/PersistedEventRow";
-import { IssueInvoiceHandler, ApplyInvoicePaymentHandler } from "@/application/finance";
+import {
+  IssueInvoiceHandler,
+  ApplyInvoicePaymentHandler,
+} from "@/application/finance";
 import {
   makeDeps,
   makeIssueCmd,

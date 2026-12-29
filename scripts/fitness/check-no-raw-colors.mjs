@@ -20,7 +20,10 @@ import { join, extname, relative } from "node:path";
 
 const ROOT = process.cwd();
 const SRC = join(ROOT, "src");
-const ALLOWLIST_PATH = join(ROOT, "scripts/audits/output/wave2-discovery/raw-colors-allowlist.json");
+const ALLOWLIST_PATH = join(
+  ROOT,
+  "scripts/audits/output/wave2-discovery/raw-colors-allowlist.json",
+);
 const EXCLUDE = [
   "src/ui/tokens",
   "src/kernel",
@@ -48,7 +51,9 @@ function walk(dir, acc = []) {
   return acc;
 }
 
-const raw = existsSync(ALLOWLIST_PATH) ? JSON.parse(readFileSync(ALLOWLIST_PATH, "utf8")) : [];
+const raw = existsSync(ALLOWLIST_PATH)
+  ? JSON.parse(readFileSync(ALLOWLIST_PATH, "utf8"))
+  : [];
 const problems = [];
 const allow = new Map();
 for (const entry of raw) {
@@ -87,8 +92,14 @@ const stale = [...allow.keys()].filter((f) => !offenders.has(f)).sort();
 console.log(
   `[check-no-raw-colors] allowlist=${allow.size} current=${offenders.size} unlisted=${unlisted.length} stale=${stale.length}`,
 );
-for (const f of unlisted) console.log(`  RAW COLOUR NOT ALLOWED: ${f} — use a token (hsl(var(--…)) or a Tailwind role)`);
-for (const f of stale) console.log(`  STALE ALLOWLIST ENTRY: ${f} — it holds no raw colour now; delete the entry`);
+for (const f of unlisted)
+  console.log(
+    `  RAW COLOUR NOT ALLOWED: ${f} — use a token (hsl(var(--…)) or a Tailwind role)`,
+  );
+for (const f of stale)
+  console.log(
+    `  STALE ALLOWLIST ENTRY: ${f} — it holds no raw colour now; delete the entry`,
+  );
 for (const p of problems) console.log(`  ALLOWLIST: ${p}`);
 
 if (unlisted.length + stale.length + problems.length > 0) {

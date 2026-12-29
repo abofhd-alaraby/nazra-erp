@@ -18,7 +18,13 @@ const OUT = resolve(
 );
 const SCAN = resolve(ROOT, "src/ui/primitives");
 
-const VALID_STATES = ["Experimental", "Candidate", "Canonical", "Deprecated", "Removed"];
+const VALID_STATES = [
+  "Experimental",
+  "Candidate",
+  "Canonical",
+  "Deprecated",
+  "Removed",
+];
 
 function listPrimitives(dir, out = []) {
   for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
@@ -27,7 +33,10 @@ function listPrimitives(dir, out = []) {
     if (e.isDirectory()) {
       if (["_internal", "__tests__", "__demo__"].includes(e.name)) continue;
       listPrimitives(resolve(dir, e.name), out);
-    } else if (/\.(ts|tsx)$/.test(e.name) && !["index.ts", "types.ts"].includes(e.name)) {
+    } else if (
+      /\.(ts|tsx)$/.test(e.name) &&
+      !["index.ts", "types.ts"].includes(e.name)
+    ) {
       out.push(resolve(dir, e.name));
     }
   }
@@ -48,7 +57,9 @@ for (const f of files) {
   if (!adr) violations.push({ file: rel, why: "missing @adr ADR-NNNN" });
   if (!since) violations.push({ file: rel, why: "missing @since UX-N" });
 }
-violations.sort((a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why));
+violations.sort(
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
+);
 
 const report = {
   schemaVersion: 1,

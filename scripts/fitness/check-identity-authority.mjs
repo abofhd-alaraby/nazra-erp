@@ -17,7 +17,10 @@ import { walk } from "./_lib/walk.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-identity-authority.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-identity-authority.json",
+);
 
 const SCAN_DIRS = [
   "src/domain",
@@ -35,8 +38,14 @@ const ALLOW_PREFIXES = [
 ];
 
 const FORBIDDEN = [
-  { pattern: /\bcrypto\.randomUUID\s*\(/, why: "crypto.randomUUID — use IdPort.generate()" },
-  { pattern: /\buuidv?4?\s*\(/i, why: "uuid()/uuidv4() — use IdPort.generate()" },
+  {
+    pattern: /\bcrypto\.randomUUID\s*\(/,
+    why: "crypto.randomUUID — use IdPort.generate()",
+  },
+  {
+    pattern: /\buuidv?4?\s*\(/i,
+    why: "uuid()/uuidv4() — use IdPort.generate()",
+  },
   {
     pattern: /\bMath\.random\s*\([\s\S]{0,200}?\b(id|Id|ID|identifier)\b/,
     why: "Math.random-based identifier — use IdPort.generate()",
@@ -62,7 +71,9 @@ for (const f of files) {
   }
 }
 
-violations.sort((a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why));
+violations.sort(
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
+);
 
 const report = {
   schemaVersion: 1,

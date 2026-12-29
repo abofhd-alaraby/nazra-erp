@@ -7,12 +7,10 @@
  *  - preset   : 'data-saver' | 'balanced' | 'performance'
  */
 
-import {
-  getAdaptiveProfile,
-  type AdaptiveProfile,
-} from './networkProfile';
+import { getAdaptiveProfile, type AdaptiveProfile } from "./networkProfile";
 
-export type SettingsMode = 'auto' | 'manual' | 'data-saver' | 'balanced' | 'performance';
+export type SettingsMode =
+  "auto" | "manual" | "data-saver" | "balanced" | "performance";
 
 export interface AdaptiveSettings {
   mode: SettingsMode;
@@ -22,23 +20,26 @@ export interface AdaptiveSettings {
   prefetchOnHover: boolean;
   prefetchOnIdle: boolean;
   backgroundSyncIntervalMs: number;
-  imageQuality: 'low' | 'medium' | 'high';
+  imageQuality: "low" | "medium" | "high";
   enableAnimations: boolean;
   // إذا كانت الشبكة بطيئة، أوقف المزامنة في الخلفية تماماً
   pauseBackgroundOnSlowNetwork: boolean;
 }
 
-const STORAGE_KEY = 'adaptive-settings:v1';
+const STORAGE_KEY = "adaptive-settings:v1";
 
-export const PRESETS: Record<Exclude<SettingsMode, 'auto' | 'manual'>, Omit<AdaptiveSettings, 'mode'>> = {
-  'data-saver': {
+export const PRESETS: Record<
+  Exclude<SettingsMode, "auto" | "manual">,
+  Omit<AdaptiveSettings, "mode">
+> = {
+  "data-saver": {
     queryTimeoutMs: 30000,
     syncTimeoutMs: 60000,
     prefetchEnabled: false,
     prefetchOnHover: false,
     prefetchOnIdle: false,
     backgroundSyncIntervalMs: 30 * 60 * 1000,
-    imageQuality: 'low',
+    imageQuality: "low",
     enableAnimations: false,
     pauseBackgroundOnSlowNetwork: true,
   },
@@ -49,7 +50,7 @@ export const PRESETS: Record<Exclude<SettingsMode, 'auto' | 'manual'>, Omit<Adap
     prefetchOnHover: true,
     prefetchOnIdle: false,
     backgroundSyncIntervalMs: 5 * 60 * 1000,
-    imageQuality: 'medium',
+    imageQuality: "medium",
     enableAnimations: true,
     pauseBackgroundOnSlowNetwork: true,
   },
@@ -60,7 +61,7 @@ export const PRESETS: Record<Exclude<SettingsMode, 'auto' | 'manual'>, Omit<Adap
     prefetchOnHover: true,
     prefetchOnIdle: true,
     backgroundSyncIntervalMs: 2 * 60 * 1000,
-    imageQuality: 'high',
+    imageQuality: "high",
     enableAnimations: true,
     pauseBackgroundOnSlowNetwork: false,
   },
@@ -68,7 +69,7 @@ export const PRESETS: Record<Exclude<SettingsMode, 'auto' | 'manual'>, Omit<Adap
 
 function buildAuto(profile: AdaptiveProfile): AdaptiveSettings {
   return {
-    mode: 'auto',
+    mode: "auto",
     ...profile.recommended,
     pauseBackgroundOnSlowNetwork: true,
   };
@@ -80,7 +81,7 @@ export function loadSettings(): AdaptiveSettings {
     if (!raw) return buildAuto(getAdaptiveProfile());
     const parsed = JSON.parse(raw) as AdaptiveSettings;
     // إذا كان الوضع تلقائي، أعد الحساب من الشبكة الحالية
-    if (parsed.mode === 'auto') return buildAuto(getAdaptiveProfile());
+    if (parsed.mode === "auto") return buildAuto(getAdaptiveProfile());
     return parsed;
   } catch {
     return buildAuto(getAdaptiveProfile());
@@ -90,20 +91,22 @@ export function loadSettings(): AdaptiveSettings {
 export function saveSettings(settings: AdaptiveSettings): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    window.dispatchEvent(new CustomEvent('adaptive-settings:changed', { detail: settings }));
+    window.dispatchEvent(
+      new CustomEvent("adaptive-settings:changed", { detail: settings }),
+    );
   } catch (err) {
-    console.warn('Failed to save adaptive settings:', err);
+    console.warn("Failed to save adaptive settings:", err);
   }
 }
 
 export function applyPreset(mode: SettingsMode): AdaptiveSettings {
   let next: AdaptiveSettings;
-  if (mode === 'auto') {
+  if (mode === "auto") {
     next = buildAuto(getAdaptiveProfile());
-  } else if (mode === 'manual') {
+  } else if (mode === "manual") {
     // الاحتفاظ بالقيم الحالية مع تغيير الوضع فقط
     const current = loadSettings();
-    next = { ...current, mode: 'manual' };
+    next = { ...current, mode: "manual" };
   } else {
     next = { mode, ...PRESETS[mode] };
   }
@@ -120,6 +123,6 @@ export function shouldRunBackgroundTask(): boolean {
   if (!settings.pauseBackgroundOnSlowNetwork) return true;
   const profile = getAdaptiveProfile();
   if (profile.network.saveData) return false;
-  if (profile.network.tier === 'slow') return false;
+  if (profile.network.tier === "slow") return false;
   return true;
 }

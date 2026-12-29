@@ -23,10 +23,9 @@ import { useToast } from "@/hooks/use-toast";
 import { logErrorSafely } from "@/lib/errorHandler";
 import { mapRepoError } from "@/lib/repositories/_base";
 import type { Database } from "@/integrations/supabase/types";
-import { formatNumber, formatMoney } from '@/lib/format';
+import { formatNumber, formatMoney } from "@/lib/format";
 
-
-type Supplier = Database['public']['Tables']['suppliers']['Row'];
+type Supplier = Database["public"]["Tables"]["suppliers"]["Row"];
 
 interface SupplierPaymentDialogProps {
   open: boolean;
@@ -34,43 +33,50 @@ interface SupplierPaymentDialogProps {
   supplier?: Supplier | null;
 }
 
-const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPaymentDialogProps) => {
+const SupplierPaymentDialog = ({
+  open,
+  onOpenChange,
+  supplier,
+}: SupplierPaymentDialogProps) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
-    amount: '',
-    payment_method: 'cash',
-    payment_date: new Date().toISOString().split('T')[0],
-    reference_number: '',
-    notes: '',
+    amount: "",
+    payment_method: "cash",
+    payment_date: new Date().toISOString().split("T")[0],
+    reference_number: "",
+    notes: "",
   });
 
   const { data: suppliers } = useQuery({
-    queryKey: ['suppliers-for-payment'],
+    queryKey: ["suppliers-for-payment"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('suppliers')
-        .select('id, name, current_balance')
-        .eq('is_active', true)
-        .order('name');
+        .from("suppliers")
+        .select("id, name, current_balance")
+        .eq("is_active", true)
+        .order("name");
       if (error) throw error;
       return data;
     },
     enabled: !supplier,
   });
 
-  const [selectedSupplierId, setSelectedSupplierId] = useState(supplier?.id || '');
-
+  const [selectedSupplierId, setSelectedSupplierId] = useState(
+    supplier?.id || "",
+  );
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const { recordSupplierPayment } = await import('@/lib/services/supplierService');
+      const { recordSupplierPayment } =
+        await import("@/lib/services/supplierService");
       await recordSupplierPayment({
         supplierId: supplier?.id || selectedSupplierId,
         amount: parseFloat(formData.amount),
-        paymentMethod: formData.payment_method as Database['public']['Enums']['payment_method'],
+        paymentMethod:
+          formData.payment_method as Database["public"]["Enums"]["payment_method"],
         paymentDate: formData.payment_date,
         referenceNumber: formData.reference_number || undefined,
         notes: formData.notes || undefined,
@@ -78,23 +84,23 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['suppliers'] });
-      queryClient.invalidateQueries({ queryKey: ['supplier'] });
-      queryClient.invalidateQueries({ queryKey: ['supplier-payments'] });
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["supplier"] });
+      queryClient.invalidateQueries({ queryKey: ["supplier-payments"] });
       toast({ title: "تم تسجيل الدفعة بنجاح" });
       onOpenChange(false);
       setFormData({
-        amount: '',
-        payment_method: 'cash',
-        payment_date: new Date().toISOString().split('T')[0],
-        reference_number: '',
-        notes: '',
+        amount: "",
+        payment_method: "cash",
+        payment_date: new Date().toISOString().split("T")[0],
+        reference_number: "",
+        notes: "",
       });
     },
     onError: (error) => {
       const mapped = mapRepoError(error, "حدث خطأ أثناء تسجيل الدفعة");
       toast({ title: mapped.message, variant: "destructive" });
-      logErrorSafely('SupplierPaymentDialog', error);
+      logErrorSafely("SupplierPaymentDialog", error);
     },
   });
 
@@ -117,14 +123,18 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
           {!supplier && (
             <div>
               <Label htmlFor="supplier">المورد</Label>
-              <Select value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
+              <Select
+                value={selectedSupplierId}
+                onValueChange={setSelectedSupplierId}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="اختر المورد" />
                 </SelectTrigger>
                 <SelectContent>
                   {suppliers?.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
-                      {s.name} (رصيد: {formatNumber((s.current_balance || 0))} ج.م)
+                      {s.name} (رصيد: {formatNumber(s.current_balance || 0)}{" "}
+                      ج.م)
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -136,7 +146,7 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
             <div className="p-3 bg-muted rounded-lg">
               <p className="font-medium">{supplier.name}</p>
               <p className="text-sm text-muted-foreground">
-                الرصيد الحالي: {formatMoney((supplier.current_balance || 0))}
+                الرصيد الحالي: {formatMoney(supplier.current_balance || 0)}
               </p>
             </div>
           )}
@@ -149,7 +159,9 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
               step="0.01"
               min="0"
               value={formData.amount}
-              onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, amount: e.target.value })
+              }
               placeholder="أدخل المبلغ"
               required
             />
@@ -160,7 +172,9 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
               <Label htmlFor="payment_method">طريقة الدفع</Label>
               <Select
                 value={formData.payment_method}
-                onValueChange={(v) => setFormData({ ...formData, payment_method: v })}
+                onValueChange={(v) =>
+                  setFormData({ ...formData, payment_method: v })
+                }
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -178,7 +192,9 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
                 id="payment_date"
                 type="date"
                 value={formData.payment_date}
-                onChange={(e) => setFormData({ ...formData, payment_date: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, payment_date: e.target.value })
+                }
                 required
               />
             </div>
@@ -189,7 +205,9 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
             <Input
               id="reference_number"
               value={formData.reference_number}
-              onChange={(e) => setFormData({ ...formData, reference_number: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, reference_number: e.target.value })
+              }
               placeholder="رقم الشيك أو التحويل (اختياري)"
             />
           </div>
@@ -199,14 +217,20 @@ const SupplierPaymentDialog = ({ open, onOpenChange, supplier }: SupplierPayment
             <Textarea
               id="notes"
               value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, notes: e.target.value })
+              }
               placeholder="ملاحظات إضافية (اختياري)"
               rows={2}
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={mutation.isPending}>
-            {mutation.isPending ? 'جاري التسجيل...' : 'تسجيل الدفعة'}
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={mutation.isPending}
+          >
+            {mutation.isPending ? "جاري التسجيل..." : "تسجيل الدفعة"}
           </Button>
         </form>
       </DialogContent>

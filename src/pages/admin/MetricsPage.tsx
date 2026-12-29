@@ -1,10 +1,10 @@
-import { useAuth } from '@/hooks/useAuth';
-import { EventDispatcherCard } from '@/components/admin/EventDispatcherCard';
-import { PdfHealthPanel } from '@/components/admin/PdfHealthPanel';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from "@/hooks/useAuth";
+import { EventDispatcherCard } from "@/components/admin/EventDispatcherCard";
+import { PdfHealthPanel } from "@/components/admin/PdfHealthPanel";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Activity,
   Gauge,
@@ -12,7 +12,7 @@ import {
   MonitorSmartphone,
   Shield,
   TrendingUp,
-} from '@/ui/icons';
+} from "@/ui/icons";
 import {
   LineChart,
   Line,
@@ -21,10 +21,9 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-} from 'recharts';
-import { useSystemMetrics } from '@/hooks/admin';
-import { formatDate, formatTime } from '@/lib/format';
-
+} from "recharts";
+import { useSystemMetrics } from "@/hooks/admin";
+import { formatDate, formatTime } from "@/lib/format";
 
 const MetricsPage = () => {
   const { user } = useAuth();
@@ -35,9 +34,9 @@ const MetricsPage = () => {
   const rateLimitUsage = data?.rateLimitUsage ?? [];
 
   // Process metrics for charts
-  const apiMetrics = metrics.filter((m) => m.metric_name === 'api_latency');
+  const apiMetrics = metrics.filter((m) => m.metric_name === "api_latency");
   const webVitalMetrics = metrics.filter((m) =>
-    ['LCP', 'FID', 'CLS', 'FCP', 'TTFB'].includes(m.metric_name)
+    ["LCP", "FID", "CLS", "FCP", "TTFB"].includes(m.metric_name),
   );
 
   // Get latest web vitals
@@ -57,9 +56,11 @@ const MetricsPage = () => {
       TTFB: [800, 1800],
     };
     const [good, poor] = thresholds[name] || [0, 0];
-    if (value <= good) return { label: 'جيد', color: 'bg-emerald-500/10 text-emerald-600' };
-    if (value <= poor) return { label: 'متوسط', color: 'bg-amber-500/10 text-amber-600' };
-    return { label: 'ضعيف', color: 'bg-destructive/10 text-destructive' };
+    if (value <= good)
+      return { label: "جيد", color: "bg-emerald-500/10 text-emerald-600" };
+    if (value <= poor)
+      return { label: "متوسط", color: "bg-amber-500/10 text-amber-600" };
+    return { label: "ضعيف", color: "bg-destructive/10 text-destructive" };
   };
 
   // Format API metrics for chart
@@ -72,27 +73,29 @@ const MetricsPage = () => {
     }));
 
   const endpointLabels: Record<string, string> = {
-    'validate-invoice': 'التحقق من الفاتورة',
-    'process-payment': 'معالجة الدفع',
-    'stock-movement': 'حركة المخزون',
-    'approve-invoice': 'اعتماد الفاتورة',
-    'approve-expense': 'اعتماد المصروف',
-    'create-journal': 'إنشاء قيد',
-    'verify-totp': 'التحقق الثنائي',
+    "validate-invoice": "التحقق من الفاتورة",
+    "process-payment": "معالجة الدفع",
+    "stock-movement": "حركة المخزون",
+    "approve-invoice": "اعتماد الفاتورة",
+    "approve-expense": "اعتماد المصروف",
+    "create-journal": "إنشاء قيد",
+    "verify-totp": "التحقق الثنائي",
   };
-
-  
 
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold">مقاييس الأداء والمراقبة</h1>
-        <p className="text-muted-foreground">مراقبة أداء النظام وحدود الاستخدام</p>
+        <p className="text-muted-foreground">
+          مراقبة أداء النظام وحدود الاستخدام
+        </p>
       </div>
 
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
         </div>
       ) : (
         <>
@@ -103,22 +106,27 @@ const MetricsPage = () => {
               مؤشرات أداء الويب (Core Web Vitals)
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              {['LCP', 'FID', 'CLS', 'FCP', 'TTFB'].map((vital) => {
+              {["LCP", "FID", "CLS", "FCP", "TTFB"].map((vital) => {
                 const value = latestVitals[vital];
-                const status = value !== undefined ? getVitalStatus(vital, value) : null;
+                const status =
+                  value !== undefined ? getVitalStatus(vital, value) : null;
                 return (
                   <Card key={vital}>
                     <CardContent className="p-4 text-center">
-                      <p className="text-xs text-muted-foreground mb-1">{vital}</p>
+                      <p className="text-xs text-muted-foreground mb-1">
+                        {vital}
+                      </p>
                       <p className="text-2xl font-bold">
                         {value !== undefined
-                          ? vital === 'CLS'
+                          ? vital === "CLS"
                             ? value.toFixed(3)
                             : `${Math.round(value)}ms`
-                          : '--'}
+                          : "--"}
                       </p>
                       {status && (
-                        <Badge className={`mt-1 ${status.color}`}>{status.label}</Badge>
+                        <Badge className={`mt-1 ${status.color}`}>
+                          {status.label}
+                        </Badge>
                       )}
                     </CardContent>
                   </Card>
@@ -142,12 +150,18 @@ const MetricsPage = () => {
               {chartData.length > 0 ? (
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      className="opacity-30"
+                    />
                     <XAxis dataKey="time" fontSize={12} />
                     <YAxis fontSize={12} />
                     <Tooltip
-                      contentStyle={{ direction: 'rtl' }}
-                      formatter={(value: number) => [`${value}ms`, 'زمن الاستجابة']}
+                      contentStyle={{ direction: "rtl" }}
+                      formatter={(value: number) => [
+                        `${value}ms`,
+                        "زمن الاستجابة",
+                      ]}
                     />
                     <Line
                       type="monotone"
@@ -181,8 +195,11 @@ const MetricsPage = () => {
             ) : (
               <div className="space-y-3">
                 {rateLimitConfigs.map((config) => {
-                  const usage = rateLimitUsage.find((u) => u.endpoint === config.endpoint);
-                  const remaining = usage?.tokens_remaining ?? config.max_requests;
+                  const usage = rateLimitUsage.find(
+                    (u) => u.endpoint === config.endpoint,
+                  );
+                  const remaining =
+                    usage?.tokens_remaining ?? config.max_requests;
                   const used = config.max_requests - remaining;
                   const percentage = (used / config.max_requests) * 100;
 
@@ -193,7 +210,8 @@ const MetricsPage = () => {
                           <div className="flex items-center gap-2">
                             <Gauge className="h-4 w-4 text-muted-foreground" />
                             <span className="font-medium">
-                              {endpointLabels[config.endpoint] || config.endpoint}
+                              {endpointLabels[config.endpoint] ||
+                                config.endpoint}
                             </span>
                           </div>
                           <span className="text-sm text-muted-foreground">
@@ -205,7 +223,11 @@ const MetricsPage = () => {
                           <span className="text-xs text-muted-foreground">
                             الفترة: {config.window_seconds} ثانية
                           </span>
-                          <Badge variant={percentage > 80 ? 'destructive' : 'secondary'}>
+                          <Badge
+                            variant={
+                              percentage > 80 ? "destructive" : "secondary"
+                            }
+                          >
                             {remaining} متبقي
                           </Badge>
                         </div>
@@ -232,7 +254,7 @@ const MetricsPage = () => {
                 <p className="text-2xl font-bold">
                   {apiMetrics.length > 0
                     ? `${Math.round(apiMetrics.reduce((s, m) => s + m.metric_value, 0) / apiMetrics.length)}ms`
-                    : '--'}
+                    : "--"}
                 </p>
                 <p className="text-xs text-muted-foreground">متوسط الاستجابة</p>
               </CardContent>

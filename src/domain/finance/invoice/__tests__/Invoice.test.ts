@@ -34,8 +34,17 @@ const mustNumber = (s: string): InvoiceNumber => {
   if (!isOk(r)) throw new Error(`bad number`);
   return r.value;
 };
-const mustLine = (qty: number, amount: number, bp: number, c: Currency = USD): InvoiceLine => {
-  const r = InvoiceLine.of({ qty, unitPrice: mustMoney(amount, c), taxRate: mustRate(bp) });
+const mustLine = (
+  qty: number,
+  amount: number,
+  bp: number,
+  c: Currency = USD,
+): InvoiceLine => {
+  const r = InvoiceLine.of({
+    qty,
+    unitPrice: mustMoney(amount, c),
+    taxRate: mustRate(bp),
+  });
   if (!isOk(r)) throw new Error(`bad line`);
   return r.value;
 };
@@ -46,8 +55,15 @@ const cust = unsafeId<"CustomerId">("cus-1") as CustomerId;
 const now = (ms = 1_700_000_000_000): Instant => Instant.fromEpochMillis(ms);
 const evId = (s: string): DomainEventId => unsafeId<"DomainEvent">(s);
 
-const mustInvoice = (currency: Currency = USD, customerId?: CustomerId, id: InvoiceId = idA): Invoice => {
-  const props = customerId === undefined ? { id, number: mustNumber("INV-2026-0001"), currency } : { id, number: mustNumber("INV-2026-0001"), currency, customerId };
+const mustInvoice = (
+  currency: Currency = USD,
+  customerId?: CustomerId,
+  id: InvoiceId = idA,
+): Invoice => {
+  const props =
+    customerId === undefined
+      ? { id, number: mustNumber("INV-2026-0001"), currency }
+      : { id, number: mustNumber("INV-2026-0001"), currency, customerId };
   const r = Invoice.create(props);
   if (!isOk(r)) throw new Error("bad invoice");
   return r.value;
@@ -72,7 +88,11 @@ describe("Invoice — construction", () => {
   test("exposes identity via Entity.id (no self-minting)", () => {
     const inv = mustInvoice();
     expect(inv.id).toBe(idA);
-    const other = Invoice.create({ id: idB, number: mustNumber("INV-2026-0002"), currency: USD });
+    const other = Invoice.create({
+      id: idB,
+      number: mustNumber("INV-2026-0002"),
+      currency: USD,
+    });
     if (!isOk(other)) throw new Error("nope");
     expect(other.value.id).toBe(idB);
   });
@@ -231,7 +251,14 @@ describe("Invoice — design boundary guards", () => {
   test("InvoiceLine exposes no aggregation methods (line stays a VO)", () => {
     const line = mustLine(1, 100, 0);
     const proto = Object.getPrototypeOf(line) as Record<string, unknown>;
-    const forbidden = ["sum", "total", "subtotal", "totalGross", "totalNet", "totalTax"];
+    const forbidden = [
+      "sum",
+      "total",
+      "subtotal",
+      "totalGross",
+      "totalNet",
+      "totalTax",
+    ];
     for (const name of forbidden) {
       expect(proto[name]).toBeUndefined();
     }
@@ -250,6 +277,8 @@ describe("Invoice — design boundary guards", () => {
     expect((inv as unknown as Record<string, unknown>)["status"]).toBeTypeOf(
       "function",
     );
-    expect((inv as unknown as Record<string, unknown>)["_status"]).toBeUndefined();
+    expect(
+      (inv as unknown as Record<string, unknown>)["_status"],
+    ).toBeUndefined();
   });
 });

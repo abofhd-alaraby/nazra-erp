@@ -30,7 +30,8 @@ function normalize(input: unknown): CustomerLayoutPrefs {
     mobile: { ...DEFAULTS.mobile, ...(p.mobile ?? {}) },
     desktop: { ...DEFAULTS.desktop, ...(p.desktop ?? {}) },
     compact: !!p.compact,
-    updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : DEFAULTS.updatedAt,
+    updatedAt:
+      typeof p.updatedAt === "string" ? p.updatedAt : DEFAULTS.updatedAt,
   };
 }
 
@@ -79,22 +80,33 @@ export function useCustomerLayoutPrefs() {
       if (cancelled) return;
       remoteLoadedRef.current = true;
       if (error || !data) return;
-      const remoteRaw = (data.table_settings as Record<string, unknown> | null)?.[DB_SETTINGS_KEY];
+      const remoteRaw = (
+        data.table_settings as Record<string, unknown> | null
+      )?.[DB_SETTINGS_KEY];
       if (!remoteRaw) return;
       const remote = normalize(remoteRaw);
       const local = readLocal();
-      const winner = Date.parse(remote.updatedAt) >= Date.parse(local.updatedAt) ? remote : local;
-      lastSyncedJsonRef.current = JSON.stringify({ ...winner, updatedAt: undefined });
+      const winner =
+        Date.parse(remote.updatedAt) >= Date.parse(local.updatedAt)
+          ? remote
+          : local;
+      lastSyncedJsonRef.current = JSON.stringify({
+        ...winner,
+        updatedAt: undefined,
+      });
       setPrefs(winner);
       writeLocal(winner);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
 
   // 2) Persist locally + push to DB on change (debounced 400ms; skip if no semantic delta).
   useEffect(() => {
     writeLocal(prefs);
-    if (writeTimerRef.current != null) window.clearTimeout(writeTimerRef.current);
+    if (writeTimerRef.current != null)
+      window.clearTimeout(writeTimerRef.current);
     if (!user?.id || !remoteLoadedRef.current) return;
 
     const semantic = JSON.stringify({ ...prefs, updatedAt: undefined });
@@ -109,7 +121,8 @@ export function useCustomerLayoutPrefs() {
           .maybeSingle();
 
         const merged = {
-          ...((existing?.table_settings as Record<string, unknown> | null) ?? {}),
+          ...((existing?.table_settings as Record<string, unknown> | null) ??
+            {}),
           [DB_SETTINGS_KEY]: { ...prefs, updatedAt: new Date().toISOString() },
         };
 
@@ -131,7 +144,8 @@ export function useCustomerLayoutPrefs() {
     }, 400);
 
     return () => {
-      if (writeTimerRef.current != null) window.clearTimeout(writeTimerRef.current);
+      if (writeTimerRef.current != null)
+        window.clearTimeout(writeTimerRef.current);
     };
   }, [prefs, user?.id]);
 
@@ -151,23 +165,37 @@ export function useCustomerLayoutPrefs() {
       .channel(`user_preferences:${user.id}`)
       .on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "user_preferences", filter: `user_id=eq.${user.id}` },
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "user_preferences",
+          filter: `user_id=eq.${user.id}`,
+        },
         (payload) => {
-          const remoteRaw = (payload.new as { table_settings?: Record<string, unknown> } | null)?.table_settings?.[DB_SETTINGS_KEY];
+          const remoteRaw = (
+            payload.new as { table_settings?: Record<string, unknown> } | null
+          )?.table_settings?.[DB_SETTINGS_KEY];
           if (!remoteRaw) return;
           const remote = normalize(remoteRaw);
           if (Date.parse(remote.updatedAt) > Date.parse(prefs.updatedAt)) {
-            lastSyncedJsonRef.current = JSON.stringify({ ...remote, updatedAt: undefined });
+            lastSyncedJsonRef.current = JSON.stringify({
+              ...remote,
+              updatedAt: undefined,
+            });
             setPrefs(remote);
             writeLocal(remote);
           }
         },
       )
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [user?.id, prefs.updatedAt]);
 
-  const stamp = (next: Omit<CustomerLayoutPrefs, "updatedAt">): CustomerLayoutPrefs => ({
+  const stamp = (
+    next: Omit<CustomerLayoutPrefs, "updatedAt">,
+  ): CustomerLayoutPrefs => ({
     ...next,
     updatedAt: new Date().toISOString(),
   });
@@ -176,9 +204,12 @@ export function useCustomerLayoutPrefs() {
     setPrefs((p) => stamp({ ...p, mobile: { ...p.mobile, [key]: value } }));
   }, []);
 
-  const setDesktopSection = useCallback((key: DesktopSection, value: boolean) => {
-    setPrefs((p) => stamp({ ...p, desktop: { ...p.desktop, [key]: value } }));
-  }, []);
+  const setDesktopSection = useCallback(
+    (key: DesktopSection, value: boolean) => {
+      setPrefs((p) => stamp({ ...p, desktop: { ...p.desktop, [key]: value } }));
+    },
+    [],
+  );
 
   const toggleCompact = useCallback(() => {
     setPrefs((p) => stamp({ ...p, compact: !p.compact }));
@@ -199,17 +230,30 @@ export function useCustomerLayoutPrefs() {
     [prefs.compact, prefs.desktop],
   );
 
-  return useMemo(() => ({
-    prefs,
-    setMobileSection,
-    setDesktopSection,
-    toggleCompact,
-    setCompact,
-    reset,
-    isMobileVisible,
-    isDesktopVisible,
-    isSyncing: !!user?.id && !remoteLoadedRef.current,
-  }), [prefs, setMobileSection, setDesktopSection, toggleCompact, setCompact, reset, isMobileVisible, isDesktopVisible, user?.id]);
+  return useMemo(
+    () => ({
+      prefs,
+      setMobileSection,
+      setDesktopSection,
+      toggleCompact,
+      setCompact,
+      reset,
+      isMobileVisible,
+      isDesktopVisible,
+      isSyncing: !!user?.id && !remoteLoadedRef.current,
+    }),
+    [
+      prefs,
+      setMobileSection,
+      setDesktopSection,
+      toggleCompact,
+      setCompact,
+      reset,
+      isMobileVisible,
+      isDesktopVisible,
+      user?.id,
+    ],
+  );
 }
 
 export type UseCustomerLayoutPrefs = ReturnType<typeof useCustomerLayoutPrefs>;

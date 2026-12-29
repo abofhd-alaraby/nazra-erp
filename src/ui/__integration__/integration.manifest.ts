@@ -42,12 +42,7 @@ export const integrationManifest = {
     "LoadingState",
     "Pagination",
   ] as const,
-  perfPoints: [
-    "firstRender",
-    "sort",
-    "selectionToggle",
-    "dialogOpen",
-  ] as const,
+  perfPoints: ["firstRender", "sort", "selectionToggle", "dialogOpen"] as const,
 } as const;
 
 export type ManifestScenario = (typeof integrationManifest.scenarios)[number];

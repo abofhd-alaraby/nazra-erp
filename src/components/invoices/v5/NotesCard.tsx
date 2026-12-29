@@ -4,8 +4,8 @@
  * Item 4 (نص جاهز): the ready-made notes list opens next to the customer-visible
  * notes box and appends the chosen text. Internal notes never print.
  */
-import { useState } from 'react';
-import { StickyNote, ChevronDown, Lock } from 'lucide-react';
+import { useState } from "react";
+import { StickyNote, ChevronDown, Lock } from "lucide-react";
 
 export interface NotesCardProps {
   notes: string;
@@ -54,7 +54,7 @@ export function NotesCard(props: NotesCardProps) {
                   <ChevronDown style={{ width: 10, height: 10 }} />
                 </button>
                 {templatesOpen && (
-                  <div className="pop tpl-pop" style={{ display: 'block' }}>
+                  <div className="pop tpl-pop" style={{ display: "block" }}>
                     {templates.map((template) => (
                       <button
                         key={template}
@@ -72,7 +72,10 @@ export function NotesCard(props: NotesCardProps) {
                 )}
               </span>
             </label>
-            <div className="field" style={{ height: 46, alignItems: 'flex-start', paddingTop: 7 }}>
+            <div
+              className="field"
+              style={{ height: 46, alignItems: "flex-start", paddingTop: 7 }}
+            >
               <textarea
                 id="nzv5-notes"
                 className="nzv5-textarea"
@@ -84,27 +87,33 @@ export function NotesCard(props: NotesCardProps) {
           </div>
           <div>
             <label className="lbl" htmlFor="nzv5-internal-notes">
-              <Lock style={{ width: 11, height: 11, color: 'var(--muted-2)' }} />
+              <Lock
+                style={{ width: 11, height: 11, color: "var(--muted-2)" }}
+              />
               ملاحظات داخلية (لا تظهر للعميل)
               <span className="inline-hint">
-                {internalNotesAvailable ? 'اختياري' : 'غير متاح'}
+                {internalNotesAvailable ? "اختياري" : "غير متاح"}
               </span>
             </label>
             <div
-              className={`field${internalNotesAvailable ? '' : ' nzv5-field-locked'}`}
-              style={{ height: 46, alignItems: 'flex-start', paddingTop: 7 }}
+              className={`field${internalNotesAvailable ? "" : " nzv5-field-locked"}`}
+              style={{ height: 46, alignItems: "flex-start", paddingTop: 7 }}
             >
               <textarea
                 id="nzv5-internal-notes"
                 className="nzv5-textarea"
-                placeholder={internalNotesAvailable ? 'ملاحظة داخلية — مش بتظهر للعميل.' : ''}
-                value={internalNotesAvailable ? internalNotes : ''}
+                placeholder={
+                  internalNotesAvailable
+                    ? "ملاحظة داخلية — مش بتظهر للعميل."
+                    : ""
+                }
+                value={internalNotesAvailable ? internalNotes : ""}
                 onChange={(event) => onInternalNotesChange(event.target.value)}
                 disabled={!internalNotesAvailable}
                 title={
                   internalNotesAvailable
                     ? undefined
-                    : 'العمود internal_notes لسه مش موجود — الملاحظة هتضيع لو اتكتبت'
+                    : "العمود internal_notes لسه مش موجود — الملاحظة هتضيع لو اتكتبت"
                 }
               />
             </div>

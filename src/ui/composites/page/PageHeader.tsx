@@ -24,15 +24,21 @@ export const PageHeader = React.forwardRef<HTMLElement, PageHeaderProps>(
       className={cn("flex flex-col gap-2 border-b pb-4", className)}
       {...props}
     >
-      {breadcrumb ? <div className="text-sm text-muted-foreground">{breadcrumb}</div> : null}
+      {breadcrumb ? (
+        <div className="text-sm text-muted-foreground">{breadcrumb}</div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold leading-tight tracking-tight">{title}</h1>
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight">
+            {title}
+          </h1>
           {description ? (
             <p className="text-sm text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+        {actions ? (
+          <div className="flex items-center gap-2">{actions}</div>
+        ) : null}
       </div>
     </header>
   ),

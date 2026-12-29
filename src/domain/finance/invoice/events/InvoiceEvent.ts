@@ -16,8 +16,10 @@
 import type { DomainEvent, Id } from "@/shared-kernel";
 import type { InvoiceId } from "../InvoiceId";
 
-export interface InvoiceEvent<TType extends string, TPayload>
-  extends DomainEvent<TPayload> {
+export interface InvoiceEvent<
+  TType extends string,
+  TPayload,
+> extends DomainEvent<TPayload> {
   readonly type: TType;
   readonly invoiceId: InvoiceId;
   readonly sequence: number;

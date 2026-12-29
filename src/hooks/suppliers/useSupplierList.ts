@@ -18,25 +18,49 @@ interface UseSupplierListOptions {
 
 export function useSupplierList(options: UseSupplierListOptions) {
   const {
-    debouncedSearch, governorateFilter, categoryFilter,
-    statusFilter, currentPage, pageSize, sortConfig,
+    debouncedSearch,
+    governorateFilter,
+    categoryFilter,
+    statusFilter,
+    currentPage,
+    pageSize,
+    sortConfig,
   } = options;
 
-  const filterKey = [debouncedSearch, governorateFilter, categoryFilter, statusFilter];
+  const filterKey = [
+    debouncedSearch,
+    governorateFilter,
+    categoryFilter,
+    statusFilter,
+  ];
 
-  const { data: queryResult, isLoading, isFetching, refetch, error } = useQuery({
-    queryKey: ['suppliers', ...filterKey, currentPage, pageSize, sortConfig.key, sortConfig.direction],
+  const {
+    data: queryResult,
+    isLoading,
+    isFetching,
+    refetch,
+    error,
+  } = useQuery({
+    queryKey: [
+      "suppliers",
+      ...filterKey,
+      currentPage,
+      pageSize,
+      sortConfig.key,
+      sortConfig.direction,
+    ],
     placeholderData: keepPreviousData,
-    queryFn: () => supplierRepository.findAll(
-      {
-        search: debouncedSearch,
-        governorate: governorateFilter,
-        category: categoryFilter,
-        status: statusFilter,
-      },
-      { key: sortConfig.key || 'name', direction: sortConfig.direction },
-      { page: currentPage, pageSize }
-    ),
+    queryFn: () =>
+      supplierRepository.findAll(
+        {
+          search: debouncedSearch,
+          governorate: governorateFilter,
+          category: categoryFilter,
+          status: statusFilter,
+        },
+        { key: sortConfig.key || "name", direction: sortConfig.direction },
+        { page: currentPage, pageSize },
+      ),
   });
 
   const suppliers = queryResult?.data || [];

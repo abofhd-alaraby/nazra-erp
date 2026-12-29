@@ -11,7 +11,7 @@ import { usePipelineOrders, usePipelineInvoices } from "@/hooks/quotations";
 import { useNavigate } from "@/lib/router-compat";
 import { ListErrorState } from "@/components/shared/ListErrorState";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { formatMoney } from '@/lib/format';
+import { formatMoney } from "@/lib/format";
 
 export default function SalesPipelinePage() {
   const navigate = useNavigate();
@@ -73,13 +73,25 @@ export default function SalesPipelinePage() {
       <Card className="p-4">
         {tab === "orders" ? (
           <>
-            <h2 className="font-semibold mb-3">أوامر بيع جاهزة للتحويل لفاتورة</h2>
+            <h2 className="font-semibold mb-3">
+              أوامر بيع جاهزة للتحويل لفاتورة
+            </h2>
             {orders.isLoading ? (
-              <div className="text-center py-6 text-muted-foreground">جارٍ التحميل…</div>
+              <div className="text-center py-6 text-muted-foreground">
+                جارٍ التحميل…
+              </div>
             ) : orders.error ? (
-              <ListErrorState error={orders.error} onRetry={() => orders.refetch()} />
+              <ListErrorState
+                error={orders.error}
+                onRetry={() => orders.refetch()}
+              />
             ) : (orders.data ?? []).length === 0 ? (
-              <EmptyState icon={ShoppingCart} title="لا توجد أوامر بيع جاهزة" description="ستظهر هنا أوامر البيع القابلة للتحويل لفاتورة." compact />
+              <EmptyState
+                icon={ShoppingCart}
+                title="لا توجد أوامر بيع جاهزة"
+                description="ستظهر هنا أوامر البيع القابلة للتحويل لفاتورة."
+                compact
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -97,20 +109,24 @@ export default function SalesPipelinePage() {
                       <tr key={o.id} className="border-b hover:bg-muted/30">
                         <td className="p-2 font-mono">{o.order_number}</td>
                         <td className="p-2">{o.customers?.name ?? "—"}</td>
-                        <td className="p-2 font-medium">{formatMoney(o.total_amount)}</td>
+                        <td className="p-2 font-medium">
+                          {formatMoney(o.total_amount)}
+                        </td>
                         <td className="p-2">
                           <Badge variant="outline">{o.status}</Badge>
                         </td>
                         <td className="p-2">
-                          {o.status !== "invoiced" && o.status !== "cancelled" && (
-                            <Button
-                              size="sm"
-                              onClick={() => convertOI.mutate(o.id)}
-                              disabled={convertOI.isPending}
-                            >
-                              <ArrowLeft className="h-4 w-4 ms-1" /> تحويل لفاتورة
-                            </Button>
-                          )}
+                          {o.status !== "invoiced" &&
+                            o.status !== "cancelled" && (
+                              <Button
+                                size="sm"
+                                onClick={() => convertOI.mutate(o.id)}
+                                disabled={convertOI.isPending}
+                              >
+                                <ArrowLeft className="h-4 w-4 ms-1" /> تحويل
+                                لفاتورة
+                              </Button>
+                            )}
                         </td>
                       </tr>
                     ))}
@@ -121,13 +137,25 @@ export default function SalesPipelinePage() {
           </>
         ) : (
           <>
-            <h2 className="font-semibold mb-3">فواتير جاهزة لإصدار إذن تسليم</h2>
+            <h2 className="font-semibold mb-3">
+              فواتير جاهزة لإصدار إذن تسليم
+            </h2>
             {invoices.isLoading ? (
-              <div className="text-center py-6 text-muted-foreground">جارٍ التحميل…</div>
+              <div className="text-center py-6 text-muted-foreground">
+                جارٍ التحميل…
+              </div>
             ) : invoices.error ? (
-              <ListErrorState error={invoices.error} onRetry={() => invoices.refetch()} />
+              <ListErrorState
+                error={invoices.error}
+                onRetry={() => invoices.refetch()}
+              />
             ) : (invoices.data ?? []).length === 0 ? (
-              <EmptyState icon={Receipt} title="لا توجد فواتير جاهزة" description="ستظهر هنا الفواتير القابلة لإصدار إذن تسليم." compact />
+              <EmptyState
+                icon={Receipt}
+                title="لا توجد فواتير جاهزة"
+                description="ستظهر هنا الفواتير القابلة لإصدار إذن تسليم."
+                compact
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -145,17 +173,22 @@ export default function SalesPipelinePage() {
                       <tr key={i.id} className="border-b hover:bg-muted/30">
                         <td className="p-2 font-mono">{i.invoice_number}</td>
                         <td className="p-2">{i.customers?.name ?? "—"}</td>
-                        <td className="p-2 font-medium">{formatMoney(i.total_amount)}</td>
+                        <td className="p-2 font-medium">
+                          {formatMoney(i.total_amount)}
+                        </td>
                         <td className="p-2">
                           <Badge variant="outline">{i.payment_status}</Badge>
                         </td>
                         <td className="p-2">
                           <Button
                             size="sm"
-                            onClick={() => convertID.mutate({ invoiceId: i.id })}
+                            onClick={() =>
+                              convertID.mutate({ invoiceId: i.id })
+                            }
                             disabled={convertID.isPending}
                           >
-                            <ArrowLeft className="h-4 w-4 ms-1" /> إنشاء إذن تسليم
+                            <ArrowLeft className="h-4 w-4 ms-1" /> إنشاء إذن
+                            تسليم
                           </Button>
                         </td>
                       </tr>

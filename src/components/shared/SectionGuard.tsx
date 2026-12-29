@@ -1,11 +1,11 @@
-import { ReactNode } from 'react';
-import { useLocation } from '@/lib/router-compat';
-import { ShieldAlert } from '@/ui/icons';
-import { useAuth } from '@/hooks/useAuth';
-import { useSectionAccess } from '@/hooks/useSectionAccess';
-import { resolveRouteAccess } from '@/lib/navSectionMap';
-import PageLoadingState from '@/components/shared/PageLoadingState';
-import NotFound from '@/pages/NotFound';
+import { ReactNode } from "react";
+import { useLocation } from "@/lib/router-compat";
+import { ShieldAlert } from "@/ui/icons";
+import { useAuth } from "@/hooks/useAuth";
+import { useSectionAccess } from "@/hooks/useSectionAccess";
+import { resolveRouteAccess } from "@/lib/navSectionMap";
+import PageLoadingState from "@/components/shared/PageLoadingState";
+import NotFound from "@/pages/NotFound";
 
 interface SectionGuardProps {
   children: ReactNode;
@@ -30,37 +30,45 @@ export default function SectionGuard({ children }: SectionGuardProps) {
   const { userRole, loading: authLoading } = useAuth();
   const { can, loading } = useSectionAccess();
 
-  const path = location.pathname || '/';
+  const path = location.pathname || "/";
   const access = resolveRouteAccess({
     path,
     userRole,
     permissionsLoading: loading,
-    canView: (section) => can(section, 'view'),
+    canView: (section) => can(section, "view"),
   });
 
-  if (authLoading || access.state === 'loading') {
+  if (authLoading || access.state === "loading") {
     return <PageLoadingState />;
   }
 
-  if (access.state === 'unmapped') {
+  if (access.state === "unmapped") {
     // An unclassified route is a bug in the inventory, not a permission
     // problem: the visitor gets the app's own "not found" page, and the warning
     // is for whoever added the route, in a dev build only.
     if (import.meta.env.DEV) {
-      console.error('[SectionGuard] route is not classified in src/lib/navSectionMap.ts:', path);
+      console.error(
+        "[SectionGuard] route is not classified in src/lib/navSectionMap.ts:",
+        path,
+      );
     }
     return <NotFound />;
   }
 
-  if (access.state === 'forbidden') {
-    const section = access.classification.kind === 'section' ? access.classification.section : 'admin';
+  if (access.state === "forbidden") {
+    const section =
+      access.classification.kind === "section"
+        ? access.classification.section
+        : "admin";
     return (
       <div dir="rtl" className="mx-auto max-w-xl p-6">
         <div className="rounded-xl border bg-card p-8 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
             <ShieldAlert className="h-7 w-7 text-destructive" />
           </div>
-          <h1 className="mb-2 text-xl font-bold">لا تملك صلاحية الوصول لهذا القسم</h1>
+          <h1 className="mb-2 text-xl font-bold">
+            لا تملك صلاحية الوصول لهذا القسم
+          </h1>
           <p className="text-sm text-muted-foreground">
             دورك الحالي لا يسمح بفتح هذه الصفحة. لو محتاجها، اطلب من مدير النظام
             تفعيل الصلاحية من صفحة صلاحيات المستخدمين.

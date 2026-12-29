@@ -25,43 +25,105 @@ function workspaceOf(p) {
   if (p.startsWith("/dev")) return "dev";
   if (p.startsWith("admin")) return "admin";
   const seg = p.replace(/^\//, "").split("/")[0];
-  if (["invoices", "payments", "credit-notes", "treasury", "expenses", "accounting", "collections", "supplier-payments"].includes(seg)) return "finance";
-  if (["customers", "sales-orders", "quotes", "quotations", "sales-pipeline"].includes(seg)) return "sales";
-  if (["products", "categories", "inventory", "price-lists"].includes(seg)) return "inventory";
-  if (["suppliers", "purchase-orders", "purchase-invoices", "goods-receipts", "delivery-notes"].includes(seg)) return "procurement";
+  if (
+    [
+      "invoices",
+      "payments",
+      "credit-notes",
+      "treasury",
+      "expenses",
+      "accounting",
+      "collections",
+      "supplier-payments",
+    ].includes(seg)
+  )
+    return "finance";
+  if (
+    [
+      "customers",
+      "sales-orders",
+      "quotes",
+      "quotations",
+      "sales-pipeline",
+    ].includes(seg)
+  )
+    return "sales";
+  if (["products", "categories", "inventory", "price-lists"].includes(seg))
+    return "inventory";
+  if (
+    [
+      "suppliers",
+      "purchase-orders",
+      "purchase-invoices",
+      "goods-receipts",
+      "delivery-notes",
+    ].includes(seg)
+  )
+    return "procurement";
   if (["employees", "attendance"].includes(seg)) return "hr";
   if (["reports", "kpis"].includes(seg)) return "reports";
-  if (["settings", "notifications", "search", "tasks", "approvals", "attachments", "profile", "sync", "install"].includes(seg)) return "system";
-  if (["auth", "forgot-password", "reset-password", "landing"].includes(seg)) return "auth";
+  if (
+    [
+      "settings",
+      "notifications",
+      "search",
+      "tasks",
+      "approvals",
+      "attachments",
+      "profile",
+      "sync",
+      "install",
+    ].includes(seg)
+  )
+    return "system";
+  if (["auth", "forgot-password", "reset-password", "landing"].includes(seg))
+    return "auth";
   return "other";
 }
 
 function requiresAuth(p) {
   if (!p || p === "(index)") return true;
-  if (["/auth", "/landing", "/forgot-password", "/reset-password"].includes(p)) return false;
+  if (["/auth", "/landing", "/forgot-password", "/reset-password"].includes(p))
+    return false;
   return true;
 }
 
-const enriched = routes.map(r => ({
-  route: r.path,
-  element: r.element,
-  workspace: workspaceOf(r.path),
-  requiresAuth: requiresAuth(r.path),
-  permission: r.path.startsWith("admin") || r.path.startsWith("/platform") ? "admin" : "user",
-  dataSources: [],
-  mainRepository: null,
-  workflowCandidate: ["invoices", "purchase-invoices", "quotations", "credit-notes", "sales-orders", "purchase-orders", "goods-receipts", "delivery-notes", "approvals"].some(s => (r.path ?? "").includes(s)),
-})).sort((a, b) => a.route.localeCompare(b.route));
+const enriched = routes
+  .map((r) => ({
+    route: r.path,
+    element: r.element,
+    workspace: workspaceOf(r.path),
+    requiresAuth: requiresAuth(r.path),
+    permission:
+      r.path.startsWith("admin") || r.path.startsWith("/platform")
+        ? "admin"
+        : "user",
+    dataSources: [],
+    mainRepository: null,
+    workflowCandidate: [
+      "invoices",
+      "purchase-invoices",
+      "quotations",
+      "credit-notes",
+      "sales-orders",
+      "purchase-orders",
+      "goods-receipts",
+      "delivery-notes",
+      "approvals",
+    ].some((s) => (r.path ?? "").includes(s)),
+  }))
+  .sort((a, b) => a.route.localeCompare(b.route));
 
 const byWorkspace = {};
-for (const r of enriched) byWorkspace[r.workspace] = (byWorkspace[r.workspace] ?? 0) + 1;
+for (const r of enriched)
+  byWorkspace[r.workspace] = (byWorkspace[r.workspace] ?? 0) + 1;
 
 const report = {
   schemaVersion: 1,
   baselineVersion: "UX-0",
   totalRoutes: enriched.length,
   byWorkspace,
-  workflowCandidates: enriched.filter(r => r.workflowCandidate).length,
+  workflowCandidates: enriched.filter((r) => r.workflowCandidate).length,
   routes: enriched,
 };
 

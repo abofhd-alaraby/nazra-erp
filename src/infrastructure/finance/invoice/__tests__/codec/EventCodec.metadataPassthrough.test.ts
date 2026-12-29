@@ -21,7 +21,9 @@ import {
   makeInvoiceId,
 } from "@/application/finance/invoice/__tests__/fakes/testKit";
 
-async function buildRows(invoiceId: string): Promise<readonly PersistedEventRow[]> {
+async function buildRows(
+  invoiceId: string,
+): Promise<readonly PersistedEventRow[]> {
   const { repository, clock, idPort } = makeDeps();
   const issue = new IssueInvoiceHandler({ repository, clock, idPort });
   const r = await issue.execute(makeIssueCmd({ invoiceId }), TEST_CTX);
@@ -60,7 +62,9 @@ describe("EventCodec / Rehydrator — metadata is operational-only (A2)", () => 
     expect(isOk(noisy)).toBe(true);
     if (!isOk(baseline) || !isOk(noisy)) return;
 
-    expect(noisy.value.committedVersion()).toBe(baseline.value.committedVersion());
+    expect(noisy.value.committedVersion()).toBe(
+      baseline.value.committedVersion(),
+    );
     expect(String(noisy.value.id)).toBe(String(baseline.value.id));
   });
 

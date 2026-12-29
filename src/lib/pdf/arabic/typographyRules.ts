@@ -8,7 +8,7 @@
  * Layered AFTER `buildArabicCss()` so it overrides defaults when
  * the caller opts in.
  */
-import type { PdfConfig } from '../config/pdfConfigSchema';
+import type { PdfConfig } from "../config/pdfConfigSchema";
 
 export interface TypographyRulesOptions {
   /** Heuristic: page has tashkeel (Quranic-style) — extra line height. */
@@ -22,12 +22,12 @@ export interface TypographyRulesOptions {
  * payload `css` field or layers it on top of `buildArabicCss().css`.
  */
 export function buildTypographyRulesCss(
-  cfg: Pick<PdfConfig, 'typography'>,
+  cfg: Pick<PdfConfig, "typography">,
   opts: TypographyRulesOptions = {},
 ): string {
   const t = cfg.typography;
   const lh = opts.hasTashkeel ? Math.max(t.lineHeight, 2.0) : t.lineHeight;
-  const padY = opts.descenderSafe ? '0.18em' : '0.08em';
+  const padY = opts.descenderSafe ? "0.18em" : "0.08em";
 
   return `
 :root {

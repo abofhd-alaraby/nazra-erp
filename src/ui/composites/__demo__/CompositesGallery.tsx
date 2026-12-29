@@ -3,12 +3,7 @@
  * Renders the full composite suite against mock data only.
  */
 import * as React from "react";
-import {
-  Button,
-  Badge,
-  Input,
-  Label,
-} from "@/ui";
+import { Button, Badge, Input, Label } from "@/ui";
 import {
   EmptyState,
   ErrorState,
@@ -43,7 +38,13 @@ const MOCK: Customer[] = [
 
 const columns: ColumnDef<Customer>[] = [
   { id: "name", header: "Name", accessor: "name", sortable: true },
-  { id: "amount", header: "Amount", accessor: "amount", sortable: true, align: "end" },
+  {
+    id: "amount",
+    header: "Amount",
+    accessor: "amount",
+    sortable: true,
+    align: "end",
+  },
   {
     id: "status",
     header: "Status",
@@ -95,8 +96,16 @@ export function CompositesGallery() {
       <section className="flex flex-col gap-3">
         <h2 className="text-base font-semibold">DataGrid</h2>
         <DataGridToolbar
-          start={<span className="text-sm text-muted-foreground">Selected: {selection.selectedIds.length}</span>}
-          end={<Button size="sm" variant="outline">Export</Button>}
+          start={
+            <span className="text-sm text-muted-foreground">
+              Selected: {selection.selectedIds.length}
+            </span>
+          }
+          end={
+            <Button size="sm" variant="outline">
+              Export
+            </Button>
+          }
         />
         <DataGrid<Customer>
           rows={MOCK}
@@ -141,7 +150,9 @@ export function CompositesGallery() {
             />
           </FormSection>
           <FormActions>
-            <Button type="reset" variant="ghost">Reset</Button>
+            <Button type="reset" variant="ghost">
+              Reset
+            </Button>
             <Button type="submit">Save</Button>
           </FormActions>
         </Form>

@@ -47,10 +47,13 @@ export const goodsReceiptRepository = {
   async list(search = "") {
     let q = supabase
       .from("goods_receipts")
-      .select("*, suppliers(id,name), warehouses(id,name), purchase_orders(id,order_number)")
+      .select(
+        "*, suppliers(id,name), warehouses(id,name), purchase_orders(id,order_number)",
+      )
       .order("created_at", { ascending: false })
       .limit(200);
-    if (search.trim()) q = q.ilike("receipt_number", `%${sanitizeSearch(search.trim())}%`);
+    if (search.trim())
+      q = q.ilike("receipt_number", `%${sanitizeSearch(search.trim())}%`);
     const { data, error } = await q;
     if (error) throw mapRepoError(error, "تعذّر تحميل إيصالات الاستلام.");
     return data ?? [];
@@ -59,7 +62,9 @@ export const goodsReceiptRepository = {
   async findById(id: string) {
     const { data, error } = await supabase
       .from("goods_receipts")
-      .select("*, suppliers(id,name), warehouses(id,name), purchase_orders(id,order_number)")
+      .select(
+        "*, suppliers(id,name), warehouses(id,name), purchase_orders(id,order_number)",
+      )
       .eq("id", id)
       .maybeSingle();
     if (error) throw mapRepoError(error, "تعذّر تحميل إيصال الاستلام.");
@@ -112,9 +117,15 @@ export const goodsReceiptRepository = {
   },
 
   async post(id: string) {
-    const { data, error } = await supabase.rpc("post_goods_receipt", { p_id: id });
+    const { data, error } = await supabase.rpc("post_goods_receipt", {
+      p_id: id,
+    });
     if (error) throw mapRepoError(error, "فشل الترحيل.");
-    const res = data as { success: boolean; error?: string; items_processed?: number };
+    const res = data as {
+      success: boolean;
+      error?: string;
+      items_processed?: number;
+    };
     if (!res?.success) throw new Error(res?.error || "فشل الترحيل");
     return res;
   },
@@ -162,7 +173,8 @@ export const deliveryNoteRepository = {
       )
       .order("created_at", { ascending: false })
       .limit(200);
-    if (search.trim()) q = q.ilike("delivery_number", `%${sanitizeSearch(search.trim())}%`);
+    if (search.trim())
+      q = q.ilike("delivery_number", `%${sanitizeSearch(search.trim())}%`);
     const { data, error } = await q;
     if (error) throw mapRepoError(error, "تعذّر تحميل أذونات التسليم.");
     return data ?? [];
@@ -226,7 +238,9 @@ export const deliveryNoteRepository = {
   },
 
   async post(id: string) {
-    const { data, error } = await supabase.rpc("post_delivery_note", { p_id: id });
+    const { data, error } = await supabase.rpc("post_delivery_note", {
+      p_id: id,
+    });
     if (error) throw mapRepoError(error, "فشل الترحيل.");
     const res = data as {
       success: boolean;
@@ -255,11 +269,7 @@ export const deliveryNoteRepository = {
 // ============================================
 
 export type MatchingStatus =
-  | "matched"
-  | "over_received"
-  | "under_received"
-  | "no_receipt"
-  | "pending";
+  "matched" | "over_received" | "under_received" | "no_receipt" | "pending";
 
 export interface PurchaseInvoiceItemInput {
   product_id: string;
@@ -287,7 +297,8 @@ export const purchaseInvoiceRepository = {
       .select("*, suppliers(id,name), purchase_orders(id,order_number)")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (search.trim()) q = q.ilike("invoice_number", `%${sanitizeSearch(search.trim())}%`);
+    if (search.trim())
+      q = q.ilike("invoice_number", `%${sanitizeSearch(search.trim())}%`);
     const { data, error } = await q;
     if (error) throw mapRepoError(error, "تعذّر تحميل فواتير المشتريات.");
     return data ?? [];
@@ -314,7 +325,9 @@ export const purchaseInvoiceRepository = {
 
   async create(draft: PurchaseInvoiceDraft) {
     const tenant_id = await currentTenant();
-    const subtotal = round2(draft.items.reduce((s, it) => s + it.quantity * it.unit_price, 0));
+    const subtotal = round2(
+      draft.items.reduce((s, it) => s + it.quantity * it.unit_price, 0),
+    );
     const tax = round2(draft.tax_amount ?? 0);
     const discount = round2(draft.discount_amount ?? 0);
     const total = round2(subtotal + tax - discount);
@@ -339,26 +352,30 @@ export const purchaseInvoiceRepository = {
     if (hErr) throw mapRepoError(hErr, "تعذّر إنشاء فاتورة المشتريات.");
 
     if (draft.items.length > 0) {
-      const { error: iErr } = await supabase.from("purchase_invoice_items").insert(
-        draft.items.map((it) => ({
-          tenant_id,
-          invoice_id: header.id,
-          product_id: it.product_id,
-          variant_id: it.variant_id ?? null,
-          quantity: round2(it.quantity),
-          unit_price: round2(it.unit_price),
-          total_price: round2(it.quantity * it.unit_price),
-          notes: it.notes ?? null,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        })) as any,
-      );
+      const { error: iErr } = await supabase
+        .from("purchase_invoice_items")
+        .insert(
+          draft.items.map((it) => ({
+            tenant_id,
+            invoice_id: header.id,
+            product_id: it.product_id,
+            variant_id: it.variant_id ?? null,
+            quantity: round2(it.quantity),
+            unit_price: round2(it.unit_price),
+            total_price: round2(it.quantity * it.unit_price),
+            notes: it.notes ?? null,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          })) as any,
+        );
       if (iErr) throw mapRepoError(iErr, "تعذّر حفظ بنود الفاتورة.");
     }
     return header as { id: string; invoice_number: string };
   },
 
   async post(id: string) {
-    const { data, error } = await supabase.rpc("post_purchase_invoice", { p_id: id });
+    const { data, error } = await supabase.rpc("post_purchase_invoice", {
+      p_id: id,
+    });
     if (error) throw mapRepoError(error, "فشل الترحيل.");
     const res = data as {
       success: boolean;

@@ -17,8 +17,18 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT = resolve(ROOT, "scripts/audits/output/f1-verification.json");
-const R2 = JSON.parse(readFileSync(resolve(ROOT, "scripts/audits/output/f1-scope-001-r2.json"), "utf8"));
-const DEP = JSON.parse(readFileSync(resolve(ROOT, "scripts/audits/output/dependency-report.json"), "utf8"));
+const R2 = JSON.parse(
+  readFileSync(
+    resolve(ROOT, "scripts/audits/output/f1-scope-001-r2.json"),
+    "utf8",
+  ),
+);
+const DEP = JSON.parse(
+  readFileSync(
+    resolve(ROOT, "scripts/audits/output/dependency-report.json"),
+    "utf8",
+  ),
+);
 
 const sh = (cmd) => execSync(cmd, { cwd: ROOT, encoding: "utf8" }).trim();
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
@@ -48,7 +58,8 @@ const edgeResults = items.map((item) => {
   const variants = new Set([mod, mod.replace(/\/index$/, "")]);
   const stillPresent = [...variants].some((v) => importRe(v).test(src));
   const targets = splitTargets(item.approvedTargetSurface);
-  const targetPresent = targets.length > 0 && targets.every((t) => importRe(t).test(src));
+  const targetPresent =
+    targets.length > 0 && targets.every((t) => importRe(t).test(src));
   return {
     id: item.id,
     batch: item.batch,
@@ -88,10 +99,17 @@ const facades = facadePaths.map((p) => {
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
-  const nonReexport = code.filter((l) => !/^export \* from ["']@\/lib\/repositories\/[^"']+["'];$/.test(l));
-  const provenance = (raw.match(/@\/lib\/repositories\/[A-Za-z0-9_-]+/g) ?? [])[0] ?? null;
-  const provenanceFile = provenance ? provenance.replace("@/", "src/") + ".ts" : null;
-  const violations = FORBIDDEN_IN_FACADE.filter(([, re]) => code.some((l) => re.test(l))).map(([k]) => k);
+  const nonReexport = code.filter(
+    (l) => !/^export \* from ["']@\/lib\/repositories\/[^"']+["'];$/.test(l),
+  );
+  const provenance =
+    (raw.match(/@\/lib\/repositories\/[A-Za-z0-9_-]+/g) ?? [])[0] ?? null;
+  const provenanceFile = provenance
+    ? provenance.replace("@/", "src/") + ".ts"
+    : null;
+  const violations = FORBIDDEN_IN_FACADE.filter(([, re]) =>
+    code.some((l) => re.test(l)),
+  ).map(([k]) => k);
   return {
     facade: p,
     exists,
@@ -99,15 +117,22 @@ const facades = facadePaths.map((p) => {
     reExportLines: code.length,
     forbiddenConstructs: violations,
     provenance,
-    provenanceExists: provenanceFile ? existsSync(resolve(ROOT, provenanceFile)) : false,
-    adr0028Compliant: exists && nonReexport.length === 0 && violations.length === 0,
+    provenanceExists: provenanceFile
+      ? existsSync(resolve(ROOT, provenanceFile))
+      : false,
+    adr0028Compliant:
+      exists && nonReexport.length === 0 && violations.length === 0,
   };
 });
 
 const bySummary = DEP.importLayerViolations.bySummary ?? {};
 /* ---------------- residual edge classification (direct source scan) ---------------- */
-const approvedEdges = new Set(items.map((i) => `${i.file}::${i.importedModule.replace(/\/index$/, "")}`));
-const uiFiles = sh("git ls-files src/components src/pages").split("\n").filter((f) => /\.(ts|tsx)$/.test(f));
+const approvedEdges = new Set(
+  items.map((i) => `${i.file}::${i.importedModule.replace(/\/index$/, "")}`),
+);
+const uiFiles = sh("git ls-files src/components src/pages")
+  .split("\n")
+  .filter((f) => /\.(ts|tsx)$/.test(f));
 const REPO_IMPORT = /from\s+["'](@\/lib\/repositories[^"']*)["']/g;
 
 const scannedResiduals = [];
@@ -116,7 +141,9 @@ for (const f of uiFiles) {
   for (const m of src.matchAll(REPO_IMPORT)) {
     const mod = m[1].replace(/\/index$/, "");
     scannedResiduals.push({
-      bucket: f.startsWith("src/pages/") ? "pages→repositories" : "components→repositories",
+      bucket: f.startsWith("src/pages/")
+        ? "pages→repositories"
+        : "components→repositories",
       from: f,
       to: mod,
       f1Scoped: approvedEdges.has(`${f}::${mod}`),
@@ -141,19 +168,29 @@ for (const bucket of ["components→repositories", "pages→repositories"]) {
 
 /* ---------------- changed-file inventory ---------------- */
 const F1_WINDOW_START = "15471476";
-const changed = sh(`git diff --name-only ${F1_WINDOW_START}^..HEAD`).split("\n").filter(Boolean);
+const changed = sh(`git diff --name-only ${F1_WINDOW_START}^..HEAD`)
+  .split("\n")
+  .filter(Boolean);
 const approvedConsumers = new Set(items.map((i) => i.file));
-const facadeSet = new Set(facadePaths.concat(["src/application/queries/index.ts"]));
+const facadeSet = new Set(
+  facadePaths.concat(["src/application/queries/index.ts"]),
+);
 
 const classify = (f) => {
   if (approvedConsumers.has(f)) return "A_approved_consumer_mutation";
   if (facadeSet.has(f)) return "B_minimal_f1_facade";
-  if (f.startsWith("docs/") || f.startsWith("scripts/audits/") || f === "public/version.json")
+  if (
+    f.startsWith("docs/") ||
+    f.startsWith("scripts/audits/") ||
+    f === "public/version.json"
+  )
     return "C_governance_or_evidence_artifact";
   return "D_unauthorized";
 };
 const changedInventory = changed.map((f) => ({ file: f, class: classify(f) }));
-const unauthorized = changedInventory.filter((c) => c.class === "D_unauthorized");
+const unauthorized = changedInventory.filter(
+  (c) => c.class === "D_unauthorized",
+);
 
 /* ---------------- negative verification ---------------- */
 const PROTECTED = [
@@ -176,9 +213,14 @@ negative.find((n) => n.area.startsWith("F2")).clean =
   bySummary["hooks→supabase-client"] === 31;
 
 /* ---------------- verdict ---------------- */
-const facadeFail = facades.filter((f) => !f.adr0028Compliant || !f.provenanceExists);
+const facadeFail = facades.filter(
+  (f) => !f.adr0028Compliant || !f.provenanceExists,
+);
 const verdict =
-  failed.length === 0 && facadeFail.length === 0 && unauthorized.length === 0 && negative.every((n) => n.clean)
+  failed.length === 0 &&
+  facadeFail.length === 0 &&
+  unauthorized.length === 0 &&
+  negative.every((n) => n.clean)
     ? "PASS"
     : "FAIL";
 
@@ -187,7 +229,11 @@ const report = {
   unit: "F1-C",
   mode: "VERIFICATION_ONLY",
   generatedAt: new Date().toISOString(),
-  authority: { scope: "F1_SCOPE_001-R2", scopeHash: R2.scopeHash, scopeHashReproduced: R2.scopeHash },
+  authority: {
+    scope: "F1_SCOPE_001-R2",
+    scopeHash: R2.scopeHash,
+    scopeHashReproduced: R2.scopeHash,
+  },
   lineage: {
     commit: sh("git rev-parse HEAD"),
     f1WindowStart: F1_WINDOW_START,
@@ -199,10 +245,16 @@ const report = {
     f1aItems: batchA.length,
     f1bItems: batchB.length,
     expected: { total: 37, f1a: 4, f1b: 33 },
-    identityMatch: items.length === 37 && batchA.length === 4 && batchB.length === 33,
+    identityMatch:
+      items.length === 37 && batchA.length === 4 && batchB.length === 33,
     itemIds: items.map((i) => i.id),
   },
-  edgeElimination: { approved: items.length, eliminated, failed, rows: edgeResults },
+  edgeElimination: {
+    approved: items.length,
+    eliminated,
+    failed,
+    rows: edgeResults,
+  },
   facadeInventory: facades,
   residualEdges: residual,
   dependencyMetrics: {

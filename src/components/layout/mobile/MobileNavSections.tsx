@@ -1,9 +1,9 @@
-import { memo } from 'react';
-import { useLocation, useNavigate } from '@/lib/router-compat';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Star } from '@/ui/icons';
+import { memo } from "react";
+import { useLocation, useNavigate } from "@/lib/router-compat";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Star } from "@/ui/icons";
 
 interface NavItem {
   title: string;
@@ -43,7 +43,7 @@ function MobileNavSections({
   const location = useLocation();
 
   const filterItems = (items: NavItem[]) => {
-    return items.filter(item => {
+    return items.filter((item) => {
       if (!item.roles) return true;
       if (!userRole) return false;
       return item.roles.includes(userRole);
@@ -67,8 +67,8 @@ function MobileNavSections({
 
         return (
           <div key={section.id}>
-            <div className={cn('flex items-center gap-2 mb-2', section.color)}>
-              <div className={cn('p-1.5 rounded', section.bgColor)}>
+            <div className={cn("flex items-center gap-2 mb-2", section.color)}>
+              <div className={cn("p-1.5 rounded", section.bgColor)}>
                 <SectionIcon className="h-3.5 w-3.5" />
               </div>
               <h3 className="text-sm font-semibold">{section.title}</h3>
@@ -81,12 +81,15 @@ function MobileNavSections({
                 const favorite = isFavorite(item.href);
 
                 return (
-                  <div key={item.href} className="flex items-center gap-1 group">
+                  <div
+                    key={item.href}
+                    className="flex items-center gap-1 group"
+                  >
                     <Button
-                      variant={active ? 'secondary' : 'ghost'}
+                      variant={active ? "secondary" : "ghost"}
                       className={cn(
-                        'flex-1 justify-start gap-3 h-10',
-                        active && `${section.bgColor} ${section.color}`
+                        "flex-1 justify-start gap-3 h-10",
+                        active && `${section.bgColor} ${section.color}`,
                       )}
                       onClick={() => onNavigate(item.href)}
                     >
@@ -95,12 +98,12 @@ function MobileNavSections({
                       {count !== undefined && count > 0 && (
                         <Badge
                           className={cn(
-                            'text-3xs h-5 min-w-[20px]',
+                            "text-3xs h-5 min-w-[20px]",
                             item.countColor,
-                            'text-white'
+                            "text-white",
                           )}
                         >
-                          {count > 99 ? '99+' : count}
+                          {count > 99 ? "99+" : count}
                         </Badge>
                       )}
                     </Button>
@@ -108,17 +111,17 @@ function MobileNavSections({
                       variant="ghost"
                       size="icon"
                       className={cn(
-                        'h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity',
-                        favorite && 'opacity-100'
+                        "h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity",
+                        favorite && "opacity-100",
                       )}
                       onClick={() => toggleFavorite(item.href, item.title)}
                     >
                       <Star
                         className={cn(
-                          'h-3.5 w-3.5',
+                          "h-3.5 w-3.5",
                           favorite
-                            ? 'fill-amber-500 text-amber-500'
-                            : 'text-muted-foreground'
+                            ? "fill-amber-500 text-amber-500"
+                            : "text-muted-foreground",
                         )}
                       />
                     </Button>

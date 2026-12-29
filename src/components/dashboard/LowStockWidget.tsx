@@ -1,13 +1,18 @@
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Progress } from '@/components/ui/progress';
-import { Package, AlertTriangle, ArrowLeft } from '@/ui/icons';
-import { useNavigate } from '@/lib/router-compat';
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/ui/progress";
+import { Package, AlertTriangle, ArrowLeft } from "@/ui/icons";
+import { useNavigate } from "@/lib/router-compat";
 
 interface LowStockProduct {
   id: string;
@@ -22,36 +27,40 @@ export function LowStockWidget() {
   const navigate = useNavigate();
 
   const { data: lowStockProducts, isLoading } = useQuery({
-    queryKey: ['low-stock-widget'],
+    queryKey: ["low-stock-widget"],
     queryFn: async () => {
       // Get products with min_stock defined
       const { data: products } = await supabase
-        .from('products')
-        .select('id, name, sku, min_stock')
-        .eq('is_active', true)
-        .gt('min_stock', 0);
+        .from("products")
+        .select("id, name, sku, min_stock")
+        .eq("is_active", true)
+        .gt("min_stock", 0);
 
       if (!products || products.length === 0) return [];
 
       // Get current stock for these products
       const { data: stock } = await supabase
-        .from('product_stock')
-        .select('product_id, quantity')
-        .in('product_id', products.map(p => p.id));
+        .from("product_stock")
+        .select("product_id, quantity")
+        .in(
+          "product_id",
+          products.map((p) => p.id),
+        );
 
       // Calculate stock per product
       const stockMap = new Map<string, number>();
-      (stock || []).forEach(s => {
+      (stock || []).forEach((s) => {
         const current = stockMap.get(s.product_id) || 0;
         stockMap.set(s.product_id, current + (s.quantity || 0));
       });
 
       // Filter low stock products
       const lowStock: LowStockProduct[] = products
-        .map(p => {
+        .map((p) => {
           const currentStock = stockMap.get(p.id) || 0;
           const minStock = p.min_stock || 0;
-          const stockPercentage = minStock > 0 ? (currentStock / minStock) * 100 : 100;
+          const stockPercentage =
+            minStock > 0 ? (currentStock / minStock) * 100 : 100;
           return {
             id: p.id,
             name: p.name,
@@ -61,7 +70,7 @@ export function LowStockWidget() {
             stockPercentage,
           };
         })
-        .filter(p => p.stockPercentage < 100)
+        .filter((p) => p.stockPercentage < 100)
         .sort((a, b) => a.stockPercentage - b.stockPercentage);
 
       return lowStock;
@@ -71,10 +80,11 @@ export function LowStockWidget() {
   });
 
   const getStockLevel = (percentage: number) => {
-    if (percentage === 0) return { label: 'نفذ', color: 'destructive' as const };
-    if (percentage < 25) return { label: 'حرج', color: 'destructive' as const };
-    if (percentage < 50) return { label: 'منخفض', color: 'default' as const };
-    return { label: 'قريب', color: 'secondary' as const };
+    if (percentage === 0)
+      return { label: "نفذ", color: "destructive" as const };
+    if (percentage < 25) return { label: "حرج", color: "destructive" as const };
+    if (percentage < 50) return { label: "منخفض", color: "default" as const };
+    return { label: "قريب", color: "secondary" as const };
   };
 
   if (isLoading) {
@@ -88,7 +98,7 @@ export function LowStockWidget() {
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
-            {[1, 2, 3].map(i => (
+            {[1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
           </div>
@@ -108,7 +118,11 @@ export function LowStockWidget() {
           <CardDescription>المنتجات التي تحتاج إعادة طلب</CardDescription>
         </div>
         {lowStockProducts && lowStockProducts.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => navigate('/inventory')}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/inventory")}
+          >
             عرض الكل
             <ArrowLeft className="me-2 h-4 w-4" />
           </Button>
@@ -141,8 +155,8 @@ export function LowStockWidget() {
                       <span>الحالي: {product.currentStock}</span>
                       <span>الحد الأدنى: {product.minStock}</span>
                     </div>
-                    <Progress 
-                      value={Math.min(product.stockPercentage, 100)} 
+                    <Progress
+                      value={Math.min(product.stockPercentage, 100)}
                       className="h-2"
                     />
                   </div>
@@ -153,7 +167,9 @@ export function LowStockWidget() {
         ) : (
           <div className="text-center py-8 text-muted-foreground">
             <Package className="h-10 w-10 mx-auto mb-2 text-success opacity-70" />
-            <p className="font-medium text-success">جميع المنتجات في المستوى الآمن</p>
+            <p className="font-medium text-success">
+              جميع المنتجات في المستوى الآمن
+            </p>
           </div>
         )}
       </CardContent>

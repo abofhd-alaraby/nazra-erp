@@ -10,8 +10,9 @@
  * `used` is what the customer already owes; only credit and installment add the new
  * invoice amount to it. A null or zero limit means "no limit set", not "zero allowed".
  */
-export type CreditPaymentMethod = 'cash' | 'bank' | 'credit' | 'advance' | 'installment';
-export type CreditState = 'ok' | 'warn' | 'block';
+export type CreditPaymentMethod =
+  "cash" | "bank" | "credit" | "advance" | "installment";
+export type CreditState = "ok" | "warn" | "block";
 
 export interface CreditLimitInput {
   creditLimit: number | null | undefined;
@@ -32,18 +33,23 @@ export interface CreditLimitResult {
   percent: number | null;
 }
 
-const ADDS_TO_DEBT = new Set<string>(['credit', 'installment']);
+const ADDS_TO_DEBT = new Set<string>(["credit", "installment"]);
 
-export function evaluateCreditLimit(input: CreditLimitInput): CreditLimitResult {
-  const limit = input.creditLimit == null || input.creditLimit <= 0 ? null : Number(input.creditLimit);
+export function evaluateCreditLimit(
+  input: CreditLimitInput,
+): CreditLimitResult {
+  const limit =
+    input.creditLimit == null || input.creditLimit <= 0
+      ? null
+      : Number(input.creditLimit);
   const used = Number(input.used ?? 0);
-  const method = (input.paymentMethod ?? '').toLowerCase();
+  const method = (input.paymentMethod ?? "").toLowerCase();
   const addsToDebt = ADDS_TO_DEBT.has(method);
   const projected = used + (addsToDebt ? Number(input.newAmount ?? 0) : 0);
 
   if (limit == null) {
     return {
-      state: 'ok',
+      state: "ok",
       blocked: false,
       requiresReason: false,
       limit: null,
@@ -55,12 +61,12 @@ export function evaluateCreditLimit(input: CreditLimitInput): CreditLimitResult 
   }
 
   const over = projected > limit;
-  const state: CreditState = !over ? 'ok' : addsToDebt ? 'block' : 'warn';
+  const state: CreditState = !over ? "ok" : addsToDebt ? "block" : "warn";
 
   return {
     state,
-    blocked: state === 'block',
-    requiresReason: state === 'block',
+    blocked: state === "block",
+    requiresReason: state === "block",
     limit,
     used,
     projected,

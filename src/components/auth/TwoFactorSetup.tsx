@@ -1,7 +1,13 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,15 +33,16 @@ import {
   Eye,
   EyeOff,
 } from "@/ui/icons";
-import { formatDate } from '@/lib/format';
-
+import { formatDate } from "@/lib/format";
 
 const TwoFactorSetup = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const [step, setStep] = useState<"check" | "setup" | "verify" | "complete">("check");
+  const [step, setStep] = useState<"check" | "setup" | "verify" | "complete">(
+    "check",
+  );
   const [secret, setSecret] = useState("");
   const [otpauthUrl, setOtpauthUrl] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
@@ -80,7 +87,7 @@ const TwoFactorSetup = () => {
       setStep("setup");
     },
     onError: (error: unknown) => {
-      logErrorSafely('TwoFactorSetup.setupMutation', error);
+      logErrorSafely("TwoFactorSetup.setupMutation", error);
       toast({
         title: "خطأ في إعداد المصادقة الثنائية",
         description: getSafeErrorMessage(error),
@@ -104,7 +111,7 @@ const TwoFactorSetup = () => {
       setStep("complete");
     },
     onError: (error: unknown) => {
-      logErrorSafely('TwoFactorSetup.enableMutation', error);
+      logErrorSafely("TwoFactorSetup.enableMutation", error);
       toast({
         title: "رمز غير صحيح",
         description: getSafeErrorMessage(error),
@@ -129,7 +136,7 @@ const TwoFactorSetup = () => {
       setDisableCode("");
     },
     onError: (error: unknown) => {
-      logErrorSafely('TwoFactorSetup.disableMutation', error);
+      logErrorSafely("TwoFactorSetup.disableMutation", error);
       toast({
         title: "رمز غير صحيح",
         description: getSafeErrorMessage(error),
@@ -171,11 +178,15 @@ const TwoFactorSetup = () => {
               <Smartphone className="h-4 w-4" />
               <AlertTitle>ستحتاج إلى تطبيق مصادقة</AlertTitle>
               <AlertDescription>
-                مثل Google Authenticator أو Microsoft Authenticator أو أي تطبيق TOTP
+                مثل Google Authenticator أو Microsoft Authenticator أو أي تطبيق
+                TOTP
               </AlertDescription>
             </Alert>
 
-            <Button onClick={() => setupMutation.mutate()} disabled={setupMutation.isPending}>
+            <Button
+              onClick={() => setupMutation.mutate()}
+              disabled={setupMutation.isPending}
+            >
               {setupMutation.isPending ? (
                 <Loader2 className="h-4 w-4 ms-2 animate-spin" />
               ) : (
@@ -209,7 +220,11 @@ const TwoFactorSetup = () => {
                 <code className="bg-muted px-3 py-1 rounded font-mono text-sm">
                   {secret}
                 </code>
-                <Button variant="ghost" size="icon" onClick={() => copyToClipboard(secret)}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => copyToClipboard(secret)}
+                >
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
@@ -221,7 +236,8 @@ const TwoFactorSetup = () => {
                 <AlertTriangle className="h-4 w-4" />
                 <AlertTitle>مهم جداً!</AlertTitle>
                 <AlertDescription>
-                  احفظ هذه الأكواد في مكان آمن. ستحتاجها إذا فقدت الوصول لتطبيق المصادقة
+                  احفظ هذه الأكواد في مكان آمن. ستحتاجها إذا فقدت الوصول لتطبيق
+                  المصادقة
                 </AlertDescription>
               </Alert>
               <div className="relative">
@@ -231,11 +247,20 @@ const TwoFactorSetup = () => {
                   className="absolute top-2 end-2 z-10"
                   onClick={() => setShowBackupCodes(!showBackupCodes)}
                 >
-                  {showBackupCodes ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showBackupCodes ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                 </Button>
-                <div className={`grid grid-cols-2 gap-2 p-4 rounded-lg bg-muted ${!showBackupCodes ? "blur-sm" : ""}`}>
+                <div
+                  className={`grid grid-cols-2 gap-2 p-4 rounded-lg bg-muted ${!showBackupCodes ? "blur-sm" : ""}`}
+                >
                   {backupCodes.map((code, i) => (
-                    <code key={i} className="font-mono text-sm text-center py-1">
+                    <code
+                      key={i}
+                      className="font-mono text-sm text-center py-1"
+                    >
                       {code}
                     </code>
                   ))}
@@ -296,7 +321,9 @@ const TwoFactorSetup = () => {
             <div className="flex items-center gap-3 p-4 rounded-lg bg-success/10">
               <CheckCircle className="h-6 w-6 text-success" />
               <div>
-                <p className="font-medium text-success">المصادقة الثنائية مفعّلة</p>
+                <p className="font-medium text-success">
+                  المصادقة الثنائية مفعّلة
+                </p>
                 <p className="text-sm text-muted-foreground">
                   تم التفعيل في{" "}
                   {settings.enabled_at
@@ -331,7 +358,9 @@ const TwoFactorSetup = () => {
                 <Button
                   variant="destructive"
                   onClick={() => disableMutation.mutate(disableCode)}
-                  disabled={disableCode.length !== 6 || disableMutation.isPending}
+                  disabled={
+                    disableCode.length !== 6 || disableMutation.isPending
+                  }
                 >
                   {disableMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

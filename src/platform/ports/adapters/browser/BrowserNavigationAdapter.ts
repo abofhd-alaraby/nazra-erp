@@ -7,9 +7,12 @@ import type { NavigationPort, NavigationTarget } from "../../NavigationPort";
 export class BrowserNavigationAdapter implements NavigationPort {
   navigate(target: NavigationTarget): void {
     if (typeof window === "undefined") return;
-    if (target.replace) window.history.replaceState(target.state ?? null, "", target.path);
+    if (target.replace)
+      window.history.replaceState(target.state ?? null, "", target.path);
     else window.history.pushState(target.state ?? null, "", target.path);
-    window.dispatchEvent(new PopStateEvent("popstate", { state: target.state ?? null }));
+    window.dispatchEvent(
+      new PopStateEvent("popstate", { state: target.state ?? null }),
+    );
   }
   back(): void {
     if (typeof window !== "undefined") window.history.back();

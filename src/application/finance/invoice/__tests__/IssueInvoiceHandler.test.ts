@@ -58,10 +58,7 @@ describe("IssueInvoiceHandler — validation", () => {
   test("invalid currency code → ValidationError(INVALID_CURRENCY)", async () => {
     const deps = makeDeps();
     const h = new IssueInvoiceHandler(deps);
-    const r = await h.execute(
-      makeIssueCmd({ currencyCode: "ZZZ" }),
-      TEST_CTX,
-    );
+    const r = await h.execute(makeIssueCmd({ currencyCode: "ZZZ" }), TEST_CTX);
     expect(isErr(r)).toBe(true);
     if (!isErr(r)) return;
     const e: InvoiceApplicationError = r.error;
@@ -114,9 +111,7 @@ describe("IssueInvoiceHandler — validation", () => {
     const h = new IssueInvoiceHandler(deps);
     const r = await h.execute(
       makeIssueCmd({
-        lines: [
-          { quantity: 1, unitPriceMinor: 100, taxBasisPoints: 99999 },
-        ],
+        lines: [{ quantity: 1, unitPriceMinor: 100, taxBasisPoints: 99999 }],
       }),
       TEST_CTX,
     );

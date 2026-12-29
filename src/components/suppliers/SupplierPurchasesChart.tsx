@@ -11,30 +11,34 @@ import {
 import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { ar } from "date-fns/locale";
 import type { Database } from "@/integrations/supabase/types";
-import { formatCompactNumber, formatNumber } from '@/lib/format';
+import { formatCompactNumber, formatNumber } from "@/lib/format";
 
-
-type PurchaseOrder = Database['public']['Tables']['purchase_orders']['Row'];
+type PurchaseOrder = Database["public"]["Tables"]["purchase_orders"]["Row"];
 
 interface SupplierPurchasesChartProps {
   purchaseOrders: PurchaseOrder[];
 }
 
-const SupplierPurchasesChart = ({ purchaseOrders }: SupplierPurchasesChartProps) => {
+const SupplierPurchasesChart = ({
+  purchaseOrders,
+}: SupplierPurchasesChartProps) => {
   // Generate last 12 months data
   const monthlyData = Array.from({ length: 12 }, (_, i) => {
     const date = subMonths(new Date(), 11 - i);
     const monthStart = startOfMonth(date);
     const monthEnd = endOfMonth(date);
-    
-    const monthOrders = purchaseOrders.filter(order => {
+
+    const monthOrders = purchaseOrders.filter((order) => {
       const orderDate = new Date(order.created_at);
       return orderDate >= monthStart && orderDate <= monthEnd;
     });
-    
-    const total = monthOrders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+
+    const total = monthOrders.reduce(
+      (sum, order) => sum + Number(order.total_amount || 0),
+      0,
+    );
     const count = monthOrders.length;
-    
+
     return {
       month: format(date, "MMM", { locale: ar }),
       fullMonth: format(date, "MMMM yyyy", { locale: ar }),
@@ -43,16 +47,31 @@ const SupplierPurchasesChart = ({ purchaseOrders }: SupplierPurchasesChartProps)
     };
   });
 
-  const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<{ value?: number; payload?: { fullMonth?: string; count?: number } }> }) => {
+  const CustomTooltip = ({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: Array<{
+      value?: number;
+      payload?: { fullMonth?: string; count?: number };
+    }>;
+  }) => {
     if (active && payload && payload.length) {
       return (
         <div className="bg-popover border rounded-lg shadow-lg p-3">
-          <p className="font-medium text-foreground">{payload[0]?.payload?.fullMonth}</p>
-          <p className="text-sm text-muted-foreground">
-            المشتريات: <span className="font-medium text-primary">{formatNumber(payload[0]?.value ?? 0)} ج.م</span>
+          <p className="font-medium text-foreground">
+            {payload[0]?.payload?.fullMonth}
           </p>
           <p className="text-sm text-muted-foreground">
-            عدد الطلبات: <span className="font-medium">{payload[0]?.payload?.count}</span>
+            المشتريات:{" "}
+            <span className="font-medium text-primary">
+              {formatNumber(payload[0]?.value ?? 0)} ج.م
+            </span>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            عدد الطلبات:{" "}
+            <span className="font-medium">{payload[0]?.payload?.count}</span>
           </p>
         </div>
       );
@@ -71,20 +90,28 @@ const SupplierPurchasesChart = ({ purchaseOrders }: SupplierPurchasesChartProps)
             <AreaChart data={monthlyData}>
               <defs>
                 <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                  <stop
+                    offset="5%"
+                    stopColor="hsl(var(--primary))"
+                    stopOpacity={0.3}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor="hsl(var(--primary))"
+                    stopOpacity={0}
+                  />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-              <XAxis 
-                dataKey="month" 
+              <XAxis
+                dataKey="month"
                 className="text-xs"
-                tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                tick={{ fill: "hsl(var(--muted-foreground))" }}
               />
-              <YAxis 
+              <YAxis
                 className="text-xs"
-                tick={{ fill: 'hsl(var(--muted-foreground))' }}
-                tickFormatter={value => formatCompactNumber(value)}
+                tick={{ fill: "hsl(var(--muted-foreground))" }}
+                tickFormatter={(value) => formatCompactNumber(value)}
               />
               <Tooltip content={<CustomTooltip />} />
               <Area

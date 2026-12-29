@@ -1,16 +1,16 @@
 /**
  * Double Tap Hook Tests
  * اختبارات خطاف النقر المزدوج
- * 
+ *
  * Tests for useDoubleTap hook which detects double tap gestures
  * @module tests/hooks/useDoubleTap
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
-import { useDoubleTap } from '@/hooks/useDoubleTap';
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { renderHook, act } from "@testing-library/react";
+import { useDoubleTap } from "@/hooks/useDoubleTap";
 
-describe('useDoubleTap', () => {
+describe("useDoubleTap", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -19,13 +19,13 @@ describe('useDoubleTap', () => {
     vi.useRealTimers();
   });
 
-  describe('Double Tap Detection / اكتشاف النقر المزدوج', () => {
-    it('should call onDoubleTap when tapped twice quickly', () => {
+  describe("Double Tap Detection / اكتشاف النقر المزدوج", () => {
+    it("should call onDoubleTap when tapped twice quickly", () => {
       const onDoubleTap = vi.fn();
       const onSingleTap = vi.fn();
 
-      const { result } = renderHook(() => 
-        useDoubleTap({ onDoubleTap, onSingleTap })
+      const { result } = renderHook(() =>
+        useDoubleTap({ onDoubleTap, onSingleTap }),
       );
 
       // First tap
@@ -43,12 +43,12 @@ describe('useDoubleTap', () => {
       expect(onSingleTap).not.toHaveBeenCalled();
     });
 
-    it('should call onSingleTap when tapped once', () => {
+    it("should call onSingleTap when tapped once", () => {
       const onDoubleTap = vi.fn();
       const onSingleTap = vi.fn();
 
-      const { result } = renderHook(() => 
-        useDoubleTap({ onDoubleTap, onSingleTap, delay: 300 })
+      const { result } = renderHook(() =>
+        useDoubleTap({ onDoubleTap, onSingleTap, delay: 300 }),
       );
 
       // Single tap
@@ -65,12 +65,12 @@ describe('useDoubleTap', () => {
       expect(onDoubleTap).not.toHaveBeenCalled();
     });
 
-    it('should not call single tap if double tap detected', () => {
+    it("should not call single tap if double tap detected", () => {
       const onDoubleTap = vi.fn();
       const onSingleTap = vi.fn();
 
-      const { result } = renderHook(() => 
-        useDoubleTap({ onDoubleTap, onSingleTap, delay: 300 })
+      const { result } = renderHook(() =>
+        useDoubleTap({ onDoubleTap, onSingleTap, delay: 300 }),
       );
 
       // First tap
@@ -94,13 +94,13 @@ describe('useDoubleTap', () => {
     });
   });
 
-  describe('Delay Configuration / تكوين التأخير', () => {
-    it('should use default delay of 300ms', () => {
+  describe("Delay Configuration / تكوين التأخير", () => {
+    it("should use default delay of 300ms", () => {
       const onDoubleTap = vi.fn();
       const onSingleTap = vi.fn();
 
-      const { result } = renderHook(() => 
-        useDoubleTap({ onDoubleTap, onSingleTap })
+      const { result } = renderHook(() =>
+        useDoubleTap({ onDoubleTap, onSingleTap }),
       );
 
       // First tap
@@ -118,12 +118,12 @@ describe('useDoubleTap', () => {
       expect(onSingleTap).toHaveBeenCalledTimes(1);
     });
 
-    it('should respect custom delay', () => {
+    it("should respect custom delay", () => {
       const onDoubleTap = vi.fn();
       const onSingleTap = vi.fn();
 
-      const { result } = renderHook(() => 
-        useDoubleTap({ onDoubleTap, onSingleTap, delay: 500 })
+      const { result } = renderHook(() =>
+        useDoubleTap({ onDoubleTap, onSingleTap, delay: 500 }),
       );
 
       // First tap
@@ -142,13 +142,11 @@ describe('useDoubleTap', () => {
     });
   });
 
-  describe('Edge Cases / حالات حدية', () => {
-    it('should handle no single tap callback', () => {
+  describe("Edge Cases / حالات حدية", () => {
+    it("should handle no single tap callback", () => {
       const onDoubleTap = vi.fn();
 
-      const { result } = renderHook(() => 
-        useDoubleTap({ onDoubleTap })
-      );
+      const { result } = renderHook(() => useDoubleTap({ onDoubleTap }));
 
       // Single tap
       act(() => {
@@ -164,12 +162,10 @@ describe('useDoubleTap', () => {
       expect(onDoubleTap).not.toHaveBeenCalled();
     });
 
-    it('should handle multiple double taps', () => {
+    it("should handle multiple double taps", () => {
       const onDoubleTap = vi.fn();
 
-      const { result } = renderHook(() => 
-        useDoubleTap({ onDoubleTap })
-      );
+      const { result } = renderHook(() => useDoubleTap({ onDoubleTap }));
 
       // First double tap
       act(() => {
@@ -193,12 +189,12 @@ describe('useDoubleTap', () => {
       expect(onDoubleTap).toHaveBeenCalledTimes(2);
     });
 
-    it('should reset state after double tap', () => {
+    it("should reset state after double tap", () => {
       const onDoubleTap = vi.fn();
       const onSingleTap = vi.fn();
 
-      const { result } = renderHook(() => 
-        useDoubleTap({ onDoubleTap, onSingleTap, delay: 300 })
+      const { result } = renderHook(() =>
+        useDoubleTap({ onDoubleTap, onSingleTap, delay: 300 }),
       );
 
       // Double tap

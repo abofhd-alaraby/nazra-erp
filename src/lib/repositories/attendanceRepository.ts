@@ -21,7 +21,11 @@ export interface AttendanceRecordRow {
   check_in: string;
   check_out: string | null;
   attendance_type: string;
-  employees?: { full_name: string; employee_number: string; department?: string | null } | null;
+  employees?: {
+    full_name: string;
+    employee_number: string;
+    department?: string | null;
+  } | null;
 }
 
 export interface LeaveRequestRow {
@@ -65,7 +69,8 @@ export const attendanceRepository = {
       .gte("check_in", monthStart.toISOString())
       .lte("check_in", monthEnd.toISOString())
       .order("check_in", { ascending: false });
-    if (employeeId && employeeId !== "all") query = query.eq("employee_id", employeeId);
+    if (employeeId && employeeId !== "all")
+      query = query.eq("employee_id", employeeId);
     const { data, error } = await query;
     if (error) throw mapRepoError(error, "تعذّر تحميل سجلات الحضور.");
     return (data ?? []) as unknown as AttendanceRecordRow[];
@@ -83,7 +88,10 @@ export const attendanceRepository = {
     return (data ?? []) as unknown as AttendanceRecordRow[];
   },
 
-  async listLeaveRequests(monthStart: Date, monthEnd: Date): Promise<LeaveRequestRow[]> {
+  async listLeaveRequests(
+    monthStart: Date,
+    monthEnd: Date,
+  ): Promise<LeaveRequestRow[]> {
     const toDateStr = (d: Date) => d.toISOString().slice(0, 10);
     const { data, error } = await supabase
       .from("leave_requests")

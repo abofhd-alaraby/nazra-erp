@@ -1,25 +1,25 @@
-import { useState, useCallback } from 'react';
-import PageHeader from '@/components/navigation/PageHeader';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { useToast } from '@/hooks/use-toast';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { PullToRefresh } from '@/components/mobile/PullToRefresh';
-import { MobileListSkeleton } from '@/components/mobile/MobileListSkeleton';
-import { DataCard } from '@/components/mobile/DataCard';
-import { EmptyState } from '@/components/shared/EmptyState';
-import { ListErrorState } from '@/components/shared/ListErrorState';
-import { VirtualizedMobileList } from '@/components/table/VirtualizedMobileList';
-import { useListState } from '@/hooks/useListState';
-import { Plus, FolderTree, Pencil, Trash2 } from '@/ui/icons';
-import { ExpenseCategoryFormDialog } from '@/components/expenses/ExpenseCategoryFormDialog';
+import { useState, useCallback } from "react";
+import PageHeader from "@/components/navigation/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PullToRefresh } from "@/components/mobile/PullToRefresh";
+import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
+import { DataCard } from "@/components/mobile/DataCard";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { ListErrorState } from "@/components/shared/ListErrorState";
+import { VirtualizedMobileList } from "@/components/table/VirtualizedMobileList";
+import { useListState } from "@/hooks/useListState";
+import { Plus, FolderTree, Pencil, Trash2 } from "@/ui/icons";
+import { ExpenseCategoryFormDialog } from "@/components/expenses/ExpenseCategoryFormDialog";
 import {
   useAllExpenseCategories,
   useDeleteExpenseCategory,
-} from '@/hooks/expenses';
-import { mapRepoError } from '@/lib/repositories/_base';
-import { getSafeErrorMessage } from '@/lib/errorHandler';
+} from "@/hooks/expenses";
+import { mapRepoError } from "@/lib/repositories/_base";
+import { getSafeErrorMessage } from "@/lib/errorHandler";
 import {
   Table,
   TableBody,
@@ -27,7 +27,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,7 +37,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+} from "@/components/ui/alert-dialog";
 
 interface ExpenseCategory {
   id: string;
@@ -52,12 +52,18 @@ const VIRTUALIZATION_THRESHOLD = 50;
 
 export default function ExpenseCategoriesPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<ExpenseCategory | null>(null);
+  const [selectedCategory, setSelectedCategory] =
+    useState<ExpenseCategory | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
-  const { data: categories, isLoading, error, refetch } = useAllExpenseCategories() as {
+  const {
+    data: categories,
+    isLoading,
+    error,
+    refetch,
+  } = useAllExpenseCategories() as {
     data?: ExpenseCategory[];
     isLoading: boolean;
     error: unknown;
@@ -86,12 +92,15 @@ export default function ExpenseCategoriesPage() {
     if (!deleteId) return;
     deleteMutation.mutate(deleteId, {
       onSuccess: () => {
-        toast({ title: 'تم حذف التصنيف' });
+        toast({ title: "تم حذف التصنيف" });
         setDeleteId(null);
       },
       onError: (error) => {
-        const description = mapRepoError(error, getSafeErrorMessage(error)).message;
-        toast({ title: 'حدث خطأ', description, variant: 'destructive' });
+        const description = mapRepoError(
+          error,
+          getSafeErrorMessage(error),
+        ).message;
+        toast({ title: "حدث خطأ", description, variant: "destructive" });
       },
     });
   }, [deleteId, deleteMutation, toast]);
@@ -102,10 +111,10 @@ export default function ExpenseCategoriesPage() {
     (category: ExpenseCategory) => (
       <DataCard
         title={category.name}
-        subtitle={category.description || 'بدون وصف'}
+        subtitle={category.description || "بدون وصف"}
         badge={{
-          text: category.is_active ? 'نشط' : 'غير نشط',
-          variant: category.is_active ? 'default' : 'secondary',
+          text: category.is_active ? "نشط" : "غير نشط",
+          variant: category.is_active ? "default" : "secondary",
         }}
         onClick={() => handleEdit(category)}
       />
@@ -126,17 +135,17 @@ export default function ExpenseCategoriesPage() {
         }
       />
 
-      {listState === 'loading' ? (
+      {listState === "loading" ? (
         <MobileListSkeleton count={5} />
-      ) : listState === 'error' ? (
+      ) : listState === "error" ? (
         <ListErrorState error={error} onRetry={() => refetch()} />
-      ) : listState === 'empty' ? (
+      ) : listState === "empty" ? (
         <EmptyState
           icon={FolderTree}
           title="لا توجد تصنيفات"
           description="ابدأ بإضافة تصنيف جديد للمصروفات"
           action={{
-            label: 'إضافة تصنيف',
+            label: "إضافة تصنيف",
             onClick: () => setIsDialogOpen(true),
             icon: Plus,
           }}
@@ -171,10 +180,12 @@ export default function ExpenseCategoriesPage() {
               {categories?.map((category) => (
                 <TableRow key={category.id}>
                   <TableCell className="font-medium">{category.name}</TableCell>
-                  <TableCell>{category.description || '-'}</TableCell>
+                  <TableCell>{category.description || "-"}</TableCell>
                   <TableCell>
-                    <Badge variant={category.is_active ? 'default' : 'secondary'}>
-                      {category.is_active ? 'نشط' : 'غير نشط'}
+                    <Badge
+                      variant={category.is_active ? "default" : "secondary"}
+                    >
+                      {category.is_active ? "نشط" : "غير نشط"}
                     </Badge>
                   </TableCell>
                   <TableCell>

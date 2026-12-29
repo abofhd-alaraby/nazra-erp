@@ -1,11 +1,13 @@
-import { memo } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
+import { memo } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface CustomerListSkeletonProps {
   count?: number;
 }
 
-export const CustomerListSkeleton = memo(function CustomerListSkeleton({ count = 8 }: CustomerListSkeletonProps) {
+export const CustomerListSkeleton = memo(function CustomerListSkeleton({
+  count = 8,
+}: CustomerListSkeletonProps) {
   return (
     <div className="space-y-1">
       {Array.from({ length: count }).map((_, i) => (

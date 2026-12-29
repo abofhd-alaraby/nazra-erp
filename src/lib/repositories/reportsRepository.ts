@@ -44,7 +44,8 @@ export const reportsRepository = {
 
     if (payRes.error) throw mapRepoError(payRes.error, "تعذّر تحميل التحصيلات.");
     if (expRes.error) throw mapRepoError(expRes.error, "تعذّر تحميل المصروفات.");
-    if (spRes.error) throw mapRepoError(spRes.error, "تعذّر تحميل مدفوعات الموردين.");
+    if (spRes.error)
+      throw mapRepoError(spRes.error, "تعذّر تحميل مدفوعات الموردين.");
 
     const toRow = (r: any, dateKey: string): CashFlowRow => ({
       amount: Number(r.amount ?? 0),

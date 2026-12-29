@@ -10,18 +10,22 @@ export async function validateJournalDimensions(
   lookup: (table: string, ids: string[]) => Promise<string[]>,
 ): Promise<boolean> {
   const dimensions = [
-    ['cost_center_id', 'tenant_cost_centers'],
-    ['project_id', 'tenant_projects'],
-    ['department_id', 'tenant_departments'],
+    ["cost_center_id", "tenant_cost_centers"],
+    ["project_id", "tenant_projects"],
+    ["department_id", "tenant_departments"],
   ] as const;
   for (const [field, table] of dimensions) {
-    const ids = [...new Set(entries.flatMap(entry => {
-      const value = entry[field];
-      return value ? [value] : [];
-    }))];
+    const ids = [
+      ...new Set(
+        entries.flatMap((entry) => {
+          const value = entry[field];
+          return value ? [value] : [];
+        }),
+      ),
+    ];
     if (ids.length === 0) continue;
     const found = new Set(await lookup(table, ids));
-    if (ids.some(id => !found.has(id))) return false;
+    if (ids.some((id) => !found.has(id))) return false;
   }
   return true;
 }

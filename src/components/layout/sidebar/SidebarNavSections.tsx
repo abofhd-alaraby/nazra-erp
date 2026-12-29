@@ -1,5 +1,5 @@
-import { memo } from 'react';
-import { useSidebarCounts } from '@/hooks/useSidebarCounts';
+import { memo } from "react";
+import { useSidebarCounts } from "@/hooks/useSidebarCounts";
 import {
   DndContext,
   closestCenter,
@@ -8,19 +8,19 @@ import {
   useSensor,
   useSensors,
   DragEndEvent,
-} from '@dnd-kit/core';
+} from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { sectionsFor, sectionIconColors, type NavLeaf } from '@/lib/navTree';
-import NavItemWithBadge from '@/components/sidebar/NavItemWithBadge';
-import { useSectionAccess } from '@/hooks/useSectionAccess';
-import { classifyRoute } from '@/lib/navSectionMap';
-import DraggableNavSection from '@/components/sidebar/DraggableNavSection';
-import { prefetchGroup } from '@/lib/prefetch';
+} from "@dnd-kit/sortable";
+import { sectionsFor, sectionIconColors, type NavLeaf } from "@/lib/navTree";
+import NavItemWithBadge from "@/components/sidebar/NavItemWithBadge";
+import { useSectionAccess } from "@/hooks/useSectionAccess";
+import { classifyRoute } from "@/lib/navSectionMap";
+import DraggableNavSection from "@/components/sidebar/DraggableNavSection";
+import { prefetchGroup } from "@/lib/prefetch";
 
 // Sidebar section ids match the route-group keys defined in `prefetch.ts`,
 // so we can hand the section id straight to `prefetchGroup` when the user
@@ -28,15 +28,15 @@ import { prefetchGroup } from '@/lib/prefetch';
 // maps to the daily-path 'sales-core' chunk; the affinity rule in
 // prefetch.ts then quietly warms 'sales-ops' in a later idle slot.
 const SECTION_TO_GROUP: Record<string, string> = {
-  sales: 'sales-core',
-  inventory: 'inventory',
-  finance: 'finance',
+  sales: "sales-core",
+  inventory: "inventory",
+  finance: "finance",
   // The 'system' section spans both workspace + settings chunks.
-  system: 'workspace',
+  system: "workspace",
 };
 
 export interface NavItem extends NavLeaf {
-  countColor?: 'default' | 'destructive' | 'warning' | 'success' | 'info';
+  countColor?: "default" | "destructive" | "warning" | "success" | "info";
 }
 
 export interface NavSection {
@@ -51,24 +51,26 @@ export interface NavSection {
 export { sectionIconColors };
 
 // Badge tone per count key, in this surface's own vocabulary.
-const COUNT_COLOR: Record<string, NavItem['countColor']> = {
-  pendingQuotations: 'info',
-  pendingSalesOrders: 'warning',
-  pendingInvoices: 'destructive',
-  lowStockAlerts: 'warning',
-  pendingPurchaseOrders: 'info',
-  openTasks: 'success',
-  unreadNotifications: 'info',
+const COUNT_COLOR: Record<string, NavItem["countColor"]> = {
+  pendingQuotations: "info",
+  pendingSalesOrders: "warning",
+  pendingInvoices: "destructive",
+  lowStockAlerts: "warning",
+  pendingPurchaseOrders: "info",
+  openTasks: "success",
+  unreadNotifications: "info",
 };
 
 // The shared tree, as the desktop sidebar renders it.
-export const defaultNavSections: NavSection[] = sectionsFor('desktop').map((group) => ({
-  ...group,
-  items: group.items.map((item) => ({
-    ...item,
-    countColor: item.countKey ? COUNT_COLOR[item.countKey] : undefined,
-  })),
-}));
+export const defaultNavSections: NavSection[] = sectionsFor("desktop").map(
+  (group) => ({
+    ...group,
+    items: group.items.map((item) => ({
+      ...item,
+      countColor: item.countKey ? COUNT_COLOR[item.countKey] : undefined,
+    })),
+  }),
+);
 
 interface SidebarNavSectionsProps {
   orderedSections: NavSection[];
@@ -100,32 +102,34 @@ function SidebarNavSections({
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
   // Two independent filters: the legacy role list, and the route inventory
   // (src/lib/navSectionMap.ts). A user only sees an item when both allow it.
   // An item whose route nobody classified is hidden, not shown and then refused.
   const filterItems = (items: NavItem[]) => {
-    return items.filter(item => {
+    return items.filter((item) => {
       if (item.roles) {
         if (!userRole) return false;
         if (!item.roles.includes(userRole)) return false;
       }
       const route = classifyRoute(item.href);
       switch (route.kind) {
-        case 'unmapped':
+        case "unmapped":
           if (import.meta.env.DEV) {
             console.warn(
-              '[SidebarNavSections] nav item is not classified in src/lib/navSectionMap.ts:',
-              item.href
+              "[SidebarNavSections] nav item is not classified in src/lib/navSectionMap.ts:",
+              item.href,
             );
           }
           return false;
-        case 'admin':
-          return userRole === 'admin';
-        case 'section':
-          return canSection(route.section, 'view');
+        case "admin":
+          return userRole === "admin";
+        case "section":
+          return canSection(route.section, "view");
         default:
           return true;
       }
@@ -139,12 +143,13 @@ function SidebarNavSections({
 
   // Declarative match: handles `/accounting/journals/123` activating `/accounting/journals`.
   const isItemActive = (href: string) => {
-    const path = typeof window !== 'undefined' ? window.location.pathname : '';
+    const path = typeof window !== "undefined" ? window.location.pathname : "";
     if (path === href) return true;
-    if (href !== '/' && path.startsWith(href + '/')) return true;
+    if (href !== "/" && path.startsWith(href + "/")) return true;
     return false;
   };
-  const isSectionActive = (items: NavItem[]) => items.some((item) => isItemActive(item.href));
+  const isSectionActive = (items: NavItem[]) =>
+    items.some((item) => isItemActive(item.href));
 
   return (
     <DndContext
@@ -153,7 +158,7 @@ function SidebarNavSections({
       onDragEnd={onSectionDragEnd}
     >
       <SortableContext
-        items={visibleSections.map(s => s.id)}
+        items={visibleSections.map((s) => s.id)}
         strategy={verticalListSortingStrategy}
       >
         <nav className="space-y-2">

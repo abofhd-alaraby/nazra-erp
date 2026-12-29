@@ -13,42 +13,46 @@ interface SupplierSavedViewsProps {
   currentFilters: Record<string, string>;
 }
 
-const SupplierSavedViews = ({ onApply, currentFilters }: SupplierSavedViewsProps) => {
+const SupplierSavedViews = ({
+  onApply,
+  currentFilters,
+}: SupplierSavedViewsProps) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [showSaveInput, setShowSaveInput] = useState(false);
-  const [viewName, setViewName] = useState('');
+  const [viewName, setViewName] = useState("");
 
   const { data: views = [] } = useQuery({
-    queryKey: ['saved-views', 'suppliers', user?.id],
-    queryFn: () => savedViewsRepository.list<Record<string, string>>('suppliers', user?.id),
+    queryKey: ["saved-views", "suppliers", user?.id],
+    queryFn: () =>
+      savedViewsRepository.list<Record<string, string>>("suppliers", user?.id),
     enabled: !!user?.id,
   });
 
   const saveMutation = useMutation({
     mutationFn: async (name: string) => {
-      if (!user?.id) throw new Error('Not authenticated');
+      if (!user?.id) throw new Error("Not authenticated");
       await savedViewsRepository.create({
         userId: user.id,
-        section: 'suppliers',
+        section: "suppliers",
         name,
         filters: currentFilters,
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['saved-views', 'suppliers'] });
-      toast.success('تم حفظ العرض');
+      queryClient.invalidateQueries({ queryKey: ["saved-views", "suppliers"] });
+      toast.success("تم حفظ العرض");
       setShowSaveInput(false);
-      setViewName('');
+      setViewName("");
     },
-    onError: () => toast.error('فشل حفظ العرض'),
+    onError: () => toast.error("فشل حفظ العرض"),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => savedViewsRepository.remove(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['saved-views', 'suppliers'] });
-      toast.success('تم حذف العرض');
+      queryClient.invalidateQueries({ queryKey: ["saved-views", "suppliers"] });
+      toast.success("تم حذف العرض");
     },
   });
 
@@ -70,7 +74,10 @@ const SupplierSavedViews = ({ onApply, currentFilters }: SupplierSavedViewsProps
           {view.name}
           <button
             className="me-1 hover:text-destructive"
-            onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(view.id); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              deleteMutation.mutate(view.id);
+            }}
           >
             <Trash2 className="h-3 w-3" />
           </button>
@@ -84,14 +91,34 @@ const SupplierSavedViews = ({ onApply, currentFilters }: SupplierSavedViewsProps
             onChange={(e) => setViewName(e.target.value)}
             placeholder="اسم العرض"
             className="h-7 w-32 text-xs"
-            onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+            onKeyDown={(e) => e.key === "Enter" && handleSave()}
           />
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={handleSave}>حفظ</Button>
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setShowSaveInput(false)}>إلغاء</Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            onClick={handleSave}
+          >
+            حفظ
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            onClick={() => setShowSaveInput(false)}
+          >
+            إلغاء
+          </Button>
         </div>
       ) : (
-        <Button size="sm" variant="ghost" className="h-7 px-2 gap-1 text-xs" onClick={() => setShowSaveInput(true)}>
-          <Plus className="h-3 w-3" />حفظ العرض الحالي
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2 gap-1 text-xs"
+          onClick={() => setShowSaveInput(true)}
+        >
+          <Plus className="h-3 w-3" />
+          حفظ العرض الحالي
         </Button>
       )}
     </div>

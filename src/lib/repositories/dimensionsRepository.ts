@@ -44,7 +44,11 @@ export const dimensionsRepository = {
       .from("tenant_cost_centers" as never)
       .select("*")
       .order("code");
-    if (activeOnly) q = (q as never as { eq: (c: string, v: boolean) => typeof q }).eq("is_active", true);
+    if (activeOnly)
+      q = (q as never as { eq: (c: string, v: boolean) => typeof q }).eq(
+        "is_active",
+        true,
+      );
     const data = await unwrap(q as never, "تعذّر تحميل مراكز التكلفة.");
     return (data ?? []) as CostCenterRow[];
   },
@@ -54,7 +58,11 @@ export const dimensionsRepository = {
       .from("tenant_projects" as never)
       .select("*")
       .order("code");
-    if (activeOnly) q = (q as never as { eq: (c: string, v: string) => typeof q }).eq("status", "active");
+    if (activeOnly)
+      q = (q as never as { eq: (c: string, v: string) => typeof q }).eq(
+        "status",
+        "active",
+      );
     const data = await unwrap(q as never, "تعذّر تحميل المشاريع.");
     return (data ?? []) as ProjectRow[];
   },
@@ -64,15 +72,27 @@ export const dimensionsRepository = {
       .from("tenant_departments" as never)
       .select("*")
       .order("code");
-    if (activeOnly) q = (q as never as { eq: (c: string, v: boolean) => typeof q }).eq("is_active", true);
+    if (activeOnly)
+      q = (q as never as { eq: (c: string, v: boolean) => typeof q }).eq(
+        "is_active",
+        true,
+      );
     const data = await unwrap(q as never, "تعذّر تحميل الأقسام.");
     return (data ?? []) as DepartmentRow[];
   },
 
-  async createCostCenter(input: Partial<CostCenterRow>): Promise<CostCenterRow> {
-    const { data, error } = await (supabase.from("tenant_cost_centers" as never) as never as {
-      insert: (v: unknown) => { select: () => { single: () => Promise<{ data: unknown; error: unknown }> } };
-    })
+  async createCostCenter(
+    input: Partial<CostCenterRow>,
+  ): Promise<CostCenterRow> {
+    const { data, error } = await (
+      supabase.from("tenant_cost_centers" as never) as never as {
+        insert: (v: unknown) => {
+          select: () => {
+            single: () => Promise<{ data: unknown; error: unknown }>;
+          };
+        };
+      }
+    )
       .insert(input)
       .select()
       .single();
@@ -81,9 +101,15 @@ export const dimensionsRepository = {
   },
 
   async createProject(input: Partial<ProjectRow>): Promise<ProjectRow> {
-    const { data, error } = await (supabase.from("tenant_projects" as never) as never as {
-      insert: (v: unknown) => { select: () => { single: () => Promise<{ data: unknown; error: unknown }> } };
-    })
+    const { data, error } = await (
+      supabase.from("tenant_projects" as never) as never as {
+        insert: (v: unknown) => {
+          select: () => {
+            single: () => Promise<{ data: unknown; error: unknown }>;
+          };
+        };
+      }
+    )
       .insert(input)
       .select()
       .single();
@@ -91,10 +117,18 @@ export const dimensionsRepository = {
     return data as ProjectRow;
   },
 
-  async createDepartment(input: Partial<DepartmentRow>): Promise<DepartmentRow> {
-    const { data, error } = await (supabase.from("tenant_departments" as never) as never as {
-      insert: (v: unknown) => { select: () => { single: () => Promise<{ data: unknown; error: unknown }> } };
-    })
+  async createDepartment(
+    input: Partial<DepartmentRow>,
+  ): Promise<DepartmentRow> {
+    const { data, error } = await (
+      supabase.from("tenant_departments" as never) as never as {
+        insert: (v: unknown) => {
+          select: () => {
+            single: () => Promise<{ data: unknown; error: unknown }>;
+          };
+        };
+      }
+    )
       .insert(input)
       .select()
       .single();

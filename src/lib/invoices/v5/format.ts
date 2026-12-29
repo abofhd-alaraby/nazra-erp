@@ -7,12 +7,12 @@
  * must not be switched to `ar-EG` (that renders Arabic-Indic digits).
  */
 
-const moneyFormat = new Intl.NumberFormat('en-US', {
+const moneyFormat = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
-const intFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const intFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 /** 8048.4 → "8,048.40" */
 export function money(value: number | null | undefined): string {
@@ -23,21 +23,21 @@ export function money(value: number | null | undefined): string {
 /** 12000 → "12,000" ; keeps at most two decimals when the value has them */
 export function compactMoney(value: number | null | undefined): string {
   const n = Number(value);
-  if (!Number.isFinite(n)) return '0';
+  if (!Number.isFinite(n)) return "0";
   return Number.isInteger(n) ? intFormat.format(n) : money(n);
 }
 
 /** ISO date (2026-12-04) → the mockup's 2026/12/04 */
 export function dateSlash(iso: string | null | undefined): string {
-  if (!iso) return '';
+  if (!iso) return "";
   const head = iso.slice(0, 10);
-  return head.replace(/-/g, '/');
+  return head.replace(/-/g, "/");
 }
 
 /** Today as an ISO yyyy-mm-dd date, in the browser's local time */
 export function todayIso(): string {
   const d = new Date();
-  const pad = (v: number) => String(v).padStart(2, '0');
+  const pad = (v: number) => String(v).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
@@ -45,7 +45,7 @@ export function todayIso(): string {
 export function addDaysIso(iso: string, days: number): string {
   const base = new Date(`${iso.slice(0, 10)}T00:00:00`);
   base.setDate(base.getDate() + days);
-  const pad = (v: number) => String(v).padStart(2, '0');
+  const pad = (v: number) => String(v).padStart(2, "0");
   return `${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}`;
 }
 

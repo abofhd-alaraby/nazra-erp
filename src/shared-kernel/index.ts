@@ -29,10 +29,7 @@ export {
   InfrastructureFailure,
   isRetryable,
 } from "./errors";
-export type {
-  RepositoryFailure,
-  InfrastructurePhase,
-} from "./errors";
+export type { RepositoryFailure, InfrastructurePhase } from "./errors";
 
 // Time
 export { Instant } from "./time/Instant";

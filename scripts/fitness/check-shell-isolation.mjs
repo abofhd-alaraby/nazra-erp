@@ -18,14 +18,23 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SRC = resolve(ROOT, "src");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-shell-isolation.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-shell-isolation.json",
+);
 
 const SCAN_DIRS = ["src/ui/layout", "src/ui/providers"];
 
 const FORBIDDEN = [
   { pattern: /from\s+["']@\/workspaces\//, why: "workspace import in Shell" },
-  { pattern: /from\s+["']@\/lib\/repositories\//, why: "repository import in Shell" },
-  { pattern: /from\s+["']@\/integrations\//, why: "integration import in Shell" },
+  {
+    pattern: /from\s+["']@\/lib\/repositories\//,
+    why: "repository import in Shell",
+  },
+  {
+    pattern: /from\s+["']@\/integrations\//,
+    why: "integration import in Shell",
+  },
   { pattern: /from\s+["']@supabase\//, why: "supabase import in Shell" },
   {
     // allow @/components/ui/* but forbid other @/components/*
@@ -36,11 +45,14 @@ const FORBIDDEN = [
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-    a.name.localeCompare(b.name)
+    a.name.localeCompare(b.name),
   )) {
     const p = resolve(dir, entry.name);
     if (entry.isDirectory()) walk(p, out);
-    else if (/\.(tsx?|mts|cts)$/.test(entry.name) && !entry.name.endsWith(".d.ts"))
+    else if (
+      /\.(tsx?|mts|cts)$/.test(entry.name) &&
+      !entry.name.endsWith(".d.ts")
+    )
       out.push(p);
   }
   return out;
@@ -58,7 +70,9 @@ for (const file of files) {
   }
 }
 
-violations.sort((a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why));
+violations.sort(
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
+);
 
 const report = {
   schemaVersion: 1,
@@ -74,7 +88,7 @@ writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
 
 const status = report.pass ? "PASS" : "FAIL";
 console.log(
-  `[fitness:shell-isolation] ${status} — scanned=${files.length} violations=${violations.length}`
+  `[fitness:shell-isolation] ${status} — scanned=${files.length} violations=${violations.length}`,
 );
 if (!report.pass) {
   for (const v of violations) console.log(`  ${v.file} — ${v.why}`);

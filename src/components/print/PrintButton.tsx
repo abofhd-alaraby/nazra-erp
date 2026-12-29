@@ -8,11 +8,11 @@ interface PrintButtonProps {
   size?: "default" | "sm" | "lg" | "icon";
 }
 
-export function PrintButton({ 
-  onClick, 
-  label = "طباعة", 
+export function PrintButton({
+  onClick,
+  label = "طباعة",
   variant = "outline",
-  size = "default" 
+  size = "default",
 }: PrintButtonProps) {
   return (
     <Button variant={variant} size={size} onClick={onClick}>

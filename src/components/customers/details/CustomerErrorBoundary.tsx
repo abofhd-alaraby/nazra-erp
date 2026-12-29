@@ -22,7 +22,7 @@ export class CustomerErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[CustomerErrorBoundary]', error, info.componentStack);
+    console.error("[CustomerErrorBoundary]", error, info.componentStack);
   }
 
   render() {
@@ -32,9 +32,12 @@ export class CustomerErrorBoundary extends Component<Props, State> {
           <AlertTriangle className="h-12 w-12 text-destructive" />
           <h2 className="text-lg font-semibold">حدث خطأ غير متوقع</h2>
           <p className="text-sm text-muted-foreground max-w-md">
-            {this.state.error?.message || 'حدث خطأ أثناء تحميل البيانات'}
+            {this.state.error?.message || "حدث خطأ أثناء تحميل البيانات"}
           </p>
-          <Button variant="outline" onClick={() => this.setState({ hasError: false, error: null })}>
+          <Button
+            variant="outline"
+            onClick={() => this.setState({ hasError: false, error: null })}
+          >
             إعادة المحاولة
           </Button>
         </div>

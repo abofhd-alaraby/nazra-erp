@@ -6,9 +6,15 @@
  * cash invoice only shows a warning. Item 8 also lives here: the WhatsApp button
  * sits in the bar, on the screen itself, not on the saved invoice's page.
  */
-import { AlertTriangle, Box, Check, MessageCircle, Printer } from 'lucide-react';
-import { money } from '@/lib/invoices/v5/format';
-import type { CreditLimitResult } from '@/lib/invoices/creditLimit';
+import {
+  AlertTriangle,
+  Box,
+  Check,
+  MessageCircle,
+  Printer,
+} from "lucide-react";
+import { money } from "@/lib/invoices/v5/format";
+import type { CreditLimitResult } from "@/lib/invoices/creditLimit";
 
 export interface StickyBarProps {
   total: number;
@@ -44,7 +50,9 @@ export function StickyBar(props: StickyBarProps) {
     issuing = false,
   } = props;
 
-  const blocked = (credit.blocked && !reason.trim()) || (credit.blocked && !reasonPersistenceAvailable);
+  const blocked =
+    (credit.blocked && !reason.trim()) ||
+    (credit.blocked && !reasonPersistenceAvailable);
 
   return (
     <div className="stickybar">
@@ -56,9 +64,9 @@ export function StickyBar(props: StickyBarProps) {
       </div>
 
       <div className="sb-cust">
-        <b>{customerName ?? 'بدون عميل'}</b>
+        <b>{customerName ?? "بدون عميل"}</b>
         <span>
-          الاستحقاق <span className="mono">{dueDateLabel || '—'}</span>
+          الاستحقاق <span className="mono">{dueDateLabel || "—"}</span>
         </span>
       </div>
 
@@ -74,7 +82,7 @@ export function StickyBar(props: StickyBarProps) {
         </div>
       )}
 
-      {credit.state === 'warn' && (
+      {credit.state === "warn" && (
         <div className="sb-warn warn-only">
           <AlertTriangle />
           <span>
@@ -85,7 +93,7 @@ export function StickyBar(props: StickyBarProps) {
         </div>
       )}
 
-      {credit.state === 'block' && (
+      {credit.state === "block" && (
         <div className="sb-reason block-only">
           <span className="rl">
             <AlertTriangle />
@@ -97,8 +105,8 @@ export function StickyBar(props: StickyBarProps) {
               className="nzv5-reason-input"
               placeholder={
                 reasonPersistenceAvailable
-                  ? 'سبب التجاوز أو رقم الموافقة...'
-                  : 'غير متاح — العمود لسه مش موجود'
+                  ? "سبب التجاوز أو رقم الموافقة..."
+                  : "غير متاح — العمود لسه مش موجود"
               }
               value={reason}
               onChange={(event) => onReasonChange(event.target.value)}
@@ -107,7 +115,7 @@ export function StickyBar(props: StickyBarProps) {
               title={
                 reasonPersistenceAvailable
                   ? undefined
-                  : 'العمود credit_override_reason لسه مش موجود — السبب هيضيع لو اتكتب'
+                  : "العمود credit_override_reason لسه مش موجود — السبب هيضيع لو اتكتب"
               }
             />
           </span>
@@ -115,11 +123,19 @@ export function StickyBar(props: StickyBarProps) {
       )}
 
       <div className="sb-actions">
-        <button type="button" className="btn btn-ghost btn-lg btn-wa" onClick={onWhatsApp}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-lg btn-wa"
+          onClick={onWhatsApp}
+        >
           <MessageCircle />
           إرسال واتساب
         </button>
-        <button type="button" className="btn btn-ghost btn-lg" onClick={onPreview}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-lg"
+          onClick={onPreview}
+        >
           <Printer style={{ width: 13, height: 13 }} />
           معاينة A4
         </button>
@@ -128,10 +144,10 @@ export function StickyBar(props: StickyBarProps) {
           className="btn btn-primary btn-lg btn-issue"
           onClick={onIssue}
           disabled={issuing || blocked}
-          title={blocked ? 'اكتب سبب التجاوز أو رقم الموافقة الأول' : undefined}
+          title={blocked ? "اكتب سبب التجاوز أو رقم الموافقة الأول" : undefined}
         >
           <Check style={{ width: 14, height: 14 }} />
-          {issuing ? 'جارٍ الإصدار...' : 'إصدار الفاتورة'}
+          {issuing ? "جارٍ الإصدار..." : "إصدار الفاتورة"}
         </button>
       </div>
     </div>

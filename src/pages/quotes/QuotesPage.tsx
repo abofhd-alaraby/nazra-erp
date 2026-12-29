@@ -3,7 +3,15 @@ import { useNavigate } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FileText, Plus, Search, Send, CheckCircle2, XCircle, ArrowRight } from "@/ui/icons";
+import {
+  FileText,
+  Plus,
+  Search,
+  Send,
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+} from "@/ui/icons";
 import {
   useQuotesList,
   useUpdateQuoteStatus,
@@ -13,8 +21,8 @@ import { QuoteStatusBadge } from "@/components/sales-cycle/QuoteStatusBadge";
 import { ListErrorState } from "@/components/shared/ListErrorState";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { QuotePrintView } from "@/components/print/QuotePrintView";
-import { usePermissions } from '@/hooks/usePermissions';
-import { formatDate, formatMoney } from '@/lib/format';
+import { usePermissions } from "@/hooks/usePermissions";
+import { formatDate, formatMoney } from "@/lib/format";
 
 export default function QuotesPage() {
   const { hasPermission } = usePermissions();
@@ -24,7 +32,7 @@ export default function QuotesPage() {
   const { data: rows = [], isLoading, error, refetch } = useQuotesList(search);
   // /quotes rendered canCreate without ever defining it, so the page threw a
   // ReferenceError for every role. The permission is the same one the database checks.
-  const canCreate = hasPermission('sales_orders', 'create');
+  const canCreate = hasPermission("sales_orders", "create");
   const updateStatus = useUpdateQuoteStatus();
   const convert = useConvertQuoteToOrder();
 
@@ -58,15 +66,21 @@ export default function QuotesPage() {
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">مسودات</div>
-          <div className="text-2xl font-bold text-warning-text">{draftCount}</div>
+          <div className="text-2xl font-bold text-warning-text">
+            {draftCount}
+          </div>
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">مقبولة</div>
-          <div className="text-2xl font-bold text-success-text">{acceptedCount}</div>
+          <div className="text-2xl font-bold text-success-text">
+            {acceptedCount}
+          </div>
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">محوّلة</div>
-          <div className="text-2xl font-bold text-primary">{convertedCount}</div>
+          <div className="text-2xl font-bold text-primary">
+            {convertedCount}
+          </div>
         </Card>
       </div>
 
@@ -82,7 +96,9 @@ export default function QuotesPage() {
         </div>
 
         {isLoading ? (
-          <div className="text-center py-8 text-muted-foreground">جارٍ التحميل…</div>
+          <div className="text-center py-8 text-muted-foreground">
+            جارٍ التحميل…
+          </div>
         ) : error ? (
           <ListErrorState error={error} onRetry={() => refetch()} />
         ) : rows.length === 0 ? (
@@ -91,7 +107,11 @@ export default function QuotesPage() {
               icon={Search}
               title="لا توجد نتائج مطابقة"
               description="جرب تعديل أو مسح البحث."
-              action={{ label: 'مسح البحث', onClick: () => setSearch(''), variant: 'outline' }}
+              action={{
+                label: "مسح البحث",
+                onClick: () => setSearch(""),
+                variant: "outline",
+              }}
               compact
             />
           ) : (
@@ -99,7 +119,15 @@ export default function QuotesPage() {
               icon={FileText}
               title="لا توجد عروض أسعار بعد"
               description="ابدأ بإنشاء أول عرض سعر لعميل."
-              action={canCreate ? { label: 'عرض سعر جديد', onClick: () => navigate('/quotes/new'), icon: Plus } : undefined}
+              action={
+                canCreate
+                  ? {
+                      label: "عرض سعر جديد",
+                      onClick: () => navigate("/quotes/new"),
+                      icon: Plus,
+                    }
+                  : undefined
+              }
             />
           )
         ) : (
@@ -127,13 +155,20 @@ export default function QuotesPage() {
                     <td className="p-2">{r.customers?.name ?? "—"}</td>
                     <td className="p-2 text-xs">{formatDate(r.quote_date)}</td>
                     <td className="p-2 text-xs">{formatDate(r.valid_until)}</td>
-                    <td className="p-2 font-medium">{formatMoney(r.total_amount)}</td>
+                    <td className="p-2 font-medium">
+                      {formatMoney(r.total_amount)}
+                    </td>
                     <td className="p-2">
                       <QuoteStatusBadge status={r.status} />
                     </td>
                     <td className="p-2" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-1">
-                        <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => setPreviewId(r.id)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 px-2"
+                          onClick={() => setPreviewId(r.id)}
+                        >
                           <FileText className="h-4 w-4 ms-1" /> معاينة
                         </Button>
                         {r.status === "draft" && (
@@ -155,7 +190,10 @@ export default function QuotesPage() {
                               variant="ghost"
                               className="h-8 px-2 text-success-text"
                               onClick={() =>
-                                updateStatus.mutate({ id: r.id, status: "accepted" })
+                                updateStatus.mutate({
+                                  id: r.id,
+                                  status: "accepted",
+                                })
                               }
                             >
                               <CheckCircle2 className="h-4 w-4 ms-1" /> قبول
@@ -165,7 +203,10 @@ export default function QuotesPage() {
                               variant="ghost"
                               className="h-8 px-2 text-destructive-text"
                               onClick={() =>
-                                updateStatus.mutate({ id: r.id, status: "rejected" })
+                                updateStatus.mutate({
+                                  id: r.id,
+                                  status: "rejected",
+                                })
                               }
                             >
                               <XCircle className="h-4 w-4 ms-1" /> رفض
@@ -180,7 +221,8 @@ export default function QuotesPage() {
                             onClick={() => convert.mutate(r.id)}
                             disabled={convert.isPending}
                           >
-                            <ArrowRight className="h-4 w-4 ms-1" /> تحويل لأمر بيع
+                            <ArrowRight className="h-4 w-4 ms-1" /> تحويل لأمر
+                            بيع
                           </Button>
                         )}
                       </div>
@@ -193,7 +235,11 @@ export default function QuotesPage() {
         )}
       </Card>
       {previewId && (
-        <QuotePrintView quoteId={previewId} open={!!previewId} onOpenChange={(o) => !o && setPreviewId(null)} />
+        <QuotePrintView
+          quoteId={previewId}
+          open={!!previewId}
+          onOpenChange={(o) => !o && setPreviewId(null)}
+        />
       )}
     </div>
   );

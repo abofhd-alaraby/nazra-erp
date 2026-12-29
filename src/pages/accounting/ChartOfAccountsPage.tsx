@@ -1,8 +1,14 @@
-import { searchAccountTree } from '@/lib/accounting/accountTreeSearch';
-import type { JSX } from 'react';
+import { searchAccountTree } from "@/lib/accounting/accountTreeSearch";
+import type { JSX } from "react";
 import { Fragment, useMemo, useState } from "react";
 import { useChartOfAccounts } from "@/hooks/accounting";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -34,8 +40,7 @@ import {
   TrendingDown,
 } from "@/ui/icons";
 import AccountFormDialog from "@/components/accounting/AccountFormDialog";
-import { formatNumber } from '@/lib/format';
-
+import { formatNumber } from "@/lib/format";
 
 type Account = {
   id: string;
@@ -79,17 +84,22 @@ const ChartOfAccountsPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
-  const [expandedAccounts, setExpandedAccounts] = useState<Set<string>>(new Set());
+  const [expandedAccounts, setExpandedAccounts] = useState<Set<string>>(
+    new Set(),
+  );
 
   const canManage = userRole === "admin" || userRole === "accountant";
 
   const { data: accountsRaw = [], isLoading } = useChartOfAccounts();
   const accounts = accountsRaw as unknown as Account[];
 
-
-
-  const treeSearch = useMemo(() => searchAccountTree(accounts, searchQuery), [accounts, searchQuery]);
-  const filteredAccounts = treeSearch ? accounts.filter((a) => treeSearch.visible.has(a.id)) : accounts;
+  const treeSearch = useMemo(
+    () => searchAccountTree(accounts, searchQuery),
+    [accounts, searchQuery],
+  );
+  const filteredAccounts = treeSearch
+    ? accounts.filter((a) => treeSearch.visible.has(a.id))
+    : accounts;
 
   const rootAccounts = filteredAccounts.filter((a) => !a.parent_id);
 
@@ -109,7 +119,10 @@ const ChartOfAccountsPage = () => {
   const handleAdd = (parentId?: string) => {
     if (parentId) {
       const parent = accounts.find((a) => a.id === parentId);
-      setSelectedAccount({ parent_id: parentId, account_type: parent?.account_type } as Partial<Account> as Account);
+      setSelectedAccount({
+        parent_id: parentId,
+        account_type: parent?.account_type,
+      } as Partial<Account> as Account);
     } else {
       setSelectedAccount(null);
     }
@@ -130,10 +143,14 @@ const ChartOfAccountsPage = () => {
     expenses: accounts.filter((a) => a.account_type === "expense").length,
   };
 
-  const renderAccountRow = (account: Account, level: number = 0): JSX.Element => {
+  const renderAccountRow = (
+    account: Account,
+    level: number = 0,
+  ): JSX.Element => {
     const children = getChildren(account.id);
     const hasChildren = children.length > 0;
-    const isExpanded = expandedAccounts.has(account.id) || !!treeSearch?.expand.has(account.id);
+    const isExpanded =
+      expandedAccounts.has(account.id) || !!treeSearch?.expand.has(account.id);
     const isMatch = !!treeSearch?.matches.has(account.id);
 
     return (
@@ -144,7 +161,10 @@ const ChartOfAccountsPage = () => {
           onClick={() => hasChildren && toggleExpand(account.id)}
         >
           <TableCell>
-            <div className="flex items-center gap-2" style={{ paddingRight: `${level * 24}px` }}>
+            <div
+              className="flex items-center gap-2"
+              style={{ paddingRight: `${level * 24}px` }}
+            >
               {hasChildren ? (
                 <Button
                   variant="ghost"
@@ -171,7 +191,9 @@ const ChartOfAccountsPage = () => {
             <div className="flex flex-col">
               <span className="font-medium">{account.name}</span>
               {account.name_en && (
-                <span className="text-xs text-muted-foreground">{account.name_en}</span>
+                <span className="text-xs text-muted-foreground">
+                  {account.name_en}
+                </span>
               )}
             </div>
           </TableCell>
@@ -184,7 +206,11 @@ const ChartOfAccountsPage = () => {
             </Badge>
           </TableCell>
           <TableCell>
-            <Badge variant={account.normal_balance === "debit" ? "outline" : "secondary"}>
+            <Badge
+              variant={
+                account.normal_balance === "debit" ? "outline" : "secondary"
+              }
+            >
               {account.normal_balance === "debit" ? "مدين" : "دائن"}
             </Badge>
           </TableCell>
@@ -204,10 +230,18 @@ const ChartOfAccountsPage = () => {
             <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
               {canManage && (
                 <>
-                  <Button variant="ghost" size="sm" onClick={() => handleAdd(account.id)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleAdd(account.id)}
+                  >
                     <Plus className="h-4 w-4" />
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleEdit(account)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleEdit(account)}
+                  >
                     تعديل
                   </Button>
                 </>
@@ -215,7 +249,8 @@ const ChartOfAccountsPage = () => {
             </div>
           </TableCell>
         </TableRow>
-        {isExpanded && children.map((child) => renderAccountRow(child, level + 1))}
+        {isExpanded &&
+          children.map((child) => renderAccountRow(child, level + 1))}
       </Fragment>
     );
   };

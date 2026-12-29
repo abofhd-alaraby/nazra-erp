@@ -1,5 +1,5 @@
-import { AlertCircle } from '@/ui/icons';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AlertCircle } from "@/ui/icons";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export interface PreflightIssueLike {
   field: string;
@@ -22,7 +22,7 @@ interface PdfPreflightAlertProps {
 export function PdfPreflightAlert({
   errors,
   message,
-  title = 'تعذّر توليد ملف PDF',
+  title = "تعذّر توليد ملف PDF",
 }: PdfPreflightAlertProps) {
   const hasErrors = Array.isArray(errors) && errors.length > 0;
   return (
@@ -36,7 +36,7 @@ export function PdfPreflightAlert({
             {errors!.slice(0, 8).map((e, i) => (
               <li key={`${e.field}-${i}`}>
                 <span className="font-mono text-xs opacity-80">{e.field}</span>
-                {': '}
+                {": "}
                 <span>{e.message}</span>
               </li>
             ))}

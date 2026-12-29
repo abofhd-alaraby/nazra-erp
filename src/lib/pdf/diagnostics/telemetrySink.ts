@@ -8,10 +8,10 @@
  * Zero dependencies, zero network. Safe in SSR/test environments.
  */
 
-import type { PdfFailureEvent, PdfSuccessEvent } from './PdfLogger';
+import type { PdfFailureEvent, PdfSuccessEvent } from "./PdfLogger";
 
-export type PdfEngineTag = 'v1' | 'v2' | 'jspdf' | 'html2pdf' | 'edge';
-export type FontCacheHit = 'memory' | 'disk' | 'network' | 'unknown';
+export type PdfEngineTag = "v1" | "v2" | "jspdf" | "html2pdf" | "edge";
+export type FontCacheHit = "memory" | "disk" | "network" | "unknown";
 
 export interface PdfDocTypeMetrics {
   docType: string;
@@ -38,8 +38,15 @@ function bucket(docType: string): PdfDocTypeMetrics {
   let m = _metrics.get(docType);
   if (!m) {
     m = {
-      docType, successes: 0, failures: 0, totalDurationMs: 0, lastDurationMs: 0,
-      v1Successes: 0, v2Successes: 0, v1Failures: 0, v2Failures: 0,
+      docType,
+      successes: 0,
+      failures: 0,
+      totalDurationMs: 0,
+      lastDurationMs: 0,
+      v1Successes: 0,
+      v2Successes: 0,
+      v1Failures: 0,
+      v2Failures: 0,
     };
     _metrics.set(docType, m);
   }
@@ -50,11 +57,18 @@ function emit(): void {
   if (_listeners.size === 0) return;
   const snap = getMetricsSnapshot();
   _listeners.forEach((l) => {
-    try { l(snap); } catch { /* listener errors must not break PDF flow */ }
+    try {
+      l(snap);
+    } catch {
+      /* listener errors must not break PDF flow */
+    }
   });
 }
 
-function applyExtras(m: PdfDocTypeMetrics, ev: PdfSuccessEvent | PdfFailureEvent): void {
+function applyExtras(
+  m: PdfDocTypeMetrics,
+  ev: PdfSuccessEvent | PdfFailureEvent,
+): void {
   const extras = ev as Partial<{
     engine: PdfEngineTag;
     fontCacheHit: FontCacheHit;
@@ -62,7 +76,8 @@ function applyExtras(m: PdfDocTypeMetrics, ev: PdfSuccessEvent | PdfFailureEvent
   }>;
   if (extras.engine) m.lastEngine = extras.engine as PdfEngineTag;
   if (extras.fontCacheHit) m.lastFontCacheHit = extras.fontCacheHit;
-  if (typeof extras.memDeltaMb === 'number') m.lastMemDeltaMb = extras.memDeltaMb;
+  if (typeof extras.memDeltaMb === "number")
+    m.lastMemDeltaMb = extras.memDeltaMb;
 }
 
 export function recordPdfSuccess(ev: PdfSuccessEvent): void {
@@ -71,8 +86,8 @@ export function recordPdfSuccess(ev: PdfSuccessEvent): void {
   m.totalDurationMs += ev.durationMs;
   m.lastDurationMs = ev.durationMs;
   applyExtras(m, ev);
-  if (m.lastEngine === 'v2') m.v2Successes += 1;
-  else if (m.lastEngine === 'v1') m.v1Successes += 1;
+  if (m.lastEngine === "v2") m.v2Successes += 1;
+  else if (m.lastEngine === "v1") m.v1Successes += 1;
   emit();
 }
 
@@ -86,8 +101,8 @@ export function recordPdfFailure(ev: PdfFailureEvent): void {
   m.lastErrorCode = err?.code;
   m.lastErrorAt = Date.now();
   applyExtras(m, ev);
-  if (m.lastEngine === 'v2') m.v2Failures += 1;
-  else if (m.lastEngine === 'v1') m.v1Failures += 1;
+  if (m.lastEngine === "v2") m.v2Failures += 1;
+  else if (m.lastEngine === "v1") m.v1Failures += 1;
   emit();
 }
 
@@ -109,7 +124,9 @@ export function subscribePdfMetrics(
   listener: (snapshot: PdfDocTypeMetrics[]) => void,
 ): () => void {
   _listeners.add(listener);
-  return () => { _listeners.delete(listener); };
+  return () => {
+    _listeners.delete(listener);
+  };
 }
 
 /** Aggregate counters for dashboards. */
@@ -119,8 +136,14 @@ export function getAggregateMetrics(): {
   avgDurationMs: number;
   errorRate: number;
 } {
-  let s = 0, f = 0, d = 0;
-  _metrics.forEach((m) => { s += m.successes; f += m.failures; d += m.totalDurationMs; });
+  let s = 0,
+    f = 0,
+    d = 0;
+  _metrics.forEach((m) => {
+    s += m.successes;
+    f += m.failures;
+    d += m.totalDurationMs;
+  });
   const total = s + f;
   return {
     totalSuccesses: s,

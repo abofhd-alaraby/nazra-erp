@@ -11,9 +11,17 @@
  * Presentation only: it reads and writes the table layout the screen already
  * keeps per user, and never touches data, permissions or queries.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, GripVertical, Lock, RotateCcw, Search, X } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Eye,
+  EyeOff,
+  GripVertical,
+  Lock,
+  RotateCcw,
+  Search,
+  X,
+} from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 export interface ViewTableColumn {
   key: string;
@@ -44,7 +52,7 @@ interface ViewTablePanelProps {
   onClose: () => void;
 }
 
-type Section = 'shown' | 'hidden';
+type Section = "shown" | "hidden";
 
 interface DropTarget {
   section: Section;
@@ -62,14 +70,20 @@ export function ViewTablePanel({
   onPreviewChange,
   onClose,
 }: ViewTablePanelProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<DropTarget | null>(null);
   const [confirmHideAll, setConfirmHideAll] = useState(false);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const byKey = useMemo(() => new Map(columns.map((c) => [c.key, c])), [columns]);
-  const lockedKeys = useMemo(() => columns.filter((c) => c.locked).map((c) => c.key), [columns]);
+  const byKey = useMemo(
+    () => new Map(columns.map((c) => [c.key, c])),
+    [columns],
+  );
+  const lockedKeys = useMemo(
+    () => columns.filter((c) => c.locked).map((c) => c.key),
+    [columns],
+  );
   const matches = useCallback(
     (key: string) => {
       const label = byKey.get(key)?.label ?? key;
@@ -79,15 +93,20 @@ export function ViewTablePanel({
   );
 
   const shown = useMemo(
-    () => orderedKeys.filter((key) => !hiddenKeys.includes(key) && matches(key)),
+    () =>
+      orderedKeys.filter((key) => !hiddenKeys.includes(key) && matches(key)),
     [orderedKeys, hiddenKeys, matches],
   );
   const hidden = useMemo(
     () => orderedKeys.filter((key) => hiddenKeys.includes(key) && matches(key)),
     [orderedKeys, hiddenKeys, matches],
   );
-  const shownCount = orderedKeys.filter((key) => !hiddenKeys.includes(key)).length;
-  const hiddenCount = orderedKeys.filter((key) => hiddenKeys.includes(key)).length;
+  const shownCount = orderedKeys.filter(
+    (key) => !hiddenKeys.includes(key),
+  ).length;
+  const hiddenCount = orderedKeys.filter((key) =>
+    hiddenKeys.includes(key),
+  ).length;
 
   // A drag that ends anywhere must clear the preview, even if it ends outside
   // the panel (the table's dashed band is the only thing the user sees then).
@@ -97,7 +116,7 @@ export function ViewTablePanel({
 
   const previewFor = useCallback(
     (key: string, target: DropTarget): ViewTableDropPreview | null => {
-      if (target.section === 'hidden') return null;
+      if (target.section === "hidden") return null;
       const list = shown.filter((k) => k !== key);
       return { key, beforeKey: list[target.index] ?? null };
     },
@@ -119,7 +138,7 @@ export function ViewTablePanel({
       onPreviewChange(null);
       const column = byKey.get(key);
       if (!column || column.locked) return;
-      if (target.section === 'hidden') {
+      if (target.section === "hidden") {
         if (!hiddenKeys.includes(key)) onSetHidden([...hiddenKeys, key]);
         return;
       }
@@ -128,9 +147,18 @@ export function ViewTablePanel({
       const at = anchor ? nextOrder.indexOf(anchor) : nextOrder.length;
       nextOrder.splice(at < 0 ? nextOrder.length : at, 0, key);
       onReorder(nextOrder);
-      if (hiddenKeys.includes(key)) onSetHidden(hiddenKeys.filter((k) => k !== key));
+      if (hiddenKeys.includes(key))
+        onSetHidden(hiddenKeys.filter((k) => k !== key));
     },
-    [byKey, hiddenKeys, onPreviewChange, onReorder, onSetHidden, orderedKeys, shown],
+    [
+      byKey,
+      hiddenKeys,
+      onPreviewChange,
+      onReorder,
+      onSetHidden,
+      orderedKeys,
+      shown,
+    ],
   );
 
   const hideAll = useCallback(() => {
@@ -150,17 +178,21 @@ export function ViewTablePanel({
   }, []);
 
   const handleRowKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLButtonElement>, index: number, key: string) => {
-      if (event.key === 'ArrowDown') {
+    (
+      event: React.KeyboardEvent<HTMLButtonElement>,
+      index: number,
+      key: string,
+    ) => {
+      if (event.key === "ArrowDown") {
         event.preventDefault();
         focusRow(Math.min(index + 1, shown.length + hidden.length - 1));
-      } else if (event.key === 'ArrowUp') {
+      } else if (event.key === "ArrowUp") {
         event.preventDefault();
         focusRow(Math.max(index - 1, 0));
-      } else if (event.key === ' ' || event.key === 'Enter') {
+      } else if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
         if (!byKey.get(key)?.locked) onToggle(key);
-      } else if (event.key === 'Escape') {
+      } else if (event.key === "Escape") {
         event.preventDefault();
         onClose();
       }
@@ -177,33 +209,39 @@ export function ViewTablePanel({
     const column = byKey.get(key);
     if (!column) return null;
     const isLocked = Boolean(column.locked);
-    const visible = section === 'shown';
+    const visible = section === "shown";
     const isDragging = dragging === key;
     return (
       <div key={`${section}-${key}`} className="relative">
-        {dragging && drop && drop.section === section && drop.index === index && (
-          <div className="relative my-0.5 h-5">
-            <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary" />
-            <span className="absolute end-0 top-1/2 h-2 w-2 -translate-y-1/2 translate-x-1/2 rounded-full bg-primary" />
-            {dragging !== key && (
-              <span className="absolute start-8 top-1/2 z-10 inline-flex h-[18px] -translate-y-1/2 items-center gap-1 rounded-md border border-primary/40 bg-card px-1.5 text-2xs font-semibold text-foreground shadow-sm">
-                <GripVertical className="h-2.5 w-2.5 text-muted-foreground" aria-hidden />
-                {byKey.get(dragging)?.label}
-              </span>
-            )}
-          </div>
-        )}
+        {dragging &&
+          drop &&
+          drop.section === section &&
+          drop.index === index && (
+            <div className="relative my-0.5 h-5">
+              <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary" />
+              <span className="absolute end-0 top-1/2 h-2 w-2 -translate-y-1/2 translate-x-1/2 rounded-full bg-primary" />
+              {dragging !== key && (
+                <span className="absolute start-8 top-1/2 z-10 inline-flex h-[18px] -translate-y-1/2 items-center gap-1 rounded-md border border-primary/40 bg-card px-1.5 text-2xs font-semibold text-foreground shadow-sm">
+                  <GripVertical
+                    className="h-2.5 w-2.5 text-muted-foreground"
+                    aria-hidden
+                  />
+                  {byKey.get(dragging)?.label}
+                </span>
+              )}
+            </div>
+          )}
         <div
           className={cn(
-            'group flex h-8 items-center gap-1.5 rounded-md px-1 text-sm transition-colors',
-            isDragging && 'opacity-40',
-            isLocked ? 'bg-muted/40' : 'hover:bg-muted/60',
+            "group flex h-8 items-center gap-1.5 rounded-md px-1 text-sm transition-colors",
+            isDragging && "opacity-40",
+            isLocked ? "bg-muted/40" : "hover:bg-muted/60",
           )}
           draggable={!isLocked && !query}
           onDragStart={(event) => {
             setDragging(key);
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', key);
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", key);
           }}
           onDragEnd={() => {
             setDragging(null);
@@ -224,8 +262,10 @@ export function ViewTablePanel({
         >
           <span
             className={cn(
-              'flex h-3 w-3 shrink-0 items-center justify-center',
-              isLocked ? 'text-transparent' : 'cursor-grab text-muted-foreground/50',
+              "flex h-3 w-3 shrink-0 items-center justify-center",
+              isLocked
+                ? "text-transparent"
+                : "cursor-grab text-muted-foreground/50",
             )}
             aria-hidden
           >
@@ -244,21 +284,34 @@ export function ViewTablePanel({
               if (!isLocked) onToggle(key);
             }}
           >
-            <span className={cn('truncate text-sm', visible ? 'text-foreground' : 'text-muted-foreground')}>
+            <span
+              className={cn(
+                "truncate text-sm",
+                visible ? "text-foreground" : "text-muted-foreground",
+              )}
+            >
               {column.label}
             </span>
             {column.reason && (
-              <span className="shrink-0 text-2xs text-muted-foreground">{column.reason}</span>
+              <span className="shrink-0 text-2xs text-muted-foreground">
+                {column.reason}
+              </span>
             )}
           </button>
           <span
             className={cn(
-              'flex h-4 w-4 shrink-0 items-center justify-center',
-              visible ? 'text-muted-foreground' : 'text-muted-foreground/70',
+              "flex h-4 w-4 shrink-0 items-center justify-center",
+              visible ? "text-muted-foreground" : "text-muted-foreground/70",
             )}
             aria-hidden
           >
-            {isLocked ? <Lock className="h-3.5 w-3.5" /> : visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            {isLocked ? (
+              <Lock className="h-3.5 w-3.5" />
+            ) : visible ? (
+              <Eye className="h-3.5 w-3.5" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5" />
+            )}
           </span>
         </div>
       </div>
@@ -266,18 +319,21 @@ export function ViewTablePanel({
   };
 
   const flatIndexFor = (section: Section, index: number) =>
-    section === 'shown' ? index : shown.length + index;
+    section === "shown" ? index : shown.length + index;
 
   return (
     <div
       className="w-[330px] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose();
+        if (event.key === "Escape") onClose();
       }}
     >
       <div className="flex h-9 items-center justify-between px-3">
         <span className="inline-flex items-center gap-1.5 text-2xs text-muted-foreground">
-          <i className="block h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
+          <i
+            className="block h-1.5 w-1.5 rounded-full bg-success"
+            aria-hidden
+          />
           محفوظ تلقائيًا
         </span>
         <button
@@ -314,26 +370,38 @@ export function ViewTablePanel({
           <span className="h-2.5 w-px bg-border" aria-hidden />
           <span>{shownCount}</span>
         </div>
-        {shown.map((key, index) => row(key, 'shown', index, flatIndexFor('shown', index)))}
-        {dragging && drop && drop.section === 'shown' && drop.index >= shown.length && (
-          <div className="relative my-0.5 h-5">
-            <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary" />
-          </div>
+        {shown.map((key, index) =>
+          row(key, "shown", index, flatIndexFor("shown", index)),
         )}
+        {dragging &&
+          drop &&
+          drop.section === "shown" &&
+          drop.index >= shown.length && (
+            <div className="relative my-0.5 h-5">
+              <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary" />
+            </div>
+          )}
 
         <div className="mt-4 flex h-6 items-center gap-2 px-1 text-2xs font-semibold text-muted-foreground">
           مخفية
           <span className="h-2.5 w-px bg-border" aria-hidden />
           <span>{hiddenCount}</span>
         </div>
-        {hidden.map((key, index) => row(key, 'hidden', index, flatIndexFor('hidden', index)))}
-        {dragging && drop && drop.section === 'hidden' && drop.index >= hidden.length && (
-          <div className="relative my-0.5 h-5">
-            <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary" />
-          </div>
+        {hidden.map((key, index) =>
+          row(key, "hidden", index, flatIndexFor("hidden", index)),
         )}
+        {dragging &&
+          drop &&
+          drop.section === "hidden" &&
+          drop.index >= hidden.length && (
+            <div className="relative my-0.5 h-5">
+              <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary" />
+            </div>
+          )}
         {hidden.length === 0 && !dragging && (
-          <p className="px-1 py-2 text-2xs text-muted-foreground">كل الأعمدة ظاهرة.</p>
+          <p className="px-1 py-2 text-2xs text-muted-foreground">
+            كل الأعمدة ظاهرة.
+          </p>
         )}
       </div>
 
@@ -341,7 +409,11 @@ export function ViewTablePanel({
         <div className="mx-2 mb-1 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
           <p className="text-2xs leading-relaxed text-foreground">
             هيتخفى {orderedKeys.length - lockedKeys.length} أعمدة.
-            {lockedKeys.length > 0 && ` ${columns.filter((c) => c.locked).map((c) => c.label).join(' و')} أساسيين وهيفضلوا ظاهرين.`}
+            {lockedKeys.length > 0 &&
+              ` ${columns
+                .filter((c) => c.locked)
+                .map((c) => c.label)
+                .join(" و")} أساسيين وهيفضلوا ظاهرين.`}
           </p>
           <div className="mt-1.5 flex items-center gap-1.5">
             <button
@@ -375,10 +447,16 @@ export function ViewTablePanel({
             <RotateCcw className="h-3 w-3" aria-hidden />
             استعادة الافتراضي
           </span>
-          <span className="ps-4 text-3xs text-muted-foreground">إعدادك أنت، مش الشركة</span>
+          <span className="ps-4 text-3xs text-muted-foreground">
+            إعدادك أنت، مش الشركة
+          </span>
         </button>
         <div className="flex items-center gap-2 text-2xs">
-          <button type="button" onClick={hideAll} className="text-primary underline underline-offset-2">
+          <button
+            type="button"
+            onClick={hideAll}
+            className="text-primary underline underline-offset-2"
+          >
             إخفاء الكل
           </button>
           <button

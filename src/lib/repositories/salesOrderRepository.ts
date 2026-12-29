@@ -225,4 +225,3 @@ export const salesOrderRepository = {
 };
 
 export { lineTotal as salesOrderLineTotal };
-

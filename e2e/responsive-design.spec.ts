@@ -3,7 +3,7 @@
  * اختبارات التصميم المتجاوب
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from "@playwright/test";
 
 // Viewport configurations
 const viewports = {
@@ -15,22 +15,23 @@ const viewports = {
   desktop: { width: 1440, height: 900 },
 };
 
-test.describe('Responsive Layout Tests / اختبارات التخطيط المتجاوب', () => {
-  
-  test.describe('Mobile Small (320px)', () => {
+test.describe("Responsive Layout Tests / اختبارات التخطيط المتجاوب", () => {
+  test.describe("Mobile Small (320px)", () => {
     test.use({ viewport: viewports.mobileS });
 
-    test('should display mobile layout', async ({ page }) => {
-      await page.goto('/');
+    test("should display mobile layout", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Should show mobile bottom navigation
-      const bottomNav = page.locator('[data-testid="mobile-bottom-nav"], nav.fixed.bottom-0');
+      const bottomNav = page.locator(
+        '[data-testid="mobile-bottom-nav"], nav.fixed.bottom-0',
+      );
       // Mobile nav may be visible
     });
 
-    test('should hide desktop sidebar', async ({ page }) => {
-      await page.goto('/');
+    test("should hide desktop sidebar", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Desktop sidebar should be hidden on mobile
@@ -38,37 +39,39 @@ test.describe('Responsive Layout Tests / اختبارات التخطيط الم�
       // Sidebar may not be visible on mobile
     });
 
-    test('should show hamburger menu', async ({ page }) => {
-      await page.goto('/');
+    test("should show hamburger menu", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
-      const menuButton = page.locator('button[aria-label*="menu"], button:has(svg.lucide-menu)');
+      const menuButton = page.locator(
+        'button[aria-label*="menu"], button:has(svg.lucide-menu)',
+      );
       // Menu button should be visible
     });
 
-    test('should use full-width cards', async ({ page }) => {
-      await page.goto('/customers');
+    test("should use full-width cards", async ({ page }) => {
+      await page.goto("/customers");
       await page.waitForTimeout(1000);
 
       // Cards should be full width on mobile
     });
   });
 
-  test.describe('Mobile Medium (375px)', () => {
+  test.describe("Mobile Medium (375px)", () => {
     test.use({ viewport: viewports.mobileM });
 
-    test('should display properly on iPhone-sized screen', async ({ page }) => {
-      await page.goto('/');
+    test("should display properly on iPhone-sized screen", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Check main content fits
-      const body = page.locator('body');
+      const body = page.locator("body");
       const box = await body.boundingBox();
       expect(box?.width).toBe(375);
     });
 
-    test('should show mobile-optimized forms', async ({ page }) => {
-      await page.goto('/customers?action=new');
+    test("should show mobile-optimized forms", async ({ page }) => {
+      await page.goto("/customers?action=new");
       await page.waitForTimeout(1000);
 
       // Dialog should be full-screen or nearly full-screen on mobile
@@ -80,49 +83,49 @@ test.describe('Responsive Layout Tests / اختبارات التخطيط الم�
     });
   });
 
-  test.describe('Mobile Large (425px)', () => {
+  test.describe("Mobile Large (425px)", () => {
     test.use({ viewport: viewports.mobileL });
 
-    test('should handle large mobile screens', async ({ page }) => {
-      await page.goto('/');
+    test("should handle large mobile screens", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Should still use mobile layout
     });
   });
 
-  test.describe('Tablet (768px)', () => {
+  test.describe("Tablet (768px)", () => {
     test.use({ viewport: viewports.tablet });
 
-    test('should show tablet-optimized layout', async ({ page }) => {
-      await page.goto('/');
+    test("should show tablet-optimized layout", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // May show collapsed sidebar or mobile layout
     });
 
-    test('should display 2-column grid where appropriate', async ({ page }) => {
-      await page.goto('/customers');
+    test("should display 2-column grid where appropriate", async ({ page }) => {
+      await page.goto("/customers");
       await page.waitForTimeout(1000);
 
       // Cards might be in 2-column grid
     });
 
-    test('should show table on tablet', async ({ page }) => {
-      await page.goto('/customers');
+    test("should show table on tablet", async ({ page }) => {
+      await page.goto("/customers");
       await page.waitForTimeout(2000);
 
       // Tables should be visible on tablet
-      const table = page.locator('table');
+      const table = page.locator("table");
       // Table may be visible or card view depending on implementation
     });
   });
 
-  test.describe('Laptop (1024px)', () => {
+  test.describe("Laptop (1024px)", () => {
     test.use({ viewport: viewports.laptop });
 
-    test('should show desktop layout', async ({ page }) => {
-      await page.goto('/');
+    test("should show desktop layout", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Should show sidebar
@@ -130,31 +133,31 @@ test.describe('Responsive Layout Tests / اختبارات التخطيط الم�
       // Sidebar should be visible
     });
 
-    test('should hide mobile navigation', async ({ page }) => {
-      await page.goto('/');
+    test("should hide mobile navigation", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Mobile bottom nav should be hidden
       const bottomNav = page.locator('[data-testid="mobile-bottom-nav"]');
-      if (await bottomNav.count() > 0) {
+      if ((await bottomNav.count()) > 0) {
         expect(await bottomNav.isVisible()).toBe(false);
       }
     });
 
-    test('should display full tables', async ({ page }) => {
-      await page.goto('/customers');
+    test("should display full tables", async ({ page }) => {
+      await page.goto("/customers");
       await page.waitForTimeout(2000);
 
-      const table = page.locator('table');
+      const table = page.locator("table");
       expect(await table.isVisible()).toBe(true);
     });
   });
 
-  test.describe('Desktop (1440px)', () => {
+  test.describe("Desktop (1440px)", () => {
     test.use({ viewport: viewports.desktop });
 
-    test('should display full desktop layout', async ({ page }) => {
-      await page.goto('/');
+    test("should display full desktop layout", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Full sidebar, full content area
@@ -162,20 +165,20 @@ test.describe('Responsive Layout Tests / اختبارات التخطيط الم�
       expect(await sidebar.first().isVisible()).toBe(true);
     });
 
-    test('should show all table columns', async ({ page }) => {
-      await page.goto('/customers');
+    test("should show all table columns", async ({ page }) => {
+      await page.goto("/customers");
       await page.waitForTimeout(2000);
 
-      const table = page.locator('table');
+      const table = page.locator("table");
       if (await table.isVisible()) {
-        const headers = table.locator('th');
+        const headers = table.locator("th");
         const headerCount = await headers.count();
         expect(headerCount).toBeGreaterThan(3);
       }
     });
 
-    test('should display multi-column dashboard', async ({ page }) => {
-      await page.goto('/');
+    test("should display multi-column dashboard", async ({ page }) => {
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Dashboard should have multi-column widgets
@@ -183,53 +186,55 @@ test.describe('Responsive Layout Tests / اختبارات التخطيط الم�
   });
 });
 
-test.describe('Component Responsiveness / استجابة المكونات', () => {
-  test.describe('Data Tables', () => {
-    test('should switch to cards on mobile', async ({ page }) => {
+test.describe("Component Responsiveness / استجابة المكونات", () => {
+  test.describe("Data Tables", () => {
+    test("should switch to cards on mobile", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto('/customers');
+      await page.goto("/customers");
       await page.waitForTimeout(2000);
 
       // Should show cards instead of table on mobile
-      const table = page.locator('table');
+      const table = page.locator("table");
       const cards = page.locator('[data-testid="data-card"], .card');
-      
+
       // Either table should be hidden or cards should be visible
     });
 
-    test('should show table on desktop', async ({ page }) => {
+    test("should show table on desktop", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto('/customers');
+      await page.goto("/customers");
       await page.waitForTimeout(2000);
 
-      const table = page.locator('table');
+      const table = page.locator("table");
       expect(await table.isVisible()).toBe(true);
     });
   });
 
-  test.describe('Navigation', () => {
-    test('should show bottom nav on mobile only', async ({ page }) => {
+  test.describe("Navigation", () => {
+    test("should show bottom nav on mobile only", async ({ page }) => {
       // Mobile
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto('/');
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
-      const bottomNavMobile = page.locator('[data-testid="mobile-bottom-nav"], nav.fixed.bottom-0');
+      const bottomNavMobile = page.locator(
+        '[data-testid="mobile-bottom-nav"], nav.fixed.bottom-0',
+      );
       // Should be visible on mobile (if implemented)
 
       // Desktop
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto('/');
+      await page.goto("/");
       await page.waitForTimeout(1000);
 
       // Should be hidden on desktop
     });
   });
 
-  test.describe('Dialogs and Modals', () => {
-    test('should be full-screen on mobile', async ({ page }) => {
+  test.describe("Dialogs and Modals", () => {
+    test("should be full-screen on mobile", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto('/customers?action=new');
+      await page.goto("/customers?action=new");
       await page.waitForTimeout(1000);
 
       const dialog = page.locator('[role="dialog"], [data-vaul-drawer]');
@@ -242,9 +247,9 @@ test.describe('Component Responsiveness / استجابة المكونات', () =
       }
     });
 
-    test('should be centered modal on desktop', async ({ page }) => {
+    test("should be centered modal on desktop", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto('/customers?action=new');
+      await page.goto("/customers?action=new");
       await page.waitForTimeout(1000);
 
       const dialog = page.locator('[role="dialog"]');
@@ -258,31 +263,31 @@ test.describe('Component Responsiveness / استجابة المكونات', () =
     });
   });
 
-  test.describe('Forms', () => {
-    test('should stack form fields on mobile', async ({ page }) => {
+  test.describe("Forms", () => {
+    test("should stack form fields on mobile", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto('/settings?tab=profile');
+      await page.goto("/settings?tab=profile");
       await page.waitForTimeout(1000);
 
       // Form fields should be stacked vertically
     });
 
-    test('should use grid layout on desktop', async ({ page }) => {
+    test("should use grid layout on desktop", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto('/settings?tab=profile');
+      await page.goto("/settings?tab=profile");
       await page.waitForTimeout(1000);
 
       // Form may use grid layout with multiple columns
     });
   });
 
-  test.describe('Charts', () => {
-    test('should resize charts for mobile', async ({ page }) => {
+  test.describe("Charts", () => {
+    test("should resize charts for mobile", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto('/reports');
+      await page.goto("/reports");
       await page.waitForTimeout(2000);
 
-      const charts = page.locator('.recharts-wrapper');
+      const charts = page.locator(".recharts-wrapper");
       if (await charts.first().isVisible()) {
         const box = await charts.first().boundingBox();
         if (box) {
@@ -293,17 +298,17 @@ test.describe('Component Responsiveness / استجابة المكونات', () =
   });
 });
 
-test.describe('Touch Interactions / التفاعلات اللمسية', () => {
+test.describe("Touch Interactions / التفاعلات اللمسية", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('should support touch targets of at least 44px', async ({ page }) => {
-    await page.goto('/');
+  test("should support touch targets of at least 44px", async ({ page }) => {
+    await page.goto("/");
     await page.waitForTimeout(1000);
 
     // Check button sizes
-    const buttons = page.locator('button');
+    const buttons = page.locator("button");
     const count = await buttons.count();
-    
+
     for (let i = 0; i < Math.min(count, 5); i++) {
       const button = buttons.nth(i);
       if (await button.isVisible()) {
@@ -316,19 +321,19 @@ test.describe('Touch Interactions / التفاعلات اللمسية', () => {
     }
   });
 
-  test('should handle swipe gestures', async ({ page }) => {
-    await page.goto('/');
+  test("should handle swipe gestures", async ({ page }) => {
+    await page.goto("/");
     await page.waitForTimeout(1000);
 
     // Test swipeable elements (if any)
   });
 });
 
-test.describe('Orientation Changes / تغييرات الاتجاه', () => {
-  test('should handle portrait to landscape', async ({ page }) => {
+test.describe("Orientation Changes / تغييرات الاتجاه", () => {
+  test("should handle portrait to landscape", async ({ page }) => {
     // Portrait
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/');
+    await page.goto("/");
     await page.waitForTimeout(500);
 
     // Landscape
@@ -340,10 +345,10 @@ test.describe('Orientation Changes / تغييرات الاتجاه', () => {
     expect(await main.first().isVisible()).toBe(true);
   });
 
-  test('should handle landscape to portrait', async ({ page }) => {
+  test("should handle landscape to portrait", async ({ page }) => {
     // Landscape
     await page.setViewportSize({ width: 812, height: 375 });
-    await page.goto('/');
+    await page.goto("/");
     await page.waitForTimeout(500);
 
     // Portrait

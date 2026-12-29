@@ -19,7 +19,11 @@
  *   pending: "معلق" (some screens say "قيد الانتظار")
  *   paid:    "مدفوع" (logistics uses the feminine "مدفوعة" for invoices)
  */
-import type { FinancialGlyph, FinancialStateName, FinancialTone } from "@/ui/contracts";
+import type {
+  FinancialGlyph,
+  FinancialStateName,
+  FinancialTone,
+} from "@/ui/contracts";
 
 export interface FinancialStateSpec {
   /** Arabic label shown in the cell. */
@@ -32,7 +36,9 @@ export interface FinancialStateSpec {
   readonly urgent?: boolean;
 }
 
-export const FINANCIAL_STATES: Readonly<Record<FinancialStateName, FinancialStateSpec>> = {
+export const FINANCIAL_STATES: Readonly<
+  Record<FinancialStateName, FinancialStateSpec>
+> = {
   // green
   paid: { label: "مدفوع", tone: "success", glyph: "check" },
   approved: { label: "معتمد", tone: "success", glyph: "check" },
@@ -44,7 +50,12 @@ export const FINANCIAL_STATES: Readonly<Record<FinancialStateName, FinancialStat
   pending: { label: "معلق", tone: "warning", glyph: "clock" },
 
   // red
-  overdue: { label: "متأخر", tone: "destructive", glyph: "alert", urgent: true },
+  overdue: {
+    label: "متأخر",
+    tone: "destructive",
+    glyph: "alert",
+    urgent: true,
+  },
   rejected: { label: "مرفوض", tone: "destructive", glyph: "ban", urgent: true },
   cancelled: { label: "ملغي", tone: "destructive", glyph: "ban" },
 
@@ -102,12 +113,19 @@ export const FINANCIAL_STATE_SCREEN_OVERRIDES: Readonly<
   },
 };
 
-export function financialStateSpec(state: FinancialStateName): FinancialStateSpec {
+export function financialStateSpec(
+  state: FinancialStateName,
+): FinancialStateSpec {
   return FINANCIAL_STATES[state];
 }
 
 /** Label for a state, with an optional screen override. */
-export function financialStateLabel(state: FinancialStateName, screenId?: string): string {
-  const override = screenId ? FINANCIAL_STATE_SCREEN_OVERRIDES[screenId]?.[state] : undefined;
+export function financialStateLabel(
+  state: FinancialStateName,
+  screenId?: string,
+): string {
+  const override = screenId
+    ? FINANCIAL_STATE_SCREEN_OVERRIDES[screenId]?.[state]
+    : undefined;
   return override ?? FINANCIAL_STATES[state].label;
 }

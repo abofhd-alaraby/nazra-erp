@@ -17,9 +17,9 @@
  * Pure helpers (`planTableChunks`, `pickPrimaryTable`) are DOM-agnostic
  * enough to be unit-tested under jsdom.
  */
-import type { PageConfig } from '../config/PageConfig';
-import { resolvePageSize } from '../config/PageConfig';
-import { applyOverflowGuard } from '../layout/overflowGuard';
+import type { PageConfig } from "../config/PageConfig";
+import { resolvePageSize } from "../config/PageConfig";
+import { applyOverflowGuard } from "../layout/overflowGuard";
 
 export interface ChunkedRenderOptions {
   /** Force chunked path. Default: auto when rows ≥ autoThresholdRows. */
@@ -45,8 +45,8 @@ export interface ChunkPlan {
   rowIndices: number[];
 }
 
-const DEFAULT_TABLE_SELECTOR = 'table[data-pdf-chunk], table.pdf-table';
-const DEFAULT_ROW_SELECTOR = 'tbody > tr';
+const DEFAULT_TABLE_SELECTOR = "table[data-pdf-chunk], table.pdf-table";
+const DEFAULT_ROW_SELECTOR = "tbody > tr";
 const DEFAULT_THRESHOLD = 50;
 const DEFAULT_ROWS_PER_CHUNK = 25;
 
@@ -63,7 +63,8 @@ export function pickPrimaryTable(
   const tables = Array.from(
     container.querySelectorAll<HTMLTableElement>(tableSelector),
   );
-  let best: { table: HTMLTableElement; rows: HTMLTableRowElement[] } | null = null;
+  let best: { table: HTMLTableElement; rows: HTMLTableRowElement[] } | null =
+    null;
   for (const table of tables) {
     const rows = Array.from(
       table.querySelectorAll<HTMLTableRowElement>(rowSelector),
@@ -83,7 +84,11 @@ export function planTableChunks(
   if (rowsPerChunk < 1) rowsPerChunk = 1;
   if (rowCount <= 0) return [{ pageIndex: 0, rowIndices: [] }];
   const plans: ChunkPlan[] = [];
-  for (let start = 0, page = 0; start < rowCount; start += rowsPerChunk, page++) {
+  for (
+    let start = 0, page = 0;
+    start < rowCount;
+    start += rowsPerChunk, page++
+  ) {
     const end = Math.min(start + rowsPerChunk, rowCount);
     const indices: number[] = [];
     for (let i = start; i < end; i++) indices.push(i);
@@ -113,7 +118,10 @@ export function shouldChunk(
 // Browser-only rendering pipeline
 // ---------------------------------------------------------------------------
 
-type Html2CanvasFn = (el: HTMLElement, opts?: Record<string, unknown>) => Promise<HTMLCanvasElement>;
+type Html2CanvasFn = (
+  el: HTMLElement,
+  opts?: Record<string, unknown>,
+) => Promise<HTMLCanvasElement>;
 type JsPDFCtor = new (opts: Record<string, unknown>) => {
   addPage: (format?: unknown, orientation?: string) => unknown;
   addImage: (
@@ -127,7 +135,7 @@ type JsPDFCtor = new (opts: Record<string, unknown>) => {
     compression?: string,
   ) => unknown;
   internal: { pageSize: { getWidth: () => number; getHeight: () => number } };
-  output: (kind: 'blob') => Blob;
+  output: (kind: "blob") => Blob;
 };
 
 export interface ChunkedRenderLoaders {
@@ -136,15 +144,17 @@ export interface ChunkedRenderLoaders {
 }
 
 async function defaultLoadHtml2Canvas(): Promise<Html2CanvasFn> {
-  const mod = (await import('html2canvas')) as { default: Html2CanvasFn };
+  const mod = (await import("html2canvas")) as { default: Html2CanvasFn };
   return mod.default;
 }
 
 async function defaultLoadJsPDF(): Promise<JsPDFCtor> {
-  const mod = (await import('jspdf')) as { jsPDF: JsPDFCtor } & { default?: { jsPDF?: JsPDFCtor } };
+  const mod = (await import("jspdf")) as { jsPDF: JsPDFCtor } & {
+    default?: { jsPDF?: JsPDFCtor };
+  };
   // jspdf v4 exports `{ jsPDF }`
   const ctor = mod.jsPDF ?? mod.default?.jsPDF;
-  if (!ctor) throw new Error('jsPDF constructor not found');
+  if (!ctor) throw new Error("jsPDF constructor not found");
   return ctor;
 }
 
@@ -162,7 +172,9 @@ export interface ChunkedRenderInput {
  * Memory profile: at any moment only one cloned chunk container + one canvas
  * live in memory; both are detached/cleared before the next iteration.
  */
-export async function renderChunkedHtmlPdf(input: ChunkedRenderInput): Promise<Blob> {
+export async function renderChunkedHtmlPdf(
+  input: ChunkedRenderInput,
+): Promise<Blob> {
   const { container, page } = input;
   const opts = input.options ?? {};
   const loadH2C = input.loaders?.loadHtml2Canvas ?? defaultLoadHtml2Canvas;
@@ -174,13 +186,16 @@ export async function renderChunkedHtmlPdf(input: ChunkedRenderInput): Promise<B
     opts.rowSelector,
   );
   const allRows = primary?.rows ?? [];
-  const plans = planTableChunks(allRows.length, opts.rowsPerChunk ?? DEFAULT_ROWS_PER_CHUNK);
+  const plans = planTableChunks(
+    allRows.length,
+    opts.rowsPerChunk ?? DEFAULT_ROWS_PER_CHUNK,
+  );
 
   const [html2canvas, JsPDF] = await Promise.all([loadH2C(), loadJsPDF()]);
 
   const pageDims = resolvePageSize(page);
   const doc = new JsPDF({
-    unit: 'mm',
+    unit: "mm",
     format: page.size.toLowerCase(),
     orientation: page.orientation,
     compress: true,
@@ -214,10 +229,10 @@ export async function renderChunkedHtmlPdf(input: ChunkedRenderInput): Promise<B
       const idx = originalTables.indexOf(primary.table);
       const cloneTable = cloneTables[idx] ?? cloneTables[0];
       if (cloneTable) {
-        const tbody = cloneTable.querySelector('tbody');
+        const tbody = cloneTable.querySelector("tbody");
         if (tbody) {
           const subset = plan.rowIndices.map((ri) => allRows[ri]);
-          tbody.innerHTML = '';
+          tbody.innerHTML = "";
           for (const r of subset) {
             tbody.appendChild(r.cloneNode(true));
           }
@@ -226,9 +241,9 @@ export async function renderChunkedHtmlPdf(input: ChunkedRenderInput): Promise<B
     }
 
     // Offscreen mount for layout.
-    clone.style.position = 'fixed';
-    clone.style.left = '-10000px';
-    clone.style.top = '0';
+    clone.style.position = "fixed";
+    clone.style.left = "-10000px";
+    clone.style.top = "0";
     clone.style.width = `${pageDims.width}mm`;
     document.body.appendChild(clone);
 
@@ -238,9 +253,9 @@ export async function renderChunkedHtmlPdf(input: ChunkedRenderInput): Promise<B
         scale,
         useCORS: true,
         logging: false,
-        backgroundColor: '#ffffff',
+        backgroundColor: "#ffffff",
       });
-      const imgData = canvas.toDataURL('image/jpeg', quality);
+      const imgData = canvas.toDataURL("image/jpeg", quality);
       // Scale image height to maintain aspect ratio inside content box.
       const ratio = canvas.height / canvas.width;
       let drawW = contentW;
@@ -250,7 +265,16 @@ export async function renderChunkedHtmlPdf(input: ChunkedRenderInput): Promise<B
         drawW = drawH / ratio;
       }
       if (i > 0) doc.addPage(page.size.toLowerCase(), page.orientation);
-      doc.addImage(imgData, 'JPEG', marginX, marginY, drawW, drawH, `chunk-${i}`, 'FAST');
+      doc.addImage(
+        imgData,
+        "JPEG",
+        marginX,
+        marginY,
+        drawW,
+        drawH,
+        `chunk-${i}`,
+        "FAST",
+      );
 
       // Free canvas memory aggressively.
       canvas.width = 0;
@@ -260,5 +284,5 @@ export async function renderChunkedHtmlPdf(input: ChunkedRenderInput): Promise<B
     }
   }
 
-  return doc.output('blob');
+  return doc.output("blob");
 }

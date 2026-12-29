@@ -5,7 +5,11 @@ export const Route = createFileRoute("/_app/admin/knowledge/doc/$")({
   head: () => ({
     meta: [
       { title: "مستند معرفة | نظرة" },
-      { name: "description", content: "عرض مستند من مستندات المشروع مع الإشارات والأدلة المذكورة وتحليل الأثر." },
+      {
+        name: "description",
+        content:
+          "عرض مستند من مستندات المشروع مع الإشارات والأدلة المذكورة وتحليل الأثر.",
+      },
     ],
   }),
   component: KnowledgeDocRoute,

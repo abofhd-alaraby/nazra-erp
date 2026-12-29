@@ -57,7 +57,14 @@ const AccountFormDialog = ({
 
   const isEditing = !!account?.id;
 
-  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<Account>({
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<Account>({
     defaultValues: {
       code: "",
       name: "",
@@ -111,7 +118,8 @@ const AccountFormDialog = ({
       code: data.code.trim(),
       name: data.name.trim(),
       name_en: data.name_en?.trim() || null,
-      account_type: data.account_type as "asset" | "liability" | "equity" | "revenue" | "expense",
+      account_type: data.account_type as
+        "asset" | "liability" | "equity" | "revenue" | "expense",
       parent_id: data.parent_id || null,
       is_active: data.is_active,
       normal_balance: data.normal_balance as "debit" | "credit",
@@ -122,17 +130,18 @@ const AccountFormDialog = ({
     });
   };
 
-
   // Filter parent accounts (exclude self and children)
   const parentOptions = accounts.filter(
-    (a) => !isEditing || (a.id !== account?.id && a.parent_id !== account?.id)
+    (a) => !isEditing || (a.id !== account?.id && a.parent_id !== account?.id),
   );
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="max-w-lg">
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>{isEditing ? "تعديل الحساب" : "حساب جديد"}</ResponsiveDialogTitle>
+          <ResponsiveDialogTitle>
+            {isEditing ? "تعديل الحساب" : "حساب جديد"}
+          </ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -146,7 +155,9 @@ const AccountFormDialog = ({
                 className="font-mono"
               />
               {errors.code && (
-                <p className="text-sm text-destructive mt-1">{errors.code.message}</p>
+                <p className="text-sm text-destructive mt-1">
+                  {errors.code.message}
+                </p>
               )}
             </div>
 
@@ -178,7 +189,9 @@ const AccountFormDialog = ({
               placeholder="اسم الحساب بالعربية"
             />
             {errors.name && (
-              <p className="text-sm text-destructive mt-1">{errors.name.message}</p>
+              <p className="text-sm text-destructive mt-1">
+                {errors.name.message}
+              </p>
             )}
           </div>
 
@@ -196,7 +209,9 @@ const AccountFormDialog = ({
             <Label htmlFor="parent_id">الحساب الرئيسي</Label>
             <Select
               value={watch("parent_id") || "none"}
-              onValueChange={(val) => setValue("parent_id", val === "none" ? null : val)}
+              onValueChange={(val) =>
+                setValue("parent_id", val === "none" ? null : val)
+              }
             >
               <SelectTrigger>
                 <SelectValue placeholder="اختر الحساب الرئيسي" />
@@ -216,11 +231,19 @@ const AccountFormDialog = ({
             <div>
               <Label>الطبيعة</Label>
               <div className="flex items-center gap-2 mt-2 p-3 rounded-lg bg-muted">
-                <span className={watch("normal_balance") === "debit" ? "font-bold" : ""}>
+                <span
+                  className={
+                    watch("normal_balance") === "debit" ? "font-bold" : ""
+                  }
+                >
                   مدين
                 </span>
                 <span className="text-muted-foreground">/</span>
-                <span className={watch("normal_balance") === "credit" ? "font-bold" : ""}>
+                <span
+                  className={
+                    watch("normal_balance") === "credit" ? "font-bold" : ""
+                  }
+                >
                   دائن
                 </span>
               </div>
@@ -249,7 +272,11 @@ const AccountFormDialog = ({
           </div>
 
           <div className="flex justify-end gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               إلغاء
             </Button>
             <Button type="submit" disabled={upsert.isPending}>

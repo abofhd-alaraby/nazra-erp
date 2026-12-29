@@ -7,7 +7,7 @@ export const Route = createFileRoute("/_app/admin")({
 
 function AdminLayout() {
   return (
-    <RoleGuard allow={['admin']}>
+    <RoleGuard allow={["admin"]}>
       <Outlet />
     </RoleGuard>
   );

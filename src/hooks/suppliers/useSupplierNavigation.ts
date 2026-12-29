@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 import { useNavigate } from "@/lib/router-compat";
 
-const STORAGE_KEY = 'supplier-nav-ids';
+const STORAGE_KEY = "supplier-nav-ids";
 
 export function storeSupplierNavIds(ids: string[]) {
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
-  } catch { /* quota exceeded, ignore */ }
+  } catch {
+    /* quota exceeded, ignore */
+  }
 }
 
 export function useSupplierNavigation(currentId: string | undefined) {

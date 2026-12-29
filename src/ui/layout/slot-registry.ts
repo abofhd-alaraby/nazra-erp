@@ -43,14 +43,14 @@ export function createSlotRegistry(): SlotRegistry {
       const map = slots.get(slot);
       if (!map) return [];
       return Array.from(map.values()).sort(
-        (a, b) => (a.order ?? 0) - (b.order ?? 0)
+        (a, b) => (a.order ?? 0) - (b.order ?? 0),
       );
     },
     render(slot) {
       const map = slots.get(slot);
       if (!map) return [];
       const entries = Array.from(map.values()).sort(
-        (a, b) => (a.order ?? 0) - (b.order ?? 0)
+        (a, b) => (a.order ?? 0) - (b.order ?? 0),
       );
       return entries.map((e) => e.render());
     },

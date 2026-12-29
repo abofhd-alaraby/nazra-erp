@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from './useAuth';
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "./useAuth";
 
-export type PlatformRole = 'super_admin' | 'support' | 'billing';
+export type PlatformRole = "super_admin" | "support" | "billing";
 
 export interface UsePlatformAdminReturn {
   isPlatformAdmin: boolean;
@@ -14,10 +14,10 @@ export function usePlatformAdmin(): UsePlatformAdminReturn {
   const { user } = useAuth();
 
   const { data: platformRole, isLoading } = useQuery({
-    queryKey: ['platform-admin', user?.id],
+    queryKey: ["platform-admin", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
-      const { data, error } = await supabase.rpc('get_platform_role', {
+      const { data, error } = await supabase.rpc("get_platform_role", {
         _user_id: user.id,
       });
       if (error) return null;

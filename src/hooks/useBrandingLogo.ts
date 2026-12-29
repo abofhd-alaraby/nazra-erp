@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { getStorageUrl } from '@/lib/storageUrl';
+import { useQuery } from "@tanstack/react-query";
+import { getStorageUrl } from "@/lib/storageUrl";
 
 /**
  * Resolves a stored branding value into a URL that renders right now.
@@ -10,11 +10,14 @@ import { getStorageUrl } from '@/lib/storageUrl';
  */
 export function useBrandingLogo(rawUrl: string | null | undefined) {
   const { data, isPending } = useQuery({
-    queryKey: ['branding-logo', rawUrl ?? null],
-    queryFn: () => getStorageUrl('logos', rawUrl ?? ''),
+    queryKey: ["branding-logo", rawUrl ?? null],
+    queryFn: () => getStorageUrl("logos", rawUrl ?? ""),
     enabled: Boolean(rawUrl),
     staleTime: 5 * 60 * 1000,
   });
 
-  return { logoUrl: data || rawUrl || null, isPending: Boolean(rawUrl) && isPending };
+  return {
+    logoUrl: data || rawUrl || null,
+    isPending: Boolean(rawUrl) && isPending,
+  };
 }

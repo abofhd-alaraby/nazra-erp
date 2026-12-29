@@ -40,22 +40,58 @@ const TEST_RE = /\/(__tests__|__integration__|__mocks__)\//;
 //   The Infrastructure layer is therefore bidirectionally sealed against
 //   both Application and UI.
 const INFRA_BANS = [
-  { re: /from\s+["']@\/application\/[^"']+["']/g, why: "infra imports application/**" },
-  { re: /from\s+["'](?:\.\.\/)+application\/[^"']+["']/g, why: "infra relative-imports application/**" },
-  { re: /\bInvoiceApplicationError\b/g, why: "infra references InvoiceApplicationError" },
-  { re: /\bfromRepositoryFailure\b/g, why: "infra calls a translator (must stay in application)" },
-  { re: /\bfunction\s+isRetryable\b/g, why: "infra re-implements isRetryable (single source rule)" },
-  { re: /\bthrow\s+new\s+\w*Error\s*\(/g, why: "adapters must return Result, not throw" },
+  {
+    re: /from\s+["']@\/application\/[^"']+["']/g,
+    why: "infra imports application/**",
+  },
+  {
+    re: /from\s+["'](?:\.\.\/)+application\/[^"']+["']/g,
+    why: "infra relative-imports application/**",
+  },
+  {
+    re: /\bInvoiceApplicationError\b/g,
+    why: "infra references InvoiceApplicationError",
+  },
+  {
+    re: /\bfromRepositoryFailure\b/g,
+    why: "infra calls a translator (must stay in application)",
+  },
+  {
+    re: /\bfunction\s+isRetryable\b/g,
+    why: "infra re-implements isRetryable (single source rule)",
+  },
+  {
+    re: /\bthrow\s+new\s+\w*Error\s*\(/g,
+    why: "adapters must return Result, not throw",
+  },
   // R4 — UI bans (absolute aliases)
-  { re: /from\s+["']@\/components\/[^"']+["']/g, why: "infra imports @/components/** (UI)" },
-  { re: /from\s+["']@\/pages\/[^"']+["']/g, why: "infra imports @/pages/** (UI)" },
-  { re: /from\s+["']@\/features\/[^"']+["']/g, why: "infra imports @/features/** (UI)" },
-  { re: /from\s+["']@\/hooks\/[^"']+["']/g, why: "infra imports @/hooks/** (UI)" },
+  {
+    re: /from\s+["']@\/components\/[^"']+["']/g,
+    why: "infra imports @/components/** (UI)",
+  },
+  {
+    re: /from\s+["']@\/pages\/[^"']+["']/g,
+    why: "infra imports @/pages/** (UI)",
+  },
+  {
+    re: /from\s+["']@\/features\/[^"']+["']/g,
+    why: "infra imports @/features/** (UI)",
+  },
+  {
+    re: /from\s+["']@\/hooks\/[^"']+["']/g,
+    why: "infra imports @/hooks/** (UI)",
+  },
   { re: /from\s+["']@\/ui\/[^"']+["']/g, why: "infra imports @/ui/** (UI)" },
   // R4 — relative variants
-  { re: /from\s+["'](?:\.\.\/)+(?:components|pages|features|hooks|ui)\/[^"']+["']/g, why: "infra relative-imports UI layer" },
+  {
+    re: /from\s+["'](?:\.\.\/)+(?:components|pages|features|hooks|ui)\/[^"']+["']/g,
+    why: "infra relative-imports UI layer",
+  },
   // R4 — symbol-level (catches transitive React usage)
-  { re: /from\s+["']react(?:-dom|-router[^"']*)?(?:\/[^"']+)?["']/g, why: "infra imports react/* (UI runtime)" },
+  {
+    re: /from\s+["']react(?:-dom|-router[^"']*)?(?:\/[^"']+)?["']/g,
+    why: "infra imports react/* (UI runtime)",
+  },
   { re: /\buseState\s*[<(]/g, why: "infra uses React useState" },
   { re: /\buseEffect\s*\(/g, why: "infra uses React useEffect" },
   { re: /\buseMemo\s*\(/g, why: "infra uses React useMemo" },
@@ -63,14 +99,35 @@ const INFRA_BANS = [
 
 // ── Direction 2: application MUST NOT depend on infra/adapter symbols ────
 const APP_BANS = [
-  { re: /from\s+["']@\/infrastructure\/[^"']+["']/g, why: "application imports @/infrastructure/**" },
-  { re: /from\s+["']src\/infrastructure\/[^"']+["']/g, why: "application imports src/infrastructure/**" },
-  { re: /from\s+["'](?:\.\.\/)+infrastructure\/[^"']+["']/g, why: "application relative-imports infrastructure/**" },
-  { re: /from\s+["']@supabase\/[^"']+["']/g, why: "application imports @supabase/* package" },
-  { re: /from\s+["'](pg|postgrest-js|postgrest-cjs|kysely|drizzle-orm)["']/g, why: "application imports a DB driver" },
+  {
+    re: /from\s+["']@\/infrastructure\/[^"']+["']/g,
+    why: "application imports @/infrastructure/**",
+  },
+  {
+    re: /from\s+["']src\/infrastructure\/[^"']+["']/g,
+    why: "application imports src/infrastructure/**",
+  },
+  {
+    re: /from\s+["'](?:\.\.\/)+infrastructure\/[^"']+["']/g,
+    why: "application relative-imports infrastructure/**",
+  },
+  {
+    re: /from\s+["']@supabase\/[^"']+["']/g,
+    why: "application imports @supabase/* package",
+  },
+  {
+    re: /from\s+["'](pg|postgrest-js|postgrest-cjs|kysely|drizzle-orm)["']/g,
+    why: "application imports a DB driver",
+  },
   // Symbol-level mentions of known adapter types (catches usage even via type-only re-import).
-  { re: /\bSupabaseInvoiceRepository\b/g, why: "application references SupabaseInvoiceRepository" },
-  { re: /\bEventCodec\b/g, why: "application references EventCodec (infra-only)" },
+  {
+    re: /\bSupabaseInvoiceRepository\b/g,
+    why: "application references SupabaseInvoiceRepository",
+  },
+  {
+    re: /\bEventCodec\b/g,
+    why: "application references EventCodec (infra-only)",
+  },
   { re: /\bPostgrestError\b/g, why: "application references PostgrestError" },
 ];
 
@@ -91,7 +148,8 @@ function scan(scope, bans, label) {
         const before = code.slice(0, m.index);
         const ln = before.split("\n").length;
         const src = (lines[ln - 1] ?? "").trim();
-        if (src.startsWith("//") || src.startsWith("*") || src.startsWith("/*")) continue;
+        if (src.startsWith("//") || src.startsWith("*") || src.startsWith("/*"))
+          continue;
         violations.push({
           direction: label,
           file: rel,
@@ -131,7 +189,9 @@ console.log(
 );
 if (!report.pass) {
   for (const v of violations) {
-    console.log(`  [${v.direction}] ${v.file}:${v.line} — ${v.why}  «${v.snippet}»`);
+    console.log(
+      `  [${v.direction}] ${v.file}:${v.line} — ${v.why}  «${v.snippet}»`,
+    );
   }
   process.exit(1);
 }

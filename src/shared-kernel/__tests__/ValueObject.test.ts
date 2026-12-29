@@ -40,6 +40,8 @@ describe("ValueObject", () => {
 
   it("rejects non-ValueObject input", () => {
     expect(new Money(1, "SAR").equals(null)).toBe(false);
-    expect(new Money(1, "SAR").equals({ amount: 1, currency: "SAR" })).toBe(false);
+    expect(new Money(1, "SAR").equals({ amount: 1, currency: "SAR" })).toBe(
+      false,
+    );
   });
 });

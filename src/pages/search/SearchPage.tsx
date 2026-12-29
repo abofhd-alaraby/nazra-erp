@@ -1,17 +1,17 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
-import { useNavigate } from '@/lib/router-compat';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import PageHeader from '@/components/navigation/PageHeader';
-import { useVoiceSearch } from '@/hooks/useVoiceSearch';
-import { useSearchHistory } from '@/hooks/useSearchHistory';
-import { cn } from '@/lib/utils';
+import { useState, useEffect, lazy, Suspense } from "react";
+import { useNavigate } from "@/lib/router-compat";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import PageHeader from "@/components/navigation/PageHeader";
+import { useVoiceSearch } from "@/hooks/useVoiceSearch";
+import { useSearchHistory } from "@/hooks/useSearchHistory";
+import { cn } from "@/lib/utils";
 import {
   Search,
   Users,
@@ -25,11 +25,11 @@ import {
   Clock,
   X,
   Trash2,
-} from '@/ui/icons';
+} from "@/ui/icons";
 
 interface SearchResult {
   id: string;
-  type: 'customer' | 'product' | 'invoice' | 'quotation' | 'supplier';
+  type: "customer" | "product" | "invoice" | "quotation" | "supplier";
   title: string;
   subtitle?: string;
   href: string;
@@ -37,31 +37,31 @@ interface SearchResult {
 
 export default function SearchPage() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
-  const [activeTab, setActiveTab] = useState('all');
+  const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
   const [showHistory, setShowHistory] = useState(false);
 
   // Voice search
-  const { 
-    isListening, 
-    transcript, 
-    isSupported: voiceSupported, 
+  const {
+    isListening,
+    transcript,
+    isSupported: voiceSupported,
     error: voiceError,
-    startListening, 
+    startListening,
     stopListening,
     resetTranscript,
   } = useVoiceSearch({
     onResult: (text) => {
-      setQuery(prev => prev + text);
+      setQuery((prev) => prev + text);
       setShowHistory(false);
     },
   });
 
   // Search history
-  const { 
-    recentQueries, 
-    addToHistory, 
-    removeFromHistory, 
+  const {
+    recentQueries,
+    addToHistory,
+    removeFromHistory,
     clearHistory,
     getSuggestions,
   } = useSearchHistory();
@@ -69,13 +69,13 @@ export default function SearchPage() {
   // Update query from voice transcript
   useEffect(() => {
     if (transcript) {
-      setQuery(prev => prev + transcript);
+      setQuery((prev) => prev + transcript);
       resetTranscript();
     }
   }, [transcript, resetTranscript]);
 
   const { data: results, isLoading } = useQuery({
-    queryKey: ['global-search', query],
+    queryKey: ["global-search", query],
     queryFn: async () => {
       if (!query || query.length < 1) return [];
 
@@ -83,16 +83,18 @@ export default function SearchPage() {
 
       // Search customers (PII-masked view)
       const { data: customers } = await supabase
-        .from('customers_safe')
-        .select('id, name, phone, email')
-        .or(`name.ilike.%${query}%,phone.ilike.%${query}%,email.ilike.%${query}%`)
+        .from("customers_safe")
+        .select("id, name, phone, email")
+        .or(
+          `name.ilike.%${query}%,phone.ilike.%${query}%,email.ilike.%${query}%`,
+        )
         .limit(10);
 
-      customers?.forEach(c => {
+      customers?.forEach((c) => {
         searchResults.push({
-          id: c.id ?? '',
-          type: 'customer',
-          title: c.name ?? '',
+          id: c.id ?? "",
+          type: "customer",
+          title: c.name ?? "",
           subtitle: c.phone || c.email || undefined,
           href: `/customers/${c.id}`,
         });
@@ -100,15 +102,15 @@ export default function SearchPage() {
 
       // Search products
       const { data: products } = await supabase
-        .from('products')
-        .select('id, name, sku')
+        .from("products")
+        .select("id, name, sku")
         .or(`name.ilike.%${query}%,sku.ilike.%${query}%`)
         .limit(10);
 
-      products?.forEach(p => {
+      products?.forEach((p) => {
         searchResults.push({
           id: p.id,
-          type: 'product',
+          type: "product",
           title: p.name,
           subtitle: p.sku || undefined,
           href: `/products/${p.id}`,
@@ -117,49 +119,51 @@ export default function SearchPage() {
 
       // Search invoices
       const { data: invoices } = await supabase
-        .from('invoices')
-        .select('id, invoice_number, customers(name)')
-        .ilike('invoice_number', `%${query}%`)
+        .from("invoices")
+        .select("id, invoice_number, customers(name)")
+        .ilike("invoice_number", `%${query}%`)
         .limit(10);
 
-      invoices?.forEach(i => {
+      invoices?.forEach((i) => {
         searchResults.push({
           id: i.id,
-          type: 'invoice',
+          type: "invoice",
           title: `فاتورة ${i.invoice_number}`,
-          subtitle: (i as { customers?: { name: string } | null }).customers?.name,
+          subtitle: (i as { customers?: { name: string } | null }).customers
+            ?.name,
           href: `/invoices?id=${i.id}`,
         });
       });
 
       // Search quotations
       const { data: quotations } = await supabase
-        .from('quotations')
-        .select('id, quotation_number, customers(name)')
-        .ilike('quotation_number', `%${query}%`)
+        .from("quotations")
+        .select("id, quotation_number, customers(name)")
+        .ilike("quotation_number", `%${query}%`)
         .limit(10);
 
-      quotations?.forEach(q => {
+      quotations?.forEach((q) => {
         searchResults.push({
           id: q.id,
-          type: 'quotation',
+          type: "quotation",
           title: `عرض سعر ${q.quotation_number}`,
-          subtitle: (q as { customers?: { name: string } | null }).customers?.name,
+          subtitle: (q as { customers?: { name: string } | null }).customers
+            ?.name,
           href: `/quotations?id=${q.id}`,
         });
       });
 
       // Search suppliers
       const { data: suppliers } = await supabase
-        .from('suppliers')
-        .select('id, name, phone')
+        .from("suppliers")
+        .select("id, name, phone")
         .or(`name.ilike.%${query}%,phone.ilike.%${query}%`)
         .limit(10);
 
-      suppliers?.forEach(s => {
+      suppliers?.forEach((s) => {
         searchResults.push({
           id: s.id,
-          type: 'supplier',
+          type: "supplier",
           title: s.name,
           subtitle: s.phone || undefined,
           href: `/suppliers?id=${s.id}`,
@@ -179,48 +183,65 @@ export default function SearchPage() {
 
   const getIcon = (type: string) => {
     switch (type) {
-      case 'customer': return Users;
-      case 'product': return Package;
-      case 'invoice': return Receipt;
-      case 'quotation': return FileText;
-      case 'supplier': return Truck;
-      default: return Package;
+      case "customer":
+        return Users;
+      case "product":
+        return Package;
+      case "invoice":
+        return Receipt;
+      case "quotation":
+        return FileText;
+      case "supplier":
+        return Truck;
+      default:
+        return Package;
     }
   };
 
   const getTypeLabel = (type: string) => {
     switch (type) {
-      case 'customer': return 'عميل';
-      case 'product': return 'منتج';
-      case 'invoice': return 'فاتورة';
-      case 'quotation': return 'عرض سعر';
-      case 'supplier': return 'مورد';
-      default: return type;
+      case "customer":
+        return "عميل";
+      case "product":
+        return "منتج";
+      case "invoice":
+        return "فاتورة";
+      case "quotation":
+        return "عرض سعر";
+      case "supplier":
+        return "مورد";
+      default:
+        return type;
     }
   };
 
   const getTypeColor = (type: string) => {
     switch (type) {
-      case 'customer': return 'bg-info/10 text-info';
-      case 'product': return 'bg-success/10 text-success';
-      case 'invoice': return 'bg-primary/10 text-primary-text';
-      case 'quotation': return 'bg-warning/10 text-warning';
-      case 'supplier': return 'bg-muted text-muted-foreground';
-      default: return 'bg-muted text-muted-foreground';
+      case "customer":
+        return "bg-info/10 text-info";
+      case "product":
+        return "bg-success/10 text-success";
+      case "invoice":
+        return "bg-primary/10 text-primary-text";
+      case "quotation":
+        return "bg-warning/10 text-warning";
+      case "supplier":
+        return "bg-muted text-muted-foreground";
+      default:
+        return "bg-muted text-muted-foreground";
     }
   };
 
-  const filteredResults = results?.filter(r => 
-    activeTab === 'all' || r.type === activeTab
-  ) || [];
+  const filteredResults =
+    results?.filter((r) => activeTab === "all" || r.type === activeTab) || [];
 
   const typesCounts = {
     all: results?.length || 0,
-    customer: results?.filter(r => r.type === 'customer').length || 0,
-    product: results?.filter(r => r.type === 'product').length || 0,
-    invoice: results?.filter(r => r.type === 'invoice').length || 0,
-    quotation: results?.filter(r => r.type === 'quotation').length || 0,
-    supplier: results?.filter(r => r.type === 'supplier').length || 0,
+    customer: results?.filter((r) => r.type === "customer").length || 0,
+    product: results?.filter((r) => r.type === "product").length || 0,
+    invoice: results?.filter((r) => r.type === "invoice").length || 0,
+    quotation: results?.filter((r) => r.type === "quotation").length || 0,
+    supplier: results?.filter((r) => r.type === "supplier").length || 0,
   };
 
   const handleHistoryClick = (historyQuery: string) => {
@@ -253,23 +274,23 @@ export default function SearchPage() {
           className="pe-12 ps-24 h-12 text-lg"
           autoFocus
         />
-        
+
         <div className="absolute end-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
           {isLoading && (
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           )}
-          
+
           {query && (
             <Button
               variant="ghost"
               size="icon"
               className="h-8 w-8"
-              onClick={() => setQuery('')}
+              onClick={() => setQuery("")}
             >
               <X className="h-4 w-4" />
             </Button>
           )}
-          
+
           {voiceSupported && (
             <Button
               variant={isListening ? "destructive" : "ghost"}
@@ -345,9 +366,7 @@ export default function SearchPage() {
       {query.length >= 1 && (
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="mb-4">
-            <TabsTrigger value="all">
-              الكل ({typesCounts.all})
-            </TabsTrigger>
+            <TabsTrigger value="all">الكل ({typesCounts.all})</TabsTrigger>
             <TabsTrigger value="customer">
               العملاء ({typesCounts.customer})
             </TabsTrigger>
@@ -380,18 +399,25 @@ export default function SearchPage() {
                         style={{ animationDelay: `${index * 50}ms` }}
                       >
                         <CardContent className="p-4 flex items-center gap-4">
-                          <div className={`p-2 rounded-lg ${getTypeColor(result.type)}`}>
+                          <div
+                            className={`p-2 rounded-lg ${getTypeColor(result.type)}`}
+                          >
                             <Icon className="h-5 w-5" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="font-medium truncate">{result.title}</p>
+                            <p className="font-medium truncate">
+                              {result.title}
+                            </p>
                             {result.subtitle && (
                               <p className="text-sm text-muted-foreground truncate">
                                 {result.subtitle}
                               </p>
                             )}
                           </div>
-                          <Badge variant="secondary" className={getTypeColor(result.type)}>
+                          <Badge
+                            variant="secondary"
+                            className={getTypeColor(result.type)}
+                          >
                             {getTypeLabel(result.type)}
                           </Badge>
                         </CardContent>
@@ -412,7 +438,9 @@ export default function SearchPage() {
             <Search className="h-12 w-12 mx-auto mb-4 opacity-50" />
             <p>ابدأ الكتابة للبحث</p>
             {voiceSupported && (
-              <p className="text-xs mt-2">أو اضغط على أيقونة الميكروفون للبحث الصوتي</p>
+              <p className="text-xs mt-2">
+                أو اضغط على أيقونة الميكروفون للبحث الصوتي
+              </p>
             )}
           </CardContent>
         </Card>

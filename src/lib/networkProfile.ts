@@ -7,11 +7,11 @@
  * يمكن للمستخدم تجاوز القيم تلقائياً عبر AdaptivePerformanceSettings.
  */
 
-export type NetworkTier = 'slow' | 'medium' | 'fast';
-export type DeviceTier = 'low' | 'medium' | 'high';
+export type NetworkTier = "slow" | "medium" | "fast";
+export type DeviceTier = "low" | "medium" | "high";
 
 export interface NetworkInfo {
-  effectiveType: '2g' | '3g' | '4g' | 'unknown';
+  effectiveType: "2g" | "3g" | "4g" | "unknown";
   downlinkMbps: number;
   rttMs: number;
   saveData: boolean;
@@ -35,7 +35,7 @@ export interface AdaptiveProfile {
     prefetchOnHover: boolean;
     prefetchOnIdle: boolean;
     backgroundSyncIntervalMs: number;
-    imageQuality: 'low' | 'medium' | 'high';
+    imageQuality: "low" | "medium" | "high";
     enableAnimations: boolean;
   };
 }
@@ -50,7 +50,7 @@ interface NetworkConnection {
 }
 
 function getConnection(): NetworkConnection | null {
-  if (typeof navigator === 'undefined') return null;
+  if (typeof navigator === "undefined") return null;
   const nav = navigator as Navigator & {
     connection?: NetworkConnection;
     mozConnection?: NetworkConnection;
@@ -61,32 +61,38 @@ function getConnection(): NetworkConnection | null {
 
 export function detectNetwork(): NetworkInfo {
   const conn = getConnection();
-  const effectiveType = (conn?.effectiveType as NetworkInfo['effectiveType']) || 'unknown';
+  const effectiveType =
+    (conn?.effectiveType as NetworkInfo["effectiveType"]) || "unknown";
   const downlinkMbps = conn?.downlink ?? 10;
   const rttMs = conn?.rtt ?? 100;
   const saveData = conn?.saveData ?? false;
 
-  let tier: NetworkTier = 'fast';
-  if (saveData || effectiveType === '2g' || effectiveType === '3g' || downlinkMbps < 1.5) {
-    tier = 'slow';
+  let tier: NetworkTier = "fast";
+  if (
+    saveData ||
+    effectiveType === "2g" ||
+    effectiveType === "3g" ||
+    downlinkMbps < 1.5
+  ) {
+    tier = "slow";
   } else if (downlinkMbps < 5 || rttMs > 300) {
-    tier = 'medium';
+    tier = "medium";
   }
 
   return { effectiveType, downlinkMbps, rttMs, saveData, tier };
 }
 
 export function detectDevice(): DeviceInfo {
-  if (typeof navigator === 'undefined') {
-    return { memoryGb: 4, cores: 4, tier: 'medium' };
+  if (typeof navigator === "undefined") {
+    return { memoryGb: 4, cores: 4, tier: "medium" };
   }
   const nav = navigator as Navigator & { deviceMemory?: number };
   const memoryGb = nav.deviceMemory ?? 4;
   const cores = nav.hardwareConcurrency ?? 4;
 
-  let tier: DeviceTier = 'high';
-  if (memoryGb <= 2 || cores <= 2) tier = 'low';
-  else if (memoryGb <= 4 || cores <= 4) tier = 'medium';
+  let tier: DeviceTier = "high";
+  if (memoryGb <= 2 || cores <= 2) tier = "low";
+  else if (memoryGb <= 4 || cores <= 4) tier = "medium";
 
   return { memoryGb, cores, tier };
 }
@@ -98,9 +104,9 @@ export function detectDevice(): DeviceInfo {
 export function computeRecommended(
   network: NetworkInfo,
   device: DeviceInfo,
-): AdaptiveProfile['recommended'] {
+): AdaptiveProfile["recommended"] {
   // Slow network OR low device → conservative
-  if (network.tier === 'slow' || device.tier === 'low' || network.saveData) {
+  if (network.tier === "slow" || device.tier === "low" || network.saveData) {
     return {
       queryTimeoutMs: 30000,
       syncTimeoutMs: 60000,
@@ -108,13 +114,13 @@ export function computeRecommended(
       prefetchOnHover: false,
       prefetchOnIdle: false,
       backgroundSyncIntervalMs: 15 * 60 * 1000, // 15 دقيقة
-      imageQuality: 'low',
+      imageQuality: "low",
       enableAnimations: false,
     };
   }
 
   // Medium
-  if (network.tier === 'medium' || device.tier === 'medium') {
+  if (network.tier === "medium" || device.tier === "medium") {
     return {
       queryTimeoutMs: 15000,
       syncTimeoutMs: 30000,
@@ -122,7 +128,7 @@ export function computeRecommended(
       prefetchOnHover: true,
       prefetchOnIdle: false,
       backgroundSyncIntervalMs: 5 * 60 * 1000, // 5 دقائق
-      imageQuality: 'medium',
+      imageQuality: "medium",
       enableAnimations: true,
     };
   }
@@ -135,7 +141,7 @@ export function computeRecommended(
     prefetchOnHover: true,
     prefetchOnIdle: true,
     backgroundSyncIntervalMs: 2 * 60 * 1000, // 2 دقائق
-    imageQuality: 'high',
+    imageQuality: "high",
     enableAnimations: true,
   };
 }
@@ -153,10 +159,15 @@ export function getAdaptiveProfile(): AdaptiveProfile {
 /**
  * يتيح الاشتراك في تغييرات حالة الشبكة.
  */
-export function onNetworkChange(callback: (info: NetworkInfo) => void): () => void {
+export function onNetworkChange(
+  callback: (info: NetworkInfo) => void,
+): () => void {
   const conn = getConnection();
-  if (!conn?.addEventListener) return () => { /* noop */ };
+  if (!conn?.addEventListener)
+    return () => {
+      /* noop */
+    };
   const handler = () => callback(detectNetwork());
-  conn.addEventListener('change', handler);
-  return () => conn.removeEventListener?.('change', handler);
+  conn.addEventListener("change", handler);
+  return () => conn.removeEventListener?.("change", handler);
 }

@@ -16,7 +16,8 @@ const TooltipContent = React.forwardRef<
   // Inherit document direction so Arabic text aligns correctly inside the portal.
   const dir =
     typeof document !== "undefined"
-      ? (document.documentElement.getAttribute("dir") as "rtl" | "ltr" | undefined)
+      ? (document.documentElement.getAttribute("dir") as
+          "rtl" | "ltr" | undefined)
       : undefined;
   return (
     <TooltipPrimitive.Content

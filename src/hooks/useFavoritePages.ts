@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
-import { useQueryClient } from '@tanstack/react-query';
+import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 
-const STORAGE_KEY = 'sidebar_favorites';
+const STORAGE_KEY = "sidebar_favorites";
 const MAX_FAVORITES = 7;
 
 export interface FavoritePage {
@@ -21,7 +21,7 @@ export function useFavoritePages() {
   // Load favorites from localStorage first, then sync with DB
   useEffect(() => {
     if (!user?.id) return;
-    
+
     // Load from localStorage first (fast)
     const stored = localStorage.getItem(`${STORAGE_KEY}_${user.id}`);
     if (stored) {
@@ -36,16 +36,19 @@ export function useFavoritePages() {
     // Then sync from database
     const loadFromDb = async () => {
       const { data } = await supabase
-        .from('user_preferences')
-        .select('favorite_pages')
-        .eq('user_id', user.id)
+        .from("user_preferences")
+        .select("favorite_pages")
+        .eq("user_id", user.id)
         .maybeSingle();
 
       if (data?.favorite_pages) {
         const dbFavorites = data.favorite_pages as unknown as FavoritePage[];
         if (Array.isArray(dbFavorites)) {
           setFavorites(dbFavorites);
-          localStorage.setItem(`${STORAGE_KEY}_${user.id}`, JSON.stringify(dbFavorites));
+          localStorage.setItem(
+            `${STORAGE_KEY}_${user.id}`,
+            JSON.stringify(dbFavorites),
+          );
         }
       }
     };
@@ -54,67 +57,90 @@ export function useFavoritePages() {
   }, [user?.id]);
 
   // Save favorites to both localStorage and database
-  const saveFavorites = useCallback(async (newFavorites: FavoritePage[]) => {
-    if (!user?.id) return;
-    
-    // Save to localStorage (fast)
-    localStorage.setItem(`${STORAGE_KEY}_${user.id}`, JSON.stringify(newFavorites));
-    setFavorites(newFavorites);
+  const saveFavorites = useCallback(
+    async (newFavorites: FavoritePage[]) => {
+      if (!user?.id) return;
 
-    // Save to database (background)
-    const { data: existing } = await supabase
-      .from('user_preferences')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
+      // Save to localStorage (fast)
+      localStorage.setItem(
+        `${STORAGE_KEY}_${user.id}`,
+        JSON.stringify(newFavorites),
+      );
+      setFavorites(newFavorites);
 
-    if (existing) {
-      await supabase
-        .from('user_preferences')
-        .update({ favorite_pages: JSON.stringify(newFavorites) })
-        .eq('user_id', user.id);
-    } else {
-      await supabase
-        .from('user_preferences')
-        .insert([{
-          user_id: user.id,
-          favorite_pages: JSON.stringify(newFavorites),
-        }]);
-    }
+      // Save to database (background)
+      const { data: existing } = await supabase
+        .from("user_preferences")
+        .select("id")
+        .eq("user_id", user.id)
+        .maybeSingle();
 
-    queryClient.invalidateQueries({ queryKey: ['user-preferences', user.id] });
-  }, [user?.id, queryClient]);
+      if (existing) {
+        await supabase
+          .from("user_preferences")
+          .update({ favorite_pages: JSON.stringify(newFavorites) })
+          .eq("user_id", user.id);
+      } else {
+        await supabase.from("user_preferences").insert([
+          {
+            user_id: user.id,
+            favorite_pages: JSON.stringify(newFavorites),
+          },
+        ]);
+      }
 
-  const addFavorite = useCallback((href: string, title: string) => {
-    if (favorites.length >= MAX_FAVORITES) return false;
-    if (favorites.some(f => f.href === href)) return false;
-    
-    const newFavorites = [...favorites, { href, title, addedAt: Date.now() }];
-    saveFavorites(newFavorites);
-    return true;
-  }, [favorites, saveFavorites]);
+      queryClient.invalidateQueries({
+        queryKey: ["user-preferences", user.id],
+      });
+    },
+    [user?.id, queryClient],
+  );
 
-  const removeFavorite = useCallback((href: string) => {
-    const newFavorites = favorites.filter(f => f.href !== href);
-    saveFavorites(newFavorites);
-  }, [favorites, saveFavorites]);
+  const addFavorite = useCallback(
+    (href: string, title: string) => {
+      if (favorites.length >= MAX_FAVORITES) return false;
+      if (favorites.some((f) => f.href === href)) return false;
 
-  const isFavorite = useCallback((href: string) => {
-    return favorites.some(f => f.href === href);
-  }, [favorites]);
+      const newFavorites = [...favorites, { href, title, addedAt: Date.now() }];
+      saveFavorites(newFavorites);
+      return true;
+    },
+    [favorites, saveFavorites],
+  );
 
-  const toggleFavorite = useCallback((href: string, title: string) => {
-    if (isFavorite(href)) {
-      removeFavorite(href);
-      return false;
-    } else {
-      return addFavorite(href, title);
-    }
-  }, [isFavorite, removeFavorite, addFavorite]);
+  const removeFavorite = useCallback(
+    (href: string) => {
+      const newFavorites = favorites.filter((f) => f.href !== href);
+      saveFavorites(newFavorites);
+    },
+    [favorites, saveFavorites],
+  );
 
-  const reorderFavorites = useCallback((newOrder: FavoritePage[]) => {
-    saveFavorites(newOrder);
-  }, [saveFavorites]);
+  const isFavorite = useCallback(
+    (href: string) => {
+      return favorites.some((f) => f.href === href);
+    },
+    [favorites],
+  );
+
+  const toggleFavorite = useCallback(
+    (href: string, title: string) => {
+      if (isFavorite(href)) {
+        removeFavorite(href);
+        return false;
+      } else {
+        return addFavorite(href, title);
+      }
+    },
+    [isFavorite, removeFavorite, addFavorite],
+  );
+
+  const reorderFavorites = useCallback(
+    (newOrder: FavoritePage[]) => {
+      saveFavorites(newOrder);
+    },
+    [saveFavorites],
+  );
 
   return {
     favorites,

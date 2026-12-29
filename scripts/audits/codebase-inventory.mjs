@@ -17,7 +17,13 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from "node:fs";
+import {
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  existsSync,
+} from "node:fs";
 import { dirname, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,7 +45,11 @@ const OUT_MD = resolve(ROOT, "docs/architecture/CODEBASE_INVENTORY.md");
 
 function sh(cmd, args) {
   try {
-    return execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync(cmd, args, {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
   } catch {
     return "";
   }
@@ -59,7 +69,9 @@ function readJson(path) {
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
-  for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
     if (e.name === "node_modules" || e.name === ".git") continue;
     const p = resolve(dir, e.name);
     if (e.isDirectory()) walk(p, out);
@@ -106,17 +118,28 @@ const sourceFiles = walk(SRC)
   .filter((p) => /\.(tsx?|jsx?|css)$/.test(p))
   .sort();
 
-const EXPORT_RE = /^\s*export\s+(?:(?:async\s+)?function|const|let|class|type|interface|enum|default|\*|\{)/;
+const EXPORT_RE =
+  /^\s*export\s+(?:(?:async\s+)?function|const|let|class|type|interface|enum|default|\*|\{)/;
 
 const moduleMap = new Map(); // moduleKey -> record
 for (const file of sourceFiles) {
   const layer = layerOf(file);
   // Module = the directory one level below its layer root, else the layer root.
   const parts = file.split("/");
-  const moduleKey = parts.length > 3 ? parts.slice(0, 3).join("/") : parts.slice(0, 2).join("/");
+  const moduleKey =
+    parts.length > 3
+      ? parts.slice(0, 3).join("/")
+      : parts.slice(0, 2).join("/");
   let rec = moduleMap.get(moduleKey);
   if (!rec) {
-    rec = { path: moduleKey, layer, files: 0, loc: 0, publicExports: 0, barrels: [] };
+    rec = {
+      path: moduleKey,
+      layer,
+      files: 0,
+      loc: 0,
+      publicExports: 0,
+      barrels: [],
+    };
     moduleMap.set(moduleKey, rec);
   }
   const code = readFileSync(resolve(ROOT, file), "utf8");
@@ -130,7 +153,9 @@ for (const file of sourceFiles) {
   }
 }
 
-const modules = [...moduleMap.values()].sort((a, b) => a.path.localeCompare(b.path));
+const modules = [...moduleMap.values()].sort((a, b) =>
+  a.path.localeCompare(b.path),
+);
 
 // --------------------------------------------------------- source artifacts
 
@@ -161,7 +186,8 @@ const dataAccess = readJson(resolve(ROOT, SOURCE_ARTIFACT_FILES[3])) ?? {};
 
 const violationsBySummary = dep?.importLayerViolations?.bySummary ?? {};
 const filesByLayer = {};
-for (const m of modules) filesByLayer[m.layer] = (filesByLayer[m.layer] ?? 0) + m.files;
+for (const m of modules)
+  filesByLayer[m.layer] = (filesByLayer[m.layer] ?? 0) + m.files;
 
 const violationsByFromLayer = {};
 for (const [summary, count] of Object.entries(violationsBySummary)) {
@@ -194,9 +220,17 @@ const SURFACE_BARRELS = [
 const publicSurfaces = SURFACE_BARRELS.map(([rel, observedBudget]) => {
   const abs = resolve(ROOT, rel);
   if (!existsSync(abs)) {
-    return { barrel: rel, present: false, observedExports: null, observedBudget, observedBudgetStatus: "not-observed" };
+    return {
+      barrel: rel,
+      present: false,
+      observedExports: null,
+      observedBudget,
+      observedBudgetStatus: "not-observed",
+    };
   }
-  const observedExports = readFileSync(abs, "utf8").split("\n").filter((l) => EXPORT_RE.test(l)).length;
+  const observedExports = readFileSync(abs, "utf8")
+    .split("\n")
+    .filter((l) => EXPORT_RE.test(l)).length;
   return {
     barrel: rel,
     present: true,
@@ -204,7 +238,10 @@ const publicSurfaces = SURFACE_BARRELS.map(([rel, observedBudget]) => {
     observedBudget,
     // OBSERVATION ONLY. "over-budget" is not a declared architecture violation;
     // that determination belongs to Governance (Contract §21).
-    observedBudgetStatus: observedExports > observedBudget ? "over-observed-budget" : "within-observed-budget",
+    observedBudgetStatus:
+      observedExports > observedBudget
+        ? "over-observed-budget"
+        : "within-observed-budget",
   };
 }).sort((a, b) => a.barrel.localeCompare(b.barrel));
 
@@ -232,9 +269,15 @@ const backend = [];
 for (const dir of ["supabase/functions"]) {
   const abs = resolve(ROOT, dir);
   if (!existsSync(abs)) continue;
-  for (const e of readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const e of readdirSync(abs, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
     if (!e.isDirectory() || e.name.startsWith("_")) continue;
-    backend.push({ name: e.name, type: "edge-function", discoverySource: "repository-files" });
+    backend.push({
+      name: e.name,
+      type: "edge-function",
+      discoverySource: "repository-files",
+    });
   }
 }
 
@@ -243,11 +286,19 @@ const tableNames = new Set();
 for (const file of sourceFiles) {
   if (!/\.tsx?$/.test(file)) continue;
   const code = readFileSync(resolve(ROOT, file), "utf8");
-  for (const m of code.matchAll(/\.rpc\(\s*["'`]([a-zA-Z0-9_]+)["'`]/g)) rpcNames.add(m[1]);
-  for (const m of code.matchAll(/\.from\(\s*["'`]([a-zA-Z0-9_]+)["'`]/g)) tableNames.add(m[1]);
+  for (const m of code.matchAll(/\.rpc\(\s*["'`]([a-zA-Z0-9_]+)["'`]/g))
+    rpcNames.add(m[1]);
+  for (const m of code.matchAll(/\.from\(\s*["'`]([a-zA-Z0-9_]+)["'`]/g))
+    tableNames.add(m[1]);
 }
-for (const n of [...rpcNames].sort()) backend.push({ name: n, type: "rpc", discoverySource: "repository-files" });
-for (const n of [...tableNames].sort()) backend.push({ name: n, type: "table-or-view", discoverySource: "repository-files" });
+for (const n of [...rpcNames].sort())
+  backend.push({ name: n, type: "rpc", discoverySource: "repository-files" });
+for (const n of [...tableNames].sort())
+  backend.push({
+    name: n,
+    type: "table-or-view",
+    discoverySource: "repository-files",
+  });
 
 // ---------------------------------------------------------------- evidence
 
@@ -379,15 +430,30 @@ ${publicSurfaces.map((s) => `| \`${s.barrel}\` | ${s.observedExports ?? "—"} |
 
 | Route | Count |
 |---|---|
-${Object.entries(violationsBySummary).sort((a, b) => b[1] - a[1]).map(([k, v]) => `| ${k} | ${v} |`).join("\n")}
+${Object.entries(violationsBySummary)
+  .sort((a, b) => b[1] - a[1])
+  .map(([k, v]) => `| ${k} | ${v} |`)
+  .join("\n")}
 
 ### Top fan-in modules
 
-${(hotspots.topFanIn ?? []).slice(0, 10).map((x) => `- \`${x.module ?? x.file ?? JSON.stringify(x)}\`${x.count != null ? ` — ${x.count}` : ""}`).join("\n")}
+${(hotspots.topFanIn ?? [])
+  .slice(0, 10)
+  .map(
+    (x) =>
+      `- \`${x.module ?? x.file ?? JSON.stringify(x)}\`${x.count != null ? ` — ${x.count}` : ""}`,
+  )
+  .join("\n")}
 
 ### Top fan-out modules
 
-${(hotspots.topFanOut ?? []).slice(0, 10).map((x) => `- \`${x.module ?? x.file ?? JSON.stringify(x)}\`${x.count != null ? ` — ${x.count}` : ""}`).join("\n")}
+${(hotspots.topFanOut ?? [])
+  .slice(0, 10)
+  .map(
+    (x) =>
+      `- \`${x.module ?? x.file ?? JSON.stringify(x)}\`${x.count != null ? ` — ${x.count}` : ""}`,
+  )
+  .join("\n")}
 
 ## Repository-observed backend surface
 

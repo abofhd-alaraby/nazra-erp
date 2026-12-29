@@ -5,28 +5,38 @@
  * need: row density, visible columns, column order and the height of the
  * scrollable body. Presentation only.
  */
-import { useState } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, RotateCcw, Settings2 } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  GripVertical,
+  RotateCcw,
+  Settings2,
+} from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   DENSITY_LABEL,
   type TableDensity,
   type TableLayout,
-} from '@/hooks/useTableLayout';
-import { cn } from '@/lib/utils';
+} from "@/hooks/useTableLayout";
+import { cn } from "@/lib/utils";
 
-const DENSITIES: TableDensity[] = ['comfortable', 'medium', 'compact'];
+const DENSITIES: TableDensity[] = ["comfortable", "medium", "compact"];
 
 const HEIGHTS: { value: number; label: string }[] = [
-  { value: 0, label: 'بلا حد' },
-  { value: 420, label: 'قصير' },
-  { value: 620, label: 'متوسط' },
-  { value: 820, label: 'طويل' },
+  { value: 0, label: "بلا حد" },
+  { value: 420, label: "قصير" },
+  { value: 620, label: "متوسط" },
+  { value: 820, label: "طويل" },
 ];
 
 interface TableViewOptionsProps {
@@ -41,7 +51,12 @@ export function TableViewOptions({ layout, columns }: TableViewOptionsProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-9 gap-2 px-3" aria-label="تخصيص عرض الجدول">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 gap-2 px-3"
+          aria-label="تخصيص عرض الجدول"
+        >
           <Settings2 className="h-4 w-4" />
           <span>عرض الجدول</span>
           <span className="rounded-sm bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
@@ -49,10 +64,16 @@ export function TableViewOptions({ layout, columns }: TableViewOptionsProps) {
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-80 border-border bg-popover p-0 text-popover-foreground shadow-lg">
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        className="w-80 border-border bg-popover p-0 text-popover-foreground shadow-lg"
+      >
         <div className="border-b border-border px-3 py-3">
           <h4 className="text-sm font-semibold">تخصيص عرض الجدول</h4>
-          <p className="mt-1 text-xs text-muted-foreground">اضبط الكثافة والمساحة والأعمدة حسب احتياجك</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            اضبط الكثافة والمساحة والأعمدة حسب احتياجك
+          </p>
         </div>
         <div className="space-y-3 p-3">
           <div className="space-y-1.5">
@@ -63,7 +84,7 @@ export function TableViewOptions({ layout, columns }: TableViewOptionsProps) {
                   key={d}
                   type="button"
                   size="sm"
-                  variant={layout.density === d ? 'default' : 'outline'}
+                  variant={layout.density === d ? "default" : "outline"}
                   className="h-7 flex-1 px-2 text-xs"
                   onClick={() => layout.setDensity(d)}
                 >
@@ -81,7 +102,9 @@ export function TableViewOptions({ layout, columns }: TableViewOptionsProps) {
                   key={h.value}
                   type="button"
                   size="sm"
-                  variant={layout.bodyHeight === h.value ? 'default' : 'outline'}
+                  variant={
+                    layout.bodyHeight === h.value ? "default" : "outline"
+                  }
                   className="h-7 flex-1 px-1 text-xs"
                   onClick={() => layout.setBodyHeight(h.value)}
                 >
@@ -113,18 +136,23 @@ export function TableViewOptions({ layout, columns }: TableViewOptionsProps) {
                     setDraggedKey(null);
                   }}
                   className={cn(
-                    'flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted',
-                    draggedKey === key && 'bg-muted opacity-70',
-                    !visible && 'opacity-60',
+                    "flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted",
+                    draggedKey === key && "bg-muted opacity-70",
+                    !visible && "opacity-60",
                   )}
                 >
-                  <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" aria-hidden="true" />
+                  <GripVertical
+                    className="h-4 w-4 cursor-grab text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <Checkbox
                     checked={visible}
                     onCheckedChange={() => layout.toggleColumn(key)}
                     aria-label={`إظهار عمود ${byKey.get(key) ?? key}`}
                   />
-                  <span className="flex-1 truncate text-sm">{byKey.get(key) ?? key}</span>
+                  <span className="flex-1 truncate text-sm">
+                    {byKey.get(key) ?? key}
+                  </span>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -156,7 +184,12 @@ export function TableViewOptions({ layout, columns }: TableViewOptionsProps) {
           <span className="self-center px-1 text-2xs text-muted-foreground">
             اسحب حدّ العمود لتغيير عرضه
           </span>
-          <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={layout.reset}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 text-xs"
+            onClick={layout.reset}
+          >
             <RotateCcw className="h-3.5 w-3.5" />
             استعادة
           </Button>

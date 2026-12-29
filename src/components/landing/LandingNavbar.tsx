@@ -1,14 +1,14 @@
-import { useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Layers, Menu, X } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+import { useState } from "react";
+import { useNavigate } from "@/lib/router-compat";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Layers, Menu, X } from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 const navLinks = [
-  { title: 'المميزات', href: '#features' },
-  { title: 'الأسعار', href: '#pricing' },
-  { title: 'تواصل معنا', href: '#contact' },
+  { title: "المميزات", href: "#features" },
+  { title: "الأسعار", href: "#pricing" },
+  { title: "تواصل معنا", href: "#contact" },
 ];
 
 export function LandingNavbar() {
@@ -17,7 +17,7 @@ export function LandingNavbar() {
 
   const scrollToSection = (href: string) => {
     const element = document.querySelector(href);
-    element?.scrollIntoView({ behavior: 'smooth' });
+    element?.scrollIntoView({ behavior: "smooth" });
     setIsOpen(false);
   };
 
@@ -49,11 +49,11 @@ export function LandingNavbar() {
 
         {/* Desktop CTA */}
         <div className="hidden md:flex items-center gap-3">
-          <Button variant="ghost" onClick={() => navigate('/auth')}>
+          <Button variant="ghost" onClick={() => navigate("/auth")}>
             تسجيل الدخول
           </Button>
-          <Button 
-            onClick={() => navigate('/auth')}
+          <Button
+            onClick={() => navigate("/auth")}
             className="bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90"
           >
             ابدأ مجاناً
@@ -79,16 +79,22 @@ export function LandingNavbar() {
                 </button>
               ))}
               <div className="border-t pt-6 space-y-3">
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  onClick={() => { navigate('/auth'); setIsOpen(false); }}
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    navigate("/auth");
+                    setIsOpen(false);
+                  }}
                 >
                   تسجيل الدخول
                 </Button>
-                <Button 
+                <Button
                   className="w-full bg-gradient-to-l from-primary to-violet-500"
-                  onClick={() => { navigate('/auth'); setIsOpen(false); }}
+                  onClick={() => {
+                    navigate("/auth");
+                    setIsOpen(false);
+                  }}
                 >
                   ابدأ مجاناً
                 </Button>
