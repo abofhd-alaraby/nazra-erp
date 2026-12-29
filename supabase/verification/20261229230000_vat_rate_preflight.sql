@@ -54,7 +54,10 @@ select count(*) as zero_amount_entries
   from public.journal_entries
  where debit_amount = 0 and credit_amount = 0;
 
--- 7) إثبات إن دالة الترحيل بتتخطى السطر الصفري (مش قراءة كود من الريبو، قراءة من الكتالوج).
+-- 7) فحص نصي على الدالة المثبتة: هل فيها تخطّي السطر الصفري؟
+--    ده **مش قياس سلوك** — بيقول إن النسخة المثبتة فيها السطر ده ولا لأ. القياس
+--    الحقيقي لسلوك الترحيل اختبار قبول على قاعدة كاملة (فاتورة بمعدل صفر ← صفّين
+--    في journal_entries ومفيش 2120)، مش استعلام على نص الدالة.
 select p.oid::regprocedure::text as fn,
        (p.prosrc ilike '%v_amount = 0 THEN CONTINUE%') as skips_zero_lines
   from pg_proc p
@@ -87,3 +90,15 @@ select count(*) as approved_without_journal
 select count(*) as unbalanced
   from public.invoices
  where abs((coalesce(subtotal,0) - coalesce(discount_amount,0) + coalesce(tax_amount,0)) - coalesce(total_amount,0)) > 0.01;
+
+-- 12) الصفوف اللي فحص الاتساق هيرفضها لو اتلمست ماليًا أو اتعمدت بعد الترحيل.
+--     المتوقع صفر على قاعدة سليمة. أي صف هنا فاتورة اتكتبت بمبلغ ضريبة مش مطابق
+--     للمعدل (إدخال يدوي من الشاشة القديمة مثلًا) — بتفضل زي ما هي، بس أي تعديل
+--     مالي أو اعتماد عليها بعد الترحيل هيترفض لحد ما تتصحح.
+--     بنستخدم ١٤ لأن الترحيل بيحط ١٤ لمعدل كل شركة موجودة (تعبئة الشركات، مش
+--     الفواتير). معدل الفواتير نفسها **مش بيتعبى** ويفضل NULL — فالبند ده بيقيس
+--     الفحص اللي هيشتغل وقت الاعتماد أو التعديل المالي، مش حالة متخزنة.
+select count(*) as rows_new_check_would_reject
+  from public.invoices
+ where abs(coalesce(tax_amount, 0)
+           - round((coalesce(total_amount, 0) - coalesce(tax_amount, 0)) * 0.14, 2)) > 0.01;
