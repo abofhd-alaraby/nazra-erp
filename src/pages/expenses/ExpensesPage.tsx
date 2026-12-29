@@ -137,7 +137,9 @@ export default function ExpensesPage() {
       setIsDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+    // hasPermission is false while the permissions load; without it the link is
+    // dropped on the first render and the effect never runs again.
+  }, [searchParams, setSearchParams, hasPermission]);
 
   const {
     data: expenses,
