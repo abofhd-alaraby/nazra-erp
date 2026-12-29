@@ -50,7 +50,7 @@ export function RestoreBackupDialog({ open, onOpenChange, knownTables }: Props) 
           </DialogTitle>
           <DialogDescription>
             {r.step === 'configure' && 'ارفع ملف JSON أو SQL أو Excel من نسخة احتياطية سابقة، ثم اختر الجداول وطريقة الاستعادة.'}
-            {r.step === 'review' && 'راجع ما سيحدث بدقة قبل التأكيد. لا يمكن التراجع بعد التنفيذ.'}
+            {r.step === 'review' && 'راجع ما سيحدث بدقة قبل التأكيد. تُلتقط نسخة تلقائية قبل الكتابة، فالتراجع ممكن من شاشة النتائج ما دامت النسخة نشطة.'}
             {r.step === 'results' && 'انتهت عملية الاستعادة. تفاصيل ما تم لكل جدول أدناه.'}
           </DialogDescription>
         </DialogHeader>

@@ -18,6 +18,26 @@
  *   - replace: delete all rows of selected tables for the current tenant,
  *              then insert. DANGEROUS — requires explicit confirm flag.
  *
+ * What this function depends on outside itself (learned the hard way):
+ *   - Two SQL contracts, `restore_table_contract(text[])` and
+ *     `restore_reference_contract(text[])`, published by
+ *     20261229120000_restore_contracts_and_tenant_guard. They do not exist on the
+ *     published database yet, so the call below throws "Restore contract unavailable"
+ *     and the whole path is dead. The contract package has to land before this button
+ *     does anything, and it has to land WITH the UI change, not before it: the moment
+ *     the two functions exist, this path writes.
+ *   - `restore_import_tables()` lists the tables that may be imported. It is mirrored by
+ *     ALLOWED_TABLES + SENSITIVE_TABLES in this file (38 tables at review time), and by
+ *     the pinned list inside verify_tenant_guard.sql. Changing one of the three without
+ *     the other two makes the gate fail, on purpose.
+ *   - A pre-restore snapshot is written to the private `restore-snapshots` bucket and a
+ *     row in `restore_snapshots` with status 'active'. rollback-restore reads that row
+ *     and that blob; it is a separate function and does not call anything above.
+ *
+ * The undo path: if the snapshot cannot be taken, the restore is aborted - a restore
+ * without an undo is too risky. rollback-restore is only possible while the snapshot
+ * row is still 'active' and the blob still exists.
+ *
  * Input shape (JSON body):
  *   {
  *     "data": { "<table>": [ {row}, ... ], ... },   // already-parsed JSON
@@ -343,7 +363,40 @@ serve(async (req) => {
       supabaseAdmin.rpc("restore_table_contract", { _tables: tables }),
       supabaseAdmin.rpc("restore_reference_contract", { _tables: tables }),
     ]);
-    if (columnsErr || referencesErr) throw new Error("Restore contract unavailable");
+    if (columnsErr || referencesErr) {
+      // Two different things arrive here and they must not share one sentence:
+      //
+      //   1. The contract answered about THIS request - the table is outside the import
+      //      list, the table does not exist, the list was empty. Those come back as
+      //      RESTORE_* messages, and the message is the useful part: it names the table.
+      //   2. The contract could not run at all - the functions are not published, or
+      //      service_role cannot execute them. That is a deployment state.
+      //
+      // Collapsing both into "Restore contract unavailable" sends whoever reads it to
+      // look for a missing function that is right there, and hides which table was
+      // refused. The message is carried through in both cases; only the code and the
+      // status differ.
+      const err = columnsErr ?? referencesErr;
+      const message = err?.message ?? "";
+      const contractAnswered = /^RESTORE_[A-Z_]+:/.test(message) || message.includes("RESTORE_IMPORT_DISABLED");
+      if (contractAnswered) {
+        console.error("[restore-backup] restore contract refused:", err?.code ?? "", message);
+        return jsonResponse(
+          { success: false, error: message, code: "RESTORE_CONTRACT_REFUSED" },
+          400,
+        );
+      }
+      console.error("[restore-backup] restore contract unavailable:", err?.code ?? "", message);
+      return jsonResponse(
+        {
+          success: false,
+          error: "مسار الاستعادة غير مهيأ على هذه القاعدة بعد: دوال العقد (restore_table_contract / restore_reference_contract) غير منشورة أو غير متاحة لـservice_role. لم يُكتب أي شيء.",
+          code: "RESTORE_CONTRACT_UNAVAILABLE",
+          details: message,
+        },
+        503,
+      );
+    }
     const { sanitized: sanitizedByTable, issues } = sanitizeRestoreRows(cappedData, tables, tenantId, (columns ?? []) as RestoreColumn[]);
     const tenantReferences = ((references ?? []) as RestoreReference[]).filter((reference) => reference.target_has_tenant);
     const neededReferences = referenceValues(sanitizedByTable, tenantReferences);
@@ -354,7 +407,13 @@ serve(async (req) => {
       const found = new Set<string>();
       for (let i = 0; i < values.length; i += 500) {
         const { data: matches, error } = await supabaseAdmin.from(targetTable).select(targetColumn).eq("tenant_id", tenantId).in(targetColumn, values.slice(i, i + 500));
-        if (error) throw new Error("Reference validation unavailable");
+        if (error) {
+          console.error("[restore-backup] reference validation unavailable:", error.message);
+          return jsonResponse(
+            { success: false, error: "تعذّر التحقق من المراجع الآن، ولم يُكتب أي شيء", code: "RESTORE_VALIDATION_UNAVAILABLE", details: error.message },
+            503,
+          );
+        }
         for (const match of matches ?? []) found.add(String((match as unknown as Record<string, unknown>)[targetColumn]));
       }
       availableReferences.set(key, found);
@@ -367,7 +426,13 @@ serve(async (req) => {
       existingIds[table] = [];
       for (let i = 0; i < ids.length; i += 500) {
         const { data: existing, error } = await supabaseAdmin.from(table).select("id, tenant_id").in("id", ids.slice(i, i + 500));
-        if (error) throw new Error("Ownership validation unavailable");
+        if (error) {
+          console.error("[restore-backup] ownership validation unavailable:", error.message);
+          return jsonResponse(
+            { success: false, error: "تعذّر التحقق من ملكية السجلات الآن، ولم يُكتب أي شيء", code: "RESTORE_VALIDATION_UNAVAILABLE", details: error.message },
+            503,
+          );
+        }
         existingIds[table].push(...((existing ?? []) as Array<{ id: string; tenant_id: string }>));
       }
     }
