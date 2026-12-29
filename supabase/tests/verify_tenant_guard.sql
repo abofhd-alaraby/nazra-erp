@@ -34,9 +34,9 @@ begin
                  ('public.restore_import_readiness()')) as x(sig)
    where to_regprocedure(x.sig) is null;
   if coalesce(_n, 0) > 0 then
-    raise exception 'FAIL_MISSING_FUNCTION: % دالة ناقصة أو بتوقيع مختلف — %', _n, _names;
+    raise exception 'RSLT fail FAIL_MISSING_FUNCTION: % دالة ناقصة أو بتوقيع مختلف — %', _n, _names;
   end if;
-  raise notice 'OK_MISSING_FUNCTION: الدوال الستة موجودة بتوقيعها الصحيح';
+  raise notice 'RSLT ok OK_MISSING_FUNCTION: الدوال الستة موجودة بتوقيعها الصحيح';
 end $$;
 
 -- ٢) المنح: service_role عنده الخمسة، وauthenticated/anon مالهمش حاجة من الستة
@@ -58,7 +58,7 @@ begin
              ]) as sig
     ) s;
   if _g < _t then
-    raise exception 'FAIL_MISSING_GRANT: service_role مش قادر ينفّذ % من % — %', _t - _g, _t, coalesce(_bad,'?');
+    raise exception 'RSLT fail FAIL_MISSING_GRANT: service_role مش قادر ينفّذ % من % — %', _t - _g, _t, coalesce(_bad,'?');
   end if;
 
   select string_agg(sig || ' [' || who || ']', ', ' order by sig) into _leak
@@ -73,9 +73,9 @@ begin
     cross join (values ('authenticated'), ('anon')) as r(who)
    where has_function_privilege(who, sig, 'execute');
   if _leak is not null then
-    raise exception 'FAIL_EXCESS_GRANT: دوال مسار الاستيراد متاحة لدور غير مخوّل — %', _leak;
+    raise exception 'RSLT fail FAIL_EXCESS_GRANT: دوال مسار الاستيراد متاحة لدور غير مخوّل — %', _leak;
   end if;
-  raise notice 'OK_GRANTS: service_role % من % · صفر منح لـauthenticated/anon', _g, _t;
+  raise notice 'RSLT ok OK_GRANTS: service_role % من % · صفر منح لـauthenticated/anon', _g, _t;
 end $$;
 
 -- ٣) تطابق قائمة الاستيراد مع القائمة المثبّتة (نسخة من كود التطبيق وقت المراجعة)
@@ -99,10 +99,10 @@ begin
   select string_agg(x, ', ' order by x) into _extra   from unnest(_db) x     where x <> all(_pinned);
   select string_agg(x, ', ' order by x) into _missing from unnest(_pinned) x where x <> all(_db);
   if _extra is not null or _missing is not null then
-    raise exception 'FAIL_IMPORT_LIST_DRIFT: زايد في SQL [%] · ناقص من SQL [%]',
+    raise exception 'RSLT fail FAIL_IMPORT_LIST_DRIFT: زايد في SQL [%] · ناقص من SQL [%]',
       coalesce(_extra,'-'), coalesce(_missing,'-');
   end if;
-  raise notice 'OK_IMPORT_LIST: % جدول، مطابقة للقائمة المثبّتة', cardinality(_db);
+  raise notice 'RSLT ok OK_IMPORT_LIST: % جدول، مطابقة للقائمة المثبّتة', cardinality(_db);
 end $$;
 
 -- ٤) التريجر: موجود · مفعّل · BEFORE · ROW · UPDATE · على الدالة الصح · **وعلى عمود tenant_id بالظبط**.
@@ -144,7 +144,7 @@ begin
     into _n, _names
     from ok;
   if coalesce(_n, 0) > 0 then
-    raise exception 'FAIL_MISSING_TRIGGER: % جدول بلا حارس فعّال (BEFORE ROW UPDATE على الدالة الصح) — %', _n, _names;
+    raise exception 'RSLT fail FAIL_MISSING_TRIGGER: % جدول بلا حارس فعّال (BEFORE ROW UPDATE على الدالة الصح) — %', _n, _names;
   end if;
 
   with want as (
@@ -166,9 +166,9 @@ begin
           or t.tgfoid <> to_regprocedure('public.prevent_tenant_reassignment()')
           or t.tgattr::text is distinct from w.attnum::text);
   if coalesce(_bad, 0) > 0 then
-    raise exception 'FAIL_TRIGGER_SHAPE: % تريجر موجود بشكل غلط (معطّل/بعدي/جملة/دالة تانية/مش على tenant_id بالظبط) — %', _bad, _bad_names;
+    raise exception 'RSLT fail FAIL_TRIGGER_SHAPE: % تريجر موجود بشكل غلط (معطّل/بعدي/جملة/دالة تانية/مش على tenant_id بالظبط) — %', _bad, _bad_names;
   end if;
-  raise notice 'OK_TRIGGER: كل جدول فيه tenant_id عليه حارس فعّال';
+  raise notice 'RSLT ok OK_TRIGGER: كل جدول فيه tenant_id عليه حارس فعّال';
 end $$;
 
 -- ٥) صف المفتاح واحد بالكتير
@@ -178,9 +178,9 @@ begin
   select count(*) into _n from public.system_settings
    where setting_key = 'restore_import' and tenant_id is null;
   if _n > 1 then
-    raise exception 'FAIL_SETTINGS_DUPLICATE: % صف للمفتاح بـtenant_id NULL — القراءة تبقى غامضة', _n;
+    raise exception 'RSLT fail FAIL_SETTINGS_DUPLICATE: % صف للمفتاح بـtenant_id NULL — القراءة تبقى غامضة', _n;
   end if;
-  raise notice 'OK_SETTINGS_SINGLE_ROW: % صف', _n;
+  raise notice 'RSLT ok OK_SETTINGS_SINGLE_ROW: % صف', _n;
 end $$;
 
 -- ٦) عزل system_settings: سياسات RESTRICTIVE + قياس إيجابي فعلي (insert كـowner، ومحاولة كـauthenticated)
@@ -222,7 +222,7 @@ begin
     from pg_policies
    where schemaname = 'public' and tablename = 'system_settings';
   if not coalesce(_pol_ok, false) then
-    raise exception 'FAIL_SETTINGS_POLICY: سياسات RESTRICTIVE ناقصة أو بلا شرط tenant_id — %', _detail;
+    raise exception 'RSLT fail FAIL_SETTINGS_POLICY: سياسات RESTRICTIVE ناقصة أو بلا شرط tenant_id — %', _detail;
   end if;
 
   -- القياس الإيجابي: صف بلا شركة، كـowner، ثم هل authenticated يشوفه؟ ثم هل يقدر يزرع مثله؟
@@ -267,31 +267,31 @@ begin
       _baseline_done := true;
     exception when others then
       begin reset role; exception when others then null; end;
-      raise notice 'SKIP_ELEVATED: خط أساس العزل مش ممكن بالدور الحالي (%) — القياس ده محتاج مالك الجدول', sqlerrm;
+      raise notice 'RSLT skip SKIP_ELEVATED: خط أساس العزل مش ممكن بالدور الحالي (%) — القياس ده محتاج مالك الجدول', sqlerrm;
     end;
 
   exception when others then
     begin reset role; exception when others then null; end;
-    raise exception 'FAIL_SETTINGS_ISOLATION_UNMEASURED: القياس الإيجابي مش ممكن في الاتصال ده (محتاج اتصال قابل للكتابة) — %', sqlerrm;
+    raise exception 'RSLT fail FAIL_SETTINGS_ISOLATION_UNMEASURED: القياس الإيجابي مش ممكن في الاتصال ده (محتاج اتصال قابل للكتابة) — %', sqlerrm;
   end;
 
   if coalesce(_owner_rows, 0) < 1 then
-    raise exception 'FAIL_SETTINGS_ISOLATION_UNMEASURED: المالك مش شايف الصف اللي زرعه — القياس مش صالح';
+    raise exception 'RSLT fail FAIL_SETTINGS_ISOLATION_UNMEASURED: المالك مش شايف الصف اللي زرعه — القياس مش صالح';
   end if;
   if coalesce(_auth_rows, 0) > 0 then
-    raise exception 'FAIL_SETTINGS_ISOLATION: authenticated شايف % صف بلا شركة', _auth_rows;
+    raise exception 'RSLT fail FAIL_SETTINGS_ISOLATION: authenticated شايف % صف بلا شركة', _auth_rows;
   end if;
   if not _auth_insert_blocked then
-    raise exception 'FAIL_SETTINGS_ISOLATION: authenticated قدر يزرع صف tenant_id NULL — البوابة مكشوفة';
+    raise exception 'RSLT fail FAIL_SETTINGS_ISOLATION: authenticated قدر يزرع صف tenant_id NULL — البوابة مكشوفة';
   end if;
   if _baseline_done then
     if coalesce(_auth_baseline, 0) < 1 then
-      raise exception 'FAIL_SETTINGS_ISOLATION_BASELINE: حتى بعد تخفيف السياسة authenticated شاف ٠ — الرفض مش من السياسة';
+      raise exception 'RSLT fail FAIL_SETTINGS_ISOLATION_BASELINE: حتى بعد تخفيف السياسة authenticated شاف ٠ — الرفض مش من السياسة';
     end if;
-    raise notice 'OK_SETTINGS_ISOLATION_BASELINE: بعد تخفيف السياسة authenticated شاف % صف — الرفض في الحالة الأصلية من السياسة', _auth_baseline;
+    raise notice 'RSLT ok OK_SETTINGS_ISOLATION_BASELINE: بعد تخفيف السياسة authenticated شاف % صف — الرفض في الحالة الأصلية من السياسة', _auth_baseline;
   end if;
 
-  raise notice 'OK_SETTINGS_ISOLATION: المالك شاف ١ · authenticated شاف ٠ · insert اتمنع (%)', left(_err, 60);
+  raise notice 'RSLT ok OK_SETTINGS_ISOLATION: المالك شاف ١ · authenticated شاف ٠ · insert اتمنع (%)', left(_err, 60);
 end $$;
 
 rollback;  -- صفوف الـprobe ماتترسبش
@@ -310,9 +310,9 @@ begin
      and attname not in ('tenant_id','user_id','table_name','record_id','operation',
                          'before_value','after_value','changed_fields');
   if _bad is not null then
-    raise exception 'FAIL_AUDIT_INSERT_SHAPE: audit_trail فيه أعمدة إلزامية زيادة (%). الحارس بيكتب ٨ أعمدة بس، فالتعبئة هتفشل', _bad;
+    raise exception 'RSLT fail FAIL_AUDIT_INSERT_SHAPE: audit_trail فيه أعمدة إلزامية زيادة (%). الحارس بيكتب ٨ أعمدة بس، فالتعبئة هتفشل', _bad;
   end if;
-  raise notice 'OK_AUDIT_INSERT_SHAPE: مفيش عمود إلزامي تاسع على audit_trail';
+  raise notice 'RSLT ok OK_AUDIT_INSERT_SHAPE: مفيش عمود إلزامي تاسع على audit_trail';
 end $$;
 
 -- ٦-ج) بصمة تعبير سياسات system_settings — شرط الجاهزية السادس بيقارن بيها.
@@ -330,9 +330,9 @@ begin
     from pg_policies where schemaname = 'public' and tablename = 'system_settings'
      and permissive = 'RESTRICTIVE' and cmd in ('INSERT','UPDATE','ALL');
   if _ok is not true then
-    raise exception 'FAIL_SETTINGS_POLICY_EXPRESSION: شرط الجاهزية السادس مش مكتمل — % · السياسات: %', _detail, coalesce(_live,'-');
+    raise exception 'RSLT fail FAIL_SETTINGS_POLICY_EXPRESSION: شرط الجاهزية السادس مش مكتمل — % · السياسات: %', _detail, coalesce(_live,'-');
   end if;
-  raise notice 'OK_SETTINGS_POLICY_EXPRESSION: تعبير سياسات الكتابة مطابق للمتوقع (get_current_tenant) — %', coalesce(_live,'-');
+  raise notice 'RSLT ok OK_SETTINGS_POLICY_EXPRESSION: تعبير سياسات الكتابة مطابق للمتوقع (get_current_tenant) — %', coalesce(_live,'-');
 end $$;
 
 -- ٦-د) الـFK اللي ترتيب «الشركة الأول، التعبئة بعدها» بيعتمد عليه: audit_trail.tenant_id → tenants(id)
@@ -345,12 +345,12 @@ begin
      and c.conname = 'audit_trail_tenant_id_fkey'
      and c.contype = 'f';
   if _def is null then
-    raise exception 'FAIL_AUDIT_FK: audit_trail_tenant_id_fkey مش موجودة كقيد FK — ترتيب الشركة/التعبئة مش محروس';
+    raise exception 'RSLT fail FAIL_AUDIT_FK: audit_trail_tenant_id_fkey مش موجودة كقيد FK — ترتيب الشركة/التعبئة مش محروس';
   end if;
   if _def not like '%FOREIGN KEY (tenant_id) REFERENCES tenants(id)%' then
-    raise exception 'FAIL_AUDIT_FK: القيد موجود بشكل مختلف: %', _def;
+    raise exception 'RSLT fail FAIL_AUDIT_FK: القيد موجود بشكل مختلف: %', _def;
   end if;
-  raise notice 'OK_AUDIT_FK: audit_trail.tenant_id → tenants(id) موجودة ومطابقة';
+  raise notice 'RSLT ok OK_AUDIT_FK: audit_trail.tenant_id → tenants(id) موجودة ومطابقة';
 end $$;
 
 -- ٧) سلوك الحارس — عشر حالات، جوّه معاملة بتترجع. التصريح بالتعبئة محمي باختبار،
@@ -387,40 +387,40 @@ begin
   select id into _pid from public.system_settings where setting_key = _probe;
   _n := public.fill_tenant_id('public.system_settings'::regclass, _pid, _t);
   if _n <> 1 then
-    raise exception 'FAIL_FILL_NAMED_OP: fill_tenant_id رجّع % بدل ١', _n;
+    raise exception 'RSLT fail FAIL_FILL_NAMED_OP: fill_tenant_id رجّع % بدل ١', _n;
   end if;
   select count(*) = 1 into _ok
     from public.audit_trail
    where table_name = 'system_settings' and operation = 'UPDATE'
      and record_id = _pid
      and after_value ->> 'tenant_id' = _t::text
-     and after_value ->> 'db_role' = 'postgres'
+     and after_value ->> 'db_role' = public.tenant_guard_ops_role()::text
      and changed_fields @> array['tenant_id']
      and user_id is null;
   if not _ok then
-    raise exception 'FAIL_FILL_NAMED_OP_LOG: التعبئة عدّت بلا سطر audit_trail صحيح (record_id/db_role/tenant_id)';
+    raise exception 'RSLT fail FAIL_FILL_NAMED_OP_LOG: التعبئة عدّت بلا سطر audit_trail صحيح (record_id/db_role/tenant_id)';
   end if;
   select count(*) = 0 into _ok from public.activity_logs where action = 'tenant_fill';
   if not _ok then
-    raise exception 'FAIL_GUARD_FILL_PLACE: الحارس لسه بيكتب في activity_logs';
+    raise exception 'RSLT fail FAIL_GUARD_FILL_PLACE: الحارس لسه بيكتب في activity_logs';
   end if;
-  raise notice 'OK_FILL_NAMED_OP: fill_tenant_id عدّى + سطر audit_trail (db_role=postgres، changed_fields={tenant_id})';
+  raise notice 'RSLT ok OK_FILL_NAMED_OP: fill_tenant_id عدّى + سطر audit_trail (db_role=postgres، changed_fields={tenant_id})';
 
   -- ٢) التعبئة بـUPDATE مباشر من دور التشغيل: مسار تشغيلي شرعي، بيعدّي
   update public.system_settings set tenant_id = _t where setting_key = _probe2 and tenant_id is null;
   select count(*) = 1 into _ok from public.audit_trail
-   where table_name = 'system_settings' and after_value ->> 'db_role' = 'postgres'
+   where table_name = 'system_settings' and after_value ->> 'db_role' = public.tenant_guard_ops_role()::text
      and record_id = (select id from public.system_settings where setting_key = _probe2);
   if not _ok then
-    raise exception 'FAIL_FILL_DIRECT_OPS: UPDATE مباشر من postgres عدّى بلا سطر تدقيق';
+    raise exception 'RSLT fail FAIL_FILL_DIRECT_OPS: UPDATE مباشر من postgres عدّى بلا سطر تدقيق';
   end if;
-  raise notice 'OK_FILL_DIRECT_OPS: UPDATE مباشر من دور التشغيل عدّى واتسجل';
+  raise notice 'RSLT ok OK_FILL_DIRECT_OPS: UPDATE مباشر من دور التشغيل عدّى واتسجل';
 
   -- ٣) التعبئة من service_role (الثقب اللي اتقاس): تترفض من الحارس نفسه.
   --    **محتاج دور أعلى** (superuser) عشان `alter role … bypassrls` و`set role service_role`.
   --    في بيئة دورها ضيق بيتخطّى ويطبع SKIP_ELEVATED — مش بينجح ومش بيفشل.
   if not _can_elevate then
-    raise notice 'SKIP_ELEVATED: الحالة ٣ (تعبئة من service_role) محتاجة دور superuser — اتخطّت';
+    raise notice 'RSLT skip SKIP_ELEVATED: الحالة ٣ (تعبئة من service_role) محتاجة دور superuser — اتخطّت';
   else
   --    البيئة لازم تطابق المنشورة: service_role عنده BYPASSRLS هناك (مقيس من 15-roles.tsv).
   --    لو ناقص هنا، RLS بيرفض الأول والحارس مش بيتنفّذ — يعني الأخضر بيبقى لسبب غلط.
@@ -428,7 +428,7 @@ begin
     begin
       alter role service_role bypassrls;
     exception when others then
-      raise exception 'FAIL_FILL_SERVICE_ROLE_ENV: service_role مش عنده BYPASSRLS هنا ومش قادر أضبطه (%) — البيئة مش مطابقة للمنشورة', sqlerrm;
+      raise exception 'RSLT fail FAIL_FILL_SERVICE_ROLE_ENV: service_role مش عنده BYPASSRLS هنا ومش قادر أضبطه (%) — البيئة مش مطابقة للمنشورة', sqlerrm;
     end;
   end if;
   begin
@@ -436,14 +436,14 @@ begin
     set local request.jwt.claims = '{"role":"service_role"}';
     update public.system_settings set tenant_id = _t where setting_key = _probe3 and tenant_id is null;
     reset role;
-    raise exception 'FAIL_FILL_SERVICE_ROLE: التعبئة من service_role عدّت';
+    raise exception 'RSLT fail FAIL_FILL_SERVICE_ROLE: التعبئة من service_role عدّت';
   exception
     when sqlstate '42501' then
       reset role;
       if sqlerrm not like 'TENANT_FILL_NOT_AUTHORIZED%' then
-        raise exception 'FAIL_FILL_SERVICE_ROLE_MASKED: اترفض لسبب تاني مش الحارس: %', sqlerrm;
+        raise exception 'RSLT fail FAIL_FILL_SERVICE_ROLE_MASKED: اترفض لسبب تاني مش الحارس: %', sqlerrm;
       end if;
-      raise notice 'OK_FILL_SERVICE_ROLE: التعبئة من service_role اترفضت (TENANT_FILL_NOT_AUTHORIZED)';
+      raise notice 'RSLT ok OK_FILL_SERVICE_ROLE: التعبئة من service_role اترفضت (TENANT_FILL_NOT_AUTHORIZED)';
     when others then
       reset role;
       raise;
@@ -453,21 +453,21 @@ begin
 
   -- ٤) service_role مش قادر ينفّذ fill_tenant_id أصلًا (EXECUTE مسحوب)
   if not _can_elevate then
-    raise notice 'SKIP_ELEVATED: الحالة ٤ (EXECUTE مسحوب عن service_role) محتاجة دور superuser — اتخطّت';
+    raise notice 'RSLT skip SKIP_ELEVATED: الحالة ٤ (EXECUTE مسحوب عن service_role) محتاجة دور superuser — اتخطّت';
   else
   begin
     set local role service_role;
     perform public.fill_tenant_id('public.system_settings'::regclass,
                                   (select id from public.system_settings where setting_key = _probe4), _t);
     reset role;
-    raise exception 'FAIL_FILL_EXECUTE_GRANT: service_role قدر ينفّذ fill_tenant_id';
+    raise exception 'RSLT fail FAIL_FILL_EXECUTE_GRANT: service_role قدر ينفّذ fill_tenant_id';
   exception
     when insufficient_privilege then
       reset role;
       if sqlerrm not like '%fill_tenant_id%' then
-        raise exception 'FAIL_FILL_EXECUTE_MASKED: اترفض لسبب تاني مش صلاحية الدالة: %', sqlerrm;
+        raise exception 'RSLT fail FAIL_FILL_EXECUTE_MASKED: اترفض لسبب تاني مش صلاحية الدالة: %', sqlerrm;
       end if;
-      raise notice 'OK_FILL_EXECUTE_REVOKED: service_role مش قادر ينفّذ fill_tenant_id';
+      raise notice 'RSLT ok OK_FILL_EXECUTE_REVOKED: service_role مش قادر ينفّذ fill_tenant_id';
     when others then
       reset role;
       raise;
@@ -478,36 +478,36 @@ begin
   -- ٥) قيمة -> قيمة: تترفض
   begin
     update public.system_settings set tenant_id = _u where setting_key = _probe;
-    raise exception 'FAIL_GUARD_REASSIGN: قيمة -> قيمة عدّت';
+    raise exception 'RSLT fail FAIL_GUARD_REASSIGN: قيمة -> قيمة عدّت';
   exception when sqlstate '42501' then null;
   end;
-  raise notice 'OK_GUARD_REASSIGN: قيمة -> قيمة اترفضت';
+  raise notice 'RSLT ok OK_GUARD_REASSIGN: قيمة -> قيمة اترفضت';
 
   -- ٦) قيمة -> NULL: تترفض
   begin
     update public.system_settings set tenant_id = null where setting_key = _probe;
-    raise exception 'FAIL_GUARD_CLEAR: قيمة -> NULL عدّت';
+    raise exception 'RSLT fail FAIL_GUARD_CLEAR: قيمة -> NULL عدّت';
   exception when sqlstate '42501' then null;
   end;
-  raise notice 'OK_GUARD_CLEAR: قيمة -> NULL اترفضت';
+  raise notice 'RSLT ok OK_GUARD_CLEAR: قيمة -> NULL اترفضت';
 
   -- ٧) NULL -> NULL: بتعدّي
   update public.system_settings set tenant_id = null where setting_key = _probe3;
-  raise notice 'OK_GUARD_NULL_NULL: NULL -> NULL عدّى';
+  raise notice 'RSLT ok OK_GUARD_NULL_NULL: NULL -> NULL عدّى';
 
   -- ٨) تعبئة بمستخدم تطبيق في السياق (auth.uid() مليان): تترفض حتى من دور التشغيل
   perform set_config('request.jwt.claims',
                      json_build_object('sub', _u::text, 'role', 'authenticated')::text, true);
   select auth.uid() into _uid;
   if _uid is null then
-    raise exception 'FAIL_FILL_AUTH_UNMEASURED: auth.uid() مش بتقرا JWT في البيئة دي — الحزام الإضافي مش مقيس';
+    raise exception 'RSLT fail FAIL_FILL_AUTH_UNMEASURED: auth.uid() مش بتقرا JWT في البيئة دي — الحزام الإضافي مش مقيس';
   end if;
   begin
     update public.system_settings set tenant_id = _t where setting_key = _probe3 and tenant_id is null;
-    raise exception 'FAIL_GUARD_FILL_APP_USER: تعبئة بـauth.uid() عدّت';
+    raise exception 'RSLT fail FAIL_GUARD_FILL_APP_USER: تعبئة بـauth.uid() عدّت';
   exception when sqlstate '42501' then null;
   end;
-  raise notice 'OK_GUARD_FILL_APP_USER: تعبئة بـauth.uid() اترفضت';
+  raise notice 'RSLT ok OK_GUARD_FILL_APP_USER: تعبئة بـauth.uid() اترفضت';
 
   -- ٩) السجل لو فشل، التعبئة تفشل
   perform set_config('request.jwt.claims', '', true);
@@ -517,10 +517,10 @@ begin
     for each row execute function public.__verify_block_audit();
   begin
     update public.system_settings set tenant_id = _t where setting_key = _probe3 and tenant_id is null;
-    raise exception 'FAIL_GUARD_LOG_PROPAGATION: التعبئة عدّت رغم إن السجل فشل';
+    raise exception 'RSLT fail FAIL_GUARD_LOG_PROPAGATION: التعبئة عدّت رغم إن السجل فشل';
   exception when sqlstate 'P0001' then
     if sqlerrm like 'FAIL_GUARD_LOG_PROPAGATION%' then raise; end if;
-    raise notice 'OK_GUARD_LOG_PROPAGATION: التعبئة اترفضت لأن السجل فشل (%)', sqlerrm;
+    raise notice 'RSLT ok OK_GUARD_LOG_PROPAGATION: التعبئة اترفضت لأن السجل فشل (%)', sqlerrm;
   end;
   drop trigger __verify_block_audit on public.audit_trail;
   drop function public.__verify_block_audit();
@@ -533,9 +533,9 @@ begin
   perform set_config('timezone', 'Africa/Cairo', true);
   update public._backfill_20261205_sales_role set tenant_id = _t where user_role_id = _rid;
   if current_setting('TimeZone') <> 'Africa/Cairo' then
-    raise exception 'FAIL_GUARD_TZ_LEAK: الحارس ساب التوقيت % بدل Africa/Cairo بعد التعبئة', current_setting('TimeZone');
+    raise exception 'RSLT fail FAIL_GUARD_TZ_LEAK: الحارس ساب التوقيت % بدل Africa/Cairo بعد التعبئة', current_setting('TimeZone');
   end if;
-  raise notice 'OK_GUARD_TZ_RESTORED: التوقيت رجع Africa/Cairo بعد التعبئة (مسار البصمة)';
+  raise notice 'RSLT ok OK_GUARD_TZ_RESTORED: التوقيت رجع Africa/Cairo بعد التعبئة (مسار البصمة)';
 
   -- ١١) fix_seed بعد زرع مفتاح البوابة: المفتاح يفضل بلا شركة، والبوابة تفضل false.
   --     المفتاح عايش في system_settings — نفس الجدول اللي fill_tenant_id بتعبّيه،
@@ -547,33 +547,33 @@ begin
   select count(*) into _ok from public.system_settings
    where setting_key = 'restore_import' and tenant_id is null;
   if not coalesce(_ok, false) then
-    raise exception 'FAIL_FIX_SEED_CLOSES_GATE: صف المفتاح اتعبّى — البوابة هتقرا صفر صف وتقفل بصمت';
+    raise exception 'RSLT fail FAIL_FIX_SEED_CLOSES_GATE: صف المفتاح اتعبّى — البوابة هتقرا صفر صف وتقفل بصمت';
   end if;
   if public.restore_import_gate() is distinct from false then
-    raise exception 'FAIL_FIX_SEED_CLOSES_GATE: البوابة رجّعت true بعد تعبئة system_settings';
+    raise exception 'RSLT fail FAIL_FIX_SEED_CLOSES_GATE: البوابة رجّعت true بعد تعبئة system_settings';
   end if;
-  raise notice 'OK_FIX_SEED_SAFE: تعبئة system_settings مالمستش صف المفتاح، والبوابة false';
+  raise notice 'RSLT ok OK_FIX_SEED_SAFE: تعبئة system_settings مالمستش صف المفتاح، والبوابة false';
 
   -- ١٢) الحارس مابيشتغلش على تحديث مش بيلمس tenant_id — وده آخر حالة، لأنها بتستبدل الدالة.
   --     الكناري بيرمي لو اشتغل: تعدية تحديث عمود تاني = الحارس ما اشتغلش؛
   --     ورميه على tenant_id = الكناري نفسه شغّال، فالتعدية اللي فوق مش دليل كدّاب.
   if not _can_elevate then
-    raise notice 'SKIP_ELEVATED: الحالة ١٢ (الكناري) محتاجة مالك الدالة — اتخطّت';
+    raise notice 'RSLT skip SKIP_ELEVATED: الحالة ١٢ (الكناري) محتاجة مالك الدالة — اتخطّت';
   else
   create or replace function public.prevent_tenant_reassignment() returns trigger
     language plpgsql as $fn$ begin raise exception 'CANARY_GUARD_FIRED'; end $fn$;
   begin
     update public.system_settings set setting_value = setting_value where setting_key = _probe;
-    raise notice 'OK_GUARD_NOT_FIRED_ON_OTHER_COLUMN: تحديث عمود تاني عدّى والحارس ما اشتغلش';
+    raise notice 'RSLT ok OK_GUARD_NOT_FIRED_ON_OTHER_COLUMN: تحديث عمود تاني عدّى والحارس ما اشتغلش';
   exception when others then
-    raise exception 'FAIL_GUARD_FIRED_ON_OTHER_COLUMN: الحارس اشتغل على تحديث مش بيلمس tenant_id (%)', sqlerrm;
+    raise exception 'RSLT fail FAIL_GUARD_FIRED_ON_OTHER_COLUMN: الحارس اشتغل على تحديث مش بيلمس tenant_id (%)', sqlerrm;
   end;
   begin
     update public.system_settings set tenant_id = tenant_id where setting_key = _probe;
-    raise exception 'FAIL_CANARY_INERT: الكناري ماشتغلش على tenant_id — التعدية اللي فوق مش دليل';
+    raise exception 'RSLT fail FAIL_CANARY_INERT: الكناري ماشتغلش على tenant_id — التعدية اللي فوق مش دليل';
   exception when sqlstate 'P0001' then
     if sqlerrm like 'FAIL_CANARY_INERT%' then raise; end if;
-    raise notice 'OK_CANARY: الكناري اشتغل على tenant_id (فالتعدية اللي فوق حقيقية)';
+    raise notice 'RSLT ok OK_CANARY: الكناري اشتغل على tenant_id (فالتعدية اللي فوق حقيقية)';
   end;
   end if;
 end $$;
@@ -609,13 +609,13 @@ begin
   delete from public.system_settings where setting_key = 'restore_import';
   select count(*) into _n from public.system_settings where setting_key = 'restore_import';
   if _n <> 0 then
-    raise exception 'FAIL_GATE_CLEAN_BUILD: مش قادر أوصل لحالة صفر صف (%)', _n;
+    raise exception 'RSLT fail FAIL_GATE_CLEAN_BUILD: مش قادر أوصل لحالة صفر صف (%)', _n;
   end if;
   _g := public.restore_import_gate();
   if _g is distinct from false then
-    raise exception 'FAIL_GATE_CLEAN_BUILD: restore_import_gate() رجّعت % من غير صف تفعيل — المفروض false', _g;
+    raise exception 'RSLT fail FAIL_GATE_CLEAN_BUILD: restore_import_gate() رجّعت % من غير صف تفعيل — المفروض false', _g;
   end if;
-  raise notice 'OK_GATE_CLEAN_BUILD: صفر صف تفعيل ⇒ البوابة false';
+  raise notice 'RSLT ok OK_GATE_CLEAN_BUILD: صفر صف تفعيل ⇒ البوابة false';
 end $$;
 rollback;
 
@@ -635,9 +635,9 @@ begin
      and sn.nspname = 'public' and tn.nspname = 'public'
      and src.relname = any (public.restore_import_tables());
   if coalesce(_n, 0) > 0 then
-    raise exception 'FAIL_COMPOSITE_FK: % مفتاح مركّب مش مغطّى بتحقق المراجع — %', _n, _names;
+    raise exception 'RSLT fail FAIL_COMPOSITE_FK: % مفتاح مركّب مش مغطّى بتحقق المراجع — %', _n, _names;
   end if;
-  raise notice 'OK_COMPOSITE_FK: صفر مفتاح مركّب';
+  raise notice 'RSLT ok OK_COMPOSITE_FK: صفر مفتاح مركّب';
 end $$;
 
 -- ٩) مراجع أحادية لجدول هدف مفيهوش tenant_id → تقرير

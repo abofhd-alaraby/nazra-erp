@@ -100,6 +100,8 @@
 --   التعبئة مسموحة **لدور التشغيل بس** (عضوية في `tenant_guard_config.ops_role`، افتراضي `postgres`)،
 --   ومسارها المسمّى `public.fill_tenant_id(...)`. `db_role` في السجل = `current_user`.
 --   `audit_trail.tenant_id` عليه FK لـ`tenants(id)` ⇒ **الشركة لازم تكون موجودة قبل التعبئة**. ترتيب إلزامي.
+--   **النطاق: `UPDATE` بس.** `INSERT` و`DELETE` و`TRUNCATE` برّه الحارس — ده حدّ مكتوب، مش عيب.
+--   الرجوع بيسقط الحارس، **بس مش بيرجّع قيم `tenant_id` اللي اتعبّت**: التعبئة حصلت وفاتت.
 --
 -- النطاق: DDL بس. صفر تغيير في بيانات موجودة.
 --        تسع توقيعات دوال جديدة (٩: ستة للاستيراد والحارس + fill_tenant_id ×٢ + tenant_guard_ops_role + restore_import_warnings)
@@ -134,6 +136,69 @@
 --    نفس الـ٣٨ جدول اللي في ALLOWED_TABLES + SENSITIVE_TABLES في
 --    supabase/functions/restore-backup/index.ts — عشان ميبقاش فيه مصدرين للحقيقة.
 -- ---------------------------------------------------------------------
+-- تثبيت مسار البحث: `pg_get_function_identity_arguments` بيرسم **أسماء الأنواع** بأهلية
+-- حسب `search_path` بتاع الجلسة (`app_role` مقابل `public.app_role`). من غير التثبيت، مفتاح
+-- البصمة بيتغيّر على رانر بمسار مضيّق ⇒ `_fp is null` ⇒ INSTALL_REFUSED على تركيب سليم.
+select set_config('search_path', 'pg_catalog, public', false);
+
+-- =====================================================================
+-- ٠) رفض التركيب فوق كائن موجود بهوية مختلفة — **قبل أي CREATE**.
+--    (الفحص لازم يسبق إنشاء أي كائن، وإلا بيلاقي كائنات الحزمة نفسها ويرفض نفسه.)
+-- =====================================================================
+-- ٣-أ) رفض التركيب فوق كائن موجود بهوية مختلفة.
+--    البصمة اللي بتتسجّل **بعد** الاستبدال بتسجّل الكائن اللي كان موجود، والرجوع بعدها
+--    بيرجّع الكائن الغلط. فالحزمة بترفض من الأول بدل ما تستبدل وتسجّل.
+-- ---------------------------------------------------------------------
+do $$
+declare
+  r record;
+  _fp text;
+  _names text[] := array['restore_import_tables','restore_table_contract','restore_reference_contract',
+                         'restore_import_gate','restore_import_readiness','prevent_tenant_reassignment',
+                         'fill_tenant_id','tenant_guard_ops_role','restore_import_warnings'];
+  _tbl boolean := to_regclass('public.tenant_guard_config') is not null;
+begin
+  perform set_config('search_path', 'pg_catalog, public', true);
+  for r in
+    select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as sig,
+           md5(
+             p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
+             || '|' || coalesce(array_to_string(p.proconfig, ','), '')
+             || '|' || p.prosecdef::text
+             || '|' || p.provolatile::text
+             || '|' || p.proisstrict::text
+             || '|' || p.prosrc
+           ) as live
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.proname = any(_names)
+  loop
+    if not _tbl then
+      raise exception 'INSTALL_REFUSED_OBJECT_MISMATCH: % موجود ومعندوش بصمة محفوظة (جدول البصمات مش موجود) — مش هنستبدل كائن مش بتاعنا', r.sig;
+    end if;
+    select value into _fp from public.tenant_guard_config where key = 'fp:' || r.sig;
+    if _fp is null then
+      raise exception 'INSTALL_REFUSED_OBJECT_MISMATCH: % موجود ومعندوش بصمة — مش هنستبدل كائن مش بتاعنا', r.sig;
+    end if;
+    if _fp <> r.live then
+      raise exception 'INSTALL_REFUSED_OBJECT_MISMATCH: تعريف % اتغيّر بعد آخر تركيب — راجع التغيير قبل ما تعيد التركيب', r.sig;
+    end if;
+  end loop;
+  if _tbl then
+    -- الجدول نفسه: نفس فحص الرجوع، قبل أي لمس
+    select value into _fp from public.tenant_guard_config where key = 'fp:table:tenant_guard_config';
+    if _fp is not null and _fp <> md5(
+         (select c.relkind::text || '|' || coalesce((
+            select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod)
+                              || ':' || a.attnotnull::text, ',' order by a.attnum)
+              from pg_attribute a
+             where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped), '')
+            from pg_class c where c.oid = 'public.tenant_guard_config'::regclass)) then
+      raise exception 'INSTALL_REFUSED_OBJECT_MISMATCH: جدول tenant_guard_config اتغيّر بعد آخر تركيب — راجع التغيير قبل ما تعيد التركيب';
+    end if;
+  end if;
+end $$;
+
+
 create or replace function public.restore_import_tables()
 returns text[]
 language sql
@@ -343,6 +408,83 @@ begin
     _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
   end;
   return query select 'settings_isolation'::text, _ok, _detail;
+
+  -- ٧) فصل دور التطبيق عن دور التشغيل — **شرط إلزامي، مش تحذير**.
+  --    لو أي دور تطبيق عضو في دور التشغيل، فهو يقدر يتحوّل له ويعبّي. التحذير مابيمنعش،
+  --    والشرط ده بيمنع: البوابة تفضل مقفولة لحد ما الفصل يبقى حقيقي.
+  begin
+    select not exists (
+             select 1 from unnest(array['service_role','authenticated','anon']) as a(role_name)
+              where pg_has_role(a.role_name::name, public.tenant_guard_ops_role(), 'MEMBER')
+           ),
+           format('ops_role=%s · app_roles=service_role,authenticated,anon · فصل=%s',
+                  public.tenant_guard_ops_role(),
+                  (select string_agg(a.role_name, ',' order by a.role_name)
+                     from unnest(array['service_role','authenticated','anon']) as a(role_name)
+                    where pg_has_role(a.role_name::name, public.tenant_guard_ops_role(), 'MEMBER')))
+      into _ok, _detail;
+  exception when others then
+    _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
+  end;
+  return query select 'app_role_separation'::text, _ok, _detail;
+
+  -- ٨) RLS **مفعّل** على جدول المفتاح — السياسات لوحدها مش كفاية.
+  begin
+    select c.relrowsecurity,
+           format('relrowsecurity=%s · relforcerowsecurity=%s', c.relrowsecurity, c.relforcerowsecurity)
+      into _ok, _detail
+      from pg_class c where c.oid = 'public.system_settings'::regclass;
+  exception when others then
+    _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
+  end;
+  return query select 'settings_rls_enabled'::text, _ok, _detail;
+
+  -- ٩) كل دور عنده صلاحية كتابة على الجدول لازم تكون مغطّى بسياسة RESTRICTIVE للكتابة.
+  --    شرط واحد على 'authenticated' أو 'public' بيسيب دور تاني مكشوف.
+  begin
+    -- المصدر `aclexplode` مش `information_schema.role_table_grants`: الثاني بيتفلتر
+    -- بحسب الدور الحالي، فدور عنده كتابة ومش مغطّى ممكن ما يبانش والفحص يعدّي.
+    -- grantee = 0 يعني PUBLIC — بيتمثّل بدور اسمه 'public'.
+    select not exists (
+             select 1
+               from pg_class c
+               cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+               cross join lateral (
+                 select case when a.grantee = 0 then 'public'
+                             else (select pr.rolname from pg_roles pr where pr.oid = a.grantee) end as role_name,
+                        case when a.grantee = 0 then true
+                             else coalesce((select pr.rolsuper or pr.rolbypassrls from pg_roles pr where pr.oid = a.grantee), false) end as privileged
+               ) g
+              where c.oid = 'public.system_settings'::regclass
+                and a.privilege_type in ('INSERT','UPDATE')
+                and not g.privileged
+                and g.role_name is distinct from pg_get_userbyid(c.relowner)
+                and not exists (
+                  select 1 from pg_policies pp
+                   where pp.schemaname = 'public' and pp.tablename = 'system_settings'
+                     and pp.permissive = 'RESTRICTIVE'
+                     and pp.cmd in ('INSERT','UPDATE','ALL')
+                     and (g.role_name = any(pp.roles) or 'public' = any(pp.roles))
+                )
+           ),
+           coalesce((select string_agg(distinct g.role_name, ',' order by g.role_name)
+                       from pg_class c
+                       cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+                       cross join lateral (
+                         select case when a.grantee = 0 then 'public'
+                                     else (select pr.rolname from pg_roles pr where pr.oid = a.grantee) end as role_name,
+                                case when a.grantee = 0 then true
+                                     else coalesce((select pr.rolsuper or pr.rolbypassrls from pg_roles pr where pr.oid = a.grantee), false) end as privileged
+                       ) g
+                      where c.oid = 'public.system_settings'::regclass
+                        and a.privilege_type in ('INSERT','UPDATE')
+                        and not g.privileged
+                        and g.role_name is distinct from pg_get_userbyid(c.relowner)), '(مفيش)')
+      into _ok, _detail;
+  exception when others then
+    _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
+  end;
+  return query select 'write_role_coverage'::text, _ok, _detail;
 end
 $$;
 
@@ -544,6 +686,7 @@ revoke all on function public.restore_reference_contract(text[]) from public, an
 grant execute on function public.restore_reference_contract(text[]) to service_role;
 
 -- ---------------------------------------------------------------------
+-- ---------------------------------------------------------------------
 -- ٣-ب) دور التشغيل + العملية المسمّاة للتعبئة.
 --     التصريح بالتعبئة **إيجابي**: «إنت عضو في دور التشغيل؟» — مش «إنت مالكش هوية؟».
 --     `current_user` بيتغيّر بـ`SET ROLE` بس، و`SET ROLE` محتاج عضوية — فدور التطبيق
@@ -595,6 +738,18 @@ as $$
          format('ops_role=%s — الافتراضي بتاع التركيب المحلي. الإنتاج لازم يحط دور تشغيل ضيق مخصص', r.ops_role)
     from r
    where r.ops_role = 'postgres'
+  union all
+  -- صفوف موجودة قبل الحارس وبلا شركة: بتفضل NULL، ومفيش مسار بيعبّيها غير العملية المسمّاة.
+  select 'unattributed_rows'::text,
+         format('%s صف بلا شركة في جداول الاستيراد الثمانية — التعبئة بتمرّ من fill_tenant_id بس، ومفيش تعبئة تلقائية',
+                (select count(*) from public.chart_of_accounts      where tenant_id is null)
+              + (select count(*) from public.product_categories   where tenant_id is null)
+              + (select count(*) from public.customer_categories  where tenant_id is null)
+              + (select count(*) from public.system_settings      where tenant_id is null and setting_key is distinct from 'restore_import')
+              + (select count(*) from public.warehouses           where tenant_id is null)
+              + (select count(*) from public.custom_roles         where tenant_id is null)
+              + (select count(*) from public.fiscal_periods       where tenant_id is null)
+              + (select count(*) from public.company_settings     where tenant_id is null))
   union all
   select 'ops_role_over_privileged'::text,
          format('ops_role=%s عنده %s — دور التشغيل مش محتاج صلاحية على مستوى القاعدة', r.ops_role,
@@ -877,6 +1032,8 @@ on conflict (key) do update set value = excluded.value, updated_at = now();
 --    - prosrc = نص جسم الدالة.
 --    **مش داخل البصمة عن قصد:** OID · proowner (المالك) · ACL · اسم schema الحالي للجلسة.
 --    دي اللي بتتغيّر من بيئة لبيئة، ولو دخلت كان الرجوع هيرفض في كل بيئة ومحدش هيعرف ليه.
+select set_config('search_path', 'pg_catalog, public', true);
+
 insert into public.tenant_guard_config(key, value)
 select 'fp:' || (p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'),
        md5(

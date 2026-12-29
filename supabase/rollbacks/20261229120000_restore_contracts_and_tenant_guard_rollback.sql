@@ -37,6 +37,10 @@
 -- لو `DROP` فشل في النص، القاعدة تفضل **نص مرجوعة** — أسوأ من إن الرجوع ما اشتغلش.
 -- (الميجريشن بالعكس: رانر بيلفّه، فـ`commit` جوّه الملف بيقفل معاملة الرانر بدري.)
 BEGIN;
+-- نفس تثبيت المسار: مفاتيح البصمة بتترسم بأنواع مؤهَّلة حسب search_path، ولازم تتقرا
+-- بنفس الطريقة اللي اتكتبت بيها.
+select set_config('search_path', 'pg_catalog, public', false);
+
 
 -- ٠) قبل أي حاجة: البوابة لازم تكون مقفولة. رجوع من غير إقفال = نافذة كتابة أثناء الرجوع.
 do $$
@@ -88,6 +92,7 @@ declare
   _found int := 0;
   _tbl int := 0;
 begin
+  perform set_config('search_path', 'pg_catalog, public', true);
   if to_regclass('public.tenant_guard_config') is null then
     select count(*) into _tbl
       from pg_proc p
@@ -163,6 +168,7 @@ end $$;
 do $$
 declare _live text; _stored text;
 begin
+  perform set_config('search_path', 'pg_catalog, public', true);
   if to_regclass('public.tenant_guard_config') is null then
     raise notice 'ROLLBACK_CONFIG_TABLE_ABSENT';
     return;

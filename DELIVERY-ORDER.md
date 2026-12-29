@@ -6,7 +6,7 @@
 
 | # | اللي ينزل | حالته لو اللي بعده ما نزلش | إيه اللي بيتغيّر في البيئة |
 |---|---|---|---|
-| ١ | حزمة `20261229120000_restore_contracts_and_tenant_guard.sql` | **مفيش مسار كتابة اتفتح.** المفتاح مش مزروع أصلًا ⇒ `restore_import_gate()` = false | **١٠ دوال** (٩ توقيعات + `fill_tenant_id` ×٢) + جدول `tenant_guard_config` + ١٠٠ تريجر حارس + صفر تغيير بيانات |
+| ١ | حزمة `20261229120000_restore_contracts_and_tenant_guard.sql` | **مفيش مسار كتابة اتفتح.** المفتاح مش مزروع أصلًا ⇒ `restore_import_gate()` = false | **٩ أسماء · ١٠ توقيعات** (الستة + `fill_tenant_id` ×٢ + `tenant_guard_ops_role` + `restore_import_warnings`) + جدول `tenant_guard_config` + ١٠٠ تريجر حارس + صفر تغيير بيانات |
 | ٢ | فحص البوابة `verify_tenant_guard.sql` — **بيتغلّب يدويًا أو من الرانر. ربطه بالـCI بند مفتوح** (الـCI الحالي بينادي `check-tenant-guard.mjs` بس، مش الملف ده) | لو الفحص ما اتشغّلش، الخطوة ٣ بتبقى بلا شبكة | فحص بيفشل بصوت عالي — **لما حد يشغّله** |
 | ٣ | التحقق في البيئة المقصودة (تحت) — **كتابة داخل معاملة بترجع**: صفوف probe في `system_settings`، ودالة وتريجر مؤقتين على `audit_trail`، وكل حاجة بتترجع في آخر البلوك | لو شرط ناقص، المفتاح ما يتفتحش | **كتابة داخل معاملة بترجع** |
 | ٤ | فتح المفتاح: `system_settings.restore_import.enabled = true` | المسار بيفضل مقفول | **أول لحظة يبقى فيها الاستيراد ممكن** |
@@ -20,15 +20,19 @@
 set -o pipefail
 psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=0 \
      -f supabase/tests/verify_tenant_guard.sql 2>&1 | tee /tmp/verify_tenant_guard.out
-ok=$(grep -c 'OK_' /tmp/verify_tenant_guard.out)
-skips=$(grep -c 'SKIP_ELEVATED' /tmp/verify_tenant_guard.out)
-bad=$(grep -cE 'FAIL_|ERROR:|psql: error:' /tmp/verify_tenant_guard.out)
-if [ "$bad" -ne 0 ]; then echo "FAIL: bad=$bad"; exit 1; fi
-if [ "$skips" -gt 4 ]; then echo "SKIP_OVER_LIMIT: skips=$skips > 4 — البيئة مش هي البيئة المقصودة"; exit 1; fi
-[ "$ok" -ge $((25 - skips)) ] || { echo "FAIL: ok=$ok < $((25 - skips))"; exit 1; }
+ok=$(grep -c 'RSLT ok' /tmp/verify_tenant_guard.out)
+refused=$(grep -c 'RSLT fail' /tmp/verify_tenant_guard.out)
+skips=$(grep -c 'RSLT skip' /tmp/verify_tenant_guard.out)
+# انهيار بيئة/اتصال، مش رفض مقصود: أي خطأ مش موسوم RSLT fail
+env=$(grep -E 'psql: error|ERROR:' /tmp/verify_tenant_guard.out | grep -vc 'RSLT fail')
+[ "$env" -eq 0 ]      || { echo "ENV_ERROR: $env — الفحص ما اشتغلش"; exit 1; }
+[ "$refused" -eq 0 ]  || { echo "REFUSED: $refused حالة رفض مقصود"; exit 1; }
+[ "$skips" -le 4 ]    || { echo "SKIP_OVER_LIMIT: $skips"; exit 1; }
+[ "$ok" -ge $((25 - skips)) ] || { echo "FAIL: ok=$ok"; exit 1; }
 ```
 - `ON_ERROR_STOP=0` مقصود: الفحص بيكمّل ويطلّع كل الفشل مش أول واحد. **ولما الحكم بيتنقل من كود الخروج لـ`grep`، الـ`grep` نفسه بيبقى الضابط — فلازم يتصمم كضابط.**
-- **شرطين، مش شرط:** `bad = 0` لوحده بيعدّي على ملف فاضي. **`ok >= 25` هو اللي بيمنع «صفر فحص = صفر فشل»** — و`psql` بيطبع أخطاءه القاتلة بحروف صغيرة (`psql: error: could not open file …` · `psql: error: connection … failed`)، فمن غير الشرط الإيجابي ده الاتنين بيدّوا أخضر.
+- **النتائج مهيكلة:** كل سطر نتيجة بيبدأ بـ`RSLT ok` · `RSLT fail` · `RSLT skip` — مطابقة على **وسم**، مش على نص حر. والانهيار البيئي (`psql: error` · أي `ERROR:` مش موسوم) بيتعدّ لوحده، فالتقرير بيفرّق بين **رفض مقصود** و**بيئة مكسورة**.
+- **شرطين، مش شرط:** `env = 0` و`refused = 0` لوحدهم بيعدّوا على ملف فاضي. **`ok >= 25` هو اللي بيمنع «صفر فحص = صفر فشل»** — و`psql` بيطبع أخطاءه القاتلة بحروف صغيرة (`psql: error: could not open file …` · `psql: error: connection … failed`)، فمن غير الشرط الإيجابي ده الاتنين بيدّوا أخضر.
 - **حد أقصى للسكيب: ٤.** الأربعة دول بالظبط اللي محتاجين دور أعلى (٣ · ٤ · ١٢ + خط أساس العزل). **من غير الحد ده، بيئة مفيهاش صلاحيات كانت هتسكّيب ٢٥ حالة وتطلع خضراء بصفر فحص** — نفس «فحص بيعدّي وهو مش بيفحص». فوق الحد الأمر بيطلع `SKIP_OVER_LIMIT` وأحمر.
 - **الرقم ٢٥ = عدد سطور `OK_` في الفحص الحالي** (مقيس من الملف: `grep -c "raise notice 'OK_"`). لو الحالات زادت، الرقم يزيد معاها. **رقم بيفضل ثابت بعد ما الحالات تزيد هو نفسه فحص بيعدّي وهو مش شغّال.**
 - **شرط «جلسة مستقلة، ممنوع `-1`» مسؤولية الرانر، مش حارس SQL.** مفيش حاجة جوّه الملف تمنع حد من لفّه في معاملة خارجية؛ الـCI هو اللي بيفرضه (لما البند يتقفل).
@@ -51,7 +55,7 @@ if [ "$skips" -gt 4 ]; then echo "SKIP_OVER_LIMIT: skips=$skips > 4 — البي
 - حزام إضافي: لو `auth.uid()` مش فاضي (طلب جاي من التطبيق) التعبئة بتترفض بـ`TENANT_FILL_BY_APP_USER_BLOCKED` حتى من دور تشغيلي.
 - **أي تغيير على صف مالك أصلًا مرفوض**: `قيمة → قيمة` و`قيمة → NULL`.
 - `NULL → NULL` مسموحة (مفيش تغيير).
-- السبب في السماح بالتعبئة: `supabase/repairs/fix_seed.sql` (البند ٣ في `supabase/repairs/README.md`) بيعبّي ٨ جداول — مسار شرعي لازم يفضل شغال. **النسخة الجديدة (`fix_seed_v2.sql`) بتستدعي `fill_tenant_id` بدل `UPDATE` مباشر، وهيدرها بيقول إنها محتاجة اتصال مالك.**
+- السبب في السماح بالتعبئة: `supabase/repairs/fix_seed.sql` (البند ٣ في `supabase/repairs/README.md`) بيعبّي ٨ جداول — مسار شرعي لازم يفضل شغال. **النسخة الجديدة (الملف المرفق `fix_seed_v2.sql`) بديل لـ`supabase/repairs/fix_seed.sql` نفسه — بتستدعي `fill_tenant_id` بدل `UPDATE` مباشر، وهيدرها بيقول إنها محتاجة اتصال مالك. عند التطبيق بتتحط في نفس المسار `supabase/repairs/fix_seed.sql`.**
 - **كل تعبئة بتتسجل في `audit_trail`** — المكان الواحد اللي بيتسأل فيه «مين غيّر الصف ده؟»: `operation='UPDATE'`، `changed_fields={tenant_id}`، `before_value/after_value` فيهم `tenant_id`، و**`after_value.db_role = current_user`** (يعني `postgres` للتشغيل، و`service_role` لو الصلاحية اتغيّرت بكرة — السجل بيفرّقهم)، و`user_id = auth.uid()` (يعني **NULL** في تعبئة وظائف التشغيل — زي `track_changes` بالظبط؛ `audit_trail` فيه ٨٥٨ صف بـ`user_id NULL` أصلًا).
 - **ولو السجل فشل، التعبئة بتفشل.** الحارس مش بيعمل `exception` حول الكتابة.
 - `record_id` = **مفتاح الصف مش محتواه**. ٩٦ جدول مفتاحهم `id uuid` ⇒ `record_id` = قيمة الصف نفسها. ٣ جداول بمفتاح مختلف (`invoice_events(event_id)` · `_backfill_20261205_sales_role(user_role_id)` · `document_counters(tenant_id, prefix, doc_year)`) ⇒ بصمة md5 من أعمدة المفتاح. جدول واحد بلا PK (`repair_metrics_snapshot`) ⇒ بصمة من المحتوى، **حد معروف**: بتتغيّر لو الصف نفسه اتغيّر.
@@ -61,6 +65,15 @@ if [ "$skips" -gt 4 ]; then echo "SKIP_OVER_LIMIT: skips=$skips > 4 — البي
 - الحارس على جداول `public` بس. `tenant_id` بره `public` موجود في schema `private` في **٥ جداول**: `fiscal_period_guard` · `fiscal_period_run_tenant` · `fiscal_period_seed_log` · `security_events` · `state_log` — **مش محمية بالحارس ده**، ولو اتحرّك فيها tenant_id مفيش منع.
 - التريجرات الـ٨٧ الموجودة (`set_tenant_id_default`) **تعبئة** مش **منع**. الحارس ده أول واحد من نوعه.
 - مفتاح البوابة: `system_settings` فيه `id uuid NOT NULL` (مقيس ٢٠٢٦-١٢-٢٩)، لكن البوابة **مش بتعتمد عليه**: صف واحد بالظبط أو مقفول.
+
+**حقائق مقيسة على المنشورة (قراءة فقط، ٢٠٢٦-١٢-٢٩ ١٠:٤٨):**
+- `system_settings.relrowsecurity = t` · `relforcerowsecurity = f` — **RLS مفعّل**؛ والمالك (`postgres`) بيعدّي، وده مقصود.
+- صلاحيات الكتابة على `system_settings`: `authenticated` · `postgres` · `service_role`. **`anon` معندهاش.**
+- `zz_prevent_tenant_reassignment` على المنشورة: **٠** (الحزمة مش منزّلة) · `set_tenant_id_default`: **٨٧**.
+- `audit_trail`: **٨٦١ صف `user_id NULL` من ٥٤٩٣** (كان ٨٥٨ من ٥٤٩٠ الساعة ٠٩:٥٠ — الرقم بيتحرك مع الوقت).
+- `pg_has_role('service_role'|'authenticated'|'anon', 'postgres', 'MEMBER')` = **f · f · f** ⇒ الفصل قايم النهاردة.
+- صفوف بلا شركة في جداول الاستيراد الثمانية: **٠** في كل جدول.
+- الأمر: استعلام واحد على `pg_class`/`information_schema`/`pg_trigger`/`pg_proc` بجلسة `default_transaction_read_only=on`.
 
 **حدود مكتوبة (مش مغطّاة):**
 - **ربط البوابة بدالة الحافة:** البوابة متحقق منها **على مستوى الدوال** (`restore_table_contract` · `restore_reference_contract` بتناديها). الربط بدالة الحافة `restore-backup` (TypeScript) **متحقق بالقراءة مش بالتنفيذ** — والفحص مش بينادي دالة حافة. **اختباره بند في فرع الواجهة**، ومش مدّعى إنه مغطّى هنا.
@@ -77,9 +90,12 @@ psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 \
   - **بيتشال:** ١٠ توقيعات دوال (الستة + `fill_tenant_id` ×٢ + `tenant_guard_ops_role` + `restore_import_warnings`) · ١٠٠ تريجر `zz_prevent_tenant_reassignment` · جدول `tenant_guard_config` **ببصمات الكائنات اللي جواه** · صف مفتاح التفعيل.
   - **بيفضل عن قصد:** صفوف `audit_trail` — **التدقيق مش بيتشال بالرجوع.** سطور التعبئة اللي اتكتبت بتفضل، وده مقصود: سجل «مين غيّر شركة الصف» مش أثر مؤقت.
   - **بيفضل كمان:** أي صف `system_settings` تاني غير مفتاح التفعيل.
-- **الرجوع** بيسقط ١٠ دوال + جدول `tenant_guard_config` + **صف مفتاح التفعيل**، وبيمسح صف التفعيل ده بيقول عدّهم في مخرجه (`ROLLBACK_ACTIVATION_ROWS_DELETED`). وقبل أي `DROP` بيقارن تعريف كل كائن ببصمة md5 خزّنتها الحزمة (`fp:<signature>`): مختلف ⇒ `ROLLBACK_OBJECT_MISMATCH` ووقف. الملف فيه `\set ON_ERROR_STOP on` — من غيره الرفض بيقول «وقفت» وpsql بيكمّل الإسقاطات.
+- **الرجوع** بيسقط **٩ أسماء · ١٠ توقيعات** + جدول `tenant_guard_config` + **صف مفتاح التفعيل**، وبيمسح صف التفعيل ده بيقول عدّهم في مخرجه (`ROLLBACK_ACTIVATION_ROWS_DELETED`). وقبل أي `DROP` بيقارن تعريف كل كائن ببصمة md5 خزّنتها الحزمة (`fp:<signature>`): مختلف ⇒ `ROLLBACK_OBJECT_MISMATCH` ووقف. الملف فيه `\set ON_ERROR_STOP on` — من غيره الرفض بيقول «وقفت» وpsql بيكمّل الإسقاطات.
 
 **حدود حقيقية (مكتوبة، مش مغطّاة):**
+- **الحارس بيغطي `UPDATE` بس.** `INSERT` و`DELETE` و`TRUNCATE` برّه — حدّ مكتوب، مش عيب. (صف بلا شركة بيتزرع بـINSERT مسموح؛ الحارس بيمنع **نقله** لشركة.)
+- **الرجوع بيسقط الحارس، ومش بيرجّع قيم `tenant_id` اللي اتعبّت.** التعبئة حصلت وفاتت؛ الرجوع بيرجّع **الكائنات**، مش البيانات.
+- **القفل الاستشاري (`pg_advisory_xact_lock`) واسع لحد الكوميت** — بيقفل (شركة|نوع|معرّف) لآخر المعاملة، مش للاستعلام بس.
 - **تعطيل التريجرات ممكن:** أي دور عنده الصلاحية يقدر `set session_replication_role = replica` ويعطّل كل التريجرات، ومفيش حارس بيمنع ده من `postgres`. الحارس بيحمي من الكتابة العادية، مش من دور عنده صلاحية على مستوى القاعدة. ده حدّ، مش عيب.
 - **`ops_role` الافتراضي `postgres` هو افتراضي التركيب المحلي بس.** الإنتاج لازم يحط دور تشغيل ضيق مخصص في `tenant_guard_config('ops_role')`. التحذير من ده بيطلع من `restore_import_warnings()` (سطرين: الدور لسه الافتراضي · الدور عنده `BYPASSRLS`/`SUPERUSER`) — **بيحذّر ومبيقفلش، عشان محدش يفتح البوابة على دور واسع وهو مش واخد باله.**
 - **بلوكات الفحص اللي محتاجة دور أعلى:** الحالة ٣ (تعبئة من `service_role`) · الحالة ٤ (EXECUTE مسحوب) · الحالة ١٢ (الكناري) · خط أساس العزل في بلوك ٦. في بيئة دورها ضيق بتطبع `SKIP_ELEVATED` وبتتخطّى صراحة — **مش بتنجح ومش بتفشل**. وأمر الحكم بيخصم عددهم من الحد الأدنى، فالسكيب مابيعدّيش كنجاح.
