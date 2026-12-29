@@ -125,11 +125,21 @@ alter table storage.objects enable row level security;
 alter table storage.buckets enable row level security;
 -- local shim artifacts: real pgcrypto lives in the extensions schema on Supabase,
 -- so its functions must not be anon-executable in public (the repo's FIX-051 guard counts them)
-revoke execute on function public.crypt(text,text) from public, anon, authenticated;
-revoke execute on function public.digest(text,text) from public, anon, authenticated;
-revoke execute on function public.digest(bytea,text) from public, anon, authenticated;
-revoke execute on function public.gen_salt(text) from public, anon, authenticated;
-revoke execute on function public.gen_random_bytes(int) from public, anon, authenticated;
-revoke execute on function public.hmac(text,text,text) from public, anon, authenticated;
-revoke execute on function public.pgp_sym_encrypt(text,text) from public, anon, authenticated;
-revoke execute on function public.pgp_sym_decrypt(bytea,text) from public, anon, authenticated;
+do $shim_revokes$
+declare f text;
+begin
+  -- Only on this local shim: the revokes below exist because pgcrypto is created
+  -- in public here, while on Supabase it lives in extensions. Guarded by
+  -- to_regprocedure so the same file runs on an image where pgcrypto is already
+  -- in extensions: there public.crypt does not exist and a bare revoke aborts
+  -- the build (measured: 'function public.crypt(text, text) does not exist').
+  foreach f in array array[
+    'crypt(text,text)', 'digest(text,text)', 'digest(bytea,text)', 'gen_salt(text)',
+    'gen_random_bytes(integer)', 'hmac(text,text,text)',
+    'pgp_sym_encrypt(text,text)', 'pgp_sym_decrypt(bytea,text)'
+  ] loop
+    if to_regprocedure('public.' || f) is not null then
+      execute format('revoke execute on function public.%s from public, anon, authenticated', f);
+    end if;
+  end loop;
+end $shim_revokes$;
