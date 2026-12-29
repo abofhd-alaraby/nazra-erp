@@ -204,6 +204,9 @@ jobs:
         # "storage.buckets" does not exist.
         run: |
           psql -X -q -v ON_ERROR_STOP=1 -f scripts/deploy/local_supabase_env.sql
+          echo "--- what the environment actually looks like after that file"
+          psql -X -q -At -c "select 'extension '||extname||' in '||extnamespace::regnamespace from pg_extension order by extname"
+          psql -X -q -At -c "show search_path"
 
       - name: Apply the files with the production runner
         run: |
