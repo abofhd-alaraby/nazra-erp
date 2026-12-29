@@ -29,11 +29,13 @@ order by 1;
 do $$
 declare _left integer;
 begin
+  -- نفس نطاق الكتابة بالحرف: fill_tenant_id بتستثني صف مفتاح البوابة، فالعد لازم يستثنيه كمان.
   select count(*) into _left from (
     select 1 from public.chart_of_accounts      where tenant_id is null
     union all select 1 from public.product_categories  where tenant_id is null
     union all select 1 from public.customer_categories where tenant_id is null
     union all select 1 from public.system_settings     where tenant_id is null
+                                                         and setting_key is distinct from 'restore_import'
     union all select 1 from public.warehouses          where tenant_id is null
     union all select 1 from public.custom_roles        where tenant_id is null
     union all select 1 from public.fiscal_periods      where tenant_id is null

@@ -196,6 +196,8 @@ declare
   _owner_rows int;
   _auth_rows int;
   _auth_insert_blocked boolean := false;
+  _auth_baseline int;
+  _baseline_done boolean := false;
   _err text;
 begin
   select
@@ -233,6 +235,8 @@ begin
     select count(*) into _auth_rows from public.system_settings where setting_key = _probe;
     reset role;
 
+    -- اختبار الـinsert **قبل** خط الأساس: تخفيف سياسة cmd='ALL' بيغيّر الـWITH CHECK الفعلي
+    -- (بيورّث USING لما ميكونش متعرّف)، فالاختبار بعده كان ممكن يفشل بسبب الفحص نفسه.
     begin
       set local role authenticated;
       insert into public.system_settings(setting_key, setting_value, category, description)
@@ -243,6 +247,29 @@ begin
       _auth_insert_blocked := true;
       _err := sqlerrm;
     end;
+    -- خط الأساس: «شاف ٠» لوحده مش دليل — ممكن يكون بسبب منحة ناقصة مش بسبب السياسة.
+    -- بنخفّف سياسة SELECT جوّه المعاملة، ولو authenticated شاف الصف ساعتها، يبقى السياسة
+    -- هي اللي بتمنع في الحالة الأصلية. الفرق بين الحالتين هو الدليل.
+    begin
+      -- كل سياسات SELECT على الجدول بتتخفّف: RESTRICTIVE وPERMISSIVE مع بعض.
+      -- تخفيف واحدة بس مش كفاية — التانية بتفضل بتفلتر الصف، والخط الأساسي بيطلع كدّاب.
+      declare _p text;
+      begin
+        for _p in select policyname from pg_policies
+                   where schemaname = 'public' and tablename = 'system_settings' and cmd in ('SELECT','ALL')
+        loop
+          execute format('alter policy %I on public.system_settings using (true)', _p);
+        end loop;
+      end;
+      set local role authenticated;
+      select count(*) into _auth_baseline from public.system_settings where setting_key = _probe;
+      reset role;
+      _baseline_done := true;
+    exception when others then
+      begin reset role; exception when others then null; end;
+      raise notice 'SKIP_ELEVATED: خط أساس العزل مش ممكن بالدور الحالي (%) — القياس ده محتاج مالك الجدول', sqlerrm;
+    end;
+
   exception when others then
     begin reset role; exception when others then null; end;
     raise exception 'FAIL_SETTINGS_ISOLATION_UNMEASURED: القياس الإيجابي مش ممكن في الاتصال ده (محتاج اتصال قابل للكتابة) — %', sqlerrm;
@@ -256,6 +283,12 @@ begin
   end if;
   if not _auth_insert_blocked then
     raise exception 'FAIL_SETTINGS_ISOLATION: authenticated قدر يزرع صف tenant_id NULL — البوابة مكشوفة';
+  end if;
+  if _baseline_done then
+    if coalesce(_auth_baseline, 0) < 1 then
+      raise exception 'FAIL_SETTINGS_ISOLATION_BASELINE: حتى بعد تخفيف السياسة authenticated شاف ٠ — الرفض مش من السياسة';
+    end if;
+    raise notice 'OK_SETTINGS_ISOLATION_BASELINE: بعد تخفيف السياسة authenticated شاف % صف — الرفض في الحالة الأصلية من السياسة', _auth_baseline;
   end if;
 
   raise notice 'OK_SETTINGS_ISOLATION: المالك شاف ١ · authenticated شاف ٠ · insert اتمنع (%)', left(_err, 60);
@@ -285,20 +318,21 @@ end $$;
 -- ٦-ج) بصمة تعبير سياسات system_settings — شرط الجاهزية السادس بيقارن بيها.
 --     المطابقة النصية لوحدها بتعدّي أي تعبير بيذكر tenant_id (مثال: `tenant_id is not null`).
 do $$
-declare _live text; _stored text;
+declare _ok boolean; _detail text; _live text;
 begin
-  select md5(coalesce(string_agg(coalesce(qual,'') || '|' || coalesce(with_check,''), ';' order by policyname), ''))
+  -- التعبير المتوقع **ثابت في الكود**، مش مأخوذ من الحالة الحية: سياسة غلط من الأول
+  -- بتقفل البوابة من أول لحظة بدل ما البصمة تثبت الغلط.
+  select ok, coalesce(detail,'-') into _ok, _detail
+    from public.restore_import_readiness() where check_name = 'settings_isolation';
+  select string_agg(policyname || ':' || cmd || ':' || coalesce(qual,'-') || '|' || coalesce(with_check,'-'), ' · '
+                    order by policyname)
     into _live
     from pg_policies where schemaname = 'public' and tablename = 'system_settings'
-     and cmd in ('INSERT','UPDATE','ALL');
-  select value into _stored from public.tenant_guard_config where key = 'settings_isolation_fp';
-  if _stored is null then
-    raise exception 'FAIL_SETTINGS_POLICY_FP: مفيش بصمة محفوظة لسياسات system_settings — شرط الجاهزية السادس مش محروس';
+     and permissive = 'RESTRICTIVE' and cmd in ('INSERT','UPDATE','ALL');
+  if _ok is not true then
+    raise exception 'FAIL_SETTINGS_POLICY_EXPRESSION: شرط الجاهزية السادس مش مكتمل — % · السياسات: %', _detail, coalesce(_live,'-');
   end if;
-  if _live <> _stored then
-    raise exception 'FAIL_SETTINGS_POLICY_FP: تعبير السياسات اتغيّر بعد التركيب (live=% · stored=%) — البوابة هتقفل، وده يحتاج قرار مش تحديث صامت', _live, _stored;
-  end if;
-  raise notice 'OK_SETTINGS_POLICY_FP: بصمة تعبير السياسات مطابقة (%)', _live;
+  raise notice 'OK_SETTINGS_POLICY_EXPRESSION: تعبير سياسات الكتابة مطابق للمتوقع (get_current_tenant) — %', coalesce(_live,'-');
 end $$;
 
 -- ٦-د) الـFK اللي ترتيب «الشركة الأول، التعبئة بعدها» بيعتمد عليه: audit_trail.tenant_id → tenants(id)
@@ -334,6 +368,7 @@ declare
   _probe5 text := '__guard_probe5_' || replace(gen_random_uuid()::text, '-', '');
   _rid uuid := gen_random_uuid();
   _pid uuid;
+  _can_elevate boolean := (select rolsuper from pg_roles where rolname = current_user);
   _ok boolean;
   _uid uuid;
   _n integer;
@@ -382,6 +417,11 @@ begin
   raise notice 'OK_FILL_DIRECT_OPS: UPDATE مباشر من دور التشغيل عدّى واتسجل';
 
   -- ٣) التعبئة من service_role (الثقب اللي اتقاس): تترفض من الحارس نفسه.
+  --    **محتاج دور أعلى** (superuser) عشان `alter role … bypassrls` و`set role service_role`.
+  --    في بيئة دورها ضيق بيتخطّى ويطبع SKIP_ELEVATED — مش بينجح ومش بيفشل.
+  if not _can_elevate then
+    raise notice 'SKIP_ELEVATED: الحالة ٣ (تعبئة من service_role) محتاجة دور superuser — اتخطّت';
+  else
   --    البيئة لازم تطابق المنشورة: service_role عنده BYPASSRLS هناك (مقيس من 15-roles.tsv).
   --    لو ناقص هنا، RLS بيرفض الأول والحارس مش بيتنفّذ — يعني الأخضر بيبقى لسبب غلط.
   if not (select rolbypassrls from pg_roles where rolname = 'service_role') then
@@ -409,8 +449,12 @@ begin
       raise;
   end;
   reset role;
+  end if;
 
   -- ٤) service_role مش قادر ينفّذ fill_tenant_id أصلًا (EXECUTE مسحوب)
+  if not _can_elevate then
+    raise notice 'SKIP_ELEVATED: الحالة ٤ (EXECUTE مسحوب عن service_role) محتاجة دور superuser — اتخطّت';
+  else
   begin
     set local role service_role;
     perform public.fill_tenant_id('public.system_settings'::regclass,
@@ -429,6 +473,7 @@ begin
       raise;
   end;
   reset role;
+  end if;
 
   -- ٥) قيمة -> قيمة: تترفض
   begin
@@ -512,6 +557,9 @@ begin
   -- ١٢) الحارس مابيشتغلش على تحديث مش بيلمس tenant_id — وده آخر حالة، لأنها بتستبدل الدالة.
   --     الكناري بيرمي لو اشتغل: تعدية تحديث عمود تاني = الحارس ما اشتغلش؛
   --     ورميه على tenant_id = الكناري نفسه شغّال، فالتعدية اللي فوق مش دليل كدّاب.
+  if not _can_elevate then
+    raise notice 'SKIP_ELEVATED: الحالة ١٢ (الكناري) محتاجة مالك الدالة — اتخطّت';
+  else
   create or replace function public.prevent_tenant_reassignment() returns trigger
     language plpgsql as $fn$ begin raise exception 'CANARY_GUARD_FIRED'; end $fn$;
   begin
@@ -527,6 +575,7 @@ begin
     if sqlerrm like 'FAIL_CANARY_INERT%' then raise; end if;
     raise notice 'OK_CANARY: الكناري اشتغل على tenant_id (فالتعدية اللي فوق حقيقية)';
   end;
+  end if;
 end $$;
 rollback;
 

@@ -52,6 +52,26 @@ begin
   raise notice 'ROLLBACK_PRECONDITION_OK: المفتاح مقفول';
 end $$;
 
+-- ٠-أ) هل فيه حاجة من الحزمة أصلًا؟ (بيتقرأ في الآخر عشان نفرّق بين «مسحت» و«مفيش حاجة»)
+do $$
+declare _trg int; _fn int; _tbl boolean; _rows int;
+begin
+  select count(*) into _trg from pg_trigger where tgname = 'zz_prevent_tenant_reassignment' and not tgisinternal;
+  select count(*) into _fn from pg_proc
+   where pronamespace = 'public'::regnamespace
+     and proname in ('restore_import_tables','restore_table_contract','restore_reference_contract',
+                     'restore_import_gate','restore_import_readiness','prevent_tenant_reassignment',
+                     'fill_tenant_id','tenant_guard_ops_role','restore_import_warnings');
+  _tbl := to_regclass('public.tenant_guard_config') is not null;
+  select count(*) into _rows from public.system_settings
+   where setting_key = 'restore_import' and tenant_id is null;
+  create temp table if not exists _rb_state(existed boolean);
+  delete from _rb_state;
+  insert into _rb_state values (_trg > 0 or _fn > 0 or _tbl or _rows > 0);
+  raise notice 'ROLLBACK_PRESENT: triggers=% · functions=% · config_table=% · activation_rows=%',
+    _trg, _fn, _tbl, _rows;
+end $$;
+
 -- ٠-ب) تحقق الكائنات **قبل** أي DROP: كل كائن موجود لازم يطابق اللي الحزمة كتبته.
 do $$
 declare
@@ -59,7 +79,7 @@ declare
   _fp text;
   _pkg_names text[] := array['restore_import_tables','restore_table_contract','restore_reference_contract',
                              'restore_import_gate','restore_import_readiness','prevent_tenant_reassignment',
-                             'fill_tenant_id','tenant_guard_ops_role'];
+                             'fill_tenant_id','tenant_guard_ops_role','restore_import_warnings'];
   _found int := 0;
   _tbl int := 0;
 begin
@@ -133,6 +153,38 @@ begin
   raise notice 'ROLLBACK_OBJECTS_VERIFIED: % دالة مطابقة للبصمة · التريجرات مطابقة للشكل', _found;
 end $$;
 
+-- ٠-ج) التحقق من هوية جدول الإعدادات — **قبل أي DROP**، زي الدوال والتريجرات بالظبط.
+--     لو الفحص ده كان بعد الإسقاطات، جدول متلاعب فيه كان بيسيب القاعدة نص مرجوعة.
+do $$
+declare _live text; _stored text;
+begin
+  if to_regclass('public.tenant_guard_config') is null then
+    raise notice 'ROLLBACK_CONFIG_TABLE_ABSENT';
+    return;
+  end if;
+  select md5(
+           c.relkind::text || '|' ||
+           coalesce((
+             select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod)
+                               || ':' || a.attnotnull::text, ',' order by a.attnum)
+               from pg_attribute a
+              where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+           ), '')
+         )
+    into _live
+    from pg_class c
+   where c.oid = 'public.tenant_guard_config'::regclass;
+  select value into _stored from public.tenant_guard_config where key = 'fp:table:tenant_guard_config';
+  if _stored is null then
+    raise exception 'ROLLBACK_OBJECT_MISMATCH: مفيش بصمة محفوظة لجدول tenant_guard_config — مش بنمسح جدول مش متأكدين إن الحزمة عملته';
+  end if;
+  if _live <> _stored then
+    raise exception 'ROLLBACK_OBJECT_MISMATCH: تعريف جدول tenant_guard_config اتغيّر بعد الحزمة (live=% · stored=%) — وقف', _live, _stored;
+  end if;
+  raise notice 'ROLLBACK_CONFIG_TABLE_VERIFIED';
+end $$;
+
+
 -- ١) جرد التريجرات الموجودة (مرجع في المخرجات)
 do $$
 declare _n int;
@@ -189,6 +241,7 @@ drop function if exists public.restore_table_contract(text[]);
 drop function if exists public.restore_reference_contract(text[]);
 drop function if exists public.restore_import_tables();
 drop function if exists public.tenant_guard_ops_role();
+drop function if exists public.restore_import_warnings();
 
 -- ٥) جدول الإعدادات آخر حاجة (بصمات الكائنات كانت لازمة للتحقق فوق)
 drop table if exists public.tenant_guard_config;
@@ -198,25 +251,39 @@ drop table if exists public.tenant_guard_config;
 do $$
 declare _n int;
 begin
-  delete from public.system_settings where setting_key = 'restore_import';
+  -- نفس هوية الشرط ٠ بالحرف: صف المفتاح بـtenant_id NULL.
+  -- شرط أوسع كان بيمسح صفوف (نسخ شركات تانية للمفتاح) من غير ما حد يفحصها.
+  delete from public.system_settings
+   where setting_key = 'restore_import' and tenant_id is null;
   get diagnostics _n = row_count;
   raise notice 'ROLLBACK_ACTIVATION_ROWS_DELETED=%', _n;
 end $$;
 
 -- ٧) تأكيد النهاية: ٩ دوال + الجدول مش موجودين
 do $$
-declare _n int; _names text; _tbl boolean;
+declare _n int; _names text; _tbl boolean; _trg int; _rows int;
 begin
   select count(*), string_agg(x.name, ', ' order by x.name) into _n, _names
     from (values ('restore_import_tables'),('restore_table_contract'),
                  ('restore_reference_contract'),('prevent_tenant_reassignment'),
                  ('restore_import_readiness'),('restore_import_gate'),
-                 ('fill_tenant_id'),('tenant_guard_ops_role')) as x(name)
+                 ('fill_tenant_id'),('tenant_guard_ops_role'),
+                 ('restore_import_warnings')) as x(name)
    where exists (select 1 from pg_proc p
                   where p.pronamespace = 'public'::regnamespace and p.proname = x.name);
   _tbl := to_regclass('public.tenant_guard_config') is not null;
   if _n > 0 or _tbl then
     raise exception 'ROLLBACK_INCOMPLETE: % دالة لسه موجودة (%) · جدول الإعدادات موجود=%', _n, coalesce(_names,'—'), _tbl;
   end if;
-  raise notice 'ROLLBACK_DONE: صفر تريجر · صفر دالة · جدول الإعدادات مشيل · صف التفعيل مشيل';
+  select count(*) into _trg from pg_trigger where tgname = 'zz_prevent_tenant_reassignment' and not tgisinternal;
+  select count(*) into _rows from public.system_settings
+   where setting_key = 'restore_import' and tenant_id is null;
+  -- `ROLLBACK_DONE` معناها «مسحت». لو مفيش حاجة كانت موجودة أصلًا، المسار الصريح
+  -- هو `ROLLBACK_NOTHING_TO_DO` — نجاح على شغل مش موجود بيوهم إن فيه حاجة اتشالت.
+  if _trg = 0 and _n = 0 and not _tbl and _rows = 0
+     and coalesce((select not existed from _rb_state), true) then
+    raise notice 'ROLLBACK_NOTHING_TO_DO: مفيش تريجر · مفيش دالة · جدول الإعدادات مش موجود · مفيش صف تفعيل';
+  else
+    raise notice 'ROLLBACK_DONE: صفر تريجر · صفر دالة · جدول الإعدادات مشيل · صف التفعيل مشيل';
+  end if;
 end $$;
