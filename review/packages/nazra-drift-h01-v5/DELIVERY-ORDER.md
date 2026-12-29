@@ -5,8 +5,8 @@
 | # | الملف | مساره في المستودع | سطور | sha256 | الرانر |
 |---|---|---|---|---|---|
 | ١ | محاذاة المنشورة | `supabase/migrations/20261228205000_align_published_drift.sql` | 279 | `70fe4cc9d75e6e68dca2f51a6c36417c758c3a960436531320243f8473363a77` | `apply_package.sh` |
-| ٢ | H01 v5 | `supabase/migrations/20261228210000_h01_single_company_provisioning.sql` | 1699 | `0dd311d2973c44f648a8c873696fdc4bd60efc5c3f405864badff68d1bd89a85` | `run_package.sh` |
-| ٢-ر | رجوع H01 v5 | `supabase/rollbacks/20261228210000_h01_single_company_provisioning_rollback.sql` | 471 | `fda0ba344639a14e891b62e4b006ec92db7834c4c0675655d3e9946e4645c88a` | `apply_package.sh` |
+| ٢ | H01 v5 | `supabase/migrations/20261228210000_h01_single_company_provisioning.sql` | 1748 | `57662dfe0c6a49d23db1153173805feb33b19b7ac4552688d0c3bebe29322a9e` | `run_package.sh` |
+| ٢-ر | رجوع H01 v5 | `supabase/rollbacks/20261228210000_h01_single_company_provisioning_rollback.sql` | 477 | `935bcaf78bd923c2e16de19385060e2996bdcdd942d25db6936a1bf90a7aaf10` | `apply_package.sh` |
 | ١-ر | رجوع محاذاة المنشورة | `supabase/rollbacks/20261228205000_align_published_drift_rollback.sql` | 211 | `f085ecd5ea9b901889537786b5be60a88f6f61aadb2b12ff1af13be65d082456` | `apply_package.sh` |
 
 ## الترتيب
@@ -26,6 +26,7 @@
 | الملف | مصدر الذرّية |
 |---|---|
 | ميجريشن الانحراف | `begin;`/`commit;` جوه الملف — بيشتغل صح مع `apply_package.sh` (`-1`) ومع `psql -f` |
+| H01 v5 | بلا `begin/commit`، بس فيه `\set ON_ERROR_STOP on` — أي `raise` بيوقف الملف مش البلوك |
 | رجوع محاذاة المنشورة | `begin;`/`commit;` جوه الملف — **المعاملة ملك الملف** |
 | H01 v5 | بلا `begin/commit` — `run_package.sh` بيملك المعاملة بـ`--single-transaction` |
 | رجوع H01 | `begin;`/`commit;` جوه الملف — **المعاملة ملك الملف** |

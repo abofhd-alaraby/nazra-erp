@@ -72,11 +72,11 @@ begin
   select string_agg(x.fn || ' (md5=' || coalesce(p.md5, '<مش موجودة>') || ' متوقع=' || x.want || ')', ' · ')
     into _bad
     from (values
-      ('private.provision_tenant_core(uuid, text, text, text, integer)', '0afad2a1ec67568cf60409806329303e'),
+      ('private.provision_tenant_core(uuid, text, text, text, integer)', 'd711fdc0e3423ea4020be8eef12512ce'),
       ('public.assign_new_user_role(uuid, uuid, boolean)', 'e3a2a5abbf7976a66a25f1f429cae19d'),
       ('public.auto_assign_default_tenant()', '2e81c3620d9ad100ca2c926f837cb993'),
       ('public.guard_platform_admin_not_member()', 'f10e953adc0cc631dda1feeadde693fa'),
-      ('public.guard_tenant_write()', '2d12a00a93808af9f6dcdc81e28a94b9'),
+      ('public.guard_tenant_write()', '29ae77fb1b9c2bde4b109227b8841ffd'),
       ('public.guard_user_tenants_single_company()', 'd40d55c6067e5ecafcd8250d3aeff493'),
       ('public.handle_new_user()', '3daf6331d8bb321403733f673825cc43'),
       ('public.platform_grant_admin(uuid, text)', '20c4653f0246939c9794473a64ee889c'),
@@ -257,6 +257,12 @@ $rb$;
 -- ---------------------------------------------------------------------
 do $ds$
 begin
+  -- توكن التجهيز: الحارس اللي بيقراه بيتشال فوق، والجدول بيفضل بلا مستخدم.
+  if to_regclass('private.provisioning_token') is not null then
+    execute 'drop table private.provisioning_token';
+    raise notice 'ROLLBACK §5ج: اتشال private.provisioning_token (توكن مسار التجهيز).';
+  end if;
+
   -- جدول استثناءات حارس الكتابة: الحارس نفسه بيتشال فوق، فالجدول بيفضل بلا مستخدم.
   -- (مش قدرة — قدرات التجهيز هي provision_tenant وأخواتها.)
   if to_regclass('private.tenant_guard_exempt') is not null then
@@ -368,7 +374,7 @@ begin
   -- ٨ دوال بتفضل: الجسم زي الحزمة بالظبط (متقاس في §0 قبل التغيير، وهنا بعده)
   for _fn in
     select * from (values
-      ('private.provision_tenant_core(uuid, text, text, text, integer)', '0afad2a1ec67568cf60409806329303e', false),
+      ('private.provision_tenant_core(uuid, text, text, text, integer)', 'd711fdc0e3423ea4020be8eef12512ce', false),
       ('public.assign_new_user_role(uuid, uuid, boolean)', 'e3a2a5abbf7976a66a25f1f429cae19d', true),
       ('public.auto_assign_default_tenant()', '2e81c3620d9ad100ca2c926f837cb993', false),
       ('public.handle_new_user()', '3daf6331d8bb321403733f673825cc43', true),

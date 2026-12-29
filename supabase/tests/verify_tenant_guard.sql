@@ -580,11 +580,10 @@ begin
   --    البيئة لازم تطابق المنشورة: service_role عنده BYPASSRLS هناك (مقيس من 15-roles.tsv).
   --    لو ناقص هنا، RLS بيرفض الأول والحارس مش بيتنفّذ — يعني الأخضر بيبقى لسبب غلط.
   if not (select rolbypassrls from pg_roles where rolname = 'service_role') then
-    begin
-      alter role service_role bypassrls;
-    exception when others then
-      raise exception 'RSLT fail FAIL_FILL_SERVICE_ROLE_ENV: service_role مش عنده BYPASSRLS هنا ومش قادر أضبطه (%) — البيئة مش مطابقة للمنشورة', sqlerrm;
-    end;
+    -- **الفحص ما بيصلّحش بيئة — بيرفضها (جولة ٢٠٢٦-١٢-٢٩).** كان هنا `alter role service_role
+    -- bypassrls`: تغيير دائم في صلاحيات دور على الكلاستر، جوّه ملف اسمه «فحص»، وبيغيّر
+    -- الحاجة اللي بيقيسها من غير ما يرجّعها. اتشال، ومكانه رفض صريح.
+    raise exception 'RSLT fail FAIL_FILL_SERVICE_ROLE_ENV: service_role مش عنده BYPASSRLS هنا — البيئة مش مطابقة للمنشورة (هناك عنده). الفحص ما بيغيّرش صلاحيات، فبيرفض';
   end if;
   begin
     set local role service_role;
@@ -1139,6 +1138,24 @@ begin
   exception when others then
     raise notice 'RSLT fail FAIL_BLOCK_S16: % (sqlstate %)', sqlerrm, sqlstate;
   end;
+end $$;
+
+-- ١٠-أ) **حالة الجلسة بعد كل الفحوص: صفر أثر.** الفحص بيدخل جوّه أدوار ويحط سياق مستخدم
+--      عشان يقيس الرفض؛ لو ساب أي واحد فيهم شغّال، أي فحص بعده بيقيس على هوية غلط.
+--      الفحص ده بيقيس الحالة اللي الفحص نفسه سايبها — مش بيصلّحها.
+do $$
+declare _cur text; _sess text; _claims text;
+begin
+  _cur    := current_user::text;
+  _sess   := session_user::text;
+  _claims := coalesce(current_setting('request.jwt.claims', true), '');
+  if _cur <> _sess then
+    raise exception 'RSLT fail FAIL_SESSION_LEAK: current_user=% مش session_user=% — انتحال هوية فضل شغال بعد الفحص', _cur, _sess;
+  end if;
+  if _claims <> '' then
+    raise exception 'RSLT fail FAIL_SESSION_LEAK: request.jwt.claims فضل مضبوط (%) — سياق مستخدم اتسرّب', left(_claims, 80);
+  end if;
+  raise notice 'RSLT ok OK_SESSION_CLEAN: current_user=session_user=% · request.jwt.claims فاضي — مفيش انتحال فاضل', _cur;
 end $$;
 
 -- ١١) بيئة الفحص: **بتتطبع كرقم**، مش بتتفسر. السطر اللي تحت بيطلع `env=0` لو البيئة سليمة.

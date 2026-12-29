@@ -44,6 +44,10 @@
 --   لكل جدول في آخر الملف، وأي جدول شركة جديد من غير حارس بيوقف الترحيل.
 -- =====================================================================
 
+-- كل بلوك في الملف ده بيعمل raise. مع ON_ERROR_STOP=off الـraise بيوقف البلوك بس
+-- وpsql بيكمّل اللي بعده — يعني الحزمة بتفشل وبتطبّق نصّها. السطر ده بيوقفها.
+\set ON_ERROR_STOP on
+
 -- ---------------------------------------------------------------------
 -- 0) فحص مسبق: قيد «مستخدم واحد = شركة واحدة» مش بينفع يتفرض على بيانات فيها
 --    مستخدم في أكتر من شركة. بنقف ونقول الأسماء، مش بنختار بدل حد.
@@ -350,6 +354,38 @@ revoke all on function public.tenant_is_writable(uuid) from public, anon;
 grant execute on function public.tenant_is_writable(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
+-- 3ب) توكن التجهيز: دليل معاملة، مش علم جلسة
+--     العلم (`h01.provisioning`) كان قيمة جلسة، و`set_config` متاحة لـauthenticated
+--     في بوستجرس — يعني الحارس اللي هو حد الشركة بين المستأجرين كان معلّق على قيمة
+--     يقدر أي عميل يظبطها. التوكن صف في جدول خاص مفيش عليه أي منحة، فمفيش عميل
+--     يقدر يزرعه؛ والمطابقة على (pid, xid) بتخلّيه خاص بالجلسة والمعاملة.
+--     `pg_current_xact_id_if_assigned()` في الفحص (مش `txid_current()`): التانية
+--     بتخصّص XID، والحارس بيفحص في كل كتابة — تخصيص XID من مسار قراءة بيضغط
+--     على wraparound. والكتابة دايمًا ليها XID، فالحارس بيشوف رقم.
+-- ---------------------------------------------------------------------
+do $tok$
+begin
+  if to_regclass('private.provisioning_token') is null then
+    execute 'create table private.provisioning_token (
+               pid        int primary key,
+               xid        bigint not null,
+               created_at timestamptz not null default now())';
+  else
+    if (select count(*) from information_schema.columns
+         where table_schema='private' and table_name='provisioning_token'
+           and column_name in ('pid','xid','created_at')) <> 3 then
+      raise exception 'H01 ABORTED: private.provisioning_token موجود بتعريف تاني — مش هعدّي.';
+    end if;
+  end if;
+  execute 'alter table private.provisioning_token enable row level security';
+  execute 'revoke all on private.provisioning_token from public, anon, authenticated';
+end
+$tok$;
+
+comment on table private.provisioning_token is
+  'H01: توكن مسار التجهيز — صف واحد لكل جلسة بتجهّز شركة. صفر منح لـanon/authenticated/public، فمفيش عميل يقدر يزرعه.';
+
+-- ---------------------------------------------------------------------
 -- 4) القراءة فقط على مستوى القاعدة، مش على مستوى الواجهة.
 --    الحارس statement-level على كل جدول شركة: تكلفته صفر تقريبًا (مرة لكل جملة،
 --    مش لكل صف)، وبيمسك كل مسار — PostgREST وكل دالة definer — لأن التريجر بيشتغل
@@ -378,9 +414,15 @@ begin
   _tenant := public.get_current_tenant();
   if _tenant is null then
     -- جلسة بلا شركة مش «مسموح»: أي مستخدم مسجّل بلا عضوية كان بيعدّي الحارس
-    -- على كل جداول الشركة. المسار الوحيد المسموح هو التجهيز، وبيعلن نفسه بعلم
-    -- صريح بيحطه provision_tenant_core وبيشيله في الآخر.
-    if coalesce(current_setting('h01.provisioning', true), '') = 'on' then
+    -- على كل جداول الشركة. المسار الوحيد المسموح هو التجهيز، وبيعلن نفسه بتوكن
+    -- صف في private.provisioning_token — مش بعلم جلسة يقدر أي عميل يرفعه.
+    -- مطابقة على (pid, xid). ولو مفيش XID مخصّص ⇒ NULL ⇒ **رفض**، مش تعدية:
+    -- «مفيش دليل» مش «مطابق».
+    if exists (
+         select 1 from private.provisioning_token t
+          where t.pid = pg_backend_pid()
+            and t.xid = pg_current_xact_id_if_assigned()::text::bigint
+       ) then
       return null;
     end if;
     raise exception 'NO_TENANT_CONTEXT: الجلسة بلا شركة — % على % مرفوض. مسار التجهيز بس هو اللي بيعدّي.',
@@ -663,7 +705,7 @@ $fn$;
 -- شركة ثابتة بالـUUID: `a0000000-0000-0000-0000-000000000001`. يعني أي حد
 -- بيعمل حساب بيدخل شركة مش بتاعته، بعضوية `is_default = true` — وده بيكسر
 -- «مستخدم واحد = شركة واحدة» من أول تسجيل، وبيدي عضوية في شركة قائمة لأي حد
--- يعمل حساب. على المنشورة الشركة دي هي شركة محمد.
+-- يعمل حساب. على المنشورة الشركة دي شركة قائمة.
 --
 -- النسخة دي بتحترم بس شركة **معلنة صراحة** في بيانات المستخدم (مسار الدعوة).
 -- مفيش دعوة = مفيش عضوية: الشركة بتيجي من provision_tenant.
@@ -822,7 +864,9 @@ begin
 
   -- علم مسار التجهيز: الحارس بيسمح بجلسة بلا شركة لو العلم ده مرفوع بس.
   -- is_local = true ⇒ بيرجع تلقائيًا بانتهاء المعاملة، وبنشيله صريح في الآخر.
-  perform set_config('h01.provisioning', 'on', true);
+  insert into private.provisioning_token (pid, xid)
+  values (pg_backend_pid(), pg_current_xact_id()::text::bigint)
+  on conflict (pid) do update set xid = excluded.xid, created_at = now();
 
   _name := btrim(coalesce(_company_name, ''));
   if length(_name) < 2 then
@@ -1095,8 +1139,8 @@ begin
 
   _state := public.tenant_subscription_state(_tid);
 
-  -- التجهيز خلص: الحارس بيرجع يشتغل عادي على الجلسة دي.
-  perform set_config('h01.provisioning', 'off', true);
+  -- التجهيز خلص: التوكن بيتشال، والحارس بيرجع يشتغل عادي على الجلسة دي.
+  delete from private.provisioning_token where pid = pg_backend_pid();
 
   return jsonb_build_object(
     'tenant_id',        _tid,
@@ -1111,6 +1155,11 @@ begin
     'posting_keys',     (select count(*) from public.posting_account_map m where m.tenant_id = _tid),
     'demo_rows',        (select count(*) from private.demo_seed d where d.tenant_id = _tid)
   );
+exception
+  when others then
+    -- لو التجهيز فشل والساعي مسك الخطأ وكمل، التوكن ما يفضلش معلّق في الجلسة.
+    delete from private.provisioning_token where pid = pg_backend_pid();
+    raise;
 end
 $fn$;
 
@@ -1404,7 +1453,7 @@ $chk$;
 --     الفحص بيثبت **السبب** مش النتيجة: رفض بأي سبب تاني (عمود NOT NULL جديد، صلاحية،
 --     قيد مختلف) مش دليل على قيد الشركة الواحدة — وبيوقف الحزمة بدل ما يعديها.
 --     على قاعدة المنشورة الشركة الأولى هي a0000000-0000-0000-0000-000000000001 (شركة
---     محمد). الفحص بيقرا منها للقراءة بس: مفيش أي تعديل أو مسح لصفوفها، وكل الإدراج
+--     قائمة). الفحص بيقرا منها للقراءة بس: مفيش أي تعديل أو مسح لصفوفها، وكل الإدراج
 --     في معاملة فرعية بترجع. والتراجع نفسه مقيس بعدّادات قبل/بعد، مش نوتس.
 do $probe1$
 declare
