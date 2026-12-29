@@ -4,10 +4,12 @@
 --
 -- بيتنفّذ بـ: psql -v ON_ERROR_STOP=1 -f verify_tenant_guard.sql
 -- الفحص **بيرمي** لو فيه نقص، فالكود بيرجع غير صفر لوحده — مش محتاج رانر بيقرا المخرجات.
---   FAIL_MISSING_TRIGGER  : جدول فيه tenant_id ومفيهوش الحارس
---   FAIL_MISSING_FUNCTION : دالة من دوال الحزمة ناقصة
---   SKIP                  : الحزمة مش مطبقة على البيئة دي (الدوال مش موجودة) —
---                           الاستعلامات ٣ و٤ بس، لأن ١ و٢ هيكونوا فشلوا قبلها.
+--   FAIL_MISSING_TRIGGER  : جدول فيه tenant_id ومفيهوش الحارس (أو التريجر موجود على دالة تانية)
+--   FAIL_MISSING_FUNCTION : دالة من دوال الحزمة ناقصة، أو موجودة بتوقيع مختلف
+--
+-- **الفحص ده بيفشل على بيئة مفيهاش الحزمة — وده هو المطلوب.** مفيش وضع "تخطّي بأدب":
+-- على قاعدة لسه مترحّلة، البوابة لازم توقف، مش تعدّي بهدوء.
+-- الاستعلامات ٣ و٤ تقارير (NOTICE) وبتفترض إن الدالة موجودة، لأن ١ و٢ بيرموا قبلها لو مش موجودة.
 -- =====================================================================
 
 -- ١) جداول فيها tenant_id ومفيهاش الحارس
@@ -25,36 +27,34 @@ begin
      and not exists (select 1 from pg_trigger t
                       where t.tgrelid = c.oid
                         and t.tgname = 'zz_prevent_tenant_reassignment'
-                        and not t.tgisinternal);
+                        and not t.tgisinternal
+                        and t.tgfoid::regproc::text = 'prevent_tenant_reassignment');
   if coalesce(_n, 0) > 0 then
     raise exception 'FAIL_MISSING_TRIGGER: % جدول بلا حارس — %', _n, _names;
   end if;
   raise notice 'OK_MISSING_TRIGGER: صفر جدول بلا حارس';
 end $$;
 
--- ٢) كائنات الحزمة الناقصة
+-- ٢) كائنات الحزمة الناقصة — **بالتوقيع** مش بالاسم
 do $$
 declare _n int; _names text;
 begin
-  select count(*), string_agg(x.name, ', ' order by x.name) into _n, _names
-    from (values ('restore_import_tables'),('restore_table_contract'),
-                 ('restore_reference_contract'),('prevent_tenant_reassignment')) as x(name)
-   where not exists (select 1 from pg_proc p
-                      where p.pronamespace = 'public'::regnamespace and p.proname = x.name);
+  select count(*), string_agg(x.sig, ', ' order by x.sig) into _n, _names
+    from (values ('public.restore_import_tables()'),
+                 ('public.restore_table_contract(text[])'),
+                 ('public.restore_reference_contract(text[])'),
+                 ('public.prevent_tenant_reassignment()')) as x(sig)
+   where to_regprocedure(x.sig) is null;
   if coalesce(_n, 0) > 0 then
-    raise exception 'FAIL_MISSING_FUNCTION: % دالة ناقصة — %', _n, _names;
+    raise exception 'FAIL_MISSING_FUNCTION: % دالة ناقصة أو بتوقيع مختلف — %', _n, _names;
   end if;
-  raise notice 'OK_MISSING_FUNCTION: الدوال الأربعة موجودة';
+  raise notice 'OK_MISSING_FUNCTION: الدوال الأربعة موجودة بتوقيعها الصحيح';
 end $$;
 
 -- ٣) مفاتيح أجنبية مركّبة بين جداول الاستيراد  → حدّ معروف (تقرير، مش فشل)
 do $$
 declare _n int; _names text;
 begin
-  if to_regprocedure('public.restore_import_tables()') is null then
-    raise notice 'SKIP: الحزمة مش مطبقة على البيئة دي (restore_import_tables غير موجودة)';
-    return;
-  end if;
   select count(*), string_agg(src.relname || '.' || con.conname, ', ' order by src.relname, con.conname)
     into _n, _names
     from pg_constraint con
@@ -73,10 +73,6 @@ end $$;
 do $$
 declare _n int; _names text;
 begin
-  if to_regprocedure('public.restore_import_tables()') is null then
-    raise notice 'SKIP: الحزمة مش مطبقة على البيئة دي (restore_import_tables غير موجودة)';
-    return;
-  end if;
   select count(*), string_agg(src.relname || '.' || sa.attname, ', ' order by src.relname, sa.attname)
     into _n, _names
     from pg_constraint con

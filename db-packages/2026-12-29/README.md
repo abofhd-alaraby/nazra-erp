@@ -15,7 +15,7 @@
 | ٢ | `migration-private-nz-pkg-audit-d88b2489.sql` | `6d5e7927e32007c323c066359c72352fd55ab118b4016562e3877353c63ce80d` | معتمد داخليًا |
 | ٣ | `pkg-db-temp-revoke-03fce0cf.sql` | `545147cebc7490ab3298f314c15b8dc19f0972decb477fe70274fcb0a324cdb9` | معتمد داخليًا |
 | ٣ب | `pkg-db-temp-revoke-rollback-857ad4ae.sql` | `195a8fb0768dce49965697156c676974ffd0bbd0d8c74707f04ff2404e2de472` | رجوع الحزمة ٣ |
-| ٤ | `verify_tenant_guard-6724a85d.sql` | `eb518b4b04919592e1b8ffb8541baadb339cfc1ca344bd792a0f37b5df61197f` | **أداة بوابة، مش حزمة** |
+| ٤ | `verify_tenant_guard-7f8c9e11.sql` | `6e94bb49c2152cf4009260242c015354713c8c9d6fffd0059f358befdb008252` | **أداة بوابة، مش حزمة** |
 
 ## الترتيب
 
@@ -28,8 +28,9 @@
   `restore_reference_contract` **غير موجودتين على المنشورة**، فالحزمة بتنشئهم من الأول.
 - **`nz_pkg_audit` متطلب مسبق للحزمة الـ`ALTER`** (`pkg-search-path-pg_temp-close`) **اللي لسه مش في
   الفرع ده** — بتنزل في كوميت لاحق بعد حكم المراجع.
-- **`verify_tenant_guard` بيتشغّل بعد التنفيذ، وغير صفري = فشل.** مقاس: `psql -v ON_ERROR_STOP=1 -f`
-  بيرجع ٣ قبل الحزمة و٠ بعدها.
+- **`verify_tenant_guard` بيتشغّل بعد التنفيذ، وغير صفري = فشل.** بيفشل على بيئة مفيهاش الحزمة —
+  **وده المطلوب**. مقاس: `psql -v ON_ERROR_STOP=1 -f` بيرجع ٣ قبل الحزمة و٠ بعدها. وفيه اختبار على
+  توقيع مختلف بيرجع ٣ — يعني الفحص بيمسك.
 
 ## اللي مش في المجلد بقصد
 
