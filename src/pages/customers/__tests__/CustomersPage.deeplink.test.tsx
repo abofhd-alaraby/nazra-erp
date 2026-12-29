@@ -225,8 +225,6 @@ describe("CustomersPage — ?action=new deep link", () => {
 
   it("opens the dialog when the permission arrives after the first render", async () => {
     const { rerender } = render(<CustomersPage />);
-    // eslint-disable-next-line no-console
-    console.log("BODY LEN", document.body.innerHTML.length);
     // Permissions are still loading: the link must not open the form yet.
     expect(openAdd).not.toHaveBeenCalled();
 

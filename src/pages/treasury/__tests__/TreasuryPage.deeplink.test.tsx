@@ -46,7 +46,9 @@ vi.mock("@/components/navigation/PageHeader", () => ({
 }));
 
 vi.mock("@/components/mobile/PullToRefresh", () => ({
-  PullToRefresh: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  PullToRefresh: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 
 vi.mock("@/components/treasury/CashRegisterFormDialog", () => ({
@@ -72,6 +74,8 @@ describe("TreasuryPage — ?action=new deep link", () => {
     permissionsLoaded = true;
     rerender(<TreasuryPage />);
 
-    await waitFor(() => expect(screen.getByTestId("register-dialog")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByTestId("register-dialog")).toBeTruthy(),
+    );
   });
 });
