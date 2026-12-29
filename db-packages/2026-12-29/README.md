@@ -15,7 +15,7 @@
 | ٢ | `migration-private-nz-pkg-audit-d88b2489.sql` | `6d5e7927e32007c323c066359c72352fd55ab118b4016562e3877353c63ce80d` | معتمد داخليًا |
 | ٣ | `pkg-db-temp-revoke-03fce0cf.sql` | `545147cebc7490ab3298f314c15b8dc19f0972decb477fe70274fcb0a324cdb9` | معتمد داخليًا |
 | ٣ب | `pkg-db-temp-revoke-rollback-857ad4ae.sql` | `195a8fb0768dce49965697156c676974ffd0bbd0d8c74707f04ff2404e2de472` | رجوع الحزمة ٣ |
-| ٤ | `verify_tenant_guard-7f8c9e11.sql` | `6e94bb49c2152cf4009260242c015354713c8c9d6fffd0059f358befdb008252` | **أداة بوابة، مش حزمة** |
+| ٤ | `verify_tenant_guard-86ccc885.sql` | `d3c87a33639c9e030dc5d57397f6d1f1754f0c35cd5c0c1bd1b50494a660de95` | **أداة بوابة، مش حزمة** |
 
 ## الترتيب
 

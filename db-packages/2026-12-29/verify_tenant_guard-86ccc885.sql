@@ -28,7 +28,7 @@ begin
                       where t.tgrelid = c.oid
                         and t.tgname = 'zz_prevent_tenant_reassignment'
                         and not t.tgisinternal
-                        and t.tgfoid::regproc::text = 'prevent_tenant_reassignment');
+                        and t.tgfoid = to_regprocedure('public.prevent_tenant_reassignment()'));
   if coalesce(_n, 0) > 0 then
     raise exception 'FAIL_MISSING_TRIGGER: % جدول بلا حارس — %', _n, _names;
   end if;
