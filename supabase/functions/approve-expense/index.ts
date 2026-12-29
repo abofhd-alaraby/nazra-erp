@@ -29,6 +29,14 @@ serve(async (req) => {
   console.log('[approve-expense] Request received');
 
   try {
+    // Declared before the first use: these were declared 120 lines below their first
+    // use, so every request that reached the rate-limit branch threw before it got there.
+    const correlationId = getCorrelationId(req);
+    const denialContext: DenialContext = { correlationId };
+    // Every refusal carries the id that ties it to the server log, including the ones that
+    // say "we could not check" - those need it most.
+    const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId };
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
@@ -82,7 +90,7 @@ serve(async (req) => {
       console.error('[approve-expense] check_rate_limit unavailable:', rateLimitError?.message ?? 'no answer');
       return new Response(
         JSON.stringify({ success: false, error: 'تعذر التحقق من حد الطلبات', code: 'RATE_LIMIT_UNAVAILABLE' }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 503, headers: respHeaders }
       );
     }
 
@@ -121,16 +129,20 @@ serve(async (req) => {
       _user_id: userId,
       _role: 'admin'
     });
-    if (adminRoleError) {
-      console.error('[approve-expense] has_role(admin) failed:', adminRoleError.message);
-    }
 
     const { data: isAccountant, error: accountantRoleError } = await supabaseAuth.rpc('has_role', {
       _user_id: userId,
       _role: 'accountant'
     });
-    if (accountantRoleError) {
-      console.error('[approve-expense] has_role(accountant) failed:', accountantRoleError.message);
+    // A check that failed is not a check that said no: denial stays 403 with the message
+    // the user already knows, a check that could not run is 503 and says nothing else.
+    if (adminRoleError || accountantRoleError) {
+      console.error('[approve-expense] role check unavailable:',
+        adminRoleError?.message ?? accountantRoleError?.message);
+      return new Response(
+        JSON.stringify({ success: false, error: 'تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
+        { status: 503, headers: respHeaders }
+      );
     }
 
     if (!isAdmin && !isAccountant) {
@@ -140,13 +152,39 @@ serve(async (req) => {
       );
     }
 
-    // Resolve user's tenant (REQUIRED for tenant-scoped service-role queries)
-    const { data: tenantRow } = await supabaseAdmin
+    // The scope of the decision and the scope of the effect must be the same one the
+    // server verified: the active tenant comes from the verified token, the only fallback
+    // is a single membership, and more than one is refused rather than defaulted.
+    const { data: membershipRows, error: membershipError } = await supabaseAdmin
       .from('user_tenants')
       .select('tenant_id')
-      .eq('user_id', userId)
-      .maybeSingle();
-    const tenantId = tenantRow?.tenant_id;
+      .eq('user_id', userId);
+
+    if (membershipError) {
+      console.error('[approve-expense] membership lookup failed:', membershipError.message);
+      return new Response(
+        JSON.stringify({ success: false, error: 'تعذر التحقق من نطاق الشركة', code: 'TENANT_CHECK_UNAVAILABLE' }),
+        { status: 503, headers: respHeaders }
+      );
+    }
+
+    const tenantIds = [...new Set((membershipRows ?? [])
+      .map((r) => (r as { tenant_id?: string }).tenant_id)
+      .filter((v): v is string => !!v))];
+
+    const claimTenant = (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
+    let tenantId: string | null = null;
+    if (claimTenant && tenantIds.includes(claimTenant)) tenantId = claimTenant;
+    else if (claimTenant) tenantId = null;
+    else if (tenantIds.length === 1) tenantId = tenantIds[0];
+
+    if (!tenantId && !claimTenant && tenantIds.length > 1) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'حسابك مرتبط بأكثر من شركة ولم يُحدَّد النطاق', code: 'AMBIGUOUS_TENANT' }),
+        { status: 409, headers: respHeaders }
+      );
+    }
+
     if (!tenantId) {
       return new Response(
         JSON.stringify({ success: false, error: 'No tenant context', code: 'NO_TENANT' }),
@@ -156,8 +194,6 @@ serve(async (req) => {
 
     // Idempotency guard
     const idemKey = getIdempotencyKey(req);
-    const correlationId = getCorrelationId(req);
-  const denialContext: DenialContext = { correlationId };
     if (idemKey) {
       const guard = await checkIdempotency(supabaseAdmin, {
         tenantId, userId,

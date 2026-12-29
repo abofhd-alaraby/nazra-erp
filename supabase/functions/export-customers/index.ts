@@ -36,41 +36,46 @@ Deno.serve(async (req) => {
 
     // Get tenant via service role (most reliable - bypasses RLS)
     const adminClient = createClient(supabaseUrl, supabaseServiceKey)
-    
-    let tenantId: string | null = null
 
-    // Query user_tenants directly with service role
-    const { data: defaultTenant, error: dtError } = await adminClient
+    // The scope of the decision and the scope of the effect must be the same one the
+    // server verified. This used to take the default tenant and, failing that, "any"
+    // tenant - a silent choice of company. Now: the active tenant from the verified
+    // token, a single membership as the only fallback, and more than one is refused.
+    const token = authHeader.replace('Bearer ', '')
+    const { data: claimsData } = await userClient.auth.getClaims(token)
+    const claimTenant = (claimsData?.claims as { tenant_id?: string } | undefined)?.tenant_id ?? null
+
+    const { data: membershipRows, error: membershipError } = await adminClient
       .from('user_tenants')
       .select('tenant_id')
       .eq('user_id', user.id)
-      .eq('is_default', true)
-      .limit(1)
-      .maybeSingle()
 
-    console.log('Default tenant query:', { data: defaultTenant, error: dtError?.message })
+    if (membershipError) {
+      console.error('[export-customers] membership lookup failed:', membershipError.message)
+      return new Response(JSON.stringify({ error: 'تعذر التحقق من نطاق الشركة', code: 'TENANT_CHECK_UNAVAILABLE' }), {
+        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
 
-    if (defaultTenant?.tenant_id) {
-      tenantId = defaultTenant.tenant_id
-    } else {
-      // Fallback: any tenant for this user
-      const { data: anyTenant } = await adminClient
-        .from('user_tenants')
-        .select('tenant_id')
-        .eq('user_id', user.id)
-        .limit(1)
-        .maybeSingle()
+    const tenantIds = [...new Set((membershipRows ?? [])
+      .map((r) => (r as { tenant_id?: string }).tenant_id)
+      .filter((v): v is string => !!v))]
 
-      console.log('Any tenant fallback:', anyTenant)
-      if (anyTenant?.tenant_id) {
-        tenantId = anyTenant.tenant_id
-      }
+    let tenantId: string | null = null
+    if (claimTenant && tenantIds.includes(claimTenant)) tenantId = claimTenant
+    else if (claimTenant) tenantId = null
+    else if (tenantIds.length === 1) tenantId = tenantIds[0]
+
+    if (!tenantId && !claimTenant && tenantIds.length > 1) {
+      return new Response(JSON.stringify({ error: 'حسابك مرتبط بأكثر من شركة ولم يُحدَّد النطاق', code: 'AMBIGUOUS_TENANT' }), {
+        status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
     }
 
     if (!tenantId) {
       console.error('No tenant found for user:', user.id)
-      return new Response(JSON.stringify({ error: 'No tenant found' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      return new Response(JSON.stringify({ error: 'No tenant found', code: 'NO_TENANT' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
 
@@ -82,21 +87,27 @@ Deno.serve(async (req) => {
     // which reads as "forbidden" for everyone. Both take _user_id explicitly, so the
     // user's own client can call them without widening any grant.
     const { data: isAdmin, error: adminRoleError } = await userClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
-    if (adminRoleError) {
-      console.error('[export-customers] has_role failed:', adminRoleError.message)
-    }
     let allowed = isAdmin === true
-    if (!allowed) {
-      const { data: hasPerm, error: permError } = await userClient.rpc('check_section_permission', {
+    let permError: { message?: string } | null = adminRoleError
+    if (!allowed && !adminRoleError) {
+      const { data: hasPerm, error: sectionError } = await userClient.rpc('check_section_permission', {
         _user_id: user.id,
         _section: 'customers',
         _action: 'view',
       })
-      if (permError) {
-        console.error('[export-customers] check_section_permission failed:', permError.message)
-      }
+      permError = sectionError
       allowed = hasPerm === true
     }
+
+    // A check that failed is not a check that said no. Denial stays 403; a check that
+    // could not run is 503 and says nothing about what exists behind it.
+    if (!allowed && permError) {
+      console.error('[export-customers] permission check unavailable:', permError.message)
+      return new Response(JSON.stringify({ error: 'تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب', code: 'PERMISSION_CHECK_UNAVAILABLE' }), {
+        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     if (!allowed) {
       return new Response(JSON.stringify({ error: 'Forbidden' }), {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }

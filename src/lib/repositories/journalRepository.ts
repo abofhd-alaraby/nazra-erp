@@ -11,7 +11,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { mapRepoError, unwrap } from "./_base";
+import { mapRepoError, unwrap, mapFunctionError } from "./_base";
 import { buildRequestHeaders, newIdempotencyKey } from "@/lib/requestHeaders";
 
 type T = Database["public"]["Tables"];
@@ -146,7 +146,7 @@ export const journalRepository = {
       },
       headers: buildRequestHeaders({ idempotencyKey: newIdempotencyKey() }),
     });
-    if (error) throw mapRepoError(error, "تعذّر إنشاء القيد.");
+    if (error) throw await mapFunctionError(error, "تعذّر إنشاء القيد.");
     const res = data as { success: boolean; journal_id?: string; error?: string };
     if (!res?.success || !res.journal_id) {
       throw new Error(res?.error || "فشل إنشاء القيد.");

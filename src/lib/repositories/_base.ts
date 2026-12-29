@@ -107,6 +107,45 @@ function repoLogger(rawError: unknown, friendlyMessage: string, fallback: string
  * يُسجّل التفاصيل الأصلية عبر `repoLogger` المعزول قبل التغليف،
  * لإبقاء الـ stack بعيداً عن واجهة المستخدم.
  */
+/**
+ * Messages for the codes an Edge Function answers with. These never arrive as a Postgres
+ * code: the response body carries them, and the transport error only says "non-2xx".
+ * Without this map a refusal the user can act on reaches the screen as a generic error -
+ * and a generic error invites a manual retry of the exact request we refused.
+ */
+export const FUNCTION_ERROR_MESSAGES: Record<string, string> = {
+  RATE_LIMITED: "تم تجاوز حد الطلبات المسموح، حاول لاحقاً.",
+  RATE_LIMIT_UNAVAILABLE: "تعذر التحقق من حد الطلبات الآن، ولم يُنفَّذ الطلب. حاول لاحقاً أو أبلغ المسؤول.",
+  PERMISSION_CHECK_UNAVAILABLE: "تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب. حاول لاحقاً أو أبلغ المسؤول.",
+  TENANT_CHECK_UNAVAILABLE: "تعذر التحقق من نطاق الشركة الآن، ولم يُنفَّذ الطلب.",
+  AMBIGUOUS_TENANT: "حسابك مرتبط بأكثر من شركة ولم يُحدَّد النطاق. اختر شركة ثم أعد المحاولة.",
+  NO_TENANT: "حسابك غير مرتبط بشركة.",
+  NO_PERMISSION: "ليس لديك صلاحية للقيام بهذا الإجراء.",
+};
+
+/**
+ * Like mapRepoError, for `supabase.functions.invoke` failures: reads the code out of the
+ * response body and returns the message that belongs to it.
+ */
+export async function mapFunctionError(err: unknown, fallback = "تعذّر إتمام العملية."): Promise<Error> {
+  const context = (err as { context?: unknown } | null)?.context;
+  if (context instanceof Response) {
+    let body: unknown;
+    try { body = await context.clone().json(); } catch { body = undefined; }
+    const code = typeof body === "object" && body !== null && "code" in body
+      ? (body as { code?: unknown }).code : undefined;
+    if (typeof code === "string" && FUNCTION_ERROR_MESSAGES[code]) {
+      const message = FUNCTION_ERROR_MESSAGES[code];
+      repoLogger(err, message, fallback);
+      const wrapped = new Error(message);
+      (wrapped as Error & { cause?: unknown }).cause = err;
+      (wrapped as Error & { code?: string }).code = code;
+      return wrapped;
+    }
+  }
+  return mapRepoError(err, fallback);
+}
+
 export function mapRepoError(err: unknown, fallback = "تعذّر إتمام العملية."): Error {
   if (!err) return new Error(fallback);
   const pgErr = err as Partial<PostgrestError> & { message?: string; code?: string };
