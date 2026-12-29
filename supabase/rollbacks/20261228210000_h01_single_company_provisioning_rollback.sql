@@ -14,7 +14,7 @@
 --
 -- ⚠ **`create_invite` و`switch_user_tenant` و`recompute_customer_balance` /
 --   `recompute_invoice_paid_amount` مش من كائنات الحزمة دي خلاص** — اتنقلوا لميجريشن
---   محاذاة المنشورة 20261228205000 (أعمدة payments · has_role التلاتي · النسخة
+--   محاذاة المنشورة 20261228205100 (أعمدة payments · has_role التلاتي · النسخة
 --   المحمية من switch_user_tenant · create_invite + بوابة البريد). رجوعهم هناك.
 --
 -- اللي **بيفضل شغال** (٨ دوال): `provision_tenant` + `private.provision_tenant_core`

@@ -273,11 +273,15 @@ begin
     raise exception 'DRIFT CHECK FAILED: anon بيقدر ينفّذ has_role التلاتي.';
   end if;
 
+  -- مطابقة **نصية**، مش إثبات سلوك: بنشوف اسم النداء `auth.uid()` في الجسم. ده بيثبت
+  -- إن الفحص مكتوب، مش إنه بيحكم التصرف — ممكن يكون بعد `return` أو جوه فرع مش بيتنفذ.
+  -- الإثبات السلوكي محتاج جلسة `authenticated` بـclaims مضبوطة، ومكانه اختبار قبول،
+  -- مش ميجريشن. الاسم هنا مقصود عشان ما يتقريش كإثبات.
   if (select prosrc from pg_proc where oid = 'public.switch_user_tenant(uuid,uuid)'::regprocedure) not like '%auth.uid()%' then
-    raise exception 'DRIFT CHECK FAILED: switch_user_tenant بلا فحص auth.uid() بعد التطبيق.';
+    raise exception 'DRIFT CHECK FAILED: switch_user_tenant بلا ذكر لـauth.uid() في الجسم بعد التطبيق (مطابقة نصية).';
   end if;
 
-  raise notice 'DRIFT CHECK OK: ٤ أعمدة مطابقة للمنشورة · has_role التلاتي اتعمل والثنائي سليم · switch_user_tenant بفحص auth.uid().';
+  raise notice 'DRIFT CHECK OK: ٤ أعمدة مطابقة للمنشورة · has_role التلاتي اتعمل والثنائي سليم · switch_user_tenant فيها ذكر auth.uid() (مطابقة نصية، مش إثبات سلوك — السلوك في اختبار القبول).';
 end
 $chk$;
 

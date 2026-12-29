@@ -1,6 +1,6 @@
 -- =====================================================================
 -- runner     : apply_package.sh  (ذرّية الملف: الملف بيملك المعاملة — begin; أول عبارة وcommit; آخر سطر)
--- رجوع محاذاة المنشورة — 20261228205000_align_published_drift.sql
+-- رجوع محاذاة المنشورة — 20261228205100_align_published_drift.sql
 --
 -- بيرجّع: الأربعة أعمدة على payments · التوقيع التلاتي لـhas_role ·
 --         create_invite لنسخة H04 الحرفية (البوابة بتتشال مع الرجوع).
@@ -135,19 +135,33 @@ drop function if exists public.has_role(uuid, app_role, uuid);
 -- ---------------------------------------------------------------------
 do $gate$
 declare
-  _has_cols boolean;
+  _n_cols      int;
+  _have        text;
   _non_default int := 0;
   _cancelled   int := 0;
   _sample      text;
 begin
-  select count(*) = 4 into _has_cols
+  -- القفل قبل القياس، مش بعده: الملف بيملك المعاملة، والقفل بيفضل لحد `commit;`.
+  -- من غير كده فيه نافذة بين `select` و`drop column` حد يقدر يكتب فيها قيمة،
+  -- والسحب بيمسحها من غير ما البوابة تشوفها. `exclusive` بيمنع كل كتابة
+  -- (row_exclusive وأخواتها) وبيسيب القراءة.
+  lock table public.payments in exclusive mode;
+
+  select count(*), string_agg(column_name, ', ' order by column_name)
+    into _n_cols, _have
     from information_schema.columns
    where table_schema = 'public' and table_name = 'payments'
      and column_name in ('status','cancelled_at','cancelled_by','cancellation_reason');
 
-  if not _has_cols then
-    raise notice 'DRIFT ROLLBACK gate: الأعمدة مش موجودة أصلًا — مفيش حاجة تتسحب.';
+  -- صفر ≠ جزئي. الصفر: مفيش حاجة تتسحب. الجزئي: فيه أعمدة هتتشال ومفيش قياس
+  -- لبياناتها في الحالة دي، فبنقف قبل أي تغيير بدل ما نعلن «مفيش حاجة» ونسحب.
+  if _n_cols = 0 then
+    raise notice 'DRIFT ROLLBACK gate: صفر عمود من الأربعة موجود — مفيش حاجة تتسحب.';
     return;
+  end if;
+
+  if _n_cols < 4 then
+    raise exception 'DRIFT ROLLBACK REFUSED: حالة جزئية — % من ٤ أعمدة موجودة (%). السحب بيشيل الموجود فعلاً، وبياناته مش مقيسة في الحالة دي. مفيش تغيير اتعمل: يا تتشال الناقصة الأول بقرار، يا السحب يتنفّذ بعلم صريح بالحالة.', _n_cols, _have;
   end if;
 
   select count(*), string_agg(payment_number, ', ' order by payment_number)
