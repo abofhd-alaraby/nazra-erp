@@ -124,6 +124,8 @@ Deno.serve(async (req) => {
     let tenantId: string | null = null;
     if (claimTenant && tenantIds.includes(claimTenant)) {
       tenantId = claimTenant;
+      // The refusal record names the scope as soon as it is known, not only when the
+      // token carried it.
     } else if (claimTenant) {
       // A claim naming a company the user is not a member of: refuse, say nothing more.
       return new Response(
@@ -144,6 +146,47 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Authorization completes before anything else touches state: the idempotency guard
+    // below writes, and a write must not happen before the caller is authorised.
+    // Check permission - only admin or accountant
+    // has_role is granted to authenticated, not to service_role: on the admin client it
+    // answers permission denied with null data, which reads as "no role" and refused
+    // everyone. It takes _user_id explicitly, so the user's client can call it.
+    // Two independent checks, one round trip: they do not depend on each other.
+    const [{ data: isAdmin, error: adminRoleError }, { data: isAccountant, error: accountantRoleError }] =
+      await Promise.all([
+        supabase.rpc('has_role', { _user_id: userId, _role: 'admin' }),
+        supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' }),
+      ]);
+
+    // A check that failed is not a check that said no. Denial is 403 with the message the
+    // user already knows; a check that could not run is 503 and says nothing about what
+    // exists behind it.
+    const roleError = adminRoleError ?? accountantRoleError;
+    if (roleError) {
+      console.error('[create-journal] role check unavailable:', roleError.message);
+      // A suspended account is not a transient failure: retrying will fail the same way.
+      if (/ACCOUNT_INACTIVE/i.test(roleError.message ?? '')) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'حسابك موقوف. راجع مدير النظام لإعادة التفعيل.', code: 'ACCOUNT_INACTIVE' }),
+          { status: 403, headers: respHeaders }
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: false, error: 'تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
+        { status: 503, headers: respHeaders }
+      );
+    }
+
+    if (!isAdmin && !isAccountant) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'ليس لديك صلاحية لإنشاء قيود محاسبية', code: 'NO_PERMISSION' }),
+        { status: 403, headers: respHeaders }
+      );
+    }
+
+    denialContext.tenantId = tenantId;
+
     // Idempotency guard — prevent duplicate journal posting on retry
     if (idempotencyKey) {
       const guard = await checkIdempotency(supabaseAdmin, {
@@ -158,32 +201,6 @@ Deno.serve(async (req) => {
           { status: 409, headers: respHeaders }
         );
       }
-    }
-
-    // Check permission - only admin or accountant
-    // has_role is granted to authenticated, not to service_role: on the admin client it
-    // answers permission denied with null data, which reads as "no role" and refused
-    // everyone. It takes _user_id explicitly, so the user's client can call it.
-    const { data: isAdmin, error: adminRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant, error: accountantRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
-
-    // A check that failed is not a check that said no. Denial is 403 with the message the
-    // user already knows; a check that could not run is 503 and says nothing about what
-    // exists behind it.
-    if (adminRoleError || accountantRoleError) {
-      console.error('[create-journal] role check unavailable:',
-        adminRoleError?.message ?? accountantRoleError?.message);
-      return new Response(
-        JSON.stringify({ success: false, error: 'تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
-        { status: 503, headers: respHeaders }
-      );
-    }
-
-    if (!isAdmin && !isAccountant) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'ليس لديك صلاحية لإنشاء قيود محاسبية', code: 'NO_PERMISSION' }),
-        { status: 403, headers: respHeaders }
-      );
     }
 
     // Parse request body

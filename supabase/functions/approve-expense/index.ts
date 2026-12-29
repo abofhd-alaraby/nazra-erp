@@ -44,7 +44,7 @@ serve(async (req) => {
     if (!supabaseUrl || !supabaseServiceKey) {
       return new Response(
         JSON.stringify({ success: false, error: 'Server configuration error' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 500, headers: respHeaders }
       );
     }
 
@@ -52,7 +52,7 @@ serve(async (req) => {
     if (!authHeader?.startsWith('Bearer ')) {
       return new Response(
         JSON.stringify({ success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 401, headers: respHeaders }
       );
     }
 
@@ -66,7 +66,7 @@ serve(async (req) => {
     if (claimsError || !claimsData?.claims) {
       return new Response(
         JSON.stringify({ success: false, error: 'Invalid token', code: 'INVALID_TOKEN' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 401, headers: respHeaders }
       );
     }
 
@@ -98,7 +98,7 @@ serve(async (req) => {
       console.log('[approve-expense] Rate limit exceeded for user:', userId);
       return new Response(
         JSON.stringify({ success: false, error: 'تم تجاوز حد الطلبات المسموح، حاول لاحقاً', code: 'RATE_LIMITED' }),
-        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 429, headers: respHeaders }
       );
     }
 
@@ -108,14 +108,14 @@ serve(async (req) => {
     if (!approvalData.expense_id || !approvalData.action) {
       return new Response(
         JSON.stringify({ success: false, error: 'Missing expense_id or action', code: 'MISSING_DATA' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 400, headers: respHeaders }
       );
     }
 
     if (approvalData.action === 'reject' && !approvalData.rejection_reason) {
       return new Response(
         JSON.stringify({ success: false, error: 'Rejection reason is required', code: 'MISSING_REASON' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 400, headers: respHeaders }
       );
     }
 
@@ -125,20 +125,23 @@ serve(async (req) => {
     // client it answers "permission denied" and data null, which reads exactly like
     // "not an admin" and refused everyone. It takes _user_id explicitly, so the user's
     // own client can call it without widening any grant.
-    const { data: isAdmin, error: adminRoleError } = await supabaseAuth.rpc('has_role', {
-      _user_id: userId,
-      _role: 'admin'
-    });
-
-    const { data: isAccountant, error: accountantRoleError } = await supabaseAuth.rpc('has_role', {
-      _user_id: userId,
-      _role: 'accountant'
-    });
+    // Two independent checks, one round trip.
+    const [{ data: isAdmin, error: adminRoleError }, { data: isAccountant, error: accountantRoleError }] =
+      await Promise.all([
+        supabaseAuth.rpc('has_role', { _user_id: userId, _role: 'admin' }),
+        supabaseAuth.rpc('has_role', { _user_id: userId, _role: 'accountant' }),
+      ]);
     // A check that failed is not a check that said no: denial stays 403 with the message
     // the user already knows, a check that could not run is 503 and says nothing else.
-    if (adminRoleError || accountantRoleError) {
-      console.error('[approve-expense] role check unavailable:',
-        adminRoleError?.message ?? accountantRoleError?.message);
+    const roleError = adminRoleError ?? accountantRoleError;
+    if (roleError) {
+      console.error('[approve-expense] role check unavailable:', roleError.message);
+      if (/ACCOUNT_INACTIVE/i.test(roleError.message ?? '')) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'حسابك موقوف. راجع مدير النظام لإعادة التفعيل.', code: 'ACCOUNT_INACTIVE' }),
+          { status: 403, headers: respHeaders }
+        );
+      }
       return new Response(
         JSON.stringify({ success: false, error: 'تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
         { status: 503, headers: respHeaders }
@@ -148,7 +151,7 @@ serve(async (req) => {
     if (!isAdmin && !isAccountant) {
       return new Response(
         JSON.stringify({ success: false, error: 'Only admins and accountants can approve expenses', code: 'NO_PERMISSION' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 403, headers: respHeaders }
       );
     }
 
@@ -188,7 +191,7 @@ serve(async (req) => {
     if (!tenantId) {
       return new Response(
         JSON.stringify({ success: false, error: 'No tenant context', code: 'NO_TENANT' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 403, headers: respHeaders }
       );
     }
 
@@ -204,7 +207,7 @@ serve(async (req) => {
         console.log(`[approve-expense] [${correlationId}] Idempotent replay rejected`);
         return new Response(
           JSON.stringify({ success: false, error: 'Duplicate request', code: 'IDEMPOTENT_REPLAY' }),
-          { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          { status: 409, headers: respHeaders }
         );
       }
     }
@@ -221,7 +224,7 @@ serve(async (req) => {
     if (expenseError || !expense) {
       return new Response(
         JSON.stringify({ success: false, error: 'Expense not found', code: 'NOT_FOUND' }),
-        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 404, headers: respHeaders }
       );
     }
 
@@ -234,7 +237,7 @@ serve(async (req) => {
       if (!repairTenant) {
         return new Response(
           JSON.stringify({ success: false, error: 'Expense has no company', code: 'TENANT_MISSING' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          { status: 400, headers: respHeaders }
         );
       }
       try {
@@ -279,7 +282,7 @@ serve(async (req) => {
           code: 'INVALID_STATUS',
           details: { current_status: expense.status }
         }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 400, headers: respHeaders }
       );
     }
 
@@ -287,7 +290,7 @@ serve(async (req) => {
     if (!isAdmin && expense.created_by === userId) {
       return new Response(
         JSON.stringify({ success: false, error: 'Cannot approve your own expense', code: 'SELF_APPROVAL' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 403, headers: respHeaders }
       );
     }
 
@@ -311,7 +314,7 @@ serve(async (req) => {
       console.error('[approve-expense] Update error:', updateError);
       return new Response(
         JSON.stringify({ success: false, error: 'Failed to update expense', code: 'UPDATE_FAILED' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 500, headers: respHeaders }
       );
     }
 
@@ -385,7 +388,7 @@ serve(async (req) => {
               retry_safe: true,
             },
           }),
-          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          { status: 502, headers: respHeaders }
         );
       }
     }
@@ -405,7 +408,7 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify(result),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { headers: respHeaders }
     );
 
   } catch (error) {
@@ -413,7 +416,7 @@ serve(async (req) => {
     console.error('[approve-expense] Unexpected error:', error);
     return new Response(
       JSON.stringify({ success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status: 500, headers: respHeaders }
     );
   }
 });

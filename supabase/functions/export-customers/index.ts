@@ -1,5 +1,6 @@
 // H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
 import { corsHeaders } from "../_shared/cors.ts";
+import { getCorrelationId } from "../_shared/idempotency.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 Deno.serve(async (req) => {
@@ -8,11 +9,16 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Every response carries the id that ties it to the server log - the ones that say
+    // "we could not check" need it most.
+    const correlationId = getCorrelationId(req)
+    const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId }
+
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {
       console.error('No Authorization header')
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 401, headers: respHeaders
       })
     }
 
@@ -28,7 +34,7 @@ Deno.serve(async (req) => {
     if (authError || !user) {
       console.error('Auth error:', authError?.message)
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 401, headers: respHeaders
       })
     }
 
@@ -53,7 +59,7 @@ Deno.serve(async (req) => {
     if (membershipError) {
       console.error('[export-customers] membership lookup failed:', membershipError.message)
       return new Response(JSON.stringify({ error: 'تعذر التحقق من نطاق الشركة', code: 'TENANT_CHECK_UNAVAILABLE' }), {
-        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 503, headers: respHeaders
       })
     }
 
@@ -68,14 +74,14 @@ Deno.serve(async (req) => {
 
     if (!tenantId && !claimTenant && tenantIds.length > 1) {
       return new Response(JSON.stringify({ error: 'حسابك مرتبط بأكثر من شركة ولم يُحدَّد النطاق', code: 'AMBIGUOUS_TENANT' }), {
-        status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 409, headers: respHeaders
       })
     }
 
     if (!tenantId) {
       console.error('No tenant found for user:', user.id)
       return new Response(JSON.stringify({ error: 'No tenant found', code: 'NO_TENANT' }), {
-        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 403, headers: respHeaders
       })
     }
 
@@ -89,6 +95,11 @@ Deno.serve(async (req) => {
     const { data: isAdmin, error: adminRoleError } = await userClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
     let allowed = isAdmin === true
     let permError: { message?: string } | null = adminRoleError
+    if (adminRoleError && /ACCOUNT_INACTIVE/i.test(adminRoleError.message ?? '')) {
+      return new Response(JSON.stringify({ error: 'حسابك موقوف. راجع مدير النظام لإعادة التفعيل.', code: 'ACCOUNT_INACTIVE' }), {
+        status: 403, headers: respHeaders
+      })
+    }
     if (!allowed && !adminRoleError) {
       const { data: hasPerm, error: sectionError } = await userClient.rpc('check_section_permission', {
         _user_id: user.id,
@@ -103,14 +114,19 @@ Deno.serve(async (req) => {
     // could not run is 503 and says nothing about what exists behind it.
     if (!allowed && permError) {
       console.error('[export-customers] permission check unavailable:', permError.message)
+      if (/ACCOUNT_INACTIVE/i.test(permError.message ?? '')) {
+        return new Response(JSON.stringify({ error: 'حسابك موقوف. راجع مدير النظام لإعادة التفعيل.', code: 'ACCOUNT_INACTIVE' }), {
+          status: 403, headers: respHeaders
+        })
+      }
       return new Response(JSON.stringify({ error: 'تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب', code: 'PERMISSION_CHECK_UNAVAILABLE' }), {
-        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 503, headers: respHeaders
       })
     }
 
     if (!allowed) {
       return new Response(JSON.stringify({ error: 'Forbidden' }), {
-        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 403, headers: respHeaders
       })
     }
 
@@ -124,7 +140,7 @@ Deno.serve(async (req) => {
     if (fetchError) {
       console.error('Fetch error:', fetchError.message)
       return new Response(JSON.stringify({ error: fetchError.message }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 500, headers: respHeaders
       })
     }
 
@@ -174,7 +190,7 @@ Deno.serve(async (req) => {
     if (uploadError) {
       console.error('Upload error:', uploadError.message)
       return new Response(JSON.stringify({ error: `Upload failed: ${uploadError.message}` }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        status: 500, headers: respHeaders
       })
     }
 
@@ -192,12 +208,12 @@ Deno.serve(async (req) => {
       rowCount: rows.length,
     }), {
       status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      headers: respHeaders
     })
   } catch (err) {
     console.error('Unexpected error:', String(err))
     return new Response(JSON.stringify({ error: 'Internal server error', code: 'INTERNAL_ERROR' }), {
-      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      status: 500, headers: respHeaders
     })
   }
 })

@@ -121,6 +121,7 @@ export const FUNCTION_ERROR_MESSAGES: Record<string, string> = {
   AMBIGUOUS_TENANT: "حسابك مرتبط بأكثر من شركة ولم يُحدَّد النطاق. اختر شركة ثم أعد المحاولة.",
   NO_TENANT: "حسابك غير مرتبط بشركة.",
   NO_PERMISSION: "ليس لديك صلاحية للقيام بهذا الإجراء.",
+  ACCOUNT_INACTIVE: "حسابك موقوف. راجع مدير النظام لإعادة التفعيل.",
 };
 
 /**
