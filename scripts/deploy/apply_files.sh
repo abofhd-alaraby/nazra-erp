@@ -100,11 +100,13 @@ if [ "${#files[@]}" -gt 0 ]; then
   # Built as a literal list rather than a psql variable: psql does not interpolate
   # :'var' inside -c, and a failed query here would print an empty count and look
   # like "no extras".
-  inlist=$(printf '%s\n' "${files[@]}" | sed -e "s/'/''/g" -e "s/^/'/" -e "s/$/'/" | paste -sd, -)
+  # التطبيع قبل المقارنة: بعض الميجريشنز بتكتب اسم الملف من غير `.sql`، والرانر
+  # بيكتبه بالامتداد. مقارنة نصية خام بتطلّع فروق وهمية — نفس الملف بيتعد مرتين.
+  inlist=$(printf '%s\n' "${files[@]}" | sed -e 's/\.sql$//' -e "s/'/''/g" -e "s/^/'/" -e "s/$/'/" | paste -sd, -)
   extranames=$($PSQL -At -c \
-    "select coalesce(string_agg(filename, ', ' order by filename), '') from public.migration_log where filename not in ($inlist)")
+    "select coalesce(string_agg(filename, ', ' order by filename), '') from public.migration_log where regexp_replace(filename, '\\.sql\$', '') not in ($inlist)")
   extra=$($PSQL -At -c \
-    "select count(*) from public.migration_log where filename not in ($inlist)")
+    "select count(*) from public.migration_log where regexp_replace(filename, '\\.sql\$', '') not in ($inlist)")
 fi
 
 ph=$($PSQL -Atc "select count(*) from public.migration_apply_phase")
