@@ -12,5 +12,4 @@ AS $$
   LIMIT 1
 $$;
 
--- GRANT REASON: SECURITY DEFINER؛ بيرجّع شركة المستخدم نفسه بس (_user_id = auth.uid())، أو لما مفيش مستخدم.
 GRANT EXECUTE ON FUNCTION public.get_user_tenant_id(uuid) TO authenticated, anon, service_role;

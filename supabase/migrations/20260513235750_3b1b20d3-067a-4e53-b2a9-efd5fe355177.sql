@@ -48,9 +48,6 @@ AS $$
   HAVING COALESCE(SUM(CASE WHEN wi.bucket = 'previous' THEN wi.total_amount END), 0) > 0;
 $$;
 
--- GRANT REASON: SECURITY DEFINER؛ الاستعلام مقيّد بـtenant_id = get_current_tenant().
 GRANT EXECUTE ON FUNCTION public.get_low_stock_products() TO authenticated;
--- GRANT REASON: SECURITY DEFINER؛ بوابة صلاحية مبالغ الفواتير (42501) قبل _money_impl_get_unpaid_invoices_summary.
 GRANT EXECUTE ON FUNCTION public.get_unpaid_invoices_summary() TO authenticated;
--- GRANT REASON: SECURITY DEFINER؛ بوابة صلاحية مبالغ الفواتير (42501) قبل _money_impl_get_monthly_sales_decline.
 GRANT EXECUTE ON FUNCTION public.get_monthly_sales_decline() TO authenticated;

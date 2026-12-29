@@ -160,7 +160,6 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.validate_ledger_integrity(uuid) FROM PUBLIC;
--- GRANT REASON: SECURITY DEFINER؛ بياخد الشركة من get_current_tenant() لما يكون فيه مستخدم وبيتجاهل الوسيط؛ قراءة بس (STABLE).
 GRANT EXECUTE ON FUNCTION public.validate_ledger_integrity(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.create_journal_reversal(
@@ -211,7 +210,6 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.create_journal_reversal(uuid, text, date) FROM PUBLIC;
--- GRANT REASON: SECURITY DEFINER؛ بيرمي لو get_current_tenant() فاضي، وبيطلب سبب للعكس، وبيسمح بعكس قيد مُرحَّل بس.
 GRANT EXECUTE ON FUNCTION public.create_journal_reversal(uuid, text, date) TO authenticated;
 
 COMMENT ON FUNCTION public.protect_posted_journal() IS 'Immutable ledger guard — prevents UPDATE/DELETE on posted journals (only reversed_by_journal_id linkage permitted).';

@@ -14,7 +14,6 @@ BEGIN
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.log_posting_failure(uuid,text,uuid,text,text) FROM PUBLIC, anon, authenticated;
--- GRANT REASON: ممنوح لـservice_role بس (مسحوب من PUBLIC/anon/authenticated)؛ بيكتب سطر فشل في document_posting_log.
 GRANT  EXECUTE ON FUNCTION public.log_posting_failure(uuid,text,uuid,text,text) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.post_document_atomic(
@@ -126,7 +125,6 @@ BEGIN
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.post_document_atomic(text,text,uuid,jsonb) FROM PUBLIC, anon;
--- GRANT REASON: SECURITY DEFINER؛ المستخدم المسجّل بيترحّل في شركته بس؛ tenant_id من السياق للـservice_role فقط.
 GRANT  EXECUTE ON FUNCTION public.post_document_atomic(text,text,uuid,jsonb) TO authenticated, service_role;
 
 INSERT INTO public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
