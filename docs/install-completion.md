@@ -191,3 +191,52 @@ ERROR: there is no unique or exclusion constraint matching the ON CONFLICT speci
 ### مش موجود على لايف أصلًا — بند منفصل
 
 `client_expenses` مفيهاش **ولا تريجر** على لايف (`0`)، والدالتين `block_client_expense_status_change` و`force_client_expense_pending` موجودين ومش موصولين. مش عيب تثبيت: العيب موجود في الإنتاج نفسه. **مش وصلتهم في البناء** لأن كده البناء هيبقى أشد من لايف، وده تغيير سلوك محتاج قرار. مسجّل كبند منفصل.
+
+## قاعدة: نقل دالة حماية مش نقل حماية
+
+**أي دالة حماية بتتنقل من لايف، لازم يتسجل معاها تلاتة. من غير التلاتة، التنقل مش محسوب:**
+
+1. **التريجر اللي بيركّبها** — بالاسم والتوقيت والجدول.
+2. **الفهرس اللي بتعتمد عليه** — لو بتكتب بـ`ON CONFLICT`، الفهرس الفريد المطابق.
+3. **الاختبار اللي بيثبت إنها شغالة** — نداء حقيقي بيرفض اللي المفروض يرفضه، مش مجرد وجود الدالة.
+
+الدالة موجودة ومش موصولة = صفر. والفهرس الناقص = الدالة بتفشل وقت التشغيل، والخطأ بيبان عند أول دفعة حقيقية مش عند البناء.
+
+## `expenses`: ثقب على أي قاعدة مبنية من الملفات
+
+**الاسم `expenses` مش `client_expenses`.** التريجرين اللي بيقفلوا تغيير الحالة موجودين على لايف ومش موجودين في الملفات:
+
+| التريجر | التوقيت | الدالة |
+|---|---|---|
+| `trg_block_client_expense_status` | BEFORE UPDATE | `block_client_expense_status_change()` |
+| `trg_force_client_expense_pending` | BEFORE INSERT | `force_client_expense_pending()` |
+
+**المسار بالاسم:** `authenticated` عنده GRANT على عمود `status`، وسياسة `Tenant users can update expenses` بتسمح بتعديل أي صف في نفس الشركة لأي حد عنده `check_section_permission(uid,'expenses','edit')`. مفيش حاجة تانية في الطريق. النتيجة على بناء من غير التريجرين:
+
+```
+UPDATE 1     -- status: pending -> approved
+INSERT 0 1   -- status=approved, approved_by = نفس المستخدم
+```
+
+يعني عميل عادي بيعتمد مصروفه بنفسه. **ده ثقب إنتاجي على أي تثبيت جديد، مش حماية ناقصة في العمق** — لأن المسار كامل ومفتوح، والتريجر هو الحارس الوحيد.
+
+### القياس على بناء من الصفر (`351/351 · FAILED=none`)
+
+| # | المحاولة | النتيجة |
+|---|---|---|
+| 1 | `authenticated` + `expenses:edit` يعمل UPDATE للحالة | مرفوض `EXPENSE_STATUS_CLIENT_FORBIDDEN` |
+| 2 | `authenticated` يدخل مصروف `status='approved'` و`approved_by` نفسه | الصف بيتحفظ `pending` و`approved_by` فاضي |
+| 3 | مسار `SECURITY DEFINER` (postgres) يعتمد | `UPDATE 1` عادي |
+
+## الفيوبن اللي كانوا ناقصين
+
+| الفيو | بتعمل إيه |
+|---|---|
+| `money_gate_unguarded` | بتصنّف كل دالة `get_*` مالية: `gated` / `platform` / `UNGUARDED` |
+| `v_invoice_totals_exceptions` | الفواتير اللي مجموع بنودها أو إجماليها مش متساوي |
+
+التعريفين من `pg_get_viewdef` على لايف حرفيًا.
+
+**نتيجة `money_gate_unguarded` على البناء:** `UNGUARDED` = `get_customer_balance_discrepancies`, `get_user_limits`. مسجلين كبند منفصل، مش من نطاق التثبيت.
+
+**نتيجة `v_invoice_totals_exceptions` على البناء:** صف واحد — فاتورة الـrehearsal نفسها (`subtotal=100`, مفيش بنود, `lines_sum=0`). الفيو شغالة؛ الصف عيب في بيانات الاختبار مش في الفيو.
