@@ -2,11 +2,28 @@
 -- Every row is marked: names start with "اختبار -" and notes contain TEST-SEED.
 do $$
 declare
+  v_uid uuid;
   v_tenant uuid;
+  v_res jsonb;
   v_cat_house uuid; v_cat_feed uuid; v_cat_water uuid; v_cat_spare uuid;
 begin
-  select id into v_tenant from tenants order by created_at limit 1;
-  if v_tenant is null then raise exception 'no tenant'; end if;
+  -- التجهيز بيمر على نفس دالة الزرع اللي provision_tenant_core بيناديها:
+  -- private.seed_tenant_chart. مش بنكرر أرقام الدليل هنا، ومش محتاجين جلسة
+  -- مصادقة (auth.uid() بيرجّع NULL على أي نسخة مسترجعة، فالـseed لازم يشتغل
+  -- من غير مستخدم مصادق).
+  select id into v_tenant from public.tenants where name = 'اختبار - شركة البذور' limit 1;
+
+  if v_tenant is null then
+    insert into public.tenants (name, slug, is_active)
+    values ('اختبار - شركة البذور', 'seed-test-company', true)
+    returning id into v_tenant;
+
+    perform private.seed_tenant_chart(v_tenant);
+    perform private.seed_tenant_fiscal_periods(v_tenant);
+    raise notice 'seeded tenant % via private.seed_tenant_chart', v_tenant;
+  else
+    raise notice 'seed tenant already exists: %', v_tenant;
+  end if;
 
   -- categories
   insert into product_categories (tenant_id, name, description, sort_order)
@@ -80,22 +97,6 @@ begin
   values
     (v_tenant,'اختبار - تركيب عنبر 6×30','TEST-SEED زيارة مزرعة النيل','high', current_date + 3),
     (v_tenant,'اختبار - متابعة دفعة مورد الأعلاف','TEST-SEED تحصيل','medium', current_date + 7);
-
-  -- الفترة المحاسبية للسنة الحالية: بدونها أي قيد بتاريخ السنة دي بيترفض
-  -- (enforce_fiscal_period_open). الفترات اللي بتتفتح تلقائيًا على المستأجر
-  -- الجديد هي 2027 و2028، فالـseed على 2026 كان بيفشل عند أول قيد افتتاحي.
-  insert into fiscal_periods (tenant_id, name, start_date, end_date, status, is_closed)
-  select v_tenant,
-         'السنة المالية ' || extract(year from current_date)::int,
-         make_date(extract(year from current_date)::int, 1, 1),
-         make_date(extract(year from current_date)::int, 12, 31),
-         'open', false
-   where not exists (
-     select 1 from fiscal_periods f
-      where f.tenant_id = v_tenant
-        and f.start_date <= make_date(extract(year from current_date)::int, 1, 1)
-        and f.end_date   >= make_date(extract(year from current_date)::int, 12, 31)
-   );
 
   raise notice 'stage1 done for tenant %', v_tenant;
 end $$;

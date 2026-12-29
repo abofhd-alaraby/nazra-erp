@@ -6,14 +6,45 @@ declare
   v_po uuid; v_gr uuid; v_pi uuid; v_wh uuid;
   i int := 0;
 begin
-  select id into v_tenant from tenants order by created_at limit 1;
+  select id into v_tenant from public.tenants where name = 'اختبار - شركة البذور' limit 1;
+  if v_tenant is null then raise exception 'run 01_master_data.sql first'; end if;
+
+  -- مستخدم مالك للبذرة + عضوية + دور admin، وبعدها جلسة مصادقة.
+  -- ليه؟ `record_supplier_payment` بتحرسها check_section_permission(auth.uid(),
+  -- 'suppliers','edit') — وده سلوك صح للدالة. من غير هوية النداء بيترفض
+  -- PERMISSION_DENIED والبذرة بتتخطاه بصمت، فمدفوعات الموردين ما كانتش بتتزرع خالص.
+  declare
+    v_uid uuid;
+  begin
+    select id into v_uid from auth.users where email = 'seed-owner@example.test';
+    if v_uid is null then
+      insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+      values (gen_random_uuid(), 'seed-owner@example.test', now(), jsonb_build_object('full_name','مالك البذرة'))
+      returning id into v_uid;
+    end if;
+
+    insert into public.profiles (id, full_name) values (v_uid, 'مالك البذرة')
+    on conflict (id) do nothing;
+
+    insert into public.user_tenants (user_id, tenant_id, role, is_default)
+    values (v_uid, v_tenant, 'owner', true)
+    on conflict do nothing;
+
+    insert into public.user_roles (user_id, role, tenant_id)
+    select v_uid, 'admin', v_tenant
+    where not exists (select 1 from public.user_roles where user_id = v_uid and tenant_id = v_tenant);
+
+    perform set_config('request.jwt.claims',
+      jsonb_build_object('sub', v_uid, 'role', 'authenticated')::text, true);
+  end;
+
   select id into v_fp from fiscal_periods where tenant_id=v_tenant and current_date between start_date and end_date and status='open' order by start_date limit 1;
   select user_id into v_user from user_roles where tenant_id=v_tenant order by created_at limit 1;
   select id into v_prod  from products where tenant_id=v_tenant and sku='TST-FEED-5T';
   select id into v_prod2 from products where tenant_id=v_tenant and sku='TST-NIPPLE-100';
   select id into v_wh from warehouses where tenant_id=v_tenant order by created_at limit 1;
   if v_wh is null then
-    insert into warehouses (tenant_id, name, location, notes) values (v_tenant, 'اختبار - مخزن رئيسي', 'المنوفية', 'TEST-SEED') returning id into v_wh;
+    insert into warehouses (tenant_id, name, location, description) values (v_tenant, 'اختبار - مخزن رئيسي', 'المنوفية', 'TEST-SEED') returning id into v_wh;
   end if;
 
   for v_sup in select id from suppliers where tenant_id=v_tenant and notes='TEST-SEED' order by name limit 4 loop
