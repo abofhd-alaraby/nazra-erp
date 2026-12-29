@@ -53,4 +53,4 @@ create index if not exists migration_apply_phase_file_idx
 -- يعني السطرين دول تصحيح لمنح افتراضي في البيئة، مش تحصين مضاف.
 -- متشيلهمش: من غيرهم أي مسار دفع بيقع عند الملف ده.
 revoke all on public.migration_log, public.migration_apply_phase, public.migration_log_corrections from anon, authenticated;
-revoke all on sequence public.migration_log_id_seq, public.migration_apply_phase_id_seq from anon, authenticated;
+revoke all on sequence public.migration_log_id_seq, public.migration_apply_phase_id_seq, public.migration_log_corrections_id_seq from anon, authenticated;
