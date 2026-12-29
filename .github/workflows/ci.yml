@@ -126,23 +126,25 @@ jobs:
     # `supabase db reset` proves the migration files parse; it says nothing about
     # the path production actually runs.
     #
-    # The database is a plain postgres service, not the Supabase stack: pulling
-    # the stack's images failed on public.ecr.aws with "Data limit exceeded", and
-    # a gate that cannot start is a gate that cannot report. The runner needs a
-    # database and the roles/schemas in scripts/deploy/local_supabase_env.sql,
-    # nothing else.
+    # The image is Supabase's own postgres, from Docker Hub rather than
+    # public.ecr.aws: the stack's images could not be pulled there ("Data limit
+    # exceeded"), and a gate that cannot start is a gate that cannot report. This
+    # image carries what the files expect (pg_cron, the supabase roles, the auth
+    # schema) so the build is the same build, not a smaller one.
     #
-    # That file creates the pg_cron extension, which the stock image does not ship.
-    # This job runs it without that one line and creates the cron functions the
-    # migrations call. The difference from Supabase is named here, in the open,
-    # instead of being discovered later.
+    # What this job proves: every file applies in order, the ledger and the phase
+    # rows agree, and the runner refuses to start without a connection.
+    # What it does NOT prove: that a scheduled job actually fires. pg_cron exists
+    # here but nothing runs the scheduler's clock, so a green run says the cron
+    # SQL applies, not that the schedule executes. Proving that needs one run on a
+    # real database and one waiting cycle, done once, and recorded.
     services:
       postgres:
-        image: postgres:17
+        image: supabase/postgres:17.12.0.013
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: nazra_deploy
+          POSTGRES_DB: postgres
         ports:
           - 5432:5432
         options: >-
@@ -155,7 +157,7 @@ jobs:
       PGPORT: '5432'
       PGUSER: postgres
       PGPASSWORD: postgres
-      PGDATABASE: nazra_deploy
+      PGDATABASE: postgres
     steps:
       - uses: actions/checkout@v4
 
@@ -171,16 +173,15 @@ jobs:
             *) echo "no REFUSED line in the output"; exit 1 ;;
           esac
 
-      - name: The database's own scaffolding
+      - name: The database the files expect
         run: |
-          grep -v 'create extension if not exists pg_cron' scripts/deploy/local_supabase_env.sql > /tmp/env.sql
-          psql -X -q -v ON_ERROR_STOP=1 -f /tmp/env.sql
-          psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
-          create schema if not exists cron;
-          create or replace function cron.schedule(variadic a text[]) returns bigint language sql as $$ select 0::bigint $$;
-          create or replace function cron.unschedule(a text) returns boolean language sql as $$ select true $$;
-          create or replace function cron.unschedule(a bigint) returns boolean language sql as $$ select true $$;
-          SQL
+          for probe in "select 1 from pg_extension where extname='pg_cron'" \
+                       "select 1 from pg_roles where rolname='authenticated'" \
+                       "select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='auth' and p.proname='uid'"; do
+            psql -X -q -At -v ON_ERROR_STOP=1 -c "$probe" >/dev/null \
+              || { echo "missing prerequisite: $probe"; exit 2; }
+          done
+          psql -X -q -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public;'
 
       - name: Apply the files with the production runner
         run: |

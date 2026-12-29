@@ -88,14 +88,17 @@ rows=$($PSQL -Atc "select count(*) from public.migration_log")
 
 # الزايد = صف في الليدجر مالوش ملف في المجلد اللي بنطبّقه. رقم من غير أسماء مش
 # قابل للتحقق، فبنجيب الأسماء نفسها.
-names=$(printf '%s\n' "${files[@]:-}")
 extra=0
 extranames=""
-if [ -n "$names" ]; then
-  extranames=$($PSQL -At -v lst="$names" -c \
-    "select coalesce(string_agg(filename, ', ' order by filename), '') from public.migration_log where filename <> all (string_to_array(:'lst', E'\n'))")
-  extra=$($PSQL -At -v lst="$names" -c \
-    "select count(*) from public.migration_log where filename <> all (string_to_array(:'lst', E'\n'))")
+if [ "${#files[@]}" -gt 0 ]; then
+  # Built as a literal list rather than a psql variable: psql does not interpolate
+  # :'var' inside -c, and a failed query here would print an empty count and look
+  # like "no extras".
+  inlist=$(printf '%s\n' "${files[@]}" | sed -e "s/'/''/g" -e "s/^/'/" -e "s/$/'/" | paste -sd, -)
+  extranames=$($PSQL -At -c \
+    "select coalesce(string_agg(filename, ', ' order by filename), '') from public.migration_log where filename not in ($inlist)")
+  extra=$($PSQL -At -c \
+    "select count(*) from public.migration_log where filename not in ($inlist)")
 fi
 
 ph=$($PSQL -Atc "select count(*) from public.migration_apply_phase")
