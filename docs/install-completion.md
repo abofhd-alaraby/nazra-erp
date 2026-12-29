@@ -240,3 +240,42 @@ INSERT 0 1   -- status=approved, approved_by = نفس المستخدم
 **نتيجة `money_gate_unguarded` على البناء:** `UNGUARDED` = `get_customer_balance_discrepancies`, `get_user_limits`. مسجلين كبند منفصل، مش من نطاق التثبيت.
 
 **نتيجة `v_invoice_totals_exceptions` على البناء:** صف واحد — فاتورة الـrehearsal نفسها (`subtotal=100`, مفيش بنود, `lines_sum=0`). الفيو شغالة؛ الصف عيب في بيانات الاختبار مش في الفيو.
+
+## ١٥ سياسة موجودة على لايف ومش موجودة في الملفات
+
+**منهم اتنين حرّاس على مسار الفلوس:**
+
+| الجدول | السياسة | النوع |
+|---|---|---|
+| `payments` | `zzz_no_direct_payment_insert` | RESTRICTIVE INSERT · `with check (false)` |
+| `cash_transactions` | `zzz_no_direct_cash_tx_insert` | RESTRICTIVE INSERT · `with check (false)` |
+
+**المسار بالاسم:** مستخدم عادي عنده `payments:create` (سياسة `Tenant users can create payments` بتسمح) بيدخل صف في `payments` مباشرة عبر PostgREST. التريجرات بتسمح لو الفاتورة معتمدة، والصف بياخد رقم مستند، والفاتورة بتتحول لمدفوعة. مقيس على بناء من غير الحرّاس:
+
+```
+INSERT 0 1   -- PAY-2026-00003, amount=1, status=active, invoice_id موجود
+```
+
+بعد إضافة الحرّاس: `new row violates row-level security policy "zzz_no_direct_payment_insert"`، ونفس الحالة على `cash_transactions`.
+
+**الباقي ١٣ سياسة** SELECT/INSERT/UPDATE على `custom_roles`, `document_posting_log`, `expense_categories`, `product_categories`, `quotes`, `role_field_permissions`, `role_section_permissions`, `tenants` (٤), `user_tenants`, `warehouses`.
+
+بعد الإضافة: **مفيش سياسة على لايف ناقصة في البناء** على الـ١٤ جدول.
+
+### الاتجاه التاني: ٢٨ سياسة في البناء ومش على لايف
+
+`custom_roles_tenant_restrict_select`, `tenant_read`, `dpl_no_client_*`, `document_posting_log_tenant_restrict_*`, `quotes_tenant_restrict_select`, `rpi_read_tenant`, `posting_map_read_tenant`, … إلخ.
+
+دي جاية من ميجريشنات في الريبو لايف ماخدها. **البناء أشد من لايف فيها.** مش بلمسها: شيلها تغيير سلوك، وزيادتها على لايف بتغيّر سلوك الإنتاج. مسجّلة كبند منفصل.
+
+## أعمدة: `tenant_id` — البناء فيه default وNOT NULL، لايف لأ
+
+| الفرق | عدد الجداول |
+|---|---|
+| لايف `NULL` بدون default → البناء `NOT NULL DEFAULT get_current_tenant()` | ٢١ |
+| الاتنين `NOT NULL`، والبناء زوّد default | ٦ |
+| الاتنين `NULL`، والبناء زوّد default | ٢ |
+
+يعني ٢٩ جدول في البناء عندهم `DEFAULT get_current_tenant()` مش موجود على لايف. الاتجاه: الريبو أحدث من لايف. مسجّل كبند، مش من نطاق التثبيت.
+
+**جدولين مختلفين:** لايف فيه `_backfill_20261205_sales_role` والبناء مش فيه. والبناء فيه `tenant_appearance` (٢٤ عمود) ولايف مش فيه.
