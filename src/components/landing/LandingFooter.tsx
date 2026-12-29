@@ -1,22 +1,22 @@
-import { Layers } from '@/ui/icons';
+import { Layers } from "@/ui/icons";
 
 export function LandingFooter() {
   const currentYear = new Date().getFullYear();
 
   const links = {
     product: [
-      { title: 'المميزات', href: '#features' },
-      { title: 'الأسعار', href: '#pricing' },
-      { title: 'التحديثات', href: '#' },
+      { title: "المميزات", href: "#features" },
+      { title: "الأسعار", href: "#pricing" },
+      { title: "التحديثات", href: "#" },
     ],
     support: [
-      { title: 'مركز المساعدة', href: '#' },
-      { title: 'الوثائق', href: '#' },
-      { title: 'تواصل معنا', href: '#contact' },
+      { title: "مركز المساعدة", href: "#" },
+      { title: "الوثائق", href: "#" },
+      { title: "تواصل معنا", href: "#contact" },
     ],
     legal: [
-      { title: 'سياسة الخصوصية', href: '/privacy.html' },
-      { title: 'شروط الاستخدام', href: '/terms.html' },
+      { title: "سياسة الخصوصية", href: "/privacy.html" },
+      { title: "شروط الاستخدام", href: "/terms.html" },
     ],
   };
 

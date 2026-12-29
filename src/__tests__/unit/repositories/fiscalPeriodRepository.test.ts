@@ -29,9 +29,8 @@ describe("fiscalPeriodRepository.closePeriod", () => {
     });
     fromMock.mockReturnValueOnce({ update: updateMock });
 
-    const { fiscalPeriodRepository } = await import(
-      "@/lib/repositories/fiscalPeriodRepository"
-    );
+    const { fiscalPeriodRepository } =
+      await import("@/lib/repositories/fiscalPeriodRepository");
     await fiscalPeriodRepository.closePeriod("period-1");
 
     expect(updatePayload.is_closed).toBe(true);
@@ -40,12 +39,14 @@ describe("fiscalPeriodRepository.closePeriod", () => {
   });
 
   it("opening a closed period requests approval without directly changing the period", async () => {
-    rpcMock.mockResolvedValueOnce({ data: 'request-1', error: null });
-    const { fiscalPeriodRepository } = await import(
-      "@/lib/repositories/fiscalPeriodRepository"
-    );
-    await fiscalPeriodRepository.openPeriod("period-2", 'تصحيح سند');
-    expect(rpcMock).toHaveBeenCalledWith('request_period_reopen', { _period_id: 'period-2', _reason: 'تصحيح سند' });
+    rpcMock.mockResolvedValueOnce({ data: "request-1", error: null });
+    const { fiscalPeriodRepository } =
+      await import("@/lib/repositories/fiscalPeriodRepository");
+    await fiscalPeriodRepository.openPeriod("period-2", "تصحيح سند");
+    expect(rpcMock).toHaveBeenCalledWith("request_period_reopen", {
+      _period_id: "period-2",
+      _reason: "تصحيح سند",
+    });
     expect(fromMock).not.toHaveBeenCalled();
   });
 });

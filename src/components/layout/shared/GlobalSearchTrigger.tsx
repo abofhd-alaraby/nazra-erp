@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
-import { Search } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
-import { haptics } from '@/lib/haptics';
+import { useState } from "react";
+import { useNavigate } from "@/lib/router-compat";
+import { Search } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { haptics } from "@/lib/haptics";
 
 interface GlobalSearchTriggerProps {
-  variant?: 'desktop' | 'mobile';
+  variant?: "desktop" | "mobile";
   className?: string;
 }
 
@@ -17,21 +17,24 @@ interface GlobalSearchTriggerProps {
  * - Mobile: icon trigger that routes directly to `/search`.
  */
 export function GlobalSearchTrigger({
-  variant = 'desktop',
+  variant = "desktop",
   className,
 }: GlobalSearchTriggerProps) {
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
 
-  if (variant === 'mobile') {
+  if (variant === "mobile") {
     return (
       <Button
         variant="ghost"
         size="icon"
-        className={cn('h-8 w-8 rounded-lg hover:bg-muted/80 active:scale-95 transition-all', className)}
+        className={cn(
+          "h-8 w-8 rounded-lg hover:bg-muted/80 active:scale-95 transition-all",
+          className,
+        )}
         onClick={() => {
           haptics.light();
-          navigate('/search');
+          navigate("/search");
         }}
         aria-label="بحث"
       >
@@ -48,7 +51,10 @@ export function GlobalSearchTrigger({
   };
 
   return (
-    <form onSubmit={handleSubmit} className={cn('flex items-center max-w-md', className)}>
+    <form
+      onSubmit={handleSubmit}
+      className={cn("flex items-center max-w-md", className)}
+    >
       <div className="relative w-full min-w-[200px]">
         <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input

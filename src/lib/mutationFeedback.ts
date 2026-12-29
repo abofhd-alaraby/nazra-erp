@@ -14,9 +14,9 @@
  *
  * Presentation only — no business logic, no data access.
  */
-import { toast } from 'sonner';
-import type { Mutation } from '@tanstack/react-query';
-import { getSafeErrorMessage } from '@/lib/errorHandler';
+import { toast } from "sonner";
+import type { Mutation } from "@tanstack/react-query";
+import { getSafeErrorMessage } from "@/lib/errorHandler";
 
 export interface MutationFeedbackMeta {
   /** Arabic success message for this action. */
@@ -29,8 +29,8 @@ export interface MutationFeedbackMeta {
   silentError?: boolean;
 }
 
-const DEFAULT_SUCCESS = 'تم تنفيذ العملية بنجاح';
-const DEFAULT_ERROR = 'تعذّر إتمام العملية';
+const DEFAULT_SUCCESS = "تم تنفيذ العملية بنجاح";
+const DEFAULT_ERROR = "تعذّر إتمام العملية";
 
 type AnyMutation = Mutation<unknown, unknown, unknown, unknown>;
 
@@ -50,11 +50,14 @@ export function notifyMutationSuccess(mutation: AnyMutation): void {
 }
 
 /** Shown after a failed mutation, unless the call site reports it itself. */
-export function notifyMutationError(error: unknown, mutation: AnyMutation): void {
+export function notifyMutationError(
+  error: unknown,
+  mutation: AnyMutation,
+): void {
   const meta = metaOf(mutation);
   if (meta.silentError) return;
   // A local onError means the call site already shows its own message.
-  if (typeof mutation?.options?.onError === 'function') return;
+  if (typeof mutation?.options?.onError === "function") return;
   toast.error(meta.errorMessage ?? DEFAULT_ERROR, {
     description: getSafeErrorMessage(error),
   });

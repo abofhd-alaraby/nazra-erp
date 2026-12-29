@@ -1,14 +1,17 @@
 /** Pulls the two strongest non-grey colours out of an uploaded logo. */
 export async function extractLogoPalette(file: File): Promise<string[]> {
   const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = 48;
   canvas.height = 48;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext("2d");
   if (!ctx) return [];
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const buckets = new Map<string, { count: number; r: number; g: number; b: number }>();
+  const buckets = new Map<
+    string,
+    { count: number; r: number; g: number; b: number }
+  >();
   for (let i = 0; i < data.length; i += 4) {
     const alpha = data[i + 3];
     if (alpha < 128) continue;
@@ -31,8 +34,10 @@ export async function extractLogoPalette(file: File): Promise<string[]> {
     .slice(0, 2)
     .map((entry) => {
       const channels = [entry.r, entry.g, entry.b].map((sum) =>
-        Math.round(sum / entry.count).toString(16).padStart(2, '0'),
+        Math.round(sum / entry.count)
+          .toString(16)
+          .padStart(2, "0"),
       );
-      return ('#' + channels.join('')).toUpperCase();
+      return ("#" + channels.join("")).toUpperCase();
     });
 }

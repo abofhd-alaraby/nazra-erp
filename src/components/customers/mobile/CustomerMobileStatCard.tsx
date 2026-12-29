@@ -9,52 +9,58 @@ interface CustomerMobileStatCardProps {
   title: string;
   value: string | number;
   subtitle?: string;
-  color: 'emerald' | 'destructive' | 'primary' | 'warning' | 'info' | 'muted';
+  color: "emerald" | "destructive" | "primary" | "warning" | "info" | "muted";
   progress?: number;
   progressLabel?: string;
 }
 
 const colorMap = {
   emerald: {
-    border: 'border-s-success',
-    iconBg: 'bg-success/10',
-    iconText: 'text-success',
-    valueText: 'text-success',
+    border: "border-s-success",
+    iconBg: "bg-success/10",
+    iconText: "text-success",
+    valueText: "text-success",
   },
   destructive: {
-    border: 'border-s-destructive',
-    iconBg: 'bg-destructive/10',
-    iconText: 'text-destructive',
-    valueText: 'text-destructive',
+    border: "border-s-destructive",
+    iconBg: "bg-destructive/10",
+    iconText: "text-destructive",
+    valueText: "text-destructive",
   },
   primary: {
-    border: 'border-s-primary',
-    iconBg: 'bg-primary/10',
-    iconText: 'text-primary',
-    valueText: 'text-primary',
+    border: "border-s-primary",
+    iconBg: "bg-primary/10",
+    iconText: "text-primary",
+    valueText: "text-primary",
   },
   warning: {
-    border: 'border-s-warning',
-    iconBg: 'bg-warning/10',
-    iconText: 'text-warning',
-    valueText: 'text-warning',
+    border: "border-s-warning",
+    iconBg: "bg-warning/10",
+    iconText: "text-warning",
+    valueText: "text-warning",
   },
   info: {
-    border: 'border-s-primary',
-    iconBg: 'bg-primary/10',
-    iconText: 'text-primary',
-    valueText: 'text-primary',
+    border: "border-s-primary",
+    iconBg: "bg-primary/10",
+    iconText: "text-primary",
+    valueText: "text-primary",
   },
   muted: {
-    border: 'border-s-muted-foreground/30',
-    iconBg: 'bg-muted',
-    iconText: 'text-muted-foreground',
-    valueText: 'text-foreground',
+    border: "border-s-muted-foreground/30",
+    iconBg: "bg-muted",
+    iconText: "text-muted-foreground",
+    valueText: "text-foreground",
   },
 };
 
 export const CustomerMobileStatCard = memo(function CustomerMobileStatCard({
-  icon: Icon, title, value, subtitle, color, progress, progressLabel,
+  icon: Icon,
+  title,
+  value,
+  subtitle,
+  color,
+  progress,
+  progressLabel,
 }: CustomerMobileStatCardProps) {
   const colors = colorMap[color];
 
@@ -67,11 +73,18 @@ export const CustomerMobileStatCard = memo(function CustomerMobileStatCard({
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground mb-0.5">{title}</p>
-            <p className={cn("text-xl font-bold leading-tight", colors.valueText)}>
+            <p
+              className={cn(
+                "text-xl font-bold leading-tight",
+                colors.valueText,
+              )}
+            >
               {value}
             </p>
             {subtitle && (
-              <p className="text-3xs text-muted-foreground mt-0.5">{subtitle}</p>
+              <p className="text-3xs text-muted-foreground mt-0.5">
+                {subtitle}
+              </p>
             )}
           </div>
         </div>

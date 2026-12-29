@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { X, AlertTriangle, FlaskConical } from '@/ui/icons';
-import { detectEnvironment, getEnvironmentLabel } from '@/lib/buildInfo';
-import { cn } from '@/lib/utils';
-import { SITE_URL } from '@/lib/site';
+import { useState } from "react";
+import { X, AlertTriangle, FlaskConical } from "@/ui/icons";
+import { detectEnvironment, getEnvironmentLabel } from "@/lib/buildInfo";
+import { cn } from "@/lib/utils";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * EnvironmentBadge — a thin, dismissible banner that warns the user when they
@@ -26,22 +26,30 @@ import { SITE_URL } from '@/lib/site';
  *   - Dismissible per-session (sessionStorage) — never spammy
  */
 
-const DISMISS_KEY = 'lvbl:env-badge:dismissed';
+const DISMISS_KEY = "lvbl:env-badge:dismissed";
 
 export function EnvironmentBadge() {
   const env = detectEnvironment();
   const [dismissed, setDismissed] = useState(() => {
-    try { return sessionStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; }
+    try {
+      return sessionStorage.getItem(DISMISS_KEY) === "1";
+    } catch {
+      return false;
+    }
   });
 
   // Production: render nothing — no DOM, no styles, no a11y noise.
-  if (env === 'production' || dismissed) return null;
+  if (env === "production" || dismissed) return null;
 
   const label = getEnvironmentLabel(env);
-  const isPreview = env === 'preview';
+  const isPreview = env === "preview";
 
   const handleDismiss = () => {
-    try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch { /* ignore */ }
+    try {
+      sessionStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      /* ignore */
+    }
     setDismissed(true);
   };
 
@@ -51,10 +59,10 @@ export function EnvironmentBadge() {
       aria-live="polite"
       dir="rtl"
       className={cn(
-        'sticky top-0 z-[60] flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-medium border-b',
+        "sticky top-0 z-[60] flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-medium border-b",
         isPreview
-          ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-500/30'
-          : 'bg-blue-500/15 text-blue-900 dark:text-blue-200 border-blue-500/30',
+          ? "bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-500/30"
+          : "bg-blue-500/15 text-blue-900 dark:text-blue-200 border-blue-500/30",
       )}
     >
       <div className="flex items-center gap-1.5 min-w-0">

@@ -12,11 +12,7 @@
 import type { CompositeEvent, EventPayload } from "./CompositeEvent";
 
 export type FormLifecyclePhase =
-  | "idle"
-  | "dirty"
-  | "submitting"
-  | "submitted"
-  | "error";
+  "idle" | "dirty" | "submitting" | "submitted" | "error";
 
 export interface FieldDescriptor {
   readonly name: string;

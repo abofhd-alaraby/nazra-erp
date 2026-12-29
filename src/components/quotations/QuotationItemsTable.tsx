@@ -17,10 +17,9 @@ import {
 } from "@/components/ui/table";
 import { Plus, Trash2 } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
-import { formatNumber } from '@/lib/format';
+import { formatNumber } from "@/lib/format";
 
-
-type Product = Database['public']['Tables']['products']['Row'];
+type Product = Database["public"]["Tables"]["products"]["Row"];
 
 export interface QuotationItem {
   product_id: string;
@@ -35,7 +34,11 @@ interface QuotationItemsTableProps {
   items: QuotationItem[];
   products: Product[];
   onAddItem: () => void;
-  onUpdateItem: (index: number, field: keyof QuotationItem, value: string | number) => void;
+  onUpdateItem: (
+    index: number,
+    field: keyof QuotationItem,
+    value: string | number,
+  ) => void;
   onRemoveItem: (index: number) => void;
 }
 
@@ -55,7 +58,7 @@ export function QuotationItemsTable({
           إضافة منتج
         </Button>
       </div>
-      
+
       <div className="border rounded-lg overflow-hidden">
         <Table>
           <TableHeader>
@@ -71,7 +74,10 @@ export function QuotationItemsTable({
           <TableBody>
             {items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                <TableCell
+                  colSpan={6}
+                  className="text-center text-muted-foreground py-8"
+                >
                   لا توجد منتجات - اضغط على "إضافة منتج"
                 </TableCell>
               </TableRow>
@@ -81,7 +87,9 @@ export function QuotationItemsTable({
                   <TableCell>
                     <Select
                       value={item.product_id}
-                      onValueChange={(value) => onUpdateItem(index, 'product_id', value)}
+                      onValueChange={(value) =>
+                        onUpdateItem(index, "product_id", value)
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="اختر المنتج" />
@@ -97,7 +105,8 @@ export function QuotationItemsTable({
                   </TableCell>
                   <TableCell>
                     {(() => {
-                      const qtyInvalid = !Number.isFinite(item.quantity) || item.quantity < 1;
+                      const qtyInvalid =
+                        !Number.isFinite(item.quantity) || item.quantity < 1;
                       const qtyErrorId = `quotation-qty-error-${index}`;
                       return (
                         <div className="space-y-1">
@@ -106,12 +115,28 @@ export function QuotationItemsTable({
                             min="1"
                             value={item.quantity}
                             aria-invalid={qtyInvalid}
-                            aria-describedby={qtyInvalid ? qtyErrorId : undefined}
-                            className={qtyInvalid ? 'border-destructive focus-visible:ring-destructive' : ''}
-                            onChange={(e) => onUpdateItem(index, 'quantity', parseInt(e.target.value) || 0)}
+                            aria-describedby={
+                              qtyInvalid ? qtyErrorId : undefined
+                            }
+                            className={
+                              qtyInvalid
+                                ? "border-destructive focus-visible:ring-destructive"
+                                : ""
+                            }
+                            onChange={(e) =>
+                              onUpdateItem(
+                                index,
+                                "quantity",
+                                parseInt(e.target.value) || 0,
+                              )
+                            }
                           />
                           {qtyInvalid && (
-                            <p id={qtyErrorId} role="alert" className="text-[10px] text-destructive">
+                            <p
+                              id={qtyErrorId}
+                              role="alert"
+                              className="text-[10px] text-destructive"
+                            >
                               الكمية يجب أن تكون 1 أو أكثر
                             </p>
                           )}
@@ -124,7 +149,13 @@ export function QuotationItemsTable({
                       type="number"
                       step="0.01"
                       value={item.unit_price}
-                      onChange={(e) => onUpdateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
+                      onChange={(e) =>
+                        onUpdateItem(
+                          index,
+                          "unit_price",
+                          parseFloat(e.target.value) || 0,
+                        )
+                      }
                     />
                   </TableCell>
                   <TableCell>
@@ -133,11 +164,19 @@ export function QuotationItemsTable({
                       min="0"
                       max="100"
                       value={item.discount_percentage}
-                      onChange={(e) => onUpdateItem(index, 'discount_percentage', parseFloat(e.target.value) || 0)}
+                      onChange={(e) =>
+                        onUpdateItem(
+                          index,
+                          "discount_percentage",
+                          parseFloat(e.target.value) || 0,
+                        )
+                      }
                     />
                   </TableCell>
                   <TableCell>
-                    <span className="font-bold">{formatNumber(item.total_price)}</span>
+                    <span className="font-bold">
+                      {formatNumber(item.total_price)}
+                    </span>
                   </TableCell>
                   <TableCell>
                     <Button

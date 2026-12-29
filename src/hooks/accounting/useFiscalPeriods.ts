@@ -34,7 +34,8 @@ function invalidate(qc: ReturnType<typeof useQueryClient>) {
 export function useCreateFiscalPeriod() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: FiscalPeriodInsert) => fiscalPeriodRepository.createPeriod(payload),
+    mutationFn: (payload: FiscalPeriodInsert) =>
+      fiscalPeriodRepository.createPeriod(payload),
     onSuccess: () => {
       invalidate(qc);
       toast.success("تم إنشاء الفترة المالية");
@@ -49,10 +50,11 @@ export function useCreateFiscalPeriod() {
 export function useOpenFiscalPeriod() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => fiscalPeriodRepository.openPeriod(id, reason),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      fiscalPeriodRepository.openPeriod(id, reason),
     onSuccess: () => {
       invalidate(qc);
-      qc.invalidateQueries({ queryKey: ['approval-records'] });
+      qc.invalidateQueries({ queryKey: ["approval-records"] });
       toast.success("تم إرسال طلب فتح الفترة للمدير");
     },
     onError: (err) => {

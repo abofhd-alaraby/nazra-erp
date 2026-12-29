@@ -29,10 +29,16 @@ export const CustomerSwipeHint = memo(function CustomerSwipeHint({
       setShowText(true);
       const t = setTimeout(() => {
         setShowText(false);
-        try { window.localStorage.setItem(storageKey, "1"); } catch { /* ignore */ }
+        try {
+          window.localStorage.setItem(storageKey, "1");
+        } catch {
+          /* ignore */
+        }
       }, 2500);
       return () => clearTimeout(t);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, [storageKey]);
 
   const idx = (PRIMARY_STRIP_IDS as readonly string[]).indexOf(signal);
@@ -45,10 +51,15 @@ export const CustomerSwipeHint = memo(function CustomerSwipeHint({
       className="flex items-center justify-center gap-2 mb-1.5 select-none"
       role="status"
       aria-live="polite"
-      aria-label={isPrimary ? `القسم ${idx + 1} من ${PRIMARY_STRIP_IDS.length}` : 'تنقل'}
+      aria-label={
+        isPrimary ? `القسم ${idx + 1} من ${PRIMARY_STRIP_IDS.length}` : "تنقل"
+      }
     >
       {showText && (
-        <div className="flex items-center gap-1.5 text-2xs text-foreground/80 animate-fade-in" aria-hidden>
+        <div
+          className="flex items-center gap-1.5 text-2xs text-foreground/80 animate-fade-in"
+          aria-hidden
+        >
           <ChevronRight className="h-3 w-3 animate-pulse" />
           <span>اسحب للتنقل</span>
           <ChevronLeft className="h-3 w-3 animate-pulse" />

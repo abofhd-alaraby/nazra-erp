@@ -35,7 +35,9 @@ for (const abs of files) {
   if (rel.startsWith("src/platform/shell/")) continue;
   const src = readFileSync(abs, "utf8");
   if (ADAPTIVE_RE.test(src)) {
-    violations.push(`${rel} :: imports AdaptiveShell (forbidden outside src/platform/shell/**)`);
+    violations.push(
+      `${rel} :: imports AdaptiveShell (forbidden outside src/platform/shell/**)`,
+    );
   }
 }
 

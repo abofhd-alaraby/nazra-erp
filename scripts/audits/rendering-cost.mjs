@@ -4,7 +4,13 @@
  * Flags heavy components that lack `React.memo` / `useMemo` / `useCallback`
  * or are not lazy-loaded despite living under pages/.
  */
-import { readdirSync, readFileSync, statSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join, extname, relative } from "node:path";
 
 const ROOT = process.cwd();
@@ -38,5 +44,12 @@ for (const abs of walk(SRC)) {
 flags.sort((a, b) => b.lines - a.lines);
 
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, "rendering-cost.json"), JSON.stringify({ generatedAt: new Date().toISOString(), flags: flags.slice(0, 100) }, null, 2));
+writeFileSync(
+  join(OUT, "rendering-cost.json"),
+  JSON.stringify(
+    { generatedAt: new Date().toISOString(), flags: flags.slice(0, 100) },
+    null,
+    2,
+  ),
+);
 console.log(`[rendering-cost] ${flags.length} heavy components`);

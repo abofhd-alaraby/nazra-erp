@@ -16,9 +16,7 @@ import {
   EventStreamRehydrator,
 } from "../../index";
 import type { PersistedEventRow } from "../../codec/PersistedEventRow";
-import {
-  IssueInvoiceHandler,
-} from "@/application/finance";
+import { IssueInvoiceHandler } from "@/application/finance";
 import {
   makeDeps,
   makeIssueCmd,
@@ -27,7 +25,11 @@ import {
 } from "@/application/finance/invoice/__tests__/fakes/testKit";
 
 // ── Fake client ─────────────────────────────────────────────────────────
-type PgErr = { code?: string | null; message?: string | null; details?: string | null };
+type PgErr = {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+};
 function fakeClient(opts: {
   rows?: PersistedEventRow[];
   loadError?: PgErr;
@@ -79,7 +81,6 @@ async function buildOneIssuedRow(): Promise<{
   return { row: enc.value as PersistedEventRow, invoiceId: id };
 }
 
-
 describe("SupabaseInvoiceRepository", () => {
   const codec = createDefaultInvoiceCodecRegistry();
   const rehydrator = new EventStreamRehydrator(codec);
@@ -102,7 +103,9 @@ describe("SupabaseInvoiceRepository", () => {
   });
 
   it("load() PostgREST error → mapped failure (Network)", async () => {
-    const { client } = fakeClient({ loadError: { code: "08006", message: "x" } });
+    const { client } = fakeClient({
+      loadError: { code: "08006", message: "x" },
+    });
     const repo = new SupabaseInvoiceRepository({ client, codec, rehydrator });
     const r = await repo.load(makeInvoiceId("any"), TEST_CTX);
     expect(isErr(r)).toBe(true);

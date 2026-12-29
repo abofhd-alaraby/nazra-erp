@@ -28,8 +28,8 @@ export function ShellDemo() {
         <div className="p-6">
           <h1 className="text-2xl font-semibold">UI Shell demo</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Switch workspaces from the topbar. Press ⌘K / Ctrl+K for the
-            command palette.
+            Switch workspaces from the topbar. Press ⌘K / Ctrl+K for the command
+            palette.
           </p>
         </div>
       </AppShell>

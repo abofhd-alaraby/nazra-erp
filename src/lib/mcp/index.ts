@@ -8,7 +8,8 @@ import searchProducts from "./tools/search-products";
 // import-safe). Never derive it from SUPABASE_URL — the Cloud proxy host would
 // mismatch the issuer that Supabase Auth publishes and every token would be
 // rejected. The fallback keeps the string well-formed during manifest extract.
-const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
+const projectRef =
+  import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
 
 export default defineMcp({
   name: "nazra-erp-mcp",

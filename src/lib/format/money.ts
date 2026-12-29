@@ -11,7 +11,7 @@ import {
   formatMoney,
   formatTableAmount as formatTableAmountBase,
   roundMoney,
-} from './index';
+} from "./index";
 
 export const EGP_SUFFIX = CURRENCY_SUFFIX;
 
@@ -28,11 +28,17 @@ export function formatTableAmount(
   value: number | string | null | undefined,
   opts: { withSymbol?: boolean; trimZeros?: boolean; plain?: boolean } = {},
 ): string {
-  return formatTableAmountBase(value, { withSuffix: opts.withSymbol, trimZeros: opts.trimZeros, plain: opts.plain });
+  return formatTableAmountBase(value, {
+    withSuffix: opts.withSymbol,
+    trimZeros: opts.trimZeros,
+    plain: opts.plain,
+  });
 }
 
 /** KPI card: 1452380.5 → "1.45M ج.م", 850000 → "850K ج.م". */
-export function formatCompactEGP(value: number | string | null | undefined): string {
+export function formatCompactEGP(
+  value: number | string | null | undefined,
+): string {
   return formatCompactMoney(value);
 }
 

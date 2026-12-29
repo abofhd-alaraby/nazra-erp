@@ -17,7 +17,11 @@ export * from "lucide-react";
 /** Semantic names used by screens. The glyph is chosen here, once. */
 export const ICONS = {
   sales: { invoice: "FileText", quote: "FileText", cart: "Store" },
-  inventory: { warehouse: "Warehouse", package: "Package", transfer: "ArrowLeftRight" },
+  inventory: {
+    warehouse: "Warehouse",
+    package: "Package",
+    transfer: "ArrowLeftRight",
+  },
   finance: { collections: "Wallet", banks: "Landmark", expenses: "Receipt" },
   system: { settings: "Settings", audit: "History" },
 } as const;

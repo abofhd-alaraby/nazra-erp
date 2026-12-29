@@ -14,7 +14,10 @@ import { pathToFileURL } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-workspace-api-shape.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-workspace-api-shape.json",
+);
 
 async function main() {
   // Use tsx-style dynamic import via Bun/tsx runner (invoked through bunx tsx).
@@ -38,13 +41,19 @@ async function main() {
       const serialized = JSON.stringify(manifest);
       const parsed = JSON.parse(serialized);
       if (parsed.id !== ws.id) {
-        violations.push({ workspace: ws.id, why: "id mismatch after round-trip" });
+        violations.push({
+          workspace: ws.id,
+          why: "id mismatch after round-trip",
+        });
       }
       if (parsed.navigation.length !== ws.navigation.length) {
         violations.push({ workspace: ws.id, why: "navigation length changed" });
       }
     } catch (err) {
-      violations.push({ workspace: ws.id, why: `serialization threw: ${String(err)}` });
+      violations.push({
+        workspace: ws.id,
+        why: `serialization threw: ${String(err)}`,
+      });
     }
   }
 
@@ -62,7 +71,7 @@ async function main() {
 
   const status = report.pass ? "PASS" : "FAIL";
   console.log(
-    `[fitness:workspace-api-shape] ${status} — samples=${samples.length} violations=${violations.length}`
+    `[fitness:workspace-api-shape] ${status} — samples=${samples.length} violations=${violations.length}`,
   );
   if (!report.pass) process.exit(1);
 }

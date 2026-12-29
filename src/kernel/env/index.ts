@@ -12,7 +12,13 @@ export interface EnvPort {
 
 export class StaticEnv implements EnvPort {
   constructor(public readonly env: RuntimeEnv) {}
-  get isProduction() { return this.env === "production"; }
-  get isDevelopment() { return this.env === "development"; }
-  get isTest() { return this.env === "test"; }
+  get isProduction() {
+    return this.env === "production";
+  }
+  get isDevelopment() {
+    return this.env === "development";
+  }
+  get isTest() {
+    return this.env === "test";
+  }
 }

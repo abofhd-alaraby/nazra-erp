@@ -20,16 +20,19 @@ const BIDI_CONTROL_RANGES: Array<[number, number]> = [
 ];
 
 const BIDI_CONTROL_REGEX = new RegExp(
-  '[' +
-    BIDI_CONTROL_RANGES.map(([lo, hi]) => `\\u${lo.toString(16).padStart(4, '0')}-\\u${hi.toString(16).padStart(4, '0')}`).join('') +
-    ']',
-  'g',
+  "[" +
+    BIDI_CONTROL_RANGES.map(
+      ([lo, hi]) =>
+        `\\u${lo.toString(16).padStart(4, "0")}-\\u${hi.toString(16).padStart(4, "0")}`,
+    ).join("") +
+    "]",
+  "g",
 );
 
 /** Remove all invisible Bidi control characters from a string. */
 export function stripBidiControls(input: string | null | undefined): string {
-  if (input == null) return '';
-  return String(input).replace(BIDI_CONTROL_REGEX, '');
+  if (input == null) return "";
+  return String(input).replace(BIDI_CONTROL_REGEX, "");
 }
 
 /** True if the string contains at least one Bidi control character. */
@@ -41,16 +44,16 @@ export function hasBidiControls(input: string | null | undefined): boolean {
 
 // First Strong Isolate + Pop Directional Isolate. Treated by Unicode bidi
 // as a neutral run whose direction is fixed by the first strong char inside.
-const FSI = '\u2068';
-const PDI = '\u2069';
+const FSI = "\u2068";
+const PDI = "\u2069";
 
 /** Patterns that must stay LTR even inside RTL paragraphs. */
 const PROTECT_PATTERNS: RegExp[] = [
-  /\b[A-Z0-9]{2}\d{2}[A-Z0-9]{10,30}\b/g,                // IBAN-ish
-  /\b[\w._%+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g,               // email
-  /\bhttps?:\/\/[^\s\u0600-\u06FF]+/g,                    // URL
+  /\b[A-Z0-9]{2}\d{2}[A-Z0-9]{10,30}\b/g, // IBAN-ish
+  /\b[\w._%+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, // email
+  /\bhttps?:\/\/[^\s\u0600-\u06FF]+/g, // URL
   /(?:(?<=^)|(?<=[\s\u0600-\u06FF]))\+?\d[\d\s\-().]{6,}\d(?=$|[\s\u0600-\u06FF])/g, // phone
-  /\b[A-Z]{2,}-?\d{2,}[A-Z0-9-]*\b/g,                     // SKU / product code
+  /\b[A-Z]{2,}-?\d{2,}[A-Z0-9-]*\b/g, // SKU / product code
 ];
 
 /**
@@ -61,7 +64,7 @@ const PROTECT_PATTERNS: RegExp[] = [
  */
 export function isolateLtrTokens(input: string | null | undefined): string {
   const clean = stripBidiControls(input);
-  if (!clean) return '';
+  if (!clean) return "";
   let out = clean;
   for (const re of PROTECT_PATTERNS) {
     out = out.replace(re, (m) => `${FSI}${m}${PDI}`);

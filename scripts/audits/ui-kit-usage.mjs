@@ -4,7 +4,13 @@
  * Enumerates every file that imports `@/components/ui-kit/**`. Output
  * becomes the allowlist for `check-no-new-ui-kit-imports`.
  */
-import { readdirSync, readFileSync, statSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join, extname, relative } from "node:path";
 
 const ROOT = process.cwd();
@@ -29,12 +35,32 @@ const usages = [];
 for (const abs of walk(SRC)) {
   const src = readFileSync(abs, "utf8");
   const matches = src.match(IMPORT_RE);
-  if (matches) usages.push({ file: relative(ROOT, abs).replace(/\\/g, "/"), imports: matches.length });
+  if (matches)
+    usages.push({
+      file: relative(ROOT, abs).replace(/\\/g, "/"),
+      imports: matches.length,
+    });
 }
 
 mkdirSync(OUT, { recursive: true });
 const allowlist = usages.map((u) => u.file).sort();
-writeFileSync(join(OUT, "ui-kit-usage.json"), JSON.stringify({ generatedAt: new Date().toISOString(), count: usages.length, files: usages }, null, 2));
-writeFileSync(join(OUT, "ui-kit-allowlist.json"), JSON.stringify(allowlist, null, 2));
+writeFileSync(
+  join(OUT, "ui-kit-usage.json"),
+  JSON.stringify(
+    {
+      generatedAt: new Date().toISOString(),
+      count: usages.length,
+      files: usages,
+    },
+    null,
+    2,
+  ),
+);
+writeFileSync(
+  join(OUT, "ui-kit-allowlist.json"),
+  JSON.stringify(allowlist, null, 2),
+);
 
-console.log(`[ui-kit-usage] ${usages.length} files import @/components/ui-kit/**`);
+console.log(
+  `[ui-kit-usage] ${usages.length} files import @/components/ui-kit/**`,
+);

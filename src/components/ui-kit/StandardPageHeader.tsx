@@ -1,8 +1,8 @@
-import { memo, ReactNode } from 'react';
-import { LucideIcon, Search, Plus } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { memo, ReactNode } from "react";
+import { LucideIcon, Search, Plus } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 interface StandardPageHeaderProps {
   /** Page title */
@@ -40,7 +40,7 @@ export const StandardPageHeader = memo(function StandardPageHeader({
   icon: Icon,
   searchValue,
   onSearchChange,
-  searchPlaceholder = 'بحث...',
+  searchPlaceholder = "بحث...",
   primaryAction,
   actions,
   children,
@@ -49,7 +49,7 @@ export const StandardPageHeader = memo(function StandardPageHeader({
   const PrimaryIcon = primaryAction?.icon || Plus;
 
   return (
-    <div className={cn('space-y-4', className)}>
+    <div className={cn("space-y-4", className)}>
       {/* Row 1: Title + Primary CTA */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
@@ -75,7 +75,7 @@ export const StandardPageHeader = memo(function StandardPageHeader({
             <div className="relative flex-1 max-w-md">
               <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
-                value={searchValue || ''}
+                value={searchValue || ""}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 className="pe-9"
@@ -83,9 +83,7 @@ export const StandardPageHeader = memo(function StandardPageHeader({
             </div>
           )}
           {actions && (
-            <div className="flex items-center gap-2 flex-wrap">
-              {actions}
-            </div>
+            <div className="flex items-center gap-2 flex-wrap">{actions}</div>
           )}
         </div>
       )}

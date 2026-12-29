@@ -12,7 +12,7 @@ export type CreditNoteWithRelations = {
 };
 
 export const CREDIT_NOTE_STATUS_LABELS: Record<string, string> = {
-  draft: 'مسودة',
-  confirmed: 'مؤكدة',
-  cancelled: 'ملغاة',
+  draft: "مسودة",
+  confirmed: "مؤكدة",
+  cancelled: "ملغاة",
 };

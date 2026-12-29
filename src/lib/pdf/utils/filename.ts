@@ -29,31 +29,43 @@ export function sanitizeFilename(
   raw: string | null | undefined,
   opts: SanitizeFilenameOptions = {},
 ): string {
-  const ext = (opts.extension ?? 'pdf').replace(/^\.+/, '').toLowerCase();
-  const fallback = opts.fallback ?? 'document';
+  const ext = (opts.extension ?? "pdf").replace(/^\.+/, "").toLowerCase();
+  const fallback = opts.fallback ?? "document";
   const maxLen = opts.maxBaseLength ?? 120;
 
-  let base = String(raw ?? '')
-    .replace(BIDI_RE, '')
-    .replace(CONTROL_RE, '')
-    .replace(SEPARATOR_RE, '_')
-    .replace(/\s+/g, '_')
-    .replace(REPEAT_UNDERSCORE_RE, '_')
-    .replace(REPEAT_DASH_RE, '-')
-    .replace(TRIM_SAFE_RE, '');
+  let base = String(raw ?? "")
+    .replace(BIDI_RE, "")
+    .replace(CONTROL_RE, "")
+    .replace(SEPARATOR_RE, "_")
+    .replace(/\s+/g, "_")
+    .replace(REPEAT_UNDERSCORE_RE, "_")
+    .replace(REPEAT_DASH_RE, "-")
+    .replace(TRIM_SAFE_RE, "");
 
   // Drop anything outside Letter/Number/_/- to avoid weird shell-meaning chars.
-  base = base.replace(/[^\p{L}\p{N}_\-]/gu, '_').replace(REPEAT_UNDERSCORE_RE, '_');
+  base = base
+    .replace(/[^\p{L}\p{N}_\-]/gu, "_")
+    .replace(REPEAT_UNDERSCORE_RE, "_");
 
   if (!base) base = fallback;
-  if (base.length > maxLen) base = base.slice(0, maxLen).replace(TRIM_SAFE_RE, '') || fallback;
+  if (base.length > maxLen)
+    base = base.slice(0, maxLen).replace(TRIM_SAFE_RE, "") || fallback;
 
   return `${base}.${ext}`;
 }
 
 /** Build "<prefix>_<number>.pdf" with sanitization applied to both parts. */
-export function buildDocFilename(prefix: string, number: string | number | null | undefined): string {
-  const safePrefix = sanitizeFilename(prefix, { extension: '', fallback: 'document' }).replace(/\.$/, '');
-  const safeNum = sanitizeFilename(String(number ?? ''), { extension: '', fallback: 'NA' }).replace(/\.$/, '');
-  return sanitizeFilename(`${safePrefix}_${safeNum}`, { extension: 'pdf' });
+export function buildDocFilename(
+  prefix: string,
+  number: string | number | null | undefined,
+): string {
+  const safePrefix = sanitizeFilename(prefix, {
+    extension: "",
+    fallback: "document",
+  }).replace(/\.$/, "");
+  const safeNum = sanitizeFilename(String(number ?? ""), {
+    extension: "",
+    fallback: "NA",
+  }).replace(/\.$/, "");
+  return sanitizeFilename(`${safePrefix}_${safeNum}`, { extension: "pdf" });
 }

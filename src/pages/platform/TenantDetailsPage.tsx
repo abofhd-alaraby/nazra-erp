@@ -1,13 +1,19 @@
-import { useParams, useNavigate } from '@/lib/router-compat';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { toast } from 'sonner';
+import { useParams, useNavigate } from "@/lib/router-compat";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
 import {
   ArrowRight,
   Building2,
@@ -19,9 +25,13 @@ import {
   Pause,
   Calendar,
   Globe,
-} from '@/ui/icons';
-import { formatDate, formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
-
+} from "@/ui/icons";
+import {
+  formatDate,
+  formatDateTime,
+  formatDateTimeWithSeconds,
+  formatNumber,
+} from "@/lib/format";
 
 export default function TenantDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -41,9 +51,9 @@ export default function TenantDetailsPage() {
   }
 
   const { data: allTenants, isLoading } = useQuery({
-    queryKey: ['platform-tenants'],
+    queryKey: ["platform-tenants"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_all_tenants_admin');
+      const { data, error } = await supabase.rpc("get_all_tenants_admin");
       if (error) throw error;
       return data as TenantRow[];
     },
@@ -53,41 +63,41 @@ export default function TenantDetailsPage() {
 
   const toggleStatusMutation = useMutation({
     mutationFn: async (isActive: boolean) => {
-      const { error } = await supabase.rpc('toggle_tenant_status', {
+      const { error } = await supabase.rpc("toggle_tenant_status", {
         _tenant_id: id!,
         _is_active: isActive,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['platform-tenants'] });
-      toast.success('تم تحديث حالة الشركة');
+      queryClient.invalidateQueries({ queryKey: ["platform-tenants"] });
+      toast.success("تم تحديث حالة الشركة");
     },
   });
 
   const updateTierMutation = useMutation({
     mutationFn: async (tier: string) => {
-      const { error } = await supabase.rpc('update_tenant_subscription', {
+      const { error } = await supabase.rpc("update_tenant_subscription", {
         _tenant_id: id!,
         _tier: tier,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['platform-tenants'] });
-      toast.success('تم تحديث الباقة');
+      queryClient.invalidateQueries({ queryKey: ["platform-tenants"] });
+      toast.success("تم تحديث الباقة");
     },
   });
 
   // Fetch audit logs for this tenant
   const { data: auditLogs } = useQuery({
-    queryKey: ['platform-audit-logs', id],
+    queryKey: ["platform-audit-logs", id],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('platform_audit_logs')
-        .select('*')
-        .eq('target_id', id!)
-        .order('created_at', { ascending: false })
+        .from("platform_audit_logs")
+        .select("*")
+        .eq("target_id", id!)
+        .order("created_at", { ascending: false })
         .limit(20);
       if (error) throw error;
       return data ?? [];
@@ -108,7 +118,11 @@ export default function TenantDetailsPage() {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">لم يتم العثور على الشركة</p>
-        <Button variant="outline" className="mt-4" onClick={() => navigate('/platform/tenants')}>
+        <Button
+          variant="outline"
+          className="mt-4"
+          onClick={() => navigate("/platform/tenants")}
+        >
           العودة للقائمة
         </Button>
       </div>
@@ -116,15 +130,19 @@ export default function TenantDetailsPage() {
   }
 
   const actionLabel: Record<string, string> = {
-    activate_tenant: 'تفعيل',
-    suspend_tenant: 'تعليق',
-    update_subscription: 'تغيير الباقة',
+    activate_tenant: "تفعيل",
+    suspend_tenant: "تعليق",
+    update_subscription: "تغيير الباقة",
   };
 
   return (
     <div className="space-y-6">
       {/* Back Button */}
-      <Button variant="ghost" size="sm" onClick={() => navigate('/platform/tenants')}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => navigate("/platform/tenants")}
+      >
         <ArrowRight className="h-4 w-4 ms-2" />
         العودة لقائمة الشركات
       </Button>
@@ -141,11 +159,14 @@ export default function TenantDetailsPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant={tenant.is_active ? 'default' : 'secondary'} className="text-sm">
-            {tenant.is_active ? 'نشط' : 'معلق'}
+          <Badge
+            variant={tenant.is_active ? "default" : "secondary"}
+            className="text-sm"
+          >
+            {tenant.is_active ? "نشط" : "معلق"}
           </Badge>
           <Button
-            variant={tenant.is_active ? 'outline' : 'default'}
+            variant={tenant.is_active ? "outline" : "default"}
             size="sm"
             onClick={() => toggleStatusMutation.mutate(!tenant.is_active)}
           >
@@ -184,11 +205,15 @@ export default function TenantDetailsPage() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">المعرف</span>
-                  <code className="text-sm bg-muted px-2 py-1 rounded">{tenant.slug}</code>
+                  <code className="text-sm bg-muted px-2 py-1 rounded">
+                    {tenant.slug}
+                  </code>
                 </div>
                 {tenant.domain && (
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">النطاق</span>
+                    <span className="text-sm text-muted-foreground">
+                      النطاق
+                    </span>
                     <div className="flex items-center gap-1.5">
                       <Globe className="h-3.5 w-3.5" />
                       <span className="text-sm">{tenant.domain}</span>
@@ -196,7 +221,9 @@ export default function TenantDetailsPage() {
                   </div>
                 )}
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">تاريخ التسجيل</span>
+                  <span className="text-sm text-muted-foreground">
+                    تاريخ التسجيل
+                  </span>
                   <div className="flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-sm">
@@ -205,7 +232,9 @@ export default function TenantDetailsPage() {
                   </div>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">المستخدمين</span>
+                  <span className="text-sm text-muted-foreground">
+                    المستخدمين
+                  </span>
                   <div className="flex items-center gap-1.5">
                     <Users className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-sm">{tenant.user_count}</span>
@@ -221,7 +250,9 @@ export default function TenantDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm text-muted-foreground">الباقة الحالية</label>
+                  <label className="text-sm text-muted-foreground">
+                    الباقة الحالية
+                  </label>
                   <Select
                     value={tenant.subscription_tier}
                     onValueChange={(tier) => updateTierMutation.mutate(tier)}
@@ -249,7 +280,10 @@ export default function TenantDetailsPage() {
             <CardContent>
               <div className="divide-y">
                 {auditLogs?.map((log) => (
-                  <div key={log.id} className="flex items-center justify-between py-3">
+                  <div
+                    key={log.id}
+                    className="flex items-center justify-between py-3"
+                  >
                     <div>
                       <p className="text-sm font-medium">
                         {actionLabel[log.action] || log.action}
@@ -261,12 +295,16 @@ export default function TenantDetailsPage() {
                       )}
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {(log.created_at ? formatDateTimeWithSeconds(new Date(log.created_at)) : '—')}
+                      {log.created_at
+                        ? formatDateTimeWithSeconds(new Date(log.created_at))
+                        : "—"}
                     </span>
                   </div>
                 ))}
                 {(!auditLogs || auditLogs.length === 0) && (
-                  <p className="text-center text-muted-foreground py-6">لا توجد سجلات</p>
+                  <p className="text-center text-muted-foreground py-6">
+                    لا توجد سجلات
+                  </p>
                 )}
               </div>
             </CardContent>

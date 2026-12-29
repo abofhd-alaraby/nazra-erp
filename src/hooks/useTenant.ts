@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, useEffect, useCallback } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getCurrentTenant,
   getCurrentTenantId,
@@ -8,8 +8,8 @@ import {
   clearTenantCache,
   type Tenant,
   type UserTenant,
-} from '@/lib/tenantContext';
-import { useAuth } from './useAuth';
+} from "@/lib/tenantContext";
+import { useAuth } from "./useAuth";
 
 export interface UseTenantReturn {
   // Current tenant
@@ -17,15 +17,15 @@ export interface UseTenantReturn {
   tenantId: string | null;
   isLoading: boolean;
   error: Error | null;
-  
+
   // All user's tenants
   userTenants: UserTenant[];
   isLoadingTenants: boolean;
-  
+
   // Actions
   switchToTenant: (tenantId: string) => Promise<boolean>;
   refreshTenant: () => void;
-  
+
   // Helpers
   hasManyTenants: boolean;
   currentTenantName: string;
@@ -42,7 +42,7 @@ export function useTenant(): UseTenantReturn {
     error: tenantError,
     refetch: refetchTenant,
   } = useQuery({
-    queryKey: ['current-tenant'],
+    queryKey: ["current-tenant"],
     queryFn: getCurrentTenant,
     enabled: !!user,
     staleTime: 5 * 60 * 1000, // 5 minutes
@@ -50,18 +50,15 @@ export function useTenant(): UseTenantReturn {
 
   // Fetch current tenant ID
   const { data: tenantId } = useQuery({
-    queryKey: ['current-tenant-id'],
+    queryKey: ["current-tenant-id"],
     queryFn: getCurrentTenantId,
     enabled: !!user,
     staleTime: 5 * 60 * 1000,
   });
 
   // Fetch all user's tenants
-  const {
-    data: userTenants = [],
-    isLoading: isLoadingTenants,
-  } = useQuery({
-    queryKey: ['user-tenants'],
+  const { data: userTenants = [], isLoading: isLoadingTenants } = useQuery({
+    queryKey: ["user-tenants"],
     queryFn: getUserTenants,
     enabled: !!user,
     staleTime: 5 * 60 * 1000,
@@ -69,23 +66,23 @@ export function useTenant(): UseTenantReturn {
 
   // Switch tenant mutation
   const switchTenantMutation = useMutation({
-    meta: { successMessage: 'تم تبديل الشركة' },
+    meta: { successMessage: "تم تبديل الشركة" },
     mutationFn: switchTenant,
     onSuccess: () => {
       // Invalidate all tenant-related queries
-      queryClient.invalidateQueries({ queryKey: ['current-tenant'] });
-      queryClient.invalidateQueries({ queryKey: ['current-tenant-id'] });
-      
+      queryClient.invalidateQueries({ queryKey: ["current-tenant"] });
+      queryClient.invalidateQueries({ queryKey: ["current-tenant-id"] });
+
       // Invalidate all data queries as they're tenant-scoped
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      queryClient.invalidateQueries({ queryKey: ['quotations'] });
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
-      queryClient.invalidateQueries({ queryKey: ['suppliers'] });
-      queryClient.invalidateQueries({ queryKey: ['employees'] });
-      queryClient.invalidateQueries({ queryKey: ['journals'] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["quotations"] });
+      queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      queryClient.invalidateQueries({ queryKey: ["payments"] });
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.invalidateQueries({ queryKey: ["journals"] });
     },
   });
 
@@ -96,10 +93,13 @@ export function useTenant(): UseTenantReturn {
     }
   }, [user]);
 
-  const switchToTenant = useCallback(async (newTenantId: string): Promise<boolean> => {
-    const result = await switchTenantMutation.mutateAsync(newTenantId);
-    return result;
-  }, [switchTenantMutation]);
+  const switchToTenant = useCallback(
+    async (newTenantId: string): Promise<boolean> => {
+      const result = await switchTenantMutation.mutateAsync(newTenantId);
+      return result;
+    },
+    [switchTenantMutation],
+  );
 
   const refreshTenant = useCallback(() => {
     clearTenantCache();
@@ -116,7 +116,7 @@ export function useTenant(): UseTenantReturn {
     switchToTenant,
     refreshTenant,
     hasManyTenants: userTenants.length > 1,
-    currentTenantName: tenant?.name || '',
+    currentTenantName: tenant?.name || "",
   };
 }
 

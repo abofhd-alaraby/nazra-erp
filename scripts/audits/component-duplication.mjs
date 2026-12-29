@@ -6,7 +6,13 @@
  * score between candidate duplicates (Button, Badge, Card, Modal,
  * Dialog, Input variants). Higher score = stronger deletion candidate.
  */
-import { readdirSync, readFileSync, statSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join, extname, relative } from "node:path";
 
 const ROOT = process.cwd();
@@ -34,12 +40,14 @@ function signature(src) {
     for (const p of m[1].matchAll(/(\w+)\s*[?:]/g)) props.add(p[1]);
   }
   const jsx = {};
-  for (const m of src.matchAll(/<([A-Z]\w+)/g)) jsx[m[1]] = (jsx[m[1]] ?? 0) + 1;
+  for (const m of src.matchAll(/<([A-Z]\w+)/g))
+    jsx[m[1]] = (jsx[m[1]] ?? 0) + 1;
   return { props: [...props].sort(), jsx };
 }
 
 function jaccard(a, b) {
-  const A = new Set(a), B = new Set(b);
+  const A = new Set(a),
+    B = new Set(b);
   const inter = [...A].filter((x) => B.has(x)).length;
   const uni = new Set([...A, ...B]).size;
   return uni === 0 ? 0 : inter / uni;
@@ -47,13 +55,24 @@ function jaccard(a, b) {
 
 function cosineHist(a, b) {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  let dot = 0, na = 0, nb = 0;
-  for (const k of keys) { const x = a[k] ?? 0, y = b[k] ?? 0; dot += x * y; na += x * x; nb += y * y; }
+  let dot = 0,
+    na = 0,
+    nb = 0;
+  for (const k of keys) {
+    const x = a[k] ?? 0,
+      y = b[k] ?? 0;
+    dot += x * y;
+    na += x * x;
+    nb += y * y;
+  }
   return na && nb ? dot / Math.sqrt(na * nb) : 0;
 }
 
 const files = walk(SRC).filter((f) => TARGETS.test(f));
-const sigs = files.map((f) => ({ file: relative(ROOT, f).replace(/\\/g, "/"), ...signature(readFileSync(f, "utf8")) }));
+const sigs = files.map((f) => ({
+  file: relative(ROOT, f).replace(/\\/g, "/"),
+  ...signature(readFileSync(f, "utf8")),
+}));
 
 const pairs = [];
 for (let i = 0; i < sigs.length; i++) {
@@ -67,11 +86,24 @@ for (let i = 0; i < sigs.length; i++) {
     const propScore = jaccard(sigs[i].props, sigs[j].props);
     const jsxScore = cosineHist(sigs[i].jsx, sigs[j].jsx);
     const score = Math.round((0.6 * propScore + 0.4 * jsxScore) * 100);
-    if (score >= 40) pairs.push({ family: famA, a: sigs[i].file, b: sigs[j].file, similarity: score, propScore: Math.round(propScore * 100), jsxScore: Math.round(jsxScore * 100) });
+    if (score >= 40)
+      pairs.push({
+        family: famA,
+        a: sigs[i].file,
+        b: sigs[j].file,
+        similarity: score,
+        propScore: Math.round(propScore * 100),
+        jsxScore: Math.round(jsxScore * 100),
+      });
   }
 }
 pairs.sort((x, y) => y.similarity - x.similarity);
 
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, "component-duplication.json"), JSON.stringify({ generatedAt: new Date().toISOString(), pairs }, null, 2));
-console.log(`[component-duplication] ${pairs.length} candidate duplicate pairs (score >= 40)`);
+writeFileSync(
+  join(OUT, "component-duplication.json"),
+  JSON.stringify({ generatedAt: new Date().toISOString(), pairs }, null, 2),
+);
+console.log(
+  `[component-duplication] ${pairs.length} candidate duplicate pairs (score >= 40)`,
+);

@@ -2,7 +2,12 @@
  * themeRegistry unit tests (Wave 2, ADR-0030).
  */
 import { describe, it, expect } from "vitest";
-import { getTheme, listThemes, registerTheme, __resetThemeRegistry } from "../themeRegistry";
+import {
+  getTheme,
+  listThemes,
+  registerTheme,
+  __resetThemeRegistry,
+} from "../themeRegistry";
 
 describe("themeRegistry", () => {
   it("ships light, dark, and high-contrast by default", () => {
@@ -23,6 +28,8 @@ describe("themeRegistry", () => {
 
   it("rejects registrations without an id", () => {
     __resetThemeRegistry();
-    expect(() => registerTheme({ id: "", label: "x", dataAttr: "x" })).toThrow();
+    expect(() =>
+      registerTheme({ id: "", label: "x", dataAttr: "x" }),
+    ).toThrow();
   });
 });

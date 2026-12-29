@@ -39,10 +39,14 @@ for (const abs of files) {
   const isTest = /(__tests__|\.test\.[cm]?tsx?$|\.spec\.[cm]?tsx?$)/.test(rel);
   const src = readFileSync(abs, "utf8");
   if (NEW_RUNTIME.test(src) && !inShell && !isTest) {
-    violations.push(`${rel} :: instantiates PlatformRuntime outside src/platform/shell/**`);
+    violations.push(
+      `${rel} :: instantiates PlatformRuntime outside src/platform/shell/**`,
+    );
   }
   if (PROVIDER.test(src) && !inShell && !inRuntime && !isTest) {
-    violations.push(`${rel} :: uses RuntimeContext.Provider outside src/platform/shell/**`);
+    violations.push(
+      `${rel} :: uses RuntimeContext.Provider outside src/platform/shell/**`,
+    );
   }
 }
 

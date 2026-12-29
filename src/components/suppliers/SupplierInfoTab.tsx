@@ -12,7 +12,7 @@ import {
 } from "@/ui/icons";
 import type { Database } from "@/integrations/supabase/types";
 
-type Supplier = Database['public']['Tables']['suppliers']['Row'] & {
+type Supplier = Database["public"]["Tables"]["suppliers"]["Row"] & {
   supplier_type?: string | null;
   category?: string | null;
   bank_name?: string | null;
@@ -27,18 +27,18 @@ interface SupplierInfoTabProps {
 }
 
 const supplierTypeLabels: Record<string, string> = {
-  local: 'محلي',
-  international: 'دولي',
+  local: "محلي",
+  international: "دولي",
 };
 
 const categoryLabels: Record<string, string> = {
-  raw_materials: 'مواد خام',
-  spare_parts: 'قطع غيار',
-  services: 'خدمات',
-  equipment: 'معدات',
-  packaging: 'تغليف',
-  logistics: 'خدمات لوجستية',
-  other: 'أخرى',
+  raw_materials: "مواد خام",
+  spare_parts: "قطع غيار",
+  services: "خدمات",
+  equipment: "معدات",
+  packaging: "تغليف",
+  logistics: "خدمات لوجستية",
+  other: "أخرى",
 };
 
 const SupplierInfoTab = ({ supplier }: SupplierInfoTabProps) => {
@@ -62,53 +62,68 @@ const SupplierInfoTab = ({ supplier }: SupplierInfoTabProps) => {
               </div>
             </div>
           )}
-          
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {supplier.phone && (
               <div className="flex items-center gap-3">
                 <Phone className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <p className="text-xs text-muted-foreground">الهاتف الأساسي</p>
-                  <a href={`tel:${supplier.phone}`} className="font-medium hover:text-primary">
+                  <p className="text-xs text-muted-foreground">
+                    الهاتف الأساسي
+                  </p>
+                  <a
+                    href={`tel:${supplier.phone}`}
+                    className="font-medium hover:text-primary"
+                  >
                     {supplier.phone}
                   </a>
                 </div>
               </div>
             )}
-            
+
             {supplier.phone2 && (
               <div className="flex items-center gap-3">
                 <Phone className="h-4 w-4 text-muted-foreground" />
                 <div>
                   <p className="text-xs text-muted-foreground">هاتف إضافي</p>
-                  <a href={`tel:${supplier.phone2}`} className="font-medium hover:text-primary">
+                  <a
+                    href={`tel:${supplier.phone2}`}
+                    className="font-medium hover:text-primary"
+                  >
                     {supplier.phone2}
                   </a>
                 </div>
               </div>
             )}
           </div>
-          
+
           {supplier.email && (
             <div className="flex items-center gap-3">
               <Mail className="h-4 w-4 text-muted-foreground" />
               <div>
-                <p className="text-xs text-muted-foreground">البريد الإلكتروني</p>
-                <a href={`mailto:${supplier.email}`} className="font-medium hover:text-primary">
+                <p className="text-xs text-muted-foreground">
+                  البريد الإلكتروني
+                </p>
+                <a
+                  href={`mailto:${supplier.email}`}
+                  className="font-medium hover:text-primary"
+                >
                   {supplier.email}
                 </a>
               </div>
             </div>
           )}
-          
+
           {supplier.website && (
             <div className="flex items-center gap-3">
               <Globe className="h-4 w-4 text-muted-foreground" />
               <div>
-                <p className="text-xs text-muted-foreground">الموقع الإلكتروني</p>
-                <a 
-                  href={supplier.website} 
-                  target="_blank" 
+                <p className="text-xs text-muted-foreground">
+                  الموقع الإلكتروني
+                </p>
+                <a
+                  href={supplier.website}
+                  target="_blank"
                   rel="noopener noreferrer"
                   className="font-medium hover:text-primary"
                 >
@@ -117,7 +132,7 @@ const SupplierInfoTab = ({ supplier }: SupplierInfoTabProps) => {
               </div>
             </div>
           )}
-          
+
           {supplier.address && (
             <div className="flex items-start gap-3">
               <MapPin className="h-4 w-4 text-muted-foreground mt-1" />
@@ -144,11 +159,12 @@ const SupplierInfoTab = ({ supplier }: SupplierInfoTabProps) => {
               <div>
                 <p className="text-xs text-muted-foreground">نوع المورد</p>
                 <Badge variant="outline" className="mt-1">
-                  {supplierTypeLabels[supplier.supplier_type] || supplier.supplier_type}
+                  {supplierTypeLabels[supplier.supplier_type] ||
+                    supplier.supplier_type}
                 </Badge>
               </div>
             )}
-            
+
             {supplier.category && (
               <div>
                 <p className="text-xs text-muted-foreground">التصنيف</p>
@@ -158,7 +174,7 @@ const SupplierInfoTab = ({ supplier }: SupplierInfoTabProps) => {
               </div>
             )}
           </div>
-          
+
           {supplier.tax_number && (
             <div className="flex items-center gap-3">
               <FileText className="h-4 w-4 text-muted-foreground" />
@@ -186,23 +202,29 @@ const SupplierInfoTab = ({ supplier }: SupplierInfoTabProps) => {
                 <p className="text-xs text-muted-foreground">اسم البنك</p>
                 <p className="font-medium">{supplier.bank_name}</p>
               </div>
-              
+
               {supplier.bank_account && (
                 <div>
                   <p className="text-xs text-muted-foreground">رقم الحساب</p>
-                  <p className="font-mono font-medium">{supplier.bank_account}</p>
+                  <p className="font-mono font-medium">
+                    {supplier.bank_account}
+                  </p>
                 </div>
               )}
-              
+
               {supplier.iban && (
                 <div>
                   <p className="text-xs text-muted-foreground">IBAN</p>
-                  <p className="font-mono font-medium text-sm">{supplier.iban}</p>
+                  <p className="font-mono font-medium text-sm">
+                    {supplier.iban}
+                  </p>
                 </div>
               )}
             </>
           ) : (
-            <p className="text-muted-foreground text-sm">لا توجد بيانات بنكية مسجلة</p>
+            <p className="text-muted-foreground text-sm">
+              لا توجد بيانات بنكية مسجلة
+            </p>
           )}
         </CardContent>
       </Card>

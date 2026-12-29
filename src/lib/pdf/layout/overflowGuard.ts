@@ -6,9 +6,9 @@
  * DOM, runs once before html2canvas snapshot.
  */
 export interface OverflowGuardOptions {
-  selector?: string;          // cells to scan
-  steps?: number[];           // font-size px ladder
-  enableWordBreak?: boolean;  // last-resort word-break
+  selector?: string; // cells to scan
+  steps?: number[]; // font-size px ladder
+  enableWordBreak?: boolean; // last-resort word-break
 }
 
 const DEFAULT_STEPS = [12, 11, 10, 9, 8];
@@ -20,14 +20,16 @@ export interface OverflowReport {
 }
 
 function isOverflowing(el: HTMLElement): boolean {
-  return el.scrollWidth - el.clientWidth > 1 || el.scrollHeight - el.clientHeight > 1;
+  return (
+    el.scrollWidth - el.clientWidth > 1 || el.scrollHeight - el.clientHeight > 1
+  );
 }
 
 export function applyOverflowGuard(
   root: HTMLElement,
   opts: OverflowGuardOptions = {},
 ): OverflowReport {
-  const selector = opts.selector ?? 'td, th, .overflow-guard';
+  const selector = opts.selector ?? "td, th, .overflow-guard";
   const steps = opts.steps ?? DEFAULT_STEPS;
   const enableWordBreak = opts.enableWordBreak !== false;
 
@@ -47,8 +49,8 @@ export function applyOverflowGuard(
       }
     }
     if (!stepped && enableWordBreak) {
-      cell.style.wordBreak = 'break-word';
-      cell.style.overflowWrap = 'anywhere';
+      cell.style.wordBreak = "break-word";
+      cell.style.overflowWrap = "anywhere";
       wrapped++;
     }
   }

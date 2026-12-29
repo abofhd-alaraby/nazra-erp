@@ -25,7 +25,10 @@ export type QuoteItemInput = QuotationItemInput;
 export type QuoteDraft = QuotationDraft;
 export type QuoteItemRow = QuotationItemRow;
 
-export function useQuotesList(search = "", extra: Omit<QuotationFilters, "search"> = {}) {
+export function useQuotesList(
+  search = "",
+  extra: Omit<QuotationFilters, "search"> = {},
+) {
   return useQuery({
     queryKey: ["quotes", { search, ...extra }],
     queryFn: async () => {
@@ -59,7 +62,8 @@ export function useCreateQuote() {
       toast.success(`تم إنشاء عرض السعر ${h.quote_number}`);
       qc.invalidateQueries({ queryKey: ["quotes"] });
     },
-    onError: (e) => toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء عرض السعر"),
+    onError: (e) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء عرض السعر"),
   });
 }
 
@@ -80,7 +84,8 @@ export function useUpdateQuoteStatus() {
 export function useConvertQuoteToOrder() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (quoteId: string) => quotationRepository.convertToOrder(quoteId),
+    mutationFn: (quoteId: string) =>
+      quotationRepository.convertToOrder(quoteId),
     onSuccess: () => {
       toast.success("تم تحويل عرض السعر إلى أمر بيع");
       qc.invalidateQueries({ queryKey: ["quotes"] });
@@ -93,7 +98,8 @@ export function useConvertQuoteToOrder() {
 export function useConvertOrderToInvoice() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (orderId: string) => quotationRepository.convertOrderToInvoice(orderId),
+    mutationFn: (orderId: string) =>
+      quotationRepository.convertOrderToInvoice(orderId),
     onSuccess: () => {
       toast.success("تم إنشاء فاتورة المبيعات");
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
@@ -112,12 +118,17 @@ export function useConvertInvoiceToDelivery() {
     }: {
       invoiceId: string;
       warehouseId?: string | null;
-    }) => quotationRepository.convertInvoiceToDelivery(invoiceId, warehouseId ?? null),
+    }) =>
+      quotationRepository.convertInvoiceToDelivery(
+        invoiceId,
+        warehouseId ?? null,
+      ),
     onSuccess: () => {
       toast.success("تم إنشاء إذن التسليم");
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["delivery-notes"] });
     },
-    onError: (e) => toast.error(getSafeErrorMessage(e) || "فشل إنشاء إذن التسليم"),
+    onError: (e) =>
+      toast.error(getSafeErrorMessage(e) || "فشل إنشاء إذن التسليم"),
   });
 }

@@ -1,35 +1,46 @@
-import { neutralizeCsvCell } from '@/lib/exports/csvSafety';
-import { exportWorkspaceExcel, nestedExportValue } from "@/lib/exports/workspaceExcel";
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { Button } from '@/components/ui/button';
+import { neutralizeCsvCell } from "@/lib/exports/csvSafety";
+import {
+  exportWorkspaceExcel,
+  nestedExportValue,
+} from "@/lib/exports/workspaceExcel";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ColumnSelector, Column } from './ColumnSelector';
-import { generatePDF } from '@/lib/pdfGeneratorLazy';
-import { Download, FileSpreadsheet, FileText, FileJson, Loader2, Save, Plus } from '@/ui/icons';
-import { toast } from 'sonner';
-import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { moneyOutputDenial, runMoneyOutput } from '@/lib/invoices/moneyAccess';
-import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ColumnSelector, Column } from "./ColumnSelector";
+import { generatePDF } from "@/lib/pdfGeneratorLazy";
+import {
+  Download,
+  FileSpreadsheet,
+  FileText,
+  FileJson,
+  Loader2,
+  Save,
+  Plus,
+} from "@/ui/icons";
+import { toast } from "sonner";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
+import { moneyOutputDenial, runMoneyOutput } from "@/lib/invoices/moneyAccess";
+import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
 interface ExportWithTemplateButtonProps {
@@ -39,7 +50,7 @@ interface ExportWithTemplateButtonProps {
   columns: Column[];
 }
 
-type ExportFormat = 'excel' | 'pdf' | 'csv' | 'json';
+type ExportFormat = "excel" | "pdf" | "csv" | "json";
 
 export function ExportWithTemplateButton({
   section,
@@ -50,24 +61,26 @@ export function ExportWithTemplateButton({
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('excel');
-  const [selectedColumns, setSelectedColumns] = useState<string[]>(columns.map((c) => c.key));
+  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>("excel");
+  const [selectedColumns, setSelectedColumns] = useState<string[]>(
+    columns.map((c) => c.key),
+  );
   const [includeLogo, setIncludeLogo] = useState(true);
   const [includeCompanyInfo, setIncludeCompanyInfo] = useState(true);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-  const [newTemplateName, setNewTemplateName] = useState('');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
+  const [newTemplateName, setNewTemplateName] = useState("");
   const [isExporting, setIsExporting] = useState(false);
-  const [activeTab, setActiveTab] = useState('export');
+  const [activeTab, setActiveTab] = useState("export");
 
   // Fetch saved templates
   const { data: templates = [] } = useQuery({
-    queryKey: ['export-templates', section],
+    queryKey: ["export-templates", section],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('export_templates')
-        .select('*')
-        .eq('section', section)
-        .order('is_default', { ascending: false });
+        .from("export_templates")
+        .select("*")
+        .eq("section", section)
+        .order("is_default", { ascending: false });
       if (error) throw error;
       return data;
     },
@@ -78,9 +91,9 @@ export function ExportWithTemplateButton({
   const saveTemplateMutation = useMutation({
     mutationFn: async () => {
       if (!newTemplateName.trim()) {
-        throw new Error('يرجى إدخال اسم القالب');
+        throw new Error("يرجى إدخال اسم القالب");
       }
-      const { error } = await supabase.from('export_templates').insert({
+      const { error } = await supabase.from("export_templates").insert({
         name: newTemplateName,
         section,
         columns: selectedColumns,
@@ -92,12 +105,14 @@ export function ExportWithTemplateButton({
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success('تم حفظ القالب بنجاح');
-      setNewTemplateName('');
-      queryClient.invalidateQueries({ queryKey: ['export-templates', section] });
+      toast.success("تم حفظ القالب بنجاح");
+      setNewTemplateName("");
+      queryClient.invalidateQueries({
+        queryKey: ["export-templates", section],
+      });
     },
     onError: (error: unknown) => {
-      logErrorSafely('ExportWithTemplateButton.saveTemplateMutation', error);
+      logErrorSafely("ExportWithTemplateButton.saveTemplateMutation", error);
       toast.error(getSafeErrorMessage(error));
     },
   });
@@ -121,22 +136,25 @@ export function ExportWithTemplateButton({
 
   const produceExport = async () => {
     if (!data || data.length === 0) {
-      toast.error('لا توجد بيانات للتصدير');
+      toast.error("لا توجد بيانات للتصدير");
       return;
     }
 
     if (selectedColumns.length === 0) {
-      toast.error('يرجى اختيار عمود واحد على الأقل');
+      toast.error("يرجى اختيار عمود واحد على الأقل");
       return;
     }
 
     setIsExporting(true);
     try {
-      const exportColumns = selectedColumns.flatMap(key => { const column = columns.find(c => c.key === key); return column ? [column] : []; });
-      const filename = `${sectionLabel}_${new Date().toISOString().split('T')[0]}`;
+      const exportColumns = selectedColumns.flatMap((key) => {
+        const column = columns.find((c) => c.key === key);
+        return column ? [column] : [];
+      });
+      const filename = `${sectionLabel}_${new Date().toISOString().split("T")[0]}`;
 
       switch (selectedFormat) {
-        case 'pdf':
+        case "pdf":
           await generatePDF({
             title: sectionLabel,
             data,
@@ -146,36 +164,43 @@ export function ExportWithTemplateButton({
           });
           break;
 
-        case 'excel':
-          await exportWorkspaceExcel(data, exportColumns, sectionLabel, filename, { includeLogo, includeCompanyInfo });
+        case "excel":
+          await exportWorkspaceExcel(
+            data,
+            exportColumns,
+            sectionLabel,
+            filename,
+            { includeLogo, includeCompanyInfo },
+          );
           break;
 
-        case 'csv':
+        case "csv":
           await exportToCSV(data, exportColumns, filename);
           break;
 
-        case 'json':
+        case "json":
           exportToJSON(data, exportColumns, filename);
           break;
       }
 
-      toast.success('تم تصدير الملف بنجاح');
+      toast.success("تم تصدير الملف بنجاح");
       setOpen(false);
     } catch (error) {
-      console.error('Export error:', error);
-      toast.error('حدث خطأ أثناء التصدير');
+      console.error("Export error:", error);
+      toast.error("حدث خطأ أثناء التصدير");
     } finally {
       setIsExporting(false);
     }
   };
   const handleExport = async () => {
-    const denial = section === 'invoices' ? moneyOutputDenial(moneyAccess) : null;
+    const denial =
+      section === "invoices" ? moneyOutputDenial(moneyAccess) : null;
     if (denial) {
       toast.error(denial);
       return;
     }
     // The invoice export writes the amounts, so it only runs inside a grant.
-    if (section === 'invoices') {
+    if (section === "invoices") {
       await runMoneyOutput(moneyAccess, () => produceExport());
       return;
     }
@@ -191,13 +216,13 @@ export function ExportWithTemplateButton({
       return newRow;
     });
 
-    const XLSX = await import('xlsx');
+    const XLSX = await import("xlsx");
     const worksheet = XLSX.utils.json_to_sheet(exportData);
     const csv = XLSX.utils.sheet_to_csv(worksheet);
 
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = url;
     link.download = `${filename}.csv`;
     link.click();
@@ -214,9 +239,9 @@ export function ExportWithTemplateButton({
     });
 
     const json = JSON.stringify(exportData, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
+    const blob = new Blob([json], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = url;
     link.download = `${filename}.json`;
     link.click();
@@ -248,17 +273,21 @@ export function ExportWithTemplateButton({
               <div className="space-y-2">
                 <Label>اختر قالب</Label>
                 <Select
-                  value={selectedTemplateId || '__default__'}
-                  onValueChange={(v) => setSelectedTemplateId(v === '__default__' ? '' : v)}
+                  value={selectedTemplateId || "__default__"}
+                  onValueChange={(v) =>
+                    setSelectedTemplateId(v === "__default__" ? "" : v)
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="القالب الافتراضي" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__default__">القالب الافتراضي</SelectItem>
+                    <SelectItem value="__default__">
+                      القالب الافتراضي
+                    </SelectItem>
                     {templates.map((template) => (
                       <SelectItem key={template.id} value={template.id}>
-                        {template.name} {template.is_default && '(افتراضي)'}
+                        {template.name} {template.is_default && "(افتراضي)"}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -272,9 +301,9 @@ export function ExportWithTemplateButton({
               <div className="grid grid-cols-4 gap-2">
                 <Button
                   type="button"
-                  variant={selectedFormat === 'excel' ? 'default' : 'outline'}
+                  variant={selectedFormat === "excel" ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setSelectedFormat('excel')}
+                  onClick={() => setSelectedFormat("excel")}
                   className="flex flex-col h-auto py-3"
                 >
                   <FileSpreadsheet className="h-5 w-5 mb-1" />
@@ -282,9 +311,9 @@ export function ExportWithTemplateButton({
                 </Button>
                 <Button
                   type="button"
-                  variant={selectedFormat === 'pdf' ? 'default' : 'outline'}
+                  variant={selectedFormat === "pdf" ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setSelectedFormat('pdf')}
+                  onClick={() => setSelectedFormat("pdf")}
                   className="flex flex-col h-auto py-3"
                 >
                   <FileText className="h-5 w-5 mb-1" />
@@ -292,9 +321,9 @@ export function ExportWithTemplateButton({
                 </Button>
                 <Button
                   type="button"
-                  variant={selectedFormat === 'csv' ? 'default' : 'outline'}
+                  variant={selectedFormat === "csv" ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setSelectedFormat('csv')}
+                  onClick={() => setSelectedFormat("csv")}
                   className="flex flex-col h-auto py-3"
                 >
                   <FileSpreadsheet className="h-5 w-5 mb-1" />
@@ -302,9 +331,9 @@ export function ExportWithTemplateButton({
                 </Button>
                 <Button
                   type="button"
-                  variant={selectedFormat === 'json' ? 'default' : 'outline'}
+                  variant={selectedFormat === "json" ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setSelectedFormat('json')}
+                  onClick={() => setSelectedFormat("json")}
                   className="flex flex-col h-auto py-3"
                 >
                   <FileJson className="h-5 w-5 mb-1" />
@@ -324,7 +353,7 @@ export function ExportWithTemplateButton({
             </div>
 
             {/* PDF Options */}
-            {(selectedFormat === 'pdf' || selectedFormat === 'excel') && (
+            {(selectedFormat === "pdf" || selectedFormat === "excel") && (
               <div className="space-y-3 p-3 bg-muted/50 rounded-lg">
                 <div className="flex items-center gap-2">
                   <Checkbox
@@ -332,7 +361,10 @@ export function ExportWithTemplateButton({
                     checked={includeLogo}
                     onCheckedChange={(checked) => setIncludeLogo(!!checked)}
                   />
-                  <label htmlFor="includeLogo" className="text-sm cursor-pointer">
+                  <label
+                    htmlFor="includeLogo"
+                    className="text-sm cursor-pointer"
+                  >
                     تضمين شعار الشركة
                   </label>
                 </div>
@@ -340,9 +372,14 @@ export function ExportWithTemplateButton({
                   <Checkbox
                     id="includeCompanyInfo"
                     checked={includeCompanyInfo}
-                    onCheckedChange={(checked) => setIncludeCompanyInfo(!!checked)}
+                    onCheckedChange={(checked) =>
+                      setIncludeCompanyInfo(!!checked)
+                    }
                   />
-                  <label htmlFor="includeCompanyInfo" className="text-sm cursor-pointer">
+                  <label
+                    htmlFor="includeCompanyInfo"
+                    className="text-sm cursor-pointer"
+                  >
                     تضمين معلومات الشركة
                   </label>
                 </div>
@@ -379,19 +416,30 @@ export function ExportWithTemplateButton({
             </div>
 
             <div className="p-3 bg-muted/50 rounded-lg space-y-2 text-sm">
-              <p><strong>الصيغة:</strong> {selectedFormat.toUpperCase()}</p>
-              <p><strong>الأعمدة:</strong> {selectedColumns.length} عمود</p>
-              {selectedFormat === 'pdf' && (
+              <p>
+                <strong>الصيغة:</strong> {selectedFormat.toUpperCase()}
+              </p>
+              <p>
+                <strong>الأعمدة:</strong> {selectedColumns.length} عمود
+              </p>
+              {selectedFormat === "pdf" && (
                 <>
-                  <p><strong>شعار الشركة:</strong> {includeLogo ? 'نعم' : 'لا'}</p>
-                  <p><strong>معلومات الشركة:</strong> {includeCompanyInfo ? 'نعم' : 'لا'}</p>
+                  <p>
+                    <strong>شعار الشركة:</strong> {includeLogo ? "نعم" : "لا"}
+                  </p>
+                  <p>
+                    <strong>معلومات الشركة:</strong>{" "}
+                    {includeCompanyInfo ? "نعم" : "لا"}
+                  </p>
                 </>
               )}
             </div>
 
             <Button
               onClick={() => saveTemplateMutation.mutate()}
-              disabled={saveTemplateMutation.isPending || !newTemplateName.trim()}
+              disabled={
+                saveTemplateMutation.isPending || !newTemplateName.trim()
+              }
               className="w-full"
             >
               {saveTemplateMutation.isPending ? (

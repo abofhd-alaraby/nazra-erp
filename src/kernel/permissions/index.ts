@@ -14,7 +14,13 @@ export class StaticPermissionSet implements PermissionSet {
   constructor(permissions: Iterable<Permission>) {
     this.set = new Set(permissions);
   }
-  has(p: Permission): boolean { return this.set.has(p); }
-  hasAll(ps: readonly Permission[]): boolean { return ps.every((p) => this.set.has(p)); }
-  hasAny(ps: readonly Permission[]): boolean { return ps.some((p) => this.set.has(p)); }
+  has(p: Permission): boolean {
+    return this.set.has(p);
+  }
+  hasAll(ps: readonly Permission[]): boolean {
+    return ps.every((p) => this.set.has(p));
+  }
+  hasAny(ps: readonly Permission[]): boolean {
+    return ps.some((p) => this.set.has(p));
+  }
 }

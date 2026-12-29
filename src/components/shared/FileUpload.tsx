@@ -1,68 +1,86 @@
-import { useState, useCallback, useRef } from 'react';
-import { Upload, X, FileText, Image, FileSpreadsheet, Archive, File, Loader2 } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/utils';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { useTenant } from '@/hooks/useTenant';
-import { toast } from 'sonner';
-import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
+import { useState, useCallback, useRef } from "react";
+import {
+  Upload,
+  X,
+  FileText,
+  Image,
+  FileSpreadsheet,
+  Archive,
+  File,
+  Loader2,
+} from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useTenant } from "@/hooks/useTenant";
+import { toast } from "sonner";
+import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
 
 const FILE_TYPES = {
   image: {
-    extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'],
-    mimeTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'],
+    extensions: ["jpg", "jpeg", "png", "gif", "webp", "svg"],
+    mimeTypes: [
+      "image/jpeg",
+      "image/png",
+      "image/gif",
+      "image/webp",
+      "image/svg+xml",
+    ],
     icon: Image,
-    label: 'صورة',
+    label: "صورة",
   },
   document: {
-    extensions: ['pdf', 'doc', 'docx', 'txt', 'rtf'],
+    extensions: ["pdf", "doc", "docx", "txt", "rtf"],
     mimeTypes: [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'text/plain',
-      'application/rtf',
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "text/plain",
+      "application/rtf",
     ],
     icon: FileText,
-    label: 'مستند',
+    label: "مستند",
   },
   spreadsheet: {
-    extensions: ['xls', 'xlsx', 'csv'],
+    extensions: ["xls", "xlsx", "csv"],
     mimeTypes: [
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'text/csv',
+      "application/vnd.ms-excel",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "text/csv",
     ],
     icon: FileSpreadsheet,
-    label: 'جدول بيانات',
+    label: "جدول بيانات",
   },
   archive: {
-    extensions: ['zip', 'rar', '7z', 'tar', 'gz'],
+    extensions: ["zip", "rar", "7z", "tar", "gz"],
     mimeTypes: [
-      'application/zip',
-      'application/x-rar-compressed',
-      'application/x-7z-compressed',
-      'application/x-tar',
-      'application/gzip',
+      "application/zip",
+      "application/x-rar-compressed",
+      "application/x-7z-compressed",
+      "application/x-tar",
+      "application/gzip",
     ],
     icon: Archive,
-    label: 'ملف مضغوط',
+    label: "ملف مضغوط",
   },
 };
 
 function getFileType(file: File): string {
-  const extension = file.name.split('.').pop()?.toLowerCase() || '';
-  
+  const extension = file.name.split(".").pop()?.toLowerCase() || "";
+
   for (const [type, config] of Object.entries(FILE_TYPES)) {
-    if (config.extensions.includes(extension) || config.mimeTypes.includes(file.type)) {
+    if (
+      config.extensions.includes(extension) ||
+      config.mimeTypes.includes(file.type)
+    ) {
       return type;
     }
   }
-  return 'other';
+  return "other";
 }
 
 function getFileIcon(fileType: string) {
@@ -112,122 +130,138 @@ export function FileUpload({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    if (!disabled) setIsDragging(true);
-  }, [disabled]);
+  const handleDragOver = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      if (!disabled) setIsDragging(true);
+    },
+    [disabled],
+  );
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
   }, []);
 
-  const validateFile = useCallback((file: File): boolean => {
-    if (file.size > maxSize) {
-      toast.error(`حجم الملف يتجاوز الحد الأقصى (${formatFileSize(maxSize)})`);
-      return false;
-    }
-    return true;
-  }, [maxSize]);
+  const validateFile = useCallback(
+    (file: File): boolean => {
+      if (file.size > maxSize) {
+        toast.error(
+          `حجم الملف يتجاوز الحد الأقصى (${formatFileSize(maxSize)})`,
+        );
+        return false;
+      }
+      return true;
+    },
+    [maxSize],
+  );
 
-  const uploadFile = useCallback(async (file: File) => {
-    if (!user || !validateFile(file)) return;
-    if (!tenantId) {
-      toast.error('تعذّر تحديد الشركة الحالية');
-      return;
-    }
-
-    setIsUploading(true);
-    setUploadProgress(0);
-
-    try {
-      const fileType = getFileType(file);
-      const fileExtension = file.name.split('.').pop();
-      const fileName = `${tenantId}/${entityType}/${entityId}/${Date.now()}-${crypto.randomUUID()}.${fileExtension}`;
-
-      // Simulate progress
-      const progressInterval = setInterval(() => {
-        setUploadProgress((prev) => Math.min(prev + 10, 90));
-      }, 100);
-
-      // Upload to storage
-      const { data: storageData, error: storageError } = await supabase.storage
-        .from('documents')
-        .upload(fileName, file, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      clearInterval(progressInterval);
-
-      if (storageError) throw storageError;
-
-      // Store only the object path; short-lived links are issued when viewing.
-      const fileUrl = fileName;
-
-      // Save to attachments table
-      const { data: attachmentData, error: attachmentError } = await supabase
-        .from('attachments')
-        .insert({
-          entity_type: entityType,
-          entity_id: entityId,
-          file_name: file.name,
-          file_url: fileUrl,
-          file_type: fileType,
-          file_size: file.size,
-          mime_type: file.type,
-          uploaded_by: user.id,
-        })
-        .select()
-        .single();
-
-      if (attachmentError) throw attachmentError;
-
-      setUploadProgress(100);
-      toast.success('تم رفع الملف بنجاح');
-
-      if (onUploadComplete) {
-        onUploadComplete({
-          id: attachmentData.id,
-          name: file.name,
-          url: fileUrl,
-          type: fileType,
-          size: file.size,
-          mimeType: file.type,
-        });
+  const uploadFile = useCallback(
+    async (file: File) => {
+      if (!user || !validateFile(file)) return;
+      if (!tenantId) {
+        toast.error("تعذّر تحديد الشركة الحالية");
+        return;
       }
 
-      setSelectedFile(null);
-    } catch (error: unknown) {
-      logErrorSafely('FileUpload.handleUpload', error);
-      toast.error('فشل رفع الملف: ' + getSafeErrorMessage(error));
-    } finally {
-      setIsUploading(false);
+      setIsUploading(true);
       setUploadProgress(0);
-    }
-  }, [user, tenantId, entityType, entityId, onUploadComplete, validateFile]);
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
+      try {
+        const fileType = getFileType(file);
+        const fileExtension = file.name.split(".").pop();
+        const fileName = `${tenantId}/${entityType}/${entityId}/${Date.now()}-${crypto.randomUUID()}.${fileExtension}`;
 
-    if (disabled) return;
+        // Simulate progress
+        const progressInterval = setInterval(() => {
+          setUploadProgress((prev) => Math.min(prev + 10, 90));
+        }, 100);
 
-    const files = e.dataTransfer.files;
-    if (files.length > 0) {
-      // One action: choosing the file uploads it. There is no second confirm step to miss.
-      void uploadFile(files[0]);
-    }
-  }, [disabled, uploadFile]);
+        // Upload to storage
+        const { data: storageData, error: storageError } =
+          await supabase.storage.from("documents").upload(fileName, file, {
+            cacheControl: "3600",
+            upsert: false,
+          });
 
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      // One action: choosing the file uploads it.
-      void uploadFile(files[0]);
-    }
-    e.target.value = '';
-  }, [uploadFile]);
+        clearInterval(progressInterval);
+
+        if (storageError) throw storageError;
+
+        // Store only the object path; short-lived links are issued when viewing.
+        const fileUrl = fileName;
+
+        // Save to attachments table
+        const { data: attachmentData, error: attachmentError } = await supabase
+          .from("attachments")
+          .insert({
+            entity_type: entityType,
+            entity_id: entityId,
+            file_name: file.name,
+            file_url: fileUrl,
+            file_type: fileType,
+            file_size: file.size,
+            mime_type: file.type,
+            uploaded_by: user.id,
+          })
+          .select()
+          .single();
+
+        if (attachmentError) throw attachmentError;
+
+        setUploadProgress(100);
+        toast.success("تم رفع الملف بنجاح");
+
+        if (onUploadComplete) {
+          onUploadComplete({
+            id: attachmentData.id,
+            name: file.name,
+            url: fileUrl,
+            type: fileType,
+            size: file.size,
+            mimeType: file.type,
+          });
+        }
+
+        setSelectedFile(null);
+      } catch (error: unknown) {
+        logErrorSafely("FileUpload.handleUpload", error);
+        toast.error("فشل رفع الملف: " + getSafeErrorMessage(error));
+      } finally {
+        setIsUploading(false);
+        setUploadProgress(0);
+      }
+    },
+    [user, tenantId, entityType, entityId, onUploadComplete, validateFile],
+  );
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+
+      if (disabled) return;
+
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        // One action: choosing the file uploads it. There is no second confirm step to miss.
+        void uploadFile(files[0]);
+      }
+    },
+    [disabled, uploadFile],
+  );
+
+  const handleFileSelect = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (files && files.length > 0) {
+        // One action: choosing the file uploads it.
+        void uploadFile(files[0]);
+      }
+      e.target.value = "";
+    },
+    [uploadFile],
+  );
 
   const handleUpload = useCallback(() => {
     if (selectedFile) {
@@ -238,20 +272,24 @@ export function FileUpload({
   const handleClear = useCallback(() => {
     setSelectedFile(null);
     if (inputRef.current) {
-      inputRef.current.value = '';
+      inputRef.current.value = "";
     }
   }, []);
 
-  const FileIcon = selectedFile ? getFileIcon(getFileType(selectedFile)) : Upload;
+  const FileIcon = selectedFile
+    ? getFileIcon(getFileType(selectedFile))
+    : Upload;
 
   return (
-    <div className={cn('space-y-3', className)}>
+    <div className={cn("space-y-3", className)}>
       <div
         className={cn(
-          'border-2 border-dashed rounded-lg p-6 text-center transition-colors cursor-pointer',
-          isDragging && 'border-primary bg-primary/5',
-          disabled && 'opacity-50 cursor-not-allowed',
-          !isDragging && !disabled && 'border-muted-foreground/25 hover:border-primary/50'
+          "border-2 border-dashed rounded-lg p-6 text-center transition-colors cursor-pointer",
+          isDragging && "border-primary bg-primary/5",
+          disabled && "opacity-50 cursor-not-allowed",
+          !isDragging &&
+            !disabled &&
+            "border-muted-foreground/25 hover:border-primary/50",
         )}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}

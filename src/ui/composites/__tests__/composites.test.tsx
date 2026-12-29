@@ -36,7 +36,13 @@ const rows: Row[] = [
 ];
 const columns: ColumnDef<Row>[] = [
   { id: "name", header: "Name", accessor: "name", sortable: true },
-  { id: "amount", header: "Amount", accessor: "amount", sortable: true, align: "end" },
+  {
+    id: "amount",
+    header: "Amount",
+    accessor: "amount",
+    sortable: true,
+    align: "end",
+  },
 ];
 
 describe("Composites — smoke", () => {
@@ -50,8 +56,16 @@ describe("Composites — smoke", () => {
   });
 
   it("renders page composites", () => {
-    render(<PageHeader title="Customers" description="All clients" actions={<button>New</button>} />);
-    expect(screen.getByRole("heading", { name: "Customers", level: 1 })).toBeInTheDocument();
+    render(
+      <PageHeader
+        title="Customers"
+        description="All clients"
+        actions={<button>New</button>}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Customers", level: 1 }),
+    ).toBeInTheDocument();
     render(
       <StatGrid columns={3}>
         <Stat label="Revenue" value="1,000" />
@@ -60,7 +74,10 @@ describe("Composites — smoke", () => {
     expect(screen.getByText("Revenue")).toBeInTheDocument();
     render(
       <DescriptionList
-        items={[{ term: "Name", description: "Acme" }, { term: "Status", description: "Active" }]}
+        items={[
+          { term: "Name", description: "Acme" },
+          { term: "Status", description: "Active" },
+        ]}
       />,
     );
     expect(screen.getByText("Acme")).toBeInTheDocument();
@@ -111,9 +128,7 @@ describe("Composites — smoke", () => {
   it("FormDialog renders zero portal nodes (Shell owns overlays)", () => {
     const events: OverlayUIEvent[] = [];
     const { container } = render(
-      <FormDialog
-        config={{ id: "d1", title: "Edit", bodySlot: "editBody" }}
-      >
+      <FormDialog config={{ id: "d1", title: "Edit", bodySlot: "editBody" }}>
         {({ spec, open }) => {
           // Trigger open synchronously to confirm event is enveloped.
           open((e) => events.push(e));
@@ -122,7 +137,9 @@ describe("Composites — smoke", () => {
       </FormDialog>,
     );
     // No portal: nothing rendered outside the React root container.
-    expect(container.querySelector("[data-testid='dlg-spec']")).toBeInTheDocument();
+    expect(
+      container.querySelector("[data-testid='dlg-spec']"),
+    ).toBeInTheDocument();
     expect(document.body.querySelectorAll("[role='dialog']").length).toBe(0);
     expect(events[0]?.type).toBe("overlay.open");
     expect(events[0]?.payload).toEqual({ id: "d1" });
@@ -181,7 +198,10 @@ describe("Composites — smoke", () => {
   });
 
   it("Contract event envelope is type-safe (compile-time)", () => {
-    const ev: CompositeEvent<"x", { a: number }> = { type: "x", payload: { a: 1 } };
+    const ev: CompositeEvent<"x", { a: number }> = {
+      type: "x",
+      payload: { a: 1 },
+    };
     const p: EventPayload = { k: "v", n: 1, b: true, arr: [1, 2] };
     expect(ev.type).toBe("x");
     expect(p.k).toBe("v");

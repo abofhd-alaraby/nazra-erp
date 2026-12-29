@@ -1,7 +1,13 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { AttachmentUploadForm } from '@/components/shared/AttachmentUploadForm';
-import { AttachmentsList } from '@/components/shared/AttachmentsList';
-import { Paperclip } from '@/ui/icons';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { AttachmentUploadForm } from "@/components/shared/AttachmentUploadForm";
+import { AttachmentsList } from "@/components/shared/AttachmentsList";
+import { Paperclip } from "@/ui/icons";
 
 interface DocumentsSectionProps {
   userId: string;

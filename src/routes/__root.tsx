@@ -72,71 +72,107 @@ const PREVIEW_BANNER = `(function(){try{if(location.hostname.indexOf('id-preview
 
 const CRITICAL_CSS = `body{font-family:'Cairo',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;direction:rtl;margin:0;min-height:100vh;}`;
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "commit-sha", content: getBuildInfo().commitSha },
-      {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes",
-      },
-      { name: "google-site-verification", content: "3d03T10mQkqh4XGwHgspVQeoQXOltKGPIG_s1BhMXM4" },
-      { httpEquiv: "Content-Security-Policy", content: CSP },
-      { title: SITE_TITLE },
-      { name: "title", content: SITE_TITLE },
-      { name: "description", content: SITE_DESCRIPTION },
-      { name: "author", content: "Nazra" },
-      { name: "keywords", content: "ERP, نظام إدارة, المبيعات, المخزون, الفواتير, العملاء, الموردين" },
-      { name: "theme-color", content: STANDALONE_COLORS.brand },
-      { name: "mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "نظرة" },
-      { name: "application-name", content: "نظرة" },
-      { name: "msapplication-TileColor", content: STANDALONE_COLORS.brand },
-      { name: "msapplication-TileImage", content: "/icons/icon-144x144.png" },
-      { name: "msapplication-config", content: "none" },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: SITE_URL },
-      { property: "og:title", content: SITE_TITLE },
-      { property: "og:description", content: SITE_DESCRIPTION },
-      { property: "og:image", content: OG_IMAGE },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: SITE_TITLE },
-      { property: "og:locale", content: "ar_SA" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:url", content: SITE_URL },
-      { name: "twitter:title", content: SITE_TITLE },
-      { name: "twitter:description", content: SITE_DESCRIPTION },
-      { name: "twitter:image", content: OG_IMAGE },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
-      { rel: "icon", type: "image/png", sizes: "32x32", href: "/icons/icon-72x72.png" },
-      { rel: "icon", type: "image/png", sizes: "16x16", href: "/icons/icon-72x72.png" },
-      { rel: "apple-touch-icon", href: "/icons/icon-152x152.png" },
-      { rel: "apple-touch-icon", sizes: "120x120", href: "/icons/icon-128x128.png" },
-      { rel: "apple-touch-icon", sizes: "152x152", href: "/icons/icon-152x152.png" },
-      { rel: "apple-touch-icon", sizes: "180x180", href: "/icons/icon-192x192.png" },
-      { rel: "apple-touch-icon", sizes: "167x167", href: "/icons/icon-192x192.png" },
-      { rel: "apple-touch-startup-image", href: "/icons/icon-512x512.png" },
-      { rel: "canonical", href: SITE_URL },
-    ],
-    scripts: [
-      { children: THEME_BOOTSTRAP },
-      { children: PREBOOT_ERROR_BUFFER },
-      { type: "application/ld+json", children: STRUCTURED_DATA },
-    ],
-    styles: [{ children: CRITICAL_CSS }],
-  }),
-  shellComponent: RootShell,
-  component: RootComponent,
-  notFoundComponent: NotFound,
-  errorComponent: RootErrorComponent,
-});
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
+  {
+    head: () => ({
+      meta: [
+        { charSet: "utf-8" },
+        { name: "commit-sha", content: getBuildInfo().commitSha },
+        {
+          name: "viewport",
+          content:
+            "width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes",
+        },
+        {
+          name: "google-site-verification",
+          content: "3d03T10mQkqh4XGwHgspVQeoQXOltKGPIG_s1BhMXM4",
+        },
+        { httpEquiv: "Content-Security-Policy", content: CSP },
+        { title: SITE_TITLE },
+        { name: "title", content: SITE_TITLE },
+        { name: "description", content: SITE_DESCRIPTION },
+        { name: "author", content: "Nazra" },
+        {
+          name: "keywords",
+          content:
+            "ERP, نظام إدارة, المبيعات, المخزون, الفواتير, العملاء, الموردين",
+        },
+        { name: "theme-color", content: STANDALONE_COLORS.brand },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+        { name: "apple-mobile-web-app-title", content: "نظرة" },
+        { name: "application-name", content: "نظرة" },
+        { name: "msapplication-TileColor", content: STANDALONE_COLORS.brand },
+        { name: "msapplication-TileImage", content: "/icons/icon-144x144.png" },
+        { name: "msapplication-config", content: "none" },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: SITE_URL },
+        { property: "og:title", content: SITE_TITLE },
+        { property: "og:description", content: SITE_DESCRIPTION },
+        { property: "og:image", content: OG_IMAGE },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: SITE_TITLE },
+        { property: "og:locale", content: "ar_SA" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:url", content: SITE_URL },
+        { name: "twitter:title", content: SITE_TITLE },
+        { name: "twitter:description", content: SITE_DESCRIPTION },
+        { name: "twitter:image", content: OG_IMAGE },
+      ],
+      links: [
+        { rel: "stylesheet", href: appCss },
+        { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
+        {
+          rel: "icon",
+          type: "image/png",
+          sizes: "32x32",
+          href: "/icons/icon-72x72.png",
+        },
+        {
+          rel: "icon",
+          type: "image/png",
+          sizes: "16x16",
+          href: "/icons/icon-72x72.png",
+        },
+        { rel: "apple-touch-icon", href: "/icons/icon-152x152.png" },
+        {
+          rel: "apple-touch-icon",
+          sizes: "120x120",
+          href: "/icons/icon-128x128.png",
+        },
+        {
+          rel: "apple-touch-icon",
+          sizes: "152x152",
+          href: "/icons/icon-152x152.png",
+        },
+        {
+          rel: "apple-touch-icon",
+          sizes: "180x180",
+          href: "/icons/icon-192x192.png",
+        },
+        {
+          rel: "apple-touch-icon",
+          sizes: "167x167",
+          href: "/icons/icon-192x192.png",
+        },
+        { rel: "apple-touch-startup-image", href: "/icons/icon-512x512.png" },
+        { rel: "canonical", href: SITE_URL },
+      ],
+      scripts: [
+        { children: THEME_BOOTSTRAP },
+        { children: PREBOOT_ERROR_BUFFER },
+        { type: "application/ld+json", children: STRUCTURED_DATA },
+      ],
+      styles: [{ children: CRITICAL_CSS }],
+    }),
+    shellComponent: RootShell,
+    component: RootComponent,
+    notFoundComponent: NotFound,
+    errorComponent: RootErrorComponent,
+  },
+);
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
@@ -146,9 +182,20 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         <noscript>
-          <div style={{ padding: "2rem", textAlign: "center", fontFamily: "Cairo,sans-serif", direction: "rtl" }}>
-            <h1 style={{ color: "hsl(var(--destructive-text))" }}>هذا التطبيق يحتاج إلى تفعيل JavaScript</h1>
-            <p>يرجى تفعيل JavaScript في إعدادات المتصفح ثم إعادة تحميل الصفحة.</p>
+          <div
+            style={{
+              padding: "2rem",
+              textAlign: "center",
+              fontFamily: "Cairo,sans-serif",
+              direction: "rtl",
+            }}
+          >
+            <h1 style={{ color: "hsl(var(--destructive-text))" }}>
+              هذا التطبيق يحتاج إلى تفعيل JavaScript
+            </h1>
+            <p>
+              يرجى تفعيل JavaScript في إعدادات المتصفح ثم إعادة تحميل الصفحة.
+            </p>
           </div>
         </noscript>
         {children}
@@ -179,10 +226,10 @@ function RootComponent() {
         <AuthProvider>
           <CurrencyProvider>
             <TooltipProvider>
-            <Toaster />
-            <Sonner />
-            <ReloadPrompt />
-            <RouteSeo />
+              <Toaster />
+              <Sonner />
+              <ReloadPrompt />
+              <RouteSeo />
               <Outlet />
             </TooltipProvider>
           </CurrencyProvider>
@@ -202,10 +249,15 @@ function RootErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
+    <div
+      dir="rtl"
+      className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground"
+    >
       <div className="w-full max-w-md space-y-4 rounded-lg border border-border bg-card p-8 text-center shadow-sm">
         <h1 className="text-xl font-bold">This page didn't load</h1>
-        <p className="text-sm text-muted-foreground">تعذّر تحميل هذه الصفحة. حاول مرة أخرى أو عد إلى الرئيسية.</p>
+        <p className="text-sm text-muted-foreground">
+          تعذّر تحميل هذه الصفحة. حاول مرة أخرى أو عد إلى الرئيسية.
+        </p>
         <div className="flex justify-center gap-3">
           <button
             type="button"

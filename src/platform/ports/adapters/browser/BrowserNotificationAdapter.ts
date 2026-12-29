@@ -1,4 +1,7 @@
-import type { NotificationPort, NotificationPayload } from "../../NotificationPort";
+import type {
+  NotificationPort,
+  NotificationPayload,
+} from "../../NotificationPort";
 import { toast } from "@/hooks/use-toast";
 
 export class BrowserNotificationAdapter implements NotificationPort {

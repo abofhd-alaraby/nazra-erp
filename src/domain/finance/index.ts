@@ -39,10 +39,7 @@ export type { InvoiceNumberDomainError } from "./invoice/InvoiceNumber";
 export type { InvoiceId } from "./invoice/InvoiceId";
 
 export { InvoiceLine } from "./invoice/InvoiceLine";
-export type {
-  InvoiceLineProps,
-  InvoiceLineError,
-} from "./invoice/InvoiceLine";
+export type { InvoiceLineProps, InvoiceLineError } from "./invoice/InvoiceLine";
 
 // ── Errors (discriminated union) ────────────────────────────────────────
 export type { InvoiceDomainError } from "./invoice/errors/InvoiceDomainError";

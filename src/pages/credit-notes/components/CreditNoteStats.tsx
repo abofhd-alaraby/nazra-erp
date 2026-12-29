@@ -1,8 +1,7 @@
-import { Card, CardContent } from '@/components/ui/card';
-import { RotateCcw, FileText } from '@/ui/icons';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { formatNumber } from '@/lib/format';
-
+import { Card, CardContent } from "@/components/ui/card";
+import { RotateCcw, FileText } from "@/ui/icons";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { formatNumber } from "@/lib/format";
 
 interface Props {
   total: number;
@@ -14,7 +13,7 @@ export function CreditNoteStats({ total, totalAmount, confirmed }: Props) {
   const isMobile = useIsMobile();
 
   return (
-    <div className={`grid gap-4 ${isMobile ? 'grid-cols-2' : 'grid-cols-3'}`}>
+    <div className={`grid gap-4 ${isMobile ? "grid-cols-2" : "grid-cols-3"}`}>
       <Card>
         <CardContent className="p-4">
           <div className="flex items-center gap-3">

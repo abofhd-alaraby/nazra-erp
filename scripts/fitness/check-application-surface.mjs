@@ -40,13 +40,25 @@ const FORBIDDEN_PATH_PATTERNS = [
   { re: /\/__tests__\//, why: "barrel re-exports from __tests__/" },
   { re: /\/fakes\//, why: "barrel re-exports from fakes/" },
   { re: /\/__mocks__\//, why: "barrel re-exports from __mocks__/" },
-  { re: /(Mapper|Codec|Util|Utils|Helpers|Internal)(\.ts)?$/, why: "barrel re-exports a non-public file kind" },
+  {
+    re: /(Mapper|Codec|Util|Utils|Helpers|Internal)(\.ts)?$/,
+    why: "barrel re-exports a non-public file kind",
+  },
 ];
 
 const FORBIDDEN_SOURCE_PATTERNS = [
-  { re: /^@\/infrastructure\//, why: "barrel re-exports from @/infrastructure/**" },
-  { re: /^src\/infrastructure\//, why: "barrel re-exports from src/infrastructure/**" },
-  { re: /^@\/domain\//, why: "barrel re-exports from @/domain/** (application must wrap, not punch through)" },
+  {
+    re: /^@\/infrastructure\//,
+    why: "barrel re-exports from @/infrastructure/**",
+  },
+  {
+    re: /^src\/infrastructure\//,
+    why: "barrel re-exports from src/infrastructure/**",
+  },
+  {
+    re: /^@\/domain\//,
+    why: "barrel re-exports from @/domain/** (application must wrap, not punch through)",
+  },
 ];
 
 const FORBIDDEN_SYMBOL_PATTERNS = [

@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { Eye, Pencil, Trash2, MoreHorizontal, Loader2 } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import { useState } from "react";
+import { Eye, Pencil, Trash2, MoreHorizontal, Loader2 } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,8 +17,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 interface DataTableActionsProps {
   onView?: () => void;
@@ -30,7 +30,7 @@ interface DataTableActionsProps {
   isDeleting?: boolean;
   deleteTitle?: string;
   deleteDescription?: string;
-  variant?: 'buttons' | 'dropdown';
+  variant?: "buttons" | "dropdown";
   /** عناصر إضافية اختيارية تظهر في قائمة الـ⋮ — الشاشة اللي بتطلبها بس هي اللي بتمرّرها */
   extraItems?: Array<{
     key: string;
@@ -52,9 +52,9 @@ export function DataTableActions({
   canEdit = true,
   canDelete = true,
   isDeleting = false,
-  deleteTitle = 'تأكيد الحذف',
-  deleteDescription = 'هل أنت متأكد من حذف هذا العنصر؟ لا يمكن التراجع عن هذا الإجراء.',
-  variant = 'buttons',
+  deleteTitle = "تأكيد الحذف",
+  deleteDescription = "هل أنت متأكد من حذف هذا العنصر؟ لا يمكن التراجع عن هذا الإجراء.",
+  variant = "buttons",
   extraItems,
   className,
 }: DataTableActionsProps) {
@@ -67,12 +67,16 @@ export function DataTableActions({
     }
   };
 
-  if (variant === 'dropdown') {
+  if (variant === "dropdown") {
     return (
       <>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className={cn('h-8 w-8', className)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn("h-8 w-8", className)}
+            >
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -124,7 +128,9 @@ export function DataTableActions({
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{deleteTitle}</AlertDialogTitle>
-              <AlertDialogDescription>{deleteDescription}</AlertDialogDescription>
+              <AlertDialogDescription>
+                {deleteDescription}
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>إلغاء</AlertDialogCancel>
@@ -133,7 +139,11 @@ export function DataTableActions({
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 disabled={isDeleting}
               >
-                {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'حذف'}
+                {isDeleting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "حذف"
+                )}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -144,7 +154,7 @@ export function DataTableActions({
 
   return (
     <>
-      <div className={cn('flex items-center gap-1', className)}>
+      <div className={cn("flex items-center gap-1", className)}>
         {canView && onView && (
           <Button
             variant="ghost"
@@ -198,7 +208,11 @@ export function DataTableActions({
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={isDeleting}
             >
-              {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'حذف'}
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                "حذف"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

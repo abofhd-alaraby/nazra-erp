@@ -29,7 +29,8 @@ export function useShellServices(): ShellServices {
 
 export const useShellEventBus = (): ShellEventBus => useShellServices().events;
 export const useSlotRegistry = (): SlotRegistry => useShellServices().slots;
-export const useLocationAdapter = (): LocationAdapter => useShellServices().location;
+export const useLocationAdapter = (): LocationAdapter =>
+  useShellServices().location;
 export const useNotificationProvider = (): NotificationProvider | null =>
   useShellServices().notifications;
 export const useShellUser = (): ShellUser | null => useShellServices().user;

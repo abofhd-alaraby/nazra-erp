@@ -5,7 +5,7 @@
  * and LTR direction inside RTL cells.
  */
 
-import { currencySymbol, formatNumber } from '@/lib/format';
+import { currencySymbol, formatNumber } from "@/lib/format";
 export interface InvoiceLine {
   description: string;
   quantity: number;
@@ -45,14 +45,16 @@ export interface InvoiceHtmlData {
 }
 
 function esc(s: unknown): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    // Strip invisible bidi markers (memory: data sanitization policy).
-    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '');
+  return (
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      // Strip invisible bidi markers (memory: data sanitization policy).
+      .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
+  );
 }
 
 function r2(n: number): number {
@@ -105,31 +107,31 @@ export function renderInvoiceHtml(data: InvoiceHtmlData): string {
         <td class="num">${fmtNum(total)}</td>
       </tr>`;
     })
-    .join('');
+    .join("");
 
   return `
 <section class="invoice">
   <header class="invoice-head">
     <div class="company">
-      ${data.company.logoUrl ? `<img class="logo" src="${esc(data.company.logoUrl)}" alt="" />` : ''}
+      ${data.company.logoUrl ? `<img class="logo" src="${esc(data.company.logoUrl)}" alt="" />` : ""}
       <h1>${esc(data.company.name)}</h1>
-      ${data.company.address ? `<div>${esc(data.company.address)}</div>` : ''}
-      ${data.company.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.company.taxNumber)}</span></div>` : ''}
-      ${data.company.phone ? `<div>هاتف: <span class="num">${esc(data.company.phone)}</span></div>` : ''}
+      ${data.company.address ? `<div>${esc(data.company.address)}</div>` : ""}
+      ${data.company.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.company.taxNumber)}</span></div>` : ""}
+      ${data.company.phone ? `<div>هاتف: <span class="num">${esc(data.company.phone)}</span></div>` : ""}
     </div>
     <div class="meta">
       <h2>فاتورة</h2>
       <div>رقم الفاتورة: <span class="num">${esc(data.invoiceNumber)}</span></div>
       <div>تاريخ الإصدار: <span class="num">${esc(data.issueDate)}</span></div>
-      ${data.dueDate ? `<div>تاريخ الاستحقاق: <span class="num">${esc(data.dueDate)}</span></div>` : ''}
+      ${data.dueDate ? `<div>تاريخ الاستحقاق: <span class="num">${esc(data.dueDate)}</span></div>` : ""}
     </div>
   </header>
 
   <section class="customer">
     <h3>بيانات العميل</h3>
     <div><strong>${esc(data.customer.name)}</strong></div>
-    ${data.customer.address ? `<div>${esc(data.customer.address)}</div>` : ''}
-    ${data.customer.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.customer.taxNumber)}</span></div>` : ''}
+    ${data.customer.address ? `<div>${esc(data.customer.address)}</div>` : ""}
+    ${data.customer.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.customer.taxNumber)}</span></div>` : ""}
   </section>
 
   <table class="items" data-pdf-chunk>
@@ -155,20 +157,24 @@ export function renderInvoiceHtml(data: InvoiceHtmlData): string {
     </tbody>
   </table>
 
-  ${data.previousBalance !== undefined ? `
+  ${
+    data.previousBalance !== undefined
+      ? `
   <table class="totals balances">
     <tbody>
       <tr><th>الرصيد السابق</th><td class="num">${fmtNum(data.previousBalance)} ${currency}</td></tr>
       <tr class="grand"><th>الرصيد النهائي المستحق</th><td class="num">${fmtNum(r2(data.previousBalance + totals.total))} ${currency}</td></tr>
     </tbody>
-  </table>` : ''}
+  </table>`
+      : ""
+  }
 
-  ${data.notes ? `<footer class="notes"><h4>ملاحظات</h4><p>${esc(data.notes)}</p></footer>` : ''}
-  ${data.printedAt || data.printedBy ? `<div class="print-footer">${data.printedBy ? `طُبع بواسطة: ${esc(data.printedBy)}` : ''}${data.printedAt ? ` — <span class="num">${esc(data.printedAt)}</span>` : ''}</div>` : ''}
+  ${data.notes ? `<footer class="notes"><h4>ملاحظات</h4><p>${esc(data.notes)}</p></footer>` : ""}
+  ${data.printedAt || data.printedBy ? `<div class="print-footer">${data.printedBy ? `طُبع بواسطة: ${esc(data.printedBy)}` : ""}${data.printedAt ? ` — <span class="num">${esc(data.printedAt)}</span>` : ""}</div>` : ""}
 </section>`;
 }
 
-import { WATERMARK_IMAGE_BASE_CSS } from './watermarkImage';
+import { WATERMARK_IMAGE_BASE_CSS } from "./watermarkImage";
 
 /** Style overlay layered on top of the engine's Arabic base CSS. */
 export const INVOICE_HTML_CSS = `
@@ -194,5 +200,4 @@ ${WATERMARK_IMAGE_BASE_CSS}
 `;
 
 // Re-exported from shared module for backwards compatibility with existing imports.
-export { buildWatermarkImageCss, withWatermarkImage } from './watermarkImage';
-
+export { buildWatermarkImageCss, withWatermarkImage } from "./watermarkImage";

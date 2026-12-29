@@ -69,7 +69,10 @@ export const reportTemplateRepository = {
   },
 
   async remove(id: string): Promise<void> {
-    const { error } = await supabase.from("report_templates").delete().eq("id", id);
+    const { error } = await supabase
+      .from("report_templates")
+      .delete()
+      .eq("id", id);
     if (error) throw mapRepoError(error, "تعذّر حذف القالب.");
   },
 };

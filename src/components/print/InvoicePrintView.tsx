@@ -1,21 +1,28 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { InvoiceV23Preview } from './invoiceV23/InvoiceV23Preview';
-import { buildInvoiceV23Document, type InvoiceV23Document } from '@/lib/pdf/invoiceV23/buildDocument';
-import { toInvoiceV23Data } from '@/lib/pdf/invoiceV23/model';
-import { resolveSettings } from '@/lib/pdf/invoiceV23/settings';
-import { printInvoiceV23, downloadInvoiceV23Pdf } from '@/lib/pdf/invoiceV23/output';
-import { useBrandingLogo } from '@/hooks/useBrandingLogo';
-import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { moneyOutputDenial, requireMoneyGrant } from '@/lib/invoices/moneyAccess';
+import { InvoiceV23Preview } from "./invoiceV23/InvoiceV23Preview";
+import {
+  buildInvoiceV23Document,
+  type InvoiceV23Document,
+} from "@/lib/pdf/invoiceV23/buildDocument";
+import { toInvoiceV23Data } from "@/lib/pdf/invoiceV23/model";
+import { resolveSettings } from "@/lib/pdf/invoiceV23/settings";
+import {
+  printInvoiceV23,
+  downloadInvoiceV23Pdf,
+} from "@/lib/pdf/invoiceV23/output";
+import { useBrandingLogo } from "@/hooks/useBrandingLogo";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
+import {
+  moneyOutputDenial,
+  requireMoneyGrant,
+} from "@/lib/invoices/moneyAccess";
 import { Button } from "@/components/ui/button";
 import { Printer, Download, Loader2 } from "@/ui/icons";
 
 import { toast } from "sonner";
 import { logErrorSafely } from "@/lib/errorHandler";
-
-
 
 import {
   Dialog,
@@ -30,7 +37,11 @@ interface InvoicePrintViewProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrintViewProps) {
+export function InvoicePrintView({
+  invoiceId,
+  open,
+  onOpenChange,
+}: InvoicePrintViewProps) {
   const [downloading, setDownloading] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [document, setDocument] = useState<InvoiceV23Document | null>(null);
@@ -40,7 +51,11 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
   const { moneyAccess } = useMoneyVisibility();
   const denial = moneyOutputDenial(moneyAccess);
 
-  const { data: settings, isPending: settingsPending, error: settingsError } = useQuery({
+  const {
+    data: settings,
+    isPending: settingsPending,
+    error: settingsError,
+  } = useQuery({
     queryKey: ["company-settings"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -82,37 +97,66 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
     enabled: !!invoiceId && open,
   });
 
-  const { logoUrl, isPending: logoPending } = useBrandingLogo(settings?.logo_url);
+  const { logoUrl, isPending: logoPending } = useBrandingLogo(
+    settings?.logo_url,
+  );
   useEffect(() => {
     let cancelled = false;
     setDocument(null);
     setRenderError(false);
-    if (denial || !open || !invoice || !items || settingsPending || logoPending) return;
-    void buildInvoiceV23Document(toInvoiceV23Data(invoice, items, settings, logoUrl), resolveSettings(settings))
-      .then((result) => { if (!cancelled) setDocument(result); })
+    if (denial || !open || !invoice || !items || settingsPending || logoPending)
+      return;
+    void buildInvoiceV23Document(
+      toInvoiceV23Data(invoice, items, settings, logoUrl),
+      resolveSettings(settings),
+    )
+      .then((result) => {
+        if (!cancelled) setDocument(result);
+      })
       .catch((error) => {
-        if (!cancelled) { setRenderError(true); logErrorSafely('InvoiceV23', error); }
+        if (!cancelled) {
+          setRenderError(true);
+          logErrorSafely("InvoiceV23", error);
+        }
       });
-    return () => { cancelled = true; };
-  }, [denial, open, invoice, items, settings, settingsPending, logoUrl, logoPending]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    denial,
+    open,
+    invoice,
+    items,
+    settings,
+    settingsPending,
+    logoUrl,
+    logoPending,
+  ]);
 
   const handlePrint = async () => {
     if (!document) return;
     setPrinting(true);
-    try { await printInvoiceV23(document, requireMoneyGrant(moneyAccess)); }
-    catch (error) { logErrorSafely('InvoiceV23Print', error); toast.error('تعذرت طباعة الفاتورة'); }
-    finally { setPrinting(false); }
+    try {
+      await printInvoiceV23(document, requireMoneyGrant(moneyAccess));
+    } catch (error) {
+      logErrorSafely("InvoiceV23Print", error);
+      toast.error("تعذرت طباعة الفاتورة");
+    } finally {
+      setPrinting(false);
+    }
   };
   const handleDownloadPDF = async () => {
     if (!document) return;
     setDownloading(true);
     try {
       await downloadInvoiceV23Pdf(document, requireMoneyGrant(moneyAccess));
-      toast.success('تم تحميل ملف PDF بنجاح');
+      toast.success("تم تحميل ملف PDF بنجاح");
     } catch (error) {
-      logErrorSafely('InvoiceV23Pdf', error);
-      toast.error('فشل في إنشاء ملف PDF');
-    } finally { setDownloading(false); }
+      logErrorSafely("InvoiceV23Pdf", error);
+      toast.error("فشل في إنشاء ملف PDF");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
@@ -122,11 +166,26 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
           <DialogTitle className="flex flex-wrap items-center justify-between gap-3 pe-5">
             <span>معاينة الفاتورة</span>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={handleDownloadPDF} disabled={Boolean(denial) || downloading || !document || printing}>
-                {downloading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+              <Button
+                variant="outline"
+                onClick={handleDownloadPDF}
+                disabled={
+                  Boolean(denial) || downloading || !document || printing
+                }
+              >
+                {downloading ? (
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 ms-2" />
+                )}
                 تحميل PDF
               </Button>
-              <Button onClick={handlePrint} disabled={Boolean(denial) || !document || printing || downloading}>
+              <Button
+                onClick={handlePrint}
+                disabled={
+                  Boolean(denial) || !document || printing || downloading
+                }
+              >
                 <Printer className="h-4 w-4 ms-2" />
                 طباعة
               </Button>
@@ -134,10 +193,24 @@ export function InvoicePrintView({ invoiceId, open, onOpenChange }: InvoicePrint
           </DialogTitle>
         </DialogHeader>
 
-        {denial ? <p role="alert" className="py-12 text-center text-muted-foreground">{denial}</p> : document ? <InvoiceV23Preview document={document} /> :
-          renderError || invoiceError || itemsError || settingsError ?
-            <p role="alert" className="py-12 text-center text-destructive">تعذر تحميل معاينة الفاتورة</p> :
-            <div role="status" className="flex justify-center py-12"><Loader2 className="size-6 animate-spin" aria-label="جاري تجهيز الفاتورة" /></div>}
+        {denial ? (
+          <p role="alert" className="py-12 text-center text-muted-foreground">
+            {denial}
+          </p>
+        ) : document ? (
+          <InvoiceV23Preview document={document} />
+        ) : renderError || invoiceError || itemsError || settingsError ? (
+          <p role="alert" className="py-12 text-center text-destructive">
+            تعذر تحميل معاينة الفاتورة
+          </p>
+        ) : (
+          <div role="status" className="flex justify-center py-12">
+            <Loader2
+              className="size-6 animate-spin"
+              aria-label="جاري تجهيز الفاتورة"
+            />
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

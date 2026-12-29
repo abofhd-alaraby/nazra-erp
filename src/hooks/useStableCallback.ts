@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef } from "react";
 
 type AnyFunction = (...args: unknown[]) => unknown;
 
@@ -10,10 +10,7 @@ export function useStableCallback<T extends AnyFunction>(callback: T): T {
   const callbackRef = useRef<T>(callback);
   callbackRef.current = callback;
 
-  return useCallback(
-    ((...args) => callbackRef.current(...args)) as T,
-    []
-  );
+  return useCallback(((...args) => callbackRef.current(...args)) as T, []);
 }
 
 /**
@@ -22,9 +19,11 @@ export function useStableCallback<T extends AnyFunction>(callback: T): T {
  */
 export function useDebouncedCallback<T extends AnyFunction>(
   callback: T,
-  delay: number
+  delay: number,
 ): T {
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const callbackRef = useRef<T>(callback);
   callbackRef.current = callback;
 
@@ -37,7 +36,7 @@ export function useDebouncedCallback<T extends AnyFunction>(
         callbackRef.current(...args);
       }, delay);
     }) as T,
-    [delay]
+    [delay],
   );
 }
 
@@ -47,7 +46,7 @@ export function useDebouncedCallback<T extends AnyFunction>(
  */
 export function useThrottledCallback<T extends AnyFunction>(
   callback: T,
-  interval: number
+  interval: number,
 ): T {
   const lastCallRef = useRef<number>(0);
   const callbackRef = useRef<T>(callback);
@@ -61,6 +60,6 @@ export function useThrottledCallback<T extends AnyFunction>(
         callbackRef.current(...args);
       }
     }) as T,
-    [interval]
+    [interval],
   );
 }

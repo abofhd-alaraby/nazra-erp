@@ -81,7 +81,9 @@ for (const f of files) {
 }
 violations.sort(
   (a, b) =>
-    a.file.localeCompare(b.file) || a.line - b.line || a.why.localeCompare(b.why),
+    a.file.localeCompare(b.file) ||
+    a.line - b.line ||
+    a.why.localeCompare(b.why),
 );
 
 const report = {

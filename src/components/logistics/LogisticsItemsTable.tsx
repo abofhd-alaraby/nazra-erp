@@ -34,11 +34,16 @@ interface Props {
   newRow?: () => Partial<ItemRow>;
 }
 
-export default function LogisticsItemsTable({ value, onChange, columns, newRow }: Props) {
+export default function LogisticsItemsTable({
+  value,
+  onChange,
+  columns,
+  newRow,
+}: Props) {
   const rows = value;
 
   const { data: products = [] } = useQuery({
-    queryKey: [...queryKeys.products.lists(), 'light'] as const,
+    queryKey: [...queryKeys.products.lists(), "light"] as const,
     queryFn: () => productRepository.findActiveLight(500),
   });
 
@@ -63,7 +68,13 @@ export default function LogisticsItemsTable({ value, onChange, columns, newRow }
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <Label>البنود ({rows.length})</Label>
-        <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={addRow}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-11"
+          onClick={addRow}
+        >
           <Plus className="h-4 w-4 ms-1" />
           إضافة بند
         </Button>
@@ -86,16 +97,21 @@ export default function LogisticsItemsTable({ value, onChange, columns, newRow }
                   const p = products.find((x) => x.id === v);
                   updateRow(idx, {
                     product_id: v,
-                    ...(columns.some((c) => c.key === "unit_cost") && p?.cost_price
+                    ...(columns.some((c) => c.key === "unit_cost") &&
+                    p?.cost_price
                       ? { unit_cost: Number(p.cost_price) }
                       : {}),
-                    ...(columns.some((c) => c.key === "unit_price") && p?.selling_price
+                    ...(columns.some((c) => c.key === "unit_price") &&
+                    p?.selling_price
                       ? { unit_price: Number(p.selling_price) }
                       : {}),
                   });
                 }}
               >
-                <SelectTrigger aria-label={`المنتج ${idx + 1}`} className="min-h-11">
+                <SelectTrigger
+                  aria-label={`المنتج ${idx + 1}`}
+                  className="min-h-11"
+                >
                   <SelectValue placeholder="اختر المنتج" />
                 </SelectTrigger>
                 <SelectContent>
@@ -120,7 +136,9 @@ export default function LogisticsItemsTable({ value, onChange, columns, newRow }
                   onChange={(e) =>
                     updateRow(idx, {
                       [col.key]:
-                        col.type === "number" ? Number(e.target.value || 0) : e.target.value,
+                        col.type === "number"
+                          ? Number(e.target.value || 0)
+                          : e.target.value,
                     })
                   }
                 />

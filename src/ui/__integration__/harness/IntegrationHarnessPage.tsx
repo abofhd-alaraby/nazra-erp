@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX } from "react";
 /**
  * Integration Harness Page — UX-1E (dev-only).
  *
@@ -109,7 +109,10 @@ export default function IntegrationHarnessPage(): JSX.Element {
   const handleGridEvent = (e: GridUIEvent) => {
     if (e.type === "grid.sort.change") {
       const { ms } = timeSync(() =>
-        list.setSort({ columnId: e.payload.columnId, direction: e.payload.direction }),
+        list.setSort({
+          columnId: e.payload.columnId,
+          direction: e.payload.direction,
+        }),
       );
       setPerf((p) => ({ ...p, sort: ms }));
     } else if (e.type === "grid.selection.change") {
@@ -134,7 +137,9 @@ export default function IntegrationHarnessPage(): JSX.Element {
   };
 
   const exportEvents = () => {
-    const blob = new Blob([recorderRef.current.dump()], { type: "application/json" });
+    const blob = new Blob([recorderRef.current.dump()], {
+      type: "application/json",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -212,7 +217,12 @@ export default function IntegrationHarnessPage(): JSX.Element {
           { term: "Scenario", description: scenario },
           { term: "Loading", description: String(list.loading) },
           { term: "Error", description: list.error ? list.error.message : "—" },
-          { term: "Sort", description: list.sort ? `${list.sort.columnId} ${list.sort.direction}` : "—" },
+          {
+            term: "Sort",
+            description: list.sort
+              ? `${list.sort.columnId} ${list.sort.direction}`
+              : "—",
+          },
         ]}
       />
 
@@ -222,13 +232,28 @@ export default function IntegrationHarnessPage(): JSX.Element {
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <DataGridToolbar>
-            <Button type="button" variant="outline" size="sm" onClick={openDialog}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openDialog}
+            >
               Open dialog
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={exportEvents}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={exportEvents}
+            >
               Export events
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={exportPerf}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={exportPerf}
+            >
               Export perf
             </Button>
           </DataGridToolbar>
@@ -246,7 +271,10 @@ export default function IntegrationHarnessPage(): JSX.Element {
               }
             />
           ) : list.rows.length === 0 ? (
-            <EmptyState title="No rows" description="This scenario yields no data." />
+            <EmptyState
+              title="No rows"
+              description="This scenario yields no data."
+            />
           ) : (
             <>
               <DataGrid
@@ -304,7 +332,10 @@ export default function IntegrationHarnessPage(): JSX.Element {
               </Button>
             </FormActions>
             {form.error ? (
-              <ErrorState title="Submit failed" description={form.error.message} />
+              <ErrorState
+                title="Submit failed"
+                description={form.error.message}
+              />
             ) : null}
           </Form>
         </CardContent>

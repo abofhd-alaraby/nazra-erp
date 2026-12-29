@@ -8,7 +8,11 @@
 import { initializeTheme } from "@/lib/themeManager";
 import { measureWebVitals, logBundleInfo } from "@/lib/performanceMonitor";
 import { prefetchCommonRoutes } from "@/lib/prefetch";
-import { installGlobalErrorHandlers, drainBootstrapEvents, emitTelemetry } from "@/lib/runtimeTelemetry";
+import {
+  installGlobalErrorHandlers,
+  drainBootstrapEvents,
+  emitTelemetry,
+} from "@/lib/runtimeTelemetry";
 import { initSentry } from "@/lib/sentry";
 import { markPhase } from "@/lib/bootMarks";
 
@@ -18,8 +22,10 @@ function assertSupabaseEnv(): void {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   const missing: string[] = [];
-  if (!url || typeof url !== "string" || url.trim() === "") missing.push("VITE_SUPABASE_URL");
-  if (!key || typeof key !== "string" || key.trim() === "") missing.push("VITE_SUPABASE_PUBLISHABLE_KEY");
+  if (!url || typeof url !== "string" || url.trim() === "")
+    missing.push("VITE_SUPABASE_URL");
+  if (!key || typeof key !== "string" || key.trim() === "")
+    missing.push("VITE_SUPABASE_PUBLISHABLE_KEY");
   if (missing.length > 0) {
     // eslint-disable-next-line no-console
     console.error(
@@ -53,9 +59,13 @@ function cleanupGhostServiceWorkers(): void {
           /* ignore */
         }
         if (Array.isArray(results) && results.some(Boolean)) {
-          emitTelemetry("sw_cleanup_reload", "unregistered ghost service worker", {
-            metadata: { count: results.filter(Boolean).length },
-          });
+          emitTelemetry(
+            "sw_cleanup_reload",
+            "unregistered ghost service worker",
+            {
+              metadata: { count: results.filter(Boolean).length },
+            },
+          );
           window.location.reload();
         }
       })
@@ -69,7 +79,10 @@ function cleanupGhostServiceWorkers(): void {
 
 function scheduleIdle(cb: () => void): void {
   const w = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    requestIdleCallback?: (
+      cb: () => void,
+      opts?: { timeout: number },
+    ) => number;
   };
   if (typeof w.requestIdleCallback === "function") {
     w.requestIdleCallback(cb, { timeout: 2000 });
@@ -82,8 +95,16 @@ export function runClientBoot(): void {
   if (booted || typeof window === "undefined") return;
   booted = true;
 
-  try { assertSupabaseEnv(); } catch { /* ignore */ }
-  try { markPhase("js_executed"); } catch { /* ignore */ }
+  try {
+    assertSupabaseEnv();
+  } catch {
+    /* ignore */
+  }
+  try {
+    markPhase("js_executed");
+  } catch {
+    /* ignore */
+  }
   try {
     installGlobalErrorHandlers();
   } catch (err) {
@@ -109,12 +130,22 @@ export function runClientBoot(): void {
     // eslint-disable-next-line no-console
     console.warn("[boot] measureWebVitals failed", err);
   }
-  try { markPhase("react_mounted"); } catch { /* ignore */ }
-  try { drainBootstrapEvents(); } catch { /* ignore */ }
+  try {
+    markPhase("react_mounted");
+  } catch {
+    /* ignore */
+  }
+  try {
+    drainBootstrapEvents();
+  } catch {
+    /* ignore */
+  }
 
   scheduleIdle(() => {
     import("@/lib/pdf/diagnostics/telemetryScheduler")
-      .then(({ installPdfTelemetryAutoFlush }) => installPdfTelemetryAutoFlush())
+      .then(({ installPdfTelemetryAutoFlush }) =>
+        installPdfTelemetryAutoFlush(),
+      )
       .catch(() => {
         /* never block boot */
       });
@@ -122,8 +153,16 @@ export function runClientBoot(): void {
 
   const afterLoad = () =>
     scheduleIdle(() => {
-      try { logBundleInfo(); } catch { /* ignore */ }
-      try { prefetchCommonRoutes(); } catch { /* ignore */ }
+      try {
+        logBundleInfo();
+      } catch {
+        /* ignore */
+      }
+      try {
+        prefetchCommonRoutes();
+      } catch {
+        /* ignore */
+      }
     });
   if (document.readyState === "complete") afterLoad();
   else window.addEventListener("load", afterLoad, { once: true });

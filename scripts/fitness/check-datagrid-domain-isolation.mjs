@@ -11,21 +11,37 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-datagrid-domain-isolation.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-datagrid-domain-isolation.json",
+);
 const SCAN = resolve(ROOT, "src/ui/composites/data");
 
 const FORBIDDEN = [
   { pattern: /\buseQuery\b/, why: "useQuery forbidden in data composite" },
-  { pattern: /\buseMutation\b/, why: "useMutation forbidden in data composite" },
-  { pattern: /\bsupabase\b/i, why: "supabase reference forbidden in data composite" },
+  {
+    pattern: /\buseMutation\b/,
+    why: "useMutation forbidden in data composite",
+  },
+  {
+    pattern: /\bsupabase\b/i,
+    why: "supabase reference forbidden in data composite",
+  },
   { pattern: /\bfetch\s*\(/, why: "raw fetch forbidden in data composite" },
   { pattern: /\baxios\b/, why: "axios forbidden in data composite" },
-  { pattern: /from\s+["']@tanstack\/react-query["']/, why: "react-query import forbidden in data composite" },
+  {
+    pattern: /from\s+["']@tanstack\/react-query["']/,
+    why: "react-query import forbidden in data composite",
+  },
 ];
 
 function walk(dir, out = []) {
   let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
   for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const p = resolve(dir, e.name);
     if (e.isDirectory()) walk(p, out);
@@ -43,7 +59,9 @@ for (const f of files) {
     if (rule.pattern.test(code)) violations.push({ file: rel, why: rule.why });
   }
 }
-violations.sort((a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why));
+violations.sort(
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
+);
 
 const report = {
   schemaVersion: 1,
@@ -56,7 +74,9 @@ const report = {
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
 const status = report.pass ? "PASS" : "FAIL";
-console.log(`[fitness:datagrid-domain-isolation] ${status} — scanned=${files.length} violations=${violations.length}`);
+console.log(
+  `[fitness:datagrid-domain-isolation] ${status} — scanned=${files.length} violations=${violations.length}`,
+);
 if (!report.pass) {
   for (const v of violations) console.log(`  ${v.file} — ${v.why}`);
   process.exit(1);

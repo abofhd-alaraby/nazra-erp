@@ -1,14 +1,14 @@
-import { useTenant } from '@/hooks/useTenant';
-import { Badge } from '@/components/ui/badge';
-import { Building2 } from '@/ui/icons';
-import AdminMenu from './AdminMenu';
-import QuickActions from '@/components/navigation/QuickActions';
-import OfflineIndicator from '@/components/offline/OfflineIndicator';
-import { SmartBreadcrumbs } from '@/components/navigation/SmartBreadcrumbs';
-import { UserMenu } from './shared/UserMenu';
-import { BalancePrivacyToggle } from '@/components/shared/amount/BalancePrivacyToggle';
-import { NotificationsBell } from './shared/NotificationsBell';
-import { GlobalSearchTrigger } from './shared/GlobalSearchTrigger';
+import { useTenant } from "@/hooks/useTenant";
+import { Badge } from "@/components/ui/badge";
+import { Building2 } from "@/ui/icons";
+import AdminMenu from "./AdminMenu";
+import QuickActions from "@/components/navigation/QuickActions";
+import OfflineIndicator from "@/components/offline/OfflineIndicator";
+import { SmartBreadcrumbs } from "@/components/navigation/SmartBreadcrumbs";
+import { UserMenu } from "./shared/UserMenu";
+import { BalancePrivacyToggle } from "@/components/shared/amount/BalancePrivacyToggle";
+import { NotificationsBell } from "./shared/NotificationsBell";
+import { GlobalSearchTrigger } from "./shared/GlobalSearchTrigger";
 
 export default function AppHeader() {
   const { currentTenantName } = useTenant();
@@ -25,9 +25,14 @@ export default function AppHeader() {
 
         <div className="flex items-center gap-2">
           {currentTenantName && (
-            <Badge variant="outline" className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 border-primary/30 bg-primary/5">
+            <Badge
+              variant="outline"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 border-primary/30 bg-primary/5"
+            >
               <Building2 className="h-3.5 w-3.5 text-primary" />
-              <span className="truncate max-w-[120px] text-sm">{currentTenantName}</span>
+              <span className="truncate max-w-[120px] text-sm">
+                {currentTenantName}
+              </span>
             </Badge>
           )}
 

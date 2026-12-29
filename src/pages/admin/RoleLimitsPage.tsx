@@ -1,18 +1,24 @@
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Slider } from '@/components/ui/slider';
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -20,18 +26,24 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { DollarSign, Percent, Receipt, RotateCcw, Save, Loader2 } from '@/ui/icons';
-import { toast } from 'sonner';
-import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
-import { formatNumber } from '@/lib/format';
-
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DollarSign,
+  Percent,
+  Receipt,
+  RotateCcw,
+  Save,
+  Loader2,
+} from "@/ui/icons";
+import { toast } from "sonner";
+import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
+import { formatNumber } from "@/lib/format";
 
 const RoleLimitsPage = () => {
   const queryClient = useQueryClient();
-  const [selectedRoleId, setSelectedRoleId] = useState<string>('');
+  const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [limits, setLimits] = useState({
     max_discount_percentage: 100,
     max_credit_limit: 999999999,
@@ -42,13 +54,13 @@ const RoleLimitsPage = () => {
 
   // Fetch roles
   const { data: roles = [], isLoading: loadingRoles } = useQuery({
-    queryKey: ['custom-roles-for-limits'],
+    queryKey: ["custom-roles-for-limits"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('custom_roles')
-        .select('*')
-        .eq('is_active', true)
-        .order('name');
+        .from("custom_roles")
+        .select("*")
+        .eq("is_active", true)
+        .order("name");
       if (error) throw error;
       return data;
     },
@@ -56,11 +68,11 @@ const RoleLimitsPage = () => {
 
   // Fetch all role limits for summary
   const { data: allLimits = [], isLoading: loadingAllLimits } = useQuery({
-    queryKey: ['all-role-limits'],
+    queryKey: ["all-role-limits"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('role_limits')
-        .select('*, custom_roles(name, color)');
+        .from("role_limits")
+        .select("*, custom_roles(name, color)");
       if (error) throw error;
       return data;
     },
@@ -68,15 +80,15 @@ const RoleLimitsPage = () => {
 
   // Fetch specific role limits
   const { data: roleLimits, isLoading: loadingLimits } = useQuery({
-    queryKey: ['role-limits', selectedRoleId],
+    queryKey: ["role-limits", selectedRoleId],
     queryFn: async () => {
       if (!selectedRoleId) return null;
       const { data, error } = await supabase
-        .from('role_limits')
-        .select('*')
-        .eq('role_id', selectedRoleId)
+        .from("role_limits")
+        .select("*")
+        .eq("role_id", selectedRoleId)
         .single();
-      if (error && error.code !== 'PGRST116') throw error;
+      if (error && error.code !== "PGRST116") throw error;
       return data;
     },
     enabled: !!selectedRoleId,
@@ -86,10 +98,12 @@ const RoleLimitsPage = () => {
   useEffect(() => {
     if (roleLimits) {
       setLimits({
-        max_discount_percentage: Number(roleLimits.max_discount_percentage) || 100,
+        max_discount_percentage:
+          Number(roleLimits.max_discount_percentage) || 100,
         max_credit_limit: Number(roleLimits.max_credit_limit) || 999999999,
         max_invoice_amount: Number(roleLimits.max_invoice_amount) || 999999999,
-        max_daily_transactions: Number(roleLimits.max_daily_transactions) || 999999999,
+        max_daily_transactions:
+          Number(roleLimits.max_daily_transactions) || 999999999,
         max_refund_amount: Number(roleLimits.max_refund_amount) || 999999999,
       });
     } else {
@@ -106,42 +120,46 @@ const RoleLimitsPage = () => {
   // Save mutation
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedRoleId) throw new Error('يرجى اختيار دور');
+      if (!selectedRoleId) throw new Error("يرجى اختيار دور");
 
       const { data: existing } = await supabase
-        .from('role_limits')
-        .select('id')
-        .eq('role_id', selectedRoleId)
+        .from("role_limits")
+        .select("id")
+        .eq("role_id", selectedRoleId)
         .single();
 
       if (existing) {
         const { error } = await supabase
-          .from('role_limits')
+          .from("role_limits")
           .update(limits)
-          .eq('role_id', selectedRoleId);
+          .eq("role_id", selectedRoleId);
         if (error) throw error;
       } else {
-        const { data: tenantData } = await supabase.rpc('get_current_tenant');
-        if (!tenantData) throw new Error('Tenant not found');
+        const { data: tenantData } = await supabase.rpc("get_current_tenant");
+        if (!tenantData) throw new Error("Tenant not found");
         const { error } = await supabase
-          .from('role_limits')
-          .insert({ role_id: selectedRoleId, tenant_id: tenantData, ...limits });
+          .from("role_limits")
+          .insert({
+            role_id: selectedRoleId,
+            tenant_id: tenantData,
+            ...limits,
+          });
         if (error) throw error;
       }
     },
     onSuccess: () => {
-      toast.success('تم حفظ الحدود بنجاح');
-      queryClient.invalidateQueries({ queryKey: ['role-limits'] });
-      queryClient.invalidateQueries({ queryKey: ['all-role-limits'] });
+      toast.success("تم حفظ الحدود بنجاح");
+      queryClient.invalidateQueries({ queryKey: ["role-limits"] });
+      queryClient.invalidateQueries({ queryKey: ["all-role-limits"] });
     },
     onError: (error: unknown) => {
-      logErrorSafely('RoleLimitsPage.saveMutation', error);
+      logErrorSafely("RoleLimitsPage.saveMutation", error);
       toast.error(getSafeErrorMessage(error));
     },
   });
 
   const formatNumber = (num: number) => {
-    if (num >= 999999999) return 'غير محدود';
+    if (num >= 999999999) return "غير محدود";
     return formatNumber(num);
   };
 
@@ -153,7 +171,9 @@ const RoleLimitsPage = () => {
           <DollarSign className="h-6 w-6" />
           الحدود المالية للأدوار
         </h1>
-        <p className="text-muted-foreground">تحديد الحدود المالية لكل دور في النظام</p>
+        <p className="text-muted-foreground">
+          تحديد الحدود المالية لكل دور في النظام
+        </p>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
@@ -204,12 +224,17 @@ const RoleLimitsPage = () => {
                           <Percent className="h-4 w-4 text-purple-500" />
                           أقصى نسبة خصم
                         </Label>
-                        <Badge variant="secondary">{limits.max_discount_percentage}%</Badge>
+                        <Badge variant="secondary">
+                          {limits.max_discount_percentage}%
+                        </Badge>
                       </div>
                       <Slider
                         value={[limits.max_discount_percentage]}
                         onValueChange={(value) =>
-                          setLimits({ ...limits, max_discount_percentage: value[0] })
+                          setLimits({
+                            ...limits,
+                            max_discount_percentage: value[0],
+                          })
                         }
                         max={100}
                         step={1}
@@ -227,7 +252,10 @@ const RoleLimitsPage = () => {
                         type="number"
                         value={limits.max_credit_limit}
                         onChange={(e) =>
-                          setLimits({ ...limits, max_credit_limit: Number(e.target.value) })
+                          setLimits({
+                            ...limits,
+                            max_credit_limit: Number(e.target.value),
+                          })
                         }
                         placeholder="999999999 = غير محدود"
                       />
@@ -243,7 +271,10 @@ const RoleLimitsPage = () => {
                         type="number"
                         value={limits.max_invoice_amount}
                         onChange={(e) =>
-                          setLimits({ ...limits, max_invoice_amount: Number(e.target.value) })
+                          setLimits({
+                            ...limits,
+                            max_invoice_amount: Number(e.target.value),
+                          })
                         }
                         placeholder="999999999 = غير محدود"
                       />
@@ -259,7 +290,10 @@ const RoleLimitsPage = () => {
                         type="number"
                         value={limits.max_daily_transactions}
                         onChange={(e) =>
-                          setLimits({ ...limits, max_daily_transactions: Number(e.target.value) })
+                          setLimits({
+                            ...limits,
+                            max_daily_transactions: Number(e.target.value),
+                          })
                         }
                         placeholder="999999999 = غير محدود"
                       />
@@ -275,7 +309,10 @@ const RoleLimitsPage = () => {
                         type="number"
                         value={limits.max_refund_amount}
                         onChange={(e) =>
-                          setLimits({ ...limits, max_refund_amount: Number(e.target.value) })
+                          setLimits({
+                            ...limits,
+                            max_refund_amount: Number(e.target.value),
+                          })
                         }
                         placeholder="999999999 = غير محدود"
                       />
@@ -340,9 +377,12 @@ const RoleLimitsPage = () => {
                           <div className="flex items-center gap-2">
                             <div
                               className="w-3 h-3 rounded-full"
-                              style={{ backgroundColor: limit.custom_roles?.color ?? undefined }}
+                              style={{
+                                backgroundColor:
+                                  limit.custom_roles?.color ?? undefined,
+                              }}
                             />
-                            {limit.custom_roles?.name || '-'}
+                            {limit.custom_roles?.name || "-"}
                           </div>
                         </TableCell>
                         <TableCell>

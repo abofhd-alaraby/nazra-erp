@@ -1,6 +1,6 @@
-import React, { useRef, memo, useCallback } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { cn } from '@/lib/utils';
+import React, { useRef, memo, useCallback } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { cn } from "@/lib/utils";
 
 interface VirtualizedMobileListProps<T> {
   data: T[];
@@ -38,7 +38,7 @@ function VirtualizedMobileListInner<T>({
 
   const memoizedRenderItem = useCallback(
     (item: T, index: number) => renderItem(item, index),
-    [renderItem]
+    [renderItem],
   );
 
   if (isLoading && loadingSkeleton) {
@@ -52,13 +52,16 @@ function VirtualizedMobileListInner<T>({
   return (
     <div
       ref={parentRef}
-      className={cn('overflow-auto h-[calc(100vh-300px)] min-h-[400px]', className)}
+      className={cn(
+        "overflow-auto h-[calc(100vh-300px)] min-h-[400px]",
+        className,
+      )}
     >
       <div
         style={{
           height: `${rowVirtualizer.getTotalSize()}px`,
-          width: '100%',
-          position: 'relative',
+          width: "100%",
+          position: "relative",
         }}
       >
         {rowVirtualizer.getVirtualItems().map((virtualRow) => {
@@ -68,10 +71,10 @@ function VirtualizedMobileListInner<T>({
               key={getItemKey(item)}
               data-index={virtualRow.index}
               style={{
-                position: 'absolute',
+                position: "absolute",
                 top: 0,
                 left: 0,
-                width: '100%',
+                width: "100%",
                 transform: `translateY(${virtualRow.start}px)`,
                 paddingBottom: gap,
               }}
@@ -85,4 +88,6 @@ function VirtualizedMobileListInner<T>({
   );
 }
 
-export const VirtualizedMobileList = memo(VirtualizedMobileListInner) as typeof VirtualizedMobileListInner;
+export const VirtualizedMobileList = memo(
+  VirtualizedMobileListInner,
+) as typeof VirtualizedMobileListInner;

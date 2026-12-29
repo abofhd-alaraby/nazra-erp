@@ -8,7 +8,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Code2, Copy, Image as ImageIcon, Pipette } from "@/ui/icons";
 import { cn } from "@/lib/utils";
-import { neutralRamps, rampByKey, type RampKey } from "@/ui/tokens/neutralRamps";
+import {
+  neutralRamps,
+  rampByKey,
+  type RampKey,
+} from "@/ui/tokens/neutralRamps";
 import { hexToHsl, hslToHex, type Hsl } from "./colorMath";
 import type { ContrastSummary } from "./useContrastSummary";
 
@@ -28,7 +32,9 @@ function Card({ title, note, children }: CardProps) {
     <section className="rounded-lg border border-border bg-card px-4 py-[10px] shadow-sm">
       <div className="mb-[10px] flex items-center justify-between gap-2">
         <h3 className="text-sm font-extrabold text-foreground">{title}</h3>
-        <p className="text-xs font-semibold leading-[1.45] text-muted-foreground-strong">{note}</p>
+        <p className="text-xs font-semibold leading-[1.45] text-muted-foreground-strong">
+          {note}
+        </p>
       </div>
       {children}
     </section>
@@ -64,7 +70,8 @@ export function ColorCards({
 }: ColorCardsProps) {
   const [copied, setCopied] = useState(false);
   const [method, setMethod] = useState<"code" | "eyedropper" | "image">("code");
-  const canPickFromScreen = typeof window !== "undefined" && "EyeDropper" in window;
+  const canPickFromScreen =
+    typeof window !== "undefined" && "EyeDropper" in window;
   const fileRef = useRef<HTMLInputElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const hex = hslToHex(seed);
@@ -85,8 +92,11 @@ export function ColorCards({
   };
 
   const pickFromScreen = async () => {
-    const EyeDropper = (window as unknown as { EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> } })
-      .EyeDropper;
+    const EyeDropper = (
+      window as unknown as {
+        EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> };
+      }
+    ).EyeDropper;
     if (!EyeDropper) return;
     try {
       const result = await new EyeDropper().open();
@@ -116,7 +126,9 @@ export function ColorCards({
             <b className="text-sm font-extrabold tracking-[0.3px] text-foreground">
               <bdi dir="ltr">{hex}</bdi>
             </b>
-            <span className="text-xs font-bold text-muted-foreground-strong">HEX</span>
+            <span className="text-xs font-bold text-muted-foreground-strong">
+              HEX
+            </span>
           </div>
           <button
             type="button"
@@ -128,12 +140,21 @@ export function ColorCards({
                 : "border-border bg-card text-muted-foreground-strong hover:bg-muted",
             )}
           >
-            {copied ? <Check className="h-[13px] w-[13px]" /> : <Copy className="h-[13px] w-[13px]" />}
+            {copied ? (
+              <Check className="h-[13px] w-[13px]" />
+            ) : (
+              <Copy className="h-[13px] w-[13px]" />
+            )}
             <span>{copied ? "اتنسخ" : "نسخ"}</span>
           </button>
         </div>
 
-        <div className={cn("mt-[10px] grid gap-1.5", canPickFromScreen ? "grid-cols-3" : "grid-cols-2")}>
+        <div
+          className={cn(
+            "mt-[10px] grid gap-1.5",
+            canPickFromScreen ? "grid-cols-3" : "grid-cols-2",
+          )}
+        >
           <button
             type="button"
             onClick={() => setMethod("code")}
@@ -191,13 +212,39 @@ export function ColorCards({
         </div>
 
         <div className="mt-[10px] flex flex-col gap-[9px] border-t border-border pt-[10px]">
-          <SliderLine label="التدرج" track="hue" value={seed.h} min={0} max={360} unit="°" onChange={setHue} />
-          <SliderLine label="التشبع" track="sat" value={seed.s} min={0} max={100} unit="%" onChange={setSat} />
-          <SliderLine label="الإضاءة" track="light" value={seed.l} min={0} max={100} unit="%" onChange={setLight} />
+          <SliderLine
+            label="التدرج"
+            track="hue"
+            value={seed.h}
+            min={0}
+            max={360}
+            unit="°"
+            onChange={setHue}
+          />
+          <SliderLine
+            label="التشبع"
+            track="sat"
+            value={seed.s}
+            min={0}
+            max={100}
+            unit="%"
+            onChange={setSat}
+          />
+          <SliderLine
+            label="الإضاءة"
+            track="light"
+            value={seed.l}
+            min={0}
+            max={100}
+            unit="%"
+            onChange={setLight}
+          />
         </div>
 
         <div className="mt-[11px] border-t border-border pt-[9px]">
-          <p className="mb-[7px] text-xs font-bold text-muted-foreground-strong">مشتقة من لون الشركة، وكل درجة استخدامها تحت</p>
+          <p className="mb-[7px] text-xs font-bold text-muted-foreground-strong">
+            مشتقة من لون الشركة، وكل درجة استخدامها تحت
+          </p>
           <div className="flex h-[14px] overflow-hidden rounded-sm">
             <div className="flex-1 bg-primary-soft" />
             <div className="flex-1 border-s border-card bg-primary" />
@@ -209,7 +256,10 @@ export function ColorCards({
               { label: "زر", value: `${seed.l}%` },
               { label: "نص", value: "40%" },
             ].map((item) => (
-              <span key={item.label} className="flex-1 text-center text-xs font-bold text-muted-foreground-strong">
+              <span
+                key={item.label}
+                className="flex-1 text-center text-xs font-bold text-muted-foreground-strong"
+              >
                 {item.label}{" "}
                 <b className="text-foreground">
                   <bdi dir="ltr" className="tabular-nums">
@@ -234,19 +284,30 @@ export function ColorCards({
                 onClick={() => onRamp(item.key)}
                 className={cn(
                   "flex items-start gap-[9px] rounded-sm border px-[7px] py-[5px] text-start",
-                  active ? "border-primary/45 bg-primary-soft/45" : "border-transparent hover:bg-muted/40",
+                  active
+                    ? "border-primary/45 bg-primary-soft/45"
+                    : "border-transparent hover:bg-muted/40",
                 )}
               >
                 <span className="flex w-[58px] shrink-0 flex-col leading-[1.05]">
-                  <b className="text-xs font-extrabold text-foreground">{item.label}</b>
-                  <i className="text-end text-xs font-semibold not-italic text-muted-foreground-strong" dir="ltr">
+                  <b className="text-xs font-extrabold text-foreground">
+                    {item.label}
+                  </b>
+                  <i
+                    className="text-end text-xs font-semibold not-italic text-muted-foreground-strong"
+                    dir="ltr"
+                  >
                     {item.latin}
                   </i>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex h-[18px] overflow-hidden rounded-sm border border-border">
                     {item.steps.map((step) => (
-                      <span key={step.role} className="flex-1" style={{ background: `hsl(${step.hsl})` }} />
+                      <span
+                        key={step.role}
+                        className="flex-1"
+                        style={{ background: `hsl(${step.hsl})` }}
+                      />
                     ))}
                   </span>
                   <span className="mt-[3px] flex">
@@ -267,11 +328,21 @@ export function ColorCards({
 
         <div className="mt-[9px] flex gap-2">
           {[
-            { label: "الخلفية", hex: activeRamp.readout[readoutMode].bg, fill: activeRamp.preview[readoutMode]["--background"] },
-            { label: "الحدود", hex: activeRamp.readout[readoutMode].border, fill: activeRamp.preview[readoutMode]["--border"] },
+            {
+              label: "الخلفية",
+              hex: activeRamp.readout[readoutMode].bg,
+              fill: activeRamp.preview[readoutMode]["--background"],
+            },
+            {
+              label: "الحدود",
+              hex: activeRamp.readout[readoutMode].border,
+              fill: activeRamp.preview[readoutMode]["--border"],
+            },
           ].map((item) => (
             <div key={item.label} className="min-w-0 flex-1">
-              <b className="mb-1 block text-xs font-extrabold text-foreground">{item.label}</b>
+              <b className="mb-1 block text-xs font-extrabold text-foreground">
+                {item.label}
+              </b>
               <div className="flex h-8 items-center gap-2 rounded-sm border border-input bg-surface-sunken/40 px-2">
                 <span
                   aria-hidden="true"
@@ -289,12 +360,10 @@ export function ColorCards({
 
       <Card title="حد التباين المطلوب" note="بينبّه، مش بيعدّل">
         <div className="grid grid-cols-2 gap-1.5">
-          {(
-            [
-              { key: "aa" as const, label: "AA", ratio: "4.5:1" },
-              { key: "aaa" as const, label: "AAA", ratio: "7:1" },
-            ]
-          ).map((option) => {
+          {[
+            { key: "aa" as const, label: "AA", ratio: "4.5:1" },
+            { key: "aaa" as const, label: "AAA", ratio: "7:1" },
+          ].map((option) => {
             const active = target === option.key;
             return (
               <button
@@ -304,16 +373,25 @@ export function ColorCards({
                 onClick={() => onTarget(option.key)}
                 className={cn(
                   "flex h-12 flex-col items-center justify-center gap-px rounded-md border",
-                  active ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted/40",
+                  active
+                    ? "border-primary bg-primary-soft"
+                    : "border-border bg-card hover:bg-muted/40",
                 )}
               >
-                <b className={cn("text-body font-extrabold", active ? "text-primary-text" : "text-foreground")}>
+                <b
+                  className={cn(
+                    "text-body font-extrabold",
+                    active ? "text-primary-text" : "text-foreground",
+                  )}
+                >
                   {option.label}
                 </b>
                 <i
                   className={cn(
                     "text-xs font-bold not-italic tabular-nums",
-                    active ? "text-primary-text" : "text-muted-foreground-strong",
+                    active
+                      ? "text-primary-text"
+                      : "text-muted-foreground-strong",
                   )}
                 >
                   <bdi dir="ltr">{option.ratio}</bdi>
@@ -344,8 +422,11 @@ export function ColorCards({
           <span>
             {summary.under > 0 ? (
               <>
-                <b className="text-foreground tabular-nums">{summary.under}</b> عنصر تحت{" "}
-                <bdi dir="ltr" className="tabular-nums">{ratio}:1</bdi>
+                <b className="text-foreground tabular-nums">{summary.under}</b>{" "}
+                عنصر تحت{" "}
+                <bdi dir="ltr" className="tabular-nums">
+                  {ratio}:1
+                </bdi>
               </>
             ) : (
               <>
@@ -370,19 +451,30 @@ export function ColorCards({
 
       <section className="flex flex-1 flex-col rounded-lg border border-border bg-card px-4 py-[10px] shadow-sm">
         <div className="mb-[10px] flex items-center justify-between gap-2">
-          <h3 className="text-sm font-extrabold text-foreground">نطاق تطبيق الثيم</h3>
-          <span className="rounded-sm bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary-text">معاينة فقط</span>
+          <h3 className="text-sm font-extrabold text-foreground">
+            نطاق تطبيق الثيم
+          </h3>
+          <span className="rounded-sm bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary-text">
+            معاينة فقط
+          </span>
         </div>
         <p className="text-xs font-semibold leading-[1.6] text-muted-foreground-strong">
-          الصفحة دي بتعرض شكل الثيم على شاشات حقيقية. مفيش تطبيق على مستخدمي الشركة ومفيش حفظ من هنا.
+          الصفحة دي بتعرض شكل الثيم على شاشات حقيقية. مفيش تطبيق على مستخدمي
+          الشركة ومفيش حفظ من هنا.
         </p>
         <dl className="mt-auto flex flex-col gap-1 pt-3 text-xs">
           <div className="flex items-baseline justify-between gap-2 border-t border-border pt-2">
-            <dt className="font-bold text-muted-foreground-strong">التطبيق على الشركة</dt>
-            <dd className="font-extrabold text-foreground">مع بند الحفظ، مش من هنا</dd>
+            <dt className="font-bold text-muted-foreground-strong">
+              التطبيق على الشركة
+            </dt>
+            <dd className="font-extrabold text-foreground">
+              مع بند الحفظ، مش من هنا
+            </dd>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <dt className="font-bold text-muted-foreground-strong">تغيير الوضع للموظف</dt>
+            <dt className="font-bold text-muted-foreground-strong">
+              تغيير الوضع للموظف
+            </dt>
             <dd className="font-extrabold text-foreground">شاشة الصلاحيات</dd>
           </div>
         </dl>
@@ -410,7 +502,9 @@ function SliderLine({
 }) {
   return (
     <div className="grid grid-cols-[50px_1fr_54px] items-center gap-[9px]">
-      <span className="text-xs font-bold text-muted-foreground-strong">{label}</span>
+      <span className="text-xs font-bold text-muted-foreground-strong">
+        {label}
+      </span>
       <input
         type="range"
         min={min}

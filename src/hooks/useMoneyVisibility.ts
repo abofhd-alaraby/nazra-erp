@@ -1,6 +1,11 @@
-import { useSyncExternalStore } from 'react';
-import { usePermissions } from '@/hooks/usePermissions';
-import { moneyDeniedSnapshot, resolveMoneyAccess, subscribeMoneyDenied, type MoneyAccess } from '@/lib/invoices/moneyAccess';
+import { useSyncExternalStore } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
+import {
+  moneyDeniedSnapshot,
+  resolveMoneyAccess,
+  subscribeMoneyDenied,
+  type MoneyAccess,
+} from "@/lib/invoices/moneyAccess";
 
 /**
  * Money on the customer and invoice screens, as a field permission.
@@ -16,14 +21,23 @@ import { moneyDeniedSnapshot, resolveMoneyAccess, subscribeMoneyDenied, type Mon
  * promises, payment amounts, the statement, list totals and invoice totals.
  */
 export function useMoneyVisibility() {
-  const { canViewField, permissionsPending, permissionsError, hasAuthenticatedUser } = usePermissions();
+  const {
+    canViewField,
+    permissionsPending,
+    permissionsError,
+    hasAuthenticatedUser,
+  } = usePermissions();
   // The database refused a money read in this session: it outranks the rows.
-  const serverDenied = useSyncExternalStore(subscribeMoneyDenied, moneyDeniedSnapshot, moneyDeniedSnapshot);
+  const serverDenied = useSyncExternalStore(
+    subscribeMoneyDenied,
+    moneyDeniedSnapshot,
+    moneyDeniedSnapshot,
+  );
   const canSeeInvoiceMoney =
     !serverDenied &&
-    canViewField('invoices', 'money') &&
-    canViewField('invoices', 'total_amount') &&
-    canViewField('invoices', 'paid_amount');
+    canViewField("invoices", "money") &&
+    canViewField("invoices", "total_amount") &&
+    canViewField("invoices", "paid_amount");
   /**
    * The resolved answer every invoice output must use. While permissions load or
    * a read fails this is `pending`/`error`, and the output refuses either way.
@@ -37,7 +51,7 @@ export function useMoneyVisibility() {
     canSeeInvoiceMoney,
   });
   return {
-    canSeeCustomerMoney: !serverDenied && canViewField('customers', 'money'),
+    canSeeCustomerMoney: !serverDenied && canViewField("customers", "money"),
     moneyAccess,
     // The invoice screens already carried per-field rows (total_amount, paid_amount),
     // so the answer is the same only when all three agree.

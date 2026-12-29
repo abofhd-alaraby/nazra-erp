@@ -19,14 +19,38 @@ const OUT = resolve(
 const SCAN = resolve(ROOT, "src/ui/primitives");
 
 const FORBIDDEN = [
-  { pattern: /from\s+["']@\/ui\/layout(?:\/|["'])/, why: "Shell layout import in primitive" },
-  { pattern: /from\s+["']@\/ui\/providers(?:\/|["'])/, why: "Shell provider import in primitive" },
-  { pattern: /from\s+["']@\/ui\/hooks(?:\/|["'])/, why: "Shell hook import in primitive" },
-  { pattern: /from\s+["']\.\.\/layout\//, why: "Shell layout import in primitive (relative)" },
-  { pattern: /from\s+["']\.\.\/providers\//, why: "Shell provider import in primitive (relative)" },
-  { pattern: /from\s+["']\.\.\/hooks\//, why: "Shell hook import in primitive (relative)" },
-  { pattern: /from\s+["']@\/integrations\//, why: "integration import in primitive" },
-  { pattern: /from\s+["']@\/lib\/repositories\//, why: "repository import in primitive" },
+  {
+    pattern: /from\s+["']@\/ui\/layout(?:\/|["'])/,
+    why: "Shell layout import in primitive",
+  },
+  {
+    pattern: /from\s+["']@\/ui\/providers(?:\/|["'])/,
+    why: "Shell provider import in primitive",
+  },
+  {
+    pattern: /from\s+["']@\/ui\/hooks(?:\/|["'])/,
+    why: "Shell hook import in primitive",
+  },
+  {
+    pattern: /from\s+["']\.\.\/layout\//,
+    why: "Shell layout import in primitive (relative)",
+  },
+  {
+    pattern: /from\s+["']\.\.\/providers\//,
+    why: "Shell provider import in primitive (relative)",
+  },
+  {
+    pattern: /from\s+["']\.\.\/hooks\//,
+    why: "Shell hook import in primitive (relative)",
+  },
+  {
+    pattern: /from\s+["']@\/integrations\//,
+    why: "integration import in primitive",
+  },
+  {
+    pattern: /from\s+["']@\/lib\/repositories\//,
+    why: "repository import in primitive",
+  },
   { pattern: /from\s+["']@supabase\//, why: "supabase import in primitive" },
 ];
 
@@ -55,7 +79,9 @@ for (const f of files) {
     if (rule.pattern.test(code)) violations.push({ file: rel, why: rule.why });
   }
 }
-violations.sort((a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why));
+violations.sort(
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
+);
 
 const report = {
   schemaVersion: 1,

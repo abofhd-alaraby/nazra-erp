@@ -11,24 +11,24 @@
  * Usage:  DATABASE_URL=postgres://... node scripts/check-db-guards.mjs
  * Needs the `psql` client on PATH.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync } from "node:child_process";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
-  console.error('DATABASE_URL is not set');
+  console.error("DATABASE_URL is not set");
   process.exit(2);
 }
 
 const checks = [
   {
-    name: 'public tables without RLS',
+    name: "public tables without RLS",
     sql: `select c.relname from pg_class c
             join pg_namespace n on n.oid = c.relnamespace
            where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
            order by 1`,
   },
   {
-    name: 'permissive policies on tenant tables',
+    name: "permissive policies on tenant tables",
     sql: `select p.tablename || '.' || p.policyname
             from pg_policies p
             join information_schema.columns col
@@ -40,7 +40,7 @@ const checks = [
            order by 1`,
   },
   {
-    name: 'SECURITY DEFINER functions executable by anon',
+    name: "SECURITY DEFINER functions executable by anon",
     sql: `select p.proname from pg_proc p
             join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.prosecdef
@@ -48,7 +48,7 @@ const checks = [
            order by 1`,
   },
   {
-    name: 'public tables readable by anon',
+    name: "public tables readable by anon",
     sql: `select table_name from information_schema.role_table_grants
            where grantee = 'anon' and table_schema = 'public' and privilege_type = 'SELECT'
            order by 1`,
@@ -57,14 +57,19 @@ const checks = [
 
 let failed = false;
 for (const check of checks) {
-  let out = '';
+  let out = "";
   try {
-    out = execFileSync('psql', [url, '-At', '-c', check.sql], { encoding: 'utf8' });
+    out = execFileSync("psql", [url, "-At", "-c", check.sql], {
+      encoding: "utf8",
+    });
   } catch (err) {
     console.error(`could not run "${check.name}": ${err.message}`);
     process.exit(2);
   }
-  const rows = out.split('\n').map((line) => line.trim()).filter(Boolean);
+  const rows = out
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
   if (rows.length > 0) {
     failed = true;
     console.error(`FAIL ${check.name}`);

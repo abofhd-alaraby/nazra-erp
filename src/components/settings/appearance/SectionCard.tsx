@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react";
 
 interface SectionCardProps {
   index: number;
@@ -8,7 +8,13 @@ interface SectionCardProps {
   children: ReactNode;
 }
 
-export function SectionCard({ index, title, summary, hint, children }: SectionCardProps) {
+export function SectionCard({
+  index,
+  title,
+  summary,
+  hint,
+  children,
+}: SectionCardProps) {
   return (
     <section className="rounded-xl border border-border bg-card shadow-sm">
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
@@ -21,7 +27,11 @@ export function SectionCard({ index, title, summary, hint, children }: SectionCa
             {summary}
           </span>
         ) : null}
-        {hint ? <span className="ms-auto text-[11px] text-muted-foreground">{hint}</span> : null}
+        {hint ? (
+          <span className="ms-auto text-[11px] text-muted-foreground">
+            {hint}
+          </span>
+        ) : null}
       </header>
       <div className="p-3">{children}</div>
     </section>

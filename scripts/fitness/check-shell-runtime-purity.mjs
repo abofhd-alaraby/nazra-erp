@@ -20,13 +20,16 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const OUT = resolve(
   __dirname,
-  "../audits/output/fitness/check-shell-runtime-purity.json"
+  "../audits/output/fitness/check-shell-runtime-purity.json",
 );
 
 const SCAN_DIRS = ["src/ui/layout", "src/ui/providers", "src/ui/hooks"];
 
 const FORBIDDEN = [
-  { pattern: /from\s+["']@tanstack\/react-query["']/, why: "data-fetching cache (@tanstack/react-query) in Shell" },
+  {
+    pattern: /from\s+["']@tanstack\/react-query["']/,
+    why: "data-fetching cache (@tanstack/react-query) in Shell",
+  },
   { pattern: /from\s+["']swr["']/, why: "data-fetching cache (swr) in Shell" },
   { pattern: /from\s+["']axios["']/, why: "HTTP client (axios) in Shell" },
   { pattern: /\bfetch\s*\(/, why: "raw fetch() call in Shell" },
@@ -44,7 +47,10 @@ function walk(dir, out = []) {
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const p = resolve(dir, entry.name);
     if (entry.isDirectory()) walk(p, out);
-    else if (/\.(tsx?|mts|cts)$/.test(entry.name) && !entry.name.endsWith(".d.ts"))
+    else if (
+      /\.(tsx?|mts|cts)$/.test(entry.name) &&
+      !entry.name.endsWith(".d.ts")
+    )
       out.push(p);
   }
   return out;
@@ -66,7 +72,9 @@ for (const file of files) {
   }
 }
 
-violations.sort((a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why));
+violations.sort(
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
+);
 
 const report = {
   schemaVersion: 1,
@@ -82,7 +90,7 @@ writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
 
 const status = report.pass ? "PASS" : "FAIL";
 console.log(
-  `[fitness:shell-runtime-purity] ${status} — scanned=${files.length} violations=${violations.length}`
+  `[fitness:shell-runtime-purity] ${status} — scanned=${files.length} violations=${violations.length}`,
 );
 if (!report.pass) {
   for (const v of violations) console.log(`  ${v.file} — ${v.why}`);

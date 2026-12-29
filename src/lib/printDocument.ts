@@ -1,4 +1,4 @@
-import { isLocalFontAvailable, SAFE_ARABIC_FONT_STACK } from './arabicFont';
+import { isLocalFontAvailable, SAFE_ARABIC_FONT_STACK } from "./arabicFont";
 
 /**
  * Open a dedicated print window with isolated HTML content.
@@ -10,15 +10,15 @@ import { isLocalFontAvailable, SAFE_ARABIC_FONT_STACK } from './arabicFont';
  *   3. CSS font-family always ends with a system Arabic-capable stack so
  *      text remains readable even when both 1 and 2 fail (offline / blocked).
  */
-export type PaperSize = 'A4' | 'A5' | 'Letter' | 'Legal';
-export type PaperOrientation = 'portrait' | 'landscape';
+export type PaperSize = "A4" | "A5" | "Letter" | "Legal";
+export type PaperOrientation = "portrait" | "landscape";
 
 export async function printHtmlDocument(opts: {
   title: string;
   bodyHtml: string;
-  fontFamily?: string;            // primary family name, e.g. "Cairo"
-  localFontUrl?: string;          // e.g. "/fonts/Cairo-Regular.ttf"
-  googleFontFamily?: string;      // e.g. "Cairo:wght@400;600;700"
+  fontFamily?: string; // primary family name, e.g. "Cairo"
+  localFontUrl?: string; // e.g. "/fonts/Cairo-Regular.ttf"
+  googleFontFamily?: string; // e.g. "Cairo:wght@400;600;700"
   brandColor?: string;
   defaultPaperSize?: PaperSize;
   defaultOrientation?: PaperOrientation;
@@ -30,23 +30,26 @@ export async function printHtmlDocument(opts: {
     fontFamily,
     localFontUrl,
     googleFontFamily,
-    brandColor: rawBrandColor = '#1e40af',
-    defaultPaperSize = 'A4',
-    defaultOrientation = 'portrait',
+    brandColor: rawBrandColor = "#1e40af",
+    defaultPaperSize = "A4",
+    defaultOrientation = "portrait",
     autoPrint = false,
   } = opts;
 
   // Only accept plain CSS color values so stored settings cannot break out of <style>.
-  const brandColor = /^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s]+\)|[a-zA-Z]{3,20})$/.test(String(rawBrandColor).trim())
-    ? String(rawBrandColor).trim()
-    : '#1e40af';
+  const brandColor =
+    /^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s]+\)|[a-zA-Z]{3,20})$/.test(
+      String(rawBrandColor).trim(),
+    )
+      ? String(rawBrandColor).trim()
+      : "#1e40af";
 
   // Decide local vs remote BEFORE writing the document so the head is final.
   const useLocal = !!localFontUrl && (await isLocalFontAvailable(localFontUrl));
-  const primaryFamily = fontFamily || 'Cairo';
+  const primaryFamily = fontFamily || "Cairo";
   const fullFontFamily = `'${primaryFamily}', ${SAFE_ARABIC_FONT_STACK}`;
 
-  const printWindow = window.open('', '_blank', 'width=1100,height=1000');
+  const printWindow = window.open("", "_blank", "width=1100,height=1000");
   if (!printWindow) {
     window.print();
     return;
@@ -59,7 +62,7 @@ export async function printHtmlDocument(opts: {
       ? `<link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${googleFontFamily}&display=swap" onerror="this.remove()" />`
-      : '';
+      : "";
 
   // Approximate pixel sizes at 96dpi for on-screen preview pages
   const PAPER_PX: Record<PaperSize, { w: number; h: number }> = {
@@ -149,7 +152,7 @@ ${fontHead}
       var pageStyle = document.getElementById('page-size-style');
       var pageEl = document.getElementById('printPage');
       var dlBtn = document.getElementById('downloadPdfBtn');
-      var docTitle = ${JSON.stringify(title || 'document')};
+      var docTitle = ${JSON.stringify(title || "document")};
       sizeSel.value = ${JSON.stringify(defaultPaperSize)};
       orSel.value = ${JSON.stringify(defaultOrientation)};
 

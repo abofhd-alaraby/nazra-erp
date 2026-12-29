@@ -23,7 +23,7 @@ export function useSupplierDetail(id: string | undefined) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
-  const [activeTab, setActiveTab] = useState('info');
+  const [activeTab, setActiveTab] = useState("info");
   const [orderPage, setOrderPage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
   const orderPageSize = 20;
@@ -31,18 +31,21 @@ export function useSupplierDetail(id: string | undefined) {
 
   // === CORE: supplier data ===
   const { data: supplier, isLoading } = useQuery({
-    queryKey: ['supplier', id],
+    queryKey: ["supplier", id],
     queryFn: () => supplierRepository.findById(id!),
     enabled: !!id,
   });
 
   // === FINANCIAL SUMMARY via server-side RPC ===
   const { data: financialSummary } = useQuery({
-    queryKey: ['supplier-financial-summary', id],
+    queryKey: ["supplier-financial-summary", id],
     queryFn: async (): Promise<FinancialSummary> => {
-      const { data, error } = await supabase.rpc('get_supplier_financial_summary', {
-        _supplier_id: id!,
-      });
+      const { data, error } = await supabase.rpc(
+        "get_supplier_financial_summary",
+        {
+          _supplier_id: id!,
+        },
+      );
       if (error) throw error;
       const d = data as Record<string, number | null>;
       return {
@@ -63,41 +66,63 @@ export function useSupplierDetail(id: string | undefined) {
 
   // === CHART DATA via server-side RPC ===
   const { data: chartData } = useQuery({
-    queryKey: ['supplier-chart-data', id],
+    queryKey: ["supplier-chart-data", id],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_supplier_chart_data', { _supplier_id: id! });
+      const { data, error } = await supabase.rpc("get_supplier_chart_data", {
+        _supplier_id: id!,
+      });
       if (error) throw error;
       return data as {
-        monthly_data: Array<{ month: string; purchase_total: number; purchase_count: number; payment_total: number; payment_count: number }>;
-        top_products: Array<{ product_name: string; total_quantity: number; total_cost: number }>;
+        monthly_data: Array<{
+          month: string;
+          purchase_total: number;
+          purchase_count: number;
+          payment_total: number;
+          payment_count: number;
+        }>;
+        top_products: Array<{
+          product_name: string;
+          total_quantity: number;
+          total_cost: number;
+        }>;
       };
     },
-    enabled: !!id && (isMobile || activeTab === 'analytics'),
+    enabled: !!id && (isMobile || activeTab === "analytics"),
     staleTime: 120000,
     refetchOnWindowFocus: false,
   });
 
   // === LAZY queries (paginated only) ===
   const { data: paginatedOrders } = useQuery({
-    queryKey: ['supplier-orders-paginated', id, orderPage, orderPageSize],
-    queryFn: () => supplierRelationsRepo.findPurchaseOrdersPaginated(id!, orderPage, orderPageSize),
-    enabled: !!id && (isMobile || activeTab === 'orders'),
+    queryKey: ["supplier-orders-paginated", id, orderPage, orderPageSize],
+    queryFn: () =>
+      supplierRelationsRepo.findPurchaseOrdersPaginated(
+        id!,
+        orderPage,
+        orderPageSize,
+      ),
+    enabled: !!id && (isMobile || activeTab === "orders"),
     staleTime: 60000,
     refetchOnWindowFocus: false,
   });
 
   const { data: paginatedPayments } = useQuery({
-    queryKey: ['supplier-payments-paginated', id, paymentPage, paymentPageSize],
-    queryFn: () => supplierRelationsRepo.findPaymentsPaginated(id!, paymentPage, paymentPageSize),
-    enabled: !!id && (isMobile || activeTab === 'payments'),
+    queryKey: ["supplier-payments-paginated", id, paymentPage, paymentPageSize],
+    queryFn: () =>
+      supplierRelationsRepo.findPaymentsPaginated(
+        id!,
+        paymentPage,
+        paymentPageSize,
+      ),
+    enabled: !!id && (isMobile || activeTab === "payments"),
     staleTime: 60000,
     refetchOnWindowFocus: false,
   });
 
   const { data: activities = [] } = useQuery({
-    queryKey: ['supplier-activities', id],
+    queryKey: ["supplier-activities", id],
     queryFn: () => supplierRelationsRepo.findActivities(id!),
-    enabled: !!id && (isMobile || activeTab === 'activity'),
+    enabled: !!id && (isMobile || activeTab === "activity"),
   });
 
   // === MUTATIONS ===
@@ -107,12 +132,16 @@ export function useSupplierDetail(id: string | undefined) {
     },
 
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier', id] });
+      queryClient.invalidateQueries({ queryKey: ["supplier", id] });
       toast({ title: "تم تحديث التقييم بنجاح" });
     },
     onError: (error) => {
-      logErrorSafely('SupplierDetail', error);
-      toast({ title: "حدث خطأ", description: getSafeErrorMessage(error), variant: "destructive" });
+      logErrorSafely("SupplierDetail", error);
+      toast({
+        title: "حدث خطأ",
+        description: getSafeErrorMessage(error),
+        variant: "destructive",
+      });
     },
   });
 
@@ -137,14 +166,34 @@ export function useSupplierDetail(id: string | undefined) {
   const goToPaymentPage = useCallback((p: number) => setPaymentPage(p), []);
 
   return {
-    supplier, isLoading, activities, chartData,
-    activeTab, setActiveTab,
+    supplier,
+    isLoading,
+    activities,
+    chartData,
+    activeTab,
+    setActiveTab,
     updateRatingMutation,
-    totalPurchases, totalPayments, totalOutstanding, orderCount,
-    pendingOrderCount, avgOrderValue, paymentRatio, dso,
-    currentBalance, creditLimit, hasHighBalance, creditExceeded, lastOrderDate,
+    totalPurchases,
+    totalPayments,
+    totalOutstanding,
+    orderCount,
+    pendingOrderCount,
+    avgOrderValue,
+    paymentRatio,
+    dso,
+    currentBalance,
+    creditLimit,
+    hasHighBalance,
+    creditExceeded,
+    lastOrderDate,
     // Paginated
-    paginatedOrders, orderPage, orderPageSize, goToOrderPage,
-    paginatedPayments, paymentPage, paymentPageSize, goToPaymentPage,
+    paginatedOrders,
+    orderPage,
+    orderPageSize,
+    goToOrderPage,
+    paginatedPayments,
+    paymentPage,
+    paymentPageSize,
+    goToPaymentPage,
   };
 }

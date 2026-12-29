@@ -1,5 +1,5 @@
-import { useRef, useCallback, useState, useEffect } from 'react';
-import { useVirtualizer, VirtualizerOptions } from '@tanstack/react-virtual';
+import { useRef, useCallback, useState, useEffect } from "react";
+import { useVirtualizer, VirtualizerOptions } from "@tanstack/react-virtual";
 
 interface UseVirtualScrollOptions {
   count: number;
@@ -33,16 +33,16 @@ export function useVirtualScroll({
   useEffect(() => {
     const element = parentRef.current;
     if (element) {
-      element.addEventListener('scroll', handleScroll, { passive: true });
-      return () => element.removeEventListener('scroll', handleScroll);
+      element.addEventListener("scroll", handleScroll, { passive: true });
+      return () => element.removeEventListener("scroll", handleScroll);
     }
   }, [handleScroll]);
 
   const scrollToIndex = useCallback(
-    (index: number, options?: { align?: 'start' | 'center' | 'end' }) => {
+    (index: number, options?: { align?: "start" | "center" | "end" }) => {
       virtualizer.scrollToIndex(index, options);
     },
-    [virtualizer]
+    [virtualizer],
   );
 
   const scrollToTop = useCallback(() => {
@@ -61,12 +61,12 @@ export function useVirtualScroll({
     scrollToTop,
     containerStyle: {
       maxHeight,
-      overflow: 'auto' as const,
+      overflow: "auto" as const,
     },
     innerStyle: {
       height: `${virtualizer.getTotalSize()}px`,
-      width: '100%',
-      position: 'relative' as const,
+      width: "100%",
+      position: "relative" as const,
     },
   };
 }

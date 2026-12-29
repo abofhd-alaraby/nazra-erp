@@ -28,7 +28,9 @@ const baselines = existsSync(OUT)
   : [];
 
 if (baselines.length === 0) {
-  console.log("[fitness:baseline-tag-integrity] no baselines present — skipping");
+  console.log(
+    "[fitness:baseline-tag-integrity] no baselines present — skipping",
+  );
   process.exit(0);
 }
 
@@ -39,11 +41,12 @@ for (const name of baselines) {
   const tag = manifest.tag ?? name;
   // Skip placeholder/future-wave manifests (no composite hash yet).
   if (!manifest.composite || !Array.isArray(manifest.entries)) {
-    console.log(`[fitness:baseline-tag-integrity] ${tag} skipped (placeholder — no composite)`);
+    console.log(
+      `[fitness:baseline-tag-integrity] ${tag} skipped (placeholder — no composite)`,
+    );
     continue;
   }
   let localFail = 0;
-
 
   for (const entry of manifest.entries ?? []) {
     const fileAbs = join(ROOT, entry.path);
@@ -63,9 +66,7 @@ for (const name of baselines) {
 
   const recomputed = sha256(
     Buffer.from(
-      (manifest.entries ?? [])
-        .map((e) => `${e.path}\t${e.sha256}`)
-        .join("\n"),
+      (manifest.entries ?? []).map((e) => `${e.path}\t${e.sha256}`).join("\n"),
       "utf8",
     ),
   );
@@ -86,7 +87,9 @@ for (const name of baselines) {
 }
 
 if (failed > 0) {
-  console.error(`[fitness:baseline-tag-integrity] FAILED (${failed} violations)`);
+  console.error(
+    `[fitness:baseline-tag-integrity] FAILED (${failed} violations)`,
+  );
   process.exit(1);
 }
 process.exit(0);

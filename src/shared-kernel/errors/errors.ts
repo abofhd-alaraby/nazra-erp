@@ -44,8 +44,16 @@ export interface InfrastructureFailure {
  *                               (Non-retryable. Operator must investigate.)
  */
 export type RepositoryFailure =
-  | { readonly kind: "Timeout"; readonly message: string; readonly cause?: unknown }
-  | { readonly kind: "Network"; readonly message: string; readonly cause?: unknown }
+  | {
+      readonly kind: "Timeout";
+      readonly message: string;
+      readonly cause?: unknown;
+    }
+  | {
+      readonly kind: "Network";
+      readonly message: string;
+      readonly cause?: unknown;
+    }
   | {
       readonly kind: "Serialization";
       readonly message: string;
@@ -64,10 +72,22 @@ export type RepositoryFailure =
       readonly expectedVersion?: number;
       readonly actualVersion?: number;
     }
-  | { readonly kind: "DuplicateKey"; readonly message: string; readonly key?: string }
-  | { readonly kind: "NotFound"; readonly message: string; readonly id?: string }
+  | {
+      readonly kind: "DuplicateKey";
+      readonly message: string;
+      readonly key?: string;
+    }
+  | {
+      readonly kind: "NotFound";
+      readonly message: string;
+      readonly id?: string;
+    }
   | { readonly kind: "PermissionDenied"; readonly message: string }
-  | { readonly kind: "Unknown"; readonly message: string; readonly cause?: unknown };
+  | {
+      readonly kind: "Unknown";
+      readonly message: string;
+      readonly cause?: unknown;
+    };
 
 // Defect D3 (Wave 8 G2): under exactOptionalPropertyTypes the factories
 // must NOT write `details: undefined` / `cause: undefined` onto the object.

@@ -53,7 +53,8 @@ const RULES = [
   {
     key: "colorUtil",
     why: "arbitrary colour utility — use a token class",
-    pattern: /\b(?:bg|text|border|ring|from|via|to|fill|stroke)-\[#[0-9a-fA-F]{3,8}\]/g,
+    pattern:
+      /\b(?:bg|text|border|ring|from|via|to|fill|stroke)-\[#[0-9a-fA-F]{3,8}\]/g,
   },
   {
     key: "palette",
@@ -71,7 +72,11 @@ function walk(dir, out = []) {
     if (SKIP_DIRS.has(entry)) continue;
     const full = resolve(dir, entry);
     if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.(tsx?|jsx?)$/.test(entry) && !SKIP_FILES.some((re) => re.test(entry))) out.push(full);
+    else if (
+      /\.(tsx?|jsx?)$/.test(entry) &&
+      !SKIP_FILES.some((re) => re.test(entry))
+    )
+      out.push(full);
   }
   return out;
 }
@@ -100,18 +105,25 @@ for (const file of files) {
   const text = readFileSync(file, "utf8");
   for (const rule of RULES) {
     if (!hits[rule.key]) continue;
-    samples[rel][rule.key] = [...new Set(text.match(rule.pattern) || [])].slice(0, 3);
+    samples[rel][rule.key] = [...new Set(text.match(rule.pattern) || [])].slice(
+      0,
+      3,
+    );
   }
 }
 
 if (process.argv.includes("--update-baseline")) {
-  const sorted = Object.fromEntries(Object.entries(current).sort(([a], [b]) => a.localeCompare(b)));
+  const sorted = Object.fromEntries(
+    Object.entries(current).sort(([a], [b]) => a.localeCompare(b)),
+  );
   writeFileSync(BASELINE, JSON.stringify(sorted, null, 2) + "\n");
   const total = Object.values(sorted).reduce(
     (sum, h) => sum + Object.values(h).reduce((a, b) => a + b, 0),
     0,
   );
-  console.log(`design-tokens baseline written: ${Object.keys(sorted).length} files, ${total} values`);
+  console.log(
+    `design-tokens baseline written: ${Object.keys(sorted).length} files, ${total} values`,
+  );
   process.exit(0);
 }
 
@@ -119,7 +131,9 @@ let baseline = {};
 try {
   baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
 } catch {
-  console.error("design-tokens: baseline missing — run with --update-baseline once.");
+  console.error(
+    "design-tokens: baseline missing — run with --update-baseline once.",
+  );
   process.exit(1);
 }
 
@@ -153,7 +167,9 @@ for (const [file, hits] of Object.entries(baseline)) {
 if (problems.length) {
   console.error("design-tokens: new hardcoded values found\n");
   for (const p of problems) {
-    console.error(`  ${p.file}  [${p.rule}] ${p.found} found, ${p.allowed} allowed`);
+    console.error(
+      `  ${p.file}  [${p.rule}] ${p.found} found, ${p.allowed} allowed`,
+    );
     console.error(`    ${p.why}`);
     if (p.examples?.length) console.error(`    e.g. ${p.examples.join(", ")}`);
   }
@@ -165,10 +181,14 @@ if (problems.length) {
 }
 
 if (fixed.length) {
-  console.log(`design-tokens: ${fixed.length} baseline entr(ies) can be tightened (a maintainer shrinks it).`);
+  console.log(
+    `design-tokens: ${fixed.length} baseline entr(ies) can be tightened (a maintainer shrinks it).`,
+  );
 }
 const total = Object.values(current).reduce(
   (sum, h) => sum + Object.values(h).reduce((a, b) => a + b, 0),
   0,
 );
-console.log(`design-tokens: ok (${total} remaining in ${Object.keys(current).length} files, all within baseline)`);
+console.log(
+  `design-tokens: ok (${total} remaining in ${Object.keys(current).length} files, all within baseline)`,
+);

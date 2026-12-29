@@ -1,10 +1,10 @@
-import { ReactNode } from 'react';
-import { useAuth } from '@/hooks/useAuth';
-import ForbiddenPage from '@/pages/ForbiddenPage';
-import { Loader2 } from '@/ui/icons';
-import type { Database } from '@/integrations/supabase/types';
+import { ReactNode } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import ForbiddenPage from "@/pages/ForbiddenPage";
+import { Loader2 } from "@/ui/icons";
+import type { Database } from "@/integrations/supabase/types";
 
-type AppRole = Database['public']['Enums']['app_role'];
+type AppRole = Database["public"]["Enums"]["app_role"];
 
 interface RoleGuardProps {
   allow: AppRole[];

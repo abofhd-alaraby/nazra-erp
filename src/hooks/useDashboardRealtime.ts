@@ -5,9 +5,9 @@
  * Invalidations are debounced (1.5s) to coalesce bursts of writes
  * (e.g. bulk invoice imports) into a single refetch.
  */
-import { useEffect, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 export function useDashboardRealtime(tenantId: string | undefined | null) {
   const qc = useQueryClient();
@@ -33,24 +33,44 @@ export function useDashboardRealtime(tenantId: string | undefined | null) {
     const channel = supabase
       .channel(`dashboard-rt-${tenantId}`)
       .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'invoices', filter: `tenant_id=eq.${tenantId}` },
-        () => schedule('dashboard-overview', 'dashboard-recent-invoices'),
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "invoices",
+          filter: `tenant_id=eq.${tenantId}`,
+        },
+        () => schedule("dashboard-overview", "dashboard-recent-invoices"),
       )
       .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'payments', filter: `tenant_id=eq.${tenantId}` },
-        () => schedule('dashboard-overview'),
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "payments",
+          filter: `tenant_id=eq.${tenantId}`,
+        },
+        () => schedule("dashboard-overview"),
       )
       .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'cash_registers', filter: `tenant_id=eq.${tenantId}` },
-        () => schedule('dashboard-overview'),
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "cash_registers",
+          filter: `tenant_id=eq.${tenantId}`,
+        },
+        () => schedule("dashboard-overview"),
       )
       .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'tasks', filter: `tenant_id=eq.${tenantId}` },
-        () => schedule('dashboard-tasks'),
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "tasks",
+          filter: `tenant_id=eq.${tenantId}`,
+        },
+        () => schedule("dashboard-tasks"),
       )
       .subscribe();
 

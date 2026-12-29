@@ -17,20 +17,42 @@ const wave = process.argv[2] ?? "ux3a-wave2";
 
 function run(cmd, args) {
   const r = spawnSync(cmd, args, { encoding: "utf8" });
-  return { code: r.status ?? -1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  return {
+    code: r.status ?? -1,
+    stdout: r.stdout ?? "",
+    stderr: r.stderr ?? "",
+  };
 }
 
-function tryJSON(p) { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } }
+function tryJSON(p) {
+  try {
+    return JSON.parse(readFileSync(p, "utf8"));
+  } catch {
+    return null;
+  }
+}
 
-const fitness = run(process.execPath, [join(ROOT, "scripts/fitness/run-all.mjs")]);
+const fitness = run(process.execPath, [
+  join(ROOT, "scripts/fitness/run-all.mjs"),
+]);
 const fitnessOK = fitness.code === 0;
 
 const anyCount = (() => {
-  const r = run("rg", ["-l", "\\bany\\b", "--type", "ts", "--type", "tsx", "src/ui"]);
+  const r = run("rg", [
+    "-l",
+    "\\bany\\b",
+    "--type",
+    "ts",
+    "--type",
+    "tsx",
+    "src/ui",
+  ]);
   return r.code === 0 ? r.stdout.split("\n").filter(Boolean).length : "unknown";
 })();
 
-const dupReport = tryJSON(join(OUT, "wave2-discovery/component-duplication.json"));
+const dupReport = tryJSON(
+  join(OUT, "wave2-discovery/component-duplication.json"),
+);
 const depGraph = tryJSON(join(OUT, "wave2-discovery/ui-dep-graph.json"));
 
 const scorecard = {
@@ -56,5 +78,8 @@ const scorecard = {
 };
 
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, `scorecard-${wave}.json`), JSON.stringify(scorecard, null, 2));
+writeFileSync(
+  join(OUT, `scorecard-${wave}.json`),
+  JSON.stringify(scorecard, null, 2),
+);
 console.log(`[scorecard] ${wave} → fitness=${fitnessOK ? "PASS" : "FAIL"}`);

@@ -11,7 +11,11 @@ const OUT = resolve(__dirname, "output/depcheck-report.json");
 
 let raw = "{}";
 try {
-  raw = execFileSync("bunx", ["depcheck", "--json"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  raw = execFileSync("bunx", ["depcheck", "--json"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
 } catch (e) {
   // depcheck exits non-zero when it finds issues; capture stdout anyway
   raw = e.stdout?.toString() ?? "{}";
@@ -39,4 +43,6 @@ const report = {
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
-console.log(`[depcheck] unused=${report.unusedDependencies.length} unusedDev=${report.unusedDevDependencies.length} → ${OUT}`);
+console.log(
+  `[depcheck] unused=${report.unusedDependencies.length} unusedDev=${report.unusedDevDependencies.length} → ${OUT}`,
+);

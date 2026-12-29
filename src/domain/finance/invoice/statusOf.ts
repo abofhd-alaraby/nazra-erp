@@ -19,11 +19,7 @@
 import type { AnyInvoiceEvent } from "./events";
 
 export type InvoiceStatus =
-  | "Draft"
-  | "Issued"
-  | "PartiallyPaid"
-  | "Paid"
-  | "Void";
+  "Draft" | "Issued" | "PartiallyPaid" | "Paid" | "Void";
 
 export function statusOf(events: readonly AnyInvoiceEvent[]): InvoiceStatus {
   let status: InvoiceStatus = "Draft";

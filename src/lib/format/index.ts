@@ -40,14 +40,24 @@ export const MONEY_JOINER = "\u00A0";
  * EGP; a document with its own `currency` renders that symbol instead, so the
  * screen and the printed PDF say the same thing.
  */
-export const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = Object.freeze({
-  EGP: CURRENCY_SUFFIX,
-});
+export const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = Object.freeze(
+  {
+    EGP: CURRENCY_SUFFIX,
+  },
+);
 
 /** Minor-unit exponent per currency, matching the domain Currency value object. */
 const CURRENCY_EXPONENT: Readonly<Record<string, number>> = Object.freeze({
-  EGP: 2, USD: 2, EUR: 2, SAR: 2, AED: 2, QAR: 2,
-  KWD: 3, BHD: 3, JOD: 3, OMR: 3,
+  EGP: 2,
+  USD: 2,
+  EUR: 2,
+  SAR: 2,
+  AED: 2,
+  QAR: 2,
+  KWD: 3,
+  BHD: 3,
+  JOD: 3,
+  OMR: 3,
   JPY: 0,
 });
 
@@ -95,7 +105,9 @@ const BIDI_MARKS = /[\u200e\u200f\u061c]/g;
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
-function numberFormatter(options?: Intl.NumberFormatOptions): Intl.NumberFormat {
+function numberFormatter(
+  options?: Intl.NumberFormatOptions,
+): Intl.NumberFormat {
   const key = options ? JSON.stringify(options) : "";
   let formatter = numberFormatters.get(key);
   if (!formatter) {
@@ -105,7 +117,9 @@ function numberFormatter(options?: Intl.NumberFormatOptions): Intl.NumberFormat 
   return formatter;
 }
 
-function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+function dateFormatter(
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
   const key = JSON.stringify(options);
   let formatter = dateFormatters.get(key);
   if (!formatter) {
@@ -134,7 +148,9 @@ export function formatNumber(
   value: number | string | null | undefined,
   options?: Intl.NumberFormatOptions,
 ): string {
-  return numberFormatter(options).format(toFinite(value)).replace(BIDI_MARKS, "");
+  return numberFormatter(options)
+    .format(toFinite(value))
+    .replace(BIDI_MARKS, "");
 }
 
 /** 125450.5 → "125,450.50 ج.م"; -1500 → "-1,500.00 ج.م". */
@@ -159,7 +175,9 @@ export function formatMoney(
   const text = numberFormatter({
     minimumFractionDigits: options.trimZeros ? 0 : digits,
     maximumFractionDigits: digits,
-  }).format(Math.abs(amount)).replace(BIDI_MARKS, "");
+  })
+    .format(Math.abs(amount))
+    .replace(BIDI_MARKS, "");
   const signed = amount < 0 ? `-${text}` : text;
   if (options.withSuffix === false) return signed;
   return `${signed}${options.plain ? " " : MONEY_JOINER}${currencySymbol(code)}`;
@@ -194,7 +212,9 @@ export function formatCompactMoney(
  * Intl's own compact notation renders Arabic words ("1.5 مليون"), so the
  * magnitude is written here to keep charts and KPI cards byte-identical.
  */
-export function formatCompactNumber(value: number | string | null | undefined): string {
+export function formatCompactNumber(
+  value: number | string | null | undefined,
+): string {
   const v = roundMoney(value);
   const abs = Math.abs(v);
   const sign = v < 0 ? "-" : "";
@@ -208,7 +228,10 @@ export function formatCompactNumber(value: number | string | null | undefined): 
     // Byte-for-byte parity with the legacy implementation: whole values print
     // with no decimals, fractional values print with exactly two.
     const digits = abs % 1 === 0 ? 0 : 2;
-    body = formatNumber(abs, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    body = formatNumber(abs, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
   }
   return `${sign}${body}`;
 }
@@ -239,13 +262,17 @@ export function formatDate(
 ): string {
   const date = toDate(value);
   if (!date) return "-";
-  return dateFormatter(options ?? { year: "numeric", month: "2-digit", day: "2-digit" })
+  return dateFormatter(
+    options ?? { year: "numeric", month: "2-digit", day: "2-digit" },
+  )
     .format(date)
     .replace(BIDI_MARKS, "");
 }
 
 /** 2026-12-09 → "9 ديسمبر 2026". */
-export function formatLongDate(value: Date | string | number | null | undefined): string {
+export function formatLongDate(
+  value: Date | string | number | null | undefined,
+): string {
   return formatDate(value, { year: "numeric", month: "long", day: "numeric" });
 }
 
@@ -265,7 +292,9 @@ export function formatDateTime(
 }
 
 /** 14:30 → "02:30 م". */
-export function formatTime(value: Date | string | number | null | undefined): string {
+export function formatTime(
+  value: Date | string | number | null | undefined,
+): string {
   return formatDate(value, { hour: "2-digit", minute: "2-digit" });
 }
 
@@ -290,12 +319,20 @@ export function formatDateTimeWithSeconds(
 }
 
 /** 14:30:05 → "02:30:05 م". */
-export function formatTimeWithSeconds(value: Date | string | number | null | undefined): string {
-  return formatDate(value, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+export function formatTimeWithSeconds(
+  value: Date | string | number | null | undefined,
+): string {
+  return formatDate(value, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 }
 
 /** 2026-12-09 14:30 → "9 ديسمبر 2026، 02:30 م". For audit and login logs. */
-export function formatDateTimeLong(value: Date | string | number | null | undefined): string {
+export function formatDateTimeLong(
+  value: Date | string | number | null | undefined,
+): string {
   return formatDate(value, {
     year: "numeric",
     month: "long",
@@ -316,7 +353,7 @@ export function formatDateTimeLong(value: Date | string | number | null | undefi
  * ------------------------------------------------------------------------- */
 
 export const FORMAT_LOCALE = LOCALE;
-export const FORMAT_CURRENCY = 'EGP';
+export const FORMAT_CURRENCY = "EGP";
 export type DateInput = string | Date | null | undefined;
 export type NumberOptions = Intl.NumberFormatOptions;
 
@@ -325,8 +362,14 @@ export function formatCurrency(
   value: number | string | null | undefined,
   options: { withSymbol?: boolean; digits?: number; plain?: boolean } = {},
 ): string {
-  if (options.digits === undefined || options.digits === currencyExponent(activeCurrency)) {
-    return formatMoney(value, { withSuffix: options.withSymbol !== false, plain: options.plain });
+  if (
+    options.digits === undefined ||
+    options.digits === currencyExponent(activeCurrency)
+  ) {
+    return formatMoney(value, {
+      withSuffix: options.withSymbol !== false,
+      plain: options.plain,
+    });
   }
   // A non-default digit count: same rounding rule, explicit fraction digits.
   const amount = roundMoney(value);
@@ -335,7 +378,7 @@ export function formatCurrency(
     maximumFractionDigits: options.digits,
   })
     .format(Math.abs(amount))
-    .replace(BIDI_MARKS, '');
+    .replace(BIDI_MARKS, "");
   const signed = amount < 0 ? `-${text}` : text;
   if (options.withSymbol === false) return signed;
   return `${signed}${options.plain ? " " : MONEY_JOINER}${currencySymbol(activeCurrency)}`;
@@ -350,6 +393,8 @@ export function formatCompactCurrency(
 }
 
 /** main's name for the long Arabic date: 8 ديسمبر 2026. */
-export function formatDateLong(value: Date | string | number | null | undefined): string {
+export function formatDateLong(
+  value: Date | string | number | null | undefined,
+): string {
   return formatLongDate(value);
 }

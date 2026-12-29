@@ -29,7 +29,11 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { checkIdempotency, getIdempotencyKey, getCorrelationId } from "../_shared/idempotency.ts";
+import {
+  checkIdempotency,
+  getIdempotencyKey,
+  getCorrelationId,
+} from "../_shared/idempotency.ts";
 import {
   foreignIdIssues,
   referenceIssues,
@@ -42,7 +46,6 @@ import {
 } from "../_shared/restoreValidation.ts";
 
 // H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
-
 
 // Whitelist of regular business tables that may be restored at any time.
 const ALLOWED_TABLES = new Set<string>([
@@ -169,12 +172,18 @@ serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !serviceKey || !anonKey) {
-      return jsonResponse({ success: false, error: "Server misconfigured" }, 500);
+      return jsonResponse(
+        { success: false, error: "Server misconfigured" },
+        500,
+      );
     }
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      return jsonResponse({ success: false, error: "Unauthorized", code: "UNAUTHORIZED" }, 401);
+      return jsonResponse(
+        { success: false, error: "Unauthorized", code: "UNAUTHORIZED" },
+        401,
+      );
     }
 
     // Auth client (uses caller's JWT — for identity & RPC auth context).
@@ -183,9 +192,13 @@ serve(async (req) => {
     });
 
     const token = authHeader.replace("Bearer ", "");
-    const { data: claims, error: claimsErr } = await supabaseAuth.auth.getClaims(token);
+    const { data: claims, error: claimsErr } =
+      await supabaseAuth.auth.getClaims(token);
     if (claimsErr || !claims?.claims) {
-      return jsonResponse({ success: false, error: "Invalid token", code: "INVALID_TOKEN" }, 401);
+      return jsonResponse(
+        { success: false, error: "Invalid token", code: "INVALID_TOKEN" },
+        401,
+      );
     }
     const userId = claims.claims.sub as string;
 
@@ -202,7 +215,11 @@ serve(async (req) => {
       .maybeSingle();
     if (tenantErr || !tenantRow?.tenant_id) {
       return jsonResponse(
-        { success: false, error: "لم يتم تحديد المستأجر الحالي", code: "NO_TENANT" },
+        {
+          success: false,
+          error: "لم يتم تحديد المستأجر الحالي",
+          code: "NO_TENANT",
+        },
         400,
       );
     }
@@ -217,7 +234,11 @@ serve(async (req) => {
     const isOwner = tenantRow.role === "owner";
     if (!isAdmin && !isOwner) {
       return jsonResponse(
-        { success: false, error: "لا تملك صلاحية الاستعادة", code: "NO_PERMISSION" },
+        {
+          success: false,
+          error: "لا تملك صلاحية الاستعادة",
+          code: "NO_PERMISSION",
+        },
         403,
       );
     }
@@ -227,12 +248,21 @@ serve(async (req) => {
     const idemKey = getIdempotencyKey(req);
     if (idemKey) {
       const guard = await checkIdempotency(supabaseAdmin, {
-        tenantId, userId, operation: 'restore-backup', key: idemKey,
+        tenantId,
+        userId,
+        operation: "restore-backup",
+        key: idemKey,
       });
       if (guard.duplicate) {
-        console.log(`[restore-backup] [${correlationId}] Idempotent replay rejected`);
+        console.log(
+          `[restore-backup] [${correlationId}] Idempotent replay rejected`,
+        );
         return jsonResponse(
-          { success: false, error: 'Duplicate restore request', code: 'IDEMPOTENT_REPLAY' },
+          {
+            success: false,
+            error: "Duplicate restore request",
+            code: "IDEMPOTENT_REPLAY",
+          },
           409,
         );
       }
@@ -247,13 +277,22 @@ serve(async (req) => {
 
     const { data, tables, mode } = body;
     if (!data || typeof data !== "object") {
-      return jsonResponse({ success: false, error: "حقل البيانات مفقود", code: "MISSING_DATA" }, 400);
+      return jsonResponse(
+        { success: false, error: "حقل البيانات مفقود", code: "MISSING_DATA" },
+        400,
+      );
     }
     if (!Array.isArray(tables) || tables.length === 0) {
-      return jsonResponse({ success: false, error: "لم يتم اختيار أي جدول", code: "NO_TABLES" }, 400);
+      return jsonResponse(
+        { success: false, error: "لم يتم اختيار أي جدول", code: "NO_TABLES" },
+        400,
+      );
     }
     if (!["append", "upsert", "replace"].includes(mode)) {
-      return jsonResponse({ success: false, error: "وضع الاستعادة غير صالح", code: "BAD_MODE" }, 400);
+      return jsonResponse(
+        { success: false, error: "وضع الاستعادة غير صالح", code: "BAD_MODE" },
+        400,
+      );
     }
     if (mode === "replace" && body.confirm_replace !== true) {
       return jsonResponse(
@@ -334,41 +373,88 @@ serve(async (req) => {
         continue;
       }
       const cap = body.row_limits?.[table];
-      const isCapped = typeof cap === "number" && Number.isInteger(cap) && cap >= 0 && cap < allRows.length;
+      const isCapped =
+        typeof cap === "number" &&
+        Number.isInteger(cap) &&
+        cap >= 0 &&
+        cap < allRows.length;
       cappedData[table] = isCapped ? allRows.slice(0, cap) : allRows;
-      truncatedByTable[table] = isCapped ? allRows.length - cappedData[table].length : 0;
+      truncatedByTable[table] = isCapped
+        ? allRows.length - cappedData[table].length
+        : 0;
     }
 
-    const [{ data: columns, error: columnsErr }, { data: references, error: referencesErr }] = await Promise.all([
+    const [
+      { data: columns, error: columnsErr },
+      { data: references, error: referencesErr },
+    ] = await Promise.all([
       supabaseAdmin.rpc("restore_table_contract", { _tables: tables }),
       supabaseAdmin.rpc("restore_reference_contract", { _tables: tables }),
     ]);
-    if (columnsErr || referencesErr) throw new Error("Restore contract unavailable");
-    const { sanitized: sanitizedByTable, issues } = sanitizeRestoreRows(cappedData, tables, tenantId, (columns ?? []) as RestoreColumn[]);
-    const tenantReferences = ((references ?? []) as RestoreReference[]).filter((reference) => reference.target_has_tenant);
-    const neededReferences = referenceValues(sanitizedByTable, tenantReferences);
+    if (columnsErr || referencesErr)
+      throw new Error("Restore contract unavailable");
+    const { sanitized: sanitizedByTable, issues } = sanitizeRestoreRows(
+      cappedData,
+      tables,
+      tenantId,
+      (columns ?? []) as RestoreColumn[],
+    );
+    const tenantReferences = ((references ?? []) as RestoreReference[]).filter(
+      (reference) => reference.target_has_tenant,
+    );
+    const neededReferences = referenceValues(
+      sanitizedByTable,
+      tenantReferences,
+    );
     const availableReferences = new Map<string, Set<string>>();
     for (const [key, valuesSet] of neededReferences) {
       const [targetTable, targetColumn] = key.split(".");
       const values = [...valuesSet];
       const found = new Set<string>();
       for (let i = 0; i < values.length; i += 500) {
-        const { data: matches, error } = await supabaseAdmin.from(targetTable).select(targetColumn).eq("tenant_id", tenantId).in(targetColumn, values.slice(i, i + 500));
+        const { data: matches, error } = await supabaseAdmin
+          .from(targetTable)
+          .select(targetColumn)
+          .eq("tenant_id", tenantId)
+          .in(targetColumn, values.slice(i, i + 500));
         if (error) throw new Error("Reference validation unavailable");
-        for (const match of matches ?? []) found.add(String((match as unknown as Record<string, unknown>)[targetColumn]));
+        for (const match of matches ?? [])
+          found.add(
+            String((match as unknown as Record<string, unknown>)[targetColumn]),
+          );
       }
       availableReferences.set(key, found);
     }
-    issues.push(...referenceIssues(sanitizedByTable, tenantReferences, availableReferences));
+    issues.push(
+      ...referenceIssues(
+        sanitizedByTable,
+        tenantReferences,
+        availableReferences,
+      ),
+    );
 
-    const existingIds: Record<string, Array<{ id: string; tenant_id: string }>> = {};
+    const existingIds: Record<
+      string,
+      Array<{ id: string; tenant_id: string }>
+    > = {};
     for (const table of tables) {
-      const ids = [...new Set(sanitizedByTable[table].map((row) => row.id).filter((id): id is string => typeof id === "string"))];
+      const ids = [
+        ...new Set(
+          sanitizedByTable[table]
+            .map((row) => row.id)
+            .filter((id): id is string => typeof id === "string"),
+        ),
+      ];
       existingIds[table] = [];
       for (let i = 0; i < ids.length; i += 500) {
-        const { data: existing, error } = await supabaseAdmin.from(table).select("id, tenant_id").in("id", ids.slice(i, i + 500));
+        const { data: existing, error } = await supabaseAdmin
+          .from(table)
+          .select("id, tenant_id")
+          .in("id", ids.slice(i, i + 500));
         if (error) throw new Error("Ownership validation unavailable");
-        existingIds[table].push(...((existing ?? []) as Array<{ id: string; tenant_id: string }>));
+        existingIds[table].push(
+          ...((existing ?? []) as Array<{ id: string; tenant_id: string }>),
+        );
       }
     }
     issues.push(...foreignIdIssues(sanitizedByTable, existingIds, tenantId));
@@ -376,15 +462,39 @@ serve(async (req) => {
       return jsonResponse({
         success: false,
         code: "RESTORE_VALIDATION_FAILED",
-        error: "تم رفض النسخة قبل أي تعديل لأن بعض البيانات غير مسموح بها أو تخص شركة أخرى",
+        error:
+          "تم رفض النسخة قبل أي تعديل لأن بعض البيانات غير مسموح بها أو تخص شركة أخرى",
         tenant_id: tenantId,
         total_inserted: 0,
         total_errors: issues.length,
-        total_rejected_foreign_tenant: issues.filter((issue) => issue.message.includes("شركة أخرى")).length,
+        total_rejected_foreign_tenant: issues.filter((issue) =>
+          issue.message.includes("شركة أخرى"),
+        ).length,
         results: tables.map((table) => {
           const tableIssues = issues.filter((issue) => issue.table === table);
-          const messages = [...new Set(tableIssues.slice(0, 20).map((issue: RestoreValidationIssue) => `صف ${issue.row}${issue.field ? ` / ${issue.field}` : ""}: ${issue.message}`))];
-          return { table, inserted: 0, skipped: 0, errors: tableIssues.length, rejected_foreign_tenant: tableIssues.filter((issue) => issue.message.includes("شركة أخرى")).length, truncated: truncatedByTable[table] ?? 0, is_sensitive: SENSITIVE_TABLES.has(table), error_messages: messages, error_sample: messages[0] };
+          const messages = [
+            ...new Set(
+              tableIssues
+                .slice(0, 20)
+                .map(
+                  (issue: RestoreValidationIssue) =>
+                    `صف ${issue.row}${issue.field ? ` / ${issue.field}` : ""}: ${issue.message}`,
+                ),
+            ),
+          ];
+          return {
+            table,
+            inserted: 0,
+            skipped: 0,
+            errors: tableIssues.length,
+            rejected_foreign_tenant: tableIssues.filter((issue) =>
+              issue.message.includes("شركة أخرى"),
+            ).length,
+            truncated: truncatedByTable[table] ?? 0,
+            is_sensitive: SENSITIVE_TABLES.has(table),
+            error_messages: messages,
+            error_sample: messages[0],
+          };
         }),
       });
     }
@@ -424,20 +534,23 @@ serve(async (req) => {
         });
       if (uploadErr) throw new Error(`فشل رفع snapshot: ${uploadErr.message}`);
 
-      const { error: insErr } = await supabaseAdmin.from("restore_snapshots").insert({
-        id: snapshotId,
-        tenant_id: tenantId,
-        created_by: userId,
-        storage_path: storagePath,
-        tables,
-        row_counts: rowCounts,
-        total_rows: snapshotTotal,
-        planned_mode: mode,
-        status: "active",
-      });
+      const { error: insErr } = await supabaseAdmin
+        .from("restore_snapshots")
+        .insert({
+          id: snapshotId,
+          tenant_id: tenantId,
+          created_by: userId,
+          storage_path: storagePath,
+          tables,
+          row_counts: rowCounts,
+          total_rows: snapshotTotal,
+          planned_mode: mode,
+          status: "active",
+        });
       if (insErr) throw new Error(`فشل تسجيل snapshot: ${insErr.message}`);
     } catch (snapErr) {
-      const msg = snapErr instanceof Error ? snapErr.message : "snapshot failed";
+      const msg =
+        snapErr instanceof Error ? snapErr.message : "snapshot failed";
       console.error("[restore-backup] snapshot abort:", msg);
       return jsonResponse(
         {
@@ -564,6 +677,9 @@ serve(async (req) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : "unknown error";
     console.error("[restore-backup] unexpected:", message);
-    return jsonResponse({ success: false, error: message, code: "UNEXPECTED" }, 500);
+    return jsonResponse(
+      { success: false, error: message, code: "UNEXPECTED" },
+      500,
+    );
   }
 });

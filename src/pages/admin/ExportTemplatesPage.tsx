@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { adminRepository } from '@/application/queries/admin';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { adminRepository } from "@/application/queries/admin";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -11,7 +11,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,59 +21,73 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Download, Trash2, Star, StarOff, FileSpreadsheet, FileText, FileJson, Loader2 } from '@/ui/icons';
-import { toast } from 'sonner';
-import { Skeleton } from '@/components/ui/skeleton';
-import { formatDate } from '@/lib/format';
-
+} from "@/components/ui/alert-dialog";
+import {
+  Download,
+  Trash2,
+  Star,
+  StarOff,
+  FileSpreadsheet,
+  FileText,
+  FileJson,
+  Loader2,
+} from "@/ui/icons";
+import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate } from "@/lib/format";
 
 const ExportTemplatesPage = () => {
   const queryClient = useQueryClient();
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const { data: templates = [], isLoading } = useQuery({
-    queryKey: ['all-export-templates'],
+    queryKey: ["all-export-templates"],
     queryFn: () => adminRepository.listAllExportTemplates(),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminRepository.deleteExportTemplate(id),
     onSuccess: () => {
-      toast.success('تم حذف القالب بنجاح');
-      queryClient.invalidateQueries({ queryKey: ['all-export-templates'] });
+      toast.success("تم حذف القالب بنجاح");
+      queryClient.invalidateQueries({ queryKey: ["all-export-templates"] });
       setDeleteId(null);
     },
     onError: () => {
-      toast.error('حدث خطأ أثناء الحذف');
+      toast.error("حدث خطأ أثناء الحذف");
     },
   });
 
-
   const toggleDefaultMutation = useMutation({
-    mutationFn: ({ id, section, isDefault }: { id: string; section: string; isDefault: boolean }) =>
-      adminRepository.setExportTemplateDefault(id, section, isDefault),
+    mutationFn: ({
+      id,
+      section,
+      isDefault,
+    }: {
+      id: string;
+      section: string;
+      isDefault: boolean;
+    }) => adminRepository.setExportTemplateDefault(id, section, isDefault),
     onSuccess: () => {
-      toast.success('تم تحديث القالب الافتراضي');
-      queryClient.invalidateQueries({ queryKey: ['all-export-templates'] });
+      toast.success("تم تحديث القالب الافتراضي");
+      queryClient.invalidateQueries({ queryKey: ["all-export-templates"] });
     },
     onError: () => {
-      toast.error('حدث خطأ أثناء التحديث');
+      toast.error("حدث خطأ أثناء التحديث");
     },
   });
 
   const sectionLabels: Record<string, string> = {
-    customers: 'العملاء',
-    suppliers: 'الموردين',
-    products: 'المنتجات',
-    invoices: 'الفواتير',
-    quotations: 'عروض الأسعار',
-    sales_orders: 'أوامر البيع',
-    purchase_orders: 'أوامر الشراء',
-    payments: 'المدفوعات',
-    supplier_payments: 'مدفوعات الموردين',
-    inventory: 'المخزون',
-    categories: 'التصنيفات',
+    customers: "العملاء",
+    suppliers: "الموردين",
+    products: "المنتجات",
+    invoices: "الفواتير",
+    quotations: "عروض الأسعار",
+    sales_orders: "أوامر البيع",
+    purchase_orders: "أوامر الشراء",
+    payments: "المدفوعات",
+    supplier_payments: "مدفوعات الموردين",
+    inventory: "المخزون",
+    categories: "التصنيفات",
   };
 
   const formatIcons: Record<string, React.ReactNode> = {
@@ -84,12 +98,15 @@ const ExportTemplatesPage = () => {
   };
 
   // Group templates by section
-  const groupedTemplates = templates.reduce((acc: Record<string, typeof templates>, template) => {
-    const section = template.section;
-    if (!acc[section]) acc[section] = [];
-    acc[section].push(template);
-    return acc;
-  }, {});
+  const groupedTemplates = templates.reduce(
+    (acc: Record<string, typeof templates>, template) => {
+      const section = template.section;
+      if (!acc[section]) acc[section] = [];
+      acc[section].push(template);
+      return acc;
+    },
+    {},
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -140,7 +157,7 @@ const ExportTemplatesPage = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold">
-                  {templates.filter((t) => t.format === 'excel').length}
+                  {templates.filter((t) => t.format === "excel").length}
                 </p>
                 <p className="text-sm text-muted-foreground">قوالب Excel</p>
               </div>
@@ -155,7 +172,7 @@ const ExportTemplatesPage = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold">
-                  {templates.filter((t) => t.format === 'pdf').length}
+                  {templates.filter((t) => t.format === "pdf").length}
                 </p>
                 <p className="text-sm text-muted-foreground">قوالب PDF</p>
               </div>
@@ -187,85 +204,91 @@ const ExportTemplatesPage = () => {
           </CardContent>
         </Card>
       ) : (
-        Object.entries(groupedTemplates).map(([section, sectionTemplates]: [string, typeof templates]) => (
-          <Card key={section}>
-            <CardHeader>
-              <CardTitle className="text-lg">
-                {sectionLabels[section] || section}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>اسم القالب</TableHead>
-                    <TableHead>الصيغة</TableHead>
-                    <TableHead>الأعمدة</TableHead>
-                    <TableHead>تاريخ الإنشاء</TableHead>
-                    <TableHead className="text-end">إجراءات</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sectionTemplates.map((template) => (
-                    <TableRow key={template.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {template.is_default && (
-                            <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
-                          )}
-                          <span className="font-medium">{template.name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {template.format ? formatIcons[template.format] : null}
-                          <span className="uppercase text-xs">{template.format}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">
-                          {(template.columns as string[])?.length || 0} عمود
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {formatDate(new Date(template.created_at))}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() =>
-                              toggleDefaultMutation.mutate({
-                                id: template.id,
-                                section: template.section,
-                                isDefault: template.is_default ?? false,
-                              })
-                            }
-                            disabled={toggleDefaultMutation.isPending}
-                          >
-                            {template.is_default ? (
-                              <StarOff className="h-4 w-4" />
-                            ) : (
-                              <Star className="h-4 w-4" />
-                            )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDeleteId(template.id)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </TableCell>
+        Object.entries(groupedTemplates).map(
+          ([section, sectionTemplates]: [string, typeof templates]) => (
+            <Card key={section}>
+              <CardHeader>
+                <CardTitle className="text-lg">
+                  {sectionLabels[section] || section}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>اسم القالب</TableHead>
+                      <TableHead>الصيغة</TableHead>
+                      <TableHead>الأعمدة</TableHead>
+                      <TableHead>تاريخ الإنشاء</TableHead>
+                      <TableHead className="text-end">إجراءات</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        ))
+                  </TableHeader>
+                  <TableBody>
+                    {sectionTemplates.map((template) => (
+                      <TableRow key={template.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            {template.is_default && (
+                              <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                            )}
+                            <span className="font-medium">{template.name}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            {template.format
+                              ? formatIcons[template.format]
+                              : null}
+                            <span className="uppercase text-xs">
+                              {template.format}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">
+                            {(template.columns as string[])?.length || 0} عمود
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {formatDate(new Date(template.created_at))}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() =>
+                                toggleDefaultMutation.mutate({
+                                  id: template.id,
+                                  section: template.section,
+                                  isDefault: template.is_default ?? false,
+                                })
+                              }
+                              disabled={toggleDefaultMutation.isPending}
+                            >
+                              {template.is_default ? (
+                                <StarOff className="h-4 w-4" />
+                              ) : (
+                                <Star className="h-4 w-4" />
+                              )}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setDeleteId(template.id)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          ),
+        )
       )}
 
       {/* Delete Confirmation */}
@@ -286,7 +309,7 @@ const ExportTemplatesPage = () => {
               {deleteMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                'حذف'
+                "حذف"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

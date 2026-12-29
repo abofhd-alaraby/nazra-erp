@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect, useState } from 'react';
+import { useRef, useCallback, useEffect, useState } from "react";
 
 interface UseInfiniteScrollOptions {
   pageSize?: number;
@@ -17,13 +17,16 @@ export function useInfiniteScroll<T>({
 
   const fetchNextPage = useCallback(() => {
     if (hasMore && !isFetching && enabled) {
-      setPage(p => p + 1);
+      setPage((p) => p + 1);
     }
   }, [hasMore, isFetching, enabled]);
 
-  const updateHasMore = useCallback((dataLength: number) => {
-    setHasMore(dataLength === pageSize);
-  }, [pageSize]);
+  const updateHasMore = useCallback(
+    (dataLength: number) => {
+      setHasMore(dataLength === pageSize);
+    },
+    [pageSize],
+  );
 
   const observerRef = useCallback(
     (node: HTMLElement | null) => {
@@ -38,14 +41,14 @@ export function useInfiniteScroll<T>({
               fetchNextPage();
             }
           },
-          { threshold: 0.1, rootMargin: '100px' }
+          { threshold: 0.1, rootMargin: "100px" },
         );
         observerInstance.current.observe(node);
       }
 
       observerTarget.current = node;
     },
-    [hasMore, isFetching, fetchNextPage, enabled]
+    [hasMore, isFetching, fetchNextPage, enabled],
   );
 
   useEffect(() => {

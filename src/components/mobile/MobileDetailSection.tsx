@@ -1,11 +1,15 @@
-import { memo, ReactNode } from 'react';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Badge } from '@/components/ui/badge';
-import { ChevronDown } from '@/ui/icons';
-import { cn } from '@/lib/utils';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { memo, ReactNode } from "react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Badge } from "@/components/ui/badge";
+import { ChevronDown } from "@/ui/icons";
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-type Priority = 'high' | 'medium' | 'low';
+type Priority = "high" | "medium" | "low";
 
 interface MobileDetailSectionProps {
   title: string;
@@ -25,7 +29,7 @@ interface MobileDetailSectionProps {
  */
 function MobileDetailSection({
   title,
-  priority = 'medium',
+  priority = "medium",
   icon,
   badge,
   children,
@@ -39,20 +43,26 @@ function MobileDetailSection({
   }
 
   // Mobile high priority: always visible, no collapse
-  if (priority === 'high') {
+  if (priority === "high") {
     return <div className={className}>{children}</div>;
   }
 
-  const defaultOpen = priority === 'medium';
+  const defaultOpen = priority === "medium";
 
   return (
-    <Collapsible defaultOpen={defaultOpen} className={cn('rounded-xl border border-border/50 bg-card/50', className)}>
+    <Collapsible
+      defaultOpen={defaultOpen}
+      className={cn("rounded-xl border border-border/50 bg-card/50", className)}
+    >
       <CollapsibleTrigger className="flex w-full items-center justify-between p-4 min-h-[44px] group">
         <div className="flex items-center gap-2">
           {icon && <span className="text-muted-foreground">{icon}</span>}
           <span className="font-semibold text-sm">{title}</span>
           {badge !== undefined && (
-            <Badge variant="secondary" className="text-[10px] h-5 min-w-5 px-1.5">
+            <Badge
+              variant="secondary"
+              className="text-[10px] h-5 min-w-5 px-1.5"
+            >
               {badge}
             </Badge>
           )}
@@ -60,9 +70,7 @@ function MobileDetailSection({
         <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="px-4 pb-4">
-          {children}
-        </div>
+        <div className="px-4 pb-4">{children}</div>
       </CollapsibleContent>
     </Collapsible>
   );

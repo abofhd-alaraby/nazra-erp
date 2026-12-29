@@ -25,8 +25,7 @@ import { settingsRepository } from "@/lib/repositories/settingsRepository";
 import { LivePreviewPanel } from "@/components/settings/ExportCenter/LivePreviewPanel";
 import { useLivePreviewProfile } from "@/components/settings/ExportCenter/useLivePreviewProfile";
 import { QuotationPrintView } from "@/components/print/QuotationPrintView";
-import { formatNumber, formatMoney } from '@/lib/format';
-
+import { formatNumber, formatMoney } from "@/lib/format";
 
 type Product = Database["public"]["Tables"]["products"]["Row"];
 
@@ -37,9 +36,11 @@ export default function QuoteNewPage() {
   const { profile: pdfProfile } = useLivePreviewProfile();
 
   const [customerId, setCustomerId] = useState("");
-  const [quoteDate, setQuoteDate] = useState(new Date().toISOString().slice(0, 10));
+  const [quoteDate, setQuoteDate] = useState(
+    new Date().toISOString().slice(0, 10),
+  );
   const [validUntil, setValidUntil] = useState(
-    new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+    new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
   );
   const [notes, setNotes] = useState("");
   const [lastSavedId, setLastSavedId] = useState<string | null>(null);
@@ -52,7 +53,8 @@ export default function QuoteNewPage() {
 
   const { data: products = [] } = useQuery({
     queryKey: ["products", "active"],
-    queryFn: () => referenceRepository.listActiveProducts() as Promise<Product[]>,
+    queryFn: () =>
+      referenceRepository.listActiveProducts() as Promise<Product[]>,
   });
 
   const {
@@ -72,14 +74,21 @@ export default function QuoteNewPage() {
   } = useQuotationItems({ products });
 
   const { data: companySettings } = useQuery({
-    queryKey: ['company-settings'],
+    queryKey: ["company-settings"],
     queryFn: () => settingsRepository.getCompany(),
   });
   const previewDoc = {
-    title: 'عرض سعر',
+    title: "عرض سعر",
     number: null,
     companyName: companySettings?.company_name ?? null,
-    lines: items.filter(it => it.product_id).map(it => ({ name: it.product_name, quantity: it.quantity, unitPrice: it.unit_price, total: it.total_price })),
+    lines: items
+      .filter((it) => it.product_id)
+      .map((it) => ({
+        name: it.product_name,
+        quantity: it.quantity,
+        unitPrice: it.unit_price,
+        total: it.total_price,
+      })),
     total: grandTotal,
   };
 
@@ -102,7 +111,11 @@ export default function QuoteNewPage() {
     }
     const errors = validate();
     if (errors.length > 0) {
-      toast({ title: "بيانات غير صحيحة", description: errors[0].message, variant: "destructive" });
+      toast({
+        title: "بيانات غير صحيحة",
+        description: errors[0].message,
+        variant: "destructive",
+      });
       return;
     }
 
@@ -111,14 +124,14 @@ export default function QuoteNewPage() {
     let created: { id?: string } | null = null;
     try {
       created = (await create.mutateAsync({
-      customer_id: customerId,
-      quote_date: quoteDate,
-      valid_until: validUntil,
-      notes: notes || null,
-      subtotal,
-      discount_amount: discountAmount,
-      tax_amount: taxAmount,
-      total_amount: grandTotal,
+        customer_id: customerId,
+        quote_date: quoteDate,
+        valid_until: validUntil,
+        notes: notes || null,
+        subtotal,
+        discount_amount: discountAmount,
+        tax_amount: taxAmount,
+        total_amount: grandTotal,
         items: items.map((it) => ({
           product_id: it.product_id,
           quantity: Number(it.quantity),
@@ -172,17 +185,29 @@ export default function QuoteNewPage() {
           </div>
           <div>
             <Label>تاريخ العرض</Label>
-            <Input type="date" value={quoteDate} onChange={(e) => setQuoteDate(e.target.value)} />
+            <Input
+              type="date"
+              value={quoteDate}
+              onChange={(e) => setQuoteDate(e.target.value)}
+            />
           </div>
           <div>
             <Label>صالح حتى</Label>
-            <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+            <Input
+              type="date"
+              value={validUntil}
+              onChange={(e) => setValidUntil(e.target.value)}
+            />
           </div>
         </div>
 
         <div>
           <Label>الملاحظات</Label>
-          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+          <Textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={2}
+          />
         </div>
       </Card>
 
@@ -204,7 +229,11 @@ export default function QuoteNewPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
           <div className="hidden lg:block">
-            <LivePreviewPanel profile={pdfProfile} height={420} document={previewDoc} />
+            <LivePreviewPanel
+              profile={pdfProfile}
+              height={420}
+              document={previewDoc}
+            />
           </div>
           <div className="space-y-3 bg-muted p-4 rounded-lg">
             <div className="flex justify-between">
@@ -235,26 +264,39 @@ export default function QuoteNewPage() {
                   className="h-4 w-4"
                 />
                 <span className="text-sm text-muted-foreground">
-                  {vatEnabled ? `مفعّل (${formatNumber(taxAmount)} ج.م)` : "معطّل"}
+                  {vatEnabled
+                    ? `مفعّل (${formatNumber(taxAmount)} ج.م)`
+                    : "معطّل"}
                 </span>
               </label>
             </div>
             <div className="flex justify-between text-lg border-t pt-3">
               <span className="font-bold">الإجمالي:</span>
-              <span className="font-bold text-primary">{formatMoney(grandTotal)}</span>
+              <span className="font-bold text-primary">
+                {formatMoney(grandTotal)}
+              </span>
             </div>
           </div>
         </div>
 
         <div className="flex justify-end gap-2">
           {lastSavedId && (
-            <Button type="button" variant="outline" onClick={() => setPrintOpen(true)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPrintOpen(true)}
+            >
               <Printer className="h-4 w-4 ms-1" /> طباعة PDF
             </Button>
           )}
           <Button
             onClick={submit}
-            disabled={create.isPending || !customerId || items.length === 0 || !!lastSavedId}
+            disabled={
+              create.isPending ||
+              !customerId ||
+              items.length === 0 ||
+              !!lastSavedId
+            }
           >
             <Save className="h-4 w-4 ms-1" /> حفظ عرض السعر
           </Button>

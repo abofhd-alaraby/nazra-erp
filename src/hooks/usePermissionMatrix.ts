@@ -1,11 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 
 interface PermissionMatrix {
   is_admin: boolean;
   role_id?: string;
-  sections: Record<string, { view: boolean; create: boolean; edit: boolean; delete: boolean }> | '*';
+  sections:
+    | Record<
+        string,
+        { view: boolean; create: boolean; edit: boolean; delete: boolean }
+      >
+    | "*";
 }
 
 /**
@@ -16,12 +21,14 @@ export function usePermissionMatrix() {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['permission-matrix', user?.id],
+    queryKey: ["permission-matrix", user?.id],
     queryFn: async (): Promise<PermissionMatrix | null> => {
       if (!user?.id) return null;
-      const { data, error } = await supabase.rpc('get_permission_matrix', { _user_id: user.id });
+      const { data, error } = await supabase.rpc("get_permission_matrix", {
+        _user_id: user.id,
+      });
       if (error) {
-        console.warn('[usePermissionMatrix] error:', error.message);
+        console.warn("[usePermissionMatrix] error:", error.message);
         return null;
       }
       return data as unknown as PermissionMatrix;

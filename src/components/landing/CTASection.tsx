@@ -1,6 +1,6 @@
-import { useNavigate } from '@/lib/router-compat';
-import { Button } from '@/components/ui/button';
-import { Layers, ArrowLeft } from '@/ui/icons';
+import { useNavigate } from "@/lib/router-compat";
+import { Button } from "@/components/ui/button";
+import { Layers, ArrowLeft } from "@/ui/icons";
 
 export function CTASection() {
   const navigate = useNavigate();
@@ -10,7 +10,7 @@ export function CTASection() {
       {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-primary/5 to-primary/10" />
       <div className="absolute top-0 end-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-primary/20 rounded-full blur-3xl opacity-30" />
-      
+
       <div className="container mx-auto px-4 relative z-10">
         <div className="max-w-3xl mx-auto text-center">
           {/* Icon */}
@@ -31,7 +31,7 @@ export function CTASection() {
           {/* CTA */}
           <Button
             size="lg"
-            onClick={() => navigate('/auth')}
+            onClick={() => navigate("/auth")}
             className="bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90 text-lg px-10 py-7 shadow-lg shadow-primary/25 group"
           >
             ابدأ تجربتك المجانية اليوم

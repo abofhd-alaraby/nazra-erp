@@ -23,25 +23,43 @@ import { walk } from "./_lib/walk.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SCOPE = resolve(ROOT, "src/domain/finance");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-domain-purity.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-domain-purity.json",
+);
 const TEST_RE = /\/(__tests__|__integration__|__mocks__)\//;
 
 const BANS = [
-  { re: /from\s+["']react(?:-dom|-router[^"']*)?["']/g, why: "UI framework import" },
-  { re: /from\s+["']@supabase\/[^"']+["']/g, why: "Infrastructure import (@supabase)" },
-  { re: /from\s+["'](?:supabase|axios|ky)["']/g, why: "Infrastructure HTTP client" },
+  {
+    re: /from\s+["']react(?:-dom|-router[^"']*)?["']/g,
+    why: "UI framework import",
+  },
+  {
+    re: /from\s+["']@supabase\/[^"']+["']/g,
+    why: "Infrastructure import (@supabase)",
+  },
+  {
+    re: /from\s+["'](?:supabase|axios|ky)["']/g,
+    why: "Infrastructure HTTP client",
+  },
   { re: /\bawait\s+fetch\s*\(/g, why: "await fetch(" },
   { re: /\bwindow\./g, why: "browser global: window" },
   { re: /\bdocument\./g, why: "browser global: document" },
   { re: /\blocalStorage\b/g, why: "browser global: localStorage" },
   { re: /\bsessionStorage\b/g, why: "browser global: sessionStorage" },
   { re: /\bnavigator\./g, why: "browser global: navigator" },
-  { re: /\bMath\.(round|floor|ceil|trunc)\s*\(/g, why: "float-unsafe Math call" },
+  {
+    re: /\bMath\.(round|floor|ceil|trunc)\s*\(/g,
+    why: "float-unsafe Math call",
+  },
   { re: /\.toFixed\s*\(/g, why: ".toFixed(" },
   { re: /\bparseFloat\s*\(/g, why: "parseFloat(" },
   { re: /\bNumber\.parseFloat\s*\(/g, why: "Number.parseFloat(" },
   { re: /\bcrypto\.randomUUID\s*\(/g, why: "non-deterministic identity" },
-  { re: /from\s+["'](uuid|nanoid)["']/g, why: "non-deterministic identity package" },
+  {
+    re: /from\s+["'](uuid|nanoid)["']/g,
+    why: "non-deterministic identity package",
+  },
   { re: /\bJSON\.(stringify|parse)\s*\(/g, why: "JSON at domain edge" },
   { re: /\bnew\s+Date\s*\(/g, why: "raw Date()" },
   { re: /\bDate\.now\s*\(/g, why: "raw Date.now()" },
@@ -74,7 +92,9 @@ for (const f of walk(SCOPE)) {
 
 violations.sort(
   (a, b) =>
-    a.file.localeCompare(b.file) || a.line - b.line || a.why.localeCompare(b.why),
+    a.file.localeCompare(b.file) ||
+    a.line - b.line ||
+    a.why.localeCompare(b.why),
 );
 
 const report = {

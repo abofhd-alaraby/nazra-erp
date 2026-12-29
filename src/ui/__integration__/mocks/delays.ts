@@ -12,7 +12,10 @@ export interface LatencyOptions {
   readonly signal?: AbortSignal;
 }
 
-export function withLatency(ms: number, opts: LatencyOptions = {}): Promise<void> {
+export function withLatency(
+  ms: number,
+  opts: LatencyOptions = {},
+): Promise<void> {
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) {
       reject(new Error("aborted"));

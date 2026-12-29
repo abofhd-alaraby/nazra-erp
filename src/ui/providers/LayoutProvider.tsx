@@ -45,7 +45,9 @@ const MIGRATIONS: Record<number, Migrator> = {
       mobileSidebarOpen: false, // never persist transient sheet state
       density: s.density === "compact" ? "compact" : "comfortable",
       themeMode:
-        s.themeMode === "light" || s.themeMode === "dark" ? s.themeMode : "system",
+        s.themeMode === "light" || s.themeMode === "dark"
+          ? s.themeMode
+          : "system",
       themeVariant:
         s.themeVariant === "corporate" || s.themeVariant === "highContrast"
           ? s.themeVariant
@@ -117,9 +119,11 @@ export function LayoutProvider({ children, initial }: LayoutProviderProps) {
 
   const update = useCallback(
     <K extends keyof ShellLayoutState>(key: K, value: ShellLayoutState[K]) => {
-      setState((prev) => (prev[key] === value ? prev : { ...prev, [key]: value }));
+      setState((prev) =>
+        prev[key] === value ? prev : { ...prev, [key]: value },
+      );
     },
-    []
+    [],
   );
 
   const value = useMemo<LayoutContextValue>(
@@ -133,10 +137,12 @@ export function LayoutProvider({ children, initial }: LayoutProviderProps) {
       setDirection: (d) => update("dir", d),
       reset: () => setState(DEFAULT_STATE),
     }),
-    [state, update]
+    [state, update],
   );
 
-  return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;
+  return (
+    <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>
+  );
 }
 
 export function useLayout(): LayoutContextValue {

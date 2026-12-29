@@ -1,5 +1,5 @@
-import { useState, useCallback, useMemo } from 'react';
-import type { UseFormTrigger, FieldValues, Path } from 'react-hook-form';
+import { useState, useCallback, useMemo } from "react";
+import type { UseFormTrigger, FieldValues, Path } from "react-hook-form";
 
 interface UseFormWizardOptions<T extends FieldValues> {
   /** Total number of steps */
@@ -19,7 +19,8 @@ export function useFormWizard<T extends FieldValues>({
 
   const isFirstStep = currentStep === 0;
   const isLastStep = currentStep === totalSteps - 1;
-  const progress = totalSteps > 1 ? ((currentStep + 1) / totalSteps) * 100 : 100;
+  const progress =
+    totalSteps > 1 ? ((currentStep + 1) / totalSteps) * 100 : 100;
 
   const canProceed = useCallback(async (): Promise<boolean> => {
     if (!trigger || !stepFields?.[currentStep]) return true;
@@ -60,6 +61,17 @@ export function useFormWizard<T extends FieldValues>({
       canProceed,
       reset,
     }),
-    [currentStep, isFirstStep, isLastStep, progress, totalSteps, nextStep, prevStep, goToStep, canProceed, reset],
+    [
+      currentStep,
+      isFirstStep,
+      isLastStep,
+      progress,
+      totalSteps,
+      nextStep,
+      prevStep,
+      goToStep,
+      canProceed,
+      reset,
+    ],
   );
 }

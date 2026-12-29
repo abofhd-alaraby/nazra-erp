@@ -3,14 +3,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import {
-  IconButton,
-  FormField,
-  Input,
-  Label,
-  Spinner,
-  Skeleton,
-} from "@/ui";
+import { IconButton, FormField, Input, Label, Spinner, Skeleton } from "@/ui";
 import { X } from "@/ui/icons";
 
 describe("Primitives a11y", () => {

@@ -37,7 +37,7 @@ export function LazyOnVisible({
           observer.disconnect();
         }
       },
-      { rootMargin }
+      { rootMargin },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -45,7 +45,7 @@ export function LazyOnVisible({
 
   return (
     <div ref={ref} style={!visible ? { minHeight } : undefined}>
-      {visible ? children : placeholder ?? null}
+      {visible ? children : (placeholder ?? null)}
     </div>
   );
 }

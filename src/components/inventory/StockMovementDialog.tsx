@@ -23,11 +23,14 @@ import { ShieldCheck } from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 import { useAuth } from "@/hooks/useAuth";
-import { processStockMovement, getErrorMessage } from "@/lib/api/secureOperations";
+import {
+  processStockMovement,
+  getErrorMessage,
+} from "@/lib/api/secureOperations";
 import type { Database } from "@/integrations/supabase/types";
 
-type Product = Database['public']['Tables']['products']['Row'];
-type Warehouse = Database['public']['Tables']['warehouses']['Row'];
+type Product = Database["public"]["Tables"]["products"]["Row"];
+type Warehouse = Database["public"]["Tables"]["warehouses"]["Row"];
 
 interface StockMovementDialogProps {
   open: boolean;
@@ -36,7 +39,7 @@ interface StockMovementDialogProps {
 
 interface FormData {
   product_id: string;
-  movement_type: 'in' | 'out' | 'transfer' | 'adjustment';
+  movement_type: "in" | "out" | "transfer" | "adjustment";
   quantity: number;
   from_warehouse_id: string;
   to_warehouse_id: string;
@@ -44,38 +47,41 @@ interface FormData {
 }
 
 const movementTypes = [
-  { value: 'in', label: 'إدخال' },
-  { value: 'out', label: 'إخراج' },
-  { value: 'transfer', label: 'تحويل' },
-  { value: 'adjustment', label: 'تسوية' },
+  { value: "in", label: "إدخال" },
+  { value: "out", label: "إخراج" },
+  { value: "transfer", label: "تحويل" },
+  { value: "adjustment", label: "تسوية" },
 ];
 
-const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) => {
+const StockMovementDialog = ({
+  open,
+  onOpenChange,
+}: StockMovementDialogProps) => {
   const { toast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const { data: products = [] } = useQuery({
-    queryKey: ['products'],
+    queryKey: ["products"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .eq('is_active', true)
-        .order('name');
+        .from("products")
+        .select("*")
+        .eq("is_active", true)
+        .order("name");
       if (error) throw error;
       return data as Product[];
     },
   });
 
   const { data: warehouses = [] } = useQuery({
-    queryKey: ['warehouses'],
+    queryKey: ["warehouses"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('warehouses')
-        .select('*')
-        .eq('is_active', true)
-        .order('name');
+        .from("warehouses")
+        .select("*")
+        .eq("is_active", true)
+        .order("name");
       if (error) throw error;
       return data as Warehouse[];
     },
@@ -83,23 +89,23 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
 
   const { register, handleSubmit, reset, setValue, watch } = useForm<FormData>({
     defaultValues: {
-      product_id: '',
-      movement_type: 'in',
+      product_id: "",
+      movement_type: "in",
       quantity: 1,
-      from_warehouse_id: '',
-      to_warehouse_id: '',
-      notes: '',
+      from_warehouse_id: "",
+      to_warehouse_id: "",
+      notes: "",
     },
   });
 
-  const movementType = watch('movement_type');
+  const movementType = watch("movement_type");
 
   const [isProcessing, setIsProcessing] = useState(false);
 
   const mutation = useMutation({
     mutationFn: async (data: FormData) => {
       if (data.quantity <= 0) {
-        throw new Error('الكمية يجب أن تكون أكبر من صفر');
+        throw new Error("الكمية يجب أن تكون أكبر من صفر");
       }
 
       setIsProcessing(true);
@@ -109,15 +115,19 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
           product_id: data.product_id,
           movement_type: data.movement_type,
           quantity: data.quantity,
-          from_warehouse_id: (data.movement_type === 'out' || data.movement_type === 'transfer')
-            ? data.from_warehouse_id : undefined,
-          to_warehouse_id: (data.movement_type === 'in' || data.movement_type === 'transfer')
-            ? data.to_warehouse_id : undefined,
+          from_warehouse_id:
+            data.movement_type === "out" || data.movement_type === "transfer"
+              ? data.from_warehouse_id
+              : undefined,
+          to_warehouse_id:
+            data.movement_type === "in" || data.movement_type === "transfer"
+              ? data.to_warehouse_id
+              : undefined,
           notes: data.notes || undefined,
         });
 
         if (!result.success) {
-          throw new Error(getErrorMessage(result.code || 'MOVEMENT_ERROR'));
+          throw new Error(getErrorMessage(result.code || "MOVEMENT_ERROR"));
         }
 
         return result;
@@ -126,10 +136,10 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['product-stock-all'] });
-      queryClient.invalidateQueries({ queryKey: ['low-stock-items'] });
-      queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
-      toast({ 
+      queryClient.invalidateQueries({ queryKey: ["product-stock-all"] });
+      queryClient.invalidateQueries({ queryKey: ["low-stock-items"] });
+      queryClient.invalidateQueries({ queryKey: ["stock-movements"] });
+      toast({
         title: "تم تسجيل حركة المخزون بنجاح",
         description: "تم التحقق من الصلاحيات وتحديث المخزون",
       });
@@ -137,8 +147,12 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
       onOpenChange(false);
     },
     onError: (error) => {
-      logErrorSafely('StockMovementDialog', error);
-      toast({ title: "حدث خطأ", description: getSafeErrorMessage(error), variant: "destructive" });
+      logErrorSafely("StockMovementDialog", error);
+      toast({
+        title: "حدث خطأ",
+        description: getSafeErrorMessage(error),
+        variant: "destructive",
+      });
     },
   });
 
@@ -157,8 +171,10 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
           <div>
             <Label>نوع الحركة</Label>
             <Select
-              value={watch('movement_type')}
-              onValueChange={(value: 'in' | 'out' | 'transfer' | 'adjustment') => setValue('movement_type', value)}
+              value={watch("movement_type")}
+              onValueChange={(
+                value: "in" | "out" | "transfer" | "adjustment",
+              ) => setValue("movement_type", value)}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -176,8 +192,8 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
           <div>
             <Label>المنتج *</Label>
             <Select
-              value={watch('product_id')}
-              onValueChange={(value) => setValue('product_id', value)}
+              value={watch("product_id")}
+              onValueChange={(value) => setValue("product_id", value)}
             >
               <SelectTrigger>
                 <SelectValue placeholder="اختر المنتج" />
@@ -198,16 +214,16 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
               id="quantity"
               type="number"
               min="1"
-              {...register('quantity', { valueAsNumber: true })}
+              {...register("quantity", { valueAsNumber: true })}
             />
           </div>
 
-          {(movementType === 'out' || movementType === 'transfer') && (
+          {(movementType === "out" || movementType === "transfer") && (
             <div>
               <Label>من مستودع</Label>
               <Select
-                value={watch('from_warehouse_id')}
-                onValueChange={(value) => setValue('from_warehouse_id', value)}
+                value={watch("from_warehouse_id")}
+                onValueChange={(value) => setValue("from_warehouse_id", value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="اختر المستودع" />
@@ -223,12 +239,12 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
             </div>
           )}
 
-          {(movementType === 'in' || movementType === 'transfer') && (
+          {(movementType === "in" || movementType === "transfer") && (
             <div>
               <Label>إلى مستودع</Label>
               <Select
-                value={watch('to_warehouse_id')}
-                onValueChange={(value) => setValue('to_warehouse_id', value)}
+                value={watch("to_warehouse_id")}
+                onValueChange={(value) => setValue("to_warehouse_id", value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="اختر المستودع" />
@@ -248,14 +264,18 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
             <Label htmlFor="notes">ملاحظات</Label>
             <Textarea
               id="notes"
-              {...register('notes')}
+              {...register("notes")}
               placeholder="ملاحظات إضافية..."
               rows={2}
             />
           </div>
 
           <div className="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               إلغاء
             </Button>
             <Button type="submit" disabled={mutation.isPending || isProcessing}>
@@ -265,9 +285,9 @@ const StockMovementDialog = ({ open, onOpenChange }: StockMovementDialogProps) =
                   جاري المعالجة...
                 </>
               ) : mutation.isPending ? (
-                'جاري الحفظ...'
+                "جاري الحفظ..."
               ) : (
-                'تسجيل الحركة'
+                "تسجيل الحركة"
               )}
             </Button>
           </div>

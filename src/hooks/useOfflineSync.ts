@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useOnlineStatus } from './useOnlineStatus';
-import { getSyncQueueCount, initOfflineDB } from '@/lib/offlineStorage';
-import { fullSync, SyncResult } from '@/lib/syncManager';
-import { loadSettings, shouldRunBackgroundTask } from '@/lib/adaptiveSettings';
-import { toast } from 'sonner';
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useOnlineStatus } from "./useOnlineStatus";
+import { getSyncQueueCount, initOfflineDB } from "@/lib/offlineStorage";
+import { fullSync, SyncResult } from "@/lib/syncManager";
+import { loadSettings, shouldRunBackgroundTask } from "@/lib/adaptiveSettings";
+import { toast } from "sonner";
 
 export function useOfflineSync() {
   const { isOnline } = useOnlineStatus();
@@ -46,11 +46,11 @@ export function useOfflineSync() {
 
     // Re-setup when settings change
     const onChange = () => setupInterval();
-    window.addEventListener('adaptive-settings:changed', onChange);
+    window.addEventListener("adaptive-settings:changed", onChange);
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
-      window.removeEventListener('adaptive-settings:changed', onChange);
+      window.removeEventListener("adaptive-settings:changed", onChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnline, pendingCount, syncing]);
@@ -79,8 +79,8 @@ export function useOfflineSync() {
         toast.info(`${result.conflicts} تعارض - تم استخدام بيانات السيرفر`);
       }
     } catch (error) {
-      console.error('Sync failed:', error);
-      toast.error('فشلت المزامنة');
+      console.error("Sync failed:", error);
+      toast.error("فشلت المزامنة");
     } finally {
       setSyncing(false);
       await updatePendingCount();

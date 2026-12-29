@@ -14,7 +14,9 @@ import { getTheme } from "./themeRegistry";
 function resolveMode(mode: "light" | "dark" | "system"): "light" | "dark" {
   if (mode !== "system") return mode;
   if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
 }
 
 export interface ThemeProviderProps {
@@ -48,8 +50,14 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = () => {
       const themeDef = getTheme(mq.matches ? "dark" : "light");
-      document.documentElement.classList.toggle("dark", themeDef?.prefersDark ?? mq.matches);
-      document.documentElement.setAttribute("data-theme", themeDef?.dataAttr ?? (mq.matches ? "dark" : "light"));
+      document.documentElement.classList.toggle(
+        "dark",
+        themeDef?.prefersDark ?? mq.matches,
+      );
+      document.documentElement.setAttribute(
+        "data-theme",
+        themeDef?.dataAttr ?? (mq.matches ? "dark" : "light"),
+      );
     };
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);

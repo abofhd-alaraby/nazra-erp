@@ -19,29 +19,48 @@ interface FiscalPeriod {
   end_date: string;
 }
 
-function isJournalDateAllowed(period: FiscalPeriod, journalDate: string): boolean {
+function isJournalDateAllowed(
+  period: FiscalPeriod,
+  journalDate: string,
+): boolean {
   if (period.is_closed) return false;
   return journalDate >= period.start_date && journalDate <= period.end_date;
 }
 
 describe("Accounting RLS — Phase 1 contract", () => {
   it("rejects journals dated inside a closed period", () => {
-    const period = { is_closed: true, start_date: "2025-01-01", end_date: "2025-12-31" };
+    const period = {
+      is_closed: true,
+      start_date: "2025-01-01",
+      end_date: "2025-12-31",
+    };
     expect(isJournalDateAllowed(period, "2025-06-15")).toBe(false);
   });
 
   it("rejects journals dated before the period start", () => {
-    const period = { is_closed: false, start_date: "2025-01-01", end_date: "2025-12-31" };
+    const period = {
+      is_closed: false,
+      start_date: "2025-01-01",
+      end_date: "2025-12-31",
+    };
     expect(isJournalDateAllowed(period, "2024-12-31")).toBe(false);
   });
 
   it("rejects journals dated after the period end", () => {
-    const period = { is_closed: false, start_date: "2025-01-01", end_date: "2025-12-31" };
+    const period = {
+      is_closed: false,
+      start_date: "2025-01-01",
+      end_date: "2025-12-31",
+    };
     expect(isJournalDateAllowed(period, "2026-01-01")).toBe(false);
   });
 
   it("accepts journals inside an open period boundary", () => {
-    const period = { is_closed: false, start_date: "2025-01-01", end_date: "2025-12-31" };
+    const period = {
+      is_closed: false,
+      start_date: "2025-01-01",
+      end_date: "2025-12-31",
+    };
     expect(isJournalDateAllowed(period, "2025-01-01")).toBe(true);
     expect(isJournalDateAllowed(period, "2025-12-31")).toBe(true);
     expect(isJournalDateAllowed(period, "2025-06-15")).toBe(true);

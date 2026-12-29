@@ -1,4 +1,4 @@
-import { LAYOUT } from './paginate';
+import { LAYOUT } from "./paginate";
 
 /** v23 sheet CSS. Fixed px heights mirror LAYOUT so pagination stays exact. */
 export function invoiceV23Css(primary: string): string {

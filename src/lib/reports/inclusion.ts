@@ -35,13 +35,20 @@ type PurchaseStatus = Database["public"]["Enums"]["purchase_invoice_status"];
 export const SALES_COUNTED_STATUSES: SalesStatus[] = ["approved", "completed"];
 
 /** Statuses of `invoices` that never count. Kept explicit for the query filters. */
-export const SALES_EXCLUDED_STATUSES: readonly SalesStatus[] = ["draft", "pending", "cancelled"];
+export const SALES_EXCLUDED_STATUSES: readonly SalesStatus[] = [
+  "draft",
+  "pending",
+  "cancelled",
+];
 
 /** Statuses of `purchase_invoices` that count as a purchase. */
 export const PURCHASE_COUNTED_STATUSES: PurchaseStatus[] = ["posted", "paid"];
 
 /** Statuses of `purchase_invoices` that never count. */
-export const PURCHASE_EXCLUDED_STATUSES: readonly PurchaseStatus[] = ["draft", "cancelled"];
+export const PURCHASE_EXCLUDED_STATUSES: readonly PurchaseStatus[] = [
+  "draft",
+  "cancelled",
+];
 
 /** The date field that defines a period, for every document type (see rule 2). */
 export const PERIOD_FIELD = "created_at" as const;
@@ -57,22 +64,33 @@ export interface MoneyDocumentRow {
 
 /** True when the invoice row counts as a sale. */
 export function countsAsSale(row: MoneyDocumentRow): boolean {
-  return typeof row.status === "string" && (SALES_COUNTED_STATUSES as readonly string[]).includes(row.status);
+  return (
+    typeof row.status === "string" &&
+    (SALES_COUNTED_STATUSES as readonly string[]).includes(row.status)
+  );
 }
 
 /** True when the expense row counts as an expense. */
 export function countsAsExpense(row: { status?: string | null }): boolean {
-  return typeof row.status === "string" && EXPENSE_COUNTED_STATUSES.includes(row.status);
+  return (
+    typeof row.status === "string" &&
+    EXPENSE_COUNTED_STATUSES.includes(row.status)
+  );
 }
 
 /** True when the purchase-invoice row counts as a purchase. */
 export function countsAsPurchase(row: MoneyDocumentRow): boolean {
-  return typeof row.status === "string" && (PURCHASE_COUNTED_STATUSES as readonly string[]).includes(row.status);
+  return (
+    typeof row.status === "string" &&
+    (PURCHASE_COUNTED_STATUSES as readonly string[]).includes(row.status)
+  );
 }
 
 /** What the document still owes: total minus what was actually paid on it. */
 export function remainingOn(row: MoneyDocumentRow): number {
-  return roundMoney(Number(row.total_amount ?? 0) - Number(row.paid_amount ?? 0));
+  return roundMoney(
+    Number(row.total_amount ?? 0) - Number(row.paid_amount ?? 0),
+  );
 }
 
 /** Sum of money rows, rounded once at the end with the same rule the screen uses. */
@@ -85,26 +103,21 @@ export function sumMoney(
 
 /** Sum of the totals of the rows that count as sales. */
 export function sumSales(rows: readonly MoneyDocumentRow[]): number {
-  return sumMoney(
-    rows.filter(countsAsSale),
-    (row) => Number(row.total_amount ?? 0),
+  return sumMoney(rows.filter(countsAsSale), (row) =>
+    Number(row.total_amount ?? 0),
   );
 }
 
 /** Sum of the paid amounts of the rows that count as sales. */
 export function sumCollected(rows: readonly MoneyDocumentRow[]): number {
-  return sumMoney(
-    rows.filter(countsAsSale),
-    (row) => Number(row.paid_amount ?? 0),
+  return sumMoney(rows.filter(countsAsSale), (row) =>
+    Number(row.paid_amount ?? 0),
   );
 }
 
 /** What is still owed on the rows that count as sales. */
 export function sumOutstanding(rows: readonly MoneyDocumentRow[]): number {
-  return sumMoney(
-    rows.filter(countsAsSale),
-    remainingOn,
-  );
+  return sumMoney(rows.filter(countsAsSale), remainingOn);
 }
 
 /** 00:00 of the given local day, as the instant Postgres compares against. */
@@ -148,35 +161,40 @@ export interface FigureDefinition {
  * The named figures. A card and the report it links to must both read the
  * figure's definition, so they can never disagree.
  */
-export const FIGURES: Readonly<Record<string, FigureDefinition>> = Object.freeze({
-  salesTotal: {
-    id: "salesTotal",
-    label: "إجمالي المبيعات",
-    basis: "documents",
-    basisNote: "فواتير معتمدة ومكتملة فقط، بتاريخ إنشاء الفاتورة، بلا مرتجعات.",
-  },
-  salesCollected: {
-    id: "salesCollected",
-    label: "المبالغ المحصلة",
-    basis: "documents",
-    basisNote: "المدفوع فعليًا على الفواتير المعتمدة والمكتملة.",
-  },
-  salesOutstanding: {
-    id: "salesOutstanding",
-    label: "المبالغ المستحقة",
-    basis: "documents",
-    basisNote: "المتبقي على كل فاتورة (الإجمالي ناقص المدفوع)، وليس إجمالي الفواتير غير المسددة.",
-  },
-  purchasesTotal: {
-    id: "purchasesTotal",
-    label: "إجمالي المشتريات",
-    basis: "documents",
-    basisNote: "فواتير مشتريات مرحّلة أو مدفوعة، بتاريخ إنشاء فاتورة المشتريات.",
-  },
-  receivablesLedger: {
-    id: "receivablesLedger",
-    label: "ذمم العملاء (الدفتر)",
-    basis: "ledger",
-    basisNote: "أرصدة القيود المرحّلة على حسابات العملاء — يقابلها رقم المستندات ولا يستبدلها.",
-  },
-});
+export const FIGURES: Readonly<Record<string, FigureDefinition>> =
+  Object.freeze({
+    salesTotal: {
+      id: "salesTotal",
+      label: "إجمالي المبيعات",
+      basis: "documents",
+      basisNote:
+        "فواتير معتمدة ومكتملة فقط، بتاريخ إنشاء الفاتورة، بلا مرتجعات.",
+    },
+    salesCollected: {
+      id: "salesCollected",
+      label: "المبالغ المحصلة",
+      basis: "documents",
+      basisNote: "المدفوع فعليًا على الفواتير المعتمدة والمكتملة.",
+    },
+    salesOutstanding: {
+      id: "salesOutstanding",
+      label: "المبالغ المستحقة",
+      basis: "documents",
+      basisNote:
+        "المتبقي على كل فاتورة (الإجمالي ناقص المدفوع)، وليس إجمالي الفواتير غير المسددة.",
+    },
+    purchasesTotal: {
+      id: "purchasesTotal",
+      label: "إجمالي المشتريات",
+      basis: "documents",
+      basisNote:
+        "فواتير مشتريات مرحّلة أو مدفوعة، بتاريخ إنشاء فاتورة المشتريات.",
+    },
+    receivablesLedger: {
+      id: "receivablesLedger",
+      label: "ذمم العملاء (الدفتر)",
+      basis: "ledger",
+      basisNote:
+        "أرصدة القيود المرحّلة على حسابات العملاء — يقابلها رقم المستندات ولا يستبدلها.",
+    },
+  });

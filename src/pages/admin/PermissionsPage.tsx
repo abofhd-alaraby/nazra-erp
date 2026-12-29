@@ -1,51 +1,135 @@
-import { useEffect, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { adminRepository } from '@/application/queries/admin';
-import { toast } from 'sonner';
-import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
-import PageHeader from '@/components/navigation/PageHeader';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Switch } from '@/components/ui/switch';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { adminRepository } from "@/application/queries/admin";
+import { toast } from "sonner";
+import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
+import PageHeader from "@/components/navigation/PageHeader";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from '@/components/ui/accordion';
-import { Shield, Save, Loader2, Users, Package, Receipt, FileText, Truck, Warehouse, CreditCard, BarChart3, Settings, ShieldCheck, Paperclip, Banknote, UserCog, Copy } from '@/ui/icons';
+} from "@/components/ui/accordion";
+import {
+  Shield,
+  Save,
+  Loader2,
+  Users,
+  Package,
+  Receipt,
+  FileText,
+  Truck,
+  Warehouse,
+  CreditCard,
+  BarChart3,
+  Settings,
+  ShieldCheck,
+  Paperclip,
+  Banknote,
+  UserCog,
+  Copy,
+} from "@/ui/icons";
 
 const sections = [
-  { id: 'customers', name: 'العملاء', icon: Users, color: 'text-blue-600' },
-  { id: 'products', name: 'المنتجات', icon: Package, color: 'text-emerald-600' },
-  { id: 'categories', name: 'التصنيفات', icon: Package, color: 'text-emerald-600' },
-  { id: 'inventory', name: 'المخزون', icon: Warehouse, color: 'text-emerald-600' },
-  { id: 'suppliers', name: 'الموردين', icon: Truck, color: 'text-emerald-600' },
-  { id: 'supplier_payments', name: 'مدفوعات الموردين', icon: Banknote, color: 'text-emerald-600' },
-  { id: 'purchase_orders', name: 'أوامر الشراء', icon: FileText, color: 'text-emerald-600' },
-  { id: 'quotations', name: 'عروض الأسعار', icon: FileText, color: 'text-blue-600' },
-  { id: 'sales_orders', name: 'أوامر البيع', icon: FileText, color: 'text-blue-600' },
-  { id: 'invoices', name: 'الفواتير', icon: Receipt, color: 'text-blue-600' },
-  { id: 'payments', name: 'التحصيل', icon: CreditCard, color: 'text-blue-600' },
-  { id: 'expenses', name: 'المصروفات', icon: Banknote, color: 'text-red-600' },
-  { id: 'employees', name: 'الموظفين', icon: Users, color: 'text-purple-600' },
-  { id: 'treasury', name: 'الخزينة', icon: CreditCard, color: 'text-amber-600' },
-  { id: 'accounting', name: 'المحاسبة', icon: BarChart3, color: 'text-slate-600' },
-  { id: 'reports', name: 'التقارير', icon: BarChart3, color: 'text-slate-600' },
-  { id: 'attachments', name: 'المرفقات', icon: Paperclip, color: 'text-slate-600' },
-  { id: 'settings', name: 'الإعدادات', icon: Settings, color: 'text-slate-600' },
-  { id: 'admin', name: 'لوحة المدير', icon: ShieldCheck, color: 'text-red-600' },
+  { id: "customers", name: "العملاء", icon: Users, color: "text-blue-600" },
+  {
+    id: "products",
+    name: "المنتجات",
+    icon: Package,
+    color: "text-emerald-600",
+  },
+  {
+    id: "categories",
+    name: "التصنيفات",
+    icon: Package,
+    color: "text-emerald-600",
+  },
+  {
+    id: "inventory",
+    name: "المخزون",
+    icon: Warehouse,
+    color: "text-emerald-600",
+  },
+  { id: "suppliers", name: "الموردين", icon: Truck, color: "text-emerald-600" },
+  {
+    id: "supplier_payments",
+    name: "مدفوعات الموردين",
+    icon: Banknote,
+    color: "text-emerald-600",
+  },
+  {
+    id: "purchase_orders",
+    name: "أوامر الشراء",
+    icon: FileText,
+    color: "text-emerald-600",
+  },
+  {
+    id: "quotations",
+    name: "عروض الأسعار",
+    icon: FileText,
+    color: "text-blue-600",
+  },
+  {
+    id: "sales_orders",
+    name: "أوامر البيع",
+    icon: FileText,
+    color: "text-blue-600",
+  },
+  { id: "invoices", name: "الفواتير", icon: Receipt, color: "text-blue-600" },
+  { id: "payments", name: "التحصيل", icon: CreditCard, color: "text-blue-600" },
+  { id: "expenses", name: "المصروفات", icon: Banknote, color: "text-red-600" },
+  { id: "employees", name: "الموظفين", icon: Users, color: "text-purple-600" },
+  {
+    id: "treasury",
+    name: "الخزينة",
+    icon: CreditCard,
+    color: "text-amber-600",
+  },
+  {
+    id: "accounting",
+    name: "المحاسبة",
+    icon: BarChart3,
+    color: "text-slate-600",
+  },
+  { id: "reports", name: "التقارير", icon: BarChart3, color: "text-slate-600" },
+  {
+    id: "attachments",
+    name: "المرفقات",
+    icon: Paperclip,
+    color: "text-slate-600",
+  },
+  {
+    id: "settings",
+    name: "الإعدادات",
+    icon: Settings,
+    color: "text-slate-600",
+  },
+  {
+    id: "admin",
+    name: "لوحة المدير",
+    icon: ShieldCheck,
+    color: "text-red-600",
+  },
 ];
 
 /**
@@ -54,28 +138,28 @@ const sections = [
  */
 const moneyFields = [
   {
-    section: 'invoices',
-    field: 'money',
-    label: 'مبالغ الفواتير (المفتاح الرئيسي)',
-    hint: 'يقفل كل أرقام الفواتير: الإجمالي والمدفوع والمتبقي وشريط الأعمار',
+    section: "invoices",
+    field: "money",
+    label: "مبالغ الفواتير (المفتاح الرئيسي)",
+    hint: "يقفل كل أرقام الفواتير: الإجمالي والمدفوع والمتبقي وشريط الأعمار",
   },
   {
-    section: 'invoices',
-    field: 'total_amount',
-    label: 'إجمالي الفاتورة',
-    hint: 'عمود total_amount — عمود حقيقي في جدول الفواتير',
+    section: "invoices",
+    field: "total_amount",
+    label: "إجمالي الفاتورة",
+    hint: "عمود total_amount — عمود حقيقي في جدول الفواتير",
   },
   {
-    section: 'invoices',
-    field: 'paid_amount',
-    label: 'المدفوع',
-    hint: 'عمود paid_amount — عمود حقيقي في جدول الفواتير',
+    section: "invoices",
+    field: "paid_amount",
+    label: "المدفوع",
+    hint: "عمود paid_amount — عمود حقيقي في جدول الفواتير",
   },
   {
-    section: 'customers',
-    field: 'money',
-    label: 'مبالغ العملاء (المفتاح الرئيسي)',
-    hint: 'يقفل الرصيد وحد الائتمان وكشف الحساب في شاشة العميل',
+    section: "customers",
+    field: "money",
+    label: "مبالغ العملاء (المفتاح الرئيسي)",
+    hint: "يقفل الرصيد وحد الائتمان وكشف الحساب في شاشة العميل",
   },
 ];
 
@@ -86,53 +170,55 @@ const moneyFields = [
  */
 const sectionLevelMoney = [
   {
-    section: 'dashboard',
-    label: 'مبالغ لوحة التحكم',
-    hint: 'بتتحكم بمستوى القسم (المحاسبة/التقارير) — مفيش تحكم حقل بحقل للوحة',
+    section: "dashboard",
+    label: "مبالغ لوحة التحكم",
+    hint: "بتتحكم بمستوى القسم (المحاسبة/التقارير) — مفيش تحكم حقل بحقل للوحة",
   },
 ];
 
 const actions = [
-  { id: 'can_view', name: 'عرض' },
-  { id: 'can_create', name: 'إنشاء' },
-  { id: 'can_edit', name: 'تعديل' },
-  { id: 'can_delete', name: 'حذف' },
+  { id: "can_view", name: "عرض" },
+  { id: "can_create", name: "إنشاء" },
+  { id: "can_edit", name: "تعديل" },
+  { id: "can_delete", name: "حذف" },
 ];
 
 export default function PermissionsPage() {
   const queryClient = useQueryClient();
-  const [selectedRoleId, setSelectedRoleId] = useState<string>('');
-  const [permissions, setPermissions] = useState<Record<string, Record<string, boolean>>>({});
-  const [copyFromRoleId, setCopyFromRoleId] = useState<string>('');
+  const [selectedRoleId, setSelectedRoleId] = useState<string>("");
+  const [permissions, setPermissions] = useState<
+    Record<string, Record<string, boolean>>
+  >({});
+  const [copyFromRoleId, setCopyFromRoleId] = useState<string>("");
   const { data: roles } = useQuery({
-    queryKey: ['custom-roles'],
+    queryKey: ["custom-roles"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('custom_roles')
-        .select('*')
-        .eq('is_active', true)
-        .order('name');
-      
+        .from("custom_roles")
+        .select("*")
+        .eq("is_active", true)
+        .order("name");
+
       if (error) throw error;
       return data;
     },
   });
 
   const { data: existingPermissions, isLoading } = useQuery({
-    queryKey: ['role-permissions', selectedRoleId],
+    queryKey: ["role-permissions", selectedRoleId],
     queryFn: async () => {
       if (!selectedRoleId) return [];
-      
+
       const { data, error } = await supabase
-        .from('role_section_permissions')
-        .select('*')
-        .eq('role_id', selectedRoleId);
-      
+        .from("role_section_permissions")
+        .select("*")
+        .eq("role_id", selectedRoleId);
+
       if (error) throw error;
-      
+
       // Convert to state format
       const permMap: Record<string, Record<string, boolean>> = {};
-      data?.forEach(p => {
+      data?.forEach((p) => {
         permMap[p.section] = {
           can_view: p.can_view ?? false,
           can_create: p.can_create ?? false,
@@ -141,20 +227,20 @@ export default function PermissionsPage() {
         };
       });
       setPermissions(permMap);
-      
+
       return data;
     },
     enabled: !!selectedRoleId,
   });
 
   const { data: existingMoneyFields } = useQuery({
-    queryKey: ['role-money-fields', selectedRoleId],
+    queryKey: ["role-money-fields", selectedRoleId],
     queryFn: async () => {
       if (!selectedRoleId) return [];
       const { data, error } = await supabase
-        .from('role_field_permissions')
-        .select('section, field_name, can_view')
-        .eq('role_id', selectedRoleId);
+        .from("role_field_permissions")
+        .select("section, field_name, can_view")
+        .eq("role_id", selectedRoleId);
       if (error) throw error;
       return data ?? [];
     },
@@ -163,7 +249,9 @@ export default function PermissionsPage() {
 
   // A missing row means visible (that is how the gate reads it), so start every
   // switch on and let the saved rows turn the ones this role must not see off.
-  const [moneyVisibility, setMoneyVisibility] = useState<Record<string, boolean>>({});
+  const [moneyVisibility, setMoneyVisibility] = useState<
+    Record<string, boolean>
+  >({});
   useEffect(() => {
     const next: Record<string, boolean> = {};
     for (const f of moneyFields) next[`${f.section}.${f.field}`] = true;
@@ -176,29 +264,38 @@ export default function PermissionsPage() {
 
   const saveMoneyMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedRoleId) throw new Error('اختر الدور أولاً');
+      if (!selectedRoleId) throw new Error("اختر الدور أولاً");
       const changes: Record<string, Record<string, boolean>> = {};
       for (const f of moneyFields) {
         changes[f.section] = changes[f.section] || {};
-        changes[f.section][f.field] = moneyVisibility[`${f.section}.${f.field}`] !== false;
+        changes[f.section][f.field] =
+          moneyVisibility[`${f.section}.${f.field}`] !== false;
       }
-      const { error } = await supabase.rpc('save_role_field_permissions', {
+      const { error } = await supabase.rpc("save_role_field_permissions", {
         _role_id: selectedRoleId,
         _changes: changes,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['role-money-fields'] });
-      queryClient.invalidateQueries({ queryKey: ['field-permissions'] });
-      toast.success('تم حفظ حقول المبالغ');
+      queryClient.invalidateQueries({ queryKey: ["role-money-fields"] });
+      queryClient.invalidateQueries({ queryKey: ["field-permissions"] });
+      toast.success("تم حفظ حقول المبالغ");
     },
     onError: (error: unknown) => {
-      logErrorSafely('PermissionsPage.saveMoneyMutation', error);
-      const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? '');
+      logErrorSafely("PermissionsPage.saveMoneyMutation", error);
+      const message =
+        error instanceof Error
+          ? error.message
+          : String((error as { message?: string })?.message ?? "");
       // The screen ships before the migration that adds the writer: say which one.
-      if (message.includes('save_role_field_permissions') || message.includes('Could not find the function')) {
-        toast.error('حفظ حقول المبالغ محتاج تطبيق الميجريشن 20261216090000 على قاعدة البيانات');
+      if (
+        message.includes("save_role_field_permissions") ||
+        message.includes("Could not find the function")
+      ) {
+        toast.error(
+          "حفظ حقول المبالغ محتاج تطبيق الميجريشن 20261216090000 على قاعدة البيانات",
+        );
         return;
       }
       toast.error(getSafeErrorMessage(error));
@@ -207,7 +304,7 @@ export default function PermissionsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedRoleId) throw new Error('اختر الدور أولاً');
+      if (!selectedRoleId) throw new Error("اختر الدور أولاً");
 
       // One atomic call: it never deletes, always writes the tenant, verifies the role
       // belongs to this company and logs before/after. The old delete-then-insert lost
@@ -222,33 +319,41 @@ export default function PermissionsPage() {
         };
       });
 
-      const { error } = await supabase.rpc('save_role_section_permissions', {
+      const { error } = await supabase.rpc("save_role_section_permissions", {
         _role_id: selectedRoleId,
         _changes: payload,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['role-permissions'] });
-      toast.success('تم حفظ الصلاحيات بنجاح');
+      queryClient.invalidateQueries({ queryKey: ["role-permissions"] });
+      toast.success("تم حفظ الصلاحيات بنجاح");
     },
     onError: (error: unknown) => {
-      logErrorSafely('PermissionsPage.saveMutation', error);
+      logErrorSafely("PermissionsPage.saveMutation", error);
       toast.error(getSafeErrorMessage(error));
     },
   });
 
   const togglePermission = (section: string, action: string) => {
-    setPermissions(prev => ({
+    setPermissions((prev) => ({
       ...prev,
-      [section]: { ...prev[section], [action]: !(prev[section]?.[action] || false) },
+      [section]: {
+        ...prev[section],
+        [action]: !(prev[section]?.[action] || false),
+      },
     }));
   };
 
   const toggleAllForSection = (section: string, value: boolean) => {
-    setPermissions(prev => ({
+    setPermissions((prev) => ({
       ...prev,
-      [section]: { can_view: value, can_create: value, can_edit: value, can_delete: value },
+      [section]: {
+        can_view: value,
+        can_create: value,
+        can_edit: value,
+        can_delete: value,
+      },
     }));
   };
 
@@ -257,17 +362,22 @@ export default function PermissionsPage() {
     try {
       const data = await adminRepository.listRolePermissions(sourceRoleId);
       const permMap: Record<string, Record<string, boolean>> = {};
-      data.forEach(p => {
-        permMap[p.section] = { can_view: p.can_view ?? false, can_create: p.can_create ?? false, can_edit: p.can_edit ?? false, can_delete: p.can_delete ?? false };
+      data.forEach((p) => {
+        permMap[p.section] = {
+          can_view: p.can_view ?? false,
+          can_create: p.can_create ?? false,
+          can_edit: p.can_edit ?? false,
+          can_delete: p.can_delete ?? false,
+        };
       });
       setPermissions(permMap);
-      toast.success('تم نسخ الصلاحيات - اضغط حفظ لتطبيقها');
+      toast.success("تم نسخ الصلاحيات - اضغط حفظ لتطبيقها");
     } catch {
-      toast.error('خطأ في نسخ الصلاحيات');
+      toast.error("خطأ في نسخ الصلاحيات");
     }
   };
 
-  const selectedRole = roles?.find(r => r.id === selectedRoleId);
+  const selectedRole = roles?.find((r) => r.id === selectedRoleId);
 
   return (
     <div>
@@ -277,7 +387,10 @@ export default function PermissionsPage() {
         showBack
         actions={
           selectedRoleId && (
-            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+            <Button
+              onClick={() => saveMutation.mutate()}
+              disabled={saveMutation.isPending}
+            >
               {saveMutation.isPending ? (
                 <Loader2 className="h-4 w-4 ms-2 animate-spin" />
               ) : (
@@ -345,15 +458,21 @@ export default function PermissionsPage() {
                     type="multiple"
                     className="space-y-2"
                     defaultValue={sections
-                      .filter((s) => actions.some((a) => permissions[s.id]?.[a.id]))
+                      .filter((s) =>
+                        actions.some((a) => permissions[s.id]?.[a.id]),
+                      )
                       .map((s) => s.id)}
                   >
                     {sections.map((section) => {
                       const Icon = section.icon;
                       const sectionPerms = permissions[section.id] || {};
-                      const allChecked = actions.every(a => sectionPerms[a.id]);
-                      const someChecked = actions.some(a => sectionPerms[a.id]);
-                      
+                      const allChecked = actions.every(
+                        (a) => sectionPerms[a.id],
+                      );
+                      const someChecked = actions.some(
+                        (a) => sectionPerms[a.id],
+                      );
+
                       return (
                         <AccordionItem
                           key={section.id}
@@ -363,15 +482,26 @@ export default function PermissionsPage() {
                           <AccordionTrigger className="hover:no-underline">
                             <div className="flex items-center gap-3">
                               <Checkbox
-                                checked={allChecked ? true : someChecked ? 'indeterminate' : false}
+                                checked={
+                                  allChecked
+                                    ? true
+                                    : someChecked
+                                      ? "indeterminate"
+                                      : false
+                                }
                                 onCheckedChange={(checked) => {
-                                  toggleAllForSection(section.id, checked === true);
+                                  toggleAllForSection(
+                                    section.id,
+                                    checked === true,
+                                  );
                                 }}
                                 onClick={(e) => e.stopPropagation()}
-                                aria-label={`${section.name}: ${allChecked ? 'كل الصلاحيات' : someChecked ? 'بعض الصلاحيات' : 'بدون صلاحيات'}`}
+                                aria-label={`${section.name}: ${allChecked ? "كل الصلاحيات" : someChecked ? "بعض الصلاحيات" : "بدون صلاحيات"}`}
                               />
                               <Icon className={`h-5 w-5 ${section.color}`} />
-                              <span className="font-medium">{section.name}</span>
+                              <span className="font-medium">
+                                {section.name}
+                              </span>
                               {someChecked && !allChecked && (
                                 <Badge variant="outline" className="text-xs">
                                   بعض الصلاحيات
@@ -393,7 +523,9 @@ export default function PermissionsPage() {
                                 >
                                   <Checkbox
                                     checked={sectionPerms[action.id] || false}
-                                    onCheckedChange={() => togglePermission(section.id, action.id)}
+                                    onCheckedChange={() =>
+                                      togglePermission(section.id, action.id)
+                                    }
                                   />
                                   <span>{action.name}</span>
                                 </label>
@@ -419,14 +551,18 @@ export default function PermissionsPage() {
                 حقول المبالغ
               </CardTitle>
               <CardDescription>
-                اللي الدور ده يشوفه من المبالغ. إقفال الحقل يخفي الرقم من الشاشات والتقارير، والأعداد والحالات تفضل ظاهرة.
+                اللي الدور ده يشوفه من المبالغ. إقفال الحقل يخفي الرقم من
+                الشاشات والتقارير، والأعداد والحالات تفضل ظاهرة.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {moneyFields.map((f) => {
                 const key = `${f.section}.${f.field}`;
                 return (
-                  <div key={key} className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
+                  <div
+                    key={key}
+                    className="flex items-start justify-between gap-4 rounded-lg border border-border p-3"
+                  >
                     <div className="min-w-0">
                       <p className="font-medium">{f.label}</p>
                       <p className="text-xs text-muted-foreground">{f.hint}</p>
@@ -434,7 +570,10 @@ export default function PermissionsPage() {
                     <Switch
                       checked={moneyVisibility[key] !== false}
                       onCheckedChange={(checked) =>
-                        setMoneyVisibility((prev) => ({ ...prev, [key]: checked }))
+                        setMoneyVisibility((prev) => ({
+                          ...prev,
+                          [key]: checked,
+                        }))
                       }
                       aria-label={f.label}
                     />
@@ -442,13 +581,18 @@ export default function PermissionsPage() {
                 );
               })}
               {sectionLevelMoney.map((s) => (
-                <div key={s.section} className="rounded-lg border border-dashed border-border bg-muted/30 p-3">
+                <div
+                  key={s.section}
+                  className="rounded-lg border border-dashed border-border bg-muted/30 p-3"
+                >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium">{s.label}</p>
                       <p className="text-xs text-muted-foreground">{s.hint}</p>
                     </div>
-                    <Badge variant="outline" className="shrink-0">بمستوى القسم</Badge>
+                    <Badge variant="outline" className="shrink-0">
+                      بمستوى القسم
+                    </Badge>
                   </div>
                 </div>
               ))}

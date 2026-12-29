@@ -14,14 +14,21 @@ const OUT = resolve(__dirname, "output/dependency-report.json");
 function madge(args, tmpName) {
   const tmp = resolve(__dirname, `output/.${tmpName}`);
   try {
-    execSync(`bunx madge ${args.join(" ")} --extensions ts,tsx,js,jsx --ts-config tsconfig.json src > ${tmp}`, {
-      cwd: ROOT, stdio: ["ignore", "ignore", "pipe"], maxBuffer: 256 * 1024 * 1024,
-    });
+    execSync(
+      `bunx madge ${args.join(" ")} --extensions ts,tsx,js,jsx --ts-config tsconfig.json src > ${tmp}`,
+      {
+        cwd: ROOT,
+        stdio: ["ignore", "ignore", "pipe"],
+        maxBuffer: 256 * 1024 * 1024,
+      },
+    );
   } catch {
     // madge exits non-zero on circular detection; output file is still written via redirection
   }
   const raw = readFileSync(tmp, "utf8");
-  try { unlinkSync(tmp); } catch {}
+  try {
+    unlinkSync(tmp);
+  } catch {}
   return JSON.parse(raw);
 }
 
@@ -53,15 +60,35 @@ const topImporters = Object.entries(sortedGraph)
 
 // Import layer violations (measurement only)
 const violationRules = [
-  { name: "components→repositories", from: /^components\//, to: /^lib\/repositories\// },
-  { name: "components→services",     from: /^components\//, to: /^lib\/services\// },
-  { name: "pages→repositories",      from: /^pages\//,      to: /^lib\/repositories\// },
-  { name: "hooks→supabase-client",   from: /^hooks\//,      to: /^integrations\/supabase\/client/ },
-  { name: "components→supabase-client", from: /^components\//, to: /^integrations\/supabase\/client/ },
-  { name: "pages→supabase-client",   from: /^pages\//,      to: /^integrations\/supabase\/client/ },
-  { name: "domain→ui",               from: /^domain\//,     to: /^components\// },
+  {
+    name: "components→repositories",
+    from: /^components\//,
+    to: /^lib\/repositories\//,
+  },
+  {
+    name: "components→services",
+    from: /^components\//,
+    to: /^lib\/services\//,
+  },
+  { name: "pages→repositories", from: /^pages\//, to: /^lib\/repositories\// },
+  {
+    name: "hooks→supabase-client",
+    from: /^hooks\//,
+    to: /^integrations\/supabase\/client/,
+  },
+  {
+    name: "components→supabase-client",
+    from: /^components\//,
+    to: /^integrations\/supabase\/client/,
+  },
+  {
+    name: "pages→supabase-client",
+    from: /^pages\//,
+    to: /^integrations\/supabase\/client/,
+  },
+  { name: "domain→ui", from: /^domain\//, to: /^components\// },
 ];
-const violations = Object.fromEntries(violationRules.map(r => [r.name, []]));
+const violations = Object.fromEntries(violationRules.map((r) => [r.name, []]));
 for (const [importer, deps] of Object.entries(sortedGraph)) {
   for (const dep of deps) {
     for (const rule of violationRules) {
@@ -74,7 +101,10 @@ for (const [importer, deps] of Object.entries(sortedGraph)) {
 const violationsSummary = Object.fromEntries(
   Object.entries(violations).map(([k, v]) => [k, v.length]),
 );
-const violationsTotal = Object.values(violationsSummary).reduce((a, b) => a + b, 0);
+const violationsTotal = Object.values(violationsSummary).reduce(
+  (a, b) => a + b,
+  0,
+);
 
 // Deepest path heuristic: longest chain through circular[0] or longest dep chain
 function deepestChain(graph) {
@@ -102,7 +132,9 @@ const report = {
   totalEdges: Object.values(sortedGraph).reduce((a, b) => a + b.length, 0),
   circular: {
     count: circularJson.length,
-    cycles: circularJson.map(c => [...c]).sort((a, b) => a.join("|").localeCompare(b.join("|"))),
+    cycles: circularJson
+      .map((c) => [...c])
+      .sort((a, b) => a.join("|").localeCompare(b.join("|"))),
   },
   deepestChain: { length: deepest.length, path: deepest },
   topImporters,
@@ -118,4 +150,6 @@ const report = {
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
-console.log(`[dep-graph] ${report.totalModules} modules, ${report.circular.count} cycles, ${violationsTotal} layer violations → ${OUT}`);
+console.log(
+  `[dep-graph] ${report.totalModules} modules, ${report.circular.count} cycles, ${violationsTotal} layer violations → ${OUT}`,
+);

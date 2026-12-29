@@ -1,23 +1,26 @@
-import { useState, useRef, useMemo, useEffect } from 'react';
-import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
-import { getSafeErrorMessage } from '@/lib/errorHandler';
-import { settingsRepository } from '@/lib/repositories/settingsRepository';
-import { parseBackupFile, type ParsedBackup } from '@/lib/services/backupRestoreParser';
+import { useState, useRef, useMemo, useEffect } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { getSafeErrorMessage } from "@/lib/errorHandler";
+import { settingsRepository } from "@/lib/repositories/settingsRepository";
+import {
+  parseBackupFile,
+  type ParsedBackup,
+} from "@/lib/services/backupRestoreParser";
 import {
   buildLogText,
   downloadJsonReport,
   downloadLog,
   summarize,
   type RestoreReportInput,
-} from '@/lib/services/backupRestoreReport';
+} from "@/lib/services/backupRestoreReport";
 import {
   SENSITIVE_TABLE_NAMES,
   FORBIDDEN_TABLE_NAMES,
   type RestoreMode,
   type RestoreStep,
   type RestoreResult,
-} from './restoreBackup.constants';
+} from "./restoreBackup.constants";
 
 interface UseRestoreBackupOptions {
   knownTables: { name: string; label: string }[];
@@ -29,15 +32,18 @@ interface UseRestoreBackupOptions {
  * Extracted from RestoreBackupDialog.tsx so the dialog file stays purely
  * presentational and under the size budget.
  */
-export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptions) {
-  const [step, setStep] = useState<RestoreStep>('configure');
+export function useRestoreBackup({
+  knownTables,
+  onClose,
+}: UseRestoreBackupOptions) {
+  const [step, setStep] = useState<RestoreStep>("configure");
   const [file, setFile] = useState<File | null>(null);
   const [parsed, setParsed] = useState<ParsedBackup | null>(null);
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
-  const [mode, setMode] = useState<RestoreMode>('append');
+  const [mode, setMode] = useState<RestoreMode>("append");
   const [confirmReplace, setConfirmReplace] = useState(false);
-  const [finalConfirmText, setFinalConfirmText] = useState('');
-  const [companyName, setCompanyName] = useState('');
+  const [finalConfirmText, setFinalConfirmText] = useState("");
+  const [companyName, setCompanyName] = useState("");
 
   // FIX-057: the last confirmation asks for the company name, not a generic word,
   // so a hurried click cannot land a full replace on the wrong company.
@@ -45,9 +51,15 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
     let alive = true;
     settingsRepository
       .getCompany()
-      .then((c) => { if (alive) setCompanyName((c?.company_name ?? '').trim()); })
-      .catch(() => { /* fall back to the generic word */ });
-    return () => { alive = false; };
+      .then((c) => {
+        if (alive) setCompanyName((c?.company_name ?? "").trim());
+      })
+      .catch(() => {
+        /* fall back to the generic word */
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
   const [isParsing, setIsParsing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
@@ -64,7 +76,9 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
   const [rollbackDone, setRollbackDone] = useState(false);
   const [allowSensitive, setAllowSensitive] = useState(false);
   const [confirmSensitive, setConfirmSensitive] = useState(false);
-  const [rowLimits, setRowLimits] = useState<Record<string, number | undefined>>({});
+  const [rowLimits, setRowLimits] = useState<
+    Record<string, number | undefined>
+  >({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const knownTableNames = useMemo(
@@ -109,8 +123,8 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
       }
       unknown.push(k);
     }
-    regular.sort((a, b) => a.label.localeCompare(b.label, 'ar'));
-    sensitive.sort((a, b) => a.label.localeCompare(b.label, 'ar'));
+    regular.sort((a, b) => a.label.localeCompare(b.label, "ar"));
+    sensitive.sort((a, b) => a.label.localeCompare(b.label, "ar"));
     return { regular, sensitive, forbidden, unknown };
   }, [parsed, knownTables, knownTableNames]);
 
@@ -128,7 +142,9 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
         const totalInFile = parsed[name]?.length ?? 0;
         const cap = rowLimits[name];
         const effective =
-          typeof cap === 'number' && cap >= 0 && cap < totalInFile ? cap : totalInFile;
+          typeof cap === "number" && cap >= 0 && cap < totalInFile
+            ? cap
+            : totalInFile;
         return {
           name,
           label: knownTables.find((t) => t.name === name)?.label ?? name,
@@ -144,20 +160,20 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
   const totalSelectedRows = selectedSummary.reduce((s, r) => s + r.count, 0);
 
   const reset = () => {
-    setStep('configure');
+    setStep("configure");
     setFile(null);
     setParsed(null);
     setSelectedTables([]);
-    setMode('append');
+    setMode("append");
     setConfirmReplace(false);
-    setFinalConfirmText('');
+    setFinalConfirmText("");
     setResults(null);
     setReportMeta(null);
     setRollbackDone(false);
     setAllowSensitive(false);
     setConfirmSensitive(false);
     setRowLimits({});
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleClose = (next: boolean) => {
@@ -188,7 +204,7 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
         .map(([k]) => k);
       setSelectedTables(auto);
     } catch (err) {
-      const msg = getSafeErrorMessage(err) || 'فشل قراءة الملف';
+      const msg = getSafeErrorMessage(err) || "فشل قراءة الملف";
       toast.error(msg);
       reset();
     } finally {
@@ -204,26 +220,28 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
 
   const goToReview = () => {
     if (!parsed || selectedTables.length === 0) {
-      toast.error('اختر جدولاً واحداً على الأقل');
+      toast.error("اختر جدولاً واحداً على الأقل");
       return;
     }
-    if (mode === 'replace' && !confirmReplace) {
-      toast.error('يجب تأكيد الاستبدال الكامل أولاً');
+    if (mode === "replace" && !confirmReplace) {
+      toast.error("يجب تأكيد الاستبدال الكامل أولاً");
       return;
     }
     if (hasSensitiveSelected && !confirmSensitive) {
-      toast.error('يجب تأكيد استعادة الجداول الحساسة قبل المتابعة');
+      toast.error("يجب تأكيد استعادة الجداول الحساسة قبل المتابعة");
       return;
     }
-    setFinalConfirmText('');
-    setStep('review');
+    setFinalConfirmText("");
+    setStep("review");
   };
 
   const toggleAllowSensitive = (next: boolean) => {
     setAllowSensitive(next);
     if (!next) {
       setConfirmSensitive(false);
-      setSelectedTables((prev) => prev.filter((t) => !SENSITIVE_TABLE_NAMES.has(t)));
+      setSelectedTables((prev) =>
+        prev.filter((t) => !SENSITIVE_TABLE_NAMES.has(t)),
+      );
     }
   };
 
@@ -252,47 +270,55 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
       const limitsToSend: Record<string, number> = {};
       for (const t of selectedTables) {
         const cap = rowLimits[t];
-        if (typeof cap === 'number' && cap > 0) limitsToSend[t] = cap;
+        if (typeof cap === "number" && cap > 0) limitsToSend[t] = cap;
       }
 
-      const { data, error } = await supabase.functions.invoke('restore-backup', {
-        body: {
-          data: filteredData,
-          tables: selectedTables,
-          mode,
-          allow_sensitive: hasSensitiveSelected ? true : undefined,
-          row_limits: Object.keys(limitsToSend).length > 0 ? limitsToSend : undefined,
-          confirm_replace: mode === 'replace' ? confirmReplace : undefined,
+      const { data, error } = await supabase.functions.invoke(
+        "restore-backup",
+        {
+          body: {
+            data: filteredData,
+            tables: selectedTables,
+            mode,
+            allow_sensitive: hasSensitiveSelected ? true : undefined,
+            row_limits:
+              Object.keys(limitsToSend).length > 0 ? limitsToSend : undefined,
+            confirm_replace: mode === "replace" ? confirmReplace : undefined,
+          },
         },
-      });
+      );
 
       const finishedAt = new Date();
 
       if (error) {
         toast.error(`فشل الاستعادة: ${getSafeErrorMessage(error)}`);
-        setStep('configure');
+        setStep("configure");
         return;
       }
 
-      const tenantId = typeof data?.tenant_id === 'string' ? data.tenant_id : undefined;
-      const snapshotId = typeof data?.snapshot_id === 'string' ? data.snapshot_id : undefined;
+      const tenantId =
+        typeof data?.tenant_id === "string" ? data.tenant_id : undefined;
+      const snapshotId =
+        typeof data?.snapshot_id === "string" ? data.snapshot_id : undefined;
 
       // FIX-057: record which file was restored, so the log answers "من أي ملف".
       if (snapshotId && file?.name) {
         await supabase
-          .from('restore_snapshots')
+          .from("restore_snapshots")
           .update({ source_file: file.name })
-          .eq('id', snapshotId);
+          .eq("id", snapshotId);
       }
       const snapshotTotalRows =
-        typeof data?.snapshot_total_rows === 'number' ? data.snapshot_total_rows : undefined;
+        typeof data?.snapshot_total_rows === "number"
+          ? data.snapshot_total_rows
+          : undefined;
       const totalRejectedForeignTenant =
-        typeof data?.total_rejected_foreign_tenant === 'number'
+        typeof data?.total_rejected_foreign_tenant === "number"
           ? data.total_rejected_foreign_tenant
           : undefined;
 
       if (!data?.success) {
-        toast.error(data?.error || 'فشل الاستعادة');
+        toast.error(data?.error || "فشل الاستعادة");
         if (Array.isArray(data?.results)) {
           setResults(data.results as RestoreResult[]);
           setReportMeta({
@@ -304,7 +330,7 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
             totalRejectedForeignTenant,
           });
         }
-        setStep('results');
+        setStep("results");
         return;
       }
 
@@ -317,7 +343,7 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
         snapshotTotalRows,
         totalRejectedForeignTenant,
       });
-      setStep('results');
+      setStep("results");
       if (totalRejectedForeignTenant && totalRejectedForeignTenant > 0) {
         toast.warning(
           `تمت الاستعادة — ${data.total_inserted} سجل، ورُفض ${totalRejectedForeignTenant} صف ينتمي لمستأجر آخر`,
@@ -326,10 +352,10 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
         toast.success(`تمت الاستعادة بنجاح — ${data.total_inserted} سجل`);
       }
     } catch (err) {
-      const msg = getSafeErrorMessage(err) || 'خطأ غير متوقع';
-      console.error('[RestoreBackup] restore error:', err);
+      const msg = getSafeErrorMessage(err) || "خطأ غير متوقع";
+      console.error("[RestoreBackup] restore error:", err);
       toast.error(msg);
-      setStep('configure');
+      setStep("configure");
     } finally {
       setIsRestoring(false);
     }
@@ -363,13 +389,13 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
 
   const handleDownloadLog = () => {
     if (!reportInput) return;
-    const ts = reportInput.finishedAt.toISOString().replace(/[:.]/g, '-');
+    const ts = reportInput.finishedAt.toISOString().replace(/[:.]/g, "-");
     downloadLog(`restore-log-${ts}.txt`, buildLogText(reportInput));
   };
 
   const handleDownloadJson = () => {
     if (!reportInput) return;
-    const ts = reportInput.finishedAt.toISOString().replace(/[:.]/g, '-');
+    const ts = reportInput.finishedAt.toISOString().replace(/[:.]/g, "-");
     downloadJsonReport(`restore-report-${ts}.json`, reportInput);
   };
 
@@ -377,27 +403,30 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
     const snapshotId = reportMeta?.snapshotId;
     if (!snapshotId) return;
     const ok = window.confirm(
-      'سيتم حذف كل البيانات الحالية في الجداول المتأثرة واستعادة الحالة قبل الاستيراد. متأكد؟',
+      "سيتم حذف كل البيانات الحالية في الجداول المتأثرة واستعادة الحالة قبل الاستيراد. متأكد؟",
     );
     if (!ok) return;
     setIsRollingBack(true);
     try {
-      const { data, error } = await supabase.functions.invoke('rollback-restore', {
-        body: { snapshot_id: snapshotId },
-      });
+      const { data, error } = await supabase.functions.invoke(
+        "rollback-restore",
+        {
+          body: { snapshot_id: snapshotId },
+        },
+      );
       if (error) {
         toast.error(`فشل التراجع: ${getSafeErrorMessage(error)}`);
         return;
       }
       if (!data?.success) {
-        toast.error(data?.error || 'فشل التراجع');
+        toast.error(data?.error || "فشل التراجع");
         return;
       }
       setRollbackDone(true);
       toast.success(`تم التراجع — استعادة ${data.total_restored ?? 0} سجل`);
     } catch (err) {
-      const msg = getSafeErrorMessage(err) || 'خطأ غير متوقع';
-      console.error('[RestoreBackup] rollback error:', err);
+      const msg = getSafeErrorMessage(err) || "خطأ غير متوقع";
+      console.error("[RestoreBackup] rollback error:", err);
       toast.error(msg);
     } finally {
       setIsRollingBack(false);
@@ -407,7 +436,7 @@ export function useRestoreBackup({ knownTables, onClose }: UseRestoreBackupOptio
   // Restore is the most dangerous action in the app: every mode asks for the
   // company name before it runs, not only the destructive one.
   const finalConfirmRequired = true;
-  const expectedConfirmText = companyName || 'استعادة';
+  const expectedConfirmText = companyName || "استعادة";
   const finalConfirmValid =
     !finalConfirmRequired || finalConfirmText.trim() === expectedConfirmText;
 

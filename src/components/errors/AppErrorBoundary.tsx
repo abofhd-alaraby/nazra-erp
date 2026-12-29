@@ -1,6 +1,6 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { emitTelemetry } from '@/lib/runtimeTelemetry';
-import RouteErrorPage from '@/pages/RouteErrorPage';
+import React, { Component, ErrorInfo, ReactNode } from "react";
+import { emitTelemetry } from "@/lib/runtimeTelemetry";
+import RouteErrorPage from "@/pages/RouteErrorPage";
 
 interface Props {
   children: ReactNode;
@@ -36,16 +36,23 @@ export class AppErrorBoundary extends Component<Props, State> {
     this.setState({ errorInfo });
 
     // Log error to console
-    console.error('[AppErrorBoundary] Caught error:', error);
-    console.error('[AppErrorBoundary] Component stack:', errorInfo.componentStack);
+    console.error("[AppErrorBoundary] Caught error:", error);
+    console.error(
+      "[AppErrorBoundary] Component stack:",
+      errorInfo.componentStack,
+    );
 
     // Ship a structured diagnostic event (buffered locally + best-effort to backend)
-    emitTelemetry('react_error_boundary', error.message || error.name || 'unknown', {
-      errorName: error.name,
-      errorStack: error.stack,
-      componentStack: errorInfo.componentStack ?? undefined,
-      metadata: { boundary: 'AppErrorBoundary' },
-    });
+    emitTelemetry(
+      "react_error_boundary",
+      error.message || error.name || "unknown",
+      {
+        errorName: error.name,
+        errorStack: error.stack,
+        componentStack: errorInfo.componentStack ?? undefined,
+        metadata: { boundary: "AppErrorBoundary" },
+      },
+    );
 
     // Call optional error handler
     this.props.onError?.(error, errorInfo);
@@ -56,7 +63,7 @@ export class AppErrorBoundary extends Component<Props, State> {
   };
 
   handleGoHome = (): void => {
-    window.location.href = '/dashboard';
+    window.location.href = "/dashboard";
   };
 
   handleRetry = (): void => {
@@ -70,10 +77,17 @@ export class AppErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
 
-      const msg = this.state.error?.message || '';
-      const isChunk = /chunk|dynamically imported|Importing a module/i.test(msg);
-      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-      const variant: 'crash' | 'chunk' | 'offline' = isOffline ? 'offline' : isChunk ? 'chunk' : 'crash';
+      const msg = this.state.error?.message || "";
+      const isChunk = /chunk|dynamically imported|Importing a module/i.test(
+        msg,
+      );
+      const isOffline =
+        typeof navigator !== "undefined" && navigator.onLine === false;
+      const variant: "crash" | "chunk" | "offline" = isOffline
+        ? "offline"
+        : isChunk
+          ? "chunk"
+          : "crash";
 
       return (
         <div className="min-h-screen bg-background flex items-center justify-center">
@@ -96,7 +110,7 @@ export class AppErrorBoundary extends Component<Props, State> {
  */
 export function withErrorBoundary<P extends object>(
   WrappedComponent: React.ComponentType<P>,
-  fallback?: ReactNode
+  fallback?: ReactNode,
 ): React.FC<P> {
   return function WithErrorBoundary(props: P) {
     return (

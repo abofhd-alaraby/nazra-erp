@@ -1,16 +1,16 @@
-import { useNavigate } from '@/lib/router-compat';
-import { Button } from '@/components/ui/button';
-import { Layers, LayoutGrid } from '@/ui/icons';
-import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { cn } from '@/lib/utils';
-import { haptics } from '@/lib/haptics';
-import { useEffect, useState } from 'react';
-import { TenantSelector } from '@/components/tenant';
-import { useTenant } from '@/hooks/useTenant';
-import { GlobalSearchTrigger } from './shared/GlobalSearchTrigger';
-import { NotificationsBell } from './shared/NotificationsBell';
-import { UserMenu } from './shared/UserMenu';
-import { BalancePrivacyToggle } from '@/components/shared/amount/BalancePrivacyToggle';
+import { useNavigate } from "@/lib/router-compat";
+import { Button } from "@/components/ui/button";
+import { Layers, LayoutGrid } from "@/ui/icons";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { cn } from "@/lib/utils";
+import { haptics } from "@/lib/haptics";
+import { useEffect, useState } from "react";
+import { TenantSelector } from "@/components/tenant";
+import { useTenant } from "@/hooks/useTenant";
+import { GlobalSearchTrigger } from "./shared/GlobalSearchTrigger";
+import { NotificationsBell } from "./shared/NotificationsBell";
+import { UserMenu } from "./shared/UserMenu";
+import { BalancePrivacyToggle } from "@/components/shared/amount/BalancePrivacyToggle";
 
 interface MobileHeaderProps {
   onMenuOpen?: () => void;
@@ -25,7 +25,7 @@ export default function MobileHeader({ onMenuOpen }: MobileHeaderProps) {
   useEffect(() => {
     const checkPending = () => {
       try {
-        const queue = localStorage.getItem('offline_mutation_queue');
+        const queue = localStorage.getItem("offline_mutation_queue");
         if (queue) {
           const parsed = JSON.parse(queue);
           const count = Array.isArray(parsed) ? parsed.length : 0;
@@ -39,12 +39,12 @@ export default function MobileHeader({ onMenuOpen }: MobileHeaderProps) {
     };
     checkPending();
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'offline_mutation_queue') checkPending();
+      if (e.key === "offline_mutation_queue") checkPending();
     };
-    window.addEventListener('storage', handleStorage);
+    window.addEventListener("storage", handleStorage);
     const interval = setInterval(checkPending, 30000);
     return () => {
-      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener("storage", handleStorage);
       clearInterval(interval);
     };
   }, []);
@@ -62,12 +62,12 @@ export default function MobileHeader({ onMenuOpen }: MobileHeaderProps) {
           variant="ghost"
           size="icon"
           className={cn(
-            'h-9 w-9 rounded-lg',
-            'bg-gradient-to-br from-primary/20 to-primary/10',
-            'hover:from-primary/30 hover:to-primary/15',
-            'border border-primary/20',
-            'shadow-sm shadow-primary/10',
-            'transition-all duration-200 active:scale-95'
+            "h-9 w-9 rounded-lg",
+            "bg-gradient-to-br from-primary/20 to-primary/10",
+            "hover:from-primary/30 hover:to-primary/15",
+            "border border-primary/20",
+            "shadow-sm shadow-primary/10",
+            "transition-all duration-200 active:scale-95",
           )}
           onClick={handleMenuOpen}
           aria-label="فتح القائمة"
@@ -100,7 +100,9 @@ export default function MobileHeader({ onMenuOpen }: MobileHeaderProps) {
           </span>
         )}
 
-        <span className="font-bold text-xs hidden xs:inline bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">نظرة</span>
+        <span className="font-bold text-xs hidden xs:inline bg-gradient-to-l from-primary to-violet-500 bg-clip-text text-transparent">
+          نظرة
+        </span>
 
         <div
           className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-violet-500 shadow-sm shadow-primary/20"

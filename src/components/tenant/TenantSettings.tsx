@@ -1,26 +1,31 @@
-import React, { useState } from 'react';
-import { Building2, Settings, Users, Crown, Save, Loader2 } from '@/ui/icons';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
-import { useTenant } from '@/hooks/useTenant';
-import { logErrorSafely } from '@/lib/errorHandler';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
-import { formatDate } from '@/lib/format';
-
+import React, { useState } from "react";
+import { Building2, Settings, Users, Crown, Save, Loader2 } from "@/ui/icons";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { useTenant } from "@/hooks/useTenant";
+import { logErrorSafely } from "@/lib/errorHandler";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { formatDate } from "@/lib/format";
 
 export function TenantSettings() {
   const { tenant, refreshTenant, isLoading } = useTenant();
   const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState({
-    name: tenant?.name || '',
-    slug: tenant?.slug || '',
-    domain: tenant?.domain || '',
+    name: tenant?.name || "",
+    slug: tenant?.slug || "",
+    domain: tenant?.domain || "",
   });
 
   React.useEffect(() => {
@@ -28,13 +33,13 @@ export function TenantSettings() {
       setFormData({
         name: tenant.name,
         slug: tenant.slug,
-        domain: tenant.domain || '',
+        domain: tenant.domain || "",
       });
     }
   }, [tenant]);
 
   const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleSave = async () => {
@@ -43,22 +48,22 @@ export function TenantSettings() {
     setIsSaving(true);
     try {
       const { error } = await supabase
-        .from('tenants')
+        .from("tenants")
         .update({
           name: formData.name,
           slug: formData.slug,
           domain: formData.domain || null,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', tenant.id);
+        .eq("id", tenant.id);
 
       if (error) throw error;
 
-      toast.success('تم حفظ إعدادات الشركة بنجاح');
+      toast.success("تم حفظ إعدادات الشركة بنجاح");
       refreshTenant();
     } catch (error) {
-      logErrorSafely('TenantSettings', error);
-      toast.error('حدث خطأ أثناء حفظ الإعدادات');
+      logErrorSafely("TenantSettings", error);
+      toast.error("حدث خطأ أثناء حفظ الإعدادات");
     } finally {
       setIsSaving(false);
     }
@@ -66,25 +71,25 @@ export function TenantSettings() {
 
   const getTierInfo = (tier: string) => {
     switch (tier) {
-      case 'enterprise':
+      case "enterprise":
         return {
-          label: 'مؤسسة',
-          description: 'جميع الميزات + دعم مخصص',
-          color: 'bg-gradient-to-r from-amber-500 to-yellow-500',
+          label: "مؤسسة",
+          description: "جميع الميزات + دعم مخصص",
+          color: "bg-gradient-to-r from-amber-500 to-yellow-500",
           icon: Crown,
         };
-      case 'professional':
+      case "professional":
         return {
-          label: 'احترافي',
-          description: 'ميزات متقدمة + تقارير',
-          color: 'bg-gradient-to-r from-blue-500 to-indigo-500',
+          label: "احترافي",
+          description: "ميزات متقدمة + تقارير",
+          color: "bg-gradient-to-r from-blue-500 to-indigo-500",
           icon: Settings,
         };
       default:
         return {
-          label: 'أساسي',
-          description: 'الميزات الأساسية',
-          color: 'bg-gradient-to-r from-gray-400 to-gray-500',
+          label: "أساسي",
+          description: "الميزات الأساسية",
+          color: "bg-gradient-to-r from-gray-400 to-gray-500",
           icon: Building2,
         };
     }
@@ -129,8 +134,11 @@ export function TenantSettings() {
                 <h3 className="text-xl font-bold">{tierInfo.label}</h3>
                 <p className="text-sm opacity-90">{tierInfo.description}</p>
               </div>
-              <Badge variant="secondary" className="bg-white/20 text-white hover:bg-white/30">
-                {tenant.is_active ? 'نشط' : 'غير نشط'}
+              <Badge
+                variant="secondary"
+                className="bg-white/20 text-white hover:bg-white/30"
+              >
+                {tenant.is_active ? "نشط" : "غير نشط"}
               </Badge>
             </div>
           </div>
@@ -144,9 +152,7 @@ export function TenantSettings() {
             <Building2 className="h-5 w-5" />
             معلومات الشركة
           </CardTitle>
-          <CardDescription>
-            إعدادات الشركة الأساسية
-          </CardDescription>
+          <CardDescription>إعدادات الشركة الأساسية</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -155,7 +161,7 @@ export function TenantSettings() {
               <Input
                 id="name"
                 value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
+                onChange={(e) => handleInputChange("name", e.target.value)}
                 placeholder="اسم الشركة"
               />
             </div>
@@ -164,7 +170,7 @@ export function TenantSettings() {
               <Input
                 id="slug"
                 value={formData.slug}
-                onChange={(e) => handleInputChange('slug', e.target.value)}
+                onChange={(e) => handleInputChange("slug", e.target.value)}
                 placeholder="company-slug"
                 dir="ltr"
                 className="text-end"
@@ -177,7 +183,7 @@ export function TenantSettings() {
             <Input
               id="domain"
               value={formData.domain}
-              onChange={(e) => handleInputChange('domain', e.target.value)}
+              onChange={(e) => handleInputChange("domain", e.target.value)}
               placeholder="example.com"
               dir="ltr"
               className="text-end"
@@ -219,7 +225,9 @@ export function TenantSettings() {
           <div className="grid gap-4 sm:grid-cols-2 text-sm">
             <div>
               <span className="text-muted-foreground">معرف الشركة:</span>
-              <p className="font-mono text-xs mt-1" dir="ltr">{tenant.id}</p>
+              <p className="font-mono text-xs mt-1" dir="ltr">
+                {tenant.id}
+              </p>
             </div>
             <div>
               <span className="text-muted-foreground">تاريخ الإنشاء:</span>
@@ -232,8 +240,8 @@ export function TenantSettings() {
             <div>
               <span className="text-muted-foreground">الحالة:</span>
               <p className="mt-1">
-                <Badge variant={tenant.is_active ? 'default' : 'destructive'}>
-                  {tenant.is_active ? 'نشط' : 'معلق'}
+                <Badge variant={tenant.is_active ? "default" : "destructive"}>
+                  {tenant.is_active ? "نشط" : "معلق"}
                 </Badge>
               </p>
             </div>

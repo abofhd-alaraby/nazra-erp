@@ -22,17 +22,17 @@
  */
 
 export type TelemetryEventType =
-  | 'react_error_boundary'
-  | 'chunk_load_error'
-  | 'forced_reload'
-  | 'white_screen'
-  | 'unhandled_error'
-  | 'unhandled_rejection'
-  | 'sw_cleanup_reload'
-  | 'query_error'        // React Query queryCache global onError
-  | 'mutation_error'     // React Query mutationCache global onError
-  | 'perf_mark'          // boot/phase performance markers
-  | 'slow_query';        // RPC/query exceeding SLA
+  | "react_error_boundary"
+  | "chunk_load_error"
+  | "forced_reload"
+  | "white_screen"
+  | "unhandled_error"
+  | "unhandled_rejection"
+  | "sw_cleanup_reload"
+  | "query_error" // React Query queryCache global onError
+  | "mutation_error" // React Query mutationCache global onError
+  | "perf_mark" // boot/phase performance markers
+  | "slow_query"; // RPC/query exceeding SLA
 
 export interface TelemetryEvent {
   type: TelemetryEventType;
@@ -46,14 +46,14 @@ export interface TelemetryEvent {
   metadata?: Record<string, unknown>;
 }
 
-const STORAGE_KEY = 'lvbl:runtime-events:v1';
+const STORAGE_KEY = "lvbl:runtime-events:v1";
 const MAX_BUFFERED = 20;
 const DEDUPE_WINDOW_MS = 2000;
 
 let lastSignature: string | null = null;
 let lastSignatureAt = 0;
 
-function signatureOf(e: Pick<TelemetryEvent, 'type' | 'message'>): string {
+function signatureOf(e: Pick<TelemetryEvent, "type" | "message">): string {
   return `${e.type}::${e.message}`;
 }
 
@@ -68,7 +68,10 @@ function readBuffer(): TelemetryEvent[] {
 
 function writeBuffer(events: TelemetryEvent[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(events.slice(-MAX_BUFFERED)));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(events.slice(-MAX_BUFFERED)),
+    );
   } catch {
     /* quota exceeded or storage disabled — ignore */
   }
@@ -90,7 +93,11 @@ export function getBufferedEvents(): TelemetryEvent[] {
 
 /** Wipe the persisted buffer (e.g. after support has exported it). */
 export function clearBufferedEvents(): void {
-  try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 /**
@@ -98,14 +105,17 @@ export function clearBufferedEvents(): void {
  * event ships even during the unload phase of a forced reload.
  */
 function shipToEdge(event: TelemetryEvent): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
   // Skip in dev to avoid noise + CORS pre-flight churn.
   if (import.meta.env.DEV) return;
 
   try {
     const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/log-event`;
     const payload = {
-      level: event.type === 'white_screen' || event.type === 'react_error_boundary' ? 'error' : 'warn',
+      level:
+        event.type === "white_screen" || event.type === "react_error_boundary"
+          ? "error"
+          : "warn",
       message: `[runtime] ${event.type}: ${event.message}`,
       endpoint: event.url,
       metadata: {
@@ -119,20 +129,25 @@ function shipToEdge(event: TelemetryEvent): void {
     };
     const body = JSON.stringify(payload);
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
       apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string,
     };
 
     // Prefer sendBeacon for unload-safety. It can't set custom headers, so we
     // inline the apikey as a query param fallback if needed by the Edge fn.
-    const blob = new Blob([body], { type: 'application/json' });
-    const ok = 'sendBeacon' in navigator
-      ? navigator.sendBeacon(`${url}?apikey=${headers.apikey}`, blob)
-      : false;
+    const blob = new Blob([body], { type: "application/json" });
+    const ok =
+      "sendBeacon" in navigator
+        ? navigator.sendBeacon(`${url}?apikey=${headers.apikey}`, blob)
+        : false;
 
     if (!ok) {
       // Fallback to fetch with keepalive
-      void fetch(url, { method: 'POST', headers, body, keepalive: true }).catch(() => { /* ignore */ });
+      void fetch(url, { method: "POST", headers, body, keepalive: true }).catch(
+        () => {
+          /* ignore */
+        },
+      );
     }
   } catch {
     /* never break on telemetry */
@@ -146,22 +161,27 @@ function shipToEdge(event: TelemetryEvent): void {
 export function emitTelemetry(
   type: TelemetryEventType,
   message: string,
-  extra: Partial<Omit<TelemetryEvent, 'type' | 'message' | 'timestamp'>> = {},
+  extra: Partial<Omit<TelemetryEvent, "type" | "message" | "timestamp">> = {},
 ): void {
   try {
     const event: TelemetryEvent = {
       type,
-      message: String(message || 'unknown').slice(0, 500),
+      message: String(message || "unknown").slice(0, 500),
       timestamp: new Date().toISOString(),
-      url: typeof window !== 'undefined' ? window.location.pathname + window.location.search : undefined,
-      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      url:
+        typeof window !== "undefined"
+          ? window.location.pathname + window.location.search
+          : undefined,
+      userAgent:
+        typeof navigator !== "undefined" ? navigator.userAgent : undefined,
       ...extra,
     };
 
     // Dedupe identical events fired within a short window (e.g. error loops).
     const sig = signatureOf(event);
     const now = Date.now();
-    if (sig === lastSignature && now - lastSignatureAt < DEDUPE_WINDOW_MS) return;
+    if (sig === lastSignature && now - lastSignatureAt < DEDUPE_WINDOW_MS)
+      return;
     lastSignature = sig;
     lastSignatureAt = now;
 
@@ -169,7 +189,7 @@ export function emitTelemetry(
     if (import.meta.env.DEV) {
       // eslint-disable-next-line no-console
       console.warn(`[telemetry:${type}]`, message, extra);
-    } else if (type === 'perf_mark') {
+    } else if (type === "perf_mark") {
       // eslint-disable-next-line no-console
       console.debug(JSON.stringify(event));
     } else {
@@ -192,7 +212,7 @@ export function emitTelemetry(
  * Call once from main.tsx as early as possible.
  */
 export function installGlobalErrorHandlers(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
 
   const isChunkErr = (msg: string) =>
     /Loading chunk [\d]+ failed/i.test(msg) ||
@@ -200,31 +220,38 @@ export function installGlobalErrorHandlers(): void {
     /Importing a module script failed/i.test(msg) ||
     /ChunkLoadError/i.test(msg);
 
-  window.addEventListener('error', (e) => {
-    const msg = e.message || 'unknown error';
+  window.addEventListener("error", (e) => {
+    const msg = e.message || "unknown error";
     if (isChunkErr(msg)) {
-      emitTelemetry('chunk_load_error', msg, {
+      emitTelemetry("chunk_load_error", msg, {
         errorName: e.error?.name,
         errorStack: e.error?.stack,
         metadata: { filename: e.filename, lineno: e.lineno, colno: e.colno },
       });
       return;
     }
-    emitTelemetry('unhandled_error', msg, {
+    emitTelemetry("unhandled_error", msg, {
       errorName: e.error?.name,
       errorStack: e.error?.stack,
       metadata: { filename: e.filename, lineno: e.lineno, colno: e.colno },
     });
   });
 
-  window.addEventListener('unhandledrejection', (e) => {
-    const reason = e.reason as { message?: string; name?: string; stack?: string } | undefined;
-    const msg = reason?.message || String(e.reason || 'unhandled rejection');
+  window.addEventListener("unhandledrejection", (e) => {
+    const reason = e.reason as
+      { message?: string; name?: string; stack?: string } | undefined;
+    const msg = reason?.message || String(e.reason || "unhandled rejection");
     if (isChunkErr(msg)) {
-      emitTelemetry('chunk_load_error', msg, { errorName: reason?.name, errorStack: reason?.stack });
+      emitTelemetry("chunk_load_error", msg, {
+        errorName: reason?.name,
+        errorStack: reason?.stack,
+      });
       return;
     }
-    emitTelemetry('unhandled_rejection', msg, { errorName: reason?.name, errorStack: reason?.stack });
+    emitTelemetry("unhandled_rejection", msg, {
+      errorName: reason?.name,
+      errorStack: reason?.stack,
+    });
   });
 }
 

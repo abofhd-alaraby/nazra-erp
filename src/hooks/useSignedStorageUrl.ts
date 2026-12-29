@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { getStorageUrl, type StorageBucket } from '@/lib/storageUrl';
+import { useQuery } from "@tanstack/react-query";
+import { getStorageUrl, type StorageBucket } from "@/lib/storageUrl";
 
 /**
  * React hook returning a fresh signed URL for a private storage object.
@@ -11,7 +11,7 @@ export function useSignedStorageUrl(
   ttlSeconds: number = 60 * 60,
 ) {
   return useQuery({
-    queryKey: ['signed-storage-url', bucket, pathOrUrl, ttlSeconds],
+    queryKey: ["signed-storage-url", bucket, pathOrUrl, ttlSeconds],
     queryFn: () => getStorageUrl(bucket, pathOrUrl, ttlSeconds),
     enabled: !!pathOrUrl,
     staleTime: Math.max((ttlSeconds - 300) * 1000, 60_000),

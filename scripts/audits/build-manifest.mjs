@@ -3,7 +3,14 @@
 // UX-0: Aggregates env + all JSON reports into MANIFEST.json.
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  readdirSync,
+  statSync,
+} from "node:fs";
 import { dirname, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,32 +19,52 @@ const ROOT = resolve(__dirname, "../..");
 const OUT_DIR = resolve(__dirname, "output");
 const MANIFEST = resolve(ROOT, "docs/architecture/MANIFEST.json");
 
-function safeExec(cmd) { try { return execSync(cmd, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; } }
+function safeExec(cmd) {
+  try {
+    return execSync(cmd, {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
 
 const reports = {
-  snapshot:     "scripts/audits/output/snapshot-report.json",
+  snapshot: "scripts/audits/output/snapshot-report.json",
   dependencies: "scripts/audits/output/dependency-report.json",
-  components:   "scripts/audits/output/component-report.json",
-  routes:       "scripts/audits/output/route-report.json",
-  dataAccess:   "scripts/audits/output/data-access-report.json",
-  complexity:   "scripts/audits/output/complexity-report.json",
-  depcheck:     "scripts/audits/output/depcheck-report.json",
-  bundle:       "scripts/audits/output/bundle-report.json",
-  lintTypes:    "scripts/audits/output/lint-types-report.json",
-  tests:        "scripts/audits/output/tests-report.json",
+  components: "scripts/audits/output/component-report.json",
+  routes: "scripts/audits/output/route-report.json",
+  dataAccess: "scripts/audits/output/data-access-report.json",
+  complexity: "scripts/audits/output/complexity-report.json",
+  depcheck: "scripts/audits/output/depcheck-report.json",
+  bundle: "scripts/audits/output/bundle-report.json",
+  lintTypes: "scripts/audits/output/lint-types-report.json",
+  tests: "scripts/audits/output/tests-report.json",
 };
 
 const loaded = {};
 for (const [k, p] of Object.entries(reports)) {
   const abs = resolve(ROOT, p);
   if (existsSync(abs)) {
-    try { loaded[k] = JSON.parse(readFileSync(abs, "utf8")); } catch { loaded[k] = null; }
+    try {
+      loaded[k] = JSON.parse(readFileSync(abs, "utf8"));
+    } catch {
+      loaded[k] = null;
+    }
   } else loaded[k] = null;
 }
 
 // Lockfile hash
 let lockfileHash = null;
-for (const f of ["bun.lockb", "bun.lock", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"]) {
+for (const f of [
+  "bun.lockb",
+  "bun.lock",
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+]) {
   const p = resolve(ROOT, f);
   if (existsSync(p)) {
     const buf = readFileSync(p);
@@ -58,7 +85,8 @@ const health = {
   filesOver500: loaded.components?.filesOver500 ?? null,
   filesOver300: loaded.components?.filesOver300 ?? null,
   circularDeps: loaded.dependencies?.circular?.count ?? null,
-  importLayerViolations: loaded.dependencies?.importLayerViolations?.total ?? null,
+  importLayerViolations:
+    loaded.dependencies?.importLayerViolations?.total ?? null,
   bundleTotalBytes: loaded.bundle?.totalBytes ?? null,
   tscStrictErrors: loaded.lintTypes?.typescript?.strictErrors ?? null,
   eslintErrors: loaded.lintTypes?.eslint?.errors ?? null,
@@ -93,7 +121,9 @@ const manifest = {
   generatedAt: new Date().toISOString(),
   environment: {
     nodeVersion: process.version,
-    packageManager: safeExec("bun --version") ? `bun@${safeExec("bun --version")}` : null,
+    packageManager: safeExec("bun --version")
+      ? `bun@${safeExec("bun --version")}`
+      : null,
     gitCommit: safeExec("git rev-parse HEAD"),
     gitBranch: safeExec("git rev-parse --abbrev-ref HEAD"),
     gitTag: "architecture-baseline-ux0",
@@ -113,8 +143,10 @@ const manifest = {
   health,
   targets,
   hardStops: {
-    tscStrictErrors: health.tscStrictErrors !== null && health.tscStrictErrors > 0,
-    vitestRegression: health.vitestPassed !== null && health.vitestPassed < 1187,
+    tscStrictErrors:
+      health.tscStrictErrors !== null && health.tscStrictErrors > 0,
+    vitestRegression:
+      health.vitestPassed !== null && health.vitestPassed < 1187,
     sourceChanged: false,
   },
   determinism: { verified: null, runs: 0, diff: null },

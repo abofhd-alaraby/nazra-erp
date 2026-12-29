@@ -20,14 +20,14 @@ export interface CanaryInput {
 export interface CanaryDecision {
   useV2: boolean;
   percent: number;
-  source: 'localStorage' | 'env' | 'default';
+  source: "localStorage" | "env" | "default";
 }
 
-function readLocalStorageFlag(): '1' | '0' | null {
+function readLocalStorageFlag(): "1" | "0" | null {
   try {
-    const ls = typeof window !== 'undefined' ? window.localStorage : undefined;
-    const v = ls?.getItem('pdf_engine_v2');
-    if (v === '1' || v === '0') return v;
+    const ls = typeof window !== "undefined" ? window.localStorage : undefined;
+    const v = ls?.getItem("pdf_engine_v2");
+    if (v === "1" || v === "0") return v;
   } catch {
     /* private mode / SSR */
   }
@@ -36,7 +36,8 @@ function readLocalStorageFlag(): '1' | '0' | null {
 
 function readEnvPercent(): number {
   try {
-    const raw = (import.meta as { env?: Record<string, string> }).env?.VITE_PDF_ENGINE_V2_PERCENT;
+    const raw = (import.meta as { env?: Record<string, string> }).env
+      ?.VITE_PDF_ENGINE_V2_PERCENT;
     if (!raw) return 0;
     const n = Number(raw);
     if (!Number.isFinite(n)) return 0;
@@ -58,16 +59,21 @@ export function hashKey(key: string): number {
 
 export function decideCanary(input: CanaryInput): CanaryDecision {
   const ls = readLocalStorageFlag();
-  if (ls === '1') return { useV2: true, percent: 100, source: 'localStorage' };
-  if (ls === '0') return { useV2: false, percent: 0, source: 'localStorage' };
+  if (ls === "1") return { useV2: true, percent: 100, source: "localStorage" };
+  if (ls === "0") return { useV2: false, percent: 0, source: "localStorage" };
 
   const percent = readEnvPercent();
-  if (percent <= 0) return { useV2: false, percent: 0, source: percent === 0 ? 'default' : 'env' };
-  if (percent >= 100) return { useV2: true, percent: 100, source: 'env' };
+  if (percent <= 0)
+    return {
+      useV2: false,
+      percent: 0,
+      source: percent === 0 ? "default" : "env",
+    };
+  if (percent >= 100) return { useV2: true, percent: 100, source: "env" };
 
-  const key = `${input.tenantId ?? 'anon'}|${input.docType}`;
+  const key = `${input.tenantId ?? "anon"}|${input.docType}`;
   const bucket = hashKey(key) % 100;
-  return { useV2: bucket < percent, percent, source: 'env' };
+  return { useV2: bucket < percent, percent, source: "env" };
 }
 
 export function shouldUseV2(input: CanaryInput): boolean {

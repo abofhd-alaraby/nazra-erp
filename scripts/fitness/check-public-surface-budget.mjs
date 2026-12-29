@@ -29,7 +29,13 @@ function countExports(file) {
   let count = 0;
   for (const raw of lines) {
     const line = raw.trim();
-    if (!line || line.startsWith("//") || line.startsWith("*") || line.startsWith("/*")) continue;
+    if (
+      !line ||
+      line.startsWith("//") ||
+      line.startsWith("*") ||
+      line.startsWith("/*")
+    )
+      continue;
     if (/^export\b/.test(line)) count += 1;
   }
   return count;
@@ -45,24 +51,27 @@ const report = {
       exportsCount == null
         ? "missing"
         : exportsCount <= t.ideal
-        ? "ideal"
-        : exportsCount <= t.target
-        ? "target"
-        : exportsCount <= t.max
-        ? "within-max"
-        : "over-budget";
+          ? "ideal"
+          : exportsCount <= t.target
+            ? "target"
+            : exportsCount <= t.max
+              ? "within-max"
+              : "over-budget";
     return { ...t, exportsCount, status };
   }),
 };
 
 const outDir = resolve(root, "scripts/audits/output/fitness");
 mkdirSync(outDir, { recursive: true });
-writeFileSync(resolve(outDir, "public-surface-budget.json"), JSON.stringify(report, null, 2));
+writeFileSync(
+  resolve(outDir, "public-surface-budget.json"),
+  JSON.stringify(report, null, 2),
+);
 
 // Report-only: always exit 0. Print a summary.
 for (const b of report.budgets) {
   console.log(
-    `[public-surface-budget] ${b.path}: exports=${b.exportsCount ?? "n/a"} (max=${b.max}, target≤${b.target}, ideal≤${b.ideal}) → ${b.status}`
+    `[public-surface-budget] ${b.path}: exports=${b.exportsCount ?? "n/a"} (max=${b.max}, target≤${b.target}, ideal≤${b.ideal}) → ${b.status}`,
   );
 }
 process.exit(0);

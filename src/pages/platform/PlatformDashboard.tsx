@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useNavigate } from '@/lib/router-compat';
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useNavigate } from "@/lib/router-compat";
 import {
   Building2,
   Users,
@@ -16,10 +16,19 @@ import {
   Briefcase,
   Zap,
   ArrowUpLeft,
-} from '@/ui/icons';
-import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
-import { formatNumber } from '@/lib/format';
-
+} from "@/ui/icons";
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from "recharts";
+import { formatNumber } from "@/lib/format";
 
 interface PlatformStats {
   total_tenants: number;
@@ -37,59 +46,82 @@ export default function PlatformDashboard() {
   const navigate = useNavigate();
 
   const { data: stats, isLoading } = useQuery({
-    queryKey: ['platform-stats'],
+    queryKey: ["platform-stats"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_platform_stats');
+      const { data, error } = await supabase.rpc("get_platform_stats");
       if (error) throw error;
       return data as unknown as PlatformStats;
     },
   });
 
   const { data: recentTenants } = useQuery({
-    queryKey: ['platform-recent-tenants'],
+    queryKey: ["platform-recent-tenants"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_all_tenants_admin');
+      const { data, error } = await supabase.rpc("get_all_tenants_admin");
       if (error) throw error;
-      return (data as Array<{ id: string; name: string; slug: string; subscription_tier: string; is_active: boolean; user_count: number }>)?.slice(0, 5) ?? [];
+      return (
+        (
+          data as Array<{
+            id: string;
+            name: string;
+            slug: string;
+            subscription_tier: string;
+            is_active: boolean;
+            user_count: number;
+          }>
+        )?.slice(0, 5) ?? []
+      );
     },
   });
 
   const tierData = stats
     ? [
-        { name: 'أساسي', value: stats.basic_tier, color: 'hsl(var(--muted-foreground))' },
-        { name: 'احترافي', value: stats.professional_tier, color: 'hsl(var(--primary))' },
-        { name: 'مؤسسي', value: stats.enterprise_tier, color: 'hsl(262 83% 58%)' },
+        {
+          name: "أساسي",
+          value: stats.basic_tier,
+          color: "hsl(var(--muted-foreground))",
+        },
+        {
+          name: "احترافي",
+          value: stats.professional_tier,
+          color: "hsl(var(--primary))",
+        },
+        {
+          name: "مؤسسي",
+          value: stats.enterprise_tier,
+          color: "hsl(262 83% 58%)",
+        },
       ]
     : [];
 
   const statCards = [
     {
-      label: 'إجمالي الشركات',
+      label: "إجمالي الشركات",
       value: stats?.total_tenants ?? 0,
       icon: Building2,
-      color: 'text-primary',
-      bg: 'bg-primary/10',
+      color: "text-primary",
+      bg: "bg-primary/10",
     },
     {
-      label: 'الشركات النشطة',
+      label: "الشركات النشطة",
       value: stats?.active_tenants ?? 0,
       icon: CheckCircle2,
-      color: 'text-emerald-500',
-      bg: 'bg-success/10',
+      color: "text-emerald-500",
+      bg: "bg-success/10",
     },
     {
-      label: 'إجمالي المستخدمين',
+      label: "إجمالي المستخدمين",
       value: stats?.total_users ?? 0,
       icon: Users,
-      color: 'text-violet-500',
-      bg: 'bg-violet-500/10',
+      color: "text-violet-500",
+      bg: "bg-violet-500/10",
     },
     {
-      label: 'فواتير الشهر',
+      label: "فواتير الشهر",
       value: stats?.monthly_invoices ?? 0,
       icon: FileText,
-      color: 'text-amber-500',
-      bg: 'bg-warning/10',
+      color: "text-amber-500",
+      bg: "bg-warning/10",
     },
   ];
 
@@ -116,9 +148,11 @@ export default function PlatformDashboard() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">لوحة تحكم المنصة</h1>
-          <p className="text-muted-foreground text-sm">نظرة عامة على أداء المنصة والشركات</p>
+          <p className="text-muted-foreground text-sm">
+            نظرة عامة على أداء المنصة والشركات
+          </p>
         </div>
-        <Button onClick={() => navigate('/platform/tenants')}>
+        <Button onClick={() => navigate("/platform/tenants")}>
           <Building2 className="h-4 w-4 ms-2" />
           إدارة الشركات
         </Button>
@@ -132,9 +166,13 @@ export default function PlatformDashboard() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">{card.label}</p>
-                  <p className="text-2xl font-bold mt-1">{formatNumber(card.value)}</p>
+                  <p className="text-2xl font-bold mt-1">
+                    {formatNumber(card.value)}
+                  </p>
                 </div>
-                <div className={`h-10 w-10 rounded-lg ${card.bg} flex items-center justify-center`}>
+                <div
+                  className={`h-10 w-10 rounded-lg ${card.bg} flex items-center justify-center`}
+                >
                   <card.icon className={`h-5 w-5 ${card.color}`} />
                 </div>
               </div>
@@ -173,11 +211,29 @@ export default function PlatformDashboard() {
               </div>
               <div className="space-y-3 flex-1">
                 {[
-                  { label: 'أساسي', value: stats?.basic_tier ?? 0, icon: Briefcase, color: 'text-muted-foreground' },
-                  { label: 'احترافي', value: stats?.professional_tier ?? 0, icon: Zap, color: 'text-primary' },
-                  { label: 'مؤسسي', value: stats?.enterprise_tier ?? 0, icon: Crown, color: 'text-violet-500' },
+                  {
+                    label: "أساسي",
+                    value: stats?.basic_tier ?? 0,
+                    icon: Briefcase,
+                    color: "text-muted-foreground",
+                  },
+                  {
+                    label: "احترافي",
+                    value: stats?.professional_tier ?? 0,
+                    icon: Zap,
+                    color: "text-primary",
+                  },
+                  {
+                    label: "مؤسسي",
+                    value: stats?.enterprise_tier ?? 0,
+                    icon: Crown,
+                    color: "text-violet-500",
+                  },
                 ].map((tier) => (
-                  <div key={tier.label} className="flex items-center justify-between">
+                  <div
+                    key={tier.label}
+                    className="flex items-center justify-between"
+                  >
                     <div className="flex items-center gap-2">
                       <tier.icon className={`h-4 w-4 ${tier.color}`} />
                       <span className="text-sm">{tier.label}</span>
@@ -200,7 +256,7 @@ export default function PlatformDashboard() {
               <div className="flex items-center justify-center gap-2 mb-2">
                 <TrendingUp className="h-5 w-5 text-emerald-500" />
                 <span className="text-3xl font-bold">
-                  {formatNumber((stats?.monthly_revenue ?? 0))}
+                  {formatNumber(stats?.monthly_revenue ?? 0)}
                 </span>
               </div>
               <p className="text-sm text-muted-foreground">ج.م - آخر 30 يوم</p>
@@ -216,7 +272,11 @@ export default function PlatformDashboard() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">آخر الشركات المسجلة</CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/platform/tenants')}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/platform/tenants")}
+          >
             عرض الكل
             <ArrowUpLeft className="h-4 w-4 me-1" />
           </Button>
@@ -224,19 +284,24 @@ export default function PlatformDashboard() {
         <CardContent>
           <div className="divide-y">
             {recentTenants?.map((tenant) => (
-              <div key={tenant.id} className="flex items-center justify-between py-3">
+              <div
+                key={tenant.id}
+                className="flex items-center justify-between py-3"
+              >
                 <div className="flex items-center gap-3">
                   <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
                     <Building2 className="h-4 w-4 text-primary" />
                   </div>
                   <div>
                     <p className="font-medium text-sm">{tenant.name}</p>
-                    <p className="text-xs text-muted-foreground">{tenant.slug}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {tenant.slug}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <Badge variant={tenant.is_active ? 'default' : 'secondary'}>
-                    {tenant.is_active ? 'نشط' : 'معلق'}
+                  <Badge variant={tenant.is_active ? "default" : "secondary"}>
+                    {tenant.is_active ? "نشط" : "معلق"}
                   </Badge>
                   <Badge variant="outline">{tenant.subscription_tier}</Badge>
                   <span className="text-xs text-muted-foreground">
@@ -246,7 +311,9 @@ export default function PlatformDashboard() {
               </div>
             ))}
             {(!recentTenants || recentTenants.length === 0) && (
-              <p className="text-center text-muted-foreground py-6">لا توجد شركات مسجلة بعد</p>
+              <p className="text-center text-muted-foreground py-6">
+                لا توجد شركات مسجلة بعد
+              </p>
             )}
           </div>
         </CardContent>

@@ -7,13 +7,10 @@
  * be invoked from `didDrawPage` callbacks in jspdf-autotable as well as
  * from custom render loops in InvoiceTemplate / QuotationTemplate.
  */
-import type { jsPDF } from 'jspdf';
-import {
-  resolvePageSize,
-  type PageConfig,
-} from '../config/PageConfig';
-import { DEFAULT_THEME, type PdfTheme } from '../config/ThemeConfig';
-import { prepareForPdf } from '../arabic/bidi';
+import type { jsPDF } from "jspdf";
+import { resolvePageSize, type PageConfig } from "../config/PageConfig";
+import { DEFAULT_THEME, type PdfTheme } from "../config/ThemeConfig";
+import { prepareForPdf } from "../arabic/bidi";
 
 export interface PageChromeContext {
   doc: jsPDF;
@@ -24,10 +21,14 @@ export interface PageChromeContext {
 }
 
 function hexToRgb(hex: string): [number, number, number] {
-  const v = hex.replace('#', '');
-  const n = v.length === 3
-    ? v.split('').map((c) => c + c).join('')
-    : v.padEnd(6, '0');
+  const v = hex.replace("#", "");
+  const n =
+    v.length === 3
+      ? v
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : v.padEnd(6, "0");
   const num = parseInt(n.slice(0, 6), 16);
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
@@ -40,11 +41,13 @@ export function drawPageNumber(ctx: PageChromeContext): void {
   const [r, g, b] = hexToRgb(theme.mutedColor);
   ctx.doc.setTextColor(r, g, b);
   ctx.doc.setFontSize(Math.max(8, theme.baseFontSize - 1));
-  const label = prepareForPdf(theme.pageNumberFormat(ctx.currentPage, ctx.totalPages));
+  const label = prepareForPdf(
+    theme.pageNumberFormat(ctx.currentPage, ctx.totalPages),
+  );
   // RTL document: place on the LEFT margin so it reads naturally at the
   // end of a right-to-left page flow.
   const y = height - ctx.page.margins.bottom / 2;
-  ctx.doc.text(label, ctx.page.margins.left, y, { align: 'left' });
+  ctx.doc.text(label, ctx.page.margins.left, y, { align: "left" });
   // Reset text color so subsequent draws don't inherit muted gray.
   const [tr, tg, tb] = hexToRgb(theme.textColor);
   ctx.doc.setTextColor(tr, tg, tb);
@@ -80,9 +83,9 @@ export function drawWatermark(ctx: PageChromeContext): void {
   ctx.doc.setTextColor(r, g, b);
   ctx.doc.setFontSize(fontSize);
   ctx.doc.text(prepareForPdf(wm.text), width / 2, height / 2, {
-    align: 'center',
+    align: "center",
     angle,
-    baseline: 'middle',
+    baseline: "middle",
   });
 
   if (restored && anyDoc.restoreGraphicsState) {

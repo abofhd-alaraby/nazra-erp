@@ -1,21 +1,21 @@
-import { Bell, Check, X } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import { Bell, Check, X } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { useNavigate } from '@/lib/router-compat';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { cn } from '@/lib/utils';
-import { formatDistanceToNow } from 'date-fns';
-import { ar } from 'date-fns/locale';
+} from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useNavigate } from "@/lib/router-compat";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { cn } from "@/lib/utils";
+import { formatDistanceToNow } from "date-fns";
+import { ar } from "date-fns/locale";
 
 interface NotificationBellProps {
   className?: string;
@@ -27,16 +27,16 @@ export function NotificationBell({ className }: NotificationBellProps) {
   const queryClient = useQueryClient();
 
   const { data: notifications = [] } = useQuery({
-    queryKey: ['notifications-preview', user?.id],
+    queryKey: ["notifications-preview", user?.id],
     queryFn: async () => {
       if (!user?.id) return [];
       const { data, error } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
+        .from("notifications")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
         .limit(5);
-      
+
       if (error) throw error;
       return data || [];
     },
@@ -44,15 +44,15 @@ export function NotificationBell({ className }: NotificationBellProps) {
   });
 
   const { data: unreadCount = 0 } = useQuery({
-    queryKey: ['notifications-unread-count', user?.id],
+    queryKey: ["notifications-unread-count", user?.id],
     queryFn: async () => {
       if (!user?.id) return 0;
       const { count, error } = await supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('is_read', false);
-      
+        .from("notifications")
+        .select("*", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("is_read", false);
+
       if (error) throw error;
       return count || 0;
     },
@@ -63,27 +63,29 @@ export function NotificationBell({ className }: NotificationBellProps) {
     meta: { silentSuccess: true },
     mutationFn: async (notificationId: string) => {
       const { error } = await supabase
-        .from('notifications')
+        .from("notifications")
         .update({ is_read: true })
-        .eq('id', notificationId);
+        .eq("id", notificationId);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-preview'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ["notifications-preview"] });
+      queryClient.invalidateQueries({
+        queryKey: ["notifications-unread-count"],
+      });
     },
   });
 
   const getNotificationIcon = (type: string | null) => {
     switch (type) {
-      case 'warning':
-        return '⚠️';
-      case 'error':
-        return '❌';
-      case 'success':
-        return '✅';
+      case "warning":
+        return "⚠️";
+      case "error":
+        return "❌";
+      case "success":
+        return "✅";
       default:
-        return '📢';
+        return "📢";
     }
   };
 
@@ -93,7 +95,7 @@ export function NotificationBell({ className }: NotificationBellProps) {
         <Button
           variant="ghost"
           size="icon"
-          className={cn('relative touch-target', className)}
+          className={cn("relative touch-target", className)}
         >
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
@@ -101,7 +103,7 @@ export function NotificationBell({ className }: NotificationBellProps) {
               variant="destructive"
               className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 text-xs flex items-center justify-center"
             >
-              {unreadCount > 99 ? '99+' : unreadCount}
+              {unreadCount > 99 ? "99+" : unreadCount}
             </Badge>
           )}
         </Button>
@@ -115,7 +117,7 @@ export function NotificationBell({ className }: NotificationBellProps) {
             </Badge>
           )}
         </div>
-        
+
         <ScrollArea className="h-[300px]">
           {notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
@@ -127,8 +129,8 @@ export function NotificationBell({ className }: NotificationBellProps) {
               <DropdownMenuItem
                 key={notification.id}
                 className={cn(
-                  'flex items-start gap-3 p-3 cursor-pointer',
-                  !notification.is_read && 'bg-primary/5'
+                  "flex items-start gap-3 p-3 cursor-pointer",
+                  !notification.is_read && "bg-primary/5",
                 )}
                 onClick={() => {
                   if (!notification.is_read) {
@@ -143,10 +145,12 @@ export function NotificationBell({ className }: NotificationBellProps) {
                   {getNotificationIcon(notification.type)}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <p className={cn(
-                    'text-sm truncate',
-                    !notification.is_read && 'font-semibold'
-                  )}>
+                  <p
+                    className={cn(
+                      "text-sm truncate",
+                      !notification.is_read && "font-semibold",
+                    )}
+                  >
                     {notification.title}
                   </p>
                   <p className="text-xs text-muted-foreground line-clamp-2">
@@ -166,11 +170,11 @@ export function NotificationBell({ className }: NotificationBellProps) {
             ))
           )}
         </ScrollArea>
-        
+
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="justify-center text-primary cursor-pointer"
-          onClick={() => navigate('/notifications')}
+          onClick={() => navigate("/notifications")}
         >
           عرض كل الإشعارات
         </DropdownMenuItem>

@@ -13,7 +13,13 @@
  *   scripts/audits/output/fitness/check-token-export.json
  * and a human summary printed to stdout. Non-zero exit code on violation.
  */
-import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  mkdirSync,
+} from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,15 +27,23 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SRC = resolve(ROOT, "src");
 const TOKENS_DIR = resolve(SRC, "ui/tokens");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-token-export.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-token-export.json",
+);
 
 function walk(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
     const p = resolve(dir, entry.name);
     if (entry.isDirectory()) {
       if (entry.name === "node_modules") continue;
       walk(p, out);
-    } else if (/\.(tsx?|mts|cts)$/.test(entry.name) && !entry.name.endsWith(".d.ts")) {
+    } else if (
+      /\.(tsx?|mts|cts)$/.test(entry.name) &&
+      !entry.name.endsWith(".d.ts")
+    ) {
       out.push(p);
     }
   }
@@ -48,7 +62,9 @@ const missingReExports = tokenFiles.filter((f) => {
   return !re.test(indexSource);
 });
 
-const allFiles = walk(SRC).map((p) => relative(ROOT, p).split(sep).join("/")).sort();
+const allFiles = walk(SRC)
+  .map((p) => relative(ROOT, p).split(sep).join("/"))
+  .sort();
 const tokenModuleRegex = /from\s+["']@\/ui\/tokens\/([a-zA-Z0-9_-]+)["']/g;
 const violations = [];
 
@@ -74,9 +90,13 @@ mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
 
 const status = report.pass ? "PASS" : "FAIL";
-console.log(`[fitness:token-export] ${status} — missing=${missingReExports.length} deepImports=${violations.length}`);
+console.log(
+  `[fitness:token-export] ${status} — missing=${missingReExports.length} deepImports=${violations.length}`,
+);
 if (!report.pass) {
-  if (missingReExports.length) console.log("  missing re-exports:", missingReExports.join(", "));
-  for (const v of violations) console.log(`  deep import: ${v.file} → @/ui/tokens/${v.importedModule}`);
+  if (missingReExports.length)
+    console.log("  missing re-exports:", missingReExports.join(", "));
+  for (const v of violations)
+    console.log(`  deep import: ${v.file} → @/ui/tokens/${v.importedModule}`);
   process.exit(1);
 }

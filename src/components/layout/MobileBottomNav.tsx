@@ -1,10 +1,17 @@
-import { memo, useState, useCallback } from 'react';
-import { useLocation, useNavigate } from '@/lib/router-compat';
-import { LayoutDashboard, Users, Package, Receipt, Store, MoreHorizontal } from '@/ui/icons';
-import { cn } from '@/lib/utils';
-import { useAuth } from '@/hooks/useAuth';
-import { haptics } from '@/lib/haptics';
-import { prefetchByPath } from '@/lib/prefetch';
+import { memo, useState, useCallback } from "react";
+import { useLocation, useNavigate } from "@/lib/router-compat";
+import {
+  LayoutDashboard,
+  Users,
+  Package,
+  Receipt,
+  Store,
+  MoreHorizontal,
+} from "@/ui/icons";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { haptics } from "@/lib/haptics";
+import { prefetchByPath } from "@/lib/prefetch";
 
 interface NavItem {
   title: string;
@@ -18,48 +25,48 @@ interface NavItem {
 
 const quickNavItems: NavItem[] = [
   {
-    title: 'الرئيسية',
+    title: "الرئيسية",
     icon: LayoutDashboard,
-    href: '/dashboard',
-    color: 'text-primary',
-    bgColor: 'bg-primary/15',
-    activeColor: 'shadow-primary/20',
+    href: "/dashboard",
+    color: "text-primary",
+    bgColor: "bg-primary/15",
+    activeColor: "shadow-primary/20",
   },
   {
-    title: 'العملاء',
+    title: "العملاء",
     icon: Users,
-    href: '/customers',
-    roles: ['admin', 'sales'],
-    color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-primary/15',
-    activeColor: 'shadow-primary/20',
+    href: "/customers",
+    roles: ["admin", "sales"],
+    color: "text-blue-600 dark:text-blue-400",
+    bgColor: "bg-primary/15",
+    activeColor: "shadow-primary/20",
   },
   {
-    title: 'المنتجات',
+    title: "المنتجات",
     icon: Package,
-    href: '/products',
-    roles: ['admin', 'warehouse'],
-    color: 'text-emerald-600 dark:text-emerald-400',
-    bgColor: 'bg-success/15',
-    activeColor: 'shadow-emerald-500/20',
+    href: "/products",
+    roles: ["admin", "warehouse"],
+    color: "text-emerald-600 dark:text-emerald-400",
+    bgColor: "bg-success/15",
+    activeColor: "shadow-emerald-500/20",
   },
   {
-    title: 'المبيعات',
+    title: "المبيعات",
     icon: Store,
-    href: '/sales-orders',
-    roles: ['admin', 'sales'],
-    color: 'text-orange-600 dark:text-orange-400',
-    bgColor: 'bg-orange-500/15',
-    activeColor: 'shadow-orange-500/20',
+    href: "/sales-orders",
+    roles: ["admin", "sales"],
+    color: "text-orange-600 dark:text-orange-400",
+    bgColor: "bg-orange-500/15",
+    activeColor: "shadow-orange-500/20",
   },
   {
-    title: 'الفواتير',
+    title: "الفواتير",
     icon: Receipt,
-    href: '/invoices',
-    roles: ['admin', 'sales', 'accountant'],
-    color: 'text-section-roles-icon',
-    bgColor: 'bg-section-roles-soft',
-    activeColor: 'shadow-section-roles/20',
+    href: "/invoices",
+    roles: ["admin", "sales", "accountant"],
+    color: "text-section-roles-icon",
+    bgColor: "bg-section-roles-soft",
+    activeColor: "shadow-section-roles/20",
   },
 ];
 
@@ -80,7 +87,7 @@ function RippleEffect({ x, y, size = 40, color }: RippleProps) {
     <span
       className={cn(
         "absolute rounded-full opacity-30 animate-ripple-fast pointer-events-none",
-        color || "bg-current"
+        color || "bg-current",
       )}
       style={{
         left: x - size / 2,
@@ -96,47 +103,67 @@ function MobileBottomNav({ onMenuOpen }: MobileBottomNavProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { userRole } = useAuth();
-  const [ripple, setRipple] = useState<{ x: number; y: number; size: number; key: number; color?: string } | null>(null);
+  const [ripple, setRipple] = useState<{
+    x: number;
+    y: number;
+    size: number;
+    key: number;
+    color?: string;
+  } | null>(null);
 
-  const handleNavClick = useCallback((item: NavItem, e: React.MouseEvent<HTMLButtonElement>) => {
-    // Haptic feedback
-    haptics.light();
-    
-    // Ripple effect - dynamic size based on button
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const rippleSize = Math.min(rect.width, rect.height) * 0.7;
-    
-    setRipple({ x, y, size: rippleSize, key: Date.now(), color: item.bgColor?.replace('/15', '/40') });
-    
-    // Clear ripple after animation - faster
-    setTimeout(() => setRipple(null), 350);
-    
-    // Navigate
-    navigate(item.href);
-  }, [navigate]);
+  const handleNavClick = useCallback(
+    (item: NavItem, e: React.MouseEvent<HTMLButtonElement>) => {
+      // Haptic feedback
+      haptics.light();
 
-  const handleMenuOpen = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-    haptics.medium();
-    
-    // Ripple effect for menu button - dynamic size
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const rippleSize = Math.min(rect.width, rect.height) * 0.7;
-    
-    setRipple({ x, y, size: rippleSize, key: Date.now() });
-    setTimeout(() => setRipple(null), 350);
-    
-    onMenuOpen();
-  }, [onMenuOpen]);
+      // Ripple effect - dynamic size based on button
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const rippleSize = Math.min(rect.width, rect.height) * 0.7;
 
-  const filteredItems = quickNavItems.filter(item => {
-    if (!item.roles) return true;
-    if (!userRole) return false;
-    return item.roles.includes(userRole);
-  }).slice(0, 4);
+      setRipple({
+        x,
+        y,
+        size: rippleSize,
+        key: Date.now(),
+        color: item.bgColor?.replace("/15", "/40"),
+      });
+
+      // Clear ripple after animation - faster
+      setTimeout(() => setRipple(null), 350);
+
+      // Navigate
+      navigate(item.href);
+    },
+    [navigate],
+  );
+
+  const handleMenuOpen = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      haptics.medium();
+
+      // Ripple effect for menu button - dynamic size
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const rippleSize = Math.min(rect.width, rect.height) * 0.7;
+
+      setRipple({ x, y, size: rippleSize, key: Date.now() });
+      setTimeout(() => setRipple(null), 350);
+
+      onMenuOpen();
+    },
+    [onMenuOpen],
+  );
+
+  const filteredItems = quickNavItems
+    .filter((item) => {
+      if (!item.roles) return true;
+      if (!userRole) return false;
+      return item.roles.includes(userRole);
+    })
+    .slice(0, 4);
 
   return (
     <nav className="fixed bottom-0 end-0 start-0 z-50 bg-background/98 backdrop-blur-sm border-t border-border/50 shadow-[0_-4px_30px_-5px_rgba(0,0,0,0.1)] md:hidden safe-area-bottom-compact">
@@ -154,32 +181,39 @@ function MobileBottomNav({ onMenuOpen }: MobileBottomNavProps) {
               // is still on the button.
               onTouchStart={() => prefetchByPath(item.href)}
               className={cn(
-                'relative flex items-center justify-center gap-1 py-1 rounded-xl transition-all duration-200 overflow-hidden',
-                isActive 
-                  ? `${item.color} ${item.bgColor} px-2.5 min-w-fit shadow-sm ${item.activeColor}` 
-                  : 'text-muted-foreground hover:text-foreground px-2 active:scale-95'
+                "relative flex items-center justify-center gap-1 py-1 rounded-xl transition-all duration-200 overflow-hidden",
+                isActive
+                  ? `${item.color} ${item.bgColor} px-2.5 min-w-fit shadow-sm ${item.activeColor}`
+                  : "text-muted-foreground hover:text-foreground px-2 active:scale-95",
               )}
             >
               {/* Ripple container */}
               {ripple && (
-                <RippleEffect x={ripple.x} y={ripple.y} size={ripple.size} color={ripple.color} />
+                <RippleEffect
+                  x={ripple.x}
+                  y={ripple.y}
+                  size={ripple.size}
+                  color={ripple.color}
+                />
               )}
-              
-              <Icon className={cn(
-                'h-4 w-4 transition-all duration-200 flex-shrink-0',
-                isActive && 'scale-105'
-              )} />
-              
+
+              <Icon
+                className={cn(
+                  "h-4 w-4 transition-all duration-200 flex-shrink-0",
+                  isActive && "scale-105",
+                )}
+              />
+
               {/* Title appears only for active item - beside the icon */}
-              <span className={cn(
-                'text-3xs font-bold transition-all duration-200 whitespace-nowrap overflow-hidden',
-                isActive 
-                  ? 'max-w-[70px] opacity-100' 
-                  : 'max-w-0 opacity-0'
-              )}>
+              <span
+                className={cn(
+                  "text-3xs font-bold transition-all duration-200 whitespace-nowrap overflow-hidden",
+                  isActive ? "max-w-[70px] opacity-100" : "max-w-0 opacity-0",
+                )}
+              >
                 {item.title}
               </span>
-              
+
               {/* Active indicator dot */}
               {isActive && (
                 <span className="absolute -bottom-0.5 end-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-current opacity-80" />
@@ -187,7 +221,7 @@ function MobileBottomNav({ onMenuOpen }: MobileBottomNavProps) {
             </button>
           );
         })}
-        
+
         {/* More Button */}
         <button
           onClick={handleMenuOpen}

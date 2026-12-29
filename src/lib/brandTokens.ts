@@ -89,7 +89,11 @@ export function hexToHsl(hex: string): Hsl {
     }
   }
 
-  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+  return {
+    h: Math.round(h * 360),
+    s: Math.round(s * 100),
+    l: Math.round(l * 100),
+  };
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -103,14 +107,21 @@ function triplet(h: number, s: number, l: number): string {
 
 /** Same colour within rounding: the stored value is a hex, the legacy value an HSL triplet. */
 function isLegacyDefault(hsl: Hsl, legacy: Hsl): boolean {
-  return Math.abs(hsl.h - legacy.h) <= 1 && Math.abs(hsl.s - legacy.s) <= 2 && Math.abs(hsl.l - legacy.l) <= 2;
+  return (
+    Math.abs(hsl.h - legacy.h) <= 1 &&
+    Math.abs(hsl.s - legacy.s) <= 2 &&
+    Math.abs(hsl.l - legacy.l) <= 2
+  );
 }
 
 /**
  * A colour counts as chosen only when it parses and is not the value the app
  * used to write by itself. Anything else returns null: "let the theme decide".
  */
-export function explicitColor(value: string | null | undefined, legacyDefault: Hsl): Hsl | null {
+export function explicitColor(
+  value: string | null | undefined,
+  legacyDefault: Hsl,
+): Hsl | null {
   if (!value || typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!/^#?[0-9a-f]{6}$/i.test(trimmed)) return null;
@@ -126,7 +137,10 @@ type ThemeLayer = "light" | "dark" | "highContrast";
  * light = as chosen, dark = one step lighter, high-contrast = deeper and fully
  * saturated on white.
  */
-function layerSteps(hsl: Hsl, layer: ThemeLayer): { base: Hsl; foreground: string; text: string; soft: string } {
+function layerSteps(
+  hsl: Hsl,
+  layer: ThemeLayer,
+): { base: Hsl; foreground: string; text: string; soft: string } {
   const lightFg = hsl.l > 65 ? triplet(hsl.h, hsl.s, 10) : triplet(0, 0, 100);
   const darkL = clamp(hsl.l + 10, 20, 78);
   const darkFg = darkL >= 60 ? triplet(222, 47, 11) : triplet(0, 0, 100);
@@ -157,10 +171,15 @@ function layerSteps(hsl: Hsl, layer: ThemeLayer): { base: Hsl; foreground: strin
 }
 
 const LIGHT_SELECTOR = ':root:not(.dark):not([data-theme="high-contrast"])';
-const DARK_SELECTOR = ':root.dark';
+const DARK_SELECTOR = ":root.dark";
 const HC_SELECTOR = ':root[data-theme="high-contrast"]';
 
-function rule(selector: string, layer: ThemeLayer, primary: Hsl | null, accent: Hsl | null): string {
+function rule(
+  selector: string,
+  layer: ThemeLayer,
+  primary: Hsl | null,
+  accent: Hsl | null,
+): string {
   const body: string[] = [];
   if (primary) {
     const s = layerSteps(primary, layer);
@@ -206,7 +225,10 @@ export function buildBrandTokenCss(colors: BrandColors): string {
  * between calls: `undefined` means "no opinion, keep what is there", an empty
  * string means "the theme owns it again".
  */
-let current: { primary: Hsl | null; accent: Hsl | null } = { primary: null, accent: null };
+let current: { primary: Hsl | null; accent: Hsl | null } = {
+  primary: null,
+  accent: null,
+};
 
 /** Remove the override so the tokens in styles.css are the only source again. */
 export function clearBrandTokens(doc: Document = document): void {
@@ -225,10 +247,15 @@ export function resetBrandTokens(): void {
  * cascade intact, so the theme layers still win wherever the user has not
  * chosen a colour.
  */
-export function applyBrandTokens(colors: BrandColors, doc: Document = document): void {
+export function applyBrandTokens(
+  colors: BrandColors,
+  doc: Document = document,
+): void {
   const next = { ...current };
-  if (colors.primary !== undefined) next.primary = explicitColor(colors.primary, LEGACY_DEFAULT_COLORS.primary);
-  if (colors.accent !== undefined) next.accent = explicitColor(colors.accent, LEGACY_DEFAULT_COLORS.accent);
+  if (colors.primary !== undefined)
+    next.primary = explicitColor(colors.primary, LEGACY_DEFAULT_COLORS.primary);
+  if (colors.accent !== undefined)
+    next.accent = explicitColor(colors.accent, LEGACY_DEFAULT_COLORS.accent);
   current = next;
 
   const css = brandTokenCss(current.primary, current.accent);

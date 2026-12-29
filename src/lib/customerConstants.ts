@@ -2,8 +2,9 @@ import { Users, Building2 } from "@/ui/icons";
 import { SURFACE_TONE_CLASS } from "@/ui/composites";
 import type { Database } from "@/integrations/supabase/types";
 
-export type Customer = Database['public']['Tables']['customers']['Row'];
-export type CustomerAddress = Database['public']['Tables']['customer_addresses']['Row'];
+export type Customer = Database["public"]["Tables"]["customers"]["Row"];
+export type CustomerAddress =
+  Database["public"]["Tables"]["customer_addresses"]["Row"];
 
 /**
  * Membership tiers are not financial states: they borrow a surface tone.
@@ -42,59 +43,97 @@ export const typeIcons = {
  * state: documents own the twelve states, a customer row owns one tone.
  */
 export const getBalanceColor = (balance: number): string =>
-  balance > 0 ? SURFACE_TONE_CLASS.warning.text : SURFACE_TONE_CLASS.neutral.text;
+  balance > 0
+    ? SURFACE_TONE_CLASS.warning.text
+    : SURFACE_TONE_CLASS.neutral.text;
 
 export const vipOptions = [
-  { value: 'regular', label: 'عادي' },
-  { value: 'silver', label: 'فضي' },
-  { value: 'gold', label: 'ذهبي' },
-  { value: 'platinum', label: 'بلاتيني' },
+  { value: "regular", label: "عادي" },
+  { value: "silver", label: "فضي" },
+  { value: "gold", label: "ذهبي" },
+  { value: "platinum", label: "بلاتيني" },
 ];
 
 export const statusOptions = [
-  { value: 'active', label: 'نشط' },
-  { value: 'inactive', label: 'غير نشط' },
+  { value: "active", label: "نشط" },
+  { value: "inactive", label: "غير نشط" },
 ];
 
 // Tab group definitions for details page
 export const tabGroups = [
   {
-    id: 'basic',
-    label: 'الأساسي',
+    id: "basic",
+    label: "الأساسي",
     tabs: [
-      { value: 'basic-info', label: 'البيانات الأساسية', iconName: 'MapPin' as const },
-      { value: 'notes', label: 'الملاحظات', iconName: 'StickyNote' as const },
-      { value: 'attachments', label: 'المرفقات', iconName: 'Paperclip' as const },
-      { value: 'reminders', label: 'التذكيرات', iconName: 'Bell' as const },
+      {
+        value: "basic-info",
+        label: "البيانات الأساسية",
+        iconName: "MapPin" as const,
+      },
+      { value: "notes", label: "الملاحظات", iconName: "StickyNote" as const },
+      {
+        value: "attachments",
+        label: "المرفقات",
+        iconName: "Paperclip" as const,
+      },
+      { value: "reminders", label: "التذكيرات", iconName: "Bell" as const },
     ],
   },
   {
-    id: 'sales',
-    label: 'المبيعات',
+    id: "sales",
+    label: "المبيعات",
     tabs: [
-      { value: 'invoices', label: 'الفواتير', iconName: 'FileText' as const },
-      { value: 'quotations', label: 'عروض الأسعار', iconName: 'Globe' as const },
-      { value: 'orders', label: 'أوامر البيع', iconName: 'ShoppingCart' as const },
+      { value: "invoices", label: "الفواتير", iconName: "FileText" as const },
+      {
+        value: "quotations",
+        label: "عروض الأسعار",
+        iconName: "Globe" as const,
+      },
+      {
+        value: "orders",
+        label: "أوامر البيع",
+        iconName: "ShoppingCart" as const,
+      },
     ],
   },
   {
-    id: 'financial',
-    label: 'المالي',
+    id: "financial",
+    label: "المالي",
     tabs: [
-      { value: 'payments', label: 'المدفوعات', iconName: 'CreditCard' as const },
-      { value: 'credit-notes', label: 'إشعارات دائنة', iconName: 'FileText' as const },
-      { value: 'financial', label: 'الملخص المالي', iconName: 'Wallet' as const },
-      { value: 'statement', label: 'كشف الحساب', iconName: 'Printer' as const },
-      { value: 'aging', label: 'أعمار الديون', iconName: 'Clock' as const },
+      {
+        value: "payments",
+        label: "المدفوعات",
+        iconName: "CreditCard" as const,
+      },
+      {
+        value: "credit-notes",
+        label: "إشعارات دائنة",
+        iconName: "FileText" as const,
+      },
+      {
+        value: "financial",
+        label: "الملخص المالي",
+        iconName: "Wallet" as const,
+      },
+      { value: "statement", label: "كشف الحساب", iconName: "Printer" as const },
+      { value: "aging", label: "أعمار الديون", iconName: "Clock" as const },
     ],
   },
   {
-    id: 'analytics',
-    label: 'التحليلات',
+    id: "analytics",
+    label: "التحليلات",
     tabs: [
-      { value: 'analytics', label: 'التحليلات', iconName: 'BarChart3' as const },
-      { value: 'communications', label: 'التواصل', iconName: 'MessageSquare' as const },
-      { value: 'activity', label: 'النشاط', iconName: 'Activity' as const },
+      {
+        value: "analytics",
+        label: "التحليلات",
+        iconName: "BarChart3" as const,
+      },
+      {
+        value: "communications",
+        label: "التواصل",
+        iconName: "MessageSquare" as const,
+      },
+      { value: "activity", label: "النشاط", iconName: "Activity" as const },
     ],
   },
 ];

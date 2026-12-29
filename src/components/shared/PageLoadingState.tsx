@@ -1,18 +1,21 @@
-import { memo } from 'react';
-import { cn } from '@/lib/utils';
-import { Skeleton } from '@/components/ui/skeleton';
+import { memo } from "react";
+import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface PageLoadingStateProps {
   /** Layout variant */
-  variant?: 'default' | 'table' | 'cards' | 'details';
+  variant?: "default" | "table" | "cards" | "details";
   className?: string;
 }
 
 /** Shimmer-based loading skeleton for page-level loading states */
-function PageLoadingStateInner({ variant = 'default', className }: PageLoadingStateProps) {
-  if (variant === 'table') {
+function PageLoadingStateInner({
+  variant = "default",
+  className,
+}: PageLoadingStateProps) {
+  if (variant === "table") {
     return (
-      <div className={cn('space-y-4', className)} dir="rtl">
+      <div className={cn("space-y-4", className)} dir="rtl">
         {/* Header */}
         <div className="flex items-center justify-between">
           <Skeleton className="h-8 w-40" />
@@ -20,7 +23,7 @@ function PageLoadingStateInner({ variant = 'default', className }: PageLoadingSt
         </div>
         {/* Stats row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map(i => (
+          {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-20 rounded-lg" />
           ))}
         </div>
@@ -32,7 +35,7 @@ function PageLoadingStateInner({ variant = 'default', className }: PageLoadingSt
         {/* Table rows */}
         <div className="space-y-2">
           <Skeleton className="h-10 w-full rounded-md" />
-          {[1, 2, 3, 4, 5].map(i => (
+          {[1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-14 w-full rounded-md" />
           ))}
         </div>
@@ -40,15 +43,15 @@ function PageLoadingStateInner({ variant = 'default', className }: PageLoadingSt
     );
   }
 
-  if (variant === 'cards') {
+  if (variant === "cards") {
     return (
-      <div className={cn('space-y-4', className)} dir="rtl">
+      <div className={cn("space-y-4", className)} dir="rtl">
         <div className="flex items-center justify-between">
           <Skeleton className="h-8 w-40" />
           <Skeleton className="h-9 w-28 rounded-md" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3, 4, 5, 6].map(i => (
+          {[1, 2, 3, 4, 5, 6].map((i) => (
             <Skeleton key={i} className="h-44 rounded-xl" />
           ))}
         </div>
@@ -56,9 +59,9 @@ function PageLoadingStateInner({ variant = 'default', className }: PageLoadingSt
     );
   }
 
-  if (variant === 'details') {
+  if (variant === "details") {
     return (
-      <div className={cn('space-y-6', className)} dir="rtl">
+      <div className={cn("space-y-6", className)} dir="rtl">
         {/* Back + title */}
         <div className="flex items-center gap-3">
           <Skeleton className="h-9 w-9 rounded-md" />
@@ -77,13 +80,13 @@ function PageLoadingStateInner({ variant = 'default', className }: PageLoadingSt
 
   // Default
   return (
-    <div className={cn('space-y-4', className)} dir="rtl">
+    <div className={cn("space-y-4", className)} dir="rtl">
       <div className="flex items-center justify-between">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-9 w-28 rounded-md" />
       </div>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map(i => (
+        {[1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className="h-28 rounded-lg" />
         ))}
       </div>

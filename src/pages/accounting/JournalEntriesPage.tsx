@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useJournalsList } from "@/hooks/accounting";
 import type { JournalRow } from "@/lib/repositories/journalRepository";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -21,18 +27,10 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import {
-  Plus,
-  BookOpen,
-  CheckCircle,
-  Clock,
-  FileText,
-  Eye,
-} from "@/ui/icons";
+import { Plus, BookOpen, CheckCircle, Clock, FileText, Eye } from "@/ui/icons";
 import JournalFormDialog from "@/components/accounting/JournalFormDialog";
 import JournalDetailDialog from "@/components/accounting/JournalDetailDialog";
-import { formatDate, formatNumber } from '@/lib/format';
-
+import { formatDate, formatNumber } from "@/lib/format";
 
 type Journal = JournalRow;
 
@@ -61,7 +59,6 @@ const JournalEntriesPage = () => {
   const canCreate = userRole === "admin" || userRole === "accountant";
 
   const { data: journals = [], isLoading } = useJournalsList();
-
 
   const filteredJournals = journals.filter((j) => {
     if (statusFilter === "all") return true;
@@ -165,7 +162,9 @@ const JournalEntriesPage = () => {
                 <FileText className="h-5 w-5 text-info" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{formatNumber(stats.totalAmount)}</p>
+                <p className="text-2xl font-bold">
+                  {formatNumber(stats.totalAmount)}
+                </p>
                 <p className="text-sm text-muted-foreground">إجمالي المبالغ</p>
               </div>
             </div>
@@ -226,7 +225,8 @@ const JournalEntriesPage = () => {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">
-                        {sourceTypeLabels[journal.source_type || "manual"] ?? journal.source_type}
+                        {sourceTypeLabels[journal.source_type || "manual"] ??
+                          journal.source_type}
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono">
@@ -260,7 +260,10 @@ const JournalEntriesPage = () => {
                 ))}
                 {filteredJournals.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    <TableCell
+                      colSpan={8}
+                      className="text-center py-8 text-muted-foreground"
+                    >
                       لا توجد قيود
                     </TableCell>
                   </TableRow>

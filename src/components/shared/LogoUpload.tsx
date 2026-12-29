@@ -1,11 +1,11 @@
-import { useState, useCallback } from 'react';
-import { Upload, X, Image as ImageIcon } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { supabase } from '@/integrations/supabase/client';
-import { extractStoragePath } from '@/lib/storageUrl';
-import { useBrandingLogo } from '@/hooks/useBrandingLogo';
-import { toast } from 'sonner';
-import { logErrorSafely } from '@/lib/errorHandler';
+import { useState, useCallback } from "react";
+import { Upload, X, Image as ImageIcon } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { extractStoragePath } from "@/lib/storageUrl";
+import { useBrandingLogo } from "@/hooks/useBrandingLogo";
+import { toast } from "sonner";
+import { logErrorSafely } from "@/lib/errorHandler";
 
 interface LogoUploadProps {
   currentLogoUrl?: string | null;
@@ -14,9 +14,13 @@ interface LogoUploadProps {
 }
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
+const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/jpg"];
 
-export function LogoUpload({ currentLogoUrl, onUpload, onRemove }: LogoUploadProps) {
+export function LogoUpload({
+  currentLogoUrl,
+  onUpload,
+  onRemove,
+}: LogoUploadProps) {
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -27,19 +31,19 @@ export function LogoUpload({ currentLogoUrl, onUpload, onRemove }: LogoUploadPro
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === 'dragenter' || e.type === 'dragover') {
+    if (e.type === "dragenter" || e.type === "dragover") {
       setDragActive(true);
-    } else if (e.type === 'dragleave') {
+    } else if (e.type === "dragleave") {
       setDragActive(false);
     }
   }, []);
 
   const validateFile = (file: File): string | null => {
     if (!ALLOWED_TYPES.includes(file.type)) {
-      return 'يجب أن يكون الملف بصيغة PNG أو JPG';
+      return "يجب أن يكون الملف بصيغة PNG أو JPG";
     }
     if (file.size > MAX_FILE_SIZE) {
-      return 'حجم الملف يجب أن يكون أقل من 5MB';
+      return "حجم الملف يجب أن يكون أقل من 5MB";
     }
     return null;
   };
@@ -52,26 +56,26 @@ export function LogoUpload({ currentLogoUrl, onUpload, onRemove }: LogoUploadPro
     }
 
     setUploading(true);
-    
+
     try {
       // Create preview
       const objectUrl = URL.createObjectURL(file);
       setPreviewUrl(objectUrl);
 
       // Generate unique filename under tenant folder (required by storage RLS)
-      const { getCurrentTenantId } = await import('@/lib/tenantContext');
+      const { getCurrentTenantId } = await import("@/lib/tenantContext");
       const tenantId = await getCurrentTenantId();
       if (!tenantId) {
-        throw new Error('No active tenant');
+        throw new Error("No active tenant");
       }
-      const fileExt = file.name.split('.').pop();
+      const fileExt = file.name.split(".").pop();
       const fileName = `${tenantId}/company-logo-${Date.now()}.${fileExt}`;
 
       // Upload to storage
       const { error: uploadError } = await supabase.storage
-        .from('logos')
+        .from("logos")
         .upload(fileName, file, {
-          cacheControl: '3600',
+          cacheControl: "3600",
           upsert: true,
         });
 
@@ -82,12 +86,12 @@ export function LogoUpload({ currentLogoUrl, onUpload, onRemove }: LogoUploadPro
       // Bucket خاص والروابط الموقّعة تنتهي صلاحيتها، لذا يُحفظ المسار الدائم
       // ويُوقَّع عند كل عرض (useBrandingLogo / getStorageUrl).
       onUpload(fileName);
-      toast.success('تم رفع الشعار بنجاح');
+      toast.success("تم رفع الشعار بنجاح");
     } catch (error: unknown) {
       if (import.meta.env.DEV) {
-        console.error('Upload error:', error);
+        console.error("Upload error:", error);
       }
-      toast.error('فشل رفع الشعار');
+      toast.error("فشل رفع الشعار");
       setPreviewUrl(null);
     } finally {
       setUploading(false);
@@ -111,12 +115,15 @@ export function LogoUpload({ currentLogoUrl, onUpload, onRemove }: LogoUploadPro
   };
 
   const handleRemove = async () => {
-    const storedPath = extractStoragePath(currentLogoUrl || previewUrl || '', 'logos');
+    const storedPath = extractStoragePath(
+      currentLogoUrl || previewUrl || "",
+      "logos",
+    );
     if (storedPath) {
       try {
-        await supabase.storage.from('logos').remove([storedPath]);
+        await supabase.storage.from("logos").remove([storedPath]);
       } catch (error) {
-        logErrorSafely('LogoUpload', error);
+        logErrorSafely("LogoUpload", error);
       }
     }
 
@@ -129,8 +136,8 @@ export function LogoUpload({ currentLogoUrl, onUpload, onRemove }: LogoUploadPro
       <div
         className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
           dragActive
-            ? 'border-primary bg-primary/5'
-            : 'border-muted-foreground/25 hover:border-muted-foreground/50'
+            ? "border-primary bg-primary/5"
+            : "border-muted-foreground/25 hover:border-muted-foreground/50"
         }`}
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
@@ -162,7 +169,10 @@ export function LogoUpload({ currentLogoUrl, onUpload, onRemove }: LogoUploadPro
             <div>
               <label className="cursor-pointer">
                 <span className="text-primary font-medium">اختر ملف</span>
-                <span className="text-muted-foreground"> أو اسحب وأفلت هنا</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  أو اسحب وأفلت هنا
+                </span>
                 <input
                   type="file"
                   className="hidden"

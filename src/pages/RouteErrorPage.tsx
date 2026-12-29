@@ -1,8 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, RefreshCw, Home, WifiOff, Wifi, Bug, Copy, Check, Loader2 } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { usePageTitle } from '@/hooks/usePageTitle';
-import { emitTelemetry, getBufferedEvents } from '@/lib/runtimeTelemetry';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  RefreshCw,
+  Home,
+  WifiOff,
+  Wifi,
+  Bug,
+  Copy,
+  Check,
+  Loader2,
+} from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import { usePageTitle } from "@/hooks/usePageTitle";
+import { emitTelemetry, getBufferedEvents } from "@/lib/runtimeTelemetry";
 
 export interface RouteErrorPageProps {
   /** The error captured by the boundary, if any. */
@@ -18,7 +28,7 @@ export interface RouteErrorPageProps {
    * - 'offline' → user has no network
    * - 'unknown' → generic fallback
    */
-  variant?: 'crash' | 'chunk' | 'offline' | 'unknown';
+  variant?: "crash" | "chunk" | "offline" | "unknown";
 }
 
 /**
@@ -38,9 +48,9 @@ export default function RouteErrorPage({
   error,
   componentStack,
   onRetry,
-  variant = 'crash',
+  variant = "crash",
 }: RouteErrorPageProps) {
-  usePageTitle('حدث خطأ');
+  usePageTitle("حدث خطأ");
   const [copied, setCopied] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -48,10 +58,10 @@ export default function RouteErrorPage({
   // Track navigator.onLine so the Retry button can wait for connectivity
   // instead of failing instantly when the user is offline.
   const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== 'undefined' ? navigator.onLine : true,
+    typeof navigator !== "undefined" ? navigator.onLine : true,
   );
   // Retry phases: idle → checking (probing the network) → success/failure.
-  const [retryPhase, setRetryPhase] = useState<'idle' | 'checking'>('idle');
+  const [retryPhase, setRetryPhase] = useState<"idle" | "checking">("idle");
   // True once the user has clicked Retry and we're queued waiting for the
   // browser's `online` event to fire — gives clear feedback they're not stuck.
   const [waitingForNetwork, setWaitingForNetwork] = useState(false);
@@ -69,36 +79,45 @@ export default function RouteErrorPage({
   // (separate from the underlying error event, which may have been emitted
   // earlier by a global handler or boundary).
   useEffect(() => {
-    emitTelemetry('react_error_boundary', error?.message || `route_error:${variant}`, {
-      errorName: error?.name,
-      errorStack: error?.stack,
-      componentStack: componentStack ?? undefined,
-      metadata: { surface: 'RouteErrorPage', variant, diagCode },
-    });
+    emitTelemetry(
+      "react_error_boundary",
+      error?.message || `route_error:${variant}`,
+      {
+        errorName: error?.name,
+        errorStack: error?.stack,
+        componentStack: componentStack ?? undefined,
+        metadata: { surface: "RouteErrorPage", variant, diagCode },
+      },
+    );
   }, [error, componentStack, variant, diagCode]);
 
   const headline = (() => {
     switch (variant) {
-      case 'chunk':   return 'تعذّر تحميل هذا القسم';
-      case 'offline': return 'لا يوجد اتصال بالإنترنت';
-      case 'unknown': return 'حدث خطأ غير متوقع';
-      case 'crash':
-      default:        return 'حدث خطأ أثناء عرض الصفحة';
+      case "chunk":
+        return "تعذّر تحميل هذا القسم";
+      case "offline":
+        return "لا يوجد اتصال بالإنترنت";
+      case "unknown":
+        return "حدث خطأ غير متوقع";
+      case "crash":
+      default:
+        return "حدث خطأ أثناء عرض الصفحة";
     }
   })();
 
   const subline = (() => {
     switch (variant) {
-      case 'chunk':
+      case "chunk":
         return 'قد يكون هذا بسبب تحديث جديد للنظام. اضغط "إعادة المحاولة" لتحميل أحدث نسخة.';
-      case 'offline':
-        return 'تأكد من اتصالك بالإنترنت ثم أعد المحاولة. لن تفقد أي بيانات.';
+      case "offline":
+        return "تأكد من اتصالك بالإنترنت ثم أعد المحاولة. لن تفقد أي بيانات.";
       default:
-        return 'نعتذر عن الإزعاج. يمكنك إعادة المحاولة أو العودة للصفحة الرئيسية. تم تسجيل تفاصيل الخطأ تلقائياً.';
+        return "نعتذر عن الإزعاج. يمكنك إعادة المحاولة أو العودة للصفحة الرئيسية. تم تسجيل تفاصيل الخطأ تلقائياً.";
     }
   })();
 
-  const Icon = waitingForNetwork || variant === 'offline' ? WifiOff : AlertTriangle;
+  const Icon =
+    waitingForNetwork || variant === "offline" ? WifiOff : AlertTriangle;
 
   /**
    * Best-effort connectivity probe. We don't trust `navigator.onLine` alone
@@ -114,8 +133,8 @@ export default function RouteErrorPage({
       const timeout = setTimeout(() => ctrl.abort(), 4000);
       // Cache-bust to avoid SW serving a stale 200.
       const res = await fetch(`/favicon.ico?_probe=${Date.now()}`, {
-        method: 'GET',
-        cache: 'no-store',
+        method: "GET",
+        cache: "no-store",
         signal: ctrl.signal,
       });
       clearTimeout(timeout);
@@ -131,22 +150,22 @@ export default function RouteErrorPage({
    * resort — fall back to a hard reload to fetch fresh chunks.
    */
   const handleRetry = useCallback(async () => {
-    setRetryPhase('checking');
+    setRetryPhase("checking");
     const reachable = await probeNetwork();
 
     if (!reachable) {
       // Still offline: queue an automatic retry the moment the browser fires
       // the `online` event. The effect below handles the actual retry call.
-      setRetryPhase('idle');
+      setRetryPhase("idle");
       setWaitingForNetwork(true);
-      emitTelemetry('forced_reload', 'retry deferred — offline', {
-        metadata: { source: 'RouteErrorPage', variant },
+      emitTelemetry("forced_reload", "retry deferred — offline", {
+        metadata: { source: "RouteErrorPage", variant },
       });
       return;
     }
 
     setWaitingForNetwork(false);
-    setRetryPhase('idle');
+    setRetryPhase("idle");
 
     // Prefer in-place recovery so we don't lose React state / scroll / forms.
     if (onRetry) {
@@ -163,21 +182,23 @@ export default function RouteErrorPage({
    * the user staring at the error screen wondering when to click again.
    */
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
     const handleOnline = () => {
       setIsOnline(true);
       if (waitingForNetwork) {
         // Tiny debounce so the network stack settles before we probe.
-        setTimeout(() => { void handleRetry(); }, 400);
+        setTimeout(() => {
+          void handleRetry();
+        }, 400);
       }
     };
     const handleOffline = () => setIsOnline(false);
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
       probeAbortRef.current?.abort();
     };
   }, [waitingForNetwork, handleRetry]);
@@ -190,15 +211,17 @@ export default function RouteErrorPage({
         `Time: ${new Date().toISOString()}`,
         `URL: ${window.location.href}`,
         `Variant: ${variant}`,
-        `Error: ${error?.name || ''}: ${error?.message || ''}`,
-        '',
-        'Recent events:',
+        `Error: ${error?.name || ""}: ${error?.message || ""}`,
+        "",
+        "Recent events:",
         JSON.stringify(recent, null, 2),
-      ].join('\n');
+      ].join("\n");
       await navigator.clipboard.writeText(blob);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   };
 
   return (
@@ -214,12 +237,8 @@ export default function RouteErrorPage({
           <Icon className="h-8 w-8 text-destructive" />
         </div>
 
-        <h1 className="text-2xl font-bold text-foreground mb-2">
-          {headline}
-        </h1>
-        <p className="text-muted-foreground leading-relaxed mb-6">
-          {subline}
-        </p>
+        <h1 className="text-2xl font-bold text-foreground mb-2">{headline}</h1>
+        <p className="text-muted-foreground leading-relaxed mb-6">{subline}</p>
 
         {/* Primary actions */}
         <div className="flex flex-col sm:flex-row gap-2 justify-center mb-3">
@@ -227,9 +246,9 @@ export default function RouteErrorPage({
             onClick={handleRetry}
             size="lg"
             className="gap-2"
-            disabled={retryPhase === 'checking' || waitingForNetwork}
+            disabled={retryPhase === "checking" || waitingForNetwork}
           >
-            {retryPhase === 'checking' ? (
+            {retryPhase === "checking" ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 جارٍ الاتصال…
@@ -261,11 +280,15 @@ export default function RouteErrorPage({
             role="status"
             aria-live="polite"
           >
-            {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+            {isOnline ? (
+              <Wifi className="h-3 w-3" />
+            ) : (
+              <WifiOff className="h-3 w-3" />
+            )}
             <span>
               {isOnline
-                ? 'عاد الاتصال — جارٍ إعادة المحاولة تلقائياً…'
-                : 'لا يوجد اتصال بالإنترنت. سنحاول تلقائياً عند عودته.'}
+                ? "عاد الاتصال — جارٍ إعادة المحاولة تلقائياً…"
+                : "لا يوجد اتصال بالإنترنت. سنحاول تلقائياً عند عودته."}
             </span>
           </div>
         )}
@@ -279,8 +302,12 @@ export default function RouteErrorPage({
             className="hover:text-foreground transition-colors inline-flex items-center gap-1"
             aria-label="نسخ رمز التشخيص"
           >
-            {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-            {copied ? 'تم النسخ' : 'نسخ'}
+            {copied ? (
+              <Check className="h-3 w-3" />
+            ) : (
+              <Copy className="h-3 w-3" />
+            )}
+            {copied ? "تم النسخ" : "نسخ"}
           </button>
         </div>
 
@@ -293,12 +320,12 @@ export default function RouteErrorPage({
               className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5"
             >
               <Bug className="h-3 w-3" />
-              {showDetails ? 'إخفاء التفاصيل' : 'تفاصيل الخطأ (للمطور)'}
+              {showDetails ? "إخفاء التفاصيل" : "تفاصيل الخطأ (للمطور)"}
             </button>
             {showDetails && (
               <pre className="mt-2 p-3 bg-muted rounded-md text-xs font-mono text-destructive overflow-auto max-h-48 whitespace-pre-wrap">
                 {error.toString()}
-                {componentStack ? `\n\n${componentStack}` : ''}
+                {componentStack ? `\n\n${componentStack}` : ""}
               </pre>
             )}
           </div>

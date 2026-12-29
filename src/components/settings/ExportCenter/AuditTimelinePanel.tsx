@@ -8,30 +8,52 @@
  * التنسيق: { versionFrom, versionTo, changes: [{ path, before, after }] }
  *  — راجع `src/domain/pdf/services/ProfileDiff.ts`.
  */
-import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { History, RotateCcw, User, ChevronDown, ChevronUp, Loader2 } from '@/ui/icons';
-import { toast } from 'sonner';
-
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  History,
+  RotateCcw,
+  User,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+} from "@/ui/icons";
+import { toast } from "sonner";
+
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+} from "@/components/ui/alert-dialog";
 
-import { usePdfProfile, PDF_PROFILE_QUERY_KEY } from '@/hooks/usePdfProfile';
-import { useTenant } from '@/hooks/useTenant';
-import { pdfProfilesRepository } from '@/application/queries/pdf-profiles';
-import { labelForPath, type ProfileDiff } from '@/domain/pdf/services/ProfileDiff';
-import { nextVersion } from '@/domain/pdf/value-objects/ProfileVersion';
-import type { DocumentRenderProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
-import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
+import { usePdfProfile, PDF_PROFILE_QUERY_KEY } from "@/hooks/usePdfProfile";
+import { useTenant } from "@/hooks/useTenant";
+import { pdfProfilesRepository } from "@/application/queries/pdf-profiles";
+import {
+  labelForPath,
+  type ProfileDiff,
+} from "@/domain/pdf/services/ProfileDiff";
+import { nextVersion } from "@/domain/pdf/value-objects/ProfileVersion";
+import type { DocumentRenderProfile } from "@/domain/pdf/entities/DocumentRenderProfile";
+import { formatDateTime, formatDateTimeWithSeconds } from "@/lib/format";
 
-const AUDIT_QUERY_KEY = 'pdf-profile-audit';
+const AUDIT_QUERY_KEY = "pdf-profile-audit";
 const PAGE_SIZE = 20;
 
 interface AuditRow {
@@ -47,21 +69,30 @@ function formatArabicDate(iso: string): string {
 }
 
 function formatValue(v: unknown): string {
-  if (v === null || v === undefined || v === '') return '—';
-  if (typeof v === 'boolean') return v ? 'مُفعّل' : 'مُعطّل';
-  if (typeof v === 'object') {
-    try { return JSON.stringify(v); } catch { return String(v); }
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "مُفعّل" : "مُعطّل";
+  if (typeof v === "object") {
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return String(v);
+    }
   }
   return String(v);
 }
 
 function actionLabel(action: string): string {
   switch (action) {
-    case 'create': return 'إنشاء';
-    case 'update': return 'تعديل';
-    case 'restore': return 'استعادة';
-    case 'delete': return 'حذف';
-    default: return action;
+    case "create":
+      return "إنشاء";
+    case "update":
+      return "تعديل";
+    case "restore":
+      return "استعادة";
+    case "delete":
+      return "حذف";
+    default:
+      return action;
   }
 }
 
@@ -74,11 +105,14 @@ function buildRestoredProfile(
   const changes = Array.isArray(diff?.changes) ? diff!.changes! : [];
   for (const c of changes) {
     if (!c?.path) continue;
-    const parts = c.path.split('.');
-    let target: Record<string, unknown> = clone as unknown as Record<string, unknown>;
+    const parts = c.path.split(".");
+    let target: Record<string, unknown> = clone as unknown as Record<
+      string,
+      unknown
+    >;
     for (let i = 0; i < parts.length - 1; i++) {
       const k = parts[i];
-      if (typeof target[k] !== 'object' || target[k] === null) target[k] = {};
+      if (typeof target[k] !== "object" || target[k] === null) target[k] = {};
       target = target[k] as Record<string, unknown>;
     }
     target[parts[parts.length - 1]] = c.before;
@@ -88,7 +122,7 @@ function buildRestoredProfile(
 
 export function AuditTimelinePanel() {
   const { tenantId } = useTenant();
-  const { profile, save, isSaving } = usePdfProfile('global');
+  const { profile, save, isSaving } = usePdfProfile("global");
   const qc = useQueryClient();
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -103,7 +137,10 @@ export function AuditTimelinePanel() {
         profile.id,
         PAGE_SIZE * (page + 1),
       );
-      return rows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE) as AuditRow[];
+      return rows.slice(
+        page * PAGE_SIZE,
+        page * PAGE_SIZE + PAGE_SIZE,
+      ) as AuditRow[];
     },
     enabled,
     staleTime: 30_000,
@@ -111,8 +148,7 @@ export function AuditTimelinePanel() {
 
   const rows = useMemo(() => query.data ?? [], [query.data]);
 
-  const toggle = (id: string) =>
-    setExpanded((e) => ({ ...e, [id]: !e[id] }));
+  const toggle = (id: string) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
 
   const handleRestore = async (row: AuditRow) => {
     if (!profile.id || isSaving) return;
@@ -121,11 +157,13 @@ export function AuditTimelinePanel() {
       const restored = buildRestoredProfile(profile, row.diff);
       restored.version = nextVersion(profile.version);
       await save(restored);
-      qc.invalidateQueries({ queryKey: [AUDIT_QUERY_KEY, tenantId, profile.id] });
+      qc.invalidateQueries({
+        queryKey: [AUDIT_QUERY_KEY, tenantId, profile.id],
+      });
       qc.invalidateQueries({ queryKey: [PDF_PROFILE_QUERY_KEY, tenantId] });
-      toast.success('تمت استعادة هذه النسخة بنجاح');
+      toast.success("تمت استعادة هذه النسخة بنجاح");
     } catch (err) {
-      toast.error((err as Error)?.message || 'تعذّر استعادة النسخة');
+      toast.error((err as Error)?.message || "تعذّر استعادة النسخة");
     } finally {
       setRestoringId(null);
     }
@@ -162,7 +200,9 @@ export function AuditTimelinePanel() {
           <>
             <ol className="relative border-s-2 border-border pe-6 space-y-5">
               {rows.map((row) => {
-                const changes = Array.isArray(row.diff?.changes) ? row.diff.changes! : [];
+                const changes = Array.isArray(row.diff?.changes)
+                  ? row.diff.changes!
+                  : [];
                 const isOpen = !!expanded[row.id];
                 const isRestoring = restoringId === row.id;
 
@@ -175,11 +215,17 @@ export function AuditTimelinePanel() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <Badge variant="outline">{actionLabel(row.action)}</Badge>
-                            {typeof row.diff?.versionFrom === 'number' &&
-                              typeof row.diff?.versionTo === 'number' && (
-                                <Badge variant="secondary" className="font-mono text-xs">
-                                  v{row.diff.versionFrom} ← v{row.diff.versionTo}
+                            <Badge variant="outline">
+                              {actionLabel(row.action)}
+                            </Badge>
+                            {typeof row.diff?.versionFrom === "number" &&
+                              typeof row.diff?.versionTo === "number" && (
+                                <Badge
+                                  variant="secondary"
+                                  className="font-mono text-xs"
+                                >
+                                  v{row.diff.versionFrom} ← v
+                                  {row.diff.versionTo}
                                 </Badge>
                               )}
                             <span className="text-xs text-muted-foreground">
@@ -187,12 +233,14 @@ export function AuditTimelinePanel() {
                             </span>
                           </div>
                           <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                            <span dir="ltr">{formatArabicDate(row.performed_at)}</span>
+                            <span dir="ltr">
+                              {formatArabicDate(row.performed_at)}
+                            </span>
                             <span className="flex items-center gap-1">
                               <User className="h-3 w-3" />
                               {row.performed_by
                                 ? row.performed_by.slice(0, 8)
-                                : 'النظام'}
+                                : "النظام"}
                             </span>
                           </div>
                         </div>
@@ -200,40 +248,53 @@ export function AuditTimelinePanel() {
                         <div className="flex items-center gap-2">
                           {changes.length > 0 && (
                             <Button
-                              variant="ghost" size="sm"
+                              variant="ghost"
+                              size="sm"
                               onClick={() => toggle(row.id)}
                               className="gap-1"
                             >
-                              {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                              {isOpen ? 'إخفاء' : 'عرض التفاصيل'}
+                              {isOpen ? (
+                                <ChevronUp className="h-4 w-4" />
+                              ) : (
+                                <ChevronDown className="h-4 w-4" />
+                              )}
+                              {isOpen ? "إخفاء" : "عرض التفاصيل"}
                             </Button>
                           )}
 
-                          {changes.length > 0 && row.action !== 'create' && (
+                          {changes.length > 0 && row.action !== "create" && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <Button
-                                  variant="outline" size="sm" className="gap-1"
+                                  variant="outline"
+                                  size="sm"
+                                  className="gap-1"
                                   disabled={isSaving || isRestoring}
                                 >
-                                  {isRestoring
-                                    ? <Loader2 className="h-4 w-4 animate-spin" />
-                                    : <RotateCcw className="h-4 w-4" />}
+                                  {isRestoring ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <RotateCcw className="h-4 w-4" />
+                                  )}
                                   استعادة هذه النسخة
                                 </Button>
                               </AlertDialogTrigger>
                               <AlertDialogContent dir="rtl">
                                 <AlertDialogHeader>
-                                  <AlertDialogTitle>استعادة النسخة السابقة؟</AlertDialogTitle>
+                                  <AlertDialogTitle>
+                                    استعادة النسخة السابقة؟
+                                  </AlertDialogTitle>
                                   <AlertDialogDescription>
-                                    سيتم إعادة قيم {changes.length} حقل إلى ما كانت
-                                    عليه قبل هذا التعديل. سيُسجَّل ذلك كتعديل جديد
-                                    وتُحدَّث المعاينة في جميع التبويبات فوراً.
+                                    سيتم إعادة قيم {changes.length} حقل إلى ما
+                                    كانت عليه قبل هذا التعديل. سيُسجَّل ذلك كتعديل
+                                    جديد وتُحدَّث المعاينة في جميع التبويبات فوراً.
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                   <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleRestore(row)}>
+                                  <AlertDialogAction
+                                    onClick={() => handleRestore(row)}
+                                  >
                                     تأكيد الاستعادة
                                   </AlertDialogAction>
                                 </AlertDialogFooter>
@@ -278,7 +339,8 @@ export function AuditTimelinePanel() {
 
             <div className="flex items-center justify-between mt-6">
               <Button
-                variant="outline" size="sm"
+                variant="outline"
+                size="sm"
                 disabled={page === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
               >
@@ -288,7 +350,8 @@ export function AuditTimelinePanel() {
                 صفحة {page + 1}
               </span>
               <Button
-                variant="outline" size="sm"
+                variant="outline"
+                size="sm"
                 disabled={rows.length < PAGE_SIZE}
                 onClick={() => setPage((p) => p + 1)}
               >

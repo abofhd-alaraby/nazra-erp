@@ -76,9 +76,7 @@ const VOID_REASON_MAX = 240;
 
 /** Errors a caller may surface — aggregate-level + propagated errors. */
 export type InvoiceError =
-  | InvoiceDomainError
-  | InvoiceLineError
-  | MoneyDomainError;
+  InvoiceDomainError | InvoiceLineError | MoneyDomainError;
 
 export interface InvoiceCreateProps {
   readonly id: InvoiceId;
@@ -118,7 +116,9 @@ export class Invoice extends AggregateRoot<"InvoiceId"> {
 
   // ─── Factory ────────────────────────────────────────────────────────────
 
-  static create(props: InvoiceCreateProps): Result<Invoice, InvoiceDomainError> {
+  static create(
+    props: InvoiceCreateProps,
+  ): Result<Invoice, InvoiceDomainError> {
     return ok(
       new Invoice(props.id, props.number, props.currency, props.customerId),
     );
@@ -195,7 +195,11 @@ export class Invoice extends AggregateRoot<"InvoiceId"> {
         op: "removeLine",
       });
     }
-    if (!Number.isInteger(index) || index < 0 || index >= this.#draftLines.length) {
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= this.#draftLines.length
+    ) {
       return err({ kind: "LineIndexOutOfRange", index });
     }
     this.#draftLines.splice(index, 1);
@@ -207,10 +211,7 @@ export class Invoice extends AggregateRoot<"InvoiceId"> {
   /**
    * Draft → Issued. Records InvoiceIssued with a full snapshot.
    */
-  issue(
-    now: Instant,
-    eventId: DomainEventId,
-  ): Result<void, InvoiceError> {
+  issue(now: Instant, eventId: DomainEventId): Result<void, InvoiceError> {
     if (this.status() !== "Draft") {
       return err({
         kind: "InvalidStateTransition",
@@ -418,9 +419,7 @@ export class Invoice extends AggregateRoot<"InvoiceId"> {
     return ok(acc);
   }
 
-  #computeGross(
-    lines: readonly InvoiceLine[],
-  ): Result<Money, InvoiceError> {
+  #computeGross(lines: readonly InvoiceLine[]): Result<Money, InvoiceError> {
     let acc = Money.zero(this.#currency);
     for (const line of lines) {
       const g = line.lineGross();
@@ -494,7 +493,10 @@ export class Invoice extends AggregateRoot<"InvoiceId"> {
     let i = 0;
     for (const ev of history) {
       if (ev.sequence !== i + 1) {
-        return err({ kind: "RehydrationError", reason: "NonMonotonicSequence" });
+        return err({
+          kind: "RehydrationError",
+          reason: "NonMonotonicSequence",
+        });
       }
       if (ev.invoiceId !== id) {
         return err({ kind: "RehydrationError", reason: "InvoiceIdMismatch" });

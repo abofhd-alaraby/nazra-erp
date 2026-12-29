@@ -1,8 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { handleAccountInactive, isAccountInactive } from '@/lib/accountInactive';
-import { sectionAllowed, type SectionAccess, type SectionAction } from '@/lib/sectionAccess';
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  handleAccountInactive,
+  isAccountInactive,
+} from "@/lib/accountInactive";
+import {
+  sectionAllowed,
+  type SectionAccess,
+  type SectionAction,
+} from "@/lib/sectionAccess";
 
 export type { SectionAccess, SectionAction };
 
@@ -18,17 +25,17 @@ export function useSectionAccess() {
   const { user, userRole } = useAuth();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['my-section-access', user?.id, userRole],
+    queryKey: ["my-section-access", user?.id, userRole],
     queryFn: async (): Promise<SectionAccess[]> => {
       if (!user?.id) return [];
-      const { data, error } = await supabase.rpc('my_section_access');
+      const { data, error } = await supabase.rpc("my_section_access");
       if (error) {
         // A stopped account is not a permission problem: say so and end the session.
         if (isAccountInactive(error)) {
           void handleAccountInactive();
           return [];
         }
-        console.error('[useSectionAccess] rpc error:', error);
+        console.error("[useSectionAccess] rpc error:", error);
         return [];
       }
       return (data || []) as SectionAccess[];
@@ -38,9 +45,9 @@ export function useSectionAccess() {
   });
 
   const rows = data || [];
-  const isAdmin = userRole === 'admin';
+  const isAdmin = userRole === "admin";
 
-  const can = (section: string, action: SectionAction = 'view'): boolean =>
+  const can = (section: string, action: SectionAction = "view"): boolean =>
     sectionAllowed({ rows, isAdmin, section, action });
 
   return { rows, loading: isLoading, isAdmin, can };

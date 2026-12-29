@@ -7,10 +7,10 @@
  * to pass-through no-ops so the caller can always fall back to the
  * in-memory cache inside `fontRegistry`.
  */
-import type { PdfFontKey } from '@/lib/arabicFont';
+import type { PdfFontKey } from "@/lib/arabicFont";
 
-const DB_NAME = 'pdf-font-cache';
-const STORE = 'fonts';
+const DB_NAME = "pdf-font-cache";
+const STORE = "fonts";
 const DB_VERSION = 1;
 /** Soft TTL: 30 days. Older entries are evicted on read. */
 const TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -22,7 +22,7 @@ export interface CachedFont {
 }
 
 function hasIdb(): boolean {
-  return typeof indexedDB !== 'undefined';
+  return typeof indexedDB !== "undefined";
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -31,7 +31,7 @@ function openDb(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) {
-        db.createObjectStore(STORE, { keyPath: 'key' });
+        db.createObjectStore(STORE, { keyPath: "key" });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -65,7 +65,10 @@ async function withStore<T>(
 }
 
 export async function getCachedFont(key: PdfFontKey): Promise<string | null> {
-  const entry = await withStore<CachedFont>('readonly', (s) => s.get(key) as IDBRequest<CachedFont>);
+  const entry = await withStore<CachedFont>(
+    "readonly",
+    (s) => s.get(key) as IDBRequest<CachedFont>,
+  );
   if (!entry) return null;
   if (Date.now() - entry.storedAt > TTL_MS) {
     void deleteCachedFont(key);
@@ -74,16 +77,19 @@ export async function getCachedFont(key: PdfFontKey): Promise<string | null> {
   return entry.base64;
 }
 
-export async function putCachedFont(key: PdfFontKey, base64: string): Promise<void> {
+export async function putCachedFont(
+  key: PdfFontKey,
+  base64: string,
+): Promise<void> {
   if (!base64) return;
   const entry: CachedFont = { key, base64, storedAt: Date.now() };
-  await withStore('readwrite', (s) => s.put(entry));
+  await withStore("readwrite", (s) => s.put(entry));
 }
 
 export async function deleteCachedFont(key: PdfFontKey): Promise<void> {
-  await withStore('readwrite', (s) => s.delete(key));
+  await withStore("readwrite", (s) => s.delete(key));
 }
 
 export async function clearFontDiskCache(): Promise<void> {
-  await withStore('readwrite', (s) => s.clear());
+  await withStore("readwrite", (s) => s.clear());
 }

@@ -240,20 +240,20 @@ fi
 # ────────────────────────────────────────────────────────────────────────────
 SECTION "10. TypeScript typecheck / فحص الأنواع"
 # ────────────────────────────────────────────────────────────────────────────
-if command -v bunx >/dev/null; then
-  if bunx tsc --noEmit -p tsconfig.json >/tmp/tsc.log 2>&1; then
+if [ -x node_modules/.bin/tsc ]; then
+  if node_modules/.bin/tsc --noEmit -p tsconfig.json >/tmp/tsc.log 2>&1; then
     ok "tsc --noEmit passed"
   else
     ERRS=$(grep -c "error TS" /tmp/tsc.log || echo 0)
     bad "tsc errors: $ERRS  (see /tmp/tsc.log)"
   fi
-else warn "bunx not available — skipped"; fi
+else warn "node_modules/.bin/tsc not found — run npm ci first"; fi
 
 # ────────────────────────────────────────────────────────────────────────────
 SECTION "11. Unit tests (vitest) / اختبارات الوحدة"
 # ────────────────────────────────────────────────────────────────────────────
 if [ -f vitest.config.ts ]; then
-  if bunx vitest run --reporter=dot --silent >/tmp/vitest.log 2>&1; then
+  if node_modules/.bin/vitest run --reporter=dot --silent >/tmp/vitest.log 2>&1; then
     PASSED=$(grep -oE "[0-9]+ passed" /tmp/vitest.log | tail -1)
     ok "vitest passed ($PASSED)"
   else

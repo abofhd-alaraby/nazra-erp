@@ -1,10 +1,23 @@
 import { useState, useCallback } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogHeader, ResponsiveDialogTitle, ResponsiveDialogFooter } from "@/components/ui/responsive-dialog";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogFooter,
+} from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { customerRepository } from "@/application/queries/customers";
 import { toast } from "sonner";
 import { Loader2, ArrowLeft } from "@/ui/icons";
@@ -16,7 +29,11 @@ interface CustomerQuickAddDialogProps {
   onOpenAdvanced?: () => void;
 }
 
-export function CustomerQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: CustomerQuickAddDialogProps) {
+export function CustomerQuickAddDialog({
+  open,
+  onOpenChange,
+  onOpenAdvanced,
+}: CustomerQuickAddDialogProps) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -28,13 +45,13 @@ export function CustomerQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: C
       return customerRepository.create({
         name: name.trim(),
         phone: phone.trim() || null,
-        customer_type: customerType as 'individual' | 'company' | 'farm',
+        customer_type: customerType as "individual" | "company" | "farm",
         governorate: governorate || null,
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-      queryClient.invalidateQueries({ queryKey: ['customers-stats'] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
+      queryClient.invalidateQueries({ queryKey: ["customers-stats"] });
       toast.success(`تم إضافة "${name}" بنجاح`);
       resetForm();
       onOpenChange(false);
@@ -65,7 +82,9 @@ export function CustomerQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: C
       <ResponsiveDialogContent className="sm:max-w-md">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>إضافة عميل سريع</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>أدخل البيانات الأساسية الآن، ويمكنك استكمال بقية البيانات لاحقًا.</ResponsiveDialogDescription>
+          <ResponsiveDialogDescription>
+            أدخل البيانات الأساسية الآن، ويمكنك استكمال بقية البيانات لاحقًا.
+          </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -92,7 +111,9 @@ export function CustomerQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: C
             <div className="space-y-2">
               <Label>النوع</Label>
               <Select value={customerType} onValueChange={setCustomerType}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="individual">فرد</SelectItem>
                   <SelectItem value="company">شركة</SelectItem>
@@ -103,10 +124,14 @@ export function CustomerQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: C
             <div className="space-y-2">
               <Label>المحافظة</Label>
               <Select value={governorate} onValueChange={setGovernorate}>
-                <SelectTrigger><SelectValue placeholder="اختر" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="اختر" />
+                </SelectTrigger>
                 <SelectContent>
                   {egyptGovernorates.map((gov) => (
-                    <SelectItem key={gov} value={gov}>{gov}</SelectItem>
+                    <SelectItem key={gov} value={gov}>
+                      {gov}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -119,16 +144,27 @@ export function CustomerQuickAddDialog({ open, onOpenChange, onOpenAdvanced }: C
                 type="button"
                 variant="link"
                 className="text-xs text-muted-foreground"
-                onClick={() => { onOpenChange(false); onOpenAdvanced(); }}
+                onClick={() => {
+                  onOpenChange(false);
+                  onOpenAdvanced();
+                }}
               >
                 إضافة متقدمة
                 <ArrowLeft className="h-3 w-3 ms-1" />
               </Button>
             )}
             <div className="flex gap-2 flex-1 justify-end">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+              >
+                إلغاء
+              </Button>
               <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending && <Loader2 className="h-4 w-4 me-2 animate-spin" />}
+                {mutation.isPending && (
+                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
+                )}
                 إضافة
               </Button>
             </div>

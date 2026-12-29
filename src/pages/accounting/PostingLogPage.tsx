@@ -2,10 +2,19 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "@/lib/router-compat";
-import { BookOpen, AlertCircle, CheckCircle2, MinusCircle, Wand2 } from "@/ui/icons";
+import {
+  BookOpen,
+  AlertCircle,
+  CheckCircle2,
+  MinusCircle,
+  Wand2,
+} from "@/ui/icons";
 import { usePostingLog, useEnsureLogisticsAccounts } from "@/hooks/accounting";
-import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
-
+import {
+  formatDateTime,
+  formatDateTimeWithSeconds,
+  formatNumber,
+} from "@/lib/format";
 
 interface LogRow {
   id: string;
@@ -32,10 +41,22 @@ const TYPE_ROUTE: Record<string, string> = {
 
 function StatusBadge({ s }: { s: LogRow["status"] }) {
   if (s === "success")
-    return <Badge className="bg-success/10 text-success border-success/30"><CheckCircle2 className="h-3 w-3 ms-1" /> نجح</Badge>;
+    return (
+      <Badge className="bg-success/10 text-success border-success/30">
+        <CheckCircle2 className="h-3 w-3 ms-1" /> نجح
+      </Badge>
+    );
   if (s === "skipped")
-    return <Badge variant="outline"><MinusCircle className="h-3 w-3 ms-1" /> متخطّى</Badge>;
-  return <Badge variant="destructive"><AlertCircle className="h-3 w-3 ms-1" /> فشل</Badge>;
+    return (
+      <Badge variant="outline">
+        <MinusCircle className="h-3 w-3 ms-1" /> متخطّى
+      </Badge>
+    );
+  return (
+    <Badge variant="destructive">
+      <AlertCircle className="h-3 w-3 ms-1" /> فشل
+    </Badge>
+  );
 }
 
 export default function PostingLogPage() {
@@ -47,7 +68,6 @@ export default function PostingLogPage() {
   const success = rows.filter((r) => r.status === "success").length;
   const skipped = rows.filter((r) => r.status === "skipped").length;
 
-
   return (
     <div className="container mx-auto p-4 space-y-4">
       <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -56,36 +76,64 @@ export default function PostingLogPage() {
           <div>
             <h1 className="text-2xl font-bold">سجل الترحيل المحاسبي</h1>
             <p className="text-sm text-muted-foreground">
-              تتبّع تلقائي للقيود اليومية المتولّدة من إيصالات الاستلام، إذونات التسليم، وفواتير المشتريات.
+              تتبّع تلقائي للقيود اليومية المتولّدة من إيصالات الاستلام، إذونات
+              التسليم، وفواتير المشتريات.
             </p>
           </div>
         </div>
-        <Button variant="outline" onClick={() => ensureAccounts.mutate()} disabled={ensureAccounts.isPending}>
+        <Button
+          variant="outline"
+          onClick={() => ensureAccounts.mutate()}
+          disabled={ensureAccounts.isPending}
+        >
           <Wand2 className="h-4 w-4 ms-1" />
           {ensureAccounts.isPending ? "جارٍ الإعداد…" : "إعداد حسابات الترحيل"}
         </Button>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="p-4"><div className="text-xs text-muted-foreground">الإجمالي</div><div className="text-2xl font-bold">{rows.length}</div></Card>
-        <Card className="p-4"><div className="text-xs text-muted-foreground">قيود ناجحة</div><div className="text-2xl font-bold text-success">{success}</div></Card>
-        <Card className="p-4"><div className="text-xs text-muted-foreground">متخطّاة</div><div className="text-2xl font-bold">{skipped}</div></Card>
-        <Card className="p-4"><div className="text-xs text-muted-foreground">فشل</div><div className="text-2xl font-bold text-destructive">{failed}</div></Card>
+        <Card className="p-4">
+          <div className="text-xs text-muted-foreground">الإجمالي</div>
+          <div className="text-2xl font-bold">{rows.length}</div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs text-muted-foreground">قيود ناجحة</div>
+          <div className="text-2xl font-bold text-success">{success}</div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs text-muted-foreground">متخطّاة</div>
+          <div className="text-2xl font-bold">{skipped}</div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs text-muted-foreground">فشل</div>
+          <div className="text-2xl font-bold text-destructive">{failed}</div>
+        </Card>
       </div>
 
       {failed > 0 && (
         <Card className="p-4 bg-destructive/5 border-destructive/30 text-sm">
-          ⚠ يوجد {failed} عملية ترحيل فاشلة. الأسباب الشائعة: <strong>غياب ربط حساب</strong> (INVENTORY, AP, COGS, GR_IR_CLEARING) أو <strong>فترة مالية مغلقة</strong>.
-          راجع <button className="underline text-primary" onClick={() => navigate("/accounting/chart-of-accounts")}>دليل الحسابات</button>.
+          ⚠ يوجد {failed} عملية ترحيل فاشلة. الأسباب الشائعة:{" "}
+          <strong>غياب ربط حساب</strong> (INVENTORY, AP, COGS, GR_IR_CLEARING)
+          أو <strong>فترة مالية مغلقة</strong>. راجع{" "}
+          <button
+            className="underline text-primary"
+            onClick={() => navigate("/accounting/chart-of-accounts")}
+          >
+            دليل الحسابات
+          </button>
+          .
         </Card>
       )}
 
       <Card className="p-4">
         {isLoading ? (
-          <div className="text-center py-8 text-muted-foreground">جارٍ التحميل…</div>
+          <div className="text-center py-8 text-muted-foreground">
+            جارٍ التحميل…
+          </div>
         ) : rows.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
-            لا توجد قيود محاسبية مولّدة بعد. ستظهر هنا تلقائياً عند ترحيل أول وثيقة.
+            لا توجد قيود محاسبية مولّدة بعد. ستظهر هنا تلقائياً عند ترحيل أول
+            وثيقة.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -104,30 +152,50 @@ export default function PostingLogPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b hover:bg-muted/30">
-                    <td className="p-2 text-xs">{formatDateTimeWithSeconds(new Date(r.created_at))}</td>
-                    <td className="p-2">{TYPE_LABEL[r.document_type] ?? r.document_type}</td>
+                    <td className="p-2 text-xs">
+                      {formatDateTimeWithSeconds(new Date(r.created_at))}
+                    </td>
+                    <td className="p-2">
+                      {TYPE_LABEL[r.document_type] ?? r.document_type}
+                    </td>
                     <td className="p-2">
                       <button
                         className="font-mono text-primary hover:underline"
-                        onClick={() => navigate(`${TYPE_ROUTE[r.document_type]}/${r.document_id}`)}
+                        onClick={() =>
+                          navigate(
+                            `${TYPE_ROUTE[r.document_type]}/${r.document_id}`,
+                          )
+                        }
                       >
                         {r.document_number ?? r.document_id.slice(0, 8)}
                       </button>
                     </td>
                     <td className="p-2 font-semibold">
-                      {r.total_amount != null ? formatNumber(Number(r.total_amount)) : "—"}
+                      {r.total_amount != null
+                        ? formatNumber(Number(r.total_amount))
+                        : "—"}
                     </td>
-                    <td className="p-2"><StatusBadge s={r.status} /></td>
-                    <td className="p-2 text-xs text-muted-foreground max-w-[280px] truncate">{r.reason ?? "—"}</td>
+                    <td className="p-2">
+                      <StatusBadge s={r.status} />
+                    </td>
+                    <td className="p-2 text-xs text-muted-foreground max-w-[280px] truncate">
+                      {r.reason ?? "—"}
+                    </td>
                     <td className="p-2">
                       {r.journal_id ? (
                         <button
                           className="text-primary hover:underline text-xs"
-                          onClick={() => navigate(`/accounting/journals?journal=${r.journal_id}`)}
+                          onClick={() =>
+                            navigate(
+                              `/accounting/journals?journal=${r.journal_id}`,
+                            )
+                          }
                         >
                           عرض القيد
                         </button>
-                      ) : "—"}
+                      ) : (
+                        "—"
+                      )}
                     </td>
                   </tr>
                 ))}

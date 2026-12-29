@@ -111,13 +111,18 @@ export const quotationRepository = {
   // Writes
   // ============================================
 
-  async create(draft: QuotationDraft): Promise<{ id: string; quote_number: string }> {
-    const computedSubtotal = round2(draft.items.reduce((s, it) => s + lineTotal(it), 0));
+  async create(
+    draft: QuotationDraft,
+  ): Promise<{ id: string; quote_number: string }> {
+    const computedSubtotal = round2(
+      draft.items.reduce((s, it) => s + lineTotal(it), 0),
+    );
     const subtotal = round2(draft.subtotal ?? computedSubtotal);
     const discount_amount = round2(draft.discount_amount ?? 0);
     const tax_amount = round2(draft.tax_amount ?? 0);
     const total_amount = round2(
-      draft.total_amount ?? Math.max(0, subtotal - discount_amount) + tax_amount,
+      draft.total_amount ??
+        Math.max(0, subtotal - discount_amount) + tax_amount,
     );
 
     const header = {
@@ -142,26 +147,35 @@ export const quotationRepository = {
     }));
 
     // Atomic single-transaction save (Phase 2 RPC).
-    const { data: newId, error } = await supabase.rpc('save_quotation_with_items', {
-      p_id: null as unknown as string, // RPC treats null as "create new"
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      p_header: header as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      p_items: items as any,
-    });
-    if (error) throw mapRepoError(error, 'تعذّر إنشاء عرض السعر.');
-    if (!newId) throw new Error('save_quotation_with_items returned no id');
+    const { data: newId, error } = await supabase.rpc(
+      "save_quotation_with_items",
+      {
+        p_id: null as unknown as string, // RPC treats null as "create new"
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        p_header: header as any,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        p_items: items as any,
+      },
+    );
+    if (error) throw mapRepoError(error, "تعذّر إنشاء عرض السعر.");
+    if (!newId) throw new Error("save_quotation_with_items returned no id");
 
     const { data: row } = await supabase
-      .from('quotes')
-      .select('id, quote_number')
-      .eq('id', newId as string)
+      .from("quotes")
+      .select("id, quote_number")
+      .eq("id", newId as string)
       .single();
-    return (row ?? { id: newId as string, quote_number: '' }) as { id: string; quote_number: string };
+    return (row ?? { id: newId as string, quote_number: "" }) as {
+      id: string;
+      quote_number: string;
+    };
   },
 
   async updateStatus(id: string, status: QuotationStatus): Promise<void> {
-    const { error } = await supabase.from("quotes").update({ status }).eq("id", id);
+    const { error } = await supabase
+      .from("quotes")
+      .update({ status })
+      .eq("id", id);
     if (error) throw mapRepoError(error, "تعذّر تحديث حالة العرض.");
   },
 
@@ -204,7 +218,9 @@ export const quotationRepository = {
   async listPipelineOrders(limit = 50) {
     const { data, error } = await supabase
       .from("sales_orders")
-      .select("id, order_number, total_amount, status, created_at, customers(name)")
+      .select(
+        "id, order_number, total_amount, status, created_at, customers(name)",
+      )
       .order("created_at", { ascending: false })
       .limit(limit);
     if (error) throw mapRepoError(error, "تعذّر تحميل أوامر البيع.");
@@ -214,7 +230,9 @@ export const quotationRepository = {
   async listPipelineInvoices(limit = 50) {
     const { data, error } = await supabase
       .from("invoices")
-      .select("id, invoice_number, total_amount, status, payment_status, created_at, customers(name)")
+      .select(
+        "id, invoice_number, total_amount, status, payment_status, created_at, customers(name)",
+      )
       .order("created_at", { ascending: false })
       .limit(limit);
     if (error) throw mapRepoError(error, "تعذّر تحميل الفواتير.");

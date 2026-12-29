@@ -21,6 +21,4 @@ import type { InvoicePaymentApplied } from "./InvoicePaymentApplied";
 import type { InvoiceVoided } from "./InvoiceVoided";
 
 export type AnyInvoiceEvent =
-  | InvoiceIssued
-  | InvoicePaymentApplied
-  | InvoiceVoided;
+  InvoiceIssued | InvoicePaymentApplied | InvoiceVoided;

@@ -22,7 +22,11 @@ interface QuotationPrintViewProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function QuotationPrintView({ quotationId, open, onOpenChange }: QuotationPrintViewProps) {
+export function QuotationPrintView({
+  quotationId,
+  open,
+  onOpenChange,
+}: QuotationPrintViewProps) {
   const [downloading, setDownloading] = useState(false);
   const { tenantId } = useTenant();
 
@@ -43,7 +47,6 @@ export function QuotationPrintView({ quotationId, open, onOpenChange }: Quotatio
     enabled: !!quotationId && open,
   });
 
-
   const handlePrint = () => window.print();
 
   const handleDownloadPDF = async () => {
@@ -51,13 +54,14 @@ export function QuotationPrintView({ quotationId, open, onOpenChange }: Quotatio
     setDownloading(true);
     try {
       await routePdfRequest({
-        docType: 'quotation',
+        docType: "quotation",
         data: { ...quotation, items },
-        tenantId: tenantId ?? (quotation as { tenant_id?: string }).tenant_id ?? null,
+        tenantId:
+          tenantId ?? (quotation as { tenant_id?: string }).tenant_id ?? null,
       });
       toast.success("تم تحميل ملف PDF بنجاح");
     } catch (error) {
-      console.error('PDF generation error:', error);
+      console.error("PDF generation error:", error);
       toast.error("فشل في إنشاء ملف PDF");
     } finally {
       setDownloading(false);
@@ -73,8 +77,16 @@ export function QuotationPrintView({ quotationId, open, onOpenChange }: Quotatio
           <DialogTitle className="flex items-center justify-between">
             <span>معاينة عرض السعر</span>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={handleDownloadPDF} disabled={downloading}>
-                {downloading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+              <Button
+                variant="outline"
+                onClick={handleDownloadPDF}
+                disabled={downloading}
+              >
+                {downloading ? (
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 ms-2" />
+                )}
                 تحميل PDF
               </Button>
               <Button onClick={handlePrint}>
@@ -108,7 +120,11 @@ export function QuotationPrintView({ quotationId, open, onOpenChange }: Quotatio
             total: Number(item.total_price),
           }))}
           subtotal={Number(quotation.subtotal)}
-          discount={quotation.discount_amount ? Number(quotation.discount_amount) : undefined}
+          discount={
+            quotation.discount_amount
+              ? Number(quotation.discount_amount)
+              : undefined
+          }
           tax={quotation.tax_amount ? Number(quotation.tax_amount) : undefined}
           total={Number(quotation.total_amount)}
           notes={quotation.notes || undefined}

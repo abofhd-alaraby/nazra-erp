@@ -17,7 +17,11 @@ const PORTS = join(ROOT, "src", "platform", "ports");
 const portsRegistrySrc = readFileSync(join(PORTS, "PortRegistry.ts"), "utf8");
 const declared = [...portsRegistrySrc.matchAll(/"(\w+)"/g)]
   .map((m) => m[1])
-  .filter((n) => /^(notification|dialog|navigation|storage|clipboard|filePicker|share)$/.test(n));
+  .filter((n) =>
+    /^(notification|dialog|navigation|storage|clipboard|filePicker|share)$/.test(
+      n,
+    ),
+  );
 const unique = Array.from(new Set(declared));
 
 const violations = [];
@@ -30,8 +34,10 @@ for (const port of unique) {
   const browser = join(browserDir, `Browser${cap}Adapter.ts`);
   const memory = join(memoryDir, `InMemory${cap}Adapter.ts`);
   if (!existsSync(iface)) violations.push(`missing interface: ${cap}Port.ts`);
-  if (!existsSync(browser)) violations.push(`missing browser adapter: Browser${cap}Adapter.ts`);
-  if (!existsSync(memory)) violations.push(`missing memory adapter: InMemory${cap}Adapter.ts`);
+  if (!existsSync(browser))
+    violations.push(`missing browser adapter: Browser${cap}Adapter.ts`);
+  if (!existsSync(memory))
+    violations.push(`missing memory adapter: InMemory${cap}Adapter.ts`);
   // No-reverse-import: port interface must not import from ./adapters/
   if (existsSync(iface)) {
     const src = readFileSync(iface, "utf8");

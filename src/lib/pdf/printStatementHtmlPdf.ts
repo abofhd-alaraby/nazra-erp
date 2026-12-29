@@ -1,20 +1,25 @@
 /**
  * Unified one-call PDF entry point for statements of account (Wave 24).
  */
-import { buildPdfConfig, toPageConfig, type PdfConfigInput, type PdfConfig } from './config/pdfConfigSchema';
-import { preflightStatement } from './diagnostics/preflightStatement';
-import { safeRender } from './diagnostics/PdfErrorBoundary';
-import { detectTashkeel } from './arabic/typographyRules';
+import {
+  buildPdfConfig,
+  toPageConfig,
+  type PdfConfigInput,
+  type PdfConfig,
+} from "./config/pdfConfigSchema";
+import { preflightStatement } from "./diagnostics/preflightStatement";
+import { safeRender } from "./diagnostics/PdfErrorBoundary";
+import { detectTashkeel } from "./arabic/typographyRules";
 import {
   renderStatementHtml,
   STATEMENT_HTML_CSS,
   type StatementHtmlData,
-} from './templates/StatementHtmlTemplate';
-import { composeRenderPayload } from './templates/TemplateComposer';
-import { htmlPdfEngine } from './engine/HtmlPdfEngine';
-import { buildDocFilename } from './utils/filename';
+} from "./templates/StatementHtmlTemplate";
+import { composeRenderPayload } from "./templates/TemplateComposer";
+import { htmlPdfEngine } from "./engine/HtmlPdfEngine";
+import { buildDocFilename } from "./utils/filename";
 
-export type PrintStatementOutput = 'save' | 'blob';
+export type PrintStatementOutput = "save" | "blob";
 
 export interface PrintStatementPdfOptions {
   config?: PdfConfigInput;
@@ -42,8 +47,7 @@ export interface PrintStatementPdfFailure {
 }
 
 export type PrintStatementPdfResult =
-  | PrintStatementPdfSuccess
-  | PrintStatementPdfFailure;
+  PrintStatementPdfSuccess | PrintStatementPdfFailure;
 
 export async function printStatementHtmlPdf(
   raw: StatementHtmlData,
@@ -51,9 +55,14 @@ export async function printStatementHtmlPdf(
 ): Promise<PrintStatementPdfResult> {
   const pf = preflightStatement(raw);
   if (!pf.valid) {
-    const msg = pf.errors.map((e) => `${e.field}: ${e.message}`).join('؛ ');
+    const msg = pf.errors.map((e) => `${e.field}: ${e.message}`).join("؛ ");
     if (opts.strict) throw new Error(`Preflight failed — ${msg}`);
-    return { ok: false, errorCode: 'invalid-payload', message: msg, details: pf.errors };
+    return {
+      ok: false,
+      errorCode: "invalid-payload",
+      message: msg,
+      details: pf.errors,
+    };
   }
   const data = pf.sanitized;
 
@@ -71,7 +80,10 @@ export async function printStatementHtmlPdf(
   };
 
   const tashkeel = detectTashkeel(
-    [enriched.notes ?? '', ...enriched.transactions.map((t) => t.description ?? '')].join(' '),
+    [
+      enriched.notes ?? "",
+      ...enriched.transactions.map((t) => t.description ?? ""),
+    ].join(" "),
   );
   const { html, css } = composeRenderPayload({
     html: renderStatementHtml(enriched),
@@ -80,18 +92,22 @@ export async function printStatementHtmlPdf(
     hasTashkeel: tashkeel,
   });
 
-  const filename = opts.filename ?? buildDocFilename('statement', data.statementNumber);
+  const filename =
+    opts.filename ?? buildDocFilename("statement", data.statementNumber);
   const result = await safeRender<Blob>(
     async () => {
       const out = await htmlPdfEngine.render(
-        { page: pageCfg, theme: { fontKey: config.typography.fontKey } as never },
+        {
+          page: pageCfg,
+          theme: { fontKey: config.typography.fontKey } as never,
+        },
         {
           html,
           css,
-          dir: 'rtl',
+          dir: "rtl",
           embedArabicFont: config.behavior.embedFonts,
           fontKey: config.typography.fontKey,
-          documentType: 'statement' as never,
+          documentType: "statement" as never,
         },
         filename,
       );
@@ -110,7 +126,7 @@ export async function printStatementHtmlPdf(
     };
   }
 
-  if ((opts.output ?? 'save') === 'save') {
+  if ((opts.output ?? "save") === "save") {
     triggerDownload(result.value, filename);
   }
 
@@ -125,9 +141,9 @@ export async function printStatementHtmlPdf(
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
-  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  if (typeof document === "undefined" || typeof URL === "undefined") return;
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
