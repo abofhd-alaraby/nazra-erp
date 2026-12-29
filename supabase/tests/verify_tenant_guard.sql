@@ -966,14 +966,14 @@ begin
     -- التصنيف هو اللي بيفصل «جدول مرجعي عالمي» عن «صفوف مستأجر ناقصة» — رقم واحد
     -- بيجمع الاتنين بيبقى رقم بيضلّل.
     with facts as (
-      select t,
+      select u.t as t,
              tt.has_tenant,
              tt.tenant_not_null,
              coalesce(cl.relrowsecurity, false) as rls_on,
              (select count(*) from pg_policies pp
-               where pp.schemaname = 'public' and pp.tablename = t) as policies,
+               where pp.schemaname = 'public' and pp.tablename = u.t) as policies,
              exists (select 1 from pg_policies pp
-                      where pp.schemaname = 'public' and pp.tablename = t
+                      where pp.schemaname = 'public' and pp.tablename = u.t
                         and pp.permissive = 'RESTRICTIVE'
                         and pp.cmd in ('INSERT','UPDATE','ALL')
                         and replace(replace(coalesce(nullif(btrim(pp.with_check),''),
@@ -982,10 +982,12 @@ begin
                     ) as restrict_exact,
              case when tt.has_tenant then
                coalesce((xpath('/row/c/text()',
-                 query_to_xml(format('select count(*) as c from public.%I where tenant_id is null', t),
+                 query_to_xml(format('select count(*) as c from public.%I where tenant_id is null', u.t),
                               false, true, '')))[1]::text::int, -1)
              else 0 end as orphans
-        from unnest(public.restore_import_tables()) as t
+        -- الاسم مسمّى صريح (u.t): `as t` بتخلي `t` اسم جدول واسم عمود في نفس الاستعلام،
+        -- فأي إشارة لـ`t` بتبقى ملتبسة (42702). حصلت فعلًا في الرن 52504596806.
+        from unnest(public.restore_import_tables()) as u(t)
         left join (
           select c2.relname::text as t, true as has_tenant, a.attnotnull as tenant_not_null
             from pg_class c2
@@ -993,8 +995,8 @@ begin
             join pg_attribute a on a.attrelid = c2.oid
              and a.attname = 'tenant_id' and a.attnum > 0 and not a.attisdropped
            where n2.nspname = 'public'
-        ) tt on tt.t = t
-        left join pg_class cl on cl.relname = t
+        ) tt on tt.t = u.t
+        left join pg_class cl on cl.relname = u.t
          and cl.relnamespace = 'public'::regnamespace and cl.relkind = 'r'
     )
     select coalesce(string_agg(
