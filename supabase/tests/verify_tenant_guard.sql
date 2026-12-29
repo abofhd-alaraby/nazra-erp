@@ -71,6 +71,15 @@ end $$;
 --       و§٧ و§٧-ب بيقروا منه. رقم في مكانين = واحد فيهم هيعدّي برقم غلط بعد أي إضافة شرط.
 --       السبب: `count(*) filter (where …)` على مجموعة فاضية بيرجّع صفر، و«صفر false»
 --       مش نجاح — «عشرة، فيهم صفر false» هو النجاح.
+-- لقطة حالة الجلسة **قبل** أي فحص: بتتقارن في آخر الملف. مش قيمة مكتوبة — لقطة فعلية.
+create temp table if not exists _session_snapshot(
+  cur_role text, sess_role text, jwt_claims text, sp text);
+delete from _session_snapshot;
+insert into _session_snapshot
+select current_user::text, session_user::text,
+       coalesce(current_setting('request.jwt.claims', true), ''),
+       coalesce(current_setting('search_path', true), '');
+
 create temp table if not exists _expect_readiness(conditions int);
 delete from _expect_readiness;
 insert into _expect_readiness values (10);
@@ -349,21 +358,16 @@ begin
     begin
       -- كل سياسات SELECT على الجدول بتتخفّف: RESTRICTIVE وPERMISSIVE مع بعض.
       -- تخفيف واحدة بس مش كفاية — التانية بتفضل بتفلتر الصف، والخط الأساسي بيطلع كدّاب.
-      declare _p text;
-      begin
-        for _p in select policyname from pg_policies
-                   where schemaname = 'public' and tablename = 'system_settings' and cmd in ('SELECT','ALL')
-        loop
-          execute format('alter policy %I on public.system_settings using (true)', _p);
-        end loop;
-      end;
+      -- **مفيش تخفيف سياسة هنا (جولة ٢٠٢٦-١٢-٢٩):** الملف ده بيتشغّل على قاعدة شغالة، وتخفيف
+      -- سياسة حماية — ولو اترجعت — مش شغل ملف فحص. القياس انتقل لـ`verify_tenant_guard_mutating.sql`.
+      raise exception 'SKIP_MUTATING: خط أساس العزل محتاج تخفيف سياسة — مش في ملف قراءة فقط';
       set local role authenticated;
       select count(*) into _auth_baseline from public.system_settings where setting_key = _probe;
       reset role;
       _baseline_done := true;
     exception when others then
       begin reset role; exception when others then null; end;
-      raise notice 'RSLT skip SKIP_ELEVATED: خط أساس العزل مش ممكن بالدور الحالي (%) — القياس ده محتاج مالك الجدول', sqlerrm;
+      raise notice 'RSLT skip SKIP_MUTATING: خط أساس العزل مش ممكن هنا (%) — محتاج تخفيف سياسة، والملف ده قراءة فقط', sqlerrm;
     end;
 
   exception when others then
@@ -572,7 +576,7 @@ begin
   end;
   -- ٣) التعبئة من service_role (الثقب اللي اتقاس): تترفض من الحارس نفسه.
   begin
-  --    **محتاج دور أعلى** (superuser) عشان `alter role … bypassrls` و`set role service_role`.
+  --    **محتاج دور أعلى** (superuser) عشان `set role service_role` — وكان هنا تعديل صلاحيات دائم، اتشال، والفحص بيرفض بدل ما يصلّح.
   --    في بيئة دورها ضيق بيتخطّى ويطبع SKIP_ELEVATED — مش بينجح ومش بيفشل.
   if not _can_elevate then
     raise notice 'RSLT skip SKIP_ELEVATED: الحالة ٣ (تعبئة من service_role) محتاجة دور superuser — اتخطّت';
@@ -580,9 +584,9 @@ begin
   --    البيئة لازم تطابق المنشورة: service_role عنده BYPASSRLS هناك (مقيس من 15-roles.tsv).
   --    لو ناقص هنا، RLS بيرفض الأول والحارس مش بيتنفّذ — يعني الأخضر بيبقى لسبب غلط.
   if not (select rolbypassrls from pg_roles where rolname = 'service_role') then
-    -- **الفحص ما بيصلّحش بيئة — بيرفضها (جولة ٢٠٢٦-١٢-٢٩).** كان هنا `alter role service_role
-    -- bypassrls`: تغيير دائم في صلاحيات دور على الكلاستر، جوّه ملف اسمه «فحص»، وبيغيّر
-    -- الحاجة اللي بيقيسها من غير ما يرجّعها. اتشال، ومكانه رفض صريح.
+    -- **الفحص ما بيصلّحش بيئة — بيرفضها (جولة ٢٠٢٦-١٢-٢٩).** كان هنا تعديل صلاحيات دائم
+    -- على دور الكلاستر، جوّه ملف اسمه «فحص»، وبيغيّر الحاجة اللي بيقيسها من غير ما يرجّعها.
+    -- اتشال، والفحص بيرفض بدل ما يصلّح.
     raise exception 'RSLT fail FAIL_FILL_SERVICE_ROLE_ENV: service_role مش عنده BYPASSRLS هنا — البيئة مش مطابقة للمنشورة (هناك عنده). الفحص ما بيغيّرش صلاحيات، فبيرفض';
   end if;
   begin
@@ -809,26 +813,10 @@ begin
   begin
   --     الكناري بيرمي لو اشتغل: تعدية تحديث عمود تاني = الحارس ما اشتغلش؛
   --     ورميه على tenant_id = الكناري نفسه شغّال، فالتعدية اللي فوق مش دليل كدّاب.
-  if not _owns_guard then
-    raise notice 'RSLT skip SKIP_ELEVATED: الحالة ١٢-أ (تحديث عمود تاني) محتاجة مالك الدالة % — اتخطّت', current_user;
-    raise notice 'RSLT skip SKIP_ELEVATED: الحالة ١٢-ب (الكناري) محتاجة مالك الدالة % — اتخطّت', current_user;
-  else
-  create or replace function public.prevent_tenant_reassignment() returns trigger
-    language plpgsql as $fn$ begin raise exception 'CANARY_GUARD_FIRED'; end $fn$;
-  begin
-    update public.system_settings set setting_value = setting_value where setting_key = _probe;
-    raise notice 'RSLT ok OK_GUARD_NOT_FIRED_ON_OTHER_COLUMN: تحديث عمود تاني عدّى والحارس ما اشتغلش';
-  exception when others then
-    raise exception 'RSLT fail FAIL_GUARD_FIRED_ON_OTHER_COLUMN: الحارس اشتغل على تحديث مش بيلمس tenant_id (%)', sqlerrm;
-  end;
-  begin
-    update public.system_settings set tenant_id = tenant_id where setting_key = _probe;
-    raise exception 'RSLT fail FAIL_CANARY_INERT: الكناري ماشتغلش على tenant_id — التعدية اللي فوق مش دليل';
-  exception when sqlstate 'P0001' then
-    if sqlerrm like 'FAIL_CANARY_INERT%' then raise; end if;
-    raise notice 'RSLT ok OK_CANARY: الكناري اشتغل على tenant_id (فالتعدية اللي فوق حقيقية)';
-  end;
-  end if;
+  -- **مفيش تبديل تعريف دالة هنا (جولة ٢٠٢٦-١٢-٢٩):** الكناري بيستبدل دالة الحارس، ولو رجّعها،
+  -- مش شغل ملف فحص على قاعدة شغالة. القياس انتقل لـ`verify_tenant_guard_mutating.sql`.
+  raise notice 'RSLT skip SKIP_MUTATING: الحالة ١٢-أ (تحديث عمود تاني) محتاجة تبديل تعريف الدالة — في ملف فحص التعديل';
+  raise notice 'RSLT skip SKIP_MUTATING: الحالة ١٢-ب (الكناري) محتاجة تبديل تعريف الدالة — في ملف فحص التعديل';
   exception when others then
     if sqlerrm like 'RSLT fail%' then
       raise notice '%', sqlerrm;
@@ -1140,24 +1128,6 @@ begin
   end;
 end $$;
 
--- ١٠-أ) **حالة الجلسة بعد كل الفحوص: صفر أثر.** الفحص بيدخل جوّه أدوار ويحط سياق مستخدم
---      عشان يقيس الرفض؛ لو ساب أي واحد فيهم شغّال، أي فحص بعده بيقيس على هوية غلط.
---      الفحص ده بيقيس الحالة اللي الفحص نفسه سايبها — مش بيصلّحها.
-do $$
-declare _cur text; _sess text; _claims text;
-begin
-  _cur    := current_user::text;
-  _sess   := session_user::text;
-  _claims := coalesce(current_setting('request.jwt.claims', true), '');
-  if _cur <> _sess then
-    raise exception 'RSLT fail FAIL_SESSION_LEAK: current_user=% مش session_user=% — انتحال هوية فضل شغال بعد الفحص', _cur, _sess;
-  end if;
-  if _claims <> '' then
-    raise exception 'RSLT fail FAIL_SESSION_LEAK: request.jwt.claims فضل مضبوط (%) — سياق مستخدم اتسرّب', left(_claims, 80);
-  end if;
-  raise notice 'RSLT ok OK_SESSION_CLEAN: current_user=session_user=% · request.jwt.claims فاضي — مفيش انتحال فاضل', _cur;
-end $$;
-
 -- ١١) بيئة الفحص: **بتتطبع كرقم**، مش بتتفسر. السطر اللي تحت بيطلع `env=0` لو البيئة سليمة.
 --     الشرط في الـworkflow هو `env = 0`، فلازم الرقم يطلع من الملف نفسه.
 --     اتنين هما اللي بيخلوا أي فحص عديم المعنى: اتصال مش قابل للكتابة، و`auth.uid()`
@@ -1192,4 +1162,32 @@ begin
   else
     raise notice 'RSLT env=0 ENV_OK: اتصال قابل للكتابة · auth.uid() بيقرا request.jwt.claims';
   end if;
+end $$;
+
+-- ١٢) **حالة الجلسة بعد كل الفحوص: مقارنة بلقطة، مش قيمة متوقعة.**
+--      الفحص بيدخل جوّه أدوار ويحط سياق مستخدم عشان يقيس الرفض؛ لو ساب أي واحد فيهم
+--      شغّال، أي فحص بعده بيقيس على هوية غلط. اللقطة اتاخدت في أول الملف، والمقارنة هنا.
+do $$
+declare _cur text; _sess text; _claims text; _sp text;
+        _cur0 text; _sess0 text; _claims0 text; _sp0 text;
+begin
+  select current_user::text, session_user::text,
+         coalesce(current_setting('request.jwt.claims', true), ''),
+         coalesce(current_setting('search_path', true), '')
+    into _cur, _sess, _claims, _sp;
+  select cur_role, sess_role, jwt_claims, sp
+    into _cur0, _sess0, _claims0, _sp0
+    from _session_snapshot;
+  if _cur is distinct from _cur0 or _sess is distinct from _sess0 then
+    raise exception 'RSLT fail FAIL_SESSION_LEAK: الهوية اتغيّرت — current_user % → % · session_user % → %',
+      _cur0, _cur, _sess0, _sess;
+  end if;
+  if _claims is distinct from _claims0 then
+    raise exception 'RSLT fail FAIL_SESSION_LEAK: request.jwt.claims اتغيّر — كان «%» وبقى «%»', left(_claims0,60), left(_claims,60);
+  end if;
+  if _sp is distinct from _sp0 then
+    raise exception 'RSLT fail FAIL_SESSION_LEAK: search_path اتغيّر — كان «%» وبقى «%»', _sp0, _sp;
+  end if;
+  raise notice 'RSLT ok OK_SESSION_CLEAN: الهوية والسياق زي اللقطة بالحرف — current_user=session_user=% · claims=«%» · search_path=«%»',
+    _cur, left(_claims,20), _sp;
 end $$;
