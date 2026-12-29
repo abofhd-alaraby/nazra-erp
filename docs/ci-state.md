@@ -47,3 +47,27 @@
 **`role_section_baseline` بتتستنتج من نص السياسات، مش من بيانات.** الشرط: سياسة في `public` نصّها فيه `check_section_permission` و`has_role`، وبصيغة `has_role(auth.uid(), '<role>'` و`'<section>'::text, '<action>'` بالحرف.
 
 **يعني أي تغيير في صياغة سياسة بيسقّط صفوف البذرة بهدوء** — من غير خطأ، ومن غير تنبيه، ولحد ما بوابة لاحقة توقف. **«الحالة المعروفة الصح» بتتغيّر لما حد يعدّل نص سياسة، وده عكس اللي البوابة موجودة عشانه.**
+
+## ٦) فرق البيئة: مقاس، ومؤكد
+
+**نفس الملفات، ونفس `local_supabase_env.sql`، ونتيجتين مختلفتين. الفرق إصدار القاعدة.**
+
+| | PostgreSQL 16.2 (بيئة وكيل التثبيت) | PostgreSQL 17.12 (بيئة الـCI) |
+|---|---|---|
+| `role_section_baseline` صفوف | **٤٦** (accountant=6 · admin=22 · hr=2 · sales=9 · warehouse=7) | **٠** |
+| `APPLIED` | **342/342 · FAILED=none** | **285/342** — وقف عند `20261216151000_invoice_money_rpc_gate.sql` |
+
+مخرج تشخيص الـCI (run `52535610033`، خطوة `if: always()`):
+```
+server: PostgreSQL 17.12 on x86_64-pc-linux-gnu
+role_section_baseline rows: 0
+distinct roles: (فاضي)
+policies in public: 838
+section policies: approval_records_section_delete on approval_records … (موجودة)
+ledger rows: 286 · phase rows: 571 (before=286 after=285)
+```
+**السياسات موجودة (٨٣٨ سياسة، وفيها سياسات `*_section_*`)، والبذرة طلعت صفر صفوف.** يعني السياسات مش ناقصة — **نص `qual`/`with_check` اللي الـregexp بيدوّر فيه هو اللي اتغيّر مع الإصدار.**
+
+**الخلاصة: البناء بيتغيّر مع إصدار القاعدة. مش عيب في الرانر، ومش فرق بيئة شريمي — الاتنين بيستخدموا `local_supabase_env.sql` نفسه.** والقرار (القايمة تتكتب صريحة) مسجّل في `docs/install-completion.md`، مش منفّذ.
+
+**وأول رقم في التشغيل ده كان `FILES=342` بدل `286`** بعد إصلاح العدّ — فالرقم بقى بيقيس الملفات على القرص.
