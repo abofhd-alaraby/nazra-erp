@@ -255,7 +255,32 @@ drop function if exists public.tenant_guard_ops_role();
 drop function if exists public.restore_import_warnings();
 
 -- ٥) جدول الإعدادات آخر حاجة (بصمات الكائنات كانت لازمة للتحقق فوق)
+--     قبل الحذف: هل الدور اللي هنشيله بعدين الحزمة هي اللي عملته؟
+create temp table if not exists _rb_role(created boolean);
+delete from _rb_role;
+insert into _rb_role
+select coalesce((select value = 't' from public.tenant_guard_config where key = 'ops_role_created'), false);
 drop table if exists public.tenant_guard_config;
+
+-- ٥-ب) دور التشغيل: بنشيله **بس** لو الحزمة هي اللي عملته (متماثل مع الإنشاء).
+--     دور كان موجود قبلها مش بتاعنا، فمايتشالش.
+do $$
+declare _created boolean;
+begin
+  select created into _created from _rb_role;
+  if coalesce(_created, false)
+     and exists (select 1 from pg_roles where rolname = 'nazra_guard_ops') then
+    begin
+      execute 'revoke nazra_guard_ops from postgres';
+      execute 'drop role nazra_guard_ops';
+      raise notice 'ROLLBACK_OPS_ROLE_DROPPED';
+    exception when others then
+      raise exception 'ROLLBACK_OPS_ROLE_STUCK: الدور nazra_guard_ops اتعمل بالحزمة ومش عارف أشيله: %', sqlerrm;
+    end;
+  else
+    raise notice 'ROLLBACK_OPS_ROLE_KEPT: مش من إنشاء الحزمة';
+  end if;
+end $$;
 
 -- ٦) صف مفتاح التفعيل: الرجوع بيشيله. صف مقفول فاضل بعد الرجوع أثر بيوهم إن الحزمة لسه ليها وجود،
 --    وإعادة التركيب بعدها بتقرا صف قديم بدل ما تبدأ نضيف.

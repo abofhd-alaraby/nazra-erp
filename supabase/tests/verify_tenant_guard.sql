@@ -394,7 +394,7 @@ begin
    where table_name = 'system_settings' and operation = 'UPDATE'
      and record_id = _pid
      and after_value ->> 'tenant_id' = _t::text
-     and after_value ->> 'db_role' = public.tenant_guard_ops_role()::text
+     and pg_has_role((after_value ->> 'db_role')::name, public.tenant_guard_ops_role(), 'MEMBER')
      and changed_fields @> array['tenant_id']
      and user_id is null;
   if not _ok then
@@ -409,7 +409,7 @@ begin
   -- ٢) التعبئة بـUPDATE مباشر من دور التشغيل: مسار تشغيلي شرعي، بيعدّي
   update public.system_settings set tenant_id = _t where setting_key = _probe2 and tenant_id is null;
   select count(*) = 1 into _ok from public.audit_trail
-   where table_name = 'system_settings' and after_value ->> 'db_role' = public.tenant_guard_ops_role()::text
+   where table_name = 'system_settings' and pg_has_role((after_value ->> 'db_role')::name, public.tenant_guard_ops_role(), 'MEMBER')
      and record_id = (select id from public.system_settings where setting_key = _probe2);
   if not _ok then
     raise exception 'RSLT fail FAIL_FILL_DIRECT_OPS: UPDATE مباشر من postgres عدّى بلا سطر تدقيق';
@@ -660,4 +660,53 @@ begin
      and not exists (select 1 from pg_attribute tt
                       where tt.attrelid = tgt.oid and tt.attname = 'tenant_id' and not tt.attisdropped);
   raise notice 'INFO_CROSS_TENANT_REF: % مرجع — %', coalesce(_n,0), coalesce(_names,'(لا شيء)');
+end $$;
+
+-- ١٠) شرط القبول ١: دور التشغيل ضيق ومسمّى، ومفيش دور تطبيق عضو فيه (مباشر أو غير مباشر)
+do $$
+declare
+  _r record;
+  _members text[];
+  _bad text;
+  _indirect text;
+begin
+  select r.rolname, r.rolcanlogin, r.rolsuper, r.rolbypassrls
+    into _r
+    from pg_roles r
+   where r.rolname = public.tenant_guard_ops_role();
+  if not found then
+    raise exception 'RSLT fail FAIL_OPS_ROLE_MISSING: الدور % مش موجود في القاعدة', public.tenant_guard_ops_role();
+  end if;
+  if _r.rolcanlogin or _r.rolsuper or _r.rolbypassrls then
+    raise exception 'RSLT fail FAIL_OPS_ROLE_WIDE: % canlogin=% · superuser=% · bypassrls=% — دور تعبئة ضيق مش واسع',
+      _r.rolname, _r.rolcanlogin, _r.rolsuper, _r.rolbypassrls;
+  end if;
+
+  select coalesce(array_agg(m.rolname order by m.rolname) filter (where m.rolname is not null), '{}')
+    into _members
+    from pg_auth_members am
+    join pg_roles m on m.oid = am.member
+   where am.roleid = (select oid from pg_roles where rolname = public.tenant_guard_ops_role());
+
+  select string_agg(x, ', ' order by x) into _bad
+    from unnest(_members) x
+   where x in ('service_role', 'authenticated', 'anon');
+
+  with recursive m as (
+    select am.member from pg_auth_members am
+     where am.roleid = (select oid from pg_roles where rolname = public.tenant_guard_ops_role())
+    union
+    select am.member from pg_auth_members am join m on m.member = am.roleid
+  )
+  select string_agg(pg_get_userbyid(m.member), ', ' order by pg_get_userbyid(m.member)) into _indirect
+    from m
+   where pg_get_userbyid(m.member) in ('service_role', 'authenticated', 'anon');
+
+  if _bad is not null or _indirect is not null then
+    raise exception 'RSLT fail FAIL_OPS_ROLE_APP_MEMBER: دور تطبيق عضو في دور التشغيل (مباشر=%) (غير مباشر=%) — التصريح بيبقى شكلي',
+      coalesce(_bad, 'لا'), coalesce(_indirect, 'لا');
+  end if;
+
+  raise notice 'RSLT ok OK_OPS_ROLE_NARROW: % · canlogin=f · superuser=f · bypassrls=f · الأعضاء={%} · صفر دور تطبيق',
+    _r.rolname, array_to_string(_members, ', ');
 end $$;

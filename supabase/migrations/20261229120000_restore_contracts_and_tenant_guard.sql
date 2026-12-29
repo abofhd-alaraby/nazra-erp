@@ -485,6 +485,21 @@ begin
     _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
   end;
   return query select 'write_role_coverage'::text, _ok, _detail;
+
+  -- ١٠) دور التشغيل نفسه ضيق: مابيدخلش · مش superuser · مش bypassrls.
+  begin
+    select (r.rolcanlogin = false and r.rolsuper = false and r.rolbypassrls = false),
+           format('ops_role=%s · canlogin=%s · superuser=%s · bypassrls=%s',
+                  r.rolname, r.rolcanlogin, r.rolsuper, r.rolbypassrls)
+      into _ok, _detail
+      from pg_roles r where r.rolname = public.tenant_guard_ops_role();
+    if _ok is null then
+      _ok := false; _detail := format('ops_role=%s مش موجود كدور', public.tenant_guard_ops_role());
+    end if;
+  exception when others then
+    _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
+  end;
+  return query select 'ops_role_narrow'::text, _ok, _detail;
 end
 $$;
 
@@ -698,8 +713,25 @@ create table if not exists public.tenant_guard_config (
   value      text not null,
   updated_at timestamptz not null default now()
 );
+-- دور تشغيل ضيق مخصص: بيتعمل هنا، عشان مايبقاش الاعتماد على `postgres`
+-- (اللي هو superuser + bypassrls + canlogin، وده مش دور تعبئة ضيق).
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'nazra_guard_ops') then
+    execute 'create role nazra_guard_ops nologin nosuperuser nobypassrls nocreatedb nocreaterole noinherit';
+    insert into public.tenant_guard_config(key, value) values ('ops_role_created', 't')
+    on conflict (key) do update set value = 't';
+  else
+    -- الدور كان موجود قبل الحزمة: الرجوع مايشيلهوش (مش بتاعنا).
+    insert into public.tenant_guard_config(key, value) values ('ops_role_created', 'f')
+    on conflict (key) do nothing;
+  end if;
+  -- المالك (postgres) عضو فيه: هو اللي بيشغّل الترحيل وبيستدعي fill_tenant_id.
+  execute 'grant nazra_guard_ops to postgres';
+end $$;
+
 insert into public.tenant_guard_config(key, value)
-values ('ops_role', 'postgres')
+values ('ops_role', 'nazra_guard_ops')
 on conflict (key) do nothing;
 revoke all on table public.tenant_guard_config from public, anon, authenticated, service_role;
 -- طبقة تانية تحت المنحة: الجدول ده جذر ثقة الحارس (اسم دور التشغيل + بصمات الكائنات).
@@ -735,9 +767,9 @@ as $$
     select public.tenant_guard_ops_role() as ops_role
   )
   select 'ops_role_is_default'::text,
-         format('ops_role=%s — الافتراضي بتاع التركيب المحلي. الإنتاج لازم يحط دور تشغيل ضيق مخصص', r.ops_role)
+         format('ops_role=%s — الافتراضي اللي بيعمله التركيب. الإنتاج يقدر يحط دور تشغيل أضيق باسمه', r.ops_role)
     from r
-   where r.ops_role = 'postgres'
+   where r.ops_role = 'nazra_guard_ops'
   union all
   -- صفوف موجودة قبل الحارس وبلا شركة: بتفضل NULL، ومفيش مسار بيعبّيها غير العملية المسمّاة.
   select 'unattributed_rows'::text,
@@ -816,7 +848,7 @@ end
 $$;
 revoke all on function public.fill_tenant_id(regclass, uuid, uuid)
   from public, anon, authenticated, service_role;
-grant execute on function public.fill_tenant_id(regclass, uuid, uuid) to postgres;
+grant execute on function public.fill_tenant_id(regclass, uuid, uuid) to nazra_guard_ops;
 
 -- نفس العملية على مستوى الجدول (تعبئة كل الصفوف اللي بلا شركة) — المسار اللي بيستدعيه
 -- supabase/repairs/fix_seed.sql بدل `UPDATE … SET tenant_id` المباشر.
@@ -865,7 +897,7 @@ end
 $$;
 revoke all on function public.fill_tenant_id(regclass, uuid)
   from public, anon, authenticated, service_role;
-grant execute on function public.fill_tenant_id(regclass, uuid) to postgres;
+grant execute on function public.fill_tenant_id(regclass, uuid) to nazra_guard_ops;
 
 -- ---------------------------------------------------------------------
 -- ٤) حارس عدم تغيير الشركة.
