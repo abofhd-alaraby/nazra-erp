@@ -110,14 +110,14 @@ jobs:
         run: |
           DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
           if [ -z "$DB_URL" ]; then echo "no DB_URL"; exit 2; fi
-          for v in 1.207.9 1.200.3 2.0.0; do
+          for v in 1.207.9 1.223.10 1.226.4 2.0.0; do
             if npx --yes supabase@$v gen types typescript --db-url "$DB_URL" > /tmp/t-$v.ts 2>/tmp/e-$v.txt; then
               L=$(wc -l < /tmp/t-$v.ts)
               D=$(diff /tmp/t-$v.ts src/integrations/supabase/types.ts | wc -l)
               S=$(sha256sum /tmp/t-$v.ts | cut -d" " -f1)
               echo "GENRESULT version=$v lines=$L difflines=$D sha=$S"
             else
-              echo "GENFAIL version=$v err=$(head -2 /tmp/e-$v.txt | tr '\n' ' ')"
+              echo "GENFAIL version=$v err=$(grep -v "npm warn" /tmp/e-$v.txt | tail -4 | tr '\n' ' ')"
             fi
           done
 
