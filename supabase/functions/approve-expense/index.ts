@@ -154,19 +154,36 @@ serve(async (req) => {
       );
     }
 
-    // 1. Check if user has admin or accountant role
+    // 1. Check if user has admin or accountant role.
+    // has_role() filters on public.get_current_tenant(), which resolves from
+    // auth.uid(). With the service-role client that is NULL, so it returned
+    // false for admins and accountants alike. It must run on the caller's client.
     console.log("[approve-expense] Checking user role...");
-    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
+    const [adminRes, accountantRes] = await Promise.all([
+      supabaseAuth.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      supabaseAuth.rpc("has_role", { _user_id: userId, _role: "accountant" }),
+    ]);
 
-    const { data: isAccountant } = await supabaseAdmin.rpc("has_role", {
-      _user_id: userId,
-      _role: "accountant",
-    });
+    // "Could not check" is not "denied".
+    if (adminRes.error || accountantRes.error) {
+      console.error(
+        "[approve-expense] permission check failed:",
+        adminRes.error?.message ?? accountantRes.error?.message,
+      );
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Could not verify your role right now. Try again shortly.",
+          code: "PERMISSION_CHECK_UNAVAILABLE",
+        }),
+        {
+          status: 503,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
 
-    if (!isAdmin && !isAccountant) {
+    if (adminRes.data !== true && accountantRes.data !== true) {
       return new Response(
         JSON.stringify({
           success: false,

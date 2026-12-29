@@ -85,22 +85,48 @@ Deno.serve(async (req) => {
 
     console.log("Using tenant:", tenantId);
 
-    // Authorization: verify user has 'customers.view' permission (admin always allowed)
-    const { data: isAdmin } = await adminClient.rpc("has_role", {
+    // Authorization: verify user has 'customers.view' permission (admin always allowed).
+    // Both helpers filter on public.get_current_tenant(), which resolves from
+    // auth.uid(): with the service-role client that is NULL, so every caller was
+    // refused. They must run on the caller's own client.
+    const adminCheck = await userClient.rpc("has_role", {
       _user_id: user.id,
       _role: "admin",
     });
-    let allowed = isAdmin === true;
-    if (!allowed) {
-      const { data: hasPerm } = await adminClient.rpc(
-        "check_section_permission",
+    if (adminCheck.error) {
+      console.error("Role check failed:", adminCheck.error.message);
+      return new Response(
+        JSON.stringify({
+          error: "Could not verify your permissions right now",
+          code: "PERMISSION_CHECK_UNAVAILABLE",
+        }),
         {
-          _user_id: user.id,
-          _section: "customers",
-          _action: "view",
+          status: 503,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
         },
       );
-      allowed = hasPerm === true;
+    }
+    let allowed = adminCheck.data === true;
+    if (!allowed) {
+      const permCheck = await userClient.rpc("check_section_permission", {
+        _user_id: user.id,
+        _section: "customers",
+        _action: "view",
+      });
+      if (permCheck.error) {
+        console.error("Permission check failed:", permCheck.error.message);
+        return new Response(
+          JSON.stringify({
+            error: "Could not verify your permissions right now",
+            code: "PERMISSION_CHECK_UNAVAILABLE",
+          }),
+          {
+            status: 503,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
+      allowed = permCheck.data === true;
     }
     if (!allowed) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {

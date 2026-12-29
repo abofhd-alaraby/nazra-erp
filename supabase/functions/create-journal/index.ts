@@ -151,17 +151,34 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Check permission - only admin or accountant
-    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
-      _user_id: userId,
-      _role: "admin",
-    });
-    const { data: isAccountant } = await supabaseAdmin.rpc("has_role", {
-      _user_id: userId,
-      _role: "accountant",
-    });
+    // Check permission - only admin or accountant.
+    // has_role() filters on public.get_current_tenant(), which resolves from
+    // auth.uid(). Called with the service-role client that is NULL, so the
+    // function returned false for admins and accountants alike and every
+    // caller got NO_PERMISSION. It has to run on the caller's own client.
+    const [adminRes, accountantRes] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      supabase.rpc("has_role", { _user_id: userId, _role: "accountant" }),
+    ]);
 
-    if (!isAdmin && !isAccountant) {
+    // "Could not check" is not "denied": an RPC failure is reported as 503 with
+    // its own code, never as a permission refusal.
+    if (adminRes.error || accountantRes.error) {
+      console.error(
+        "[create-journal] permission check failed:",
+        adminRes.error?.message ?? accountantRes.error?.message,
+      );
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "تعذّر التحقق من صلاحيتك الآن. أعد المحاولة بعد لحظات.",
+          code: "PERMISSION_CHECK_UNAVAILABLE",
+        }),
+        { status: 503, headers: respHeaders },
+      );
+    }
+
+    if (adminRes.data !== true && accountantRes.data !== true) {
       return new Response(
         JSON.stringify({
           success: false,
