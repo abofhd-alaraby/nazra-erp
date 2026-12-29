@@ -7,20 +7,32 @@
 #   public.migration_log         صف واحد لكل ملف، قبل التنفيذ — الليدجر الرسمي.
 #   public.migration_apply_phase صف before قبل التنفيذ وصف after بعده.
 #
-# ملف بيقع في النص بيسيب صف before بدون after، والاسكربت بيقف عنده. ملف لسه
+# ملف بيقع في النص بيسيب صف before بدون after، والاسكريبت بيقف عنده. ملف لسه
 # ما اتفتحش مش بيسيب ولا صف — عشان «لسه ما اشتغلتش» تبقى مختلفة عن «اشتغلت
 # وفشلت»، ودي الفرق اللي السجل الحالي مش قادر يقوله.
 #
-# الاستخدام: apply_files.sh <db> <migrations_dir> [published|copy]
+# الاستخدام: apply_files.sh <migrations_dir> [published|copy]
+#
+# الاتصال: من متغيرات البيئة بس — PGHOST · PGPORT · PGUSER · PGDATABASE
+# (و PGPASSWORD لو القاعدة بتطلبها). مفيش مسار افتراضي مثبّت جوّه السكربت:
+# الافتراضي اللي بيشتغل على صندوق واحد بيفشل بصمت على أي جهاز تاني، والفشل
+# الصامت أسوأ من الرفض. لو أي واحد من الأربعة ناقص، السكربت بيرفض ويخرج بـ4.
 set -uo pipefail
 
-DB=${1:?db}
-DIR=${2:?migrations dir}
-ENVN=${3:-copy}
+DIR=${1:?migrations dir}
+ENVN=${2:-copy}
 
-PG=${PG:-/home/sandbox/.local/lib/python3.10/site-packages/pgserver/pginstall/bin}
-SOCK=${PGSOCK:-/tmp/pgdata2}
-PSQL="$PG/psql -X -q -h $SOCK -U postgres -d $DB"
+missing=""
+for v in PGHOST PGPORT PGUSER PGDATABASE; do
+  [ -n "${!v:-}" ] || missing="$missing $v"
+done
+if [ -n "$missing" ]; then
+  echo "REFUSED: no database connection configured. Missing:$missing"
+  echo "This script has no built-in host or socket on purpose: a default that works on one box fails silently on every other one. Set PGHOST, PGPORT, PGUSER and PGDATABASE."
+  exit 4
+fi
+
+PSQL="psql -X -q"
 
 log() { $PSQL -Atc "$1" >/dev/null || { echo "LOG FAILED: $2"; exit 3; }; }
 
@@ -30,9 +42,11 @@ $PSQL -v ON_ERROR_STOP=1 -f "$(dirname "$0")/bootstrap_log.sql" >/tmp/apply-boot
 
 applied=0
 failed=""
+files=()
 
 for f in $(ls "$DIR"/*.sql 2>/dev/null | sort); do
   b=$(basename "$f")
+  files+=("$b")
   sha=$(sha256sum "$f" | cut -d' ' -f1)
   lines=$(wc -l < "$f")
 
@@ -57,10 +71,21 @@ for f in $(ls "$DIR"/*.sql 2>/dev/null | sort); do
   applied=$((applied+1))
 done
 
-total=$(ls "$DIR"/*.sql 2>/dev/null | wc -l)
+total=${#files[@]}
 rows=$($PSQL -Atc "select count(*) from public.migration_log")
-extra=$((rows-total))
-extranames=$($PSQL -Atc "select string_agg(filename,', ' order by filename) from public.migration_log l where not exists (select 1 from (select 1) x) and l.note is distinct from 'apply_files.sh'" 2>/dev/null)
+
+# الزايد = صف في الليدجر مالوش ملف في المجلد اللي بنطبّقه. رقم من غير أسماء مش
+# قابل للتحقق، فبنجيب الأسماء نفسها.
+names=$(printf '%s\n' "${files[@]:-}")
+extra=0
+extranames=""
+if [ -n "$names" ]; then
+  extranames=$($PSQL -At -v lst="$names" -c \
+    "select coalesce(string_agg(filename, ', ' order by filename), '') from public.migration_log where filename <> all (string_to_array(:'lst', E'\n'))")
+  extra=$($PSQL -At -v lst="$names" -c \
+    "select count(*) from public.migration_log where filename <> all (string_to_array(:'lst', E'\n'))")
+fi
+
 ph=$($PSQL -Atc "select count(*) from public.migration_apply_phase")
 phb=$($PSQL -Atc "select count(*) from public.migration_apply_phase where phase='before'")
 pha=$($PSQL -Atc "select count(*) from public.migration_apply_phase where phase='after'")
