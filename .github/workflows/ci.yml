@@ -243,3 +243,30 @@ jobs:
           psql -X -q -At -c "select 'cron jobs: '||count(*)||' ('||coalesce(string_agg(jobname, ', ' order by jobname), '')||')' from cron.job" || true
           psql -X -q -At -c "select 'ledger rows: '||count(*) from public.migration_log" || true
           psql -X -q -At -c "select 'phase rows: '||count(*) from public.migration_apply_phase" || true
+
+  edge-functions:
+    name: Edge functions check
+    runs-on: ubuntu-latest
+    # supabase/functions is in no tsconfig: typecheck and tests both look at src
+    # only, and the functions import https:// URLs that tsc cannot resolve. So a
+    # variable used before its declaration shipped and returned 500 on every
+    # request with a valid token, and no job could see it.
+    #
+    # deno check type-checks them the way they run. The rule for this job: it had
+    # to be red on the commit that carried the defect, or it is not catching it.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check every function
+        run: |
+          set -o pipefail
+          fail=0
+          for f in supabase/functions/*/index.ts; do
+            echo "== $f"
+            deno check "$f" || fail=1
+          done
+          exit "$fail"
+      - name: Lint every function
+        run: deno lint supabase/functions

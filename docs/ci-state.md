@@ -142,3 +142,16 @@ exit=5
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
 ```
 أو bundle كامل (`git bundle create x.bundle <branch>` من غير `--not`) — بيتطبق على أي شجرة من غير prerequisites.
+
+## ١١) البوابات الحمرا: أربعة، مش تلاتة
+
+| الجوب | الحالة | المخرج |
+|---|---|---|
+| Tests | ✗ | `tenant-isolation-negative.test.ts` بيستورد `scripts/audits/output/tenant-isolation-report.json` المش متتبّع (اتشال في `c536debc`) |
+| Lint | ✗ | ٥١٨٥٥ مشكلة قبل دمج main؛ بعد الدمج لسه أحمر |
+| Design tokens | ✗ | `[check-design-tokens] 11 file(s) over budget` · `[check-no-raw-colors] allowlist=0 current=21` |
+| **Edge functions check** | **جديد** | `deno check` + `deno lint` على `supabase/functions`. **`supabase/functions` مش في أي `tsconfig`، فالـtypecheck والاختبارات مش شايفينه.** |
+
+**الدليل إن الجوب الجديد بيمسك حاجة:** على `082b7450` (main) `denialContext` مستخدم في السطر ٨٧ ومعرّف في السطر ٢٠٧ — `ReferenceError` على كل طلب بتوكن صحيح. على الرأس الحالي التعريف في ٩٠ والاستخدام في ٩٣. **`tsc` بيمسك النمط ده (TS2448)، فالـ`deno check` لازم يبقى أحمر على `082b7450` وأخضر بعده.**
+
+**وقاعدة:** البوابة اللي ما اتجرّبتش على حالة مخالفة مش بوابة.
