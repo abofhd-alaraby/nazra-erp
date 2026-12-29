@@ -13,4 +13,10 @@
   (بيعمل REVOKE على دالة غير موجودة، وبيعيد تعريف `record_supplier_payment` بتوقيع مختلف
   عن الحيّة). متبنيش عليه.
 
+## 0012 — مُستبدل
+`0012_secure_supplier_payments_and_restore_authority.sql` **مُستبدل** بـ
+`supabase/migrations/20261229120000_restore_contracts_and_tenant_guard.sql`.
+النسخة اللي فيه من `prevent_tenant_reassignment()` بتمنع **كل** تغيير على `tenant_id` — بما فيه التعبئة
+(`NULL → قيمة`) — وده بيكسر `supabase/repairs/fix_seed.sql`. **متستخدمهاش ومتحييش المسار ده.**
+
 الملفات هنا محفوظة كتاريخ للقرارات، مش كمسار تنفيذ.
