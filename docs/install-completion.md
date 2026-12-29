@@ -309,3 +309,29 @@ INSERT 0 1   -- PAY-2026-00003, amount=1, status=active, invoice_id موجود
 ### `nazra_retention`
 
 **مفيش أي كائن بالاسم ده على لايف** — لا دالة ولا وظيفة مجدولة ولا جدول. اللي موجود هو `activity_logs_retention_allowed()` و`run_activity_logs_retention(p_tenant uuid, p_retention_days integer, p_batch integer)`، والاتنين في البناء. يعني البند مغطّى، والاسم مختلف.
+
+## `purge_old_activity_logs` — مسار المستأجر
+
+اتقاس على بناء من الصفر: ٥ صفوف عمرها ٤٠٠ يوم + ٥ صفوف عمرها يومين، للمستأجر نفسه.
+
+```
+run_activity_logs_retention(tenant, 90, 1000)
+-> {"guard": "enabled", "tenant_rows_deleted": 5, "orphan_rows_deleted": 0}
+after: old=0 new=5
+```
+
+المسارين مقيسين دلوقتي: المستأجر (فوق) والصفوف اليتيمة (قبل كده).
+
+## سطر لكل حارس: بيحمي إيه
+
+اسم الكائن مش بيقول دوره، والاسم اللي بيبدأ بـ`zzz_` أو `trg_` مش بيقول هو الحارس الوحيد على إيه. كل حارس في الملف ده لازم يتكتب جنبه سطر واحد بالدور:
+
+| الحارس | بيحمي إيه |
+|---|---|
+| `zzz_no_direct_payment_insert` | يمنع أي مستخدم `authenticated` من إدخال صف في `payments` مباشرة — يعني مفيش دفعة تتعمل من غير المسار اللي بيعمل القيد والحركة. `with check (false)` = الباب مقفول خالص، والمفتاح مسار `SECURITY DEFINER` بس. **أي حد يوسّع مسار الإدخال هيكسرها من غير ما يعرف إنها كانت شغالة.** |
+| `zzz_no_direct_cash_tx_insert` | نفس الحالة على `cash_transactions`: مفيش حركة خزنة تتعمل من برّه، عشان الرصيد يفضل متساوي مع الحركات. |
+| `trg_block_client_expense_status` | يمنع العميل من تغيير حالة مصروفه (pending→approved) أو كتابة `approved_by`/`rejection_reason`. |
+| `trg_force_client_expense_pending` | أي مصروف يدخله عميل بيتحفظ `pending` مهما بعت — يمنع الاعتماد الذاتي من أول إدخال. |
+| `trg_guard_payment_customer_matches_invoice` | الدفعة لازم تكون بنفس عميل الفاتورة — يمنع تحصيل فاتورة حد على حساب حد. |
+| `trg_sync_payment_cash_movement` | أي دفعة نقدية لازم يبقى معاها حركة خزنة، والحركة بتتمسح مع الدفعة. |
+| `uq_cash_tx_payment_ref` | حركة واحدة بس لكل دفعة — يمنع مضاعفة الرصيد لو المصدر كتب مرتين. |
