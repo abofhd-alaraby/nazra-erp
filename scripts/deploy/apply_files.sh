@@ -83,7 +83,10 @@ for f in $(ls "$DIR"/*.sql 2>/dev/null | sort); do
   applied=$((applied+1))
 done
 
-total=${#files[@]}
+# عدد الملفات من القرص، مش من اللوب: العدّ من ${#files[@]} بيحسب اللي اللوب
+# وصله قبل ما يقف، فكان بيطبع FILES=286 على ٣٤٢ ملف — رقم باينه مطابق للواقع
+# وهو مش قياس. اتقاس: الملف اللي وقف عنده هو رقم ٢٨٦ في الترتيب.
+total=$(ls "$DIR"/*.sql 2>/dev/null | wc -l)
 rows=$($PSQL -Atc "select count(*) from public.migration_log")
 
 # الزايد = صف في الليدجر مالوش ملف في المجلد اللي بنطبّقه. رقم من غير أسماء مش
