@@ -367,15 +367,17 @@ begin
   raise notice 'ROLLBACK_ACTIVATION_ROWS_DELETED=%', _n;
 end $$;
 
--- ٦-ب) **قبل** رسالة النجاح: الكوميت. الرسالة بعد الكوميت، لأن رسالة نجاح
--- قبل كوميت فاشل بتبقى كذبة. ولو مفيش حاجة كانت موجودة، الكوميت برضه بيقفل
--- المعاملة بدل ما يسيبها مفتوحة.
-COMMIT;
-
--- ٧) تأكيد النهاية بعد الكوميت: ١٠ توقيعات + الجدول مش موجودين
+-- ٦-ب) **كل الفحوص قبل الكوميت (جولة ٢٠٢٦-١٢-٢٩).** الفحص كان بعد `commit;`: رفض بعد
+--      الكوميت مش بيرجّع الحذف ومش بيثبت إن الحالة اتعادت — بيسيب القاعدة نص مرجوعة ويقول
+--      «رفض». دلوقتي أي باقي غير صفر **بيرمي قبل الكوميت**، فالمعاملة بترجع كلها.
+--      ورسالة النجاح بتتطبع بعد الكوميت (رسالة نجاح قبل كوميت فاشل تبقى كذبة) — بس
+--      **الحكم** بيتحسب هنا، والرسالة بتقراه.
 do $$
 declare _n int; _names text; _tbl boolean; _trg int; _rows int; _pol int; _role_dropped boolean; _act int;
+        _left int := 0;
 begin
+  -- ٩ أسماء = ١٠ توقيعات (`fill_tenant_id` ليها توقيعين). العدّ بالأسماء، والفحص بيسأل:
+  -- مفيش اسم منهم لسه موجود.
   select count(*), string_agg(x.name, ', ' order by x.name) into _n, _names
     from (values ('restore_import_tables'),('restore_table_contract'),
                  ('restore_reference_contract'),('prevent_tenant_reassignment'),
@@ -385,22 +387,40 @@ begin
    where exists (select 1 from pg_proc p
                   where p.pronamespace = 'public'::regnamespace and p.proname = x.name);
   _tbl := to_regclass('public.tenant_guard_config') is not null;
-  if _n > 0 or _tbl then
-    raise exception 'ROLLBACK_INCOMPLETE: % دالة لسه موجودة (%) · جدول الإعدادات موجود=%', _n, coalesce(_names,'—'), _tbl;
-  end if;
   select count(*) into _trg from pg_trigger where tgname = 'zz_prevent_tenant_reassignment' and not tgisinternal;
   select count(*) into _rows from public.system_settings
    where setting_key = 'restore_import' and tenant_id is null;
-  -- `ROLLBACK_DONE` معناها «مسحت». لو مفيش حاجة كانت موجودة أصلًا، المسار الصريح
-  -- هو `ROLLBACK_NOTHING_TO_DO` — نجاح على شغل مش موجود بيوهم إن فيه حاجة اتشالت.
-  -- **والتقرير لازم يطابق الأثر الفعلي (بند هـ):** «مفيش حاجة» مش معناها «الأرقام صفر في
-  -- آخر الملف» بس — لازم كمان مفيش سياسة اتشالت، ولا دور اتشال، ولا صف تفعيل اتمسح.
+
+  -- **أي باقي غير صفر يمنع النجاح صريحًا** — كان بيدخل `ROLLBACK_DONE` وهو بيقول «صفر».
+  if _trg <> 0 then _left := _left + 1; raise exception 'ROLLBACK_INCOMPLETE: % تريجر zz_prevent_tenant_reassignment لسه موجود — الحذف ناقص، والمعاملة هترجع', _trg; end if;
+  if _rows <> 0 then _left := _left + 1; raise exception 'ROLLBACK_INCOMPLETE: % صف تفعيل لسه موجود — المعاملة هترجع', _rows; end if;
+  if _n > 0 then raise exception 'ROLLBACK_INCOMPLETE: % اسم دالة لسه موجود (%) — المعاملة هترجع', _n, coalesce(_names,'—'); end if;
+  if _tbl then raise exception 'ROLLBACK_INCOMPLETE: جدول tenant_guard_config لسه موجود — المعاملة هترجع'; end if;
+
+  -- الحكم: «مفيش حاجة كانت موجودة» ≠ «مسحت». والاتنين لازم يكونوا بصفر باقي.
   select policies, role_dropped, activation_rows into _pol, _role_dropped, _act from _rb_effect;
-  if _trg = 0 and _n = 0 and not _tbl and _rows = 0
-     and coalesce(_pol,0) = 0 and coalesce(_role_dropped,false) = false and coalesce(_act,0) = 0
+  create temp table if not exists _rb_verdict(v text);
+  delete from _rb_verdict;
+  if coalesce(_pol,0) = 0 and coalesce(_role_dropped,false) = false and coalesce(_act,0) = 0
      and coalesce((select not existed from _rb_state), true) then
-    raise notice 'ROLLBACK_NOTHING_TO_DO: مفيش تريجر · مفيش دالة · جدول الإعدادات مش موجود · مفيش صف تفعيل · سياسات مشالة=% · دور مشال=% · صفوف تفعيل ممسوحة=%',
-      coalesce(_pol,0), coalesce(_role_dropped,false), coalesce(_act,0);
+    insert into _rb_verdict values ('NOTHING_TO_DO');
+  else
+    insert into _rb_verdict values ('DONE');
+  end if;
+  raise notice 'ROLLBACK_CHECKS_OK: صفر تريجر · صفر دالة · الجدول مشيل · صف التفعيل مشيل · سياسات مشالة=% · دور مشال=% · صفوف تفعيل ممسوحة=%',
+    coalesce(_pol,0), coalesce(_role_dropped,false), coalesce(_act,0);
+end $$;
+
+COMMIT;
+
+-- ٧) الرسالة بعد الكوميت — بتقرا الحكم اللي اتحسب قبل الكوميت.
+do $$
+declare _v text; _pol int; _role_dropped boolean; _act int;
+begin
+  select v into _v from _rb_verdict;
+  select policies, role_dropped, activation_rows into _pol, _role_dropped, _act from _rb_effect;
+  if _v = 'NOTHING_TO_DO' then
+    raise notice 'ROLLBACK_NOTHING_TO_DO: مفيش تريجر · مفيش دالة · جدول الإعدادات مش موجود · مفيش صف تفعيل · سياسات مشالة=0 · دور مشال=f · صفوف تفعيل ممسوحة=0';
   else
     raise notice 'ROLLBACK_DONE: صفر تريجر · صفر دالة · جدول الإعدادات مشيل · صف التفعيل مشيل · سياسات مشالة=% · دور مشال=% · صفوف تفعيل ممسوحة=%',
       coalesce(_pol,0), coalesce(_role_dropped,false), coalesce(_act,0);

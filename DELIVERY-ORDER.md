@@ -16,38 +16,34 @@
 
 ### إزاي الفحص بيتشغّل (الأمر بالحرف)
 
-الملف فيه بلوكات `begin; … rollback;` جوّاه، فممنوع `--single-transaction` / `-1`:
+**الحكم: `judge-verify.sh` — كود خروج + هوية الفحوص، مش عدّاد.** (جولة ٢٠٢٦-١٢-٢٩: العدّاد كان بيدّي أخضر لفحص اتكرر مرتين ولفحص ضاع في نفس الوقت، وكان بيعدّ سطور `MEASURED_*` كأنها فحوص ناجحة.)
 ```bash
-# من جذر الريبو، على قاعدة فيها الميجريشن مطبَّق
-set -o pipefail
 psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=0 \
-     -f supabase/tests/verify_tenant_guard.sql 2>&1 | tee /tmp/verify_tenant_guard.out
-ok=$(grep -c 'RSLT ok' /tmp/verify_tenant_guard.out)
-refused=$(grep -c 'RSLT fail' /tmp/verify_tenant_guard.out)
-skips=$(grep -c 'RSLT skip' /tmp/verify_tenant_guard.out)
-# سقف السكيب محسوب من الملف زي total — مش رقم مكتوب بالإيد
-skip_ceiling=$(grep -c 'RSLT ski[p]' supabase/tests/verify_tenant_guard.sql)
-# البيئة: الملف نفسه بيطبعها كرقم (env=0 سليمة · env=1 مش سليمة · مفيش سطر = غير مقيسة = فشل)
-env=$(grep -o 'RSLT env=[0-9]*' /tmp/verify_tenant_guard.out | tail -1 | cut -d= -f2)
-# وحزام تاني: أي خطأ خام مش موسوم RSLT fail (نظريًا مش بيحصل بعد عزل الفحوص)
-raw=$(grep -E 'psql: error|ERROR:' /tmp/verify_tenant_guard.out | grep -vc 'RSLT fail' || true)
-total=$(grep -c "RSLT o[k]" supabase/tests/verify_tenant_guard.sql)
-echo "TOTAL_CHECKS=$total · SKIP_CEILING=$skip_ceiling · ok=$ok · fail=$refused · skips=$skips · env=${env:-unset} · raw=$raw"
-[ "$total" -gt 0 ]    || { echo "NO_CHECKS: total=0 — الملف مفيهوش ولا فحص"; exit 1; }
-[ "${env:-1}" -eq 0 ] || { echo "ENV_ERROR: env=${env:-unset} — البيئة مش سليمة، الفحص مش دليل"; exit 1; }
-[ "$raw" -eq 0 ]      || { echo "RAW_ERRORS: $raw"; exit 1; }
-[ "$refused" -eq 0 ]  || { echo "REFUSED: $refused حالة رفض مقصود"; exit 1; }
-[ "$skips" -le "$skip_ceiling" ] || { echo "SKIP_OVER_LIMIT: $skips > $skip_ceiling"; exit 1; }
-[ "$ok" -ge $((total - skips)) ] || { echo "FAIL: ok=$ok total=$total skips=$skips"; exit 1; }
+     -f supabase/tests/verify_tenant_guard.sql 2>&1 | tee /tmp/verify.out
+bash supabase/tests/judge-verify.sh "$DATABASE_URL" \
+     supabase/tests/verify_tenant_guard.sql /tmp/verify.out
+echo "exit=$?"   # ٠ = PASS · ١ = FAIL، والحكم مطبوع في آخر سطر
 ```
-- `ON_ERROR_STOP=0` مقصود: الفحص بيكمّل ويطلّع كل الفشل مش أول واحد. **ولما الحكم بيتنقل من كود الخروج لـ`grep`، الـ`grep` نفسه بيبقى الضابط — فلازم يتصمم كضابط.**
-- **النتائج مهيكلة:** كل سطر نتيجة بيبدأ بـ`RSLT ok` · `RSLT fail` · `RSLT skip` — مطابقة على **وسم**، مش على نص حر. والانهيار البيئي (`psql: error` · أي `ERROR:` مش موسوم) بيتعدّ لوحده، فالتقرير بيفرّق بين **رفض مقصود** و**بيئة مكسورة**.
-- **البيئة غير السليمة بتنزّل العدادات، واللي بيمسكها `env` مش `fail`:** قِسْتها على اتصال `default_transaction_read_only=on` → `RSLT env=1` والفحص نزل لـ`ok=10 fail=2` بدل ٢٦/٠. يعني `ok` و`fail` لوحدهم مش دليل على إن البيئة صح، والسطر اللي بيقول `env` هو اللي بيمسكها.
-- **`env` بقى مطبوع من الملف، مش مستنتج:** آخر سطر `RSLT env=<n>` في المخرج هو الحكم (`0` سليمة · `1` مش سليمة). غياب السطر = غير مقيسة = فشل، لأن غياب القياس مش نجاح. **`ok >= total - skips` هو اللي بيمنع «صفر فحص = صفر فشل»** — و`psql` بيطبع أخطاءه القاتلة بحروف صغيرة (`psql: error: could not open file …` · `psql: error: connection … failed`)، فمن غير الشرط الإيجابي ده الاتنين بيدّوا أخضر.
-- **حد أقصى للسكيب: محسوب من الملف، مش مكتوب.** الخمسة دول بالظبط اللي محتاجين دور أعلى (خط أساس العزل · ٣ · ٤ · ١٢-أ · ١٢-ب) — والحد القديم كان مكتوب «٤» والملف فيه ٥، يعني التشغيل بدور ضيق كان بيطلع `SKIP_OVER_LIMIT` على ملف سليم. بقى `skip_ceiling=$(grep -c 'RSLT ski[p]' …)` وبيتطبع في `SKIP_CEILING`. **من غير الحد ده، بيئة مفيهاش صلاحيات كانت هتسكّيب كل الحالات وتطلع خضراء بصفر فحص** — نفس «فحص بيعدّي وهو مش بيفحص». فوق الحد الأمر بيطلع `SKIP_OVER_LIMIT` وأحمر.
-- **`total` بيتحسب من الملف، مش مكتوب:** `total=$(grep -c "RSLT o[k]" verify_tenant_guard.sql)` — العدد بيتطبع في الرن (`TOTAL_CHECKS`) ومش مكتوب هنا، عشان ما يفضلش ثابت لما الحالات تزيد (كل فحص مستقل بيطبع سطر `RSLT` واحد؛ والحالة ١٢ فحصين فبتطبع سطرين لو اتخطّت). الرانر بيطبع `TOTAL_CHECKS`، والشرط `ok >= total - skips` مع `bad = 0` و`env = 0`. **رقم مكتوب بالإيد بيفضل ثابت بعد ما الحالات تزيد، أو يستحيل يتحقق لما الحدود تختلف.** لو الحالات زادت، الرقم يزيد معاها. **رقم بيفضل ثابت بعد ما الحالات تزيد هو نفسه فحص بيعدّي وهو مش شغّال.**
-- **شرط «جلسة مستقلة، ممنوع `-1`» مسؤولية الرانر، مش حارس SQL.** مفيش حاجة جوّه الملف تمنع حد من لفّه في معاملة خارجية؛ الـCI هو اللي بيفرضه (لما البند يتقفل).
-- **الحد ده مقبول بشرط واحد:** الفحص لازم يتشغّل **بالدور اللي هينفّذ فعلًا** في البيئة المقصودة. سطر `ENV: db=… · user=… · server_addr=…` في أول مخرج الفحص بيثبت مين اللي شغّله — لو `user` مش دور التنفيذ الحقيقي، النتيجة مش دليل.
+ستة شروط، كلها لازمة، وأي واحد فيهم مش متحقق = `VERDICT=FAIL` بالسبب:
+1. **كود خروج `psql` = ٠** — مقروء من `${PIPESTATUS[0]}` جوّه السكربت. **`set -o pipefail` لوحده مش بيوقف السكربت**: قِستها — `set -o pipefail; false | tee /tmp/x; echo continued` بيطبع `continued` وكود الخروج ١. اللي بيوقف التنفيذ هو `set -e`، و`set -e` بيموت قبل ما يكتب حكم. فالحكم مش معتمد على أي منهما: الشرط مقروء صريح، والسكربت بيخرج بكود واحد في الآخر هو الحكم.
+2. **`RSLT env=0`** موجود — غيابه = البيئة غير مقيسة = فشل.
+3. **صفر أخطاء خام** (`psql: error` · `ERROR:`) مش موسومة `RSLT`.
+4. **صفر `RSLT fail`.**
+5. **هوية الفحوص:** كل ID اتنفذ موجود في الملف (مفيش ID مخترع)، ومفيش ID اتكرر مرتين، وكل `OK_*` متوقع اتنفذ — أو اتغطّى بسطر skip بيسمّيه.
+6. **السكيب بالاسم مش بالعدّاد:** الفرع اللي بيتخطى بيطبع `RSLT skip SKIP_* covering=<IDs>`، والحكم بيخصم الـIDs دي بالاسم من المتوقع، وبيطبع أسماء السكيب في سطر الحكم. مفيش «خصم صامت».
+- **السطور المعلوماتية مش فحوص:** `RSLT info MEASURED_*` (٨ سطور: عدد الجداول، التريجرات، صفوف التدقيق…) كانت بتتطبع `RSLT ok` وبتتعدّ نجاح. اتغيّرت لـ`info`، والحكم بيطبعها في عدّاد منفصل.
+- `ON_ERROR_STOP=0` مقصود: الفحص بيكمّل ويطلّع كل الفشل مش أول واحد. الحكم بيتاخد في الآخر، مش من كود خروج `psql` لوحده.
+- **ممنوع `--single-transaction` / `-1`:** الملف فيه بلوكات `begin; … rollback;` جوّاه.
+- **الفحص لازم يتشغّل بالدور اللي هينفّذ فعلًا.** سطر `RSLT env=0 ENV_OK` + `ENV: db=… · user=…` في أول المخرج بيثبت مين شغّله. نتيجة بدور تاني مش دليل على دور التنفيذ.
+- **الملف ما بيسيبش أثر، مش «قراءة فقط»:** بيكتب صفوف probe جوّه معاملة ويترجّعها. الفرق مهم: «قراءة فقط» بتوحي إنه ما بيكتبش خالص، والحقيقة إنه بيكتب ويرجّع.
+
+### تكلفة القفل — الميجريشن في معاملة واحدة
+الملف ملفوف `begin; … commit;` (سطر ١٥ و١٢٧٩) لأن `ON_ERROR_STOP` لوحده بيوقف اللي بعده بس: توقف في نص الحارس بيسيب نص حارس على القاعدة، ونص حارس أخطر من مفيش حارس. تمن ده بالقياس على قاعدة عليها نفس عدد الكائنات:
+- **التركيب الأول** (القاعدة نضيفة، مفيش تريجرات): `ShareRowExclusiveLock` على **١٠٠ جدول** (الـ`create trigger`)، `AccessExclusiveLock` على **٥** كائنات (`system_settings` من `create policy` + جدول الإعدادات)، `RowExclusiveLock` على ٦، `ShareLock` على ٢.
+- **إعادة التركيب** (التريجرات موجودة): `AccessExclusiveLock` على **١٠١** كائن — السبب `drop trigger if exists` في اللوب: `DROP TRIGGER` بياخد AccessExclusive (قِستها: `create trigger` ⇒ ShareRowExclusive · `drop trigger` على تريجر موجود ⇒ AccessExclusive). `AccessExclusive` بيقفل **القراءة كمان**، مش الكتابة بس.
+- **المدة:** ٣٢–٣٥ مللي للتركيب الكامل (٣ تشغيلات: ٣٢ · ٣٤ · ٣٥). نافذة صيانة بتستحمل ده بسهولة.
+- **الحماية:** `set local lock_timeout = '5s'` جوّه المعاملة. لو استعلام طويل ماسك أي جدول، التركيب بيفشل في ٥ ثواني ويرجع صفر أثر — بدل ما يتراصّ في طابور أقفال ويوقف القراءات اللي وراه (AccessExclusive في الطابور بيحجب كل اللي بعده).
+- **البديل لو النافذة مش متاحة:** ما ينفعش تقسيم الملف — التقسيم بيرجّع نفس مشكلة النص. البديل الحقيقي إن `drop trigger` يتخطى للجداول اللي التريجر بتاعها مطابق أصلًا (مقارنة `pg_get_triggerdef`)، وده بيخلّي إعادة التركيب بلا AccessExclusive. **مش مطبّق دلوقتي** — التركيب الأول هو اللي بيتنفذ على المنشورة، وهو الحالة الرخيصة (صفر AccessExclusive على جداول الشركات).
 
 ### خطوة ٣ بالتفصيل — قياس على المنشورة قبل فتح المفتاح
 1. `select * from public.restore_import_readiness();` — العشر شروط كلهم `true`. أي `null` = **مقفول**.
@@ -88,7 +84,7 @@ echo "TOTAL_CHECKS=$total · SKIP_CEILING=$skip_ceiling · ok=$ok · fail=$refus
 - **تغطية «الحزمة مش متركّبة» مسار رجوع، مش بلوك في الفحص:** `ROLLBACK_NOTHING_TO_DO` في `20261229120000_restore_contracts_and_tenant_guard_rollback.sql` (§٧) — بيتنفّذ على قاعدة متركّبش عليها حاجة فيطلع `ROLLBACK_NOTHING_TO_DO` بـrc=0 بدل ما يرمي `relation does not exist`. `verify_tenant_guard.sql` **مالوش** بلوك للحالة دي، لأنه بيتشغّل على قاعدة الحزمة متسطّبة عليها.
 - **صفوف بلا شركة بتتطبع مصنّفة، مش مجموع واحد:** لكل جدول `(tenant:absent|notnull|nullable, rls:on|off, restrict:exact|other|none, policies:N)`. جدول بلا عمود شركة **مرجعي** ومش بيدخل في «ناقص»؛ جدول فيه عمود بيقبل NULL وRLS عليه = صفوف مستأجر ناقصة. جمع الاتنين في رقم واحد بيضلّل.
 
-**حقائق مقيسة على المنشورة (قراءة فقط، ٢٠٢٦-١٢-٢٩ ١٠:٤٨) — ولازمة تتأكد من جديد على أي بيئة قبل فتح المفتاح:**
+**حقائق مقيسة على المنشورة (باتصال للقراءة بس، ٢٠٢٦-١٢-٢٩ ١٠:٤٨) — ولازمة تتأكد من جديد على أي بيئة قبل فتح المفتاح:**
 - `system_settings.relrowsecurity = t` · `relforcerowsecurity = f` — **RLS مفعّل**؛ والمالك (`postgres`) بيعدّي، وده مقصود.
 - صلاحيات الكتابة على `system_settings`: `authenticated` · `postgres` · `service_role`. **`anon` معندهاش.**
 - `zz_prevent_tenant_reassignment` على المنشورة: **٠** (الحزمة مش منزّلة) · `set_tenant_id_default`: **٨٧**.

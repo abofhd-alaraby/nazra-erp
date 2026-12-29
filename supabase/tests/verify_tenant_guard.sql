@@ -9,18 +9,12 @@
 -- `FAIL_UNEXPECTED_*` واللي بعده بيكمّل. `ON_ERROR_STOP=1` بيقتل الملف عند أول خطأ
 -- غير متوقع، فسبع فحوص بيضيعوا بسبب فشل واحد — وده اللي حصل في CI أول مرة.
 --
--- **العدد الكلي مش مكتوب في الملف ولا في الـworkflow:** الرانر بيعدّه من الملف
--- (`total=$(grep -c "RSLT o[k]" verify_tenant_guard.sql)`) وبيطبعه، والشرط
--- `ok >= total - skips`، و`bad = 0`، و`env = 0`، و`skips <= skip_ceiling`.
--- **الرقمان مش مكتوبين، بيتحسبوا من الملف:**
---   total        = grep -c "RSLT o[k]"  verify_tenant_guard.sql
---   skip_ceiling = grep -c "RSLT ski[p]" verify_tenant_guard.sql
--- الحد المعلن قبل كده كان ٤ والملف فيه ٥ سطور skip (خط أساس العزل · الحالة ٣ · الحالة ٤ ·
--- ١٢-أ · ١٢-ب) ⇒ التشغيل بدور ضيق كان بيطلع أحمر ضد وثيقته. الرقم بقى من الملف.
--- كل فحص مستقل بيطبع سطر `RSLT` واحد بالظبط، والفرع اللي بيتخطى بيطبع سطر skip
--- واحد لكل فحص بيتخطاه (الحالة ١٢ بتطبع سطرين لأنها فحصين).
--- **وسطور `INFO_` مش نتائج:** بتتطبع للتشخيص، وبتتوسم `INFO_` عشان تتنشر من العدّ —
--- أي `grep -c "RSLT o[k]"` مش بيشوفها، وأي عدّاد بيعدّ كل سطر فيه `OK_` كان هيعدّها.
+-- **الحكم بالهوية، مش بالعدد (جولة ٢٠٢٦-١٢-٢٩):** كل فحص ليه ID ثابت، والحكم بيقارن
+-- قائمة الـIDs المتوقعة (من الملف) بقائمة اللي اتنفذت (من المخرج) — `judge-verify.sh`.
+-- العدّاد بيدّي أخضر لفحص اتكرر مرتين ولفحص ضايع في نفس الوقت؛ الـID لأ. العدّاد كان
+-- بيعدّ سطور `MEASURED_*` كأنها فحوص ناجحة كمان — دي قياسات، واتغيّرت لـ`RSLT info`.
+-- **السكيب مابيتحولش لنجاح صامت:** الفرع اللي بيتخطى بيطبع `RSLT skip SKIP_* covering=<IDs>`
+-- — بيسمّي الفحص اللي حلّ محلّه، والحكم بيخصمه من المتوقع بالاسم ده بس، مش بعدّاد.
 --
 -- الترتيب مقصود: الدوال الأول (لأن فحص التريجر بيعتمد على وجود الدالة)، وبعده التريجر.
 -- "غير مقيس" = FAIL، مش تخطّي — إلا اللي بيتقال صريح في مكانه.
@@ -290,6 +284,8 @@ declare
   _owner_rows int;
   _auth_rows int;
   _auth_insert_blocked boolean := false;
+  _auth_insert_rls boolean := false;
+  _errstate text;
   _auth_baseline int;
   _baseline_done boolean := false;
   _err text;
@@ -348,9 +344,12 @@ begin
       values (_probe || '_x', '{}'::jsonb, 'probe', 'rls probe — يُرجَع');
       reset role;
     exception when others then
+      get stacked diagnostics _err = message_text, _errstate = returned_sqlstate;
       begin reset role; exception when others then null; end;
       _auth_insert_blocked := true;
-      _err := sqlerrm;
+      -- مش أي رفض دليل: `permission denied` (42501 بلا نص RLS) أو قيد أو أي خطأ تاني
+      -- بيبان كنجاح وهو مش السياسة. الشرط: نفس الكود **ونص RLS**.
+      _auth_insert_rls := (_errstate = '42501' and _err ilike '%row-level security policy%');
     end;
     -- خط الأساس: «شاف ٠» لوحده مش دليل — ممكن يكون بسبب منحة ناقصة مش بسبب السياسة.
     -- بنخفّف سياسة SELECT جوّه المعاملة، ولو authenticated شاف الصف ساعتها، يبقى السياسة
@@ -359,15 +358,16 @@ begin
       -- كل سياسات SELECT على الجدول بتتخفّف: RESTRICTIVE وPERMISSIVE مع بعض.
       -- تخفيف واحدة بس مش كفاية — التانية بتفضل بتفلتر الصف، والخط الأساسي بيطلع كدّاب.
       -- **مفيش تخفيف سياسة هنا (جولة ٢٠٢٦-١٢-٢٩):** الملف ده بيتشغّل على قاعدة شغالة، وتخفيف
-      -- سياسة حماية — ولو اترجعت — مش شغل ملف فحص. القياس انتقل لـ`verify_tenant_guard_mutating.sql`.
-      raise exception 'SKIP_MUTATING: خط أساس العزل محتاج تخفيف سياسة — مش في ملف قراءة فقط';
+      -- سياسة حماية — ولو اترجعت — مش شغل ملف فحص. الملف ده **ما بيسيبش أثر**، مش «قراءة فقط»:
+      -- بيكتب صفوف probe ويرجّعها، فالوصف الصح هو إنه مابيسيبش أثر بعد ما يخلص.
+      raise exception 'SKIP_MUTATING_BASELINE: خط أساس العزل محتاج تخفيف سياسة — مش في الملف اللي ما بيسيبش أثر';
       set local role authenticated;
       select count(*) into _auth_baseline from public.system_settings where setting_key = _probe;
       reset role;
       _baseline_done := true;
     exception when others then
       begin reset role; exception when others then null; end;
-      raise notice 'RSLT skip SKIP_MUTATING: خط أساس العزل مش ممكن هنا (%) — محتاج تخفيف سياسة، والملف ده قراءة فقط', sqlerrm;
+      raise notice 'RSLT skip SKIP_MUTATING_BASELINE: خط أساس العزل مش ممكن هنا (%) — محتاج تخفيف سياسة، والملف ده ما بيسيبش أثر covering=OK_SETTINGS_ISOLATION_BASELINE', sqlerrm;
     end;
 
   exception when others then
@@ -384,6 +384,9 @@ begin
   if not _auth_insert_blocked then
     raise exception 'RSLT fail FAIL_SETTINGS_ISOLATION: authenticated قدر يزرع صف tenant_id NULL — البوابة مكشوفة';
   end if;
+  if not _auth_insert_rls then
+    raise exception 'RSLT fail FAIL_SETTINGS_INSERT_OTHER_REASON: الـinsert اترفض، بس مش بسبب سياسة RLS (sqlstate=% · %) — الرفض مش دليل على العزل', _errstate, left(_err, 80);
+  end if;
   if _baseline_done then
     if coalesce(_auth_baseline, 0) < 1 then
       raise exception 'RSLT fail FAIL_SETTINGS_ISOLATION_BASELINE: حتى بعد تخفيف السياسة authenticated شاف ٠ — الرفض مش من السياسة';
@@ -391,7 +394,11 @@ begin
     raise notice 'RSLT ok OK_SETTINGS_ISOLATION_BASELINE: بعد تخفيف السياسة authenticated شاف % صف — الرفض في الحالة الأصلية من السياسة', _auth_baseline;
   end if;
 
-  raise notice 'RSLT ok OK_SETTINGS_ISOLATION: المالك شاف ١ · authenticated شاف ٠ · insert اتمنع (%)', left(_err, 60);
+  -- **«السلوك المرصود»، مش «مثبت»:** إحنا شفنا إن authenticated شاف ٠ وإن الـinsert اترفض
+  -- بسبب سياسة RLS (sqlstate 42501 + نص RLS). اللي **مش** مقيس هنا هو إن الرفض ده من
+  -- سياسة `tenant_id` تحديدًا: خط الأساس (تخفيف السياسة ومقارنة الحالتين) محتاج تعديل
+  -- سياسة، واتخطّى هنا. فالوسم بيقول اللي اترصد بالظبط.
+  raise notice 'RSLT ok OK_SETTINGS_ISOLATION_OBSERVED: السلوك المرصود — المالك شاف ١ · authenticated شاف ٠ · insert اترفض بسبب سياسة RLS (sqlstate=% · %)؛ خط الأساس اللي ينسب الرفض لسياسة tenant_id نفسه مش مقيس هنا (SKIP_MUTATING)', _errstate, left(_err, 60);
   exception when others then
     raise notice 'RSLT fail FAIL_BLOCK_S6: % (sqlstate %)', sqlerrm, sqlstate;
   end;
@@ -579,7 +586,7 @@ begin
   --    **محتاج دور أعلى** (superuser) عشان `set role service_role` — وكان هنا تعديل صلاحيات دائم، اتشال، والفحص بيرفض بدل ما يصلّح.
   --    في بيئة دورها ضيق بيتخطّى ويطبع SKIP_ELEVATED — مش بينجح ومش بيفشل.
   if not _can_elevate then
-    raise notice 'RSLT skip SKIP_ELEVATED: الحالة ٣ (تعبئة من service_role) محتاجة دور superuser — اتخطّت';
+    raise notice 'RSLT skip SKIP_ELEVATED_CASE3: الحالة ٣ (تعبئة من service_role) محتاجة دور superuser — اتخطّت covering=OK_FILL_SERVICE_ROLE';
   else
   --    البيئة لازم تطابق المنشورة: service_role عنده BYPASSRLS هناك (مقيس من 15-roles.tsv).
   --    لو ناقص هنا، RLS بيرفض الأول والحارس مش بيتنفّذ — يعني الأخضر بيبقى لسبب غلط.
@@ -619,7 +626,7 @@ begin
   -- ٤) service_role مش قادر ينفّذ fill_tenant_id أصلًا (EXECUTE مسحوب)
   begin
   if not _can_elevate then
-    raise notice 'RSLT skip SKIP_ELEVATED: الحالة ٤ (EXECUTE مسحوب عن service_role) محتاجة دور superuser — اتخطّت';
+    raise notice 'RSLT skip SKIP_ELEVATED_CASE4: الحالة ٤ (EXECUTE مسحوب عن service_role) محتاجة دور superuser — اتخطّت covering=OK_FILL_EXECUTE_REVOKED';
   else
   begin
     set local role service_role;
@@ -814,9 +821,11 @@ begin
   --     الكناري بيرمي لو اشتغل: تعدية تحديث عمود تاني = الحارس ما اشتغلش؛
   --     ورميه على tenant_id = الكناري نفسه شغّال، فالتعدية اللي فوق مش دليل كدّاب.
   -- **مفيش تبديل تعريف دالة هنا (جولة ٢٠٢٦-١٢-٢٩):** الكناري بيستبدل دالة الحارس، ولو رجّعها،
-  -- مش شغل ملف فحص على قاعدة شغالة. القياس انتقل لـ`verify_tenant_guard_mutating.sql`.
-  raise notice 'RSLT skip SKIP_MUTATING: الحالة ١٢-أ (تحديث عمود تاني) محتاجة تبديل تعريف الدالة — في ملف فحص التعديل';
-  raise notice 'RSLT skip SKIP_MUTATING: الحالة ١٢-ب (الكناري) محتاجة تبديل تعريف الدالة — في ملف فحص التعديل';
+  -- مش شغل ملف فحص على قاعدة شغالة. القياس اتعمل في فحص محلي **مش من ضمن اللي بيتوزّع**،
+  -- ونتيجته بتتنقل في التقرير مش في الملف — عشان اللي بياخد الحزمة مايبقاش عنده ملف
+  -- بيفكّ حماية على قاعدة شغالة.
+  raise notice 'RSLT skip SKIP_MUTATING_12A: الحالة ١٢-أ (تحديث عمود تاني) محتاجة تبديل تعريف الدالة — مش في الملف اللي ما بيسيبش أثر';
+  raise notice 'RSLT skip SKIP_MUTATING_12B: الحالة ١٢-ب (الكناري) محتاجة تبديل تعريف الدالة — مش في الملف اللي ما بيسيبش أثر';
   exception when others then
     if sqlerrm like 'RSLT fail%' then
       raise notice '%', sqlerrm;
@@ -1115,14 +1124,14 @@ begin
       into _orphans, _orphan_clean
       from facts;
 
-    raise notice 'RSLT ok MEASURED_TENANT_TABLES: جداول public اللي فيها tenant_id = %', _tables;
-    raise notice 'RSLT ok MEASURED_GUARD_TRIGGERS: zz_prevent_tenant_reassignment = %', _guard_trg;
-    raise notice 'RSLT ok MEASURED_FILL_TRIGGERS: set_tenant_id_default = %', _fill_trg;
-    raise notice 'RSLT ok MEASURED_AUDIT_ROWS: user_id NULL = % من %', _audit_null, _audit_all;
-    raise notice 'RSLT ok MEASURED_APP_ROLE_MEMBERSHIP: %', _members;
-    raise notice 'RSLT ok MEASURED_SYSTEM_SETTINGS_WRITERS: %', _roles;
-    raise notice 'RSLT ok MEASURED_ORPHAN_ROWS: صفوف بلا شركة (المصنّفة): %', _orphans;
-    raise notice 'RSLT ok MEASURED_ORPHAN_SCOPE: جداول استيراد نظيفة = % (نظيف/إجمالي)', _orphan_clean;
+    raise notice 'RSLT info MEASURED_TENANT_TABLES: جداول public اللي فيها tenant_id = %', _tables;
+    raise notice 'RSLT info MEASURED_GUARD_TRIGGERS: zz_prevent_tenant_reassignment = %', _guard_trg;
+    raise notice 'RSLT info MEASURED_FILL_TRIGGERS: set_tenant_id_default = %', _fill_trg;
+    raise notice 'RSLT info MEASURED_AUDIT_ROWS: user_id NULL = % من %', _audit_null, _audit_all;
+    raise notice 'RSLT info MEASURED_APP_ROLE_MEMBERSHIP: %', _members;
+    raise notice 'RSLT info MEASURED_SYSTEM_SETTINGS_WRITERS: %', _roles;
+    raise notice 'RSLT info MEASURED_ORPHAN_ROWS: صفوف بلا شركة (المصنّفة): %', _orphans;
+    raise notice 'RSLT info MEASURED_ORPHAN_SCOPE: جداول استيراد نظيفة = % (نظيف/إجمالي)', _orphan_clean;
   exception when others then
     raise notice 'RSLT fail FAIL_BLOCK_S16: % (sqlstate %)', sqlerrm, sqlstate;
   end;
