@@ -27,35 +27,35 @@
    ========================================================================== */
 :root {
   /* --- brand (mockup) --- */
-  --nz-primary: #2463eb;
-  --nz-primary-600: #1d4fd8;
-  --nz-primary-soft: #eef3ff;
-  --nz-primary-line: #c9d9fd;
-  --nz-accent: #895af6;
-  --nz-accent-soft: #f2edff;
-  --nz-accent-line: #ddd0fe;
+  --nz-primary: #2463EB;
+  --nz-primary-600: #1D4FD8;
+  --nz-primary-soft: #EEF3FF;
+  --nz-primary-line: #C9D9FD;
+  --nz-accent: #895AF6;
+  --nz-accent-soft: #F2EDFF;
+  --nz-accent-line: #DDD0FE;
 
   /* --- surfaces and text (mockup) --- */
-  --nz-bg: #f5f7fb;
-  --nz-card: #ffffff;
-  --nz-border: #e1e7ef;
-  --nz-border-2: #edf1f7;
-  --nz-text: #0f172a;
+  --nz-bg: #F5F7FB;
+  --nz-card: #FFFFFF;
+  --nz-border: #E1E7EF;
+  --nz-border-2: #EDF1F7;
+  --nz-text: #0F172A;
   --nz-text-2: #334155;
-  --nz-muted: #64748b;
-  --nz-muted-2: #94a3b8;
+  --nz-muted: #64748B;
+  --nz-muted-2: #94A3B8;
 
   /* --- status: never the brand colour, always with an icon or a word --- */
-  --nz-success: #0f9d58;
-  --nz-success-ink: #0b7a45;
-  --nz-success-soft: #ecfdf3;
-  --nz-success-line: #bbf7d0;
-  --nz-warning: #b45309;
-  --nz-warning-soft: #fffaeb;
-  --nz-warning-line: #fde68a;
-  --nz-danger: #dc2626;
-  --nz-danger-soft: #fef2f2;
-  --nz-danger-line: #fecaca;
+  --nz-success: #0F9D58;
+  --nz-success-ink: #0B7A45;
+  --nz-success-soft: #ECFDF3;
+  --nz-success-line: #BBF7D0;
+  --nz-warning: #B45309;
+  --nz-warning-soft: #FFFAEB;
+  --nz-warning-line: #FDE68A;
+  --nz-danger: #DC2626;
+  --nz-danger-soft: #FEF2F2;
+  --nz-danger-line: #FECACA;
 
   /* --- radii: system scale for new work --- */
   --nz-radius-table: 4px;
@@ -70,7 +70,7 @@
   --nz-num-table: 13px;
   --nz-num-table-lg: 14px;
   --nz-label: 11px;
-  --nz-font-sans: "Cairo", system-ui, sans-serif;
+  --nz-font-sans: 'Cairo', system-ui, sans-serif;
 
-  --nz-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --nz-shadow-card: 0 1px 2px rgba(15, 23, 42, .05);
 }

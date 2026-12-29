@@ -13,3 +13,6 @@ supabase/rollbacks
 package-lock.json
 bun.lock
 *.md
+src/**/*.css
+src/styles.css
+src/routeTree.gen.ts

@@ -25,12 +25,14 @@ function generatedRoutePaths(): string[] {
     /interface FileRoutesByFullPath \{([\s\S]*?)\n\}/.exec(
       routeTreeSource,
     )?.[1] ?? "";
-  return [...block.matchAll(/'([^']+)': typeof/g)].map((m) => m[1]);
+  // Tolerant of both quote styles: this reads generated source, and the
+  // generator (or a formatter) may switch quotes without changing the routes.
+  return [...block.matchAll(/['"]([^'"]+)['"]: typeof/g)].map((m) => m[1]);
 }
 
 /** Every destination the sidebar and the mobile drawer link to. */
 function navHrefs(): string[] {
-  return [...navTreeSource.matchAll(/href(?:Mobile)?: '([^']+)'/g)].map(
+  return [...navTreeSource.matchAll(/href(?:Mobile)?: ['"]([^'"]+)['"]/g)].map(
     (m) => m[1],
   );
 }

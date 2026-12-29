@@ -17,7 +17,10 @@ import { RoleGuard } from "@/components/auth/RoleGuard";
 describe("knowledge pages sit behind the admin RoleGuard", () => {
   it("admin layout wraps its outlet in RoleGuard allow=[admin]", () => {
     const src = readFileSync("src/routes/_app/admin.tsx", "utf8");
-    expect(src).toMatch(/<RoleGuard allow=\{\['admin'\]\}>\s*<Outlet \/>/);
+    // Quote style in JSX attributes is formatting, not behaviour.
+    expect(src).toMatch(
+      /<RoleGuard allow=\{\s*\[['"]admin['"]\]\s*\}>\s*<Outlet \/>/,
+    );
   });
   it("every knowledge route is nested under /_app/admin", () => {
     const dir = "src/routes/_app/admin/knowledge";

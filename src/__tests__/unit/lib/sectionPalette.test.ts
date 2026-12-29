@@ -26,7 +26,10 @@ const dashboard = readFileSync(
   resolve(process.cwd(), "src/pages/admin/AdminDashboard.tsx"),
   "utf8",
 );
-const tileHrefs = [...dashboard.matchAll(/href: '([^']+)'/g)].map((m) => m[1]);
+// Both quote styles: the source is formatted, the hrefs are not the subject.
+const tileHrefs = [...dashboard.matchAll(/href: ['"]([^'"]+)['"]/g)].map(
+  (m) => m[1],
+);
 
 /** The approved palette, as the hex the designer signed off. */
 const approved = {
