@@ -275,10 +275,18 @@ begin
     select bool_and(to_regprocedure(sig) is not null),
            coalesce(string_agg(case when to_regprocedure(sig) is null then sig end, ', '), '(كلها موجودة)')
       into _ok, _detail
+      -- **عشرة توقيعات، مش أربعة (بند د):** الاسم `rpcs_present` كان بيغطي أربع توقيعات
+      -- والرجوع بيسقط عشرة — فالاسم أوسع من التغطية. القائمة بقت نفس قائمة الرجوع بالحرف.
       from (values ('public.restore_import_tables()'),
                    ('public.restore_table_contract(text[])'),
                    ('public.restore_reference_contract(text[])'),
-                   ('public.prevent_tenant_reassignment()')) as x(sig);
+                   ('public.prevent_tenant_reassignment()'),
+                   ('public.restore_import_gate()'),
+                   ('public.restore_import_readiness()'),
+                   ('public.restore_import_warnings()'),
+                   ('public.tenant_guard_ops_role()'),
+                   ('public.fill_tenant_id(regclass, uuid)'),
+                   ('public.fill_tenant_id(regclass, uuid, uuid)')) as x(sig);
   exception when others then
     _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
   end;
@@ -340,9 +348,18 @@ begin
   end;
   return query select 'import_shape'::text, _ok, _detail;
 
-  -- ٥) صف المفتاح واحد بالكتير — التكرار بـtenant_id NULL ممكن (NULL ≠ NULL في unique)
+  -- ٥) صف المفتاح واحد بالكتير. **التكرار مش ممكن النهاردة** لأن `system_settings` عليه
+  --    unique على `setting_key` لوحده (`system_settings_setting_key_key`) — مقيس: إدخال صفين
+  --    بـtenant_id NULL اترفض بالقيود. الشرط ده حزام تاني للحالة اللي القيد يغيب فيها
+  --    (سكيما مختلفة)، ولذلك بيتفرّق الحالات صريح بدل ما يفترض إنها مستحيلة.
+  --    **والحالات متفرّقة صريح (بند ب):** الغياب (٠) والتكرار (>١) والواحد حالة واحدة
+  --    برسالة واحدة كانت بتخلي «مفيش صف» و«صفين» يبانوا نفس الحكاية.
   begin
-    select count(*) <= 1, format('%s صف بـtenant_id NULL', count(*))
+    select count(*) <= 1,
+           case count(*) when 0 then 'ABSENT: مفيش صف مفتاح — البوابة مقفولة لغياب الصف'
+                         when 1 then 'ONE: صف مفتاح واحد'
+                         else 'DUPLICATE: ' || count(*) || ' صفوف بـtenant_id NULL — غموض مش هيتم حسمه عشوائيًا'
+           end
       into _ok, _detail
       from public.system_settings
      where setting_key = 'restore_import' and tenant_id is null;
@@ -380,7 +397,10 @@ begin
           cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
           left join pg_roles r on r.oid = a.grantee
          where c.oid = 'public.system_settings'::regclass
-           and a.privilege_type in ('INSERT','UPDATE')
+           -- **DELETE داخل عن قصد (جولة ٢٠٢٦-١٢-٢٩، بند أ):** سياسة حذف مقيدة موجودة،
+           -- والشرط كان بيسأل عن INSERT/UPDATE بس — يعني حذف عبر المستأجرين كان بره السؤال
+           -- ومعمول له سياسة. اللي بيمنع الكتابة لازم يمنع الحذف كمان.
+           and a.privilege_type in ('INSERT','UPDATE','DELETE')
       ) wr;
 
     select
@@ -425,8 +445,24 @@ begin
          where pp.schemaname = 'public' and pp.tablename = 'system_settings'
            and pp.permissive = 'PERMISSIVE'
            and pp.roles && (_write_roles::name[] || 'public'::name)
-           and pp.cmd in ('INSERT','UPDATE','ALL')
+           and pp.cmd in ('INSERT','UPDATE','DELETE','ALL')
            and coalesce(nullif(btrim(pp.with_check),''), nullif(btrim(pp.qual),''), '') not ilike '%tenant_id%'
+      )
+      and
+      -- ٦-د) الحذف عبر المستأجرين مسدود بنفس التعبير: سياسة RESTRICTIVE للـDELETE بـ`using`
+      --      مطابق. الحذف مالوش `with check`، فالشرط على `qual` بس — ومطابقة العمود
+      --      (`tenant_id is not null`) مش كفاية، فالتطبيع على التعبير المتوقع.
+      not exists (
+        select 1 from unnest(_write_roles) as w(role_name)
+         where not exists (
+                 select 1 from pg_policies pp
+                  where pp.schemaname = 'public' and pp.tablename = 'system_settings'
+                    and pp.permissive = 'RESTRICTIVE'
+                    and pp.cmd in ('DELETE','ALL')
+                    and pp.roles && array['public', w.role_name]::name[]
+                    and replace(replace(btrim(coalesce(pp.qual,'')), ' ', ''), 'public.', '')
+                        = '(tenant_id=get_current_tenant())'
+               )
       ),
       format('rls=%s · bound_roles=%s · exempt(owner/superuser/bypassrls)=%s · policies=%s',
              coalesce((select c.relrowsecurity from pg_class c
@@ -436,6 +472,12 @@ begin
              (select count(*) from pg_policies
                where schemaname = 'public' and tablename = 'system_settings'))
       into _ok, _detail;
+    -- **«مفيش دليل» مش «مطابق» (بند ج):** لو مفيش ولا دور كتابة مربوط بـRLS، كل الـ`not exists`
+    -- فوق بتبقى صحيحة على مجموعة فاضية ⇒ الشرط بيطلع true وهو مابسألش عن حاجة.
+    if _ok and coalesce(array_length(_write_roles, 1), 0) = 0 then
+      _ok := null;
+      _detail := 'غير مقيس: مفيش دور كتابة مربوط بـRLS على system_settings — «مفيش سياسة» على مجموعة فاضية مش دليل مطابقة · ' || _detail;
+    end if;
   exception when others then
     _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
   end;

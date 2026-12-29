@@ -24,6 +24,23 @@
 --
 -- الترتيب مقصود: الدوال الأول (لأن فحص التريجر بيعتمد على وجود الدالة)، وبعده التريجر.
 -- "غير مقيس" = FAIL، مش تخطّي — إلا اللي بيتقال صريح في مكانه.
+--
+-- **التخطّي: خمسة مواضع، وإيه اللي التغطية بتخسره فيها (بند ح، جولة ٢٠٢٦-١٢-٢٩).**
+-- الرقم محسوب من الملف (الرانر بيعدّه)، لكن **اللي مش متحقق مش مكتوب** — وده اللي بيتكتب هنا:
+--   · **خط أساس العزل** (بلوك ٦): مقارنة `authenticated` قبل/بعد سحب السياسة محتاجة مالك
+--     الجدول (تعديل سياسة = ملكية). في دور ضيق **مفيش قياس إيجابي** إن العزل بيمنع فعلًا؛
+--     اللي بيفضل متحقق: وجود السياسات وتعبيرها (كتالوجي) + سلوك المالك.
+--   · **الحالة ٣ — التعبئة من `service_role`**: محتاجة عضوية `service_role`. في دور ضيق
+--     **مفيش تحقق إن `service_role` مش قادر يعبّي** — وده أهم مسار رفض في الحزمة.
+--   · **الحالة ٤ — سحب EXECUTE**: محتاجة تعديل صلاحيات على الدالة. في دور ضيق
+--     **مفيش تحقق إن السحب بيمنع التنفيذ** (الكود بيسحب، لكن الفحص مش بيقيسه).
+--   · **الحالة ١٢-أ و١٢-ب — الكناري**: محتاجة تعديل تعريف الدالة. في دور ضيق
+--     **مفيش تحقق إن تعديل الحارس بيكسر الكناري**.
+-- **اللي بيلزم لتحقيقها:** جلسة تملك `public.system_settings` (لتعديل السياسات) وعضوية
+-- `service_role` وصلاحية `CREATE` على `public` — أي جلسة المالك. **الفحص بيتشغّل بالمالك في
+-- التنفيذ الحقيقي، فالتخطّي ده بيخص بيئات CI الضيقة بس.** وأي تقرير بيقول «أخضر» لازم
+-- يقول كمان «بـN تخطّي»، وإلا الأخضر بيوهم بتغطية كاملة.
+
 -- محتاج اتصال **قابل للكتابة** (القياس الإيجابي بيعمل insert جوّه معاملة بتترجع — بلوك ٦).
 -- ومحتاج جلسة **بلا سياق مستخدم** (`auth.uid()` = NULL): بلوك ٦ بيزرع صفوف عينة بلا شركة،
 -- و`get_current_tenant()` بترجّع NULL لما `auth.uid()` NULL. لو الجلسة شايلة
@@ -279,14 +296,24 @@ begin
                        and ('authenticated' = any(roles) or 'public' = any(roles))
                        and cmd in ('UPDATE','ALL')
                        and (coalesce(qual,'') ilike '%tenant_id%'
-                            or coalesce(with_check,'') ilike '%tenant_id%')) >= 1,
-    format('insert=%s · update=%s',
+                            or coalesce(with_check,'') ilike '%tenant_id%')) >= 1
+    and
+    -- **الحذف جزء من السؤال (بند أ، جولة ٢٠٢٦-١٢-٢٩):** سياسة DELETE مقيدة كانت موجودة
+    -- والفحص كان بيسأل عن INSERT/UPDATE بس — يعني حذف عبر المستأجرين بره السؤال.
+    count(*) filter (where permissive = 'RESTRICTIVE'
+                       and ('authenticated' = any(roles) or 'public' = any(roles))
+                       and cmd in ('DELETE','ALL')
+                       and coalesce(qual,'') ilike '%tenant_id%') >= 1,
+    format('insert=%s · update=%s · delete=%s',
            count(*) filter (where permissive = 'RESTRICTIVE'
                               and ('authenticated' = any(roles) or 'public' = any(roles))
                               and cmd in ('INSERT','ALL')),
            count(*) filter (where permissive = 'RESTRICTIVE'
                               and ('authenticated' = any(roles) or 'public' = any(roles))
-                              and cmd in ('UPDATE','ALL')))
+                              and cmd in ('UPDATE','ALL')),
+           count(*) filter (where permissive = 'RESTRICTIVE'
+                              and ('authenticated' = any(roles) or 'public' = any(roles))
+                              and cmd in ('DELETE','ALL')))
     into _pol_ok, _detail
     from pg_policies
    where schemaname = 'public' and tablename = 'system_settings';

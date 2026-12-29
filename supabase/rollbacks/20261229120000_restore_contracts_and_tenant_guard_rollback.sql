@@ -43,9 +43,14 @@ select set_config('search_path', 'pg_catalog, public', false);
 
 
 -- ٠) قبل أي حاجة: البوابة لازم تكون مقفولة. رجوع من غير إقفال = نافذة كتابة أثناء الرجوع.
+--    **شرط مسبق مكتوب (بند ز):** الرجوع بيقرا `public.system_settings` — لو الجدول نفسه
+--    مش موجود، الرفض لازم يكون برسالة تقول كده، مش `relation does not exist` وسط الملف.
 do $$
 declare _enabled text; _n int;
 begin
+  if to_regclass('public.system_settings') is null then
+    raise exception 'ROLLBACK_PRECONDITION: public.system_settings مش موجود — الرجوع بيفترض وجود جدول المفتاح. ده مش «الحزمة مش متركّبة»، ده قاعدة مش جاهزة للرجوع';
+  end if;
   -- نفس قاعدة البوابة: صف واحد بالظبط، وإلا رفض صريح بدل اختيار صف عشوائي
   select count(*) into _n from public.system_settings
    where setting_key = 'restore_import' and tenant_id is null;
@@ -76,6 +81,10 @@ begin
    where setting_key = 'restore_import' and tenant_id is null;
   create temp table if not exists _rb_state(existed boolean);
   delete from _rb_state;
+  -- أثر الرجوع الفعلي: التقرير النهائي بيقرا منه بدل ما يفترض إنه مسح حاجة.
+  create temp table if not exists _rb_effect(policies int, role_dropped boolean, activation_rows int);
+  delete from _rb_effect;
+  insert into _rb_effect values (0, false, 0);
   -- «الحزمة موجودة» = كائن من كائناتها. **صف التفعيل مش كائن**: صف قديم ممكن يفضل
   -- بعد رجوع سابق، أو يتزرع بإيد، ولو عدّيناه «وجود» يبقى الرجوع بيقول إنه عمل حاجة
   -- وهو مسح صف واحد بس. الصف بيتطبع في الرسالة للمعلومة، ومش بيدخل في القرار.
@@ -292,9 +301,14 @@ begin
       execute format('drop policy %I on public.system_settings', _name);
       _dropped := _dropped || _name;
     end loop;
+    -- **بالأصل مش بالاسم (بند و):** العدّاد كان بيعدّ أي سياسة بالاسم ده، فسياسة الحزمة
+    -- اللي **اتشالت** كانت بتتحسب «باقية» لو لسه موجودة في الكتالوج بلحظة القراءة، وسياسة
+    -- بنفس الاسم عملها حد تاني كانت بتتحسب من غير ما تتفرّق. اللي بيفضل = اللي مش في `_dropped`.
     select count(*) into _kept from pg_policies
      where schemaname = 'public' and tablename = 'system_settings'
-       and policyname like 'system_settings_tenant_restrict_%';
+       and policyname like 'system_settings_tenant_restrict_%'
+       and policyname <> all (coalesce(_dropped, array[]::text[]));
+    update _rb_effect set policies = coalesce(array_length(_dropped, 1), 0);
     raise notice 'ROLLBACK_POLICIES_DROPPED=%', coalesce(nullif(array_to_string(_dropped, ','), ''), '(none)');
     raise notice 'ROLLBACK_POLICIES_KEPT=%: سياسة بنفس الاسم كانت موجودة قبل الحزمة وفضلت', _kept;
   end if;
@@ -329,6 +343,7 @@ begin
     begin
       execute 'revoke nazra_guard_ops from postgres';
       execute 'drop role nazra_guard_ops';
+      update _rb_effect set role_dropped = true;
       raise notice 'ROLLBACK_OPS_ROLE_DROPPED';
     exception when others then
       raise exception 'ROLLBACK_OPS_ROLE_STUCK: الدور nazra_guard_ops اتعمل بالحزمة ومش عارف أشيله: %', sqlerrm;
@@ -348,6 +363,7 @@ begin
   delete from public.system_settings
    where setting_key = 'restore_import' and tenant_id is null;
   get diagnostics _n = row_count;
+  update _rb_effect set activation_rows = _n;
   raise notice 'ROLLBACK_ACTIVATION_ROWS_DELETED=%', _n;
 end $$;
 
@@ -358,7 +374,7 @@ COMMIT;
 
 -- ٧) تأكيد النهاية بعد الكوميت: ١٠ توقيعات + الجدول مش موجودين
 do $$
-declare _n int; _names text; _tbl boolean; _trg int; _rows int;
+declare _n int; _names text; _tbl boolean; _trg int; _rows int; _pol int; _role_dropped boolean; _act int;
 begin
   select count(*), string_agg(x.name, ', ' order by x.name) into _n, _names
     from (values ('restore_import_tables'),('restore_table_contract'),
@@ -377,10 +393,16 @@ begin
    where setting_key = 'restore_import' and tenant_id is null;
   -- `ROLLBACK_DONE` معناها «مسحت». لو مفيش حاجة كانت موجودة أصلًا، المسار الصريح
   -- هو `ROLLBACK_NOTHING_TO_DO` — نجاح على شغل مش موجود بيوهم إن فيه حاجة اتشالت.
+  -- **والتقرير لازم يطابق الأثر الفعلي (بند هـ):** «مفيش حاجة» مش معناها «الأرقام صفر في
+  -- آخر الملف» بس — لازم كمان مفيش سياسة اتشالت، ولا دور اتشال، ولا صف تفعيل اتمسح.
+  select policies, role_dropped, activation_rows into _pol, _role_dropped, _act from _rb_effect;
   if _trg = 0 and _n = 0 and not _tbl and _rows = 0
+     and coalesce(_pol,0) = 0 and coalesce(_role_dropped,false) = false and coalesce(_act,0) = 0
      and coalesce((select not existed from _rb_state), true) then
-    raise notice 'ROLLBACK_NOTHING_TO_DO: مفيش تريجر · مفيش دالة · جدول الإعدادات مش موجود · مفيش صف تفعيل';
+    raise notice 'ROLLBACK_NOTHING_TO_DO: مفيش تريجر · مفيش دالة · جدول الإعدادات مش موجود · مفيش صف تفعيل · سياسات مشالة=% · دور مشال=% · صفوف تفعيل ممسوحة=%',
+      coalesce(_pol,0), coalesce(_role_dropped,false), coalesce(_act,0);
   else
-    raise notice 'ROLLBACK_DONE: صفر تريجر · صفر دالة · جدول الإعدادات مشيل · صف التفعيل مشيل';
+    raise notice 'ROLLBACK_DONE: صفر تريجر · صفر دالة · جدول الإعدادات مشيل · صف التفعيل مشيل · سياسات مشالة=% · دور مشال=% · صفوف تفعيل ممسوحة=%',
+      coalesce(_pol,0), coalesce(_role_dropped,false), coalesce(_act,0);
   end if;
 end $$;
