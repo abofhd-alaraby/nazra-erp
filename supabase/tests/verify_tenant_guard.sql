@@ -920,7 +920,7 @@ end $$;
 do $$
 declare
   _tables int; _guard_trg int; _fill_trg int; _audit_null int; _audit_all int;
-  _members text; _orphans text; _roles text;
+  _members text; _orphans text; _roles text; _orphan_clean text;
 begin
   begin
     select count(*) into _tables
@@ -961,25 +961,55 @@ begin
            and a.privilege_type in ('INSERT','UPDATE')
       ) wr;
 
-    select coalesce(string_agg(t || '=' || n, ' ' order by t), '(none)')
-      into _orphans
-      from (
-        select t,
-               case when has_tenant then
-                 coalesce((xpath('/row/c/text()',
-                   query_to_xml(format('select count(*) as c from public.%I where tenant_id is null', t),
-                                false, true, '')))[1]::text::int, -1)::text
-               else 'no-tenant-column' end as n
-          from (
-            select t,
-                   exists (select 1 from pg_attribute a
-                             join pg_class c on c.oid = a.attrelid
-                             join pg_namespace n2 on n2.oid = c.relnamespace
-                            where n2.nspname = 'public' and c.relname = t
-                              and a.attname = 'tenant_id' and a.attnum > 0 and not a.attisdropped) as has_tenant
-              from unnest(public.restore_import_tables()) as t
-          ) t2
-      ) s;
+    -- صفوف بلا شركة، **مصنّفة**: عمود الشركة موجود ولا لأ، NOT NULL ولا بيقبل NULL،
+    -- RLS مفعّل ولا لأ، وسياسة تقييد بتعبير get_current_tenant ولا لأ.
+    -- التصنيف هو اللي بيفصل «جدول مرجعي عالمي» عن «صفوف مستأجر ناقصة» — رقم واحد
+    -- بيجمع الاتنين بيبقى رقم بيضلّل.
+    with facts as (
+      select t,
+             tt.has_tenant,
+             tt.tenant_not_null,
+             coalesce(cl.relrowsecurity, false) as rls_on,
+             (select count(*) from pg_policies pp
+               where pp.schemaname = 'public' and pp.tablename = t) as policies,
+             exists (select 1 from pg_policies pp
+                      where pp.schemaname = 'public' and pp.tablename = t
+                        and pp.permissive = 'RESTRICTIVE'
+                        and pp.cmd in ('INSERT','UPDATE','ALL')
+                        and replace(replace(coalesce(nullif(btrim(pp.with_check),''),
+                                                     '(tenant_id = get_current_tenant())'),
+                                            ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
+                    ) as restrict_exact,
+             case when tt.has_tenant then
+               coalesce((xpath('/row/c/text()',
+                 query_to_xml(format('select count(*) as c from public.%I where tenant_id is null', t),
+                              false, true, '')))[1]::text::int, -1)
+             else 0 end as orphans
+        from unnest(public.restore_import_tables()) as t
+        left join (
+          select c2.relname::text as t, true as has_tenant, a.attnotnull as tenant_not_null
+            from pg_class c2
+            join pg_namespace n2 on n2.oid = c2.relnamespace
+            join pg_attribute a on a.attrelid = c2.oid
+             and a.attname = 'tenant_id' and a.attnum > 0 and not a.attisdropped
+           where n2.nspname = 'public'
+        ) tt on tt.t = t
+        left join pg_class cl on cl.relname = t
+         and cl.relnamespace = 'public'::regnamespace and cl.relkind = 'r'
+    )
+    select coalesce(string_agg(
+             t || '=' || orphans
+             || '(tenant:' || case when has_tenant is null then 'absent'
+                                   when tenant_not_null then 'notnull' else 'nullable' end
+             || ',rls:' || case when rls_on then 'on' else 'off' end
+             || ',restrict:' || case when restrict_exact then 'exact'
+                                     when policies > 0 then 'other' else 'none' end
+             || ',policies:' || policies || ')',
+             ' ' order by t) filter (where orphans > 0 or has_tenant is null), '(none)'),
+           (count(*) filter (where has_tenant is not null and orphans = 0))::text
+             || '/' || count(*)::text
+      into _orphans, _orphan_clean
+      from facts;
 
     raise notice 'RSLT ok MEASURED_TENANT_TABLES: جداول public اللي فيها tenant_id = %', _tables;
     raise notice 'RSLT ok MEASURED_GUARD_TRIGGERS: zz_prevent_tenant_reassignment = %', _guard_trg;
@@ -987,7 +1017,8 @@ begin
     raise notice 'RSLT ok MEASURED_AUDIT_ROWS: user_id NULL = % من %', _audit_null, _audit_all;
     raise notice 'RSLT ok MEASURED_APP_ROLE_MEMBERSHIP: %', _members;
     raise notice 'RSLT ok MEASURED_SYSTEM_SETTINGS_WRITERS: %', _roles;
-    raise notice 'RSLT ok MEASURED_ORPHAN_ROWS: صفوف بلا شركة في جداول الاستيراد: %', _orphans;
+    raise notice 'RSLT ok MEASURED_ORPHAN_ROWS: صفوف بلا شركة (المصنّفة): %', _orphans;
+    raise notice 'RSLT ok MEASURED_ORPHAN_SCOPE: جداول استيراد نظيفة = % (نظيف/إجمالي)', _orphan_clean;
   exception when others then
     raise notice 'RSLT fail FAIL_BLOCK_S16: % (sqlstate %)', sqlerrm, sqlstate;
   end;

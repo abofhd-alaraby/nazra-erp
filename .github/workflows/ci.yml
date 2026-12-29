@@ -167,6 +167,10 @@ jobs:
             echo "TOTAL_CHECKS=$total"
             echo "EXECUTED_OK=$ok"
             echo "SKIPS=$skips"
+            echo ""
+            echo "**Measured values (from this run):**"
+            echo ""
+            grep -o 'MEASURED_[A-Z_]*: .*' "$OUT" | sed 's/^/- /' || true
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$total" -le 0 ]; then echo "NO_CHECKS: total=$total — الملف مفيهوش ولا فحص"; exit 1; fi
           if [ "$env" != "0" ]; then echo "ENV_ERROR: env=$env — البيئة مش سليمة، الفحص مش دليل"; exit 1; fi
