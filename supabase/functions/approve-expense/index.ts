@@ -84,6 +84,8 @@ serve(async (req) => {
     }
 
     const userId = claimsData.claims.sub;
+    const correlationId = getCorrelationId(req);
+    const denialContext: DenialContext = { correlationId };
     denialContext.actor = userId;
     denialContext.tenantId =
       (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
@@ -203,8 +205,6 @@ serve(async (req) => {
 
     // Idempotency guard
     const idemKey = getIdempotencyKey(req);
-    const correlationId = getCorrelationId(req);
-    const denialContext: DenialContext = { correlationId };
     if (idemKey) {
       const guard = await checkIdempotency(supabaseAdmin, {
         tenantId,
