@@ -42,4 +42,5 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.admin_requeue_event(uuid) FROM PUBLIC;
+-- GRANT REASON: SECURITY DEFINER + search_path=public؛ بيرفض لو auth.uid() فاضي أو مش admin (has_role).
 GRANT EXECUTE ON FUNCTION public.admin_requeue_event(uuid) TO authenticated;

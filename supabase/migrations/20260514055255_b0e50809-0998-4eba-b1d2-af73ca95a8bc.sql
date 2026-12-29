@@ -65,4 +65,5 @@ BEGIN
 END;
 $$;
 
+-- GRANT REASON: SECURITY DEFINER؛ v_tenant = get_user_tenant_id(auth.uid()) ويرمي لو فاضي، وكل استعلام مقيّد بالـtenant.
 GRANT EXECUTE ON FUNCTION public.get_dashboard_overview() TO authenticated;

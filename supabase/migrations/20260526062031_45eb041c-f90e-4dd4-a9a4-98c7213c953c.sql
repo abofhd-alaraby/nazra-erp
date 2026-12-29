@@ -83,4 +83,5 @@ BEGIN
   RETURN v_id;
 END $function$;
 
+-- GRANT REASON: SECURITY DEFINER؛ get_current_tenant() إجباري + check_section_permission على sales_orders.
 GRANT EXECUTE ON FUNCTION public.save_quotation_with_items(uuid, jsonb, jsonb) TO authenticated;
