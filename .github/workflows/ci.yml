@@ -63,6 +63,19 @@ jobs:
       - name: Lint
         run: bun run lint
 
+  migration-commit-guard:
+    name: Migration commit guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checker self-test
+        # الفاحص نفسه محروس: commit في النص مرفوض، وفي الآخر مقبول.
+        run: bash scripts/deploy/check-migration-commits.sh --self-test
+      - name: No commit; before the end of a migration
+        # ملف فيه commit; في النص بيسيب نص الشغل متعمول commit لو اللي بعده فشل،
+        # والسجل بيقول نجاح. الاستثناء الوحيد موثّق بالاسم والبصمة جوه السكربت.
+        run: bash scripts/deploy/check-migration-commits.sh
+
   tenant-guard:
     name: Tenant write guard
     runs-on: ubuntu-latest
