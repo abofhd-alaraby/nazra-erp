@@ -124,13 +124,38 @@ jobs:
     runs-on: ubuntu-latest
     # The database is built by the SAME script that applies files in production.
     # `supabase db reset` proves the migration files parse; it says nothing about
-    # the path production actually runs, and a green CI that exercises a different
-    # path is a green CI that proves the wrong thing.
+    # the path production actually runs.
     #
-    # So this job runs scripts/deploy/apply_files.sh itself, against the local
-    # stack's own database with the app schema emptied first: the scaffolding
-    # (roles, auth schema, extensions) stays, the objects go, and the files apply
-    # from nothing exactly as they would on a fresh database.
+    # The database is a plain postgres service, not the Supabase stack: pulling
+    # the stack's images failed on public.ecr.aws with "Data limit exceeded", and
+    # a gate that cannot start is a gate that cannot report. The runner needs a
+    # database and the roles/schemas in scripts/deploy/local_supabase_env.sql,
+    # nothing else.
+    #
+    # That file creates the pg_cron extension, which the stock image does not ship.
+    # This job runs it without that one line and creates the cron functions the
+    # migrations call. The difference from Supabase is named here, in the open,
+    # instead of being discovered later.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nazra_deploy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: nazra_deploy
     steps:
       - uses: actions/checkout@v4
 
@@ -146,30 +171,19 @@ jobs:
             *) echo "no REFUSED line in the output"; exit 1 ;;
           esac
 
-      - name: Local Supabase config
+      - name: The database's own scaffolding
         run: |
-          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
-
-      - name: Start the stack
-        run: npx --yes supabase@2 start
+          grep -v 'create extension if not exists pg_cron' scripts/deploy/local_supabase_env.sql > /tmp/env.sql
+          psql -X -q -v ON_ERROR_STOP=1 -f /tmp/env.sql
+          psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+          create schema if not exists cron;
+          create or replace function cron.schedule(variadic a text[]) returns bigint language sql as $$ select 0::bigint $$;
+          create or replace function cron.unschedule(a text) returns boolean language sql as $$ select true $$;
+          create or replace function cron.unschedule(a bigint) returns boolean language sql as $$ select true $$;
+          SQL
 
       - name: Apply the files with the production runner
         run: |
-          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
-          if [ -z "$DB_URL" ]; then
-            echo "deploy-runner: مقدرتش أقرأ DB_URL من supabase status — البوابة مش هتقول أخضر من غير قاعدة."
-            exit 2
-          fi
-          export PGHOST=$(printf '%s' "$DB_URL" | sed -E 's#^postgres(ql)?://[^@]*@([^:/]+).*#\2#')
-          export PGPORT=$(printf '%s' "$DB_URL" | sed -E 's#^postgres(ql)?://[^@]*@[^:/]+:([0-9]+).*#\2#')
-          export PGUSER=$(printf '%s' "$DB_URL" | sed -E 's#^postgres(ql)?://([^:@]*).*#\2#')
-          export PGPASSWORD=postgres
-          export PGDATABASE=postgres
-          echo "connecting to $PGHOST:$PGPORT as $PGUSER"
-
-          # Empty the app schema, keep the stack's scaffolding.
-          psql -X -q -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public;'
-
           bash scripts/deploy/apply_files.sh supabase/migrations copy | tee /tmp/deploy.log
 
           line=$(grep -E '^APPLIED=' /tmp/deploy.log)
@@ -179,7 +193,3 @@ jobs:
           files=$(echo "$line"  | sed -E 's/.*FILES=([0-9]+).*/\1/')
           if [ "$before" != "$after" ]; then echo "unpaired phase rows: before=$before after=$after"; exit 1; fi
           if [ "$before" != "$files" ]; then echo "phase rows ($before) do not match files ($files)"; exit 1; fi
-
-      - name: Stop local Supabase
-        if: always()
-        run: npx --yes supabase@2 stop --no-backup || true
