@@ -105,7 +105,7 @@ serve(async (req) => {
       },
     );
 
-    if (rateLimitAllowed === false) {
+    if (rateLimitAllowed !== true) {
       console.log("[validate-invoice] Rate limit exceeded for user:", userId);
       return new Response(
         JSON.stringify({

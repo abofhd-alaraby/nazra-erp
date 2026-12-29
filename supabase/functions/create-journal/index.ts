@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
       },
     );
 
-    if (rateLimitAllowed === false) {
+    if (rateLimitAllowed !== true) {
       console.log("[create-journal] Rate limit exceeded for user:", userId);
       return new Response(
         JSON.stringify({

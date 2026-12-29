@@ -97,18 +97,10 @@ begin
       add constraint chart_of_accounts_code_key unique (tenant_id, code);
   end if;
 
-  -- custom_roles_name_key: على لايف UNIQUE (name) — قيد بلا شركة.
-  -- أسماء الأدوار الستة نفسها في كل شركة، فـUNIQUE(name) معناه إن الشركة
-  -- التانية مستحيل تتجهز: أول دور هيتعارض مع دور الشركة الأولى. مقيس:
-  -- provision_tenant بيرمي duplicate key. وعلى لايف الأدوار موجودة لشركة
-  -- واحدة بس (٦ صفوف)، والتانية صفر — القيد عمره ما اتجرّب.
-  -- ده مش عيب تثبيت، ده مانع للبيع. الصح UNIQUE (tenant_id, name).
-  if not exists (select 1 from pg_constraint where conname='custom_roles_tenant_name_key'
-                   and conrelid='public.custom_roles'::regclass) then
-    alter table public.custom_roles
-      add constraint custom_roles_tenant_name_key unique (tenant_id, name);
-  end if;
-
+  -- custom_roles: مش بلمسه. الـH01 (20261228210000 قسم 4ب) بيحذف
+  -- custom_roles_name_key وبيعمل ux_custom_roles_tenant_name (tenant_id, name)
+  -- وux_custom_roles_global_name (name) where tenant_id is null.
+  -- اللي كنت هضيفه كان تكرار لشغل موجود بالفعل.
   if not exists (select 1 from pg_constraint where conname='invoices_approval_source_check'
                    and conrelid='public.invoices'::regclass) then
     alter table public.invoices add constraint invoices_approval_source_check
