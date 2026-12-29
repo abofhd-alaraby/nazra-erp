@@ -13,7 +13,7 @@
  * comment changes who the file is. Reasons go in the doc; the file stays as it
  * was.
  */
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 
 const ROOT = process.cwd();
@@ -48,13 +48,16 @@ for (const line of doc.split("\n")) {
  * `grant-reasons-baseline.json` and may only shrink. A gate that starts red is
  * a gate people learn to ignore; this one starts green and refuses anything new.
  */
-let baseline = [];
+let meta = { count: 0, pinned: [], target: 0, targetBy: "", stepDown: "" };
 try {
-  baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
+  meta = JSON.parse(readFileSync(BASELINE, "utf8"));
 } catch {
-  baseline = [];
+  console.error(`${PREFIX} FAIL — ${BASELINE} is missing`);
+  process.exit(1);
 }
-const pinned = new Set(baseline);
+const pinned = new Set(
+  (meta.pinned ?? []).map((e) => (typeof e === "string" ? e : e.key)),
+);
 const seenPinned = new Set();
 
 const missing = [];
@@ -84,25 +87,28 @@ for (const name of readdirSync(DIR)
   });
 }
 
-if (process.argv.includes("--update-baseline")) {
-  const next = [
-    ...new Set([
-      ...baseline,
-      ...missing.map((m) => {
-        const [where, fn] = m.split(" ");
-        const [file] = where.split(":");
-        return `${file}::${fn}`;
-      }),
-    ]),
-  ].sort();
-  writeFileSync(BASELINE, JSON.stringify(next, null, 2) + "\n");
-  console.log(`${PREFIX} baseline written: ${next.length} pinned grants`);
-  process.exit(0);
+// The baseline only shrinks. Adding a grant to it — by any route — is refused,
+// because a baseline equal to today's number is a ceiling, not a goal.
+const declared = Number(meta.count ?? NaN);
+if (!Number.isFinite(declared) || declared !== pinned.size) {
+  console.error(
+    `${PREFIX} FAIL — baseline changed size: declared count=${meta.count} but ${pinned.size} entries. The baseline only shrinks; documenting a grant removes its entry in the same commit.`,
+  );
+  process.exit(1);
 }
+console.log(
+  `${PREFIX} pinned=${pinned.size} target=${meta.target} by ${meta.targetBy} — ${meta.stepDown}`,
+);
+const byKind = (meta.pinned ?? []).reduce((acc, e) => {
+  const k = typeof e === "string" ? "unclassified" : e.kind;
+  acc[k] = (acc[k] ?? 0) + 1;
+  return acc;
+}, {});
+console.log(
+  `${PREFIX} pinned by kind: ${JSON.stringify(byKind)} — ابدأ بالـwrite`,
+);
 
-const stale = [...seenPinned].length
-  ? baseline.filter((k) => !seenPinned.has(k))
-  : baseline;
+const stale = [...pinned].filter((k) => !seenPinned.has(k));
 if (stale.length) {
   for (const k of stale) {
     console.error(

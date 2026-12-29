@@ -1,277 +1,1114 @@
-[
-  "20260424171600_29aa2b73-d5e1-484d-a97b-4d66eae770ff.sql::claim_pending_events",
-  "20260424171600_29aa2b73-d5e1-484d-a97b-4d66eae770ff.sql::mark_event_processed",
-  "20260424171600_29aa2b73-d5e1-484d-a97b-4d66eae770ff.sql::purge_old_audit_records",
-  "20260424173955_87005982-5113-4df9-b134-b311f301d96f.sql::record_event_metric",
-  "20260424190033_e0f05a5b-5b96-46dc-b8e8-1255d8300612.sql::create_journal_for_expense",
-  "20260424190033_e0f05a5b-5b96-46dc-b8e8-1255d8300612.sql::void_invoice",
-  "20260425214216_1dc01ac3-a24d-424e-a1b2-7071100aad3d.sql::cancel_credit_note",
-  "20260425214216_1dc01ac3-a24d-424e-a1b2-7071100aad3d.sql::confirm_credit_note",
-  "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::cancel_delivery_note",
-  "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::cancel_goods_receipt",
-  "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::post_delivery_note",
-  "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::post_goods_receipt",
-  "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::post_purchase_invoice",
-  "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::_resolve_open_period",
-  "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::create_journal_for_delivery_note",
-  "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::create_journal_for_goods_receipt",
-  "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::create_journal_for_purchase_invoice",
-  "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::is_period_closed",
-  "20260506052159_dc3c82bf-f73d-456c-9fbd-24c3ff121460.sql::ensure_logistics_posting_accounts",
-  "20260508235510_faa3ee83-6fae-466f-ae4e-8adcf9bd898d.sql::prune_expired_idempotency",
-  "20260514055458_19eb1d76-d9b9-4441-9d2b-05f707e5192b.sql::get_dashboard_overview",
-  "20260516231755_85be0010-4134-413a-b44a-e5ef29123e04.sql::record_dispatcher_batch",
-  "20260516232212_eb35588f-3eb6-4eef-9a53-841a941bf993.sql::record_dispatcher_event_execution",
-  "20260522144122_ebd434e3-effd-45c4-9bfb-d13c21c4c590.sql::admin_set_user_active",
-  "20260525231318_36614ad5-71b5-4bc0-a3cd-e805c84346cf.sql::save_invoice_with_items",
-  "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::get_monthly_sales_decline",
-  "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::get_unpaid_invoices_summary",
-  "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::save_invoice_with_items",
-  "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::save_quotation_with_items",
-  "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::validate_ledger_integrity",
-  "20260526154602_01bdd8fc-d770-4585-ae9e-39017400b718.sql::post_document_atomic",
-  "20260609065518_713926f3-1afc-4c76-8b6e-63fbee74d2c2.sql::get_dashboard_overview",
-  "20260616092833_d43ef49f-8619-4ee8-929d-3dfe34b3494b.sql::get_monthly_sales_decline",
-  "20260616092833_d43ef49f-8619-4ee8-929d-3dfe34b3494b.sql::get_unpaid_invoices_summary",
-  "20260630164748_045ebc12-3075-462c-9f20-87b4e625590e.sql::current_tenant",
-  "20261204075000_save_user_permissions_rpc.sql::save_user_permissions",
-  "20261204075100_missing_objects_functions_triggers.sql::admin_users_overview",
-  "20261204075100_missing_objects_functions_triggers.sql::atomic_customer_balance_update",
-  "20261204075100_missing_objects_functions_triggers.sql::check_permission_item",
-  "20261204075100_missing_objects_functions_triggers.sql::create_journal_for_supplier_payment",
-  "20261204075100_missing_objects_functions_triggers.sql::effective_permission_item",
-  "20261204075100_missing_objects_functions_triggers.sql::enforce_invoice_item_permissions",
-  "20261204075100_missing_objects_functions_triggers.sql::enforce_invoice_permissions",
-  "20261204075100_missing_objects_functions_triggers.sql::save_user_permission_changes",
-  "20261204075100_missing_objects_functions_triggers.sql::sync_fiscal_period_status",
-  "20261204075100_missing_objects_functions_triggers.sql::trg_journal_entries_balance",
-  "20261204075100_missing_objects_functions_triggers.sql::trg_journal_posted_balance",
-  "20261204076000_sensitive_access_count.sql::count_users_with_sensitive_access",
-  "20261204082000_my_section_access.sql::my_section_access",
-  "20261204084000_save_user_permissions_tenant_check.sql::save_user_permissions",
-  "20261204089000_revoke_public_execute.sql::_has_posted_journal",
-  "20261204089000_revoke_public_execute.sql::admin_requeue_event",
-  "20261204089000_revoke_public_execute.sql::admin_set_user_active",
-  "20261204089000_revoke_public_execute.sql::admin_users_overview",
-  "20261204089000_revoke_public_execute.sql::apply_dn_stock_on_post",
-  "20261204089000_revoke_public_execute.sql::apply_gr_stock_on_post",
-  "20261204089000_revoke_public_execute.sql::atomic_customer_balance_update",
-  "20261204089000_revoke_public_execute.sql::atomic_supplier_balance_update",
-  "20261204089000_revoke_public_execute.sql::auto_assign_default_tenant",
-  "20261204089000_revoke_public_execute.sql::batch_validate_delete",
-  "20261204089000_revoke_public_execute.sql::cancel_credit_note",
-  "20261204089000_revoke_public_execute.sql::cancel_delivery_note",
-  "20261204089000_revoke_public_execute.sql::cancel_goods_receipt",
-  "20261204089000_revoke_public_execute.sql::check_financial_limit",
-  "20261204089000_revoke_public_execute.sql::check_permission_item",
-  "20261204089000_revoke_public_execute.sql::check_rate_limit",
-  "20261204089000_revoke_public_execute.sql::check_section_permission",
-  "20261204089000_revoke_public_execute.sql::check_sod_violation",
-  "20261204089000_revoke_public_execute.sql::claim_pending_events",
-  "20261204089000_revoke_public_execute.sql::compute_permission_matrix",
-  "20261204089000_revoke_public_execute.sql::compute_three_way_matching",
-  "20261204089000_revoke_public_execute.sql::confirm_credit_note",
-  "20261204089000_revoke_public_execute.sql::convert_invoice_to_delivery",
-  "20261204089000_revoke_public_execute.sql::convert_order_to_invoice",
-  "20261204089000_revoke_public_execute.sql::convert_quote_to_order",
-  "20261204089000_revoke_public_execute.sql::count_users_with_sensitive_access",
-  "20261204089000_revoke_public_execute.sql::create_journal_for_credit_note",
-  "20261204089000_revoke_public_execute.sql::create_journal_for_expense",
-  "20261204089000_revoke_public_execute.sql::create_journal_for_invoice",
-  "20261204089000_revoke_public_execute.sql::create_journal_for_payment",
-  "20261204089000_revoke_public_execute.sql::create_journal_for_purchase_invoice",
-  "20261204089000_revoke_public_execute.sql::create_journal_for_supplier_payment",
-  "20261204089000_revoke_public_execute.sql::create_journal_reversal",
-  "20261204089000_revoke_public_execute.sql::current_tenant",
-  "20261204089000_revoke_public_execute.sql::decrypt_totp_secret",
-  "20261204089000_revoke_public_execute.sql::effective_permission_item",
-  "20261204089000_revoke_public_execute.sql::effective_section_permission",
-  "20261204089000_revoke_public_execute.sql::effective_section_permission_full",
-  "20261204089000_revoke_public_execute.sql::emit_customer_credit_exceeded",
-  "20261204089000_revoke_public_execute.sql::emit_event",
-  "20261204089000_revoke_public_execute.sql::emit_expense_approved",
-  "20261204089000_revoke_public_execute.sql::emit_invoice_approved",
-  "20261204089000_revoke_public_execute.sql::emit_payment_received",
-  "20261204089000_revoke_public_execute.sql::emit_stock_depleted",
-  "20261204089000_revoke_public_execute.sql::enforce_fiscal_period_open",
-  "20261204089000_revoke_public_execute.sql::enforce_invoice_item_permissions",
-  "20261204089000_revoke_public_execute.sql::enforce_invoice_permissions",
-  "20261204089000_revoke_public_execute.sql::ensure_credit_note_posting_accounts",
-  "20261204089000_revoke_public_execute.sql::ensure_logistics_posting_accounts",
-  "20261204089000_revoke_public_execute.sql::explicit_section_deny",
-  "20261204089000_revoke_public_execute.sql::find_duplicate_customers",
-  "20261204089000_revoke_public_execute.sql::fn_log_pdf_profile_change",
-  "20261204089000_revoke_public_execute.sql::fn_sync_pdf_asset_ref_count",
-  "20261204089000_revoke_public_execute.sql::gen_quote_number",
-  "20261204089000_revoke_public_execute.sql::get_all_tenants_admin",
-  "20261204089000_revoke_public_execute.sql::get_approval_chain",
-  "20261204089000_revoke_public_execute.sql::get_ar_aging_mv",
-  "20261204089000_revoke_public_execute.sql::get_current_tenant",
-  "20261204089000_revoke_public_execute.sql::get_customer_aging",
-  "20261204089000_revoke_public_execute.sql::get_customer_chart_data",
-  "20261204089000_revoke_public_execute.sql::get_customer_financial_summary",
-  "20261204089000_revoke_public_execute.sql::get_customer_health_score",
-  "20261204089000_revoke_public_execute.sql::get_customer_statement",
-  "20261204089000_revoke_public_execute.sql::get_customer_stats",
-  "20261204089000_revoke_public_execute.sql::get_dashboard_overview",
-  "20261204089000_revoke_public_execute.sql::get_inventory_valuation_mv",
-  "20261204089000_revoke_public_execute.sql::get_invoice_item_returnable",
-  "20261204089000_revoke_public_execute.sql::get_low_stock_products",
-  "20261204089000_revoke_public_execute.sql::get_monthly_sales_decline",
-  "20261204089000_revoke_public_execute.sql::get_permission_matrix",
-  "20261204089000_revoke_public_execute.sql::get_platform_role",
-  "20261204089000_revoke_public_execute.sql::get_platform_stats",
-  "20261204089000_revoke_public_execute.sql::get_sales_summary_mv",
-  "20261204089000_revoke_public_execute.sql::get_sidebar_counts",
-  "20261204089000_revoke_public_execute.sql::get_supplier_aging",
-  "20261204089000_revoke_public_execute.sql::get_supplier_chart_data",
-  "20261204089000_revoke_public_execute.sql::get_supplier_financial_summary",
-  "20261204089000_revoke_public_execute.sql::get_supplier_health_score",
-  "20261204089000_revoke_public_execute.sql::get_supplier_statement",
-  "20261204089000_revoke_public_execute.sql::get_unpaid_invoices_summary",
-  "20261204089000_revoke_public_execute.sql::get_user_tenant_id",
-  "20261204089000_revoke_public_execute.sql::get_user_tenants",
-  "20261204089000_revoke_public_execute.sql::handle_new_user",
-  "20261204089000_revoke_public_execute.sql::has_any_role",
-  "20261204089000_revoke_public_execute.sql::has_role",
-  "20261204089000_revoke_public_execute.sql::invalidate_permission_cache",
-  "20261204089000_revoke_public_execute.sql::is_admin_equivalent_custom_role",
-  "20261204089000_revoke_public_execute.sql::is_platform_admin",
-  "20261204089000_revoke_public_execute.sql::is_tenant_member",
-  "20261204089000_revoke_public_execute.sql::log_activity",
-  "20261204089000_revoke_public_execute.sql::log_bulk_operation",
-  "20261204089000_revoke_public_execute.sql::log_posting_failure",
-  "20261204089000_revoke_public_execute.sql::log_slow_query",
-  "20261204089000_revoke_public_execute.sql::mark_event_processed",
-  "20261204089000_revoke_public_execute.sql::merge_customers_atomic",
-  "20261204089000_revoke_public_execute.sql::my_section_access",
-  "20261204089000_revoke_public_execute.sql::needs_approval",
-  "20261204089000_revoke_public_execute.sql::post_delivery_note",
-  "20261204089000_revoke_public_execute.sql::post_document_atomic",
-  "20261204089000_revoke_public_execute.sql::post_goods_receipt",
-  "20261204089000_revoke_public_execute.sql::post_purchase_invoice",
-  "20261204089000_revoke_public_execute.sql::prevent_approved_invoice_mutation",
-  "20261204089000_revoke_public_execute.sql::prevent_posted_expense_mutation",
-  "20261204089000_revoke_public_execute.sql::prevent_posted_journal_entry_mutation",
-  "20261204089000_revoke_public_execute.sql::prevent_posted_journal_mutation",
-  "20261204089000_revoke_public_execute.sql::prevent_posted_payment_mutation",
-  "20261204089000_revoke_public_execute.sql::prune_expired_idempotency",
-  "20261204089000_revoke_public_execute.sql::purge_old_audit_records",
-  "20261204089000_revoke_public_execute.sql::recalc_account_balance",
-  "20261204089000_revoke_public_execute.sql::record_dispatcher_batch",
-  "20261204089000_revoke_public_execute.sql::record_dispatcher_event_execution",
-  "20261204089000_revoke_public_execute.sql::record_event_metric",
-  "20261204089000_revoke_public_execute.sql::record_supplier_payment",
-  "20261204089000_revoke_public_execute.sql::refresh_customer_stats_mv",
-  "20261204089000_revoke_public_execute.sql::refresh_enterprise_mvs",
-  "20261204089000_revoke_public_execute.sql::refresh_mv_dashboard_counts",
-  "20261204089000_revoke_public_execute.sql::resolve_posting_account",
-  "20261204089000_revoke_public_execute.sql::reverse_invoice_on_delete",
-  "20261204089000_revoke_public_execute.sql::reverse_journal_for_credit_note",
-  "20261204089000_revoke_public_execute.sql::reverse_payment_on_delete",
-  "20261204089000_revoke_public_execute.sql::reverse_stock_for_credit_note",
-  "20261204089000_revoke_public_execute.sql::save_invoice_with_items",
-  "20261204089000_revoke_public_execute.sql::save_quotation_with_items",
-  "20261204089000_revoke_public_execute.sql::save_user_permissions",
-  "20261204089000_revoke_public_execute.sql::set_dn_item_tenant",
-  "20261204089000_revoke_public_execute.sql::set_gr_item_tenant",
-  "20261204089000_revoke_public_execute.sql::set_pinv_item_tenant",
-  "20261204089000_revoke_public_execute.sql::set_supplier_notes_tenant",
-  "20261204089000_revoke_public_execute.sql::set_tenant_id_default",
-  "20261204089000_revoke_public_execute.sql::switch_user_tenant",
-  "20261204089000_revoke_public_execute.sql::sync_credit_note_amount",
-  "20261204089000_revoke_public_execute.sql::toggle_tenant_status",
-  "20261204089000_revoke_public_execute.sql::track_changes",
-  "20261204089000_revoke_public_execute.sql::trg_journal_entries_balance",
-  "20261204089000_revoke_public_execute.sql::trg_journal_posted_balance",
-  "20261204089000_revoke_public_execute.sql::update_customer_activity_on_payment",
-  "20261204089000_revoke_public_execute.sql::update_customer_balance_on_invoice",
-  "20261204089000_revoke_public_execute.sql::update_customer_cached_stats",
-  "20261204089000_revoke_public_execute.sql::update_customer_last_communication",
-  "20261204089000_revoke_public_execute.sql::update_tenant_subscription",
-  "20261204089000_revoke_public_execute.sql::user_permission_matrix",
-  "20261204089000_revoke_public_execute.sql::validate_credit_note_before_confirm",
-  "20261204089000_revoke_public_execute.sql::validate_credit_note_item",
-  "20261204089000_revoke_public_execute.sql::validate_ledger_integrity",
-  "20261204089000_revoke_public_execute.sql::void_invoice",
-  "20261204093000_role_permissions_page_truth.sql::save_role_section_permissions",
-  "20261204110000_set_user_active.sql::set_user_active",
-  "20261204140000_fix051_revoke_public_function_grants.sql::enforce_quote_totals_consistency",
-  "20261204140000_fix051_revoke_public_function_grants.sql::generate_cash_transaction_number",
-  "20261204140000_fix051_revoke_public_function_grants.sql::generate_credit_note_number",
-  "20261204140000_fix051_revoke_public_function_grants.sql::generate_delivery_note_number",
-  "20261204140000_fix051_revoke_public_function_grants.sql::generate_expense_number",
-  "20261204140000_fix051_revoke_public_function_grants.sql::generate_goods_receipt_number",
-  "20261204140000_fix051_revoke_public_function_grants.sql::generate_journal_number",
-  "20261204140000_fix051_revoke_public_function_grants.sql::generate_payment_number",
-  "20261204140000_fix051_revoke_public_function_grants.sql::generate_purchase_invoice_number",
-  "20261204140000_fix051_revoke_public_function_grants.sql::guard_credit_note_items_immutable",
-  "20261204140000_fix051_revoke_public_function_grants.sql::guard_profile_activation",
-  "20261204140000_fix051_revoke_public_function_grants.sql::protect_journal_reversals_append_only",
-  "20261204140000_fix051_revoke_public_function_grants.sql::protect_posted_dn",
-  "20261204140000_fix051_revoke_public_function_grants.sql::protect_posted_gr",
-  "20261204140000_fix051_revoke_public_function_grants.sql::protect_posted_pinv",
-  "20261204140000_fix051_revoke_public_function_grants.sql::storage_tenant_from_path",
-  "20261204140000_fix051_revoke_public_function_grants.sql::sync_fiscal_period_status",
-  "20261204140000_fix051_revoke_public_function_grants.sql::update_journal_totals",
-  "20261204140000_fix051_revoke_public_function_grants.sql::update_updated_at_column",
-  "20261204140000_fix051_revoke_public_function_grants.sql::validate_journal_balance",
-  "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_for_credit_note",
-  "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_for_expense",
-  "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_for_invoice",
-  "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_for_payment",
-  "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_reversal",
-  "20261204220000_fix036_revoke_journal_helpers.sql::create_journal_for_purchase_invoice",
-  "20261204220000_fix036_revoke_journal_helpers.sql::create_journal_for_supplier_payment",
-  "20261204220000_fix036_revoke_journal_helpers.sql::reverse_journal_for_credit_note",
-  "20261204240000_definer_sweep_pass2.sql::claim_pending_events",
-  "20261204240000_definer_sweep_pass2.sql::emit_event",
-  "20261204240000_definer_sweep_pass2.sql::log_posting_failure",
-  "20261204240000_definer_sweep_pass2.sql::prune_expired_idempotency",
-  "20261204240000_definer_sweep_pass2.sql::purge_old_audit_records",
-  "20261204240000_definer_sweep_pass2.sql::record_dispatcher_batch",
-  "20261204240000_definer_sweep_pass2.sql::record_dispatcher_event_execution",
-  "20261204240000_definer_sweep_pass2.sql::record_event_metric",
-  "20261204240000_definer_sweep_pass2.sql::refresh_customer_stats_mv",
-  "20261204240000_definer_sweep_pass2.sql::refresh_enterprise_mvs",
-  "20261204240000_definer_sweep_pass2.sql::refresh_mv_dashboard_counts",
-  "20261204240000_definer_sweep_pass2.sql::resolve_posting_account",
-  "20261204240000_definer_sweep_pass2.sql::reverse_stock_for_credit_note",
-  "20261204370000_fix079_freeze_posted_document_lines.sql::_parent_doc_status",
-  "20261205000600_document_numbering_counters.sql::next_doc_number",
-  "20261205160000_add_period_reopen_and_tenant_notification.sql::create_tenant_notification",
-  "20261205160000_add_period_reopen_and_tenant_notification.sql::request_period_reopen",
-  "20261205160000_add_period_reopen_and_tenant_notification.sql::resolve_period_reopen",
-  "20261205190000_customer_balance_single_source.sql::get_customer_balance_discrepancies",
-  "20261209132000_repo_sync_05_get_customer_statement.sql::get_customer_statement",
-  "20261216090000_save_role_field_permissions.sql::save_role_field_permissions",
-  "20261216120500_role_section_permissions_whitelist.sql::save_role_section_permissions",
-  "20261216144000_save_role_field_permissions_catalog.sql::save_role_field_permissions",
-  "20261216146000_field_permission_reason.sql::save_role_field_permissions",
-  "20261216151000_invoice_money_rpc_gate.sql::get_customer_aging",
-  "20261216151000_invoice_money_rpc_gate.sql::get_customer_chart_data",
-  "20261216151000_invoice_money_rpc_gate.sql::get_customer_financial_summary",
-  "20261216151000_invoice_money_rpc_gate.sql::get_customer_health_score",
-  "20261216151000_invoice_money_rpc_gate.sql::get_monthly_sales_decline",
-  "20261227120000_app_denial_log.sql::nz_app_record_denial",
-  "20261228160000_h04_invites_and_overrides_audit.sql::claim_invite",
-  "20261228160000_h04_invites_and_overrides_audit.sql::create_invite",
-  "20261228160000_h04_invites_and_overrides_audit.sql::list_invites",
-  "20261228160000_h04_invites_and_overrides_audit.sql::revoke_invite",
-  "20261228170000_h21_backup_ledger.sql::backup_health",
-  "20261228170000_h21_backup_ledger.sql::backup_run_finish",
-  "20261228170000_h21_backup_ledger.sql::backup_run_start",
-  "20261228174500_h03b_limits_wired.sql::check_financial_limit",
-  "20261228193000_h22_ops_alerts.sql::ops_check",
-  "20261228210000_h01_single_company_provisioning.sql::platform_grant_admin",
-  "20261228210000_h01_single_company_provisioning.sql::platform_revoke_admin",
-  "20261228210000_h01_single_company_provisioning.sql::platform_set_subscription",
-  "20261228210000_h01_single_company_provisioning.sql::platform_tenants_overview",
-  "20261228210000_h01_single_company_provisioning.sql::provision_tenant",
-  "20261228210000_h01_single_company_provisioning.sql::switch_user_tenant",
-  "20261228210000_h01_single_company_provisioning.sql::tenant_is_writable",
-  "20261228210000_h01_single_company_provisioning.sql::tenant_subscription_state",
-  "20261228270000_backup_runs.sql::backup_health",
-  "20261228270000_backup_runs.sql::backup_run_finish",
-  "20261228270000_backup_runs.sql::backup_run_start"
-]
+{
+ "target": 0,
+ "targetBy": "2027-03-31",
+ "stepDown": "كل حزمة بتوثّق منح بتشيلهم من الخط الأساس في نفس الكوميت — الخط الأساس بينزل، ومبيزيدش أبدًا",
+ "count": 275,
+ "byKind": {
+  "read": 124,
+  "write": 85,
+  "admin": 61,
+  "unknown": 5
+ },
+ "pinned": [
+  {
+   "key": "20260424171600_29aa2b73-d5e1-484d-a97b-4d66eae770ff.sql::claim_pending_events",
+   "kind": "write"
+  },
+  {
+   "key": "20260424171600_29aa2b73-d5e1-484d-a97b-4d66eae770ff.sql::mark_event_processed",
+   "kind": "write"
+  },
+  {
+   "key": "20260424171600_29aa2b73-d5e1-484d-a97b-4d66eae770ff.sql::purge_old_audit_records",
+   "kind": "write"
+  },
+  {
+   "key": "20260424173955_87005982-5113-4df9-b134-b311f301d96f.sql::record_event_metric",
+   "kind": "write"
+  },
+  {
+   "key": "20260424190033_e0f05a5b-5b96-46dc-b8e8-1255d8300612.sql::create_journal_for_expense",
+   "kind": "write"
+  },
+  {
+   "key": "20260424190033_e0f05a5b-5b96-46dc-b8e8-1255d8300612.sql::void_invoice",
+   "kind": "write"
+  },
+  {
+   "key": "20260425214216_1dc01ac3-a24d-424e-a1b2-7071100aad3d.sql::cancel_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20260425214216_1dc01ac3-a24d-424e-a1b2-7071100aad3d.sql::confirm_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::cancel_delivery_note",
+   "kind": "write"
+  },
+  {
+   "key": "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::cancel_goods_receipt",
+   "kind": "write"
+  },
+  {
+   "key": "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::post_delivery_note",
+   "kind": "write"
+  },
+  {
+   "key": "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::post_goods_receipt",
+   "kind": "write"
+  },
+  {
+   "key": "20260506045232_a1f46d87-8806-4646-ac24-d781b71291ec.sql::post_purchase_invoice",
+   "kind": "admin"
+  },
+  {
+   "key": "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::_resolve_open_period",
+   "kind": "read"
+  },
+  {
+   "key": "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::create_journal_for_delivery_note",
+   "kind": "write"
+  },
+  {
+   "key": "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::create_journal_for_goods_receipt",
+   "kind": "write"
+  },
+  {
+   "key": "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::create_journal_for_purchase_invoice",
+   "kind": "admin"
+  },
+  {
+   "key": "20260506051935_509190cf-52e3-4620-960c-ebe64cf1311d.sql::is_period_closed",
+   "kind": "read"
+  },
+  {
+   "key": "20260506052159_dc3c82bf-f73d-456c-9fbd-24c3ff121460.sql::ensure_logistics_posting_accounts",
+   "kind": "write"
+  },
+  {
+   "key": "20260508235510_faa3ee83-6fae-466f-ae4e-8adcf9bd898d.sql::prune_expired_idempotency",
+   "kind": "write"
+  },
+  {
+   "key": "20260514055458_19eb1d76-d9b9-4441-9d2b-05f707e5192b.sql::get_dashboard_overview",
+   "kind": "read"
+  },
+  {
+   "key": "20260516231755_85be0010-4134-413a-b44a-e5ef29123e04.sql::record_dispatcher_batch",
+   "kind": "write"
+  },
+  {
+   "key": "20260516232212_eb35588f-3eb6-4eef-9a53-841a941bf993.sql::record_dispatcher_event_execution",
+   "kind": "write"
+  },
+  {
+   "key": "20260522144122_ebd434e3-effd-45c4-9bfb-d13c21c4c590.sql::admin_set_user_active",
+   "kind": "admin"
+  },
+  {
+   "key": "20260525231318_36614ad5-71b5-4bc0-a3cd-e805c84346cf.sql::save_invoice_with_items",
+   "kind": "read"
+  },
+  {
+   "key": "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::get_monthly_sales_decline",
+   "kind": "read"
+  },
+  {
+   "key": "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::get_unpaid_invoices_summary",
+   "kind": "read"
+  },
+  {
+   "key": "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::save_invoice_with_items",
+   "kind": "read"
+  },
+  {
+   "key": "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::save_quotation_with_items",
+   "kind": "write"
+  },
+  {
+   "key": "20260526074442_2fce4b6a-3930-4836-aac5-6acef07de663.sql::validate_ledger_integrity",
+   "kind": "read"
+  },
+  {
+   "key": "20260526154602_01bdd8fc-d770-4585-ae9e-39017400b718.sql::post_document_atomic",
+   "kind": "read"
+  },
+  {
+   "key": "20260609065518_713926f3-1afc-4c76-8b6e-63fbee74d2c2.sql::get_dashboard_overview",
+   "kind": "read"
+  },
+  {
+   "key": "20260616092833_d43ef49f-8619-4ee8-929d-3dfe34b3494b.sql::get_monthly_sales_decline",
+   "kind": "read"
+  },
+  {
+   "key": "20260616092833_d43ef49f-8619-4ee8-929d-3dfe34b3494b.sql::get_unpaid_invoices_summary",
+   "kind": "read"
+  },
+  {
+   "key": "20260630164748_045ebc12-3075-462c-9f20-87b4e625590e.sql::current_tenant",
+   "kind": "read"
+  },
+  {
+   "key": "20261204075000_save_user_permissions_rpc.sql::save_user_permissions",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::admin_users_overview",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::atomic_customer_balance_update",
+   "kind": "write"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::check_permission_item",
+   "kind": "read"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::create_journal_for_supplier_payment",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::effective_permission_item",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::enforce_invoice_item_permissions",
+   "kind": "read"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::enforce_invoice_permissions",
+   "kind": "read"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::save_user_permission_changes",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::sync_fiscal_period_status",
+   "kind": "read"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::trg_journal_entries_balance",
+   "kind": "read"
+  },
+  {
+   "key": "20261204075100_missing_objects_functions_triggers.sql::trg_journal_posted_balance",
+   "kind": "read"
+  },
+  {
+   "key": "20261204076000_sensitive_access_count.sql::count_users_with_sensitive_access",
+   "kind": "read"
+  },
+  {
+   "key": "20261204082000_my_section_access.sql::my_section_access",
+   "kind": "read"
+  },
+  {
+   "key": "20261204084000_save_user_permissions_tenant_check.sql::save_user_permissions",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::_has_posted_journal",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::admin_requeue_event",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::admin_set_user_active",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::admin_users_overview",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::apply_dn_stock_on_post",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::apply_gr_stock_on_post",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::atomic_customer_balance_update",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::atomic_supplier_balance_update",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::auto_assign_default_tenant",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::batch_validate_delete",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::cancel_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::cancel_delivery_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::cancel_goods_receipt",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::check_financial_limit",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::check_permission_item",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::check_rate_limit",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::check_section_permission",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::check_sod_violation",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::claim_pending_events",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::compute_permission_matrix",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::compute_three_way_matching",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::confirm_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::convert_invoice_to_delivery",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::convert_order_to_invoice",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::convert_quote_to_order",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::count_users_with_sensitive_access",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::create_journal_for_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::create_journal_for_expense",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::create_journal_for_invoice",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::create_journal_for_payment",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::create_journal_for_purchase_invoice",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::create_journal_for_supplier_payment",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::create_journal_reversal",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::current_tenant",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::decrypt_totp_secret",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::effective_permission_item",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::effective_section_permission",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::effective_section_permission_full",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::emit_customer_credit_exceeded",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::emit_event",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::emit_expense_approved",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::emit_invoice_approved",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::emit_payment_received",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::emit_stock_depleted",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::enforce_fiscal_period_open",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::enforce_invoice_item_permissions",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::enforce_invoice_permissions",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::ensure_credit_note_posting_accounts",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::ensure_logistics_posting_accounts",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::explicit_section_deny",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::find_duplicate_customers",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::fn_log_pdf_profile_change",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::fn_sync_pdf_asset_ref_count",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::gen_quote_number",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_all_tenants_admin",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_approval_chain",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_ar_aging_mv",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_current_tenant",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_customer_aging",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_customer_chart_data",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_customer_financial_summary",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_customer_health_score",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_customer_statement",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_customer_stats",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_dashboard_overview",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_inventory_valuation_mv",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_invoice_item_returnable",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_low_stock_products",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_monthly_sales_decline",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_permission_matrix",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_platform_role",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_platform_stats",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_sales_summary_mv",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_sidebar_counts",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_supplier_aging",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_supplier_chart_data",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_supplier_financial_summary",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_supplier_health_score",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_supplier_statement",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_unpaid_invoices_summary",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_user_tenant_id",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::get_user_tenants",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::handle_new_user",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::has_any_role",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::has_role",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::invalidate_permission_cache",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::is_admin_equivalent_custom_role",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::is_platform_admin",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::is_tenant_member",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::log_activity",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::log_bulk_operation",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::log_posting_failure",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::log_slow_query",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::mark_event_processed",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::merge_customers_atomic",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::my_section_access",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::needs_approval",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::post_delivery_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::post_document_atomic",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::post_goods_receipt",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::post_purchase_invoice",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::prevent_approved_invoice_mutation",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::prevent_posted_expense_mutation",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::prevent_posted_journal_entry_mutation",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::prevent_posted_journal_mutation",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::prevent_posted_payment_mutation",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::prune_expired_idempotency",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::purge_old_audit_records",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::recalc_account_balance",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::record_dispatcher_batch",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::record_dispatcher_event_execution",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::record_event_metric",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::record_supplier_payment",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::refresh_customer_stats_mv",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::refresh_enterprise_mvs",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::refresh_mv_dashboard_counts",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::resolve_posting_account",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::reverse_invoice_on_delete",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::reverse_journal_for_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::reverse_payment_on_delete",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::reverse_stock_for_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::save_invoice_with_items",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::save_quotation_with_items",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::save_user_permissions",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::set_dn_item_tenant",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::set_gr_item_tenant",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::set_pinv_item_tenant",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::set_supplier_notes_tenant",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::set_tenant_id_default",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::switch_user_tenant",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::sync_credit_note_amount",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::toggle_tenant_status",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::track_changes",
+   "kind": "write"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::trg_journal_entries_balance",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::trg_journal_posted_balance",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::update_customer_activity_on_payment",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::update_customer_balance_on_invoice",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::update_customer_cached_stats",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::update_customer_last_communication",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::update_tenant_subscription",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::user_permission_matrix",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::validate_credit_note_before_confirm",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::validate_credit_note_item",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::validate_ledger_integrity",
+   "kind": "read"
+  },
+  {
+   "key": "20261204089000_revoke_public_execute.sql::void_invoice",
+   "kind": "write"
+  },
+  {
+   "key": "20261204093000_role_permissions_page_truth.sql::save_role_section_permissions",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204110000_set_user_active.sql::set_user_active",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::enforce_quote_totals_consistency",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::generate_cash_transaction_number",
+   "kind": "unknown"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::generate_credit_note_number",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::generate_delivery_note_number",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::generate_expense_number",
+   "kind": "unknown"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::generate_goods_receipt_number",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::generate_journal_number",
+   "kind": "unknown"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::generate_payment_number",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::generate_purchase_invoice_number",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::guard_credit_note_items_immutable",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::guard_profile_activation",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::protect_journal_reversals_append_only",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::protect_posted_dn",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::protect_posted_gr",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::protect_posted_pinv",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::storage_tenant_from_path",
+   "kind": "write"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::sync_fiscal_period_status",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::update_journal_totals",
+   "kind": "unknown"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::update_updated_at_column",
+   "kind": "read"
+  },
+  {
+   "key": "20261204140000_fix051_revoke_public_function_grants.sql::validate_journal_balance",
+   "kind": "unknown"
+  },
+  {
+   "key": "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_for_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_for_expense",
+   "kind": "write"
+  },
+  {
+   "key": "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_for_invoice",
+   "kind": "write"
+  },
+  {
+   "key": "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_for_payment",
+   "kind": "write"
+  },
+  {
+   "key": "20261204180000_fix036_journal_functions_service_role_only.sql::create_journal_reversal",
+   "kind": "write"
+  },
+  {
+   "key": "20261204220000_fix036_revoke_journal_helpers.sql::create_journal_for_purchase_invoice",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204220000_fix036_revoke_journal_helpers.sql::create_journal_for_supplier_payment",
+   "kind": "admin"
+  },
+  {
+   "key": "20261204220000_fix036_revoke_journal_helpers.sql::reverse_journal_for_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::claim_pending_events",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::emit_event",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::log_posting_failure",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::prune_expired_idempotency",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::purge_old_audit_records",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::record_dispatcher_batch",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::record_dispatcher_event_execution",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::record_event_metric",
+   "kind": "write"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::refresh_customer_stats_mv",
+   "kind": "read"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::refresh_enterprise_mvs",
+   "kind": "read"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::refresh_mv_dashboard_counts",
+   "kind": "read"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::resolve_posting_account",
+   "kind": "read"
+  },
+  {
+   "key": "20261204240000_definer_sweep_pass2.sql::reverse_stock_for_credit_note",
+   "kind": "write"
+  },
+  {
+   "key": "20261204370000_fix079_freeze_posted_document_lines.sql::_parent_doc_status",
+   "kind": "read"
+  },
+  {
+   "key": "20261205000600_document_numbering_counters.sql::next_doc_number",
+   "kind": "write"
+  },
+  {
+   "key": "20261205160000_add_period_reopen_and_tenant_notification.sql::create_tenant_notification",
+   "kind": "write"
+  },
+  {
+   "key": "20261205160000_add_period_reopen_and_tenant_notification.sql::request_period_reopen",
+   "kind": "write"
+  },
+  {
+   "key": "20261205160000_add_period_reopen_and_tenant_notification.sql::resolve_period_reopen",
+   "kind": "write"
+  },
+  {
+   "key": "20261205190000_customer_balance_single_source.sql::get_customer_balance_discrepancies",
+   "kind": "read"
+  },
+  {
+   "key": "20261209132000_repo_sync_05_get_customer_statement.sql::get_customer_statement",
+   "kind": "read"
+  },
+  {
+   "key": "20261216090000_save_role_field_permissions.sql::save_role_field_permissions",
+   "kind": "admin"
+  },
+  {
+   "key": "20261216120500_role_section_permissions_whitelist.sql::save_role_section_permissions",
+   "kind": "admin"
+  },
+  {
+   "key": "20261216144000_save_role_field_permissions_catalog.sql::save_role_field_permissions",
+   "kind": "admin"
+  },
+  {
+   "key": "20261216146000_field_permission_reason.sql::save_role_field_permissions",
+   "kind": "admin"
+  },
+  {
+   "key": "20261216151000_invoice_money_rpc_gate.sql::get_customer_aging",
+   "kind": "read"
+  },
+  {
+   "key": "20261216151000_invoice_money_rpc_gate.sql::get_customer_chart_data",
+   "kind": "read"
+  },
+  {
+   "key": "20261216151000_invoice_money_rpc_gate.sql::get_customer_financial_summary",
+   "kind": "read"
+  },
+  {
+   "key": "20261216151000_invoice_money_rpc_gate.sql::get_customer_health_score",
+   "kind": "read"
+  },
+  {
+   "key": "20261216151000_invoice_money_rpc_gate.sql::get_monthly_sales_decline",
+   "kind": "read"
+  },
+  {
+   "key": "20261227120000_app_denial_log.sql::nz_app_record_denial",
+   "kind": "write"
+  },
+  {
+   "key": "20261228160000_h04_invites_and_overrides_audit.sql::claim_invite",
+   "kind": "read"
+  },
+  {
+   "key": "20261228160000_h04_invites_and_overrides_audit.sql::create_invite",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228160000_h04_invites_and_overrides_audit.sql::list_invites",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228160000_h04_invites_and_overrides_audit.sql::revoke_invite",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228170000_h21_backup_ledger.sql::backup_health",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228170000_h21_backup_ledger.sql::backup_run_finish",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228170000_h21_backup_ledger.sql::backup_run_start",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228174500_h03b_limits_wired.sql::check_financial_limit",
+   "kind": "read"
+  },
+  {
+   "key": "20261228193000_h22_ops_alerts.sql::ops_check",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228210000_h01_single_company_provisioning.sql::platform_grant_admin",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228210000_h01_single_company_provisioning.sql::platform_revoke_admin",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228210000_h01_single_company_provisioning.sql::platform_set_subscription",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228210000_h01_single_company_provisioning.sql::platform_tenants_overview",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228210000_h01_single_company_provisioning.sql::provision_tenant",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228210000_h01_single_company_provisioning.sql::switch_user_tenant",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228210000_h01_single_company_provisioning.sql::tenant_is_writable",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228210000_h01_single_company_provisioning.sql::tenant_subscription_state",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228270000_backup_runs.sql::backup_health",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228270000_backup_runs.sql::backup_run_finish",
+   "kind": "admin"
+  },
+  {
+   "key": "20261228270000_backup_runs.sql::backup_run_start",
+   "kind": "admin"
+  }
+ ]
+}
