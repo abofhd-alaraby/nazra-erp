@@ -4,10 +4,10 @@
 
 | # | الملف | مساره في المستودع | سطور | sha256 | الرانر |
 |---|---|---|---|---|---|
-| ١ | محاذاة المنشورة | `supabase/migrations/20261228205000_align_published_drift.sql` | 279 | `70fe4cc9d75e6e68dca2f51a6c36417c758c3a960436531320243f8473363a77` | `apply_package.sh` |
+| ١ | محاذاة المنشورة | `supabase/migrations/20261228205000_align_published_drift.sql` | 283 | `2cb3608007079756186bef71454fcad1affa177982db3078afd9543dae221e8f` | `apply_package.sh` |
 | ٢ | H01 v5 | `supabase/migrations/20261228210000_h01_single_company_provisioning.sql` | 1748 | `57662dfe0c6a49d23db1153173805feb33b19b7ac4552688d0c3bebe29322a9e` | `run_package.sh` |
 | ٢-ر | رجوع H01 v5 | `supabase/rollbacks/20261228210000_h01_single_company_provisioning_rollback.sql` | 477 | `935bcaf78bd923c2e16de19385060e2996bdcdd942d25db6936a1bf90a7aaf10` | `apply_package.sh` |
-| ١-ر | رجوع محاذاة المنشورة | `supabase/rollbacks/20261228205000_align_published_drift_rollback.sql` | 211 | `f085ecd5ea9b901889537786b5be60a88f6f61aadb2b12ff1af13be65d082456` | `apply_package.sh` |
+| ١-ر | رجوع محاذاة المنشورة | `supabase/rollbacks/20261228205000_align_published_drift_rollback.sql` | 215 | `0ab8df12a98c4ce274f78dc215ff9100fa8eded106d4db6b89fe2f68487da6c4` | `apply_package.sh` |
 
 ## الترتيب
 
@@ -25,16 +25,16 @@
 
 | الملف | مصدر الذرّية |
 |---|---|
-| ميجريشن الانحراف | `begin;`/`commit;` جوه الملف — بيشتغل صح مع `apply_package.sh` (`-1`) ومع `psql -f` |
+| ميجريشن الانحراف | `begin;`/`commit;` + `\set ON_ERROR_STOP on` — الملف بيملك المعاملة وكود الخروج بيقول الحقيقة |
 | H01 v5 | بلا `begin/commit`، بس فيه `\set ON_ERROR_STOP on` — أي `raise` بيوقف الملف مش البلوك |
-| رجوع محاذاة المنشورة | `begin;`/`commit;` جوه الملف — **المعاملة ملك الملف** |
+| رجوع محاذاة المنشورة | `begin;`/`commit;` + `\set ON_ERROR_STOP on` — **المعاملة ملك الملف** |
 | H01 v5 | بلا `begin/commit` — `run_package.sh` بيملك المعاملة بـ`--single-transaction` |
 | رجوع H01 | `begin;`/`commit;` جوه الملف — **المعاملة ملك الملف** |
 
 ## الحكم على النجاح: المخرج مش `rc`
 
 `psql` بيرجع **0** ولو فيه خطأ في المخرج (مقيس: ملف فيه `raise` صناعي ⇒ `rc 0` وسطر `ERROR` في المخرج). و`commit;` جوّه ملف بيتنفذ مع `-1` بيقفل معاملة الرانر، فأي سطر بعده بيتنفذ **برّه** المعاملة (مقيس: عمود فضل موجود بعد فشل سطر بعد الـ`commit;`).
-**فالحكم بعدّ سطور الخطأ في المخرج — زي ما `apply_package.sh` بيعمل (`real errors > 0` أو `ABORTED > 0` ⇒ `exit 3`) — مش بكود الخروج.** و`commit;` لازم يكون آخر سطر في أي ملف بيملك معاملته.
+**فالحكم بعدّ سطور الخطأ في المخرج — زي ما `apply_package.sh` بيعمل (`real errors > 0` أو `ABORTED > 0` ⇒ `exit 3`) — مش بكود الخروج.** وكل ملفات الدفعة فيها `\set ON_ERROR_STOP on` دلوقتي، فـ`rc` بقى معنى برضه: مقيس على نسخة معطوبة ⇒ `rc 3` وصفر تطبيق. و`commit;` لازم يكون آخر سطر في أي ملف بيملك معاملته.
 
 ## حقائق مقيسة على المنشورة `duturldzxmligtqhnzwx` (٢٩ ديسمبر ٢٠٢٦، قراءة كتالوج)
 
