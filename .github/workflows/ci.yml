@@ -110,10 +110,14 @@ jobs:
         run: |
           DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
           if [ -z "$DB_URL" ]; then echo "no DB_URL"; exit 2; fi
-          npx --yes supabase@2 gen types typescript --db-url "$DB_URL" > /tmp/types.gen.ts
-          echo "===TYPES-DIFF-BEGIN==="
-          diff -u src/integrations/supabase/types.ts /tmp/types.gen.ts || true
-          echo "===TYPES-DIFF-END==="
+          npx --yes supabase@2 gen types typescript --db-url "$DB_URL" > types.gen.ts
+          echo "TYPES_SHA256=$(sha256sum types.gen.ts | cut -d" " -f1)"
+          echo "TYPES_BYTES=$(wc -c < types.gen.ts)"
+      - name: Upload generated types
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-types
+          path: types.gen.ts
 
       - name: Tenant write guard coverage
         run: |
