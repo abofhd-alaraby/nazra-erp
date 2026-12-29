@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { RestoreBackupDialog } from '@/components/admin/RestoreBackupDialog';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -17,7 +16,6 @@ import {
   FileJson, 
   Loader2, 
   Table as TableIcon,
-  Upload,
   FileText,
   AlertTriangle,
   CheckCircle2,
@@ -46,7 +44,6 @@ const BackupPage = () => {
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
   const [exportFormat, setExportFormat] = useState<'excel' | 'json' | 'csv' | 'sql'>('excel');
   const [isExporting, setIsExporting] = useState(false);
-  const [restoreOpen, setRestoreOpen] = useState(false);
 
   const tables: { name: string; label: string }[] = [
     { name: 'customers', label: 'العملاء' },
@@ -186,10 +183,11 @@ const BackupPage = () => {
           <p className="text-muted-foreground">تصدير واستيراد بيانات النظام</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setRestoreOpen(true)}>
-            <Upload className="h-4 w-4 ms-2" />
-            استعادة من ملف
-          </Button>
+          {/* Restore used to live here as a button that called two functions the
+              published database does not have. It never ran once. Real restore comes
+              from the archive, outside the app - said plainly, so nobody reads the
+              gap as a feature that went missing. */}
+          <p className="text-sm text-muted-foreground">الاستعادة تتم من الأرشيف خارج التطبيق</p>
         </div>
       </div>
 
@@ -396,11 +394,6 @@ const BackupPage = () => {
         </TabsContent>
       </Tabs>
 
-      <RestoreBackupDialog
-        open={restoreOpen}
-        onOpenChange={setRestoreOpen}
-        knownTables={tables}
-      />
     </div>
   );
 };
