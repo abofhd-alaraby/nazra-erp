@@ -183,6 +183,15 @@ jobs:
           done
           psql -X -q -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public;'
 
+      - name: The schemas and tables the files expect
+        # The image brings the roles, the extensions and auth.uid(); it does not
+        # bring storage.buckets or the auth tables the files read. That is what
+        # scripts/deploy/local_supabase_env.sql is for, and it is in the repo.
+        # Without this the build stops at the sixth file: relation
+        # "storage.buckets" does not exist.
+        run: |
+          psql -X -q -v ON_ERROR_STOP=1 -f scripts/deploy/local_supabase_env.sql
+
       - name: Apply the files with the production runner
         run: |
           bash scripts/deploy/apply_files.sh supabase/migrations copy | tee /tmp/deploy.log
