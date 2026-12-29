@@ -217,6 +217,15 @@ jobs:
           if [ "$before" != "$after" ]; then echo "unpaired phase rows: before=$before after=$after"; exit 1; fi
           if [ "$before" != "$files" ]; then echo "phase rows ($before) do not match files ($files)"; exit 1; fi
 
+      - name: Every object the build creates is wired to something
+        # The failure this whole day was made of: an object that exists and nothing
+        # calls it. A trigger function with no trigger, an ON CONFLICT with no
+        # unique index, a cron job calling a function that is not there. Any row
+        # means a missing link, and the script raises. Exceptions are named in the
+        # file with a reason; there are no hidden ones.
+        run: |
+          psql -X -q -v ON_ERROR_STOP=1 -f scripts/deploy/check_links.sql
+
       - name: What the database looked like when the runner stopped
         if: always()
         # The same repository built by the installer's environment reached the end;
