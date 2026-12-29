@@ -130,7 +130,10 @@ const CustomersPage = () => {
       dialogRef.current?.openAdd();
       filters.patchUrl((next) => next.delete("action"));
     }
-  }, [filters.searchParams, filters.setSearchParams]);
+    // hasPermission belongs here: it is false while the permissions are still
+    // loading, so without it the link is dropped on the first render and the
+    // effect never runs again once they arrive.
+  }, [filters.searchParams, filters.setSearchParams, hasPermission]);
 
   const canCreate = hasPermission("customers", "create");
   const canEdit = hasPermission("customers", "edit");
