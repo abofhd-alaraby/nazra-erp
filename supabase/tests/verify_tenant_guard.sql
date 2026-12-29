@@ -911,6 +911,88 @@ begin
   end;
 end $$;
 
+-- ١٠-ب) أرقام مقاسة — **بتتقاس هنا، مش بتتكتب كمسلّمات.**
+--     الأرقام دي كانت مكتوبة في DELIVERY-ORDER من غير سند: عدد جداول الحارس، عدد تريجرات
+--     التعبئة، صفوف التدقيق، عضوية دور التطبيق، وصفوف بلا شركة في جداول الاستيراد.
+--     الحدّ اللي بيتفرض هنا هو إن **القياس اشتغل** — مش إن الرقم يساوي قيمة متوقعة.
+--     القيمة بتتطبع عشان تتحاكم، واللي بيفرض الرقم هو اللي بيقرا المخرج، مش ملف مكتوب قبله.
+--     (لو القياس نفسه رمى، ده فشل: رقم مش مقيس مش رقم صفر.)
+do $$
+declare
+  _tables int; _guard_trg int; _fill_trg int; _audit_null int; _audit_all int;
+  _members text; _orphans text; _roles text;
+begin
+  begin
+    select count(*) into _tables
+      from pg_attribute a
+      join pg_class c on c.oid = a.attrelid
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'r'
+       and a.attname = 'tenant_id' and a.attnum > 0 and not a.attisdropped;
+
+    select count(*) into _guard_trg from pg_trigger
+     where tgname = 'zz_prevent_tenant_reassignment' and not tgisinternal;
+    select count(*) into _fill_trg from pg_trigger
+     where tgname = 'set_tenant_id_default' and not tgisinternal;
+
+    select count(*) filter (where user_id is null), count(*)
+      into _audit_null, _audit_all
+      from public.audit_trail;
+
+    select coalesce(string_agg(r.rolname || '=' ||
+             pg_has_role(r.rolname, public.tenant_guard_ops_role(), 'MEMBER')::text,
+             ' ' order by r.rolname), '(none)')
+      into _members
+      from pg_roles r where r.rolname in ('service_role','authenticated','anon');
+
+    select coalesce(string_agg(wr.role_name || '(' ||
+             case when wr.rls_bound then 'bound' else 'exempt' end || ')', ' ' order by wr.role_name), '(none)')
+      into _roles
+      from (
+        select distinct case when a.grantee = 0 then 'public' else r.rolname::text end as role_name,
+               case when a.grantee = 0 then true
+                    else coalesce((select not r2.rolsuper and not r2.rolbypassrls
+                                     from pg_roles r2 where r2.rolname = r.rolname), false)
+               end as rls_bound
+          from pg_class c
+          cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+          left join pg_roles r on r.oid = a.grantee
+         where c.oid = 'public.system_settings'::regclass
+           and a.privilege_type in ('INSERT','UPDATE')
+      ) wr;
+
+    select coalesce(string_agg(t || '=' || n, ' ' order by t), '(none)')
+      into _orphans
+      from (
+        select t,
+               case when has_tenant then
+                 coalesce((xpath('/row/c/text()',
+                   query_to_xml(format('select count(*) as c from public.%I where tenant_id is null', t),
+                                false, true, '')))[1]::text::int, -1)::text
+               else 'no-tenant-column' end as n
+          from (
+            select t,
+                   exists (select 1 from pg_attribute a
+                             join pg_class c on c.oid = a.attrelid
+                             join pg_namespace n2 on n2.oid = c.relnamespace
+                            where n2.nspname = 'public' and c.relname = t
+                              and a.attname = 'tenant_id' and a.attnum > 0 and not a.attisdropped) as has_tenant
+              from unnest(public.restore_import_tables()) as t
+          ) t2
+      ) s;
+
+    raise notice 'RSLT ok MEASURED_TENANT_TABLES: جداول public اللي فيها tenant_id = %', _tables;
+    raise notice 'RSLT ok MEASURED_GUARD_TRIGGERS: zz_prevent_tenant_reassignment = %', _guard_trg;
+    raise notice 'RSLT ok MEASURED_FILL_TRIGGERS: set_tenant_id_default = %', _fill_trg;
+    raise notice 'RSLT ok MEASURED_AUDIT_ROWS: user_id NULL = % من %', _audit_null, _audit_all;
+    raise notice 'RSLT ok MEASURED_APP_ROLE_MEMBERSHIP: %', _members;
+    raise notice 'RSLT ok MEASURED_SYSTEM_SETTINGS_WRITERS: %', _roles;
+    raise notice 'RSLT ok MEASURED_ORPHAN_ROWS: صفوف بلا شركة في جداول الاستيراد: %', _orphans;
+  exception when others then
+    raise notice 'RSLT fail FAIL_BLOCK_S16: % (sqlstate %)', sqlerrm, sqlstate;
+  end;
+end $$;
+
 -- ١١) بيئة الفحص: **بتتطبع كرقم**، مش بتتفسر. السطر اللي تحت بيطلع `env=0` لو البيئة سليمة.
 --     الشرط في الـworkflow هو `env = 0`، فلازم الرقم يطلع من الملف نفسه.
 --     اتنين هما اللي بيخلوا أي فحص عديم المعنى: اتصال مش قابل للكتابة، و`auth.uid()`

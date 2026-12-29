@@ -36,7 +36,7 @@
 --   بيتسلّم مع الحزمة دي في نفس الـPR) بيسأل عنه كل مرة عشان مايفوتش.
 --
 -- المعاملة: الحزمة **مش بتفتح معاملة**. الرانر هو اللي بيفتح وبيقفل.
---   أثر الأقفال: CREATE TRIGGER بياخد SHARE ROW EXCLUSIVE على الجدول، و١٠٠ تريجر في معاملة
+--   أثر الأقفال: CREATE TRIGGER بياخد SHARE ROW EXCLUSIVE على الجدول، وتريجر لكل جدول فيه tenant_id في معاملة
 --   واحدة = الكتابة على الـ١٠٠ جدول واقفة لحد ما الرانر يعمل commit. مقيس على كلستر
 --   مسترجع من أرشيف ٢٩ ديسمبر: زمن التنفيذ الكامل للحزمة أقل من ثانية، فالنافذة قصيرة —
 --   لكنها **نافذة كتابة موقوفة**، فالحزمة تتنفّذ في نافذة صيانة معلنة، وبعد التريجرات
@@ -48,8 +48,8 @@
 --   ومش بيتنفّذ. يعني: الحارس مكتوب، مش منزّل، وفي مسار ميت — **ومفيش جدول استثناءات ومفيش فحص CI ليه**.
 --   الحزمة دي بتغطي **١٠٠ جدول في public** (مقيس) بدل ٣٨ — يعني **+٦٢ جدول** كانوا بلا حماية.
 --
---   والـ٨٧ تريجر اللي اسمها `set_tenant_id_default` وظيفتها **تعبئة** الخانة لو فاضية،
---   مش **منع** تغييرها. الفرق مهم: حد يشوف ٨٧ تريجر ويفتكر إن الحماية موجودة وهي مش موجودة.
+--   وتريجرات `set_tenant_id_default` الموجودة (عددها بيتقاس في MEASURED_FILL_TRIGGERS) وظيفتها **تعبئة** الخانة لو فاضية،
+--   مش **منع** تغييرها. الفرق مهم: حد يشوف تريجرات تعبئة ويفتكر إن الحماية موجودة وهي مش موجودة.
 --
 --   **سياسة التعبئة:** الحارس **بيسمح** بـ`NULL → قيمة` و`NULL → NULL`، وبيرفض أي تغيير على صف
 --   مالك أصلًا (`قيمة → قيمة` أو `قيمة → NULL`). السبب: `supabase/repairs/fix_seed.sql` بيعبّي صفوف
@@ -84,7 +84,7 @@
 --   ٣) الطلبات اللي التزمت فعلًا: وقف الكتابة الجديدة **مش بيعكس أثر التزم**. العكس مسار منفصل:
 --      استرجاع من الأرشيف بدليل واعتماد، مش DROP للحارس.
 --   ٤) بعد ما الجرد يخلص: ارجع الواجهة/الـAPI. لو الميزة بتتشال خالص، ساعتها بس تنزل
---      DROP للـ١٠٠ تريجر والأربع دوال — والفحص المرافق هيفشل بعدها، **وده الإنذار مش عيب**.
+--      DROP لتريجرات الحارس والدوال — والفحص المرافق هيفشل بعدها، **وده الإنذار مش عيب**.
 --   ٥) سجّل حالة المفتاح النهائية وسببه في migration_log/ملاحظات التشغيل.
 --
 -- الفحص المرافق بيتشغّل **كجلسة مستقلة** — ممنوع جوّه `psql -1` أو أي معاملة خارجية.
@@ -258,6 +258,8 @@ declare
   _ok boolean;
   _detail text;
   _names text;
+  _write_roles text[];
+  _exempt_roles text[];
 begin
   -- ١) الـRPCs موجودة بالتوقيعات المتوقعة
   begin
@@ -340,70 +342,90 @@ begin
   end;
   return query select 'settings_single_row'::text, _ok, _detail;
 
-  -- ٦) جذر ثقة البوابة: صفوف tenant_id NULL في system_settings محجوبة عن authenticated
+  -- ٦) جذر ثقة البوابة: صفوف tenant_id NULL في system_settings محجوبة عن **كل دور بيقدر يكتب**
   --    بسياسات RESTRICTIVE على الجدول. لو غابت، أي admin في أي شركة يزرع صف enabled=true
   --    ويتحكم في البوابة — البوابة ساعتها بتحرس نفسها.
+  --
+  --    تغطية الأدوار (جولة المراجعة ٢٠٢٦-١٢-٢٩): الشرط ده كان بيقيس `authenticated`/`public`
+  --    بس، فأي دور تالت بياخد INSERT/UPDATE على الجدول كان بيعدّي من غير ما حد يسأل عنه.
+  --    دلوقتي القائمة بتتبني من ACL الجدول نفسه، والاستثناء الوحيد هو الدور اللي RLS
+  --    **مش بيسري عليه** (المالك · superuser · bypassrls) — وبيتسجل في التفصيل عشان
+  --    يبقى استثناءً مقيسًا، مش مفترضًا.
+  --
   --    القياس هنا كتالوجي (الدالة STABLE، و SET ROLE مش مسموح جواها).
   --    القياس الفعلي بصلاحية authenticated مكانه verify_tenant_guard.sql.
   begin
-    -- شرط السياسة: RESTRICTIVE · تشمل authenticated أو public · وشرطها بيذكر tenant_id
-    -- (سياسة with_check = true مش بتمنع حاجة) · وcmd = 'ALL' بيتعدّ زي INSERT/UPDATE.
+    select coalesce(array_agg(distinct wr.role_name) filter (where wr.rls_bound), array[]::text[]),
+           coalesce(array_agg(distinct wr.role_name) filter (where not wr.rls_bound), array[]::text[])
+      into _write_roles, _exempt_roles
+      from (
+        select case when a.grantee = 0 then 'public' else r.rolname::text end as role_name,
+               case when a.grantee = 0 then true
+                    else coalesce(
+                      (select not r2.rolsuper and not r2.rolbypassrls
+                              and r2.oid <> (select c2.relowner from pg_class c2
+                                              where c2.oid = 'public.system_settings'::regclass)
+                         from pg_roles r2 where r2.rolname = r.rolname), false)
+               end as rls_bound
+          from pg_class c
+          cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+          left join pg_roles r on r.oid = a.grantee
+         where c.oid = 'public.system_settings'::regclass
+           and a.privilege_type in ('INSERT','UPDATE')
+      ) wr;
+
     select
-      count(*) filter (where permissive = 'RESTRICTIVE'
-                         and ('authenticated' = any(roles) or 'public' = any(roles))
-                         and cmd in ('INSERT','ALL')
-                         and coalesce(with_check,'') ilike '%tenant_id%') >= 1
+      -- ٦-أ) RLS مفعّل على الكائن نفسه: سياسات على جدول RLS مقفول عليه مش بتحمي حاجة.
+      coalesce((select c.relrowsecurity from pg_class c
+                 where c.oid = 'public.system_settings'::regclass), false)
       and
-      count(*) filter (where permissive = 'RESTRICTIVE'
-                         and ('authenticated' = any(roles) or 'public' = any(roles))
-                         and cmd in ('UPDATE','ALL')
-                         and (coalesce(qual,'') ilike '%tenant_id%'
-                              or coalesce(with_check,'') ilike '%tenant_id%')) >= 1
-      -- وبصمة تعبير السياسات: المطابقة النصية لوحدها بتعدّي أي تعبير بيذكر tenant_id
-      -- (مثال: `tenant_id is not null` — بيذكر العمود وبيسيب كل حاجة تعدّي).
-      -- البصمة دي بتتزرع وقت التركيب من التعريف الحقيقي، فأي تغيير في التعبير بيقفل البوابة
-      -- لحد ما يتعمله تحديث متعمّد.
-      -- سياسة PERMISSIVE للكتابة من غير `tenant_id` في شرطها = الباب المفتوح.
-      -- RESTRICTIVE بتمنع، PERMISSIVE بتفتح — والشرط اللي فوق بيشوف RESTRICTIVE بس.
-      -- سياسة زي `for insert to authenticated with check (true)` بتخلي authenticated يزرع
-      -- صف tenant_id NULL والجاهزية تفضل خضرا. `tenant_admin_write` عندها tenant_id فبتعدّي.
-      and not exists (
-        select 1 from pg_policies
-         where schemaname = 'public' and tablename = 'system_settings'
-           and permissive = 'PERMISSIVE'
-           and ('authenticated' = any(roles) or 'public' = any(roles))
-           and cmd in ('INSERT','UPDATE','ALL')
-           and coalesce(nullif(btrim(with_check),''), nullif(btrim(qual),''), '') not ilike '%tenant_id%'
+      -- ٦-ب) كل دور بيكتب وRLS بيسري عليه عنده RESTRICTIVE للـINSERT وللـUPDATE بتعبير
+      --      get_current_tenant بالظبط. المطابقة النصية لوحدها بتعدّي أي تعبير بيذكر
+      --      العمود (مثال: `tenant_id is not null`)، فالتطبيع على التعبير المتوقع.
+      not exists (
+        select 1 from unnest(_write_roles) as w(role_name)
+         where not exists (
+                 select 1 from pg_policies pp
+                  where pp.schemaname = 'public' and pp.tablename = 'system_settings'
+                    and pp.permissive = 'RESTRICTIVE'
+                    and pp.cmd in ('INSERT','ALL')
+                    and pp.roles && array['public', w.role_name]::name[]
+                    and replace(replace(coalesce(nullif(btrim(pp.with_check),''),
+                                                 '(tenant_id = get_current_tenant())'),
+                                        ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
+               )
+            or not exists (
+                 select 1 from pg_policies pp
+                  where pp.schemaname = 'public' and pp.tablename = 'system_settings'
+                    and pp.permissive = 'RESTRICTIVE'
+                    and pp.cmd in ('UPDATE','ALL')
+                    and pp.roles && array['public', w.role_name]::name[]
+                    and replace(replace(coalesce(nullif(btrim(pp.qual),''),
+                                                 '(tenant_id = get_current_tenant())'),
+                                        ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
+                    and replace(replace(coalesce(nullif(btrim(pp.with_check),''),
+                                                 '(tenant_id = get_current_tenant())'),
+                                        ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
+               )
       )
-      -- **تعبير متوقع ثابت في الكود، مش مأخوذ من الحالة الحية.**
-      -- كل سياسة RESTRICTIVE للكتابة على system_settings لازم تكون `tenant_id = get_current_tenant()`.
-      -- البصمة اللي كانت بتتزرع من الحالة الحية كانت بتثبت الغلط لو السياسة غلط وقت التركيب؛
-      -- القيمة دي ثابتة، فسياسة غلط من الأول بتقفل البوابة من أول لحظة.
-      and not exists (
-        select 1 from pg_policies
-         where schemaname = 'public' and tablename = 'system_settings'
-           and permissive = 'RESTRICTIVE'
-           and ('authenticated' = any(roles) or 'public' = any(roles))
-           and cmd in ('INSERT','UPDATE','ALL')
-           and not (
-             -- تطبيع: شيل المسافات و`public.` — التعبير المتوقع واحد.
-             replace(replace(coalesce(nullif(btrim(qual),''), '(tenant_id = get_current_tenant())'),
-                             ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
-             and
-             replace(replace(coalesce(nullif(btrim(with_check),''), '(tenant_id = get_current_tenant())'),
-                             ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
-           )
+      and
+      -- ٦-ج) ومفيش سياسة PERMISSIVE مفتوحة (بلا tenant_id) لأي دور منهم — دي اللي بتفتح الباب.
+      not exists (
+        select 1 from pg_policies pp
+         where pp.schemaname = 'public' and pp.tablename = 'system_settings'
+           and pp.permissive = 'PERMISSIVE'
+           and pp.roles && (_write_roles::name[] || 'public'::name)
+           and pp.cmd in ('INSERT','UPDATE','ALL')
+           and coalesce(nullif(btrim(pp.with_check),''), nullif(btrim(pp.qual),''), '') not ilike '%tenant_id%'
       ),
-      format('insert=%s · update=%s · permissive_ok (RESTRICTIVE بتعبير get_current_tenant + مفيش PERMISSIVE مفتوحة)',
-             count(*) filter (where permissive = 'RESTRICTIVE'
-                                and ('authenticated' = any(roles) or 'public' = any(roles))
-                                and cmd in ('INSERT','ALL')),
-             count(*) filter (where permissive = 'RESTRICTIVE'
-                                and ('authenticated' = any(roles) or 'public' = any(roles))
-                                and cmd in ('UPDATE','ALL')))
-      into _ok, _detail
-      from pg_policies
-     where schemaname = 'public' and tablename = 'system_settings';
+      format('rls=%s · bound_roles=%s · exempt(owner/superuser/bypassrls)=%s · policies=%s',
+             coalesce((select c.relrowsecurity from pg_class c
+                        where c.oid = 'public.system_settings'::regclass), false),
+             coalesce(array_to_string(_write_roles, ','), '(none)'),
+             coalesce(array_to_string(_exempt_roles, ','), '(none)'),
+             (select count(*) from pg_policies
+               where schemaname = 'public' and tablename = 'system_settings'))
+      into _ok, _detail;
   exception when others then
     _ok := null; _detail := 'غير مقيس: ' || sqlerrm;
   end;

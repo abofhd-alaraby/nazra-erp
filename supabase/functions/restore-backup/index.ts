@@ -343,7 +343,14 @@ serve(async (req) => {
       supabaseAdmin.rpc("restore_table_contract", { _tables: tables }),
       supabaseAdmin.rpc("restore_reference_contract", { _tables: tables }),
     ]);
-    if (columnsErr || referencesErr) throw new Error("Restore contract unavailable");
+    if (columnsErr || referencesErr) {
+      // السبب الحقيقي لازم يوصل للمستخدم. RESTORE_IMPORT_DISABLED معناها «الاستيراد مقفول»،
+      // مش «العقد مش متاح» — الرسالة العامة كانت بتخفي السبب اللي المستخدم محتاج يعرفه.
+      const cause = columnsErr ?? referencesErr;
+      const code = typeof cause?.code === "string" ? cause.code : "";
+      const detail = typeof cause?.message === "string" ? cause.message : "";
+      throw new Error(detail ? (code ? `${code}: ${detail}` : detail) : "Restore contract unavailable");
+    }
     const { sanitized: sanitizedByTable, issues } = sanitizeRestoreRows(cappedData, tables, tenantId, (columns ?? []) as RestoreColumn[]);
     const tenantReferences = ((references ?? []) as RestoreReference[]).filter((reference) => reference.target_has_tenant);
     const neededReferences = referenceValues(sanitizedByTable, tenantReferences);

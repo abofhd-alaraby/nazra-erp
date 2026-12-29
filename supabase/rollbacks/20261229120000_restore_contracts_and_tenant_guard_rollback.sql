@@ -3,11 +3,11 @@
 -- رجوع حزمة الاستيراد والحارس. **مفيش CASCADE في الملف ده، وممنوع يتكتب فيه.**
 --
 -- ليه مفيش CASCADE: `drop function public.prevent_tenant_reassignment()` لوحده إما بيرمي
--- (١٠٠ تريجر متعلّقين بيه) أو، مع CASCADE، بيشيل الـ١٠٠ تريجر **بصمت ويقول نجح**.
+-- (تريجر على كل جدول فيه `tenant_id`) أو، مع CASCADE، بيشيلهم كلهم **بصمت ويقول نجح**.
 -- الاتنين مش رجوع: الأول بيفشل، والتاني بيمسح حماية من غير ما يقول.
 -- فالملف ده بيمشي بالترتيب الصح: التريجرات صراحة واحدة واحدة، وبعدهم الدوال.
 --
--- **الكائنات اللي الحزمة بتبنيها ٩ دوال + جدول واحد، والرجوع بيسقطهم كلهم:**
+-- **الكائنات اللي الحزمة بتبنيها ٩ أسماء · ١٠ توقيعات + جدول واحد، والرجوع بيسقطهم كلهم:**
 --   restore_import_tables · restore_table_contract · restore_reference_contract ·
 --   restore_import_gate · restore_import_readiness · prevent_tenant_reassignment ·
 --   fill_tenant_id(regclass, uuid, uuid) · fill_tenant_id(regclass, uuid) · tenant_guard_ops_role
@@ -76,8 +76,11 @@ begin
    where setting_key = 'restore_import' and tenant_id is null;
   create temp table if not exists _rb_state(existed boolean);
   delete from _rb_state;
-  insert into _rb_state values (_trg > 0 or _fn > 0 or _tbl or _rows > 0);
-  raise notice 'ROLLBACK_PRESENT: triggers=% · functions=% · config_table=% · activation_rows=%',
+  -- «الحزمة موجودة» = كائن من كائناتها. **صف التفعيل مش كائن**: صف قديم ممكن يفضل
+  -- بعد رجوع سابق، أو يتزرع بإيد، ولو عدّيناه «وجود» يبقى الرجوع بيقول إنه عمل حاجة
+  -- وهو مسح صف واحد بس. الصف بيتطبع في الرسالة للمعلومة، ومش بيدخل في القرار.
+  insert into _rb_state values (_trg > 0 or _fn > 0 or _tbl);
+  raise notice 'ROLLBACK_PRESENT: triggers=% · functions=% · config_table=% · activation_rows=% (الصف مش كائن — مش داخل في قرار الوجود)',
     _trg, _fn, _tbl, _rows;
 end $$;
 
