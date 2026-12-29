@@ -55,3 +55,6 @@ scripts/audits/output/.determinism/
 
 # local connection helper: credentials, never committed
 scripts/conn.sh
+
+# build artifacts
+.wrangler/
