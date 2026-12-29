@@ -25,6 +25,10 @@ export interface InvoiceV23Data {
   items: InvoiceV23Item[];
   subtotal: number;
   discount: number;
+  /** مبلغ الضريبة المخزّن على الفاتورة. صفر = مفيش سطر ضريبة. */
+  tax: number;
+  /** المعدل اللي اتطبق وقت الإصدار (لقطة)، بالنسبة المئوية. */
+  taxRate: number;
   total: number;
   paid: number;
   remaining: number;
@@ -44,6 +48,11 @@ export function formatDate(value?: string | null): string {
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
+/** 14 → "14" · 13.5 → "13.5" · 0 → "0" (معدل الفاتورة، مش مبلغ) */
+export function formatRate(v: number): string {
+  return formatNumber(round2(v), { maximumFractionDigits: 2 });
 }
 
 export function formatMoney(v: number): string {
@@ -68,6 +77,8 @@ interface RawInvoice {
   payment_method?: string | null;
   subtotal?: number | string | null;
   discount_amount?: number | string | null;
+  tax_amount?: number | string | null;
+  tax_rate?: number | string | null;
   total_amount?: number | string | null;
   paid_amount?: number | string | null;
   notes?: string | null;
@@ -109,6 +120,8 @@ export function toInvoiceV23Data(
     })),
     subtotal: round2(num(invoice.subtotal)),
     discount: round2(num(invoice.discount_amount)),
+    tax: round2(num(invoice.tax_amount)),
+    taxRate: round2(num(invoice.tax_rate)),
     total,
     paid,
     remaining: round2(total - paid),
