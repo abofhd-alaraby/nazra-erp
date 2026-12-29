@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { computeTotals } from "../../lib/invoices/v5/pricing";
 
 describe("Invoice Calculations / حسابات الفواتير", () => {
   describe("Subtotal Calculation / حساب المجموع الفرعي", () => {
@@ -99,7 +100,7 @@ describe("Invoice Calculations / حسابات الفواتير", () => {
   });
 
   describe("Tax Calculation / حساب الضريبة", () => {
-    it("should calculate VAT at 14%", () => {
+    it("formula only: 14% of a subtotal (does not read the company rate)", () => {
       const subtotal = 1000;
       const vatRate = 14;
 
@@ -108,7 +109,7 @@ describe("Invoice Calculations / حسابات الفواتير", () => {
       expect(vat).toBe(140);
     });
 
-    it("should calculate tax after discount", () => {
+    it("formula only: tax after discount", () => {
       const subtotal = 1000;
       const discount = 100;
       const vatRate = 14;
@@ -119,7 +120,7 @@ describe("Invoice Calculations / حسابات الفواتير", () => {
       expect(vat).toBe(126);
     });
 
-    it("should handle tax-exempt", () => {
+    it("formula only: zero rate produces zero tax", () => {
       const subtotal = 1000;
       const vatRate = 0;
 
@@ -171,7 +172,7 @@ describe("Invoice Calculations / حسابات الفواتير", () => {
       expect(rounded).toBe(123.46);
     });
 
-    it("should handle large numbers", () => {
+    it("formula only: large numbers at 14%", () => {
       const subtotal = 9999999.99;
       const tax = subtotal * 0.14;
 
@@ -487,5 +488,51 @@ describe("Aging Report Calculations / حسابات تقرير أعمار الد�
 
       expect(calculateAgeBucket(dueDate, today)).toBe("90+");
     });
+  });
+});
+
+/**
+ * المجاميع بمعدل الشركة — الفرق عن الاختبارات اللي فوق إن دي بتنادي الدالة
+ * الحقيقية اللي بتغذي ملخص الفاتورة، مش بتعيد كتابة المعادلة محليًا.
+ *
+ * المعدل بيدخل كوسيط، فالاختبار بيثبت إن أي معدل بيتطبق زي ما هو. اللي مش
+ * بيثبته: إن الشاشة بتقرا المعدل من إعداد الشركة — ده بيتقاس على القاعدة
+ * (فاتورة بمعدل صفر ← صفّين في القيود ومفيش سطر 2120) واختبار الوحدة بتاع الشاشة.
+ */
+describe("Invoice totals with the company rate / مجاميع الفاتورة بمعدل الشركة", () => {
+  const lines = [{ quantity: 1, unitPrice: 1000, discountPercentage: 0 }];
+
+  it("14%: tax 140 and total 1140", () => {
+    const totals = computeTotals({
+      lines,
+      extraDiscount: 0,
+      vatRate: 0.14,
+      vatEnabled: true,
+    });
+    expect(totals.net).toBe(1000);
+    expect(totals.tax).toBe(140);
+    expect(totals.total).toBe(1140);
+  });
+
+  it("zero rate (company not registered): no tax and total = net", () => {
+    const totals = computeTotals({
+      lines,
+      extraDiscount: 0,
+      vatRate: 0,
+      vatEnabled: true,
+    });
+    expect(totals.tax).toBe(0);
+    expect(totals.total).toBe(1000);
+  });
+
+  it("a rate other than 14 is applied as given", () => {
+    const totals = computeTotals({
+      lines,
+      extraDiscount: 0,
+      vatRate: 0.05,
+      vatEnabled: true,
+    });
+    expect(totals.tax).toBe(50);
+    expect(totals.total).toBe(1050);
   });
 });
