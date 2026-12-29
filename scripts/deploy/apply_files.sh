@@ -109,10 +109,32 @@ if [ "${#files[@]}" -gt 0 ]; then
     "select count(*) from public.migration_log where regexp_replace(filename, '\\.sql\$', '') not in ($inlist)")
 fi
 
+# البيئة: الليدجر append-only بتريجر (before update بيرمي استثناء)، فمينفعش
+# يتصلّح بـupdate. اللي بنعمله: بنكشف الصفوف اللي بيئتها مش بيئة التشغيل، وبنسمّيها.
+# الأربعة المعروفين مسجّلين بالاسم: ملفات *_meta_command_removed بتكتب
+# environment='published' جوّه أي بناء. أي اسم تاني = ميجريشن جديد بيكتب العمود
+# بنفسه، وده يتوقف عليه.
+known_env_offenders="20261228180000_h08_doc_guard 20261228181000_33_stock_guard 20261228183000_h15_quote_single_path 20261228205000_hdate_b_fix_journal_dates"
+env_wrong=$($PSQL -Atc "select count(*) from public.migration_log where environment <> '$ENVN'")
+env_wrong_names=$($PSQL -Atc "select coalesce(string_agg(filename, ', ' order by filename), '') from public.migration_log where environment <> '$ENVN'")
+env_unexpected=""
+for n in $(printf '%s' "$env_wrong_names" | tr ',' ' '); do
+  nn=$(printf '%s' "$n" | sed 's/\.sql$//')
+  case " $known_env_offenders " in
+    *" $nn "*) ;;
+    *) env_unexpected="$env_unexpected $nn" ;;
+  esac
+done
+
 ph=$($PSQL -Atc "select count(*) from public.migration_apply_phase")
 phb=$($PSQL -Atc "select count(*) from public.migration_apply_phase where phase='before'")
 pha=$($PSQL -Atc "select count(*) from public.migration_apply_phase where phase='after'")
-echo "APPLIED=$applied · FILES=$total · ROWS=$rows · EXTRA=$extra${extranames:+ ($extranames)} · PHASE_ROWS=$ph (before=$phb after=$pha) · FAILED=${failed:-none}"
+echo "APPLIED=$applied · FILES=$total · ROWS=$rows · EXTRA=$extra${extranames:+ ($extranames)} · PHASE_ROWS=$ph (before=$phb after=$pha) · ENV_WRONG=$env_wrong${env_wrong_names:+ ($env_wrong_names)} · FAILED=${failed:-none}"
+
+if [ -n "$env_unexpected" ]; then
+  echo "ENV_UNEXPECTED:$env_unexpected — a migration wrote the environment column itself and is not one of the four known ones."
+  exit 1
+fi
 
 [ -n "$failed" ] && exit 1
 [ "$applied" -eq "$total" ] || exit 1
