@@ -1,0 +1,83 @@
+name: Probe - db reset atomicity
+
+# سؤال واحد: لما ميجريشن يفشل في آخره، هل التغييرات اللي قبله في نفس الملف بتترجع؟
+# الحزمة مفيهاش begin;/commit; — الذرّية مسؤولية الرانر. الـCI بيستخدم
+# `supabase db reset`، وده المسار اللي محتاج إثبات.
+#
+# وظيفتين، وكل واحدة بتقول حكمها بكود الخروج بتاعها:
+#   failing → لازم الـreset يفشل، ولازم الجدول اللي اتعمل قبل الفشل ما يكونش موجود.
+#   clean   → لازم الـreset ينجح على نفس الفرع (وإلا الفحص مش بيقيس حاجة).
+on:
+  push:
+    branches: [ 'probe/db-reset-atomicity' ]
+  workflow_dispatch:
+
+jobs:
+  failing:
+    name: reset must fail and leave nothing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Local Supabase config
+        run: if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+      - name: Plant a migration that creates an object then fails
+        run: |
+          cat > supabase/migrations/99999999999999_probe_atomicity.sql <<'SQL'
+          create table public.__probe_atomicity(id int);
+          do $$ begin raise exception 'PROBE_INTENTIONAL_FAILURE'; end $$;
+          SQL
+      - name: Start
+        run: |
+          npx --yes supabase@2 start \
+            || { npx --yes supabase@2 stop --no-backup || true; sleep 5; npx --yes supabase@2 start; }
+      - name: db reset must fail
+        run: |
+          set +e
+          npx --yes supabase@2 db reset --yes > /tmp/reset.out 2>&1
+          rc=$?
+          set -e
+          tail -6 /tmp/reset.out
+          echo "reset_rc=$rc"
+          if [ "$rc" -eq 0 ]; then echo "PROBE BROKEN: reset succeeded on a failing migration"; exit 1; fi
+      - name: Object must not survive
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          present=$(psql "$DB_URL" -X -At -c "select to_regclass('public.__probe_atomicity') is not null")
+          echo "object_present_after_failed_reset=$present"
+          if [ "$present" = "t" ]; then
+            echo "VERDICT: NOT ATOMIC — create table survived a failure later in the same file"; exit 1
+          fi
+          echo "VERDICT: ATOMIC — nothing from the failed file survived"
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
+
+  clean:
+    name: reset must succeed on a clean file
+    needs: failing
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Local Supabase config
+        run: if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+      - name: Plant a valid migration
+        run: |
+          cat > supabase/migrations/99999999999999_probe_clean.sql <<'SQL'
+          create table public.__probe_clean(id int);
+          SQL
+      - name: Start
+        run: |
+          npx --yes supabase@2 start \
+            || { npx --yes supabase@2 stop --no-backup || true; sleep 5; npx --yes supabase@2 start; }
+      - name: db reset must succeed
+        run: |
+          npx --yes supabase@2 db reset --yes > /tmp/reset.out 2>&1 || { tail -8 /tmp/reset.out; echo "PROBE BROKEN: reset failed on a clean file"; exit 1; }
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          present=$(psql "$DB_URL" -X -At -c "select to_regclass('public.__probe_clean') is not null")
+          echo "clean_object_present=$present"
+          [ "$present" = "t" ] || { echo "PROBE BROKEN: clean migration did not apply"; exit 1; }
+          echo "VERDICT: harness works — a clean file applies end to end"
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
