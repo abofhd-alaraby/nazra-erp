@@ -118,3 +118,161 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: npx --yes supabase@2 stop --no-backup || true
+
+  deploy-runner:
+    name: Deploy runner
+    runs-on: ubuntu-latest
+    # The database is built by the SAME script that applies files in production.
+    # `supabase db reset` proves the migration files parse; it says nothing about
+    # the path production actually runs.
+    #
+    # The image is Supabase's own postgres, from Docker Hub rather than
+    # public.ecr.aws: the stack's images could not be pulled there ("Data limit
+    # exceeded"), and a gate that cannot start is a gate that cannot report. This
+    # image carries what the files expect (pg_cron, the supabase roles, the auth
+    # schema) so the build is the same build, not a smaller one.
+    #
+    # What this job proves: every file applies in order, the ledger and the phase
+    # rows agree, and the runner refuses to start without a connection.
+    # What it does NOT prove: that a scheduled job actually fires. pg_cron exists
+    # here but nothing runs the scheduler's clock, so a green run says the cron
+    # SQL applies, not that the schedule executes. Proving that needs one run on a
+    # real database and one waiting cycle, done once, and recorded.
+    services:
+      postgres:
+        image: supabase/postgres:17.12.0.013
+        env:
+          POSTGRES_USER: supabase_admin
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U supabase_admin"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: supabase_admin
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The runner refuses to start with no connection
+        run: |
+          set +e
+          out=$(env -u PGHOST -u PGPORT -u PGUSER -u PGDATABASE bash scripts/deploy/apply_files.sh supabase/migrations 2>&1)
+          rc=$?
+          printf '%s\n' "$out"
+          if [ "$rc" -ne 4 ]; then echo "expected exit 4 (refused to run), got $rc"; exit 1; fi
+          case "$out" in
+            *REFUSED*) ;;
+            *) echo "no REFUSED line in the output"; exit 1 ;;
+          esac
+
+      - name: The runner refuses an empty directory instead of reporting success
+        run: |
+          mkdir -p /tmp/no-sql
+          set +e
+          out=$(bash scripts/deploy/apply_files.sh /tmp/no-sql copy 2>&1)
+          rc=$?
+          printf '%s\n' "$out"
+          if [ "$rc" -ne 5 ]; then echo "expected exit 5 (nothing to apply), got $rc"; exit 1; fi
+          case "$out" in
+            *"no .sql files found"*) ;;
+            *) echo "no clear message about the empty directory"; exit 1 ;;
+          esac
+
+      - name: The database the files expect
+        run: |
+          for probe in "select 1 from pg_extension where extname='pg_cron'" \
+                       "select 1 from pg_roles where rolname='authenticated'" \
+                       "select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='auth' and p.proname='uid'"; do
+            psql -X -q -At -v ON_ERROR_STOP=1 -c "$probe" >/dev/null \
+              || { echo "missing prerequisite: $probe"; exit 2; }
+          done
+          psql -X -q -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public;'
+
+      - name: The schemas and tables the files expect
+        # The image brings the roles, the extensions and auth.uid(); it does not
+        # bring storage.buckets or the auth tables the files read. That is what
+        # scripts/deploy/local_supabase_env.sql is for, and it is in the repo.
+        # Without this the build stops at the sixth file: relation
+        # "storage.buckets" does not exist.
+        run: |
+          psql -X -q -v ON_ERROR_STOP=1 -f scripts/deploy/local_supabase_env.sql
+          echo "--- what the environment actually looks like after that file"
+          psql -X -q -At -c "select 'extension '||extname||' in '||extnamespace::regnamespace from pg_extension order by extname"
+          psql -X -q -At -c "show search_path"
+          # A digest that returns 32 hex chars for 'sha256' is a shim, not sha256.
+          # Anything in the system that fingerprints a file would then produce a
+          # different value here than on the published database.
+          len=$(psql -X -q -At -c "select length(encode(digest('x','sha256'),'hex'))")
+          echo "sha256 digest length: $len"
+          if [ "$len" != "64" ]; then echo "digest('sha256') returned $len hex chars, expected 64 — a shim is answering, not sha256"; exit 3; fi
+
+      - name: Apply the files with the production runner
+        run: |
+          bash scripts/deploy/apply_files.sh supabase/migrations copy | tee /tmp/deploy.log
+
+          line=$(grep -E '^APPLIED=' /tmp/deploy.log)
+          echo "$line" | grep -q 'FAILED=none' || { echo "the runner reported a failure"; exit 1; }
+          before=$(echo "$line" | sed -E 's/.*before=([0-9]+).*/\1/')
+          after=$(echo "$line"  | sed -E 's/.*after=([0-9]+).*/\1/')
+          files=$(echo "$line"  | sed -E 's/.*FILES=([0-9]+).*/\1/')
+          if [ "$before" != "$after" ]; then echo "unpaired phase rows: before=$before after=$after"; exit 1; fi
+          if [ "$before" != "$files" ]; then echo "phase rows ($before) do not match files ($files)"; exit 1; fi
+
+      - name: Every object the build creates is wired to something
+        # The failure this whole day was made of: an object that exists and nothing
+        # calls it. A trigger function with no trigger, an ON CONFLICT with no
+        # unique index, a cron job calling a function that is not there. Any row
+        # means a missing link, and the script raises. Exceptions are named in the
+        # file with a reason; there are no hidden ones.
+        run: |
+          psql -X -q -v ON_ERROR_STOP=1 -f scripts/deploy/check_links.sql
+
+      - name: What the database looked like when the runner stopped
+        if: always()
+        # The same repository built by the installer's environment reached the end;
+        # this one stopped on a baseline gate. The numbers below are what tells the
+        # two environments apart, so they are printed even when the build failed.
+        run: |
+          psql -X -q -At -c "select 'server: '||version()" || true
+          psql -X -q -At -c "select 'role_section_baseline rows: '||count(*) from public.role_section_baseline" || true
+          psql -X -q -At -c "select 'distinct roles: '||coalesce(string_agg(distinct role::text, ','), '') from public.role_section_baseline" || true
+          psql -X -q -At -c "select 'policies in public: '||count(*) from pg_policies where schemaname='public'" || true
+          psql -X -q -At -c "select 'section policies: '||policyname||' on '||tablename from pg_policies where schemaname='public' and (coalesce(qual,'')||coalesce(with_check,'')) like '%check_section_permission%' order by tablename, policyname" || true
+          psql -X -q -At -c "select 'cron jobs: '||count(*)||' ('||coalesce(string_agg(jobname, ', ' order by jobname), '')||')' from cron.job" || true
+          psql -X -q -At -c "select 'ledger rows: '||count(*) from public.migration_log" || true
+          psql -X -q -At -c "select 'phase rows: '||count(*) from public.migration_apply_phase" || true
+
+  edge-functions:
+    name: Edge functions check
+    runs-on: ubuntu-latest
+    # supabase/functions is in no tsconfig: typecheck and tests both look at src
+    # only, and the functions import https:// URLs that tsc cannot resolve. So a
+    # variable used before its declaration shipped and returned 500 on every
+    # request with a valid token, and no job could see it.
+    #
+    # deno check type-checks them the way they run. The rule for this job: it had
+    # to be red on the commit that carried the defect, or it is not catching it.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check every function
+        run: |
+          set -o pipefail
+          fail=0
+          for f in supabase/functions/*/index.ts; do
+            echo "== $f"
+            deno check "$f" || fail=1
+          done
+          exit "$fail"
+      - name: Lint every function
+        run: deno lint supabase/functions
