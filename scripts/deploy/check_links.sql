@@ -170,18 +170,41 @@ join bi on bi.table_name = d.table_name
              or bi.prosrc ilike '%new.' || d.col || '%'
              or bi.prosrc ilike '%''' || d.col || '''%');
 
+
+-- ٦. دالة بترجّع success:true ومفيش فيها raise خالص = مسار الفشل بيسكت.
+--    الفشل بيترجع كنجاح، واللي بينادي مش بيعرف إن حاجة ماحصلتش.
+--    الشرط: فيها 'success', true  و  مفيش raise exception في الجسم.
+create table _links.silent_success as
+select p.proname::text as function_name,
+       'SILENT_SUCCESS'::text as problem,
+       'بترجّع success:true ومفيش raise exception في الجسم — الفشل بيرجع نجاح'::text as detail
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.prosrc ~* '''success''\s*,\s*true'
+  and p.prosrc !~* 'raise\s+(exception|warning)';
+
 -- الاستثناءات المسموحة: بتتكتب هنا بالاسم والسبب. مفيش استثناء مخفي.
 create table _links.known(problem text, function_name text, reason text);
 insert into _links.known values
   ('MISSING_TRIGGER', 'auto_assign_default_tenant',
    'كود ميت: الدالة موجودة على لايف كمان ومفيش تريجر بيركّبها. مش عيب تثبيت — بند منفصل رقم ٤.'),
+  ('SILENT_SUCCESS', 'create_journal_for_delivery_note', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' ),
+  ('SILENT_SUCCESS', 'create_journal_for_goods_receipt', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' ),
+  ('SILENT_SUCCESS', 'create_journal_for_invoice', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' ),
+  ('SILENT_SUCCESS', 'create_journal_for_payment', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' ),
+  ('SILENT_SUCCESS', 'create_journal_for_purchase_invoice', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' ),
+  ('SILENT_SUCCESS', 'create_journal_for_supplier_payment', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' ),
+  ('SILENT_SUCCESS', 'nz_dispatch_events', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' ),
+  ('SILENT_SUCCESS', 'reverse_journal_for_credit_note', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' ),
+  ('SILENT_SUCCESS', 'reverse_stock_for_credit_note', 'بند قديم في السجل: الفشل بيرجع success:true. محتاج إصلاح منفصل — تغيير مسار خطأ على مسار فلوس.' );
 
 create table _links.all_findings as
 select 'MISSING_TRIGGER'::text problem, function_name, detail from _links.missing_trigger
 union all select 'MISSING_UNIQUE_INDEX', function_name, detail from _links.missing_unique_index
 union all select 'CRON_MISSING_FUNCTION', function_name, detail from _links.cron_calls_missing_function
 union all select 'STATUS_WITHOUT_ENFORCEMENT', function_name, detail from _links.status_without_enforcement
-union all select 'DEFAULT_MASKS_TRIGGER', function_name, detail from _links.default_masks_trigger;
+union all select 'DEFAULT_MASKS_TRIGGER', function_name, detail from _links.default_masks_trigger
+union all select 'SILENT_SUCCESS', function_name, detail from _links.silent_success;
 
 \echo '--- وصلات ناقصة (بتوقف):'
 select a.problem, a.function_name, a.detail
