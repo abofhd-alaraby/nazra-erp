@@ -73,10 +73,18 @@ serve(async (req) => {
 
     // Rate Limit Check
     console.log('[approve-expense] Checking rate limit...');
-    const { data: rateLimitAllowed } = await supabaseAdmin.rpc('check_rate_limit', {
+    const { data: rateLimitAllowed, error: rateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
       _user_id: userId,
       _endpoint: 'approve-expense'
     });
+    if (rateLimitError || rateLimitAllowed === null || rateLimitAllowed === undefined) {
+      // A check that could not run is not a check that passed.
+      console.error('[approve-expense] check_rate_limit unavailable:', rateLimitError?.message ?? 'no answer');
+      return new Response(
+        JSON.stringify({ success: false, error: 'تعذر التحقق من حد الطلبات', code: 'RATE_LIMIT_UNAVAILABLE' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     if (rateLimitAllowed === false) {
       console.log('[approve-expense] Rate limit exceeded for user:', userId);

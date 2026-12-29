@@ -76,10 +76,19 @@ Deno.serve(async (req) => {
 
     // Rate Limit Check
     console.log('[create-journal] Checking rate limit...');
-    const { data: rateLimitAllowed } = await supabaseAdmin.rpc('check_rate_limit', {
+    const { data: rateLimitAllowed, error: rateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
       _user_id: userId,
       _endpoint: 'create-journal'
     });
+    if (rateLimitError || rateLimitAllowed === null || rateLimitAllowed === undefined) {
+      // A check that could not run is not a check that passed. Refuse and say so,
+      // rather than letting a broken grant read as "allowed".
+      console.error('[create-journal] check_rate_limit unavailable:', rateLimitError?.message ?? 'no answer');
+      return new Response(
+        JSON.stringify({ success: false, error: 'تعذر التحقق من حد الطلبات', code: 'RATE_LIMIT_UNAVAILABLE' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     if (rateLimitAllowed === false) {
       console.log('[create-journal] Rate limit exceeded for user:', userId);
@@ -121,8 +130,17 @@ Deno.serve(async (req) => {
     }
 
     // Check permission - only admin or accountant
-    const { data: isAdmin } = await supabaseAdmin.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant } = await supabaseAdmin.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+    // has_role is granted to authenticated, not to service_role: on the admin client it
+    // answers permission denied with null data, which reads as "no role" and refused
+    // everyone. It takes _user_id explicitly, so the user's client can call it.
+    const { data: isAdmin, error: adminRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'admin' });
+    if (adminRoleError) {
+      console.error('[create-journal] has_role(admin) failed:', adminRoleError.message);
+    }
+    const { data: isAccountant, error: accountantRoleError } = await supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' });
+    if (accountantRoleError) {
+      console.error('[create-journal] has_role(accountant) failed:', accountantRoleError.message);
+    }
 
     if (!isAdmin && !isAccountant) {
       return new Response(
