@@ -32,6 +32,16 @@ create table if not exists public.migration_apply_phase (
   constraint migration_apply_phase_env_chk   check (environment in ('published','copy'))
 );
 
+create table if not exists public.migration_log_corrections (
+  id                   bigserial primary key,
+  filename             text        not null,
+  recorded_environment text        not null,
+  actual_environment   text        not null,
+  reason               text        not null,
+  corrected_at         timestamptz not null default now(),
+  corrected_by         text        not null default session_user
+);
+
 create index if not exists migration_apply_phase_file_idx
   on public.migration_apply_phase (filename, phase);
 
@@ -42,5 +52,5 @@ create index if not exists migration_apply_phase_file_idx
 -- والميجريشن بيسقط بـEXTRA_SEQ_WITH_ANON. حصل فعلًا في أول تجربة.
 -- يعني السطرين دول تصحيح لمنح افتراضي في البيئة، مش تحصين مضاف.
 -- متشيلهمش: من غيرهم أي مسار دفع بيقع عند الملف ده.
-revoke all on public.migration_log, public.migration_apply_phase from anon, authenticated;
+revoke all on public.migration_log, public.migration_apply_phase, public.migration_log_corrections from anon, authenticated;
 revoke all on sequence public.migration_log_id_seq, public.migration_apply_phase_id_seq from anon, authenticated;

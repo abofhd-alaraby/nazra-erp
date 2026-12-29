@@ -126,10 +126,36 @@ for n in $(printf '%s' "$env_wrong_names" | tr ',' ' '); do
   esac
 done
 
+# التصحيح بيتضاف، مش بيتكتب فوق الصف: الليدجر append-only. صف تصحيح لكل صف
+# بيئته غلط، والقيمتين والسبب مكتوبين. والصف الأصلي بيفضل مكانه.
+env_corrections=0
+if [ "$env_wrong" -gt 0 ]; then
+  $PSQL -v ON_ERROR_STOP=1 -c "insert into public.migration_log_corrections
+      (filename, recorded_environment, actual_environment, reason)
+    select l.filename, l.environment, '$ENVN',
+           'written by a *_meta_command_removed companion migration with a hard-coded environment; the ledger is append-only, so the row is corrected here rather than rewritten'
+      from public.migration_log l
+     where l.environment <> '$ENVN'
+       and not exists (select 1 from public.migration_log_corrections c
+                        where c.filename = l.filename
+                          and c.actual_environment = '$ENVN')" >/dev/null \
+    || { echo "CORRECTION WRITE FAILED"; exit 5; }
+  env_corrections=$($PSQL -Atc "select count(*) from public.migration_log_corrections where actual_environment = '$ENVN'")
+fi
+uncorrected=$($PSQL -Atc "select coalesce(string_agg(l.filename, ', ' order by l.filename), '') from public.migration_log l
+  where l.environment <> '$ENVN'
+    and not exists (select 1 from public.migration_log_corrections c
+                     where c.filename = l.filename and c.actual_environment = '$ENVN')")
+
 ph=$($PSQL -Atc "select count(*) from public.migration_apply_phase")
 phb=$($PSQL -Atc "select count(*) from public.migration_apply_phase where phase='before'")
 pha=$($PSQL -Atc "select count(*) from public.migration_apply_phase where phase='after'")
-echo "APPLIED=$applied · FILES=$total · ROWS=$rows · EXTRA=$extra${extranames:+ ($extranames)} · PHASE_ROWS=$ph (before=$phb after=$pha) · ENV_WRONG=$env_wrong${env_wrong_names:+ ($env_wrong_names)} · FAILED=${failed:-none}"
+echo "APPLIED=$applied · FILES=$total · ROWS=$rows · EXTRA=$extra${extranames:+ ($extranames)} · PHASE_ROWS=$ph (before=$phb after=$pha) · ENV_WRONG=$env_wrong${env_wrong_names:+ ($env_wrong_names)} · ENV_CORRECTIONS=$env_corrections · FAILED=${failed:-none}"
+
+if [ -n "$uncorrected" ]; then
+  echo "ENV_UNCORRECTED: $uncorrected — a ledger row's environment is wrong and no correction row records it."
+  exit 6
+fi
 
 if [ -n "$env_unexpected" ]; then
   echo "ENV_UNEXPECTED:$env_unexpected — a migration wrote the environment column itself and is not one of the four known ones."
