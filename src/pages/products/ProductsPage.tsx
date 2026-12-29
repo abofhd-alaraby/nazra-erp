@@ -79,7 +79,9 @@ const ProductsPage = () => {
       const qs = params.toString();
       window.history.replaceState({}, "", `/products${qs ? `?${qs}` : ""}`);
     }
-  }, [list]);
+    // hasPermission is false while the permissions load; without it the link is
+    // dropped on the first render and the effect never runs again.
+  }, [list, hasPermission]);
 
   const renderProductCard = useCallback(
     (product: Product) => {
