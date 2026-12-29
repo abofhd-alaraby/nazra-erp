@@ -1,6 +1,3 @@
-\set ON_ERROR_STOP on
--- ↑ سطر psql: أي raise بيرجّع rc غير صفري. الملف بيتنفّذ بـpsql فقط (مش SQL Editor)،
---   والمعاملة حواليه مسؤولية الرانر — مفيش begin/commit جوه الملف.
 -- nazra-assign-role-revoke-v1 — MIGRATION
 -- ============================================================================
 -- الهدف: سحب EXECUTE عن public.assign_new_user_role(uuid, uuid, boolean) من public و anon و authenticated،

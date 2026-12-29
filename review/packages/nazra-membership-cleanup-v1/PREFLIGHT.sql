@@ -21,7 +21,7 @@ select 'session_user', current_user::text
 union all
 select 'session_rolsuper', (select rolsuper::text from pg_roles where rolname = current_user)
 union all
-select 'expected_migration_sha256', '2cfe1564dcbe2a7c4605b09f8dde45d40c9acace878be412e4d024e65570ae6c'
+select 'expected_migration_sha256', '325a2a729e9a680f1b46bb46dc496c3a56a61bd696844d080259ce4456bff69d'
 
 -- ١) الحساب: عدد صفوف auth.users بالإيميل (لازم ١ بالظبط — مفيش قراءة بلا عدّاد)
 union all

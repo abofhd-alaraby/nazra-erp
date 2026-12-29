@@ -1,4 +1,3 @@
-\set ON_ERROR_STOP on
 -- nazra-membership-cleanup-v1 — ROLLBACK
 -- ============================================================================
 -- بيرجّع العضوية من الدفتر اللي اتكتب وقت التنفيذ (private.membership_cleanup_before).
@@ -31,7 +30,7 @@
 
 do $rb$
 declare
-  _expected_migration_sha256 constant text := '2cfe1564dcbe2a7c4605b09f8dde45d40c9acace878be412e4d024e65570ae6c';
+  _expected_migration_sha256 constant text := '325a2a729e9a680f1b46bb46dc496c3a56a61bd696844d080259ce4456bff69d';
   _snap     jsonb;
   _snap_sha text;
   _n_snap   int;

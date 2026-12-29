@@ -1,4 +1,3 @@
-\set ON_ERROR_STOP on
 -- nazra-membership-cleanup-v1 — MIGRATION
 -- ============================================================================
 -- التغيير الوحيد: الحساب التجريبي reviewer@nazra-test.local يتشال من «شركة أولاد الشيخ»
@@ -31,7 +30,7 @@
 
 do $mig$
 declare
-  _self_sha256 constant text := '2cfe1564dcbe2a7c4605b09f8dde45d40c9acace878be412e4d024e65570ae6c';
+  _self_sha256 constant text := '325a2a729e9a680f1b46bb46dc496c3a56a61bd696844d080259ce4456bff69d';
   _run_id   uuid := gen_random_uuid();
   _uid      uuid;
   _n        int;
