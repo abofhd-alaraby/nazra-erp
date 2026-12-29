@@ -25,12 +25,14 @@
 -- الترتيب مقصود: الدوال الأول (لأن فحص التريجر بيعتمد على وجود الدالة)، وبعده التريجر.
 -- "غير مقيس" = FAIL، مش تخطّي — إلا اللي بيتقال صريح في مكانه.
 -- محتاج اتصال **قابل للكتابة** (القياس الإيجابي بيعمل insert جوّه معاملة بتترجع — بلوك ٦).
+-- ومحتاج جلسة **بلا سياق مستخدم** (`auth.uid()` = NULL): بلوك ٦ بيزرع صفوف عينة بلا شركة،
+-- و`get_current_tenant()` بترجّع NULL لما `auth.uid()` NULL. لو الجلسة شايلة
+-- `request.jwt.claims`، الصفوف مش هتطلع بلا شركة ⇒ `FAIL_PROBE_NOT_ORPHAN` ونتيجة حمرا
+-- **لسبب بيئي مش عيب في الحزمة**. الاتنين شرطي تنفيذ، والاتنين مكتوبين هنا.
 -- =====================================================================
 
 -- ٠) **الترتيب: الفحص ده بيتشغّل قبل ٠د (حارس الـDDL).**
---    لو ٠د متسطّب، الفحص بيرفض يشتغل ويخرج — لأنه بيعمل DDL في بلوكات ٩–١٢، وتشغيله
---    على قاعدة عليها الحارس كان **هيحتاج تجاوز الحارس** (رفع `app.ddl_runner`)، وده
---    بيلغي الحارس عشان نفحص حاجة تانية. الأصدق: ترتيب، مش تجاوز.
+--    لو ٠د متسطّب على القاعدة، الفحص مش بيتشغّل ويخرج بكود ٣. ترتيب، مش تجاوز.
 --    ملاحظة تنفيذ: `\gset`/`\if`/`\warn`/`\quit` أوامر psql — الملف بيتنفّذ بـ`psql -f`
 --    زي ملف الرجوع بالحرف (اللي بيستخدم `\set ON_ERROR_STOP on`). لو اتغذّى كـSQL خام،
 --    السطور دي بتفشل بصوت عالي — وده الاتجاه الآمن (رفض، مش عدّى صامت).
@@ -38,8 +40,14 @@ select exists(select 1 from pg_event_trigger
                where evtname in ('nazra_ddl_guard','nazra_ddl_drop_guard')
                  and evtenabled in ('O','A')) as ddl_guard_present \gset
 \if :ddl_guard_present
-\warn 'RSLT fail FAIL_DDL_GUARD_INSTALLED: ٠د (حارس الـDDL) متسطّب على القاعدة دي — الفحص ده بيتشغّل قبل ٠د، ومش بياخد تجاوز للحارس. شيل ٠د أو استخدم قاعدة من غيره.'
-\quit
+-- `\quit` في psql ١٧ بيرجع ٠ مهما كان الرقم اللي بعده (مقيس: `\quit 3` من ملف = exit 0)،
+-- فكود الخروج الصادق بيجي من `ON_ERROR_STOP=on` + استثناء مقصود: psql بيرجع **٣**.
+-- والرسالة نفسها سطر `RSLT fail` عشان اللي بيحكم من `RSLT` يشوفها برضه.
+\set ON_ERROR_STOP on
+do $$
+begin
+  raise exception 'RSLT fail FAIL_DDL_GUARD_INSTALLED: ٠د (حارس الـDDL) متسطّب على القاعدة دي — الفحص ده بيتشغّل قبل ٠د، مش بعده. شيل ٠د أو استخدم قاعدة من غيره.';
+end $$;
 \endif
 
 -- ٠-أ) **ثابت واحد** للعدد المتوقع لشروط الجاهزية. الرقم بيتكتب هنا مرة واحدة،
@@ -469,15 +477,22 @@ begin
          from pg_proc p where p.oid = 'public.prevent_tenant_reassignment()'::regprocedure), false)
     or coalesce((select rolsuper from pg_roles where rolname = current_user), false);
 
-  -- تجهيز: خمس صفوف بلا شركة، بتخطي التريجرز
-  set local session_replication_role = replica;
+  -- تجهيز: خمس صفوف بلا شركة — **والتريجرات شغالة طول الوقت، مفيش تعطيل ومفيش تجاوز.**
+  -- الزرع بيتم بالدور الحالي (المالك، وعنده `rolbypassrls`)، و`set_tenant_id_default`
+  -- بتحط `get_current_tenant()` — واللي بترجّع NULL لما `auth.uid()` NULL. فالنتيجة صف
+  -- بلا شركة والحارس شغال، وده أقوى كإثبات من صف اتزرع والحارس متعطّل.
   insert into public.system_settings(setting_key, setting_value, category, description)
   values (_probe, '{}'::jsonb, 'probe', 'guard test'),
          (_probe2, '{}'::jsonb, 'probe', 'guard test'),
          (_probe3, '{}'::jsonb, 'probe', 'guard test'),
          (_probe4, '{}'::jsonb, 'probe', 'guard test'),
          (_probe5, '{}'::jsonb, 'probe', 'guard test');
-  set local session_replication_role = origin;
+  -- البيئة اللي فيها سياق مستخدم مش هتطلع صفوف بلا شركة ⇒ القياس مش صالح، وقف صريح.
+  select count(*) into _n from public.system_settings
+   where setting_key in (_probe, _probe2, _probe3, _probe4, _probe5) and tenant_id is null;
+  if _n <> 5 then
+    raise exception 'RSLT fail FAIL_PROBE_NOT_ORPHAN: % من ٥ صفوف بلا شركة — البيئة فيها سياق مستخدم، والقياس مش صالح', _n;
+  end if;
 
   -- ١) التعبئة من المسار المسمّى كـpostgres: تعدّي، وسطر تدقيق واحد صحيح
   begin
