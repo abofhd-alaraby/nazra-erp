@@ -92,6 +92,12 @@ jobs:
             || { npx --yes supabase@2 stop --no-backup || true; sleep 5; npx --yes supabase@2 start; }
           npx --yes supabase@2 db reset --yes
 
+      - name: Deploy script self-test
+        # الحكم على نتيجة التنفيذ (RC + psql: error) هو اللي بيمنع «حزمة ناجحة وهي
+        # ما لمستش القاعدة». الاختبار ده بلا قاعدة وبلا شبكة، وأي تراجع في المنطق
+        # بيسقط هنا بدل ما يظهر في تسجيل نجاح على المنشورة.
+        run: bash scripts/deploy/apply_package.sh --self-test
+
       - name: Tenant write guard coverage
         run: |
           DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
