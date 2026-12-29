@@ -24,6 +24,11 @@
 --   authenticated عنده USAGE عليها فعلًا. أي جدول جديد يتحط فيها بيرث نفس
 --   الافتراض، فالمنح على الجدول نفسه هو اللي بيحمي، مش اسم السكيما.
 --
+-- الرجوع: **مفيش رجوع، والسبب مكتوب مش مُجمَّل.** حذف الجدول بيمسح سجل كل
+--   تطبيق وكل حالة سابقة — يعني بيدمّر دليل الإرجاع نفسه، فأي «رجوع» بيحذف
+--   الجدول مش رجوع مكافئ. لو القرار اتلغى، الصح إسقاط الجدول بوعي مع تسجيل
+--   القرار ووقته، مش سكربت رجوع بيوهم بالتطابق.
+--
 -- الملف ميجريشن: بيتنفّذ مرة واحدة. مش فيه IF NOT EXISTS بقصد — لو الجدول
 -- موجود بشكل مختلف، الميجريشن لازم يفشل بصوت عالي، مش يعدّي.
 -- =====================================================================
@@ -62,6 +67,11 @@ DECLARE
 BEGIN
   BEGIN
     EXECUTE 'SET LOCAL ROLE authenticated';
+    -- هوية الاختبار: مش أي insufficient_privilege = نجاح. لازم الرفض يكون صادر
+    -- من الدور اللي قصدناه، مش من الجلسة وهي لسه postgres.
+    IF current_user <> 'authenticated' THEN
+      RAISE EXCEPTION 'MIG_FAIL SET LOCAL ROLE مالوش أثر (current_user=%) — الاختبار مش صالح', current_user;
+    END IF;
     EXECUTE 'SELECT count(*) FROM private.nz_pkg_audit';
     RESET ROLE;
     RAISE EXCEPTION 'MIG_FAIL authenticated قدر يقرأ private.nz_pkg_audit';

@@ -17,6 +17,8 @@ DECLARE
   v_db     text;
   v_role   text;
   v_before jsonb;
+  v_acl_pre  text;
+  v_acl_now  text;
   v_now    boolean;
   v_want   boolean;
   v_n      int := 0;
@@ -74,6 +76,18 @@ BEGIN
       RAISE EXCEPTION 'P_RB_FAIL % حالته % والمسجّل %', v_role, v_now, v_want;
     END IF;
   END LOOP;
+
+  -- مقارنة صريحة للـACL: الرجوع بيرجّع السلوك؛ التمثيل مش مضمون إنه يرجع.
+  v_acl_pre := v_pre ->> 'datacl';
+  SELECT array_to_string(datacl, ',') INTO v_acl_now FROM pg_database WHERE datname = v_db;
+  IF v_acl_pre IS NOT DISTINCT FROM v_acl_now THEN
+    RAISE NOTICE 'P_RB_ACL مطابق حرفيًا: %', coalesce(v_acl_now, 'NULL');
+  ELSE
+    RAISE NOTICE 'P_RB_ACL **مش مطابق حرفيًا** — السلوك مطابق، التمثيل مختلف.';
+    RAISE NOTICE 'P_RB_ACL قبل: %', coalesce(v_acl_pre, 'NULL (منح ضمني لـPUBLIC)');
+    RAISE NOTICE 'P_RB_ACL بعد: %', coalesce(v_acl_now, 'NULL');
+    RAISE NOTICE 'P_RB_ACL الفرق شكلي: نفس الصلاحيات الفعلية، لكن الـACL بقى صريحًا بدل ضمنيًا. متعتبرهوش تطابقًا.';
+  END IF;
 
   RAISE NOTICE 'P_RB_OK % تعديل — كل الأدوار رجعت لحالتها المسجّلة', v_n;
 END

@@ -63,11 +63,15 @@ BEGIN
 
   -- لو الحزمة مطبقة أصلًا: مفيش تسجيل ومفيش تعديل. تسجيل «حالة مطبقة» كأنها
   -- حالة سابقة بيخلّي الإرجاع يرجّع الحالة المطبقة نفسها، يعني إرجاع بلا أثر.
+  -- شرط NOOP لازم يغطي كل ما تقصده الحزمة، مش أضيق منه: anon · authenticated
+  -- · ومنح PUBLIC الضمني. الحزمة بتسحب من التلاتة، فلو PUBLIC لسه معاه TEMP
+  -- فالحزمة مش مطبقة حتى لو الاسمين مقفولين.
   IF NOT EXISTS (
        SELECT 1 FROM pg_roles r
         WHERE r.rolname IN ('anon','authenticated')
-          AND has_database_privilege(r.rolname, v_db, 'TEMP')) THEN
-    RAISE NOTICE 'P_NOOP anon وauthenticated مفيهم TEMP بالفعل — لا شيء يتغيّر ولا تسجيل';
+          AND has_database_privilege(r.rolname, v_db, 'TEMP'))
+     AND NOT (v_datacl IS NULL OR v_datacl ~ '(^|,)=[A-Za-z]*T') THEN
+    RAISE NOTICE 'P_NOOP anon وauthenticated وPUBLIC مفيهم TEMP بالفعل — لا شيء يتغيّر ولا تسجيل';
     RETURN;
   END IF;
 

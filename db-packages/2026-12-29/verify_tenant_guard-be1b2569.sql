@@ -51,6 +51,36 @@ begin
   raise notice 'OK_MISSING_FUNCTION: الدوال الأربعة موجودة بتوقيعها الصحيح';
 end $$;
 
+-- ٢ب) تطابق قائمة الاستيراد: قائمة SQL مقابل قائمة مثبّتة هنا.
+--      القائمة المثبّتة هي نسخة من ALLOWED_TABLES + SENSITIVE_TABLES في
+--      supabase/functions/restore-backup/index.ts وقت المراجعة (٢٠٢٦-١٢-٢٩، ٣٨ جدول).
+--      أي تغيير في أي ناحية لازم يتعمله في الاتنين في نفس الـPR، وإلا الفحص بيرمي.
+do $$
+declare
+  _pinned text[] := array[
+    'customers','customer_addresses','customer_categories','customer_notes',
+    'customer_communications','customer_reminders','suppliers','supplier_notes',
+    'products','product_categories','product_variants','product_stock','warehouses',
+    'quotations','quotation_items','sales_orders','sales_order_items','invoices',
+    'invoice_items','payments','purchase_orders','purchase_order_items',
+    'supplier_payments','stock_movements','expenses','expense_categories','tasks',
+    'employees','bank_accounts','cash_registers',
+    'custom_roles','role_section_permissions','role_limits','user_tenants',
+    'company_settings','approval_chains','fiscal_periods','chart_of_accounts'
+  ];
+  _db text[] := public.restore_import_tables();
+  _extra text;
+  _missing text;
+begin
+  select string_agg(x, ', ' order by x) into _extra   from unnest(_db) x     where x <> all(_pinned);
+  select string_agg(x, ', ' order by x) into _missing from unnest(_pinned) x where x <> all(_db);
+  if _extra is not null or _missing is not null then
+    raise exception 'FAIL_IMPORT_LIST_DRIFT: زايد في SQL [%] · ناقص من SQL [%]',
+      coalesce(_extra,'-'), coalesce(_missing,'-');
+  end if;
+  raise notice 'OK_IMPORT_LIST: % جدول، مطابقة للقائمة المثبّتة', cardinality(_db);
+end $$;
+
 -- ٣) مفاتيح أجنبية مركّبة بين جداول الاستيراد  → حدّ معروف (تقرير، مش فشل)
 do $$
 declare _n int; _names text;
