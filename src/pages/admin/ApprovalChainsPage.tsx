@@ -60,7 +60,10 @@ const roleLabels: Record<string, string> = {
 };
 
 const initialForm = {
-  entity_type: 'invoice',
+  // Expenses and manual journals are the documents that carry an approval chain.
+  // An invoice approves itself (decision of 7 December), so opening this screen on
+  // "invoice" pointed the admin at the one document that should not need a chain.
+  entity_type: 'expense',
   amount_threshold: 0,
   required_approvers: 1,
   approver_roles: ['admin'],
