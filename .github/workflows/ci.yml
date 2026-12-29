@@ -115,6 +115,43 @@ jobs:
           fi
           SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
 
+      # Report-only first, on purpose. A gate that fails on everything is not a
+      # gate: this prints the tenant-isolation result on the database this
+      # commit builds, and the build keeps going until a human has seen that
+      # the numbers are right.
+      - name: Tenant isolation audit (report only)
+        continue-on-error: true
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then echo "tenant-isolation: no DB_URL — nothing to audit"; exit 0; fi
+          set +e
+          SUPABASE_DB_URL="$DB_URL" node scripts/audits/tenant-isolation-audit.mjs
+          echo "AUDIT_EXIT=$?"
+          set -e
+          if [ -f scripts/audits/output/tenant-isolation-report.json ]; then
+            node -e '
+              const r = require("./scripts/audits/output/tenant-isolation-report.json");
+              const s = r.summary;
+              console.log("AUDIT tables=" + s.tenantScopedTables + " failures=" + s.failures);
+              console.log("AUDIT X-1 column+fk+index: " + s.x1_column_fk_index + "/" + s.tenantScopedTables);
+              console.log("AUDIT X-2 rls enabled: " + s.x2_rls_enabled + "/" + s.tenantScopedTables);
+              console.log("AUDIT X-3 four-verb policies: " + s.x3_four_verb_tenant_policies + "/" + s.tenantScopedTables);
+              console.log("AUDIT X-4 grants: " + s.x4_grants + "/" + s.tenantScopedTables);
+              console.log("AUDIT X-6 tenant rpcs: " + s.x6_tenant_rpcs_with_check + "/" + s.x6_tenant_rpcs + " with a tenant check");
+              console.log("AUDIT X-7 probes: " + s.x7_probe_tables + " tables, " + s.x7_probe_failures + " probe failures");
+              const byCrit = {};
+              for (const f of (r.failures || [])) {
+                const m = String(f).match(/X-\d/);
+                const k = m ? m[0] : "other";
+                byCrit[k] = (byCrit[k] || 0) + 1;
+              }
+              console.log("AUDIT failing criteria: " + JSON.stringify(byCrit));
+              for (const f of (r.failures || []).slice(0, 40)) console.log("  - " + f);
+            '
+          else
+            echo "tenant-isolation: no report written (script exited before writing) — recorded as could-not-check, not as a pass"
+          fi
+
       - name: Stop local Supabase
         if: always()
         run: npx --yes supabase@2 stop --no-backup || true
