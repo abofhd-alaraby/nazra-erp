@@ -20,7 +20,8 @@
 -- اللي **بيفضل شغال** (٨ دوال): `provision_tenant` + `private.provision_tenant_core`
 -- · `tenant_subscription_state` · `tenant_is_writable` · `assign_new_user_role` ·
 -- `handle_new_user` · `auto_assign_default_tenant` · `switch_user_tenant` ·
--- وأعمدة الاشتراك الخمسة اللي بيحتاجها · `ux_custom_roles_tenant_name` على
+-- وأعمدة الاشتراك الخمسة اللي بيحتاجها (`subscription_status` · `trial_ends_at` ·
+-- `paid_until` · `grace_days` · `suspended_at`) · `ux_custom_roles_tenant_name` على
 -- `(tenant_id, name) where tenant_id is not null` ·
 -- `ux_chart_of_accounts_tenant_code` على `(coalesce(tenant_id,0), code)`.
 --
@@ -415,8 +416,8 @@ begin
   -- القدرات اللي بيفضل يعتمد عليها التجهيز
   if not exists (select 1 from information_schema.columns
                   where table_schema = 'public' and table_name = 'tenants'
-                    and column_name in ('subscription_status','trial_ends_at','paid_until','grace_days')
-                  having count(*) = 4) then
+                    and column_name in ('subscription_status','trial_ends_at','paid_until','grace_days','suspended_at')
+                  having count(*) = 5) then
     _missing := _missing || 'أعمدة الاشتراك على tenants';
   end if;
   if not exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'ux_custom_roles_tenant_name') then
