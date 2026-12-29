@@ -113,7 +113,10 @@
 --          restore_import_gate()          قرار التفعيل                    — مسار الاستيراد
 --          restore_import_readiness()     شروط الجاهزية                   — مسار الاستيراد (البوابة بتناديها)
 --          prevent_tenant_reassignment()  حارس عدم تغيير الشركة           — حارس، مش على مسار الاستيراد
---        الممنوح لـservice_role: خمسة (كل ما عدا prevent_tenant_reassignment، اللي عليها REVOKE ALL).
+--        الممنوح لـservice_role: **ستة** — الخمسة على مسار الاستيراد + restore_import_warnings()
+--        (كل ما عدا prevent_tenant_reassignment، اللي عليها REVOKE ALL). الرقم ده كان مكتوب
+--        «خمسة» والكود بيمنح ستة، والفحص كان بيعدّ خمسة — رقم واحد في التلاتة. `grant execute`
+--        على الدالة السادسة هو المصدر، والفحص بقى بيعدّها بالاسم.
 --
 --        الملفات الثلاثة وأماكنها في الريبو:
 --          الحزمة:    supabase/migrations/20261229120000_restore_contracts_and_tenant_guard.sql
@@ -186,7 +189,13 @@ begin
   if _tbl then
     -- الجدول نفسه: نفس فحص الرجوع، قبل أي لمس
     select value into _fp from public.tenant_guard_config where key = 'fp:table:tenant_guard_config';
-    if _fp is not null and _fp <> md5(
+    -- **تماثل مع الرجوع:** جدول موجود بلا بصمة = مش بتاعنا. الرجوع بيرفض يسقطه، فالتركيب
+    -- يرفض يكتب فوقه. الحالة دي بتحصل كمان لو تركيب سابق وقع قبل ما يكتب البصمات — والمطلوب
+    -- ساعتها إن حد يبص، مش إن التركيب يكمّل ويكتب فوق حالة نص-متركّبة.
+    if _fp is null then
+      raise exception 'INSTALL_REFUSED_UNKNOWN_TABLE: جدول tenant_guard_config موجود بلا بصمة — مش هنكتب فوق جدول مش بتاعنا (الرجوع بيرفضه بنفس الشرط)';
+    end if;
+    if _fp <> md5(
          (select c.relkind::text || '|' || coalesce((
             select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod)
                               || ':' || a.attnotnull::text, ',' order by a.attnum)
@@ -390,8 +399,11 @@ begin
                     and pp.permissive = 'RESTRICTIVE'
                     and pp.cmd in ('INSERT','ALL')
                     and pp.roles && array['public', w.role_name]::name[]
-                    and replace(replace(coalesce(nullif(btrim(pp.with_check),''),
-                                                 '(tenant_id = get_current_tenant())'),
+                    -- **fail-closed، وبسيمانتيك Postgres:** `with_check` المخزّن NULL معناه
+                    -- «استخدم تعبير `using`» (وده اللي بيحصل وقت التنفيذ فعلًا). فالـfallback
+                    -- على `qual`، وبعده سلسلة فاضية — **مش** على التعبير المتوقع. الـcoalesce
+                    -- على المتوقع كان بيخلي `using (true)` بلا `with check` يعدّي كمطابق.
+                    and replace(replace(coalesce(nullif(btrim(pp.with_check),''), nullif(btrim(pp.qual),''), ''),
                                         ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
                )
             or not exists (
@@ -400,11 +412,9 @@ begin
                     and pp.permissive = 'RESTRICTIVE'
                     and pp.cmd in ('UPDATE','ALL')
                     and pp.roles && array['public', w.role_name]::name[]
-                    and replace(replace(coalesce(nullif(btrim(pp.qual),''),
-                                                 '(tenant_id = get_current_tenant())'),
-                                        ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
-                    and replace(replace(coalesce(nullif(btrim(pp.with_check),''),
-                                                 '(tenant_id = get_current_tenant())'),
+                    and replace(replace(btrim(coalesce(pp.qual,'')), ' ', ''), 'public.', '')
+                        = '(tenant_id=get_current_tenant())'
+                    and replace(replace(coalesce(nullif(btrim(pp.with_check),''), nullif(btrim(pp.qual),''), ''),
                                         ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
                )
       )
@@ -1057,6 +1067,74 @@ begin
   raise notice 'TENANT_GUARD_TRIGGERS_CREATED=%', _made;
 end
 $$;
+
+-- ٥-ب) سياسات RESTRICTIVE على public.system_settings — **أربعة كائنات** بأسماء المنشورة
+--       الحقيقية (مقروءة من pg_policies على المنشورة، مش مخترعة):
+--         system_settings_tenant_restrict_select  SELECT  using
+--         system_settings_tenant_restrict_insert  INSERT  with check
+--         system_settings_tenant_restrict_update  UPDATE  using + with check
+--         system_settings_tenant_restrict_delete  DELETE  using
+--       كلها `as restrictive to anon, authenticated` وتعبيرها `(tenant_id = get_current_tenant())`.
+--
+--       **الكائنات أربعة والشرط (٦ في الفحص) بيسأل عن تلاتة** — الفرق مقصود: سؤال الشرط
+--       «إيه اللي بيمنع الكتابة عبر المستأجرين» (INSERT/UPDATE/PERMISSIVE مفتوحة)، والحذف
+--       مش جوّاه؛ لكن غياب سياسة DELETE على قاعدة نضيفة معناها مستأجر يمسح إعدادات مستأجر
+--       تاني. فالكائن بيتعمل، والشرط مايتوسّعش.
+--
+--       تماثل مع الرجوع: الموجود بالاسم **مش بيتلمس** (idempotent على المنشورة، اللي فيها
+--       الأربعة أصلًا)، واللي إحنا عملناه بيتسجّل بمفتاح `created:policy:<name>` — والرجوع
+--       بيسقط اللي عليه مفتاح بس. سياسة كانت موجودة قبل الحزمة مالهاش مفتاح ⇒ مايتشالش.
+do $$
+declare
+  _made text[] := '{}';
+  _kept text[] := '{}';
+  _r record;
+  _now int;
+begin
+  if to_regclass('public.system_settings') is null then
+    raise notice 'POLICIES_SKIPPED_NO_SETTINGS_TABLE: مفيش public.system_settings — مفيش سياسات تتزرع';
+    return;
+  end if;
+
+  for _r in
+    select * from (values
+      ('system_settings_tenant_restrict_select','SELECT','(tenant_id = get_current_tenant())', null::text),
+      ('system_settings_tenant_restrict_insert','INSERT', null, '(tenant_id = get_current_tenant())'),
+      ('system_settings_tenant_restrict_update','UPDATE','(tenant_id = get_current_tenant())','(tenant_id = get_current_tenant())'),
+      ('system_settings_tenant_restrict_delete','DELETE','(tenant_id = get_current_tenant())', null)
+    ) v(n,c,q,w)
+  loop
+    if exists (select 1 from pg_policies
+                where schemaname = 'public' and tablename = 'system_settings' and policyname = _r.n) then
+      _kept := _kept || _r.n;
+    else
+      execute format(
+        'create policy %I on public.system_settings as restrictive for %s to anon, authenticated%s%s',
+        _r.n, _r.c,
+        case when _r.q is not null then ' using ' || _r.q else '' end,
+        case when _r.w is not null then ' with check ' || _r.w else '' end);
+      insert into public.tenant_guard_config(key, value)
+      values ('created:policy:' || _r.n, 't')
+      on conflict (key) do update set value = 't', updated_at = now();
+      -- بصمة تعريف السياسة اللي **إحنا** عملناها: الرجوع بيقارن بيها قبل ما يشيلها.
+      -- `coalesce(qual,'')` و`coalesce(with_check,'')` قبل الـmd5 — NULL مش بيدخل الهاش.
+      insert into public.tenant_guard_config(key, value)
+      select 'fp:policy:' || _r.n,
+             md5(p.permissive || '|' || array_to_string(p.roles, ',') || '|' || p.cmd
+                 || '|' || coalesce(p.qual, '') || '|' || coalesce(p.with_check, ''))
+        from pg_policies p
+       where p.schemaname = 'public' and p.tablename = 'system_settings' and p.policyname = _r.n
+      on conflict (key) do update set value = excluded.value, updated_at = now();
+      _made := _made || _r.n;
+    end if;
+  end loop;
+
+  select count(*) into _now from pg_policies
+   where schemaname = 'public' and tablename = 'system_settings' and permissive = 'RESTRICTIVE';
+  raise notice 'POLICIES_CREATED=%', coalesce(nullif(array_to_string(_made, ','), ''), '(none)');
+  raise notice 'POLICIES_KEPT_EXISTING=%', coalesce(nullif(array_to_string(_kept, ','), ''), '(none)');
+  raise notice 'POLICIES_RESTRICTIVE_NOW=%', _now;
+end $$;
 
 -- ٦) بصمات الكائنات اللي الحزمة عملتها — الرجوع بيقارن بيها قبل أي DROP.
 --    ده بيشمل **جدول الإعدادات نفسه**: الرجوع كان بيحذفه بلا أي تحقق من هويته.

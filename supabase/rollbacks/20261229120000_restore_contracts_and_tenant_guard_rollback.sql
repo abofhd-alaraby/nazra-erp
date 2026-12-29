@@ -257,12 +257,65 @@ drop function if exists public.restore_import_tables();
 drop function if exists public.tenant_guard_ops_role();
 drop function if exists public.restore_import_warnings();
 
+-- ٤-ب) السياسات اللي الحزمة عملتها: بنشيل **اللي عليه مفتاح** بس (`created:policy:*`).
+--       لازم قبل سقوط جدول الإعدادات — هو اللي شايل المفاتيح.
+--       سياسة كانت موجودة قبل الحزمة مالهاش مفتاح ⇒ بتفضل. الرجوع ميشيلش غير اللي عملته.
+do $$
+declare _k text; _name text; _fp text; _live text; _dropped text[] := '{}'; _kept int;
+begin
+  if to_regclass('public.tenant_guard_config') is null then
+    raise notice 'ROLLBACK_POLICIES_NOTHING_TO_DO: جدول الإعدادات مش موجود ⇒ مفيش مفتاح سياسة';
+  elsif to_regclass('public.system_settings') is null then
+    raise notice 'ROLLBACK_POLICIES_NO_TABLE: public.system_settings مش موجود ⇒ مفيش سياسة تتشال';
+  else
+    for _k in select key from public.tenant_guard_config
+               where key like 'created:policy:%' order by key loop
+      _name := substr(_k, 16);
+      -- التحقق قبل الحذف زي الدوال بالحرف: سياسة من إنشاء الحزمة لازم يكون معاها بصمتها،
+      -- وتعريفها الحالي لازم يطابقها. مختلفة ⇒ وقف (والاستثناء جوّه المعاملة بيرجّع كل حاجة).
+      select value into _fp from public.tenant_guard_config where key = 'fp:policy:' || _name;
+      if _fp is null then
+        raise exception 'ROLLBACK_OBJECT_MISMATCH: سياسة % من إنشاء الحزمة ومعندها بصمة محفوظة — مش بنمسح حاجة مش متأكدين منها', _name;
+      end if;
+      select md5(p.permissive || '|' || array_to_string(p.roles, ',') || '|' || p.cmd
+                 || '|' || coalesce(p.qual, '') || '|' || coalesce(p.with_check, ''))
+        into _live
+        from pg_policies p
+       where p.schemaname = 'public' and p.tablename = 'system_settings' and p.policyname = _name;
+      if _live is null then
+        raise notice 'ROLLBACK_POLICY_ALREADY_GONE=%: اتشالت قبل كده', _name;
+        continue;
+      end if;
+      if _live <> _fp then
+        raise exception 'ROLLBACK_OBJECT_MISMATCH: سياسة % اتغيّرت بعد الحزمة (live=% · stored=%) — وقف', _name, _live, _fp;
+      end if;
+      execute format('drop policy %I on public.system_settings', _name);
+      _dropped := _dropped || _name;
+    end loop;
+    select count(*) into _kept from pg_policies
+     where schemaname = 'public' and tablename = 'system_settings'
+       and policyname like 'system_settings_tenant_restrict_%';
+    raise notice 'ROLLBACK_POLICIES_DROPPED=%', coalesce(nullif(array_to_string(_dropped, ','), ''), '(none)');
+    raise notice 'ROLLBACK_POLICIES_KEPT=%: سياسة بنفس الاسم كانت موجودة قبل الحزمة وفضلت', _kept;
+  end if;
+end $$;
+
 -- ٥) جدول الإعدادات آخر حاجة (بصمات الكائنات كانت لازمة للتحقق فوق)
 --     قبل الحذف: هل الدور اللي هنشيله بعدين الحزمة هي اللي عملته؟
 create temp table if not exists _rb_role(created boolean);
 delete from _rb_role;
-insert into _rb_role
-select coalesce((select value = 't' from public.tenant_guard_config where key = 'ops_role_created'), false);
+-- قاعدة لسه متركّبتش عليها الحزمة: الجدول مش موجود، وأي قراءة منه بترمي **قبل** أي فحص
+-- (Postgres بيخطّط الجملة كلها، فـ`WHERE to_regclass(...) is not null` مش بيمنع الخطأ).
+-- الحارس لازم يكون على شكل تفريع، وإلا الرجوع بيفشل بدل ما يطلع `ROLLBACK_NOTHING_TO_DO`.
+do $$
+begin
+  if to_regclass('public.tenant_guard_config') is null then
+    insert into _rb_role values (false);
+  else
+    insert into _rb_role
+    select coalesce((select value = 't' from public.tenant_guard_config where key = 'ops_role_created'), false);
+  end if;
+end $$;
 drop table if exists public.tenant_guard_config;
 
 -- ٥-ب) دور التشغيل: بنشيله **بس** لو الحزمة هي اللي عملته (متماثل مع الإنشاء).

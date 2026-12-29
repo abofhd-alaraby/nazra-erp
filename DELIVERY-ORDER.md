@@ -25,24 +25,26 @@ psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=0 \
 ok=$(grep -c 'RSLT ok' /tmp/verify_tenant_guard.out)
 refused=$(grep -c 'RSLT fail' /tmp/verify_tenant_guard.out)
 skips=$(grep -c 'RSLT skip' /tmp/verify_tenant_guard.out)
+# سقف السكيب محسوب من الملف زي total — مش رقم مكتوب بالإيد
+skip_ceiling=$(grep -c 'RSLT ski[p]' supabase/tests/verify_tenant_guard.sql)
 # البيئة: الملف نفسه بيطبعها كرقم (env=0 سليمة · env=1 مش سليمة · مفيش سطر = غير مقيسة = فشل)
 env=$(grep -o 'RSLT env=[0-9]*' /tmp/verify_tenant_guard.out | tail -1 | cut -d= -f2)
 # وحزام تاني: أي خطأ خام مش موسوم RSLT fail (نظريًا مش بيحصل بعد عزل الفحوص)
 raw=$(grep -E 'psql: error|ERROR:' /tmp/verify_tenant_guard.out | grep -vc 'RSLT fail' || true)
 total=$(grep -c "RSLT o[k]" supabase/tests/verify_tenant_guard.sql)
-echo "TOTAL_CHECKS=$total · ok=$ok · fail=$refused · skips=$skips · env=${env:-unset} · raw=$raw"
+echo "TOTAL_CHECKS=$total · SKIP_CEILING=$skip_ceiling · ok=$ok · fail=$refused · skips=$skips · env=${env:-unset} · raw=$raw"
 [ "$total" -gt 0 ]    || { echo "NO_CHECKS: total=0 — الملف مفيهوش ولا فحص"; exit 1; }
 [ "${env:-1}" -eq 0 ] || { echo "ENV_ERROR: env=${env:-unset} — البيئة مش سليمة، الفحص مش دليل"; exit 1; }
 [ "$raw" -eq 0 ]      || { echo "RAW_ERRORS: $raw"; exit 1; }
 [ "$refused" -eq 0 ]  || { echo "REFUSED: $refused حالة رفض مقصود"; exit 1; }
-[ "$skips" -le 4 ]    || { echo "SKIP_OVER_LIMIT: $skips"; exit 1; }
+[ "$skips" -le "$skip_ceiling" ] || { echo "SKIP_OVER_LIMIT: $skips > $skip_ceiling"; exit 1; }
 [ "$ok" -ge $((total - skips)) ] || { echo "FAIL: ok=$ok total=$total skips=$skips"; exit 1; }
 ```
 - `ON_ERROR_STOP=0` مقصود: الفحص بيكمّل ويطلّع كل الفشل مش أول واحد. **ولما الحكم بيتنقل من كود الخروج لـ`grep`، الـ`grep` نفسه بيبقى الضابط — فلازم يتصمم كضابط.**
 - **النتائج مهيكلة:** كل سطر نتيجة بيبدأ بـ`RSLT ok` · `RSLT fail` · `RSLT skip` — مطابقة على **وسم**، مش على نص حر. والانهيار البيئي (`psql: error` · أي `ERROR:` مش موسوم) بيتعدّ لوحده، فالتقرير بيفرّق بين **رفض مقصود** و**بيئة مكسورة**.
 - **البيئة غير السليمة بتنزّل العدادات، واللي بيمسكها `env` مش `fail`:** قِسْتها على اتصال `default_transaction_read_only=on` → `RSLT env=1` والفحص نزل لـ`ok=10 fail=2` بدل ٢٦/٠. يعني `ok` و`fail` لوحدهم مش دليل على إن البيئة صح، والسطر اللي بيقول `env` هو اللي بيمسكها.
 - **`env` بقى مطبوع من الملف، مش مستنتج:** آخر سطر `RSLT env=<n>` في المخرج هو الحكم (`0` سليمة · `1` مش سليمة). غياب السطر = غير مقيسة = فشل، لأن غياب القياس مش نجاح. **`ok >= total - skips` هو اللي بيمنع «صفر فحص = صفر فشل»** — و`psql` بيطبع أخطاءه القاتلة بحروف صغيرة (`psql: error: could not open file …` · `psql: error: connection … failed`)، فمن غير الشرط الإيجابي ده الاتنين بيدّوا أخضر.
-- **حد أقصى للسكيب: ٤.** الأربعة دول بالظبط اللي محتاجين دور أعلى (٣ · ٤ · ١٢ + خط أساس العزل). **من غير الحد ده، بيئة مفيهاش صلاحيات كانت هتسكّيب كل الحالات وتطلع خضراء بصفر فحص** — نفس «فحص بيعدّي وهو مش بيفحص». فوق الحد الأمر بيطلع `SKIP_OVER_LIMIT` وأحمر.
+- **حد أقصى للسكيب: محسوب من الملف، مش مكتوب.** الخمسة دول بالظبط اللي محتاجين دور أعلى (خط أساس العزل · ٣ · ٤ · ١٢-أ · ١٢-ب) — والحد القديم كان مكتوب «٤» والملف فيه ٥، يعني التشغيل بدور ضيق كان بيطلع `SKIP_OVER_LIMIT` على ملف سليم. بقى `skip_ceiling=$(grep -c 'RSLT ski[p]' …)` وبيتطبع في `SKIP_CEILING`. **من غير الحد ده، بيئة مفيهاش صلاحيات كانت هتسكّيب كل الحالات وتطلع خضراء بصفر فحص** — نفس «فحص بيعدّي وهو مش بيفحص». فوق الحد الأمر بيطلع `SKIP_OVER_LIMIT` وأحمر.
 - **`total` بيتحسب من الملف، مش مكتوب:** `total=$(grep -c "RSLT o[k]" verify_tenant_guard.sql)` — العدد بيتطبع في الرن (`TOTAL_CHECKS`) ومش مكتوب هنا، عشان ما يفضلش ثابت لما الحالات تزيد (كل فحص مستقل بيطبع سطر `RSLT` واحد؛ والحالة ١٢ فحصين فبتطبع سطرين لو اتخطّت). الرانر بيطبع `TOTAL_CHECKS`، والشرط `ok >= total - skips` مع `bad = 0` و`env = 0`. **رقم مكتوب بالإيد بيفضل ثابت بعد ما الحالات تزيد، أو يستحيل يتحقق لما الحدود تختلف.** لو الحالات زادت، الرقم يزيد معاها. **رقم بيفضل ثابت بعد ما الحالات تزيد هو نفسه فحص بيعدّي وهو مش شغّال.**
 - **شرط «جلسة مستقلة، ممنوع `-1`» مسؤولية الرانر، مش حارس SQL.** مفيش حاجة جوّه الملف تمنع حد من لفّه في معاملة خارجية؛ الـCI هو اللي بيفرضه (لما البند يتقفل).
 - **الحد ده مقبول بشرط واحد:** الفحص لازم يتشغّل **بالدور اللي هينفّذ فعلًا** في البيئة المقصودة. سطر `ENV: db=… · user=… · server_addr=…` في أول مخرج الفحص بيثبت مين اللي شغّله — لو `user` مش دور التنفيذ الحقيقي، النتيجة مش دليل.
@@ -76,6 +78,7 @@ echo "TOTAL_CHECKS=$total · ok=$ok · fail=$refused · skips=$skips · env=${en
 - مفتاح البوابة: `system_settings` فيه `id uuid NOT NULL` (مقيس ٢٠٢٦-١٢-٢٩)، لكن البوابة **مش بتعتمد عليه**: صف واحد بالظبط أو مقفول.
 
 **الأرقام بقت من الرن، مش من الملف:** كل تشغيل للفحص بيطبع بلوك `MEASURED_*` (جداول `tenant_id` · تريجرات الحارس · تريجرات التعبئة · صفوف التدقيق · عضوية دور التطبيق · كاتبو `system_settings` · صفوف بلا شركة **مصنّفة**) والـCI بيحطهم في ملخص الـjob. اللي بيقرا التسليم بيشوف الرقم بعينه، ومش محتاج يثق في رقم مكتوب هنا.
+- **تغطية «الحزمة مش متركّبة» مسار رجوع، مش بلوك في الفحص:** `ROLLBACK_NOTHING_TO_DO` في `20261229120000_restore_contracts_and_tenant_guard_rollback.sql` (§٧) — بيتنفّذ على قاعدة متركّبش عليها حاجة فيطلع `ROLLBACK_NOTHING_TO_DO` بـrc=0 بدل ما يرمي `relation does not exist`. `verify_tenant_guard.sql` **مالوش** بلوك للحالة دي، لأنه بيتشغّل على قاعدة الحزمة متسطّبة عليها.
 - **صفوف بلا شركة بتتطبع مصنّفة، مش مجموع واحد:** لكل جدول `(tenant:absent|notnull|nullable, rls:on|off, restrict:exact|other|none, policies:N)`. جدول بلا عمود شركة **مرجعي** ومش بيدخل في «ناقص»؛ جدول فيه عمود بيقبل NULL وRLS عليه = صفوف مستأجر ناقصة. جمع الاتنين في رقم واحد بيضلّل.
 
 **حقائق مقيسة على المنشورة (قراءة فقط، ٢٠٢٦-١٢-٢٩ ١٠:٤٨) — ولازمة تتأكد من جديد على أي بيئة قبل فتح المفتاح:**
@@ -91,7 +94,7 @@ echo "TOTAL_CHECKS=$total · ok=$ok · fail=$refused · skips=$skips · env=${en
 - **ربط البوابة بدالة الحافة:** البوابة متحقق منها **على مستوى الدوال** (`restore_table_contract` · `restore_reference_contract` بتناديها). الربط بدالة الحافة `restore-backup` (TypeScript) **متحقق بالقراءة مش بالتنفيذ** — والفحص مش بينادي دالة حافة. **اختباره بند في فرع الواجهة**، ومش مدّعى إنه مغطّى هنا.
 - **إزالة `SECURITY DEFINER` من دالتي العقد** ليست شرط جاهزية. **بند مفتوح**، مرهون بتحقق بقاء صلاحية المستدعين الشرعيين بالضبط.
 - **`fill_tenant_id` مش بتعبّي صف مفتاح البوابة** (`system_settings.restore_import`) — مستثنى جوّه الدالة، لأن تعبئته بتخلي البوابة تقرا صفر صف وتقفل بصمت، و`settings_single_row` بيفضل أخضر (صفر صف بيعدّي). الاستثناء في الدالة مش في `fix_seed`، فأي مسار تاني بيستدعيها آمن.
-- **بصمة الكائنات:** `md5(signature ‖ proconfig ‖ prosecdef ‖ provolatile ‖ proisstrict ‖ prosrc)` — من غير OID ولا المالك ولا ACL ولا schema الجلسة (دي اللي بتتغيّر من بيئة لبيئة). `prosecdef`/`proconfig` داخلين عن قصد: تغيير `security definer` أو `search_path` مش بيلمس جسم الدالة، والبصمة لازم تشوفه. وبصمة السياسات بتستخدم `coalesce(qual,'')` و`coalesce(with_check,'')` قبل الـmd5 — `NULL` مش بيدخل الـhash.
+- **بصمة الكائنات:** `md5(signature ‖ proconfig ‖ prosecdef ‖ provolatile ‖ proisstrict ‖ prosrc)` — من غير OID ولا المالك ولا ACL ولا schema الجلسة (دي اللي بتتغيّر من بيئة لبيئة). `prosecdef`/`proconfig` داخلين عن قصد: تغيير `security definer` أو `search_path` مش بيلمس جسم الدالة، والبصمة لازم تشوفه. وبصمة السياسات (للي الحزمة بتعمله بس) `md5(permissive ‖ roles ‖ cmd ‖ coalesce(qual,'') ‖ coalesce(with_check,''))` — `NULL` مش بيدخل الـhash. بتتخزن بمفتاح `fp:policy:<name>` جنب مفتاح `created:policy:<name>`، والرجوع بيقارنها قبل أي `DROP POLICY` — مختلفة أو ناقصة ⇒ `ROLLBACK_OBJECT_MISMATCH` ووقف. سياسة كانت موجودة قبل الحزمة مالهاش مفتاح ⇒ مايتلمسش.
 - **الرجوع بيتشغّل بأمره:**
 ```bash
 psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 \
@@ -99,7 +102,7 @@ psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 \
 ```
 الملف نفسه فيه `\set ON_ERROR_STOP on` كمان — الاتنين مع بعض، لأن `-v` على سطر الأوامر بيتخطّاه أي رانر بيلفّ الملف، و`\set` جوّه الملف بيتخطّاه أي رانر بيمرّر الملف كـSQL خام.
 - **الرجوع — إيه اللي بيتشال وإيه اللي بيفضل:**
-  - **بيتشال:** ١٠ توقيعات دوال (الستة + `fill_tenant_id` ×٢ + `tenant_guard_ops_role` + `restore_import_warnings`) · تريجرات `zz_prevent_tenant_reassignment` على كل جدول فيه `tenant_id` (`MEASURED_GUARD_TRIGGERS`) · جدول `tenant_guard_config` **ببصمات الكائنات اللي جواه** · صف مفتاح التفعيل · **دور `nazra_guard_ops` لو الترحيل هو اللي عمله** (بعلامة `ops_role_created` في جدول الإعدادات؛ دور كان موجود قبل الترحيل مايتشالش).
+  - **بيتشال:** السياسات الأربعة **اللي الترحيل عملها** (بمفاتيح `created:policy:*`، وبعد ما يتأكد إن تعريفها لسه مطابق لبصمة `fp:policy:*`) — وسياسة كانت موجودة قبل الترحيل مالهاش مفتاح فبتفضل · ١٠ توقيعات دوال (الستة + `fill_tenant_id` ×٢ + `tenant_guard_ops_role` + `restore_import_warnings`) · تريجرات `zz_prevent_tenant_reassignment` على كل جدول فيه `tenant_id` (`MEASURED_GUARD_TRIGGERS`) · جدول `tenant_guard_config` **ببصمات الكائنات اللي جواه** · صف مفتاح التفعيل · **دور `nazra_guard_ops` لو الترحيل هو اللي عمله** (بعلامة `ops_role_created` في جدول الإعدادات؛ دور كان موجود قبل الترحيل مايتشالش).
   - **بيفضل عن قصد:** صفوف `audit_trail` — **التدقيق مش بيتشال بالرجوع.** سطور التعبئة اللي اتكتبت بتفضل، وده مقصود: سجل «مين غيّر شركة الصف» مش أثر مؤقت.
   - **بيفضل كمان:** أي صف `system_settings` تاني غير مفتاح التفعيل.
 - **الرجوع** بيسقط **٩ أسماء · ١٠ توقيعات** + جدول `tenant_guard_config` + **صف مفتاح التفعيل**، وبيمسح صف التفعيل ده بيقول عدّهم في مخرجه (`ROLLBACK_ACTIVATION_ROWS_DELETED`). وقبل أي `DROP` بيقارن تعريف كل كائن ببصمة md5 خزّنتها الحزمة (`fp:<signature>`): مختلف ⇒ `ROLLBACK_OBJECT_MISMATCH` ووقف. الملف فيه `\set ON_ERROR_STOP on` — من غيره الرفض بيقول «وقفت» وpsql بيكمّل الإسقاطات.
@@ -107,7 +110,6 @@ psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 \
 **حدود حقيقية (مكتوبة، مش مغطّاة):**
 - **الحارس بيغطي `UPDATE` بس.** `INSERT` و`DELETE` و`TRUNCATE` برّه — حدّ مكتوب، مش عيب. (صف بلا شركة بيتزرع بـINSERT مسموح؛ الحارس بيمنع **نقله** لشركة.)
 - **الرجوع بيسقط الحارس، ومش بيرجّع قيم `tenant_id` اللي اتعبّت.** التعبئة حصلت وفاتت؛ الرجوع بيرجّع **الكائنات**، مش البيانات.
-- **القفل الاستشاري (`pg_advisory_xact_lock`) واسع لحد الكوميت** — بيقفل (شركة|نوع|معرّف) لآخر المعاملة، مش للاستعلام بس.
 - **تعطيل التريجرات ممكن:** أي دور عنده الصلاحية يقدر `set session_replication_role = replica` ويعطّل كل التريجرات، ومفيش حارس بيمنع ده من `postgres`. الحارس بيحمي من الكتابة العادية، مش من دور عنده صلاحية على مستوى القاعدة. ده حدّ، مش عيب.
 - **`ops_role` الافتراضي بقى `nazra_guard_ops`** — الترحيل بيعمله لو مش موجود، وبيحطّه في `tenant_guard_config('ops_role')` بـ`on conflict do nothing` (يعني إعداد الإنتاج الموجود مش بيتكتب عليه). شرط القراءة رقم ١٠ (`ops_role_narrow`) وبلوك ١٠ في الفحص **بيقفلوا** على دور واسع أو على دور تطبيق عضو فيه — مش بيحذّروا بس. **لو الإنتاج عايز اسمه الخاص، لازم يكون ضيق بنفس الصفات.**
 - **`repair_metrics_snapshot` وحده بلا مفتاح أساسي:** سجل التعبئة عليه بيشاور على **بصمة محتوى**، مش على هوية صف. البحث فيه بيثبت «نفس المحتوى»، مش «نفس الصف». **قرار: مفتاح مايتضافش** (لقطة تشخيصية، وتغيير DDL على المنشورة مقابل تحسين في سجل تدقيق مش مستحق). باقي الجداول اللي مفتاحها مش `id`: `record_id = md5('table:'||أعمدة المفتاح كنص)`، وقِسْت إنه مطابق بالحرف لمفتاح الصف.

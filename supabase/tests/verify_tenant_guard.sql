@@ -11,14 +11,44 @@
 --
 -- **العدد الكلي مش مكتوب في الملف ولا في الـworkflow:** الرانر بيعدّه من الملف
 -- (`total=$(grep -c "RSLT o[k]" verify_tenant_guard.sql)`) وبيطبعه، والشرط
--- `ok >= total - skips`، و`bad = 0`، و`env = 0`، و`skips <= 4`.
+-- `ok >= total - skips`، و`bad = 0`، و`env = 0`، و`skips <= skip_ceiling`.
+-- **الرقمان مش مكتوبين، بيتحسبوا من الملف:**
+--   total        = grep -c "RSLT o[k]"  verify_tenant_guard.sql
+--   skip_ceiling = grep -c "RSLT ski[p]" verify_tenant_guard.sql
+-- الحد المعلن قبل كده كان ٤ والملف فيه ٥ سطور skip (خط أساس العزل · الحالة ٣ · الحالة ٤ ·
+-- ١٢-أ · ١٢-ب) ⇒ التشغيل بدور ضيق كان بيطلع أحمر ضد وثيقته. الرقم بقى من الملف.
 -- كل فحص مستقل بيطبع سطر `RSLT` واحد بالظبط، والفرع اللي بيتخطى بيطبع سطر skip
 -- واحد لكل فحص بيتخطاه (الحالة ١٢ بتطبع سطرين لأنها فحصين).
+-- **وسطور `INFO_` مش نتائج:** بتتطبع للتشخيص، وبتتوسم `INFO_` عشان تتنشر من العدّ —
+-- أي `grep -c "RSLT o[k]"` مش بيشوفها، وأي عدّاد بيعدّ كل سطر فيه `OK_` كان هيعدّها.
 --
 -- الترتيب مقصود: الدوال الأول (لأن فحص التريجر بيعتمد على وجود الدالة)، وبعده التريجر.
 -- "غير مقيس" = FAIL، مش تخطّي — إلا اللي بيتقال صريح في مكانه.
 -- محتاج اتصال **قابل للكتابة** (القياس الإيجابي بيعمل insert جوّه معاملة بتترجع — بلوك ٦).
 -- =====================================================================
+
+-- ٠) لو ٠د (حارس الـDDL) متسطّب: بلوكات ٩–١٢ بتعمل DDL، والحارس بيرفضه بلا مفتاح —
+--    فبتطلع أربع رسايل «غير متوقع» وهي **متوقعة**. الفحص أداة تشغيل بتشتغل بعضوية دور
+--    التشغيل، فبيرفع المفتاح للجلسة **ويقول إنه رفعه**، بدل ما يفشل بأربع رسايل مضلّلة.
+--    (ده مش بيفتح مسار كتابة للتطبيق: المفتاح للجلسة دي بس، والعضوية لسه شرط.)
+do $$
+declare _guard boolean;
+begin
+  select exists(select 1 from pg_event_trigger
+                 where evtname = 'nazra_ddl_guard' and evtenabled in ('O','A')) into _guard;
+  if _guard then
+    perform set_config('app.ddl_runner', '1', false);
+    raise notice 'INFO_DDL_GUARD_PRESENT: ٠د متسطّب — الفحص رفع app.ddl_runner للجلسة (أداة تشغيل بعضوية دور التشغيل) عشان بلوكات ٩–١٢ تقدر تعمل DDL';
+  end if;
+end $$;
+
+-- ٠-أ) **ثابت واحد** للعدد المتوقع لشروط الجاهزية. الرقم بيتكتب هنا مرة واحدة،
+--       و§٧ و§٧-ب بيقروا منه. رقم في مكانين = واحد فيهم هيعدّي برقم غلط بعد أي إضافة شرط.
+--       السبب: `count(*) filter (where …)` على مجموعة فاضية بيرجّع صفر، و«صفر false»
+--       مش نجاح — «عشرة، فيهم صفر false» هو النجاح.
+create temp table if not exists _expect_readiness(conditions int);
+delete from _expect_readiness;
+insert into _expect_readiness values (10);
 
 -- ٠) هوية البيئة
 do $$
@@ -68,7 +98,8 @@ begin
                'public.restore_table_contract(text[])',
                'public.restore_reference_contract(text[])',
                'public.restore_import_gate()',
-               'public.restore_import_readiness()'
+               'public.restore_import_readiness()',
+               'public.restore_import_warnings()'
              ]) as sig
     ) s;
   if _g < _t then
@@ -769,7 +800,7 @@ rollback;
 
 -- ٧) حالة البوابة (لو الصلاحية مش موجودة: غير مقيس، وتتطبع — مش تتسكت)
 do $$
-declare _enabled text; _gate boolean; _bad int; _detail text; _why text := '';
+declare _enabled text; _gate boolean; _bad int; _total int; _want int; _detail text; _why text := '';
 begin
   select coalesce(lower(btrim(setting_value->>'enabled')), '(المفتاح غير مزروع)')
     into _enabled
@@ -781,11 +812,52 @@ begin
     _gate := null;
     _why := ' · gate غير مقيس (صلاحية)';
   end;
-  select count(*) filter (where not ok), string_agg(check_name || '=' || coalesce(ok::text,'null'), ', ' order by check_name)
-    into _bad, _detail
+  select conditions into _want from _expect_readiness;
+  -- العدّ الكلي مع المكتمل: «صفر غير مكتمل» على صفر صف مش حالة سليمة، ولازم تبان.
+  select count(*),
+         count(*) filter (where not ok),
+         string_agg(check_name || '=' || coalesce(ok::text,'null'), ', ' order by check_name)
+    into _total, _bad, _detail
     from public.restore_import_readiness();
-  raise notice 'INFO_GATE_STATE: enabled=% · gate=% · شروط غير مكتملة=% · [%]%',
-    coalesce(_enabled,'(المفتاح غير مزروع)'), coalesce(_gate::text,'غير مقيس'), coalesce(_bad,0), coalesce(_detail,'-'), _why;
+  raise notice 'INFO_GATE_STATE: enabled=% · gate=% · شروط غير مكتملة=% من % (المتوقع %) · [%]%',
+    coalesce(_enabled,'(المفتاح غير مزروع)'), coalesce(_gate::text,'غير مقيس'),
+    coalesce(_bad,0), _total, _want, coalesce(_detail,'-'), _why;
+end $$;
+
+-- ٧-ب) البوابة **تقدر تفتح**: صفر شرط false وصفر شرط غير مقيس على العشرة.
+--      من غير الفحص ده، كل اللي فوق بيقيس بوابة ممكن تكون مقفولة للأبد: كل الفحوص خضرا،
+--      والاستيراد مستحيل. «صفر false» مش «الشرط بيقول false».
+do $$
+declare _false_n int; _null_n int; _names text; _total int; _want int;
+begin
+  begin
+    select conditions into _want from _expect_readiness;
+    select count(*),
+           count(*) filter (where ok is false),
+           count(*) filter (where ok is null),
+           string_agg(check_name || '=' || coalesce(ok::text,'null'), ', ' order by check_name)
+             filter (where ok is not true)
+      into _total, _false_n, _null_n, _names
+      from public.restore_import_readiness();
+    -- **العدّ الأول، وبعدين المحتوى:** صفر صف بيرجّع «صفر false»، والصفر ده كان بيعدّي
+    -- كنجاح. الشرط هنا: %d شرط بالظبط، فيهم صفر false وصفر null.
+    -- `_want` فاضي ⇒ `_total <> _want` بترجع NULL، والـIF بياخد else ⇒ الفحص بيعدّي.
+    -- نفس عيلة «صفر صف = صفر false». فالشرط على العدد المتوقع الأول، صريح.
+    if _want is null then
+      raise exception 'RSLT fail FAIL_GATE_ROWCOUNT: العدد المتوقع مش معروف — _expect_readiness فاضية';
+    end if;
+    if _total <> _want then
+      raise exception 'RSLT fail FAIL_GATE_ROWCOUNT: % شرط بدل % — القياس مش صالح (صفر صف = صفر false، وده مش نجاح)', _total, _want;
+    end if;
+    if coalesce(_false_n,0) > 0 or coalesce(_null_n,0) > 0 then
+      raise exception 'RSLT fail FAIL_GATE_CANNOT_OPEN: % من % شرط false و% غير مقيس — [%]', _false_n, _total, _null_n, coalesce(_names,'-');
+    end if;
+    raise notice 'RSLT ok OK_GATE_CAN_OPEN: % من % شرط true — البوابة تقدر تفتح في البيئة دي',
+      _total - coalesce(_false_n,0) - coalesce(_null_n,0), _want;
+  exception when others then
+    if sqlerrm like 'RSLT fail%' then raise notice '%', sqlerrm;
+    else raise notice 'RSLT fail FAIL_GATE_CANNOT_OPEN: %', sqlerrm; end if;
+  end;
 end $$;
 
 -- ٨-ب) بناء من غير صف تفعيل ⇒ البوابة **false**. الحذف جوّه معاملة بتترجع، فالبلوك بيشتغل
@@ -927,7 +999,7 @@ begin
       from pg_attribute a
       join pg_class c on c.oid = a.attrelid
       join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public' and c.relkind = 'r'
+     where n.nspname = 'public' and c.relkind in ('r','p')
        and a.attname = 'tenant_id' and a.attnum > 0 and not a.attisdropped;
 
     select count(*) into _guard_trg from pg_trigger
@@ -976,8 +1048,9 @@ begin
                       where pp.schemaname = 'public' and pp.tablename = u.t
                         and pp.permissive = 'RESTRICTIVE'
                         and pp.cmd in ('INSERT','UPDATE','ALL')
-                        and replace(replace(coalesce(nullif(btrim(pp.with_check),''),
-                                                     '(tenant_id = get_current_tenant())'),
+                        -- fail-closed: `with_check` المخزّن NULL معناه «استخدم `using`» (سيمانتيك
+                        -- Postgres)، وبعده سلسلة فاضية — مش التعبير المتوقع.
+                        and replace(replace(coalesce(nullif(btrim(pp.with_check),''), nullif(btrim(pp.qual),''), ''),
                                             ' ', ''), 'public.', '') = '(tenant_id=get_current_tenant())'
                     ) as restrict_exact,
              case when tt.has_tenant then
@@ -997,7 +1070,7 @@ begin
            where n2.nspname = 'public'
         ) tt on tt.t = u.t
         left join pg_class cl on cl.relname = u.t
-         and cl.relnamespace = 'public'::regnamespace and cl.relkind = 'r'
+         and cl.relnamespace = 'public'::regnamespace and cl.relkind in ('r','p')
     )
     select coalesce(string_agg(
              t || '=' || orphans
