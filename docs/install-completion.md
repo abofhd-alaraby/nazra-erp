@@ -572,3 +572,30 @@ debit 4120: before=0     after=25.00
 `create_payment_posted(p_payload jsonb)` · `prosecdef=true` · المالك `postgres` · `proacl = postgres=X, authenticated=X`.
 **جسمها بتفحص الصلاحية داخليًا:** `IF NOT public.check_section_permission(auth.uid(),'payments','create') THEN RAISE EXCEPTION 'PERMISSION_DENIED'`. كمان بترفض `auth.uid()` فاضي و`invoice_id` فاضي ومبلغ ≤ ٠.
 **يعني الفحص مش في الـEdge بس** — أي حد بينادي الدالة مباشرة عبر PostgREST بيعدّي على نفس الفحص.
+
+## `custom_roles_name_key`: قيد بلا شركة — مانع للبيع
+
+على لايف: `UNIQUE (name)`. وأسماء الأدوار الستة نفسها في كل شركة. يعني **الشركة التانية مستحيل تتجهز**: أول دور هيتعارض مع دور الشركة الأولى. مقيس على البناء: `provision_tenant` رمى `duplicate key value violates unique constraint custom_roles_name_key`.
+
+وعلى لايف الأدوار موجودة لشركة واحدة بس (٦ صفوف)، والتانية صفر — **القيد عمره ما اتجرّب**.
+
+**الإصلاح في البناء:** `custom_roles_tenant_name_key` = `UNIQUE (tenant_id, name)`.
+
+**القياس:** تجهيز شركتين ورا بعض، كل واحدة بتاخد أدوارها الستة بنفس الأسماء، مفيش تعارض:
+```
+{"roles_created": 6, "accounts_created": 36, "posting_keys": 15, "periods": 3, ...}
+roles per tenant: 6 · 6 · 6 · same names in all three
+```
+**على لايف لسه `UNIQUE (name)`** — التصحيح محتاج دفعة.
+
+## ملف التصحيح: خمس اعتراضات من المراجعة، وكلها اتصلحت واتجرّبت
+
+| الاعتراض | الإصلاح | الاختبار اللي بيرفض |
+|---|---|---|
+| رقم الشغالة مكتوب في مثال التشغيل | الملف مفيهوش أي رقم حقيقي؛ المتوقع معامل `-v expected_total=` | — |
+| الرجوع بيمسح كل تصحيح | الرجوع بقى بالـ`id` (`-v correction_journal_id=`) مع فحص النوع وفحص «معكوس بالفعل» | `ROLLBACK_NOT_A_CORRECTION` على قيد مرتجع · `ROLLBACK_ALREADY_DONE` على معكوس |
+| مفيش حارس ضد التكرار | فحص `ALREADY_APPLIED` قبل أي كتابة، بمرجع الدفعة | تشغيل تاني → `ALREADY_APPLIED`، وعدد قيود التصحيح فضل ١ |
+| صفر بيرجّع نجاح | `NOTHING_FOUND` لما القاعدة فيها صفر والمتوقع مش صفر | متوقع ٠ والقاعدة ٢١ → `CORRECTIVE_COUNT_MISMATCH` |
+| الرقم مش القايمة | بيبني قايمة الـ`id`s، ويقارن العدد، ويجمع المبالغ، ويحط الـ`id`s في وصف القيد | متوقع ٢٠ والقاعدة ٢١ → `CORRECTIVE_COUNT_MISMATCH` · مبلغ غلط → `CORRECTIVE_AMOUNT_MISMATCH` |
+
+**الرقم المالي مش مكتوب في أي ملف بيدخل الريبو.** الريبو عام، ورقم مالي لشركة في ريبو عام = تسريب.

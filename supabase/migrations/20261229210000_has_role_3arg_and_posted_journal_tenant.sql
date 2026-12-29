@@ -97,12 +97,17 @@ begin
       add constraint chart_of_accounts_code_key unique (tenant_id, code);
   end if;
 
-  -- custom_roles_name_key (unique على name) موجود على لايف ومش مضاف هنا بقصد:
-  -- مقيس إنه بيمنع تجهيز شركة تانية. provision_tenant('شركة كاملة ٢') بيرمي
-  -- «duplicate key value violates unique constraint custom_roles_name_key»،
-  -- لأن أسماء الأدوار الستة هي نفسها في كل شركة. وعلى لايف الأدوار موجودة
-  -- لشركة واحدة بس (٦ صفوف لـa0000000، وصفر لـb0000000) — يعني القيد عمره ما
-  -- اتجرّب على شركة تانية. مسجّل كبند، مش بيتنقل قبل قرار.
+  -- custom_roles_name_key: على لايف UNIQUE (name) — قيد بلا شركة.
+  -- أسماء الأدوار الستة نفسها في كل شركة، فـUNIQUE(name) معناه إن الشركة
+  -- التانية مستحيل تتجهز: أول دور هيتعارض مع دور الشركة الأولى. مقيس:
+  -- provision_tenant بيرمي duplicate key. وعلى لايف الأدوار موجودة لشركة
+  -- واحدة بس (٦ صفوف)، والتانية صفر — القيد عمره ما اتجرّب.
+  -- ده مش عيب تثبيت، ده مانع للبيع. الصح UNIQUE (tenant_id, name).
+  if not exists (select 1 from pg_constraint where conname='custom_roles_tenant_name_key'
+                   and conrelid='public.custom_roles'::regclass) then
+    alter table public.custom_roles
+      add constraint custom_roles_tenant_name_key unique (tenant_id, name);
+  end if;
 
   if not exists (select 1 from pg_constraint where conname='invoices_approval_source_check'
                    and conrelid='public.invoices'::regclass) then
