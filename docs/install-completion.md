@@ -467,3 +467,20 @@ debit 4120: before=0     after=25.00
 | `pdf_export_jobs` · `restore_snapshots` · `dispatcher_event_executions` · `domain_events` | تشغيل داخلي | **تضييق المنح** — العميل مالوش لازمة عنده `UPDATE` عليها أصلًا |
 
 **مفيش واحد فيهم اتعمل لسه.** التلاتة أنواع مختلفة والحل مختلف، فمش بيتقفلوا بتريجر واحد.
+
+## بند ٥ — اتنفذ بالتصنيف التلاتي
+
+| الجدول | الحل | القياس كـ`authenticated` |
+|---|---|---|
+| `approval_records` | append-only: سحب `UPDATE/DELETE/TRUNCATE` + تريجرات على UPDATE/DELETE/TRUNCATE | `permission denied for table approval_records` |
+| `payment_promises` | تريجر: تغيير الحالة من جهة الشركة بس | `PROMISE_STATUS_CLIENT_FORBIDDEN` |
+| `tenant_projects` | تريجر: العميل مبيغيّرش الحالة | `PROJECT_STATUS_CLIENT_FORBIDDEN` |
+| `pdf_export_jobs` · `restore_snapshots` · `dispatcher_event_executions` · `domain_events` | تضييق المنح: `SELECT` بس للعميل | `permission denied for table domain_events` |
+
+**مسار `SECURITY DEFINER` لسه بيكتب** (`UPDATE 1` للاتنين) — الحارس بيقفل العميل مش النظام.
+
+### الحارس اللي كان هيمرق على الفاضي
+
+أول نسخة من تريجرين `payment_promises` و`tenant_projects` كانت `SECURITY DEFINER`. جوه دالة definer الـ`current_user` بيبقى مالك الدالة (`postgres`) مش المستدعي، فالشرط `current_user in ('authenticated','anon')` بيبقى `false` دايمًا — **التريجر مركّب وبيشتغل ومارماش حاجة: `UPDATE 1`**. اتشال `SECURITY DEFINER`، والاتنين بقوا يرفضوا.
+
+**الدرس:** `SECURITY DEFINER` بيغيّر `current_user`. أي حارس بيفحص `current_user` مينفعش يكون definer.

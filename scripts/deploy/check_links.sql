@@ -175,13 +175,6 @@ create table _links.known(problem text, function_name text, reason text);
 insert into _links.known values
   ('MISSING_TRIGGER', 'auto_assign_default_tenant',
    'كود ميت: الدالة موجودة على لايف كمان ومفيش تريجر بيركّبها. مش عيب تثبيت — بند منفصل رقم ٤.'),
-  ('STATUS_WITHOUT_ENFORCEMENT', 'approval_records',        'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
-  ('STATUS_WITHOUT_ENFORCEMENT', 'dispatcher_event_executions','عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
-  ('STATUS_WITHOUT_ENFORCEMENT', 'domain_events',            'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
-  ('STATUS_WITHOUT_ENFORCEMENT', 'payment_promises',         'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
-  ('STATUS_WITHOUT_ENFORCEMENT', 'pdf_export_jobs',          'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
-  ('STATUS_WITHOUT_ENFORCEMENT', 'restore_snapshots',        'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)'),
-  ('STATUS_WITHOUT_ENFORCEMENT', 'tenant_projects',           'عميل عنده UPDATE على status ومفيش تريجر — محتاج قرار (بند ٥)');
 
 create table _links.all_findings as
 select 'MISSING_TRIGGER'::text problem, function_name, detail from _links.missing_trigger
