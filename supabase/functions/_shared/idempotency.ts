@@ -84,10 +84,16 @@ export function getIdempotencyKey(req: Request): string {
 /**
  * Extract correlation id (x-correlation-id) or generate one.
  */
+// A correlation id is echoed into the response header and written into every log line,
+// so a client-supplied value is untrusted input: bounded in length and restricted to the
+// characters a trace id uses. Anything else is replaced, not echoed.
+const CORRELATION_ID_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
+
 export function getCorrelationId(req: Request): string {
-  return (
-    req.headers.get("x-correlation-id") ||
-    req.headers.get("X-Correlation-Id") ||
-    crypto.randomUUID()
-  );
+  const supplied = req.headers.get("x-correlation-id") ?? req.headers.get("X-Correlation-Id");
+  if (supplied && CORRELATION_ID_PATTERN.test(supplied)) return supplied;
+  if (supplied) {
+    console.warn("[correlation] rejected a client-supplied id: wrong shape or length");
+  }
+  return crypto.randomUUID();
 }

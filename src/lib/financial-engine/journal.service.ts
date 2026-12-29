@@ -3,6 +3,7 @@
  * Wraps the create-journal Edge Function and resolves posting via posting.rules.ts.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { mapFunctionError } from '@/lib/repositories/_base';
 import { resolvePosting } from './posting.rules';
 import { logError, logInfo } from '@/lib/observability';
 
@@ -71,7 +72,9 @@ export async function createJournalFromEvent(params: CreateJournalParams): Promi
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      // The body carries the code; error.message only says "non-2xx".
+      const mapped = await mapFunctionError(error, 'تعذّر إنشاء القيد.');
+      return { success: false, error: mapped.message };
     }
 
     logInfo('Journal created from event', { component: 'financial-engine', action: 'createJournalFromEvent', metadata: { event, journal_id: data?.journal_id } });

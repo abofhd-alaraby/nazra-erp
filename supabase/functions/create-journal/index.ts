@@ -73,13 +73,23 @@ Deno.serve(async (req) => {
     }
 
     const userId = claimsData.claims.sub as string;
+    const claimTenant = (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
 
     // Rate Limit Check
     console.log('[create-journal] Checking rate limit...');
-    const { data: rateLimitAllowed } = await supabaseAdmin.rpc('check_rate_limit', {
+    const { data: rateLimitAllowed, error: rateLimitError } = await supabaseAdmin.rpc('check_rate_limit', {
       _user_id: userId,
       _endpoint: 'create-journal'
     });
+    if (rateLimitError || rateLimitAllowed === null || rateLimitAllowed === undefined) {
+      // A check that could not run is not a check that passed. Refuse and say so,
+      // rather than letting a broken grant read as "allowed".
+      console.error('[create-journal] check_rate_limit unavailable:', rateLimitError?.message ?? 'no answer');
+      return new Response(
+        JSON.stringify({ success: false, error: 'تعذر التحقق من حد الطلبات', code: 'RATE_LIMIT_UNAVAILABLE' }),
+        { status: 503, headers: respHeaders }
+      );
+    }
 
     if (rateLimitAllowed === false) {
       console.log('[create-journal] Rate limit exceeded for user:', userId);
@@ -89,20 +99,95 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Resolve tenantId once — required for idempotency AND every tenant-scoped query
-    const { data: tenantRow } = await supabaseAdmin
+    // The scope of the decision and the scope of the effect must be the same one the
+    // server verified. The active tenant comes from the verified token; the only fallback
+    // is a single membership. Two memberships and no claim is ambiguous, and ambiguous is
+    // refused, never defaulted - picking one silently is how a write lands on the wrong
+    // company.
+    const { data: membershipRows, error: membershipError } = await supabaseAdmin
       .from('user_tenants')
       .select('tenant_id')
-      .eq('user_id', userId)
-      .limit(1)
-      .maybeSingle();
-    const tenantId = (tenantRow as { tenant_id?: string } | null)?.tenant_id;
-    if (!tenantId) {
+      .eq('user_id', userId);
+
+    if (membershipError) {
+      console.error('[create-journal] membership lookup failed:', membershipError.message);
+      return new Response(
+        JSON.stringify({ success: false, error: 'تعذر التحقق من نطاق الشركة', code: 'TENANT_CHECK_UNAVAILABLE' }),
+        { status: 503, headers: respHeaders }
+      );
+    }
+
+    const tenantIds = [...new Set((membershipRows ?? [])
+      .map((r) => (r as { tenant_id?: string }).tenant_id)
+      .filter((t): t is string => !!t))];
+
+    let tenantId: string | null = null;
+    if (claimTenant && tenantIds.includes(claimTenant)) {
+      tenantId = claimTenant;
+      // The refusal record names the scope as soon as it is known, not only when the
+      // token carried it.
+    } else if (claimTenant) {
+      // A claim naming a company the user is not a member of: refuse, say nothing more.
       return new Response(
         JSON.stringify({ success: false, error: 'لا يوجد مستأجر مرتبط بالمستخدم', code: 'NO_TENANT' }),
         { status: 403, headers: respHeaders }
       );
+    } else if (tenantIds.length === 1) {
+      tenantId = tenantIds[0];
+    } else if (tenantIds.length === 0) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'لا يوجد مستأجر مرتبط بالمستخدم', code: 'NO_TENANT' }),
+        { status: 403, headers: respHeaders }
+      );
+    } else {
+      return new Response(
+        JSON.stringify({ success: false, error: 'حسابك مرتبط بأكثر من شركة ولم يُحدَّد النطاق', code: 'AMBIGUOUS_TENANT' }),
+        { status: 409, headers: respHeaders }
+      );
     }
+
+    // Authorization completes before any business-state write. The rate-limit counter
+    // above has already written: that is accounting for the request, not a change to the
+    // document, so it runs first on purpose. The idempotency guard below is business
+    // state, and it waits for this check.
+    // Check permission - only admin or accountant
+    // has_role is granted to authenticated, not to service_role: on the admin client it
+    // answers permission denied with null data, which reads as "no role" and refused
+    // everyone. It takes _user_id explicitly, so the user's client can call it.
+    // Two independent checks, one round trip: they do not depend on each other.
+    const [{ data: isAdmin, error: adminRoleError }, { data: isAccountant, error: accountantRoleError }] =
+      await Promise.all([
+        supabase.rpc('has_role', { _user_id: userId, _role: 'admin' }),
+        supabase.rpc('has_role', { _user_id: userId, _role: 'accountant' }),
+      ]);
+
+    // A check that failed is not a check that said no. Denial is 403 with the message the
+    // user already knows; a check that could not run is 503 and says nothing about what
+    // exists behind it.
+    const roleError = adminRoleError ?? accountantRoleError;
+    if (roleError) {
+      console.error('[create-journal] role check unavailable:', roleError.message);
+      // A suspended account is not a transient failure: retrying will fail the same way.
+      if (/ACCOUNT_INACTIVE/i.test(roleError.message ?? '')) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'حسابك موقوف. راجع مدير النظام لإعادة التفعيل.', code: 'ACCOUNT_INACTIVE' }),
+          { status: 403, headers: respHeaders }
+        );
+      }
+      return new Response(
+        JSON.stringify({ success: false, error: 'تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب', code: 'PERMISSION_CHECK_UNAVAILABLE' }),
+        { status: 503, headers: respHeaders }
+      );
+    }
+
+    if (!isAdmin && !isAccountant) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'ليس لديك صلاحية لإنشاء قيود محاسبية', code: 'NO_PERMISSION' }),
+        { status: 403, headers: respHeaders }
+      );
+    }
+
+    denialContext.tenantId = tenantId;
 
     // Idempotency guard — prevent duplicate journal posting on retry
     if (idempotencyKey) {
@@ -118,17 +203,6 @@ Deno.serve(async (req) => {
           { status: 409, headers: respHeaders }
         );
       }
-    }
-
-    // Check permission - only admin or accountant
-    const { data: isAdmin } = await supabaseAdmin.rpc('has_role', { _user_id: userId, _role: 'admin' });
-    const { data: isAccountant } = await supabaseAdmin.rpc('has_role', { _user_id: userId, _role: 'accountant' });
-
-    if (!isAdmin && !isAccountant) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'ليس لديك صلاحية لإنشاء قيود محاسبية', code: 'NO_PERMISSION' }),
-        { status: 403, headers: respHeaders }
-      );
     }
 
     // Parse request body

@@ -385,6 +385,15 @@ export function getErrorMessage(code: string, fallback?: string): string {
     'MISSING_WAREHOUSE': 'يجب تحديد المستودع',
     'INTERNAL_ERROR': 'حدث خطأ داخلي، يرجى المحاولة لاحقاً',
     'RATE_LIMITED': 'تم تجاوز حد الطلبات المسموح، حاول لاحقاً',
+    // 503 from approve-expense and create-journal: the check could not run, so the
+    // request was refused rather than let through unchecked. Different from a limit
+    // hit - retrying later helps with the second, not necessarily with this one.
+    'RATE_LIMIT_UNAVAILABLE': 'تعذر التحقق من حد الطلبات الآن، ولم يُنفَّذ الطلب. حاول لاحقاً أو أبلغ المسؤول.',
+    'PERMISSION_CHECK_UNAVAILABLE': 'تعذر التحقق من الصلاحيات الآن، ولم يُنفَّذ الطلب. حاول لاحقاً أو أبلغ المسؤول.',
+    'TENANT_CHECK_UNAVAILABLE': 'تعذر التحقق من نطاق الشركة الآن، ولم يُنفَّذ الطلب. حاول لاحقاً أو أبلغ المسؤول.',
+    'AMBIGUOUS_TENANT': 'حسابك مرتبط بأكثر من شركة ولم يُحدَّد النطاق. اختر شركة ثم أعد المحاولة.',
+    // A suspended account is not a transient failure: retrying fails the same way.
+    'ACCOUNT_INACTIVE': 'حسابك موقوف. راجع مدير النظام لإعادة التفعيل.',
     'NO_TENANT': 'حسابك غير مرتبط بشركة',
     'PRODUCTS_NOT_FOUND': 'بعض المنتجات غير موجودة في شركتك',
     'PERMISSION_ERROR': 'تعذر التحقق من الصلاحيات',
