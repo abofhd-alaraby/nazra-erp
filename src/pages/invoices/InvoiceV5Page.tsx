@@ -13,7 +13,7 @@
  *  6  رجّع سعر القائمة        → useInvoiceV5Items.resetToPriceList + ItemsCard
  *  7  sales rep, customer reference, balance before → after → CustomerCard
  *  8  WhatsApp from the screen, no thermal print → StickyBar
- *  9  density and order exactly as the mockup → styles/v5/invoice-v5-mockup.css
+ *  9  density and order exactly as the mockup → styles/v5/invoice-v5-screen.css
  *
  * Numbers are Latin, as the mockup prints them (see lib/invoices/v5/format.ts).
  */
