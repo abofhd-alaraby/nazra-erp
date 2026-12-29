@@ -237,5 +237,6 @@ jobs:
           psql -X -q -At -c "select 'distinct roles: '||coalesce(string_agg(distinct role::text, ','), '') from public.role_section_baseline" || true
           psql -X -q -At -c "select 'policies in public: '||count(*) from pg_policies where schemaname='public'" || true
           psql -X -q -At -c "select 'section policies: '||policyname||' on '||tablename from pg_policies where schemaname='public' and (coalesce(qual,'')||coalesce(with_check,'')) like '%check_section_permission%' order by tablename, policyname" || true
+          psql -X -q -At -c "select 'cron jobs: '||count(*)||' ('||coalesce(string_agg(jobname, ', ' order by jobname), '')||')' from cron.job" || true
           psql -X -q -At -c "select 'ledger rows: '||count(*) from public.migration_log" || true
           psql -X -q -At -c "select 'phase rows: '||count(*) from public.migration_apply_phase" || true
