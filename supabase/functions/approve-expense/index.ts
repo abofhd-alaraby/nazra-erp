@@ -105,15 +105,25 @@ serve(async (req) => {
 
     // 1. Check if user has admin or accountant role
     console.log('[approve-expense] Checking user role...');
-    const { data: isAdmin } = await supabaseAdmin.rpc('has_role', {
+    // has_role is granted to authenticated, not to service_role: called with the admin
+    // client it answers "permission denied" and data null, which reads exactly like
+    // "not an admin" and refused everyone. It takes _user_id explicitly, so the user's
+    // own client can call it without widening any grant.
+    const { data: isAdmin, error: adminRoleError } = await supabaseAuth.rpc('has_role', {
       _user_id: userId,
       _role: 'admin'
     });
+    if (adminRoleError) {
+      console.error('[approve-expense] has_role(admin) failed:', adminRoleError.message);
+    }
 
-    const { data: isAccountant } = await supabaseAdmin.rpc('has_role', {
+    const { data: isAccountant, error: accountantRoleError } = await supabaseAuth.rpc('has_role', {
       _user_id: userId,
       _role: 'accountant'
     });
+    if (accountantRoleError) {
+      console.error('[approve-expense] has_role(accountant) failed:', accountantRoleError.message);
+    }
 
     if (!isAdmin && !isAccountant) {
       return new Response(

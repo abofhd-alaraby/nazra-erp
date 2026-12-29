@@ -77,14 +77,24 @@ Deno.serve(async (req) => {
     console.log('Using tenant:', tenantId)
 
     // Authorization: verify user has 'customers.view' permission (admin always allowed)
-    const { data: isAdmin } = await adminClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
+    // has_role and check_section_permission are granted to authenticated, not to
+    // service_role. Called with the admin client they return an error and null data,
+    // which reads as "forbidden" for everyone. Both take _user_id explicitly, so the
+    // user's own client can call them without widening any grant.
+    const { data: isAdmin, error: adminRoleError } = await userClient.rpc('has_role', { _user_id: user.id, _role: 'admin' })
+    if (adminRoleError) {
+      console.error('[export-customers] has_role failed:', adminRoleError.message)
+    }
     let allowed = isAdmin === true
     if (!allowed) {
-      const { data: hasPerm } = await adminClient.rpc('check_section_permission', {
+      const { data: hasPerm, error: permError } = await userClient.rpc('check_section_permission', {
         _user_id: user.id,
         _section: 'customers',
         _action: 'view',
       })
+      if (permError) {
+        console.error('[export-customers] check_section_permission failed:', permError.message)
+      }
       allowed = hasPerm === true
     }
     if (!allowed) {
