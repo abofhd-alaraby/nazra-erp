@@ -100,3 +100,61 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: npx --yes supabase@2 stop --no-backup || true
+
+  verify-tenant-guard:
+    name: Tenant guard verification
+    runs-on: ubuntu-latest
+    # Runs supabase/tests/verify_tenant_guard.sql against a database built from this
+    # commit's migrations, with the recipe in DELIVERY-ORDER.md: ON_ERROR_STOP=0 (the
+    # file rolls its own blocks back and must not be wrapped in one transaction),
+    # bad=0, skips<=4, and ok >= 25 - skips. The positive count is what stops "zero
+    # checks ran" from reading as green; the skip ceiling is what stops a build with
+    # fewer privileges from skipping its way to green.
+    #
+    # continue-on-error is TEMPORARY and is a measurement, not a verdict: the check
+    # needs a real auth.uid(), and whether the file sets the JWT claims itself on a
+    # clean local build is unknown until it runs. Remove this line as soon as a run
+    # reports ok=25 bad=0 skips=0 - recorded in the PR description so it is not
+    # forgotten.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - name: Build the database from this commit's migrations
+        run: |
+          npx --yes supabase@2 start
+          npx --yes supabase@2 db reset --yes
+
+      - name: verify_tenant_guard.sql
+        run: |
+          set -o pipefail
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "verify-tenant-guard: مقدرتش أقرأ DB_URL من supabase status — الفحص مش هينزل أخضر من غير قاعدة." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 2
+          fi
+          OUT="$RUNNER_TEMP/verify_tenant_guard.out"
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=0 \
+               -f supabase/tests/verify_tenant_guard.sql 2>&1 | tee "$OUT"
+          ok=$(grep -c 'OK_' "$OUT" || true)
+          skips=$(grep -c 'SKIP_ELEVATED' "$OUT" || true)
+          bad=$(grep -cE 'FAIL_|ERROR:|psql: error:' "$OUT" || true)
+          {
+            echo ""
+            echo "### verify_tenant_guard"
+            echo ""
+            echo "| ok | skips | bad |"
+            echo "|---|---|---|"
+            echo "| $ok | $skips | $bad |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$bad" -ne 0 ]; then echo "FAIL: bad=$bad"; exit 1; fi
+          if [ "$skips" -gt 4 ]; then echo "SKIP_OVER_LIMIT: skips=$skips > 4 — البيئة مش هي البيئة المقصودة"; exit 1; fi
+          if [ "$ok" -lt $((25 - skips)) ]; then echo "FAIL: ok=$ok < $((25 - skips))"; exit 1; fi
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
