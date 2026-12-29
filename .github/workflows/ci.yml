@@ -106,18 +106,20 @@ jobs:
           npx --yes supabase@2 start
           npx --yes supabase@2 db reset --yes
 
-      - name: Generate types from this commit's database
+      - name: Which generator version produced types.ts
         run: |
           DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
           if [ -z "$DB_URL" ]; then echo "no DB_URL"; exit 2; fi
-          npx --yes supabase@2 gen types typescript --db-url "$DB_URL" > types.gen.ts
-          echo "TYPES_SHA256=$(sha256sum types.gen.ts | cut -d" " -f1)"
-          echo "TYPES_BYTES=$(wc -c < types.gen.ts)"
-      - name: Upload generated types
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-types
-          path: types.gen.ts
+          for v in 1.207.9 1.200.3 2.0.0; do
+            if npx --yes supabase@$v gen types typescript --db-url "$DB_URL" > /tmp/t-$v.ts 2>/tmp/e-$v.txt; then
+              L=$(wc -l < /tmp/t-$v.ts)
+              D=$(diff /tmp/t-$v.ts src/integrations/supabase/types.ts | wc -l)
+              S=$(sha256sum /tmp/t-$v.ts | cut -d" " -f1)
+              echo "GENRESULT version=$v lines=$L difflines=$D sha=$S"
+            else
+              echo "GENFAIL version=$v err=$(head -2 /tmp/e-$v.txt | tr '\n' ' ')"
+            fi
+          done
 
       - name: Tenant write guard coverage
         run: |
