@@ -23,7 +23,14 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const OUT = resolve(__dirname, "output/tenant-isolation-report.json");
+/**
+ * Where the report is written. `TENANT_AUDIT_OUT` lets a caller (the test suite)
+ * send it to a scratch directory so no run depends on, or leaves behind, a
+ * file inside the repo.
+ */
+const OUT = process.env.TENANT_AUDIT_OUT
+  ? resolve(process.env.TENANT_AUDIT_OUT)
+  : resolve(__dirname, "output/tenant-isolation-report.json");
 
 /** Tables that legitimately carry no tenant_id, with the reason. */
 export const EXEMPTIONS = {
