@@ -8,7 +8,7 @@ Apply in this order on a fresh project:
 
 1. `create_approval_requests.sql` — table missing from the migrations
 2. `fix_tenant2.sql` — idempotent `handle_new_user`, single default tenant
-3. `fix_seed.sql` — assign `tenant_id` to seeded rows (accounts, categories, warehouses, roles, settings)
+3. `fix_seed.sql` — fill `tenant_id` on seeded rows (accounts, categories, warehouses, roles, settings). **Version 2:** every fill goes through `public.fill_tenant_id()`, which writes the change to `audit_trail`; there is no direct `UPDATE ... SET tenant_id` left. **Needs an owner connection (postgres via psql)** — the function's EXECUTE is revoked from `public`, `anon`, `authenticated` and `service_role`, so any other role fails loudly instead of passing silently.
 4. `fix_stats.sql` — `get_customer_stats` against a populated view
 5. `fix_fiscal.sql` — `fiscal_periods.status` + sync trigger, dedupe periods
 6. `fix_guard.sql` — allow derived total updates on posted journals
