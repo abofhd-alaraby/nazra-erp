@@ -48,7 +48,19 @@ begin
   if coalesce(_n, 0) > 0 then
     raise exception 'FAIL_MISSING_FUNCTION: % دالة ناقصة أو بتوقيع مختلف — %', _n, _names;
   end if;
+
   raise notice 'OK_MISSING_FUNCTION: الدوال الأربعة موجودة بتوقيعها الصحيح';
+
+  -- الصلاحية مش الوجود: الدالة ممكن تبقى موجودة وservice_role مش قادر ينفّذها
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then
+    raise exception 'FAIL_MISSING_GRANT: الدور service_role مش موجود في القاعدة دي';
+  end if;
+  if not has_function_privilege('service_role', 'public.restore_table_contract(text[])', 'execute')
+     or not has_function_privilege('service_role', 'public.restore_reference_contract(text[])', 'execute')
+     or not has_function_privilege('service_role', 'public.restore_import_tables()', 'execute') then
+    raise exception 'FAIL_MISSING_GRANT: service_role مش قادر ينفّذ دوال الاستيراد';
+  end if;
+  raise notice 'OK_SERVICE_ROLE_GRANT: service_role بيقدر ينفّذ التلاتة';
 end $$;
 
 -- ٢ب) تطابق قائمة الاستيراد: قائمة SQL مقابل قائمة مثبّتة هنا.
