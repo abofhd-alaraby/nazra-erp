@@ -261,6 +261,15 @@ const ApprovalChainsPage = () => {
                   ))}
                 </SelectContent>
               </Select>
+              {form.entity_type === 'invoice' && (
+                // An option with no note beside it reads as the recommended one. Invoices
+                // approve themselves by default; a chain here is opt-in, and it removes
+                // that self-approval - which needs a second approver in the company.
+                <p className="text-xs text-muted-foreground mt-1">
+                  الفواتير بتعتمد نفسها افتراضيًا. السلسلة هنا <span className="font-medium">اختيارية</span>،
+                  وتلغي الاعتماد الذاتي — فمحتاجة مستخدمين اتنين على الأقل بصلاحية الاعتماد.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>الحد المالي (ج.م)</Label>
