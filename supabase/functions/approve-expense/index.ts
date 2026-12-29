@@ -84,6 +84,11 @@ serve(async (req) => {
     }
 
     const userId = claimsData.claims.sub;
+    // Declared here, before any use. It used to sit ~140 lines below, after
+    // `denialContext.actor = userId`, which threw ReferenceError (temporal dead
+    // zone) on every single request and surfaced as a generic 500.
+    const correlationId = getCorrelationId(req);
+    const denialContext: DenialContext = { correlationId };
     denialContext.actor = userId;
     denialContext.tenantId =
       (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
@@ -220,8 +225,6 @@ serve(async (req) => {
 
     // Idempotency guard
     const idemKey = getIdempotencyKey(req);
-    const correlationId = getCorrelationId(req);
-    const denialContext: DenialContext = { correlationId };
     if (idemKey) {
       const guard = await checkIdempotency(supabaseAdmin, {
         tenantId,
