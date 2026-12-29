@@ -510,3 +510,92 @@ debit 4120: before=0     after=25.00
 **`post_goods_receipt` مش من الصنف الحرج.** الـ`RAISE` جوّه بلوك بيمسك كل حاجة، بس الـhandler بيرجّع `success:false` مع السبب قبل ما يعمل `RAISE` لأي حاجة تانية. يعني الفشل بيوصل للمستدعي.
 
 **التلاتة الحرجة بس هما اللي يتصلحوا.** الإصلاح واحد للثلاثة: `success:false` مع سبب، و`raise` لما الفشل بيسيب البيانات غلط — يعني `record_supplier_payment` ميتنفّذش من غير قيد، و`cancel_credit_note`/`confirm_credit_note` ميتحوّلوش لحالة نهائية قبل ما القيد والمخزون ينجحوا.
+
+## الفحص اللي بيقيس حاجة مش هي اللي بتتغير
+
+في القيد التصحيحي، أول نسخة من الفحص بعد التنفيذ كانت بتقارن `sum(debit_amount)` على 4100. والقيد التصحيحي **بيداين** 4100 — فمجموع المدين ما بيتغيرش. النتيجة: الفحص كان هيمرق على تصحيح غلط، ويرمي على تصحيح صح.
+
+اللي أنقذ الموقف إن سكريبت الرجوع كان موجود: الفحص رمى، والـrollback رجّع كل حاجة، ومفيش صف اتكتب.
+
+**القاعدة:** الفحص اللي بيقيس حاجة مش هي اللي بتتغير بيمرق على الفاضي. **وكل فحص يتجرّب على الحالة اللي المفروض يرفضها، مش بس على الحالة اللي المفروض يقبلها.**
+
+الفحص بقى يقارن الرصيد الصافي `debit - credit`. والقياس بقى:
+
+| الحالة | 4100 (صافي) | 4120 (صافي) | مدين/دائن |
+|---|---|---|---|
+| قبل | 2231.00 | 0 | — |
+| بعد التصحيح | -100.00 | 2331.00 | 4822.00 / 4822.00 |
+| بعد الرجوع | 2231.00 | 0 | — |
+
+`cn=21 corr=1 rev=1` — القيود الأصلية ما اتلمستش في الحالتين.
+
+## الـ١٢: أولويات ١–٤ اتنفذت
+
+### ١. `has_role(uuid, app_role, uuid)` — فيتشر مكسور
+التلاتية مكانتش في البناء، و`create_invite` و`revoke_invite` و`activity_logs_retention_allowed` بينادوها. أضفتها من لايف بالحرف.
+
+### ٢. `_has_posted_journal` — حارس أضعف
+لايف: تلاتية بمعامل شركة افتراضي `NULL`، والشرط `tenant_id = COALESCE(_tenant_id, get_current_tenant())`.
+البناء: نسخة بمعاملين بتقارن بـ`get_current_tenant()` بس — يعني حارس الدفعة المرحّلة بيشوف الشركة الحالية مش شركة الصف.
+
+**الـdrop كان لازم:** لو سبنا الاتنين، أي نداء بمعاملين يبقى غامض والعشرة اللي بينادوها هيفشلوا. التلاتية بالـdefault بتخدم الاتنين. و`prevent_posted_payment_mutation` اتنقل من لايف بالحرف (بتمرق الشركة صريح).
+
+**القياس:** تعديل مبلغ دفعة مرحّلة → `23514: لا يمكن تعديل البيانات المالية لدفعة مرحّلة`. حذفها → مرفوض.
+
+### ٣. صلاحيات سجل التدقيق
+البناء كان بيمنح `authenticated` ست صلاحيات على `audit_trail` وستة على `activity_logs`. اتسحبت، وبقى: `audit_trail` = `SELECT`، `activity_logs` = `SELECT` + `INSERT`.
+**القياس كـ`authenticated`:** القراءة شغالة، و`delete from public.audit_trail` → `permission denied`.
+
+### ٤. القيود
+
+| القيد | القياس |
+|---|---|
+| `chart_of_accounts_code_key` — `UNIQUE (tenant_id, code)` | تكرار كود → مرفوض |
+| `invoices_approval_source_check` | `approval_source='bogus'` → `violates check constraint` |
+| `invoices_warehouse_id_fkey` — FK على `warehouses(id)` ON DELETE RESTRICT | مستودع عشوائي → `violates foreign key constraint` |
+| `payments_amount_positive` | `amount=-5` → `violates check constraint payments_amount_positive` |
+
+### `custom_roles_name_key` — **اتوقف، ومحتاج قرار**
+`UNIQUE (name)` موجود على لايف. **مقيس إنه بيمنع تجهيز شركة تانية:** `provision_tenant` بيرمي `duplicate key value violates unique constraint custom_roles_name_key`، لأن أسماء الأدوار الستة هي نفسها في كل شركة.
+وعلى لايف الأدوار موجودة لشركة واحدة بس (`a0000000` = ٦ صفوف، `b0000000` = صفر) — **يعني القيد عمره ما اتجرّب على شركة تانية.** متضافش في البناء لحد القرار.
+
+### ٥. الاسمين المختلفين — مسجّلين، مفيش تغيير
+- `posting_account_map_key_chk` ↔ `posting_account_map_tenant_id_posting_key_key`
+- `ulo_select_self_or_admin` ↔ `ulo_select_own_or_admin`
+
+**نفس الحاجة باسمين.** أي مقارنة بعد كده لازم ما تعدّهمش ناقصين.
+
+### `money_gate_baseline` — جدول اتساب
+قراءة على لايف: مفيش أي دالة ولا view بتقراه (`prosrc` و`pg_get_viewdef` للاسم = صفر). **مسجّل: يتشال بعد مراجعة الشريك، ومش بيتنقل للبناء.**
+
+### `create_payment_posted` — موجودة على لايف، والفحص جواها
+`create_payment_posted(p_payload jsonb)` · `prosecdef=true` · المالك `postgres` · `proacl = postgres=X, authenticated=X`.
+**جسمها بتفحص الصلاحية داخليًا:** `IF NOT public.check_section_permission(auth.uid(),'payments','create') THEN RAISE EXCEPTION 'PERMISSION_DENIED'`. كمان بترفض `auth.uid()` فاضي و`invoice_id` فاضي ومبلغ ≤ ٠.
+**يعني الفحص مش في الـEdge بس** — أي حد بينادي الدالة مباشرة عبر PostgREST بيعدّي على نفس الفحص.
+
+## `custom_roles_name_key`: قيد بلا شركة — مانع للبيع
+
+على لايف: `UNIQUE (name)`. وأسماء الأدوار الستة نفسها في كل شركة. يعني **الشركة التانية مستحيل تتجهز**: أول دور هيتعارض مع دور الشركة الأولى. مقيس على البناء: `provision_tenant` رمى `duplicate key value violates unique constraint custom_roles_name_key`.
+
+وعلى لايف الأدوار موجودة لشركة واحدة بس (٦ صفوف)، والتانية صفر — **القيد عمره ما اتجرّب**.
+
+**الإصلاح في البناء:** `custom_roles_tenant_name_key` = `UNIQUE (tenant_id, name)`.
+
+**القياس:** تجهيز شركتين ورا بعض، كل واحدة بتاخد أدوارها الستة بنفس الأسماء، مفيش تعارض:
+```
+{"roles_created": 6, "accounts_created": 36, "posting_keys": 15, "periods": 3, ...}
+roles per tenant: 6 · 6 · 6 · same names in all three
+```
+**على لايف لسه `UNIQUE (name)`** — التصحيح محتاج دفعة.
+
+## ملف التصحيح: خمس اعتراضات من المراجعة، وكلها اتصلحت واتجرّبت
+
+| الاعتراض | الإصلاح | الاختبار اللي بيرفض |
+|---|---|---|
+| رقم الشغالة مكتوب في مثال التشغيل | الملف مفيهوش أي رقم حقيقي؛ المتوقع معامل `-v expected_total=` | — |
+| الرجوع بيمسح كل تصحيح | الرجوع بقى بالـ`id` (`-v correction_journal_id=`) مع فحص النوع وفحص «معكوس بالفعل» | `ROLLBACK_NOT_A_CORRECTION` على قيد مرتجع · `ROLLBACK_ALREADY_DONE` على معكوس |
+| مفيش حارس ضد التكرار | فحص `ALREADY_APPLIED` قبل أي كتابة، بمرجع الدفعة | تشغيل تاني → `ALREADY_APPLIED`، وعدد قيود التصحيح فضل ١ |
+| صفر بيرجّع نجاح | `NOTHING_FOUND` لما القاعدة فيها صفر والمتوقع مش صفر | متوقع ٠ والقاعدة ٢١ → `CORRECTIVE_COUNT_MISMATCH` |
+| الرقم مش القايمة | بيبني قايمة الـ`id`s، ويقارن العدد، ويجمع المبالغ، ويحط الـ`id`s في وصف القيد | متوقع ٢٠ والقاعدة ٢١ → `CORRECTIVE_COUNT_MISMATCH` · مبلغ غلط → `CORRECTIVE_AMOUNT_MISMATCH` |
+
+**الرقم المالي مش مكتوب في أي ملف بيدخل الريبو.** الريبو عام، ورقم مالي لشركة في ريبو عام = تسريب.

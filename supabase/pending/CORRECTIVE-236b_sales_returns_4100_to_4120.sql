@@ -2,71 +2,94 @@
 --
 -- ده تصحيح لقرار محمد ٢٩ ديسمبر على حساب المرتجعات. الرجوع بقيد عكسي، مش بحذف.
 --
--- **مش ميجريشن.** ده ملف تنفيذ يدوي بعد مراجعة الشريك. مش في supabase/migrations/
+-- **مش ميجريشن.** ملف تنفيذ يدوي بعد مراجعة الشريك. مش في supabase/migrations/
 -- بقصد: الميجريشنز بتتنفّذ مع الدفع، وده بيكتب قيود على بيانات قائمة.
 --
--- الشكل:
---   · معامِلة واحدة: تنجح كلها أو ترجع كلها.
---   · الرقم بيتقرا من القاعدة وقت التشغيل، مش مكتوب في الملف.
---   · بيتحقق إنه = المتوقع ± صفر. لو مختلف، بيرمي ومش بيكتب.
---   · بيتحقق إن مفيش فترة مقفولة على أي قيد داخل في التصحيح. لو فيه، بيرمي.
---   · القيد التصحيحي: مدين 4120 / دائن 4100، بتاريخ التصحيح، بمرجع للقيود الأصلية.
---   · القيود الأصلية: صفر UPDATE.
---   · فحص بعد التنفيذ: 4100 نقص بالمبلغ، 4120 زاد بنفسه، والمجموع الكلي ما اتغيرش.
---     أي اختلاف = raise، والـrollback بيرجّع كل حاجة.
+-- **الرقم مش في الملف.** بيتقرا من القاعدة وقت التشغيل، والمتوقع بييجي كمعامل.
+-- الرقم الحقيقي بيتقال في قناة المراجعة، مش بيتكتب في ملف بيدخل ريبو.
 --
 -- التشغيل:
---   psql -d <db> -v expected_total=301265.00 -f CORRECTIVE-236b_sales_returns_4100_to_4120.sql
+--   psql -d <db> \
+--     -v expected_total=000000.00 \
+--     -v expected_count=00 \
+--     -v batch_ref=CORRECTIVE-236B \
+--     -f CORRECTIVE-236b_sales_returns_4100_to_4120.sql
+--
+-- الضمانات:
+--   · معامِلة واحدة: تنجح كلها أو ترجع كلها.
+--   · idempotency: تشغيل تاني بيرمي ALREADY_APPLIED قبل أي كتابة.
+--   · صفر ≠ نجاح: لو القاعدة فيها صفر والمتوقع مش صفر، بيرمي.
+--   · القايمة مش الرقم: بيبني قايمة الـids، ويقارن عددها بالمتوقع، ويجمع مبالغها.
+--   · مفيش فترة مقفولة على أي قيد داخل في التصحيح.
+--   · القيود الأصلية: صفر UPDATE.
+--   · فحص بعد التنفيذ على الرصيد الصافي (مدين - دائن): 4100 نقص، 4120 زاد، المجموع ثابت.
 
 \set ON_ERROR_STOP on
 
 begin;
 
--- psql مش بيستبدل المتغيرات جوه الـdollar-quoted block، فالمتغير بيتقرا هنا
--- ويتحط في جدول مؤقت، والبلوك بيقراه من الجدول.
-create temp table _corr_params(expected numeric) on commit drop;
-insert into _corr_params values (:'expected_total'::numeric);
+create temp table _corr_params(expected_total numeric, expected_count int, batch_ref text) on commit drop;
+insert into _corr_params values (
+  :'expected_total'::numeric,
+  :'expected_count'::int,
+  :'batch_ref'
+);
 
 do $corr$
 declare
-  _expected numeric;
-  _actual   numeric;
-  _n_journals int;
-  _closed   int;
-  _ten      uuid;
-  _ten_amount numeric;
-  _ten_journals uuid[];
-  _j_id     uuid;
-  _acc_4100 uuid;
-  _acc_4120 uuid;
-  _period   uuid;
-  _year     int := extract(year from (now() at time zone 'Africa/Cairo'))::int;
-  _total_before numeric;
-  _total_after  numeric;
+  _p            record;
+  _actual       numeric;
+  _n            int;
+  _ids          uuid[];
+  _ids_text     text;
+  _ten          uuid;
+  _ten_amount   numeric;
+  _ten_ids      uuid[];
+  _j_id         uuid;
+  _acc_4100     uuid;
+  _acc_4120     uuid;
+  _period       uuid;
+  _year         int := extract(year from (now() at time zone 'Africa/Cairo'))::int;
   _b4100 numeric; _b4120 numeric; _a4100 numeric; _a4120 numeric;
-  _ids text;
+  _total_before numeric; _total_after numeric;
+  _closed int;
 begin
-  select expected into _expected from _corr_params;
+  select * into _p from _corr_params;
 
-  -- ١. الرقم الحقيقي من القاعدة
-  select coalesce(sum(je.debit_amount), 0), count(distinct j.id)
-    into _actual, _n_journals
+  -- ١. idempotency: تشغيل تاني ممنوع
+  if exists (select 1 from public.journals
+              where source_type = 'correction'
+                and description like '%' || _p.batch_ref || '%') then
+    raise exception 'ALREADY_APPLIED: فيه قيد تصحيح موجود بالفعل بمرجع % — التصحيح مايتنفّذش مرتين', _p.batch_ref;
+  end if;
+
+  -- ٢. القايمة مش الرقم: نجمع الـids والعدد والمبلغ مع بعض
+  select coalesce(sum(je.debit_amount), 0),
+         count(distinct j.id),
+         array_agg(distinct j.id order by j.id)
+    into _actual, _n, _ids
     from public.journals j
     join public.journal_entries je on je.journal_id = j.id
     join public.chart_of_accounts c on c.id = je.account_id
    where j.source_type = 'credit_note' and c.code = '4100';
 
-  if _actual = 0 then
-    raise notice 'مفيش مرتجعات مرحّلة على 4100 — مفيش حاجة تتصحح';
-    return;
+  -- ٣. صفر مش نجاح
+  if _n = 0 or _actual = 0 then
+    raise exception 'NOTHING_FOUND: القاعدة فيها % قيد بمبلغ % — والملف متوقع % على % قيد. صفر مش «مفيش حاجة»، صفر معناه الاستعلام مش لاقي حاجة',
+      _n, _actual, _p.expected_total, _p.expected_count;
   end if;
 
-  if _actual <> _expected then
+  if _n <> _p.expected_count then
+    raise exception 'CORRECTIVE_COUNT_MISMATCH: القاعدة فيها % قيد والملف متوقع % — القايمة هي الدليل مش الرقم',
+      _n, _p.expected_count;
+  end if;
+
+  if _actual <> _p.expected_total then
     raise exception 'CORRECTIVE_AMOUNT_MISMATCH: القاعدة فيها % والملف متوقع % — مش بكتب حاجة',
-      _actual, _expected;
+      _actual, _p.expected_total;
   end if;
 
-  -- ٢. مفيش فترة مقفولة على أي قيد داخل في التصحيح
+  -- ٤. مفيش فترة مقفولة على أي قيد داخل في التصحيح
   select count(*) into _closed
     from public.journals j
     join public.fiscal_periods fp on fp.id = j.fiscal_period_id
@@ -75,17 +98,19 @@ begin
     raise exception 'CORRECTIVE_CLOSED_PERIOD: % قيد مرتجع على فترة مقفولة — محتاج قرار محاسبي', _closed;
   end if;
 
-  -- ٣. لكل شركة قيدها التصحيحي
+  select string_agg(x::text, ', ' order by x) into _ids_text from unnest(_ids) x;
+
+  -- ٥. لكل شركة قيدها التصحيحي
   for _ten in
-    select distinct j.tenant_id from public.journals j
+    select distinct j.tenant_id
+      from public.journals j
       join public.journal_entries je on je.journal_id = j.id
       join public.chart_of_accounts c on c.id = je.account_id
      where j.source_type = 'credit_note' and c.code = '4100'
      order by 1
   loop
-    select coalesce(sum(je.debit_amount), 0),
-           array_agg(distinct j.id order by j.id)
-      into _ten_amount, _ten_journals
+    select coalesce(sum(je.debit_amount), 0), array_agg(distinct j.id order by j.id)
+      into _ten_amount, _ten_ids
       from public.journals j
       join public.journal_entries je on je.journal_id = j.id
       join public.chart_of_accounts c on c.id = je.account_id
@@ -100,18 +125,14 @@ begin
     end if;
 
     select id into _period from public.fiscal_periods
-     where tenant_id = _ten
-       and not is_closed
+     where tenant_id = _ten and not is_closed
        and start_date <= current_date and end_date >= current_date
      order by start_date desc limit 1;
     if _period is null then
       raise exception 'CORRECTIVE_NO_OPEN_PERIOD: مفيش فترة مفتوحة بتغطي النهاردة للشركة %', _ten;
     end if;
 
-    select string_agg(x::text, ', ' order by x) into _ids from unnest(_ten_journals) x;
-
-    -- الرصيد الصافي (مدين - دائن)، مش مجموع المدين: القيد التصحيحي بيدين 4120
-    -- وبيداين 4100، فمجموع المدين على 4100 ما بيتغيرش — الرصيد هو اللي بيتغير.
+    -- الرصيد الصافي، مش مجموع المدين: القيد بيدين 4120 وبيداين 4100
     select coalesce(sum(je.debit_amount - je.credit_amount), 0) into _b4100
       from public.journal_entries je where je.account_id = _acc_4100;
     select coalesce(sum(je.debit_amount - je.credit_amount), 0) into _b4120
@@ -125,8 +146,10 @@ begin
        is_posted, posted_at, created_by, source_type, source_id, total_debit, total_credit)
     values
       (_ten, _period, public.next_doc_number(_ten, 'JRN', _year), current_date,
-       'قيد تصحيحي 236ب: نقل مدين مرتجعات المبيعات من 4100 لـ4120. المرتجعات الأصلية: ' || _ids,
-       true, now(), null, 'correction', _ten_journals[1], _ten_amount, _ten_amount)
+       'قيد تصحيحي ' || _p.batch_ref || ': نقل مدين مرتجعات المبيعات من 4100 لـ4120. '
+         || 'المرتجعات الأصلية (' || array_length(_ten_ids,1) || '): '
+         || (select string_agg(x::text, ', ' order by x) from unnest(_ten_ids) x),
+       true, now(), null, 'correction', _ten_ids[1], _ten_amount, _ten_amount)
     returning id into _j_id;
 
     insert into public.journal_entries (tenant_id, journal_id, account_id, line_number, debit_amount, credit_amount, memo)
@@ -152,11 +175,12 @@ begin
       raise exception 'CORRECTIVE_TOTAL_CHANGED: المجموع الكلي للدليل اتغير من % لـ%', _total_before, _total_after;
     end if;
 
-    raise notice 'شركة %: مبلغ % · 4100 من % لـ% · 4120 من % لـ% · المجموع % ثابت',
-      _ten, _ten_amount, _b4100, _a4100, _b4120, _a4120, _total_after;
+    raise notice 'شركة %: مبلغ % · 4100 من % لـ% · 4120 من % لـ% · المجموع % ثابت · قيد التصحيح %',
+      _ten, _ten_amount, _b4100, _a4100, _b4120, _a4120, _total_after, _j_id;
   end loop;
 
-  raise notice 'التصحيح خلص: % قيد مرتجع، المبلغ %', _n_journals, _actual;
+  raise notice 'التصحيح خلص: % قيد مرتجع، المبلغ %، المرجع %', _n, _actual, _p.batch_ref;
+  raise notice 'القيود الأصلية: %', _ids_text;
 end
 $corr$;
 

@@ -6,10 +6,17 @@
 -- مدين 4100 / دائن 4120، بمرجع لقيد التصحيح اللي بيتعكسه.
 -- القيود الأصلية (المرتجعات على 4100) مش بتتلمس هي كمان.
 --
--- التشغيل: psql -d <db> -f CORRECTIVE-236b_rollback.sql
+-- التشغيل:
+--   psql -d <db> -v correction_journal_id=<uuid> -f CORRECTIVE-236b_rollback.sql
+--
+-- الرجوع مربوط بقيد التصحيح بالـid، مش بنوعه. WHERE على نوع عام بيعكس أي
+-- تصحيح تاني في النظام، ومش تصحيحه.
 
 \set ON_ERROR_STOP on
 begin;
+
+create temp table _rb_params(correction_id uuid) on commit drop;
+insert into _rb_params values (:'correction_journal_id'::uuid);
 
 do $rb$
 declare
@@ -20,16 +27,24 @@ declare
   _period uuid;
   _year int := extract(year from (now() at time zone 'Africa/Cairo'))::int;
   _n int := 0;
+  _dummy int;
 begin
-  for _j in
-    select j.* from public.journals j
-     where j.source_type = 'correction'
-       and not exists (
-         select 1 from public.journals r
-          where r.source_type = 'correction_reversal' and r.reverses_journal_id = j.id
-       )
-     order by j.created_at
-  loop
+  select j.* into _j
+    from public.journals j
+   where j.id = (select correction_id from _rb_params);
+
+  if _j.id is null then
+    raise exception 'ROLLBACK_NOT_FOUND: مفيش قيد تصحيح بالمعرّف ده';
+  end if;
+  if _j.source_type <> 'correction' then
+    raise exception 'ROLLBACK_NOT_A_CORRECTION: القيد % نوعه % مش correction', _j.id, _j.source_type;
+  end if;
+  if exists (select 1 from public.journals r
+              where r.source_type = 'correction_reversal' and r.reverses_journal_id = _j.id) then
+    raise exception 'ROLLBACK_ALREADY_DONE: القيد % معكوس بالفعل', _j.id;
+  end if;
+
+  for _dummy in 1..1 loop
     select id into _acc_4100 from public.chart_of_accounts where tenant_id = _j.tenant_id and code = '4100';
     select id into _acc_4120 from public.chart_of_accounts where tenant_id = _j.tenant_id and code = '4120';
     if _acc_4100 is null or _acc_4120 is null then
