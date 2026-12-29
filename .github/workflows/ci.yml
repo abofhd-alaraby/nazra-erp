@@ -173,6 +173,19 @@ jobs:
             *) echo "no REFUSED line in the output"; exit 1 ;;
           esac
 
+      - name: The runner refuses an empty directory instead of reporting success
+        run: |
+          mkdir -p /tmp/no-sql
+          set +e
+          out=$(bash scripts/deploy/apply_files.sh /tmp/no-sql copy 2>&1)
+          rc=$?
+          printf '%s\n' "$out"
+          if [ "$rc" -ne 5 ]; then echo "expected exit 5 (nothing to apply), got $rc"; exit 1; fi
+          case "$out" in
+            *"no .sql files found"*) ;;
+            *) echo "no clear message about the empty directory"; exit 1 ;;
+          esac
+
       - name: The database the files expect
         run: |
           for probe in "select 1 from pg_extension where extname='pg_cron'" \

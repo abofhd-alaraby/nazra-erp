@@ -127,3 +127,18 @@ distinct roles: accountant,admin,hr,sales,warehouse
 **`EXTRA=0` بعد التطبيع** — الأربعة مبقوش يتعدّوا كملفات ناقصة. **`ENV_WRONG=4` و`ENV_CORRECTIONS=4`:** أربع صفوف بيئتها غلط، وأربع صفوف تصحيح مسجّلة بأسمائها. **الغلط مكشوف ومصحّح، ومفيش صف اتشال.**
 
 **وعيب ظهر وأنا بضيف الجدول:** `migration_log_corrections_id_seq` أخد منح `anon` الافتراضي، فبوابة `20261210400000` وقفت البناء بـ`EXTRA_SEQ_WITH_ANON`. **البوابة شغالة** — السطر الناقص كان في الـbootstrap (الجدول اتسحب منه، التسلسل لأ). اتصلح.
+
+## ١٠) حاجتان تعرفان قبل أي شغل على الفرع
+
+**١. `apply_files.sh` بيرفض المجلد الفاضي (`exit 5`).** قبل كده `apply_files.sh ci1 supabase/migrations copy` — ترتيب الوسائط القديم — طلع `APPLIED=0 · FILES=0 · FAILED=none`: «نجح» وهو ما عملش حاجة. دلوقتي:
+```
+REFUSED: no .sql files found in ci1 — nothing to apply. Check the argument order: apply_files.sh <migrations_dir> [env]
+exit=5
+```
+والترتيب الصحيح: `apply_files.sh <migrations_dir> [published|copy]`، والاتصال من `PGHOST`/`PGPORT`/`PGUSER`/`PGDATABASE` (ناقص واحد = `exit 4`).
+
+**٢. refspec عند النسخ:** بعض النسخ بتجيب `+refs/heads/main:refs/remotes/origin/main` بس، فـ`git branch -r` بيوريك `origin/main` وبس و`git fetch --all --prune` مبيجيبش الفروع التانية. الحل:
+```
+git fetch origin '+refs/heads/*:refs/remotes/origin/*'
+```
+أو bundle كامل (`git bundle create x.bundle <branch>` من غير `--not`) — بيتطبق على أي شجرة من غير prerequisites.

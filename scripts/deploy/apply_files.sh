@@ -44,6 +44,15 @@ if [ -n "$missing" ]; then
   exit 4
 fi
 
+# مجلد من غير ملفات: مش «صفر ملف اتطبق»، ده نداء غلط. الرانر مكانش بيميّز،
+# فـ`apply_files.sh ci1 supabase/migrations copy` (ترتيب قديم) طلع
+# APPLIED=0 · FILES=0 · FAILED=none — «نجح» وهو ما عملش حاجة.
+file_count=$(ls "$DIR"/*.sql 2>/dev/null | wc -l)
+if [ "$file_count" -eq 0 ]; then
+  echo "REFUSED: no .sql files found in $DIR — nothing to apply. Check the argument order: apply_files.sh <migrations_dir> [env]"
+  exit 5
+fi
+
 PSQL="psql -X -q"
 
 log() { $PSQL -Atc "$1" >/dev/null || { echo "LOG FAILED: $2"; exit 3; }; }
@@ -139,7 +148,7 @@ if [ "$env_wrong" -gt 0 ]; then
        and not exists (select 1 from public.migration_log_corrections c
                         where c.filename = l.filename
                           and c.actual_environment = '$ENVN')" >/dev/null \
-    || { echo "CORRECTION WRITE FAILED"; exit 5; }
+    || { echo "CORRECTION WRITE FAILED"; exit 7; }
   env_corrections=$($PSQL -Atc "select count(*) from public.migration_log_corrections where actual_environment = '$ENVN'")
 fi
 uncorrected=$($PSQL -Atc "select coalesce(string_agg(l.filename, ', ' order by l.filename), '') from public.migration_log l
