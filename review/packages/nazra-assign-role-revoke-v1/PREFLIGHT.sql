@@ -94,6 +94,12 @@ select 'hnu_owner',
        coalesce((select pg_get_userbyid(p.proowner) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                  where n.nspname = 'public' and p.proname = 'handle_new_user'), 'MISSING')
 union all
+select 'hnu_calls_assign_role',
+       coalesce((select (p.prosrc ~ '\massign_new_user_role\M\s*\(')::text
+                 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and p.proname = 'handle_new_user'),
+                'MISSING')
+union all
 select 'schema_private_owner',
        coalesce((select pg_get_userbyid(n.nspowner) from pg_namespace n where n.nspname = 'private'),
                 'MISSING (schema absent)')

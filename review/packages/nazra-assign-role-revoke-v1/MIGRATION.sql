@@ -287,12 +287,12 @@ begin
   where n.nspname = 'public' and p.proname = 'assign_new_user_role';
 
   if _hnu_n <> 1 then
-    raise exception 'CHECK FAILED: عدد دوال assign_new_user_role في public = % — النداء مش مضمون، أعد القياس', _hnu_n;
+    raise exception 'CHECK FAILED: عدد دوال assign_new_user_role في public = % — النداء مش مضمون (H01 الأول لو القاعدة جديدة)، أعد القياس', _hnu_n;
   end if;
 
   if position('assign_new_user_role' in _hnu_src) = 0
      or _hnu_src !~ '\massign_new_user_role\M\s*\(' then
-    raise exception 'CHECK FAILED: handle_new_user مش فيها نداء assign_new_user_role( — أعد القياس';
+    raise exception 'CHECK FAILED: handle_new_user مش فيها نداء assign_new_user_role( — لو القاعدة لسه ما جاهاش H01 ده المتوقع (H01 الأول)، وإلا أعد القياس';
   end if;
 
   raise notice 'OK: EXECUTE اتسحب من public/anon/authenticated، والأدوار غير الفائقة اللي عندها EXECUTE = {%)، وservice_role والمالك سليمين. خط الأساس = {%} (ثابت، مش لقطة لكل تشغيل). أدوار فائقة (خارج الـACL): %',
