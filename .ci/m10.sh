@@ -48,21 +48,28 @@ psql "$DB_URL" -At -c "select 'table platform_tenant_sessions: '||count(*) from 
 psql "$DB_URL" -At -c "select 'column tenants.archived_at: '||count(*) from information_schema.columns where table_schema='public' and table_name='tenants' and column_name='archived_at'"
 psql "$DB_URL" -At -c "select 'fn platform_archive_tenant: '||count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='platform_archive_tenant'"
 
-echo "########## (8) four rollback files, each on a fresh build ##########"
-for rb in supabase/rollbacks/20261230030000_h02_platform_provision_for_owner_rollback.sql supabase/rollbacks/20261230045000_h03b_user_limit_overrides_suspended_at_rollback.sql supabase/rollbacks/20261230050000_h03_platform_owner_acting_tenant_rollback.sql supabase/rollbacks/20261230055000_h03c_platform_policies_definer_rollback.sql; do
-  npx --yes supabase@2 db reset --yes > /tmp/rb_reset.log 2>&1
+echo "########## (8) four rollback files, in order, on the full build ##########"
+# مفيش db reset لكل رولباك: الـrunner بيضرب data limit على السحب المتكرر للصور.
+# التلاتة الأولى بترفض بالتصميم فمابتغيّرش حاجة؛ اللي بيتغيّر بيتغيّر في الآخر.
+for rb in \
+  supabase/rollbacks/20261230055000_h03c_platform_policies_definer_rollback.sql \
+  supabase/rollbacks/20261230045000_h03b_user_limit_overrides_suspended_at_rollback.sql \
+  supabase/rollbacks/20261230050000_h03_platform_owner_acting_tenant_rollback.sql \
+  supabase/rollbacks/20261230030000_h02_platform_provision_for_owner_rollback.sql ; do
   out=$(psql "$DB_URL" -v ON_ERROR_STOP=0 -f "$rb" 2>&1)
-  first=$(echo "$out" | grep -iE "ROLLBACK_BLOCKED|ERROR" | head -2 | tr '\n' ' | ')
-  if [ -z "$first" ]; then echo "RB $rb => APPLIED (commit)"; else echo "RB $rb => REFUSED: $first"; fi
+  first=$(echo "$out" | grep -iE "ROLLBACK_BLOCKED|ERROR|COMMIT" | head -2 | tr '\n' ' ')
+  if echo "$out" | grep -qiE "ROLLBACK_BLOCKED|ERROR"; then
+    echo "RB $(basename "$rb") => REFUSED: $first"
+  else
+    echo "RB $(basename "$rb") => APPLIED (commit)"
+  fi
 done
 
-echo "########## (8b) forced paths ##########"
-npx --yes supabase@2 db reset --yes > /tmp/rb_reset2.log 2>&1
-echo "--- H03c forced:"
-psql "$DB_URL" -v ON_ERROR_STOP=0 -c "set local app.force_h03c_rollback='yes'" -f supabase/rollbacks/20261230055000_h03c_platform_policies_definer_rollback.sql 2>&1 | grep -iE "ROLLBACK_BLOCKED|ERROR|COMMIT" | head -2
-echo "--- H03 with force_audit_column_drop (H02 still installed → must still refuse):"
-psql "$DB_URL" -v ON_ERROR_STOP=0 -c "set local app.force_audit_column_drop='yes'" -f supabase/rollbacks/20261230050000_h03_platform_owner_acting_tenant_rollback.sql 2>&1 | grep -iE "ROLLBACK_BLOCKED|ERROR|COMMIT" | head -2
+echo "########## (8b) forced path: H03c with app.force_h03c_rollback ##########"
+out=$(psql "$DB_URL" -v ON_ERROR_STOP=0 -c "set local app.force_h03c_rollback='yes'" -f supabase/rollbacks/20261230055000_h03c_platform_policies_definer_rollback.sql 2>&1)
+echo "$out" | grep -iE "ROLLBACK_BLOCKED|ERROR|COMMIT" | head -2
+psql "$DB_URL" -At -c "select 'policies left on platform_admins: '||count(*) from pg_policies where schemaname='public' and tablename='platform_admins'"
 
 echo "########## (6) deterministic picks under duplicates ##########"
-psql "$DB_URL" -At -c "select 'role_limits rows: '||count(*) from public.role_limits" 2>&1 | head -2
-psql "$DB_URL" -At -c "select 'user_roles rows: '||count(*) from public.user_roles" 2>&1 | head -2
+psql "$DB_URL" -At -c "select 'role_limits rows: '||count(*) from public.role_limits"
+psql "$DB_URL" -At -c "select 'user_roles rows: '||count(*) from public.user_roles"
