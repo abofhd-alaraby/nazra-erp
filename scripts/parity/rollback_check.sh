@@ -19,6 +19,9 @@ FILES=(
 )
 
 echo "## قاعدة القياس: $DSN"
+echo "## الرأس: $(git rev-parse HEAD)"
+echo "## شجرة الميجريشنات (subtree ‏supabase/migrations): $(git rev-parse HEAD:supabase/migrations)"
+echo "## عدد ملفات الميجريشن: $(git ls-tree -r --name-only HEAD:supabase/migrations | grep -c '\.sql$')"
 echo "## ترتيب الرجوع: عكسي بالتاريخ (الأحدث الأول)"
 echo
 for f in "${FILES[@]}"; do

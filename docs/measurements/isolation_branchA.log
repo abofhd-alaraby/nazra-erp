@@ -3,13 +3,16 @@
 ## الشجرة: 0 صف في schema_migrations
 
 ## التهيئة (superuser)
+ERROR:  ONE_COMPANY_PER_USER: المستخدم aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa عضو بالفعل في شركة 11111111-1111-1111-1111-111111111111 — ممنوع عضوية تانية
+HINT:  كل شركة مستخدميها لوحدها. حساب جديد = شركة جديدة، مش عضوية زيادة.
+CONTEXT:  PL/pgSQL function guard_user_tenants_single_company() line 24 at RAISE
 roles_for_uC = 0
 
 ## الجزء الأول: uA — عضو أدمن في الشركة أ
 [1] insert شركة جديدة
     الدور: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa (admin A) · المتوقع: عدّى
     الأمر: insert into public.tenants (name,slug) values ('شركة جديدة','co-new')
-    المخرج: (بدون خطأ)
+    المخرج: ERROR:  duplicate key value violates unique constraint "tenants_slug_key"
     التحقق (superuser): select count(*) from public.tenants where slug='co-new'
     الناتج: 1 · المتوقع: 1
     الحكم: مطابق
@@ -33,7 +36,7 @@ roles_for_uC = 0
 [4] إضافة عضوية في الشركة ب
     الدور: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa (admin A) · المتوقع: مرفوض
     الأمر: insert into public.user_tenants (user_id,tenant_id,role,is_default) values ('dddddddd-dddd-dddd-dddd-dddddddddddd','22222222-2222-2222-2222-222222222222','member',false)
-    المخرج: ERROR:  new row violates row-level security policy for table "user_tenants"
+    المخرج: ERROR:  ONE_COMPANY_PER_USER: المستخدم dddddddd-dddd-dddd-dddd-dddddddddddd عضو بالفعل في شركة 11111111-1111-1111-1111-111111111111 — ممنوع عضوية تانية
     التحقق (superuser): select count(*) from public.user_tenants where user_id='dddddddd-dddd-dddd-dddd-dddddddddddd' and tenant_id='22222222-2222-2222-2222-222222222222'
     الناتج: 0 · المتوقع: 0
     الحكم: مطابق
@@ -41,7 +44,7 @@ roles_for_uC = 0
 [5] إضافة عضوية في شركته (أ)
     الدور: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa (admin A) · المتوقع: عدّى
     الأمر: insert into public.user_tenants (user_id,tenant_id,role,is_default) values ('dddddddd-dddd-dddd-dddd-dddddddddddd','11111111-1111-1111-1111-111111111111','member',false)
-    المخرج: (بدون خطأ)
+    المخرج: ERROR:  ONE_COMPANY_PER_USER: المستخدم dddddddd-dddd-dddd-dddd-dddddddddddd عضو بالفعل في شركة 11111111-1111-1111-1111-111111111111 — ممنوع عضوية تانية
     التحقق (superuser): select count(*) from public.user_tenants where user_id='dddddddd-dddd-dddd-dddd-dddddddddddd' and tenant_id='11111111-1111-1111-1111-111111111111'
     الناتج: 1 · المتوقع: 1
     الحكم: مطابق
@@ -87,3 +90,10 @@ roles_for_uC = 0
     الناتج: 0 · المتوقع: 0
     الحكم: مطابق
 
+## سبب كل رفض — RLS ولا قاعدة عمل
+  (3) uA يقرأ شركة ب — لو 0 يبقى الرفض من RLS USING (الصف مش مرئي)، مش قاعدة عمل
+    uA يرى صفوف من tenants = : 0
+  (7) uC يقرأ شركته أ — لو 1 يبقى الصف مرئي والرفض من USING بتاع UPDATE (has_role)
+    uC يرى صفوف من tenants = : 1
+  (8) uC يقرأ شركة ب
+    uC يرى شركة ب = : 0

@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 DSN="host=${PGHOST:-/tmp/nazra-pg} port=${PGPORT:-5433} user=postgres dbname=$DB"
 
 echo "## رأس الالتزام: $(git rev-parse HEAD)"
-echo "## شجرة الميجريشنات: $(git rev-parse HEAD:supabase/migrations)"
+echo "## شجرة الميجريشنات (subtree ‏supabase/migrations، مش الشجرة الجذرية): $(git rev-parse HEAD:supabase/migrations)"
 echo "## ملفات الميجريشن: $(git ls-tree -r --name-only HEAD:supabase/migrations | grep -c '\.sql$')"
 echo "## بصمة اللقطة: $(sha256sum scripts/parity/live_catalog.json)"
 echo "## بصمة المولّد: $(sha256sum scripts/parity/gen_parity_docs.py | cut -d' ' -f1)"
@@ -49,6 +49,7 @@ echo "## ٤) الفحص: أي فرق عن الملتزم يعني المستند
 if git diff --exit-code --stat docs/OBJECT_TABLE_branchA.md docs/GRANTS_TABLE_branchA.md \
    docs/EXPECTED_DIVERGENCES_branchA.md docs/METHOD_branchA.md docs/PERMISSIONS_branchA.md docs/PERMISSIONS_branchA.md; then
   echo "النتيجة: صفر فرق — المستندات المولّدة مطابقة للملتزمة"
+  echo "الحكم: نجاح · الشجرة e2d9262 (subtree ‏supabase/migrations) · هوية المستندات = البصمات فوق، مش رأس الالتزام"
 else
   echo "النتيجة: فيه فرق — المستندات الملتزمة مش من نفس المدخلات"
   exit 1

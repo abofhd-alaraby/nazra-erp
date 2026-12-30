@@ -82,3 +82,17 @@ attempt 9 "$UC" "member A" "مرفوض" "إضافة عضوية في الشركة
 attempt 10 "$UC" "member A" "مرفوض" "إضافة عضوية في شركته (أ)" \
   "insert into public.user_tenants (user_id,tenant_id,role,is_default) values ('$UB','$A','member',false)" \
   "select count(*) from public.user_tenants where user_id='$UB' and tenant_id='$A'" "0"
+
+echo "## سبب كل رفض — RLS ولا قاعدة عمل"
+probe() {
+  local who=$1 label=$2 sql=$3
+  local out
+  out=$("$PSQL" -X -q -A -t -d "$DSN" -c "begin; set local role authenticated; set local request.jwt.claims = '{\"sub\":\"$who\",\"role\":\"authenticated\"}'; $sql; commit;" 2>&1 | tail -1)
+  echo "    $label: $out"
+}
+echo "  (3) uA يقرأ شركة ب — لو 0 يبقى الرفض من RLS USING (الصف مش مرئي)، مش قاعدة عمل"
+probe "$UA" "uA يرى صفوف من tenants = " "select count(*) from public.tenants where id='$B'"
+echo "  (7) uC يقرأ شركته أ — لو 1 يبقى الصف مرئي والرفض من USING بتاع UPDATE (has_role)"
+probe "$UC" "uC يرى صفوف من tenants = " "select count(*) from public.tenants where id='$A'"
+echo "  (8) uC يقرأ شركة ب"
+probe "$UC" "uC يرى شركة ب = " "select count(*) from public.tenants where id='$B'"
