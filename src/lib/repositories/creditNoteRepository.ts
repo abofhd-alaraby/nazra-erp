@@ -23,7 +23,12 @@ export type CreditNoteRow = {
 
 export type CreditNoteWithRelations = CreditNoteRow & {
   customers: { id?: string; name: string; phone?: string | null } | null;
-  invoices: { id?: string; invoice_number: string; total_amount?: number; paid_amount?: number } | null;
+  invoices: {
+    id?: string;
+    invoice_number: string;
+    total_amount?: number;
+    paid_amount?: number;
+  } | null;
 };
 
 export interface CreditNoteFilters {
@@ -41,18 +46,27 @@ export interface CreditNoteListResult {
   count: number;
 }
 
-function applySearch<Q extends { or: (filter: string) => Q }>(q: Q, search?: string): Q {
+function applySearch<Q extends { or: (filter: string) => Q }>(
+  q: Q,
+  search?: string,
+): Q {
   if (!search) return q;
   const s = sanitizeSearch(search);
   return q.or(`credit_note_number.ilike.%${s}%,reason.ilike.%${s}%`);
 }
 
 export const creditNoteRepository = {
-  async list({ filters, page = 1, pageSize = 25 }: CreditNoteListParams): Promise<CreditNoteListResult> {
+  async list({
+    filters,
+    page = 1,
+    pageSize = 25,
+  }: CreditNoteListParams): Promise<CreditNoteListResult> {
     const range = buildRange({ page, pageSize })!;
     let q = supabase
       .from("credit_notes")
-      .select("*, customers(name), invoices(invoice_number)", { count: "exact" })
+      .select("*, customers(name), invoices(invoice_number)", {
+        count: "exact",
+      })
       .order("created_at", { ascending: false })
       .range(range.from, range.to);
     q = applySearch(q, filters?.search);
@@ -65,7 +79,9 @@ export const creditNoteRepository = {
   },
 
   async count(filters?: CreditNoteFilters): Promise<number> {
-    let q = supabase.from("credit_notes").select("*", { count: "exact", head: true });
+    let q = supabase
+      .from("credit_notes")
+      .select("*", { count: "exact", head: true });
     q = applySearch(q, filters?.search);
     const { count, error } = await q;
     if (error) throw mapRepoError(error, "تعذّر حساب المرتجعات.");
@@ -75,7 +91,9 @@ export const creditNoteRepository = {
   async findById(id: string): Promise<CreditNoteWithRelations | null> {
     const { data, error } = await supabase
       .from("credit_notes")
-      .select("*, customers(id, name, phone), invoices(id, invoice_number, total_amount, paid_amount)")
+      .select(
+        "*, customers(id, name, phone), invoices(id, invoice_number, total_amount, paid_amount)",
+      )
       .eq("id", id)
       .maybeSingle();
     if (error) throw mapRepoError(error);
@@ -85,7 +103,9 @@ export const creditNoteRepository = {
   async listItems(creditNoteId: string) {
     const { data, error } = await supabase
       .from("credit_note_items")
-      .select("*, products(name, sku), invoice_items:invoice_item_id(id, quantity, unit_price)")
+      .select(
+        "*, products(name, sku), invoice_items:invoice_item_id(id, quantity, unit_price)",
+      )
       .eq("credit_note_id", creditNoteId);
     if (error) throw mapRepoError(error, "تعذّر تحميل بنود المرتجع.");
     return data || [];
@@ -104,14 +124,18 @@ export const creditNoteRepository = {
 
   async confirm(id: string) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase.rpc as any)("confirm_credit_note", { p_credit_note_id: id });
+    const { data, error } = await (supabase.rpc as any)("confirm_credit_note", {
+      p_credit_note_id: id,
+    });
     if (error) throw mapRepoError(error, "فشل تأكيد المرتجع.");
     return data;
   },
 
   async cancel(id: string) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.rpc as any)("cancel_credit_note", { p_credit_note_id: id });
+    const { error } = await (supabase.rpc as any)("cancel_credit_note", {
+      p_credit_note_id: id,
+    });
     if (error) throw mapRepoError(error, "فشل إلغاء المرتجع.");
   },
 
@@ -143,7 +167,9 @@ export const creditNoteRepository = {
   async listInvoiceItemsWithProducts(invoiceId: string) {
     const { data, error } = await supabase
       .from("invoice_items")
-      .select("id, product_id, quantity, unit_price, total_price, products:product_id(name, sku)")
+      .select(
+        "id, product_id, quantity, unit_price, total_price, products:product_id(name, sku)",
+      )
       .eq("invoice_id", invoiceId);
     if (error) throw mapRepoError(error, "تعذّر تحميل بنود الفاتورة.");
     return (data ?? []) as unknown as Array<{
@@ -160,10 +186,15 @@ export const creditNoteRepository = {
     const { data, error } = await supabase
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .from("invoice_item_returns_summary" as any)
-      .select("invoice_item_id, confirmed_returned_qty, draft_returned_qty, remaining_qty")
+      .select(
+        "invoice_item_id, confirmed_returned_qty, draft_returned_qty, remaining_qty",
+      )
       .eq("invoice_id", invoiceId);
     if (error) throw mapRepoError(error, "تعذّر تحميل ملخص المرتجعات.");
-    const map: Record<string, { confirmed: number; draft: number; remaining: number }> = {};
+    const map: Record<
+      string,
+      { confirmed: number; draft: number; remaining: number }
+    > = {};
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (data ?? []).forEach((r: any) => {
       if (!r.invoice_item_id) return;
@@ -180,8 +211,11 @@ export const creditNoteRepository = {
   // Draft write (header + items, with rollback)
   // ============================================
 
-  async createDraft(input: CreateCreditNoteDraftInput): Promise<{ id: string }> {
-    const { data: tenantId, error: tenantErr } = await supabase.rpc("get_current_tenant");
+  async createDraft(
+    input: CreateCreditNoteDraftInput,
+  ): Promise<{ id: string }> {
+    const { data: tenantId, error: tenantErr } =
+      await supabase.rpc("get_current_tenant");
     if (tenantErr) throw mapRepoError(tenantErr, "تعذّر التحقق من السياق.");
 
     const { data: cn, error: cnErr } = await supabase
@@ -210,7 +244,9 @@ export const creditNoteRepository = {
       total_price: Math.round(l.unit_price * l.quantity * 100) / 100,
       tenant_id: tenantId as string,
     }));
-    const { error: itemsErr } = await supabase.from("credit_note_items").insert(itemsPayload);
+    const { error: itemsErr } = await supabase
+      .from("credit_note_items")
+      .insert(itemsPayload);
     if (itemsErr) {
       // Rollback orphan header
       await supabase.from("credit_notes").delete().eq("id", cn.id);

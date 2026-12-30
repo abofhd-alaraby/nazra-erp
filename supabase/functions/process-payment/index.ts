@@ -1,8 +1,12 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { denialClient, type DenialContext } from '../_shared/denialHook.ts';
-import { checkIdempotency, getCorrelationId, getIdempotencyKey } from "../_shared/idempotency.ts";
+import { denialClient, type DenialContext } from "../_shared/denialHook.ts";
+import {
+  checkIdempotency,
+  getCorrelationId,
+  getIdempotencyKey,
+} from "../_shared/idempotency.ts";
 import {
   INVOICE_PAYMENT_METHODS,
   PAYMENT_METHOD_INVALID,
@@ -12,7 +16,6 @@ import {
 } from "../_shared/payment-methods.ts";
 
 // H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
-
 
 interface PaymentData {
   customer_id: string;
@@ -41,34 +44,45 @@ interface PaymentResult {
 }
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
   }
 
   const correlationId = getCorrelationId(req);
   const idempotencyKey = getIdempotencyKey(req);
-  const respHeaders = { ...corsHeaders, 'Content-Type': 'application/json', 'x-correlation-id': correlationId };
-  console.log('[process-payment] Request received', { correlationId, idempotencyKey });
+  const respHeaders = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-correlation-id": correlationId,
+  };
+  console.log("[process-payment] Request received", {
+    correlationId,
+    idempotencyKey,
+  });
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL');
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
 
     if (!supabaseUrl || !supabaseServiceKey) {
-      console.error('[process-payment] Missing environment variables');
+      console.error("[process-payment] Missing environment variables");
       return new Response(
-        JSON.stringify({ success: false, error: 'Server configuration error' }),
-        { status: 500, headers: respHeaders }
+        JSON.stringify({ success: false, error: "Server configuration error" }),
+        { status: 500, headers: respHeaders },
       );
     }
 
     // Get auth header
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' }),
-        { status: 401, headers: respHeaders }
+        JSON.stringify({
+          success: false,
+          error: "Unauthorized",
+          code: "UNAUTHORIZED",
+        }),
+        { status: 401, headers: respHeaders },
       );
     }
 
@@ -79,43 +93,66 @@ serve(async (req) => {
 
     // create_payment_posted runs as the signed-in user, so this client is the one that
     // must be wrapped: a refusal on it has to be recorded like any other.
-    const supabaseAuth = denialClient(createClient, supabaseUrl, supabaseAnonKey!, {
-      global: { headers: { Authorization: authHeader } },
-      context: () => denialContext,
-    });
+    const supabaseAuth = denialClient(
+      createClient,
+      supabaseUrl,
+      supabaseAnonKey!,
+      {
+        global: { headers: { Authorization: authHeader } },
+        context: () => denialContext,
+      },
+    );
 
-    const token = authHeader.replace('Bearer ', '');
-    const { data: claimsData, error: claimsError } = await supabaseAuth.auth.getClaims(token);
-    
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } =
+      await supabaseAuth.auth.getClaims(token);
+
     if (claimsError || !claimsData?.claims) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Invalid token', code: 'INVALID_TOKEN' }),
-        { status: 401, headers: respHeaders }
+        JSON.stringify({
+          success: false,
+          error: "Invalid token",
+          code: "INVALID_TOKEN",
+        }),
+        { status: 401, headers: respHeaders },
       );
     }
 
     const userId = claimsData.claims.sub;
     denialContext.actor = userId;
-    const claimTenant = (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
+    const claimTenant =
+      (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
     denialContext.tenantId = claimTenant;
-    console.log('[process-payment] User authenticated:', userId);
+    console.log("[process-payment] User authenticated:", userId);
 
-    const supabaseAdmin = denialClient(createClient, supabaseUrl, supabaseServiceKey, {
-      context: () => denialContext,
-    });
+    const supabaseAdmin = denialClient(
+      createClient,
+      supabaseUrl,
+      supabaseServiceKey,
+      {
+        context: () => denialContext,
+      },
+    );
 
     // Rate Limit Check
-    console.log('[process-payment] Checking rate limit...');
-    const { data: rateLimitAllowed } = await supabaseAdmin.rpc('check_rate_limit', {
-      _user_id: userId,
-      _endpoint: 'process-payment'
-    });
+    console.log("[process-payment] Checking rate limit...");
+    const { data: rateLimitAllowed } = await supabaseAdmin.rpc(
+      "check_rate_limit",
+      {
+        _user_id: userId,
+        _endpoint: "process-payment",
+      },
+    );
 
     if (rateLimitAllowed === false) {
-      console.log('[process-payment] Rate limit exceeded for user:', userId);
+      console.log("[process-payment] Rate limit exceeded for user:", userId);
       return new Response(
-        JSON.stringify({ success: false, error: 'تم تجاوز حد الطلبات المسموح، حاول لاحقاً', code: 'RATE_LIMITED' }),
-        { status: 429, headers: respHeaders }
+        JSON.stringify({
+          success: false,
+          error: "تم تجاوز حد الطلبات المسموح، حاول لاحقاً",
+          code: "RATE_LIMITED",
+        }),
+        { status: 429, headers: respHeaders },
       );
     }
 
@@ -124,8 +161,12 @@ serve(async (req) => {
 
     if (!paymentData) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Missing payment_data', code: 'MISSING_DATA' }),
-        { status: 400, headers: respHeaders }
+        JSON.stringify({
+          success: false,
+          error: "Missing payment_data",
+          code: "MISSING_DATA",
+        }),
+        { status: 400, headers: respHeaders },
       );
     }
 
@@ -136,7 +177,7 @@ serve(async (req) => {
     // debit_card) and anything unrecognised are refused here with the reason, never coerced.
     const methodResolution = resolvePaymentMethod(paymentData.payment_method);
     if (!methodResolution.ok) {
-      console.error('[process-payment] Refused payment_method', {
+      console.error("[process-payment] Refused payment_method", {
         correlationId,
         userId,
         code: methodResolution.code,
@@ -146,17 +187,21 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: methodResolution.code === PAYMENT_METHOD_UNMAPPABLE
-            ? 'طريقة الدفع دي قديمة وملها مقابل في عقد الدفع الحالي. القيم المقبولة: نقدي، تحويل بنكي، آجل، دفعة مقدمة، تقسيط.'
-            : 'طريقة الدفع غير معروفة',
+          error:
+            methodResolution.code === PAYMENT_METHOD_UNMAPPABLE
+              ? "طريقة الدفع دي قديمة وملها مقابل في عقد الدفع الحالي. القيم المقبولة: نقدي، تحويل بنكي، آجل، دفعة مقدمة، تقسيط."
+              : "طريقة الدفع غير معروفة",
           code: methodResolution.code,
-          details: { received: methodResolution.received, allowed: methodResolution.allowed },
+          details: {
+            received: methodResolution.received,
+            allowed: methodResolution.allowed,
+          },
         }),
-        { status: 400, headers: respHeaders }
+        { status: 400, headers: respHeaders },
       );
     }
     if (!methodResolution.canonical) {
-      console.warn('[process-payment] Legacy payment_method translated', {
+      console.warn("[process-payment] Legacy payment_method translated", {
         correlationId,
         userId,
         received: methodResolution.alias,
@@ -167,33 +212,45 @@ serve(async (req) => {
     const paymentMethod: InvoicePaymentMethod = methodResolution.value;
 
     // 1. Check permission
-    console.log('[process-payment] Checking section permission...');
-    const { data: hasPermission } = await supabaseAuth.rpc('check_section_permission', {
-      _user_id: userId,
-      _section: 'payments',
-      _action: 'create'
-    });
+    console.log("[process-payment] Checking section permission...");
+    const { data: hasPermission } = await supabaseAuth.rpc(
+      "check_section_permission",
+      {
+        _user_id: userId,
+        _section: "payments",
+        _action: "create",
+      },
+    );
 
     if (!hasPermission) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Permission denied', code: 'NO_PERMISSION' }),
-        { status: 403, headers: respHeaders }
+        JSON.stringify({
+          success: false,
+          error: "Permission denied",
+          code: "NO_PERMISSION",
+        }),
+        { status: 403, headers: respHeaders },
       );
     }
 
     // Resolve tenant once (REQUIRED for tenant-scoped service-role queries).
     const { data: tenantRow } = await supabaseAdmin
-      .from('user_tenants')
-      .select('tenant_id')
-      .eq('user_id', userId)
+      .from("user_tenants")
+      .select("tenant_id")
+      .eq("user_id", userId)
       .limit(1)
       .maybeSingle();
-    const tenantId = (tenantRow as { tenant_id?: string } | null)?.tenant_id ?? '';
+    const tenantId =
+      (tenantRow as { tenant_id?: string } | null)?.tenant_id ?? "";
     if (tenantId && !denialContext.tenantId) denialContext.tenantId = tenantId;
     if (!tenantId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'No tenant context', code: 'NO_TENANT' }),
-        { status: 403, headers: respHeaders }
+        JSON.stringify({
+          success: false,
+          error: "No tenant context",
+          code: "NO_TENANT",
+        }),
+        { status: 403, headers: respHeaders },
       );
     }
 
@@ -202,70 +259,86 @@ serve(async (req) => {
       const guard = await checkIdempotency(supabaseAdmin, {
         tenantId,
         userId,
-        operation: 'process-payment',
+        operation: "process-payment",
         key: idempotencyKey,
       });
       if (guard.duplicate) {
-        console.log('[process-payment] Replay detected, rejecting', { correlationId, idempotencyKey });
+        console.log("[process-payment] Replay detected, rejecting", {
+          correlationId,
+          idempotencyKey,
+        });
         return new Response(
-          JSON.stringify({ success: false, error: 'Duplicate request (idempotency replay)', code: 'IDEMPOTENT_REPLAY' }),
-          { status: 409, headers: respHeaders }
+          JSON.stringify({
+            success: false,
+            error: "Duplicate request (idempotency replay)",
+            code: "IDEMPOTENT_REPLAY",
+          }),
+          { status: 409, headers: respHeaders },
         );
       }
     }
 
     // 2. Validate customer exists — TENANT-SCOPED
-    console.log('[process-payment] Validating customer...');
+    console.log("[process-payment] Validating customer...");
     const { data: customer, error: customerError } = await supabaseAdmin
-      .from('customers')
-      .select('id, name, current_balance')
-      .eq('id', paymentData.customer_id)
-      .eq('tenant_id', tenantId)
+      .from("customers")
+      .select("id, name, current_balance")
+      .eq("id", paymentData.customer_id)
+      .eq("tenant_id", tenantId)
       .single();
 
     if (customerError || !customer) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }),
-        { status: 400, headers: respHeaders }
+        JSON.stringify({
+          success: false,
+          error: "Customer not found",
+          code: "CUSTOMER_NOT_FOUND",
+        }),
+        { status: 400, headers: respHeaders },
       );
     }
 
     // 3. If invoice_id provided, validate invoice — TENANT-SCOPED
     let invoice = null;
     if (paymentData.invoice_id) {
-      console.log('[process-payment] Validating invoice...');
+      console.log("[process-payment] Validating invoice...");
       const { data: invoiceData, error: invoiceError } = await supabaseAdmin
-        .from('invoices')
-        .select('id, invoice_number, total_amount, paid_amount, payment_status')
-        .eq('id', paymentData.invoice_id)
-        .eq('tenant_id', tenantId)
+        .from("invoices")
+        .select("id, invoice_number, total_amount, paid_amount, payment_status")
+        .eq("id", paymentData.invoice_id)
+        .eq("tenant_id", tenantId)
         .single();
 
       if (invoiceError || !invoiceData) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Invoice not found', code: 'INVOICE_NOT_FOUND' }),
-          { status: 400, headers: respHeaders }
+          JSON.stringify({
+            success: false,
+            error: "Invoice not found",
+            code: "INVOICE_NOT_FOUND",
+          }),
+          { status: 400, headers: respHeaders },
         );
       }
 
       invoice = invoiceData;
 
       // Check if payment amount is valid
-      const remainingAmount = (invoice.total_amount || 0) - (invoice.paid_amount || 0);
+      const remainingAmount =
+        (invoice.total_amount || 0) - (invoice.paid_amount || 0);
       if (paymentData.amount > remainingAmount) {
         return new Response(
-          JSON.stringify({ 
+          JSON.stringify({
             success: false,
-            error: 'Payment amount exceeds invoice balance',
-            code: 'AMOUNT_EXCEEDS_BALANCE',
+            error: "Payment amount exceeds invoice balance",
+            code: "AMOUNT_EXCEEDS_BALANCE",
             details: {
               invoice_total: invoice.total_amount,
               already_paid: invoice.paid_amount,
               remaining: remainingAmount,
-              requested: paymentData.amount
-            }
+              requested: paymentData.amount,
+            },
           }),
-          { status: 400, headers: respHeaders }
+          { status: 400, headers: respHeaders },
         );
       }
     }
@@ -286,69 +359,84 @@ serve(async (req) => {
       journal_id?: string;
     };
 
-    const { data: postedRaw, error: postError } = await supabaseAuth.rpc('create_payment_posted', {
-      p_payload: {
-        invoice_id: paymentData.invoice_id,
-        customer_id: paymentData.customer_id,
-        amount: paymentData.amount,
-        payment_method: paymentMethod,
-        reference_number: paymentData.reference_number ?? null,
-        notes: paymentData.notes ?? null,
-        payment_date: new Date().toISOString().split('T')[0],
-        cash_register_id: paymentData.cash_register_id ?? null,
+    const { data: postedRaw, error: postError } = await supabaseAuth.rpc(
+      "create_payment_posted",
+      {
+        p_payload: {
+          invoice_id: paymentData.invoice_id,
+          customer_id: paymentData.customer_id,
+          amount: paymentData.amount,
+          payment_method: paymentMethod,
+          reference_number: paymentData.reference_number ?? null,
+          notes: paymentData.notes ?? null,
+          payment_date: new Date().toISOString().split("T")[0],
+          cash_register_id: paymentData.cash_register_id ?? null,
+        },
       },
-    });
+    );
 
     const posted = (postedRaw ?? null) as PostedPayment | null;
 
     if (postError || !posted?.payment_id) {
-      console.error('[process-payment] Payment rejected, nothing written:', postError);
+      console.error(
+        "[process-payment] Payment rejected, nothing written:",
+        postError,
+      );
       return new Response(
         JSON.stringify({
           success: false,
-          error: postError?.message ?? 'Payment could not be posted',
-          code: postError?.code ?? 'POSTING_FAILED',
+          error: postError?.message ?? "Payment could not be posted",
+          code: postError?.code ?? "POSTING_FAILED",
         }),
-        { status: 422, headers: respHeaders }
+        { status: 422, headers: respHeaders },
       );
     }
 
     // A failed balance read is "unknown", never zero: zero is a claim about the customer.
     const { data: updatedCustomer, error: balanceError } = await supabaseAdmin
-      .from('customers')
-      .select('current_balance')
-      .eq('id', paymentData.customer_id)
+      .from("customers")
+      .select("current_balance")
+      .eq("id", paymentData.customer_id)
       .maybeSingle();
-    const balanceKnown = !balanceError
-      && updatedCustomer != null
-      && typeof updatedCustomer.current_balance === 'number';
+    const balanceKnown =
+      !balanceError &&
+      updatedCustomer != null &&
+      typeof updatedCustomer.current_balance === "number";
 
-    console.log('[process-payment] Payment processed successfully:', posted.payment_id);
+    console.log(
+      "[process-payment] Payment processed successfully:",
+      posted.payment_id,
+    );
     const result: PaymentResult = {
       success: true,
       payment_id: posted.payment_id,
-      message: 'Payment processed successfully',
+      message: "Payment processed successfully",
       details: {
         // the number the database generated is the one that counts
         payment_number: posted.payment_number ?? null,
         journal_id: posted.journal_id ?? null,
-        amount: typeof posted.amount === 'number' ? posted.amount : paymentData.amount,
-        customer_new_balance: balanceKnown ? updatedCustomer!.current_balance : null,
+        amount:
+          typeof posted.amount === "number"
+            ? posted.amount
+            : paymentData.amount,
+        customer_new_balance: balanceKnown
+          ? updatedCustomer!.current_balance
+          : null,
         customer_balance_known: balanceKnown,
-      }
+      },
     };
 
-    return new Response(
-      JSON.stringify(result),
-      { headers: respHeaders }
-    );
-
+    return new Response(JSON.stringify(result), { headers: respHeaders });
   } catch (error) {
-    console.error('[process-payment] Unexpected error:', error);
-    console.error('[process-payment] Unexpected error:', error);
+    console.error("[process-payment] Unexpected error:", error);
+    console.error("[process-payment] Unexpected error:", error);
     return new Response(
-      JSON.stringify({ success: false, error: 'Internal server error', code: 'INTERNAL_ERROR' }),
-      { status: 500, headers: respHeaders }
+      JSON.stringify({
+        success: false,
+        error: "Internal server error",
+        code: "INTERNAL_ERROR",
+      }),
+      { status: 500, headers: respHeaders },
     );
   }
 });

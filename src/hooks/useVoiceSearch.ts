@@ -1,5 +1,5 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
-import { haptics } from '@/lib/haptics';
+import { useState, useCallback, useRef, useEffect } from "react";
+import { haptics } from "@/lib/haptics";
 
 // Define SpeechRecognition types for TypeScript
 interface SpeechRecognitionEvent extends Event {
@@ -22,8 +22,10 @@ interface SpeechRecognition extends EventTarget {
   abort(): void;
   onstart: ((this: SpeechRecognition, ev: Event) => void) | null;
   onend: ((this: SpeechRecognition, ev: Event) => void) | null;
-  onresult: ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => void) | null;
-  onerror: ((this: SpeechRecognition, ev: SpeechRecognitionErrorEvent) => void) | null;
+  onresult:
+    ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => void) | null;
+  onerror:
+    ((this: SpeechRecognition, ev: SpeechRecognitionErrorEvent) => void) | null;
   onspeechend: ((this: SpeechRecognition, ev: Event) => void) | null;
 }
 
@@ -57,9 +59,11 @@ interface UseVoiceSearchReturn {
   resetTranscript: () => void;
 }
 
-export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSearchReturn {
+export function useVoiceSearch(
+  options: UseVoiceSearchOptions = {},
+): UseVoiceSearchReturn {
   const {
-    lang = 'ar-EG-u-nu-latn', // اللغة العربية المصرية كافتراضي
+    lang = "ar-EG-u-nu-latn", // اللغة العربية المصرية كافتراضي
     continuous = false,
     interimResults = true,
     onResult,
@@ -67,21 +71,23 @@ export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSea
   } = options;
 
   const [isListening, setIsListening] = useState(false);
-  const [transcript, setTranscript] = useState('');
-  const [interimTranscript, setInterimTranscript] = useState('');
+  const [transcript, setTranscript] = useState("");
+  const [interimTranscript, setInterimTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
-  
+
   const recognitionRef = useRef<SpeechRecognition | null>(null);
 
   // التحقق من دعم المتصفح
-  const isSupported = typeof window !== 'undefined' && 
+  const isSupported =
+    typeof window !== "undefined" &&
     !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
   // إنشاء كائن التعرف على الصوت
   const createRecognition = useCallback(() => {
     if (!isSupported) return null;
 
-    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRecognitionAPI =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognitionAPI) return null;
 
     const recognition = new SpeechRecognitionAPI();
@@ -98,12 +104,12 @@ export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSea
 
     recognition.onend = () => {
       setIsListening(false);
-      setInterimTranscript('');
+      setInterimTranscript("");
     };
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
-      let finalTranscript = '';
-      let currentInterim = '';
+      let finalTranscript = "";
+      let currentInterim = "";
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
@@ -115,8 +121,8 @@ export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSea
       }
 
       if (finalTranscript) {
-        setTranscript(prev => prev + finalTranscript);
-        setInterimTranscript('');
+        setTranscript((prev) => prev + finalTranscript);
+        setInterimTranscript("");
         haptics.success();
         onResult?.(finalTranscript);
       } else {
@@ -126,12 +132,12 @@ export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSea
 
     recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
       const errorMessages: Record<string, string> = {
-        'no-speech': 'لم يتم اكتشاف أي كلام',
-        'audio-capture': 'لا يوجد ميكروفون',
-        'not-allowed': 'تم رفض إذن الميكروفون',
-        'network': 'خطأ في الشبكة',
-        'aborted': 'تم إلغاء التسجيل',
-        'language-not-supported': 'اللغة غير مدعومة',
+        "no-speech": "لم يتم اكتشاف أي كلام",
+        "audio-capture": "لا يوجد ميكروفون",
+        "not-allowed": "تم رفض إذن الميكروفون",
+        network: "خطأ في الشبكة",
+        aborted: "تم إلغاء التسجيل",
+        "language-not-supported": "اللغة غير مدعومة",
       };
 
       const errorMessage = errorMessages[event.error] || `خطأ: ${event.error}`;
@@ -153,7 +159,7 @@ export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSea
   // بدء الاستماع
   const startListening = useCallback(() => {
     if (!isSupported) {
-      setError('البحث الصوتي غير مدعوم في هذا المتصفح');
+      setError("البحث الصوتي غير مدعوم في هذا المتصفح");
       return;
     }
 
@@ -168,7 +174,7 @@ export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSea
       try {
         recognition.start();
       } catch (e) {
-        setError('فشل في بدء التسجيل');
+        setError("فشل في بدء التسجيل");
       }
     }
   }, [createRecognition, isSupported]);
@@ -184,8 +190,8 @@ export function useVoiceSearch(options: UseVoiceSearchOptions = {}): UseVoiceSea
 
   // إعادة تعيين النص
   const resetTranscript = useCallback(() => {
-    setTranscript('');
-    setInterimTranscript('');
+    setTranscript("");
+    setInterimTranscript("");
     setError(null);
   }, []);
 

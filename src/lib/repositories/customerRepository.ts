@@ -8,16 +8,22 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { customerWriteSchema } from "@/lib/validations";
 import { sanitizeSearch } from "@/lib/utils/sanitize";
-import type { ColumnFilters } from '@/components/ui/column-filter';
-import { applyCustomerColumnFilters } from '@/lib/filters/customerColumnFilters';
-import { CUSTOMER_SELECT, CUSTOMER_FORBIDDEN_SORT_KEYS } from '@/lib/repositories/customerColumns';
+import type { ColumnFilters } from "@/components/ui/column-filter";
+import { applyCustomerColumnFilters } from "@/lib/filters/customerColumnFilters";
+import {
+  CUSTOMER_SELECT,
+  CUSTOMER_FORBIDDEN_SORT_KEYS,
+} from "@/lib/repositories/customerColumns";
 
-type Customer = Database['public']['Tables']['customers']['Row'];
-type CustomerInsert = Database['public']['Tables']['customers']['Insert'];
-type CustomerUpdate = Database['public']['Tables']['customers']['Update'];
-type CustomerAddress = Database['public']['Tables']['customer_addresses']['Row'];
-type CustomerAddressInsert = Database['public']['Tables']['customer_addresses']['Insert'];
-type CustomerCategory = Database['public']['Tables']['customer_categories']['Row'];
+type Customer = Database["public"]["Tables"]["customers"]["Row"];
+type CustomerInsert = Database["public"]["Tables"]["customers"]["Insert"];
+type CustomerUpdate = Database["public"]["Tables"]["customers"]["Update"];
+type CustomerAddress =
+  Database["public"]["Tables"]["customer_addresses"]["Row"];
+type CustomerAddressInsert =
+  Database["public"]["Tables"]["customer_addresses"]["Insert"];
+type CustomerCategory =
+  Database["public"]["Tables"]["customer_categories"]["Row"];
 
 // ============================================
 // Query Types
@@ -37,7 +43,7 @@ export interface CustomerFilters {
 
 export interface CustomerSort {
   key: string;
-  direction: 'asc' | 'desc' | null;
+  direction: "asc" | "desc" | null;
 }
 
 export interface CustomerPagination {
@@ -56,47 +62,67 @@ export interface BlockedCustomer {
 // ============================================
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function applyFilters<T extends { or: (...args: any[]) => any; eq: (...args: any[]) => any; neq: (...args: any[]) => any; gt: (...args: any[]) => any }>(
-  query: T,
-  filters: CustomerFilters
-): T {
+function applyFilters<
+  T extends {
+    or: (...args: any[]) => any;
+    eq: (...args: any[]) => any;
+    neq: (...args: any[]) => any;
+    gt: (...args: any[]) => any;
+  },
+>(query: T, filters: CustomerFilters): T {
   let q = query;
-  const { search, type, vip, governorate, status, category, noCommDays, inactiveDays, columnFilters } = filters;
+  const {
+    search,
+    type,
+    vip,
+    governorate,
+    status,
+    category,
+    noCommDays,
+    inactiveDays,
+    columnFilters,
+  } = filters;
   if (search) {
     const s = sanitizeSearch(search);
     // OPA-CUST-001: search spans the identifying fields that already exist on the
     // customers read model (no new columns, no new source of truth).
     q = q.or(
       `name.ilike.%${s}%,phone.ilike.%${s}%,phone2.ilike.%${s}%,email.ilike.%${s}%,` +
-      `tax_number.ilike.%${s}%,contact_person.ilike.%${s}%,city.ilike.%${s}%,governorate.ilike.%${s}%`
+        `tax_number.ilike.%${s}%,contact_person.ilike.%${s}%,city.ilike.%${s}%,governorate.ilike.%${s}%`,
     ) as typeof q;
   }
-  if (type && type !== 'all') q = q.eq('customer_type', type) as typeof q;
-  if (vip && vip !== 'all') {
-    if (vip === 'non-regular') {
-      q = q.neq('vip_level', 'regular') as typeof q;
+  if (type && type !== "all") q = q.eq("customer_type", type) as typeof q;
+  if (vip && vip !== "all") {
+    if (vip === "non-regular") {
+      q = q.neq("vip_level", "regular") as typeof q;
     } else {
-      q = q.eq('vip_level', vip) as typeof q;
+      q = q.eq("vip_level", vip) as typeof q;
     }
   }
-  if (governorate && governorate !== 'all') q = q.eq('governorate', governorate) as typeof q;
-  if (category && category !== 'all') q = q.eq('category_id', category) as typeof q;
-  if (status && status !== 'all') {
-    if (status === 'debtors') {
-      q = q.gt('current_balance', 0) as typeof q;
+  if (governorate && governorate !== "all")
+    q = q.eq("governorate", governorate) as typeof q;
+  if (category && category !== "all")
+    q = q.eq("category_id", category) as typeof q;
+  if (status && status !== "all") {
+    if (status === "debtors") {
+      q = q.gt("current_balance", 0) as typeof q;
     } else {
-      q = q.eq('is_active', status === 'active') as typeof q;
+      q = q.eq("is_active", status === "active") as typeof q;
     }
   }
   if (noCommDays) {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - Number(noCommDays));
-    q = q.or(`last_communication_at.is.null,last_communication_at.lte.${cutoff.toISOString()}`) as typeof q;
+    q = q.or(
+      `last_communication_at.is.null,last_communication_at.lte.${cutoff.toISOString()}`,
+    ) as typeof q;
   }
   if (inactiveDays) {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - Number(inactiveDays));
-    q = q.or(`last_activity_at.is.null,last_activity_at.lte.${cutoff.toISOString()}`) as typeof q;
+    q = q.or(
+      `last_activity_at.is.null,last_activity_at.lte.${cutoff.toISOString()}`,
+    ) as typeof q;
   }
   if (columnFilters) q = applyCustomerColumnFilters(q, columnFilters);
   return q;
@@ -114,10 +140,10 @@ export const customerRepository = {
   /** Active customers via PII-masked safe view, used by selectors. */
   async findActiveSafe(): Promise<Customer[]> {
     const { data, error } = await supabase
-      .from('customers_safe')
-      .select('*')
-      .eq('is_active', true)
-      .order('name');
+      .from("customers_safe")
+      .select("*")
+      .eq("is_active", true)
+      .order("name");
     if (error) throw error;
     return (data || []) as Customer[];
   },
@@ -125,20 +151,21 @@ export const customerRepository = {
   async findAll(
     filters: CustomerFilters,
     sort: CustomerSort,
-    pagination: CustomerPagination
+    pagination: CustomerPagination,
   ): Promise<{ data: Customer[]; count: number }> {
     // العمودين الماليين مسحوبين الصلاحية: الترتيب بيهم بيرمي permission denied.
     const sortColumn =
-      sort.key && !(CUSTOMER_FORBIDDEN_SORT_KEYS as readonly string[]).includes(sort.key)
+      sort.key &&
+      !(CUSTOMER_FORBIDDEN_SORT_KEYS as readonly string[]).includes(sort.key)
         ? sort.key
-        : 'created_at';
-    const sortAsc = sort.direction === 'asc';
+        : "created_at";
+    const sortAsc = sort.direction === "asc";
     const rangeFrom = (pagination.page - 1) * pagination.pageSize;
     const rangeTo = rangeFrom + pagination.pageSize - 1;
 
     let query = supabase
-      .from('customers')
-      .select(CUSTOMER_SELECT, { count: 'exact' })
+      .from("customers")
+      .select(CUSTOMER_SELECT, { count: "exact" })
       .order(sortColumn, { ascending: sortAsc })
       .range(rangeFrom, rangeTo);
 
@@ -151,9 +178,9 @@ export const customerRepository = {
 
   async findById(id: string): Promise<Customer | null> {
     const { data, error } = await supabase
-      .from('customers')
+      .from("customers")
       .select(CUSTOMER_SELECT)
-      .eq('id', id)
+      .eq("id", id)
       .single();
     if (error) throw error;
     if (!data) return null;
@@ -161,9 +188,9 @@ export const customerRepository = {
     // the credit limit, so they come from the masked view: a role that may see
     // money gets it, the rest get NULL and the profile shows a dash.
     const { data: money } = await supabase
-      .from('customers_safe')
-      .select('id, current_balance, credit_limit')
-      .eq('id', id)
+      .from("customers_safe")
+      .select("id, current_balance, credit_limit")
+      .eq("id", id)
       .maybeSingle();
     return {
       ...data,
@@ -175,10 +202,12 @@ export const customerRepository = {
   async create(payload: CustomerInsert): Promise<Customer> {
     const parsed = customerWriteSchema.safeParse(payload);
     if (!parsed.success) {
-      throw new Error(`بيانات غير صالحة: ${parsed.error.issues.map(i => i.message).join(', ')}`);
+      throw new Error(
+        `بيانات غير صالحة: ${parsed.error.issues.map((i) => i.message).join(", ")}`,
+      );
     }
     const { data, error } = await supabase
-      .from('customers')
+      .from("customers")
       .insert(payload)
       .select(CUSTOMER_SELECT)
       .single();
@@ -189,28 +218,27 @@ export const customerRepository = {
   async update(id: string, payload: CustomerUpdate): Promise<void> {
     const parsed = customerWriteSchema.partial().safeParse(payload);
     if (!parsed.success) {
-      throw new Error(`بيانات غير صالحة: ${parsed.error.issues.map(i => i.message).join(', ')}`);
+      throw new Error(
+        `بيانات غير صالحة: ${parsed.error.issues.map((i) => i.message).join(", ")}`,
+      );
     }
     const { error } = await supabase
-      .from('customers')
+      .from("customers")
       .update(payload)
-      .eq('id', id);
+      .eq("id", id);
     if (error) throw error;
   },
 
   async delete(id: string): Promise<void> {
-    const { error } = await supabase
-      .from('customers')
-      .delete()
-      .eq('id', id);
+    const { error } = await supabase.from("customers").delete().eq("id", id);
     if (error) throw error;
   },
 
   async updateImage(id: string, imageUrl: string | null): Promise<void> {
     const { error } = await supabase
-      .from('customers')
+      .from("customers")
       .update({ image_url: imageUrl })
-      .eq('id', id);
+      .eq("id", id);
     if (error) throw error;
   },
 
@@ -219,26 +247,25 @@ export const customerRepository = {
   // ============================================
 
   async bulkDelete(ids: string[]): Promise<void> {
-    const { error } = await supabase
-      .from('customers')
-      .delete()
-      .in('id', ids);
+    const { error } = await supabase.from("customers").delete().in("id", ids);
     if (error) throw error;
   },
 
   async bulkUpdateVip(ids: string[], vipLevel: string): Promise<void> {
     const { error } = await supabase
-      .from('customers')
-      .update({ vip_level: vipLevel as 'regular' | 'silver' | 'gold' | 'platinum' })
-      .in('id', ids);
+      .from("customers")
+      .update({
+        vip_level: vipLevel as "regular" | "silver" | "gold" | "platinum",
+      })
+      .in("id", ids);
     if (error) throw error;
   },
 
   async bulkUpdateStatus(ids: string[], isActive: boolean): Promise<void> {
     const { error } = await supabase
-      .from('customers')
+      .from("customers")
       .update({ is_active: isActive })
-      .in('id', ids);
+      .in("id", ids);
     if (error) throw error;
   },
 
@@ -247,21 +274,27 @@ export const customerRepository = {
   // ============================================
 
   async getStats(): Promise<Record<string, number>> {
-    const { data, error } = await supabase.rpc('get_customer_stats');
+    const { data, error } = await supabase.rpc("get_customer_stats");
     if (error) throw error;
     return data as Record<string, number>;
   },
 
   async batchValidateDelete(ids: string[]): Promise<BlockedCustomer[]> {
-    const { data, error } = await supabase.rpc('batch_validate_delete', { p_ids: ids });
+    const { data, error } = await supabase.rpc("batch_validate_delete", {
+      p_ids: ids,
+    });
     if (error) throw error;
     return (data || []) as BlockedCustomer[];
   },
 
-  async logBulkOperation(action: string, ids: string[], details: Record<string, unknown>): Promise<void> {
-    await supabase.rpc('log_bulk_operation', {
+  async logBulkOperation(
+    action: string,
+    ids: string[],
+    details: Record<string, unknown>,
+  ): Promise<void> {
+    await supabase.rpc("log_bulk_operation", {
       _action: action,
-      _entity_type: 'customers',
+      _entity_type: "customers",
       _entity_ids: ids,
       _details: JSON.stringify(details),
     });
@@ -273,34 +306,35 @@ export const customerRepository = {
 
   async findAddresses(customerId: string): Promise<CustomerAddress[]> {
     const { data, error } = await supabase
-      .from('customer_addresses')
-      .select('*')
-      .eq('customer_id', customerId)
-      .order('is_default', { ascending: false });
+      .from("customer_addresses")
+      .select("*")
+      .eq("customer_id", customerId)
+      .order("is_default", { ascending: false });
     if (error) throw error;
     return (data || []) as CustomerAddress[];
   },
 
   async createAddress(payload: CustomerAddressInsert): Promise<void> {
-    const { error } = await supabase
-      .from('customer_addresses')
-      .insert(payload);
+    const { error } = await supabase.from("customer_addresses").insert(payload);
     if (error) throw error;
   },
 
-  async updateAddress(id: string, payload: Partial<CustomerAddressInsert>): Promise<void> {
+  async updateAddress(
+    id: string,
+    payload: Partial<CustomerAddressInsert>,
+  ): Promise<void> {
     const { error } = await supabase
-      .from('customer_addresses')
+      .from("customer_addresses")
       .update(payload)
-      .eq('id', id);
+      .eq("id", id);
     if (error) throw error;
   },
 
   async deleteAddress(id: string): Promise<void> {
     const { error } = await supabase
-      .from('customer_addresses')
+      .from("customer_addresses")
       .delete()
-      .eq('id', id);
+      .eq("id", id);
     if (error) throw error;
   },
 
@@ -310,9 +344,9 @@ export const customerRepository = {
 
   async findCategories(): Promise<CustomerCategory[]> {
     const { data, error } = await supabase
-      .from('customer_categories')
-      .select('*')
-      .order('name');
+      .from("customer_categories")
+      .select("*")
+      .order("name");
     if (error) throw error;
     return (data || []) as CustomerCategory[];
   },
@@ -321,25 +355,29 @@ export const customerRepository = {
   // Lightweight pickers (for Select/Combobox)
   // ============================================
 
-  async listForSelect(limit = 500): Promise<Array<Pick<Customer, 'id' | 'name'>>> {
+  async listForSelect(
+    limit = 500,
+  ): Promise<Array<Pick<Customer, "id" | "name">>> {
     const { data, error } = await supabase
-      .from('customers')
-      .select('id, name')
-      .order('name')
+      .from("customers")
+      .select("id, name")
+      .order("name")
       .limit(limit);
     if (error) throw error;
-    return (data || []) as Array<Pick<Customer, 'id' | 'name'>>;
+    return (data || []) as Array<Pick<Customer, "id" | "name">>;
   },
 
   /** Bounded values for customer table filter pickers; existing RLS remains authoritative. */
-  async listFilterOptions(limit = 500): Promise<Array<Pick<Customer, 'id' | 'name' | 'city'>>> {
+  async listFilterOptions(
+    limit = 500,
+  ): Promise<Array<Pick<Customer, "id" | "name" | "city">>> {
     const { data, error } = await supabase
-      .from('customers')
-      .select('id, name, city')
-      .order('name')
+      .from("customers")
+      .select("id, name, city")
+      .order("name")
       .limit(limit);
     if (error) throw error;
-    return (data || []) as Array<Pick<Customer, 'id' | 'name' | 'city'>>;
+    return (data || []) as Array<Pick<Customer, "id" | "name" | "city">>;
   },
 
   // ============================================
@@ -351,7 +389,7 @@ export const customerRepository = {
     content: string;
     isPinned?: boolean;
   }) {
-    const { error } = await supabase.from('customer_notes').insert({
+    const { error } = await supabase.from("customer_notes").insert({
       customer_id: input.customerId,
       user_id: input.userId,
       content: input.content,
@@ -364,35 +402,42 @@ export const customerRepository = {
   // Analytical reads (RPC-backed) — Batch A1
   // ============================================
   async getAging(customerId: string): Promise<CustomerAgingResult> {
-    const { data, error } = await supabase.rpc('get_customer_aging', { _customer_id: customerId });
+    const { data, error } = await supabase.rpc("get_customer_aging", {
+      _customer_id: customerId,
+    });
     if (error) throw error;
     return (data ?? {}) as unknown as CustomerAgingResult;
   },
 
   async getHealthScore(customerId: string): Promise<CustomerHealthResult> {
-    const { data, error } = await supabase.rpc('get_customer_health_score', { _customer_id: customerId });
+    const { data, error } = await supabase.rpc("get_customer_health_score", {
+      _customer_id: customerId,
+    });
     if (error) throw error;
     return (data ?? {}) as unknown as CustomerHealthResult;
   },
 
   async getStatement(
     customerId: string,
-    opts: { dateFrom?: string; dateTo?: string } = {}
+    opts: { dateFrom?: string; dateTo?: string } = {},
   ): Promise<StatementRow[]> {
     const params: Record<string, unknown> = { _customer_id: customerId };
     if (opts.dateFrom) params._date_from = opts.dateFrom;
     if (opts.dateTo) params._date_to = opts.dateTo;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await supabase.rpc('get_customer_statement', params as any);
+    const { data, error } = await supabase.rpc(
+      "get_customer_statement",
+      params as any,
+    );
     if (error) throw error;
     return (data ?? []).map((row: Record<string, unknown>) => ({
-      entry_date: String(row.entry_date ?? ''),
-      entry_type: String(row.entry_type ?? ''),
-      reference: String(row.reference ?? ''),
+      entry_date: String(row.entry_date ?? ""),
+      entry_type: String(row.entry_type ?? ""),
+      reference: String(row.reference ?? ""),
       debit: Number(row.debit ?? 0),
       credit: Number(row.credit ?? 0),
       running_balance: Number(row.running_balance ?? 0),
-      status: String(row.status ?? ''),
+      status: String(row.status ?? ""),
     }));
   },
 };
@@ -400,7 +445,10 @@ export const customerRepository = {
 // ============================================
 // Shared result shapes (Batch A1)
 // ============================================
-export interface AgingBucket { amount: number; count: number }
+export interface AgingBucket {
+  amount: number;
+  count: number;
+}
 export interface CustomerAgingResult {
   bucket_0_30?: AgingBucket;
   bucket_31_60?: AgingBucket;
@@ -411,7 +459,7 @@ export interface CustomerAgingResult {
 }
 export interface CustomerHealthResult {
   score: number;
-  grade: 'excellent' | 'good' | 'warning' | 'critical';
+  grade: "excellent" | "good" | "warning" | "critical";
   recommendations: string[];
   credit_score?: number;
   dso_score?: number;

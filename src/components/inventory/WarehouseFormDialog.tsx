@@ -42,12 +42,19 @@ const DEFAULT_VALUES: WarehouseFormValues = {
   is_active: true,
 };
 
-const WarehouseFormDialog = ({ open, onOpenChange, warehouse }: WarehouseFormDialogProps) => {
+const WarehouseFormDialog = ({
+  open,
+  onOpenChange,
+  warehouse,
+}: WarehouseFormDialogProps) => {
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
-    meta: { successMessage: 'تم حفظ المستودع' },
-    mutationFn: async (params: { payload: Record<string, unknown>; isEditing: boolean }) => {
+    meta: { successMessage: "تم حفظ المستودع" },
+    mutationFn: async (params: {
+      payload: Record<string, unknown>;
+      isEditing: boolean;
+    }) => {
       if (params.isEditing && warehouse) {
         const { error } = await supabase
           .from("warehouses")
@@ -67,7 +74,9 @@ const WarehouseFormDialog = ({ open, onOpenChange, warehouse }: WarehouseFormDia
   });
 
   const toast = useMutationToast({
-    successTitle: warehouse ? "تم تحديث المستودع بنجاح" : "تم إضافة المستودع بنجاح",
+    successTitle: warehouse
+      ? "تم تحديث المستودع بنجاح"
+      : "تم إضافة المستودع بنجاح",
     errorTitle: "حدث خطأ",
   });
 
@@ -93,7 +102,10 @@ const WarehouseFormDialog = ({ open, onOpenChange, warehouse }: WarehouseFormDia
       is_active: v.is_active,
     }),
     mutationFn: (payload, ctx) =>
-      mutation.mutateAsync({ payload: payload as Record<string, unknown>, isEditing: ctx.isEditing }),
+      mutation.mutateAsync({
+        payload: payload as Record<string, unknown>,
+        isEditing: ctx.isEditing,
+      }),
     onSuccess: () => {
       toast.onSuccess();
       onOpenChange(false);
@@ -133,7 +145,11 @@ const WarehouseFormDialog = ({ open, onOpenChange, warehouse }: WarehouseFormDia
 
           <div>
             <Label htmlFor="location">الموقع</Label>
-            <Input id="location" {...register("location")} placeholder="العنوان أو الموقع" />
+            <Input
+              id="location"
+              {...register("location")}
+              placeholder="العنوان أو الموقع"
+            />
           </div>
 
           <div>
@@ -150,7 +166,9 @@ const WarehouseFormDialog = ({ open, onOpenChange, warehouse }: WarehouseFormDia
             <Switch
               id="is_active"
               checked={watch("is_active")}
-              onCheckedChange={(checked) => setValue("is_active", checked, { shouldDirty: true })}
+              onCheckedChange={(checked) =>
+                setValue("is_active", checked, { shouldDirty: true })
+              }
             />
             <Label htmlFor="is_active">مستودع نشط</Label>
           </div>

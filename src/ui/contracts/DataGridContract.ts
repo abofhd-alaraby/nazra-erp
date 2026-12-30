@@ -148,7 +148,8 @@ export type FinancialStateName =
 export type FinancialTone = "success" | "warning" | "destructive" | "neutral";
 
 /** Optional glyph the renderer draws next to the label. */
-export type FinancialGlyph = "check" | "clock" | "alert" | "ban" | "pencil" | "send";
+export type FinancialGlyph =
+  "check" | "clock" | "alert" | "ban" | "pencil" | "send";
 
 /* ──────────────────────────────────────────────────────────────────────────
  * Cells — the kind decides the number/alignment/overflow rules (ERP-2)
@@ -173,13 +174,7 @@ export type GridCellKind =
  * ────────────────────────────────────────────────────────────────────────── */
 
 export type GridPermission =
-  | "view"
-  | "create"
-  | "edit"
-  | "delete"
-  | "approve"
-  | "export"
-  | "print";
+  "view" | "create" | "edit" | "delete" | "approve" | "export" | "print";
 
 export interface GridActionSpec {
   readonly id: string;

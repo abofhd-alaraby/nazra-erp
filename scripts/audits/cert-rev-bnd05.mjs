@@ -53,14 +53,15 @@ const CLASSIFICATION = {
     rationale:
       "Derives the tenant itself: `_tenant := public.get_current_tenant()` and filters user_roles/role_limits on it. The heuristic missed the predicate because it is held in a variable.",
   },
-  "check_financial_limit(_user_id uuid, _tenant uuid, _limit_type text, _amount numeric)": {
-    class: "REMEDIATION_REQUIRED",
-    severity: "low",
-    rationale:
-      "SECURITY DEFINER, EXECUTE granted to authenticated, `_tenant` is caller-controlled and never compared to get_current_tenant(). A caller who knows a foreign tenant id and a foreign user id can learn whether an amount is within that tenant's role limit — a boolean oracle over foreign configuration. No write path. Legacy overload; the 3-arg form supersedes it.",
-    remediation:
-      "Either drop the 4-arg overload or add `if _tenant <> public.get_current_tenant() then return false; end if;`.",
-  },
+  "check_financial_limit(_user_id uuid, _tenant uuid, _limit_type text, _amount numeric)":
+    {
+      class: "REMEDIATION_REQUIRED",
+      severity: "low",
+      rationale:
+        "SECURITY DEFINER, EXECUTE granted to authenticated, `_tenant` is caller-controlled and never compared to get_current_tenant(). A caller who knows a foreign tenant id and a foreign user id can learn whether an amount is within that tenant's role limit — a boolean oracle over foreign configuration. No write path. Legacy overload; the 3-arg form supersedes it.",
+      remediation:
+        "Either drop the 4-arg overload or add `if _tenant <> public.get_current_tenant() then return false; end if;`.",
+    },
   "find_duplicate_customers(p_tenant_id uuid DEFAULT NULL::uuid)": {
     class: "REMEDIATION_REQUIRED",
     severity: "medium",
@@ -172,7 +173,9 @@ const reviewed = rows.map((r) => {
   const key = `${r.proname}(${r.args})`;
   const decided =
     CLASSIFICATION[key] ??
-    Object.entries(CLASSIFICATION).find(([k]) => k.startsWith(`${r.proname}(`))?.[1] ??
+    Object.entries(CLASSIFICATION).find(([k]) =>
+      k.startsWith(`${r.proname}(`),
+    )?.[1] ??
     autoClassify(r);
   return {
     function: key,
@@ -194,7 +197,9 @@ const reviewed = rows.map((r) => {
         : "inherited from the row / caller argument",
     caller_controlled_tenant_id: /tenant\w*\s+uuid/.test(r.args),
     cross_tenant_reachable:
-      r.authenticated_execute && r.security_definer && /tenant\w*\s+uuid/.test(r.args)
+      r.authenticated_execute &&
+      r.security_definer &&
+      /tenant\w*\s+uuid/.test(r.args)
         ? "yes — definer + client grant + caller-supplied tenant"
         : r.authenticated_execute
           ? "client-reachable; see rationale"
@@ -221,7 +226,10 @@ for (const name of observed) {
   }
 }
 
-const counts = reviewed.reduce((a, r) => ({ ...a, [r.class]: (a[r.class] ?? 0) + 1 }), {});
+const counts = reviewed.reduce(
+  (a, r) => ({ ...a, [r.class]: (a[r.class] ?? 0) + 1 }),
+  {},
+);
 const remediation = reviewed.filter((r) => r.class === "REMEDIATION_REQUIRED");
 
 let journalProof = null;
@@ -238,7 +246,10 @@ const record = {
   generatedAt: new Date().toISOString(),
   mutation: "none — read-only review",
   source: "live catalog (pg_proc / pg_trigger / has_function_privilege)",
-  ph1aArtifact: { generatedAt: ph1a.generatedAt, x6: ph1a.summary.x6_tenant_rpcs },
+  ph1aArtifact: {
+    generatedAt: ph1a.generatedAt,
+    x6: ph1a.summary.x6_tenant_rpcs,
+  },
   observedNames: observed.length,
   reviewedEntries: reviewed.length,
   counts,
@@ -272,7 +283,11 @@ mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${JSON.stringify(record, null, 2)}\n`);
 console.log(
   JSON.stringify(
-    { counts, remediationRequired: record.remediationRequired, verdict: record.verdict },
+    {
+      counts,
+      remediationRequired: record.remediationRequired,
+      verdict: record.verdict,
+    },
     null,
     2,
   ),

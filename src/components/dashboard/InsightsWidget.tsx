@@ -1,9 +1,14 @@
-import React from 'react';
-import { useNavigate } from '@/lib/router-compat';
-import { CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { AlertTriangle, AlertCircle, Info as InfoIcon, CheckCircle } from '@/ui/icons';
-import type { BusinessInsight } from '@/hooks/useBusinessInsights';
+import React from "react";
+import { useNavigate } from "@/lib/router-compat";
+import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  AlertTriangle,
+  AlertCircle,
+  Info as InfoIcon,
+  CheckCircle,
+} from "@/ui/icons";
+import type { BusinessInsight } from "@/hooks/useBusinessInsights";
 
 const insightIcons: Record<string, React.ElementType> = {
   error: AlertCircle,
@@ -13,10 +18,10 @@ const insightIcons: Record<string, React.ElementType> = {
 };
 
 const insightColors: Record<string, string> = {
-  error: 'border-destructive/30 bg-destructive/5 text-destructive',
-  warning: 'border-warning/30 bg-warning/5 text-warning',
-  info: 'border-info/30 bg-info/5 text-info',
-  success: 'border-success/30 bg-success/5 text-success',
+  error: "border-destructive/30 bg-destructive/5 text-destructive",
+  warning: "border-warning/30 bg-warning/5 text-warning",
+  info: "border-info/30 bg-info/5 text-info",
+  success: "border-success/30 bg-success/5 text-success",
 };
 
 interface InsightsWidgetProps {
@@ -47,7 +52,9 @@ export function InsightsWidget({ insights }: InsightsWidgetProps) {
                   <p className="text-xs opacity-80">{insight.message}</p>
                 </div>
                 {insight.count && (
-                  <Badge variant="secondary" className="shrink-0">{insight.count}</Badge>
+                  <Badge variant="secondary" className="shrink-0">
+                    {insight.count}
+                  </Badge>
                 )}
               </div>
             );

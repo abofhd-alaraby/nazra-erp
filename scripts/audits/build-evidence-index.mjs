@@ -6,7 +6,13 @@
  * downstream tooling (UX-2 entry gate) has a single manifest of all
  * evidence artifacts.
  */
-import { readdirSync, readFileSync, writeFileSync, statSync, existsSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  statSync,
+  existsSync,
+} from "node:fs";
 import { execSync } from "node:child_process";
 import { resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +32,10 @@ function listFiles(prefix) {
 
 function commit() {
   try {
-    return execSync("git rev-parse HEAD", { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] })
+    return execSync("git rev-parse HEAD", {
+      cwd: ROOT,
+      stdio: ["ignore", "pipe", "ignore"],
+    })
       .toString()
       .trim();
   } catch {
@@ -42,14 +51,22 @@ const snapshots = existsSync(resolve(DIR, "snapshots"))
 
 const hashesPath = resolve(DIR, "snapshots/hashes.json");
 const hashes = existsSync(hashesPath)
-  ? JSON.parse(readFileSync(hashesPath, "utf8")).hashes ?? {}
+  ? (JSON.parse(readFileSync(hashesPath, "utf8")).hashes ?? {})
   : {};
 
-const manifestSrc = existsSync(resolve(ROOT, "src/ui/__integration__/integration.manifest.ts"))
-  ? readFileSync(resolve(ROOT, "src/ui/__integration__/integration.manifest.ts"), "utf8")
+const manifestSrc = existsSync(
+  resolve(ROOT, "src/ui/__integration__/integration.manifest.ts"),
+)
+  ? readFileSync(
+      resolve(ROOT, "src/ui/__integration__/integration.manifest.ts"),
+      "utf8",
+    )
   : "";
-const fingerprint = (manifestSrc.match(/fingerprint:\s*"([^"]+)"/) ?? [])[1] ?? null;
-const manifestSchema = Number((manifestSrc.match(/manifestSchema:\s*(\d+)/) ?? [])[1] ?? 0);
+const fingerprint =
+  (manifestSrc.match(/fingerprint:\s*"([^"]+)"/) ?? [])[1] ?? null;
+const manifestSchema = Number(
+  (manifestSrc.match(/manifestSchema:\s*(\d+)/) ?? [])[1] ?? 0,
+);
 
 const index = {
   schemaVersion: 1,
@@ -60,11 +77,21 @@ const index = {
   perf: listFiles("perf."),
   snapshots,
   hashes,
-  coverage: existsSync(resolve(DIR, "adapter-coverage.json")) ? "adapter-coverage.json" : null,
-  knownFindings: existsSync(resolve(DIR, "known-findings.json")) ? "known-findings.json" : null,
-  successCriteria: existsSync(resolve(DIR, "success-criteria.json")) ? "success-criteria.json" : null,
-  readiness: existsSync(resolve(DIR, "ux2-readiness.json")) ? "ux2-readiness.json" : null,
+  coverage: existsSync(resolve(DIR, "adapter-coverage.json"))
+    ? "adapter-coverage.json"
+    : null,
+  knownFindings: existsSync(resolve(DIR, "known-findings.json"))
+    ? "known-findings.json"
+    : null,
+  successCriteria: existsSync(resolve(DIR, "success-criteria.json"))
+    ? "success-criteria.json"
+    : null,
+  readiness: existsSync(resolve(DIR, "ux2-readiness.json"))
+    ? "ux2-readiness.json"
+    : null,
 };
 
 writeFileSync(OUT, JSON.stringify(index, null, 2) + "\n");
-console.log(`[audit:evidence-index] OK — snapshots=${snapshots.length} events=${index.events.length} perf=${index.perf.length}`);
+console.log(
+  `[audit:evidence-index] OK — snapshots=${snapshots.length} events=${index.events.length} perf=${index.perf.length}`,
+);

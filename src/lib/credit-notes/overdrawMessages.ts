@@ -1,4 +1,4 @@
-import { formatNumber } from '@/lib/format';
+import { formatNumber } from "@/lib/format";
 /**
  * Unified messages for "return quantity exceeds available" errors.
  * Used by:
@@ -9,7 +9,7 @@ import { formatNumber } from '@/lib/format';
  * Keep wording, units, and rounding consistent across all surfaces.
  */
 
-const CURRENCY = 'ج.م';
+const CURRENCY = "ج.م";
 
 /** Round to 2 decimal places using the project standard formula */
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -30,13 +30,13 @@ export interface OverdrawContext {
   available: number;
   originalQty?: number;
   alreadyReturned?: number;
-  source?: 'client' | 'trigger' | 'precheck';
+  source?: "client" | "trigger" | "precheck";
 }
 
 /** Build the canonical product label: «Name (SKU)» / «Name» / «(SKU)» */
 function buildProductLabel(name?: string, sku?: string): string | null {
-  const n = (name ?? '').trim();
-  const s = (sku ?? '').trim();
+  const n = (name ?? "").trim();
+  const s = (sku ?? "").trim();
   if (n && s) return `«${n} (${s})»`;
   if (n) return `«${n}»`;
   if (s) return `«${s}»`;
@@ -56,25 +56,31 @@ export function formatReturnOverdraw(ctx: OverdrawContext): string {
   const label = buildProductLabel(ctx.productName, ctx.productSku);
   const head = label
     ? `${label}: تجاوزت الكمية المتاحة للإرجاع`
-    : 'تجاوزت الكمية المتاحة للإرجاع';
+    : "تجاوزت الكمية المتاحة للإرجاع";
 
   const main = `المطلوب ${fmtQty(requested)} • المتاح ${fmtQty(available)} • الفرق ${fmtQty(diff)}`;
 
   const tail =
     ctx.originalQty !== undefined && ctx.alreadyReturned !== undefined
       ? ` (الأصلية ${fmtQty(ctx.originalQty)} − المُرجعة سابقاً ${fmtQty(ctx.alreadyReturned)})`
-      : '';
+      : "";
 
   return `${head} — ${main}${tail}`;
 }
 
 /** Specific case: requested = 0 / negative / NaN */
-export function formatInvalidQty(reason: 'nan' | 'negative' | 'zero' | 'none-available'): string {
+export function formatInvalidQty(
+  reason: "nan" | "negative" | "zero" | "none-available",
+): string {
   switch (reason) {
-    case 'nan': return 'قيمة غير صالحة — أدخل رقماً صحيحاً';
-    case 'negative': return 'الكمية لا يمكن أن تكون سالبة';
-    case 'zero': return 'الكمية المطلوبة = 0 — أدخل قيمة أكبر من صفر';
-    case 'none-available': return 'لا توجد كمية متاحة للإرجاع — تم إرجاع كل الكمية سابقاً';
+    case "nan":
+      return "قيمة غير صالحة — أدخل رقماً صحيحاً";
+    case "negative":
+      return "الكمية لا يمكن أن تكون سالبة";
+    case "zero":
+      return "الكمية المطلوبة = 0 — أدخل قيمة أكبر من صفر";
+    case "none-available":
+      return "لا توجد كمية متاحة للإرجاع — تم إرجاع كل الكمية سابقاً";
   }
 }
 
@@ -89,16 +95,21 @@ export function formatInvalidQty(reason: 'nan' | 'negative' | 'zero' | 'none-ava
  */
 export interface DbOverdrawResolver {
   /** Resolve a product label (name + sku) for an invoice item id, when known */
-  resolveProduct?: (invoiceItemId: string) => { name?: string; sku?: string } | undefined;
+  resolveProduct?: (
+    invoiceItemId: string,
+  ) => { name?: string; sku?: string } | undefined;
 }
 
-export function parseDbOverdraw(raw: string, resolver?: DbOverdrawResolver): string | null {
+export function parseDbOverdraw(
+  raw: string,
+  resolver?: DbOverdrawResolver,
+): string | null {
   // Trigger format (with extra context). Capture the invoice item id to resolve the product.
   const m1 = raw.match(
     /Quantity\s+([\d.]+)\s+exceeds returnable amount\s+([\d.]+)\s+for invoice item\s+(\S+?)(?=\s|$|\()(?:[^()]*\(original:\s*([\d.]+),\s*already returned:\s*([\d.]+)\))?/i,
   );
   if (m1) {
-    const itemId = m1[3]?.replace(/[.,;:]+$/, '');
+    const itemId = m1[3]?.replace(/[.,;:]+$/, "");
     const product = itemId ? resolver?.resolveProduct?.(itemId) : undefined;
     return formatReturnOverdraw({
       requested: Number(m1[1]),
@@ -107,7 +118,7 @@ export function parseDbOverdraw(raw: string, resolver?: DbOverdrawResolver): str
       alreadyReturned: m1[5] ? Number(m1[5]) : undefined,
       productName: product?.name,
       productSku: product?.sku,
-      source: 'trigger',
+      source: "trigger",
     });
   }
 
@@ -116,7 +127,7 @@ export function parseDbOverdraw(raw: string, resolver?: DbOverdrawResolver): str
     /Item\s+(\S+):\s+returning\s+([\d.]+)\s+\+\s+already-returned\s+([\d.]+)\s+exceeds sold\s+([\d.]+)/i,
   );
   if (m2) {
-    const itemId = m2[1]?.replace(/[.,;:]+$/, '');
+    const itemId = m2[1]?.replace(/[.,;:]+$/, "");
     const product = itemId ? resolver?.resolveProduct?.(itemId) : undefined;
     const requested = Number(m2[2]);
     const already = Number(m2[3]);
@@ -128,7 +139,7 @@ export function parseDbOverdraw(raw: string, resolver?: DbOverdrawResolver): str
       alreadyReturned: already,
       productName: product?.name,
       productSku: product?.sku,
-      source: 'precheck',
+      source: "precheck",
     });
   }
 

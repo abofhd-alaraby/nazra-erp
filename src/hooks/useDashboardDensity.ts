@@ -1,6 +1,6 @@
-import { usePersistentState } from '@/hooks/usePersistentState';
+import { usePersistentState } from "@/hooks/usePersistentState";
 
-export type DashboardDensity = 'comfortable' | 'compact';
+export type DashboardDensity = "comfortable" | "compact";
 
 /**
  * تفضيل كثافة عرض لوحة التحكم (مضغوط / عادي).
@@ -8,13 +8,13 @@ export type DashboardDensity = 'comfortable' | 'compact';
  */
 export function useDashboardDensity() {
   const [density, setDensity] = usePersistentState<DashboardDensity>(
-    'dashboard:density',
-    'comfortable',
+    "dashboard:density",
+    "comfortable",
     { version: 1 },
   );
 
   const toggle = () =>
-    setDensity((prev) => (prev === 'compact' ? 'comfortable' : 'compact'));
+    setDensity((prev) => (prev === "compact" ? "comfortable" : "compact"));
 
-  return { density, setDensity, toggle, isCompact: density === 'compact' };
+  return { density, setDensity, toggle, isCompact: density === "compact" };
 }

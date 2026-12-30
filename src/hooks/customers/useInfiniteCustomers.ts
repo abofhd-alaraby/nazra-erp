@@ -32,8 +32,8 @@ export function useInfiniteCustomers({
   const handleLoadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
       setIsFetchingNextPage(true);
-      if (isMobile) setMobilePage(prev => prev + 1);
-      else setDesktopPage(prev => prev + 1);
+      if (isMobile) setMobilePage((prev) => prev + 1);
+      else setDesktopPage((prev) => prev + 1);
     }
   }, [hasNextPage, isFetchingNextPage, isMobile]);
 
@@ -49,26 +49,29 @@ export function useInfiniteCustomers({
   }, [...resetDeps, pageSize, isMobile]);
 
   /** Call after list query returns to accumulate page data */
-  const feedPage = useCallback((customers: Customer[], count: number) => {
-    setTotalCount(count);
-    // Always clear the in-flight flag, including for an empty page (OPA-CUST-002).
-    setIsFetchingNextPage(false);
-    if (customers.length > 0) {
-      if (isMobile) {
-        setMobilePages(prev => {
-          const updated = [...prev];
-          updated[mobilePage - 1] = customers;
-          return updated;
-        });
-      } else {
-        setDesktopPages(prev => {
-          const updated = [...prev];
-          updated[desktopPage - 1] = customers;
-          return updated;
-        });
+  const feedPage = useCallback(
+    (customers: Customer[], count: number) => {
+      setTotalCount(count);
+      // Always clear the in-flight flag, including for an empty page (OPA-CUST-002).
+      setIsFetchingNextPage(false);
+      if (customers.length > 0) {
+        if (isMobile) {
+          setMobilePages((prev) => {
+            const updated = [...prev];
+            updated[mobilePage - 1] = customers;
+            return updated;
+          });
+        } else {
+          setDesktopPages((prev) => {
+            const updated = [...prev];
+            updated[desktopPage - 1] = customers;
+            return updated;
+          });
+        }
       }
-    }
-  }, [isMobile, mobilePage, desktopPage]);
+    },
+    [isMobile, mobilePage, desktopPage],
+  );
 
   const allData = useMemo(() => {
     return isMobile ? mobilePages.flat() : desktopPages.flat();
@@ -81,12 +84,20 @@ export function useInfiniteCustomers({
     const el = desktopSentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) handleLoadMore(); },
-      { threshold: 0.1, rootMargin: '200px' },
+      ([entry]) => {
+        if (entry.isIntersecting) handleLoadMore();
+      },
+      { threshold: 0.1, rootMargin: "200px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [isMobile, hasNextPage, isFetchingNextPage, handleLoadMore, allData.length]);
+  }, [
+    isMobile,
+    hasNextPage,
+    isFetchingNextPage,
+    handleLoadMore,
+    allData.length,
+  ]);
 
   return {
     currentPage,

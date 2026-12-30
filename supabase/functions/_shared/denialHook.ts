@@ -31,10 +31,10 @@ export type DenialContext = {
 };
 
 /** Refusal classes worth recording: permission denied, check violation, raise. */
-const REFUSAL_CODES = new Set(['42501', '23514', 'P0001']);
+const REFUSAL_CODES = new Set(["42501", "23514", "P0001"]);
 
 /** The reporting call itself must never be reported, or a failure loops. */
-const REPORT_PATH = '/rpc/nz_app_record_denial';
+const REPORT_PATH = "/rpc/nz_app_record_denial";
 
 /** A report that has not answered in this long is abandoned: recording never stalls a request. */
 export const REPORT_TIMEOUT_MS = 2000;
@@ -42,7 +42,9 @@ export const REPORT_TIMEOUT_MS = 2000;
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
     work,
-    new Promise<T>((_resolve, reject) => setTimeout(() => reject(new Error('DENIAL_REPORT_TIMEOUT')), ms)),
+    new Promise<T>((_resolve, reject) =>
+      setTimeout(() => reject(new Error("DENIAL_REPORT_TIMEOUT")), ms),
+    ),
   ]);
 }
 
@@ -52,11 +54,15 @@ function tableFromUrl(url: string): string | null {
 }
 
 function operationFromMethod(method?: string): string {
-  switch ((method ?? 'GET').toUpperCase()) {
-    case 'PATCH': return 'update';
-    case 'DELETE': return 'delete';
-    case 'POST': return 'insert';
-    default: return 'read';
+  switch ((method ?? "GET").toUpperCase()) {
+    case "PATCH":
+      return "update";
+    case "DELETE":
+      return "delete";
+    case "POST":
+      return "insert";
+    default:
+      return "read";
   }
 }
 
@@ -69,7 +75,7 @@ export function withDenialReporting(
     const response = await baseFetch(input, init);
     if (response.ok) return response;
 
-    const url = typeof input === 'string' ? input : (input as Request).url;
+    const url = typeof input === "string" ? input : (input as Request).url;
     if (url.includes(REPORT_PATH)) return response;
 
     let body: { code?: string; message?: string } | null = null;
@@ -85,11 +91,15 @@ export function withDenialReporting(
     // Fire and forget, bounded, and never allowed to change what the caller sees.
     // The record this produces is UNCONFIRMED: nothing here proves it was stored.
     const who = context();
-    const operationId = response.headers.get('x-correlation-id') ?? who.correlationId ?? null;
+    const operationId =
+      response.headers.get("x-correlation-id") ?? who.correlationId ?? null;
     void withTimeout(
       report({
         sqlstate,
-        message: (body?.message ?? response.statusText ?? 'refused').slice(0, 500),
+        message: (body?.message ?? response.statusText ?? "refused").slice(
+          0,
+          500,
+        ),
         table: tableFromUrl(url),
         operation: operationFromMethod(init?.method),
         correlationId: operationId ? operationId.slice(0, 128) : null,
@@ -107,9 +117,11 @@ export function withDenialReporting(
  * The reporter: one call to the database hook, in its own request, after the
  * refusal has already happened. Safe to call repeatedly; the hook is append-only.
  */
-export function makeDenialReporter(rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown>) {
+export function makeDenialReporter(
+  rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown>,
+) {
   return async (r: Refusal) => {
-    await rpc('nz_app_record_denial', {
+    await rpc("nz_app_record_denial", {
       p_sqlstate: r.sqlstate,
       p_table: r.table ?? null,
       p_operation: r.operation ?? null,
@@ -126,7 +138,11 @@ export function makeDenialReporter(rpc: (fn: string, args: Record<string, unknow
  * already wired, so every refused write from an edge function is recorded too.
  */
 export function denialClient(
-  createClient: (url: string, key: string, options?: Record<string, unknown>) => any,
+  createClient: (
+    url: string,
+    key: string,
+    options?: Record<string, unknown>,
+  ) => any,
   url: string,
   key: string,
   options: Record<string, unknown> & { context?: () => DenialContext } = {},

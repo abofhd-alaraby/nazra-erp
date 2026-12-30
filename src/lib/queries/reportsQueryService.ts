@@ -27,7 +27,7 @@ import {
   startOfNextDayIso,
 } from "@/lib/reports/inclusion";
 
-type ChartOfAccount = Database['public']['Tables']['chart_of_accounts']['Row'];
+type ChartOfAccount = Database["public"]["Tables"]["chart_of_accounts"]["Row"];
 
 // ============================================
 // View DTOs
@@ -103,9 +103,21 @@ export interface InventoryFlowInputs {
 }
 
 export interface ProfitabilityInputs {
-  invoices: Array<{ total_amount: number | null; created_at: string; payment_status: string | null }>;
-  purchases: Array<{ total_amount: number | null; created_at: string; status: string | null }>;
-  expenses: Array<{ amount: number | null; expense_date: string; status: string | null }>;
+  invoices: Array<{
+    total_amount: number | null;
+    created_at: string;
+    payment_status: string | null;
+  }>;
+  purchases: Array<{
+    total_amount: number | null;
+    created_at: string;
+    status: string | null;
+  }>;
+  expenses: Array<{
+    amount: number | null;
+    expense_date: string;
+    status: string | null;
+  }>;
 }
 
 export interface TrialBalanceInputs {
@@ -128,8 +140,9 @@ export const reportsQueryService = {
    */
   async listUnpaidInvoicesWithCustomer(): Promise<AgingUnpaidInvoiceView[]> {
     const { data, error } = await supabase
-      .from('invoices')
-      .select(`
+      .from("invoices")
+      .select(
+        `
         id,
         invoice_number,
         total_amount,
@@ -138,10 +151,11 @@ export const reportsQueryService = {
         due_date,
         payment_status,
         customers(id, name, phone)
-      `)
-      .neq('payment_status', 'paid')
-      .in('status', SALES_COUNTED_STATUSES)
-      .order('created_at', { ascending: true });
+      `,
+      )
+      .neq("payment_status", "paid")
+      .in("status", SALES_COUNTED_STATUSES)
+      .order("created_at", { ascending: true });
     if (error) throw error;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (data ?? []) as any as AgingUnpaidInvoiceView[];
@@ -156,11 +170,11 @@ export const reportsQueryService = {
     const [customersRes, invoicesRes] = await Promise.all([
       // No current_balance here: the report draws counts and sales only, and the
       // view returns money to every role until the column grants land.
-      supabase.from('customers').select('id, name, governorate, is_active'),
+      supabase.from("customers").select("id, name, governorate, is_active"),
       supabase
-        .from('invoices')
-        .select('total_amount, customer_id, customers(governorate)')
-        .in('status', SALES_COUNTED_STATUSES),
+        .from("invoices")
+        .select("total_amount, customer_id, customers(governorate)")
+        .in("status", SALES_COUNTED_STATUSES),
     ]);
     if (customersRes.error) throw customersRes.error;
     if (invoicesRes.error) throw invoicesRes.error;
@@ -177,36 +191,40 @@ export const reportsQueryService = {
    * (invoices, purchases, expenses+category, payments). All filtering
    * by date range; no calculations applied here.
    */
-  async getIncomeStatementInputs(startDate: Date, endDate: Date): Promise<IncomeStatementInputs> {
+  async getIncomeStatementInputs(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<IncomeStatementInputs> {
     // The period is two local-day instants, so the last day of the range is
     // included in full and the boundary is the user's midnight, not UTC's.
     const periodStart = startOfDayIso(startDate);
     const periodEnd = startOfNextDayIso(endDate);
-    const [invoicesRes, purchasesRes, expensesRes, paymentsRes] = await Promise.all([
-      supabase
-        .from('invoices')
-        .select('total_amount, subtotal, tax_amount, discount_amount, status')
-        .gte('created_at', periodStart)
-        .lt('created_at', periodEnd)
-        .in('status', SALES_COUNTED_STATUSES),
-      supabase
-        .from('purchase_invoices')
-        .select('total_amount, subtotal, tax_amount, status')
-        .gte('created_at', periodStart)
-        .lt('created_at', periodEnd)
-        .in('status', PURCHASE_COUNTED_STATUSES),
-      supabase
-        .from('expenses')
-        .select(`amount, status, expense_categories (name)`)
-        .gte('expense_date', localDateOnly(startDate))
-        .lte('expense_date', localDateOnly(endDate))
-        .in('status', EXPENSE_COUNTED_STATUSES),
-      supabase
-        .from('payments')
-        .select('amount, payment_method')
-        .gte('payment_date', localDateOnly(startDate))
-        .lte('payment_date', localDateOnly(endDate)),
-    ]);
+    const [invoicesRes, purchasesRes, expensesRes, paymentsRes] =
+      await Promise.all([
+        supabase
+          .from("invoices")
+          .select("total_amount, subtotal, tax_amount, discount_amount, status")
+          .gte("created_at", periodStart)
+          .lt("created_at", periodEnd)
+          .in("status", SALES_COUNTED_STATUSES),
+        supabase
+          .from("purchase_invoices")
+          .select("total_amount, subtotal, tax_amount, status")
+          .gte("created_at", periodStart)
+          .lt("created_at", periodEnd)
+          .in("status", PURCHASE_COUNTED_STATUSES),
+        supabase
+          .from("expenses")
+          .select(`amount, status, expense_categories (name)`)
+          .gte("expense_date", localDateOnly(startDate))
+          .lte("expense_date", localDateOnly(endDate))
+          .in("status", EXPENSE_COUNTED_STATUSES),
+        supabase
+          .from("payments")
+          .select("amount, payment_method")
+          .gte("payment_date", localDateOnly(startDate))
+          .lte("payment_date", localDateOnly(endDate)),
+      ]);
     if (invoicesRes.error) throw invoicesRes.error;
     if (purchasesRes.error) throw purchasesRes.error;
     if (expensesRes.error) throw expensesRes.error;
@@ -227,18 +245,26 @@ export const reportsQueryService = {
    * Composed read: stock_movements joined with products + active
    * products + product_stock levels.
    */
-  async getInventoryFlowInputs(startDate: Date, endDate: Date): Promise<InventoryFlowInputs> {
+  async getInventoryFlowInputs(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<InventoryFlowInputs> {
     const startStr = startDate.toISOString();
     const endStr = endDate.toISOString();
     const [movementsRes, productsRes, stockRes] = await Promise.all([
       supabase
-        .from('stock_movements')
-        .select(`id, product_id, quantity, movement_type, created_at, products(name)`)
-        .gte('created_at', startStr)
-        .lte('created_at', endStr)
-        .order('created_at', { ascending: false }),
-      supabase.from('products').select('id, name, min_stock, is_active').eq('is_active', true),
-      supabase.from('product_stock').select('product_id, quantity'),
+        .from("stock_movements")
+        .select(
+          `id, product_id, quantity, movement_type, created_at, products(name)`,
+        )
+        .gte("created_at", startStr)
+        .lte("created_at", endStr)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("products")
+        .select("id, name, min_stock, is_active")
+        .eq("is_active", true),
+      supabase.from("product_stock").select("product_id, quantity"),
     ]);
     if (movementsRes.error) throw movementsRes.error;
     if (productsRes.error) throw productsRes.error;
@@ -256,26 +282,29 @@ export const reportsQueryService = {
   /**
    * Composed read: three parallel period reads for profitability KPIs.
    */
-  async getProfitabilityInputs(startDate: Date, endDate: Date): Promise<ProfitabilityInputs> {
+  async getProfitabilityInputs(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<ProfitabilityInputs> {
     const [invoicesRes, purchasesRes, expensesRes] = await Promise.all([
       supabase
-        .from('invoices')
-        .select('total_amount, created_at, payment_status, status')
-        .gte('created_at', startOfDayIso(startDate))
-        .lt('created_at', startOfNextDayIso(endDate))
-        .in('status', SALES_COUNTED_STATUSES),
+        .from("invoices")
+        .select("total_amount, created_at, payment_status, status")
+        .gte("created_at", startOfDayIso(startDate))
+        .lt("created_at", startOfNextDayIso(endDate))
+        .in("status", SALES_COUNTED_STATUSES),
       supabase
-        .from('purchase_invoices')
-        .select('total_amount, created_at, status')
-        .gte('created_at', startOfDayIso(startDate))
-        .lt('created_at', startOfNextDayIso(endDate))
-        .in('status', PURCHASE_COUNTED_STATUSES),
+        .from("purchase_invoices")
+        .select("total_amount, created_at, status")
+        .gte("created_at", startOfDayIso(startDate))
+        .lt("created_at", startOfNextDayIso(endDate))
+        .in("status", PURCHASE_COUNTED_STATUSES),
       supabase
-        .from('expenses')
-        .select('amount, expense_date, status')
-        .gte('expense_date', localDateOnly(startDate))
-        .lte('expense_date', localDateOnly(endDate))
-        .in('status', EXPENSE_COUNTED_STATUSES),
+        .from("expenses")
+        .select("amount, expense_date, status")
+        .gte("expense_date", localDateOnly(startDate))
+        .lte("expense_date", localDateOnly(endDate))
+        .in("status", EXPENSE_COUNTED_STATUSES),
     ]);
     if (invoicesRes.error) throw invoicesRes.error;
     if (purchasesRes.error) throw purchasesRes.error;
@@ -298,12 +327,18 @@ export const reportsQueryService = {
    */
   async getTrialBalanceInputs(asOfDate: Date): Promise<TrialBalanceInputs> {
     const [accountsRes, entriesRes] = await Promise.all([
-      supabase.from('chart_of_accounts').select('*').eq('is_active', true).order('code'),
       supabase
-        .from('journal_entries')
-        .select(`account_id, debit_amount, credit_amount, journals!inner (is_posted, journal_date)`)
-        .eq('journals.is_posted', true)
-        .lte('journals.journal_date', asOfDate.toISOString().split('T')[0]),
+        .from("chart_of_accounts")
+        .select("*")
+        .eq("is_active", true)
+        .order("code"),
+      supabase
+        .from("journal_entries")
+        .select(
+          `account_id, debit_amount, credit_amount, journals!inner (is_posted, journal_date)`,
+        )
+        .eq("journals.is_posted", true)
+        .lte("journals.journal_date", asOfDate.toISOString().split("T")[0]),
     ]);
     if (accountsRes.error) throw accountsRes.error;
     if (entriesRes.error) throw entriesRes.error;

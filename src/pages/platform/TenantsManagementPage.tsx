@@ -1,14 +1,26 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -16,9 +28,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { toast } from 'sonner';
-import { useNavigate } from '@/lib/router-compat';
+} from "@/components/ui/table";
+import { toast } from "sonner";
+import { useNavigate } from "@/lib/router-compat";
 import {
   Building2,
   Plus,
@@ -31,9 +43,8 @@ import {
   Crown,
   Briefcase,
   Zap,
-} from '@/ui/icons';
-import { formatDate } from '@/lib/format';
-
+} from "@/ui/icons";
+import { formatDate } from "@/lib/format";
 
 interface TenantRow {
   id: string;
@@ -49,56 +60,72 @@ interface TenantRow {
 export default function TenantsManagementPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [filterTier, setFilterTier] = useState<string>('all');
-  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [search, setSearch] = useState("");
+  const [filterTier, setFilterTier] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [newTenant, setNewTenant] = useState({ name: '', slug: '', subscription_tier: 'basic' });
+  const [newTenant, setNewTenant] = useState({
+    name: "",
+    slug: "",
+    subscription_tier: "basic",
+  });
 
   const { data: tenants, isLoading } = useQuery({
-    queryKey: ['platform-tenants'],
+    queryKey: ["platform-tenants"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_all_tenants_admin');
+      const { data, error } = await supabase.rpc("get_all_tenants_admin");
       if (error) throw error;
       return (data as unknown as TenantRow[]) ?? [];
     },
   });
 
   const toggleStatusMutation = useMutation({
-    mutationFn: async ({ tenantId, isActive }: { tenantId: string; isActive: boolean }) => {
-      const { error } = await supabase.rpc('toggle_tenant_status', {
+    mutationFn: async ({
+      tenantId,
+      isActive,
+    }: {
+      tenantId: string;
+      isActive: boolean;
+    }) => {
+      const { error } = await supabase.rpc("toggle_tenant_status", {
         _tenant_id: tenantId,
         _is_active: isActive,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['platform-tenants'] });
-      queryClient.invalidateQueries({ queryKey: ['platform-stats'] });
-      toast.success('تم تحديث حالة الشركة');
+      queryClient.invalidateQueries({ queryKey: ["platform-tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["platform-stats"] });
+      toast.success("تم تحديث حالة الشركة");
     },
-    onError: () => toast.error('فشل تحديث حالة الشركة'),
+    onError: () => toast.error("فشل تحديث حالة الشركة"),
   });
 
   const updateTierMutation = useMutation({
-    mutationFn: async ({ tenantId, tier }: { tenantId: string; tier: string }) => {
-      const { error } = await supabase.rpc('update_tenant_subscription', {
+    mutationFn: async ({
+      tenantId,
+      tier,
+    }: {
+      tenantId: string;
+      tier: string;
+    }) => {
+      const { error } = await supabase.rpc("update_tenant_subscription", {
         _tenant_id: tenantId,
         _tier: tier,
       });
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['platform-tenants'] });
-      queryClient.invalidateQueries({ queryKey: ['platform-stats'] });
-      toast.success('تم تحديث الباقة');
+      queryClient.invalidateQueries({ queryKey: ["platform-tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["platform-stats"] });
+      toast.success("تم تحديث الباقة");
     },
-    onError: () => toast.error('فشل تحديث الباقة'),
+    onError: () => toast.error("فشل تحديث الباقة"),
   });
 
   const createTenantMutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from('tenants').insert({
+      const { error } = await supabase.from("tenants").insert({
         name: newTenant.name,
         slug: newTenant.slug,
         subscription_tier: newTenant.subscription_tier,
@@ -106,38 +133,46 @@ export default function TenantsManagementPage() {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['platform-tenants'] });
-      queryClient.invalidateQueries({ queryKey: ['platform-stats'] });
+      queryClient.invalidateQueries({ queryKey: ["platform-tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["platform-stats"] });
       setShowCreateDialog(false);
-      setNewTenant({ name: '', slug: '', subscription_tier: 'basic' });
-      toast.success('تم إنشاء الشركة بنجاح');
+      setNewTenant({ name: "", slug: "", subscription_tier: "basic" });
+      toast.success("تم إنشاء الشركة بنجاح");
     },
-    onError: () => toast.error('فشل إنشاء الشركة'),
+    onError: () => toast.error("فشل إنشاء الشركة"),
   });
 
   const filtered = (tenants ?? []).filter((t) => {
-    const matchSearch = !search || t.name.includes(search) || t.slug.includes(search);
-    const matchTier = filterTier === 'all' || t.subscription_tier === filterTier;
+    const matchSearch =
+      !search || t.name.includes(search) || t.slug.includes(search);
+    const matchTier =
+      filterTier === "all" || t.subscription_tier === filterTier;
     const matchStatus =
-      filterStatus === 'all' ||
-      (filterStatus === 'active' && t.is_active) ||
-      (filterStatus === 'suspended' && !t.is_active);
+      filterStatus === "all" ||
+      (filterStatus === "active" && t.is_active) ||
+      (filterStatus === "suspended" && !t.is_active);
     return matchSearch && matchTier && matchStatus;
   });
 
   const tierIcon = (tier: string) => {
     switch (tier) {
-      case 'enterprise': return <Crown className="h-3.5 w-3.5" />;
-      case 'professional': return <Zap className="h-3.5 w-3.5" />;
-      default: return <Briefcase className="h-3.5 w-3.5" />;
+      case "enterprise":
+        return <Crown className="h-3.5 w-3.5" />;
+      case "professional":
+        return <Zap className="h-3.5 w-3.5" />;
+      default:
+        return <Briefcase className="h-3.5 w-3.5" />;
     }
   };
 
   const tierLabel = (tier: string) => {
     switch (tier) {
-      case 'enterprise': return 'مؤسسي';
-      case 'professional': return 'احترافي';
-      default: return 'أساسي';
+      case "enterprise":
+        return "مؤسسي";
+      case "professional":
+        return "احترافي";
+      default:
+        return "أساسي";
     }
   };
 
@@ -176,7 +211,9 @@ export default function TenantsManagementPage() {
                 <Label>اسم الشركة</Label>
                 <Input
                   value={newTenant.name}
-                  onChange={(e) => setNewTenant({ ...newTenant, name: e.target.value })}
+                  onChange={(e) =>
+                    setNewTenant({ ...newTenant, name: e.target.value })
+                  }
                   placeholder="اسم الشركة"
                 />
               </div>
@@ -184,7 +221,9 @@ export default function TenantsManagementPage() {
                 <Label>المعرف (Slug)</Label>
                 <Input
                   value={newTenant.slug}
-                  onChange={(e) => setNewTenant({ ...newTenant, slug: e.target.value })}
+                  onChange={(e) =>
+                    setNewTenant({ ...newTenant, slug: e.target.value })
+                  }
                   placeholder="company-slug"
                   dir="ltr"
                   className="text-end"
@@ -194,7 +233,9 @@ export default function TenantsManagementPage() {
                 <Label>الباقة</Label>
                 <Select
                   value={newTenant.subscription_tier}
-                  onValueChange={(v) => setNewTenant({ ...newTenant, subscription_tier: v })}
+                  onValueChange={(v) =>
+                    setNewTenant({ ...newTenant, subscription_tier: v })
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -209,9 +250,15 @@ export default function TenantsManagementPage() {
               <Button
                 className="w-full"
                 onClick={() => createTenantMutation.mutate()}
-                disabled={!newTenant.name || !newTenant.slug || createTenantMutation.isPending}
+                disabled={
+                  !newTenant.name ||
+                  !newTenant.slug ||
+                  createTenantMutation.isPending
+                }
               >
-                {createTenantMutation.isPending ? 'جاري الإنشاء...' : 'إنشاء الشركة'}
+                {createTenantMutation.isPending
+                  ? "جاري الإنشاء..."
+                  : "إنشاء الشركة"}
               </Button>
             </div>
           </DialogContent>
@@ -280,7 +327,9 @@ export default function TenantsManagementPage() {
                       </div>
                       <div>
                         <p className="font-medium text-sm">{tenant.name}</p>
-                        <p className="text-xs text-muted-foreground">{tenant.slug}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {tenant.slug}
+                        </p>
                       </div>
                     </div>
                   </TableCell>
@@ -294,7 +343,9 @@ export default function TenantsManagementPage() {
                       <SelectTrigger className="w-[120px] h-8">
                         <div className="flex items-center gap-1.5">
                           {tierIcon(tenant.subscription_tier)}
-                          <span className="text-xs">{tierLabel(tenant.subscription_tier)}</span>
+                          <span className="text-xs">
+                            {tierLabel(tenant.subscription_tier)}
+                          </span>
                         </div>
                       </SelectTrigger>
                       <SelectContent>
@@ -305,8 +356,8 @@ export default function TenantsManagementPage() {
                     </Select>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={tenant.is_active ? 'default' : 'secondary'}>
-                      {tenant.is_active ? 'نشط' : 'معلق'}
+                    <Badge variant={tenant.is_active ? "default" : "secondary"}>
+                      {tenant.is_active ? "نشط" : "معلق"}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -324,7 +375,9 @@ export default function TenantsManagementPage() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8"
-                        onClick={() => navigate(`/platform/tenants/${tenant.id}`)}
+                        onClick={() =>
+                          navigate(`/platform/tenants/${tenant.id}`)
+                        }
                         title="عرض التفاصيل"
                       >
                         <Eye className="h-4 w-4" />
@@ -339,7 +392,7 @@ export default function TenantsManagementPage() {
                             isActive: !tenant.is_active,
                           })
                         }
-                        title={tenant.is_active ? 'تعليق' : 'تفعيل'}
+                        title={tenant.is_active ? "تعليق" : "تفعيل"}
                       >
                         {tenant.is_active ? (
                           <Pause className="h-4 w-4 text-amber-500" />
@@ -353,7 +406,10 @@ export default function TenantsManagementPage() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell
+                    colSpan={6}
+                    className="text-center py-8 text-muted-foreground"
+                  >
                     لا توجد شركات مطابقة
                   </TableCell>
                 </TableRow>

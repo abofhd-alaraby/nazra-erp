@@ -8,10 +8,21 @@ export function useNavigate() {
 }
 
 export function useLocation() {
-  return { pathname: "/invoices", search: "", hash: "", state: null, key: "preview" };
+  return {
+    pathname: "/invoices",
+    search: "",
+    hash: "",
+    state: null,
+    key: "preview",
+  };
 }
 
-export function useParams<T extends Record<string, string | undefined> = Record<string, string | undefined>>(): T {
+export function useParams<
+  T extends Record<string, string | undefined> = Record<
+    string,
+    string | undefined
+  >,
+>(): T {
   return {} as T;
 }
 
@@ -27,15 +38,16 @@ export function matchPath(_pattern: unknown, _pathname: string): null {
   return null;
 }
 
-export const Link = forwardRef<HTMLAnchorElement, { to?: string; children?: ReactNode } & Record<string, unknown>>(
-  function Link({ to, children, ...rest }, ref) {
-    return (
-      <a ref={ref} href={typeof to === "string" ? to : "#"} {...rest}>
-        {children}
-      </a>
-    );
-  },
-);
+export const Link = forwardRef<
+  HTMLAnchorElement,
+  { to?: string; children?: ReactNode } & Record<string, unknown>
+>(function Link({ to, children, ...rest }, ref) {
+  return (
+    <a ref={ref} href={typeof to === "string" ? to : "#"} {...rest}>
+      {children}
+    </a>
+  );
+});
 
 export const NavLink = Link;
 

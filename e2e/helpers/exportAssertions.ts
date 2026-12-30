@@ -2,7 +2,7 @@
  * E2E export assertions — Arabic + RTL guarantees.
  * Reusable across page-level export specs.
  */
-import { expect } from '@playwright/test';
+import { expect } from "@playwright/test";
 
 const ARABIC = /[\u0600-\u06FF]/;
 const BIDI_CONTROLS = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
@@ -12,7 +12,7 @@ export function assertCsvArabic(buffer: Buffer) {
   expect(buffer[0]).toBe(0xef);
   expect(buffer[1]).toBe(0xbb);
   expect(buffer[2]).toBe(0xbf);
-  const text = buffer.toString('utf-8').slice(1); // strip BOM for content tests
+  const text = buffer.toString("utf-8").slice(1); // strip BOM for content tests
   expect(ARABIC.test(text)).toBe(true);
   expect(BIDI_CONTROLS.test(text)).toBe(false);
 }
@@ -23,17 +23,19 @@ export async function assertXlsxRtl(buffer: Buffer) {
   let unzipper: any;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    unzipper = require('unzipper');
+    unzipper = require("unzipper");
   } catch {
     // Fallback: just sniff the raw bytes for the RTL marker.
-    const text = buffer.toString('binary');
-    expect(text.includes('rightToLeft="1"') || text.includes("rightToLeft='1'")).toBe(true);
+    const text = buffer.toString("binary");
+    expect(
+      text.includes('rightToLeft="1"') || text.includes("rightToLeft='1'"),
+    ).toBe(true);
     return;
   }
   const directory = await unzipper.Open.buffer(buffer);
-  const wbFile = directory.files.find((f: any) => f.path === 'xl/workbook.xml');
+  const wbFile = directory.files.find((f: any) => f.path === "xl/workbook.xml");
   expect(wbFile).toBeDefined();
-  const xml = (await wbFile.buffer()).toString('utf-8');
+  const xml = (await wbFile.buffer()).toString("utf-8");
   expect(/rightToLeft\s*=\s*"1"/.test(xml)).toBe(true);
 }
 
@@ -42,11 +44,15 @@ export async function assertPdfArabic(buffer: Buffer) {
   let pdfParse: any;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    pdfParse = require('pdf-parse');
+    pdfParse = require("pdf-parse");
   } catch {
     // Look for the embedded Amiri font marker which our pipeline always uses.
-    const head = buffer.toString('binary');
-    expect(/Amiri|Cairo|FE7\d|FE8\d|FE9\d|FEA\d|FEB\d|FEC\d|FED\d|FEE\d|FEF\d/.test(head)).toBe(true);
+    const head = buffer.toString("binary");
+    expect(
+      /Amiri|Cairo|FE7\d|FE8\d|FE9\d|FEA\d|FEB\d|FEC\d|FED\d|FEE\d|FEF\d/.test(
+        head,
+      ),
+    ).toBe(true);
     return;
   }
   const data = await pdfParse(buffer);

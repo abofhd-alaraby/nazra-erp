@@ -41,7 +41,7 @@ export function useCommandPalette(extraCommands: readonly CommandDef[] = []) {
 
   const ctx = useMemo<CommandContext>(
     () => ({ workspaceId: activeId, permissions }),
-    [activeId, permissions]
+    [activeId, permissions],
   );
 
   const allCommands = useMemo<readonly CommandDef[]>(() => {
@@ -80,7 +80,10 @@ export function useCommandPalette(extraCommands: readonly CommandDef[] = []) {
         return { command: c, score };
       })
       .filter((r) => r.score > 0)
-      .sort((a, b) => (b.score - a.score) || compareDeterministic(a.command, b.command))
+      .sort(
+        (a, b) =>
+          b.score - a.score || compareDeterministic(a.command, b.command),
+      )
       .map((r) => r.command);
   }, [visibleCommands, query, compareDeterministic]);
 
@@ -95,7 +98,7 @@ export function useCommandPalette(extraCommands: readonly CommandDef[] = []) {
       });
       closePalette();
     },
-    [ctx, events, activeId, closePalette]
+    [ctx, events, activeId, closePalette],
   );
 
   return {

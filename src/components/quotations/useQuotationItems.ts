@@ -1,8 +1,8 @@
-import { useState, useCallback, useMemo } from 'react';
-import { legacyQuotationsRepository } from '@/application/queries/quotations';
-import type { Database } from '@/integrations/supabase/types';
+import { useState, useCallback, useMemo } from "react";
+import { legacyQuotationsRepository } from "@/application/queries/quotations";
+import type { Database } from "@/integrations/supabase/types";
 
-type Product = Database['public']['Tables']['products']['Row'];
+type Product = Database["public"]["Tables"]["products"]["Row"];
 
 export interface QuotationItem {
   product_id: string;
@@ -22,11 +22,12 @@ interface UseQuotationItemsProps {
 }
 
 /** Strict financial rounding helper (two decimals). */
-export const r2 = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
+export const r2 = (n: number): number =>
+  Math.round((Number(n) || 0) * 100) / 100;
 
 export interface QuotationValidationError {
   index: number;
-  field: 'product_id' | 'quantity' | 'discount_percentage';
+  field: "product_id" | "quantity" | "discount_percentage";
   message: string;
 }
 
@@ -41,7 +42,8 @@ export function useQuotationItems({
 
   const loadItems = useCallback(async (quotationId: string) => {
     try {
-      const data = await legacyQuotationsRepository.listItemsForEditor(quotationId);
+      const data =
+        await legacyQuotationsRepository.listItemsForEditor(quotationId);
       type LoadedItem = {
         product_id: string;
         quantity: number;
@@ -52,7 +54,7 @@ export function useQuotationItems({
       };
       const loaded = (data as unknown as LoadedItem[]).map((item) => ({
         product_id: item.product_id,
-        product_name: item.products?.name || '',
+        product_name: item.products?.name || "",
         quantity: Number(item.quantity),
         unit_price: r2(Number(item.unit_price)),
         discount_percentage: r2(Number(item.discount_percentage) || 0),
@@ -67,41 +69,51 @@ export function useQuotationItems({
   }, []);
 
   const addItem = useCallback(() => {
-    setItems(prev => [...prev, {
-      product_id: '',
-      product_name: '',
-      quantity: 1,
-      unit_price: 0,
-      discount_percentage: 0,
-      total_price: 0,
-    }]);
+    setItems((prev) => [
+      ...prev,
+      {
+        product_id: "",
+        product_name: "",
+        quantity: 1,
+        unit_price: 0,
+        discount_percentage: 0,
+        total_price: 0,
+      },
+    ]);
   }, []);
 
-  const updateItem = useCallback((index: number, field: keyof QuotationItem, value: string | number) => {
-    setItems(prev => {
-      const newItems = [...prev];
-      newItems[index] = { ...newItems[index], [field]: value };
+  const updateItem = useCallback(
+    (index: number, field: keyof QuotationItem, value: string | number) => {
+      setItems((prev) => {
+        const newItems = [...prev];
+        newItems[index] = { ...newItems[index], [field]: value };
 
-      if (field === 'product_id') {
-        const product = products.find(p => p.id === value);
-        if (product) {
-          newItems[index].product_name = product.name;
-          newItems[index].unit_price = r2(Number(product.selling_price));
+        if (field === "product_id") {
+          const product = products.find((p) => p.id === value);
+          if (product) {
+            newItems[index].product_name = product.name;
+            newItems[index].unit_price = r2(Number(product.selling_price));
+          }
         }
-      }
 
-      // Strict-rounded line total
-      const item = newItems[index];
-      const subtotalLine = r2(Number(item.quantity) * Number(item.unit_price));
-      const discount = r2(subtotalLine * (Number(item.discount_percentage) / 100));
-      item.total_price = r2(subtotalLine - discount);
+        // Strict-rounded line total
+        const item = newItems[index];
+        const subtotalLine = r2(
+          Number(item.quantity) * Number(item.unit_price),
+        );
+        const discount = r2(
+          subtotalLine * (Number(item.discount_percentage) / 100),
+        );
+        item.total_price = r2(subtotalLine - discount);
 
-      return newItems;
-    });
-  }, [products]);
+        return newItems;
+      });
+    },
+    [products],
+  );
 
   const removeItem = useCallback((index: number) => {
-    setItems(prev => prev.filter((_, i) => i !== index));
+    setItems((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
   const resetItems = useCallback(() => {
@@ -113,29 +125,30 @@ export function useQuotationItems({
   // ---- Computed totals (with strict rounding) ---------------------------
   const subtotal = useMemo(
     () => r2(items.reduce((sum, item) => sum + Number(item.total_price), 0)),
-    [items]
+    [items],
   );
 
   const totalAfterDiscount = useMemo(
     () => r2(Math.max(0, subtotal - r2(discountAmount))),
-    [subtotal, discountAmount]
+    [subtotal, discountAmount],
   );
 
   const taxAmount = useMemo(
     () => (vatEnabled ? r2(totalAfterDiscount * vatRate) : 0),
-    [vatEnabled, totalAfterDiscount, vatRate]
+    [vatEnabled, totalAfterDiscount, vatRate],
   );
 
   const grandTotal = useMemo(
     () => r2(totalAfterDiscount + taxAmount),
-    [totalAfterDiscount, taxAmount]
+    [totalAfterDiscount, taxAmount],
   );
 
-  const maxDiscountPercentage = useMemo(() =>
-    items.length > 0
-      ? Math.max(...items.map(i => Number(i.discount_percentage) || 0))
-      : 0,
-    [items]
+  const maxDiscountPercentage = useMemo(
+    () =>
+      items.length > 0
+        ? Math.max(...items.map((i) => Number(i.discount_percentage) || 0))
+        : 0,
+    [items],
   );
 
   // ---- Validation -------------------------------------------------------
@@ -143,32 +156,51 @@ export function useQuotationItems({
     const errors: QuotationValidationError[] = [];
     items.forEach((it, idx) => {
       if (!it.product_id) {
-        errors.push({ index: idx, field: 'product_id', message: 'يجب اختيار المنتج' });
+        errors.push({
+          index: idx,
+          field: "product_id",
+          message: "يجب اختيار المنتج",
+        });
       }
       if (Number(it.quantity) <= 0) {
-        errors.push({ index: idx, field: 'quantity', message: 'الكمية يجب أن تكون أكبر من صفر' });
+        errors.push({
+          index: idx,
+          field: "quantity",
+          message: "الكمية يجب أن تكون أكبر من صفر",
+        });
       }
       const d = Number(it.discount_percentage) || 0;
       if (d < 0) {
-        errors.push({ index: idx, field: 'discount_percentage', message: 'الخصم لا يمكن أن يكون سالباً' });
+        errors.push({
+          index: idx,
+          field: "discount_percentage",
+          message: "الخصم لا يمكن أن يكون سالباً",
+        });
       }
       if (d > 100) {
-        errors.push({ index: idx, field: 'discount_percentage', message: 'الخصم لا يمكن أن يتجاوز 100%' });
+        errors.push({
+          index: idx,
+          field: "discount_percentage",
+          message: "الخصم لا يمكن أن يتجاوز 100%",
+        });
       }
     });
     return errors;
   }, [items]);
 
-  const prepareItemsForSubmit = useCallback((quotationId: string) => {
-    return items.map(item => ({
-      quotation_id: quotationId,
-      product_id: item.product_id,
-      quantity: item.quantity,
-      unit_price: r2(item.unit_price),
-      discount_percentage: r2(item.discount_percentage),
-      total_price: r2(item.total_price),
-    }));
-  }, [items]);
+  const prepareItemsForSubmit = useCallback(
+    (quotationId: string) => {
+      return items.map((item) => ({
+        quotation_id: quotationId,
+        product_id: item.product_id,
+        quantity: item.quantity,
+        unit_price: r2(item.unit_price),
+        discount_percentage: r2(item.discount_percentage),
+        total_price: r2(item.total_price),
+      }));
+    },
+    [items],
+  );
 
   return {
     items,
@@ -197,6 +229,6 @@ export function useQuotationItems({
     prepareItemsForSubmit,
     validate,
     hasItems: items.length > 0,
-    hasValidItems: items.every(item => item.product_id !== ''),
+    hasValidItems: items.every((item) => item.product_id !== ""),
   };
 }

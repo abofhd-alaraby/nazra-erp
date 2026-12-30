@@ -1,5 +1,10 @@
 import { useState, useCallback, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 import { verifyPermissionOnServer } from "@/lib/api/secureOperations";
@@ -26,7 +31,7 @@ export function useCustomerDetail(id: string | undefined) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
-  const [activeTab, setActiveTab] = useState('financial');
+  const [activeTab, setActiveTab] = useState("financial");
   const [invoicePage, setInvoicePage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
   const invoicePageSize = 20;
@@ -36,13 +41,15 @@ export function useCustomerDetail(id: string | undefined) {
   // Use the customer record already cached by the list page as instant
   // placeholder data — eliminates the blank-header flash on mobile (improves LCP).
   const { data: customer, isLoading } = useQuery({
-    queryKey: ['customer', id],
+    queryKey: ["customer", id],
     queryFn: () => customerRepository.findById(id!),
     enabled: !!id,
     placeholderData: () => {
       if (!id) return undefined;
-      const lists = queryClient.getQueriesData<{ data?: Customer[] } | Customer[] | undefined>({
-        queryKey: ['customers'],
+      const lists = queryClient.getQueriesData<
+        { data?: Customer[] } | Customer[] | undefined
+      >({
+        queryKey: ["customers"],
       });
       for (const [, value] of lists) {
         const arr = Array.isArray(value) ? value : value?.data;
@@ -54,18 +61,21 @@ export function useCustomerDetail(id: string | undefined) {
   });
 
   const { data: addresses = [] } = useQuery({
-    queryKey: ['customer-addresses', id],
+    queryKey: ["customer-addresses", id],
     queryFn: () => customerRepository.findAddresses(id!),
     enabled: !!id,
   });
 
   // === FINANCIAL SUMMARY via server-side RPC (replaces client-side calculation) ===
   const { data: financialSummary } = useQuery({
-    queryKey: ['customer-financial-summary', id],
+    queryKey: ["customer-financial-summary", id],
     queryFn: async (): Promise<FinancialSummary> => {
-      const { data, error } = await supabase.rpc('get_customer_financial_summary', {
-        _customer_id: id!,
-      });
+      const { data, error } = await supabase.rpc(
+        "get_customer_financial_summary",
+        {
+          _customer_id: id!,
+        },
+      );
       if (error) throw error;
       const d = data as Record<string, number | null>;
       return {
@@ -113,9 +123,10 @@ export function useCustomerDetail(id: string | undefined) {
   const { canSeeInvoiceMoney } = useMoneyVisibility();
 
   // Non-paginated invoices: header stats + financial tab + mobile feed
-  const invoicesNeeded = needsForTab('invoices') || needsForTab('financial') || needsForMobile;
+  const invoicesNeeded =
+    needsForTab("invoices") || needsForTab("financial") || needsForMobile;
   const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
-    queryKey: ['customer-invoices', id, canSeeInvoiceMoney],
+    queryKey: ["customer-invoices", id, canSeeInvoiceMoney],
     queryFn: () => customerRelationsRepo.findInvoices(id!, canSeeInvoiceMoney),
     enabled: !!id && invoicesNeeded,
     staleTime: 60000,
@@ -123,102 +134,153 @@ export function useCustomerDetail(id: string | undefined) {
   });
 
   // Paginated invoices: only the invoices tab actually paginates the table.
-  const { data: paginatedInvoices, isLoading: paginatedInvoicesLoading } = useQuery({
-    queryKey: ['customer-invoices-paginated', id, invoicePage, invoicePageSize, canSeeInvoiceMoney],
-    queryFn: () => customerRelationsRepo.findInvoicesPaginated(id!, invoicePage, invoicePageSize, canSeeInvoiceMoney),
-    enabled: !!id && needsForTab('invoices'),
-    staleTime: 60000,
-    refetchOnWindowFocus: false,
-    placeholderData: keepPreviousData,
-  });
+  const { data: paginatedInvoices, isLoading: paginatedInvoicesLoading } =
+    useQuery({
+      queryKey: [
+        "customer-invoices-paginated",
+        id,
+        invoicePage,
+        invoicePageSize,
+        canSeeInvoiceMoney,
+      ],
+      queryFn: () =>
+        customerRelationsRepo.findInvoicesPaginated(
+          id!,
+          invoicePage,
+          invoicePageSize,
+          canSeeInvoiceMoney,
+        ),
+      enabled: !!id && needsForTab("invoices"),
+      staleTime: 60000,
+      refetchOnWindowFocus: false,
+      placeholderData: keepPreviousData,
+    });
 
-  const paymentsNeeded = needsForTab('payments') || needsForMobile;
+  const paymentsNeeded = needsForTab("payments") || needsForMobile;
   const { data: payments = [], isLoading: paymentsLoading } = useQuery({
-    queryKey: ['customer-payments', id],
+    queryKey: ["customer-payments", id],
     queryFn: () => customerRelationsRepo.findPayments(id!),
     enabled: !!id && paymentsNeeded,
     staleTime: 60000,
     refetchOnWindowFocus: false,
   });
 
-  const { data: paginatedPayments, isLoading: paginatedPaymentsLoading } = useQuery({
-    queryKey: ['customer-payments-paginated', id, paymentPage, paymentPageSize],
-    queryFn: () => customerRelationsRepo.findPaymentsPaginated(id!, paymentPage, paymentPageSize),
-    enabled: !!id && needsForTab('payments'),
-    staleTime: 60000,
-    refetchOnWindowFocus: false,
-    placeholderData: keepPreviousData,
-  });
+  const { data: paginatedPayments, isLoading: paginatedPaymentsLoading } =
+    useQuery({
+      queryKey: [
+        "customer-payments-paginated",
+        id,
+        paymentPage,
+        paymentPageSize,
+      ],
+      queryFn: () =>
+        customerRelationsRepo.findPaymentsPaginated(
+          id!,
+          paymentPage,
+          paymentPageSize,
+        ),
+      enabled: !!id && needsForTab("payments"),
+      staleTime: 60000,
+      refetchOnWindowFocus: false,
+      placeholderData: keepPreviousData,
+    });
 
   // Chart data — only the analytics tab needs it on desktop; on mobile it's
   // shown in the feed but only after the secondary stage (deferred).
   const { data: chartData } = useQuery({
-    queryKey: ['customer-chart-data', id],
+    queryKey: ["customer-chart-data", id],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_customer_chart_data', { _customer_id: id! });
+      const { data, error } = await supabase.rpc("get_customer_chart_data", {
+        _customer_id: id!,
+      });
       if (error) throw error;
-      return data as { monthly_data: Array<{ month: string; invoice_total: number; invoice_count: number; payment_total: number; payment_count: number }>; top_products: Array<{ product_name: string; total_quantity: number; total_revenue: number }> };
+      return data as {
+        monthly_data: Array<{
+          month: string;
+          invoice_total: number;
+          invoice_count: number;
+          payment_total: number;
+          payment_count: number;
+        }>;
+        top_products: Array<{
+          product_name: string;
+          total_quantity: number;
+          total_revenue: number;
+        }>;
+      };
     },
-    enabled: !!id && (needsForTab('analytics') || needsForMobile),
+    enabled: !!id && (needsForTab("analytics") || needsForMobile),
     staleTime: 120000,
     refetchOnWindowFocus: false,
   });
 
   const { data: creditNotes = [] } = useQuery({
-    queryKey: ['customer-credit-notes', id],
+    queryKey: ["customer-credit-notes", id],
     queryFn: () => customerRelationsRepo.findCreditNotes(id!),
-    enabled: !!id && (needsForTab('credit-notes') || needsForMobile),
+    enabled: !!id && (needsForTab("credit-notes") || needsForMobile),
     staleTime: 60000,
   });
 
   const { data: salesOrders = [] } = useQuery({
-    queryKey: ['customer-sales-orders', id],
+    queryKey: ["customer-sales-orders", id],
     queryFn: () => customerRelationsRepo.findSalesOrders(id!),
-    enabled: !!id && (needsForTab('orders') || needsForMobile),
+    enabled: !!id && (needsForTab("orders") || needsForMobile),
     staleTime: 60000,
   });
 
   const { data: quotations = [] } = useQuery({
-    queryKey: ['customer-quotations', id],
+    queryKey: ["customer-quotations", id],
     queryFn: () => customerRelationsRepo.findQuotations(id!),
-    enabled: !!id && (needsForTab('quotations') || needsForMobile),
+    enabled: !!id && (needsForTab("quotations") || needsForMobile),
     staleTime: 60000,
   });
 
   const { data: activities = [] } = useQuery({
-    queryKey: ['customer-activities', id],
+    queryKey: ["customer-activities", id],
     queryFn: () => customerRelationsRepo.findActivities(id!),
     // Activity log is bottom-of-page on mobile — defer to the secondary stage.
-    enabled: !!id && (needsForTab('activity') || needsForMobile),
+    enabled: !!id && (needsForTab("activity") || needsForMobile),
   });
 
   const updateImageMutation = useMutation({
-    mutationFn: (imageUrl: string | null) => customerRepository.updateImage(id!, imageUrl),
+    mutationFn: (imageUrl: string | null) =>
+      customerRepository.updateImage(id!, imageUrl),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['customer', id] });
+      queryClient.invalidateQueries({ queryKey: ["customer", id] });
       toast({ title: "تم تحديث صورة العميل" });
     },
     onError: (error) => {
-      logErrorSafely('CustomerDetailsPage', error);
-      toast({ title: "حدث خطأ", description: getSafeErrorMessage(error), variant: "destructive" });
+      logErrorSafely("CustomerDetailsPage", error);
+      toast({
+        title: "حدث خطأ",
+        description: getSafeErrorMessage(error),
+        variant: "destructive",
+      });
     },
   });
 
   const deleteAddressMutation = useMutation({
     mutationFn: async (addressId: string) => {
-      const hasPermission = await verifyPermissionOnServer('customers', 'delete');
+      const hasPermission = await verifyPermissionOnServer(
+        "customers",
+        "delete",
+      );
       if (!hasPermission) {
-        throw new Error('غير مصرح لك بحذف العناوين');
+        throw new Error("غير مصرح لك بحذف العناوين");
       }
       return customerRepository.deleteAddress(addressId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['customer-addresses', id] });
+      queryClient.invalidateQueries({ queryKey: ["customer-addresses", id] });
       toast({ title: "تم حذف العنوان بنجاح" });
     },
     onError: (error) => {
-      logErrorSafely('CustomerDetailsPage', error);
-      toast({ title: "حدث خطأ", description: getSafeErrorMessage(error), variant: "destructive" });
+      logErrorSafely("CustomerDetailsPage", error);
+      toast({
+        title: "حدث خطأ",
+        description: getSafeErrorMessage(error),
+        variant: "destructive",
+      });
     },
   });
 
@@ -236,25 +298,54 @@ export function useCustomerDetail(id: string | undefined) {
 
   const creditLimit = Number(customer?.credit_limit || 0);
   const currentBalance = Number(customer?.current_balance || 0);
-  const creditUsagePercent = creditLimit > 0 ? Math.min((currentBalance / creditLimit) * 100, 100) : 0;
+  const creditUsagePercent =
+    creditLimit > 0 ? Math.min((currentBalance / creditLimit) * 100, 100) : 0;
   const balanceIsDebit = currentBalance > 0;
 
   const goToInvoicePage = useCallback((p: number) => setInvoicePage(p), []);
   const goToPaymentPage = useCallback((p: number) => setPaymentPage(p), []);
 
   return {
-    customer, isLoading, addresses, invoices, payments, creditNotes,
-    salesOrders, quotations, activities, chartData,
-    activeTab, setActiveTab,
-    updateImageMutation, deleteAddressMutation,
-    totalPurchases, totalPayments, paymentRatio, avgInvoiceValue,
-    lastPurchaseDate, dso, clv, totalOutstanding, invoiceCount,
-    creditLimit, currentBalance, creditUsagePercent, balanceIsDebit,
+    customer,
+    isLoading,
+    addresses,
+    invoices,
+    payments,
+    creditNotes,
+    salesOrders,
+    quotations,
+    activities,
+    chartData,
+    activeTab,
+    setActiveTab,
+    updateImageMutation,
+    deleteAddressMutation,
+    totalPurchases,
+    totalPayments,
+    paymentRatio,
+    avgInvoiceValue,
+    lastPurchaseDate,
+    dso,
+    clv,
+    totalOutstanding,
+    invoiceCount,
+    creditLimit,
+    currentBalance,
+    creditUsagePercent,
+    balanceIsDebit,
     // Loading flags for skeletons
-    invoicesLoading, paymentsLoading,
-    paginatedInvoicesLoading, paginatedPaymentsLoading,
+    invoicesLoading,
+    paymentsLoading,
+    paginatedInvoicesLoading,
+    paginatedPaymentsLoading,
     // Paginated data for tabs
-    paginatedInvoices, invoicePage, invoicePageSize, goToInvoicePage,
-    paginatedPayments, paymentPage, paymentPageSize, goToPaymentPage,
+    paginatedInvoices,
+    invoicePage,
+    invoicePageSize,
+    goToInvoicePage,
+    paginatedPayments,
+    paymentPage,
+    paymentPageSize,
+    goToPaymentPage,
   };
 }

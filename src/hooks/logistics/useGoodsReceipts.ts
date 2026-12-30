@@ -29,7 +29,10 @@ export interface GoodsReceiptRow {
 export function useGoodsReceiptsList(search = "") {
   return useQuery({
     queryKey: ["goods-receipts", search],
-    queryFn: async () => (await goodsReceiptRepository.list(search)) as unknown as GoodsReceiptRow[],
+    queryFn: async () =>
+      (await goodsReceiptRepository.list(
+        search,
+      )) as unknown as GoodsReceiptRow[],
   });
 }
 
@@ -37,7 +40,10 @@ export function useGoodsReceiptDetails(id: string | undefined) {
   const header = useQuery({
     queryKey: ["goods-receipt", id],
     enabled: !!id,
-    queryFn: async () => (await goodsReceiptRepository.findById(id!)) as unknown as GoodsReceiptRow | null,
+    queryFn: async () =>
+      (await goodsReceiptRepository.findById(
+        id!,
+      )) as unknown as GoodsReceiptRow | null,
   });
   const items = useQuery({
     queryKey: ["goods-receipt-items", id],
@@ -50,13 +56,15 @@ export function useGoodsReceiptDetails(id: string | undefined) {
 export function useCreateGoodsReceipt() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (draft: GoodsReceiptDraft) => goodsReceiptRepository.create(draft),
+    mutationFn: (draft: GoodsReceiptDraft) =>
+      goodsReceiptRepository.create(draft),
     onSuccess: (h) => {
       toast.success(`تم إنشاء إيصال الاستلام ${h.receipt_number}`);
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (e: any) => toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء الإيصال"),
+    onError: (e: any) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء الإيصال"),
   });
 }
 

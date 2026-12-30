@@ -32,7 +32,9 @@ export const Stat = React.forwardRef<HTMLDivElement, StatProps>(
           {label}
         </span>
         <span className="text-2xl font-semibold tabular-nums">{value}</span>
-        {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+        {hint ? (
+          <span className="text-xs text-muted-foreground">{hint}</span>
+        ) : null}
       </CardContent>
     </Card>
   ),

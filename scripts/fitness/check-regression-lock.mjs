@@ -14,12 +14,25 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-regression-lock.json");
-const KNOWN = resolve(ROOT, "docs/architecture/ux1e-evidence/known-findings.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-regression-lock.json",
+);
+const KNOWN = resolve(
+  ROOT,
+  "docs/architecture/ux1e-evidence/known-findings.json",
+);
 const REPORT = resolve(ROOT, "docs/architecture/UX1E_INTEGRATION_READINESS.md");
 
 const violations = [];
-const REQUIRED = ["id", "severity", "composite", "summary", "owner", "deferredTo"];
+const REQUIRED = [
+  "id",
+  "severity",
+  "composite",
+  "summary",
+  "owner",
+  "deferredTo",
+];
 const SEVERITIES = ["blocker", "major", "minor", "none"];
 
 if (!existsSync(KNOWN)) {
@@ -27,20 +40,37 @@ if (!existsSync(KNOWN)) {
 } else {
   const known = JSON.parse(readFileSync(KNOWN, "utf8"));
   if (!Array.isArray(known)) {
-    violations.push({ kind: "shape", detail: "known-findings.json must be an array" });
+    violations.push({
+      kind: "shape",
+      detail: "known-findings.json must be an array",
+    });
   } else {
     const seen = new Set();
     for (const item of known) {
       for (const k of REQUIRED) {
-        if (!(k in item)) violations.push({ kind: "missing-field", id: item.id ?? "?", field: k });
+        if (!(k in item))
+          violations.push({
+            kind: "missing-field",
+            id: item.id ?? "?",
+            field: k,
+          });
       }
-      if (item.id && seen.has(item.id)) violations.push({ kind: "duplicate-id", id: item.id });
+      if (item.id && seen.has(item.id))
+        violations.push({ kind: "duplicate-id", id: item.id });
       if (item.id) seen.add(item.id);
       if (item.severity && !SEVERITIES.includes(item.severity)) {
-        violations.push({ kind: "bad-severity", id: item.id, severity: item.severity });
+        violations.push({
+          kind: "bad-severity",
+          id: item.id,
+          severity: item.severity,
+        });
       }
       if (item.severity === "blocker") {
-        violations.push({ kind: "blocker-listed", id: item.id, detail: "blocker cannot be in known-findings" });
+        violations.push({
+          kind: "blocker-listed",
+          id: item.id,
+          detail: "blocker cannot be in known-findings",
+        });
       }
     }
 
@@ -65,7 +95,9 @@ const report = {
 };
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
-console.log(`[fitness:regression-lock] ${report.pass ? "PASS" : "FAIL"} — violations=${violations.length}`);
+console.log(
+  `[fitness:regression-lock] ${report.pass ? "PASS" : "FAIL"} — violations=${violations.length}`,
+);
 if (!report.pass) {
   for (const v of violations) console.log(`  ${JSON.stringify(v)}`);
   process.exit(1);

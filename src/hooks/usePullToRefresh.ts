@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
 interface UsePullToRefreshOptions {
   onRefresh: () => Promise<unknown> | unknown;
@@ -33,7 +33,7 @@ export function usePullToRefresh({
   useEffect(() => {
     const el = ref.current;
     if (!el || !enabled) return;
-    const isTouch = typeof window !== 'undefined' && 'ontouchstart' in window;
+    const isTouch = typeof window !== "undefined" && "ontouchstart" in window;
     if (!isTouch) return;
 
     const onTouchStart = (e: TouchEvent) => {
@@ -55,23 +55,28 @@ export function usePullToRefresh({
       setPullDistance(0);
       if (triggered) {
         setIsRefreshing(true);
-        try { await onRefresh(); }
-        finally { setIsRefreshing(false); }
+        try {
+          await onRefresh();
+        } finally {
+          setIsRefreshing(false);
+        }
       }
     };
 
-    el.addEventListener('touchstart', onTouchStart, { passive: true });
-    el.addEventListener('touchmove', onTouchMove, { passive: true });
-    el.addEventListener('touchend', onTouchEnd);
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: true });
+    el.addEventListener("touchend", onTouchEnd);
     return () => {
-      el.removeEventListener('touchstart', onTouchStart);
-      el.removeEventListener('touchmove', onTouchMove);
-      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
     };
   }, [onRefresh, threshold, enabled, pullDistance, isRefreshing]);
 
   return {
-    bindRef: (node: HTMLElement | null) => { ref.current = node; },
+    bindRef: (node: HTMLElement | null) => {
+      ref.current = node;
+    },
     pullDistance,
     isRefreshing,
     progress: Math.min(pullDistance / threshold, 1),

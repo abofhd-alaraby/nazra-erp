@@ -10,12 +10,12 @@
  * يُلغي الاشتراك تلقائياً عند unmount لتفادي تسرب الذاكرة، ويبقى آلية
  * الـ TTL كاحتياط في حال تعطّل WebSockets.
  */
-import { useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useTenant } from './useTenant';
-import { invalidatePdfRenderCache } from '@/lib/pdf/services/PdfRenderService';
-import { PDF_PROFILE_QUERY_KEY } from './usePdfProfile';
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useTenant } from "./useTenant";
+import { invalidatePdfRenderCache } from "@/lib/pdf/services/PdfRenderService";
+import { PDF_PROFILE_QUERY_KEY } from "./usePdfProfile";
 
 export interface UsePdfProfileRealtimeOptions {
   /** يسمح بإيقافه يدوياً (مثلاً في الاختبارات). */
@@ -35,11 +35,11 @@ export function usePdfProfileRealtime(
     const channel = supabase
       .channel(`pdf-profiles:${tenantId}`)
       .on(
-        'postgres_changes',
+        "postgres_changes",
         {
-          event: '*',
-          schema: 'public',
-          table: 'tenant_pdf_profiles',
+          event: "*",
+          schema: "public",
+          table: "tenant_pdf_profiles",
           filter: `tenant_id=eq.${tenantId}`,
         },
         (payload: { eventType?: string }) => {
@@ -47,21 +47,21 @@ export function usePdfProfileRealtime(
           invalidatePdfRenderCache(tenantId);
           // 2) إبطال React Query حتى تنعكس على الواجهات المفتوحة.
           qc.invalidateQueries({ queryKey: [PDF_PROFILE_QUERY_KEY, tenantId] });
-          if (typeof console !== 'undefined' && import.meta.env?.DEV) {
+          if (typeof console !== "undefined" && import.meta.env?.DEV) {
             console.debug(
-              '[pdf-realtime] profile changed',
-              payload?.eventType ?? 'change',
+              "[pdf-realtime] profile changed",
+              payload?.eventType ?? "change",
             );
           }
         },
       )
       .subscribe((status) => {
         if (
-          (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') &&
-          typeof console !== 'undefined'
+          (status === "CHANNEL_ERROR" || status === "TIMED_OUT") &&
+          typeof console !== "undefined"
         ) {
           console.warn(
-            '[pdf-realtime] subscription degraded — falling back to TTL cache',
+            "[pdf-realtime] subscription degraded — falling back to TTL cache",
             status,
           );
         }

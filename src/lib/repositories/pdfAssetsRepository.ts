@@ -2,11 +2,11 @@
  * pdfAssetsRepository — CRUD لجدول tenant_pdf_assets.
  * يحفظ سجل metadata بعد رفع الملف الفعلي إلى bucket `pdf-branding`.
  */
-import { supabase } from '@/integrations/supabase/client';
-import type { AssetKind } from '@/domain/pdf/entities/PdfAsset';
-import { mapRepoError } from './_base';
+import { supabase } from "@/integrations/supabase/client";
+import type { AssetKind } from "@/domain/pdf/entities/PdfAsset";
+import { mapRepoError } from "./_base";
 
-const TABLE = 'tenant_pdf_assets';
+const TABLE = "tenant_pdf_assets";
 
 export interface PdfAssetRow {
   id: string;
@@ -49,20 +49,20 @@ export const pdfAssetsRepository = {
     const { data, error } = await supabase
       .from(TABLE as never)
       .insert(payload as never)
-      .select('*')
+      .select("*")
       .single();
-    if (error) throw mapRepoError(error, 'تعذّر حفظ بيانات الأصل');
+    if (error) throw mapRepoError(error, "تعذّر حفظ بيانات الأصل");
     return data as unknown as PdfAssetRow;
   },
 
   async findById(id: string): Promise<PdfAssetRow | null> {
     const { data, error } = await supabase
       .from(TABLE as never)
-      .select('*')
-      .eq('id', id)
-      .is('deleted_at', null)
+      .select("*")
+      .eq("id", id)
+      .is("deleted_at", null)
       .maybeSingle();
-    if (error) throw mapRepoError(error, 'تعذّر تحميل الأصل');
+    if (error) throw mapRepoError(error, "تعذّر تحميل الأصل");
     return (data as unknown as PdfAssetRow) ?? null;
   },
 
@@ -74,7 +74,7 @@ export const pdfAssetsRepository = {
     const { error } = await supabase
       .from(TABLE as never)
       .update({ ref_count: next } as never)
-      .eq('id', id);
-    if (error) throw mapRepoError(error, 'تعذّر تحديث عدّاد الاستخدام');
+      .eq("id", id);
+    if (error) throw mapRepoError(error, "تعذّر تحديث عدّاد الاستخدام");
   },
 };

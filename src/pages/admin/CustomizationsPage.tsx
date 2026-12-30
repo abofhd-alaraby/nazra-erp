@@ -1,21 +1,27 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
-import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
-import PageHeader from '@/components/navigation/PageHeader';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
+import PageHeader from "@/components/navigation/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -23,81 +29,88 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Settings, Plus, Save, Loader2, GripVertical, Trash2 } from '@/ui/icons';
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import {
+  Settings,
+  Plus,
+  Save,
+  Loader2,
+  GripVertical,
+  Trash2,
+} from "@/ui/icons";
 
 const sectionsList = [
-  { id: 'customers', name: 'العملاء' },
-  { id: 'products', name: 'المنتجات' },
-  { id: 'categories', name: 'التصنيفات' },
-  { id: 'inventory', name: 'المخزون' },
-  { id: 'suppliers', name: 'الموردين' },
-  { id: 'purchase_orders', name: 'أوامر الشراء' },
-  { id: 'quotations', name: 'عروض الأسعار' },
-  { id: 'sales_orders', name: 'أوامر البيع' },
-  { id: 'invoices', name: 'الفواتير' },
-  { id: 'payments', name: 'التحصيل' },
+  { id: "customers", name: "العملاء" },
+  { id: "products", name: "المنتجات" },
+  { id: "categories", name: "التصنيفات" },
+  { id: "inventory", name: "المخزون" },
+  { id: "suppliers", name: "الموردين" },
+  { id: "purchase_orders", name: "أوامر الشراء" },
+  { id: "quotations", name: "عروض الأسعار" },
+  { id: "sales_orders", name: "أوامر البيع" },
+  { id: "invoices", name: "الفواتير" },
+  { id: "payments", name: "التحصيل" },
 ];
 
 const defaultFields: Record<string, { name: string; label: string }[]> = {
   customers: [
-    { name: 'name', label: 'اسم العميل' },
-    { name: 'phone', label: 'رقم الهاتف' },
-    { name: 'email', label: 'البريد الإلكتروني' },
-    { name: 'customer_type', label: 'نوع العميل' },
-    { name: 'vip_level', label: 'مستوى VIP' },
-    { name: 'credit_limit', label: 'حد الائتمان' },
-    { name: 'tax_number', label: 'الرقم الضريبي' },
-    { name: 'notes', label: 'ملاحظات' },
+    { name: "name", label: "اسم العميل" },
+    { name: "phone", label: "رقم الهاتف" },
+    { name: "email", label: "البريد الإلكتروني" },
+    { name: "customer_type", label: "نوع العميل" },
+    { name: "vip_level", label: "مستوى VIP" },
+    { name: "credit_limit", label: "حد الائتمان" },
+    { name: "tax_number", label: "الرقم الضريبي" },
+    { name: "notes", label: "ملاحظات" },
   ],
   products: [
-    { name: 'name', label: 'اسم المنتج' },
-    { name: 'sku', label: 'كود المنتج' },
-    { name: 'selling_price', label: 'سعر البيع' },
-    { name: 'cost_price', label: 'سعر التكلفة' },
-    { name: 'category_id', label: 'التصنيف' },
-    { name: 'min_stock', label: 'الحد الأدنى للمخزون' },
-    { name: 'description', label: 'الوصف' },
+    { name: "name", label: "اسم المنتج" },
+    { name: "sku", label: "كود المنتج" },
+    { name: "selling_price", label: "سعر البيع" },
+    { name: "cost_price", label: "سعر التكلفة" },
+    { name: "category_id", label: "التصنيف" },
+    { name: "min_stock", label: "الحد الأدنى للمخزون" },
+    { name: "description", label: "الوصف" },
   ],
   invoices: [
-    { name: 'invoice_number', label: 'رقم الفاتورة' },
-    { name: 'customer_id', label: 'العميل' },
-    { name: 'total_amount', label: 'المبلغ الإجمالي' },
-    { name: 'discount_amount', label: 'الخصم' },
-    { name: 'tax_amount', label: 'الضريبة' },
-    { name: 'payment_status', label: 'حالة الدفع' },
-    { name: 'due_date', label: 'تاريخ الاستحقاق' },
-    { name: 'notes', label: 'ملاحظات' },
+    { name: "invoice_number", label: "رقم الفاتورة" },
+    { name: "customer_id", label: "العميل" },
+    { name: "total_amount", label: "المبلغ الإجمالي" },
+    { name: "discount_amount", label: "الخصم" },
+    { name: "tax_amount", label: "الضريبة" },
+    { name: "payment_status", label: "حالة الدفع" },
+    { name: "due_date", label: "تاريخ الاستحقاق" },
+    { name: "notes", label: "ملاحظات" },
   ],
 };
 
 export default function CustomizationsPage() {
   const queryClient = useQueryClient();
-  const [selectedSection, setSelectedSection] = useState<string>('customers');
+  const [selectedSection, setSelectedSection] = useState<string>("customers");
   const [addFieldOpen, setAddFieldOpen] = useState(false);
   const [newField, setNewField] = useState({
-    field_name: '',
-    custom_label: '',
-    field_type: 'text',
+    field_name: "",
+    custom_label: "",
+    field_type: "text",
   });
 
   const { data: customizations, isLoading } = useQuery({
-    queryKey: ['section-customizations', selectedSection],
+    queryKey: ["section-customizations", selectedSection],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('section_customizations')
-        .select('*')
-        .eq('section', selectedSection)
-        .order('sort_order');
-      
+        .from("section_customizations")
+        .select("*")
+        .eq("section", selectedSection)
+        .order("sort_order");
+
       if (error) throw error;
       return data;
     },
@@ -115,19 +128,19 @@ export default function CustomizationsPage() {
       field_type?: string;
     }) => {
       const { error } = await supabase
-        .from('section_customizations')
+        .from("section_customizations")
         .upsert(customization, {
-          onConflict: 'section,field_name',
+          onConflict: "section,field_name",
         });
-      
+
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['section-customizations'] });
-      toast.success('تم الحفظ');
+      queryClient.invalidateQueries({ queryKey: ["section-customizations"] });
+      toast.success("تم الحفظ");
     },
     onError: (error: unknown) => {
-      logErrorSafely('CustomizationsPage.saveMutation', error);
+      logErrorSafely("CustomizationsPage.saveMutation", error);
       toast.error(getSafeErrorMessage(error));
     },
   });
@@ -135,21 +148,21 @@ export default function CustomizationsPage() {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase
-        .from('section_customizations')
+        .from("section_customizations")
         .delete()
-        .eq('id', id);
-      
+        .eq("id", id);
+
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['section-customizations'] });
-      toast.success('تم الحذف');
+      queryClient.invalidateQueries({ queryKey: ["section-customizations"] });
+      toast.success("تم الحذف");
     },
   });
 
   const addCustomField = () => {
     if (!newField.field_name || !newField.custom_label) return;
-    
+
     saveMutation.mutate({
       section: selectedSection,
       field_name: newField.field_name,
@@ -159,8 +172,8 @@ export default function CustomizationsPage() {
       is_visible: true,
       sort_order: (customizations?.length || 0) + 1,
     });
-    
-    setNewField({ field_name: '', custom_label: '', field_type: 'text' });
+
+    setNewField({ field_name: "", custom_label: "", field_type: "text" });
     setAddFieldOpen(false);
   };
 
@@ -182,8 +195,10 @@ export default function CustomizationsPage() {
 
   // Merge default fields with customizations
   const sectionFields = defaultFields[selectedSection] || [];
-  const mergedFields = sectionFields.map(field => {
-    const customization = customizations?.find(c => c.field_name === field.name);
+  const mergedFields = sectionFields.map((field) => {
+    const customization = customizations?.find(
+      (c) => c.field_name === field.name,
+    );
     return {
       ...field,
       custom_label: customization?.custom_label || null,
@@ -194,16 +209,19 @@ export default function CustomizationsPage() {
   });
 
   // Add custom fields
-  const customFields = customizations?.filter(c => c.is_custom_field) || [];
-  const allFields = [...mergedFields, ...customFields.map(c => ({
-    name: c.field_name,
-    label: c.custom_label || c.field_name,
-    custom_label: c.custom_label,
-    is_visible: c.is_visible,
-    is_custom_field: true,
-    id: c.id,
-    field_type: c.field_type,
-  }))];
+  const customFields = customizations?.filter((c) => c.is_custom_field) || [];
+  const allFields = [
+    ...mergedFields,
+    ...customFields.map((c) => ({
+      name: c.field_name,
+      label: c.custom_label || c.field_name,
+      custom_label: c.custom_label,
+      is_visible: c.is_visible,
+      is_custom_field: true,
+      id: c.id,
+      field_type: c.field_type,
+    })),
+  ];
 
   return (
     <div>
@@ -263,7 +281,9 @@ export default function CustomizationsPage() {
                     <Label>اسم الحقل (بالإنجليزية)</Label>
                     <Input
                       value={newField.field_name}
-                      onChange={(e) => setNewField({ ...newField, field_name: e.target.value })}
+                      onChange={(e) =>
+                        setNewField({ ...newField, field_name: e.target.value })
+                      }
                       placeholder="custom_field_1"
                     />
                   </div>
@@ -271,7 +291,12 @@ export default function CustomizationsPage() {
                     <Label>التسمية المعروضة</Label>
                     <Input
                       value={newField.custom_label}
-                      onChange={(e) => setNewField({ ...newField, custom_label: e.target.value })}
+                      onChange={(e) =>
+                        setNewField({
+                          ...newField,
+                          custom_label: e.target.value,
+                        })
+                      }
                       placeholder="اسم الحقل المخصص"
                     />
                   </div>
@@ -279,7 +304,9 @@ export default function CustomizationsPage() {
                     <Label>نوع الحقل</Label>
                     <Select
                       value={newField.field_type}
-                      onValueChange={(v) => setNewField({ ...newField, field_type: v })}
+                      onValueChange={(v) =>
+                        setNewField({ ...newField, field_type: v })
+                      }
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -329,11 +356,11 @@ export default function CustomizationsPage() {
                       <TableCell>{field.label}</TableCell>
                       <TableCell>
                         <Input
-                          defaultValue={field.custom_label || ''}
+                          defaultValue={field.custom_label || ""}
                           placeholder={field.label}
                           className="h-8"
                           onBlur={(e) => {
-                            if (e.target.value !== (field.custom_label || '')) {
+                            if (e.target.value !== (field.custom_label || "")) {
                               updateLabel(field.name, e.target.value);
                             }
                           }}
@@ -342,12 +369,17 @@ export default function CustomizationsPage() {
                       <TableCell>
                         <Switch
                           checked={field.is_visible ?? false}
-                          onCheckedChange={(checked) => toggleVisibility(field.name, checked)}
+                          onCheckedChange={(checked) =>
+                            toggleVisibility(field.name, checked)
+                          }
                         />
                       </TableCell>
                       <TableCell>
                         {field.is_custom_field ? (
-                          <Badge variant="outline">{(field as { field_type?: string }).field_type || 'text'}</Badge>
+                          <Badge variant="outline">
+                            {(field as { field_type?: string }).field_type ||
+                              "text"}
+                          </Badge>
                         ) : (
                           <Badge variant="secondary">نظامي</Badge>
                         )}

@@ -13,7 +13,10 @@ import { walk } from "./_lib/walk.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-no-deep-imports.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-no-deep-imports.json",
+);
 
 const SCAN_DIRS = [
   "src/domain",
@@ -42,7 +45,11 @@ for (const f of files) {
     ...(code.match(DEEP_RELATIVE) ?? []),
   ];
   for (const m of matches) {
-    violations.push({ file: rel, importPath: m, why: 'Deep import — use `from "@/shared-kernel"`' });
+    violations.push({
+      file: rel,
+      importPath: m,
+      why: 'Deep import — use `from "@/shared-kernel"`',
+    });
   }
 }
 

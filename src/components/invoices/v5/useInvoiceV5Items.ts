@@ -4,9 +4,14 @@
  * Holds the line list, keeps each line's list price so item 6 (رجّع سعر القائمة)
  * can restore it, and recomputes the totals the rail and the sticky bar show.
  */
-import { useCallback, useMemo, useState } from 'react';
-import { computeTotals, lineTotal, priceSourceFor, type PriceListEntry } from '@/lib/invoices/v5/pricing';
-import { round2 } from '@/lib/invoices/v5/format';
+import { useCallback, useMemo, useState } from "react";
+import {
+  computeTotals,
+  lineTotal,
+  priceSourceFor,
+  type PriceListEntry,
+} from "@/lib/invoices/v5/pricing";
+import { round2 } from "@/lib/invoices/v5/format";
 
 export interface V5Line {
   key: string;
@@ -27,7 +32,12 @@ export interface V5Line {
 }
 
 export interface AddLineInput {
-  product: { id: string; name: string; sku: string | null; selling_price: number | null };
+  product: {
+    id: string;
+    name: string;
+    sku: string | null;
+    selling_price: number | null;
+  };
   unit: string;
   available: number | null;
   entry: PriceListEntry | undefined;
@@ -48,10 +58,14 @@ export function useInvoiceV5Items() {
       product: input.product,
       entry: input.entry,
       quantity: 1,
-      currentPrice: Number(input.entry?.price ?? input.product.selling_price ?? 0),
+      currentPrice: Number(
+        input.entry?.price ?? input.product.selling_price ?? 0,
+      ),
       listName: input.listName,
     });
-    const price = input.entry ? source.listPrice : Number(input.product.selling_price ?? 0);
+    const price = input.entry
+      ? source.listPrice
+      : Number(input.product.selling_price ?? 0);
     setLines((prev) => [
       ...prev,
       {
@@ -71,20 +85,31 @@ export function useInvoiceV5Items() {
     ]);
   }, []);
 
-  const updateLine = useCallback((key: string, patch: Partial<Pick<V5Line, 'quantity' | 'unitPrice' | 'discountPercentage'>>) => {
-    setLines((prev) =>
-      prev.map((line) => {
-        if (line.key !== key) return line;
-        const next = { ...line, ...patch };
-        return {
-          ...next,
-          unitPrice: round2(Math.max(0, Number(next.unitPrice || 0))),
-          quantity: Math.max(0, Number(next.quantity || 0)),
-          manual: line.listPrice != null ? round2(Number(next.unitPrice || 0)) !== round2(line.listPrice) : false,
-        };
-      }),
-    );
-  }, []);
+  const updateLine = useCallback(
+    (
+      key: string,
+      patch: Partial<
+        Pick<V5Line, "quantity" | "unitPrice" | "discountPercentage">
+      >,
+    ) => {
+      setLines((prev) =>
+        prev.map((line) => {
+          if (line.key !== key) return line;
+          const next = { ...line, ...patch };
+          return {
+            ...next,
+            unitPrice: round2(Math.max(0, Number(next.unitPrice || 0))),
+            quantity: Math.max(0, Number(next.quantity || 0)),
+            manual:
+              line.listPrice != null
+                ? round2(Number(next.unitPrice || 0)) !== round2(line.listPrice)
+                : false,
+          };
+        }),
+      );
+    },
+    [],
+  );
 
   const removeLine = useCallback((key: string) => {
     setLines((prev) => prev.filter((line) => line.key !== key));
@@ -113,7 +138,10 @@ export function useInvoiceV5Items() {
   const resetLines = useCallback(() => setLines([]), []);
 
   const lineTotals = useMemo(
-    () => lines.map((line) => lineTotal(line.quantity, line.unitPrice, line.discountPercentage)),
+    () =>
+      lines.map((line) =>
+        lineTotal(line.quantity, line.unitPrice, line.discountPercentage),
+      ),
     [lines],
   );
 

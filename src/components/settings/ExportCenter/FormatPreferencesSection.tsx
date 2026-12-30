@@ -1,27 +1,33 @@
-import { FileSpreadsheet, Languages } from '@/ui/icons';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { FileSpreadsheet, Languages } from "@/ui/icons";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   useExportSettings,
   type CsvDelimiter,
   type DefaultExportFormat,
   type ExportLanguage,
-} from '@/hooks/useExportSettings';
+} from "@/hooks/useExportSettings";
 
 export function FormatPreferencesSection() {
   const { settings, update } = useExportSettings();
 
-  const sampleRow = ['INV-001', 'أحمد محمد', '1,250.00', '2026-05-25'];
+  const sampleRow = ["INV-001", "أحمد محمد", "1,250.00", "2026-05-25"];
   const sep = settings.csvDelimiter;
-  const preview = (settings.includeBom ? '\uFEFF' : '') + sampleRow.join(sep);
+  const preview = (settings.includeBom ? "\uFEFF" : "") + sampleRow.join(sep);
 
   return (
     <div className="space-y-6" dir="rtl">
@@ -32,7 +38,8 @@ export function FormatPreferencesSection() {
             تنسيقات التصدير
           </CardTitle>
           <CardDescription>
-            هذه الخيارات تنطبق على ملفات Excel و CSV التي يصدّرها النظام من القوائم والتقارير.
+            هذه الخيارات تنطبق على ملفات Excel و CSV التي يصدّرها النظام من
+            القوائم والتقارير.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -40,7 +47,9 @@ export function FormatPreferencesSection() {
             <Label>الصيغة الافتراضية للتصدير</Label>
             <Select
               value={settings.defaultFormat}
-              onValueChange={(v) => update({ defaultFormat: v as DefaultExportFormat })}
+              onValueChange={(v) =>
+                update({ defaultFormat: v as DefaultExportFormat })
+              }
             >
               <SelectTrigger className="h-11">
                 <SelectValue />
@@ -67,8 +76,10 @@ export function FormatPreferencesSection() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value=",">فاصلة ( , ) — متوافق دولياً</SelectItem>
-                <SelectItem value=";">فاصلة منقوطة ( ; ) — Excel عربي/أوروبي</SelectItem>
-                <SelectItem value={'\t'}>Tab — للنسخ المباشر</SelectItem>
+                <SelectItem value=";">
+                  فاصلة منقوطة ( ; ) — Excel عربي/أوروبي
+                </SelectItem>
+                <SelectItem value={"\t"}>Tab — للنسخ المباشر</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -106,9 +117,11 @@ export function FormatPreferencesSection() {
           </div>
 
           <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">معاينة صف CSV:</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              معاينة صف CSV:
+            </p>
             <code className="block text-sm font-mono break-all" dir="ltr">
-              {preview.replace('\t', '⇥').replace('\uFEFF', '⟨BOM⟩')}
+              {preview.replace("\t", "⇥").replace("\uFEFF", "⟨BOM⟩")}
             </code>
           </div>
         </CardContent>

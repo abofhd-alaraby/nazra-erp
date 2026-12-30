@@ -36,7 +36,9 @@ export function timeSync<T>(fn: () => T): { ms: number; value: T } {
   return { ms: now() - start, value };
 }
 
-export async function timeAsync<T>(fn: () => Promise<T>): Promise<{ ms: number; value: T }> {
+export async function timeAsync<T>(
+  fn: () => Promise<T>,
+): Promise<{ ms: number; value: T }> {
   const start = now();
   const value = await fn();
   return { ms: now() - start, value };
@@ -48,7 +50,8 @@ export function makeEnvironment(seed: number): PerfEnvironment {
     typeof navigator !== "undefined" && typeof navigator.userAgent === "string"
       ? navigator.userAgent
       : null;
-  const proc = (globalThis as { process?: { versions?: { node?: string } } }).process;
+  const proc = (globalThis as { process?: { versions?: { node?: string } } })
+    .process;
   return {
     node: proc?.versions?.node ?? null,
     vitest: null,

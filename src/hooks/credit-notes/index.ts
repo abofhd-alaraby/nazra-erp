@@ -15,7 +15,7 @@ export function useInvoicesForCreditNote(customerId: string, enabled = true) {
     enabled: enabled && !!customerId,
     ...queryPresets.operational,
     staleTime: 0,
-    refetchOnMount: 'always',
+    refetchOnMount: "always",
   });
 }
 
@@ -26,25 +26,28 @@ export function useInvoiceItemsForCredit(invoiceId: string, enabled = true) {
     enabled: enabled && !!invoiceId,
     ...queryPresets.operational,
     staleTime: 0,
-    refetchOnMount: 'always',
+    refetchOnMount: "always",
   });
 }
 
-export function useInvoiceItemReturnsSummary(invoiceId: string, enabled = true) {
+export function useInvoiceItemReturnsSummary(
+  invoiceId: string,
+  enabled = true,
+) {
   return useQuery({
     queryKey: ["invoice-item-returns-summary", invoiceId],
     queryFn: () => creditNoteRepository.getReturnsSummary(invoiceId),
     enabled: enabled && !!invoiceId,
     ...queryPresets.operational,
     staleTime: 0,
-    refetchOnMount: 'always',
+    refetchOnMount: "always",
   });
 }
 
 export function useCreateCreditNoteDraft() {
   const qc = useQueryClient();
   return useMutation({
-    meta: { successMessage: 'تم حفظ مسودة إشعار الدائن' },
+    meta: { successMessage: "تم حفظ مسودة إشعار الدائن" },
     mutationFn: (input: CreateCreditNoteDraftInput) =>
       creditNoteRepository.createDraft(input),
     onSuccess: () => {
@@ -56,9 +59,19 @@ export function useCreateCreditNoteDraft() {
 /** Restoration invalidates cached authority; the UI must wait for fresh reads. */
 export function useRefreshCreditNoteReferences() {
   const qc = useQueryClient();
-  return (customerId: string, invoiceId: string) => Promise.all([
-    qc.invalidateQueries({ queryKey: ['invoices-for-credit', customerId], exact: true }),
-    qc.invalidateQueries({ queryKey: ['invoice-items-for-credit', invoiceId], exact: true }),
-    qc.invalidateQueries({ queryKey: ['invoice-item-returns-summary', invoiceId], exact: true }),
-  ]);
+  return (customerId: string, invoiceId: string) =>
+    Promise.all([
+      qc.invalidateQueries({
+        queryKey: ["invoices-for-credit", customerId],
+        exact: true,
+      }),
+      qc.invalidateQueries({
+        queryKey: ["invoice-items-for-credit", invoiceId],
+        exact: true,
+      }),
+      qc.invalidateQueries({
+        queryKey: ["invoice-item-returns-summary", invoiceId],
+        exact: true,
+      }),
+    ]);
 }

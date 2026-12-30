@@ -48,11 +48,16 @@ function psql(sql) {
   const args = ["-X", "-q", "-t", "-A", "-F", "\t"];
   if (process.env.SUPABASE_DB_URL) args.push("-d", process.env.SUPABASE_DB_URL);
   args.push("-c", sql);
-  return execFileSync("psql", args, { encoding: "utf8", env: process.env }).trim();
+  return execFileSync("psql", args, {
+    encoding: "utf8",
+    env: process.env,
+  }).trim();
 }
 
 function connectionReady() {
-  return Boolean(process.env.SUPABASE_DB_URL || process.env.PGHOST || process.env.PGDATABASE);
+  return Boolean(
+    process.env.SUPABASE_DB_URL || process.env.PGHOST || process.env.PGDATABASE,
+  );
 }
 
 function fail(code, message) {
@@ -69,7 +74,9 @@ if (!connectionReady()) {
 
 let hasExempt;
 try {
-  hasExempt = psql("select to_regclass('private.tenant_guard_exempt') is not null");
+  hasExempt = psql(
+    "select to_regclass('private.tenant_guard_exempt') is not null",
+  );
 } catch (error) {
   fail(3, `الاتصال فشل: ${String(error.message).split("\n")[0]}`);
 }
@@ -200,8 +207,22 @@ const cells = rows(CLASSIFY_SQL).map((line) => {
   return { table, cmd, role, hasTrigger: hasTrigger === "t", cls };
 });
 
-const CLASSES = ["privilege", "deny_by_default", "rls_isolation", "restrictive_only", "unclear_expression", "exposed"];
-const SEVERITY = { privilege: 0, deny_by_default: 0, rls_isolation: 0, restrictive_only: 1, unclear_expression: 1, exposed: 2 };
+const CLASSES = [
+  "privilege",
+  "deny_by_default",
+  "rls_isolation",
+  "restrictive_only",
+  "unclear_expression",
+  "exposed",
+];
+const SEVERITY = {
+  privilege: 0,
+  deny_by_default: 0,
+  rls_isolation: 0,
+  restrictive_only: 1,
+  unclear_expression: 1,
+  exposed: 2,
+};
 const RED = new Set(["exposed", "unclear_expression", "restrictive_only"]);
 const COMMANDS = ["select", "insert", "update", "delete", "truncate"];
 
@@ -212,7 +233,12 @@ for (const c of cells) {
   const key = `${c.table}\u0000${c.cmd}`;
   const prev = byCell.get(key);
   if (!prev || SEVERITY[c.cls] > SEVERITY[prev.cls]) {
-    byCell.set(key, { table: c.table, cmd: c.cmd, cls: c.cls, hasTrigger: c.hasTrigger });
+    byCell.set(key, {
+      table: c.table,
+      cmd: c.cmd,
+      cls: c.cls,
+      hasTrigger: c.hasTrigger,
+    });
   }
 }
 const worst = [...byCell.values()];
@@ -220,29 +246,42 @@ const worst = [...byCell.values()];
 const perCommand = Object.fromEntries(
   COMMANDS.map((cmd) => {
     const forCmd = worst.filter((c) => c.cmd === cmd);
-    return [cmd, Object.fromEntries(CLASSES.map((k) => [k, forCmd.filter((c) => c.cls === k).length]))];
+    return [
+      cmd,
+      Object.fromEntries(
+        CLASSES.map((k) => [k, forCmd.filter((c) => c.cls === k).length]),
+      ),
+    ];
   }),
 );
 
 const byTable = new Map();
 for (const c of worst) {
-  if (!byTable.has(c.table)) byTable.set(c.table, { table: c.table, hasTrigger: c.hasTrigger, bad: [] });
+  if (!byTable.has(c.table))
+    byTable.set(c.table, { table: c.table, hasTrigger: c.hasTrigger, bad: [] });
   if (RED.has(c.cls)) byTable.get(c.table).bad.push(`${c.cmd}=${c.cls}`);
 }
-const tablesWithUncovered = [...byTable.values()].filter((t) => t.bad.length > 0)
+const tablesWithUncovered = [...byTable.values()]
+  .filter((t) => t.bad.length > 0)
   .map((t) => ({ table: t.table, commands: t.bad }));
 const tenantTables = byTable.size;
-const protectedByTrigger = [...byTable.values()].filter((t) => t.hasTrigger).map((t) => t.table);
+const protectedByTrigger = [...byTable.values()]
+  .filter((t) => t.hasTrigger)
+  .map((t) => t.table);
 const noTruncate = rows(NO_TRUNCATE_SQL);
 const exempt = Number(psql("select count(*) from private.tenant_guard_exempt"));
 
 // service_role معاه bypassrls: مفيش سياسة بتوقفه. بينفصل عن التصنيف دايمًا.
-const bypass = rows("select rolname from pg_roles where rolbypassrls and rolname in ('service_role','postgres') order by 1");
+const bypass = rows(
+  "select rolname from pg_roles where rolbypassrls and rolname in ('service_role','postgres') order by 1",
+);
 
 const report = {
   generated_at: new Date().toISOString(),
-  scope: "التصنيف لـauthenticated وanon. service_role وpostgres معاهم bypassrls — مش مشمولين ومش محميين بأي سياسة.",
-  exposed_note: "exposed على الأمر truncate معناه صلاحية تفضية لدور عميل. TRUNCATE مش أمر بيوصل من PostgREST — مفيش مسار HTTP بيفضّي جدول. الخطر في اتصال SQL مباشر أو RPC مستقبلي بالدور ده.",
+  scope:
+    "التصنيف لـauthenticated وanon. service_role وpostgres معاهم bypassrls — مش مشمولين ومش محميين بأي سياسة.",
+  exposed_note:
+    "exposed على الأمر truncate معناه صلاحية تفضية لدور عميل. TRUNCATE مش أمر بيوصل من PostgREST — مفيش مسار HTTP بيفضّي جدول. الخطر في اتصال SQL مباشر أو RPC مستقبلي بالدور ده.",
   tenant_tables: tenantTables,
   commands: perCommand,
   tables_with_uncovered_commands: tablesWithUncovered,
@@ -261,18 +300,23 @@ if (!report.passed) {
     console.error(`tenant-guard: ${t.table} — ${t.commands.join(" · ")}`);
   }
   if (noTruncate.length) {
-    console.error(`tenant-guard: حارس الكتابة مش بيغطي TRUNCATE على (${noTruncate.length}): ${noTruncate.join(", ")}`);
+    console.error(
+      `tenant-guard: حارس الكتابة مش بيغطي TRUNCATE على (${noTruncate.length}): ${noTruncate.join(", ")}`,
+    );
   }
-  console.error("tenant-guard: exposed = صلاحية مفتوحة وRLS مقفولة. unclear_expression = سياسة موجودة وتعبيرها مش من القايمة المعروفة — راجعها بعينك، مش تخمين.");
+  console.error(
+    "tenant-guard: exposed = صلاحية مفتوحة وRLS مقفولة. unclear_expression = سياسة موجودة وتعبيرها مش من القايمة المعروفة — راجعها بعينك، مش تخمين.",
+  );
   process.exit(1);
 }
 
 const summary = COMMANDS.map(
-  (cmd) => `${cmd}: ${perCommand[cmd].privilege + perCommand[cmd].deny_by_default + perCommand[cmd].rls_isolation} محمي`,
+  (cmd) =>
+    `${cmd}: ${perCommand[cmd].privilege + perCommand[cmd].deny_by_default + perCommand[cmd].rls_isolation} محمي`,
 ).join(" · ");
 
 console.log(
-  `tenant-guard: OK — ${tenantTables} جدول شركة × ${COMMANDS.length} أوامر (authenticated/anon): ${summary} · `
-  + `${exempt} مستثنى بسبب مكتوب · صفر أمر مكشوف. `
-  + `service_role/postgres معاهم bypassrls — مفيش سياسة بتوقفهم. التقرير: ${OUT}`,
+  `tenant-guard: OK — ${tenantTables} جدول شركة × ${COMMANDS.length} أوامر (authenticated/anon): ${summary} · ` +
+    `${exempt} مستثنى بسبب مكتوب · صفر أمر مكشوف. ` +
+    `service_role/postgres معاهم bypassrls — مفيش سياسة بتوقفهم. التقرير: ${OUT}`,
 );

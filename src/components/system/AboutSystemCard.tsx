@@ -1,12 +1,18 @@
-import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Info, RefreshCw, CheckCircle2, AlertCircle } from '@/ui/icons';
-import { getBuildInfo, getEnvironmentLabel } from '@/lib/buildInfo';
-import { useToast } from '@/hooks/use-toast';
-import { formatDateTime } from '@/lib/format';
-import { SITE_URL } from '@/lib/site';
+import { useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Info, RefreshCw, CheckCircle2, AlertCircle } from "@/ui/icons";
+import { getBuildInfo, getEnvironmentLabel } from "@/lib/buildInfo";
+import { useToast } from "@/hooks/use-toast";
+import { formatDateTime } from "@/lib/format";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * AboutSystemCard — surfaces the build stamp + environment so the user (and
@@ -24,7 +30,7 @@ export function AboutSystemCard() {
   const [checking, setChecking] = useState(false);
 
   const formatBuildTime = (iso: string) => {
-    if (iso === 'unknown') return 'غير معروف';
+    if (iso === "unknown") return "غير معروف";
     return formatDateTime(iso);
   };
 
@@ -32,28 +38,30 @@ export function AboutSystemCard() {
     setChecking(true);
     try {
       // Compare current build id against /version.json (generated at build).
-      const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error('no version.json');
+      const res = await fetch(`/version.json?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("no version.json");
       const remote: { buildId?: string; buildTime?: string } = await res.json();
 
       if (remote.buildId && remote.buildId !== info.buildId) {
         toast({
-          title: 'يتوفر تحديث جديد',
-          description: 'سيتم إعادة تحميل الصفحة لتثبيت أحدث إصدار.',
+          title: "يتوفر تحديث جديد",
+          description: "سيتم إعادة تحميل الصفحة لتثبيت أحدث إصدار.",
         });
         // Tiny delay so the toast is seen, then hard reload.
         setTimeout(() => window.location.reload(), 800);
       } else {
         toast({
-          title: 'أنت على أحدث إصدار',
-          description: 'لا يوجد تحديث متاح حالياً.',
+          title: "أنت على أحدث إصدار",
+          description: "لا يوجد تحديث متاح حالياً.",
         });
       }
     } catch {
       toast({
-        title: 'تعذّر التحقق من التحديث',
-        description: 'حاول مرة أخرى بعد قليل.',
-        variant: 'destructive',
+        title: "تعذّر التحقق من التحديث",
+        description: "حاول مرة أخرى بعد قليل.",
+        variant: "destructive",
       });
     } finally {
       setChecking(false);
@@ -61,9 +69,11 @@ export function AboutSystemCard() {
   };
 
   const envColor =
-    info.environment === 'production' ? 'default'
-    : info.environment === 'preview' ? 'secondary'
-    : 'outline';
+    info.environment === "production"
+      ? "default"
+      : info.environment === "preview"
+        ? "secondary"
+        : "outline";
 
   return (
     <Card>
@@ -80,17 +90,20 @@ export function AboutSystemCard() {
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">البيئة الحالية</span>
           <Badge variant={envColor} className="font-medium">
-            {info.isProduction
-              ? <CheckCircle2 className="h-3 w-3 ms-1 inline" />
-              : <AlertCircle className="h-3 w-3 ms-1 inline" />
-            }
+            {info.isProduction ? (
+              <CheckCircle2 className="h-3 w-3 ms-1 inline" />
+            ) : (
+              <AlertCircle className="h-3 w-3 ms-1 inline" />
+            )}
             {getEnvironmentLabel(info.environment)}
           </Badge>
         </div>
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">رقم الإصدار</span>
-          <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono">{info.buildId}</code>
+          <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono">
+            {info.buildId}
+          </code>
         </div>
 
         <div className="flex items-center justify-between gap-2">
@@ -107,14 +120,16 @@ export function AboutSystemCard() {
             disabled={checking}
             className="w-full gap-2"
           >
-            <RefreshCw className={checking ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
-            {checking ? 'جارٍ التحقق...' : 'تحقق من وجود تحديث'}
+            <RefreshCw
+              className={checking ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
+            />
+            {checking ? "جارٍ التحقق..." : "تحقق من وجود تحديث"}
           </Button>
           {!info.isProduction && (
             <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
               ⚠️ أنت تستخدم نسخة غير منشورة. للوصول إلى البيانات الفعلية افتح:
               <a href={SITE_URL} className="text-primary hover:underline me-1">
-                {SITE_URL.replace(/^https?:\/\//, '')}
+                {SITE_URL.replace(/^https?:\/\//, "")}
               </a>
             </p>
           )}

@@ -17,8 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 import { CheckCircle, XCircle, Send, AlertTriangle } from "@/ui/icons";
-import { formatNumber } from '@/lib/format';
-
+import { formatNumber } from "@/lib/format";
 
 interface InvoiceApprovalDialogProps {
   open: boolean;
@@ -64,18 +63,23 @@ const InvoiceApprovalDialog = ({
       action: "submit" | "approve" | "reject";
       reason?: string;
     }) => {
-      const { buildRequestHeaders, newIdempotencyKey } = await import("@/lib/requestHeaders");
-      const { data, error } = await supabase.functions.invoke("approve-invoice", {
-        body: {
-          invoice_id: invoice?.id,
-          action,
-          rejection_reason: reason,
+      const { buildRequestHeaders, newIdempotencyKey } =
+        await import("@/lib/requestHeaders");
+      const { data, error } = await supabase.functions.invoke(
+        "approve-invoice",
+        {
+          body: {
+            invoice_id: invoice?.id,
+            action,
+            rejection_reason: reason,
+          },
+          headers: buildRequestHeaders({ idempotencyKey: newIdempotencyKey() }),
         },
-        headers: buildRequestHeaders({ idempotencyKey: newIdempotencyKey() }),
-      });
+      );
 
       if (error) {
-        const { readFunctionErrorBody } = await import("@/lib/api/secureOperations");
+        const { readFunctionErrorBody } =
+          await import("@/lib/api/secureOperations");
         const body = await readFunctionErrorBody(error);
         if (body?.error) throw new Error(body.error);
         throw error;
@@ -92,7 +96,7 @@ const InvoiceApprovalDialog = ({
       setRejectionReason("");
     },
     onError: (error: unknown) => {
-      logErrorSafely('InvoiceApprovalDialog.approvalMutation', error);
+      logErrorSafely("InvoiceApprovalDialog.approvalMutation", error);
       toast({
         title: "خطأ في معالجة الموافقة",
         description:
@@ -140,7 +144,9 @@ const InvoiceApprovalDialog = ({
         <div className="space-y-4 py-4">
           <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
             <div>
-              <p className="font-medium">{invoice.customers?.name || "بدون عميل"}</p>
+              <p className="font-medium">
+                {invoice.customers?.name || "بدون عميل"}
+              </p>
               <p className="text-sm text-muted-foreground">
                 {formatCurrency(invoice.total_amount)}
               </p>
@@ -241,7 +247,10 @@ const InvoiceApprovalDialog = ({
           </Button>
 
           {isDraft && (
-            <Button onClick={handleSubmit} disabled={approvalMutation.isPending}>
+            <Button
+              onClick={handleSubmit}
+              disabled={approvalMutation.isPending}
+            >
               <Send className="h-4 w-4 ms-2" />
               تقديم للموافقة
             </Button>
@@ -257,7 +266,10 @@ const InvoiceApprovalDialog = ({
                 <XCircle className="h-4 w-4 ms-2" />
                 رفض
               </Button>
-              <Button onClick={handleApprove} disabled={approvalMutation.isPending}>
+              <Button
+                onClick={handleApprove}
+                disabled={approvalMutation.isPending}
+              >
                 <CheckCircle className="h-4 w-4 ms-2" />
                 اعتماد
               </Button>

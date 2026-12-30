@@ -42,7 +42,8 @@ const CHECKS: EnvCheck[] = [
     name: "VITE_SUPABASE_URL",
     severity: "required",
     pattern: /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i,
-    description: "Lovable Cloud REST endpoint (used by the Supabase client + og-image URL builder).",
+    description:
+      "Lovable Cloud REST endpoint (used by the Supabase client + og-image URL builder).",
   },
   {
     name: "VITE_SUPABASE_PUBLISHABLE_KEY",
@@ -55,13 +56,15 @@ const CHECKS: EnvCheck[] = [
     name: "VITE_SUPABASE_PROJECT_ID",
     severity: "required",
     pattern: /^[a-z0-9]{16,}$/i,
-    description: "Lovable Cloud project ref (used to construct edge-function URLs).",
+    description:
+      "Lovable Cloud project ref (used to construct edge-function URLs).",
   },
   {
     name: "VITE_OG_IMAGE_VERSION",
     severity: "optional",
     pattern: /^[A-Za-z0-9._-]{1,16}$/,
-    description: "Cache-busting version appended to /public/og-*.jpg URLs. Defaults to '2' when unset.",
+    description:
+      "Cache-busting version appended to /public/og-*.jpg URLs. Defaults to '2' when unset.",
   },
 ];
 
@@ -76,7 +79,10 @@ function loadDotEnv(): Record<string, string> {
     if (eq < 0) continue;
     const key = line.slice(0, eq).trim();
     let val = line.slice(eq + 1).trim();
-    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
       val = val.slice(1, -1);
     }
     out[key] = val;
@@ -108,7 +114,9 @@ for (const check of CHECKS) {
       errors.push(`${check.name} is empty — ${check.description}`);
       console.log(`  ${bad} ${check.name.padEnd(32)} ${display}`);
     } else {
-      console.log(`  ${ok} ${check.name.padEnd(32)} (using default) — ${check.description}`);
+      console.log(
+        `  ${ok} ${check.name.padEnd(32)} (using default) — ${check.description}`,
+      );
     }
     continue;
   }
@@ -129,8 +137,14 @@ for (const check of CHECKS) {
 // check: CI and fresh checkouts carry no project ref and no manifest.
 const MCP_MANIFEST_PATH = resolve(process.cwd(), ".lovable/mcp/manifest.json");
 const mcpResult = checkMcpManifest({
-  projectId: (process.env["VITE_SUPABASE_PROJECT_ID"] ?? dotenv["VITE_SUPABASE_PROJECT_ID"] ?? "").trim(),
-  manifestText: existsSync(MCP_MANIFEST_PATH) ? readFileSync(MCP_MANIFEST_PATH, "utf8") : null,
+  projectId: (
+    process.env["VITE_SUPABASE_PROJECT_ID"] ??
+    dotenv["VITE_SUPABASE_PROJECT_ID"] ??
+    ""
+  ).trim(),
+  manifestText: existsSync(MCP_MANIFEST_PATH)
+    ? readFileSync(MCP_MANIFEST_PATH, "utf8")
+    : null,
 });
 
 switch (mcpResult.status) {
@@ -157,7 +171,9 @@ switch (mcpResult.status) {
     // Deliberate: a corrupt manifest always fails the build, strict or not — it
     // is a broken repository state, not a policy toggle.
     errors.push(mcpResult.detail);
-    console.log(`  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} unreadable manifest`);
+    console.log(
+      `  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} unreadable manifest`,
+    );
     break;
   case "mismatch":
     // Warning by default: the manifest stays pinned to the old project until its
@@ -165,11 +181,17 @@ switch (mcpResult.status) {
     // into a build failure once the manifest is updated.
     if (process.env["STRICT_ENV_CHECK"] === "1") {
       errors.push(mcpResult.detail);
-      console.log(`  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch`);
+      console.log(
+        `  \x1b[31m✗\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch`,
+      );
     } else {
-      console.log(`  \x1b[33m!\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch (warning only)`);
+      console.log(
+        `  \x1b[33m!\x1b[0m ${"mcp manifest issuer".padEnd(32)} mismatch (warning only)`,
+      );
       console.log(`    ${mcpResult.detail}`);
-      console.log("    الـmanifest محتاج تحديث — البند متسجل. Set STRICT_ENV_CHECK=1 to fail the build once the ADR lands.");
+      console.log(
+        "    الـmanifest محتاج تحديث — البند متسجل. Set STRICT_ENV_CHECK=1 to fail the build once the ADR lands.",
+      );
     }
     break;
 }

@@ -5,7 +5,7 @@ import {
   PricingSection,
   CTASection,
   LandingFooter,
-} from '@/components/landing';
+} from "@/components/landing";
 
 export default function LandingPage() {
   return (

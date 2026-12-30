@@ -13,7 +13,10 @@ import { integrationManifest } from "../integration.manifest";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../../../..");
-const COVERAGE = resolve(ROOT, "docs/architecture/ux1e-evidence/adapter-coverage.json");
+const COVERAGE = resolve(
+  ROOT,
+  "docs/architecture/ux1e-evidence/adapter-coverage.json",
+);
 
 describe("UX-1E coverage matrix", () => {
   it("covers every composite in the manifest", () => {
@@ -22,10 +25,15 @@ describe("UX-1E coverage matrix", () => {
       console.warn("[coverage] adapter-coverage.json not present — skipping");
       return;
     }
-    const cov = JSON.parse(readFileSync(COVERAGE, "utf8")) as Record<string, string[]>;
+    const cov = JSON.parse(readFileSync(COVERAGE, "utf8")) as Record<
+      string,
+      string[]
+    >;
     for (const c of integrationManifest.composites) {
       expect(cov[c], `composite ${c} missing from coverage`).toBeDefined();
-      expect(cov[c].length, `composite ${c} has no scenarios`).toBeGreaterThan(0);
+      expect(cov[c].length, `composite ${c} has no scenarios`).toBeGreaterThan(
+        0,
+      );
     }
   });
 });

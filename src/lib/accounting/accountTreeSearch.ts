@@ -1,5 +1,11 @@
 /** Decision 357: tree search keeps matched accounts in place, expands their ancestors and marks matches. */
-export interface TreeAccount { id: string; parent_id: string | null; code: string; name: string; name_en?: string | null }
+export interface TreeAccount {
+  id: string;
+  parent_id: string | null;
+  code: string;
+  name: string;
+  name_en?: string | null;
+}
 
 export function searchAccountTree(accounts: TreeAccount[], query: string) {
   const q = query.trim().toLowerCase();
@@ -9,7 +15,11 @@ export function searchAccountTree(accounts: TreeAccount[], query: string) {
   const visible = new Set<string>();
   const expand = new Set<string>();
   for (const a of accounts) {
-    if (a.name.toLowerCase().includes(q) || a.code.includes(q) || (a.name_en ?? '').toLowerCase().includes(q)) {
+    if (
+      a.name.toLowerCase().includes(q) ||
+      a.code.includes(q) ||
+      (a.name_en ?? "").toLowerCase().includes(q)
+    ) {
       matches.add(a.id);
       visible.add(a.id);
       let p = a.parent_id ? byId.get(a.parent_id) : undefined;

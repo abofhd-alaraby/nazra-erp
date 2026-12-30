@@ -74,7 +74,10 @@ export interface DataGridProps<TRow extends Record<string, unknown>> {
   printSpec?: GridPrintSpec;
 }
 
-const GLYPHS: Record<FinancialGlyph, React.ComponentType<{ className?: string }>> = {
+const GLYPHS: Record<
+  FinancialGlyph,
+  React.ComponentType<{ className?: string }>
+> = {
   check: Check,
   clock: Clock,
   alert: TriangleAlert,
@@ -136,14 +139,19 @@ export function DataGrid<TRow extends Record<string, unknown>>({
   const selectionMode = selection?.mode ?? "none";
 
   const allowed = React.useCallback(
-    (action: GridActionSpec) => !permissions || permissions.includes(action.permission),
+    (action: GridActionSpec) =>
+      !permissions || permissions.includes(action.permission),
     [permissions],
   );
 
   const toggleSort = (col: ColumnDef<TRow>) => {
     if (!col.sortable) return;
-    const dir = sort?.columnId === col.id ? nextDirection(sort.direction) : "asc";
-    onEvent?.({ type: "grid.sort.change", payload: { columnId: col.id, direction: dir } });
+    const dir =
+      sort?.columnId === col.id ? nextDirection(sort.direction) : "asc";
+    onEvent?.({
+      type: "grid.sort.change",
+      payload: { columnId: col.id, direction: dir },
+    });
   };
 
   const toggleRow = (id: RowId) => {
@@ -158,7 +166,10 @@ export function DataGrid<TRow extends Record<string, unknown>>({
     const next = new Set(selectedSet);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    onEvent?.({ type: "grid.selection.change", payload: { selectedIds: Array.from(next) } });
+    onEvent?.({
+      type: "grid.selection.change",
+      payload: { selectedIds: Array.from(next) },
+    });
   };
 
   const toggleAll = () => {
@@ -172,18 +183,26 @@ export function DataGrid<TRow extends Record<string, unknown>>({
   };
 
   const allSelected =
-    selectionMode === "multi" && rows.length > 0 && rows.every((r) => selectedSet.has(getRowId(r)));
+    selectionMode === "multi" &&
+    rows.length > 0 &&
+    rows.every((r) => selectedSet.has(getRowId(r)));
 
   if (loadState === "loading") {
     return (
-      <div className={cn("w-full rounded-md border", className)} data-density={density}>
+      <div
+        className={cn("w-full rounded-md border", className)}
+        data-density={density}
+      >
         <LoadingState label={loadingLabel} />
       </div>
     );
   }
   if (loadState === "error") {
     return (
-      <div className={cn("w-full rounded-md border", className)} data-density={density}>
+      <div
+        className={cn("w-full rounded-md border", className)}
+        data-density={density}
+      >
         <ErrorState
           title={errorTitle}
           description={errorDescription}
@@ -204,13 +223,24 @@ export function DataGrid<TRow extends Record<string, unknown>>({
   }
   if (loadState === "empty" || rows.length === 0) {
     return (
-      <div className={cn("w-full rounded-md border", className)} data-density={density}>
-        <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
+      <div
+        className={cn("w-full rounded-md border", className)}
+        data-density={density}
+      >
+        <EmptyState
+          title={emptyTitle}
+          description={emptyDescription}
+          action={emptyAction}
+        />
       </div>
     );
   }
 
-  const renderCell = (col: ColumnDef<TRow>, row: TRow, rowId: RowId): React.ReactNode => {
+  const renderCell = (
+    col: ColumnDef<TRow>,
+    row: TRow,
+    rowId: RowId,
+  ): React.ReactNode => {
     const raw = col.accessor ? (row[col.accessor] as unknown) : undefined;
 
     switch (col.kind) {
@@ -261,7 +291,9 @@ export function DataGrid<TRow extends Record<string, unknown>>({
         );
       }
       default:
-        return col.render ? (col.render(row) as React.ReactNode) : ((raw ?? null) as React.ReactNode);
+        return col.render
+          ? (col.render(row) as React.ReactNode)
+          : ((raw ?? null) as React.ReactNode);
     }
   };
 
@@ -271,14 +303,21 @@ export function DataGrid<TRow extends Record<string, unknown>>({
     <div
       data-density={density}
       data-print-repeat-header={printSpec?.repeatHeader ? "true" : undefined}
-      className={cn("w-full overflow-auto rounded-md border print:overflow-visible", className)}
+      className={cn(
+        "w-full overflow-auto rounded-md border print:overflow-visible",
+        className,
+      )}
     >
       <Table aria-label={ariaLabel}>
         <TableHeader>
           <TableRow style={densityRowStyle(density)}>
             {selectionMode === "multi" ? (
               <TableHead className="w-10">
-                <Checkbox aria-label="Select all rows" checked={allSelected} onCheckedChange={toggleAll} />
+                <Checkbox
+                  aria-label="Select all rows"
+                  checked={allSelected}
+                  onCheckedChange={toggleAll}
+                />
               </TableHead>
             ) : null}
             {columns.map((col) => {
@@ -306,7 +345,11 @@ export function DataGrid<TRow extends Record<string, unknown>>({
                       onClick={() => toggleSort(col)}
                     >
                       {col.header}
-                      {isSorted ? <span aria-hidden>{sort?.direction === "asc" ? "▲" : "▼"}</span> : null}
+                      {isSorted ? (
+                        <span aria-hidden>
+                          {sort?.direction === "asc" ? "▲" : "▼"}
+                        </span>
+                      ) : null}
                     </button>
                   ) : (
                     col.header
@@ -327,7 +370,10 @@ export function DataGrid<TRow extends Record<string, unknown>>({
                 style={densityRowStyle(density)}
                 className="break-inside-avoid"
                 onDoubleClick={() =>
-                  onEvent?.({ type: "grid.row.activate", payload: { rowId: id } })
+                  onEvent?.({
+                    type: "grid.row.activate",
+                    payload: { rowId: id },
+                  })
                 }
               >
                 {selectionMode === "multi" ? (
@@ -345,7 +391,10 @@ export function DataGrid<TRow extends Record<string, unknown>>({
                     style={densityCellStyle(density)}
                     className={cn(
                       "align-middle",
-                      (col.kind === "amount" || col.kind === "date" || col.kind === "code") && NO_TRUNCATE,
+                      (col.kind === "amount" ||
+                        col.kind === "date" ||
+                        col.kind === "code") &&
+                        NO_TRUNCATE,
                       col.align === "end" && "text-end",
                       col.align === "center" && "text-center",
                     )}
@@ -394,7 +443,10 @@ function TableFooterRow<TRow extends Record<string, unknown>>({
 
   return (
     <tfoot>
-      <TableRow style={densityRowStyle(density)} className="border-t bg-muted/50 font-semibold">
+      <TableRow
+        style={densityRowStyle(density)}
+        className="border-t bg-muted/50 font-semibold"
+      >
         {selectionMode === "multi" ? <TableCell className="w-10" /> : null}
         {columns.map((col, index) => (
           <TableCell
@@ -407,7 +459,11 @@ function TableFooterRow<TRow extends Record<string, unknown>>({
               col.align === "center" && "text-center",
             )}
           >
-            {index === 0 ? "الإجمالي" : totalsColumns.includes(col) ? <span dir="ltr">{sum(col)}</span> : null}
+            {index === 0 ? (
+              "الإجمالي"
+            ) : totalsColumns.includes(col) ? (
+              <span dir="ltr">{sum(col)}</span>
+            ) : null}
           </TableCell>
         ))}
       </TableRow>

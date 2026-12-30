@@ -1,7 +1,11 @@
-import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { LogOut, Moon, Sun, ChevronRight, ChevronLeft } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { LogOut, Moon, Sun, ChevronRight, ChevronLeft } from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 interface SidebarFooterProps {
   collapsed: boolean;
@@ -30,11 +34,15 @@ export function SidebarFooter({
                 onClick={onThemeToggle}
                 className="w-full"
               >
-                {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                {isDark ? (
+                  <Sun className="h-5 w-5" />
+                ) : (
+                  <Moon className="h-5 w-5" />
+                )}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="left">
-              {isDark ? 'الوضع الفاتح' : 'الوضع الداكن'}
+              {isDark ? "الوضع الفاتح" : "الوضع الداكن"}
             </TooltipContent>
           </Tooltip>
           <Tooltip>
@@ -60,8 +68,12 @@ export function SidebarFooter({
               onClick={onThemeToggle}
               className="flex-1 gap-2"
             >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              {isDark ? 'فاتح' : 'داكن'}
+              {isDark ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+              {isDark ? "فاتح" : "داكن"}
             </Button>
           </div>
           <Button
@@ -81,8 +93,8 @@ export function SidebarFooter({
         size="icon"
         onClick={onToggle}
         className={cn(
-          'absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-background shadow-md',
-          'hover:bg-muted border'
+          "absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-background shadow-md",
+          "hover:bg-muted border",
         )}
       >
         {collapsed ? (

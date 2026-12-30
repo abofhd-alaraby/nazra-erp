@@ -1,4 +1,7 @@
-import { assertEquals, assertExists } from "https://deno.land/std@0.192.0/testing/asserts.ts";
+import {
+  assertEquals,
+  assertExists,
+} from "https://deno.land/std@0.192.0/testing/asserts.ts";
 
 const FUNCTION_URL = "http://localhost:54321/functions/v1/verify-totp";
 
@@ -23,7 +26,7 @@ Deno.test("verify-totp: should reject invalid action", async () => {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer mock-token",
+      Authorization: "Bearer mock-token",
     },
     body: JSON.stringify({
       action: "invalid_action",
@@ -39,7 +42,7 @@ Deno.test("verify-totp: should reject verify without code", async () => {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer mock-token",
+      Authorization: "Bearer mock-token",
     },
     body: JSON.stringify({
       action: "verify",
@@ -56,7 +59,7 @@ Deno.test("verify-totp: should reject invalid TOTP code format", async () => {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer mock-token",
+      Authorization: "Bearer mock-token",
     },
     body: JSON.stringify({
       action: "verify",
@@ -72,7 +75,7 @@ Deno.test("verify-totp: should handle CORS preflight", async () => {
   const response = await fetch(FUNCTION_URL, {
     method: "OPTIONS",
     headers: {
-      "Origin": "http://localhost:3000",
+      Origin: "http://localhost:3000",
       "Access-Control-Request-Method": "POST",
     },
   });
@@ -85,7 +88,7 @@ Deno.test("verify-totp: should reject backup code without action", async () => {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer mock-token",
+      Authorization: "Bearer mock-token",
     },
     body: JSON.stringify({
       backup_code: "12345678",
@@ -102,7 +105,7 @@ Deno.test("verify-totp: should reject empty body", async () => {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer mock-token",
+      Authorization: "Bearer mock-token",
     },
     body: JSON.stringify({}),
   });

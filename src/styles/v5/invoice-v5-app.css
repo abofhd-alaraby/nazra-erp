@@ -1,7 +1,7 @@
 /* ============================================================================
    Invoice screen v5 — app integration.
 
-   `invoice-v5-mockup.css` is the approved mockup's own CSS, scoped under `.nzv5`
+   `invoice-v5-screen.css` is the approved mockup's own CSS, scoped under `.nzv5`
    so it cannot leak into the rest of the app. This file carries only what has to
    change because the screen now renders inside the app shell instead of the
    mockup's static page: the sticky bar is sticky inside the page, native inputs

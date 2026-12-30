@@ -19,7 +19,6 @@
 
 // H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
 
-
 // Bump when the SVG template changes so caches refresh.
 // Override at deploy time via the `OG_TEMPLATE_VERSION` runtime secret
 // without editing this file.
@@ -78,7 +77,8 @@ function fallbackResponse(): Response {
 }
 
 Deno.serve((req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS")
+    return new Response(null, { headers: corsHeaders });
 
   try {
     const url = new URL(req.url);
@@ -87,7 +87,12 @@ Deno.serve((req) => {
     if (!rawTitle) return fallbackResponse();
 
     const title = escapeXml(truncate(rawTitle, 40));
-    const subtitle = escapeXml(truncate(url.searchParams.get("subtitle") ?? "نظام إدارة الأعمال الذكي", 60));
+    const subtitle = escapeXml(
+      truncate(
+        url.searchParams.get("subtitle") ?? "نظام إدارة الأعمال الذكي",
+        60,
+      ),
+    );
     const meta = escapeXml(truncate(url.searchParams.get("meta") ?? "", 50));
     const variant = url.searchParams.get("variant") ?? "default";
     const accent = VARIANT_COLORS[variant] ?? VARIANT_COLORS.default;
@@ -133,8 +138,12 @@ Deno.serve((req) => {
   <!-- Glow line -->
   <rect x="100" y="430" width="1000" height="3" fill="url(#glow)"/>
 
-  ${meta ? `<text x="1100" y="510" text-anchor="end" font-family="Cairo, Arial, sans-serif"
-        font-size="32" fill="${accent}" font-weight="700" direction="rtl">${meta}</text>` : ""}
+  ${
+    meta
+      ? `<text x="1100" y="510" text-anchor="end" font-family="Cairo, Arial, sans-serif"
+        font-size="32" fill="${accent}" font-weight="700" direction="rtl">${meta}</text>`
+      : ""
+  }
 
   <text x="1100" y="585" text-anchor="end" font-family="Cairo, Arial, sans-serif"
         font-size="20" fill="#64748b" direction="rtl">nazra-erp.pages.dev</text>
@@ -148,7 +157,8 @@ Deno.serve((req) => {
         headers: {
           ...corsHeaders,
           ETag: etag,
-          "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800, immutable",
+          "Cache-Control":
+            "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800, immutable",
         },
       });
     }
@@ -159,7 +169,8 @@ Deno.serve((req) => {
         "Content-Type": "image/svg+xml; charset=utf-8",
         ETag: etag,
         Vary: "Accept-Encoding",
-        "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800, immutable",
+        "Cache-Control":
+          "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800, immutable",
       },
     });
   } catch (err) {

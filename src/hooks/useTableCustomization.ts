@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useUserPreferences } from './useUserPreferences';
+import { useState, useEffect, useCallback } from "react";
+import { useUserPreferences } from "./useUserPreferences";
 
 export interface ColumnConfig {
   id: string;
@@ -18,7 +18,7 @@ export interface TableConfig {
   }>;
   defaultSort?: {
     column: string;
-    direction: 'asc' | 'desc';
+    direction: "asc" | "desc";
   };
   pageSize: number;
 }
@@ -29,15 +29,20 @@ const defaultTableConfig: TableConfig = {
   pageSize: 10,
 };
 
-export function useTableCustomization(tableId: string, defaultColumns: ColumnConfig[]) {
+export function useTableCustomization(
+  tableId: string,
+  defaultColumns: ColumnConfig[],
+) {
   const { preferences, updateTableSettings } = useUserPreferences();
-  
+
   const [config, setConfig] = useState<TableConfig>(() => {
     const savedConfig = preferences.table_settings?.[tableId];
     if (savedConfig) {
       // Merge saved columns with defaults to handle new columns
       const mergedColumns = defaultColumns.map((defaultCol, index) => {
-        const savedCol = savedConfig.columns?.find((c: ColumnConfig) => c.id === defaultCol.id);
+        const savedCol = savedConfig.columns?.find(
+          (c: ColumnConfig) => c.id === defaultCol.id,
+        );
         return savedCol || { ...defaultCol, order: index };
       });
       return {
@@ -57,7 +62,9 @@ export function useTableCustomization(tableId: string, defaultColumns: ColumnCon
     const savedConfig = preferences.table_settings?.[tableId];
     if (savedConfig) {
       const mergedColumns = defaultColumns.map((defaultCol, index) => {
-        const savedCol = savedConfig.columns?.find((c: ColumnConfig) => c.id === defaultCol.id);
+        const savedCol = savedConfig.columns?.find(
+          (c: ColumnConfig) => c.id === defaultCol.id,
+        );
         return savedCol || { ...defaultCol, order: index };
       });
       setConfig({
@@ -68,66 +75,92 @@ export function useTableCustomization(tableId: string, defaultColumns: ColumnCon
     }
   }, [preferences.table_settings, tableId, defaultColumns]);
 
-  const saveConfig = useCallback((newConfig: TableConfig) => {
-    setConfig(newConfig);
-    updateTableSettings({
-      ...preferences.table_settings,
-      [tableId]: newConfig,
-    });
-  }, [tableId, preferences.table_settings, updateTableSettings]);
+  const saveConfig = useCallback(
+    (newConfig: TableConfig) => {
+      setConfig(newConfig);
+      updateTableSettings({
+        ...preferences.table_settings,
+        [tableId]: newConfig,
+      });
+    },
+    [tableId, preferences.table_settings, updateTableSettings],
+  );
 
-  const toggleColumnVisibility = useCallback((columnId: string) => {
-    const newColumns = config.columns.map(col =>
-      col.id === columnId ? { ...col, visible: !col.visible } : col
-    );
-    saveConfig({ ...config, columns: newColumns });
-  }, [config, saveConfig]);
+  const toggleColumnVisibility = useCallback(
+    (columnId: string) => {
+      const newColumns = config.columns.map((col) =>
+        col.id === columnId ? { ...col, visible: !col.visible } : col,
+      );
+      saveConfig({ ...config, columns: newColumns });
+    },
+    [config, saveConfig],
+  );
 
-  const setColumnWidth = useCallback((columnId: string, width: number) => {
-    const newColumns = config.columns.map(col =>
-      col.id === columnId ? { ...col, width } : col
-    );
-    saveConfig({ ...config, columns: newColumns });
-  }, [config, saveConfig]);
+  const setColumnWidth = useCallback(
+    (columnId: string, width: number) => {
+      const newColumns = config.columns.map((col) =>
+        col.id === columnId ? { ...col, width } : col,
+      );
+      saveConfig({ ...config, columns: newColumns });
+    },
+    [config, saveConfig],
+  );
 
-  const reorderColumns = useCallback((newOrder: string[]) => {
-    const newColumns = config.columns.map(col => ({
-      ...col,
-      order: newOrder.indexOf(col.id),
-    })).sort((a, b) => a.order - b.order);
-    saveConfig({ ...config, columns: newColumns });
-  }, [config, saveConfig]);
+  const reorderColumns = useCallback(
+    (newOrder: string[]) => {
+      const newColumns = config.columns
+        .map((col) => ({
+          ...col,
+          order: newOrder.indexOf(col.id),
+        }))
+        .sort((a, b) => a.order - b.order);
+      saveConfig({ ...config, columns: newColumns });
+    },
+    [config, saveConfig],
+  );
 
-  const saveFilter = useCallback((name: string, filters: Record<string, any>) => {
-    const newFilter = {
-      id: crypto.randomUUID(),
-      name,
-      filters,
-    };
-    saveConfig({
-      ...config,
-      savedFilters: [...config.savedFilters, newFilter],
-    });
-    return newFilter.id;
-  }, [config, saveConfig]);
+  const saveFilter = useCallback(
+    (name: string, filters: Record<string, any>) => {
+      const newFilter = {
+        id: crypto.randomUUID(),
+        name,
+        filters,
+      };
+      saveConfig({
+        ...config,
+        savedFilters: [...config.savedFilters, newFilter],
+      });
+      return newFilter.id;
+    },
+    [config, saveConfig],
+  );
 
-  const deleteFilter = useCallback((filterId: string) => {
-    saveConfig({
-      ...config,
-      savedFilters: config.savedFilters.filter(f => f.id !== filterId),
-    });
-  }, [config, saveConfig]);
+  const deleteFilter = useCallback(
+    (filterId: string) => {
+      saveConfig({
+        ...config,
+        savedFilters: config.savedFilters.filter((f) => f.id !== filterId),
+      });
+    },
+    [config, saveConfig],
+  );
 
-  const setDefaultSort = useCallback((column: string, direction: 'asc' | 'desc') => {
-    saveConfig({
-      ...config,
-      defaultSort: { column, direction },
-    });
-  }, [config, saveConfig]);
+  const setDefaultSort = useCallback(
+    (column: string, direction: "asc" | "desc") => {
+      saveConfig({
+        ...config,
+        defaultSort: { column, direction },
+      });
+    },
+    [config, saveConfig],
+  );
 
-  const setPageSize = useCallback((pageSize: number) => {
-    saveConfig({ ...config, pageSize });
-  }, [config, saveConfig]);
+  const setPageSize = useCallback(
+    (pageSize: number) => {
+      saveConfig({ ...config, pageSize });
+    },
+    [config, saveConfig],
+  );
 
   const resetToDefaults = useCallback(() => {
     const defaultConfig: TableConfig = {
@@ -138,7 +171,7 @@ export function useTableCustomization(tableId: string, defaultColumns: ColumnCon
     saveConfig(defaultConfig);
   }, [defaultColumns, saveConfig]);
 
-  const visibleColumns = config.columns.filter(col => col.visible);
+  const visibleColumns = config.columns.filter((col) => col.visible);
 
   return {
     config,

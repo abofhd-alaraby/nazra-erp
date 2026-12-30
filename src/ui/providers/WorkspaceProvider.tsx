@@ -51,7 +51,7 @@ export function WorkspaceProvider({
   const events = useShellEventBus();
 
   const [registry] = useState<WorkspaceRegistry>(
-    () => externalRegistry ?? createWorkspaceRegistry(workspaces ?? [])
+    () => externalRegistry ?? createWorkspaceRegistry(workspaces ?? []),
   );
 
   // Re-render on registry mutations.
@@ -60,7 +60,7 @@ export function WorkspaceProvider({
 
   const [activeId, setActiveId] = useState<WorkspaceId | null>(initialActiveId);
   const [permissions, setPermsState] = useState<Set<string>>(
-    () => new Set(initialPermissions ?? [])
+    () => new Set(initialPermissions ?? []),
   );
 
   // Lifecycle.
@@ -88,7 +88,7 @@ export function WorkspaceProvider({
       }
       setActiveId(id);
     },
-    [registry]
+    [registry],
   );
 
   const setPermissions = useCallback((perms: Iterable<string>) => {
@@ -97,7 +97,7 @@ export function WorkspaceProvider({
 
   const value = useMemo<WorkspaceContextValue>(() => {
     const workspaces = registry.list();
-    const active = activeId ? registry.get(activeId) ?? null : null;
+    const active = activeId ? (registry.get(activeId) ?? null) : null;
     return {
       registry,
       activeId,
@@ -110,15 +110,17 @@ export function WorkspaceProvider({
   }, [registry, activeId, setActiveWorkspace, permissions, setPermissions]);
 
   return (
-    <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>
+    <WorkspaceContext.Provider value={value}>
+      {children}
+    </WorkspaceContext.Provider>
   );
 }
 
 export function useWorkspaceContext(): WorkspaceContextValue {
   const ctx = useContext(WorkspaceContext);
   if (!ctx)
-    throw new Error("useWorkspaceContext must be used within <WorkspaceProvider>");
+    throw new Error(
+      "useWorkspaceContext must be used within <WorkspaceProvider>",
+    );
   return ctx;
 }
-
-

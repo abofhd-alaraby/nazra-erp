@@ -1,18 +1,21 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo } from "react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import { Keyboard, RotateCcw, Navigation, Zap, Globe } from '@/ui/icons';
-import { useCustomShortcuts, ShortcutDefinition } from '@/hooks/useCustomShortcuts';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Keyboard, RotateCcw, Navigation, Zap, Globe } from "@/ui/icons";
+import {
+  useCustomShortcuts,
+  ShortcutDefinition,
+} from "@/hooks/useCustomShortcuts";
+import { cn } from "@/lib/utils";
 
 interface ShortcutsModalProps {
   open: boolean;
@@ -26,9 +29,9 @@ const categoryIcons = {
 };
 
 const categoryLabels = {
-  navigation: 'التنقل',
-  action: 'الإجراءات',
-  global: 'عام',
+  navigation: "التنقل",
+  action: "الإجراءات",
+  global: "عام",
 };
 
 const ShortcutItem = memo(function ShortcutItem({
@@ -41,17 +44,21 @@ const ShortcutItem = memo(function ShortcutItem({
   onToggle: () => void;
 }) {
   return (
-    <div className={cn(
-      'flex items-center justify-between py-2 px-3 rounded-lg transition-colors',
-      shortcut.enabled ? 'bg-transparent' : 'bg-muted/50 opacity-60'
-    )}>
+    <div
+      className={cn(
+        "flex items-center justify-between py-2 px-3 rounded-lg transition-colors",
+        shortcut.enabled ? "bg-transparent" : "bg-muted/50 opacity-60",
+      )}
+    >
       <div className="flex items-center gap-3">
-        <kbd className={cn(
-          'inline-flex items-center justify-center min-w-[60px] px-2 py-1 rounded border text-xs font-mono font-medium',
-          shortcut.enabled 
-            ? 'bg-muted border-border text-foreground' 
-            : 'bg-muted/50 border-border/50 text-muted-foreground'
-        )}>
+        <kbd
+          className={cn(
+            "inline-flex items-center justify-center min-w-[60px] px-2 py-1 rounded border text-xs font-mono font-medium",
+            shortcut.enabled
+              ? "bg-muted border-border text-foreground"
+              : "bg-muted/50 border-border/50 text-muted-foreground",
+          )}
+        >
           {label}
         </kbd>
         <span className="text-sm">{shortcut.description}</span>
@@ -66,7 +73,8 @@ const ShortcutItem = memo(function ShortcutItem({
 });
 
 function ShortcutsModal({ open, onOpenChange }: ShortcutsModalProps) {
-  const { shortcuts, toggleShortcut, resetToDefault, getShortcutLabel } = useCustomShortcuts();
+  const { shortcuts, toggleShortcut, resetToDefault, getShortcutLabel } =
+    useCustomShortcuts();
 
   // تجميع الاختصارات حسب الفئة
   const groupedShortcuts = useMemo(() => {
@@ -76,7 +84,7 @@ function ShortcutsModal({ open, onOpenChange }: ShortcutsModalProps) {
       global: [],
     };
 
-    shortcuts.forEach(shortcut => {
+    shortcuts.forEach((shortcut) => {
       if (groups[shortcut.category]) {
         groups[shortcut.category].push(shortcut);
       }
@@ -99,22 +107,26 @@ function ShortcutsModal({ open, onOpenChange }: ShortcutsModalProps) {
           <div className="space-y-6 pe-4">
             {Object.entries(groupedShortcuts).map(([category, items]) => {
               if (items.length === 0) return null;
-              
-              const Icon = categoryIcons[category as keyof typeof categoryIcons];
-              const label = categoryLabels[category as keyof typeof categoryLabels];
+
+              const Icon =
+                categoryIcons[category as keyof typeof categoryIcons];
+              const label =
+                categoryLabels[category as keyof typeof categoryLabels];
 
               return (
                 <div key={category}>
                   <div className="flex items-center gap-2 mb-3">
                     <Icon className="h-4 w-4 text-muted-foreground" />
-                    <h3 className="font-medium text-sm text-muted-foreground">{label}</h3>
+                    <h3 className="font-medium text-sm text-muted-foreground">
+                      {label}
+                    </h3>
                     <Badge variant="secondary" className="text-xs">
-                      {items.filter(i => i.enabled).length}/{items.length}
+                      {items.filter((i) => i.enabled).length}/{items.length}
                     </Badge>
                   </div>
-                  
+
                   <div className="space-y-1">
-                    {items.map(shortcut => (
+                    {items.map((shortcut) => (
                       <ShortcutItem
                         key={shortcut.id}
                         shortcut={shortcut}
@@ -133,7 +145,11 @@ function ShortcutsModal({ open, onOpenChange }: ShortcutsModalProps) {
 
         <div className="flex items-center justify-between">
           <p className="text-xs text-muted-foreground">
-            اضغط <kbd className="px-1 py-0.5 rounded bg-muted text-xs font-mono">Ctrl+/</kbd> لعرض هذه النافذة
+            اضغط{" "}
+            <kbd className="px-1 py-0.5 rounded bg-muted text-xs font-mono">
+              Ctrl+/
+            </kbd>{" "}
+            لعرض هذه النافذة
           </p>
           <Button
             variant="outline"

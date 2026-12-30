@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect } from "react";
 
-const STORAGE_KEY = 'customer-alert-settings';
+const STORAGE_KEY = "customer-alert-settings";
 
 export interface AlertSettings {
   // Toggle each alert type
@@ -20,7 +20,7 @@ export interface AlertSettings {
   upcomingDueDays: number; // default 7
   salesDeclinePercent: number; // default 30
   // Filter
-  minSeverity: 'all' | 'warning' | 'error';
+  minSeverity: "all" | "warning" | "error";
   // Sound
   soundEnabled: boolean;
 }
@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS: AlertSettings = {
   overdueDaysThreshold: 60,
   upcomingDueDays: 7,
   salesDeclinePercent: 30,
-  minSeverity: 'all',
+  minSeverity: "all",
   soundEnabled: true,
 };
 
@@ -48,7 +48,9 @@ function loadSettings(): AlertSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return DEFAULT_SETTINGS;
 }
 
@@ -56,7 +58,7 @@ export function useAlertSettings() {
   const [settings, setSettingsState] = useState<AlertSettings>(loadSettings);
 
   const updateSettings = useCallback((patch: Partial<AlertSettings>) => {
-    setSettingsState(prev => {
+    setSettingsState((prev) => {
       const next = { ...prev, ...patch };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       return next;
@@ -72,18 +74,20 @@ export function useAlertSettings() {
 }
 
 // Session-based dismissed alerts
-const DISMISSED_KEY = 'customer-alerts-dismissed-session';
+const DISMISSED_KEY = "customer-alerts-dismissed-session";
 
 export function useDismissedAlerts() {
   const [dismissed, setDismissed] = useState<Set<string>>(() => {
     try {
       const raw = sessionStorage.getItem(DISMISSED_KEY);
       return raw ? new Set(JSON.parse(raw)) : new Set();
-    } catch { return new Set(); }
+    } catch {
+      return new Set();
+    }
   });
 
   const dismiss = useCallback((alertKey: string) => {
-    setDismissed(prev => {
+    setDismissed((prev) => {
       const next = new Set(prev);
       next.add(alertKey);
       sessionStorage.setItem(DISMISSED_KEY, JSON.stringify([...next]));
@@ -91,7 +95,10 @@ export function useDismissedAlerts() {
     });
   }, []);
 
-  const isDismissed = useCallback((alertKey: string) => dismissed.has(alertKey), [dismissed]);
+  const isDismissed = useCallback(
+    (alertKey: string) => dismissed.has(alertKey),
+    [dismissed],
+  );
 
   return { dismiss, isDismissed, dismissedCount: dismissed.size };
 }

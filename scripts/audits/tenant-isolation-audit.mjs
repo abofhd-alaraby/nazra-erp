@@ -23,7 +23,14 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const OUT = resolve(__dirname, "output/tenant-isolation-report.json");
+/**
+ * Where the report is written. `TENANT_AUDIT_OUT` lets a caller (the test suite)
+ * send it to a scratch directory so no run depends on, or leaves behind, a
+ * file inside the repo.
+ */
+const OUT = process.env.TENANT_AUDIT_OUT
+  ? resolve(process.env.TENANT_AUDIT_OUT)
+  : resolve(__dirname, "output/tenant-isolation-report.json");
 
 /** Tables that legitimately carry no tenant_id, with the reason. */
 export const EXEMPTIONS = {
@@ -59,7 +66,8 @@ function q(sql) {
   return raw.trim() ? JSON.parse(raw.trim()) : [];
 }
 
-const jsonWrap = (inner) => `select coalesce(json_agg(t), '[]'::json) from (${inner}) t`;
+const jsonWrap = (inner) =>
+  `select coalesce(json_agg(t), '[]'::json) from (${inner}) t`;
 
 // ---------------------------------------------------------------- X-1 … X-4
 const tables = q(
@@ -146,10 +154,24 @@ const rpcs = q(
 
 // ----------------------------------------------------------------------- X-7
 const PROBE_FAMILIES = [
-  "customers", "invoices", "invoice_items", "payments", "products",
-  "product_stock", "stock_movements", "journals", "journal_entries",
-  "expenses", "suppliers", "purchase_orders", "quotations", "employees",
-  "activity_logs", "audit_trail", "chart_of_accounts", "notifications",
+  "customers",
+  "invoices",
+  "invoice_items",
+  "payments",
+  "products",
+  "product_stock",
+  "stock_movements",
+  "journals",
+  "journal_entries",
+  "expenses",
+  "suppliers",
+  "purchase_orders",
+  "quotations",
+  "employees",
+  "activity_logs",
+  "audit_trail",
+  "chart_of_accounts",
+  "notifications",
 ];
 
 /** Tables whose write was denied by a business-invariant trigger firing before RLS. */
@@ -217,11 +239,19 @@ END $$;`;
 
 function runProbes() {
   try {
-    execFileSync("psql", [DB, "-At", "-v", "ON_ERROR_STOP=1", "-c", probeSql(PROBE_FAMILIES)], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return { supported: false, reason: "probe did not abort as designed", results: [] };
+    execFileSync(
+      "psql",
+      [DB, "-At", "-v", "ON_ERROR_STOP=1", "-c", probeSql(PROBE_FAMILIES)],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    return {
+      supported: false,
+      reason: "probe did not abort as designed",
+      results: [],
+    };
   } catch (e) {
     const msg = String(e.stderr || e.message || e);
     const m = msg.match(/PH1A_PROBE_RESULT (\[.*\])/s);
@@ -247,7 +277,11 @@ function runProbes() {
       /* no prior evidence */
     }
     if (preserved && preserved.results?.length) {
-      return { ...preserved, source: "preserved", preservedReason: msg.slice(0, 200) };
+      return {
+        ...preserved,
+        source: "preserved",
+        preservedReason: msg.slice(0, 200),
+      };
     }
     return { supported: false, reason: msg.slice(0, 300), results: [] };
   }
@@ -259,42 +293,65 @@ const probes = runProbes();
 const scoped = tables.filter((t) => t.table_name !== "user_tenants");
 const failures = [];
 for (const t of scoped) {
-  if (t.tenant_id_type !== "uuid" || !t.not_null) failures.push(`${t.table_name}: X-1 column`);
+  if (t.tenant_id_type !== "uuid" || !t.not_null)
+    failures.push(`${t.table_name}: X-1 column`);
   if (!t.has_fk) failures.push(`${t.table_name}: X-1 fk`);
   if (!t.has_index) failures.push(`${t.table_name}: X-1 index`);
   if (!t.rls_enabled) failures.push(`${t.table_name}: X-2 rls`);
-  if (!(t.tenant_select && t.tenant_insert && t.tenant_update && t.tenant_delete))
+  if (!(
+    t.tenant_select &&
+    t.tenant_insert &&
+    t.tenant_update &&
+    t.tenant_delete
+  ))
     failures.push(`${t.table_name}: X-3 verb coverage`);
-  if (!(t.grant_auth_select && t.grant_auth_insert && t.grant_auth_update && t.grant_auth_delete && t.grant_service))
+  if (!(
+    t.grant_auth_select &&
+    t.grant_auth_insert &&
+    t.grant_auth_update &&
+    t.grant_auth_delete &&
+    t.grant_service
+  ))
     failures.push(`${t.table_name}: X-4 grants`);
 }
 const unexplained = missingTenantColumn.filter((t) => !(t in EXEMPTIONS));
-for (const t of unexplained) failures.push(`${t}: X-1 missing tenant_id without exemption`);
+for (const t of unexplained)
+  failures.push(`${t}: X-1 missing tenant_id without exemption`);
 
 const probeFailures = (probes.results || []).filter(
   (r) =>
     !(r.select_denied && r.update_denied && r.delete_denied) ||
     r.insert_denied === false,
 );
-if (!probes.results?.length) failures.push("X-7: no cross-tenant probe evidence available");
-for (const r of probeFailures) failures.push(`${r.table_name}: X-7 cross-tenant denial`);
+if (!probes.results?.length)
+  failures.push("X-7: no cross-tenant probe evidence available");
+for (const r of probeFailures)
+  failures.push(`${r.table_name}: X-7 cross-tenant denial`);
 
 const report = {
   id: "PH1A-TENANT-ISOLATION",
   boundary: "BND-05",
   contract: "PH1A-NAZRA-001",
   generatedAt: new Date().toISOString(),
-  authority: "public.get_current_tenant() → auth.uid() (server-side, JWT-derived)",
+  authority:
+    "public.get_current_tenant() → auth.uid() (server-side, JWT-derived)",
   summary: {
     tenantScopedTables: scoped.length,
     exemptTables: missingTenantColumn.length,
     unexplainedExemptions: unexplained.length,
-    x1_column_fk_index: scoped.filter((t) => t.not_null && t.has_fk && t.has_index).length,
+    x1_column_fk_index: scoped.filter(
+      (t) => t.not_null && t.has_fk && t.has_index,
+    ).length,
     x2_rls_enabled: scoped.filter((t) => t.rls_enabled).length,
     x3_four_verb_tenant_policies: scoped.filter(
-      (t) => t.tenant_select && t.tenant_insert && t.tenant_update && t.tenant_delete,
+      (t) =>
+        t.tenant_select &&
+        t.tenant_insert &&
+        t.tenant_update &&
+        t.tenant_delete,
     ).length,
-    x4_grants: scoped.filter((t) => t.grant_auth_select && t.grant_service).length,
+    x4_grants: scoped.filter((t) => t.grant_auth_select && t.grant_service)
+      .length,
     x6_tenant_rpcs: rpcs.length,
     x6_tenant_rpcs_with_check: rpcs.filter((r) => r.has_tenant_check).length,
     x7_probe_tables: (probes.results || []).length,
@@ -302,7 +359,10 @@ const report = {
     failures: failures.length,
   },
   tables: scoped,
-  exemptions: missingTenantColumn.map((t) => ({ table: t, reason: EXEMPTIONS[t] ?? null })),
+  exemptions: missingTenantColumn.map((t) => ({
+    table: t,
+    reason: EXEMPTIONS[t] ?? null,
+  })),
   tenantAuthority,
   rpcs,
   crossTenantProbes: probes,

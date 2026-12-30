@@ -2,13 +2,17 @@
  * Nazra Knowledge OS — Phase 1 domain types (read-only, repo-sourced).
  * The three status axes are independent; none is derived from another.
  */
-export type KnowledgeKind = 'adr' | 'governance' | 'risk' | 'architecture' | 'contract';
+export type KnowledgeKind =
+  "adr" | "governance" | "risk" | "architecture" | "contract";
 
-export type KnowledgeOrigin = 'repo' | 'local-draft' | 'demo';
+export type KnowledgeOrigin = "repo" | "local-draft" | "demo";
 
-export type ExecutionStatus = 'not_started' | 'in_progress' | 'executed' | 'unknown';
-export type VerificationStatus = 'unverified' | 'verified' | 'failed' | 'unknown';
-export type ApprovalStatus = 'pending' | 'accepted' | 'rejected' | 'superseded' | 'unknown';
+export type ExecutionStatus =
+  "not_started" | "in_progress" | "executed" | "unknown";
+export type VerificationStatus =
+  "unverified" | "verified" | "failed" | "unknown";
+export type ApprovalStatus =
+  "pending" | "accepted" | "rejected" | "superseded" | "unknown";
 
 export interface KnowledgeSourceFile {
   /** Repo-relative path, e.g. "docs/adr/0031-enterprise-boundary-contract.md". */
@@ -42,7 +46,8 @@ export interface KnowledgeRecord {
   evidence: EvidenceRef[];
 }
 
-export type EvidenceKind = 'audit_output' | 'execution_record' | 'test' | 'report';
+export type EvidenceKind =
+  "audit_output" | "execution_record" | "test" | "report";
 
 export interface EvidenceRef {
   path: string;
@@ -51,11 +56,17 @@ export interface EvidenceRef {
   exists: boolean | null;
 }
 
-export type IntegritySeverity = 'error' | 'warning';
+export type IntegritySeverity = "error" | "warning";
 
 export interface IntegrityIssue {
-  type: 'duplicate_id' | 'broken_file_link' | 'unresolved_reference' | 'index_drift' | 'unparsed_status'
-    | 'executed_without_evidence' | 'superseded_without_successor';
+  type:
+    | "duplicate_id"
+    | "broken_file_link"
+    | "unresolved_reference"
+    | "index_drift"
+    | "unparsed_status"
+    | "executed_without_evidence"
+    | "superseded_without_successor";
   severity: IntegritySeverity;
   recordId: string | null;
   path: string | null;

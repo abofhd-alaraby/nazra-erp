@@ -2,15 +2,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, CreditCard } from "@/ui/icons";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 import { ServerPagination } from "@/components/shared/ServerPagination";
-import { formatNumber } from '@/lib/format';
-
+import { formatNumber } from "@/lib/format";
 
 interface PaymentRow {
   id: string;
@@ -35,11 +39,11 @@ interface SupplierPaymentsTabProps {
 }
 
 const paymentMethodLabels: Record<string, string> = {
-  cash: 'نقدي',
-  bank_transfer: 'تحويل بنكي',
-  credit: 'آجل',
-  installment: 'تقسيط',
-  advance_payment: 'دفعة مقدمة',
+  cash: "نقدي",
+  bank_transfer: "تحويل بنكي",
+  credit: "آجل",
+  installment: "تقسيط",
+  advance_payment: "دفعة مقدمة",
 };
 
 const SupplierPaymentsTab = ({
@@ -52,7 +56,8 @@ const SupplierPaymentsTab = ({
   onPageChange,
   isLoading,
 }: SupplierPaymentsTabProps) => {
-  const totalPayments = payments?.reduce((sum, p) => sum + Number(p.amount || 0), 0) || 0;
+  const totalPayments =
+    payments?.reduce((sum, p) => sum + Number(p.amount || 0), 0) || 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   if (isLoading) {
@@ -102,21 +107,24 @@ const SupplierPaymentsTab = ({
                       {payment.payment_number}
                     </TableCell>
                     <TableCell>
-                      {format(new Date(payment.payment_date), "d MMM yyyy", { locale: ar })}
+                      {format(new Date(payment.payment_date), "d MMM yyyy", {
+                        locale: ar,
+                      })}
                     </TableCell>
                     <TableCell className="font-bold text-primary">
                       {formatNumber(Number(payment.amount))}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">
-                        {paymentMethodLabels[payment.payment_method] || payment.payment_method}
+                        {paymentMethodLabels[payment.payment_method] ||
+                          payment.payment_method}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {payment.reference_number || '-'}
+                      {payment.reference_number || "-"}
                     </TableCell>
                     <TableCell className="text-muted-foreground text-sm max-w-[200px] truncate">
-                      {payment.notes || '-'}
+                      {payment.notes || "-"}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -140,7 +148,12 @@ const SupplierPaymentsTab = ({
           <div className="text-center py-12 text-muted-foreground">
             <CreditCard className="h-12 w-12 mx-auto mb-4 opacity-50" />
             <p>لا توجد مدفوعات مسجلة</p>
-            <Button onClick={onAddPayment} variant="outline" size="sm" className="mt-4 gap-2">
+            <Button
+              onClick={onAddPayment}
+              variant="outline"
+              size="sm"
+              className="mt-4 gap-2"
+            >
               <Plus className="h-4 w-4" />
               تسجيل أول دفعة
             </Button>

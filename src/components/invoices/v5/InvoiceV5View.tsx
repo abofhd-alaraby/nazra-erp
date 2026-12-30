@@ -6,23 +6,23 @@
  * database connection. Both render exactly this component, so the screenshots
  * and the shipped screen cannot drift apart.
  */
-import type { ReactNode } from 'react';
-import { dateSlash } from '@/lib/invoices/v5/format';
-import { stockNote, type ReadyCheck } from '@/lib/invoices/v5/readiness';
-import type { InvoiceTotals } from '@/lib/invoices/v5/pricing';
-import type { CreditLimitResult } from '@/lib/invoices/creditLimit';
+import type { ReactNode } from "react";
+import { dateSlash } from "@/lib/invoices/v5/format";
+import { stockNote, type ReadyCheck } from "@/lib/invoices/v5/readiness";
+import type { InvoiceTotals } from "@/lib/invoices/v5/pricing";
+import type { CreditLimitResult } from "@/lib/invoices/creditLimit";
 import type {
   InvoiceCustomerOption,
   InvoiceProductOption,
   InvoiceSalesRepOption,
   InvoiceWarehouseOption,
-} from '@/application/queries/invoiceV5';
-import { CustomerCard, type PaymentMethodValue } from './CustomerCard';
-import { ItemsCard } from './ItemsCard';
-import { NotesCard } from './NotesCard';
-import { SummaryRail, type ExtraDiscountMode } from './SummaryRail';
-import { StickyBar } from './StickyBar';
-import type { V5Line } from './useInvoiceV5Items';
+} from "@/application/queries/invoiceV5";
+import { CustomerCard, type PaymentMethodValue } from "./CustomerCard";
+import { ItemsCard } from "./ItemsCard";
+import { NotesCard } from "./NotesCard";
+import { SummaryRail, type ExtraDiscountMode } from "./SummaryRail";
+import { StickyBar } from "./StickyBar";
+import type { V5Line } from "./useInvoiceV5Items";
 
 export interface InvoiceV5ViewProps {
   customers: InvoiceCustomerOption[];
@@ -51,7 +51,12 @@ export interface InvoiceV5ViewProps {
   products: InvoiceProductOption[];
   priceListName: string | null;
   onAdd: (productId: string) => void;
-  onUpdate: (key: string, patch: Partial<Pick<V5Line, 'quantity' | 'unitPrice' | 'discountPercentage'>>) => void;
+  onUpdate: (
+    key: string,
+    patch: Partial<
+      Pick<V5Line, "quantity" | "unitPrice" | "discountPercentage">
+    >,
+  ) => void;
   onRemove: (key: string) => void;
   onRepeatLast: () => void;
   onResetPrice: (key: string) => void;
@@ -110,13 +115,15 @@ export function InvoiceV5View(props: InvoiceV5ViewProps) {
   } = props;
 
   const rootClass = [
-    'nzv5',
-    credit.state === 'block' ? 'credit-block' : '',
-    credit.state === 'warn' ? 'credit-warn' : '',
-    credit.limit != null && credit.projected > credit.limit ? 'credit-over' : '',
+    "nzv5",
+    credit.state === "block" ? "credit-block" : "",
+    credit.state === "warn" ? "credit-warn" : "",
+    credit.limit != null && credit.projected > credit.limit
+      ? "credit-over"
+      : "",
   ]
     .filter(Boolean)
-    .join(' ');
+    .join(" ");
 
   return (
     <div className={rootClass}>
@@ -133,7 +140,9 @@ export function InvoiceV5View(props: InvoiceV5ViewProps) {
           <div>
             <div className="ph-title">
               <h1>فاتورة جديدة</h1>
-              {suggestedNumber && <span className="chip blue">رقم مقترح: {suggestedNumber}</span>}
+              {suggestedNumber && (
+                <span className="chip blue">رقم مقترح: {suggestedNumber}</span>
+              )}
             </div>
             <div className="ph-sub">
               <span>
@@ -177,9 +186,13 @@ export function InvoiceV5View(props: InvoiceV5ViewProps) {
               credit={credit}
               balanceAfter={props.balanceAfter}
               lastPaymentLabel={props.lastPaymentLabel}
-              warehousePersistenceAvailable={props.warehousePersistenceAvailable}
+              warehousePersistenceAvailable={
+                props.warehousePersistenceAvailable
+              }
               salesRepPersistenceAvailable={props.salesRepPersistenceAvailable}
-              customerReferencePersistenceAvailable={props.customerReferencePersistenceAvailable}
+              customerReferencePersistenceAvailable={
+                props.customerReferencePersistenceAvailable
+              }
             />
 
             <ItemsCard

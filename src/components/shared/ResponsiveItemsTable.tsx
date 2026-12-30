@@ -1,16 +1,16 @@
-import { memo } from 'react';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card } from '@/components/ui/card';
+import { memo } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -18,10 +18,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { Plus, Trash2 } from '@/ui/icons';
-import { formatNumber } from '@/lib/format';
-
+} from "@/components/ui/table";
+import { Plus, Trash2 } from "@/ui/icons";
+import { formatNumber } from "@/lib/format";
 
 export interface ItemRow {
   product_id: string;
@@ -42,11 +41,15 @@ export interface Product {
 interface ResponsiveItemsTableProps {
   items: ItemRow[];
   products: Product[];
-  onUpdateItem: (index: number, field: keyof ItemRow, value: string | number) => void;
+  onUpdateItem: (
+    index: number,
+    field: keyof ItemRow,
+    value: string | number,
+  ) => void;
   onRemoveItem: (index: number) => void;
   onAddItem: () => void;
   currency?: string;
-  priceField?: 'selling_price' | 'cost_price';
+  priceField?: "selling_price" | "cost_price";
 }
 
 const MobileItemCard = memo(function MobileItemCard({
@@ -61,7 +64,11 @@ const MobileItemCard = memo(function MobileItemCard({
   index: number;
   products: Product[];
   currency: string;
-  onUpdateItem: (index: number, field: keyof ItemRow, value: string | number) => void;
+  onUpdateItem: (
+    index: number,
+    field: keyof ItemRow,
+    value: string | number,
+  ) => void;
   onRemoveItem: (index: number) => void;
 }) {
   return (
@@ -70,7 +77,7 @@ const MobileItemCard = memo(function MobileItemCard({
         {/* Product Select - Full Width */}
         <Select
           value={item.product_id}
-          onValueChange={(v) => onUpdateItem(index, 'product_id', v)}
+          onValueChange={(v) => onUpdateItem(index, "product_id", v)}
         >
           <SelectTrigger>
             <SelectValue placeholder="اختر المنتج" />
@@ -89,7 +96,8 @@ const MobileItemCard = memo(function MobileItemCard({
           <div>
             <Label className="text-xs text-muted-foreground">الكمية</Label>
             {(() => {
-              const qtyInvalid = !Number.isFinite(item.quantity) || item.quantity < 1;
+              const qtyInvalid =
+                !Number.isFinite(item.quantity) || item.quantity < 1;
               const qtyErrorId = `mobile-item-qty-error-${index}`;
               return (
                 <>
@@ -99,11 +107,21 @@ const MobileItemCard = memo(function MobileItemCard({
                     value={item.quantity}
                     aria-invalid={qtyInvalid}
                     aria-describedby={qtyInvalid ? qtyErrorId : undefined}
-                    onChange={(e) => onUpdateItem(index, 'quantity', parseInt(e.target.value) || 0)}
-                    className={`h-9 ${qtyInvalid ? 'border-destructive focus-visible:ring-destructive' : ''}`}
+                    onChange={(e) =>
+                      onUpdateItem(
+                        index,
+                        "quantity",
+                        parseInt(e.target.value) || 0,
+                      )
+                    }
+                    className={`h-9 ${qtyInvalid ? "border-destructive focus-visible:ring-destructive" : ""}`}
                   />
                   {qtyInvalid && (
-                    <p id={qtyErrorId} role="alert" className="text-[10px] text-destructive mt-1">
+                    <p
+                      id={qtyErrorId}
+                      role="alert"
+                      className="text-[10px] text-destructive mt-1"
+                    >
                       الكمية يجب أن تكون 1 أو أكثر
                     </p>
                   )}
@@ -117,7 +135,13 @@ const MobileItemCard = memo(function MobileItemCard({
               type="number"
               step="0.01"
               value={item.unit_price}
-              onChange={(e) => onUpdateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
+              onChange={(e) =>
+                onUpdateItem(
+                  index,
+                  "unit_price",
+                  parseFloat(e.target.value) || 0,
+                )
+              }
               className="h-9"
             />
           </div>
@@ -133,7 +157,13 @@ const MobileItemCard = memo(function MobileItemCard({
               max="100"
               className="w-16 h-9"
               value={item.discount_percentage}
-              onChange={(e) => onUpdateItem(index, 'discount_percentage', parseFloat(e.target.value) || 0)}
+              onChange={(e) =>
+                onUpdateItem(
+                  index,
+                  "discount_percentage",
+                  parseFloat(e.target.value) || 0,
+                )
+              }
             />
           </div>
           <div className="flex items-center gap-2">
@@ -166,7 +196,11 @@ const DesktopItemRow = memo(function DesktopItemRow({
   item: ItemRow;
   index: number;
   products: Product[];
-  onUpdateItem: (index: number, field: keyof ItemRow, value: string | number) => void;
+  onUpdateItem: (
+    index: number,
+    field: keyof ItemRow,
+    value: string | number,
+  ) => void;
   onRemoveItem: (index: number) => void;
 }) {
   return (
@@ -174,7 +208,7 @@ const DesktopItemRow = memo(function DesktopItemRow({
       <TableCell className="min-w-48">
         <Select
           value={item.product_id}
-          onValueChange={(value) => onUpdateItem(index, 'product_id', value)}
+          onValueChange={(value) => onUpdateItem(index, "product_id", value)}
         >
           <SelectTrigger>
             <SelectValue placeholder="اختر المنتج" />
@@ -190,7 +224,8 @@ const DesktopItemRow = memo(function DesktopItemRow({
       </TableCell>
       <TableCell className="w-24">
         {(() => {
-          const qtyInvalid = !Number.isFinite(item.quantity) || item.quantity < 1;
+          const qtyInvalid =
+            !Number.isFinite(item.quantity) || item.quantity < 1;
           const qtyErrorId = `desktop-item-qty-error-${index}`;
           return (
             <div className="space-y-1">
@@ -200,11 +235,21 @@ const DesktopItemRow = memo(function DesktopItemRow({
                 value={item.quantity}
                 aria-invalid={qtyInvalid}
                 aria-describedby={qtyInvalid ? qtyErrorId : undefined}
-                className={qtyInvalid ? 'border-destructive focus-visible:ring-destructive' : ''}
-                onChange={(e) => onUpdateItem(index, 'quantity', parseInt(e.target.value) || 0)}
+                className={
+                  qtyInvalid
+                    ? "border-destructive focus-visible:ring-destructive"
+                    : ""
+                }
+                onChange={(e) =>
+                  onUpdateItem(index, "quantity", parseInt(e.target.value) || 0)
+                }
               />
               {qtyInvalid && (
-                <p id={qtyErrorId} role="alert" className="text-[10px] text-destructive">
+                <p
+                  id={qtyErrorId}
+                  role="alert"
+                  className="text-[10px] text-destructive"
+                >
                   الكمية يجب أن تكون 1 أو أكثر
                 </p>
               )}
@@ -217,7 +262,9 @@ const DesktopItemRow = memo(function DesktopItemRow({
           type="number"
           step="0.01"
           value={item.unit_price}
-          onChange={(e) => onUpdateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
+          onChange={(e) =>
+            onUpdateItem(index, "unit_price", parseFloat(e.target.value) || 0)
+          }
         />
       </TableCell>
       <TableCell className="w-24">
@@ -226,7 +273,13 @@ const DesktopItemRow = memo(function DesktopItemRow({
           min="0"
           max="100"
           value={item.discount_percentage}
-          onChange={(e) => onUpdateItem(index, 'discount_percentage', parseFloat(e.target.value) || 0)}
+          onChange={(e) =>
+            onUpdateItem(
+              index,
+              "discount_percentage",
+              parseFloat(e.target.value) || 0,
+            )
+          }
         />
       </TableCell>
       <TableCell className="w-32">
@@ -252,8 +305,8 @@ export const ResponsiveItemsTable = memo(function ResponsiveItemsTable({
   onUpdateItem,
   onRemoveItem,
   onAddItem,
-  currency = 'ج.م',
-  priceField = 'selling_price',
+  currency = "ج.م",
+  priceField = "selling_price",
 }: ResponsiveItemsTableProps) {
   const isMobile = useIsMobile();
 
@@ -316,7 +369,10 @@ export const ResponsiveItemsTable = memo(function ResponsiveItemsTable({
             <TableBody>
               {items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                  <TableCell
+                    colSpan={6}
+                    className="text-center text-muted-foreground py-8"
+                  >
                     لا توجد منتجات - اضغط على "إضافة منتج"
                   </TableCell>
                 </TableRow>

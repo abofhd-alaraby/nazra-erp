@@ -1,7 +1,7 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { FileText, Eye, Trash2 } from '@/ui/icons';
-import type { ReportTemplate } from './types';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { FileText, Eye, Trash2 } from "@/ui/icons";
+import type { ReportTemplate } from "./types";
 
 interface TemplateGridProps {
   templates: ReportTemplate[] | undefined;
@@ -12,7 +12,14 @@ interface TemplateGridProps {
   onCreate: () => void;
 }
 
-export function TemplateGrid({ templates, isLoading, onEdit, onPreview, onDelete, onCreate }: TemplateGridProps) {
+export function TemplateGrid({
+  templates,
+  isLoading,
+  onEdit,
+  onPreview,
+  onDelete,
+  onCreate,
+}: TemplateGridProps) {
   if (isLoading) {
     return <div className="text-center py-8">جاري التحميل...</div>;
   }
@@ -50,17 +57,31 @@ export function TemplateGrid({ templates, isLoading, onEdit, onPreview, onDelete
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              {template.template_data.columns?.length || 0} عمود •{' '}
-              {template.template_data.header?.showLogo ? 'مع شعار' : 'بدون شعار'}
+              {template.template_data.columns?.length || 0} عمود •{" "}
+              {template.template_data.header?.showLogo
+                ? "مع شعار"
+                : "بدون شعار"}
             </p>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => onEdit(template)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onEdit(template)}
+              >
                 تعديل
               </Button>
-              <Button size="sm" variant="outline" onClick={() => onPreview(template)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onPreview(template)}
+              >
                 <Eye className="h-4 w-4" />
               </Button>
-              <Button size="sm" variant="destructive" onClick={() => onDelete(template.id)}>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => onDelete(template.id)}
+              >
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>

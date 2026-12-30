@@ -1,19 +1,20 @@
 /**
  * Preflight validator for statement of account payloads (Wave 24).
  */
-import { z } from 'zod';
-import type { StatementHtmlData } from '../templates/StatementHtmlTemplate';
-import type { PreflightIssue, PreflightResult } from './preflightValidator';
+import { z } from "zod";
+import type { StatementHtmlData } from "../templates/StatementHtmlTemplate";
+import type { PreflightIssue, PreflightResult } from "./preflightValidator";
 
 const BIDI_RE = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-const stripBidi = (s: string) => s.replace(BIDI_RE, '');
+const stripBidi = (s: string) => s.replace(BIDI_RE, "");
 
 function deepStripBidi<T>(v: T): T {
-  if (typeof v === 'string') return stripBidi(v) as unknown as T;
+  if (typeof v === "string") return stripBidi(v) as unknown as T;
   if (Array.isArray(v)) return v.map(deepStripBidi) as unknown as T;
-  if (v && typeof v === 'object') {
+  if (v && typeof v === "object") {
     const o: Record<string, unknown> = {};
-    for (const [k, val] of Object.entries(v as Record<string, unknown>)) o[k] = deepStripBidi(val);
+    for (const [k, val] of Object.entries(v as Record<string, unknown>))
+      o[k] = deepStripBidi(val);
     return o as unknown as T;
   }
   return v;
@@ -22,7 +23,7 @@ function deepStripBidi<T>(v: T): T {
 const txnSchema = z.object({
   date: z.string().min(1).max(40),
   reference: z.string().min(1).max(64),
-  type: z.enum(['invoice', 'payment', 'credit_note', 'debit_note', 'opening']),
+  type: z.enum(["invoice", "payment", "credit_note", "debit_note", "opening"]),
   description: z.string().max(500).optional(),
   debit: z.number().nonnegative().finite().optional(),
   credit: z.number().nonnegative().finite().optional(),
@@ -49,7 +50,7 @@ const statementSchema = z.object({
     logoUrl: z.string().url().optional(),
   }),
   party: z.object({
-    kind: z.enum(['customer', 'supplier']),
+    kind: z.enum(["customer", "supplier"]),
     name: z.string().min(1).max(200),
     address: z.string().max(400).optional(),
     taxNumber: z.string().max(40).optional(),
@@ -62,7 +63,9 @@ const statementSchema = z.object({
   notes: z.string().max(2000).optional(),
 });
 
-export function preflightStatement(raw: unknown): PreflightResult<StatementHtmlData> {
+export function preflightStatement(
+  raw: unknown,
+): PreflightResult<StatementHtmlData> {
   const cleaned = deepStripBidi(raw);
   const parsed = statementSchema.safeParse(cleaned);
   const errors: PreflightIssue[] = [];
@@ -71,12 +74,17 @@ export function preflightStatement(raw: unknown): PreflightResult<StatementHtmlD
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       errors.push({
-        field: issue.path.join('.') || '(root)',
+        field: issue.path.join(".") || "(root)",
         message: issue.message,
-        severity: 'error',
+        severity: "error",
       });
     }
-    return { valid: false, errors, warnings, sanitized: cleaned as StatementHtmlData };
+    return {
+      valid: false,
+      errors,
+      warnings,
+      sanitized: cleaned as StatementHtmlData,
+    };
   }
 
   const data = parsed.data as StatementHtmlData;
@@ -86,9 +94,9 @@ export function preflightStatement(raw: unknown): PreflightResult<StatementHtmlD
     const t = Date.parse(data.periodTo);
     if (!Number.isNaN(f) && !Number.isNaN(t) && t < f) {
       warnings.push({
-        field: 'periodTo',
-        message: 'نهاية الفترة قبل بدايتها',
-        severity: 'warning',
+        field: "periodTo",
+        message: "نهاية الفترة قبل بدايتها",
+        severity: "warning",
       });
     }
   }
@@ -98,17 +106,17 @@ export function preflightStatement(raw: unknown): PreflightResult<StatementHtmlD
     if ((t.debit ?? 0) > 0 && (t.credit ?? 0) > 0) {
       warnings.push({
         field: `transactions[${i}]`,
-        message: 'الحركة تحتوي على مدين ودائن في نفس الوقت',
-        severity: 'warning',
+        message: "الحركة تحتوي على مدين ودائن في نفس الوقت",
+        severity: "warning",
       });
     }
   }
 
   if (data.transactions.length > 500) {
     warnings.push({
-      field: 'transactions',
-      message: 'عدد الحركات كبير، قد يستغرق التصدير وقتاً أطول',
-      severity: 'warning',
+      field: "transactions",
+      message: "عدد الحركات كبير، قد يستغرق التصدير وقتاً أطول",
+      severity: "warning",
     });
   }
 

@@ -33,25 +33,25 @@ const tokens = (slug: string): SectionPalette => ({
  * is a safety net, not a path anyone should see.
  */
 export const fallbackSectionPalette: SectionPalette = {
-  square: 'hsl(var(--muted))',
-  icon: 'hsl(var(--muted-foreground))',
+  square: "hsl(var(--muted))",
+  icon: "hsl(var(--muted-foreground))",
 };
 
 /** Route of an admin section → its palette tokens. */
 export const adminSectionPalette: Record<string, SectionPalette> = {
-  '/admin/roles': tokens('roles'),
-  '/admin/permissions': tokens('permissions'),
-  '/admin/customizations': tokens('customizations'),
-  '/admin/user-management': tokens('user-management-center'),
-  '/admin/users': tokens('users'),
-  '/admin/activity-log': tokens('activity-log'),
-  '/admin/role-limits': tokens('role-limits'),
-  '/admin/export-templates': tokens('export-templates'),
-  '/admin/backup': tokens('backup'),
-  '/admin/tenants': tokens('tenants'),
-  '/admin/approval-chains': tokens('approval-chains'),
-  '/admin/metrics': tokens('metrics'),
-  '/admin/sod-rules': tokens('sod-rules'),
+  "/admin/roles": tokens("roles"),
+  "/admin/permissions": tokens("permissions"),
+  "/admin/customizations": tokens("customizations"),
+  "/admin/user-management": tokens("user-management-center"),
+  "/admin/users": tokens("users"),
+  "/admin/activity-log": tokens("activity-log"),
+  "/admin/role-limits": tokens("role-limits"),
+  "/admin/export-templates": tokens("export-templates"),
+  "/admin/backup": tokens("backup"),
+  "/admin/tenants": tokens("tenants"),
+  "/admin/approval-chains": tokens("approval-chains"),
+  "/admin/metrics": tokens("metrics"),
+  "/admin/sod-rules": tokens("sod-rules"),
 };
 
 /** The palette for a tile's route, or the neutral fallback. */

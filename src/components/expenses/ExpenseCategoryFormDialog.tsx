@@ -93,7 +93,10 @@ export function ExpenseCategoryFormDialog({
     }),
     mutationFn: async (payload, { isEditing }) => {
       if (isEditing && category) {
-        await updateMutation.mutateAsync({ id: category.id, input: payload as never });
+        await updateMutation.mutateAsync({
+          id: category.id,
+          input: payload as never,
+        });
       } else {
         await createMutation.mutateAsync(payload as never);
       }
@@ -109,7 +112,9 @@ export function ExpenseCategoryFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "تعديل التصنيف" : "تصنيف جديد"}</DialogTitle>
+          <DialogTitle>
+            {isEditing ? "تعديل التصنيف" : "تصنيف جديد"}
+          </DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={submit} className="space-y-4">
@@ -148,7 +153,10 @@ export function ExpenseCategoryFormDialog({
                 <FormItem className="flex items-center justify-between rounded-lg border p-3">
                   <FormLabel className="cursor-pointer">نشط</FormLabel>
                   <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
                   </FormControl>
                 </FormItem>
               )}

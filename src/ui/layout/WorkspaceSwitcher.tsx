@@ -25,13 +25,18 @@ export function WorkspaceSwitcher() {
         className={cn(
           "inline-flex items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5",
           "text-sm font-medium hover:bg-accent hover:text-accent-foreground",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
         aria-label="Switch workspace"
       >
         <Icon className="size-4" aria-hidden="true" />
-        <span className="max-w-[140px] truncate">{workspace?.name ?? "Select"}</span>
-        <ChevronsUpDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+        <span className="max-w-[140px] truncate">
+          {workspace?.name ?? "Select"}
+        </span>
+        <ChevronsUpDown
+          className="size-3.5 text-muted-foreground"
+          aria-hidden="true"
+        />
       </PopoverTrigger>
       <PopoverContent className="w-64 p-1" align="start">
         <ul role="listbox">
@@ -51,7 +56,7 @@ export function WorkspaceSwitcher() {
                   className={cn(
                     "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-start",
                     "hover:bg-accent hover:text-accent-foreground",
-                    active && "bg-accent text-accent-foreground"
+                    active && "bg-accent text-accent-foreground",
                   )}
                 >
                   <ItemIcon className="size-4" aria-hidden="true" />

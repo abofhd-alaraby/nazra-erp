@@ -24,9 +24,17 @@ for (const rel of walk(SRC, new Set([".ts", ".tsx"]))) {
   const src = loadFile(rel);
   const groups = [...src.matchAll(IMPORT_RE)].map((m) => groupOf(m[1]));
   for (let i = 1; i < groups.length; i++) {
-    if (groups[i] < groups[i - 1]) { violations.push({ file: rel }); break; }
+    if (groups[i] < groups[i - 1]) {
+      violations.push({ file: rel });
+      break;
+    }
   }
 }
 
-writeReport("fix-import-order.json", { mode: write ? "write" : "dry-run", violations });
-console.log(`[fix-import-order] ${violations.length} files with out-of-order imports (report-only)`);
+writeReport("fix-import-order.json", {
+  mode: write ? "write" : "dry-run",
+  violations,
+});
+console.log(
+  `[fix-import-order] ${violations.length} files with out-of-order imports (report-only)`,
+);

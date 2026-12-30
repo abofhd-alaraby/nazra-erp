@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useLocation } from '@/lib/router-compat';
+import { useEffect, useRef } from "react";
+import { useLocation } from "@/lib/router-compat";
 
 /**
  * Saves scroll position when leaving a list page and restores it on back navigation.
@@ -28,7 +28,7 @@ export function useScrollRestoration() {
       sessionStorage.setItem(key, String(window.scrollY));
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, [pathname]);
 }

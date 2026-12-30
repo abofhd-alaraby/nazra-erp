@@ -9,8 +9,18 @@ import { join, extname, relative } from "node:path";
 const ROOT = process.cwd();
 const SRC = join(ROOT, "src");
 const ENFORCING = process.env.CHECK_TYPOGRAPHY_TOKENS_ENFORCE === "1";
-const EXCLUDE_FILES = new Set(["src/index.css", "src/main.tsx", "src/lib/printDocument.ts"]);
-const EXCLUDE_DIRS = ["src/ui/tokens", "src/kernel", "src/platform", "src/lib/pdf", "src/components/print"];
+const EXCLUDE_FILES = new Set([
+  "src/index.css",
+  "src/main.tsx",
+  "src/lib/printDocument.ts",
+]);
+const EXCLUDE_DIRS = [
+  "src/ui/tokens",
+  "src/kernel",
+  "src/platform",
+  "src/lib/pdf",
+  "src/components/print",
+];
 const EXTS = new Set([".ts", ".tsx", ".css"]);
 const RE = /font-family\s*:/i;
 
@@ -19,7 +29,8 @@ function walk(dir, acc = []) {
     if (name.startsWith(".")) continue;
     const full = join(dir, name);
     const rel = relative(ROOT, full).replace(/\\/g, "/");
-    if (EXCLUDE_DIRS.some((d) => rel === d || rel.startsWith(d + "/"))) continue;
+    if (EXCLUDE_DIRS.some((d) => rel === d || rel.startsWith(d + "/")))
+      continue;
     if (rel.includes("__tests__") || rel.includes("__demo__")) continue;
     const s = statSync(full);
     if (s.isDirectory()) walk(full, acc);
@@ -35,6 +46,8 @@ for (const rel of walk(SRC)) {
 }
 
 const mode = ENFORCING ? "ENFORCING" : "WARN";
-console.log(`[check-typography-tokens] ${mode} — ${violations.length} files with hardcoded font-family`);
+console.log(
+  `[check-typography-tokens] ${mode} — ${violations.length} files with hardcoded font-family`,
+);
 for (const v of violations.slice(0, 25)) console.log(`  ${v}`);
 process.exit(ENFORCING && violations.length ? 1 : 0);

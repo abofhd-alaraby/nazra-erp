@@ -59,7 +59,8 @@ export const postingLogRepository = {
     );
     if (error) throw mapRepoError(error, "تعذّر إعداد حسابات الترحيل.");
     const res = data as unknown as EnsureAccountsResult;
-    if (!res?.success) throw new Error(res?.error || "فشل إعداد حسابات الترحيل.");
+    if (!res?.success)
+      throw new Error(res?.error || "فشل إعداد حسابات الترحيل.");
     return res;
   },
 };

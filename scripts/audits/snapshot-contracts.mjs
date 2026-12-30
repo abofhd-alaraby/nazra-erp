@@ -38,7 +38,8 @@ const COMPOSITE_FILES = {
 function extractExportedSurface(src) {
   // Capture exported interfaces / types / functions / consts (signature line only).
   const lines = [];
-  const re = /^export\s+(?:default\s+)?(?:interface|type|function|const|class|enum)\s+[^\n]+$/gm;
+  const re =
+    /^export\s+(?:default\s+)?(?:interface|type|function|const|class|enum)\s+[^\n]+$/gm;
   for (const m of src.matchAll(re)) {
     lines.push(m[0].replace(/\s+/g, " ").trim());
   }
@@ -68,7 +69,11 @@ function snapshotFile(absPath, label) {
   const src = readFileSync(absPath, "utf8");
   return {
     label,
-    file: absPath.split(ROOT + sep)[1]?.split(sep).join("/") ?? absPath,
+    file:
+      absPath
+        .split(ROOT + sep)[1]
+        ?.split(sep)
+        .join("/") ?? absPath,
     exportedSymbols: extractExportedSurface(src),
     exportedInterfaces: extractInterfaceBodies(src, label),
   };
@@ -78,7 +83,9 @@ const contractFiles = readdirSync(CONTRACTS)
   .filter((f) => f.endsWith(".ts") && f !== "index.ts")
   .sort();
 
-const contracts = contractFiles.map((f) => snapshotFile(resolve(CONTRACTS, f), f.replace(/\.ts$/, "")));
+const contracts = contractFiles.map((f) =>
+  snapshotFile(resolve(CONTRACTS, f), f.replace(/\.ts$/, "")),
+);
 
 mkdirSync(OUT_DIR, { recursive: true });
 const hashes = {};
@@ -93,13 +100,22 @@ for (const [name, rel] of Object.entries(COMPOSITE_FILES)) {
   const json = JSON.stringify(snap, null, 2) + "\n";
   const hash = createHash("sha256").update(json).digest("hex");
   writeFileSync(resolve(OUT_DIR, `${name}.contract.snapshot.json`), json);
-  writeFileSync(resolve(OUT_DIR, `${name}.contract.sha256`), `${hash}  ${name}.contract.snapshot.json\n`);
+  writeFileSync(
+    resolve(OUT_DIR, `${name}.contract.sha256`),
+    `${hash}  ${name}.contract.snapshot.json\n`,
+  );
   hashes[name] = `sha256:${hash}`;
 }
 
 writeFileSync(
   resolve(OUT_DIR, "hashes.json"),
-  JSON.stringify({ schemaVersion: 1, generatedFor: "ux1e-v3", hashes }, null, 2) + "\n",
+  JSON.stringify(
+    { schemaVersion: 1, generatedFor: "ux1e-v3", hashes },
+    null,
+    2,
+  ) + "\n",
 );
 
-console.log(`[audit:snapshot-contracts] OK — composites=${Object.keys(COMPOSITE_FILES).length}`);
+console.log(
+  `[audit:snapshot-contracts] OK — composites=${Object.keys(COMPOSITE_FILES).length}`,
+);

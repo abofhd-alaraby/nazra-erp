@@ -1,7 +1,7 @@
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
-import { Star } from '@/ui/icons';
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { Star } from "@/ui/icons";
 
 interface NavItem {
   title: string;
@@ -41,7 +41,7 @@ export function MobileNavSection({
   onToggleFavorite,
 }: MobileNavSectionProps) {
   const filterItems = (items: NavItem[]) => {
-    return items.filter(item => {
+    return items.filter((item) => {
       if (!item.roles) return true;
       if (!userRole) return false;
       return item.roles.includes(userRole);
@@ -55,7 +55,7 @@ export function MobileNavSection({
     return counts[item.countKey as keyof typeof counts];
   };
 
-  const isFavorite = (href: string) => favorites.some(f => f.href === href);
+  const isFavorite = (href: string) => favorites.some((f) => f.href === href);
 
   const filteredItems = filterItems(section.items);
   if (filteredItems.length === 0) return null;
@@ -64,8 +64,8 @@ export function MobileNavSection({
 
   return (
     <div>
-      <div className={cn('flex items-center gap-2 mb-2', section.color)}>
-        <div className={cn('p-1.5 rounded', section.bgColor)}>
+      <div className={cn("flex items-center gap-2 mb-2", section.color)}>
+        <div className={cn("p-1.5 rounded", section.bgColor)}>
           <SectionIcon className="h-3.5 w-3.5" />
         </div>
         <h3 className="text-sm font-semibold">{section.title}</h3>
@@ -80,10 +80,10 @@ export function MobileNavSection({
           return (
             <div key={item.href} className="flex items-center gap-1 group">
               <Button
-                variant={active ? 'secondary' : 'ghost'}
+                variant={active ? "secondary" : "ghost"}
                 className={cn(
-                  'flex-1 justify-start gap-3 h-10',
-                  active && `${section.bgColor} ${section.color}`
+                  "flex-1 justify-start gap-3 h-10",
+                  active && `${section.bgColor} ${section.color}`,
                 )}
                 onClick={() => onNavigate(item.href)}
               >
@@ -92,12 +92,12 @@ export function MobileNavSection({
                 {count !== undefined && count > 0 && (
                   <Badge
                     className={cn(
-                      'text-3xs h-5 min-w-[20px]',
+                      "text-3xs h-5 min-w-[20px]",
                       item.countColor,
-                      'text-white'
+                      "text-white",
                     )}
                   >
-                    {count > 99 ? '99+' : count}
+                    {count > 99 ? "99+" : count}
                   </Badge>
                 )}
               </Button>
@@ -105,17 +105,17 @@ export function MobileNavSection({
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  'h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity',
-                  favorite && 'opacity-100'
+                  "h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity",
+                  favorite && "opacity-100",
                 )}
                 onClick={() => onToggleFavorite(item.href, item.title)}
               >
                 <Star
                   className={cn(
-                    'h-3.5 w-3.5',
+                    "h-3.5 w-3.5",
                     favorite
-                      ? 'fill-amber-500 text-amber-500'
-                      : 'text-muted-foreground'
+                      ? "fill-amber-500 text-amber-500"
+                      : "text-muted-foreground",
                   )}
                 />
               </Button>

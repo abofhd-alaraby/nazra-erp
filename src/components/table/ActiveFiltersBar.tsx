@@ -5,25 +5,29 @@
  * chip, and lets the user store the whole combination as a named set that is
  * persisted per user via the existing saved-views repository.
  */
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bookmark, BookmarkPlus, Filter, Trash2, X } from '@/ui/icons';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useAuth } from '@/hooks/useAuth';
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bookmark, BookmarkPlus, Filter, Trash2, X } from "@/ui/icons";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { useAuth } from "@/hooks/useAuth";
 import {
   savedViewsRepository,
   type SavedViewSection,
-} from '@/lib/repositories/savedViewsRepository';
+} from "@/lib/repositories/savedViewsRepository";
 import {
   describeFilter,
   type ColumnFilter,
   type ColumnFilters,
   type FilterOption,
-} from '@/components/ui/column-filter';
+} from "@/components/ui/column-filter";
 
 export interface FilterColumnMeta {
   label: string;
@@ -54,13 +58,13 @@ export function ActiveFiltersBar({
 }: ActiveFiltersBarProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [name, setName] = useState('');
+  const [name, setName] = useState("");
   const [saveOpen, setSaveOpen] = useState(false);
 
   const entries = Object.entries(filters);
 
   const { data: savedSets = [] } = useQuery({
-    queryKey: ['column-filter-sets', section, user?.id],
+    queryKey: ["column-filter-sets", section, user?.id],
     queryFn: () => savedViewsRepository.list<ColumnFilters>(section, user!.id),
     enabled: enableSavedSets && !!user?.id,
   });
@@ -73,29 +77,39 @@ export function ActiveFiltersBar({
         name: name.trim(),
         filters,
       }),
-    meta: { successMessage: 'تم حفظ مجموعة الفلاتر' },
+    meta: { successMessage: "تم حفظ مجموعة الفلاتر" },
     onSuccess: () => {
-      setName('');
+      setName("");
       setSaveOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['column-filter-sets', section] });
+      queryClient.invalidateQueries({
+        queryKey: ["column-filter-sets", section],
+      });
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => savedViewsRepository.remove(id),
-    meta: { successMessage: 'تم حذف المجموعة' },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['column-filter-sets', section] }),
+    meta: { successMessage: "تم حذف المجموعة" },
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: ["column-filter-sets", section],
+      }),
   });
 
   const hasFilters = entries.length > 0;
   if (!hasFilters && savedSets.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2" aria-live="polite">
+    <div
+      className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2"
+      aria-live="polite"
+    >
       <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
         <Filter className="h-3.5 w-3.5" />
-        <span>{hasFilters ? `${entries.length} فلتر نشط` : 'لا توجد فلاتر نشطة'}</span>
-        {hasFilters && typeof resultCount === 'number' && (
+        <span>
+          {hasFilters ? `${entries.length} فلتر نشط` : "لا توجد فلاتر نشطة"}
+        </span>
+        {hasFilters && typeof resultCount === "number" && (
           <span className="tabular-nums">· {resultCount} نتيجة</span>
         )}
       </div>
@@ -125,7 +139,12 @@ export function ActiveFiltersBar({
 
       <div className="ms-auto flex items-center gap-1.5">
         {hasFilters && (
-          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onClearAll}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={onClearAll}
+          >
             مسح الكل
           </Button>
         )}
@@ -134,7 +153,8 @@ export function ActiveFiltersBar({
           <Popover open={saveOpen} onOpenChange={setSaveOpen}>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="h-7 gap-1 text-xs">
-                <BookmarkPlus className="h-3.5 w-3.5" />حفظ المجموعة
+                <BookmarkPlus className="h-3.5 w-3.5" />
+                حفظ المجموعة
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-64 space-y-2 p-3">
@@ -161,7 +181,8 @@ export function ActiveFiltersBar({
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="h-7 gap-1 text-xs">
-                <Bookmark className="h-3.5 w-3.5" />المجموعات ({savedSets.length})
+                <Bookmark className="h-3.5 w-3.5" />
+                المجموعات ({savedSets.length})
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-64 p-1">

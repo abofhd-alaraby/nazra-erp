@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { Star, X } from '@/ui/icons';
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Star, X } from "@/ui/icons";
 
 interface FavoriteItem {
   href: string;
@@ -34,10 +34,10 @@ export function MobileFavoritesSection({
         {favorites.map((fav) => (
           <div key={fav.href} className="flex items-center gap-1">
             <Button
-              variant={isActive(fav.href) ? 'secondary' : 'ghost'}
+              variant={isActive(fav.href) ? "secondary" : "ghost"}
               className={cn(
-                'flex-1 justify-start gap-2 h-9',
-                isActive(fav.href) && 'bg-amber-500/10 text-amber-600'
+                "flex-1 justify-start gap-2 h-9",
+                isActive(fav.href) && "bg-amber-500/10 text-amber-600",
               )}
               onClick={() => onNavigate(fav.href)}
             >

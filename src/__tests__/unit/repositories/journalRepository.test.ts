@@ -21,9 +21,8 @@ describe("journalRepository.createManualJournal", () => {
   });
 
   it("rejects unbalanced journals", async () => {
-    const { journalRepository } = await import(
-      "@/lib/repositories/journalRepository"
-    );
+    const { journalRepository } =
+      await import("@/lib/repositories/journalRepository");
     await expect(
       journalRepository.createManualJournal(
         { journal_date: "2026-01-01", description: "x" },
@@ -37,9 +36,8 @@ describe("journalRepository.createManualJournal", () => {
   });
 
   it("rejects zero-amount journals", async () => {
-    const { journalRepository } = await import(
-      "@/lib/repositories/journalRepository"
-    );
+    const { journalRepository } =
+      await import("@/lib/repositories/journalRepository");
     await expect(
       journalRepository.createManualJournal(
         { journal_date: "2026-01-01", description: "x" },
@@ -57,9 +55,8 @@ describe("journalRepository.createManualJournal", () => {
       error: null,
     });
 
-    const { journalRepository } = await import(
-      "@/lib/repositories/journalRepository"
-    );
+    const { journalRepository } =
+      await import("@/lib/repositories/journalRepository");
     const res = await journalRepository.createManualJournal(
       { journal_date: "2026-01-01", description: "test" },
       [

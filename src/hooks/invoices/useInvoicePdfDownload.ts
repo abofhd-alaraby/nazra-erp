@@ -1,8 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
-import { toast } from 'sonner';
-import { logErrorSafely } from '@/lib/errorHandler';
-import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
-import { moneyOutputDenial } from '@/lib/invoices/moneyAccess';
+import { useCallback, useRef, useState } from "react";
+import { toast } from "sonner";
+import { logErrorSafely } from "@/lib/errorHandler";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
+import { moneyOutputDenial } from "@/lib/invoices/moneyAccess";
 
 /**
  * Download state for one invoice at a time from a list action.
@@ -20,28 +20,32 @@ export function useInvoicePdfDownload() {
   const inFlight = useRef(false);
   const { moneyAccess } = useMoneyVisibility();
 
-  const download = useCallback(async (invoiceId: string) => {
-    if (inFlight.current) return;
-    const denial = moneyOutputDenial(moneyAccess);
-    if (denial) {
-      toast.error(denial);
-      return;
-    }
-    inFlight.current = true;
-    setPendingId(invoiceId);
-    const progress = toast.loading('جاري تجهيز ملف PDF…');
-    try {
-      const { downloadInvoiceV23ById } = await import('@/lib/pdf/invoiceV23/downloadById');
-      const fileName = await downloadInvoiceV23ById(invoiceId, moneyAccess);
-      toast.success(`تم تحميل ${fileName}`, { id: progress });
-    } catch (error) {
-      logErrorSafely('InvoiceV23Download', error);
-      toast.error('تعذر تحميل ملف PDF للفاتورة', { id: progress });
-    } finally {
-      inFlight.current = false;
-      setPendingId(null);
-    }
-  }, [moneyAccess]);
+  const download = useCallback(
+    async (invoiceId: string) => {
+      if (inFlight.current) return;
+      const denial = moneyOutputDenial(moneyAccess);
+      if (denial) {
+        toast.error(denial);
+        return;
+      }
+      inFlight.current = true;
+      setPendingId(invoiceId);
+      const progress = toast.loading("جاري تجهيز ملف PDF…");
+      try {
+        const { downloadInvoiceV23ById } =
+          await import("@/lib/pdf/invoiceV23/downloadById");
+        const fileName = await downloadInvoiceV23ById(invoiceId, moneyAccess);
+        toast.success(`تم تحميل ${fileName}`, { id: progress });
+      } catch (error) {
+        logErrorSafely("InvoiceV23Download", error);
+        toast.error("تعذر تحميل ملف PDF للفاتورة", { id: progress });
+      } finally {
+        inFlight.current = false;
+        setPendingId(null);
+      }
+    },
+    [moneyAccess],
+  );
 
   return { download, pendingId };
 }

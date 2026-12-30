@@ -191,10 +191,7 @@ describe("Money VO — mulScalar guards (R-1106c)", () => {
   });
 
   test("unsafe numerator magnitude", () => {
-    const r = mustMoney(1500, USD).mulScalar(
-      Number.MAX_SAFE_INTEGER + 2,
-      100,
-    );
+    const r = mustMoney(1500, USD).mulScalar(Number.MAX_SAFE_INTEGER + 2, 100);
     // MAX_SAFE_INTEGER + 2 is no longer an exact integer in IEEE-754,
     // so Number.isInteger returns false → NonInteger.
     expect(isErr(r)).toBe(true);

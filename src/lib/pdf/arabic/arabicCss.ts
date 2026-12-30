@@ -5,8 +5,8 @@
  * mirrored padding, consistent line-height for Arabic glyphs, and
  * tabular numerals so amounts align in columns.
  */
-import { resolveFont } from '../fonts/fontRegistry';
-import type { PdfFontKey } from '@/lib/arabicFont';
+import { resolveFont } from "../fonts/fontRegistry";
+import type { PdfFontKey } from "@/lib/arabicFont";
 
 export interface ArabicCssOptions {
   fontKey?: PdfFontKey;
@@ -21,13 +21,15 @@ export interface ArabicCssResult {
 }
 
 /** Resolve + inline the Arabic font as a self-contained CSS block. */
-export async function buildArabicCss(opts: ArabicCssOptions = {}): Promise<ArabicCssResult> {
+export async function buildArabicCss(
+  opts: ArabicCssOptions = {},
+): Promise<ArabicCssResult> {
   // `resolveFont(undefined)` consults the user preference (default: Cairo).
   const font = await resolveFont(opts.fontKey);
   const family = font.config.name || font.key;
   const size = opts.baseFontSizePx ?? 12;
   // Stripping a potential data-URI prefix keeps the @font-face src clean.
-  const b64 = font.base64.replace(/^data:[^;]+;base64,/, '');
+  const b64 = font.base64.replace(/^data:[^;]+;base64,/, "");
   const css = `
 @font-face {
   font-family: '${family}';

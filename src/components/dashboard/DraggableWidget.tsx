@@ -1,15 +1,15 @@
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Card } from '@/components/ui/card';
-import { GripVertical, Eye, EyeOff } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Card } from "@/components/ui/card";
+import { GripVertical, Eye, EyeOff } from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 export interface WidgetConfig {
   id: string;
   title: string;
   enabled: boolean;
   order: number;
-  size: 'full' | 'half';
+  size: "full" | "half";
 }
 
 interface DraggableWidgetProps {
@@ -19,11 +19,11 @@ interface DraggableWidgetProps {
   onToggle?: (id: string) => void;
 }
 
-export function DraggableWidget({ 
-  widget, 
-  children, 
+export function DraggableWidget({
+  widget,
+  children,
   isCustomizing = false,
-  onToggle 
+  onToggle,
 }: DraggableWidgetProps) {
   const {
     attributes,
@@ -48,16 +48,18 @@ export function DraggableWidget({
       ref={setNodeRef}
       style={style}
       className={cn(
-        widget.size === 'full' ? 'md:col-span-2' : 'md:col-span-1',
-        'col-span-1',
-        isDragging && 'opacity-50 z-50',
-        !widget.enabled && 'opacity-50'
+        widget.size === "full" ? "md:col-span-2" : "md:col-span-1",
+        "col-span-1",
+        isDragging && "opacity-50 z-50",
+        !widget.enabled && "opacity-50",
       )}
     >
-      <Card className={cn(
-        'relative h-full',
-        isCustomizing && 'ring-2 ring-primary/20 ring-dashed'
-      )}>
+      <Card
+        className={cn(
+          "relative h-full",
+          isCustomizing && "ring-2 ring-primary/20 ring-dashed",
+        )}
+      >
         {isCustomizing && (
           <div className="absolute top-2 start-2 z-10 flex items-center gap-1">
             <button

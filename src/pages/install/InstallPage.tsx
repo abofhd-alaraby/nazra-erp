@@ -1,13 +1,19 @@
-import { useInstallPrompt } from '@/hooks/useInstallPrompt';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { 
-  Download, 
-  Smartphone, 
-  Wifi, 
-  WifiOff, 
-  Bell, 
-  Zap, 
+import { useInstallPrompt } from "@/hooks/useInstallPrompt";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Download,
+  Smartphone,
+  Wifi,
+  WifiOff,
+  Bell,
+  Zap,
   CheckCircle2,
   Share,
   MoreVertical,
@@ -17,75 +23,75 @@ import {
   Share2,
   Sparkles,
   HardDrive,
-  Shield
-} from '@/ui/icons';
+  Shield,
+} from "@/ui/icons";
 
 // PWA Version
-const PWA_VERSION = '2.0.0';
+const PWA_VERSION = "2.0.0";
 
 export default function InstallPage() {
-  const { 
-    isInstallable, 
-    isInstalled, 
-    isIOS, 
-    isAndroid, 
+  const {
+    isInstallable,
+    isInstalled,
+    isIOS,
+    isAndroid,
     isStandalone,
     isWindowControlsOverlay,
-    promptInstall 
+    promptInstall,
   } = useInstallPrompt();
 
   const handleInstall = async () => {
     const success = await promptInstall();
     if (success) {
-      if (import.meta.env.DEV) console.log('[PWA 2.0] تم تثبيت التطبيق بنجاح!');
+      if (import.meta.env.DEV) console.log("[PWA 2.0] تم تثبيت التطبيق بنجاح!");
     }
   };
 
   const features = [
     {
       icon: WifiOff,
-      title: 'العمل دون اتصال',
-      description: 'الوصول لبياناتك حتى بدون إنترنت'
+      title: "العمل دون اتصال",
+      description: "الوصول لبياناتك حتى بدون إنترنت",
     },
     {
       icon: Zap,
-      title: 'سرعة فائقة',
-      description: 'تحميل أسرع من المتصفح العادي'
+      title: "سرعة فائقة",
+      description: "تحميل أسرع من المتصفح العادي",
     },
     {
       icon: Bell,
-      title: 'إشعارات فورية',
-      description: 'تنبيهات للطلبات والفواتير الجديدة'
+      title: "إشعارات فورية",
+      description: "تنبيهات للطلبات والفواتير الجديدة",
     },
     {
       icon: Smartphone,
-      title: 'تجربة أصلية',
-      description: 'يعمل كتطبيق حقيقي على جهازك'
-    }
+      title: "تجربة أصلية",
+      description: "يعمل كتطبيق حقيقي على جهازك",
+    },
   ];
 
   // PWA 2025 Advanced Features
   const advancedFeatures = [
     {
       icon: Share2,
-      title: 'استقبال المشاركات',
-      description: 'شارك الملفات والنصوص من أي تطبيق'
+      title: "استقبال المشاركات",
+      description: "شارك الملفات والنصوص من أي تطبيق",
     },
     {
       icon: FileText,
-      title: 'فتح الملفات',
-      description: 'Excel و PDF مباشرة في التطبيق'
+      title: "فتح الملفات",
+      description: "Excel و PDF مباشرة في التطبيق",
     },
     {
       icon: Link2,
-      title: 'روابط مخصصة',
-      description: 'web+invoice:// للوصول السريع'
+      title: "روابط مخصصة",
+      description: "web+invoice:// للوصول السريع",
     },
     {
       icon: HardDrive,
-      title: 'تخزين محلي ذكي',
-      description: 'IndexedDB v2 لأداء أفضل'
-    }
+      title: "تخزين محلي ذكي",
+      description: "IndexedDB v2 لأداء أفضل",
+    },
   ];
 
   if (isStandalone || isInstalled) {
@@ -107,7 +113,8 @@ export default function InstallPage() {
               <span>PWA 2025 - الإصدار {PWA_VERSION}</span>
             </div>
             <p className="text-muted-foreground">
-              استمتع بالوصول السريع والعمل دون اتصال بالإنترنت مع جميع ميزات PWA المتقدمة
+              استمتع بالوصول السريع والعمل دون اتصال بالإنترنت مع جميع ميزات PWA
+              المتقدمة
             </p>
             {isWindowControlsOverlay && (
               <div className="p-3 bg-primary/10 rounded-lg text-sm">
@@ -127,7 +134,9 @@ export default function InstallPage() {
         {/* Hero Section */}
         <div className="text-center space-y-4">
           <div className="mx-auto w-24 h-24 bg-primary rounded-2xl flex items-center justify-center shadow-lg">
-            <span className="text-4xl font-bold text-primary-foreground">ERP</span>
+            <span className="text-4xl font-bold text-primary-foreground">
+              ERP
+            </span>
           </div>
           <h1 className="text-3xl md:text-4xl font-bold">
             ثبّت ERP Smart العربي
@@ -147,7 +156,9 @@ export default function InstallPage() {
             <Card key={index} className="text-center p-4">
               <feature.icon className="w-8 h-8 mx-auto mb-2 text-primary" />
               <h3 className="font-semibold mb-1">{feature.title}</h3>
-              <p className="text-sm text-muted-foreground">{feature.description}</p>
+              <p className="text-sm text-muted-foreground">
+                {feature.description}
+              </p>
             </Card>
           ))}
         </div>
@@ -172,7 +183,9 @@ export default function InstallPage() {
                   </div>
                   <div>
                     <h4 className="font-medium text-sm">{feature.title}</h4>
-                    <p className="text-xs text-muted-foreground">{feature.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {feature.description}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -184,9 +197,9 @@ export default function InstallPage() {
         {isInstallable && (
           <Card className="border-primary bg-primary/5">
             <CardContent className="pt-6">
-              <Button 
-                onClick={handleInstall} 
-                size="lg" 
+              <Button
+                onClick={handleInstall}
+                size="lg"
                 className="w-full text-lg h-14 gap-3"
               >
                 <Download className="w-6 h-6" />
@@ -226,7 +239,9 @@ export default function InstallPage() {
                   2
                 </div>
                 <div>
-                  <p className="font-medium">اختر "إضافة إلى الشاشة الرئيسية"</p>
+                  <p className="font-medium">
+                    اختر "إضافة إلى الشاشة الرئيسية"
+                  </p>
                   <div className="flex items-center gap-2 mt-1 text-muted-foreground">
                     <Plus className="w-5 h-5" />
                     <span>Add to Home Screen</span>
@@ -239,11 +254,14 @@ export default function InstallPage() {
                 </div>
                 <div>
                   <p className="font-medium">اضغط "إضافة"</p>
-                  <p className="text-muted-foreground">سيظهر التطبيق على شاشتك الرئيسية</p>
+                  <p className="text-muted-foreground">
+                    سيظهر التطبيق على شاشتك الرئيسية
+                  </p>
                 </div>
               </div>
               <div className="p-3 bg-muted rounded-lg text-sm">
-                <strong>ملاحظة iOS 17+:</strong> يدعم التطبيق الآن الإشعارات وعداد الأيقونة على iOS
+                <strong>ملاحظة iOS 17+:</strong> يدعم التطبيق الآن الإشعارات
+                وعداد الأيقونة على iOS
               </div>
             </CardContent>
           </Card>
@@ -276,7 +294,9 @@ export default function InstallPage() {
                   2
                 </div>
                 <div>
-                  <p className="font-medium">اختر "تثبيت التطبيق" أو "إضافة للشاشة الرئيسية"</p>
+                  <p className="font-medium">
+                    اختر "تثبيت التطبيق" أو "إضافة للشاشة الرئيسية"
+                  </p>
                   <div className="flex items-center gap-2 mt-1 text-muted-foreground">
                     <Download className="w-5 h-5" />
                     <span>Install app / Add to Home screen</span>
@@ -289,7 +309,9 @@ export default function InstallPage() {
                 </div>
                 <div>
                   <p className="font-medium">اضغط "تثبيت"</p>
-                  <p className="text-muted-foreground">سيظهر التطبيق على شاشتك الرئيسية</p>
+                  <p className="text-muted-foreground">
+                    سيظهر التطبيق على شاشتك الرئيسية
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -311,7 +333,9 @@ export default function InstallPage() {
                   1
                 </div>
                 <div>
-                  <p className="font-medium">ابحث عن أيقونة التثبيت في شريط العنوان</p>
+                  <p className="font-medium">
+                    ابحث عن أيقونة التثبيت في شريط العنوان
+                  </p>
                   <div className="flex items-center gap-2 mt-1 text-muted-foreground">
                     <Download className="w-5 h-5" />
                     <span>عادة على اليمين في Chrome/Edge</span>
@@ -324,11 +348,14 @@ export default function InstallPage() {
                 </div>
                 <div>
                   <p className="font-medium">اضغط "تثبيت"</p>
-                  <p className="text-muted-foreground">سيُضاف التطبيق لقائمة التطبيقات</p>
+                  <p className="text-muted-foreground">
+                    سيُضاف التطبيق لقائمة التطبيقات
+                  </p>
                 </div>
               </div>
               <div className="p-3 bg-muted rounded-lg text-sm">
-                <strong>Edge:</strong> يدعم اللوحة الجانبية (Side Panel) لفتح التطبيق بجانب صفحاتك الأخرى
+                <strong>Edge:</strong> يدعم اللوحة الجانبية (Side Panel) لفتح
+                التطبيق بجانب صفحاتك الأخرى
               </div>
             </CardContent>
           </Card>

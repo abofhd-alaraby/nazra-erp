@@ -1,25 +1,30 @@
-import { useState, useEffect } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import ImageUpload from '@/components/shared/ImageUpload';
-import { Save, Receipt, FileText, Package, Clock } from '@/ui/icons';
-import { useQuery } from '@tanstack/react-query';
-import { formatDate } from '@/lib/format';
-
+import { useState, useEffect } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import ImageUpload from "@/components/shared/ImageUpload";
+import { Save, Receipt, FileText, Package, Clock } from "@/ui/icons";
+import { useQuery } from "@tanstack/react-query";
+import { formatDate } from "@/lib/format";
 
 const roleLabels: Record<string, string> = {
-  admin: 'مدير النظام',
-  sales: 'موظف مبيعات',
-  warehouse: 'أمين مخزن',
-  accountant: 'محاسب',
-  hr: 'موارد بشرية',
+  admin: "مدير النظام",
+  sales: "موظف مبيعات",
+  warehouse: "أمين مخزن",
+  accountant: "محاسب",
+  hr: "موارد بشرية",
 };
 
 interface PersonalInfoSectionProps {
@@ -41,39 +46,49 @@ export function PersonalInfoSection({
   const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
-    full_name: '',
-    phone: '',
-    phone2: '',
-    job_title: '',
-    department: '',
-    address: '',
-    avatar_url: '',
+    full_name: "",
+    phone: "",
+    phone2: "",
+    job_title: "",
+    department: "",
+    address: "",
+    avatar_url: "",
   });
 
   // Load profile data
   useEffect(() => {
     if (profile) {
       setFormData({
-        full_name: profile.full_name || '',
-        phone: profile.phone || '',
-        phone2: profile.phone2 || '',
-        job_title: profile.job_title || '',
-        department: profile.department || '',
-        address: profile.address || '',
-        avatar_url: profile.avatar_url || '',
+        full_name: profile.full_name || "",
+        phone: profile.phone || "",
+        phone2: profile.phone2 || "",
+        job_title: profile.job_title || "",
+        department: profile.department || "",
+        address: profile.address || "",
+        avatar_url: profile.avatar_url || "",
       });
     }
   }, [profile]);
 
   // Fetch user stats
   const { data: stats } = useQuery({
-    queryKey: ['user-stats', userId],
+    queryKey: ["user-stats", userId],
     queryFn: async () => {
-      const [invoicesResult, quotationsResult, ordersResult] = await Promise.all([
-        supabase.from('invoices').select('id', { count: 'exact' }).eq('created_by', userId),
-        supabase.from('quotations').select('id', { count: 'exact' }).eq('created_by', userId),
-        supabase.from('sales_orders').select('id', { count: 'exact' }).eq('created_by', userId),
-      ]);
+      const [invoicesResult, quotationsResult, ordersResult] =
+        await Promise.all([
+          supabase
+            .from("invoices")
+            .select("id", { count: "exact" })
+            .eq("created_by", userId),
+          supabase
+            .from("quotations")
+            .select("id", { count: "exact" })
+            .eq("created_by", userId),
+          supabase
+            .from("sales_orders")
+            .select("id", { count: "exact" })
+            .eq("created_by", userId),
+        ]);
       return {
         invoices: invoicesResult.count || 0,
         quotations: quotationsResult.count || 0,
@@ -87,7 +102,7 @@ export function PersonalInfoSection({
   const updateProfileMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
       const { error } = await supabase
-        .from('profiles')
+        .from("profiles")
         .update({
           full_name: data.full_name,
           phone: data.phone || null,
@@ -97,15 +112,15 @@ export function PersonalInfoSection({
           address: data.address || null,
           avatar_url: data.avatar_url || null,
         })
-        .eq('id', userId);
+        .eq("id", userId);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['profile', userId] });
-      toast({ title: 'تم حفظ البيانات بنجاح' });
+      queryClient.invalidateQueries({ queryKey: ["profile", userId] });
+      toast({ title: "تم حفظ البيانات بنجاح" });
     },
     onError: () => {
-      toast({ title: 'خطأ في حفظ البيانات', variant: 'destructive' });
+      toast({ title: "خطأ في حفظ البيانات", variant: "destructive" });
     },
   });
 
@@ -126,19 +141,25 @@ export function PersonalInfoSection({
           <div className="flex flex-col md:flex-row items-center gap-6">
             <ImageUpload
               currentImageUrl={formData.avatar_url || profile?.avatar_url}
-              onImageUploaded={(url) => handleChange('avatar_url', url)}
-              onImageRemoved={() => handleChange('avatar_url', '')}
+              onImageUploaded={(url) => handleChange("avatar_url", url)}
+              onImageRemoved={() => handleChange("avatar_url", "")}
               bucket="avatars"
               folder={userId}
               size="xl"
-              fallback={formData.full_name || profile?.full_name || userEmail || '?'}
+              fallback={
+                formData.full_name || profile?.full_name || userEmail || "?"
+              }
             />
             <div className="flex-1 text-center md:text-start">
-              <h2 className="text-2xl font-bold">{formData.full_name || profile?.full_name || 'المستخدم'}</h2>
+              <h2 className="text-2xl font-bold">
+                {formData.full_name || profile?.full_name || "المستخدم"}
+              </h2>
               <p className="text-muted-foreground">{userEmail}</p>
               <div className="flex items-center justify-center md:justify-start gap-2 mt-2">
                 {userRole && (
-                  <Badge variant="secondary">{roleLabels[userRole] || userRole}</Badge>
+                  <Badge variant="secondary">
+                    {roleLabels[userRole] || userRole}
+                  </Badge>
                 )}
                 {profile?.last_login_at && (
                   <span className="text-sm text-muted-foreground">
@@ -200,7 +221,9 @@ export function PersonalInfoSection({
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">تسجيلات الدخول</p>
-                <p className="text-2xl font-bold">{profile?.login_count || 0}</p>
+                <p className="text-2xl font-bold">
+                  {profile?.login_count || 0}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -219,7 +242,7 @@ export function PersonalInfoSection({
               <Label>الاسم الكامل</Label>
               <Input
                 value={formData.full_name}
-                onChange={(e) => handleChange('full_name', e.target.value)}
+                onChange={(e) => handleChange("full_name", e.target.value)}
                 placeholder="أدخل اسمك الكامل"
               />
             </div>
@@ -231,7 +254,7 @@ export function PersonalInfoSection({
               <Label>المسمى الوظيفي</Label>
               <Input
                 value={formData.job_title}
-                onChange={(e) => handleChange('job_title', e.target.value)}
+                onChange={(e) => handleChange("job_title", e.target.value)}
                 placeholder="مثال: مدير مبيعات"
               />
             </div>
@@ -239,7 +262,7 @@ export function PersonalInfoSection({
               <Label>القسم</Label>
               <Input
                 value={formData.department}
-                onChange={(e) => handleChange('department', e.target.value)}
+                onChange={(e) => handleChange("department", e.target.value)}
                 placeholder="مثال: المبيعات"
               />
             </div>
@@ -247,7 +270,7 @@ export function PersonalInfoSection({
               <Label>الهاتف</Label>
               <Input
                 value={formData.phone}
-                onChange={(e) => handleChange('phone', e.target.value)}
+                onChange={(e) => handleChange("phone", e.target.value)}
                 placeholder="01xxxxxxxxx"
               />
             </div>
@@ -255,7 +278,7 @@ export function PersonalInfoSection({
               <Label>هاتف إضافي</Label>
               <Input
                 value={formData.phone2}
-                onChange={(e) => handleChange('phone2', e.target.value)}
+                onChange={(e) => handleChange("phone2", e.target.value)}
                 placeholder="01xxxxxxxxx"
               />
             </div>
@@ -264,14 +287,19 @@ export function PersonalInfoSection({
             <Label>العنوان</Label>
             <Textarea
               value={formData.address}
-              onChange={(e) => handleChange('address', e.target.value)}
+              onChange={(e) => handleChange("address", e.target.value)}
               placeholder="أدخل عنوانك"
             />
           </div>
           <div className="flex justify-end">
-            <Button onClick={handleSave} disabled={updateProfileMutation.isPending}>
+            <Button
+              onClick={handleSave}
+              disabled={updateProfileMutation.isPending}
+            >
               <Save className="h-4 w-4 ms-2" />
-              {updateProfileMutation.isPending ? 'جاري الحفظ...' : 'حفظ التغييرات'}
+              {updateProfileMutation.isPending
+                ? "جاري الحفظ..."
+                : "حفظ التغييرات"}
             </Button>
           </div>
         </CardContent>

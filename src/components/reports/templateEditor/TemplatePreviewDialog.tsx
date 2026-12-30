@@ -1,7 +1,11 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { ReportTemplate } from './types';
-import { formatDate } from '@/lib/format';
-
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { ReportTemplate } from "./types";
+import { formatDate } from "@/lib/format";
 
 interface TemplatePreviewDialogProps {
   open: boolean;
@@ -9,7 +13,11 @@ interface TemplatePreviewDialogProps {
   template: ReportTemplate | null;
 }
 
-export function TemplatePreviewDialog({ open, onOpenChange, template }: TemplatePreviewDialogProps) {
+export function TemplatePreviewDialog({
+  open,
+  onOpenChange,
+  template,
+}: TemplatePreviewDialogProps) {
   if (!template) return null;
 
   return (
@@ -51,7 +59,11 @@ export function TemplatePreviewDialog({ open, onOpenChange, template }: Template
           {/* Table */}
           <table className="w-full border-collapse mb-6">
             <thead>
-              <tr style={{ backgroundColor: template.template_data.styling?.primaryColor }}>
+              <tr
+                style={{
+                  backgroundColor: template.template_data.styling?.primaryColor,
+                }}
+              >
                 {template.template_data.columns
                   .filter((c) => c.visible)
                   .map((column) => (

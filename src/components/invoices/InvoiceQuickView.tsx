@@ -9,10 +9,16 @@ import {
 import { formatCurrency, formatDateLong } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CreditCard, Printer, ExternalLink, CalendarDays, UserRound, PencilLine } from "@/ui/icons";
+import {
+  CreditCard,
+  Printer,
+  ExternalLink,
+  CalendarDays,
+  UserRound,
+  PencilLine,
+} from "@/ui/icons";
 import type { InvoiceWithCustomer } from "@/hooks/invoices/useInvoicesList";
-import { formatDate, formatNumber } from '@/lib/format';
-
+import { formatDate, formatNumber } from "@/lib/format";
 
 interface InvoiceQuickViewProps {
   invoice: InvoiceWithCustomer | null;
@@ -51,11 +57,16 @@ export const InvoiceQuickView = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir="rtl" className="flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:rounded-lg">
+      <DialogContent
+        dir="rtl"
+        className="flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:rounded-lg"
+      >
         <DialogHeader className="border-b border-border/60 px-5 py-5 pe-14 text-start sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <DialogTitle className="text-xl">نظرة سريعة على الفاتورة</DialogTitle>
+              <DialogTitle className="text-xl">
+                نظرة سريعة على الفاتورة
+              </DialogTitle>
               <DialogDescription className="mt-1 font-medium tabular-nums">
                 الرقم المرجعي: <span dir="ltr">{invoice.invoice_number}</span>
               </DialogDescription>
@@ -73,7 +84,9 @@ export const InvoiceQuickView = ({
                 <CalendarDays className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-medium text-muted-foreground">تاريخ الإصدار</p>
+                <p className="text-xs font-medium text-muted-foreground">
+                  تاريخ الإصدار
+                </p>
                 <p className="mt-1 text-sm font-semibold">{issueDate}</p>
               </div>
             </div>
@@ -82,31 +95,47 @@ export const InvoiceQuickView = ({
                 <UserRound className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">العميل</p>
-                <p className="mt-1 truncate text-sm font-semibold">{invoice.customers?.name || 'بدون عميل'}</p>
+                <p className="text-xs font-medium text-muted-foreground">
+                  العميل
+                </p>
+                <p className="mt-1 truncate text-sm font-semibold">
+                  {invoice.customers?.name || "بدون عميل"}
+                </p>
               </div>
             </div>
           </div>
 
           <section aria-labelledby="invoice-financial-summary">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h3 id="invoice-financial-summary" className="text-sm font-semibold">الملخص المالي</h3>
+              <h3
+                id="invoice-financial-summary"
+                className="text-sm font-semibold"
+              >
+                الملخص المالي
+              </h3>
               <span className="text-xs text-muted-foreground">
-                حالة الاعتماد: {approvalStatusLabels[invoice.approval_status || 'draft']}
+                حالة الاعتماد:{" "}
+                {approvalStatusLabels[invoice.approval_status || "draft"]}
               </span>
             </div>
             <dl className="grid overflow-hidden rounded-lg border border-border/60 sm:grid-cols-3">
               <div className="border-b border-border/60 px-4 py-4 sm:border-b-0 sm:border-l">
                 <dt className="text-xs text-muted-foreground">الإجمالي</dt>
-                <dd className="mt-1 text-lg font-bold tabular-nums">{formatCurrency(total)}</dd>
+                <dd className="mt-1 text-lg font-bold tabular-nums">
+                  {formatCurrency(total)}
+                </dd>
               </div>
               <div className="border-b border-border/60 px-4 py-4 sm:border-b-0 sm:border-l">
                 <dt className="text-xs text-muted-foreground">المدفوع</dt>
-                <dd className="mt-1 text-lg font-bold tabular-nums text-success">{formatCurrency(paid)}</dd>
+                <dd className="mt-1 text-lg font-bold tabular-nums text-success">
+                  {formatCurrency(paid)}
+                </dd>
               </div>
               <div className="bg-primary/5 px-4 py-4">
                 <dt className="text-xs text-muted-foreground">المتبقي</dt>
-                <dd className={`mt-1 text-xl font-bold tabular-nums ${remaining > 0 ? 'text-destructive' : 'text-success'}`}>
+                <dd
+                  className={`mt-1 text-xl font-bold tabular-nums ${remaining > 0 ? "text-destructive" : "text-success"}`}
+                >
                   {formatCurrency(remaining)}
                 </dd>
               </div>
@@ -120,23 +149,38 @@ export const InvoiceQuickView = ({
             <div>
               <p className="text-sm font-semibold">البنود والكميات والأسعار</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                تُعرض وتُعدّل من صفحة الفاتورة الكاملة لضمان إعادة حساب الإجماليات والتحقق من الصلاحيات.
+                تُعرض وتُعدّل من صفحة الفاتورة الكاملة لضمان إعادة حساب الإجماليات
+                والتحقق من الصلاحيات.
               </p>
             </div>
           </div>
         </div>
 
         <DialogFooter className="gap-2 border-t border-border/60 bg-muted/20 px-5 py-4 sm:px-6">
-          {invoice.payment_status !== 'paid' && (
-            <Button className="min-h-11 sm:ms-auto" onClick={() => onRecordPayment(invoice)}>
-              <CreditCard className="h-4 w-4 ms-2" />تسجيل دفعة
+          {invoice.payment_status !== "paid" && (
+            <Button
+              className="min-h-11 sm:ms-auto"
+              onClick={() => onRecordPayment(invoice)}
+            >
+              <CreditCard className="h-4 w-4 ms-2" />
+              تسجيل دفعة
             </Button>
           )}
-          <Button variant="outline" className="min-h-11" onClick={() => onPrint(invoice.id)}>
-            <Printer className="h-4 w-4 ms-2" />طباعة الفاتورة
+          <Button
+            variant="outline"
+            className="min-h-11"
+            onClick={() => onPrint(invoice.id)}
+          >
+            <Printer className="h-4 w-4 ms-2" />
+            طباعة الفاتورة
           </Button>
-          <Button variant="outline" className="min-h-11" onClick={() => onOpenFull(invoice.id)}>
-            <ExternalLink className="h-4 w-4 ms-2" />عرض وتعديل التفاصيل
+          <Button
+            variant="outline"
+            className="min-h-11"
+            onClick={() => onOpenFull(invoice.id)}
+          >
+            <ExternalLink className="h-4 w-4 ms-2" />
+            عرض وتعديل التفاصيل
           </Button>
         </DialogFooter>
       </DialogContent>

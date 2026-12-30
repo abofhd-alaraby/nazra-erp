@@ -1,39 +1,42 @@
-import { useNavigate } from '@/lib/router-compat';
-import { Bell } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import { useNavigate } from "@/lib/router-compat";
+import { Bell } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/utils';
-import { haptics } from '@/lib/haptics';
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { haptics } from "@/lib/haptics";
 
 interface NotificationsBellProps {
   /** Mobile variant navigates directly to /notifications; desktop opens a dropdown. */
-  variant?: 'desktop' | 'mobile';
+  variant?: "desktop" | "mobile";
   count?: number;
   className?: string;
 }
 
 export function NotificationsBell({
-  variant = 'desktop',
+  variant = "desktop",
   count = 0,
   className,
 }: NotificationsBellProps) {
   const navigate = useNavigate();
 
-  if (variant === 'mobile') {
+  if (variant === "mobile") {
     return (
       <Button
         variant="ghost"
         size="icon"
-        className={cn('h-8 w-8 rounded-lg hover:bg-muted/80 relative active:scale-95 transition-all', className)}
+        className={cn(
+          "h-8 w-8 rounded-lg hover:bg-muted/80 relative active:scale-95 transition-all",
+          className,
+        )}
         onClick={() => {
           haptics.light();
-          navigate('/notifications');
+          navigate("/notifications");
         }}
         aria-label="الإشعارات"
       >
@@ -52,13 +55,13 @@ export function NotificationsBell({
         <Button
           variant="ghost"
           size="icon"
-          className={cn('relative hover:bg-muted/80', className)}
+          className={cn("relative hover:bg-muted/80", className)}
           aria-label="الإشعارات"
         >
           <Bell className="h-5 w-5" />
           {count > 0 && (
             <span className="absolute -top-0.5 -left-0.5 h-4 w-4 rounded-full bg-destructive text-3xs font-medium text-destructive-foreground flex items-center justify-center animate-pulse">
-              {count > 9 ? '9+' : count}
+              {count > 9 ? "9+" : count}
             </span>
           )}
         </Button>

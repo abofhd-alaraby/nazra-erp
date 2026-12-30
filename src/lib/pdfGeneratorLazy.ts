@@ -7,34 +7,34 @@
  * generateDocumentPDF — i.e. when the user actually clicks an export
  * button. Subsequent calls reuse the already-resolved module.
  */
-type PdfGeneratorModule = typeof import('./pdfGenerator');
+type PdfGeneratorModule = typeof import("./pdfGenerator");
 
 let _modulePromise: Promise<PdfGeneratorModule> | null = null;
 
 function loadPdfGenerator(): Promise<PdfGeneratorModule> {
   if (!_modulePromise) {
-    _modulePromise = import('./pdfGenerator');
+    _modulePromise = import("./pdfGenerator");
   }
   return _modulePromise;
 }
 
 export async function generatePDF(
-  ...args: Parameters<PdfGeneratorModule['generatePDF']>
-): ReturnType<PdfGeneratorModule['generatePDF']> {
+  ...args: Parameters<PdfGeneratorModule["generatePDF"]>
+): ReturnType<PdfGeneratorModule["generatePDF"]> {
   const mod = await loadPdfGenerator();
   return mod.generatePDF(...args);
 }
 
 export async function generateDocumentPDF(
-  ...args: Parameters<PdfGeneratorModule['generateDocumentPDF']>
-): ReturnType<PdfGeneratorModule['generateDocumentPDF']> {
+  ...args: Parameters<PdfGeneratorModule["generateDocumentPDF"]>
+): ReturnType<PdfGeneratorModule["generateDocumentPDF"]> {
   const mod = await loadPdfGenerator();
   return mod.generateDocumentPDF(...args);
 }
 
 export async function getCompanySettings(
-  ...args: Parameters<PdfGeneratorModule['getCompanySettings']>
-): ReturnType<PdfGeneratorModule['getCompanySettings']> {
+  ...args: Parameters<PdfGeneratorModule["getCompanySettings"]>
+): ReturnType<PdfGeneratorModule["getCompanySettings"]> {
   const mod = await loadPdfGenerator();
   return mod.getCompanySettings(...args);
 }

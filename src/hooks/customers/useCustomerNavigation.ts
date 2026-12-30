@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate } from "@/lib/router-compat";
 
-const STORAGE_KEY = 'customer-nav-ids';
+const STORAGE_KEY = "customer-nav-ids";
 
 /**
  * Stores and retrieves customer ID list for next/prev navigation.
@@ -10,7 +10,9 @@ const STORAGE_KEY = 'customer-nav-ids';
 export function storeCustomerNavIds(ids: string[]) {
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
-  } catch { /* quota exceeded, ignore */ }
+  } catch {
+    /* quota exceeded, ignore */
+  }
 }
 
 export function useCustomerNavigation(currentId: string | undefined) {

@@ -3,15 +3,17 @@
  * shutdown → recovery). Pure TS, no React, no browser globals.
  * ADR-0024. Invariants: see DEPENDENCY_RULES.md §Runtime.
  */
-import type { ClockPort, FeatureFlagPort, IdPort, TenantContext, Culture } from "@/kernel";
+import type {
+  ClockPort,
+  FeatureFlagPort,
+  IdPort,
+  TenantContext,
+  Culture,
+} from "@/kernel";
 import type { PortRegistry } from "../ports";
 
 export type RuntimePhase =
-  | "bootstrap"
-  | "startup"
-  | "hydration"
-  | "shutdown"
-  | "recovery";
+  "bootstrap" | "startup" | "hydration" | "shutdown" | "recovery";
 
 export type RuntimeState =
   | "idle"
@@ -51,8 +53,12 @@ export class PlatformRuntime {
 
   constructor(public readonly config: RuntimeConfig) {}
 
-  get state(): RuntimeState { return this._state; }
-  get lastError(): Error | undefined { return this._lastError; }
+  get state(): RuntimeState {
+    return this._state;
+  }
+  get lastError(): Error | undefined {
+    return this._lastError;
+  }
 
   on(listener: Listener): () => void {
     this.listeners.add(listener);

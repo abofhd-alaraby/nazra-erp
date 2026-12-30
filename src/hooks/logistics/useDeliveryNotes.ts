@@ -7,7 +7,8 @@ import {
   type DeliveryNoteItemInput,
 } from "@/lib/repositories/logisticsRepository";
 
-export type DeliveryNoteStatus = "draft" | "in_transit" | "delivered" | "cancelled";
+export type DeliveryNoteStatus =
+  "draft" | "in_transit" | "delivered" | "cancelled";
 export type { DeliveryNoteDraft, DeliveryNoteItemInput };
 
 export interface DeliveryNoteRow {
@@ -31,7 +32,10 @@ export interface DeliveryNoteRow {
 export function useDeliveryNotesList(search = "") {
   return useQuery({
     queryKey: ["delivery-notes", search],
-    queryFn: async () => (await deliveryNoteRepository.list(search)) as unknown as DeliveryNoteRow[],
+    queryFn: async () =>
+      (await deliveryNoteRepository.list(
+        search,
+      )) as unknown as DeliveryNoteRow[],
   });
 }
 
@@ -39,7 +43,10 @@ export function useDeliveryNoteDetails(id: string | undefined) {
   const header = useQuery({
     queryKey: ["delivery-note", id],
     enabled: !!id,
-    queryFn: async () => (await deliveryNoteRepository.findById(id!)) as unknown as DeliveryNoteRow | null,
+    queryFn: async () =>
+      (await deliveryNoteRepository.findById(
+        id!,
+      )) as unknown as DeliveryNoteRow | null,
   });
   const items = useQuery({
     queryKey: ["delivery-note-items", id],
@@ -52,13 +59,15 @@ export function useDeliveryNoteDetails(id: string | undefined) {
 export function useCreateDeliveryNote() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (draft: DeliveryNoteDraft) => deliveryNoteRepository.create(draft),
+    mutationFn: (draft: DeliveryNoteDraft) =>
+      deliveryNoteRepository.create(draft),
     onSuccess: (h) => {
       toast.success(`تم إنشاء إذن التسليم ${h.delivery_number}`);
       qc.invalidateQueries({ queryKey: ["delivery-notes"] });
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (e: any) => toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء إذن التسليم"),
+    onError: (e: any) =>
+      toast.error(getSafeErrorMessage(e) || "تعذّر إنشاء إذن التسليم"),
   });
 }
 
@@ -72,7 +81,9 @@ export function usePostDeliveryNote() {
           `تم التسليم — تحذير: ${res.stock_warnings} منتج بمخزون سالب. راجع سجل التزامن.`,
         );
       } else {
-        toast.success(`تم التسليم — ${res.items_processed} بند تم خصمه من المخزون`);
+        toast.success(
+          `تم التسليم — ${res.items_processed} بند تم خصمه من المخزون`,
+        );
       }
       qc.invalidateQueries({ queryKey: ["delivery-notes"] });
       qc.invalidateQueries({ queryKey: ["delivery-note"] });

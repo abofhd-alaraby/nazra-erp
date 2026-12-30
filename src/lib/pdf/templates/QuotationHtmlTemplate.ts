@@ -5,7 +5,7 @@
  * No DOM, no fetch — string in / string out so it runs in tests too.
  */
 
-import { currencySymbol, formatNumber } from '@/lib/format';
+import { currencySymbol, formatNumber } from "@/lib/format";
 export interface QuotationLine {
   description: string;
   quantity: number;
@@ -38,13 +38,13 @@ export interface QuotationHtmlData {
 }
 
 function esc(s: unknown): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '');
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "");
 }
 
 function r2(n: number): number {
@@ -66,7 +66,9 @@ export interface QuotationTotals {
   total: number;
 }
 
-export function computeQuotationTotals(data: QuotationHtmlData): QuotationTotals {
+export function computeQuotationTotals(
+  data: QuotationHtmlData,
+): QuotationTotals {
   const subtotal = r2(
     data.items.reduce(
       (sum, it) => sum + (it.total ?? it.quantity * it.unitPrice),
@@ -96,31 +98,31 @@ export function renderQuotationHtml(data: QuotationHtmlData): string {
         <td class="num">${fmtNum(total)}</td>
       </tr>`;
     })
-    .join('');
+    .join("");
 
   return `
 <section class="quotation">
   <header class="quote-head">
     <div class="company">
-      ${data.company.logoUrl ? `<img class="logo" src="${esc(data.company.logoUrl)}" alt="" />` : ''}
+      ${data.company.logoUrl ? `<img class="logo" src="${esc(data.company.logoUrl)}" alt="" />` : ""}
       <h1>${esc(data.company.name)}</h1>
-      ${data.company.address ? `<div>${esc(data.company.address)}</div>` : ''}
-      ${data.company.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.company.taxNumber)}</span></div>` : ''}
-      ${data.company.phone ? `<div>هاتف: <span class="num">${esc(data.company.phone)}</span></div>` : ''}
+      ${data.company.address ? `<div>${esc(data.company.address)}</div>` : ""}
+      ${data.company.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.company.taxNumber)}</span></div>` : ""}
+      ${data.company.phone ? `<div>هاتف: <span class="num">${esc(data.company.phone)}</span></div>` : ""}
     </div>
     <div class="meta">
       <h2>عرض سعر</h2>
       <div>رقم العرض: <span class="num">${esc(data.quotationNumber)}</span></div>
       <div>تاريخ الإصدار: <span class="num">${esc(data.issueDate)}</span></div>
-      ${data.validUntil ? `<div>صالح حتى: <span class="num">${esc(data.validUntil)}</span></div>` : ''}
+      ${data.validUntil ? `<div>صالح حتى: <span class="num">${esc(data.validUntil)}</span></div>` : ""}
     </div>
   </header>
 
   <section class="customer">
     <h3>بيانات العميل</h3>
     <div><strong>${esc(data.customer.name)}</strong></div>
-    ${data.customer.address ? `<div>${esc(data.customer.address)}</div>` : ''}
-    ${data.customer.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.customer.taxNumber)}</span></div>` : ''}
+    ${data.customer.address ? `<div>${esc(data.customer.address)}</div>` : ""}
+    ${data.customer.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.customer.taxNumber)}</span></div>` : ""}
   </section>
 
   <table class="items" data-pdf-chunk>
@@ -146,8 +148,8 @@ export function renderQuotationHtml(data: QuotationHtmlData): string {
     </tbody>
   </table>
 
-  ${data.paymentTerms ? `<section class="terms"><h4>شروط الدفع</h4><p>${esc(data.paymentTerms)}</p></section>` : ''}
-  ${data.notes ? `<section class="notes"><h4>ملاحظات</h4><p>${esc(data.notes)}</p></section>` : ''}
+  ${data.paymentTerms ? `<section class="terms"><h4>شروط الدفع</h4><p>${esc(data.paymentTerms)}</p></section>` : ""}
+  ${data.notes ? `<section class="notes"><h4>ملاحظات</h4><p>${esc(data.notes)}</p></section>` : ""}
 
   <footer class="stamp">
     <p>هذا العرض غير ملزم قبل القبول الرسمي من العميل.</p>
@@ -155,7 +157,7 @@ export function renderQuotationHtml(data: QuotationHtmlData): string {
 </section>`;
 }
 
-import { WATERMARK_IMAGE_BASE_CSS } from './watermarkImage';
+import { WATERMARK_IMAGE_BASE_CSS } from "./watermarkImage";
 
 export const QUOTATION_HTML_CSS = `
 .quotation { padding: 4px; position: relative; }
@@ -178,4 +180,4 @@ ${WATERMARK_IMAGE_BASE_CSS}
 .quotation > * { position: relative; z-index: 1; }
 `;
 
-export { buildWatermarkImageCss, withWatermarkImage } from './watermarkImage';
+export { buildWatermarkImageCss, withWatermarkImage } from "./watermarkImage";

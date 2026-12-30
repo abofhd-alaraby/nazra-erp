@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from "@/components/ui/skeleton";
 
 /**
  * Full-page shimmer placeholder for the dashboard while the
@@ -8,7 +8,11 @@ import { Skeleton } from '@/components/ui/skeleton';
  */
 export function DashboardSkeleton() {
   return (
-    <div className="space-y-6 animate-fade-in" aria-busy="true" aria-live="polite">
+    <div
+      className="space-y-6 animate-fade-in"
+      aria-busy="true"
+      aria-live="polite"
+    >
       {/* Welcome banner */}
       <Skeleton className="h-24 w-full rounded-lg" />
 

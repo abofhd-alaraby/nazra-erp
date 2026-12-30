@@ -1,6 +1,6 @@
-import { memo } from 'react';
-import { ShieldCheck, Loader2 } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import { memo } from "react";
+import { ShieldCheck, Loader2 } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 
 interface InvoiceValidationProps {
   isValidating: boolean;
@@ -32,7 +32,7 @@ function InvoiceValidation({
         </>
       );
     }
-    return isEditing ? 'تحديث' : 'إنشاء';
+    return isEditing ? "تحديث" : "إنشاء";
   };
 
   return (

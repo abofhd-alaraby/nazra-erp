@@ -40,4 +40,6 @@ export interface CompositeEvent<
 }
 
 /** Helper: a typed emitter signature for a composite event union. */
-export type CompositeEventHandler<E extends CompositeEvent> = (event: E) => void;
+export type CompositeEventHandler<E extends CompositeEvent> = (
+  event: E,
+) => void;

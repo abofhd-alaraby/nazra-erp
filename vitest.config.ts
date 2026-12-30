@@ -9,8 +9,12 @@ export default defineConfig({
   // load on import with "supabaseUrl is required". These are placeholders for
   // the suite to boot — a loopback URL and a dummy key, no real project.
   define: {
-    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("http://127.0.0.1:54321"),
-    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify("test-publishable-key"),
+    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(
+      "http://127.0.0.1:54321",
+    ),
+    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
+      "test-publishable-key",
+    ),
   },
   test: {
     environment: "jsdom",

@@ -20,7 +20,10 @@ export const LoadingState = React.forwardRef<HTMLDivElement, LoadingStateProps>(
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className={cn("flex flex-col items-center justify-center gap-3 p-8", className)}
+      className={cn(
+        "flex flex-col items-center justify-center gap-3 p-8",
+        className,
+      )}
       {...props}
     >
       <Spinner />

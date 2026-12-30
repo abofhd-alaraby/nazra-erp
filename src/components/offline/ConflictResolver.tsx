@@ -1,4 +1,4 @@
-import { memo, useState, useCallback } from 'react';
+import { memo, useState, useCallback } from "react";
 import {
   Dialog,
   DialogContent,
@@ -6,17 +6,23 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
-import { AlertTriangle, Cloud, Smartphone, ArrowRight, Check } from '@/ui/icons';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import {
+  AlertTriangle,
+  Cloud,
+  Smartphone,
+  ArrowRight,
+  Check,
+} from "@/ui/icons";
+import { format } from "date-fns";
+import { ar } from "date-fns/locale";
+import { cn } from "@/lib/utils";
 
 interface ConflictData {
   id: string;
@@ -30,7 +36,7 @@ interface ConflictData {
 
 interface ConflictResolution {
   id: string;
-  resolution: 'local' | 'server';
+  resolution: "local" | "server";
 }
 
 interface ConflictResolverProps {
@@ -38,26 +44,26 @@ interface ConflictResolverProps {
   onOpenChange: (open: boolean) => void;
   conflicts: ConflictData[];
   onResolve: (resolutions: ConflictResolution[]) => Promise<void>;
-  onResolveAll: (resolution: 'local' | 'server') => Promise<void>;
+  onResolveAll: (resolution: "local" | "server") => Promise<void>;
 }
 
 const tableLabels: Record<string, string> = {
-  customers: 'العملاء',
-  products: 'المنتجات',
-  invoices: 'الفواتير',
-  quotations: 'عروض الأسعار',
-  suppliers: 'الموردين',
-  sales_orders: 'أوامر البيع',
-  purchase_orders: 'أوامر الشراء',
-  payments: 'المدفوعات',
-  expenses: 'المصروفات',
-  tasks: 'المهام',
+  customers: "العملاء",
+  products: "المنتجات",
+  invoices: "الفواتير",
+  quotations: "عروض الأسعار",
+  suppliers: "الموردين",
+  sales_orders: "أوامر البيع",
+  purchase_orders: "أوامر الشراء",
+  payments: "المدفوعات",
+  expenses: "المصروفات",
+  tasks: "المهام",
 };
 
 const formatValue = (value: unknown): string => {
-  if (value === null || value === undefined) return '—';
-  if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
-  if (typeof value === 'object') return JSON.stringify(value, null, 2);
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "boolean") return value ? "نعم" : "لا";
+  if (typeof value === "object") return JSON.stringify(value, null, 2);
   return String(value);
 };
 
@@ -68,16 +74,21 @@ function ConflictResolver({
   onResolve,
   onResolveAll,
 }: ConflictResolverProps) {
-  const [resolutions, setResolutions] = useState<Record<string, 'local' | 'server'>>({});
+  const [resolutions, setResolutions] = useState<
+    Record<string, "local" | "server">
+  >({});
   const [isResolving, setIsResolving] = useState(false);
 
   // تحديد الحل لتعارض معين
-  const setResolution = useCallback((id: string, resolution: 'local' | 'server') => {
-    setResolutions(prev => ({ ...prev, [id]: resolution }));
-  }, []);
+  const setResolution = useCallback(
+    (id: string, resolution: "local" | "server") => {
+      setResolutions((prev) => ({ ...prev, [id]: resolution }));
+    },
+    [],
+  );
 
   // حل جميع التعارضات بنفس الخيار
-  const handleResolveAll = async (resolution: 'local' | 'server') => {
+  const handleResolveAll = async (resolution: "local" | "server") => {
     setIsResolving(true);
     try {
       await onResolveAll(resolution);
@@ -90,12 +101,12 @@ function ConflictResolver({
   // حل التعارضات المحددة
   const handleResolve = async () => {
     // التحقق من أن جميع التعارضات لها حل
-    const allResolved = conflicts.every(c => resolutions[c.id]);
+    const allResolved = conflicts.every((c) => resolutions[c.id]);
     if (!allResolved) return;
 
     setIsResolving(true);
     try {
-      const resolutionList: ConflictResolution[] = conflicts.map(c => ({
+      const resolutionList: ConflictResolution[] = conflicts.map((c) => ({
         id: c.id,
         resolution: resolutions[c.id],
       }));
@@ -106,7 +117,7 @@ function ConflictResolver({
     }
   };
 
-  const allResolved = conflicts.every(c => resolutions[c.id]);
+  const allResolved = conflicts.every((c) => resolutions[c.id]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -117,7 +128,8 @@ function ConflictResolver({
             تعارض في البيانات
           </DialogTitle>
           <DialogDescription>
-            تم اكتشاف {conflicts.length} تعارض بين البيانات المحلية والخادم. يرجى اختيار البيانات التي تريد الاحتفاظ بها.
+            تم اكتشاف {conflicts.length} تعارض بين البيانات المحلية والخادم.
+            يرجى اختيار البيانات التي تريد الاحتفاظ بها.
           </DialogDescription>
         </DialogHeader>
 
@@ -137,26 +149,38 @@ function ConflictResolver({
 
                   <RadioGroup
                     value={resolutions[conflict.id]}
-                    onValueChange={(value) => setResolution(conflict.id, value as 'local' | 'server')}
+                    onValueChange={(value) =>
+                      setResolution(conflict.id, value as "local" | "server")
+                    }
                     className="space-y-3"
                   >
                     {/* خيار البيانات المحلية */}
                     <Label
                       htmlFor={`local-${conflict.id}`}
                       className={cn(
-                        'flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
-                        resolutions[conflict.id] === 'local'
-                          ? 'border-primary bg-primary/5'
-                          : 'border-border hover:bg-muted/50'
+                        "flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors",
+                        resolutions[conflict.id] === "local"
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:bg-muted/50",
                       )}
                     >
-                      <RadioGroupItem value="local" id={`local-${conflict.id}`} className="mt-1" />
+                      <RadioGroupItem
+                        value="local"
+                        id={`local-${conflict.id}`}
+                        className="mt-1"
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <Smartphone className="h-4 w-4 text-info" />
-                          <span className="font-medium text-sm">البيانات المحلية</span>
+                          <span className="font-medium text-sm">
+                            البيانات المحلية
+                          </span>
                           <span className="text-xs text-muted-foreground">
-                            {format(new Date(conflict.localUpdatedAt), 'dd MMM، HH:mm', { locale: ar })}
+                            {format(
+                              new Date(conflict.localUpdatedAt),
+                              "dd MMM، HH:mm",
+                              { locale: ar },
+                            )}
                           </span>
                         </div>
                         <div className="text-sm bg-muted p-2 rounded font-mono overflow-auto max-h-20">
@@ -169,19 +193,29 @@ function ConflictResolver({
                     <Label
                       htmlFor={`server-${conflict.id}`}
                       className={cn(
-                        'flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors',
-                        resolutions[conflict.id] === 'server'
-                          ? 'border-primary bg-primary/5'
-                          : 'border-border hover:bg-muted/50'
+                        "flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors",
+                        resolutions[conflict.id] === "server"
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:bg-muted/50",
                       )}
                     >
-                      <RadioGroupItem value="server" id={`server-${conflict.id}`} className="mt-1" />
+                      <RadioGroupItem
+                        value="server"
+                        id={`server-${conflict.id}`}
+                        className="mt-1"
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <Cloud className="h-4 w-4 text-success" />
-                          <span className="font-medium text-sm">بيانات الخادم</span>
+                          <span className="font-medium text-sm">
+                            بيانات الخادم
+                          </span>
                           <span className="text-xs text-muted-foreground">
-                            {format(new Date(conflict.serverUpdatedAt), 'dd MMM، HH:mm', { locale: ar })}
+                            {format(
+                              new Date(conflict.serverUpdatedAt),
+                              "dd MMM، HH:mm",
+                              { locale: ar },
+                            )}
                           </span>
                         </div>
                         <div className="text-sm bg-muted p-2 rounded font-mono overflow-auto max-h-20">
@@ -201,7 +235,7 @@ function ConflictResolver({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleResolveAll('local')}
+              onClick={() => handleResolveAll("local")}
               disabled={isResolving}
               className="gap-1"
             >
@@ -211,7 +245,7 @@ function ConflictResolver({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleResolveAll('server')}
+              onClick={() => handleResolveAll("server")}
               disabled={isResolving}
               className="gap-1"
             >
@@ -219,14 +253,14 @@ function ConflictResolver({
               استخدام الخادم للكل
             </Button>
           </div>
-          
+
           <Button
             onClick={handleResolve}
             disabled={!allResolved || isResolving}
             className="gap-2"
           >
             {isResolving ? (
-              'جاري الحل...'
+              "جاري الحل..."
             ) : (
               <>
                 <Check className="h-4 w-4" />

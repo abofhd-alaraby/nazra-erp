@@ -3,27 +3,32 @@
  * Lazy: each file becomes its own chunk, fetched only when a knowledge page opens.
  * docs/security/** is intentionally excluded.
  */
-import type { KnowledgeSourceFile } from '@/domain/knowledge';
+import type { KnowledgeSourceFile } from "@/domain/knowledge";
 
 const loaders = import.meta.glob(
   [
-    '/docs/adr/*.md',
-    '/docs/governance/*.md',
-    '/docs/risk-log/*.md',
-    '/docs/contracts/*.md',
-    '/docs/architecture/**/*.md',
+    "/docs/adr/*.md",
+    "/docs/governance/*.md",
+    "/docs/risk-log/*.md",
+    "/docs/contracts/*.md",
+    "/docs/architecture/**/*.md",
   ],
-  { query: '?raw', import: 'default' },
+  { query: "?raw", import: "default" },
 ) as Record<string, () => Promise<string>>;
 
 export function knowledgeSourcePaths(): string[] {
-  return Object.keys(loaders).map((k) => k.replace(/^\//, '')).sort();
+  return Object.keys(loaders)
+    .map((k) => k.replace(/^\//, ""))
+    .sort();
 }
 
 export async function loadKnowledgeSources(): Promise<KnowledgeSourceFile[]> {
   const entries = Object.entries(loaders);
   const files = await Promise.all(
-    entries.map(async ([key, load]) => ({ path: key.replace(/^\//, ''), content: await load() })),
+    entries.map(async ([key, load]) => ({
+      path: key.replace(/^\//, ""),
+      content: await load(),
+    })),
   );
   return files.sort((a, b) => a.path.localeCompare(b.path));
 }
@@ -35,17 +40,20 @@ export async function loadKnowledgeSources(): Promise<KnowledgeSourceFile[]> {
  */
 const evidenceKeys = import.meta.glob(
   [
-    '/scripts/audits/output/**/*.{json,md,txt,csv}',
-    '/docs/governance/*.md',
-    '/docs/audit-reports/*.md',
-    '/docs/qa/*.md',
-    '/e2e/**/*.ts',
-    '/src/**/*.{test,spec}.{ts,tsx}',
-    '!/docs/security/**',
+    "/scripts/audits/output/**/*.{json,md,txt,csv}",
+    "/docs/governance/*.md",
+    "/docs/audit-reports/*.md",
+    "/docs/qa/*.md",
+    "/e2e/**/*.ts",
+    "/src/**/*.{test,spec}.{ts,tsx}",
+    "!/docs/security/**",
   ],
-  { query: '?raw', import: 'default' },
+  { query: "?raw", import: "default" },
 );
 
 export function evidencePaths(): string[] {
-  return Object.keys(evidenceKeys).map((k) => k.replace(/^\//, '')).filter((p) => !/(^|\/)security\//i.test(p)).sort();
+  return Object.keys(evidenceKeys)
+    .map((k) => k.replace(/^\//, ""))
+    .filter((p) => !/(^|\/)security\//i.test(p))
+    .sort();
 }

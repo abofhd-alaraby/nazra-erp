@@ -18,7 +18,9 @@ function walk(dir: string, acc: string[] = []): string[] {
         walk(full, acc);
       } else if (extname(name) === ".tsx") acc.push(full);
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return acc;
 }
 

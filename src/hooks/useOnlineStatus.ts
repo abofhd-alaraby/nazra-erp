@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from "react";
 
 export function useOnlineStatus() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -9,7 +9,7 @@ export function useOnlineStatus() {
     if (wasOffline) {
       // عرض إشعار استعادة الاتصال
       if (import.meta.env.DEV) {
-        console.log('Connection restored');
+        console.log("Connection restored");
       }
     }
     setWasOffline(false);
@@ -21,12 +21,12 @@ export function useOnlineStatus() {
   }, []);
 
   useEffect(() => {
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, [handleOnline, handleOffline]);
 

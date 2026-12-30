@@ -1,7 +1,11 @@
-import type { IPdfEngine, PdfRenderContext, PdfRenderResult } from './IPdfEngine';
-import { withPdfTelemetry } from '../diagnostics/PdfLogger';
-import { PdfEngineError, toArabicErrorMessage } from '../diagnostics/errors';
-import { validateDocumentForPdf } from '../diagnostics/DataValidator';
+import type {
+  IPdfEngine,
+  PdfRenderContext,
+  PdfRenderResult,
+} from "./IPdfEngine";
+import { withPdfTelemetry } from "../diagnostics/PdfLogger";
+import { PdfEngineError, toArabicErrorMessage } from "../diagnostics/errors";
+import { validateDocumentForPdf } from "../diagnostics/DataValidator";
 
 /**
  * Thin adapter that exposes the legacy `pdfGenerator.ts` behind the
@@ -21,10 +25,10 @@ export interface JsPdfDocumentPayload {
 }
 
 export class JsPdfEngine implements IPdfEngine {
-  readonly id = 'jspdf' as const;
+  readonly id = "jspdf" as const;
 
   isAvailable(): boolean {
-    return typeof window !== 'undefined';
+    return typeof window !== "undefined";
   }
 
   async render(
@@ -34,24 +38,24 @@ export class JsPdfEngine implements IPdfEngine {
   ): Promise<PdfRenderResult> {
     const start = performance.now();
     const p = payload as JsPdfDocumentPayload;
-    if (!p || typeof p !== 'object' || !p.documentType) {
-      throw new PdfEngineError('invalid payload: documentType missing');
+    if (!p || typeof p !== "object" || !p.documentType) {
+      throw new PdfEngineError("invalid payload: documentType missing");
     }
     // Pre-flight validation — fast failure before loading the heavy chunk.
     validateDocumentForPdf(p.data);
 
-    return withPdfTelemetry(p.documentType, 'jspdf', async () => {
+    return withPdfTelemetry(p.documentType, "jspdf", async () => {
       try {
-        const { generateDocumentPDF } = await import('../../pdfGenerator');
+        const { generateDocumentPDF } = await import("../../pdfGenerator");
         await generateDocumentPDF(p.documentType as never, p.data as never);
         return {
           // Legacy generator triggers a direct download and does not
           // return a Blob; expose an empty placeholder so callers that
           // only care about telemetry/filename keep working.
-          blob: new Blob([], { type: 'application/pdf' }),
+          blob: new Blob([], { type: "application/pdf" }),
           filename,
           pages: 0,
-          engine: 'jspdf' as const,
+          engine: "jspdf" as const,
           durationMs: performance.now() - start,
         };
       } catch (e) {

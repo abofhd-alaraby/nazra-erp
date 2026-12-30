@@ -42,7 +42,12 @@ for (const file of walk(SRC)) {
   // Rule 3 — empty Select option value.
   lines.forEach((line, i) => {
     if (/<SelectItem[^>]*\svalue=(""|''|\{['"]{2}\})/.test(line)) {
-      violations.push({ rel, line: i + 1, rule: "empty-select-item", detail: line.trim().slice(0, 100) });
+      violations.push({
+        rel,
+        line: i + 1,
+        rule: "empty-select-item",
+        detail: line.trim().slice(0, 100),
+      });
     }
   });
 
@@ -57,14 +62,35 @@ for (const file of walk(SRC)) {
     }
     if (depth > 0) {
       if (!inCell && /<TableCell[\s>/]/.test(line)) {
-        violations.push({ rel, line: i + 1, rule: "td-in-thead", detail: `TableCell inside TableHeader (opened line ${headerStart})` });
+        violations.push({
+          rel,
+          line: i + 1,
+          rule: "td-in-thead",
+          detail: `TableCell inside TableHeader (opened line ${headerStart})`,
+        });
       }
       const m = line.match(/<([A-Z][A-Za-z0-9_]*)[\s>/]/);
-      if (!inCell && m && !["TableHeader", "TableRow", "TableCell", ...TH_COMPONENTS].includes(m[1])) {
-        violations.push({ rel, line: i + 1, rule: "non-cell-in-header-row", detail: `<${m[1]}> directly inside header row (opened line ${headerStart})` });
+      if (
+        !inCell &&
+        m &&
+        !["TableHeader", "TableRow", "TableCell", ...TH_COMPONENTS].includes(
+          m[1],
+        )
+      ) {
+        violations.push({
+          rel,
+          line: i + 1,
+          rule: "non-cell-in-header-row",
+          detail: `<${m[1]}> directly inside header row (opened line ${headerStart})`,
+        });
       }
       // Track open/close of a header cell so its children aren't flagged.
-      if (/<TableHead[\s>]/.test(line) && !/\/>/.test(line) && !/<\/TableHead>/.test(line)) inCell = true;
+      if (
+        /<TableHead[\s>]/.test(line) &&
+        !/\/>/.test(line) &&
+        !/<\/TableHead>/.test(line)
+      )
+        inCell = true;
       if (/<\/TableHead>/.test(line)) inCell = false;
     }
     if (/<\/TableHeader>/.test(line)) depth = Math.max(0, depth - 1);
@@ -72,8 +98,13 @@ for (const file of walk(SRC)) {
 }
 
 if (violations.length) {
-  console.error(`[check-table-header-semantics] ${violations.length} violation(s):`);
-  for (const v of violations) console.error(`  ${v.rel}:${v.line} [${v.rule}] ${v.detail}`);
+  console.error(
+    `[check-table-header-semantics] ${violations.length} violation(s):`,
+  );
+  for (const v of violations)
+    console.error(`  ${v.rel}:${v.line} [${v.rule}] ${v.detail}`);
   process.exit(1);
 }
-console.log("[check-table-header-semantics] PASS — all table headers use semantic cells");
+console.log(
+  "[check-table-header-semantics] PASS — all table headers use semantic cells",
+);

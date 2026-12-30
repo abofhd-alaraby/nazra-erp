@@ -83,7 +83,8 @@ export const adminMetricsRepository = {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(filters.limit ?? 500);
-    if (filters.search) q = q.or(`entity_name.ilike.%${sanitizeSearch(filters.search)}%`);
+    if (filters.search)
+      q = q.or(`entity_name.ilike.%${sanitizeSearch(filters.search)}%`);
     if (filters.action && filters.action !== "all")
       q = q.eq("action", filters.action);
     if (filters.entityType && filters.entityType !== "all")
@@ -97,20 +98,23 @@ export const adminMetricsRepository = {
 
   // ---------- System / Performance Metrics ----------
   async getSystemMetrics() {
-    const [{ data: metrics, error: mErr }, { data: configs, error: cErr }, { data: usage, error: uErr }] =
-      await Promise.all([
-        supabase
-          .from("performance_metrics" as never)
-          .select("*")
-          .order("recorded_at", { ascending: false })
-          .limit(100),
-        supabase
-          .from("rate_limit_config")
-          .select("*")
-          .eq("is_active", true)
-          .order("endpoint"),
-        supabase.from("rate_limits").select("*").order("endpoint"),
-      ]);
+    const [
+      { data: metrics, error: mErr },
+      { data: configs, error: cErr },
+      { data: usage, error: uErr },
+    ] = await Promise.all([
+      supabase
+        .from("performance_metrics" as never)
+        .select("*")
+        .order("recorded_at", { ascending: false })
+        .limit(100),
+      supabase
+        .from("rate_limit_config")
+        .select("*")
+        .eq("is_active", true)
+        .order("endpoint"),
+      supabase.from("rate_limits").select("*").order("endpoint"),
+    ]);
     if (mErr) throw mapRepoError(mErr, "تعذّر تحميل مقاييس الأداء.");
     if (cErr) throw mapRepoError(cErr, "تعذّر تحميل حدود الاستخدام.");
     if (uErr) throw mapRepoError(uErr, "تعذّر تحميل استخدام الحدود.");
@@ -166,11 +170,23 @@ export const adminMetricsRepository = {
         return totalStock < (p.min_stock || 0);
       }).length || 0;
 
-    const alerts: { type: "warning" | "error"; message: string; count: number }[] = [];
+    const alerts: {
+      type: "warning" | "error";
+      message: string;
+      count: number;
+    }[] = [];
     if (lowStockCount > 0)
-      alerts.push({ type: "warning", message: "منتجات منخفضة المخزون", count: lowStockCount });
+      alerts.push({
+        type: "warning",
+        message: "منتجات منخفضة المخزون",
+        count: lowStockCount,
+      });
     if (overdueInvoices && overdueInvoices.length > 0)
-      alerts.push({ type: "error", message: "فواتير متأخرة", count: overdueInvoices.length });
+      alerts.push({
+        type: "error",
+        message: "فواتير متأخرة",
+        count: overdueInvoices.length,
+      });
 
     return {
       totalUsers: profiles?.length || 0,

@@ -17,13 +17,13 @@ export interface WorkspaceTab {
 }
 
 export const MAX_TABS = 8;
-export const HOME_PATH = '/dashboard';
-export const HOME_LABEL = 'لوحة التحكم';
-export const STORAGE_KEY = 'nazra:workspace-tabs:v2';
+export const HOME_PATH = "/dashboard";
+export const HOME_LABEL = "لوحة التحكم";
+export const STORAGE_KEY = "nazra:workspace-tabs:v2";
 /** The old sessionStorage key; read once so nobody loses their tabs on the upgrade. */
-const LEGACY_KEY = 'nazra:workspace-tabs';
+const LEGACY_KEY = "nazra:workspace-tabs";
 
-const basePath = (p: string) => p.split('?')[0];
+const basePath = (p: string) => p.split("?")[0];
 
 /** Two screens are the same tab when their path matches, whatever their query string. */
 export function sameScreen(a: string, b: string): boolean {
@@ -39,17 +39,22 @@ function normalize(input: unknown[], now = Date.now()): WorkspaceTab[] {
   const out: WorkspaceTab[] = [];
   const seen = new Set<string>();
   for (const raw of input) {
-    if (!raw || typeof raw !== 'object') continue;
+    if (!raw || typeof raw !== "object") continue;
     const candidate = raw as Partial<WorkspaceTab>;
-    if (typeof candidate.path !== 'string' || !candidate.path) continue;
+    if (typeof candidate.path !== "string" || !candidate.path) continue;
     const key = basePath(candidate.path);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({
       path: candidate.path,
-      label: typeof candidate.label === 'string' && candidate.label ? candidate.label : key,
+      label:
+        typeof candidate.label === "string" && candidate.label
+          ? candidate.label
+          : key,
       pinned: key === HOME_PATH,
-      openedAt: Number.isFinite(candidate.openedAt) ? Number(candidate.openedAt) : now,
+      openedAt: Number.isFinite(candidate.openedAt)
+        ? Number(candidate.openedAt)
+        : now,
     });
   }
   if (!seen.has(HOME_PATH)) out.unshift(pinnedTab(now));
@@ -89,7 +94,15 @@ export function openTab(
     };
     return next;
   }
-  return cap([...tabs, { path: tab.path, label: tab.label, pinned: key === HOME_PATH, openedAt: now }]);
+  return cap([
+    ...tabs,
+    {
+      path: tab.path,
+      label: tab.label,
+      pinned: key === HOME_PATH,
+      openedAt: now,
+    },
+  ]);
 }
 
 /** Closes one screen. The pinned tab is never closed. */
@@ -98,7 +111,10 @@ export function closeTab(tabs: WorkspaceTab[], path: string): WorkspaceTab[] {
 }
 
 /** Closes everything except the given screen (and the pinned tab). */
-export function closeOthers(tabs: WorkspaceTab[], path: string): WorkspaceTab[] {
+export function closeOthers(
+  tabs: WorkspaceTab[],
+  path: string,
+): WorkspaceTab[] {
   return tabs.filter((t) => t.pinned || sameScreen(t.path, path));
 }
 
@@ -108,7 +124,11 @@ export function closeAll(tabs: WorkspaceTab[]): WorkspaceTab[] {
 }
 
 /** Moves a tab to another tab's position. Pinned tabs keep the head of the bar. */
-export function reorderTabs(tabs: WorkspaceTab[], activePath: string, overPath: string): WorkspaceTab[] {
+export function reorderTabs(
+  tabs: WorkspaceTab[],
+  activePath: string,
+  overPath: string,
+): WorkspaceTab[] {
   const from = tabs.findIndex((t) => t.path === activePath);
   const to = tabs.findIndex((t) => t.path === overPath);
   if (from < 0 || to < 0 || from === to) return tabs;
@@ -123,7 +143,11 @@ export function reorderTabs(tabs: WorkspaceTab[], activePath: string, overPath: 
  * Where to go after closing a tab: the neighbouring tab when the closed screen
  * was the one on display, otherwise nowhere.
  */
-export function routeAfterClose(tabs: WorkspaceTab[], closedPath: string, currentPath: string): string | null {
+export function routeAfterClose(
+  tabs: WorkspaceTab[],
+  closedPath: string,
+  currentPath: string,
+): string | null {
   if (!sameScreen(currentPath, closedPath)) return null;
   const rest = closeTab(tabs, closedPath);
   const fallback = rest[rest.length - 1];
@@ -149,7 +173,7 @@ export function compactVisible(
 }
 
 export function loadTabs(): WorkspaceTab[] {
-  if (typeof window === 'undefined') return normalize([]);
+  if (typeof window === "undefined") return normalize([]);
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) return normalize(JSON.parse(raw));
@@ -165,7 +189,7 @@ export function loadTabs(): WorkspaceTab[] {
 }
 
 export function saveTabs(tabs: WorkspaceTab[]): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tabs));
     window.sessionStorage.removeItem(LEGACY_KEY);
@@ -221,7 +245,10 @@ export function trackScreen(path: string, label: string): void {
   const next = openTab(current, { path, label });
   const unchanged =
     next.length === current.length &&
-    next.every((tab, i) => tab.path === current[i].path && tab.label === current[i].label);
+    next.every(
+      (tab, i) =>
+        tab.path === current[i].path && tab.label === current[i].label,
+    );
   if (unchanged) return;
   commitTabs(next);
 }

@@ -60,8 +60,6 @@ const ACTIVE = [
   "check-tenant-column-and-rls-completeness.mjs",
   // OPA-UI-001 (table header semantics — enforcing)
   "check-table-header-semantics.mjs",
-
-
 ];
 
 const PENDING = [

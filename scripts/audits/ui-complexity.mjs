@@ -4,7 +4,13 @@
  * Reports largest components, top importers, and hook-heavy pages.
  * Informational only.
  */
-import { readdirSync, readFileSync, statSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join, extname, relative } from "node:path";
 
 const ROOT = process.cwd();
@@ -29,13 +35,32 @@ for (const abs of walk(SRC)) {
   const lines = src.split("\n").length;
   const importCount = (src.match(/^import\s/gm) || []).length;
   const hookUses = (src.match(/\buse[A-Z]\w+\s*\(/g) || []).length;
-  entries.push({ file: relative(ROOT, abs).replace(/\\/g, "/"), lines, importCount, hookUses });
+  entries.push({
+    file: relative(ROOT, abs).replace(/\\/g, "/"),
+    lines,
+    importCount,
+    hookUses,
+  });
 }
 
 const largest = [...entries].sort((a, b) => b.lines - a.lines).slice(0, 25);
-const topImporters = [...entries].sort((a, b) => b.importCount - a.importCount).slice(0, 25);
-const hookHeavy = [...entries].filter((e) => e.file.startsWith("src/pages/") || e.file.includes("/pages/")).sort((a, b) => b.hookUses - a.hookUses).slice(0, 25);
+const topImporters = [...entries]
+  .sort((a, b) => b.importCount - a.importCount)
+  .slice(0, 25);
+const hookHeavy = [...entries]
+  .filter((e) => e.file.startsWith("src/pages/") || e.file.includes("/pages/"))
+  .sort((a, b) => b.hookUses - a.hookUses)
+  .slice(0, 25);
 
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, "ui-complexity.json"), JSON.stringify({ generatedAt: new Date().toISOString(), largest, topImporters, hookHeavy }, null, 2));
-console.log(`[ui-complexity] largest=${largest[0]?.file}(${largest[0]?.lines}), hook-heavy pages=${hookHeavy.length}`);
+writeFileSync(
+  join(OUT, "ui-complexity.json"),
+  JSON.stringify(
+    { generatedAt: new Date().toISOString(), largest, topImporters, hookHeavy },
+    null,
+    2,
+  ),
+);
+console.log(
+  `[ui-complexity] largest=${largest[0]?.file}(${largest[0]?.lines}), hook-heavy pages=${hookHeavy.length}`,
+);

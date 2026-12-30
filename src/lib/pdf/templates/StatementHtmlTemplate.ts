@@ -4,8 +4,9 @@
  * aging buckets, and totals. Used for both customer and supplier statements.
  */
 
-import { currencySymbol, formatNumber } from '@/lib/format';
-export type StatementTxnType = 'invoice' | 'payment' | 'credit_note' | 'debit_note' | 'opening';
+import { currencySymbol, formatNumber } from "@/lib/format";
+export type StatementTxnType =
+  "invoice" | "payment" | "credit_note" | "debit_note" | "opening";
 
 export interface StatementTransaction {
   date: string;
@@ -37,7 +38,7 @@ export interface StatementHtmlData {
     logoUrl?: string;
   };
   party: {
-    kind: 'customer' | 'supplier';
+    kind: "customer" | "supplier";
     name: string;
     address?: string;
     taxNumber?: string;
@@ -51,13 +52,13 @@ export interface StatementHtmlData {
 }
 
 function esc(s: unknown): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '');
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "");
 }
 
 function r2(n: number): number {
@@ -72,11 +73,11 @@ function fmtNum(n: number): string {
 }
 
 const TYPE_LABEL: Record<StatementTxnType, string> = {
-  invoice: 'فاتورة',
-  payment: 'سداد',
-  credit_note: 'إشعار دائن',
-  debit_note: 'إشعار مدين',
-  opening: 'رصيد افتتاحي',
+  invoice: "فاتورة",
+  payment: "سداد",
+  credit_note: "إشعار دائن",
+  debit_note: "إشعار مدين",
+  opening: "رصيد افتتاحي",
 };
 
 export interface StatementTotals {
@@ -86,7 +87,9 @@ export interface StatementTotals {
   rows: Array<StatementTransaction & { balance: number }>;
 }
 
-export function computeStatementTotals(data: StatementHtmlData): StatementTotals {
+export function computeStatementTotals(
+  data: StatementHtmlData,
+): StatementTotals {
   let balance = r2(data.openingBalance ?? 0);
   let totalDebit = 0;
   let totalCredit = 0;
@@ -109,7 +112,7 @@ export function computeStatementTotals(data: StatementHtmlData): StatementTotals
 export function renderStatementHtml(data: StatementHtmlData): string {
   const totals = computeStatementTotals(data);
   const currency = esc(currencySymbol(data.currency));
-  const partyLabel = data.party.kind === 'customer' ? 'العميل' : 'المورد';
+  const partyLabel = data.party.kind === "customer" ? "العميل" : "المورد";
 
   const txnRows = totals.rows
     .map(
@@ -117,13 +120,13 @@ export function renderStatementHtml(data: StatementHtmlData): string {
       <tr>
         <td class="num">${esc(t.date)}</td>
         <td>${esc(TYPE_LABEL[t.type] ?? t.type)}</td>
-        <td><span class="num">${esc(t.reference)}</span>${t.description ? `<div class="desc">${esc(t.description)}</div>` : ''}</td>
-        <td class="num">${t.debit ? fmtNum(t.debit) : '—'}</td>
-        <td class="num">${t.credit ? fmtNum(t.credit) : '—'}</td>
+        <td><span class="num">${esc(t.reference)}</span>${t.description ? `<div class="desc">${esc(t.description)}</div>` : ""}</td>
+        <td class="num">${t.debit ? fmtNum(t.debit) : "—"}</td>
+        <td class="num">${t.credit ? fmtNum(t.credit) : "—"}</td>
         <td class="num bal">${fmtNum(t.balance)}</td>
       </tr>`,
     )
-    .join('');
+    .join("");
 
   const aging = data.aging;
   const agingBlock = aging
@@ -148,17 +151,17 @@ export function renderStatementHtml(data: StatementHtmlData): string {
       </tr>
     </tbody>
   </table>`
-    : '';
+    : "";
 
   return `
 <section class="statement">
   <header class="st-head">
     <div class="company">
-      ${data.company.logoUrl ? `<img class="logo" src="${esc(data.company.logoUrl)}" alt="" />` : ''}
+      ${data.company.logoUrl ? `<img class="logo" src="${esc(data.company.logoUrl)}" alt="" />` : ""}
       <h1>${esc(data.company.name)}</h1>
-      ${data.company.address ? `<div>${esc(data.company.address)}</div>` : ''}
-      ${data.company.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.company.taxNumber)}</span></div>` : ''}
-      ${data.company.phone ? `<div>هاتف: <span class="num">${esc(data.company.phone)}</span></div>` : ''}
+      ${data.company.address ? `<div>${esc(data.company.address)}</div>` : ""}
+      ${data.company.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.company.taxNumber)}</span></div>` : ""}
+      ${data.company.phone ? `<div>هاتف: <span class="num">${esc(data.company.phone)}</span></div>` : ""}
     </div>
     <div class="meta">
       <h2>كشف حساب ${partyLabel}</h2>
@@ -170,9 +173,9 @@ export function renderStatementHtml(data: StatementHtmlData): string {
 
   <section class="party">
     <h3>بيانات ${partyLabel}</h3>
-    <div><strong>${esc(data.party.name)}</strong>${data.party.accountCode ? ` <span class="code">(${esc(data.party.accountCode)})</span>` : ''}</div>
-    ${data.party.address ? `<div>${esc(data.party.address)}</div>` : ''}
-    ${data.party.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.party.taxNumber)}</span></div>` : ''}
+    <div><strong>${esc(data.party.name)}</strong>${data.party.accountCode ? ` <span class="code">(${esc(data.party.accountCode)})</span>` : ""}</div>
+    ${data.party.address ? `<div>${esc(data.party.address)}</div>` : ""}
+    ${data.party.taxNumber ? `<div>الرقم الضريبي: <span class="num">${esc(data.party.taxNumber)}</span></div>` : ""}
   </section>
 
   <table class="txns" data-pdf-chunk>
@@ -209,7 +212,7 @@ export function renderStatementHtml(data: StatementHtmlData): string {
 
   ${agingBlock}
 
-  ${data.notes ? `<section class="notes"><h4>ملاحظات</h4><p>${esc(data.notes)}</p></section>` : ''}
+  ${data.notes ? `<section class="notes"><h4>ملاحظات</h4><p>${esc(data.notes)}</p></section>` : ""}
 
   <footer class="closing">
     <div>الرصيد الختامي: <strong class="num">${fmtNum(totals.closingBalance)} ${currency}</strong></div>
@@ -217,7 +220,7 @@ export function renderStatementHtml(data: StatementHtmlData): string {
 </section>`;
 }
 
-import { WATERMARK_IMAGE_BASE_CSS } from './watermarkImage';
+import { WATERMARK_IMAGE_BASE_CSS } from "./watermarkImage";
 
 export const STATEMENT_HTML_CSS = `
 .statement { padding: 4px; position: relative; }
@@ -243,4 +246,4 @@ ${WATERMARK_IMAGE_BASE_CSS}
 .statement > * { position: relative; z-index: 1; }
 `;
 
-export { buildWatermarkImageCss, withWatermarkImage } from './watermarkImage';
+export { buildWatermarkImageCss, withWatermarkImage } from "./watermarkImage";

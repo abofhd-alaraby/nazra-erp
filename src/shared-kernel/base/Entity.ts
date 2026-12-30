@@ -15,7 +15,8 @@ export abstract class Entity<TBrand extends string> {
   equals(other: unknown): boolean {
     if (other === this) return true;
     if (!(other instanceof Entity)) return false;
-    if (Object.getPrototypeOf(other) !== Object.getPrototypeOf(this)) return false;
+    if (Object.getPrototypeOf(other) !== Object.getPrototypeOf(this))
+      return false;
     return (other as Entity<TBrand>).id === this.id;
   }
 

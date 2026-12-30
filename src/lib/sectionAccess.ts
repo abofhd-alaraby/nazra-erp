@@ -14,7 +14,7 @@ export interface SectionAccess {
   can_delete: boolean;
 }
 
-export type SectionAction = 'view' | 'create' | 'edit' | 'delete';
+export type SectionAction = "view" | "create" | "edit" | "delete";
 
 export interface SectionAllowedInput {
   /** The caller's effective rows, as returned by `my_section_access`. */
@@ -41,20 +41,20 @@ export function sectionAllowed({
   rows,
   isAdmin,
   section,
-  action = 'view',
+  action = "view",
 }: SectionAllowedInput): boolean {
   if (!section) return false;
   if (isAdmin) return true;
   const row = rows.find((r) => r.section === section);
   if (!row) return false;
   switch (action) {
-    case 'view':
+    case "view":
       return row.can_view === true;
-    case 'create':
+    case "create":
       return row.can_create === true;
-    case 'edit':
+    case "edit":
       return row.can_edit === true;
-    case 'delete':
+    case "delete":
       return row.can_delete === true;
     default:
       return false;

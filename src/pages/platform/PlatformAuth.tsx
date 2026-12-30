@@ -1,13 +1,19 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from '@/lib/router-compat';
-import { useAuth } from '@/hooks/useAuth';
-import { usePlatformAdmin } from '@/hooks/usePlatformAdmin';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { toast } from 'sonner';
-import { Loader2, Eye, EyeOff, Shield, Layers, ArrowRight } from '@/ui/icons';
+import { useState, useEffect } from "react";
+import { useNavigate } from "@/lib/router-compat";
+import { useAuth } from "@/hooks/useAuth";
+import { usePlatformAdmin } from "@/hooks/usePlatformAdmin";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { toast } from "sonner";
+import { Loader2, Eye, EyeOff, Shield, Layers, ArrowRight } from "@/ui/icons";
 
 export default function PlatformAuth() {
   const navigate = useNavigate();
@@ -16,12 +22,12 @@ export default function PlatformAuth() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   useEffect(() => {
     if (user && !platformLoading && isPlatformAdmin) {
-      navigate('/platform');
+      navigate("/platform");
     }
   }, [user, isPlatformAdmin, platformLoading, navigate]);
 
@@ -29,7 +35,7 @@ export default function PlatformAuth() {
     e.preventDefault();
 
     if (!email || !password) {
-      toast.error('يرجى إدخال البريد الإلكتروني وكلمة المرور');
+      toast.error("يرجى إدخال البريد الإلكتروني وكلمة المرور");
       return;
     }
 
@@ -38,7 +44,7 @@ export default function PlatformAuth() {
     setIsLoading(false);
 
     if (error) {
-      toast.error('فشل تسجيل الدخول. يرجى التحقق من البيانات');
+      toast.error("فشل تسجيل الدخول. يرجى التحقق من البيانات");
     }
     // isPlatformAdmin check will happen via useEffect
   };
@@ -90,7 +96,7 @@ export default function PlatformAuth() {
                 <div className="relative">
                   <Input
                     id="platform-password"
-                    type={showPassword ? 'text' : 'password'}
+                    type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -102,7 +108,11 @@ export default function PlatformAuth() {
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -132,7 +142,7 @@ export default function PlatformAuth() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate('/auth')}
+            onClick={() => navigate("/auth")}
             className="text-muted-foreground hover:text-foreground"
           >
             <ArrowRight className="ms-2 h-4 w-4" />

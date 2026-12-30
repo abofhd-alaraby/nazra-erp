@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Search, X, Filter } from '@/ui/icons';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Search, X, Filter } from "@/ui/icons";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface StickySearchBarProps {
   value: string;
@@ -17,7 +17,7 @@ export function StickySearchBar({
   value,
   onChange,
   onFilterClick,
-  placeholder = 'ابحث...',
+  placeholder = "ابحث...",
   showFilter = true,
   className,
 }: StickySearchBarProps) {
@@ -28,7 +28,7 @@ export function StickySearchBar({
 
   const updateVisibility = useCallback(() => {
     const currentScrollY = window.scrollY;
-    
+
     // Show when scrolling up or at top
     if (currentScrollY < lastScrollY.current || currentScrollY < 50) {
       setIsVisible(true);
@@ -36,7 +36,7 @@ export function StickySearchBar({
       // Hide when scrolling down and past threshold
       setIsVisible(false);
     }
-    
+
     lastScrollY.current = currentScrollY;
     ticking.current = false;
   }, []);
@@ -49,16 +49,16 @@ export function StickySearchBar({
       }
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, [updateVisibility]);
 
   return (
     <div
       className={cn(
-        'sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b transition-transform duration-300 p-3',
-        !isVisible && '-translate-y-full',
-        className
+        "sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b transition-transform duration-300 p-3",
+        !isVisible && "-translate-y-full",
+        className,
       )}
     >
       <div className="flex items-center gap-2">
@@ -77,13 +77,13 @@ export function StickySearchBar({
               variant="ghost"
               size="icon"
               className="absolute end-1 top-1/2 -translate-y-1/2 h-8 w-8"
-              onClick={() => onChange('')}
+              onClick={() => onChange("")}
             >
               <X className="h-4 w-4" />
             </Button>
           )}
         </div>
-        
+
         {showFilter && onFilterClick && (
           <Button
             variant="outline"

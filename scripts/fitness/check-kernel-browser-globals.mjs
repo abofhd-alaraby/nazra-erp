@@ -13,16 +13,25 @@ const KERNEL = join(ROOT, "src", "kernel");
 const EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"]);
 
 const BANNED = [
-  "window", "document", "navigator", "localStorage", "sessionStorage",
-  "fetch", "XMLHttpRequest", "WebSocket", "caches", "indexedDB",
-  "location", "history",
+  "window",
+  "document",
+  "navigator",
+  "localStorage",
+  "sessionStorage",
+  "fetch",
+  "XMLHttpRequest",
+  "WebSocket",
+  "caches",
+  "indexedDB",
+  "location",
+  "history",
 ];
 // Match bare identifiers or globalThis.<name>. Skip inside comments/strings crudely.
 function scan(src, banned) {
   const noComments = src
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|[^:\\])\/\/[^\n]*/g, "$1")
-    .replace(/"(?:\\.|[^"\\])*"/g, "\"\"")
+    .replace(/"(?:\\.|[^"\\])*"/g, '""')
     .replace(/'(?:\\.|[^'\\])*'/g, "''")
     .replace(/`(?:\\.|[^`\\])*`/g, "``");
   const hits = [];
@@ -60,5 +69,6 @@ if (violations.length === 0) {
   process.exit(0);
 }
 console.log(`${tag} ${violations.length} violation(s):`);
-for (const v of violations) console.log(`  ${v.file} :: ${v.banned.join(", ")}`);
+for (const v of violations)
+  console.log(`  ${v.file} :: ${v.banned.join(", ")}`);
 process.exit(1);

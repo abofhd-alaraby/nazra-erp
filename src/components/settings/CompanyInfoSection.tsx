@@ -1,15 +1,21 @@
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { LogoUpload } from '@/components/shared/LogoUpload';
-import { useBrandingLogo } from '@/hooks/useBrandingLogo';
-import { Building2, Save, Loader2 } from '@/ui/icons';
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { LogoUpload } from "@/components/shared/LogoUpload";
+import { useBrandingLogo } from "@/hooks/useBrandingLogo";
+import { Building2, Save, Loader2 } from "@/ui/icons";
 
 interface CompanySettings {
   id?: string;
@@ -26,16 +32,16 @@ interface CompanySettings {
 }
 
 const defaultSettings: CompanySettings = {
-  company_name: 'شركتي',
-  address: '',
-  phone: '',
-  phone2: '',
-  email: '',
-  tax_number: '',
+  company_name: "شركتي",
+  address: "",
+  phone: "",
+  phone2: "",
+  email: "",
+  tax_number: "",
   logo_url: null,
-  currency: 'ج.م',
-  primary_color: '#2563eb',
-  secondary_color: '#1e40af',
+  currency: "ج.م",
+  primary_color: "#2563eb",
+  secondary_color: "#1e40af",
 };
 
 interface CompanyInfoSectionProps {
@@ -46,15 +52,17 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState<CompanySettings>(defaultSettings);
-  const { logoUrl, isPending: logoPending } = useBrandingLogo(formData.logo_url);
+  const { logoUrl, isPending: logoPending } = useBrandingLogo(
+    formData.logo_url,
+  );
 
   // Fetch settings
   const { data: settings, isLoading } = useQuery({
-    queryKey: ['company-settings'],
+    queryKey: ["company-settings"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('company_settings')
-        .select('*')
+        .from("company_settings")
+        .select("*")
         .limit(1)
         .maybeSingle();
       if (error) throw error;
@@ -74,23 +82,21 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
     mutationFn: async (data: CompanySettings) => {
       if (settings?.id) {
         const { error } = await supabase
-          .from('company_settings')
+          .from("company_settings")
           .update(data)
-          .eq('id', settings.id);
+          .eq("id", settings.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from('company_settings')
-          .insert(data);
+        const { error } = await supabase.from("company_settings").insert(data);
         if (error) throw error;
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['company-settings'] });
-      toast({ title: 'تم حفظ معلومات الشركة بنجاح' });
+      queryClient.invalidateQueries({ queryKey: ["company-settings"] });
+      toast({ title: "تم حفظ معلومات الشركة بنجاح" });
     },
     onError: () => {
-      toast({ title: 'فشل حفظ المعلومات', variant: 'destructive' });
+      toast({ title: "فشل حفظ المعلومات", variant: "destructive" });
     },
   });
 
@@ -122,7 +128,9 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
               </div>
               <div>
                 <CardTitle>معلومات الشركة</CardTitle>
-                <CardDescription>البيانات الأساسية للشركة التي تظهر في الفواتير والتقارير</CardDescription>
+                <CardDescription>
+                  البيانات الأساسية للشركة التي تظهر في الفواتير والتقارير
+                </CardDescription>
               </div>
             </div>
             <Button onClick={handleSave} disabled={updateMutation.isPending}>
@@ -141,8 +149,8 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
             <Label>شعار الشركة</Label>
             <LogoUpload
               currentLogoUrl={formData.logo_url}
-              onUpload={(url) => updateField('logo_url', url)}
-              onRemove={() => updateField('logo_url', null)}
+              onUpload={(url) => updateField("logo_url", url)}
+              onRemove={() => updateField("logo_url", null)}
             />
           </div>
 
@@ -152,7 +160,7 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
             <Input
               id="company_name"
               value={formData.company_name}
-              onChange={(e) => updateField('company_name', e.target.value)}
+              onChange={(e) => updateField("company_name", e.target.value)}
               placeholder="أدخل اسم الشركة"
             />
           </div>
@@ -162,8 +170,8 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
             <Label htmlFor="address">العنوان</Label>
             <Textarea
               id="address"
-              value={formData.address || ''}
-              onChange={(e) => updateField('address', e.target.value)}
+              value={formData.address || ""}
+              onChange={(e) => updateField("address", e.target.value)}
               placeholder="أدخل عنوان الشركة"
               rows={2}
             />
@@ -175,8 +183,8 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
               <Label htmlFor="phone">الهاتف الأساسي</Label>
               <Input
                 id="phone"
-                value={formData.phone || ''}
-                onChange={(e) => updateField('phone', e.target.value)}
+                value={formData.phone || ""}
+                onChange={(e) => updateField("phone", e.target.value)}
                 placeholder="01xxxxxxxxx"
                 dir="ltr"
               />
@@ -185,8 +193,8 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
               <Label htmlFor="phone2">الهاتف الثانوي</Label>
               <Input
                 id="phone2"
-                value={formData.phone2 || ''}
-                onChange={(e) => updateField('phone2', e.target.value)}
+                value={formData.phone2 || ""}
+                onChange={(e) => updateField("phone2", e.target.value)}
                 placeholder="01xxxxxxxxx"
                 dir="ltr"
               />
@@ -199,8 +207,8 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
             <Input
               id="email"
               type="email"
-              value={formData.email || ''}
-              onChange={(e) => updateField('email', e.target.value)}
+              value={formData.email || ""}
+              onChange={(e) => updateField("email", e.target.value)}
               placeholder="info@company.com"
               dir="ltr"
             />
@@ -211,8 +219,8 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
             <Label htmlFor="tax_number">الرقم الضريبي</Label>
             <Input
               id="tax_number"
-              value={formData.tax_number || ''}
-              onChange={(e) => updateField('tax_number', e.target.value)}
+              value={formData.tax_number || ""}
+              onChange={(e) => updateField("tax_number", e.target.value)}
               placeholder="أدخل الرقم الضريبي"
               dir="ltr"
             />
@@ -226,13 +234,13 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
                 <Input
                   id="primary_color"
                   type="color"
-                  value={formData.primary_color || '#2563eb'}
-                  onChange={(e) => updateField('primary_color', e.target.value)}
+                  value={formData.primary_color || "#2563eb"}
+                  onChange={(e) => updateField("primary_color", e.target.value)}
                   className="w-16 h-10 p-1 cursor-pointer"
                 />
                 <Input
-                  value={formData.primary_color || '#2563eb'}
-                  onChange={(e) => updateField('primary_color', e.target.value)}
+                  value={formData.primary_color || "#2563eb"}
+                  onChange={(e) => updateField("primary_color", e.target.value)}
                   placeholder="#2563eb"
                   dir="ltr"
                 />
@@ -244,13 +252,17 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
                 <Input
                   id="secondary_color"
                   type="color"
-                  value={formData.secondary_color || '#1e40af'}
-                  onChange={(e) => updateField('secondary_color', e.target.value)}
+                  value={formData.secondary_color || "#1e40af"}
+                  onChange={(e) =>
+                    updateField("secondary_color", e.target.value)
+                  }
                   className="w-16 h-10 p-1 cursor-pointer"
                 />
                 <Input
-                  value={formData.secondary_color || '#1e40af'}
-                  onChange={(e) => updateField('secondary_color', e.target.value)}
+                  value={formData.secondary_color || "#1e40af"}
+                  onChange={(e) =>
+                    updateField("secondary_color", e.target.value)
+                  }
                   placeholder="#1e40af"
                   dir="ltr"
                 />
@@ -264,13 +276,15 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
             <div className="flex gap-4">
               <div
                 className="w-20 h-20 rounded-lg shadow-md flex items-center justify-center text-white font-bold"
-                style={{ backgroundColor: formData.primary_color || '#2563eb' }}
+                style={{ backgroundColor: formData.primary_color || "#2563eb" }}
               >
                 أساسي
               </div>
               <div
                 className="w-20 h-20 rounded-lg shadow-md flex items-center justify-center text-white font-bold"
-                style={{ backgroundColor: formData.secondary_color || '#1e40af' }}
+                style={{
+                  backgroundColor: formData.secondary_color || "#1e40af",
+                }}
               >
                 ثانوي
               </div>
@@ -284,29 +298,36 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
                   {logoUrl && !logoPending ? (
-                    <img 
+                    <img
                       src={logoUrl}
-                      alt="Logo" 
+                      alt="Logo"
                       className="h-12 w-12 object-contain rounded"
                     />
                   ) : (
-                    <div 
+                    <div
                       className="h-12 w-12 rounded flex items-center justify-center text-white font-bold text-lg"
-                      style={{ backgroundColor: formData.primary_color || '#2563eb' }}
+                      style={{
+                        backgroundColor: formData.primary_color || "#2563eb",
+                      }}
                     >
-                      {formData.company_name?.charAt(0) || 'ش'}
+                      {formData.company_name?.charAt(0) || "ش"}
                     </div>
                   )}
                   <div>
-                    <h3 className="font-bold" style={{ color: formData.primary_color || '#2563eb' }}>
-                      {formData.company_name || 'اسم الشركة'}
+                    <h3
+                      className="font-bold"
+                      style={{ color: formData.primary_color || "#2563eb" }}
+                    >
+                      {formData.company_name || "اسم الشركة"}
                     </h3>
-                    <p className="text-xs text-muted-foreground">{formData.address || 'العنوان'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formData.address || "العنوان"}
+                    </p>
                   </div>
                 </div>
                 <div className="text-end text-xs text-muted-foreground">
-                  <p>{formData.phone || '01xxxxxxxxx'}</p>
-                  <p>{formData.email || 'email@company.com'}</p>
+                  <p>{formData.phone || "01xxxxxxxxx"}</p>
+                  <p>{formData.email || "email@company.com"}</p>
                 </div>
               </div>
             </div>

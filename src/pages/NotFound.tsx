@@ -6,7 +6,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 
 const NotFound = () => {
   const location = useLocation();
-  usePageTitle('الصفحة غير موجودة');
+  usePageTitle("الصفحة غير موجودة");
 
   useEffect(() => {
     if (import.meta.env.DEV) {
@@ -15,7 +15,10 @@ const NotFound = () => {
   }, [location.pathname]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4" dir="rtl">
+    <div
+      className="flex min-h-screen items-center justify-center bg-background p-4"
+      dir="rtl"
+    >
       <div className="text-center max-w-md">
         {/* Large 404 with gradient */}
         <div className="relative mb-6">

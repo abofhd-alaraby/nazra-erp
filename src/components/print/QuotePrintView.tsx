@@ -8,7 +8,12 @@ import { Printer, Download, Loader2 } from "@/ui/icons";
 import { routePdfRequest } from "@/lib/pdf/routing/routePdfRequest";
 import { toast } from "sonner";
 import { useTenant } from "@/hooks/useTenant";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface QuotePrintViewProps {
   quoteId: string;
@@ -17,7 +22,11 @@ interface QuotePrintViewProps {
 }
 
 /** Preview/print for a quote in the unified `quotes` stack. */
-export function QuotePrintView({ quoteId, open, onOpenChange }: QuotePrintViewProps) {
+export function QuotePrintView({
+  quoteId,
+  open,
+  onOpenChange,
+}: QuotePrintViewProps) {
   const [downloading, setDownloading] = useState(false);
   const { tenantId } = useTenant();
   const { header, items } = useQuoteDetails(open ? quoteId : undefined);
@@ -64,8 +73,16 @@ export function QuotePrintView({ quoteId, open, onOpenChange }: QuotePrintViewPr
           <DialogTitle className="flex items-center justify-between">
             <span>معاينة عرض السعر</span>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={handleDownloadPDF} disabled={downloading}>
-                {downloading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Download className="h-4 w-4 ms-2" />}
+              <Button
+                variant="outline"
+                onClick={handleDownloadPDF}
+                disabled={downloading}
+              >
+                {downloading ? (
+                  <Loader2 className="h-4 w-4 ms-2 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 ms-2" />
+                )}
                 تحميل PDF
               </Button>
               <Button onClick={handlePrint}>
@@ -98,7 +115,9 @@ export function QuotePrintView({ quoteId, open, onOpenChange }: QuotePrintViewPr
             total: Number(item.total_price),
           }))}
           subtotal={Number(quote.subtotal)}
-          discount={quote.discount_amount ? Number(quote.discount_amount) : undefined}
+          discount={
+            quote.discount_amount ? Number(quote.discount_amount) : undefined
+          }
           tax={quote.tax_amount ? Number(quote.tax_amount) : undefined}
           total={Number(quote.total_amount)}
           notes={quote.notes || undefined}

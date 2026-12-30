@@ -4,13 +4,13 @@
  * The extra discount can be typed as an amount or as a percentage (the mockup's
  * two-way switch), and the readiness rows jump to the field they talk about.
  */
-import { AlertTriangle, Check, ChevronLeft, Box, Lock } from 'lucide-react';
-import { money } from '@/lib/invoices/v5/format';
-import type { InvoiceTotals } from '@/lib/invoices/v5/pricing';
-import type { ReadyCheck } from '@/lib/invoices/v5/readiness';
-import { isInvoiceReady, stockNote } from '@/lib/invoices/v5/readiness';
+import { AlertTriangle, Check, ChevronLeft, Box, Lock } from "lucide-react";
+import { money } from "@/lib/invoices/v5/format";
+import type { InvoiceTotals } from "@/lib/invoices/v5/pricing";
+import type { ReadyCheck } from "@/lib/invoices/v5/readiness";
+import { isInvoiceReady, stockNote } from "@/lib/invoices/v5/readiness";
 
-export type ExtraDiscountMode = 'amount' | 'percent';
+export type ExtraDiscountMode = "amount" | "percent";
 
 export interface SummaryRailProps {
   totals: InvoiceTotals;
@@ -66,15 +66,15 @@ export function SummaryRail(props: SummaryRailProps) {
               <span className="xseg">
                 <button
                   type="button"
-                  className={`xs${extraDiscountMode === 'percent' ? ' on' : ''}`}
-                  onClick={() => onExtraDiscountModeChange('percent')}
+                  className={`xs${extraDiscountMode === "percent" ? " on" : ""}`}
+                  onClick={() => onExtraDiscountModeChange("percent")}
                 >
                   ٪ نسبة
                 </button>
                 <button
                   type="button"
-                  className={`xs${extraDiscountMode === 'amount' ? ' on' : ''}`}
-                  onClick={() => onExtraDiscountModeChange('amount')}
+                  className={`xs${extraDiscountMode === "amount" ? " on" : ""}`}
+                  onClick={() => onExtraDiscountModeChange("amount")}
                 >
                   ج.م مبلغ
                 </button>
@@ -86,13 +86,19 @@ export function SummaryRail(props: SummaryRailProps) {
                   className="nzv5-num-input mono"
                   inputMode="decimal"
                   value={extraDiscountValue}
-                  onChange={(event) => onExtraDiscountValueChange(Number(event.target.value) || 0)}
+                  onChange={(event) =>
+                    onExtraDiscountValueChange(Number(event.target.value) || 0)
+                  }
                   aria-label="قيمة الخصم الإضافي"
                 />
-                <span className="u">{extraDiscountMode === 'percent' ? '٪' : 'ج.م'}</span>
+                <span className="u">
+                  {extraDiscountMode === "percent" ? "٪" : "ج.م"}
+                </span>
               </span>
               <span className="xd-note">
-                {extraDiscountValue > 0 ? 'الخصم الإضافي مطبّق على الصافي' : 'مفيش خصم إضافي — الصافي زي ما هو'}
+                {extraDiscountValue > 0
+                  ? "الخصم الإضافي مطبّق على الصافي"
+                  : "مفيش خصم إضافي — الصافي زي ما هو"}
               </span>
             </div>
           </div>
@@ -104,7 +110,8 @@ export function SummaryRail(props: SummaryRailProps) {
           </div>
           <div className="srow">
             <span>
-              الضريبة <span className="inline-hint">{Math.round(vatRate * 100)}%</span>
+              الضريبة{" "}
+              <span className="inline-hint">{Math.round(vatRate * 100)}%</span>
             </span>
             <b className="mono">{money(totals.tax)}</b>
           </div>
@@ -116,9 +123,7 @@ export function SummaryRail(props: SummaryRailProps) {
           </div>
           <div className="stock-note">
             <Box style={{ width: 11, height: 11 }} />
-            <span>
-              {stockNote({ lineCount })}
-            </span>
+            <span>{stockNote({ lineCount })}</span>
           </div>
           <div className="srow" style={{ marginTop: 8 }}>
             <span>المدفوع مقدمًا</span>
@@ -126,7 +131,7 @@ export function SummaryRail(props: SummaryRailProps) {
           </div>
           <div className="srow">
             <span>المتبقي</span>
-            <b className="mono" style={{ color: 'var(--amber)' }}>
+            <b className="mono" style={{ color: "var(--amber)" }}>
               {money(totals.remaining)}
             </b>
           </div>
@@ -162,7 +167,13 @@ export function SummaryRail(props: SummaryRailProps) {
               onClick={() => onJump(check.target)}
             >
               <span className="ic">
-                {check.state === 'ok' ? <Check /> : check.state === 'warn' ? <AlertTriangle /> : <AlertTriangle />}
+                {check.state === "ok" ? (
+                  <Check />
+                ) : check.state === "warn" ? (
+                  <AlertTriangle />
+                ) : (
+                  <AlertTriangle />
+                )}
               </span>
               {check.label}
               {check.marker && <span className="mk">{check.marker}</span>}

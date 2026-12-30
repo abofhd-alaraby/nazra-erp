@@ -14,10 +14,13 @@ import { ExportWithTemplateButton } from "@/components/export/ExportWithTemplate
 import { useTableSort } from "@/hooks/useTableSort";
 import { useTableFilter } from "@/hooks/useTableFilter";
 import { useAuth } from "@/hooks/useAuth";
-import { usePermissions } from '@/hooks/usePermissions';
+import { usePermissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PullToRefresh } from "@/components/mobile/PullToRefresh";
-import { MobileListSkeleton, MobileStatSkeleton } from "@/components/mobile/MobileListSkeleton";
+import {
+  MobileListSkeleton,
+  MobileStatSkeleton,
+} from "@/components/mobile/MobileListSkeleton";
 import { verifyPermissionOnServer } from "@/lib/api/secureOperations";
 import {
   usePurchaseOrdersList,
@@ -34,21 +37,20 @@ const PAGE_SIZE = 25;
 
 type PurchaseOrder = PurchaseOrderRow & { suppliers: { name: string } | null };
 
-
 const statusLabels: Record<string, string> = {
-  draft: 'مسودة',
-  pending: 'قيد الانتظار',
-  approved: 'معتمد',
-  cancelled: 'ملغي',
-  completed: 'مكتمل',
+  draft: "مسودة",
+  pending: "قيد الانتظار",
+  approved: "معتمد",
+  cancelled: "ملغي",
+  completed: "مكتمل",
 };
 
 const statusColors: Record<string, string> = {
-  draft: 'bg-muted text-muted-foreground',
-  pending: 'bg-warning/10 text-warning',
-  approved: 'bg-success/10 text-success',
-  cancelled: 'bg-destructive/10 text-destructive',
-  completed: 'bg-info/10 text-info',
+  draft: "bg-muted text-muted-foreground",
+  pending: "bg-warning/10 text-warning",
+  approved: "bg-success/10 text-success",
+  cancelled: "bg-destructive/10 text-destructive",
+  completed: "bg-info/10 text-info",
 };
 
 const PurchaseOrdersPage = () => {
@@ -57,8 +59,12 @@ const PurchaseOrdersPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebounce(searchQuery, 300);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
-  const [prefillSupplierId, setPrefillSupplierId] = useState<string | undefined>(undefined);
+  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(
+    null,
+  );
+  const [prefillSupplierId, setPrefillSupplierId] = useState<
+    string | undefined
+  >(undefined);
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [printOrderId, setPrintOrderId] = useState<string | null>(null);
   const { toast } = useToast();
@@ -67,13 +73,13 @@ const PurchaseOrdersPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
 
-  const canEdit = hasPermission('purchase_orders', 'edit');
-  const canDelete = hasPermission('purchase_orders', 'delete');
+  const canEdit = hasPermission("purchase_orders", "edit");
+  const canDelete = hasPermission("purchase_orders", "delete");
 
   // URL action: open form dialog
   useEffect(() => {
-    const action = searchParams.get('action');
-    if (action === 'new' || action === 'create') {
+    const action = searchParams.get("action");
+    if (action === "new" || action === "create") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
@@ -102,21 +108,29 @@ const PurchaseOrdersPage = () => {
 
   const deleteMutation = useDeletePurchaseOrder();
   const handleDelete = async (id: string) => {
-    const ok = await verifyPermissionOnServer('purchase_orders', 'delete');
+    const ok = await verifyPermissionOnServer("purchase_orders", "delete");
     if (!ok) {
-      toast({ title: "غير مصرح", description: "ليس لديك صلاحية حذف أوامر الشراء", variant: "destructive" });
+      toast({
+        title: "غير مصرح",
+        description: "ليس لديك صلاحية حذف أوامر الشراء",
+        variant: "destructive",
+      });
       return;
     }
     deleteMutation.mutate(id);
   };
 
-  const { filteredData, filters: tableFilters, setFilter } = useTableFilter(orders);
+  const {
+    filteredData,
+    filters: tableFilters,
+    setFilter,
+  } = useTableFilter(orders);
   const { sortedData, sortConfig, requestSort } = useTableSort(filteredData);
 
   const stats = {
     total: orders.length,
-    pending: orders.filter((o) => o.status === 'pending').length,
-    completed: orders.filter((o) => o.status === 'completed').length,
+    pending: orders.filter((o) => o.status === "pending").length,
+    completed: orders.filter((o) => o.status === "completed").length,
     totalValue: orders.reduce((sum, o) => sum + Number(o.total_amount), 0),
   };
 
@@ -131,7 +145,6 @@ const PurchaseOrdersPage = () => {
   };
 
   const handleRefresh = async () => {
-
     await refetch();
   };
 
@@ -146,7 +159,9 @@ const PurchaseOrdersPage = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">أوامر الشراء</h1>
-          <p className="text-muted-foreground">إدارة أوامر الشراء من الموردين</p>
+          <p className="text-muted-foreground">
+            إدارة أوامر الشراء من الموردين
+          </p>
         </div>
         <div className="flex gap-2">
           {!isMobile && (
@@ -155,12 +170,12 @@ const PurchaseOrdersPage = () => {
               sectionLabel="أوامر الشراء"
               data={sortedData}
               columns={[
-                { key: 'order_number', label: 'رقم الأمر' },
-                { key: 'suppliers.name', label: 'المورد' },
-                { key: 'total_amount', label: 'الإجمالي' },
-                { key: 'status', label: 'الحالة' },
-                { key: 'expected_date', label: 'تاريخ التوريد المتوقع' },
-                { key: 'created_at', label: 'تاريخ الإنشاء' },
+                { key: "order_number", label: "رقم الأمر" },
+                { key: "suppliers.name", label: "المورد" },
+                { key: "total_amount", label: "الإجمالي" },
+                { key: "status", label: "الحالة" },
+                { key: "expected_date", label: "تاريخ التوريد المتوقع" },
+                { key: "created_at", label: "تاريخ الإنشاء" },
               ]}
             />
           )}
@@ -204,7 +219,6 @@ const PurchaseOrdersPage = () => {
                 onNew={handleNew}
                 statusLabels={statusLabels}
               />
-
             </div>
           </PullToRefresh>
         )

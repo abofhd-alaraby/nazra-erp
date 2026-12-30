@@ -15,7 +15,9 @@ export class Instant {
 
   static fromEpochMillis(epochMillis: number): Instant {
     if (!Number.isFinite(epochMillis)) {
-      throw new RangeError("Instant.fromEpochMillis: epochMillis must be finite");
+      throw new RangeError(
+        "Instant.fromEpochMillis: epochMillis must be finite",
+      );
     }
     return new Instant(Math.trunc(epochMillis));
   }

@@ -1,9 +1,9 @@
-import React, { ReactElement } from 'react';
-import { render, RenderOptions } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter } from './router-shim';
-import { Toaster } from '@/components/ui/toaster';
-import { Toaster as Sonner } from '@/components/ui/sonner';
+import React, { ReactElement } from "react";
+import { render, RenderOptions } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter } from "./router-shim";
+import { Toaster } from "@/components/ui/toaster";
+import { Toaster as Sonner } from "@/components/ui/sonner";
 
 // Create a new QueryClient for each test
 const createTestQueryClient = () =>
@@ -40,11 +40,11 @@ const AllTheProviders = ({ children }: AllTheProvidersProps) => {
 
 const customRender = (
   ui: ReactElement,
-  options?: Omit<RenderOptions, 'wrapper'>
+  options?: Omit<RenderOptions, "wrapper">,
 ) => render(ui, { wrapper: AllTheProviders, ...options });
 
 // Re-export everything
-export * from '@testing-library/react';
+export * from "@testing-library/react";
 
 // Override render method
 export { customRender as render };
@@ -62,9 +62,11 @@ export const createMockEvent = (overrides = {}) => ({
 
 // Helper for form testing
 export const fillInput = async (
-  userEvent: ReturnType<typeof import('@testing-library/user-event').default.setup>,
+  userEvent: ReturnType<
+    typeof import("@testing-library/user-event").default.setup
+  >,
   element: HTMLElement,
-  value: string
+  value: string,
 ) => {
   await userEvent.clear(element);
   await userEvent.type(element, value);

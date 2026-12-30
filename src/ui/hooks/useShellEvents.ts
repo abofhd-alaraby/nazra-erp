@@ -7,7 +7,7 @@ import type { ShellEventMap, ShellEventName } from "../layout/types";
 
 export function useShellEvent<E extends ShellEventName>(
   event: E,
-  listener: (payload: ShellEventMap[E]) => void
+  listener: (payload: ShellEventMap[E]) => void,
 ) {
   const bus = useShellEventBus();
   useEffect(() => bus.on(event, listener), [bus, event, listener]);

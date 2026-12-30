@@ -106,9 +106,19 @@ const entries = [...symbols].sort().map((symbol) => {
   const meta = CATEGORY[symbol];
   if (!meta) {
     unknown.push(symbol);
-    return { symbol, kind: "unknown", visibility: "public", category: "unknown" };
+    return {
+      symbol,
+      kind: "unknown",
+      visibility: "public",
+      category: "unknown",
+    };
   }
-  return { symbol, kind: meta.kind, visibility: "public", category: meta.category };
+  return {
+    symbol,
+    kind: meta.kind,
+    visibility: "public",
+    category: meta.category,
+  };
 });
 
 const byCategory = entries.reduce((acc, e) => {

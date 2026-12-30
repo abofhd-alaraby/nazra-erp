@@ -4,7 +4,13 @@
  * Emits coupling, cohesion, fan-in/out, layer violations, cycles, and
  * Martin's Instability metric per module.
  */
-import { readdirSync, readFileSync, statSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join, extname, relative, dirname } from "node:path";
 
 const ROOT = process.cwd();
@@ -42,7 +48,12 @@ for (const rel of files) {
     // best-effort resolve to module bucket
     const targetMod = spec.startsWith("@/")
       ? "src/" + spec.slice(2).split("/").slice(0, 2).join("/")
-      : moduleOf(relative(ROOT, join(dirname(join(ROOT, rel)), spec)).replace(/\\/g, "/"));
+      : moduleOf(
+          relative(ROOT, join(dirname(join(ROOT, rel)), spec)).replace(
+            /\\/g,
+            "/",
+          ),
+        );
     if (targetMod === fromMod) continue;
     if (!modOut.has(fromMod)) modOut.set(fromMod, new Set());
     modOut.get(fromMod).add(targetMod);
@@ -54,19 +65,31 @@ for (const rel of files) {
 const modules = new Set([...modIn.keys(), ...modOut.keys()]);
 const stability = [];
 for (const mod of modules) {
-  const ce = (modOut.get(mod)?.size) ?? 0;
-  const ca = (modIn.get(mod)?.size) ?? 0;
+  const ce = modOut.get(mod)?.size ?? 0;
+  const ca = modIn.get(mod)?.size ?? 0;
   const total = ce + ca;
   const I = total === 0 ? 0 : ce / total;
-  stability.push({ module: mod, fanIn: ca, fanOut: ce, instability: Number(I.toFixed(3)) });
+  stability.push({
+    module: mod,
+    fanIn: ca,
+    fanOut: ce,
+    instability: Number(I.toFixed(3)),
+  });
 }
 stability.sort((a, b) => b.fanIn - a.fanIn);
 
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, "ui-architecture-health.json"), JSON.stringify({
-  generatedAt: new Date().toISOString(),
-  moduleCount: modules.size,
-  fileCount: files.length,
-  stability: stability.slice(0, 40),
-}, null, 2));
+writeFileSync(
+  join(OUT, "ui-architecture-health.json"),
+  JSON.stringify(
+    {
+      generatedAt: new Date().toISOString(),
+      moduleCount: modules.size,
+      fileCount: files.length,
+      stability: stability.slice(0, 40),
+    },
+    null,
+    2,
+  ),
+);
 console.log(`[ui-architecture-health] ${modules.size} modules analyzed`);

@@ -1,13 +1,33 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Settings2, GripVertical, Eye, EyeOff } from "@/ui/icons";
-import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useToast } from "@/hooks/use-toast";
 
@@ -34,8 +54,13 @@ interface SortableFieldProps {
   onLabelChange: (label: string) => void;
 }
 
-function SortableField({ field, onToggleVisibility, onLabelChange }: SortableFieldProps) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: field.id });
+function SortableField({
+  field,
+  onToggleVisibility,
+  onLabelChange,
+}: SortableFieldProps) {
+  const { attributes, listeners, setNodeRef, transform, transition } =
+    useSortable({ id: field.id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -48,10 +73,14 @@ function SortableField({ field, onToggleVisibility, onLabelChange }: SortableFie
       style={style}
       className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border"
     >
-      <div {...attributes} {...listeners} className="cursor-grab hover:text-primary">
+      <div
+        {...attributes}
+        {...listeners}
+        className="cursor-grab hover:text-primary"
+      >
         <GripVertical className="h-4 w-4" />
       </div>
-      
+
       <Button
         variant="ghost"
         size="icon"
@@ -65,16 +94,18 @@ function SortableField({ field, onToggleVisibility, onLabelChange }: SortableFie
           <EyeOff className="h-4 w-4 text-muted-foreground" />
         )}
       </Button>
-      
+
       <Input
         value={field.label}
         onChange={(e) => onLabelChange(e.target.value)}
         className="flex-1"
         disabled={!field.editable}
       />
-      
-      <span className="text-xs text-muted-foreground font-mono">{field.key}</span>
-      
+
+      <span className="text-xs text-muted-foreground font-mono">
+        {field.key}
+      </span>
+
       {field.required && (
         <span className="text-xs bg-primary/10 text-primary-text px-2 py-0.5 rounded">
           مطلوب
@@ -84,12 +115,12 @@ function SortableField({ field, onToggleVisibility, onLabelChange }: SortableFie
   );
 }
 
-export function InlineCustomizer({ 
-  section, 
-  sectionLabel, 
-  fields, 
+export function InlineCustomizer({
+  section,
+  sectionLabel,
+  fields,
   onFieldsChange,
-  children 
+  children,
 }: InlineCustomizerProps) {
   const { toast } = useToast();
   const [localFields, setLocalFields] = useState<FieldConfig[]>(fields);
@@ -97,7 +128,9 @@ export function InlineCustomizer({
 
   const sensors = useSensors(
     useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -111,13 +144,13 @@ export function InlineCustomizer({
 
   const toggleVisibility = (fieldId: string) => {
     setLocalFields((prev) =>
-      prev.map((f) => (f.id === fieldId ? { ...f, visible: !f.visible } : f))
+      prev.map((f) => (f.id === fieldId ? { ...f, visible: !f.visible } : f)),
     );
   };
 
   const updateLabel = (fieldId: string, label: string) => {
     setLocalFields((prev) =>
-      prev.map((f) => (f.id === fieldId ? { ...f, label } : f))
+      prev.map((f) => (f.id === fieldId ? { ...f, label } : f)),
     );
   };
 
@@ -137,7 +170,7 @@ export function InlineCustomizer({
 
   const hideOptional = () => {
     setLocalFields((prev) =>
-      prev.map((f) => ({ ...f, visible: f.required ? true : false }))
+      prev.map((f) => ({ ...f, visible: f.required ? true : false })),
     );
   };
 
@@ -158,8 +191,12 @@ export function InlineCustomizer({
         <div className="mt-6 space-y-6">
           <Tabs defaultValue="fields">
             <TabsList className="w-full">
-              <TabsTrigger value="fields" className="flex-1">الحقول</TabsTrigger>
-              <TabsTrigger value="layout" className="flex-1">التخطيط</TabsTrigger>
+              <TabsTrigger value="fields" className="flex-1">
+                الحقول
+              </TabsTrigger>
+              <TabsTrigger value="layout" className="flex-1">
+                التخطيط
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="fields" className="space-y-4 mt-4">
@@ -232,9 +269,12 @@ export function InlineCustomizer({
 }
 
 // Hook to use with forms
-export function useInlineCustomizer(section: string, defaultFields: FieldConfig[]) {
+export function useInlineCustomizer(
+  section: string,
+  defaultFields: FieldConfig[],
+) {
   const STORAGE_KEY = `inline_customizer_${section}`;
-  
+
   const [fields, setFields] = useState<FieldConfig[]>(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {

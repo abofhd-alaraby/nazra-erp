@@ -8,14 +8,24 @@ import { decideRedirect } from "@/lib/auth/homeRedirect";
 
 export const Route = createFileRoute("/")({
   ssr: false,
-  head: () => ({ meta: [
-    { title: "نظرة | نظام ERP عربي للشركات المصرية" },
-    { name: "description", content: "نظرة: إدارة المبيعات والمشتريات والمخزون والحسابات بالجنيه المصري في واجهة عربية واحدة." },
-    { property: "og:title", content: "نظرة | نظام ERP عربي للشركات المصرية" },
-    { property: "og:description", content: "إدارة المبيعات والمخزون والحسابات بالجنيه المصري في واجهة عربية." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary" },
-  ] }),
+  head: () => ({
+    meta: [
+      { title: "نظرة | نظام ERP عربي للشركات المصرية" },
+      {
+        name: "description",
+        content:
+          "نظرة: إدارة المبيعات والمشتريات والمخزون والحسابات بالجنيه المصري في واجهة عربية واحدة.",
+      },
+      { property: "og:title", content: "نظرة | نظام ERP عربي للشركات المصرية" },
+      {
+        property: "og:description",
+        content:
+          "إدارة المبيعات والمخزون والحسابات بالجنيه المصري في واجهة عربية.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: HomeGate,
 });
 
@@ -26,7 +36,11 @@ function HomeGate() {
 
   useEffect(() => {
     if (decision.kind === "redirect") navigate(decision.to, { replace: true });
-  }, [decision.kind, decision.kind === "redirect" ? decision.to : "", navigate]);
+  }, [
+    decision.kind,
+    decision.kind === "redirect" ? decision.to : "",
+    navigate,
+  ]);
 
   if (decision.kind === "landing") return <LandingPage />;
   return <AppInitSkeleton />;

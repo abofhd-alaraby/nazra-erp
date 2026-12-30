@@ -1,0 +1,20 @@
+{
+  "budget": 867,
+  "target": 700,
+  "targetBy": "2027-01-31",
+  "stepDown": "كل حزمة بتنضّف ملف بتخفّض الرقم في نفس الكوميت — ممنوع ينزل ملف من غير ما الـbudget ينزل معاه",
+  "exempt": [
+    {
+      "file": "src/lib/themeManager.ts",
+      "reason": "مصدر الألوان: themePalettes وcontrastWhite هما تعريف القيم نفسها، فالألوان الحرفية هنا تعريف مش مخالفة."
+    }
+  ],
+  "separateBudgets": [
+    {
+      "glob": "src/pages/dev/designSystem/**",
+      "label": "dev preview surfaces",
+      "budget": 97,
+      "reason": "شاشات معاينة داخلية، محتواها بيكبر طبيعي مع كل مكوّن جديد؛ ميزانية لوحدها عشان متاكلش ميزانية كود المستخدم."
+    }
+  ]
+}

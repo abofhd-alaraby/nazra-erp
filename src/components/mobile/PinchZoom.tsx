@@ -1,5 +1,5 @@
-import { useState, useRef, useCallback, memo } from 'react';
-import { cn } from '@/lib/utils';
+import { useState, useRef, useCallback, memo } from "react";
+import { cn } from "@/lib/utils";
 
 interface PinchZoomProps {
   children: React.ReactNode;
@@ -19,7 +19,7 @@ function PinchZoom({
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isPinching, setIsPinching] = useState(false);
-  
+
   const containerRef = useRef<HTMLDivElement>(null);
   const initialDistance = useRef(0);
   const initialScale = useRef(1);
@@ -39,55 +39,68 @@ function PinchZoom({
     y: (touch1.clientY + touch2.clientY) / 2,
   });
 
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      e.preventDefault();
-      setIsPinching(true);
-      
-      const touch1 = e.touches[0];
-      const touch2 = e.touches[1];
-      
-      initialDistance.current = getDistance(touch1, touch2);
-      initialScale.current = scale;
-      initialCenter.current = getCenter(touch1, touch2);
-      lastPosition.current = position;
-    }
-  }, [scale, position]);
+  const handleTouchStart = useCallback(
+    (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        setIsPinching(true);
 
-  const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    if (e.touches.length === 2 && isPinching) {
-      e.preventDefault();
-      
-      const touch1 = e.touches[0];
-      const touch2 = e.touches[1];
-      
-      // حساب المقياس الجديد
-      const currentDistance = getDistance(touch1, touch2);
-      const scaleChange = currentDistance / initialDistance.current;
-      const newScale = Math.min(maxScale, Math.max(minScale, initialScale.current * scaleChange));
-      
-      // حساب المركز الجديد
-      const currentCenter = getCenter(touch1, touch2);
-      const centerDelta = {
-        x: currentCenter.x - initialCenter.current.x,
-        y: currentCenter.y - initialCenter.current.y,
-      };
-      
-      // تحديث الموقع مع المقياس
-      const newPosition = {
-        x: lastPosition.current.x + centerDelta.x * (newScale / initialScale.current - 1),
-        y: lastPosition.current.y + centerDelta.y * (newScale / initialScale.current - 1),
-      };
-      
-      setScale(newScale);
-      setPosition(newPosition);
-      onZoomChange?.(newScale);
-    }
-  }, [isPinching, maxScale, minScale, onZoomChange]);
+        const touch1 = e.touches[0];
+        const touch2 = e.touches[1];
+
+        initialDistance.current = getDistance(touch1, touch2);
+        initialScale.current = scale;
+        initialCenter.current = getCenter(touch1, touch2);
+        lastPosition.current = position;
+      }
+    },
+    [scale, position],
+  );
+
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent) => {
+      if (e.touches.length === 2 && isPinching) {
+        e.preventDefault();
+
+        const touch1 = e.touches[0];
+        const touch2 = e.touches[1];
+
+        // حساب المقياس الجديد
+        const currentDistance = getDistance(touch1, touch2);
+        const scaleChange = currentDistance / initialDistance.current;
+        const newScale = Math.min(
+          maxScale,
+          Math.max(minScale, initialScale.current * scaleChange),
+        );
+
+        // حساب المركز الجديد
+        const currentCenter = getCenter(touch1, touch2);
+        const centerDelta = {
+          x: currentCenter.x - initialCenter.current.x,
+          y: currentCenter.y - initialCenter.current.y,
+        };
+
+        // تحديث الموقع مع المقياس
+        const newPosition = {
+          x:
+            lastPosition.current.x +
+            centerDelta.x * (newScale / initialScale.current - 1),
+          y:
+            lastPosition.current.y +
+            centerDelta.y * (newScale / initialScale.current - 1),
+        };
+
+        setScale(newScale);
+        setPosition(newPosition);
+        onZoomChange?.(newScale);
+      }
+    },
+    [isPinching, maxScale, minScale, onZoomChange],
+  );
 
   const handleTouchEnd = useCallback(() => {
     setIsPinching(false);
-    
+
     // إعادة الضبط إذا كان المقياس قريباً من 1
     if (scale < 1.1) {
       setScale(1);
@@ -111,7 +124,7 @@ function PinchZoom({
   return (
     <div
       ref={containerRef}
-      className={cn('overflow-hidden touch-none', className)}
+      className={cn("overflow-hidden touch-none", className)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -119,8 +132,8 @@ function PinchZoom({
     >
       <div
         className={cn(
-          'origin-center',
-          !isPinching && 'transition-transform duration-200'
+          "origin-center",
+          !isPinching && "transition-transform duration-200",
         )}
         style={{
           transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
@@ -128,7 +141,7 @@ function PinchZoom({
       >
         {children}
       </div>
-      
+
       {/* مؤشر المقياس */}
       {scale > 1 && (
         <div className="absolute bottom-4 end-1/2 -translate-x-1/2 bg-black/70 text-white text-xs px-3 py-1.5 rounded-full">

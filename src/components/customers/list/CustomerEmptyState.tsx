@@ -1,6 +1,6 @@
-import React from 'react';
-import { Users, Plus, FileSpreadsheet, TrendingUp } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import React from "react";
+import { Users, Plus, FileSpreadsheet, TrendingUp } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 
 interface CustomerEmptyStateProps {
   hasActiveFilters?: boolean;
@@ -9,7 +9,12 @@ interface CustomerEmptyStateProps {
   onImport?: () => void;
 }
 
-export function CustomerEmptyState({ hasActiveFilters, onClearFilters, onAdd, onImport }: CustomerEmptyStateProps) {
+export function CustomerEmptyState({
+  hasActiveFilters,
+  onClearFilters,
+  onAdd,
+  onImport,
+}: CustomerEmptyStateProps) {
   if (hasActiveFilters) {
     return (
       <div className="flex flex-col items-center justify-center py-16 px-4 text-center animate-fade-in">
@@ -18,7 +23,8 @@ export function CustomerEmptyState({ hasActiveFilters, onClearFilters, onAdd, on
         </div>
         <h3 className="text-lg font-semibold mb-1">لا توجد نتائج</h3>
         <p className="text-sm text-muted-foreground mb-4 max-w-xs">
-          لم نجد عملاء مطابقين. جرّب البحث بجزء أقل من الاسم أو إزالة بعض الفلاتر.
+          لم نجد عملاء مطابقين. جرّب البحث بجزء أقل من الاسم أو إزالة بعض
+          الفلاتر.
         </p>
         {onClearFilters && (
           <Button variant="outline" onClick={onClearFilters}>
@@ -49,15 +55,21 @@ export function CustomerEmptyState({ hasActiveFilters, onClearFilters, onAdd, on
       {/* Steps */}
       <div className="flex items-center gap-6 mb-6 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
-          <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-3xs font-bold">1</span>
+          <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-3xs font-bold">
+            1
+          </span>
           أضف أول عميل
         </div>
         <div className="flex items-center gap-2">
-          <span className="h-6 w-6 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-3xs font-bold">2</span>
+          <span className="h-6 w-6 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-3xs font-bold">
+            2
+          </span>
           أنشئ فاتورة
         </div>
         <div className="flex items-center gap-2">
-          <span className="h-6 w-6 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-3xs font-bold">3</span>
+          <span className="h-6 w-6 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-3xs font-bold">
+            3
+          </span>
           تابع المبيعات
         </div>
       </div>

@@ -4,12 +4,15 @@
  *
  * ملاحظة: tenant_id يُحقن من useTenant، وكل الكتابات محمية بـ RLS (admin فقط).
  */
-import { supabase } from '@/integrations/supabase/client';
-import type { DocumentRenderProfile, ProfileScope } from '@/domain/pdf/entities/DocumentRenderProfile';
-import { createDefaultProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
-import { mapRepoError } from './_base';
+import { supabase } from "@/integrations/supabase/client";
+import type {
+  DocumentRenderProfile,
+  ProfileScope,
+} from "@/domain/pdf/entities/DocumentRenderProfile";
+import { createDefaultProfile } from "@/domain/pdf/entities/DocumentRenderProfile";
+import { mapRepoError } from "./_base";
 
-const TABLE = 'tenant_pdf_profiles';
+const TABLE = "tenant_pdf_profiles";
 
 type DbRow = {
   id: string;
@@ -58,23 +61,23 @@ export const pdfProfilesRepository = {
    */
   async findActive(
     tenantId: string,
-    scopeType: ProfileScope = 'global',
+    scopeType: ProfileScope = "global",
     scopeId: string | null = null,
   ): Promise<DocumentRenderProfile | null> {
     const query = supabase
       .from(TABLE as never)
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .eq('scope_type', scopeType)
-      .eq('is_active', true)
-      .order('version', { ascending: false })
+      .select("*")
+      .eq("tenant_id", tenantId)
+      .eq("scope_type", scopeType)
+      .eq("is_active", true)
+      .order("version", { ascending: false })
       .limit(1);
 
     const { data, error } = scopeId
-      ? await query.eq('scope_id', scopeId)
-      : await query.is('scope_id', null);
+      ? await query.eq("scope_id", scopeId)
+      : await query.is("scope_id", null);
 
-    if (error) throw mapRepoError(error, 'تعذّر تحميل ملف تصيير المستندات');
+    if (error) throw mapRepoError(error, "تعذّر تحميل ملف تصيير المستندات");
     const rows = (data as unknown as DbRow[]) ?? [];
     return rows[0] ? rowToProfile(rows[0]) : null;
   },
@@ -84,7 +87,7 @@ export const pdfProfilesRepository = {
    * لا ينشئ نسخة جديدة (versioning) — هذا يُترك لخدمة منفصلة لاحقاً.
    */
   async upsert(profile: DocumentRenderProfile): Promise<DocumentRenderProfile> {
-    if (!profile.tenantId) throw new Error('tenant_id مطلوب');
+    if (!profile.tenantId) throw new Error("tenant_id مطلوب");
     const payload = {
       tenant_id: profile.tenantId,
       scope_type: profile.scopeType,
@@ -103,36 +106,38 @@ export const pdfProfilesRepository = {
       const { data, error } = await supabase
         .from(TABLE as never)
         .update(payload as never)
-        .eq('id', profile.id)
-        .select('*')
+        .eq("id", profile.id)
+        .select("*")
         .single();
-      if (error) throw mapRepoError(error, 'تعذّر حفظ ملف التصيير');
+      if (error) throw mapRepoError(error, "تعذّر حفظ ملف التصيير");
       return rowToProfile(data as unknown as DbRow);
     }
 
     const { data, error } = await supabase
       .from(TABLE as never)
       .insert(payload as never)
-      .select('*')
+      .select("*")
       .single();
-    if (error) throw mapRepoError(error, 'تعذّر إنشاء ملف التصيير');
+    if (error) throw mapRepoError(error, "تعذّر إنشاء ملف التصيير");
     return rowToProfile(data as unknown as DbRow);
   },
 
   async listAuditLog(profileId: string, limit = 20) {
     const { data, error } = await supabase
-      .from('tenant_pdf_profile_audit' as never)
-      .select('id, action, diff, performed_by, performed_at')
-      .eq('profile_id', profileId)
-      .order('performed_at', { ascending: false })
+      .from("tenant_pdf_profile_audit" as never)
+      .select("id, action, diff, performed_by, performed_at")
+      .eq("profile_id", profileId)
+      .order("performed_at", { ascending: false })
       .limit(limit);
-    if (error) throw mapRepoError(error, 'تعذّر تحميل سجل التدقيق');
-    return (data as unknown as Array<{
-      id: string;
-      action: string;
-      diff: Record<string, unknown>;
-      performed_by: string | null;
-      performed_at: string;
-    }>) ?? [];
+    if (error) throw mapRepoError(error, "تعذّر تحميل سجل التدقيق");
+    return (
+      (data as unknown as Array<{
+        id: string;
+        action: string;
+        diff: Record<string, unknown>;
+        performed_by: string | null;
+        performed_at: string;
+      }>) ?? []
+    );
   },
 };

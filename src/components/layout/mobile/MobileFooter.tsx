@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button';
-import { Moon, Sun, Settings, LogOut } from '@/ui/icons';
+import { Button } from "@/components/ui/button";
+import { Moon, Sun, Settings, LogOut } from "@/ui/icons";
 
 interface MobileFooterProps {
   isDark: boolean;
@@ -23,8 +23,12 @@ export function MobileFooter({
           className="flex-1 h-8 text-xs gap-1.5"
           onClick={onThemeToggle}
         >
-          {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          {isDark ? 'فاتح' : 'داكن'}
+          {isDark ? (
+            <Sun className="h-3.5 w-3.5" />
+          ) : (
+            <Moon className="h-3.5 w-3.5" />
+          )}
+          {isDark ? "فاتح" : "داكن"}
         </Button>
         <Button
           variant="outline"

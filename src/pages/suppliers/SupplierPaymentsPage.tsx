@@ -1,14 +1,14 @@
-import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from '@/lib/router-compat';
-import { supplierPaymentRepository } from '@/application/queries/supplier-payments';
-import { listActiveSuppliersForSelect } from '@/application/queries/suppliers';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "@/lib/router-compat";
+import { supplierPaymentRepository } from "@/application/queries/supplier-payments";
+import { listActiveSuppliersForSelect } from "@/application/queries/suppliers";
+import { format } from "date-fns";
+import { ar } from "date-fns/locale";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -16,67 +16,80 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
-import SupplierPaymentDialog from '@/components/suppliers/SupplierPaymentDialog';
-import { ListErrorState } from '@/components/shared/ListErrorState';
-import { EmptyState } from '@/components/shared/EmptyState';
-import { Plus, Search, Wallet, Calendar, Building2 } from '@/ui/icons';
-import { formatMoney } from '@/lib/format';
-import { SURFACE_TONE_CLASS } from '@/ui/composites';
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import SupplierPaymentDialog from "@/components/suppliers/SupplierPaymentDialog";
+import { ListErrorState } from "@/components/shared/ListErrorState";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Plus, Search, Wallet, Calendar, Building2 } from "@/ui/icons";
+import { formatMoney } from "@/lib/format";
+import { SURFACE_TONE_CLASS } from "@/ui/composites";
 
 const paymentMethodLabels: Record<string, string> = {
-  cash: 'نقدي',
-  bank_transfer: 'تحويل بنكي',
-  credit: 'آجل',
-  installment: 'أقساط',
-  advance_payment: 'دفعة مقدمة',
+  cash: "نقدي",
+  bank_transfer: "تحويل بنكي",
+  credit: "آجل",
+  installment: "أقساط",
+  advance_payment: "دفعة مقدمة",
 };
 
 export default function SupplierPaymentsPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSupplier, setSelectedSupplier] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedSupplier, setSelectedSupplier] = useState<string>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Listen for URL action parameter to open dialog
   useEffect(() => {
-    const action = searchParams.get('action');
-    if (action === 'new' || action === 'create') {
+    const action = searchParams.get("action");
+    if (action === "new" || action === "create") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
 
-  const { data: payments, isLoading: paymentsLoading, error: paymentsError, refetch: refetchPayments } = useQuery({
-    queryKey: ['supplier-payments'],
+  const {
+    data: payments,
+    isLoading: paymentsLoading,
+    error: paymentsError,
+    refetch: refetchPayments,
+  } = useQuery({
+    queryKey: ["supplier-payments"],
     queryFn: () => supplierPaymentRepository.list(),
   });
 
   const { data: suppliers } = useQuery({
-    queryKey: ['suppliers-active-select'],
+    queryKey: ["suppliers-active-select"],
     queryFn: () => listActiveSuppliersForSelect(),
   });
 
   const filteredPayments = payments?.filter((payment) => {
-    const matchesSearch = 
-      payment.payment_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      payment.suppliers?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      payment.reference_number?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesSupplier = selectedSupplier === 'all' || payment.supplier_id === selectedSupplier;
-    
+    const matchesSearch =
+      payment.payment_number
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase()) ||
+      payment.suppliers?.name
+        ?.toLowerCase()
+        .includes(searchQuery.toLowerCase()) ||
+      payment.reference_number
+        ?.toLowerCase()
+        .includes(searchQuery.toLowerCase());
+
+    const matchesSupplier =
+      selectedSupplier === "all" || payment.supplier_id === selectedSupplier;
+
     return matchesSearch && matchesSupplier;
   });
 
-  const totalPayments = filteredPayments?.reduce((sum, p) => sum + p.amount, 0) || 0;
+  const totalPayments =
+    filteredPayments?.reduce((sum, p) => sum + p.amount, 0) || 0;
 
   return (
     <div className="p-4 md:p-6 space-y-6">
@@ -84,7 +97,9 @@ export default function SupplierPaymentsPage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">مدفوعات الموردين</h1>
-          <p className="text-muted-foreground">إدارة ومتابعة المدفوعات للموردين</p>
+          <p className="text-muted-foreground">
+            إدارة ومتابعة المدفوعات للموردين
+          </p>
         </div>
         <Button onClick={() => setDialogOpen(true)} className="gap-2">
           <Plus className="h-4 w-4" />
@@ -101,8 +116,12 @@ export default function SupplierPaymentsPage() {
                 <Wallet className="h-5 w-5 text-success-text" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">إجمالي المدفوعات</p>
-                <p className="text-xl font-bold">{formatMoney(totalPayments)}</p>
+                <p className="text-sm text-muted-foreground">
+                  إجمالي المدفوعات
+                </p>
+                <p className="text-xl font-bold">
+                  {formatMoney(totalPayments)}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -115,7 +134,9 @@ export default function SupplierPaymentsPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">عدد العمليات</p>
-                <p className="text-xl font-bold">{filteredPayments?.length || 0}</p>
+                <p className="text-xl font-bold">
+                  {filteredPayments?.length || 0}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -124,10 +145,14 @@ export default function SupplierPaymentsPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-violet/10 rounded-lg">
-                <Building2 className={`h-5 w-5 ${SURFACE_TONE_CLASS.violet.text}`} />
+                <Building2
+                  className={`h-5 w-5 ${SURFACE_TONE_CLASS.violet.text}`}
+                />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">الموردين النشطين</p>
+                <p className="text-sm text-muted-foreground">
+                  الموردين النشطين
+                </p>
                 <p className="text-xl font-bold">{suppliers?.length || 0}</p>
               </div>
             </div>
@@ -148,7 +173,10 @@ export default function SupplierPaymentsPage() {
                 className="pe-10"
               />
             </div>
-            <Select value={selectedSupplier} onValueChange={setSelectedSupplier}>
+            <Select
+              value={selectedSupplier}
+              onValueChange={setSelectedSupplier}
+            >
               <SelectTrigger className="w-full md:w-[200px]">
                 <SelectValue placeholder="جميع الموردين" />
               </SelectTrigger>
@@ -178,16 +206,37 @@ export default function SupplierPaymentsPage() {
               ))}
             </div>
           ) : paymentsError ? (
-            <ListErrorState error={paymentsError} onRetry={() => refetchPayments()} />
+            <ListErrorState
+              error={paymentsError}
+              onRetry={() => refetchPayments()}
+            />
           ) : filteredPayments?.length === 0 ? (
             <EmptyState
               icon={Wallet}
-              title={searchQuery || selectedSupplier !== 'all' ? 'لا توجد نتائج' : 'لا توجد مدفوعات'}
-              description={searchQuery || selectedSupplier !== 'all' ? 'جرّب تعديل البحث أو الفلتر' : 'ابدأ بتسجيل أول دفعة لمورد'}
+              title={
+                searchQuery || selectedSupplier !== "all"
+                  ? "لا توجد نتائج"
+                  : "لا توجد مدفوعات"
+              }
+              description={
+                searchQuery || selectedSupplier !== "all"
+                  ? "جرّب تعديل البحث أو الفلتر"
+                  : "ابدأ بتسجيل أول دفعة لمورد"
+              }
               action={
-                searchQuery || selectedSupplier !== 'all'
-                  ? { label: 'مسح الفلاتر', onClick: () => { setSearchQuery(''); setSelectedSupplier('all'); } }
-                  : { label: 'تسجيل دفعة', onClick: () => setDialogOpen(true), icon: Plus }
+                searchQuery || selectedSupplier !== "all"
+                  ? {
+                      label: "مسح الفلاتر",
+                      onClick: () => {
+                        setSearchQuery("");
+                        setSelectedSupplier("all");
+                      },
+                    }
+                  : {
+                      label: "تسجيل دفعة",
+                      onClick: () => setDialogOpen(true),
+                      icon: Plus,
+                    }
               }
             />
           ) : (
@@ -206,20 +255,25 @@ export default function SupplierPaymentsPage() {
                 <TableBody>
                   {filteredPayments?.map((payment) => (
                     <TableRow key={payment.id}>
-                      <TableCell className="font-medium">{payment.payment_number}</TableCell>
+                      <TableCell className="font-medium">
+                        {payment.payment_number}
+                      </TableCell>
                       <TableCell>{payment.suppliers?.name}</TableCell>
                       <TableCell className="font-semibold text-success-text">
                         {formatMoney(payment.amount)}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline">
-                          {paymentMethodLabels[payment.payment_method] || payment.payment_method}
+                          {paymentMethodLabels[payment.payment_method] ||
+                            payment.payment_method}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {format(new Date(payment.payment_date), 'dd MMM yyyy', { locale: ar })}
+                        {format(new Date(payment.payment_date), "dd MMM yyyy", {
+                          locale: ar,
+                        })}
                       </TableCell>
-                      <TableCell>{payment.reference_number || '-'}</TableCell>
+                      <TableCell>{payment.reference_number || "-"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

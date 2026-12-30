@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
 interface UseIntersectionObserverOptions {
   threshold?: number | number[];
@@ -8,12 +8,12 @@ interface UseIntersectionObserverOptions {
 }
 
 export function useIntersectionObserver(
-  options: UseIntersectionObserverOptions = {}
+  options: UseIntersectionObserverOptions = {},
 ): [React.RefObject<HTMLDivElement | null>, boolean] {
   const {
     threshold = 0,
     root = null,
-    rootMargin = '0px',
+    rootMargin = "0px",
     freezeOnceVisible = false,
   } = options;
 
@@ -29,13 +29,13 @@ export function useIntersectionObserver(
       ([entry]) => {
         const isIntersecting = entry.isIntersecting;
         setIsVisible(isIntersecting);
-        
+
         if (isIntersecting && freezeOnceVisible) {
           frozen.current = true;
           observer.disconnect();
         }
       },
-      { threshold, root, rootMargin }
+      { threshold, root, rootMargin },
     );
 
     observer.observe(element);
@@ -51,7 +51,7 @@ export function useIntersectionObserver(
  */
 export function useLazyLoad<T>(
   loader: () => Promise<T>,
-  options?: UseIntersectionObserverOptions
+  options?: UseIntersectionObserverOptions,
 ): [React.RefObject<HTMLDivElement | null>, T | null, boolean] {
   const [ref, isVisible] = useIntersectionObserver({
     ...options,
