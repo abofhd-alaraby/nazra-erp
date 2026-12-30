@@ -32,14 +32,46 @@
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
+-- عقد التجهيز والدخول (مقروء من الريبو، مش من الذاكرة)
+--
+-- السلَج: حروف لاتينية صغيرة وأرقام وشرطات، من 3 لـ 40 حرفًا، فريد على مستوى
+--   المنصة. النواة بتولّد سلَجًا عشوائيًا لو الاسم عربي والسلَج فاضي. الغلاف
+--   بيرفض المكرر بـSLUG_TAKEN قبل النواة.
+-- مدة التجربة: 0–90 يومًا. 0 مسموح (شركة بلا تجربة)، وأكثر من 90 مرفوض لأن
+--   التجربة أداة بيع مش اشتراك مفتوح — النواة نفسها بترفضه.
+-- platform_owner_candidates: بترجّع الحسابات اللي تنفع مالك: بريد مؤكد، مش
+--   مالك منصة، ومش تابع لشركة (قيد مستخدم واحد = شركة واحدة). مستبعد: مالك
+--   المنصة (ممنوع بنيويًا يكون عضوًا)، وأي حساب له عضوية، وأي بريد غير مؤكد.
+--
+-- الأهلية — شرط واحد في كل الدوال، مفيش نسخة أوسع:
+--   `public.is_platform_admin(auth.uid())` صريح ومباشر.
+--   مفيش is_active_member ولا دور إداري ولا auth.uid() فاضي بيدخل الجلسة.
+--   وكل دالة بتتحقق منه **في كل نداء**، مش مرة واحدة عند الدخول.
+--
+-- قاعدة عامة: أي دالة بتتعدّل هنا، أحدث تعريف ليها في الريبو هو المرجع —
+--   مش أول ملف بيتلاقى. (check_financial_limit اتاخد من
+--   20261228174500_h03b_limits_wired.sql، أحدث تعريف، مش 20261209131500.)
+-- ---------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------
 -- 1) جلسة التنقّل — صف واحد لكل مالك منصة، عمرها ٦٠ دقيقة، بلا تجديد صامت
 -- ---------------------------------------------------------------------
 create table if not exists public.platform_tenant_sessions (
   admin_id   uuid primary key references auth.users(id) on delete cascade,
   tenant_id  uuid not null references public.tenants(id) on delete cascade,
+  session_id uuid not null default gen_random_uuid(),
   entered_at timestamptz not null default now(),
   expires_at timestamptz not null default now() + interval '60 minutes'
 );
+
+-- سطر التدقيق لازم يحمل الشركة والجلسة، مش الفاعل بس.
+alter table public.platform_audit_logs add column if not exists tenant_id  uuid;
+alter table public.platform_audit_logs add column if not exists session_id uuid;
+
+comment on column public.platform_audit_logs.tenant_id is
+  'H03: الشركة اللي الحركة اتعملت عليها. مش FK — السطر بيفضل بعد أرشفة الشركة.';
+comment on column public.platform_audit_logs.session_id is
+  'H03: معرّف جلسة مالك المنصة (platform_tenant_sessions.session_id) وقت الحركة.';
 
 comment on table public.platform_tenant_sessions is
   'H03: مالك منصة داخل شركة. جلسة مؤقتة، مفيش عضوية. تنتهي بعد ٦٠ دقيقة بلا تجديد صامت.';
@@ -62,7 +94,10 @@ begin
   end if;
   select s.tenant_id into _t
     from public.platform_tenant_sessions s
-   where s.admin_id = auth.uid() and s.expires_at > now()
+    join public.tenants t on t.id = s.tenant_id
+   where s.admin_id = auth.uid()
+     and s.expires_at > now()
+     and t.archived_at is null      -- شركة مؤرشفة = الجلسة مقفولة فورًا
    limit 1;
   return _t;
 end
@@ -89,7 +124,8 @@ begin
 
   select s.tenant_id, s.expires_at into _t, _exp
     from public.platform_tenant_sessions s
-   where s.admin_id = auth.uid() and s.expires_at > now()
+    join public.tenants t on t.id = s.tenant_id
+   where s.admin_id = auth.uid() and s.expires_at > now() and t.archived_at is null
    limit 1;
 
   if _t is null then
@@ -113,28 +149,35 @@ as $fn$
 declare
   _exp timestamptz := now() + interval '60 minutes';
   _name text;
+  _archived timestamptz;
+  _sid uuid := gen_random_uuid();
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
-  select t.name into _name from public.tenants t where t.id = _tenant_id;
+  select t.name, t.archived_at into _name, _archived from public.tenants t where t.id = _tenant_id;
   if _name is null then
     raise exception 'TENANT_NOT_FOUND' using errcode = '22023';
   end if;
+  if _archived is not null then
+    raise exception 'TENANT_ARCHIVED: الشركة مؤرشفة. رجّعها الأول من صفحة الشركات.' using errcode = '22023';
+  end if;
 
-  insert into public.platform_tenant_sessions (admin_id, tenant_id, entered_at, expires_at)
-  values (auth.uid(), _tenant_id, now(), _exp)
+  insert into public.platform_tenant_sessions (admin_id, tenant_id, session_id, entered_at, expires_at)
+  values (auth.uid(), _tenant_id, _sid, now(), _exp)
   on conflict (admin_id) do update
     set tenant_id = excluded.tenant_id,
+        session_id = excluded.session_id,
         entered_at = excluded.entered_at,
         expires_at = excluded.expires_at;
 
-  insert into public.platform_audit_logs (admin_id, action, target_type, target_id, details)
-  values (auth.uid(), 'enter_tenant', 'tenant', _tenant_id::text,
+  insert into public.platform_audit_logs (admin_id, tenant_id, session_id, action, target_type, target_id, details)
+  values (auth.uid(), _tenant_id, _sid, 'enter_tenant', 'tenant', _tenant_id::text,
           jsonb_build_object('company', _name, 'expires_at', _exp));
 
-  return jsonb_build_object('tenant_id', _tenant_id, 'company', _name, 'expires_at', _exp);
+  return jsonb_build_object('tenant_id', _tenant_id, 'company', _name,
+                            'session_id', _sid, 'expires_at', _exp);
 end
 $fn$;
 
@@ -149,17 +192,19 @@ set search_path to 'public', 'pg_temp'
 as $fn$
 declare
   _t uuid;
+  _sid uuid;
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
-  select s.tenant_id into _t from public.platform_tenant_sessions s where s.admin_id = auth.uid();
+  select s.tenant_id, s.session_id into _t, _sid
+    from public.platform_tenant_sessions s where s.admin_id = auth.uid();
   delete from public.platform_tenant_sessions where admin_id = auth.uid();
 
   if _t is not null then
-    insert into public.platform_audit_logs (admin_id, action, target_type, target_id, details)
-    values (auth.uid(), 'leave_tenant', 'tenant', _t::text, '{}'::jsonb);
+    insert into public.platform_audit_logs (admin_id, tenant_id, session_id, action, target_type, target_id, details)
+    values (auth.uid(), _t, _sid, 'leave_tenant', 'tenant', _t::text, '{}'::jsonb);
   end if;
 
   return _t is not null;
@@ -245,40 +290,45 @@ as $f$
 $f$;
 
 -- ---------------------------------------------------------------------
--- 4) حدود الاعتماد المالي: مالك المنصة مش خاضع لحدود الشركة
---    (النسختان 3-باراميتر و4-باراميتر، بنفس الجسم الأصلي + سطر واحد في الأول)
+-- 4) حدود الاعتماد المالي — **أحدث تعريف في الريبو**
+--    المصدر: supabase/migrations/20261228174500_h03b_limits_wired.sql
+--    (اتاخد بالحرف + سطر المنصة في أوله. التعريف الأقدم 20261209131500
+--     كان هيرجّع limit_enforcement وربط الشركة وإيقاف المستخدم.)
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)
- RETURNS boolean
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
+create or replace function public.check_financial_limit(_user_id uuid, _tenant uuid, _limit_type text, _amount numeric)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
 declare
-  _tenant uuid;
   _role_id uuid;
-  _max_amount numeric;
+  _max_value numeric;
+  _role_value numeric;
+  _enforcement text;
+  _override_amount numeric;
+  _o_inv numeric; _o_cred numeric; _o_disc numeric; _o_susp timestamptz;
   _norm text;
-  _o_inv numeric;
-  _o_cred numeric;
-  _o_disc numeric;
-  _has_override boolean := false;
 begin
-  -- H03: مالك منصة داخل جلسة — مفيش حد اعتماد عليه.
+  -- H03: مالك منصة داخل جلسة على الشركة دي — مش خاضع لحدود الشركة.
+  -- الأهلية من platform_acting_tenant (is_platform_admin صريح + جلسة سارية + شركة غير مؤرشفة).
   if auth.uid() is not null and _user_id = auth.uid()
-     and public.platform_acting_tenant() is not null then
+     and public.platform_acting_tenant() = _tenant then
     return true;
   end if;
 
-  if auth.uid() is not null and _user_id is distinct from auth.uid()
-     and not public.has_role(auth.uid(), 'admin'::public.app_role) then
+  if public.ulim_is_service_call() then
+    null;
+  elsif auth.uid() is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  elsif _tenant is distinct from public.get_current_tenant() then
+    raise exception 'PERMISSION_DENIED' using errcode = '42501';
+  elsif _user_id is distinct from auth.uid()
+        and not public.has_role(auth.uid(), 'admin'::public.app_role) then
     raise exception 'PERMISSION_DENIED' using errcode = '42501';
   end if;
-  if _user_id is null then
-    return false;
-  end if;
-
-  _tenant := public.get_current_tenant();
+  if _user_id is null or _tenant is null then return false; end if;
 
   _norm := case
     when _limit_type in ('invoice', 'invoice_amount') then 'invoice'
@@ -287,99 +337,17 @@ begin
     else null
   end;
   if _norm is null then
-    return true;
+    raise exception 'UNKNOWN_LIMIT_TYPE: %', _limit_type using errcode = '22023';
   end if;
 
-  select max_invoice_amount, max_credit_limit, max_discount_percentage
-    into _o_inv, _o_cred, _o_disc
-  from public.user_limit_overrides
-  where user_id = _user_id and (_tenant is null or tenant_id = _tenant)
-  limit 1;
-  _has_override := found;
-
-  if _has_override then
-    _max_amount := case _norm
-      when 'invoice'  then _o_inv
-      when 'credit'   then _o_cred
-      else _o_disc
-    end;
-    if _max_amount is not null then
-      return _value <= _max_amount;
-    end if;
-  end if;
-
-  select custom_role_id into _role_id
-  from public.user_roles
-  where user_id = _user_id and (_tenant is null or tenant_id = _tenant)
-  order by created_at desc
-  limit 1;
-
-  if _role_id is null then
-    return true;
-  end if;
-
-  select
-    case _norm
-      when 'invoice'  then max_invoice_amount
-      when 'credit'   then max_credit_limit
-      when 'discount' then max_discount_percentage
-    end
-  into _max_amount
-  from public.role_limits
-  where role_id = _role_id and (_tenant is null or tenant_id = _tenant)
-  limit 1;
-
-  if _max_amount is null or _max_amount = 0 then
-    return true;
-  end if;
-
-  return _value <= _max_amount;
-end;
-$function$;
-
-CREATE OR REPLACE FUNCTION public.check_financial_limit(_user_id uuid, _tenant uuid, _limit_type text, _amount numeric)
- RETURNS boolean
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare
-  _role_id uuid;
-  _max_value numeric;
-  _o_inv numeric;
-  _o_cred numeric;
-  _o_disc numeric;
-  _has_override boolean := false;
-begin
-  -- H03: مالك منصة داخل جلسة على الشركة دي — مفيش حد اعتماد عليه.
-  if auth.uid() is not null and _user_id = auth.uid()
-     and public.platform_acting_tenant() = _tenant then
-    return true;
-  end if;
-
-  if auth.uid() is not null and _user_id is distinct from auth.uid()
-     and not public.has_role(auth.uid(), 'admin'::public.app_role) then
-    raise exception 'PERMISSION_DENIED' using errcode = '42501';
-  end if;
-  if _user_id is null or _tenant is null then return false; end if;
-
-  select max_invoice_amount, max_credit_limit, max_discount_percentage
-    into _o_inv, _o_cred, _o_disc
+  select max_invoice_amount, max_credit_limit, max_discount_percentage, suspended_at
+    into _o_inv, _o_cred, _o_disc, _o_susp
   from public.user_limit_overrides
   where user_id = _user_id and tenant_id = _tenant
   limit 1;
-  _has_override := found;
 
-  if _has_override then
-    _max_value := case _limit_type
-      when 'invoice'  then _o_inv
-      when 'credit'   then _o_cred
-      when 'discount' then _o_disc
-      else null
-    end;
-    if _max_value is not null then
-      return _amount <= _max_value;
-    end if;
+  if _o_susp is not null then
+    return _amount <= 0;
   end if;
 
   select custom_role_id into _role_id
@@ -387,24 +355,63 @@ begin
   where user_id = _user_id and tenant_id = _tenant
   order by created_at desc limit 1;
 
-  if _role_id is null then return true; end if;
+  if _role_id is not null then
+    select
+      case _norm
+        when 'discount' then max_discount_percentage
+        when 'credit'   then max_credit_limit
+        when 'invoice'  then max_invoice_amount
+        else null
+      end,
+      coalesce(limit_enforcement ->> _norm, 'db')
+    into _role_value, _enforcement
+    from public.role_limits
+    where role_id = _role_id and tenant_id = _tenant
+    limit 1;
+  end if;
 
-  select
-    case _limit_type
-      when 'discount' then max_discount_percentage
-      when 'credit'   then max_credit_limit
-      when 'invoice'  then max_invoice_amount
-      else null
-    end
-  into _max_value
-  from public.role_limits
-  where role_id = _role_id and tenant_id = _tenant
-  limit 1;
+  -- المفتاح: الدور اللي تنفيذه مقفول بيعدّي من غير سقف
+  if _enforcement = 'off' then
+    return true;
+  end if;
 
-  if _max_value is null or _max_value = 0 then return true; end if;
+  _override_amount := case _norm
+    when 'invoice'  then _o_inv
+    when 'credit'   then _o_cred
+    when 'discount' then _o_disc
+    else null
+  end;
+  _max_value := public.ulim_effective(_override_amount, _role_value);
+  if _max_value is null then
+    return true;
+  end if;
   return _amount <= _max_value;
 end;
-$function$;
+$fn$;
+
+revoke all on function public.check_financial_limit(uuid, uuid, text, numeric) from public, anon;
+grant execute on function public.check_financial_limit(uuid, uuid, text, numeric) to authenticated;
+
+-- النسخة الـ٣ معامل — دي اللي التريجر بيناديها فعليًا. بتفوّض للـ٤ (أحدث تعريف).
+create or replace function public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
+declare _tenant uuid;
+begin
+  _tenant := public.get_current_tenant();
+  if _tenant is null then
+    raise exception 'AMBIGUOUS_TENANT: no tenant in session' using errcode = '22023';
+  end if;
+  return public.check_financial_limit(_user_id, _tenant, _limit_type, _value);
+end;
+$fn$;
+
+revoke all on function public.check_financial_limit(uuid, text, numeric) from public, anon;
+grant execute on function public.check_financial_limit(uuid, text, numeric) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5) أرشفة: عمود واحد على tenants + إرجاع بأمر واحد
@@ -427,11 +434,13 @@ set search_path to 'public', 'pg_temp'
 as $fn$
 declare
   _name text;
+  _sid  uuid;
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
+  -- الإرجاع بيفك الأرشفة بس: مفيش فتح جلسة، ومفيش إرجاع صلاحيات ضاعت.
   update public.tenants
      set archived_at = null, updated_at = now()
    where id = _tenant_id and archived_at is not null
@@ -441,8 +450,11 @@ begin
     raise exception 'TENANT_NOT_ARCHIVED' using errcode = '22023';
   end if;
 
-  insert into public.platform_audit_logs (admin_id, action, target_type, target_id, details)
-  values (auth.uid(), 'restore_tenant', 'tenant', _tenant_id::text,
+  select s.session_id into _sid
+    from public.platform_tenant_sessions s where s.admin_id = auth.uid();
+
+  insert into public.platform_audit_logs (admin_id, tenant_id, session_id, action, target_type, target_id, details)
+  values (auth.uid(), _tenant_id, _sid, 'restore_tenant', 'tenant', _tenant_id::text,
           jsonb_build_object('company', _name));
 
   return jsonb_build_object('tenant_id', _tenant_id, 'company', _name, 'archived', false);
@@ -469,7 +481,7 @@ declare
   _before jsonb;
   _after  jsonb;
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -498,8 +510,10 @@ begin
 
   select to_jsonb(t) into _after from public.tenants t where t.id = _tenant_id;
 
-  insert into public.platform_audit_logs (admin_id, action, target_type, target_id, details)
-  values (auth.uid(), 'update_tenant', 'tenant', _tenant_id::text,
+  insert into public.platform_audit_logs (admin_id, tenant_id, session_id, action, target_type, target_id, details)
+  values (auth.uid(), _tenant_id,
+          (select s.session_id from public.platform_tenant_sessions s where s.admin_id = auth.uid()),
+          'update_tenant', 'tenant', _tenant_id::text,
           jsonb_build_object('before', _before, 'after', _after));
 
   return jsonb_build_object('tenant_id', _tenant_id, 'before', _before, 'after', _after);
@@ -539,7 +553,7 @@ declare
   _n         bigint;
   _r         record;
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -602,7 +616,7 @@ declare
   _name   text;
   _counts jsonb;
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -639,8 +653,9 @@ declare
   _counts jsonb;
   _biz    bigint;
   _str    bigint;
+  _sid    uuid;
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -659,9 +674,13 @@ begin
   _biz := coalesce((_counts->>'business_rows')::bigint, 0);
   _str := coalesce((_counts->>'structure_rows')::bigint, 0);
 
+  select s.session_id into _sid
+    from public.platform_tenant_sessions s
+   where s.admin_id = auth.uid() and s.tenant_id = _tenant_id;
+
   -- السجل قبل التنفيذ
-  insert into public.platform_audit_logs (admin_id, action, target_type, target_id, details)
-  values (auth.uid(), 'archive_tenant', 'tenant', _tenant_id::text,
+  insert into public.platform_audit_logs (admin_id, tenant_id, session_id, action, target_type, target_id, details)
+  values (auth.uid(), _tenant_id, _sid, 'archive_tenant', 'tenant', _tenant_id::text,
           jsonb_build_object('company', _name,
                              'business_rows', _biz, 'structure_rows', _str,
                              'business', _counts->'business', 'structure', _counts->'structure'));
@@ -669,6 +688,9 @@ begin
   update public.tenants
      set archived_at = coalesce(archived_at, now()), updated_at = now()
    where id = _tenant_id;
+
+  -- الأرشفة بتقفل أي جلسة مفتوحة على الشركة دي — أي مالك منصة، مش اللي أرشف بس.
+  delete from public.platform_tenant_sessions where tenant_id = _tenant_id;
 
   return jsonb_build_object('tenant_id', _tenant_id, 'company', _name, 'mode', 'archived',
                             'business_rows', _biz, 'structure_rows', _str,
@@ -699,7 +721,7 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 

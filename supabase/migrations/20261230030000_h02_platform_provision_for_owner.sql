@@ -38,7 +38,7 @@ set search_path to 'public', 'auth', 'pg_temp'
 as $fn$
 begin
   -- الحارس الوحيد هنا: مين بينادي. باقي الحراسات في النواة، ومش بنكرّرها.
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -48,6 +48,14 @@ begin
 
   -- السلَج المكرر بيترفض هنا، قبل النواة — عشان الرسالة تبقى واضحة للمستخدم.
   -- النواة وسلوك التسجيل العادي ما اتلمسوش.
+  --
+  -- قفل على السلَج نفسه: نداءين متزامنين بنفس السلَج بيتسلسلوا، فالتاني بيشوف
+  -- صف الأول ويرفضه SLUG_TAKEN. من غير القفل ده النواة بتولّد سلَجًا بديل
+  -- (while exists → -xxxx) فالاتنين بينجحوا بسلَجين مختلفين.
+  if _slug is not null and btrim(_slug) <> '' then
+    perform pg_advisory_xact_lock(hashtext('provision_slug:' || lower(btrim(_slug))));
+  end if;
+
   if _slug is not null and btrim(_slug) <> ''
      and exists (select 1 from public.tenants t where lower(t.slug) = lower(btrim(_slug)))
   then
@@ -96,7 +104,7 @@ security definer
 set search_path to 'public', 'auth', 'pg_temp'
 as $fn$
 begin
-  if not public.is_platform_admin() then
+  if not public.is_platform_admin(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 

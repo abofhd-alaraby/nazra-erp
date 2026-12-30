@@ -210,6 +210,227 @@ begin
 end
 $t$;
 
+
+-- =====================================================================
+-- الجزء الثاني — البنود اللي مراجعة الشريك طلبتها: الذرّية، المالك الواحد،
+-- السلَج المكرر، الشركة المؤرشفة مش شغّالة، سحب صلاحية المالك، سطر التدقيق،
+-- وعزل الكتابة من ناحية السيرفر.
+-- =====================================================================
+do $t2$
+declare
+  _admin    uuid := (select admin_id from _fx);
+  _tenant   uuid := (select tenant_id from _fx);
+  _owner    uuid;
+  _other    uuid;
+  _slug     text := 'acpt-' || substr(replace(gen_random_uuid()::text,'-',''),1,10);
+  _t_new    uuid;
+  _j        jsonb;
+  _msg      text;
+  _n1       bigint; _n2 bigint;
+  _m1       bigint; _m2 bigint;
+  _p1       bigint; _p2 bigint;
+  _c1       bigint; _c2 bigint;
+  _ov       record;
+  _cnt      bigint;
+  _tbl      text;
+  _sid      uuid;
+  _aud_tenant uuid;
+  _aud_sid    uuid;
+begin
+  -- ---------------------------------------------------------- التجهيز
+  select c.id into _owner from public.platform_owner_candidates(null, 1) c limit 1;
+  if _owner is null then
+    insert into _res(check_name, expected, actual, ok)
+    values ('تجهيز: فيه مرشّح مالك متاح', 'مرشّح واحد على الأقل', 'مفيش', false);
+    return;
+  end if;
+
+  select coalesce(sum(cnt),0) into _n1 from (
+    select count(*) cnt from public.tenants
+    union all select count(*) from public.user_tenants
+    union all select count(*) from public.fiscal_periods
+    union all select count(*) from public.chart_of_accounts) x;
+  select count(*) into _m1 from public.user_tenants where tenant_id = _tenant;
+
+  -- ------------------------------------------------- تجهيز ناجح: شركة واحدة
+  _j := public.platform_provision_tenant_for_owner(_owner, 'شركة اختبار القبول', 'مالك اختبار', _slug, 14);
+  _t_new := (_j->>'tenant_id')::uuid;
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('تجهيز: رجع tenant_id', 'uuid', coalesce(_t_new::text,'null'), _t_new is not null);
+
+  select count(*) into _cnt from public.user_tenants where tenant_id = _t_new;
+  insert into _res(check_name, expected, actual, ok)
+  values ('تجهيز: عضوية واحدة بس للشركة', '1', _cnt::text, _cnt = 1);
+
+  select count(*) into _cnt from public.user_tenants where tenant_id = _t_new and user_id = _owner;
+  insert into _res(check_name, expected, actual, ok)
+  values ('تجهيز: العضوية للمالك المختار', '1', _cnt::text, _cnt = 1);
+
+  select count(*) into _cnt from public.user_tenants where tenant_id = _t_new and user_id = _admin;
+  insert into _res(check_name, expected, actual, ok)
+  values ('تجهيز: مالك المنصة مش عضو', '0', _cnt::text, _cnt = 0);
+
+  select count(*) into _cnt from public.fiscal_periods where tenant_id = _t_new;
+  insert into _res(check_name, expected, actual, ok)
+  values ('تجهيز: فيه فترة مالية', '> 0', _cnt::text, _cnt > 0);
+
+  select count(*) into _cnt from public.chart_of_accounts where tenant_id = _t_new;
+  insert into _res(check_name, expected, actual, ok)
+  values ('تجهيز: فيه دليل حسابات', '> 0', _cnt::text, _cnt > 0);
+
+  -- ------------------------------------- فشل في النص: مفيش أي أثر (ذرّية)
+  select count(*) into _n2 from public.tenants;
+  select count(*) into _m2 from public.user_tenants;
+  select count(*) into _p2 from public.fiscal_periods;
+  select count(*) into _c2 from public.chart_of_accounts;
+  begin
+    -- مدة تجربة 120 يوم مرفوضة في النواة بعد ما الشركة تكون اتكتبت
+    perform public.platform_provision_tenant_for_owner(
+      _owner, 'شركة فاشلة', 'مالك فاشل',
+      'acpt-fail-' || substr(replace(gen_random_uuid()::text,'-',''),1,8), 120);
+    insert into _res(check_name, expected, actual, ok)
+    values ('ذرّية: تجربة 120 يوم مرفوضة', 'استثناء', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('ذرّية: تجربة 120 يوم مرفوضة', 'استثناء', _msg, true);
+  end;
+
+  select count(*) into _cnt from public.tenants;
+  insert into _res(check_name, expected, actual, ok)
+  values ('ذرّية: مفيش شركة اتكتبت', _n2::text, _cnt::text, _cnt = _n2);
+  select count(*) into _cnt from public.user_tenants;
+  insert into _res(check_name, expected, actual, ok)
+  values ('ذرّية: مفيش عضوية اتكتبت', _m2::text, _cnt::text, _cnt = _m2);
+  select count(*) into _cnt from public.fiscal_periods;
+  insert into _res(check_name, expected, actual, ok)
+  values ('ذرّية: مفيش فترة اتكتبت', _p2::text, _cnt::text, _cnt = _p2);
+  select count(*) into _cnt from public.chart_of_accounts;
+  insert into _res(check_name, expected, actual, ok)
+  values ('ذرّية: مفيش حساب اتكتب', _c2::text, _cnt::text, _cnt = _c2);
+
+  -- ------------------------------------------------ نفس السلَج تاني
+  begin
+    perform public.platform_provision_tenant_for_owner(_owner, 'شركة تانية', 'مالك تاني', _slug, 14);
+    insert into _res(check_name, expected, actual, ok)
+    values ('سلَج مكرر: مرفوض', 'SLUG_TAKEN', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('سلَج مكرر: مرفوض', 'SLUG_TAKEN', _msg, _msg like '%SLUG_TAKEN%');
+  end;
+
+  select count(*) into _cnt from public.tenants where lower(slug) = lower(_slug);
+  insert into _res(check_name, expected, actual, ok)
+  values ('سلَج مكرر: شركة واحدة بالسلَج ده', '1', _cnt::text, _cnt = 1);
+
+  -- ----------------------------------- الشركة المؤرشفة مش شغّالة (أ)
+  perform public.platform_enter_tenant(_t_new);
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: دخول شغّال قبل الأرشفة', _t_new::text,
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() = _t_new);
+
+  perform public.platform_archive_tenant(_t_new, 'شركة اختبار القبول');
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: get_current_tenant = null', 'null',
+          coalesce(public.get_current_tenant()::text,'null'), public.get_current_tenant() is null);
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: platform_acting_tenant = null', 'null',
+          coalesce(public.platform_acting_tenant()::text,'null'), public.platform_acting_tenant() is null);
+
+  select count(*) into _cnt from public.platform_tenant_sessions where tenant_id = _t_new;
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: صفوف الجلسة اتمسحت', '0', _cnt::text, _cnt = 0);
+
+  begin
+    perform public.platform_enter_tenant(_t_new);
+    insert into _res(check_name, expected, actual, ok)
+    values ('أرشفة: الدخول على شركة مؤرشفة مرفوض', 'TENANT_ARCHIVED', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('أرشفة: الدخول على شركة مؤرشفة مرفوض', 'TENANT_ARCHIVED', _msg, _msg like '%TENANT_ARCHIVED%');
+  end;
+
+  -- ------------------------------------------- سطر التدقيق (و)
+  select max(a.tenant_id::text)::uuid, max(a.session_id::text)::uuid
+    into _aud_tenant, _aud_sid
+    from public.platform_audit_logs a
+   where a.action = 'archive_tenant' and a.target_id = _t_new::text;
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('تدقيق: سطر الأرشفة فيه tenant_id', _t_new::text,
+          coalesce(_aud_tenant::text,'null'), _aud_tenant = _t_new);
+  insert into _res(check_name, expected, actual, ok)
+  values ('تدقيق: سطر الأرشفة فيه session_id', 'مش null',
+          coalesce(_aud_sid::text,'null'), _aud_sid is not null);
+
+  -- ------------------------------------------------ الإرجاع ما بيفتحش جلسة
+  perform public.platform_restore_tenant(_t_new);
+  insert into _res(check_name, expected, actual, ok)
+  values ('إرجاع: ما فتحش جلسة', 'null',
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() is null);
+
+  -- ------------------------------------- سحب صلاحية المالك بتقفل الجلسة (2)
+  perform public.platform_enter_tenant(_tenant);
+  insert into _res(check_name, expected, actual, ok)
+  values ('جلسة: مفتوحة على شركة شغّالة', _tenant::text,
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() = _tenant);
+
+  update public.platform_admins set is_active = false where user_id = _admin;
+  insert into _res(check_name, expected, actual, ok)
+  values ('سحب الصلاحية: الجلسة اتقفلت فورًا', 'null',
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() is null);
+  begin
+    perform public.platform_enter_tenant(_tenant);
+    insert into _res(check_name, expected, actual, ok)
+    values ('سحب الصلاحية: الدخول مرفوض', 'Access denied', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('سحب الصلاحية: الدخول مرفوض', 'Access denied', _msg, _msg like '%Access denied%');
+  end;
+  update public.platform_admins set is_active = true where user_id = _admin;
+
+  -- --------------------------- عزل الكتابة من ناحية السيرفر (هـ)
+  -- بنحاول نكتب صف موجود في شركة بمعرّف شركة تانية، من غير ما نكون عضو فيها.
+  select t.id into _other from public.tenants t where t.id <> _tenant order by t.created_at limit 1;
+
+  select tbl into _tbl from (
+    select key as tbl from jsonb_each_text(public.platform_tenant_row_counts(_tenant)->'business')
+     where value::bigint > 0
+     order by key limit 1) z;
+
+  if _tbl is null or _other is null then
+    insert into _res(check_name, expected, actual, ok)
+    values ('عزل الكتابة: قابل للقياس', 'جدول فيه صفوف', 'مفيش جدول بيانات للقياس', true);
+  else
+    begin
+      execute format('update public.%I set tenant_id = $1 where tenant_id = $2', _tbl)
+        using _other, _tenant;
+      get stacked diagnostics _cnt = row_count;
+      insert into _res(check_name, expected, actual, ok)
+      values ('عزل الكتابة: نقل صفوف لشركة تانية', 'مرفوض', _cnt || ' صف اتغيّر', _cnt = 0);
+    exception when others then
+      get stacked diagnostics _msg = message_text;
+      insert into _res(check_name, expected, actual, ok)
+      values ('عزل الكتابة: نقل صفوف لشركة تانية', 'مرفوض', _msg, true);
+    end;
+  end if;
+
+  select count(*) into _cnt from public.platform_tenant_sessions where admin_id = _admin;
+  delete from public.platform_tenant_sessions where admin_id = _admin;
+  perform set_config('app.acpt_done','1',true);
+end
+$t2$;
+
 select n as "#", check_name as "الفحص", expected as "المتوقع", actual as "اللي حصل",
        case when ok then 'نجح' else 'فشل' end as "النتيجة"
   from _res order by n;

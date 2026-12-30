@@ -336,6 +336,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     userInitiatedSignOutRef.current = true;
     try {
+      // H03: جلسة مالك المنصة على شركة معيّنة صف في الداتابيز — الخروج من
+      // التطبيق مش بيمسحه، فبنقفله هنا قبل ما ننهي الـJWT. لو المستخدم مش
+      // مالك منصة النداء بيرجع خطأ وبنعدّيه؛ الخروج مايتعلقش بيه.
+      const { error: leaveError } = await supabase.rpc(
+        "platform_leave_tenant" as never,
+      );
+      if (leaveError && leaveError.code !== "42501") {
+        console.warn("platform_leave_tenant failed", leaveError.message);
+      }
+    } catch {
+      // best effort — الجلسة بتنتهي بعد 60 دقيقة أو مع الأرشفة/سحب الصلاحية
+    }
+    try {
       await supabase.auth.signOut();
     } finally {
       userInitiatedSignOutRef.current = false;
