@@ -243,8 +243,8 @@ export function CreateCompanyDialog({
                 className="h-9 text-xs"
               />
               <span className="text-[10px] text-muted-foreground">
-                حروف لاتينية وأرقام. الاسم العربي لوحده مش بيولّد سلَج، فلو
-                سِبته فاضي هيتولّد معرّف عشوائي.
+                حروف لاتينية وأرقام. الاسم العربي لوحده مش بيولّد سلَج، فلو سِبته
+                فاضي هيتولّد معرّف عشوائي.
               </span>
             </label>
 

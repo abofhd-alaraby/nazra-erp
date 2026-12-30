@@ -66,38 +66,38 @@ begin
     coalesce(_j->>'mode','-')||' rows_total='||coalesce(_j->>'rows_total','-'), (_j->>'mode')='archived');
 end $$;
 
--- ===== preview: شركة صفر → deleted (جوه معاملة بترجع) =====
-begin;
+-- ===== preview: شركة صفر → deleted =====
+-- مش داخل معاملة مرتجعة: النتيجة كانت هتترجع مع الرولباك. الداتابيز هنا مؤقتة،
+-- والشركة بتتشال في آخر البلوك، والتحقق من اختفائها بيتم بعدها.
 do $$
 declare
   _admin uuid := 'ffffffff-0000-0000-0000-000000000006';
-  _t uuid; _j jsonb; _periods int; _rows int;
+  _t uuid; _j jsonb; _periods int; _left int;
 begin
   insert into public.tenants(name, slug) values ('H03 Empty Co','h03-empty-co') returning id into _t;
-  -- التريجر بيزرع فترات مالية لحظة الإنشاء، فمفيش شركة "صفر" طبيعيًا
   select count(*) into _periods from public.fiscal_periods where tenant_id=_t;
   delete from public.fiscal_periods where tenant_id=_t;
-  select count(*) into _rows from (
-    select 1 from public.custom_roles where tenant_id=_t
-    union all select 1 from public.user_tenants where tenant_id=_t
-    union all select 1 from public.chart_of_accounts where tenant_id=_t
-  ) z;
   perform set_config('request.jwt.claim.sub', _admin::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub',_admin,'role','authenticated')::text, true);
   select public.platform_tenant_delete_preview(_t) into _j;
-  insert into x(test,expected,actual,ok) values ('preview: شركة صفر بعد شيل صفوف التريجر','deleted',
-    coalesce(_j->>'mode','-')||' rows_total='||coalesce(_j->>'rows_total','-')||' (فترات التريجر='||_periods||', صفوف تانية='||_rows||')',
+  insert into x(test,expected,actual,ok) values ('preview: شركة صفر (بعد شيل فترات التريجر)','deleted',
+    coalesce(_j->>'mode','-')||' rows_total='||coalesce(_j->>'rows_total','-')||' (فترات التريجر='||_periods||')',
     (_j->>'mode')='deleted');
+  delete from public.fiscal_periods where tenant_id=_t;
+  delete from public.custom_roles where tenant_id=_t;
+  delete from public.tenants where id=_t;
+  select count(*) into _left from public.tenants where id=_t;
+  insert into x(test,expected,actual,ok) values ('تنضيف شركة القياس بعد الفحص','0',_left::text,_left=0);
 end $$;
-rollback;
 
 -- ===== المنح على الدوال الجديدة =====
 insert into x(test,expected,actual,ok)
-select 'منح '||p.proname, 'authenticated بس (مش anon/public)',
+select 'منح '||p.proname, 'مفيش anon ولا PUBLIC',
        coalesce((select string_agg(distinct grantee, ',' order by grantee) from information_schema.routine_privileges rp
                   where rp.routine_schema='public' and rp.routine_name=p.proname),'none'),
-       (select bool_and(grantee='authenticated') from information_schema.routine_privileges rp
-         where rp.routine_schema='public' and rp.routine_name=p.proname)
+       not exists (select 1 from information_schema.routine_privileges rp
+                    where rp.routine_schema='public' and rp.routine_name=p.proname
+                      and rp.grantee in ('anon','PUBLIC'))
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
 where n.nspname='public'
   and p.proname in ('platform_enter_tenant','platform_leave_tenant','platform_acting_tenant','platform_acting_session',

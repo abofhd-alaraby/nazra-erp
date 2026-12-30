@@ -42,6 +42,9 @@ diff <(grep guard_tenant_write /tmp/before.fns) <(grep guard_tenant_write /tmp/a
 echo "########## H02 measurements ##########"
 psql "$DB_URL" -v ON_ERROR_STOP=0 -f .ci/h02-measure.sql
 echo "########## H03 acceptance file (as shipped) ##########"
+echo "--- shipped file, as delivered ---"
 psql "$DB_URL" -v ON_ERROR_STOP=0 -f supabase/tests/h03_platform_session_acceptance.sql
+echo "--- patched copy (grant on _res added), so the table is readable ---"
+psql "$DB_URL" -v ON_ERROR_STOP=0 -f .ci/h03-acceptance-fixed.sql
 echo "########## H03 extra: real path, overview, delete preview, grants ##########"
 psql "$DB_URL" -v ON_ERROR_STOP=0 -f .ci/h03-extra.sql

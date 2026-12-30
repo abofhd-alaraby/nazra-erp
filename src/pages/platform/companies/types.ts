@@ -9,12 +9,7 @@
  */
 
 export type SubscriptionState =
-  | "trial"
-  | "active"
-  | "grace"
-  | "readonly"
-  | "suspended"
-  | "unknown";
+  "trial" | "active" | "grace" | "readonly" | "suspended" | "unknown";
 
 /**
  * حالة التجهيز. التجهيز ذرّي في القاعدة (`provision_tenant`)، فالحالات
@@ -22,10 +17,7 @@ export type SubscriptionState =
  * فعلًا ناقصة (مستخدم موجود وفترة أو دليل غايب) — وده بند، مش حالة عادية.
  */
 export type ProvisioningState =
-  | "complete"
-  | "incomplete"
-  | "failed"
-  | "unknown";
+  "complete" | "incomplete" | "failed" | "unknown";
 
 export interface CompanyRow {
   id: string;
