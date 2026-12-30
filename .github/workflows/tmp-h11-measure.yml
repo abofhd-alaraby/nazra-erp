@@ -1,4 +1,4 @@
-name: TMP H10 measure
+name: TMP H11 measure
 on:
   push:
     branches: [feat/platform-provision-tenant]
@@ -11,10 +11,12 @@ jobs:
         with: { node-version: 26 }
       - name: Local Supabase config
         run: if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
-      - name: Start local Supabase
-        run: npx --yes supabase@2 start
+      - name: Build the database from this commit's migrations
+        run: |
+          npx --yes supabase@2 start
+          npx --yes supabase@2 db reset --yes
       - name: Measure
-        run: bash .ci/m7.sh
+        run: bash .ci/m8.sh
       - name: Stop
         if: always()
         run: npx --yes supabase@2 stop --no-backup || true
