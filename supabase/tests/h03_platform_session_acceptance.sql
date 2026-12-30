@@ -36,7 +36,11 @@ select
   (select t.id from public.tenants t
     where t.archived_at is null
     order by (select count(*) from public.user_tenants ut where ut.tenant_id = t.id) desc
-    limit 1) as tenant_id;
+    limit 1) as tenant_id,
+  (select t.name from public.tenants t
+    where t.archived_at is null
+    order by (select count(*) from public.user_tenants ut where ut.tenant_id = t.id) desc
+    limit 1) as company_name;
 
 grant select on _fx to authenticated;
 
@@ -149,19 +153,32 @@ begin
     values ('حذف: اسم غلط مرفوض', 'NAME_MISMATCH', _msg, _msg like '%NAME_MISMATCH%');
   end;
 
-  select public.platform_delete_tenant(_tenant, (select name from public.tenants where id = _tenant)) into _j;
-  insert into _res(check_name, expected, actual, ok)
-  values ('حذف: فيه بيانات → أرشفة', 'archived', coalesce(_j->>'mode','-'),
-          (_j->>'mode') = 'archived');
+  select public.platform_delete_tenant(_tenant, (select company_name from _fx)) into _j;
 
-  insert into _res(check_name, expected, actual, ok)
-  values ('حذف: الأعداد مسجّلة', 'rows_total > 0', coalesce(_j->>'rows_total','-'),
-          coalesce((_j->>'rows_total')::bigint, 0) > 0);
+  if (_j->>'mode') = 'archived' then
+    insert into _res(check_name, expected, actual, ok)
+    values ('حذف: فيه بيانات شغل → أرشفة', 'archived', _j->>'mode', true);
+    insert into _res(check_name, expected, actual, ok)
+    values ('حذف: business_rows مسجّلة', '> 0', coalesce(_j->>'business_rows','-'),
+            coalesce((_j->>'business_rows')::bigint, 0) > 0);
 
-  select public.platform_restore_tenant(_tenant) into _j;
-  insert into _res(check_name, expected, actual, ok)
-  values ('إرجاع المؤرشفة', 'archived = false', coalesce((_j->>'archived'),'-'),
-          (_j->>'archived') = 'false');
+    select public.platform_restore_tenant(_tenant) into _j;
+    insert into _res(check_name, expected, actual, ok)
+    values ('إرجاع المؤرشفة', 'archived = false', coalesce(_j->>'archived','-'),
+            (_j->>'archived') = 'false');
+  else
+    -- شركة فاضية: مسار المسح الفعلي. مفيش إرجاع بعد المسح.
+    insert into _res(check_name, expected, actual, ok)
+    values ('حذف: مفيش بيانات شغل → مسح نهائي', 'deleted', coalesce(_j->>'mode','-'),
+            (_j->>'mode') = 'deleted');
+    insert into _res(check_name, expected, actual, ok)
+    values ('حذف: business_rows = 0', '0', coalesce(_j->>'business_rows','-'),
+            coalesce((_j->>'business_rows')::bigint, -1) = 0);
+    insert into _res(check_name, expected, actual, ok)
+    values ('حذف: الشركة اتشالت فعليًا', 'مش موجودة',
+            coalesce((select count(*)::text from public.tenants where id = _tenant), '0'),
+            (select count(*) from public.tenants where id = _tenant) = 0);
+  end if;
 end
 $t$;
 

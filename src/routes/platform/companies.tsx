@@ -38,6 +38,7 @@ interface OverviewRow {
   user_count: number | string | null;
   created_at: string;
   archived_at: string | null;
+  subscription_tier: string | null;
 }
 
 function normalizeState(
@@ -55,26 +56,17 @@ function normalizeState(
 }
 
 async function fetchCompanies(): Promise<CompanyRow[]> {
+  // قراءة واحدة: platform_tenants_overview. سياسة SELECT على `tenants` مبنية على
+  // العضوية (Users can view their tenants)، فمالك المنصة مش بيقرا الجدول مباشرة —
+  // عشان كده الخطة بقت جوه الدالة (H03) مش استعلام تاني.
   const client = supabase as unknown as {
     rpc: (
       fn: string,
     ) => Promise<{ data: OverviewRow[] | null; error: unknown }>;
   };
 
-  const [overview, tiers] = await Promise.all([
-    client.rpc("platform_tenants_overview"),
-    supabase.from("tenants").select("id, subscription_tier"),
-  ]);
-
+  const overview = await client.rpc("platform_tenants_overview");
   if (overview.error) throw new Error("تعذّر تحميل الشركات");
-  if (tiers.error) throw new Error("تعذّر تحميل الخطط");
-
-  const tierById = new Map<string, string>(
-    (tiers.data ?? []).map((t) => [
-      t.id as string,
-      (t.subscription_tier as string) ?? "free",
-    ]),
-  );
 
   return (overview.data ?? []).map((row): CompanyRow => {
     const userCount = row.user_count === null ? null : Number(row.user_count);
@@ -82,7 +74,7 @@ async function fetchCompanies(): Promise<CompanyRow[]> {
       id: row.id,
       name: row.name,
       slug: row.slug,
-      planTier: tierById.get(row.id) ?? "free",
+      planTier: row.subscription_tier ?? "free",
       subscription: normalizeState(
         row.effective_state ?? row.subscription_status,
         row.is_active,
