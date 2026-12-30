@@ -595,7 +595,7 @@ export function CompaniesScreen({
                         )}
                         <span className="mx-1 h-4 w-px bg-border" aria-hidden />
                         <RowAction
-                          label="حذف"
+                          label="أرشفة"
                           destructive
                           onClick={() => setDeleteTarget(r)}
                         >

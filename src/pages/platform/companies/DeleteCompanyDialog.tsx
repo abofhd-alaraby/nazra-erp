@@ -1,10 +1,10 @@
 /**
- * حوار حذف شركة — بيقول الحقيقة قبل التأكيد.
+ * حوار أرشفة شركة — بيقول الحقيقة قبل التأكيد.
  *
- * `platform_tenant_delete_preview` بترجّع اللي هيحصل فعلًا:
- *   archived → فيه بيانات، الشركة بتتأرشف والبيانات تفضل
- *   deleted  → مفيش أي صف، الشركة بتتمسح فعليًا
- * والتأكيد بكتابة اسم الشركة بالظبط — الحارس في القاعدة كمان مش في الواجهة بس.
+ * الأرشفة هي المسار الوحيد: مفيش حذف فعلي. `platform_tenant_archive_preview`
+ * بترجّع حجم اللي هيختفي (business_rows و structure_rows)، و
+ * `platform_archive_tenant` بتخفي الشركة من القائمة وبتسيب كل صف مكانه.
+ * التأكيد بكتابة اسم الشركة بالظبط — الحارس في القاعدة كمان مش في الواجهة بس.
  */
 import { useEffect, useState } from "react";
 
@@ -18,7 +18,7 @@ import {
   DialogTitle,
   Input,
 } from "@/ui";
-import { AlertTriangle, Archive, Trash2 } from "@/ui/icons";
+import { AlertTriangle, Archive } from "@/ui/icons";
 import { supabase } from "@/integrations/supabase/client";
 import type { CompanyRow } from "./types";
 
@@ -30,7 +30,7 @@ interface DeleteCompanyDialogProps {
 
 interface Preview {
   company: string;
-  mode: "archived" | "deleted";
+  already_archived: boolean;
   business_rows: number;
   structure_rows: number;
   business: Record<string, number>;
@@ -56,13 +56,13 @@ export function DeleteCompanyDialog({
     setLoading(true);
     void supabase
       .rpc(
-        "platform_tenant_delete_preview" as never,
+        "platform_tenant_archive_preview" as never,
         { _tenant_id: company.id } as never,
       )
       .then(({ data, error: rpcError }) => {
         setLoading(false);
         if (rpcError) {
-          setError("مقدرناش نعرف إيه اللي هيحصل. محاولناش نمسح حاجة.");
+          setError("مقدرناش نقرا حجم الشركة. مفيش حاجة اتغيرت.");
           return;
         }
         setPreview(data as unknown as Preview);
@@ -73,7 +73,7 @@ export function DeleteCompanyDialog({
     if (!company) return;
     setBusy(true);
     const { error: rpcError } = await supabase.rpc(
-      "platform_delete_tenant" as never,
+      "platform_archive_tenant" as never,
       {
         _tenant_id: company.id,
         _confirm_name: typed,
@@ -84,7 +84,7 @@ export function DeleteCompanyDialog({
       setError(
         `${rpcError.message ?? ""}`.includes("NAME_MISMATCH")
           ? "الاسم مش مطابق. اكتبه زي ما هو بالظبط."
-          : "الإجراء ماحصلش. مفيش حاجة اتغيرت.",
+          : "الأرشفة ماحصلت. مفيش حاجة اتغيرت.",
       );
       return;
     }
@@ -92,7 +92,6 @@ export function DeleteCompanyDialog({
     onOpenChange(false);
   }
 
-  const archive = preview?.mode === "archived";
   const counts = preview ? Object.entries(preview.business).slice(0, 6) : [];
 
   return (
@@ -103,46 +102,38 @@ export function DeleteCompanyDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {archive ? (
-              <Archive className="size-5 text-warning" aria-hidden />
-            ) : (
-              <Trash2 className="size-5 text-destructive" aria-hidden />
-            )}
-            {archive ? "أرشفة الشركة" : "مسح نهائي للشركة"}
+            <Archive className="size-5 text-warning" aria-hidden />
+            أرشفة الشركة
           </DialogTitle>
           <DialogDescription>
             {loading
               ? "بنشوف الشركة فيها بيانات ولا لأ…"
-              : archive
-                ? "الشركة فيها بيانات، فهتتأرشف: تختفي من القائمة والبيانات تفضل زي ما هي، وترجع بأمر واحد."
-                : "مفيش أي بيانات شغل مرتبطة بالشركة، فالمسح النهائي هيمسحها هي وسجلاتها. مفيش رجوع بعد كده."}
+              : "الشركة هتختفي من القائمة وبياناتها تفضل زي ما هي، وتقدر ترجّعها بأمر واحد. مفيش أي صف بيتحذف."}
           </DialogDescription>
         </DialogHeader>
 
         {preview && (
           <div className="flex flex-col gap-2 py-1">
-            {archive && (
-              <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-2xs leading-relaxed text-foreground">
-                <div className="mb-1 font-bold">
-                  {preview.business_rows} صف بيانات في{" "}
-                  {Object.keys(preview.business).length} جدول هيتأرشف مع الشركة:
-                </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-                  {counts.map(([table, n]) => (
-                    <span key={table}>
-                      {table} <b className="font-bold text-foreground">{n}</b>
-                    </span>
-                  ))}
-                  {Object.keys(preview.business).length > 6 && (
-                    <span>وغيرها…</span>
-                  )}
-                  <span className="text-muted-foreground/80">
-                    (البنية المزروعة — الفترات ودليل الحسابات والأدوار — مش
-                    بيانات وبتفضل زي ما هي.)
-                  </span>
-                </div>
+            <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-2xs leading-relaxed text-foreground">
+              <div className="mb-1 font-bold">
+                {preview.business_rows} صف شغل في{" "}
+                {Object.keys(preview.business).length} جدول، و
+                {preview.structure_rows} صف تجهيز — كلهم هيفضلوا مكانهم:
               </div>
-            )}
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                {counts.map(([table, n]) => (
+                  <span key={table}>
+                    {table} <b className="font-bold text-foreground">{n}</b>
+                  </span>
+                ))}
+                {Object.keys(preview.business).length > 6 && (
+                  <span>وغيرها…</span>
+                )}
+                <span className="text-muted-foreground/80">
+                  (اللي بيتغير حاجة واحدة: الشركة بتختفي من القائمة.)
+                </span>
+              </div>
+            </div>
 
             <label className="flex flex-col gap-1">
               <span className="text-2xs font-bold text-foreground">
@@ -177,11 +168,10 @@ export function DeleteCompanyDialog({
           </Button>
           <Button
             size="sm"
-            variant={archive ? "default" : "destructive"}
             disabled={busy || !preview || typed.trim() !== preview.company}
             onClick={confirm}
           >
-            {busy ? "بيتنفذ…" : archive ? "أرشفة" : "مسح نهائي"}
+            {busy ? "بيتنفذ…" : "أرشفة"}
           </Button>
         </DialogFooter>
       </DialogContent>

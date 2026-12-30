@@ -54,6 +54,8 @@ declare
   _j      jsonb;
   _msg    text;
   _n      bigint;
+  _struct_before bigint;
+  _biz_before    bigint;
 begin
   if _admin is null or _tenant is null then
     insert into _res(check_name, expected, actual, ok)
@@ -145,40 +147,56 @@ begin
   end;
 
   begin
-    perform public.platform_delete_tenant(_tenant, 'اسم غلط');
-    insert into _res(check_name, expected, actual, ok) values ('حذف: اسم غلط مرفوض', 'NAME_MISMATCH', 'مرّ', false);
+    perform public.platform_archive_tenant(_tenant, 'اسم غلط');
+    insert into _res(check_name, expected, actual, ok) values ('أرشفة: اسم غلط مرفوض', 'NAME_MISMATCH', 'مرّ', false);
   exception when others then
     get stacked diagnostics _msg = message_text;
     insert into _res(check_name, expected, actual, ok)
-    values ('حذف: اسم غلط مرفوض', 'NAME_MISMATCH', _msg, _msg like '%NAME_MISMATCH%');
+    values ('أرشفة: اسم غلط مرفوض', 'NAME_MISMATCH', _msg, _msg like '%NAME_MISMATCH%');
   end;
 
-  select public.platform_delete_tenant(_tenant, (select company_name from _fx)) into _j;
+  _struct_before := (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint;
+  _biz_before := (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint;
 
-  if (_j->>'mode') = 'archived' then
-    insert into _res(check_name, expected, actual, ok)
-    values ('حذف: فيه بيانات شغل → أرشفة', 'archived', _j->>'mode', true);
-    insert into _res(check_name, expected, actual, ok)
-    values ('حذف: business_rows مسجّلة', '> 0', coalesce(_j->>'business_rows','-'),
-            coalesce((_j->>'business_rows')::bigint, 0) > 0);
+  select public.platform_archive_tenant(_tenant, (select company_name from _fx)) into _j;
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: mode = archived', 'archived', coalesce(_j->>'mode','-'), (_j->>'mode') = 'archived');
 
-    select public.platform_restore_tenant(_tenant) into _j;
-    insert into _res(check_name, expected, actual, ok)
-    values ('إرجاع المؤرشفة', 'archived = false', coalesce(_j->>'archived','-'),
-            (_j->>'archived') = 'false');
-  else
-    -- شركة فاضية: مسار المسح الفعلي. مفيش إرجاع بعد المسح.
-    insert into _res(check_name, expected, actual, ok)
-    values ('حذف: مفيش بيانات شغل → مسح نهائي', 'deleted', coalesce(_j->>'mode','-'),
-            (_j->>'mode') = 'deleted');
-    insert into _res(check_name, expected, actual, ok)
-    values ('حذف: business_rows = 0', '0', coalesce(_j->>'business_rows','-'),
-            coalesce((_j->>'business_rows')::bigint, -1) = 0);
-    insert into _res(check_name, expected, actual, ok)
-    values ('حذف: الشركة اتشالت فعليًا', 'مش موجودة',
-            coalesce((select count(*)::text from public.tenants where id = _tenant), '0'),
-            (select count(*) from public.tenants where id = _tenant) = 0);
-  end if;
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: الشركة لسه موجودة', 'موجودة',
+          (select count(*)::text from public.tenants where id = _tenant),
+          (select count(*) from public.tenants where id = _tenant) = 1);
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: archived_at اتسجل', 'مش null',
+          coalesce((select archived_at::text from public.tenants where id = _tenant), 'null'),
+          (select archived_at from public.tenants where id = _tenant) is not null);
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: صفوف البنية لسه موجودة', '> 0', coalesce(_j->>'structure_rows','-'),
+          coalesce((_j->>'structure_rows')::bigint, 0) > 0);
+
+  -- البيانات بتفضل: الأعداد بعد الأرشفة زي قبلها بالظبط
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: صفوف الشغل زي ما هي',
+          _biz_before::text,
+          (public.platform_tenant_row_counts(_tenant)->>'business_rows'),
+          (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint = _biz_before);
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('أرشفة: صفوف البنية زي ما هي',
+          _struct_before::text,
+          (public.platform_tenant_row_counts(_tenant)->>'structure_rows'),
+          (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before);
+
+  select public.platform_restore_tenant(_tenant) into _j;
+  insert into _res(check_name, expected, actual, ok)
+  values ('إرجاع: archived = false', 'false', coalesce(_j->>'archived','-'), (_j->>'archived') = 'false');
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('إرجاع: archived_at بقى null', 'null',
+          coalesce((select archived_at::text from public.tenants where id = _tenant), 'null'),
+          (select archived_at from public.tenants where id = _tenant) is null);
 end
 $t$;
 

@@ -17,13 +17,18 @@
 -- (بتقيس العضوية الحقيقية، ومالك المنصة مش عضو) · is_admin_equivalent_custom_role
 -- (بتقيس دور مخصص مش مستخدم).
 --
+-- الأرشفة هي المسار الوحيد — مفيش حذف فعلي. السبب مقاس: `activity_logs`
+-- بترفض DELETE من حارس append-only (ZA001) حتى من جوه دالة definer، والحارس
+-- ده مقصود (سجل نشاط ما بيتمسحش)، وكسره أغلى بكتير من تنضيف صف شركة.
+-- فالحذف الفعلي اتشال بالكامل: مفيش مسح بنية، مفيش لمس لـactivity_logs
+-- أو audit_trail، ومفيش FK_BLOCKED.
+--
 -- ممنوع: أي ON DELETE CASCADE جديد أو تعديل موجود، **باستثناء واحد مقصود**:
 --   platform_tenant_sessions.admin_id و tenant_id — جدول جلسات مؤقت مالوش أي
 --   بيانات أعمال، والكاسكيد فيه بيمنع صفوف يتيمة لو اتمسح مستخدم أو شركة.
---   (اتشاف في القياس: الحذف الفعلي مستحيل لأن كل شركة بتتزرع لها فترات).
--- الحذف الفعلي بيحصل بس لو مفيش أي **صف بيانات أعمال**. البنية المزروعة
--- (الفترات · دليل الحسابات · الأدوار · مفاتيح الترحيل · كتالوج الصلاحيات ·
--- إعدادات المظهر · صف المالك في user_tenants) مش بيانات أعمال ومش بتمنع الحذف.
+--
+-- platform_tenant_row_counts باقية: المعاينة بتقول للمستخدم حجم اللي هيخفيه
+-- (business_rows و structure_rows) — رقم مفيد، مش قرار حذف.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -585,8 +590,8 @@ $fn$;
 revoke all on function public.platform_tenant_row_counts(uuid) from public, anon;
 grant execute on function public.platform_tenant_row_counts(uuid) to authenticated;
 
--- معاينة قبل التأكيد: إيه اللي هيحصل بالظبط
-create or replace function public.platform_tenant_delete_preview(_tenant_id uuid)
+-- معاينة قبل التأكيد: حجم اللي هيختفي
+create or replace function public.platform_tenant_archive_preview(_tenant_id uuid)
 returns jsonb
 language plpgsql
 stable
@@ -594,8 +599,8 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 declare
-  _name    text;
-  _counts  jsonb;
+  _name   text;
+  _counts jsonb;
 begin
   if not public.is_platform_admin() then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
@@ -611,16 +616,17 @@ begin
   return _counts || jsonb_build_object(
     'tenant_id', _tenant_id,
     'company', _name,
-    -- القرار على بيانات الأعمال بس
-    'mode', case when (_counts->>'business_rows')::bigint > 0 then 'archived' else 'deleted' end
+    'already_archived', exists (select 1 from public.tenants t where t.id = _tenant_id and t.archived_at is not null)
   );
 end
 $fn$;
 
-revoke all on function public.platform_tenant_delete_preview(uuid) from public, anon;
-grant execute on function public.platform_tenant_delete_preview(uuid) to authenticated;
+revoke all on function public.platform_tenant_archive_preview(uuid) from public, anon;
+grant execute on function public.platform_tenant_archive_preview(uuid) to authenticated;
 
-create or replace function public.platform_delete_tenant(
+-- الأرشفة: الشركة بتختفي من القائمة، وبياناتها تفضل زي ما هي، وبترجع بأمر واحد.
+-- مفيش أي صف بيتحذف — لا بيانات شغل ولا بنية ولا سجلات.
+create or replace function public.platform_archive_tenant(
   _tenant_id    uuid,
   _confirm_name text
 ) returns jsonb
@@ -633,21 +639,6 @@ declare
   _counts jsonb;
   _biz    bigint;
   _str    bigint;
-  _mode   text;
-  _tbl    text;
-  _pending text[];
-  _next    text[];
-  _pass    int;
-  _left    bigint;
-  _left_tables text[] := array[]::text[];
-  _purged_logs  bigint := 0;
-  _purged_audit bigint := 0;
-  _structure text[] := array[
-    'user_tenants', 'user_roles', 'custom_roles', 'role_section_permissions',
-    'chart_of_accounts', 'posting_account_map', 'fiscal_periods',
-    'company_settings', 'tenant_appearance', 'role_field_permissions',
-    'activity_logs', 'audit_trail'
-  ];
 begin
   if not public.is_platform_admin() then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
@@ -668,112 +659,25 @@ begin
   _biz := coalesce((_counts->>'business_rows')::bigint, 0);
   _str := coalesce((_counts->>'structure_rows')::bigint, 0);
 
-  -- القرار على بيانات الأعمال بس
-  _mode := case when _biz > 0 then 'archived' else 'deleted' end;
-
-  -- السجل قبل أي حذف — عشان يبقى فيه أثر مكتوب في نفس المعاملة.
+  -- السجل قبل التنفيذ
   insert into public.platform_audit_logs (admin_id, action, target_type, target_id, details)
-  values (auth.uid(),
-          case when _mode = 'archived' then 'archive_tenant' else 'delete_tenant' end,
-          'tenant', _tenant_id::text,
-          jsonb_build_object('company', _name, 'mode', _mode,
+  values (auth.uid(), 'archive_tenant', 'tenant', _tenant_id::text,
+          jsonb_build_object('company', _name,
                              'business_rows', _biz, 'structure_rows', _str,
                              'business', _counts->'business', 'structure', _counts->'structure'));
 
-  if _mode = 'archived' then
-    update public.tenants
-       set archived_at = coalesce(archived_at, now()), updated_at = now()
-     where id = _tenant_id;
+  update public.tenants
+     set archived_at = coalesce(archived_at, now()), updated_at = now()
+   where id = _tenant_id;
 
-    return jsonb_build_object('tenant_id', _tenant_id, 'company', _name, 'mode', _mode,
-                              'business_rows', _biz, 'structure_rows', _str,
-                              'business', _counts->'business', 'structure', _counts->'structure');
-  end if;
-
-  -- ------------------------------------------------------------------
-  -- مسح فعلي: بيانات الأعمال صفر. بنمسح صفوف البنية بس، من الكتالوج،
-  -- وبترتيب بيتكيّف مع الـFK (محاولات متكررة) — مفيش قائمة ترتيب مكتوبة بإيد.
-  -- ------------------------------------------------------------------
-  select array_agg(c.table_name) into _pending
-    from information_schema.columns c
-    join information_schema.tables t
-      on t.table_schema = c.table_schema and t.table_name = c.table_name
-   where c.table_schema = 'public'
-     and c.column_name = 'tenant_id'
-     and t.table_type = 'BASE TABLE'
-     and c.table_name = any(_structure);
-
-  for _pass in 1..6 loop
-    exit when _pending is null or coalesce(array_length(_pending, 1), 0) = 0;
-    _next := array[]::text[];
-    foreach _tbl in array _pending loop
-      begin
-        execute format('delete from public.%I where tenant_id = $1', _tbl) using _tenant_id;
-        if _tbl = 'activity_logs' then
-          get diagnostics _purged_logs = row_count;
-        elsif _tbl = 'audit_trail' then
-          get diagnostics _purged_audit = row_count;
-        end if;
-      exception when foreign_key_violation then
-        _next := _next || _tbl;
-      end;
-    end loop;
-    _pending := _next;
-  end loop;
-
-  if coalesce(array_length(_pending, 1), 0) > 0 then
-    raise exception 'FK_BLOCKED: جداول بنية متداخلة منعت المسح: %',
-      array_to_string(_pending, ', ') using errcode = '23503';
-  end if;
-
-  -- تأكيد نهائي: مفيش أي صف فاضل في أي جدول، بنية أو شغل
-  _left := 0;
-  _left_tables := array[]::text[];
-  for _tbl in
-    select c.table_name
-      from information_schema.columns c
-      join information_schema.tables t
-        on t.table_schema = c.table_schema and t.table_name = c.table_name
-     where c.table_schema = 'public'
-       and c.column_name = 'tenant_id'
-       and t.table_type = 'BASE TABLE'
-  loop
-    execute format('select count(*) from public.%I where tenant_id = $1', _tbl)
-      into _left using _tenant_id;
-    if coalesce(_left, 0) > 0 then
-      _left_tables := _left_tables || _tbl;
-    end if;
-  end loop;
-
-  if coalesce(array_length(_left_tables, 1), 0) > 0 then
-    raise exception 'FK_BLOCKED: صفوف فاضلة في: %', array_to_string(_left_tables, ', ')
-      using errcode = '23503';
-  end if;
-
-  begin
-    delete from public.tenants where id = _tenant_id;
-  exception when foreign_key_violation then
-    raise exception 'FK_BLOCKED: في جدول مش متوقع بيرجع للشركة دي. الحذف الفعلي مش آمن — استخدم الأرشفة.'
-      using errcode = '23503';
-  end;
-
-  -- الأعداد النهائية بعد المسح
-  insert into public.platform_audit_logs (admin_id, action, target_type, target_id, details)
-  values (auth.uid(), 'delete_tenant_done', 'tenant', _tenant_id::text,
-          jsonb_build_object('company', _name, 'structure_rows', _str,
-                             'purged_activity_logs', _purged_logs,
-                             'purged_audit_trail', _purged_audit));
-
-  return jsonb_build_object('tenant_id', _tenant_id, 'company', _name, 'mode', _mode,
+  return jsonb_build_object('tenant_id', _tenant_id, 'company', _name, 'mode', 'archived',
                             'business_rows', _biz, 'structure_rows', _str,
-                            'purged_activity_logs', _purged_logs,
-                            'purged_audit_trail', _purged_audit,
                             'business', _counts->'business', 'structure', _counts->'structure');
 end
 $fn$;
 
-revoke all on function public.platform_delete_tenant(uuid, text) from public, anon;
-grant execute on function public.platform_delete_tenant(uuid, text) to authenticated;
+revoke all on function public.platform_archive_tenant(uuid, text) from public, anon;
+grant execute on function public.platform_archive_tenant(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 8) القائمة: تفضّل ترجّع archived_at عشان الشاشة تخفي المؤرشفة افتراضيًا
