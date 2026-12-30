@@ -342,7 +342,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const { error: leaveError } = await supabase.rpc(
-          "platform_leave_tenant" as never,
+          "platform_leave_tenant",
         );
         if (!leaveError) break;
         if (leaveError.code === "42501") break; // مش مالك منصة — مفيش جلسة تقفل
