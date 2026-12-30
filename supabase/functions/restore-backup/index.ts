@@ -44,6 +44,15 @@ import {
   type RestoreRow,
   type RestoreValidationIssue,
 } from "../_shared/restoreValidation.ts";
+import {
+  applyRowCaps,
+  BODY_TOO_LARGE_HELP,
+  countRequestedRows,
+  MAX_BODY_BYTES,
+  MAX_TOTAL_ROWS,
+  readJsonCapped,
+  ROW_LIMIT_HELP,
+} from "../_shared/restoreLimits.ts";
 
 // H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
 
@@ -111,6 +120,25 @@ const FORBIDDEN_TABLES = new Set<string>([
   "event_metrics",
 ]);
 
+// السقوف والعدّاد في `_shared/restoreLimits.ts` (8 MB للجسم · 50000 صف إجمالي ·
+// 20000 صف لكل جدول افتراضيًا) عشان تتختبر بلا شبكة وبلا قاعدة. هنا الرد بس.
+
+function bodyTooLargeResponse(observed: number | null): Response {
+  return jsonResponse(
+    {
+      success: false,
+      code: "PAYLOAD_TOO_LARGE",
+      error:
+        `حجم الطلب أكبر من السقف المسموح (${MAX_BODY_BYTES} بايت = 8 MB)` +
+        (observed === null ? "" : ` · الحجم المقروء ${observed} بايت`),
+      limit_bytes: MAX_BODY_BYTES,
+      observed_bytes: observed,
+      how_to_proceed: BODY_TOO_LARGE_HELP,
+    },
+    413,
+  );
+}
+
 type Mode = "append" | "upsert" | "replace";
 
 interface RestoreBody {
@@ -149,6 +177,12 @@ interface TableResult {
   error_messages?: string[];
   /** Rows skipped because the caller capped this table via row_limits. */
   truncated?: number;
+  /**
+   * True when the rows were cut by the built-in default cap, not by a value
+   * the caller sent. The caller should see this and send an explicit
+   * `row_limits` entry for this table if the cut was not intended.
+   */
+  truncated_by_default?: boolean;
   /** True when the table is in SENSITIVE_TABLES (surface in report). */
   is_sensitive?: boolean;
 }
@@ -268,12 +302,17 @@ serve(async (req) => {
       }
     }
 
-    let body: RestoreBody;
-    try {
-      body = await req.json();
-    } catch {
-      return jsonResponse({ success: false, error: "Invalid JSON body" }, 400);
+    const parsedBody = await readJsonCapped(req);
+    if (!parsedBody.ok) {
+      if (parsedBody.reason === "too_large") {
+        return bodyTooLargeResponse(parsedBody.observed);
+      }
+      return jsonResponse(
+        { success: false, error: "Invalid JSON body", code: "BAD_JSON" },
+        400,
+      );
     }
+    const body = parsedBody.value as RestoreBody;
 
     const { data, tables, mode } = body;
     if (!data || typeof data !== "object") {
@@ -294,6 +333,23 @@ serve(async (req) => {
         400,
       );
     }
+    // سقف الصفوف الإجمالي — قبل أي كتابة وقبل أي شغل على الصفوف.
+    const requestedRows = countRequestedRows(data, tables);
+    if (requestedRows > MAX_TOTAL_ROWS) {
+      return jsonResponse(
+        {
+          success: false,
+          code: "ROW_LIMIT_EXCEEDED",
+          error:
+            `الطلب فيه ${requestedRows} صف والسقف ${MAX_TOTAL_ROWS} صف في الطلب الواحد`,
+          limit_rows: MAX_TOTAL_ROWS,
+          requested_rows: requestedRows,
+          how_to_proceed: ROW_LIMIT_HELP,
+        },
+        413,
+      );
+    }
+
     if (mode === "replace" && body.confirm_replace !== true) {
       return jsonResponse(
         {
@@ -366,22 +422,21 @@ serve(async (req) => {
 
     const cappedData: Record<string, RestoreRow[]> = {};
     const truncatedByTable: Record<string, number> = {};
+    const truncatedByDefault: Record<string, boolean> = {};
     for (const table of tables) {
       const allRows = data[table];
       if (!Array.isArray(allRows)) {
         cappedData[table] = allRows as unknown as RestoreRow[];
         continue;
       }
-      const cap = body.row_limits?.[table];
-      const isCapped =
-        typeof cap === "number" &&
-        Number.isInteger(cap) &&
-        cap >= 0 &&
-        cap < allRows.length;
-      cappedData[table] = isCapped ? allRows.slice(0, cap) : allRows;
-      truncatedByTable[table] = isCapped
-        ? allRows.length - cappedData[table].length
-        : 0;
+      // الافتراضي بيحكم لما مفيش قيمة صريحة. القيمة الصريحة بتتحترم حتى لو أعلى
+      // من الافتراضي، فالافتراضي سقف أمان مش سقف نهائي.
+      const capped = applyRowCaps(allRows as RestoreRow[], body.row_limits?.[table]);
+      cappedData[table] = capped.rows as RestoreRow[];
+      truncatedByTable[table] = capped.truncated;
+      if (capped.truncatedByDefault) {
+        truncatedByDefault[table] = true;
+      }
     }
 
     const [
@@ -573,6 +628,7 @@ serve(async (req) => {
         errors: 0,
         rejected_foreign_tenant: 0,
         truncated: truncatedByTable[table] ?? 0,
+        truncated_by_default: truncatedByDefault[table] === true,
         is_sensitive: SENSITIVE_TABLES.has(table),
       };
 
