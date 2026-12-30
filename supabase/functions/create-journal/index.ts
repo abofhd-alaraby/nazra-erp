@@ -28,6 +28,19 @@ interface CreateJournalRequest {
   source_id?: string;
 }
 
+/** الأعمدة اللي الدالة دي بتقراها من public.chart_of_accounts. */
+interface AccountRow {
+  id: string;
+  code: string;
+  name: string;
+  is_active: boolean;
+}
+
+/** الشكل الوحيد اللي بيرجع من فحص الأبعاد: العمود id. */
+interface IdRow {
+  id: string;
+}
+
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -247,7 +260,7 @@ Deno.serve(async (req) => {
 
     // Validate all accounts exist and are active
     const accountIds = [...new Set(entries.map((e) => e.account_id))];
-    const { data: accounts, error: accountsError } = await supabaseAdmin
+    const { data: accountsData, error: accountsError } = await supabaseAdmin
       .from("chart_of_accounts")
       .select("id, code, name, is_active")
       .eq("tenant_id", tenantId)
@@ -258,7 +271,10 @@ Deno.serve(async (req) => {
       throw accountsError;
     }
 
-    if (!accounts || accounts.length !== accountIds.length) {
+    // النوع هنا مقصود: الأعمدة المختارة فوق هي دي بالظبط.
+    const accounts = (accountsData ?? []) as AccountRow[];
+
+    if (accounts.length !== accountIds.length) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -290,7 +306,7 @@ Deno.serve(async (req) => {
           .eq("tenant_id", tenantId)
           .in("id", ids);
         if (error) throw error;
-        return (data ?? []).map((row) => row.id as string);
+        return (data ?? []).map((row: IdRow) => row.id);
       },
     );
     if (!validDimensions) {
