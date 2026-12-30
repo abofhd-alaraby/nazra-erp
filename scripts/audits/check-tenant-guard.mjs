@@ -197,6 +197,23 @@ select c.relname
    and (t.tgtype & 32) = 0
  order by c.relname`;
 
+// أي كائن في public — مش جداول الشركات بس — لسه بيمنح TRUNCATE لدور عميل.
+// البوابة كانت بتقيس TRUNCATE على جداول الشركات اللي عليها guard trigger،
+// فجدول جديد يعمله دور منشئ تاني (supabase_admin سوبر يوزر، وdefault بتاعه
+// لسه بيمنح D) كان ممكن يطلع مفتوح وما يتشافش هنا. الحد معروف، بس الحد
+// المعروف اللي بيتكشف غير الحد المعروف اللي بيتنسى.
+const PUBLIC_TRUNCATE_SQL = `
+select c.relname, c.relkind::text as relkind,
+       has_table_privilege('authenticated', c.oid, 'TRUNCATE') as auth,
+       has_table_privilege('anon',          c.oid, 'TRUNCATE') as anon
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public'
+   and c.relkind in ('r','p','v','m','f')
+   and (has_table_privilege('authenticated', c.oid, 'TRUNCATE')
+     or has_table_privilege('anon',          c.oid, 'TRUNCATE'))
+ order by c.relname`;
+
 const rows = (sql) => {
   const out = psql(sql);
   return out ? out.split("\n").filter(Boolean) : [];
@@ -269,6 +286,7 @@ const protectedByTrigger = [...byTable.values()]
   .filter((t) => t.hasTrigger)
   .map((t) => t.table);
 const noTruncate = rows(NO_TRUNCATE_SQL);
+const publicTruncateOpen = rows(PUBLIC_TRUNCATE_SQL);
 const exempt = Number(psql("select count(*) from private.tenant_guard_exempt"));
 
 // service_role معاه bypassrls: مفيش سياسة بتوقفه. بينفصل عن التصنيف دايمًا.
@@ -287,15 +305,25 @@ const report = {
   tables_with_uncovered_commands: tablesWithUncovered,
   protected_by_trigger: protectedByTrigger,
   truncate_not_covered: noTruncate,
+  truncate_open_in_public: publicTruncateOpen,
   exempt_tables: exempt,
   bypassrls_roles: bypass,
-  passed: tablesWithUncovered.length === 0 && noTruncate.length === 0,
+  passed:
+    tablesWithUncovered.length === 0 &&
+    noTruncate.length === 0 &&
+    publicTruncateOpen.length === 0,
 };
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${JSON.stringify(report, null, 2)}\n`);
 
 if (!report.passed) {
+  if (publicTruncateOpen.length > 0) {
+    console.error(
+      `tenant-guard: ${publicTruncateOpen.length} كائن في public لسه بيمنح TRUNCATE لدور عميل: ` +
+        publicTruncateOpen.map((r) => `${r.relname}(${r.relkind})`).join(", "),
+    );
+  }
   for (const t of tablesWithUncovered) {
     console.error(`tenant-guard: ${t.table} — ${t.commands.join(" · ")}`);
   }
