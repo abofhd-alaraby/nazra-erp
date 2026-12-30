@@ -51,7 +51,7 @@ begin
       ('1110', 'النقدية',                            'asset',     'debit'),
       ('1120', 'البنوك',                              'asset',     'debit'),
       ('1130', 'ذمم العملاء',                         'asset',     'debit'),
-      ('1250', 'حساب تسوية استلام البضاعة',           'asset',     'debit'),
+      ('1250', 'حساب تسوية استلام البضاعة',           'liability', 'credit'),
       ('1.1.4','المخزون',                             'asset',     'debit'),
       ('1.1.6','ضريبة قيمة مضافة (مدخلات)',           'asset',     'debit'),
       ('2110', 'ذمم الموردين',                        'liability', 'credit'),
@@ -127,6 +127,13 @@ declare
   _bad text;
   _n int;
 begin
+  -- قاعدة بلا شركات: مفيش خريطة تُغطّى، والباكفيل فوقتها بيمرّ على صفر شركة.
+  -- الحالة دي مش فشل، لكنها بتتقال بالنص في اللوج عشان محدش يقراها نجاح كامل.
+  if not exists (select 1 from public.tenants) then
+    raise notice 'GATE: قاعدة بلا شركات — مفيش خريطة تُغطّى، البوابة بتعدّي فاضية';
+    return;
+  end if;
+
   for _r in select t.id, t.name,
                    (select count(*) from public.posting_account_map m where m.tenant_id = t.id) as key_count
               from public.tenants t loop
