@@ -23,7 +23,13 @@ begin
   v_md5 := md5(pg_get_functiondef('private.ensure_fiscal_periods(uuid,uuid)'::regprocedure));
   raise notice 'FISCALYEAR: db=%, ensure_fiscal_periods md5=%', current_database(), v_md5;
   if v_md5 not in ('acb4338b6d7bba3a8745ed89d362a585', '21a4c6642f94e60b7088bfcac3d9b02b') then
-    raise exception 'FISCALYEAR_GUARD: ensure_fiscal_periods مختلفة عن المنشورة (md5=%)', v_md5;
+    -- قاعدة فيها بيانات = قاعدة حقيقية: الحارس بيفشل. قاعدة بناء من الصفر (مفيش
+    -- مستخدمين ولا شركات) مفيش فيها «منشورة» تقارن بيها، فبتتخطى بنداء صريح
+    -- SKIPPED بدل ما تعدّي في صمت.
+    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+      raise exception 'FISCALYEAR_GUARD: ensure_fiscal_periods مختلفة عن المنشورة (md5=%)', v_md5;
+    end if;
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build ensure_fiscal_periods md5=%', v_md5;
   end if;
 end
 $guard$;

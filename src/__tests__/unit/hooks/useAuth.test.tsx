@@ -271,6 +271,35 @@ describe("useAuth Hook", () => {
       expect(signUpResult?.error?.message).toBe("SIGNUP_GATE_UNAVAILABLE");
       expect(mockSignUp).not.toHaveBeenCalled();
     });
+
+    it("should fail closed when the signup gate answers with null", async () => {
+      const mockSignUp = vi.fn().mockResolvedValue({ error: null });
+      vi.mocked(supabase.auth.signUp).mockImplementation(mockSignUp);
+      vi.mocked(supabase.rpc).mockResolvedValue({
+        data: null,
+        error: null,
+      } as never);
+
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+      });
+
+      let signUpResult;
+      await act(async () => {
+        signUpResult = await result.current.signUp(
+          "no-verdict@example.com",
+          "password123",
+          "No Verdict",
+        );
+      });
+
+      expect(signUpResult?.error?.message).toBe("SIGNUP_GATE_UNAVAILABLE");
+      expect(mockSignUp).not.toHaveBeenCalled();
+    });
   });
 
   describe("Sign Out", () => {

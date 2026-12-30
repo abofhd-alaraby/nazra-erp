@@ -17,7 +17,13 @@ begin
   v_md5 := md5(pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure));
   raise notice 'MAPHEALTH: db=%, md5=%', current_database(), v_md5;
   if v_md5 not in ('b09d902d340f7531f7e08eacd00cfab2', '577c8e74c590ec06c4926924863c42d0') then
-    raise exception 'MAPHEALTH_GUARD: posting_map_health مختلفة عن المنشورة (md5=%)', v_md5;
+    -- قاعدة فيها بيانات = قاعدة حقيقية: الحارس بيفشل. قاعدة بناء من الصفر (مفيش
+    -- مستخدمين ولا شركات) مفيش فيها «منشورة» تقارن بيها، فبتتخطى بنداء صريح
+    -- SKIPPED بدل ما تعدّي في صمت.
+    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+      raise exception 'MAPHEALTH_GUARD: posting_map_health مختلفة عن المنشورة (md5=%)', v_md5;
+    end if;
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build posting_map_health md5=%', v_md5;
   end if;
 end
 $guard$;

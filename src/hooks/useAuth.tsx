@@ -333,6 +333,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (verdict && verdict.allowed === false) {
         return { error: new Error("SIGNUP_RATE_LIMITED") };
       }
+      // البوابة لازم تقول "مسموح" صريح. رد null أو ناقص أو تايم آوت معناه إن
+      // البوابة نفسها مش شغالة، والقرار هنا: مقفول — مش مفتوح.
+      if (!verdict || verdict.allowed !== true) {
+        return { error: new Error("SIGNUP_GATE_UNAVAILABLE") };
+      }
     } catch {
       return { error: new Error("SIGNUP_GATE_UNAVAILABLE") };
     }

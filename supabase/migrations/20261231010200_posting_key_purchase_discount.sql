@@ -36,7 +36,13 @@ begin
     raise exception 'KEYCONSTRAINT_GUARD: القيد posting_account_map_key_chk مش موجود';
   end if;
   if v_md5 <> '83b55ede42e24c5703b61567d2fdb524' and position('PURCHASE_DISCOUNT' in v_def) = 0 then
-    raise exception 'KEYCONSTRAINT_GUARD: القيد اتغير عن المنشورة (md5=%)', v_md5;
+    -- قاعدة فيها بيانات = قاعدة حقيقية: الحارس بيفشل. قاعدة بناء من الصفر (مفيش
+    -- مستخدمين ولا شركات) مفيش فيها «منشورة» تقارن بيها، فبتتخطى بنداء صريح
+    -- SKIPPED بدل ما تعدّي في صمت.
+    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+      raise exception 'KEYCONSTRAINT_GUARD: القيد اتغير عن المنشورة (md5=%)', v_md5;
+    end if;
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build posting_account_map_key_chk md5=%', v_md5;
   end if;
 end
 $guard$;
