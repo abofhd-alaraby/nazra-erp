@@ -78,3 +78,10 @@ views.tsv diff_lines=0
 ## الخطوة ٤: الحالة بعد الفشل المزروع
     PRIMARY KEY (obj_oid, role_name) | CHECK ((status = ANY (ARRAY['running'::text, 'ok'::text, 'failed'::text, 'abandoned'::text])))
 ## الحكم: ذرّي — القاعدة رجعت لحالتها الكاملة، ولا جزء من الرجوع ثبت
+
+## أمر التطبيع ومخرجه — cron_jobs (الفرق 6 أسطر، وبعد استبعاد حقل database = صفر)
+$ diff <(sort dump/pre8/cron_jobs.tsv | sed -E 's/"database":"[^"]*"/"database":"<db>"/') <(sort dump/rb6/cron_jobs.tsv | sed -E 's/"database":"[^"]*"/"database":"<db>"/')
+(مفيش مخرج = صفر فرق)
+
+$ diff <(sort dump/pre8/cron_jobs.tsv) <(sort dump/rb6/cron_jobs.tsv) | grep -c "^[<>]"
+6
