@@ -1,0 +1,51 @@
+name: Schema dump (built from migrations)
+
+# بيبني قاعدة نضيفة من ميجريشنز الكوميت الحالي، ويطلّع السكيما الكاملة كـartifact.
+# الهدف: مقارنة ما يبنيه الريبو بما هو موجود على القاعدة المنشورة، مرة واحدة،
+# بدل ما الـCI يكتشف فرق كل مرة.
+
+on:
+  push:
+    branches: [ci/schema-dump-artifact]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Local Supabase config
+        run: if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+      - name: Start local Supabase
+        run: npx --yes supabase@2 start
+      - name: Dump schema
+        run: |
+          set -euo pipefail
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then echo "no DB_URL"; exit 2; fi
+          mkdir -p schema-dump
+          pg_dump --schema-only --no-owner --no-privileges "$DB_URL" > schema-dump/schema.sql
+          pg_dump --schema-only --no-owner --no-privileges --format=plain "$DB_URL" | wc -l
+          psql "$DB_URL" -At -c "select 'tables='||count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"
+          psql "$DB_URL" -At -c "select 'columns='||count(*) from information_schema.columns where table_schema='public'"
+          psql "$DB_URL" -At -c "select 'functions='||count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'"
+          psql "$DB_URL" -At -c "select 'policies='||count(*) from pg_policies where schemaname='public'"
+          psql "$DB_URL" -At -c "select 'indexes='||count(*) from pg_indexes where schemaname='public'"
+          psql "$DB_URL" -At -c "select 'triggers='||count(*) from information_schema.triggers where trigger_schema='public'"
+          psql "$DB_URL" -At -c "select 'payments_columns='||string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_schema='public' and table_name='payments'"
+      - name: Upload schema dump
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: schema-dump-built-from-migrations
+          path: schema-dump/schema.sql
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
