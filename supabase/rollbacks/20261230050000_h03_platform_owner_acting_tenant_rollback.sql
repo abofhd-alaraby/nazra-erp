@@ -16,6 +16,13 @@ begin;
 
 do $guard$
 begin
+  -- 0) H03d لسه مركّبة: دوالها بتعتمد على is_platform_owner، فالرجوع بيرفض
+  --    برسالة واضحة بدل خطأ تبعية غامض. الترتيب: H03d ← H03c ← H03b ← H03 ← H02.
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'platform_set_admin') then
+    raise exception 'ROLLBACK_BLOCKED: H03d لسه مركّبة وبتعتمد على is_platform_owner. رجّع H03d الأول.';
+  end if;
+
   -- 1) H02 لسه مركّبة: دوالها بتنادي public.is_platform_owner اللي الملف ده
   --    بيشيلها. الرجوع لازم يكون بالترتيب: H03c ← H03b ← H03 ← H02.
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -23,11 +30,19 @@ begin
     raise exception 'ROLLBACK_BLOCKED: H02 لسه مركّبة وبتعتمد على is_platform_owner. رجّع H02 الأول.';
   end if;
 
-  -- 2) صفوف تدقيق فيها سياق شركة أو جلسة: إسقاط الأعمدة بيفقد الدليل.
-  if coalesce(current_setting('app.force_audit_column_drop', true), '') <> 'yes'
-     and exists (select 1 from public.platform_audit_logs
-                  where tenant_id is not null or session_id is not null) then
-    raise exception 'ROLLBACK_BLOCKED: فيه صفوف تدقيق فيها tenant_id/session_id — إسقاط الأعمدة بيفقد السياق. احفظ الدليل أو استخدم app.force_audit_column_drop=yes.';
+  -- 2) دليل قائم: الرجوع ده ما بيمسحش دليل.
+  --    أعمدة platform_audit_logs.tenant_id/session_id وtenants.archived_at
+  --    **بتفضل مكانها** بعد الرجوع. بقاء الصفوف مش معناه بقاء دليلها، وإسقاط
+  --    العمود بيفقد الربط بين الشركة والجلسة والحركة — فالعمود جزء من الدليل.
+  --    الرجوع بيمتنع بس لو فيه شركة مؤرشفة فعليًا، لأن معناها إن أرشفة شغالة
+  --    هتفضل شغالة بعد ما الدوال اللي بتفكها تتشال.
+  if exists (select 1 from public.tenants t where t.archived_at is not null) then
+    raise exception 'ROLLBACK_BLOCKED: فيه شركة مؤرشفة. الرجوع بيشيل platform_restore_tenant، فالشركة هتفضل مقفولة بلا مسار إرجاع. رجّع الشركات الأول.';
+  end if;
+
+  -- 3) صفوف جلسة قائمة: الجدول ما بيتشالش وهو فيه صفوف.
+  if exists (select 1 from public.platform_tenant_sessions) then
+    raise exception 'ROLLBACK_BLOCKED: فيه صفوف جلسة منصة قائمة — سجّل الخروج أو نضّفها الأول، الجدول ما بيتشالش وعليه بيانات.';
   end if;
 end $guard$;
 
@@ -44,10 +59,16 @@ drop function if exists public.platform_acting_tenant();
 drop function if exists public.is_platform_owner(uuid);
 drop table if exists public.platform_tenant_sessions;
 
+-- أعمدة الدليل بتفضل: tenants.archived_at · platform_audit_logs.tenant_id · session_id.
+-- الفهارس بتتشال لأن الدوال اللي بتستخدمها اتشالت، والعمود نفسه بيفضل.
 drop index if exists public.idx_tenants_archived_at;
-alter table public.tenants drop column if exists archived_at;
-alter table public.platform_audit_logs drop column if exists tenant_id;
-alter table public.platform_audit_logs drop column if exists session_id;
+
+comment on column public.tenants.archived_at is
+  'دليل أرشفة بيفضل بعد رجوع H03. مفيش دالة H03 بتقراه بعد الرجوع، والصفوف كلها زي ما هي.';
+comment on column public.platform_audit_logs.tenant_id is
+  'دليل ربط الحركة بالشركة — بيفضل بعد رجوع H03 (إسقاطه بيفقد السياق).';
+comment on column public.platform_audit_logs.session_id is
+  'دليل ربط الحركة بجلسة مالك المنصة — بيفضل بعد رجوع H03.';
 
 -- 2) get_current_tenant — النسخة السابقة (20261204150000)
 create or replace function public.get_current_tenant()

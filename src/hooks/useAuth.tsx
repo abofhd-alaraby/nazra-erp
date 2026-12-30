@@ -335,18 +335,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     userInitiatedSignOutRef.current = true;
-    try {
-      // H03: جلسة مالك المنصة على شركة معيّنة صف في الداتابيز — الخروج من
-      // التطبيق مش بيمسحه، فبنقفله هنا قبل ما ننهي الـJWT. لو المستخدم مش
-      // مالك منصة النداء بيرجع خطأ وبنعدّيه؛ الخروج مايتعلقش بيه.
-      const { error: leaveError } = await supabase.rpc(
-        "platform_leave_tenant" as never,
-      );
-      if (leaveError && leaveError.code !== "42501") {
-        console.warn("platform_leave_tenant failed", leaveError.message);
+    // H03d: إنهاء السياق مضمون على السيرفر — خروج Supabase بيمسح صف
+    // auth.sessions، والتريجر بيمسح صف جلسة المنصة ويكتب سطر تدقيق. النداء
+    // ده بيقفلها بدري (قبل انتهاء الـJWT) وبيسجّل خروج صريح، فبنحاوله مرتين
+    // وبنقول الحقيقة لو فشل — مش بنسيب الخروج معلّق على نجاحه.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const { error: leaveError } = await supabase.rpc(
+          "platform_leave_tenant" as never,
+        );
+        if (!leaveError) break;
+        if (leaveError.code === "42501") break; // مش مالك منصة — مفيش جلسة تقفل
+        if (attempt === 1) {
+          console.warn(
+            "platform_leave_tenant failed twice; the session still ends with signOut",
+            leaveError.message,
+          );
+        }
+      } catch (leaveError) {
+        if (attempt === 1) {
+          console.warn(
+            "platform_leave_tenant threw twice; the session still ends with signOut",
+            leaveError,
+          );
+        }
       }
-    } catch {
-      // best effort — الجلسة بتنتهي بعد 60 دقيقة أو مع الأرشفة/سحب الصلاحية
     }
     try {
       await supabase.auth.signOut();

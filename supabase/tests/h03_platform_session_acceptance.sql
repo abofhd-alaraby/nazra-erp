@@ -972,6 +972,42 @@ begin
   values ('H03d · أرشفة: tenant_is_writable = false', 'false', _b::text, _b is false);
   update public.tenants set archived_at = null where id = _tenant;
 
+  -- (٧ب) حد المال حتمي: دورين بحدين مختلفين → أضيق سقف
+  execute 'reset role';
+  declare
+    _r1 uuid; _r2 uuid; _u uuid := gen_random_uuid();
+  begin
+    insert into auth.users (id, email, email_confirmed_at) values (_u, 'acpt-caps-' || substr(_u::text,1,8) || '@local.test', now());
+    insert into public.profiles (id, full_name, is_active) values (_u, 'مستخدم قياس الحدود', true) on conflict (id) do nothing;
+    insert into public.user_tenants (user_id, tenant_id, is_default) values (_u, _tenant, true) on conflict do nothing;
+    insert into public.custom_roles (tenant_id, name) values (_tenant, 'دور قياس أ') returning id into _r1;
+    insert into public.custom_roles (tenant_id, name) values (_tenant, 'دور قياس ب') returning id into _r2;
+    insert into public.role_limits (role_id, tenant_id, max_invoice_amount) values (_r1, _tenant, 5000);
+    insert into public.role_limits (role_id, tenant_id, max_invoice_amount) values (_r2, _tenant, 1000);
+    insert into public.user_roles (user_id, tenant_id, role, custom_role_id)
+      values (_u, _tenant, 'accountant'::public.app_role, _r1);
+    insert into public.user_roles (user_id, tenant_id, role, custom_role_id)
+      values (_u, _tenant, 'sales'::public.app_role, _r2);
+
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', _u, 'role', 'authenticated')::text, true);
+    perform set_config('role', 'authenticated', true);
+
+    select public.check_financial_limit(_u, _tenant, 'invoice', 2000) into _b;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · مال: دورين ٥٠٠٠ و١٠٠٠ — مبلغ ٢٠٠٠', 'false (أضيق سقف)', _b::text, _b is false);
+
+    select public.check_financial_limit(_u, _tenant, 'invoice', 800) into _b;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · مال: نفس الدورين — مبلغ ٨٠٠', 'true', _b::text, _b is true);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · مال: دورين بحدين — أضيق سقف', 'false/true', _msg, false);
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', _claims, true);
+
   -- (٨) إنهاء السياق على السيرفر: مسح جلسة الدخول بيقفل جلسة المنصة
   execute 'reset role';
   select count(*) into _cnt from public.platform_tenant_sessions where admin_id = _admin;

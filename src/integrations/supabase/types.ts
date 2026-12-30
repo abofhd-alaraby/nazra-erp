@@ -7153,6 +7153,89 @@ export type Database = {
       };
     };
     Functions: {
+      // H02/H03/H03d — منصة نظرة: توليد الأنواع للدوال اللي الشاشة بتناديها.
+      platform_acting_session: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      platform_enter_tenant: {
+        Args: { _tenant_id: string };
+        Returns: Json;
+      };
+      platform_leave_tenant: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      platform_tenants_overview: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          name: string;
+          slug: string;
+          is_active: boolean;
+          subscription_status: string;
+          effective_state: string;
+          trial_ends_at: string | null;
+          paid_until: string | null;
+          user_count: number;
+          created_at: string;
+          archived_at: string | null;
+          subscription_tier: string | null;
+        }[];
+      };
+      platform_owner_candidates: {
+        Args: { _q?: string; _limit?: number };
+        Returns: Json;
+      };
+      platform_provision_tenant_for_owner: {
+        Args: {
+          _owner_user_id: string;
+          _company_name: string;
+          _owner_full_name?: string | null;
+          _slug?: string | null;
+          _trial_days?: number | null;
+        };
+        Returns: Json;
+      };
+      platform_update_tenant: {
+        Args: {
+          _tenant_id: string;
+          _name?: string | null;
+          _slug?: string | null;
+          _trial_days?: number | null;
+        };
+        Returns: Json;
+      };
+      platform_set_subscription: {
+        Args: {
+          _tenant_id: string;
+          _status: string;
+          _paid_until?: string | null;
+          _note?: string | null;
+        };
+        Returns: Json;
+      };
+      platform_tenant_archive_preview: {
+        Args: { _tenant_id: string };
+        Returns: Json;
+      };
+      platform_archive_tenant: {
+        Args: { _tenant_id: string; _confirm_name: string };
+        Returns: Json;
+      };
+      platform_restore_tenant: {
+        Args: { _tenant_id: string };
+        Returns: Json;
+      };
+      platform_tenant_row_counts: {
+        Args: { _tenant_id: string };
+        Returns: Json;
+      };
+      // H03d: تعديل أدوار المنصة من دالة definer واحدة (مفيش كتابة عميل على platform_admins).
+      platform_set_admin: {
+        Args: { _user_id: string; _role: string; _is_active?: boolean };
+        Returns: Json;
+      };
       _has_posted_journal: {
         Args: { _source_id: string; _source_type: string };
         Returns: boolean;
