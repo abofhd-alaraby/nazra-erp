@@ -111,6 +111,7 @@ begin
   end if;
 
   -- ---------------------------------------------------------------- خارج جلسة
+  perform set_config('app.acpt_login', _login_a::text, true);
   perform set_config('request.jwt.claims',
     json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
   perform set_config('role', 'authenticated', true);
@@ -313,6 +314,9 @@ declare
   _sid      uuid;
   _aud_tenant uuid;
   _aud_sid    uuid;
+  -- نفس جلسة الدخول بتاعة الجزء الأول: الجلسة مربوطة بها، مش بمعرّف جديد
+  _login_a  uuid := coalesce(nullif(current_setting('app.acpt_login', true), ''),
+                             gen_random_uuid()::text)::uuid;
 begin
   -- نفس هوية مالك المنصة اللي الجزء الأول بيشتغل بيها
   perform set_config('request.jwt.claims',
