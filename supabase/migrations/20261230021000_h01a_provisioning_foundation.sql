@@ -106,19 +106,18 @@ create trigger trg_user_tenants_single_company
 -- 2) مفيش مسار عميل بيكتب العضوية ولا الشركة مباشرة.
 --    الإنشاء بقى من provision_tenant() بس، والتعديل من دوال المنصة بس.
 -- ---------------------------------------------------------------------
-do $pol$
-declare r record;
-begin
-  for r in
-    select tablename, policyname from pg_policies
-     where schemaname = 'public'
-       and tablename in ('user_tenants', 'tenants')
-       and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
-  loop
-    execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
-  end loop;
-end
-$pol$;
+-- ⚠️ مؤجل بقرار ٣٠ ديسمبر ٢٠٢٦: المسح ده كان بيمسح خمس سياسات كتابة على
+--    tenants وuser_tenants (كانت موجودة على الشغّالة)، والتطبيق لسه بيكتب على
+--    الجدولين من العميل في خمس مسارات:
+--      src/pages/platform/TenantsManagementPage.tsx:128   insert tenants
+--      src/components/tenant/TenantSettings.tsx:51        update tenants
+--      src/lib/repositories/adminRepository.ts:88         insert tenants
+--      src/lib/repositories/adminRepository.ts:94         update tenants
+--      src/lib/tenantContext.ts:203                       insert user_tenants
+--    المسح اتنفذ على الشغّالة ٣٠ ديسمبر ٠٠:٠٧Z وكسر الخمس مسارات، واترجّع
+--    بـ revert_h01a_tenant_policies.sql. مش هيتنفذ هنا تاني قبل ما الشاشات
+--    الخمسة تتحول لـ provision_tenant() أو تتشال. ساعتها بس يتحول لـ DO block
+--    من جديد. (الحارس والباقي في الملف ده شغالين زي ما هما.)
 
 
 -- switch_user_tenant: بيبدّل is_default بين عضويتين. مع عضوية واحدة بقى بلا معنى،
