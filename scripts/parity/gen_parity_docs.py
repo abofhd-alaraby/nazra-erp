@@ -48,6 +48,10 @@ BUILD = {
     union all select json_build_object('kind','rls','id','public.money_gate_baseline','def','rls='||relrowsecurity) from pg_class where oid='public.money_gate_baseline'::regclass
     union all select json_build_object('kind','view option','id','public.v_invoice_totals_exceptions','def',coalesce(array_to_string(reloptions,','),'(none)')) from pg_class where oid='public.v_invoice_totals_exceptions'::regclass
  ) s""",
+ "relmap": """select coalesce(json_agg(json_build_object('id',n.nspname||'.'||c.relname,'kind',c.relkind) order by 1),'[]'::json)
+   from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','private')""",
+ "fnmap": """select coalesce(json_agg(json_build_object('id',n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')','name',n.nspname||'.'||p.proname) order by 1),'[]'::json)
+   from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private')""",
  "counts": """select
    (select count(*) from public.migration_log)::text || '|' ||
    (select count(*) from pg_policies where schemaname='public')::text || '|' ||
@@ -130,6 +134,31 @@ def main():
     G.append("")
     open(os.path.join(a.out, "GRANTS_TABLE_branchA.md"), "w", encoding="utf-8").write("\n".join(G))
 
+    # ---------- GRANTS evidence: does the object exist in the build? ----------
+    relmap = {r["id"]: r["kind"] for r in build["relmap"]}
+    fnmap = {f["id"]: f["name"] for f in build["fnmap"]}
+    ev = ["", "## دليل كل صف — الكائن موجود في البناء ولا لأ", "",
+          "**لكل صف على الشغّالة بس:** الكائن اللي الصلاحية عليه — موجود في البناء؟ بأي تعريف؟", "",
+          "| الصف | الكائن | موجود في البناء؟ | الدليل |", "|---|---|---|---|"]
+    present = 0
+    for k in g_lo:
+        schema, rel = k.split(" · ")[0].split(".")
+        oid = f"{schema}.{rel}"
+        ok = oid in relmap
+        present += ok
+        ev.append(f"| `{k}` | `{oid}` | {'أيوه' if ok else 'لأ'} | {'موجود كـ relkind=' + relmap[oid] if ok else 'مفيش كائن بالاسم ده في pg_class داخل public/private'} |")
+    fn_present = 0
+    for k in f_lo:
+        head, grantee, priv = k.rsplit(" · ", 2)
+        nm, args = head.split("(", 1)
+        schema, fn = nm.rsplit(".", 1)
+        full = f"{schema}.{fn}({args.rstrip(')')})"
+        ok = full in fnmap
+        fn_present += ok
+        ev.append(f"| `{k}` | `{full}` | {'أيوه' if ok else 'لأ'} | {'موجود في pg_proc' if ok else 'مفيش دالة بالتوقيع ده في pg_proc داخل public/private'} |")
+    G += ev + ["", f"**من {len(g_lo)} صف جداول: {present} كائنهم موجود في البناء.** **من {len(f_lo)} صف دوال: {fn_present} دالتهم موجودة في البناء.**", ""]
+    open(os.path.join(a.out, "GRANTS_TABLE_branchA.md"), "w", encoding="utf-8").write("\n".join(G))
+
     # ---------- METHOD ----------
     tpl = open("scripts/parity/method_template.md", encoding="utf-8").read()
     sub = {
@@ -145,6 +174,10 @@ def main():
         "{{GRANTS_BUILD_ONLY}}": str(len(g_bo) + len(f_bo)),
         "{{GRANTS_TABLE_LIVE_ONLY}}": str(len(g_lo)),
         "{{GRANTS_FN_LIVE_ONLY}}": str(len(f_lo)),
+        "{{GRANTS_PRESENT_IN_BUILD}}": str(present),
+        "{{GRANTS_ABSENT_IN_BUILD}}": str(len(g_lo) - present),
+        "{{GRANTS_FN_PRESENT}}": str(fn_present),
+        "{{GRANTS_FN_ABSENT}}": str(len(f_lo) - fn_present),
         "{{POLICIES_LIVE_ONLY}}": str(len(p_lo)),
         "{{POLICIES_BUILD_ONLY}}": str(len(p_bo)),
         "{{OBJ_MATCHED}}": str(same),
