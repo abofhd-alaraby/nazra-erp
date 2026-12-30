@@ -93,6 +93,9 @@ create table if not exists public.platform_tenant_sessions (
   admin_id   uuid primary key references auth.users(id) on delete cascade,
   tenant_id  uuid not null references public.tenants(id) on delete cascade,
   session_id uuid not null default gen_random_uuid(),
+  -- معرّف جلسة الدخول من الـJWT (claim: session_id). الصف ده بيفضل صالح
+  -- بس طول ما نفس جلسة الدخول شغّالة — خروج ودخول تاني = معرّف جديد.
+  auth_session_id uuid,
   entered_at timestamptz not null default now(),
   expires_at timestamptz not null default now() + interval '60 minutes'
 );
@@ -130,7 +133,9 @@ begin
     join public.tenants t on t.id = s.tenant_id
    where s.admin_id = auth.uid()
      and s.expires_at > now()
-     and t.archived_at is null      -- شركة مؤرشفة = الجلسة مقفولة فورًا
+     and t.archived_at is null            -- شركة مؤرشفة = الجلسة مقفولة فورًا
+     and s.auth_session_id is not null
+     and s.auth_session_id = nullif(auth.jwt() ->> 'session_id', '')::uuid
    limit 1;
   return _t;
 end
@@ -158,7 +163,11 @@ begin
   select s.tenant_id, s.expires_at into _t, _exp
     from public.platform_tenant_sessions s
     join public.tenants t on t.id = s.tenant_id
-   where s.admin_id = auth.uid() and s.expires_at > now() and t.archived_at is null
+   where s.admin_id = auth.uid()
+     and s.expires_at > now()
+     and t.archived_at is null
+     and s.auth_session_id is not null
+     and s.auth_session_id = nullif(auth.jwt() ->> 'session_id', '')::uuid
    limit 1;
 
   if _t is null then
@@ -197,11 +206,14 @@ begin
     raise exception 'TENANT_ARCHIVED: الشركة مؤرشفة. رجّعها الأول من صفحة الشركات.' using errcode = '22023';
   end if;
 
-  insert into public.platform_tenant_sessions (admin_id, tenant_id, session_id, entered_at, expires_at)
-  values (auth.uid(), _tenant_id, _sid, now(), _exp)
+  insert into public.platform_tenant_sessions
+    (admin_id, tenant_id, session_id, auth_session_id, entered_at, expires_at)
+  values (auth.uid(), _tenant_id, _sid,
+          nullif(auth.jwt() ->> 'session_id', '')::uuid, now(), _exp)
   on conflict (admin_id) do update
     set tenant_id = excluded.tenant_id,
         session_id = excluded.session_id,
+        auth_session_id = excluded.auth_session_id,
         entered_at = excluded.entered_at,
         expires_at = excluded.expires_at;
 
@@ -210,7 +222,8 @@ begin
           jsonb_build_object('company', _name, 'expires_at', _exp));
 
   return jsonb_build_object('tenant_id', _tenant_id, 'company', _name,
-                            'session_id', _sid, 'expires_at', _exp);
+                            'session_id', _sid, 'expires_at', _exp,
+                            'bound_to_login', (auth.jwt() ->> 'session_id') is not null);
 end
 $fn$;
 
@@ -276,6 +289,15 @@ begin
   from public.user_tenants ut
   where ut.user_id = auth.uid() and ut.is_default = true
   limit 1;
+
+  -- H03: شركة مؤرشفة = مفيش سياق شركة لأي مستخدم، مش لمالك المنصة بس.
+  -- كل السياسات اللي بتستخدم get_current_tenant() بتقفل معاها، والقراءة
+  -- والكتابة الاتنين. حارس السجل (ACCOUNT_INACTIVE) فوق ما اتلمسش.
+  if v_tenant is not null and exists (
+       select 1 from public.tenants t
+        where t.id = v_tenant and t.archived_at is not null) then
+    return null;
+  end if;
 
   return v_tenant;
 end
@@ -404,10 +426,13 @@ begin
     return _amount <= 0;
   end if;
 
+  -- قاعدة اختيار حتمية: أحدث صف، والفاصل النهائي هو الدور نفسه (جزء من
+  -- المفتاح) — مفيش صفين بنفس الترتيب يخلّوا النتيجة عشوائية.
   select custom_role_id into _role_id
   from public.user_roles
   where user_id = _user_id and tenant_id = _tenant
-  order by created_at desc limit 1;
+  order by created_at desc nulls last, role
+  limit 1;
 
   if _role_id is not null then
     select
@@ -421,6 +446,10 @@ begin
     into _role_value, _enforcement
     from public.role_limits
     where role_id = _role_id and tenant_id = _tenant
+    -- حتمي: أحدث صف بـupdated_at (وبعده created_at)، والفاصل النهائي id.
+    order by coalesce(to_jsonb(role_limits) ->> 'updated_at',
+                      to_jsonb(role_limits) ->> 'created_at') desc nulls last,
+             coalesce(to_jsonb(role_limits) ->> 'id', '')
     limit 1;
   end if;
 
@@ -551,8 +580,18 @@ begin
   if _name is not null and length(btrim(_name)) < 2 then
     raise exception 'INVALID_COMPANY_NAME: اسم الشركة لازم حرفين على الأقل' using errcode = '22023';
   end if;
-  if _slug is not null and btrim(_slug) <> '' and btrim(_slug) !~ '^[a-z0-9-]{3,40}$' then
-    raise exception 'INVALID_SLUG: حروف لاتينية صغيرة وأرقام وشرطات، من 3 لـ 40' using errcode = '22023';
+  -- نفس عقد السلَج بالظبط زي platform_provision_tenant_for_owner:
+  -- نفس القواعد، نفس رسالة الرفض، ونفس قفل التزامن.
+  if _slug is not null and btrim(_slug) <> '' then
+    if btrim(_slug) !~ '^[a-z0-9-]{3,40}$' then
+      raise exception 'INVALID_SLUG: حروف لاتينية صغيرة وأرقام وشرطات، من 3 لـ 40' using errcode = '22023';
+    end if;
+    perform pg_advisory_xact_lock(hashtext('provision_slug:' || lower(btrim(_slug))));
+    if exists (select 1 from public.tenants t
+                where lower(t.slug) = lower(btrim(_slug)) and t.id <> _tenant_id) then
+      raise exception 'SLUG_TAKEN: الاسم المختصر % مستخدم بالفعل لشركة تانية', btrim(_slug)
+        using errcode = '23505';
+    end if;
   end if;
   if _trial_days is not null and (_trial_days < 0 or _trial_days > 90) then
     raise exception 'INVALID_TRIAL_DAYS' using errcode = '22023';
@@ -800,3 +839,58 @@ $fn$;
 
 revoke all on function public.platform_tenants_overview() from public, anon;
 grant execute on function public.platform_tenants_overview() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 8) تعديل الاشتراك — كان لسه على is_platform_admin (أوسع من المالك).
+--    الحارس بقى is_platform_owner، والسطر التدقيقي بياخد الشركة والجلسة.
+--    المصدر: 20261228210000 سطر 1032 (أحدث تعريف).
+-- ---------------------------------------------------------------------
+create or replace function public.platform_set_subscription(
+  _tenant_id uuid,
+  _status    text,
+  _paid_until timestamptz default null,
+  _note      text default null
+) returns jsonb
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
+declare
+  _before text;
+  _after  text;
+begin
+  if not public.is_platform_owner(auth.uid()) then
+    raise exception 'Access denied: not a platform admin' using errcode = '42501';
+  end if;
+  if _status not in ('trial', 'active', 'comp', 'read_only', 'suspended') then
+    raise exception 'INVALID_STATUS: %', _status using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.tenants t where t.id = _tenant_id) then
+    raise exception 'TENANT_NOT_FOUND' using errcode = '22023';
+  end if;
+
+  _before := public.tenant_subscription_state(_tenant_id);
+
+  update public.tenants
+     set subscription_status = _status,
+         paid_until = case when _status = 'active' then coalesce(_paid_until, paid_until) else paid_until end,
+         is_active  = case when _status = 'suspended' then false else true end,
+         suspended_at = case when _status = 'suspended' then now() else null end,
+         updated_at = now()
+   where id = _tenant_id;
+
+  _after := public.tenant_subscription_state(_tenant_id);
+
+  insert into public.platform_audit_logs (admin_id, tenant_id, session_id, action, target_type, target_id, details)
+  values (auth.uid(), _tenant_id,
+          (select s.session_id from public.platform_tenant_sessions s where s.admin_id = auth.uid()),
+          'set_subscription', 'tenant', _tenant_id::text,
+          jsonb_build_object('status', _status, 'paid_until', _paid_until,
+                             'before', _before, 'after', _after, 'note', _note));
+
+  return jsonb_build_object('tenant_id', _tenant_id, 'before', _before, 'after', _after);
+end
+$fn$;
+
+revoke all on function public.platform_set_subscription(uuid, text, timestamptz, text) from public, anon;
+grant execute on function public.platform_set_subscription(uuid, text, timestamptz, text) to authenticated;

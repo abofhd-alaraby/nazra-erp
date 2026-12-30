@@ -9,6 +9,28 @@
 -- الشكل القديم اللي بيستعلم من platform_admins جوه سياسة عليه = لفة لا نهائية.
 -- سيبها زي ما هي.
 
+-- =====================================================================
+-- حراسة التبعيات — بترفض التنفيذ بدل ما تسيب حالة مكسورة
+-- =====================================================================
+begin;
+
+do $guard$
+begin
+  -- 1) H02 لسه مركّبة: دوالها بتنادي public.is_platform_owner اللي الملف ده
+  --    بيشيلها. الرجوع لازم يكون بالترتيب: H03c ← H03b ← H03 ← H02.
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'platform_provision_tenant_for_owner') then
+    raise exception 'ROLLBACK_BLOCKED: H02 لسه مركّبة وبتعتمد على is_platform_owner. رجّع H02 الأول.';
+  end if;
+
+  -- 2) صفوف تدقيق فيها سياق شركة أو جلسة: إسقاط الأعمدة بيفقد الدليل.
+  if coalesce(current_setting('app.force_audit_column_drop', true), '') <> 'yes'
+     and exists (select 1 from public.platform_audit_logs
+                  where tenant_id is not null or session_id is not null) then
+    raise exception 'ROLLBACK_BLOCKED: فيه صفوف تدقيق فيها tenant_id/session_id — إسقاط الأعمدة بيفقد السياق. احفظ الدليل أو استخدم app.force_audit_column_drop=yes.';
+  end if;
+end $guard$;
+
 -- 1) كائنات H03
 drop function if exists public.platform_archive_tenant(uuid, text);
 drop function if exists public.platform_tenant_archive_preview(uuid);
@@ -217,3 +239,5 @@ $fn$;
 
 revoke all on function public.platform_tenants_overview() from public, anon;
 grant execute on function public.platform_tenants_overview() to authenticated;
+
+commit;

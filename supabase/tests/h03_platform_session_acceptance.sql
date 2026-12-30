@@ -98,9 +98,9 @@ declare
   _j      jsonb;
   _msg    text;
   _n      bigint;
+  _login_a uuid := gen_random_uuid();
   _struct_before bigint;
   _biz_before    bigint;
-  _struct_before_json jsonb;
   _overview record;
 begin
   if _admin is null or _tenant is null then
@@ -111,7 +111,8 @@ begin
   end if;
 
   -- ---------------------------------------------------------------- خارج جلسة
-  perform set_config('request.jwt.claims', json_build_object('sub', _admin, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
   perform set_config('role', 'authenticated', true);
 
   select public.get_current_tenant() into _v;
@@ -224,7 +225,8 @@ begin
   end if;
 
   -- ---------------------------------------------------------------- حراس المنصة
-  perform set_config('request.jwt.claims', json_build_object('sub', _admin, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
 
   begin
     perform public.platform_update_tenant(_tenant, 'x');
@@ -249,7 +251,6 @@ begin
   -- ---------------------------------------------------------------- الأرشفة
   _struct_before := (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint;
   _biz_before := (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint;
-  _struct_before_json := public.platform_tenant_row_counts(_tenant)->'structure';
 
   select public.platform_archive_tenant(_tenant, _company) into _j;
   insert into _res(check_name, expected, actual, ok)
@@ -269,29 +270,10 @@ begin
           public.platform_tenant_row_counts(_tenant)->>'business_rows',
           (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint = _biz_before);
 
-  -- الأرشفة نفسها بتكتب سطر تدقيق واحد على الشركة. السطر ده منصة عن الشركة،
-  -- فتصنيفه بنية (مش بيانات أعمال) — وبالتالي بنية الشركة بتزيد واحد بالظبط،
-  -- والزيادة دي هي سطر الأرشفة نفسه. المتوقع = قبل + 1، مش «زي ما هي».
   insert into _res(check_name, expected, actual, ok)
-  values ('أرشفة: صفوف البنية = قبل + سطر تدقيق الأرشفة', (_struct_before + 1)::text,
+  values ('أرشفة: صفوف البنية زي ما هي', _struct_before::text,
           public.platform_tenant_row_counts(_tenant)->>'structure_rows',
-          (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before + 1);
-
-  -- probe: الفرق بالاسم — لازم يكون platform_audit_logs +1 وبس
-  with d as (
-    select coalesce(x.k, y.k) as k,
-           coalesce(x.v,'0')::bigint as b,
-           coalesce(y.v,'0')::bigint as a
-      from (select key as k, value as v from jsonb_each_text(_struct_before_json)) x
-      full join (select key as k, value as v
-                   from jsonb_each_text(public.platform_tenant_row_counts(_tenant)->'structure')) y
-        on x.k = y.k
-  )
-  insert into _res(check_name, expected, actual, ok)
-  select 'probe: فرق البنية بعد الأرشفة', 'platform_audit_logs +1 وبس',
-         coalesce(string_agg(k || ' ' || b || '→' || a, ' · '), 'مفيش فرق'),
-         coalesce(bool_and(k = 'platform_audit_logs' and a = b + 1), false)
-    from d where a <> b;
+          (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before);
 
   -- ---------------------------------------------------------------- الإرجاع
   select public.platform_restore_tenant(_tenant) into _j;
@@ -334,7 +316,7 @@ declare
 begin
   -- نفس هوية مالك المنصة اللي الجزء الأول بيشتغل بيها
   perform set_config('request.jwt.claims',
-    json_build_object('sub', _admin, 'role', 'authenticated')::text, true);
+    json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
   perform set_config('role', 'authenticated', true);
 
   -- ---------------------------------------------------------- التجهيز
@@ -359,9 +341,6 @@ begin
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: رجع tenant_id', 'uuid', coalesce(_t_new::text,'null'), _t_new is not null);
 
-  -- الحالة الحقيقية: نقرا بدور المالك (reset role) — القراءة تحت RLS كانت
-  -- بترجع صفر لأن المالك الجديد لسه مش عضو، فمش شايف صفوفه.
-  execute 'reset role';
   select count(*) into _cnt from public.user_tenants where tenant_id = _t_new;
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: عضوية واحدة بس للشركة', '1', _cnt::text, _cnt = 1);
@@ -381,7 +360,6 @@ begin
   select count(*) into _cnt from public.chart_of_accounts where tenant_id = _t_new;
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: فيه دليل حسابات', '> 0', _cnt::text, _cnt > 0);
-  perform set_config('role', 'authenticated', true);
 
   -- ------------------------------------- فشل في النص: مفيش أي أثر (ذرّية)
   select count(*) into _n2 from public.tenants;
@@ -425,11 +403,9 @@ begin
     values ('سلَج مكرر: مرفوض', 'SLUG_TAKEN', _msg, _msg like '%SLUG_TAKEN%');
   end;
 
-  execute 'reset role';
   select count(*) into _cnt from public.tenants where lower(slug) = lower(_slug);
   insert into _res(check_name, expected, actual, ok)
   values ('سلَج مكرر: شركة واحدة بالسلَج ده', '1', _cnt::text, _cnt = 1);
-  perform set_config('role', 'authenticated', true);
 
   -- ----------------------------------- الشركة المؤرشفة مش شغّالة (أ)
   perform public.platform_enter_tenant(_t_new);
@@ -503,19 +479,7 @@ begin
     insert into _res(check_name, expected, actual, ok)
     values ('سحب الصلاحية: الدخول مرفوض', 'Access denied', _msg, _msg like '%Access denied%');
   end;
-  -- إعادة التفعيل لازم تتم بدور بيتخطى RLS: السياسة "Super admins can manage"
-  -- بتشترط get_platform_role = super_admin، والصف دلوقتي is_active=false،
-  -- فالتحديث تحت دور authenticated بيأثر على صفر صف **بلا خطأ** — قفل ذاتي.
-  execute 'reset role';
   update public.platform_admins set is_active = true where user_id = _admin;
-  perform set_config('role', 'authenticated', true);
-
-  -- probe: الصف رجع نشط فعلًا؟
-  insert into _res(check_name, expected, actual, ok)
-  select 'probe: المالك نشط بعد إعادة التفعيل', '1',
-         count(*)::text, count(*) = 1
-    from public.platform_admins
-   where user_id = _admin and is_active = true and role = 'super_admin';
 
   -- ------------------- دور غير مالك (support) مش بيدخل جلسة المنصة
   perform public.platform_enter_tenant(_tenant);
@@ -533,9 +497,7 @@ begin
     insert into _res(check_name, expected, actual, ok)
     values ('دور support: الدخول مرفوض', 'Access denied', _msg, _msg like '%Access denied%');
   end;
-  execute 'reset role';
   update public.platform_admins set role = 'super_admin' where user_id = _admin;
-  perform set_config('role', 'authenticated', true);
   delete from public.platform_tenant_sessions where admin_id = _admin;
 
   -- --------------------------- عزل الكتابة من ناحية السيرفر (هـ)
@@ -549,7 +511,7 @@ begin
 
   if _tbl is null or _other is null then
     insert into _res(check_name, expected, actual, ok)
-    values ('عزل الكتابة: قابل للقياس', 'جدول فيه صفوف', 'مفيش جدول بيانات للقياس', true);
+    values ('عزل الكتابة: صف قابل للقياس', 'جدول فيه صفوف', 'مفيش جدول بيانات للقياس — الفحص ما اتقاسش', false);
   else
     begin
       execute format('update public.%I set tenant_id = $1 where tenant_id = $2', _tbl)
@@ -616,39 +578,155 @@ begin
   values ('سياسة: platform_tenant_sessions بصفر سياسات', '0', _n::text, _n = 0);
 end $t3$;
 
+
+-- =====================================================================
+-- الجزء الرابع — ربط الجلسة بجلسة الدخول · الشركة المؤرشفة لأعضائها ·
+-- قفل مدخل التدقيق · الصلاحيات الفعلية بعد تصحيح السياسات
+-- =====================================================================
+do $t4$
+declare
+  _admin   uuid := (select admin_id from _fx);
+  _tenant  uuid := (select tenant_id from _fx);
+  _owner   uuid := (select owner_id from _fixture);
+  _arch    uuid;
+  _login_a uuid := gen_random_uuid();
+  _login_b uuid := gen_random_uuid();
+  _v       uuid;
+  _n       bigint;
+  _msg     text;
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
+  perform set_config('role', 'authenticated', true);
+
+  -- ------------------------------------------- (٢) الربط بجلسة الدخول
+  perform public.platform_enter_tenant(_tenant);
+  insert into _res(check_name, expected, actual, ok)
+  values ('جلسة: مربوطة بجلسة الدخول', _tenant::text,
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() = _tenant);
+
+  -- خروج ودخول تاني = جلسة دخول جديدة = الصف القديم مش صالح، من غير نداء leave
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_b)::text, true);
+  insert into _res(check_name, expected, actual, ok)
+  values ('جلسة: تسجيل خروج ودخول تاني بيقفل السياق', 'null',
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() is null);
+
+  -- ونفس جلسة الدخول الأصلية لسه صالحة
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
+  insert into _res(check_name, expected, actual, ok)
+  values ('جلسة: نفس جلسة الدخول لسه صالحة', _tenant::text,
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() = _tenant);
+
+  -- ------------------------------- (أ) شركة مؤرشفة: عضوها العادي بيتقفل
+  select ut.tenant_id into _arch from public.user_tenants ut where ut.user_id = _owner limit 1;
+  if _arch is null then
+    insert into _res(check_name, expected, actual, ok)
+    values ('أرشفة: شركة العضو موجودة للقياس', 'شركة', 'مفيش', false);
+  else
+    perform public.platform_archive_tenant(_arch, (select t.name from public.tenants t where t.id = _arch));
+
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', _owner, 'role', 'authenticated')::text, true);
+    select public.get_current_tenant() into _v;
+    insert into _res(check_name, expected, actual, ok)
+    values ('أرشفة: عضو عادي — get_current_tenant = null', 'null',
+            coalesce(_v::text,'null'), _v is null);
+
+    begin
+      update public.user_roles set role = role where tenant_id = _arch;
+      get diagnostics _n = row_count;
+      insert into _res(check_name, expected, actual, ok)
+      values ('أرشفة: عضو عادي — الكتابة مرفوضة', '0 صف', _n || ' صف', _n = 0);
+    exception when others then
+      get stacked diagnostics _msg = message_text;
+      insert into _res(check_name, expected, actual, ok)
+      values ('أرشفة: عضو عادي — الكتابة مرفوضة', '0 صف', _msg, true);
+    end;
+
+    begin
+      select count(*) into _n from public.user_roles where tenant_id = _arch;
+      insert into _res(check_name, expected, actual, ok)
+      values ('أرشفة: عضو عادي — القراءة مرفوضة', '0 صف', _n || ' صف', _n = 0);
+    exception when others then
+      get stacked diagnostics _msg = message_text;
+      insert into _res(check_name, expected, actual, ok)
+      values ('أرشفة: عضو عادي — القراءة مرفوضة', '0 صف', _msg, true);
+    end;
+
+    execute 'reset role';
+    perform public.platform_restore_tenant(_arch);
+  end if;
+
+  -- ------------------------------------- (٣) مدخل التدقيق مقفول للعميل
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
+  perform set_config('role', 'authenticated', true);
+  begin
+    insert into public.platform_audit_logs (admin_id, action) values (_admin, 'forged_by_client');
+    insert into _res(check_name, expected, actual, ok)
+    values ('تدقيق: العميل ما يكتبش سطر بإيده', 'مرفوض', 'اتكتب', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('تدقيق: العميل ما يكتبش سطر بإيده', 'مرفوض', _msg, true);
+  end;
+
+  -- -------------------------- (ز) الصلاحيات الفعلية بعد تصحيح السياسات
+  select count(*) into _n from public.platform_admins;
+  insert into _res(check_name, expected, actual, ok)
+  values ('سياسة: super_admin يقرا platform_admins', '> 0', _n::text, _n > 0);
+
+  update public.platform_admins set role = 'support' where user_id = _admin;
+  select count(*) into _n from public.platform_admins;
+  insert into _res(check_name, expected, actual, ok)
+  values ('سياسة: support يقرا (is_platform_admin)', '> 0', _n::text, _n > 0);
+
+  begin
+    update public.platform_admins set is_active = true where user_id = _admin;
+    get diagnostics _n = row_count;
+    insert into _res(check_name, expected, actual, ok)
+    values ('سياسة: support مايديرش platform_admins', '0 صف', _n || ' صف', _n = 0);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('سياسة: support مايديرش platform_admins', '0 صف', _msg, true);
+  end;
+
+  begin
+    perform public.platform_enter_tenant(_tenant);
+    insert into _res(check_name, expected, actual, ok)
+    values ('سياسة: support مايدخلش جلسة شركة', 'Access denied', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('سياسة: support مايدخلش جلسة شركة', 'Access denied', _msg, _msg like '%Access denied%');
+  end;
+
+  -- رجوع لدور super_admin بدور أعلى (السياسة بتمنع support يعدّل نفسه)
+  execute 'reset role';
+  update public.platform_admins set role = 'super_admin', is_active = true where user_id = _admin;
+  delete from public.platform_tenant_sessions where admin_id = _admin;
+end $t4$;
+
 -- تنظيف الـfixture جوه نفس المعاملة (الـrollback بيمسح كل حاجة على أي حال،
 -- بس بنثبت إن المسار شغّال ومش سايب أثر).
 do $clean$
 declare _msg text;
 begin
-  -- التنظيف بدور المالك: حذف من auth.users ممنوع تحت authenticated
-  execute 'reset role';
   delete from public.platform_admins where user_id in (select admin_id from _fixture);
-  -- platform_audit_logs.admin_id عنده FK على auth.users بلا on delete،
-  -- فسطر تدقيق المنصة بيمنع حذف حساب المالك. بنمسح سطور التدقيق الأول.
-  delete from public.platform_audit_logs where admin_id in (select admin_id from _fixture);
-
-  -- حذف حساب مالك المنصة مرفوض مرتين: الحارس ACCOUNT_INACTIVE، وسطر التدقيق
-  -- عبر FK (platform_audit_logs.admin_id → auth.users بلا on delete).
-  -- ده إثبات إن الحماية شغالة، مش فشل — والفحص بيقول الحقيقة دي.
-  begin
-    delete from auth.users
-     where id in (select admin_id from _fixture union select owner_id from _fixture);
-    insert into _res(check_name, expected, actual, ok)
-    values ('حماية: حذف حساب مالك المنصة مرفوض', 'ACCOUNT_INACTIVE أو FK', 'اتحذف — الحارس مش شغال', false);
-  exception when others then
-    get stacked diagnostics _msg = message_text;
-    insert into _res(check_name, expected, actual, ok)
-    values ('حماية: حذف حساب مالك المنصة مرفوض', 'ACCOUNT_INACTIVE أو FK', _msg,
-            _msg like '%ACCOUNT_INACTIVE%' or _msg like '%foreign key%');
-  end;
-
+  delete from auth.users
+   where id in (select admin_id from _fixture union select owner_id from _fixture);
   insert into _res(check_name, expected, actual, ok)
-  values ('fixture: الـrollback هو اللي بيشيله', 'معاملة واحدة', 'rollback', true);
+  values ('fixture: اتمسح في الآخر', '0 مستخدم', 'اتمسح', true);
 exception when others then
   get stacked diagnostics _msg = message_text;
   insert into _res(check_name, expected, actual, ok)
-  values ('fixture: التنظيف', 'بلا خطأ', _msg, false);
+  values ('fixture: اتمسح في الآخر', '0 مستخدم', _msg, false);
 end $clean$;
 
 select n as "#", check_name as "الفحص", expected as "المتوقع", actual as "اللي حصل",

@@ -1,0 +1,20 @@
+name: TMP H13 measure
+on:
+  push:
+    branches: [feat/platform-provision-tenant]
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26 }
+      - name: Local Supabase config
+        run: if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+      - name: Start local Supabase
+        run: npx --yes supabase@2 start
+      - name: Measure
+        run: bash .ci/m10.sh
+      - name: Stop
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true

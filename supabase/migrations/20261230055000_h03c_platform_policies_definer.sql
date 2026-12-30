@@ -23,8 +23,9 @@
 -- drop policy if exists ثم create — مش alter.
 -- 20260207003356 ما اتلمستش (متطبّق وعنده هوية).
 -- سياسة الإدخال على platform_audit_logs («Platform admins can insert audit
--- logs») سايبها زي ما هي: بتستعلم من platform_admins وهي على جدول تاني،
--- فمفيش لفة، ومطابقة للمنشورة.
+-- logs») **اتشالت**: كانت بتسمح للعميل يكتب سطر تدقيق بإيده — بأي admin_id
+-- وأي action وأي details — يعني التدقيق كان قابل للتزوير من المتصفح.
+-- الجدول بقى بيتكتب من الدوال definer بس.
 --
 -- الفرق الوحيد عن نص المنشورة: الدوال مكتوبة بـ`public.` — نفس الدالتين
 -- بالظبط، بس مقيّدين بالschema عشان search_path المستدعي ما يقدرش يستبدلهم.
@@ -57,6 +58,10 @@ create policy "Platform admins can view audit logs"
   to authenticated
   using (public.is_platform_admin(auth.uid()));
 
+-- 3ب) قفل مدخل التدقيق: العميل ما يكتبش فيه
+drop policy if exists "Platform admins can insert audit logs" on public.platform_audit_logs;
+revoke insert, update, delete on public.platform_audit_logs from authenticated, anon;
+
 -- 4) حراسة: مفيش سياسة على platform_admins بتستعلم من platform_admins،
 --    وplatform_tenant_sessions لسه بصفر سياسات (مقصود — الدوال definer بس
 --    اللي بتلمسها).
@@ -84,6 +89,16 @@ begin
    where n.nspname = 'public' and c.relname = 'platform_tenant_sessions';
   if _n <> 0 then
     raise exception 'platform_tenant_sessions لازم تفضل بصفر سياسات — لقيت %', _n;
+  end if;
+
+  select count(*) into _n
+    from pg_policy p
+    join pg_class c on c.oid = p.polrelid
+    join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relname = 'platform_audit_logs'
+     and p.polcmd in ('a', 'w', 'd');   -- insert/update/delete
+  if _n <> 0 then
+    raise exception 'platform_audit_logs لازم تبقى قراءة بس من العميل — لقيت % سياسة كتابة', _n;
   end if;
 end $chk$;
 
