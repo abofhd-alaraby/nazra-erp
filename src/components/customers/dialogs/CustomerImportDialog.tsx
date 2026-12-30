@@ -29,7 +29,13 @@ import {
 import { toast } from "sonner";
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 import { customerSearchRepo } from "@/application/queries/customer-search";
-import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, IMPORT_FILE_PATTERN } from "@/lib/importLimits";
+import {
+  MAX_IMPORT_BYTES,
+  MAX_IMPORT_ROWS,
+  IMPORT_FILE_PATTERN,
+  IMPORT_SHEET_ROWS,
+  isSheetTruncated,
+} from "@/lib/importLimits";
 
 interface CustomerImportDialogProps {
   open: boolean;
@@ -123,14 +129,37 @@ const CustomerImportDialog = ({
           const XLSX = await import("xlsx");
           const wb = XLSX.read(event.target?.result, {
             type: "binary",
-            // Stop reading past the cap: an oversized sheet is rejected below
-            // instead of being materialised in full.
-            sheetRows: MAX_IMPORT_ROWS + 1,
+            // Read the header, the cap, and one row past it: a bigger sheet is
+            // rejected below instead of being materialised in full.
+            sheetRows: IMPORT_SHEET_ROWS,
           });
           const ws = wb.Sheets[wb.SheetNames[0]];
+          if (!ws) {
+            toast.error("الملف مفيهوش شيت فيه بيانات");
+            return;
+          }
+          // The file declares more rows than were read. Importing the slice we
+          // got would drop rows without telling anyone, so reject it.
+          if (isSheetTruncated(ws)) {
+            toast.error(
+              `عدد الصفوف أكبر من ${MAX_IMPORT_ROWS} — قسّم الملف على أكتر من ملف`,
+            );
+            return;
+          }
           const rawData = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
           if (rawData.length > MAX_IMPORT_ROWS) {
             toast.error(`عدد الصفوف أكبر من ${MAX_IMPORT_ROWS}`);
+            return;
+          }
+          if (rawData.length === 0) {
+            toast.error("الملف مفيهوش صفوف بيانات");
+            return;
+          }
+          // Rows are mapped by header name, so a file without a header row
+          // would land in the wrong fields, or nowhere, without saying so.
+          const headerKeys = Object.keys(rawData[0] ?? {});
+          if (!headerKeys.some((key) => COLUMN_MAP[key.trim()])) {
+            toast.error("الملف مفيهوش صف عناوين — أول صف لازم يكون أسماء الأعمدة");
             return;
           }
 
