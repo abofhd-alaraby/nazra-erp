@@ -62,7 +62,8 @@
     "fitness:rtl-baseline": "node scripts/fitness/check-rtl-logical-baseline.mjs",
     "fitness:design-tokens:palette": "node scripts/fitness/check-design-tokens.mjs",
     "fitness:no-raw-colors": "node scripts/fitness/check-no-raw-colors.mjs",
-    "fitness:ds-inventory": "node scripts/fitness/check-design-system-inventory.mjs"
+    "fitness:ds-inventory": "node scripts/fitness/check-design-system-inventory.mjs",
+    "deploy": "bash scripts/deploy/apply_files.sh supabase/migrations"
   },
   "overrides": {
     "rolldown": "1.2.1",
@@ -180,5 +181,6 @@
     "vite": "8.1.7",
     "vitest": "^4.1.10"
   },
-  "version": "0.0.0"
+  "version": "0.0.0",
+  "packageManager": "npm@10.9.9"
 }

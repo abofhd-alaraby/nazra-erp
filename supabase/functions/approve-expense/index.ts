@@ -83,9 +83,13 @@ serve(async (req) => {
       );
     }
 
-    const userId = claimsData.claims.sub;
+    // correlationId وdenialContext لازم يتعرّفوا قبل أول استخدام. التعريف
+    // القديم كان في سطر ٢٠٧ وبيتستخدم في ٨٧ — نفس النطاق، فمنطقة ميتة:
+    // كل طلب بتوكن صحيح كان بيرمي ReferenceError ويرجّع ٥٠٠ قبل أي فحص.
     const correlationId = getCorrelationId(req);
     const denialContext: DenialContext = { correlationId };
+
+    const userId = claimsData.claims.sub;
     denialContext.actor = userId;
     denialContext.tenantId =
       (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
@@ -110,7 +114,7 @@ serve(async (req) => {
       },
     );
 
-    if (rateLimitAllowed === false) {
+    if (rateLimitAllowed !== true) {
       console.log("[approve-expense] Rate limit exceeded for user:", userId);
       return new Response(
         JSON.stringify({
@@ -168,7 +172,14 @@ serve(async (req) => {
       _role: "accountant",
     });
 
-    if (!isAdmin && !isAccountant) {
+    // صلاحية البند، مش الدور. فحص الدور لوحده بيسمح لأدمن اتسحبت منه الصلاحية،
+    // وبيمنع دور مخصص عنده expenses.approve. الاتنين مع بعض: الصلاحية أو الدور.
+    const { data: canApproveExpenses } = await supabaseAdmin.rpc(
+      "check_section_permission",
+      { _user_id: userId, _section: "expenses", _action: "approve" },
+    );
+
+    if (canApproveExpenses !== true && !isAdmin && !isAccountant) {
       return new Response(
         JSON.stringify({
           success: false,
