@@ -31,6 +31,8 @@ declare
   _wh uuid; _sup uuid; _cus uuid; _prod uuid;
   _r1 jsonb; _r2 jsonb; _r3 jsonb; _r4 jsonb; _r5 jsonb;
   _ar_ledger numeric; _ar_docs numeric;
+  _cn_journal uuid; _cn_lines int; _cn_dr numeric; _cn_cr numeric; _cn_src int;
+  _journals_before int; _journals_after int; _probe_left int;
 begin
   -- (١) تثبيت التعريف والصلاحيات
   -- بصمة الجسم بتتثبت لـensure_full_posting_map لأن الميجريشن دي هي اللي بتملكها.
@@ -54,6 +56,8 @@ begin
      or has_function_privilege('authenticated', 'private.ensure_full_posting_map(uuid)', 'EXECUTE') then
     raise exception 'GATE FAILED: anon/authenticated يقدروا ينادوا دوال التجهيز';
   end if;
+
+  select count(*) into _journals_before from public.journals;
 
   -- (٢)+(٣) شركة حقيقية ومستند من كل عائلة — كله جوه معاملة فرعية بترجع في الآخر
   begin
@@ -117,6 +121,15 @@ begin
     insert into public.credit_note_items (tenant_id, credit_note_id, product_id, quantity, unit_price, total_price, invoice_item_id)
     select _t, _cn, _prod, 2, 100, 200, ii.id from public.invoice_items ii where ii.invoice_id = _inv limit 1;
     _r4 := public.confirm_credit_note(_cn);
+    -- رسالة النجاح مش دليل: بنقيس القيد نفسه.
+    _cn_journal := (_r4->'journal'->>'journal_id')::uuid;
+    select count(*), coalesce(sum(je.debit_amount),0), coalesce(sum(je.credit_amount),0)
+      into _cn_lines, _cn_dr, _cn_cr
+      from public.journal_entries je where je.journal_id = _cn_journal;
+    select count(*) into _cn_src
+      from public.journals j
+     where j.id = _cn_journal and j.source_type = 'credit_note' and j.source_id = _cn
+       and j.tenant_id = _t and j.is_posted;
 
     -- إعادة تشغيل الخريطة: مفيش صف قائم بيتغيّر
     perform private.ensure_full_posting_map(_t);
@@ -165,15 +178,36 @@ begin
   if _unbalanced <> 0 then
     raise exception 'GATE FAILED: % قيد غير متوازن على شركة البوابة', _unbalanced;
   end if;
+  if _cn_journal is null or _cn_src <> 1 then
+    raise exception 'GATE FAILED: قيد الإشعار الدائن مش موجود أو مش مربوط بالمستند (journal=%, link=%)', _cn_journal, _cn_src;
+  end if;
+  if _cn_lines <> 2 then
+    raise exception 'GATE FAILED: قيد الإشعار الدائن فيه % سطر — متوقع ٢', _cn_lines;
+  end if;
+  if _cn_dr <> 200 or _cn_cr <> 200 or _cn_dr <> _cn_cr then
+    raise exception 'GATE FAILED: قيد الإشعار الدائن مش متوازن أو بمبالغ غلط (مدين % · دائن %)', _cn_dr, _cn_cr;
+  end if;
+
   if _ar_ledger <> _ar_docs then
     raise exception 'GATE FAILED: ذمم العملاء في القيود % ومستحقات الفواتير %', _ar_ledger, _ar_docs;
   end if;
+
+  -- فحص صريح: البوابة مابتسيبش أي قيد وراها
+  select count(*) into _journals_after from public.journals;
+  _probe_left := _journals_after - _journals_before;
+  if _probe_left <> 0 then
+    raise notice 'GATE ENTRY_COUNT = % — FAIL', _probe_left;
+    raise exception 'GATE FAILED: البوابة سابت % قيد في القاعدة', _probe_left;
+  end if;
+  raise notice 'GATE ENTRY_COUNT = 0 — PASS';
 
   select string_agg(m.posting_key || '=' || c.account_type::text, ', ') into _bad
     from public.posting_account_map m
     join public.chart_of_accounts c on c.id = m.account_id
     join (values
-      ('CASH','asset'),('BANK','asset'),('AR','asset'),('GR_IR','asset'),
+      ('CASH','asset'),('BANK','asset'),('AR','asset'),
+      -- ١٢٥٠ طبيعته دائنة؛ الحسابان مقبولان لأن الحساب بيتحرك في الاتجاهين.
+      ('GR_IR','asset|liability'),
       ('INVENTORY','asset'),('VAT_RECEIVABLE','asset'),('AP','liability'),
       ('VAT_PAYABLE','liability'),
       ('GR_IR_CLEARING','asset|liability'),

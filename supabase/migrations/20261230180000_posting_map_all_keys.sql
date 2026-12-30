@@ -155,7 +155,10 @@ begin
     from public.posting_account_map m
     join public.chart_of_accounts c on c.id = m.account_id
     join (values
-      ('CASH','{asset}'),('BANK','{asset}'),('AR','{asset}'),('GR_IR','{asset}'),
+      ('CASH','{asset}'),('BANK','{asset}'),('AR','{asset}'),
+      -- ١٢٥٠ طبيعته دائنة (بضاعة مستلمة قبل الفاتورة). الحسابان مقبولان عن قصد
+      -- لأن الحساب بيتحرك في الاتجاهين، وتصنيفه النهائي قرار محاسبي منفصل.
+      ('GR_IR','{asset,liability}'),
       ('INVENTORY','{asset}'),('VAT_RECEIVABLE','{asset}'),('AP','{liability}'),
       ('VAT_PAYABLE','{liability}'),
       -- الحسابان مقبولان عن قصد: على المنشورة الزوج مربوط بـ1250 (asset)،
