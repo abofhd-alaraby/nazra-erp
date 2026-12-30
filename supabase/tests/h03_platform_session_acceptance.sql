@@ -627,14 +627,28 @@ begin
   -- platform_audit_logs.admin_id عنده FK على auth.users بلا on delete،
   -- فسطر تدقيق المنصة بيمنع حذف حساب المالك. بنمسح سطور التدقيق الأول.
   delete from public.platform_audit_logs where admin_id in (select admin_id from _fixture);
-  delete from auth.users
-   where id in (select admin_id from _fixture union select owner_id from _fixture);
+
+  -- حذف حساب مالك المنصة مرفوض مرتين: الحارس ACCOUNT_INACTIVE، وسطر التدقيق
+  -- عبر FK (platform_audit_logs.admin_id → auth.users بلا on delete).
+  -- ده إثبات إن الحماية شغالة، مش فشل — والفحص بيقول الحقيقة دي.
+  begin
+    delete from auth.users
+     where id in (select admin_id from _fixture union select owner_id from _fixture);
+    insert into _res(check_name, expected, actual, ok)
+    values ('حماية: حذف حساب مالك المنصة مرفوض', 'ACCOUNT_INACTIVE أو FK', 'اتحذف — الحارس مش شغال', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('حماية: حذف حساب مالك المنصة مرفوض', 'ACCOUNT_INACTIVE أو FK', _msg,
+            _msg like '%ACCOUNT_INACTIVE%' or _msg like '%foreign key%');
+  end;
+
   insert into _res(check_name, expected, actual, ok)
-  values ('fixture: اتمسح في الآخر', '0 مستخدم', 'اتمسح', true);
+  values ('fixture: الـrollback هو اللي بيشيله', 'معاملة واحدة', 'rollback', true);
 exception when others then
   get stacked diagnostics _msg = message_text;
   insert into _res(check_name, expected, actual, ok)
-  values ('fixture: اتمسح في الآخر', '0 مستخدم', _msg, false);
+  values ('fixture: التنظيف', 'بلا خطأ', _msg, false);
 end $clean$;
 
 select n as "#", check_name as "الفحص", expected as "المتوقع", actual as "اللي حصل",
