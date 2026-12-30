@@ -47,15 +47,11 @@ export function TenantSettings() {
 
     setIsSaving(true);
     try {
-      const { error } = await supabase
-        .from("tenants")
-        .update({
-          name: formData.name,
-          slug: formData.slug,
-          domain: formData.domain || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", tenant.id);
+      const { error } = await supabase.rpc("update_own_tenant", {
+        p_name: formData.name,
+        p_slug: formData.slug,
+        p_domain: formData.domain || "",
+      });
 
       if (error) throw error;
 

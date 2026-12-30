@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { useWhatsAppShare } from "@/hooks/useWhatsAppShare";
 import { saveInvoiceWithItems } from "@/lib/services/invoiceService";
 import { evaluateCreditLimit } from "@/lib/invoices/creditLimit";
@@ -63,12 +64,28 @@ import { useInvoiceV5Items } from "@/components/invoices/v5/useInvoiceV5Items";
 import { LivePreviewPanel } from "@/components/settings/ExportCenter/LivePreviewPanel";
 import { useLivePreviewProfile } from "@/components/settings/ExportCenter/useLivePreviewProfile";
 
-const VAT_RATE = 0.14;
 
 export default function InvoiceV5Page() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+
+  // نسبة الضريبة بقت بيانات الشركة. مفيش نسبة = مفيش ضريبة على الفاتورة،
+  // والترحيل مرفوض من القاعدة لحد ما تتحدد (حارس على سطور القيود).
+  const { data: companyTaxRate } = useQuery({
+    queryKey: ["company-tax-rate"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("company_settings")
+        .select("tax_rate")
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as { tax_rate: number | null } | null)?.tax_rate ?? null;
+    },
+  });
+  const taxRateDefined = typeof companyTaxRate === "number";
+  const vatRate = taxRateDefined ? Number(companyTaxRate) / 100 : 0;
   const { shareViaWhatsApp } = useWhatsAppShare();
   const { profile: pdfProfile } = useLivePreviewProfile();
 
@@ -160,7 +177,7 @@ export default function InvoiceV5Page() {
     removeLine,
     repeatLastLine,
     resetToPriceList,
-  } = useInvoiceV5Items();
+  } = useInvoiceV5Items({ vatRate, vatEnabled: taxRateDefined });
 
   const extraDiscount = useMemo(() => {
     if (extraDiscountMode === "percent") {
@@ -179,7 +196,7 @@ export default function InvoiceV5Page() {
     const net = round2(
       Math.max(0, totals.subtotal - totals.itemsDiscount - extraDiscount),
     );
-    const tax = round2(net * VAT_RATE);
+    const tax = round2(net * vatRate);
     const total = round2(net + tax);
     return {
       ...totals,
@@ -188,7 +205,7 @@ export default function InvoiceV5Page() {
       total,
       remaining: round2(total - totals.paid),
     };
-  }, [totals, extraDiscount]);
+  }, [totals, extraDiscount, vatRate]);
 
   const credit = useMemo(
     () =>
@@ -450,7 +467,17 @@ export default function InvoiceV5Page() {
   };
 
   return (
-    <InvoiceV5View
+    <>
+      {!taxRateDefined && (
+        <div className="mx-auto max-w-[1400px] px-4 pt-3">
+          <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+            نسبة الضريبة غير محددة لهذه الشركة — الفاتورة هتتحفظ{" "}
+            <strong>بدون ضريبة</strong>، والترحيل مقفول لحد ما تحددها من إعدادات
+            الشركة.
+          </div>
+        </div>
+      )}
+      <InvoiceV5View
       customers={customers}
       customer={customer}
       onCustomerChange={setCustomerId}
@@ -546,6 +573,7 @@ export default function InvoiceV5Page() {
           </DialogContent>
         </Dialog>
       }
-    />
+      />
+    </>
   );
 }

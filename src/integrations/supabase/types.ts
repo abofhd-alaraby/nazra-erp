@@ -734,6 +734,7 @@ export type Database = {
           primary_color: string | null;
           secondary_color: string | null;
           tax_number: string | null;
+          tax_rate: number | null;
           tenant_id: string | null;
           updated_at: string;
         };
@@ -752,6 +753,7 @@ export type Database = {
           primary_color?: string | null;
           secondary_color?: string | null;
           tax_number?: string | null;
+          tax_rate?: number | null;
           tenant_id?: string | null;
           updated_at?: string;
         };
@@ -769,6 +771,7 @@ export type Database = {
           primary_color?: string | null;
           secondary_color?: string | null;
           tax_number?: string | null;
+          tax_rate?: number | null;
           tenant_id?: string | null;
           updated_at?: string;
         };
@@ -7731,6 +7734,38 @@ export type Database = {
       save_user_permissions: {
         Args: { _changes: Json; _user_id: string };
         Returns: Json;
+      };
+      platform_create_tenant: {
+        Args: {
+          p_name: string;
+          p_slug?: string | null;
+          p_tier?: string | null;
+          p_domain?: string | null;
+        };
+        Returns: string;
+      };
+      platform_update_tenant: {
+        Args: {
+          p_id: string;
+          p_name?: string | null;
+          p_slug?: string | null;
+          p_tier?: string | null;
+          p_domain?: string | null;
+          p_is_active?: boolean | null;
+        };
+        Returns: undefined;
+      };
+      signup_gate_public: {
+        Args: { p_email: string };
+        Returns: Json;
+      };
+      update_own_tenant: {
+        Args: {
+          p_name?: string | null;
+          p_slug?: string | null;
+          p_domain?: string | null;
+        };
+        Returns: undefined;
       };
       set_user_active: {
         Args: { _active: boolean; _user_id: string };
