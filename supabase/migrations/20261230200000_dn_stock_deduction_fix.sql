@@ -24,10 +24,39 @@ DECLARE
   _it record;
   _current numeric;
   _uid uuid;
+  _want_total numeric;
+  _chk record;
+  _detail text;
 BEGIN
   IF NOT ((OLD.status IN ('draft','in_transit')) AND NEW.status = 'delivered') THEN
     RETURN NEW;
   END IF;
+
+  -- فحص كفاية الرصيد للمستند كوحدة قبل أي خصم: إجمالي كل سطر لنفس الصنف
+  -- مقابل الرصيد وقت بداية الترحيل. الرسالة بتقول إجمالي المستند مش السطر،
+  -- والأرقام بتتقري على الرصيد قبل أي خصم.
+  FOR _chk IN
+    SELECT dni.product_id, dni.variant_id, SUM(dni.delivered_qty) AS want
+    FROM public.delivery_note_items dni
+    WHERE dni.delivery_id = NEW.id
+    GROUP BY dni.product_id, dni.variant_id
+  LOOP
+    SELECT COALESCE(ps.quantity, 0) INTO _current
+    FROM public.product_stock ps
+    WHERE ps.product_id = _chk.product_id
+      AND COALESCE(ps.variant_id, '00000000-0000-0000-0000-000000000000'::uuid)
+          = COALESCE(_chk.variant_id, '00000000-0000-0000-0000-000000000000'::uuid)
+      AND ps.warehouse_id = NEW.warehouse_id;
+
+    IF COALESCE(_current, 0) < _chk.want THEN
+      _detail := format(
+        'STOCK_NOT_AVAILABLE: الصنف «%s» في مخزن «%s» — المطلوب صرف %s والمتاح %s',
+        COALESCE((SELECT p.name FROM public.products p WHERE p.id = _chk.product_id), _chk.product_id::text),
+        COALESCE((SELECT w.name FROM public.warehouses w WHERE w.id = NEW.warehouse_id), NEW.warehouse_id::text),
+        _chk.want, COALESCE(_current, 0));
+      RAISE EXCEPTION '%', _detail USING ERRCODE = 'NT001';
+    END IF;
+  END LOOP;
 
   FOR _it IN SELECT * FROM public.delivery_note_items WHERE delivery_id = NEW.id LOOP
     -- Check current stock
@@ -87,13 +116,33 @@ BEGIN
         AND COALESCE(variant_id, '00000000-0000-0000-0000-000000000000'::uuid)
             = COALESCE(_it.variant_id, '00000000-0000-0000-0000-000000000000'::uuid)
         AND warehouse_id = NEW.warehouse_id;
-      RAISE EXCEPTION 'STOCK_NOT_AVAILABLE: الصنف «%» في مخزن «%» — المطلوب صرف % والمتاح %',
+      -- إجمالي المطلوب للمستند كله لنفس الصنف، مش كمية السطر اللي فشل:
+      -- إذن فيه سطرين ٣٠+٣٠ على رصيد ٤٠ لازم يقول ٦٠ مش ٣٠.
+      SELECT COALESCE(SUM(dni.delivered_qty), 0) INTO _want_total
+      FROM public.delivery_note_items dni
+      WHERE dni.delivery_id = NEW.id
+        AND dni.product_id = _it.product_id
+        AND COALESCE(dni.variant_id, '00000000-0000-0000-0000-000000000000'::uuid)
+            = COALESCE(_it.variant_id, '00000000-0000-0000-0000-000000000000'::uuid);
+
+      _detail := '';
+      IF _want_total > _it.delivered_qty THEN
+        _detail := ' (السطر: ' || _it.delivered_qty::text || ')';
+      END IF;
+
+      -- SQLSTATE مخصص: post_delivery_note بيمسك P0001 ويحوّله لـjournal_failed،
+      -- فالرسالة كانت بتضيع قبل ما توصل للمستخدم. الكود المختلف بيعدّي زي ما هو.
+      _detail := format(
+        'STOCK_NOT_AVAILABLE: الصنف «%s» في مخزن «%s» — المطلوب صرف %s%s والمتاح %s',
         COALESCE((SELECT p.name FROM public.products p WHERE p.id = _it.product_id), _it.product_id::text),
         COALESCE((SELECT w.name FROM public.warehouses w WHERE w.id = NEW.warehouse_id), NEW.warehouse_id::text),
-        _it.delivered_qty, COALESCE(_current, 0);
+        _want_total,
+        _detail,
+        COALESCE(_current, 0));
+
+      RAISE EXCEPTION '%', _detail USING ERRCODE = 'NT001';
     END IF;
   END LOOP;
 
   RETURN NEW;
 END $function$;
-
