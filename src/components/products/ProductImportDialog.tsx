@@ -28,6 +28,14 @@ import {
   AlertTriangle,
 } from "@/ui/icons";
 import { toast } from "sonner";
+import {
+  MAX_IMPORT_BYTES,
+  MAX_IMPORT_ROWS,
+  IMPORT_FILE_PATTERN,
+  IMPORT_SHEET_ROWS,
+  isSheetTruncated,
+  declaredRowCount,
+} from "@/lib/importLimits";
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
 interface Props {
@@ -93,13 +101,62 @@ export default function ProductImportDialog({ open, onOpenChange }: Props) {
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
+
+      // Bound the workbook before xlsx parses it: the parser has no fixed
+      // release, and it runs on whatever the user uploads. See importLimits.
+      if (!IMPORT_FILE_PATTERN.test(file.name)) {
+        toast.error("الملف لازم يكون بصيغة xlsx أو xls");
+        return;
+      }
+      if (file.size > MAX_IMPORT_BYTES) {
+        toast.error(
+          `حجم الملف أكبر من ${MAX_IMPORT_BYTES / (1024 * 1024)} ميجابايت`,
+        );
+        return;
+      }
       const reader = new FileReader();
       reader.onload = async (event) => {
         try {
           const XLSX = await import("xlsx");
-          const wb = XLSX.read(event.target?.result, { type: "binary" });
+          const wb = XLSX.read(event.target?.result, {
+            type: "binary",
+            // Read the header, the cap, and one row past it: a bigger sheet is
+            // rejected below instead of being materialised in full.
+            sheetRows: IMPORT_SHEET_ROWS,
+          });
           const ws = wb.Sheets[wb.SheetNames[0]];
+          if (!ws) {
+            toast.error("الملف مفيهوش شيت فيه بيانات");
+            return;
+          }
+          // The file declares a range wider than the parser read. What sits
+          // below the cut cannot be known without reading it, so doubt rejects:
+          // blank rows are skipped by the row count, and a data row after them
+          // would disappear without a message.
+          if (isSheetTruncated(ws)) {
+            const declared = declaredRowCount(ws);
+            toast.error(
+              `الملف فيه نطاق أوسع من اللي اتقرا (لحد الصف ${declared ?? "؟"}). لو فيه بيانات تحت الصف ${MAX_IMPORT_ROWS}، قسّم الملف على أكتر من ملف — أو شيل التنسيق الزيادة لو مفيش بيانات`,
+            );
+            return;
+          }
           const rawData = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
+          // Second defence, for a format that declares no range at all.
+          if (rawData.length > MAX_IMPORT_ROWS) {
+            toast.error(`عدد الصفوف أكبر من ${MAX_IMPORT_ROWS}`);
+            return;
+          }
+          if (rawData.length === 0) {
+            toast.error("الملف مفيهوش صفوف بيانات");
+            return;
+          }
+          // Rows are mapped by header name, so a file without a header row
+          // would land in the wrong fields, or nowhere, without saying so.
+          const headerKeys = Object.keys(rawData[0] ?? {});
+          if (!headerKeys.some((key) => COLUMN_MAP[key.trim()])) {
+            toast.error("الملف مفيهوش صف عناوين — أول صف لازم يكون أسماء الأعمدة");
+            return;
+          }
           const mapped: ImportRow[] = rawData
             .map((row) => {
               const result: Record<string, unknown> = {};
@@ -113,6 +170,11 @@ export default function ProductImportDialog({ open, onOpenChange }: Props) {
               } as ImportRow;
             })
             .filter((r) => r.name && r.name.trim() !== "");
+          // An empty preview reads as "the file was read"; say it instead.
+          if (mapped.length === 0) {
+            toast.error("الملف مفيهوش صفوف صالحة للاستيراد — راجع أسماء الأعمدة والبيانات");
+            return;
+          }
           setParsedRows(mapped);
           setStep("preview");
         } catch {
