@@ -31,3 +31,21 @@
 **الرجوع:** `revert_h01a_tenant_policies.sql` اتنفذ على الشغّالة **٠٧:٤٢Z** (`migration_log` صف ٥٩)، والسياسات رجعت بنصها الحرفي. **الملف مش في الريبو** لأنه إصلاح تشغيلي على قاعدة شغّالة، مش ميجريشن.
 
 **السبب الجذري في الريبو اتصلح** (الـDO block اتشال)، فبناء نضيف مش هيمسحهم تاني.
+
+## بند منفصل: `Edge functions check`
+
+الفرع ده كان بيضيف وظيفة `Edge functions check` في `.github/workflows/ci.yml` (تشغيل `deno check` و`deno lint` على كل دالة). **اتشالت من الفرع بقرار ٣٠ ديسمبر**، والملف رجع نسخة `main` بالحرف، لسببين:
+
+1. **فصل مسؤوليات:** شغل الفرع إن الريبو يطابق الشغالة (ميجريشنات وكود)، والفحص الجديد حاجة تانية.
+2. **صلاحية:** التوكن المتاح للدفع **ماعندهوش صلاحية `workflow`**، وجيتهاب بيرفض أي تعديل على `.github/workflows/`.
+
+**لما يتضاف تاني، يتضاف في فرع لوحده، ومحتاج واحد من الاتنين:** توكن بصلاحية `workflow`، أو إضافته من واجهة جيتهاب.
+
+**والفحص نفسه لسه محتاج خطوة تثبيت قبل `deno check`:** الدالة `supabase/functions/mcp/index.ts` بتستورد `npm:@lovable.dev/mcp-js@0.20.1`، وDeno بيدوّر في `node_modules` لما يلاقي `package.json`. من غير تثبيت بيفشل بـ:
+
+```
+Could not find "@lovable.dev/mcp-js" in a node_modules folder.
+Deno expects the node_modules/ directory to be up to date. Did you forget to run deno install?
+```
+
+**الإصلاح المقترح في الفرع المنفصل:** `actions/setup-node@v4` بـ`node-version: 26` و`cache: npm`، وبعدها `npm ci`، قبل `deno check`. (الريبو فيه `package-lock.json` ومفيهوش `deno.json`، فـ`npm ci` هو المسار المتسق مع باقي الوظايف.)
