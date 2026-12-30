@@ -335,6 +335,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     userInitiatedSignOutRef.current = true;
+    // H03d: إنهاء السياق مضمون على السيرفر — خروج Supabase بيمسح صف
+    // auth.sessions، والتريجر بيمسح صف جلسة المنصة ويكتب سطر تدقيق. النداء
+    // ده بيقفلها بدري (قبل انتهاء الـJWT) وبيسجّل خروج صريح، فبنحاوله مرتين
+    // وبنقول الحقيقة لو فشل — مش بنسيب الخروج معلّق على نجاحه.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const { error: leaveError } = await supabase.rpc(
+          "platform_leave_tenant",
+        );
+        if (!leaveError) break;
+        if (leaveError.code === "42501") break; // مش مالك منصة — مفيش جلسة تقفل
+        if (attempt === 1) {
+          console.warn(
+            "platform_leave_tenant failed twice; the session still ends with signOut",
+            leaveError.message,
+          );
+        }
+      } catch (leaveError) {
+        if (attempt === 1) {
+          console.warn(
+            "platform_leave_tenant threw twice; the session still ends with signOut",
+            leaveError,
+          );
+        }
+      }
+    }
     try {
       await supabase.auth.signOut();
     } finally {
