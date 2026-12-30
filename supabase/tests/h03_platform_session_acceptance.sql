@@ -272,9 +272,10 @@ begin
           (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint = _biz_before);
 
   insert into _res(check_name, expected, actual, ok)
-  values ('أرشفة: صفوف البنية زي ما هي', _struct_before::text,
+  -- الأرشفة بتكتب سطر تدقيق واحد، وهو مصنّف بنية مش بيانات أعمال → المتوقع قبل + 1
+  values ('أرشفة: صفوف البنية = قبل + سطر تدقيق الأرشفة', (_struct_before + 1)::text,
           public.platform_tenant_row_counts(_tenant)->>'structure_rows',
-          (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before);
+          (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before + 1);
 
   -- ---------------------------------------------------------------- الإرجاع
   select public.platform_restore_tenant(_tenant) into _j;
@@ -355,6 +356,8 @@ begin
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: رجع tenant_id', 'uuid', coalesce(_t_new::text,'null'), _t_new is not null);
 
+  -- القراءة تحت RLS بترجع صفر لأن مالك المنصة مش عضو في الشركة الجديدة.
+  execute 'reset role';
   select count(*) into _cnt from public.user_tenants where tenant_id = _t_new;
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: عضوية واحدة بس للشركة', '1', _cnt::text, _cnt = 1);
@@ -374,6 +377,7 @@ begin
   select count(*) into _cnt from public.chart_of_accounts where tenant_id = _t_new;
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: فيه دليل حسابات', '> 0', _cnt::text, _cnt > 0);
+  perform set_config('role', 'authenticated', true);
 
   -- ------------------------------------- فشل في النص: مفيش أي أثر (ذرّية)
   select count(*) into _n2 from public.tenants;
@@ -417,9 +421,11 @@ begin
     values ('سلَج مكرر: مرفوض', 'SLUG_TAKEN', _msg, _msg like '%SLUG_TAKEN%');
   end;
 
+  execute 'reset role';
   select count(*) into _cnt from public.tenants where lower(slug) = lower(_slug);
   insert into _res(check_name, expected, actual, ok)
   values ('سلَج مكرر: شركة واحدة بالسلَج ده', '1', _cnt::text, _cnt = 1);
+  perform set_config('role', 'authenticated', true);
 
   -- ----------------------------------- الشركة المؤرشفة مش شغّالة (أ)
   perform public.platform_enter_tenant(_t_new);
@@ -655,7 +661,9 @@ begin
           public.platform_acting_tenant() = _tenant);
 
   -- ------------------------------- (أ) شركة مؤرشفة: عضوها العادي بيتقفل
+  execute 'reset role';
   select ut.tenant_id into _arch from public.user_tenants ut where ut.user_id = _owner limit 1;
+  perform set_config('role', 'authenticated', true);
   if _arch is null then
     insert into _res(check_name, expected, actual, ok)
     values ('أرشفة: شركة العضو موجودة للقياس', 'شركة', 'مفيش', false);
@@ -721,9 +729,8 @@ begin
   values ('سياسة: support يقرا (is_platform_admin)', '> 0', _n::text, _n > 0);
 
   begin
-    execute 'reset role';  -- كتابة على platform_admins ممنوع تحت authenticated
+    -- الفحص ده لازم يشتغل بدور support نفسه — بدور أعلى بيعدّي غلط
     update public.platform_admins set is_active = true where user_id = _admin;
-    perform set_config('role', 'authenticated', true);
     get diagnostics _n = row_count;
     insert into _res(check_name, expected, actual, ok)
     values ('سياسة: support مايديرش platform_admins', '0 صف', _n || ' صف', _n = 0);
@@ -755,6 +762,8 @@ do $clean$
 declare _msg text;
 begin
   delete from public.platform_admins where user_id in (select admin_id from _fixture);
+  -- platform_audit_logs.admin_id → auth.users بلا on delete
+  delete from public.platform_audit_logs where admin_id in (select admin_id from _fixture);
   delete from auth.users
    where id in (select admin_id from _fixture union select owner_id from _fixture);
   insert into _res(check_name, expected, actual, ok)
