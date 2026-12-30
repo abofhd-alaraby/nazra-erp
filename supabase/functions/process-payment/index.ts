@@ -8,11 +8,11 @@ import {
   getIdempotencyKey,
 } from "../_shared/idempotency.ts";
 import {
-  INVOICE_PAYMENT_METHODS,
   PAYMENT_METHOD_INVALID,
-  PAYMENT_METHOD_UNMAPPABLE,
-  resolvePaymentMethod,
-  type InvoicePaymentMethod,
+  PAYMENT_METHOD_NOT_A_RECEIPT,
+  PAYMENT_RECEIPT_METHODS,
+  resolveReceiptMethod,
+  type PaymentReceiptMethod,
 } from "../_shared/payment-methods.ts";
 
 // H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
@@ -175,7 +175,10 @@ serve(async (req) => {
     // A legacy name that means a stored value ('bank') is translated and logged loudly, so the
     // old caller can be found. A legacy name with no stored value (credit_card, check, card,
     // debit_card) and anything unrecognised are refused here with the reason, never coerced.
-    const methodResolution = resolvePaymentMethod(paymentData.payment_method);
+    // الدفعة بتقبل أربعة بس: نقدي · تحويل بنكي · دفعة مقدمة · تقسيط.
+    // 'credit' (آجل) شرط دفع على الفاتورة، مش تحصيل — بيترفض هنا برسالة مستقلة،
+    // لأن القاعدة كمان بترفضه (PAYMENT_METHOD_NOT_A_RECEIPT) وقبل أي كتابة.
+    const methodResolution = resolveReceiptMethod(paymentData.payment_method);
     if (!methodResolution.ok) {
       console.error("[process-payment] Refused payment_method", {
         correlationId,
@@ -188,8 +191,8 @@ serve(async (req) => {
         JSON.stringify({
           success: false,
           error:
-            methodResolution.code === PAYMENT_METHOD_UNMAPPABLE
-              ? "طريقة الدفع دي قديمة وملها مقابل في عقد الدفع الحالي. القيم المقبولة: نقدي، تحويل بنكي، آجل، دفعة مقدمة، تقسيط."
+            methodResolution.code === PAYMENT_METHOD_NOT_A_RECEIPT
+              ? "«آجل» مش طريقة تحصيل — مفيش فلوس داخلة. سجّل شروط الدفع على الفاتورة، ومتسجّلش دفعة."
               : "طريقة الدفع غير معروفة",
           code: methodResolution.code,
           details: {
@@ -200,16 +203,7 @@ serve(async (req) => {
         { status: 400, headers: respHeaders },
       );
     }
-    if (!methodResolution.canonical) {
-      console.warn("[process-payment] Legacy payment_method translated", {
-        correlationId,
-        userId,
-        received: methodResolution.alias,
-        stored: methodResolution.value,
-        allowed: INVOICE_PAYMENT_METHODS,
-      });
-    }
-    const paymentMethod: InvoicePaymentMethod = methodResolution.value;
+    const paymentMethod: PaymentReceiptMethod = methodResolution.value;
 
     // 1. Check permission
     console.log("[process-payment] Checking section permission...");

@@ -3,6 +3,10 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   INVOICE_PAYMENT_METHODS,
+  PAYMENT_METHOD_NOT_A_RECEIPT,
+  PAYMENT_RECEIPT_METHODS,
+  PAYMENT_RECEIPT_OPTIONS,
+  resolveReceiptMethod,
   LEGACY_PAYMENT_METHODS_WITHOUT_EQUIVALENT,
   PAYMENT_METHOD_INVALID,
   PAYMENT_METHOD_LABELS,
@@ -11,6 +15,20 @@ import {
   isInvoicePaymentMethod,
   resolvePaymentMethod,
 } from '../../../../supabase/functions/_shared/payment-methods';
+
+// Neither cwd nor import.meta.url is trustworthy alone: a relative path breaks when the runner
+// starts elsewhere, and import.meta.url is http://localhost/... under jsdom (the environment
+// vitest.config.ts sets). Walk up from cwd to the folder that holds supabase/migrations.
+function findRepoRoot(start: string): string {
+  let dir = resolve(start);
+  for (let depth = 0; depth < 32; depth++) {
+    if (existsSync(join(dir, 'supabase', 'migrations'))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error(`supabase/migrations not found above ${start} (cwd=${process.cwd()})`);
+}
 
 // The contract these tests hold: one list, five values, and every other input accounted for.
 // public.payment_method is the authority (20251224113132_*.sql); this file fails if the code
@@ -28,16 +46,6 @@ import {
  * Walking up from cwd uses only the filesystem: it works from the repo root, from any
  * subfolder, and under any test environment.
  */
-function findRepoRoot(start: string): string {
-  let dir = resolve(start);
-  for (let depth = 0; depth < 32; depth++) {
-    if (existsSync(join(dir, 'supabase', 'migrations'))) return dir;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  throw new Error(`supabase/migrations not found above ${start} (cwd=${process.cwd()})`);
-}
 
 describe('INVOICE_PAYMENT_METHODS', () => {
   it('is exactly the five values of public.payment_method, in the enum order', () => {
@@ -142,4 +150,37 @@ describe('isInvoicePaymentMethod', () => {
       expect(isInvoicePaymentMethod(other)).toBe(false);
     }
   });
+});
+
+
+// الدفعة مش الفاتورة: أربعة بيدخلوا فلوس، و'آجل' مش منهم.
+describe('PAYMENT_RECEIPT_METHODS', () => {
+  it('is the four money-bearing values, and credit is not one of them', () => {
+    expect([...PAYMENT_RECEIPT_METHODS].sort()).toEqual(
+      ['advance_payment', 'bank_transfer', 'cash', 'installment'].sort(),
+    );
+    expect((PAYMENT_RECEIPT_METHODS as readonly string[]).includes('credit')).toBe(false);
+  });
+
+  it('keeps credit on the invoice list: it is a payment term there', () => {
+    expect((INVOICE_PAYMENT_METHODS as readonly string[]).includes('credit')).toBe(true);
+  });
+
+  it('offers four picker options for a receipt, not five', () => {
+    expect(PAYMENT_RECEIPT_OPTIONS.map((o) => o.value)).toEqual([...PAYMENT_RECEIPT_METHODS]);
+    expect(PAYMENT_RECEIPT_OPTIONS).toHaveLength(4);
+  });
+
+  it('refuses credit with its own code, not as an unknown value', () => {
+    const r = resolveReceiptMethod('credit');
+    expect(r.ok).toBe(false);
+    if (r.ok) throw new Error('credit must not be a receipt method');
+    expect(r.code).toBe(PAYMENT_METHOD_NOT_A_RECEIPT);
+  });
+
+  for (const value of PAYMENT_RECEIPT_METHODS) {
+    it(`accepts ${value} as a receipt`, () => {
+      expect(resolveReceiptMethod(value)).toEqual({ ok: true, value });
+    });
+  }
 });

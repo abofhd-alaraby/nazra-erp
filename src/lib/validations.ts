@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
   INVOICE_PAYMENT_METHODS,
+  PAYMENT_RECEIPT_METHODS,
   type InvoicePaymentMethod,
+  type PaymentReceiptMethod,
 } from "../../supabase/functions/_shared/payment-methods";
 
 // Common validation helpers
@@ -17,6 +19,12 @@ const optionalEmail = z
 const paymentMethodSchema = z.enum([...INVOICE_PAYMENT_METHODS] as [
   InvoicePaymentMethod,
   ...InvoicePaymentMethod[],
+]);
+
+// الدفعة: أربعة بس. 'آجل' شرط دفع على الفاتورة، مش تحصيل.
+const receiptMethodSchema = z.enum([...PAYMENT_RECEIPT_METHODS] as [
+  PaymentReceiptMethod,
+  ...PaymentReceiptMethod[],
 ]);
 
 export const PHONE_INVALID_MESSAGE =
@@ -342,7 +350,8 @@ export const paymentSchema = z.object({
     .number()
     .min(0.01, "المبلغ يجب أن يكون أكبر من صفر")
     .max(1000000000, "المبلغ كبير جداً"),
-  payment_method: paymentMethodSchema,
+  // الدفعة: أربعة بس — 'آجل' شرط دفع على الفاتورة (invoiceFormSchema)، مش تحصيل.
+  payment_method: receiptMethodSchema,
   // the drawer that takes a cash receipt; empty means "the only active register, or refuse"
   cash_register_id: z.string().uuid().optional().or(z.literal("")),
   payment_date: z.string().min(1, "تاريخ الدفع مطلوب"),
