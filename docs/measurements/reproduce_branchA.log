@@ -1,9 +1,9 @@
-## رأس الالتزام: cad4a35c86b46e03288d16cf4a0e596b9ce9cade
-## شجرة الميجريشنات: e2d926236edb1fc395d7f3678984d98659095c65
+## رأس الالتزام: acc69ce32bd1006b06d43c8f1c29be2b43102199
+## شجرة الميجريشنات (subtree ‏supabase/migrations، مش الشجرة الجذرية): e2d926236edb1fc395d7f3678984d98659095c65
 ## ملفات الميجريشن: 339
 ## بصمة اللقطة: 93f10c8780e57e390ac0fe82e835175aae1af2bccc48622f96c3ce729dd978cc  scripts/parity/live_catalog.json
 ## بصمة المولّد: c80c00d559917835533015a10976fdb18401587bbd890acb37b611ddd42a4ff9
-## بصمة القالب: 8564e84a9b4c297d373273c3380a9e53deeabdd245a04bb72dcc171cb117bcce
+## بصمة القالب: 4edeec5fc8b2edea7864f651f3edf7cffd3ce84d111263e9a1583597679c3dc4
 ## سكربت البناء: من الالتزام b47f3ae · 973f10067e394d3bec39a437fde1ea313e5b97849dd7500aa15ae729a7e6a2b1
 
 ## ١) بناء قاعدة من ملفات الريبو لوحدها
@@ -18,8 +18,9 @@ wrote PERMISSIONS_branchA.md · auth={'INSERT': 109, 'SELECT': 132, 'UPDATE': 10
 eeed086ae3640b7fae1d8b8ff58c7716cc7102712d9bd30035ac543b7b53b076  docs/OBJECT_TABLE_branchA.md
 8c245dc4cf305d8341b9fb81d33feaa04bbb97162fc0c8a45f854ad54879bf36  docs/GRANTS_TABLE_branchA.md
 746a6935433ddc303b18076d60eaf21ab9d52fd750bf60e66fbb34ebd43f2270  docs/EXPECTED_DIVERGENCES_branchA.md
-4b35b172a9c85eff722a1a875b5bde8105aa7eef7561ed24ce769e8c1fe9f5db  docs/METHOD_branchA.md
+7f6cf3f7376b8a780d1ebfd3dea309ce3081913bfd733da13e970a5a63f81994  docs/METHOD_branchA.md
 724177fafd6d1883f0d29ce4db657ac1a45baf55c191824b2eb9ddce6decb1e1  docs/PERMISSIONS_branchA.md
 
 ## ٤) الفحص: أي فرق عن الملتزم يعني المستندات قديمة
 النتيجة: صفر فرق — المستندات المولّدة مطابقة للملتزمة
+الحكم: نجاح · الشجرة e2d9262 (subtree ‏supabase/migrations) · هوية المستندات = البصمات فوق، مش رأس الالتزام
