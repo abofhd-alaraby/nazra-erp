@@ -1,4 +1,4 @@
--- rollback لـ 20261230073000: يشيل الكائنات والأعمدة اللي الحزمة ضافتها.
+-- rollback لـ 20261230060000: يشيل الكائنات والأعمدة اللي الحزمة ضافتها.
 -- بيرجّع الشكل القديم بالظبط: الأربعة كائنات تتشال، والثمانية أعمدة تتشال.
 drop view  if exists public.v_invoice_totals_exceptions;
 drop view  if exists public.money_gate_unguarded;
