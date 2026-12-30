@@ -39,6 +39,9 @@ export interface RouteRule {
 }
 
 export const ROUTE_RULES: RouteRule[] = [
+  // Demo route for the platform companies screen: outside the app shell, no auth,
+  // renders the same component with fixture rows. Added with the H02/H04 screen.
+  { prefix: "/companies-demo", kind: "public" },
   // ── Screens owned by a permission section ────────────────────────────────
   { prefix: "/dashboard", kind: "section", section: "dashboard" },
   { prefix: "/customers", kind: "section", section: "customers" },
