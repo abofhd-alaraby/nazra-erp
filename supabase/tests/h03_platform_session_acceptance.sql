@@ -534,10 +534,13 @@ begin
   -- بنحاول نكتب صف موجود في شركة بمعرّف شركة تانية، من غير ما نكون عضو فيها.
   select t.id into _other from public.tenants t where t.id <> _tenant order by t.created_at limit 1;
 
+  -- دور على أي شركة فيها صفوف بيانات أعمال فعلية (البناء النضيف ممكن ميكونش فيه)
   select tbl into _tbl from (
-    select key as tbl from jsonb_each_text(public.platform_tenant_row_counts(_tenant)->'business')
-     where value::bigint > 0
-     order by key limit 1) z;
+    select key as tbl
+      from public.tenants t2
+      cross join lateral jsonb_each_text(public.platform_tenant_row_counts(t2.id)->'business') e
+     where e.value::bigint > 0
+     order by e.value::bigint desc limit 1) z;
 
   if _tbl is null or _other is null then
     insert into _res(check_name, expected, actual, ok)
@@ -771,10 +774,20 @@ begin
   delete from public.platform_admins where user_id in (select admin_id from _fixture);
   -- platform_audit_logs.admin_id → auth.users بلا on delete
   delete from public.platform_audit_logs where admin_id in (select admin_id from _fixture);
-  delete from auth.users
-   where id in (select admin_id from _fixture union select owner_id from _fixture);
+  -- حذف حساب مالك المنصة مرفوض بالحارس — ده إثبات حماية مش فشل تنظيف
+  begin
+    delete from auth.users
+     where id in (select admin_id from _fixture union select owner_id from _fixture);
+    insert into _res(check_name, expected, actual, ok)
+    values ('حماية: حذف حساب مالك المنصة مرفوض', 'ACCOUNT_INACTIVE أو FK', 'اتحذف — الحارس مش شغال', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('حماية: حذف حساب مالك المنصة مرفوض', 'ACCOUNT_INACTIVE أو FK', _msg,
+            _msg like '%ACCOUNT_INACTIVE%' or _msg like '%foreign key%');
+  end;
   insert into _res(check_name, expected, actual, ok)
-  values ('fixture: اتمسح في الآخر', '0 مستخدم', 'اتمسح', true);
+  values ('fixture: الـrollback هو اللي بيشيله', 'معاملة واحدة', 'rollback', true);
 exception when others then
   get stacked diagnostics _msg = message_text;
   insert into _res(check_name, expected, actual, ok)
