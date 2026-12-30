@@ -20,7 +20,7 @@
  *
  * NOT the same domain as public.expenses.payment_method, which is TEXT with
  * CHECK (payment_method IN ('cash','bank','card')), an older three-value expense domain.
- * 'bank' is accepted here only as a legacy alias (see below). The two lists must not be merged.
+ * Nothing from that domain is accepted here. The two lists must not be merged.
  */
 
 /** The five values of public.payment_method, in the enum's order. */
@@ -47,30 +47,29 @@ export const PAYMENT_METHOD_OPTIONS: ReadonlyArray<{ value: InvoicePaymentMethod
   INVOICE_PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }));
 
 /**
- * Old names that still mean a value the enum has. Kept only for a transition period: an
- * older client, or a request built before this change, may still send them.
- *
- * 'bank' is the expense domain's name for a bank transfer. It means the same thing, so it
- * maps to 'bank_transfer' and the request is accepted.
- */
-export const LEGACY_PAYMENT_METHOD_ALIASES: Readonly<Record<string, InvoicePaymentMethod>> = {
-  bank: 'bank_transfer',
-};
-
-/**
  * Old names with NO value in the enum. The old Edge contract accepted credit_card and check,
- * and the expense domain has card and debit_card, but public.payment_method has no card and
- * no cheque value. They are refused with PAYMENT_METHOD_UNMAPPABLE instead of being coerced
- * into a value that means something else: a card payment is not a credit sale, and a cheque
- * is not a transfer. A caller that needs one records the card or cheque number in
- * reference_number and picks the value that matches how the money actually arrived.
+ * and the expense domain has bank, card and debit_card, but public.payment_method has no
+ * card, no cheque and no 'bank' value. They are refused with PAYMENT_METHOD_UNMAPPABLE
+ * instead of being coerced into a value that means something else.
+ *
+ * 'bank' sits here by decision, not by accident: nothing in the app sends it (the picker has
+ * always sent bank_transfer), the database rejects it, and accepting it would open a value
+ * that was closed. A value is only accepted when a real, currently-sent name needs it.
  */
 export const LEGACY_PAYMENT_METHODS_WITHOUT_EQUIVALENT = [
+  'bank',
   'card',
   'credit_card',
   'debit_card',
   'check',
 ] as const;
+
+/**
+ * Old names that still mean a value the enum has. Empty today: no caller sends one. The map
+ * stays so a future transition has one declared place to put an alias, and so that adding one
+ * is a visible line in a diff rather than an inline coercion.
+ */
+export const LEGACY_PAYMENT_METHOD_ALIASES: Readonly<Record<string, InvoicePaymentMethod>> = {};
 
 export const PAYMENT_METHOD_INVALID = 'PAYMENT_METHOD_INVALID';
 export const PAYMENT_METHOD_UNMAPPABLE = 'PAYMENT_METHOD_UNMAPPABLE';

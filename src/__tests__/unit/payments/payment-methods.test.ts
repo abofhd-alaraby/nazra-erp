@@ -61,13 +61,19 @@ describe('resolvePaymentMethod: the five current values', () => {
 });
 
 describe('resolvePaymentMethod: legacy names', () => {
-  it('translates bank to bank_transfer and says it was an alias', () => {
-    expect(resolvePaymentMethod('bank')).toEqual({
-      ok: true,
-      value: 'bank_transfer',
-      canonical: false,
-      alias: 'bank',
-    });
+  it('refuses bank: no caller sends it, and the database rejects it', () => {
+    const r = resolvePaymentMethod('bank');
+    expect(r.ok).toBe(false);
+    if (r.ok) throw new Error('bank must not be accepted');
+    expect(r.code).toBe(PAYMENT_METHOD_UNMAPPABLE);
+    expect(r.received).toBe('bank');
+  });
+
+  it('has no alias map entries: every accepted input is one of the five', () => {
+    for (const value of ['bank', 'card', 'credit_card', 'debit_card', 'check', 'Cash', ' cash ']) {
+      const r = resolvePaymentMethod(value);
+      expect(r.ok, `${value} must be refused`).toBe(false);
+    }
   });
 
   for (const legacy of LEGACY_PAYMENT_METHODS_WITHOUT_EQUIVALENT) {
