@@ -19,6 +19,10 @@
 -- الـ18 جدول اللي كانوا مقفولين أصلًا (`migration_log`, `repair_log`,
 -- `backup_runs`, `invites`, …) الـ`revoke` عليهم no-op.
 --
+-- **مدى الفحص = مدى السحب بالحرف:** الاتنين على `relkind in ('r','p','v','m','f')`.
+-- النسخة الأولى كانت بتسحب من الخمسة وتتحقق من `r` بس — يعني view أو matview
+-- يفضل مفتوح والفحص يعدّي. ده اتصلح قبل أي تطبيق.
+--
 -- لا begin ولا commit: الرانر بيملك المعاملة.
 -- ============================================================================
 
@@ -39,7 +43,11 @@ select c.relname, r.role_name
   join pg_namespace n on n.oid = c.relnamespace
   cross join unnest(array['authenticated','anon']) r(role_name)
  where n.nspname = 'public'
-   and c.relkind = 'r'
+   -- نفس مدى السحب بالحرف: `revoke ... on all tables in schema public`
+   -- بيغطي الجداول والـviews والـmatviews والـforeign tables، مش الجداول
+   -- الأساسية بس. أي مدى أضيق هنا بيخلّي الرجوع ناقص، والفحص بيطمّن على
+   -- حاجة تانية غير اللي اتسحبت.
+   and c.relkind in ('r','p','v','m','f')
    and to_regrole(r.role_name) is not null
    and has_table_privilege(r.role_name, c.oid, 'TRUNCATE')
 on conflict (relname, role_name) do nothing;
@@ -107,7 +115,7 @@ begin
     from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public'
-     and c.relkind = 'r'
+     and c.relkind in ('r','p','v','m','f')
      and (has_table_privilege('authenticated', c.oid, 'TRUNCATE')
        or has_table_privilege('anon',          c.oid, 'TRUNCATE'));
 

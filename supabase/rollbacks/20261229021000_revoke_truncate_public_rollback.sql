@@ -27,19 +27,30 @@ do $rb$
 declare
   _r record;
   _n int := 0;
+  _skipped int := 0;
 begin
   if to_regclass('private.truncate_revoke_before') is null then
     raise exception 'ROLLBACK_NO_BASELINE: private.truncate_revoke_before مش موجودة — مفيش «قبل» مسجّل، فالتراجع مش هيفترض';
   end if;
 
+  -- السجل بقى بنفس مدى السحب (r,p,v,m,f). و`grant truncate` مش مقبول على
+  -- كل نوع كائن (view مثلًا بيرفض الأمر)، فكل منحة في بلوك استثناء لوحدها:
+  -- منحة واحدة مرفوضة ما ينفعش توقف التراجع كله وتسيبه نصّه.
   for _r in select relname, role_name from private.truncate_revoke_before order by relname, role_name loop
     if to_regclass(format('public.%I', _r.relname)) is not null then
-      execute format('grant truncate on public.%I to %I', _r.relname, _r.role_name);
-      _n := _n + 1;
+      begin
+        execute format('grant truncate on public.%I to %I', _r.relname, _r.role_name);
+        _n := _n + 1;
+      exception when others then
+        _skipped := _skipped + 1;
+        raise notice 'revoke truncate rollback: تخطّي %.% — %', _r.relname, _r.role_name, sqlerrm;
+      end;
+    else
+      _skipped := _skipped + 1;
     end if;
   end loop;
 
-  raise notice 'revoke truncate rollback: رجّع % منح (جدول × دور)', _n;
+  raise notice 'revoke truncate rollback: رجّع % منح (جدول × دور) · تخطّي %', _n, _skipped;
 end
 $rb$;
 

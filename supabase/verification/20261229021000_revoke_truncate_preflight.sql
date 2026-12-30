@@ -4,9 +4,11 @@
 -- بيتشغّل على القاعدة الهدف *قبل* الميجريشن، وبيسجّل «قبل» بالظبط بالمسندات
 -- اللي الميجريشن بيعتمد عليها، عشان الفرق بين «قبل» و«بعد» يبقى مقاس مش موصوف.
 --
--- ليه مسندين مختلفين للأرقام: `has_table_privilege` بيشتغل على أي relkind،
--- فالعدد على كل الأنواع (r/p/v/m/f) بيطلع أكبر من عدد الجداول الحقيقية.
--- الاتنين بيتسجلوا، وكل واحد بمسنده، عشان محدش يقارن رقم برقم من مسند تاني.
+-- **مدى السحب هو `relkind in ('r','p','v','m','f')`** — ده اللي
+-- `revoke ... on all tables in schema public` بيغطيه فعليًا. الفحص النهائي في
+-- الميجريشن على نفس المدى بالحرف، وسجل الرجوع كمان. الأرقام هنا معروضة
+-- بالمسندين (جداول أساسية `r` لوحده، وكل الأنواع) عشان محدش يقارن رقم برقم
+-- من مسند تاني — **والمسند الملزم هو مدى السحب.**
 --
 -- لا begin ولا commit: الرانر بيملك المعاملة.
 -- ============================================================================
@@ -47,7 +49,7 @@ select c.relname,
 from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
-  and c.relkind in ('r','p')
+  and c.relkind in ('r','p','v','m','f')
   and (has_table_privilege('authenticated', c.oid, 'TRUNCATE')
     or has_table_privilege('anon',          c.oid, 'TRUNCATE'))
 order by c.relname;
@@ -75,7 +77,7 @@ begin
          count(*)
     into _auth, _anon, _tables
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname = 'public' and c.relkind = 'r';
+   where n.nspname = 'public' and c.relkind in ('r','p','v','m','f');
   raise notice 'PREFLIGHT truncate: % جدول · authenticated=% · anon=% (متوقع بعد الميجريشن: 0 و0)', _tables, _auth, _anon;
 end
 $pf$;
