@@ -34,6 +34,7 @@ import {
   MAX_IMPORT_ROWS,
   IMPORT_FILE_PATTERN,
   IMPORT_SHEET_ROWS,
+  isSheetTruncated,
   declaredRowCount,
 } from "@/lib/importLimits";
 
@@ -138,17 +139,21 @@ const CustomerImportDialog = ({
             toast.error("الملف مفيهوش شيت فيه بيانات");
             return;
           }
-          const rawData = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
-          // The rows actually read are the judge: a sheet formatted down to row
-          // 5000 can hold ten rows of data, and refusing it would be a lie. A
-          // declared range wider than the data is worth saying, not refusing for.
-          if (rawData.length > MAX_IMPORT_ROWS) {
+          // The file declares a range wider than the parser read. What sits
+          // below the cut cannot be known without reading it, so doubt rejects:
+          // blank rows are skipped by the row count, and a data row after them
+          // would disappear without a message.
+          if (isSheetTruncated(ws)) {
             const declared = declaredRowCount(ws);
             toast.error(
-              declared && declared > rawData.length
-                ? `عدد الصفوف أكبر من ${MAX_IMPORT_ROWS} — الملف معلن نطاق لحد الصف ${declared} — قسّم الملف على أكتر من ملف`
-                : `عدد الصفوف أكبر من ${MAX_IMPORT_ROWS}`,
+              `الملف فيه نطاق أوسع من اللي اتقرا (لحد الصف ${declared ?? "؟"}). لو فيه بيانات تحت الصف ${MAX_IMPORT_ROWS}، قسّم الملف على أكتر من ملف — أو شيل التنسيق الزيادة لو مفيش بيانات`,
             );
+            return;
+          }
+          const rawData = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
+          // Second defence, for a format that declares no range at all.
+          if (rawData.length > MAX_IMPORT_ROWS) {
+            toast.error(`عدد الصفوف أكبر من ${MAX_IMPORT_ROWS}`);
             return;
           }
           if (rawData.length === 0) {
@@ -181,6 +186,11 @@ const CustomerImportDialog = ({
             })
             .filter((r) => r.name && r.name.trim() !== "");
 
+          // An empty preview reads as "the file was read"; say it instead.
+          if (mapped.length === 0) {
+            toast.error("الملف مفيهوش صفوف صالحة للاستيراد — راجع أسماء الأعمدة والبيانات");
+            return;
+          }
           setParsedRows(mapped);
           setStep("preview");
         } catch {

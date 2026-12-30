@@ -36,10 +36,12 @@ export const IMPORT_SHEET_ROWS = MAX_IMPORT_ROWS + 2;
  * `read` shrinks `!ref` to what it parsed and keeps the file's own range in
  * `!fullref`; that property is absent when nothing was cut.
  *
- * This is a diagnosis, not a gate. A sheet whose cells were merely formatted
- * down to row 5000 declares `A1:B5000` while holding ten rows of data, so
- * rejecting on this alone refuses a file the user can see is small. The row
- * count after the limited read is what decides; this only explains it.
+ * This rejects on its own, and the doubt runs one way on purpose. What sits
+ * below the cut cannot be known without reading it: 2000 rows of data followed
+ * by 3000 blank rows and one more row of data returns 2000 objects, because
+ * `sheet_to_json` skips blank rows. A file whose cells were only formatted down
+ * to row 5000 costs the user one retry; a file with data below the cut loses
+ * rows and never says so.
  */
 export function isSheetTruncated(sheet: WorkSheet | undefined): boolean {
   if (!sheet) return false;
@@ -53,8 +55,8 @@ export function isSheetTruncated(sheet: WorkSheet | undefined): boolean {
 /**
  * The last row the file itself declares, or null when it declares none.
  *
- * Used only to word the rejection message, so a file whose declared range is
- * wider than its data can say so without being refused for it.
+ * Used to word the rejection message: the number tells the user whether the
+ * range is wider because of real rows or because of formatting.
  */
 export function declaredRowCount(sheet: WorkSheet | undefined): number | null {
   if (!sheet) return null;

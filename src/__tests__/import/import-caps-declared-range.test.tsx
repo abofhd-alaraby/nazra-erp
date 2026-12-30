@@ -1,14 +1,14 @@
 /**
- * Import caps — the declared range must not decide on its own.
+ * Import caps — a declared range wider than the parse is a rejection.
  *
- * A sheet whose cells were formatted down to row 5000 declares `A1:B5000` while
- * holding ten rows of data. Rejecting on `!fullref !== !ref` alone would refuse
- * that file with the same message as a genuinely oversized one. The rows read
- * after the limited parse are what decide; the declared range only words the
- * message.
+ * The row count alone cannot decide. `sheet_to_json` skips blank rows, so a
+ * sheet of 2000 data rows, 3000 blank rows and one more data row below them
+ * returns 2000 objects: the count says "exactly at the cap" while a row of real
+ * data sits past the cut. What is below the cut cannot be known without reading
+ * it, so the declared range rejects, and the message says what to do about it.
  *
- * The .xls path gets its own case: both dialogs accept .xls, so its behaviour
- * has to be measured rather than assumed from the .xlsx one.
+ * A file whose cells were merely formatted down to row 5000 is refused too. That
+ * is deliberate: one retry for the user, against rows lost with no message.
  *
  * Every workbook is written by xlsx itself.
  */
@@ -28,9 +28,13 @@ import ProductImportDialog from "@/components/products/ProductImportDialog";
 
 const MAX_ROWS = 2000;
 
+function dataRow(i: number): (string | number)[] {
+  return [`صف ${i}`, `01000000${i}`];
+}
+
 function rows(count: number): (string | number)[][] {
   const aoa: (string | number)[][] = [["name", "phone"]];
-  for (let i = 0; i < count; i += 1) aoa.push([`صف ${i + 1}`, `01000000${i}`]);
+  for (let i = 0; i < count; i += 1) aoa.push(dataRow(i));
   return aoa;
 }
 
@@ -96,12 +100,30 @@ const dialogs = [
 
 for (const dialog of dialogs) {
   describe(`import caps — ${dialog.name}, declared range`, () => {
-    it("accepts ten data rows in a sheet that declares a range down to row 5000", async () => {
+    it("rejects 2000 data rows when a row of data sits below 3000 blank rows", async () => {
+      dialog.render();
+      const aoa = rows(MAX_ROWS);
+      for (let i = 0; i < 3000; i += 1) aoa.push([]);
+      aoa.push(dataRow(9999));
+      pickFile(workbookFile(aoa));
+
+      await waitFor(() => expect(h.toastError).toHaveBeenCalled(), { timeout: 20000 });
+      const message = String(h.toastError.mock.calls[0][0]);
+      expect(message).toContain(String(MAX_ROWS));
+      expect(previewCount()).toBeNull();
+    });
+
+    it("rejects ten data rows in a sheet formatted down to row 5000, and says what to do", async () => {
       dialog.render();
       pickFile(workbookFile(rows(10), { declaredRef: "A1:B5000" }));
 
-      await waitFor(() => expect(previewCount()).toBe(10), { timeout: 20000 });
-      expect(h.toastError).not.toHaveBeenCalled();
+      await waitFor(() => expect(h.toastError).toHaveBeenCalled(), { timeout: 20000 });
+      const message = String(h.toastError.mock.calls[0][0]);
+      expect(message).toContain("5000");
+      expect(message).toContain(String(MAX_ROWS));
+      expect(message).toContain("قسّم");
+      expect(message).toContain("التنسيق");
+      expect(previewCount()).toBeNull();
     });
 
     it("rejects a .xls workbook with 2001 data rows", async () => {
