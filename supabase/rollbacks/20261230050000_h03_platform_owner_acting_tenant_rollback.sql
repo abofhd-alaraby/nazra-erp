@@ -15,7 +15,9 @@ drop function if exists public.platform_leave_tenant();
 drop function if exists public.platform_enter_tenant(uuid);
 drop function if exists public.platform_acting_session();
 drop function if exists public.platform_acting_tenant();
+=======
 drop function if exists public.is_platform_owner(uuid);
+>>>>>>> theirs
 drop table if exists public.platform_tenant_sessions;
 
 drop index if exists public.idx_tenants_archived_at;

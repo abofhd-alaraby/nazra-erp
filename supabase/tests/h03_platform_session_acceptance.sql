@@ -101,6 +101,40 @@ begin
   insert into _res(check_name, expected, actual, ok)
   values ('داخل جلسة: حد الاعتماد المالي', 'true', _b::text, _b is true);
 
+  -- أعمدة user_limit_overrides اللي الدالة بتقراها لازم تكون موجودة في البناء
+  select count(*) into _n from information_schema.columns
+   where table_schema = 'public' and table_name = 'user_limit_overrides';
+  insert into _res(check_name, expected, actual, ok)
+  values ('سكيما: user_limit_overrides = 11 عمود', '11', _n::text, _n = 11);
+
+  select count(*) into _n from information_schema.columns
+   where table_schema = 'public' and table_name = 'user_limit_overrides'
+     and column_name in ('suspended_at','cleared_at');
+  insert into _res(check_name, expected, actual, ok)
+  values ('سكيما: suspended_at وcleared_at موجودين', '2', _n::text, _n = 2);
+
+  -- الشكل اللي الريبو نفسه بيستخدمه (20260203052132): ثلاثي، بعد ربط الشركة
+  begin
+    select public.check_financial_limit(auth.uid(), 'invoice', 250000) into _b;
+    insert into _res(check_name, expected, actual, ok)
+    values ('حد الاعتماد: الشكل الثلاثي بلا استثناء', 'true/false', _b::text, _b is not null);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('حد الاعتماد: الشكل الثلاثي بلا استثناء', 'true/false', _msg, false);
+  end;
+
+  -- وبنفس اسم النوع اللي مستخدم في 20260426025758
+  begin
+    select public.check_financial_limit(auth.uid(), 'invoice_amount', 250000) into _b;
+    insert into _res(check_name, expected, actual, ok)
+    values ('حد الاعتماد: نوع invoice_amount', 'true/false', _b::text, _b is not null);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('حد الاعتماد: نوع invoice_amount', 'true/false', _msg, false);
+  end;
+
   if to_regclass('public.customers') is not null then
     begin
       select count(*) into _n from public.customers where tenant_id = _tenant;
@@ -238,6 +272,11 @@ declare
   _aud_tenant uuid;
   _aud_sid    uuid;
 begin
+  -- نفس هوية مالك المنصة اللي الجزء الأول بيشتغل بيها
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', _admin, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+
   -- ---------------------------------------------------------- التجهيز
   select c.id into _owner from public.platform_owner_candidates(null, 1) c limit 1;
   if _owner is null then
@@ -419,6 +458,8 @@ begin
   update public.platform_admins set role = 'super_admin' where user_id = _admin;
   delete from public.platform_tenant_sessions where admin_id = _admin;
 
+=======
+>>>>>>> theirs
   -- --------------------------- عزل الكتابة من ناحية السيرفر (هـ)
   -- بنحاول نكتب صف موجود في شركة بمعرّف شركة تانية، من غير ما نكون عضو فيها.
   select t.id into _other from public.tenants t where t.id <> _tenant order by t.created_at limit 1;
@@ -435,7 +476,7 @@ begin
     begin
       execute format('update public.%I set tenant_id = $1 where tenant_id = $2', _tbl)
         using _other, _tenant;
-      get stacked diagnostics _cnt = row_count;
+      get diagnostics _cnt = row_count;
       insert into _res(check_name, expected, actual, ok)
       values ('عزل الكتابة: نقل صفوف لشركة تانية', 'مرفوض', _cnt || ' صف اتغيّر', _cnt = 0);
     exception when others then
