@@ -31,12 +31,15 @@ export const IMPORT_FILE_PATTERN = /\.xlsx?$/i;
 export const IMPORT_SHEET_ROWS = MAX_IMPORT_ROWS + 2;
 
 /**
- * True when the file declares more rows than the parser was allowed to read.
+ * True when the file declares a range wider than the parser read.
  *
  * `read` shrinks `!ref` to what it parsed and keeps the file's own range in
- * `!fullref`; that property is absent when nothing was cut. Measured on xlsx
- * 0.20.3: a 5000-row .xlsx and a 5000-row .xls both report `!fullref` past
- * `!ref`, and an in-range file reports no `!fullref` at all.
+ * `!fullref`; that property is absent when nothing was cut.
+ *
+ * This is a diagnosis, not a gate. A sheet whose cells were merely formatted
+ * down to row 5000 declares `A1:B5000` while holding ten rows of data, so
+ * rejecting on this alone refuses a file the user can see is small. The row
+ * count after the limited read is what decides; this only explains it.
  */
 export function isSheetTruncated(sheet: WorkSheet | undefined): boolean {
   if (!sheet) return false;
@@ -45,4 +48,18 @@ export function isSheetTruncated(sheet: WorkSheet | undefined): boolean {
   const parsed = withFullRange["!ref"];
   const full = withFullRange["!fullref"];
   return typeof parsed === "string" && typeof full === "string" && full !== parsed;
+}
+
+/**
+ * The last row the file itself declares, or null when it declares none.
+ *
+ * Used only to word the rejection message, so a file whose declared range is
+ * wider than its data can say so without being refused for it.
+ */
+export function declaredRowCount(sheet: WorkSheet | undefined): number | null {
+  if (!sheet) return null;
+  const full = (sheet as WorkSheet & { "!fullref"?: string })["!fullref"];
+  if (typeof full !== "string") return null;
+  const match = /(\d+)\s*$/.exec(full);
+  return match ? Number(match[1]) : null;
 }

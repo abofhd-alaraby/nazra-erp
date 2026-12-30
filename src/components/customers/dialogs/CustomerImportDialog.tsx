@@ -34,7 +34,7 @@ import {
   MAX_IMPORT_ROWS,
   IMPORT_FILE_PATTERN,
   IMPORT_SHEET_ROWS,
-  isSheetTruncated,
+  declaredRowCount,
 } from "@/lib/importLimits";
 
 interface CustomerImportDialogProps {
@@ -138,17 +138,17 @@ const CustomerImportDialog = ({
             toast.error("الملف مفيهوش شيت فيه بيانات");
             return;
           }
-          // The file declares more rows than were read. Importing the slice we
-          // got would drop rows without telling anyone, so reject it.
-          if (isSheetTruncated(ws)) {
-            toast.error(
-              `عدد الصفوف أكبر من ${MAX_IMPORT_ROWS} — قسّم الملف على أكتر من ملف`,
-            );
-            return;
-          }
           const rawData = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
+          // The rows actually read are the judge: a sheet formatted down to row
+          // 5000 can hold ten rows of data, and refusing it would be a lie. A
+          // declared range wider than the data is worth saying, not refusing for.
           if (rawData.length > MAX_IMPORT_ROWS) {
-            toast.error(`عدد الصفوف أكبر من ${MAX_IMPORT_ROWS}`);
+            const declared = declaredRowCount(ws);
+            toast.error(
+              declared && declared > rawData.length
+                ? `عدد الصفوف أكبر من ${MAX_IMPORT_ROWS} — الملف معلن نطاق لحد الصف ${declared} — قسّم الملف على أكتر من ملف`
+                : `عدد الصفوف أكبر من ${MAX_IMPORT_ROWS}`,
+            );
             return;
           }
           if (rawData.length === 0) {
