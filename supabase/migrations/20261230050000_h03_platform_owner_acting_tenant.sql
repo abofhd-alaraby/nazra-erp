@@ -44,7 +44,10 @@
 --   المنصة (ممنوع بنيويًا يكون عضوًا)، وأي حساب له عضوية، وأي بريد غير مؤكد.
 --
 -- الأهلية — شرط واحد في كل الدوال، مفيش نسخة أوسع:
---   `public.is_platform_admin(auth.uid())` صريح ومباشر.
+--   `public.is_platform_owner(auth.uid())` صريح ومباشر.
+--   ليه مش is_platform_admin: دي بتقبل أي صف نشط في platform_admins، والجدول
+--   فيه role IN ('super_admin','support','billing') — يعني الدعم والفوترة
+--   بيدخلوا معاها. is_platform_owner = super_admin نشط بس.
 --   مفيش is_active_member ولا دور إداري ولا auth.uid() فاضي بيدخل الجلسة.
 --   وكل دالة بتتحقق منه **في كل نداء**، مش مرة واحدة عند الدخول.
 --
@@ -52,6 +55,36 @@
 --   مش أول ملف بيتلاقى. (check_financial_limit اتاخد من
 --   20261228174500_h03b_limits_wired.sql، أحدث تعريف، مش 20261209131500.)
 -- ---------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------
+-- 0) مين بالظبط «مالك المنصة»
+--
+-- is_platform_admin بتقبل أي صف نشط في platform_admins، والجدول فيه
+-- role IN ('super_admin','support','billing') — يعني الدعم والفوترة بيدخلوا
+-- معاها. الفئة المقصودة هنا أضيق: super_admin النشط بس.
+-- is_platform_admin نفسها ما اتلمستش — دوال تانية بتستخدمها.
+-- ---------------------------------------------------------------------
+create or replace function public.is_platform_owner(_user_id uuid default auth.uid())
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
+  select exists (
+    select 1
+      from public.platform_admins pa
+     where pa.user_id = _user_id
+       and pa.is_active = true
+       and pa.role = 'super_admin'
+  )
+$fn$;
+
+revoke all on function public.is_platform_owner(uuid) from public, anon;
+grant execute on function public.is_platform_owner(uuid) to authenticated;
+
+comment on function public.is_platform_owner(uuid) is
+  'H03: مالك المنصة الحقيقي = صف نشط في platform_admins بدور super_admin. أضيق من is_platform_admin (اللي بتقبل support وbilling كمان).';
 
 -- ---------------------------------------------------------------------
 -- 1) جلسة التنقّل — صف واحد لكل مالك منصة، عمرها ٦٠ دقيقة، بلا تجديد صامت
@@ -89,7 +122,7 @@ as $fn$
 declare
   _t uuid;
 begin
-  if auth.uid() is null or not public.is_platform_admin(auth.uid()) then
+  if auth.uid() is null or not public.is_platform_owner(auth.uid()) then
     return null;
   end if;
   select s.tenant_id into _t
@@ -118,7 +151,7 @@ declare
   _exp timestamptz;
   _name text;
 begin
-  if auth.uid() is null or not public.is_platform_admin(auth.uid()) then
+  if auth.uid() is null or not public.is_platform_owner(auth.uid()) then
     return null;
   end if;
 
@@ -152,7 +185,7 @@ declare
   _archived timestamptz;
   _sid uuid := gen_random_uuid();
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -194,7 +227,7 @@ declare
   _t uuid;
   _sid uuid;
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -310,34 +343,55 @@ declare
   _override_amount numeric;
   _o_inv numeric; _o_cred numeric; _o_disc numeric; _o_susp timestamptz;
   _norm text;
+  _is_service boolean;
 begin
   -- H03: مالك منصة داخل جلسة على الشركة دي — مش خاضع لحدود الشركة.
-  -- الأهلية من platform_acting_tenant (is_platform_admin صريح + جلسة سارية + شركة غير مؤرشفة).
+  -- الأهلية من platform_acting_tenant (is_platform_owner صريح + جلسة سارية + شركة غير مؤرشفة).
   if auth.uid() is not null and _user_id = auth.uid()
      and public.platform_acting_tenant() = _tenant then
     return true;
   end if;
 
-  if public.ulim_is_service_call() then
+  -- استثناء الخدمة الموجود في التعريف الأصلي: بيتخطى فحص الهوية عشان
+  -- المهام الداخلية (triggers/backfill) تشتغل من غير JWT. مش ترخيص لحد —
+  -- مفيش user_id بيتمرر، ومسار الخدمة مش بيفتح أي صلاحية بحد ذاته.
+  _is_service := public.ulim_is_service_call();
+  if _is_service then
     null;
   elsif auth.uid() is null then
     raise exception 'AUTH_REQUIRED' using errcode = '42501';
-  elsif _tenant is distinct from public.get_current_tenant() then
-    raise exception 'PERMISSION_DENIED' using errcode = '42501';
-  elsif _user_id is distinct from auth.uid()
-        and not public.has_role(auth.uid(), 'admin'::public.app_role) then
+  end if;
+
+  -- عقد المدخلات: المُدخل الغايب رفض معروف (false) — مش خطأ ومش null.
+  -- قبل كده كان بيرجع null، وnull في شرط IF NOT معناها «عدّي».
+  if _user_id is null or _tenant is null or _amount is null then
+    return false;
+  end if;
+
+  -- التقييم للمستدعي نفسه بس. مفيش استثناء أدمن هنا: كل مستدعيات الريبو
+  -- بتبعت auth.uid() (20260203052132 و20260426025758)، فأي user_id تاني
+  -- غلط برمجي مش حالة مسموحة.
+  if auth.uid() is not null and _user_id is distinct from auth.uid() then
+    raise exception 'PERMISSION_DENIED: التقييم للمستدعي نفسه بس' using errcode = '42501';
+  end if;
+  -- مسار الخدمة بيتخطى ربط الشركة كمان: مفيش JWT يعني get_current_tenant()
+  -- بترجّع null، وربط شركة حقيقية بـnull كان هيرفض كل نداء خدمة.
+  if not _is_service and _tenant is distinct from public.get_current_tenant() then
     raise exception 'PERMISSION_DENIED' using errcode = '42501';
   end if;
-  if _user_id is null or _tenant is null then return false; end if;
 
-  _norm := case
-    when _limit_type in ('invoice', 'invoice_amount') then 'invoice'
-    when _limit_type in ('credit', 'credit_limit')   then 'credit'
-    when _limit_type in ('discount')                 then 'discount'
+  -- تطبيع اسم النوع: نفس الأسماء اللي المستدعين بيبعتوها، وبمسافات وحالة
+  -- حروف مش مؤثرة. النوع اللي مش في القايمة خطأ صريح، مش موافقة صامتة.
+  _norm := case lower(btrim(coalesce(_limit_type, '')))
+    when 'invoice'        then 'invoice'
+    when 'invoice_amount' then 'invoice'
+    when 'credit'         then 'credit'
+    when 'credit_limit'   then 'credit'
+    when 'discount'       then 'discount'
     else null
   end;
   if _norm is null then
-    raise exception 'UNKNOWN_LIMIT_TYPE: %', _limit_type using errcode = '22023';
+    raise exception 'UNKNOWN_LIMIT_TYPE: %', coalesce(_limit_type, '<null>') using errcode = '22023';
   end if;
 
   select max_invoice_amount, max_credit_limit, max_discount_percentage, suspended_at
@@ -402,6 +456,10 @@ set search_path to 'public', 'pg_temp'
 as $fn$
 declare _tenant uuid;
 begin
+  -- غير المسجّل بيترفض صريح قبل أي قراءة، بنفس رمز الرفض بتاع التوقيع الرباعي.
+  if not public.ulim_is_service_call() and auth.uid() is null then
+    raise exception 'AUTH_REQUIRED' using errcode = '42501';
+  end if;
   _tenant := public.get_current_tenant();
   if _tenant is null then
     raise exception 'AMBIGUOUS_TENANT: no tenant in session' using errcode = '22023';
@@ -436,7 +494,7 @@ declare
   _name text;
   _sid  uuid;
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -481,7 +539,7 @@ declare
   _before jsonb;
   _after  jsonb;
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -553,7 +611,7 @@ declare
   _n         bigint;
   _r         record;
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -616,7 +674,7 @@ declare
   _name   text;
   _counts jsonb;
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -655,7 +713,7 @@ declare
   _str    bigint;
   _sid    uuid;
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -721,7 +779,7 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 

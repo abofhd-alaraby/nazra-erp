@@ -38,7 +38,7 @@ set search_path to 'public', 'auth', 'pg_temp'
 as $fn$
 begin
   -- الحارس الوحيد هنا: مين بينادي. باقي الحراسات في النواة، ومش بنكرّرها.
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
@@ -104,7 +104,7 @@ security definer
 set search_path to 'public', 'auth', 'pg_temp'
 as $fn$
 begin
-  if not public.is_platform_admin(auth.uid()) then
+  if not public.is_platform_owner(auth.uid()) then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 

@@ -1,4 +1,4 @@
-name: TMP H11 measure
+name: TMP H12 measure
 on:
   push:
     branches: [feat/platform-provision-tenant]
@@ -16,7 +16,7 @@ jobs:
           npx --yes supabase@2 start
           npx --yes supabase@2 db reset --yes
       - name: Measure
-        run: bash .ci/m8.sh
+        run: bash .ci/m9.sh
       - name: Stop
         if: always()
         run: npx --yes supabase@2 stop --no-backup || true

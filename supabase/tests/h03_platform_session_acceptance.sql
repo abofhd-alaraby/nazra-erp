@@ -35,7 +35,8 @@ end $$;
 create temp table _fx on commit drop as
 select
   (select pa.user_id from public.platform_admins pa
-    where pa.is_active order by pa.created_at limit 1) as admin_id,
+    where pa.is_active and pa.role = 'super_admin'
+    order by pa.created_at limit 1) as admin_id,
   (select t.id from public.tenants t
     where t.archived_at is null
     order by (select count(*) from public.user_tenants ut where ut.tenant_id = t.id) desc
@@ -398,6 +399,25 @@ begin
     values ('سحب الصلاحية: الدخول مرفوض', 'Access denied', _msg, _msg like '%Access denied%');
   end;
   update public.platform_admins set is_active = true where user_id = _admin;
+
+  -- ------------------- دور غير مالك (support) مش بيدخل جلسة المنصة
+  perform public.platform_enter_tenant(_tenant);
+  update public.platform_admins set role = 'support' where user_id = _admin;
+  insert into _res(check_name, expected, actual, ok)
+  values ('دور support: الجلسة اتقفلت', 'null',
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() is null);
+  begin
+    perform public.platform_enter_tenant(_tenant);
+    insert into _res(check_name, expected, actual, ok)
+    values ('دور support: الدخول مرفوض', 'Access denied', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('دور support: الدخول مرفوض', 'Access denied', _msg, _msg like '%Access denied%');
+  end;
+  update public.platform_admins set role = 'super_admin' where user_id = _admin;
+  delete from public.platform_tenant_sessions where admin_id = _admin;
 
   -- --------------------------- عزل الكتابة من ناحية السيرفر (هـ)
   -- بنحاول نكتب صف موجود في شركة بمعرّف شركة تانية، من غير ما نكون عضو فيها.
