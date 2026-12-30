@@ -17,8 +17,13 @@
 -- (بتقيس العضوية الحقيقية، ومالك المنصة مش عضو) · is_admin_equivalent_custom_role
 -- (بتقيس دور مخصص مش مستخدم).
 --
--- ممنوع: أي ON DELETE CASCADE جديد أو تعديل موجود. الحذف الفعلي بيحصل بس لو
--- مفيش أي صف في أي جدول فيه tenant_id. غير كده أرشفة.
+-- ممنوع: أي ON DELETE CASCADE جديد أو تعديل موجود، **باستثناء واحد مقصود**:
+--   platform_tenant_sessions.admin_id و tenant_id — جدول جلسات مؤقت مالوش أي
+--   بيانات أعمال، والكاسكيد فيه بيمنع صفوف يتيمة لو اتمسح مستخدم أو شركة.
+--   (اتشاف في القياس: الحذف الفعلي مستحيل لأن كل شركة بتتزرع لها فترات).
+-- الحذف الفعلي بيحصل بس لو مفيش أي **صف بيانات أعمال**. البنية المزروعة
+-- (الفترات · دليل الحسابات · الأدوار · مفاتيح الترحيل · كتالوج الصلاحيات ·
+-- إعدادات المظهر · صف المالك في user_tenants) مش بيانات أعمال ومش بتمنع الحذف.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -512,15 +517,25 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 declare
-  _counts jsonb := '{}'::jsonb;
-  _n      bigint;
-  _r      record;
+  -- البنية اللي `provision_tenant_core` بيزرعها بنفسه لكل شركة جديدة.
+  -- دي مش بيانات أعمال، ومش بتمنع الحذف الفعلي.
+  _structure text[] := array[
+    'user_tenants', 'user_roles', 'custom_roles', 'role_section_permissions',
+    'chart_of_accounts', 'posting_account_map', 'fiscal_periods',
+    'company_settings', 'tenant_appearance'
+  ];
+  _business  jsonb := '{}'::jsonb;
+  _struct    jsonb := '{}'::jsonb;
+  _biz_rows  bigint := 0;
+  _str_rows  bigint := 0;
+  _n         bigint;
+  _r         record;
 begin
   if not public.is_platform_admin() then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
-  -- من الكتالوج، مش من قائمة مكتوبة بإيد: أي جدول فيه tenant_id بيتعدّ.
+  -- من الكتالوج: أي جدول فيه tenant_id. اللي مش في قائمة البنية بيتحسب بيانات أعمال.
   for _r in
     select c.table_name
       from information_schema.columns c
@@ -533,12 +548,34 @@ begin
   loop
     execute format('select count(*) from public.%I where tenant_id = $1', _r.table_name)
       into _n using _tenant_id;
-    if coalesce(_n, 0) > 0 then
-      _counts := _counts || jsonb_build_object(_r.table_name, _n);
+    _n := coalesce(_n, 0);
+
+    if _r.table_name = any(_structure) then
+      if _n > 0 then
+        _struct := _struct || jsonb_build_object(_r.table_name, _n);
+        _str_rows := _str_rows + _n;
+      end if;
+    else
+      if _n > 0 then
+        _business := _business || jsonb_build_object(_r.table_name, _n);
+        _biz_rows := _biz_rows + _n;
+      end if;
     end if;
   end loop;
 
-  return _counts;
+  -- صف المالك في user_tenants بنية؛ أي مستخدم تاني ضافه صاحب الشركة = بيانات أعمال.
+  execute 'select count(*) from public.user_tenants where tenant_id = $1' into _n using _tenant_id;
+  if coalesce(_n, 0) > 1 then
+    _business := _business || jsonb_build_object('user_tenants', _n - 1);
+    _biz_rows := _biz_rows + (_n - 1);
+  end if;
+
+  return jsonb_build_object(
+    'business_rows',  _biz_rows,
+    'structure_rows', _str_rows,
+    'business',  _business,
+    'structure', _struct
+  );
 end
 $fn$;
 
@@ -554,10 +591,8 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 declare
-  _name   text;
-  _counts jsonb;
-  _total  bigint := 0;
-  _k      text;
+  _name    text;
+  _counts  jsonb;
 begin
   if not public.is_platform_admin() then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
@@ -569,16 +604,12 @@ begin
   end if;
 
   _counts := public.platform_tenant_row_counts(_tenant_id);
-  for _k in select jsonb_object_keys(_counts) loop
-    _total := _total + (_counts ->> _k)::bigint;
-  end loop;
 
-  return jsonb_build_object(
+  return _counts || jsonb_build_object(
     'tenant_id', _tenant_id,
     'company', _name,
-    'mode', case when _total > 0 then 'archived' else 'deleted' end,
-    'rows', _counts,
-    'rows_total', _total
+    -- القرار على بيانات الأعمال بس
+    'mode', case when (_counts->>'business_rows')::bigint > 0 then 'archived' else 'deleted' end
   );
 end
 $fn$;
@@ -597,8 +628,8 @@ as $fn$
 declare
   _name   text;
   _counts jsonb;
-  _total  bigint := 0;
-  _k      text;
+  _biz    bigint;
+  _str    bigint;
   _mode   text;
 begin
   if not public.is_platform_admin() then
@@ -615,11 +646,11 @@ begin
   end if;
 
   _counts := public.platform_tenant_row_counts(_tenant_id);
-  for _k in select jsonb_object_keys(_counts) loop
-    _total := _total + (_counts ->> _k)::bigint;
-  end loop;
+  _biz := coalesce((_counts->>'business_rows')::bigint, 0);
+  _str := coalesce((_counts->>'structure_rows')::bigint, 0);
 
-  if _total > 0 then
+  -- القرار على بيانات الأعمال بس — البنية المزروعة مش سبب للأرشفة.
+  if _biz > 0 then
     _mode := 'archived';
     update public.tenants
        set archived_at = coalesce(archived_at, now()), updated_at = now()
@@ -634,10 +665,12 @@ begin
           case when _mode = 'archived' then 'archive_tenant' else 'delete_tenant' end,
           'tenant', _tenant_id::text,
           jsonb_build_object('company', _name, 'mode', _mode,
-                             'rows', _counts, 'rows_total', _total));
+                             'business_rows', _biz, 'structure_rows', _str,
+                             'business', _counts->'business', 'structure', _counts->'structure'));
 
-  return jsonb_build_object('tenant_id', _tenant_id, 'company', _name,
-                            'mode', _mode, 'rows', _counts, 'rows_total', _total);
+  return jsonb_build_object('tenant_id', _tenant_id, 'company', _name, 'mode', _mode,
+                            'business_rows', _biz, 'structure_rows', _str,
+                            'business', _counts->'business', 'structure', _counts->'structure');
 end
 $fn$;
 

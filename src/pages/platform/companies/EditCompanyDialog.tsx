@@ -96,7 +96,7 @@ export function EditCompanyDialog({
 
         <div className="flex flex-col gap-3 py-1">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-bold text-foreground">
+            <span className="text-2xs font-bold text-foreground">
               اسم الشركة <span className="text-destructive">*</span>
             </span>
             <Input
@@ -108,7 +108,7 @@ export function EditCompanyDialog({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-bold text-foreground">
+            <span className="text-2xs font-bold text-foreground">
               الاسم المختصر
             </span>
             <Input
@@ -117,13 +117,13 @@ export function EditCompanyDialog({
               disabled={busy}
               className="h-9 text-xs"
             />
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-3xs text-muted-foreground">
               حروف لاتينية صغيرة وأرقام وشرطات، من 3 لـ 40.
             </span>
           </label>
 
           <label className="flex w-40 flex-col gap-1">
-            <span className="text-[11px] font-bold text-foreground">
+            <span className="text-2xs font-bold text-foreground">
               مدة التجربة
             </span>
             <Input
@@ -135,7 +135,7 @@ export function EditCompanyDialog({
               inputMode="numeric"
               className="h-9 text-xs"
             />
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-3xs text-muted-foreground">
               من 0 لـ 90. بتتحسب من النهاردة.
             </span>
           </label>

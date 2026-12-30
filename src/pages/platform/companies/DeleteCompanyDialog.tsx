@@ -31,8 +31,10 @@ interface DeleteCompanyDialogProps {
 interface Preview {
   company: string;
   mode: "archived" | "deleted";
-  rows: Record<string, number>;
-  rows_total: number;
+  business_rows: number;
+  structure_rows: number;
+  business: Record<string, number>;
+  structure: Record<string, number>;
 }
 
 export function DeleteCompanyDialog({
@@ -91,7 +93,7 @@ export function DeleteCompanyDialog({
   }
 
   const archive = preview?.mode === "archived";
-  const counts = preview ? Object.entries(preview.rows).slice(0, 6) : [];
+  const counts = preview ? Object.entries(preview.business).slice(0, 6) : [];
 
   return (
     <Dialog
@@ -120,10 +122,10 @@ export function DeleteCompanyDialog({
         {preview && (
           <div className="flex flex-col gap-2 py-1">
             {archive && (
-              <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-foreground">
+              <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-2xs leading-relaxed text-foreground">
                 <div className="mb-1 font-bold">
-                  {preview.rows_total} صف هيتأرشف مع الشركة، في{" "}
-                  {Object.keys(preview.rows).length} جدول:
+                  {preview.business_rows} صف بيانات في{" "}
+                  {Object.keys(preview.business).length} جدول هيتأرشف مع الشركة:
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
                   {counts.map(([table, n]) => (
@@ -131,13 +133,19 @@ export function DeleteCompanyDialog({
                       {table} <b className="font-bold text-foreground">{n}</b>
                     </span>
                   ))}
-                  {Object.keys(preview.rows).length > 6 && <span>وغيرها…</span>}
+                  {Object.keys(preview.business).length > 6 && (
+                    <span>وغيرها…</span>
+                  )}
+                  <span className="text-muted-foreground/80">
+                    (البنية المزروعة — الفترات ودليل الحسابات والأدوار — مش
+                    بيانات وبتفضل زي ما هي.)
+                  </span>
                 </div>
               </div>
             )}
 
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-foreground">
+              <span className="text-2xs font-bold text-foreground">
                 اكتب اسم الشركة للتأكيد:{" "}
                 <span className="text-muted-foreground">{preview.company}</span>
               </span>

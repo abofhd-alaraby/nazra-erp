@@ -207,7 +207,7 @@ export function CompaniesScreen({
         <h1 className="text-xl font-bold tracking-tight text-foreground">
           الشركات
         </h1>
-        <span className="rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+        <span className="rounded-md border border-border bg-card px-2 py-0.5 text-2xs font-semibold text-muted-foreground">
           {rows.length} شركة
         </span>
         <div className="ms-auto flex items-center gap-2">
@@ -229,7 +229,7 @@ export function CompaniesScreen({
       </div>
 
       {session && (
-        <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-[11px] font-semibold text-foreground">
+        <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-2xs font-semibold text-foreground">
           <LogIn className="size-3.5 text-primary" aria-hidden />
           إنت جوه شركة <b className="font-bold">{session.company}</b> بصلاحية
           مالك المنصة.
@@ -249,7 +249,7 @@ export function CompaniesScreen({
       )}
 
       {demo && (
-        <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] font-semibold text-warning">
+        <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-2xs font-semibold text-warning">
           بيانات تجريبية — اللقطة من مسار ديمو، مش من الباك اند الحقيقي.
         </div>
       )}
@@ -270,12 +270,12 @@ export function CompaniesScreen({
           />
         </div>
 
-        <label className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-[11px] font-semibold text-foreground">
+        <label className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-2xs font-semibold text-foreground">
           <span className="text-muted-foreground">الخطة:</span>
           <select
             value={plan}
             onChange={(e) => setPlan(e.target.value)}
-            className="bg-transparent text-[11px] font-semibold text-foreground outline-none"
+            className="bg-transparent text-2xs font-semibold text-foreground outline-none"
             aria-label="فلتر الخطة"
           >
             <option value="all">كل الخطط</option>
@@ -298,7 +298,7 @@ export function CompaniesScreen({
                 type="button"
                 onClick={() => setState(f.key)}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors",
+                  "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-2xs font-semibold transition-colors",
                   on
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-card text-foreground hover:bg-accent",
@@ -307,7 +307,7 @@ export function CompaniesScreen({
                 {f.label}
                 <span
                   className={cn(
-                    "text-[10px] font-bold",
+                    "text-3xs font-bold",
                     on ? "text-background/70" : "text-muted-foreground",
                   )}
                 >
@@ -320,7 +320,7 @@ export function CompaniesScreen({
             type="button"
             onClick={() => setShowArchived((v) => !v)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors",
+              "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-2xs font-semibold transition-colors",
               showArchived
                 ? "border-foreground bg-foreground text-background"
                 : "border-border bg-card text-foreground hover:bg-accent",
@@ -330,7 +330,7 @@ export function CompaniesScreen({
             المؤرشفة
             <span
               className={cn(
-                "text-[10px] font-bold",
+                "text-3xs font-bold",
                 showArchived ? "text-background/70" : "text-muted-foreground",
               )}
             >
@@ -339,10 +339,10 @@ export function CompaniesScreen({
           </button>
 
           {notProvisioned > 0 && (
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 text-[11px] font-semibold text-warning">
+            <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 text-2xs font-semibold text-warning">
               <AlertTriangle className="size-3" aria-hidden />
               ناقصة التجهيز
-              <span className="text-[10px] font-bold">{notProvisioned}</span>
+              <span className="text-3xs font-bold">{notProvisioned}</span>
             </span>
           )}
         </div>
@@ -350,7 +350,7 @@ export function CompaniesScreen({
 
       {/* الجدول */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
-        <div className="flex items-center gap-1.5 border-b border-border bg-muted/40 px-3 py-1.5 text-[10.5px] font-semibold text-muted-foreground">
+        <div className="flex items-center gap-1.5 border-b border-border bg-muted/40 px-3 py-1.5 text-3xs font-semibold text-muted-foreground">
           <span
             className="inline-block size-1.5 rounded-full bg-muted-foreground/50"
             aria-hidden
@@ -363,25 +363,23 @@ export function CompaniesScreen({
             <TableHeader className="sticky top-0 z-10 bg-muted/60">
               <TableRow className="hover:bg-transparent">
                 <TableHead className="h-9 w-8 ps-3" />
-                <TableHead className="h-9 text-[11px] font-bold">
+                <TableHead className="h-9 text-2xs font-bold">
                   اسم الشركة
                 </TableHead>
-                <TableHead className="h-9 text-[11px] font-bold">
+                <TableHead className="h-9 text-2xs font-bold">
                   النطاق الفرعي
                 </TableHead>
-                <TableHead className="h-9 text-[11px] font-bold">
-                  الخطة
-                </TableHead>
-                <TableHead className="h-9 text-[11px] font-bold">
+                <TableHead className="h-9 text-2xs font-bold">الخطة</TableHead>
+                <TableHead className="h-9 text-2xs font-bold">
                   حالة الاشتراك
                 </TableHead>
-                <TableHead className="h-9 text-[11px] font-bold">
+                <TableHead className="h-9 text-2xs font-bold">
                   حالة التجهيز
                 </TableHead>
-                <TableHead className="h-9 text-center text-[11px] font-bold">
+                <TableHead className="h-9 text-center text-2xs font-bold">
                   المستخدمون
                 </TableHead>
-                <TableHead className="h-9 text-[11px] font-bold">
+                <TableHead className="h-9 text-2xs font-bold">
                   <span className="inline-flex items-center gap-1">
                     تاريخ الإنشاء
                     <ArrowUpDown
@@ -390,7 +388,7 @@ export function CompaniesScreen({
                     />
                   </span>
                 </TableHead>
-                <TableHead className="h-9 pe-3 text-start text-[11px] font-bold">
+                <TableHead className="h-9 pe-3 text-start text-2xs font-bold">
                   الإجراءات
                 </TableHead>
               </TableRow>
@@ -433,7 +431,7 @@ export function CompaniesScreen({
                           ? "مفيش شركات لسه"
                           : "مفيش شركات مطابقة"}
                       </span>
-                      <span className="max-w-sm text-[11px] leading-relaxed text-muted-foreground">
+                      <span className="max-w-sm text-2xs leading-relaxed text-muted-foreground">
                         {rows.length === 0
                           ? "أول شركة تتضاف هتظهر هنا بحالة اشتراكها وحالة تجهيزها."
                           : "جرّب تغيّر الفلتر أو تمسح البحث."}
@@ -456,7 +454,7 @@ export function CompaniesScreen({
 
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-[10px] font-extrabold text-muted-foreground">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-3xs font-extrabold text-muted-foreground">
                           {r.name.slice(0, 2)}
                         </span>
                         <span className="truncate text-xs font-bold text-foreground">
@@ -465,12 +463,12 @@ export function CompaniesScreen({
                       </div>
                     </TableCell>
 
-                    <TableCell className="whitespace-nowrap text-[11px] font-semibold text-foreground">
+                    <TableCell className="whitespace-nowrap text-2xs font-semibold text-foreground">
                       {r.slug}
                     </TableCell>
 
                     <TableCell>
-                      <span className="inline-flex rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-[10.5px] font-bold text-foreground">
+                      <span className="inline-flex rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-3xs font-bold text-foreground">
                         {planLabel(r.planTier)}
                       </span>
                     </TableCell>
@@ -479,7 +477,7 @@ export function CompaniesScreen({
                       {r.archivedAt ? (
                         <Badge
                           tone="neutral"
-                          className="gap-1 px-2 py-0 text-[10.5px]"
+                          className="gap-1 px-2 py-0 text-3xs"
                         >
                           <Archive className="size-2.5" aria-hidden />
                           مؤرشفة
@@ -488,7 +486,7 @@ export function CompaniesScreen({
                         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                           <Badge
                             tone={subscriptionTone(r.subscription)}
-                            className="gap-1 px-2 py-0 text-[10.5px]"
+                            className="gap-1 px-2 py-0 text-3xs"
                           >
                             <span
                               className="size-1.5 rounded-full bg-current"
@@ -498,7 +496,7 @@ export function CompaniesScreen({
                           </Badge>
                           {r.subscription === "trial" &&
                             r.trialDaysLeft !== null && (
-                              <span className="text-[10px] font-semibold text-muted-foreground">
+                              <span className="text-3xs font-semibold text-muted-foreground">
                                 · {r.trialDaysLeft} أيام
                               </span>
                             )}
@@ -512,11 +510,11 @@ export function CompaniesScreen({
 
                     <TableCell className="text-center">
                       {r.userCount === null ? (
-                        <span className="text-[11px] font-semibold text-muted-foreground">
+                        <span className="text-2xs font-semibold text-muted-foreground">
                           —
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px]">
+                        <span className="inline-flex items-center gap-1 text-2xs">
                           <Users
                             className="size-3 text-muted-foreground"
                             aria-hidden
@@ -531,7 +529,7 @@ export function CompaniesScreen({
                       )}
                     </TableCell>
 
-                    <TableCell className="whitespace-nowrap text-[11px] text-foreground">
+                    <TableCell className="whitespace-nowrap text-2xs text-foreground">
                       {formatDate(r.createdAt)}
                     </TableCell>
 
@@ -611,7 +609,7 @@ export function CompaniesScreen({
           </Table>
         </div>
 
-        <div className="flex items-center gap-2 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2 border-t border-border px-3 py-2 text-2xs text-muted-foreground">
           <span>
             عرض <b className="font-bold text-foreground">{filtered.length}</b>{" "}
             من <b className="font-bold text-foreground">{rows.length}</b> شركة
@@ -654,7 +652,7 @@ export function CompaniesScreen({
 function ProvisioningCell({ row }: { row: CompanyRow }) {
   if (row.provisioning === "complete") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5 text-2xs font-semibold text-muted-foreground">
         <CheckCircle2 className="size-3.5 text-success" aria-hidden />
         مكتمل
       </span>
@@ -664,7 +662,7 @@ function ProvisioningCell({ row }: { row: CompanyRow }) {
   const failed = row.provisioning === "failed";
   return (
     <div className="flex flex-col items-start gap-0.5">
-      <span className="inline-flex items-center gap-1 whitespace-nowrap text-[10.5px]">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-3xs">
         {failed ? (
           <XCircle className="size-3.5 text-destructive" aria-hidden />
         ) : (
@@ -688,7 +686,7 @@ function ProvisioningCell({ row }: { row: CompanyRow }) {
         size="sm"
         disabled
         title="إكمال التجهيز لسه مش متاح من هنا"
-        className="h-5 gap-1 px-1.5 text-[10px]"
+        className="h-5 gap-1 px-1.5 text-3xs"
       >
         <Wrench className="size-2.5" aria-hidden />
         أكمل التجهيز

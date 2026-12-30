@@ -198,7 +198,7 @@ export function CreateCompanyDialog({
               <li>الفترة المحاسبية مفتوحة · دليل الحسابات مزروع · 6 أدوار</li>
               <li>تجربة {trialDays} يوم بدأت</li>
             </ul>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-2xs text-muted-foreground">
               الخطوة الجاية: ادعُ فريقك من صفحة الشركة.
             </p>
           </div>
@@ -216,7 +216,7 @@ export function CreateCompanyDialog({
         {(phase === "form" || phase === "submitting") && (
           <div className="flex flex-col gap-3 py-1">
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-foreground">
+              <span className="text-2xs font-bold text-foreground">
                 اسم الشركة <span className="text-destructive">*</span>
               </span>
               <Input
@@ -229,9 +229,9 @@ export function CreateCompanyDialog({
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-foreground">
+              <span className="text-2xs font-bold text-foreground">
                 الاسم المختصر{" "}
-                <span className="text-[10px] font-semibold text-muted-foreground">
+                <span className="text-3xs font-semibold text-muted-foreground">
                   اختياري
                 </span>
               </span>
@@ -242,26 +242,26 @@ export function CreateCompanyDialog({
                 placeholder="mansoura-cooling"
                 className="h-9 text-xs"
               />
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-3xs text-muted-foreground">
                 حروف لاتينية وأرقام. الاسم العربي لوحده مش بيولّد سلَج، فلو سِبته
                 فاضي هيتولّد معرّف عشوائي.
               </span>
             </label>
 
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold text-foreground">
+              <span className="text-2xs font-bold text-foreground">
                 المالك <span className="text-destructive">*</span>
               </span>
               {owner ? (
                 <div className="flex items-center gap-2 rounded-md border border-input bg-background px-2 py-1.5">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[9px] font-extrabold text-muted-foreground">
+                  <span className="flex size-6 items-center justify-center rounded-full bg-muted text-3xs font-extrabold text-muted-foreground">
                     {(owner.full_name || owner.email).slice(0, 2)}
                   </span>
                   <span className="flex flex-col">
-                    <span className="text-[11.5px] font-bold text-foreground">
+                    <span className="text-2xs font-bold text-foreground">
                       {owner.full_name || "بلا اسم"}
                     </span>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-3xs text-muted-foreground">
                       {owner.email}
                     </span>
                   </span>
@@ -292,12 +292,12 @@ export function CreateCompanyDialog({
                   </div>
                   <div className="max-h-36 overflow-auto rounded-md border border-input">
                     {searching && (
-                      <p className="px-2 py-2 text-[10.5px] text-muted-foreground">
+                      <p className="px-2 py-2 text-3xs text-muted-foreground">
                         بيبحث…
                       </p>
                     )}
                     {!searching && candidates.length === 0 && (
-                      <p className="px-2 py-2 text-[10.5px] text-muted-foreground">
+                      <p className="px-2 py-2 text-3xs text-muted-foreground">
                         مفيش حسابات مطابقة. المالك لازم يكون حساب موجود على
                         المنصة.
                       </p>
@@ -312,21 +312,21 @@ export function CreateCompanyDialog({
                             "flex w-full items-center gap-2 px-2 py-1.5 text-start hover:bg-accent",
                           )}
                         >
-                          <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[9px] font-extrabold text-muted-foreground">
+                          <span className="flex size-6 items-center justify-center rounded-full bg-muted text-3xs font-extrabold text-muted-foreground">
                             {(c.full_name || c.email).slice(0, 2)}
                           </span>
                           <span className="flex flex-col">
-                            <span className="text-[11.5px] font-bold text-foreground">
+                            <span className="text-2xs font-bold text-foreground">
                               {c.full_name || "بلا اسم"}
                             </span>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-3xs text-muted-foreground">
                               {c.email}
                             </span>
                           </span>
                         </button>
                       ))}
                   </div>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-3xs text-muted-foreground">
                     حسابات موجودة بس: بريد مؤكد، ومش تابع لشركة، ومش مالك منصة.
                   </span>
                 </>
@@ -334,7 +334,7 @@ export function CreateCompanyDialog({
             </div>
 
             <label className="flex w-40 flex-col gap-1">
-              <span className="text-[11px] font-bold text-foreground">
+              <span className="text-2xs font-bold text-foreground">
                 مدة التجربة
               </span>
               <Input
@@ -346,7 +346,7 @@ export function CreateCompanyDialog({
                 inputMode="numeric"
                 className="h-9 text-xs"
               />
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-3xs text-muted-foreground">
                 من 0 لـ 90.
               </span>
             </label>
@@ -356,7 +356,7 @@ export function CreateCompanyDialog({
         <DialogFooter className="items-center gap-2">
           {phase === "form" && (
             <>
-              <span className="me-auto text-[10px] text-muted-foreground">
+              <span className="me-auto text-3xs text-muted-foreground">
                 مفيش دعوة بالبريد في الخطوة دي
               </span>
               <Button
@@ -373,7 +373,7 @@ export function CreateCompanyDialog({
           )}
           {phase === "submitting" && (
             <>
-              <span className="me-auto text-[10px] text-muted-foreground">
+              <span className="me-auto text-3xs text-muted-foreground">
                 المعاملة واحدة — يا بتخلص كلها يا مفيش حاجة بتتسجل
               </span>
               <Button size="sm" disabled>

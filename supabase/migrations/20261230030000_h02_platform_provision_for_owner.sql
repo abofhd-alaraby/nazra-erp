@@ -46,6 +46,15 @@ begin
     raise exception 'OWNER_REQUIRED: لازم مالك للشركة' using errcode = '22023';
   end if;
 
+  -- السلَج المكرر بيترفض هنا، قبل النواة — عشان الرسالة تبقى واضحة للمستخدم.
+  -- النواة وسلوك التسجيل العادي ما اتلمسوش.
+  if _slug is not null and btrim(_slug) <> ''
+     and exists (select 1 from public.tenants t where lower(t.slug) = lower(btrim(_slug)))
+  then
+    raise exception 'SLUG_TAKEN: الاسم المختصر % مستخدم بالفعل لشركة تانية', btrim(_slug)
+      using errcode = '23505';
+  end if;
+
   return private.provision_tenant_core(
     _owner_user_id,
     _company_name,

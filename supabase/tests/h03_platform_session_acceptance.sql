@@ -14,6 +14,9 @@ create temp table _res (
   ok         boolean
 ) on commit drop;
 
+-- الجلسة بتتحول لـauthenticated جوه الاختبار، فالجداول المؤقتة لازم تكون ممنوحة
+grant all on _res to authenticated;
+
 -- مالك منصة نشط + شركة عليها بيانات
 create temp table _fx on commit drop as
 select
@@ -23,6 +26,8 @@ select
     where t.archived_at is null
     order by (select count(*) from public.user_tenants ut where ut.tenant_id = t.id) desc
     limit 1) as tenant_id;
+
+grant select on _fx to authenticated;
 
 do $t$
 declare
