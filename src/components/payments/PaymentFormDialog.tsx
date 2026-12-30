@@ -35,7 +35,7 @@ import FormFieldError from "@/components/shared/FormFieldError";
 import type { Database } from "@/integrations/supabase/types";
 import { formatNumber, formatMoney } from "@/lib/format";
 import {
-  PAYMENT_METHOD_OPTIONS,
+  PAYMENT_RECEIPT_OPTIONS,
   type InvoicePaymentMethod,
 } from "../../../supabase/functions/_shared/payment-methods";
 
@@ -302,7 +302,7 @@ const PaymentFormDialog = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {PAYMENT_METHOD_OPTIONS.map((m) => (
+              {PAYMENT_RECEIPT_OPTIONS.map((m) => (
                 <SelectItem key={m.value} value={m.value}>
                   {m.label}
                 </SelectItem>

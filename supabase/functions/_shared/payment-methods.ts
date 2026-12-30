@@ -47,6 +47,54 @@ export const PAYMENT_METHOD_OPTIONS: ReadonlyArray<{ value: InvoicePaymentMethod
   INVOICE_PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }));
 
 /**
+ * القيم اللي ممكن تكون طريقة تحصيل — دفعة دخلها فلوس.
+ *
+ * 'credit' (آجل) مش هنا، مع إنه من الخمسة: «آجل» شرط دفع على الفاتورة (الفاتورة تفضل على العميل)،
+ * not a receipt: it records that no money came in and the invoice stays on the customer.
+ * القاعدة كمان بترفضه: create_payment_posted بترجع PAYMENT_METHOD_NOT_A_RECEIPT.
+ *
+ * الفاتورة بتفضل تقبل الخمسة (شروط الدفع). الدفعة بتقبل الأربعة دول بس.
+ */
+export const PAYMENT_RECEIPT_METHODS = [
+  'cash',
+  'bank_transfer',
+  'advance_payment',
+  'installment',
+] as const;
+
+export type PaymentReceiptMethod = (typeof PAYMENT_RECEIPT_METHODS)[number];
+
+export const PAYMENT_RECEIPT_OPTIONS: ReadonlyArray<{ value: PaymentReceiptMethod; label: string }> =
+  PAYMENT_RECEIPT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }));
+
+export const PAYMENT_METHOD_NOT_A_RECEIPT = 'PAYMENT_METHOD_NOT_A_RECEIPT';
+
+export function isPaymentReceiptMethod(value: unknown): value is PaymentReceiptMethod {
+  return typeof value === 'string' && (PAYMENT_RECEIPT_METHODS as readonly string[]).includes(value);
+}
+
+export type ReceiptResolution =
+  | { ok: true; value: PaymentReceiptMethod }
+  | { ok: false; code: string; received: string | null; allowed: readonly string[] };
+
+/**
+ * طريقة الدفع لدفعة: لازم تكون واحدة من الأربعة اللي دخلها فلوس.
+ * 'credit' بيرجع NOT_A_RECEIPT برسالة مستقلة — مش INVALID: القيمة معروفة، بس مش دفعة.
+ */
+export function resolveReceiptMethod(input: unknown): ReceiptResolution {
+  if (isPaymentReceiptMethod(input)) return { ok: true, value: input };
+  if (input === 'credit') {
+    return { ok: false, code: PAYMENT_METHOD_NOT_A_RECEIPT, received: 'credit', allowed: PAYMENT_RECEIPT_METHODS };
+  }
+  return {
+    ok: false,
+    code: PAYMENT_METHOD_INVALID,
+    received: typeof input === 'string' ? input : null,
+    allowed: PAYMENT_RECEIPT_METHODS,
+  };
+}
+
+/**
  * Old names with NO value in the enum. The old Edge contract accepted credit_card and check,
  * and the expense domain has bank, card and debit_card, but public.payment_method has no
  * card, no cheque and no 'bank' value. They are refused with PAYMENT_METHOD_UNMAPPABLE
