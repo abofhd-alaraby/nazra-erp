@@ -90,8 +90,6 @@ serve(async (req) => {
     const denialContext: DenialContext = { correlationId };
 
     const userId = claimsData.claims.sub;
-    const correlationId = getCorrelationId(req);
-    const denialContext: DenialContext = { correlationId };
     denialContext.actor = userId;
     denialContext.tenantId =
       (claimsData.claims as { tenant_id?: string }).tenant_id ?? null;
