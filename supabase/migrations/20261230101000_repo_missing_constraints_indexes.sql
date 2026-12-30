@@ -8,25 +8,13 @@
 -- أدوار مكررة (الدور نفسه على أكتر من شركة)، والقيد هيفشل. مستني قرار.
 -- (الملف قابل للزيادة بالقيد بعد القرار.)
 
--- 1) unique على (tenant_id, code) في دليل الحسابات
-do $c$
-begin
-  if not exists (
-    select 1 from pg_constraint
-     where conname = 'chart_of_accounts_code_key'
-       and conrelid = 'public.chart_of_accounts'::regclass
-  ) then
-    if exists (
-      select 1 from public.chart_of_accounts
-       group by tenant_id, code having count(*) > 1
-    ) then
-      raise exception 'chart_of_accounts فيه (tenant_id, code) مكرر — مش هنقدر نحط chart_of_accounts_code_key';
-    end if;
-    alter table public.chart_of_accounts
-      add constraint chart_of_accounts_code_key unique (tenant_id, code);
-  end if;
-end
-$c$;
+-- ⚠️ ٣٠ ديسمبر — شيلنا من الملف ده القيد chart_of_accounts_code_key:
+--    اتقاس من كتالوج الشغّالة (استعلام pg_constraint على public.chart_of_accounts)
+--    وطلع **مش موجود** عليها. اللي موجود عليها فهرس فريد دالّي:
+--      ux_chart_of_accounts_tenant_code = UNIQUE (COALESCE(tenant_id,'0000…'::uuid), code)
+--    والقيد القديم كان متسجّل من كتالوج مأخوذ قبل ٠٠:٠٧Z. تسجيله كان هيضيف كائن
+--    الشغّالة ماعندهاش، وأضعف منه (NULL في unique عادي مش بيتكرر).
+--    مفيش أي حاجة اتحطت بدله: ux_chart_of_accounts_tenant_code موجود في الريبو أصلاً.
 
 -- 2) فهرس على مخزن الفاتورة
 create index if not exists idx_invoices_warehouse
