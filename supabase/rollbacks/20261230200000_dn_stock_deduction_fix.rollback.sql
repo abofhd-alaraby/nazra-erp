@@ -2,9 +2,8 @@
 --
 -- بيرجّع apply_dn_stock_on_post لتعريفها السابق على main (20261209131500):
 -- الـupsert بالقيمة السالبة، وحركة من غير unit_cost.
--- ملف تراجع: معاملة كاملة.
+-- لا BEGIN/COMMIT هنا: المشغّل بيفتح المعاملة ويقفلها (--single-transaction).
 
-BEGIN;
 
 CREATE OR REPLACE FUNCTION public.apply_dn_stock_on_post()
  RETURNS trigger
@@ -67,5 +66,3 @@ BEGIN
 
   RETURN NEW;
 END $function$;
-
-COMMIT;
