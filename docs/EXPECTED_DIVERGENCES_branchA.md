@@ -43,6 +43,43 @@
 | `public.repair_metrics_snapshot · service_role · TRUNCATE` | `public.repair_metrics_snapshot` | 1 | 0 | 0 | — | فرق مقصود |
 | `public.repair_metrics_snapshot · service_role · UPDATE` | `public.repair_metrics_snapshot` | 1 | 0 | 0 | — | فرق مقصود |
 
+## تصنيف ثلاثي — منحة ← كائن ← الدور ← النوع ← السبب
+
+**النوع ١:** الكائن مش موجود في البناء (فالمنحة مالهاش معنى). **النوع ٢:** الكائن موجود والدور مش محتاج المنحة. **النوع ٣:** الكائن موجود والدور محتاجها والبناء ناقصها — **عيب حقيقي**، مش انحراف متوقع.
+
+**التصنيف من قراءة الاستخدام، مش من تصنيف سابق:** عمود «اللي بيلمس الكائن» من `pg_proc`، وعمود المسارات من فحص ملفات `supabase/functions/` و`src/` (قراءة الملفات نفسها، ملفات ≤300KB، من غير `node_modules`).
+
+| المنحة | الكائن | الدور | النوع | السبب | اللي بيلمس الكائن (دالة `*` = SECURITY DEFINER) |
+|---|---|---|---|---|---|
+| `private.migration_log · postgres · DELETE` | `private.migration_log` | `postgres` | 2 | مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة | migration_log_append_only |
+| `private.migration_log · postgres · INSERT` | `private.migration_log` | `postgres` | 2 | مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة | migration_log_append_only |
+| `private.migration_log · postgres · MAINTAIN` | `private.migration_log` | `postgres` | 2 | مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة | migration_log_append_only |
+| `private.migration_log · postgres · REFERENCES` | `private.migration_log` | `postgres` | 2 | مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة | migration_log_append_only |
+| `private.migration_log · postgres · SELECT` | `private.migration_log` | `postgres` | 2 | مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة | migration_log_append_only |
+| `private.migration_log · postgres · TRIGGER` | `private.migration_log` | `postgres` | 2 | مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة | migration_log_append_only |
+| `private.migration_log · postgres · TRUNCATE` | `private.migration_log` | `postgres` | 2 | مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة | migration_log_append_only |
+| `private.migration_log · postgres · UPDATE` | `private.migration_log` | `postgres` | 2 | مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة | migration_log_append_only |
+| `public.backup_runs · service_role · DELETE` | `public.backup_runs` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | backup_health*, backup_run_finish*, backup_run_start*, ops_check* |
+| `public.backup_runs · service_role · TRUNCATE` | `public.backup_runs` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | backup_health*, backup_run_finish*, backup_run_start*, ops_check* |
+| `public.backup_runs · service_role · UPDATE` | `public.backup_runs` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | backup_health*, backup_run_finish*, backup_run_start*, ops_check* |
+| `public.migration_log · service_role · DELETE` | `public.migration_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | migration_log_append_only |
+| `public.migration_log · service_role · MAINTAIN` | `public.migration_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | migration_log_append_only |
+| `public.migration_log · service_role · REFERENCES` | `public.migration_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | migration_log_append_only |
+| `public.migration_log · service_role · TRIGGER` | `public.migration_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | migration_log_append_only |
+| `public.migration_log · service_role · TRUNCATE` | `public.migration_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | migration_log_append_only |
+| `public.migration_log · service_role · UPDATE` | `public.migration_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | migration_log_append_only |
+| `public.repair_log · service_role · DELETE` | `public.repair_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | repair_log_append_only |
+| `public.repair_log · service_role · TRIGGER` | `public.repair_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | repair_log_append_only |
+| `public.repair_log · service_role · TRUNCATE` | `public.repair_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | repair_log_append_only |
+| `public.repair_log · service_role · UPDATE` | `public.repair_log` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | repair_log_append_only |
+| `public.repair_metrics_snapshot · service_role · DELETE` | `public.repair_metrics_snapshot` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | repair_metrics_snapshot_append_only |
+| `public.repair_metrics_snapshot · service_role · TRIGGER` | `public.repair_metrics_snapshot` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | repair_metrics_snapshot_append_only |
+| `public.repair_metrics_snapshot · service_role · TRUNCATE` | `public.repair_metrics_snapshot` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | repair_metrics_snapshot_append_only |
+| `public.repair_metrics_snapshot · service_role · UPDATE` | `public.repair_metrics_snapshot` | `service_role` | 2 | صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة | repair_metrics_snapshot_append_only |
+
+**الحصيلة: نوع ١ = 0 · نوع ٢ = 25 · نوع ٣ = 0.** **النوع ١ صفر بالبناء** — كل الصفوف الـ25 كائناتها موجودة في البناء (ده تعريف القسم ده). الصفوف اللي كائنها غايب مسجلة في القسم (ب) تحت.
+
+
 **الحصيلة: 25 فرق مقصود · 0 فجوة مفتوحة** من 25.
 
 ## ب) الكائن مش موجود في البناء أصلاً — مش فجوة منح

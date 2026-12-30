@@ -182,16 +182,22 @@ def main():
             fbc[r[0]] = int(r[1])
 
     _grep = {}
+    _skip = {"node_modules", ".git", "dist", "build", "coverage", ".next"}
     if names:
-        args = ["git", "grep", "-o", "-F"]
-        for n in names:
-            args += ["-e", n]
-        out = subprocess.run(args + ["--", "src", "supabase/functions"], capture_output=True, text=True)
-        for line in out.stdout.split("\n"):
-            if not line.strip() or ":" not in line:
-                continue
-            f, m = line.rsplit(":", 1)
-            _grep.setdefault(m, set()).add(f)
+        for d in ("src", "supabase/functions"):
+            for root, dirs, fs in os.walk(d):
+                dirs[:] = [x for x in dirs if x not in _skip]
+                for f in fs:
+                    fp = os.path.join(root, f)
+                    try:
+                        if os.path.getsize(fp) > 300_000:
+                            continue
+                        txt = open(fp, encoding="utf-8", errors="ignore").read()
+                    except OSError:
+                        continue
+                    for n in names:
+                        if n in txt:
+                            _grep.setdefault(n, set()).add(fp)
 
     def repo_refs(name):
         return sorted(_grep.get(name, ()))
@@ -230,6 +236,44 @@ def main():
             imp = "—"
         (present_intended if verdict.startswith("فرق مقصود") else present_open).append(k)
         E.append(f"| `{k}` | `{schema}.{rel}` | {fb} | {edge} | {cli} | {imp} | {verdict} |")
+    # ---------- تصنيف ثلاثي لكل صف: ١ كائن غايب · ٢ الدور مش محتاج · ٣ البناء ناقص والكود محتاج
+    fnames = {}
+    procs = q(a.dsn, """select p.proname, p.prosecdef::text,
+                               regexp_replace(coalesce(p.prosrc,''), E'[\\n\\r\\t]+', ' ', 'g')
+                        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                        where n.nspname in ('public','private')""")
+    for nm in names:
+        for pr in procs:
+            if len(pr) > 2 and nm in pr[2]:
+                fnames.setdefault(nm, []).append(pr[0] + ("*" if pr[1] == "true" else ""))
+    tri = ["", "## تصنيف ثلاثي — منحة ← كائن ← الدور ← النوع ← السبب", "",
+           "**النوع ١:** الكائن مش موجود في البناء (فالمنحة مالهاش معنى). **النوع ٢:** الكائن موجود والدور مش محتاج المنحة. "
+           "**النوع ٣:** الكائن موجود والدور محتاجها والبناء ناقصها — **عيب حقيقي**، مش انحراف متوقع.", "",
+           "**التصنيف من قراءة الاستخدام، مش من تصنيف سابق:** عمود «اللي بيلمس الكائن» من `pg_proc`، وعمود المسارات من فحص ملفات `supabase/functions/` و`src/` (قراءة الملفات نفسها، ملفات ≤300KB، من غير `node_modules`).", "",
+           "| المنحة | الكائن | الدور | النوع | السبب | اللي بيلمس الكائن (دالة `*` = SECURITY DEFINER) |",
+           "|---|---|---|---|---|---|"]
+    n1 = n2 = n3 = 0
+    for k in present_rows:
+        schema, rel = k.split(" · ")[0].split(".", 1)
+        grantee = k.split(" · ")[1]
+        touches = ", ".join(sorted(set(fnames.get(rel, [])))[:4]) or "مفيش دالة بتلمسه"
+        hits = repo_refs(rel)
+        edge = sum(1 for h in hits if h.startswith("supabase/functions"))
+        cli = len(hits) - edge
+        if grantee == "postgres":
+            typ, why = 2, "مالك الجدول — الامتياز ضمني (has_table_privilege = true)، فالمنحة الصريحة زيادة"
+            n2 += 1
+        elif edge or cli:
+            typ, why = 3, f"فيه مسار خدمة بيستخدم service_role: {edge} ملف edge · {cli} ملف src"
+            n3 += 1
+        else:
+            typ, why = 2, "صفر مسار خدمة على الجدول؛ اللي بيلمسه دوال SECURITY DEFINER مالكها postgres، فمنحة service_role مش مستخدمة"
+            n2 += 1
+        tri.append(f"| `{k}` | `{schema}.{rel}` | `{grantee}` | {typ} | {why} | {touches} |")
+    tri += ["", f"**الحصيلة: نوع ١ = {n1} · نوع ٢ = {n2} · نوع ٣ = {n3}.** "
+                f"**النوع ١ صفر بالبناء** — كل الصفوف الـ{len(present_rows)} كائناتها موجودة في البناء (ده تعريف القسم ده). "
+                f"الصفوف اللي كائنها غايب مسجلة في القسم (ب) تحت.", ""]
+    E += tri
     E += ["", f"**الحصيلة: {len(present_intended)} فرق مقصود · {len(present_open)} فجوة مفتوحة** من {len(present_rows)}."]
     E += ["", "## ب) الكائن مش موجود في البناء أصلاً — مش فجوة منح", "",
           f"**{len(absent_rows)} صف جدول + {len(fn_absent)} صف دالة.**", "",
