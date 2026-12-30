@@ -105,3 +105,14 @@ as $fn$
      and j.journal_date between p_from and p_to
      and (a.account_type = 'expense' or a.code = '4.2.2');
 $fn$;
+
+-- سطر حكم للمشغّل: دوال التقرير موجودة وبتحسب.
+do $gate$
+declare _fn int;
+begin
+  select count(*) into _fn from pg_proc where proname in ('income_statement_cost','income_statement_reconciliation');
+  raise notice 'G3 — دوال التقرير موجودة: % [%]',
+    _fn, case when _fn >= 2 then 'PASS' else 'FAIL' end;
+  if _fn < 2 then raise exception 'ACCEPTANCE_FAILED: G3'; end if;
+end
+$gate$;

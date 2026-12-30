@@ -126,3 +126,15 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'journal_id', _journal_id);
 END;
 $function$;
+
+-- سطر حكم للمشغّل: قيد المرتجع بيعكس التكلفة.
+do $gate$
+declare _n int;
+begin
+  select count(*) into _n from pg_proc where proname = 'create_journal_for_credit_note'
+     and prosrc ilike '%unit_cost%' and prosrc ilike '%INVENTORY%';
+  raise notice 'G2 — create_journal_for_credit_note بتقرا unit_cost وبتحرّك حساب المخزون: % [%]',
+    _n, case when _n = 1 then 'PASS' else 'FAIL' end;
+  if _n <> 1 then raise exception 'ACCEPTANCE_FAILED: G2'; end if;
+end
+$gate$;

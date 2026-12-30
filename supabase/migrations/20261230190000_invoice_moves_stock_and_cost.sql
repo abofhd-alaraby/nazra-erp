@@ -709,3 +709,20 @@ $fn$;
 drop trigger if exists trg_guard_dn_after_invoice on public.delivery_notes;
 create trigger trg_guard_dn_after_invoice before update of status on public.delivery_notes
   for each row execute function public.guard_dn_after_invoice_stock();
+
+-- سطر حكم للمشغّل: بوابة الحزمة نفسها.
+do $gate$
+declare _trg int; _col int; _fn int; _tbl int;
+begin
+  select count(*) into _trg from pg_trigger where tgname in ('trg_invoice_stock_post','trg_guard_dn_after_invoice','trg_log_product_cost','trg_seed_product_cost') and not tgisinternal;
+  select count(*) into _col from information_schema.columns where table_name='stock_movements' and column_name='unit_cost';
+  select count(*) into _fn  from pg_proc where proname in ('apply_invoice_stock_on_post','cost_lines_for_invoice','product_cost_at','guard_dn_after_invoice_stock');
+  select count(*) into _tbl from information_schema.tables where table_name='product_cost_history';
+  raise notice 'G1 — تريجرات: % · عمود unit_cost: % · دوال: % · جدول التاريخ: % [%]',
+    _trg, _col, _fn, _tbl,
+    case when _trg >= 4 and _col = 1 and _fn >= 4 and _tbl = 1 then 'PASS' else 'FAIL' end;
+  if not (_trg >= 4 and _col = 1 and _fn >= 4 and _tbl = 1) then
+    raise exception 'ACCEPTANCE_FAILED: G1';
+  end if;
+end
+$gate$;
