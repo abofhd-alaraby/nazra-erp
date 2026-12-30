@@ -31,6 +31,7 @@ import { format } from "date-fns";
 import { logErrorSafely, getSafeErrorMessage } from "@/lib/errorHandler";
 import { ImportOptionsDialog, type ImportMode } from "./ImportOptionsDialog";
 import { formatNumber } from "@/lib/format";
+import { readWholeTable } from "@/lib/backup/readWholeTable";
 
 // Table definitions with match keys for smart import
 const tables = [
@@ -63,6 +64,31 @@ interface ImportResult {
   errors: number;
 }
 
+/** What the export actually read, per table. Shown to the user and written into the file. */
+interface ExportTableReport {
+  table: string;
+  label: string;
+  rows: number;
+  complete: boolean;
+  error: string | null;
+}
+
+/** Sheet name for the export manifest. It is not one of the table labels, so import skips it. */
+const EXPORT_MANIFEST_SHEET = "بيانات التصدير";
+
+/**
+ * A user-facing reason for a failed table. The raw database message stays in the
+ * exported file and the logs; the screen never shows schema or policy details.
+ */
+function describeExportError(error: string | null): string {
+  if (!error) return "سبب غير معروف";
+  if (/permission denied/i.test(error)) return "لا توجد صلاحية لقراءة الجدول";
+  if (/does not exist/i.test(error))
+    return "الجدول غير موجود في قاعدة البيانات";
+  if (/timeout|timed out/i.test(error)) return "انتهت مهلة القراءة";
+  return "فشلت قراءة الجدول";
+}
+
 export function BackupTab() {
   const queryClient = useQueryClient();
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
@@ -76,6 +102,9 @@ export function BackupTab() {
   const [importResults, setImportResults] = useState<ImportResult[] | null>(
     null,
   );
+  const [exportReport, setExportReport] = useState<ExportTableReport[] | null>(
+    null,
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: tableCounts = {}, isLoading } = useQuery({
@@ -83,10 +112,11 @@ export function BackupTab() {
     queryFn: async () => {
       const counts: Record<string, number> = {};
       for (const table of tables) {
-        const { count } = await supabase
+        const { count, error } = await supabase
           .from(table.name as never)
           .select("*", { count: "exact", head: true });
-        counts[table.name] = count || 0;
+        // -1 = the count could not be read, so a refused read never shows as 0 rows.
+        counts[table.name] = error ? -1 : (count ?? 0);
       }
       return counts;
     },
@@ -104,18 +134,63 @@ export function BackupTab() {
       return;
     }
     setIsExporting(true);
+    setExportReport(null);
     try {
       const allData: Record<string, any[]> = {};
+      const report: ExportTableReport[] = [];
+
       for (const tableName of selectedTables) {
-        const { data } = await supabase.from(tableName as never).select("*");
-        allData[tableName] = data || [];
+        const label =
+          tables.find((t) => t.name === tableName)?.label || tableName;
+        const { rows, complete, error } = await readWholeTable(tableName);
+        report.push({
+          table: tableName,
+          label,
+          rows: rows.length,
+          complete,
+          error,
+        });
+        // A table that failed on its first page is left out of the data body
+        // entirely, so nobody can read it back as a real empty table. What was
+        // read before a later failure is kept and marked partial in the manifest.
+        if (rows.length > 0) allData[tableName] = rows;
       }
 
-      const fileName = `backup_${format(new Date(), "yyyy-MM-dd_HH-mm")}`;
+      const failed = report.filter((r) => !r.complete);
+      const totalRows = report.reduce((sum, r) => sum + r.rows, 0);
+      const manifest = {
+        exported_at: new Date().toISOString(),
+        complete: failed.length === 0,
+        tables: report.map((r) => ({
+          table: r.table,
+          label: r.label,
+          rows: r.rows,
+          status: r.complete ? "complete" : "incomplete",
+          ...(r.error ? { error: r.error } : {}),
+        })),
+      };
+
+      const fileName = `backup_${format(new Date(), "yyyy-MM-dd_HH-mm")}${
+        failed.length > 0 ? "_INCOMPLETE" : ""
+      }`;
 
       if (exportFormat === "excel") {
         const XLSX = await import("xlsx");
         const workbook = XLSX.utils.book_new();
+        const manifestSheet = XLSX.utils.json_to_sheet(
+          report.map((r) => ({
+            الجدول: r.label,
+            الاسم: r.table,
+            "عدد الصفوف": r.rows,
+            الحالة: r.complete ? "كامل" : "ناقص",
+            الخطأ: r.error ?? "",
+          })),
+        );
+        XLSX.utils.book_append_sheet(
+          workbook,
+          manifestSheet,
+          EXPORT_MANIFEST_SHEET,
+        );
         for (const [name, data] of Object.entries(allData)) {
           if (data.length > 0) {
             const ws = XLSX.utils.json_to_sheet(data);
@@ -128,7 +203,8 @@ export function BackupTab() {
         }
         XLSX.writeFile(workbook, `${fileName}.xlsx`);
       } else {
-        const blob = new Blob([JSON.stringify(allData, null, 2)], {
+        const payload = { _meta: manifest, ...allData };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {
           type: "application/json",
         });
         const url = URL.createObjectURL(blob);
@@ -138,7 +214,19 @@ export function BackupTab() {
         a.click();
         URL.revokeObjectURL(url);
       }
-      toast.success("تم تصدير النسخة الاحتياطية");
+
+      setExportReport(report);
+      if (failed.length === 0) {
+        toast.success(
+          `تم تصدير النسخة الاحتياطية: ${report.length} جدول كامل، ${formatNumber(
+            totalRows,
+          )} صف`,
+        );
+      } else {
+        toast.error(
+          `التصدير ناقص: ${failed.length} من ${report.length} جدول لم يُقرأ بالكامل`,
+        );
+      }
     } catch (error) {
       logErrorSafely("BackupTab", error);
       toast.error("فشل التصدير");
@@ -361,10 +449,15 @@ export function BackupTab() {
       }));
   };
 
+  const unreadableCounts = Object.values(tableCounts).filter(
+    (c) => c === -1,
+  ).length;
   const totalRecords = Object.values(tableCounts).reduce(
-    (sum, c) => sum + c,
+    (sum, c) => sum + Math.max(c, 0),
     0,
   );
+  const exportFailed = (exportReport ?? []).filter((r) => !r.complete);
+  const exportSucceeded = (exportReport ?? []).filter((r) => r.complete);
 
   return (
     <>
@@ -381,8 +474,17 @@ export function BackupTab() {
         <CardContent className="space-y-6">
           <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
             <span>إجمالي السجلات</span>
-            <span className="font-bold">{formatNumber(totalRecords)}</span>
+            <span className="font-bold">
+              {unreadableCounts > 0
+                ? `${formatNumber(totalRecords)}+`
+                : formatNumber(totalRecords)}
+            </span>
           </div>
+          {unreadableCounts > 0 && (
+            <p className="text-xs text-muted-foreground">
+              تعذّر قراءة عدد {unreadableCounts} جدول، فالإجمالي أعلى من المعروض.
+            </p>
+          )}
 
           <div className="flex gap-2">
             <Button
@@ -422,7 +524,9 @@ export function BackupTab() {
                       <span className="text-sm">{table.label}</span>
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {formatNumber(tableCounts[table.name] ?? 0)}
+                      {tableCounts[table.name] === -1
+                        ? "تعذّر القراءة"
+                        : formatNumber(tableCounts[table.name] ?? 0)}
                     </span>
                   </div>
                 ))}
@@ -482,6 +586,50 @@ export function BackupTab() {
               استيراد نسخة احتياطية
             </Button>
           </div>
+
+          {/* Export Results Summary: shown before the user can call it done */}
+          {exportReport && exportReport.length > 0 && (
+            <Alert
+              variant={exportFailed.length > 0 ? "destructive" : "default"}
+            >
+              {exportFailed.length > 0 ? (
+                <AlertTriangle className="h-4 w-4" />
+              ) : (
+                <CheckCircle className="h-4 w-4" />
+              )}
+              <AlertDescription>
+                <div className="space-y-2 mt-2">
+                  <p className="font-medium">
+                    {exportFailed.length === 0
+                      ? `تم تصدير ${exportSucceeded.length} جدول كامل`
+                      : `تم تصدير ${exportSucceeded.length} من ${exportReport.length} جدول — ${exportFailed.length} جدول لم يُقرأ بالكامل`}
+                  </p>
+                  <div className="space-y-1">
+                    {exportReport.map((r) => (
+                      <div
+                        key={r.table}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <span className="min-w-24">{r.label}:</span>
+                        <span className="text-muted-foreground">
+                          {formatNumber(r.rows)} صف
+                        </span>
+                        {r.complete ? (
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            كامل
+                          </span>
+                        ) : (
+                          <span className="text-destructive">
+                            ناقص — {describeExportError(r.error)}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
 
           {/* Import Results Summary */}
           {importResults && importResults.length > 0 && (
