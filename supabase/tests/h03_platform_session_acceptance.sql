@@ -269,20 +269,29 @@ begin
           public.platform_tenant_row_counts(_tenant)->>'business_rows',
           (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint = _biz_before);
 
+  -- الأرشفة نفسها بتكتب سطر تدقيق واحد على الشركة. السطر ده منصة عن الشركة،
+  -- فتصنيفه بنية (مش بيانات أعمال) — وبالتالي بنية الشركة بتزيد واحد بالظبط،
+  -- والزيادة دي هي سطر الأرشفة نفسه. المتوقع = قبل + 1، مش «زي ما هي».
   insert into _res(check_name, expected, actual, ok)
-  values ('أرشفة: صفوف البنية زي ما هي', _struct_before::text,
+  values ('أرشفة: صفوف البنية = قبل + سطر تدقيق الأرشفة', (_struct_before + 1)::text,
           public.platform_tenant_row_counts(_tenant)->>'structure_rows',
-          (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before);
+          (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before + 1);
 
-  -- probe: الفرق بالاسم — أنهي جدول بالظبط زاد في تصنيف البنية
+  -- probe: الفرق بالاسم — لازم يكون platform_audit_logs +1 وبس
+  with d as (
+    select coalesce(x.k, y.k) as k,
+           coalesce(x.v,'0')::bigint as b,
+           coalesce(y.v,'0')::bigint as a
+      from (select key as k, value as v from jsonb_each_text(_struct_before_json)) x
+      full join (select key as k, value as v
+                   from jsonb_each_text(public.platform_tenant_row_counts(_tenant)->'structure')) y
+        on x.k = y.k
+  )
   insert into _res(check_name, expected, actual, ok)
-  select 'probe: فرق البنية بعد الأرشفة', 'مفيش جدول زاد',
-         coalesce(string_agg(x.k || ' ' || coalesce(x.v,'0') || '→' || coalesce(y.v,'0'), ' · '), 'مفيش فرق'),
-         count(*) filter (where coalesce(x.v,'0') <> coalesce(y.v,'0')) = 0
-    from (select key as k, value as v from jsonb_each_text(_struct_before_json)) x
-    full join (select key as k, value as v
-                 from jsonb_each_text(public.platform_tenant_row_counts(_tenant)->'structure')) y
-      using (k);
+  select 'probe: فرق البنية بعد الأرشفة', 'platform_audit_logs +1 وبس',
+         coalesce(string_agg(k || ' ' || b || '→' || a, ' · '), 'مفيش فرق'),
+         coalesce(bool_and(k = 'platform_audit_logs' and a = b + 1), false)
+    from d where a <> b;
 
   -- ---------------------------------------------------------------- الإرجاع
   select public.platform_restore_tenant(_tenant) into _j;
@@ -615,6 +624,9 @@ begin
   -- التنظيف بدور المالك: حذف من auth.users ممنوع تحت authenticated
   execute 'reset role';
   delete from public.platform_admins where user_id in (select admin_id from _fixture);
+  -- platform_audit_logs.admin_id عنده FK على auth.users بلا on delete،
+  -- فسطر تدقيق المنصة بيمنع حذف حساب المالك. بنمسح سطور التدقيق الأول.
+  delete from public.platform_audit_logs where admin_id in (select admin_id from _fixture);
   delete from auth.users
    where id in (select admin_id from _fixture union select owner_id from _fixture);
   insert into _res(check_name, expected, actual, ok)
