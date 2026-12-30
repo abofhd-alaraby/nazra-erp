@@ -28,6 +28,7 @@ import {
   AlertTriangle,
 } from "@/ui/icons";
 import { toast } from "sonner";
+import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, IMPORT_FILE_PATTERN } from "@/lib/importLimits";
 // xlsx loaded dynamically inside handlers (perf: tree-shaken from main bundle)
 
 interface Props {
@@ -93,13 +94,35 @@ export default function ProductImportDialog({ open, onOpenChange }: Props) {
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
+
+      // Bound the workbook before xlsx parses it: the parser has no fixed
+      // release, and it runs on whatever the user uploads. See importLimits.
+      if (!IMPORT_FILE_PATTERN.test(file.name)) {
+        toast.error("الملف لازم يكون بصيغة xlsx أو xls");
+        return;
+      }
+      if (file.size > MAX_IMPORT_BYTES) {
+        toast.error(
+          `حجم الملف أكبر من ${MAX_IMPORT_BYTES / (1024 * 1024)} ميجابايت`,
+        );
+        return;
+      }
       const reader = new FileReader();
       reader.onload = async (event) => {
         try {
           const XLSX = await import("xlsx");
-          const wb = XLSX.read(event.target?.result, { type: "binary" });
+          const wb = XLSX.read(event.target?.result, {
+            type: "binary",
+            // Stop reading past the cap: an oversized sheet is rejected below
+            // instead of being materialised in full.
+            sheetRows: MAX_IMPORT_ROWS + 1,
+          });
           const ws = wb.Sheets[wb.SheetNames[0]];
           const rawData = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
+          if (rawData.length > MAX_IMPORT_ROWS) {
+            toast.error(`عدد الصفوف أكبر من ${MAX_IMPORT_ROWS}`);
+            return;
+          }
           const mapped: ImportRow[] = rawData
             .map((row) => {
               const result: Record<string, unknown> = {};
