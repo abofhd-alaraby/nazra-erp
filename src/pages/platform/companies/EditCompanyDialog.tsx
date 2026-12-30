@@ -4,16 +4,7 @@
  */
 import { useEffect, useState } from "react";
 
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-} from "@/ui";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from "@/ui";
 import { AlertTriangle } from "@/ui/icons";
 import { supabase } from "@/integrations/supabase/client";
 import type { CompanyRow } from "./types";
@@ -34,16 +25,11 @@ const MESSAGES: Record<string, string> = {
 
 function messageFor(error: { message?: string; code?: string } | null): string {
   const raw = `${error?.message ?? ""} ${error?.code ?? ""}`;
-  for (const [code, message] of Object.entries(MESSAGES))
-    if (raw.includes(code)) return message;
+  for (const [code, message] of Object.entries(MESSAGES)) if (raw.includes(code)) return message;
   return "التعديل ماحصلش. حاول تاني.";
 }
 
-export function EditCompanyDialog({
-  company,
-  onOpenChange,
-  onSaved,
-}: EditCompanyDialogProps) {
+export function EditCompanyDialog({ company, onOpenChange, onSaved }: EditCompanyDialogProps) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [trialDays, setTrialDays] = useState("");
@@ -54,24 +40,19 @@ export function EditCompanyDialog({
     if (!company) return;
     setName(company.name);
     setSlug(company.slug);
-    setTrialDays(
-      company.trialDaysLeft === null ? "" : String(company.trialDaysLeft),
-    );
+    setTrialDays(company.trialDaysLeft === null ? "" : String(company.trialDaysLeft));
     setError("");
   }, [company]);
 
   async function save() {
     if (!company) return;
     setBusy(true);
-    const { error: rpcError } = await supabase.rpc(
-      "platform_update_tenant" as never,
-      {
-        _tenant_id: company.id,
-        _name: name.trim() || null,
-        _slug: slug.trim() || null,
-        _trial_days: trialDays === "" ? null : Number(trialDays),
-      } as never,
-    );
+    const { error: rpcError } = await supabase.rpc("platform_update_tenant" as never, {
+      _tenant_id: company.id,
+      _name: name.trim() || null,
+      _slug: slug.trim() || null,
+      _trial_days: trialDays === "" ? null : Number(trialDays),
+    } as never);
     setBusy(false);
     if (rpcError) {
       setError(messageFor(rpcError));
@@ -82,16 +63,11 @@ export function EditCompanyDialog({
   }
 
   return (
-    <Dialog
-      open={company !== null}
-      onOpenChange={(next) => !busy && onOpenChange(next)}
-    >
+    <Dialog open={company !== null} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>تعديل الشركة</DialogTitle>
-          <DialogDescription>
-            الاسم والاسم المختصر ومدة التجربة. الاشتراك ليه إجراءاته من الجدول.
-          </DialogDescription>
+          <DialogDescription>الاسم والاسم المختصر ومدة التجربة. الاشتراك ليه إجراءاته من الجدول.</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-3 py-1">
@@ -99,45 +75,25 @@ export function EditCompanyDialog({
             <span className="text-2xs font-bold text-foreground">
               اسم الشركة <span className="text-destructive">*</span>
             </span>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={busy}
-              className="h-9 text-xs"
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} disabled={busy} className="h-9 text-xs" />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-2xs font-bold text-foreground">
-              الاسم المختصر
-            </span>
-            <Input
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              disabled={busy}
-              className="h-9 text-xs"
-            />
-            <span className="text-3xs text-muted-foreground">
-              حروف لاتينية صغيرة وأرقام وشرطات، من 3 لـ 40.
-            </span>
+            <span className="text-2xs font-bold text-foreground">الاسم المختصر</span>
+            <Input value={slug} onChange={(e) => setSlug(e.target.value)} disabled={busy} className="h-9 text-xs" />
+            <span className="text-3xs text-muted-foreground">حروف لاتينية صغيرة وأرقام وشرطات، من 3 لـ 40.</span>
           </label>
 
           <label className="flex w-40 flex-col gap-1">
-            <span className="text-2xs font-bold text-foreground">
-              مدة التجربة
-            </span>
+            <span className="text-2xs font-bold text-foreground">مدة التجربة</span>
             <Input
               value={trialDays}
-              onChange={(e) =>
-                setTrialDays(e.target.value.replace(/[^0-9]/g, ""))
-              }
+              onChange={(e) => setTrialDays(e.target.value.replace(/[^0-9]/g, ""))}
               disabled={busy}
               inputMode="numeric"
               className="h-9 text-xs"
             />
-            <span className="text-3xs text-muted-foreground">
-              من 0 لـ 90. بتتحسب من النهاردة.
-            </span>
+            <span className="text-3xs text-muted-foreground">من 0 لـ 90. بتتحسب من النهاردة.</span>
           </label>
 
           {error && (
@@ -149,19 +105,10 @@ export function EditCompanyDialog({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => onOpenChange(false)}
-          >
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => onOpenChange(false)}>
             إلغاء
           </Button>
-          <Button
-            size="sm"
-            disabled={busy || name.trim().length < 2}
-            onClick={save}
-          >
+          <Button size="sm" disabled={busy || name.trim().length < 2} onClick={save}>
             {busy ? "بيحفظ…" : "حفظ"}
           </Button>
         </DialogFooter>

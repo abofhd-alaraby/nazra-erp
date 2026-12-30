@@ -54,12 +54,9 @@ type Phase = "form" | "submitting" | "success" | "error";
 const ERROR_MESSAGES: Record<string, string> = {
   INVALID_COMPANY_NAME: "اسم الشركة لازم حرفين على الأقل.",
   EMAIL_NOT_CONFIRMED: "بريد المالك مش مؤكد. التجهيز بيرفض الحساب ده.",
-  ALREADY_PROVISIONED:
-    "الحساب المختار مالك لشركة بالفعل — مستخدم واحد = شركة واحدة.",
-  PLATFORM_ADMIN_IS_NOT_A_TENANT:
-    "الحساب المختار مالك منصة، ومينفعش يكون مالك شركة.",
-  PENDING_INVITE:
-    "على بريد المالك دعوة معلّقة لشركة — لازم يفتحها بدل إنشاء شركة جديدة.",
+  ALREADY_PROVISIONED: "الحساب المختار مالك لشركة بالفعل — مستخدم واحد = شركة واحدة.",
+  PLATFORM_ADMIN_IS_NOT_A_TENANT: "الحساب المختار مالك منصة، ومينفعش يكون مالك شركة.",
+  PENDING_INVITE: "على بريد المالك دعوة معلّقة لشركة — لازم يفتحها بدل إنشاء شركة جديدة.",
   INVALID_TRIAL_DAYS: "مدة التجربة لازم تكون من 0 لـ 90 يوم.",
   OWNER_REQUIRED: "اختر مالك الشركة.",
   NOT_AUTHENTICATED: "الجلسة انتهت. سجّل دخول تاني.",
@@ -71,16 +68,11 @@ function messageFor(error: { code?: string; message?: string } | null): string {
   for (const [code, message] of Object.entries(ERROR_MESSAGES)) {
     if (raw.includes(code)) return message;
   }
-  if (raw.includes("23505"))
-    return "الاسم المختصر مستخدم بالفعل لشركة تانية. غيّره وحاول تاني.";
+  if (raw.includes("23505")) return "الاسم المختصر مستخدم بالفعل لشركة تانية. غيّره وحاول تاني.";
   return "الشركة ماتعملتش. القاعدة رجعت زي ما كانت — حاول تاني.";
 }
 
-export function CreateCompanyDialog({
-  open,
-  onOpenChange,
-  onCreated,
-}: CreateCompanyDialogProps) {
+export function CreateCompanyDialog({ open, onOpenChange, onCreated }: CreateCompanyDialogProps) {
   const [phase, setPhase] = useState<Phase>("form");
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -98,13 +90,10 @@ export function CreateCompanyDialog({
     let cancelled = false;
     setSearching(true);
     const timer = window.setTimeout(async () => {
-      const { data, error } = await supabase.rpc(
-        "platform_owner_candidates" as never,
-        {
-          _q: ownerQuery,
-          _limit: 8,
-        } as never,
-      );
+      const { data, error } = await supabase.rpc("platform_owner_candidates" as never, {
+        _q: ownerQuery,
+        _limit: 8,
+      } as never);
       if (cancelled) return;
       setSearching(false);
       if (error) {
@@ -139,16 +128,13 @@ export function CreateCompanyDialog({
   async function submit() {
     if (!owner) return;
     setPhase("submitting");
-    const { data, error } = await supabase.rpc(
-      "platform_provision_tenant_for_owner" as never,
-      {
-        _owner_user_id: owner.id,
-        _company_name: name.trim(),
-        _owner_full_name: owner.full_name || null,
-        _slug: slug.trim() || null,
-        _trial_days: Number(trialDays) || 0,
-      } as never,
-    );
+    const { data, error } = await supabase.rpc("platform_provision_tenant_for_owner" as never, {
+      _owner_user_id: owner.id,
+      _company_name: name.trim(),
+      _owner_full_name: owner.full_name || null,
+      _slug: slug.trim() || null,
+      _trial_days: Number(trialDays) || 0,
+    } as never);
 
     if (error) {
       setErrorMessage(messageFor(error));
@@ -172,11 +158,7 @@ export function CreateCompanyDialog({
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>
-            {phase === "success"
-              ? "الشركة اتجهزت"
-              : phase === "error"
-                ? "الشركة ماتعملتش"
-                : "شركة جديدة"}
+            {phase === "success" ? "الشركة اتجهزت" : phase === "error" ? "الشركة ماتعملتش" : "شركة جديدة"}
           </DialogTitle>
           <DialogDescription>
             {phase === "success"
@@ -198,9 +180,7 @@ export function CreateCompanyDialog({
               <li>الفترة المحاسبية مفتوحة · دليل الحسابات مزروع · 6 أدوار</li>
               <li>تجربة {trialDays} يوم بدأت</li>
             </ul>
-            <p className="text-2xs text-muted-foreground">
-              الخطوة الجاية: ادعُ فريقك من صفحة الشركة.
-            </p>
+            <p className="text-2xs text-muted-foreground">الخطوة الجاية: ادعُ فريقك من صفحة الشركة.</p>
           </div>
         )}
 
@@ -230,10 +210,7 @@ export function CreateCompanyDialog({
 
             <label className="flex flex-col gap-1">
               <span className="text-2xs font-bold text-foreground">
-                الاسم المختصر{" "}
-                <span className="text-3xs font-semibold text-muted-foreground">
-                  اختياري
-                </span>
+                الاسم المختصر <span className="text-3xs font-semibold text-muted-foreground">اختياري</span>
               </span>
               <Input
                 value={slug}
@@ -243,8 +220,7 @@ export function CreateCompanyDialog({
                 className="h-9 text-xs"
               />
               <span className="text-3xs text-muted-foreground">
-                حروف لاتينية وأرقام. الاسم العربي لوحده مش بيولّد سلَج، فلو سِبته
-                فاضي هيتولّد معرّف عشوائي.
+                حروف لاتينية وأرقام. الاسم العربي لوحده مش بيولّد سلَج، فلو سِبته فاضي هيتولّد معرّف عشوائي.
               </span>
             </label>
 
@@ -258,12 +234,8 @@ export function CreateCompanyDialog({
                     {(owner.full_name || owner.email).slice(0, 2)}
                   </span>
                   <span className="flex flex-col">
-                    <span className="text-2xs font-bold text-foreground">
-                      {owner.full_name || "بلا اسم"}
-                    </span>
-                    <span className="text-3xs text-muted-foreground">
-                      {owner.email}
-                    </span>
+                    <span className="text-2xs font-bold text-foreground">{owner.full_name || "بلا اسم"}</span>
+                    <span className="text-3xs text-muted-foreground">{owner.email}</span>
                   </span>
                   <button
                     type="button"
@@ -278,10 +250,7 @@ export function CreateCompanyDialog({
               ) : (
                 <>
                   <div className="relative">
-                    <Search
-                      className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden
-                    />
+                    <Search className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                     <Input
                       value={ownerQuery}
                       onChange={(e) => setOwnerQuery(e.target.value)}
@@ -291,15 +260,10 @@ export function CreateCompanyDialog({
                     />
                   </div>
                   <div className="max-h-36 overflow-auto rounded-md border border-input">
-                    {searching && (
-                      <p className="px-2 py-2 text-3xs text-muted-foreground">
-                        بيبحث…
-                      </p>
-                    )}
+                    {searching && <p className="px-2 py-2 text-3xs text-muted-foreground">بيبحث…</p>}
                     {!searching && candidates.length === 0 && (
                       <p className="px-2 py-2 text-3xs text-muted-foreground">
-                        مفيش حسابات مطابقة. المالك لازم يكون حساب موجود على
-                        المنصة.
+                        مفيش حسابات مطابقة. المالك لازم يكون حساب موجود على المنصة.
                       </p>
                     )}
                     {!searching &&
@@ -316,12 +280,8 @@ export function CreateCompanyDialog({
                             {(c.full_name || c.email).slice(0, 2)}
                           </span>
                           <span className="flex flex-col">
-                            <span className="text-2xs font-bold text-foreground">
-                              {c.full_name || "بلا اسم"}
-                            </span>
-                            <span className="text-3xs text-muted-foreground">
-                              {c.email}
-                            </span>
+                            <span className="text-2xs font-bold text-foreground">{c.full_name || "بلا اسم"}</span>
+                            <span className="text-3xs text-muted-foreground">{c.email}</span>
                           </span>
                         </button>
                       ))}
@@ -334,21 +294,15 @@ export function CreateCompanyDialog({
             </div>
 
             <label className="flex w-40 flex-col gap-1">
-              <span className="text-2xs font-bold text-foreground">
-                مدة التجربة
-              </span>
+              <span className="text-2xs font-bold text-foreground">مدة التجربة</span>
               <Input
                 value={trialDays}
-                onChange={(e) =>
-                  setTrialDays(e.target.value.replace(/[^0-9]/g, ""))
-                }
+                onChange={(e) => setTrialDays(e.target.value.replace(/[^0-9]/g, ""))}
                 disabled={phase === "submitting"}
                 inputMode="numeric"
                 className="h-9 text-xs"
               />
-              <span className="text-3xs text-muted-foreground">
-                من 0 لـ 90.
-              </span>
+              <span className="text-3xs text-muted-foreground">من 0 لـ 90.</span>
             </label>
           </div>
         )}
@@ -356,14 +310,8 @@ export function CreateCompanyDialog({
         <DialogFooter className="items-center gap-2">
           {phase === "form" && (
             <>
-              <span className="me-auto text-3xs text-muted-foreground">
-                مفيش دعوة بالبريد في الخطوة دي
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenChange(false)}
-              >
+              <span className="me-auto text-3xs text-muted-foreground">مفيش دعوة بالبريد في الخطوة دي</span>
+              <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 إلغاء
               </Button>
               <Button size="sm" disabled={!canSubmit} onClick={submit}>
@@ -383,11 +331,7 @@ export function CreateCompanyDialog({
           )}
           {phase === "error" && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenChange(false)}
-              >
+              <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 إغلاق
               </Button>
               <Button size="sm" onClick={() => setPhase("form")}>
@@ -397,11 +341,7 @@ export function CreateCompanyDialog({
           )}
           {phase === "success" && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenChange(false)}
-              >
+              <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 إغلاق
               </Button>
               <Button size="sm" onClick={() => onOpenChange(false)}>

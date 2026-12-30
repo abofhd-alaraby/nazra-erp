@@ -3,11 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import { CompaniesScreen } from "@/pages/platform/companies/CompaniesScreen";
-import {
-  daysUntil,
-  type CompanyRow,
-  type SubscriptionState,
-} from "@/pages/platform/companies/types";
+import { daysUntil, type CompanyRow, type SubscriptionState } from "@/pages/platform/companies/types";
 
 export const Route = createFileRoute("/platform/companies")({
   component: CompaniesRoute,
@@ -41,10 +37,7 @@ interface OverviewRow {
   subscription_tier: string | null;
 }
 
-function normalizeState(
-  value: string | null,
-  isActive: boolean | null,
-): SubscriptionState {
+function normalizeState(value: string | null, isActive: boolean | null): SubscriptionState {
   const v = (value ?? "").toLowerCase().replace(/_/g, "");
   if (v === "trial") return "trial";
   if (v === "active") return "active";
@@ -60,9 +53,7 @@ async function fetchCompanies(): Promise<CompanyRow[]> {
   // العضوية (Users can view their tenants)، فمالك المنصة مش بيقرا الجدول مباشرة —
   // عشان كده الخطة بقت جوه الدالة (H03) مش استعلام تاني.
   const client = supabase as unknown as {
-    rpc: (
-      fn: string,
-    ) => Promise<{ data: OverviewRow[] | null; error: unknown }>;
+    rpc: (fn: string) => Promise<{ data: OverviewRow[] | null; error: unknown }>;
   };
 
   const overview = await client.rpc("platform_tenants_overview");
@@ -75,10 +66,7 @@ async function fetchCompanies(): Promise<CompanyRow[]> {
       name: row.name,
       slug: row.slug,
       planTier: row.subscription_tier ?? "free",
-      subscription: normalizeState(
-        row.effective_state ?? row.subscription_status,
-        row.is_active,
-      ),
+      subscription: normalizeState(row.effective_state ?? row.subscription_status, row.is_active),
       trialDaysLeft: row.trial_ends_at ? daysUntil(row.trial_ends_at) : null,
       provisioning: userCount && userCount > 0 ? "complete" : "failed",
       provisioningMissing: userCount && userCount > 0 ? [] : ["مستخدم"],
@@ -100,16 +88,8 @@ function CompaniesRoute() {
     <CompaniesScreen
       rows={data ?? []}
       loading={isLoading}
-      error={
-        error instanceof Error
-          ? error.message
-          : error
-            ? "تعذّر تحميل الشركات"
-            : null
-      }
-      onCreated={() =>
-        queryClient.invalidateQueries({ queryKey: ["platform-companies"] })
-      }
+      error={error instanceof Error ? error.message : error ? "تعذّر تحميل الشركات" : null}
+      onCreated={() => queryClient.invalidateQueries({ queryKey: ["platform-companies"] })}
     />
   );
 }
