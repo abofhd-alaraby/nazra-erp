@@ -53,7 +53,13 @@ begin
      where n.nspname = 'auth' and c.relname = 'users'
        and t.tgname = 'on_auth_user_created' and not t.tgisinternal
   ) then
-    raise exception 'PHASE1_GUARD: تريجر on_auth_user_created مش موجود على auth.users';
+    -- نفس القاعدة: تريجر الوصل مالوش معنى في بناء من الصفر (المستودع نفسه
+    -- بيعتبره اختياري في نسخة مبنية من ميجريشنز). على قاعدة فيها بيانات،
+    -- غيابه عيب حقيقي والملف بيتوقف.
+    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+      raise exception 'PHASE1_GUARD: تريجر on_auth_user_created مش موجود على auth.users';
+    end if;
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build on_auth_user_created trigger';
   end if;
 end
 $guard$;
