@@ -105,7 +105,7 @@ begin
 end
 $adm$;
 
--- ٤) الفحص: بيرمي لو أي جدول في public لسه بيسمح بالتفضية.
+-- ٤) الفحص: بيرمي لو أي جدول في public لسه بيسمح بالتفريغ.
 do $probe$
 declare
   _open text;
@@ -120,7 +120,7 @@ begin
        or has_table_privilege('anon',          c.oid, 'TRUNCATE'));
 
   if _n > 0 then
-    raise exception 'TRUNCATE_PROBE_FAILED: % جدول لسه بيسمح بالتفضية — %', _n, _open;
+    raise exception 'TRUNCATE_PROBE_FAILED: % جدول لسه بيسمح بالتفريغ — %', _n, _open;
   end if;
 
   if exists (
@@ -133,6 +133,6 @@ begin
     raise exception 'TRUNCATE_PROBE_FAILED: default privileges لـpostgres لسه بتمنح TRUNCATE لدور عميل';
   end if;
 
-  raise notice 'revoke truncate: صفر جدول في public بيسمح بالتفضية لauthenticated/anon · وdefault postgres مقفول';
+  raise notice 'revoke truncate: صفر جدول في public بيسمح بالتفريغ لauthenticated/anon · وdefault postgres مقفول';
 end
 $probe$;
