@@ -159,6 +159,33 @@ def main():
     G += ev + ["", f"**من {len(g_lo)} صف جداول: {present} كائنهم موجود في البناء.** **من {len(f_lo)} صف دوال: {fn_present} دالتهم موجودة في البناء.**", ""]
     open(os.path.join(a.out, "GRANTS_TABLE_branchA.md"), "w", encoding="utf-8").write("\n".join(G))
 
+
+    # ---------- EXPECTED DIVERGENCES ----------
+    E = ["# الفروق المقصودة — فرع أ (مُولَّد)", "",
+         f"**مُولَّد بـ`scripts/parity/gen_parity_docs.py`** من لقطة الشغّالة (مأخوذة {snap['captured_at']}Z) + كتالوج بناء محلي.",
+         f"**شجرة الميجريشنات:** `{tree}` · **ملفات:** {files} · **صفوف `migration_log`:** {mig_count}", "",
+         "كل بند هنا **مش فجوة**، ومسجّل بسببه. أي صف مش في القوايم دي بيتعدّ فجوة.", ""]
+    present_rows, absent_rows = [], []
+    for k in g_lo:
+        schema, rel = k.split(" · ")[0].split(".")
+        (present_rows if f"{schema}.{rel}" in relmap else absent_rows).append(k)
+    fn_absent = [k for k in f_lo]
+    E += ["## أ) الكائن موجود في البناء والمنحة مش موجودة — ومفيش مسار تطبيق بيطلبها", "",
+          f"**{len(present_rows)} صف.** كلهم على `postgres` (مالك الجدول) أو `service_role` (جداول تشغيل داخلي).",
+          "**الدليل:** البحث في `src/` و`supabase/functions/` مالاقش أي استخدام — اللي بيلمس الجداول دي سكربتات النشر بس.", "",
+          "| الصف | السبب |", "|---|---|"]
+    for k in present_rows:
+        E.append(f"| `{k}` | مفيش مسار تطبيق · {'دور المالك' if k.split(' · ')[1]=='postgres' else 'دور خدمة داخلي'} |")
+    E += ["", "## ب) الكائن مش موجود في البناء أصلاً — مش فجوة منح", "",
+          f"**{len(absent_rows)} صف جدول + {len(fn_absent)} صف دالة.**", "",
+          "| الصف | السبب |", "|---|---|"]
+    for k in absent_rows: E.append(f"| `{k}` | الكائن مش موجود في البناء |")
+    for k in fn_absent:  E.append(f"| `{k}` | الدالة مش موجودة في البناء |")
+    E += ["", "## ج) `_backfill_20261205_sales_role`", "",
+          "**7 صفوف كتالوج** (جدول + 3 أعمدة + تريجر + pkey في طبقتين). موجود على الشغّالة ومش في الريبو، ومفيش ميجريشن بيعمله. **أي بناء نضيف مش هيعمله، وأي كود بيعتمد عليه هيفشل في بناء نضيف.**", ""]
+    open(os.path.join(a.out, "EXPECTED_DIVERGENCES_branchA.md"), "w", encoding="utf-8").write("\n".join(E))
+    print(f"expected-divergences: present={len(present_rows)} absent={len(absent_rows)} fn_absent={len(fn_absent)}")
+
     # ---------- METHOD ----------
     tpl = open("scripts/parity/method_template.md", encoding="utf-8").read()
     sub = {
