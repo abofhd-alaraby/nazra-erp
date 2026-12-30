@@ -27,8 +27,10 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  Cell,
 } from "recharts";
 import { formatEGP } from "@/lib/format/money";
+import { formatMoney } from "@/lib/format";
 import { formatDate, formatPercent } from "@/lib/format";
 
 interface IncomeStatementReportProps {
@@ -69,10 +71,18 @@ export function IncomeStatementReport({
       (sum, inv) => sum + (Number(inv.discount_amount) || 0),
       0,
     );
-    const netSales = grossSales - salesDiscounts;
+    // المرتجعات المؤكدة: بتقلّل صافي الإيراد، وبتظهر كسطر مستقل.
+    const salesReturns = (data.creditNotes ?? []).reduce(
+      (sum, cn) => sum + (Number(cn.amount) || 0),
+      0,
+    );
+    const netSales = grossSales - salesDiscounts - salesReturns;
 
     // Cost of Goods Sold
-    const cogs = data.purchases.reduce(
+    // التكلفة من الدفتر (حركة حسابات المصروف ناقص خصم المشتريات) — مش من المشتريات.
+    // المشتريات بتتعرض كسطر منفصل، لأنها بضاعة دخلت المخزن مش تكلفة خرجت.
+    const cogs = Number(data.ledgerCost ?? 0);
+    const purchasesTotal = data.purchases.reduce(
       (sum, po) => sum + (Number(po.subtotal) || 0),
       0,
     );
@@ -106,10 +116,12 @@ export function IncomeStatementReport({
       revenue: {
         grossSales,
         salesDiscounts,
+        salesReturns,
         salesTax,
         netSales,
       },
       cogs,
+      purchasesTotal,
       grossProfit,
       grossProfitMargin,
       operatingExpenses: Array.from(expensesByCategory.entries()).map(
@@ -169,8 +181,20 @@ export function IncomeStatementReport({
 
   if (!incomeStatement) return null;
 
+  // أرقام صحيحة في العرض: ".00" بتختفي، والكسور الحقيقية (١٢٥٠٫٥٠) بتفضل.
+  // القيمة المخزّنة زي ما هي — ده عرض بس.
   const formatCurrency = (amount: number) =>
-    formatEGP(amount, { withSymbol: false });
+    formatMoney(amount, { trimZeros: true, withSuffix: false });
+
+  // النسبة كمان: 40% مش 40.0%، وفي اتجاه LTR عشان علامة النسبة
+  // ماتتقدّمش الرقم في سياق RTL (كانت بتتعرض %40 وتتقري غلط).
+  const formatPct = (ratio: number) =>
+    formatPercent(ratio, 1).replace(/\.0(?=%)/, "");
+  const Pct = ({ ratio }: { ratio: number }) => (
+    <span dir="ltr" className="inline-block">
+      {formatPct(ratio)}
+    </span>
+  );
 
   const LineItem = ({
     label,
@@ -214,6 +238,10 @@ export function IncomeStatementReport({
                 <p className="text-xl font-bold">
                   {formatCurrency(incomeStatement.revenue.netSales)}
                 </p>
+                <p className="text-xs text-muted-foreground">
+                  من إجمالي {formatCurrency(incomeStatement.revenue.grossSales)}،
+                  مرتجع {formatCurrency(incomeStatement.revenue.salesReturns)}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -230,7 +258,7 @@ export function IncomeStatementReport({
                   {formatCurrency(incomeStatement.grossProfit)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {formatPercent(incomeStatement.grossProfitMargin / 100, 1)}
+                  هامش <Pct ratio={incomeStatement.grossProfitMargin / 100} />
                 </p>
               </div>
             </div>
@@ -246,6 +274,21 @@ export function IncomeStatementReport({
                 <p className="text-sm text-muted-foreground">المصروفات</p>
                 <p className="text-xl font-bold">
                   {formatCurrency(incomeStatement.totalOperatingExpenses)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  <span className="whitespace-nowrap">
+                    {incomeStatement.revenue.netSales > 0 ? (
+                      <Pct
+                        ratio={
+                          incomeStatement.totalOperatingExpenses /
+                          incomeStatement.revenue.netSales
+                        }
+                      />
+                    ) : (
+                      "—"
+                    )}{" "}
+                    من صافي المبيعات
+                  </span>
                 </p>
               </div>
             </div>
@@ -277,7 +320,7 @@ export function IncomeStatementReport({
                   {formatCurrency(incomeStatement.netIncome)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {formatPercent(incomeStatement.netProfitMargin / 100, 1)}
+                  هامش <Pct ratio={incomeStatement.netProfitMargin / 100} />
                 </p>
               </div>
             </div>
@@ -285,7 +328,7 @@ export function IncomeStatementReport({
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
         {/* Income Statement Details */}
         <Card>
           <CardHeader>
@@ -305,8 +348,13 @@ export function IncomeStatementReport({
                 amount={incomeStatement.revenue.grossSales}
               />
               <LineItem
-                label="الخصومات والمرتجعات"
+                label="خصم مبيعات"
                 amount={incomeStatement.revenue.salesDiscounts}
+                isPositive={false}
+              />
+              <LineItem
+                label="مرتجع مبيعات"
+                amount={incomeStatement.revenue.salesReturns}
                 isPositive={false}
               />
               <LineItem
@@ -333,6 +381,12 @@ export function IncomeStatementReport({
                 amount={incomeStatement.grossProfit}
                 isSubtotal
               />
+              {incomeStatement.purchasesTotal > 0 && (
+                <p className="mt-2 text-sm text-foreground/70">
+                  المشتريات خلال الفترة: {formatCurrency(incomeStatement.purchasesTotal)} —
+                  بضاعة دخلت المخزن، مش تكلفة مبيعات.
+                </p>
+              )}
             </div>
 
             <Separator />
@@ -381,9 +435,9 @@ export function IncomeStatementReport({
                 >
                   {incomeStatement.netIncome >= 0 ? "ربح" : "خسارة"}
                 </Badge>
-                <span className="text-sm text-muted-foreground">
+                <span className="text-base text-foreground/80">
                   هامش صافي الربح:{" "}
-                  {formatPercent(incomeStatement.netProfitMargin / 100, 1)}
+                  <Pct ratio={incomeStatement.netProfitMargin / 100} />
                 </span>
               </div>
             </div>
@@ -397,9 +451,9 @@ export function IncomeStatementReport({
             <CardDescription>مقارنة بنود قائمة الدخل</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[400px]">
+            <div className="h-[280px]" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} layout="vertical">
+                <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 8, bottom: 4, left: 8 }}>
                   <CartesianGrid
                     strokeDasharray="3 3"
                     className="stroke-muted"
@@ -408,7 +462,7 @@ export function IncomeStatementReport({
                     type="number"
                     tickFormatter={(v) => formatCurrency(v)}
                   />
-                  <YAxis type="category" dataKey="name" width={100} />
+                  <YAxis type="category" dataKey="name" width={115} orientation="left" tick={{ fontSize: 12 }} />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "hsl(var(--card))",
@@ -420,7 +474,11 @@ export function IncomeStatementReport({
                       "",
                     ]}
                   />
-                  <Bar dataKey="value" radius={4} />
+                  <Bar dataKey="value" radius={4} isAnimationActive={false}>
+                    {chartData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.fill} />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
