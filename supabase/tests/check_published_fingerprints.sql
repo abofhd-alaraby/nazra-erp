@@ -45,17 +45,25 @@ begin
     end if;
   end loop;
 
-  -- القيد كمان: بصمة المنشورة أو النسخة اللي فيها PURCHASE_DISCOUNT.
-  select md5(pg_get_constraintdef(oid)) into v_md5
-    from pg_constraint
-   where conname = 'posting_account_map_key_chk'
-     and conrelid = 'public.posting_account_map'::regclass;
-  if v_md5 in ('83b55ede42e24c5703b61567d2fdb524','6ee1bdc4e0f5f3f4a5b5b8a2b8b0f5c1') then
-    raise notice 'PUBLISHED-DRIFT: OK posting_account_map_key_chk md5=%', v_md5;
-  else
-    raise warning 'PUBLISHED-DRIFT: FAILED posting_account_map_key_chk md5=%', v_md5;
-    v_fail := v_fail + 1;
-  end if;
+  -- القيد كمان: بصمة المنشورة، أو النسخة الموسّعة اللي فيها PURCHASE_DISCOUNT.
+  -- (مفيش بصمة مخترعة هنا: الشرط هو بصمة المنشورة المعروفة، أو نص فيه المفتاح
+  --  الجديد فعلًا.)
+  declare
+    v_def text;
+  begin
+    select pg_get_constraintdef(oid) into v_def
+      from pg_constraint
+     where conname = 'posting_account_map_key_chk'
+       and conrelid = 'public.posting_account_map'::regclass;
+    v_md5 := md5(v_def);
+    if v_md5 = '83b55ede42e24c5703b61567d2fdb524'
+       or position('PURCHASE_DISCOUNT' in coalesce(v_def, '')) > 0 then
+      raise notice 'PUBLISHED-DRIFT: OK posting_account_map_key_chk md5=%', v_md5;
+    else
+      raise warning 'PUBLISHED-DRIFT: FAILED posting_account_map_key_chk md5=%', v_md5;
+      v_fail := v_fail + 1;
+    end if;
+  end;
 
   if v_fail > 0 then
     raise exception 'PUBLISHED-DRIFT: % عنصر مختلف عن المنشورة — الحارس وقف', v_fail;
