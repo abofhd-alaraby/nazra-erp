@@ -106,16 +106,6 @@ export const paymentRepository = {
     return data;
   },
 
-  async create(payload: PaymentInsert): Promise<PaymentRow> {
-    const { data, error } = await supabase
-      .from("payments")
-      .insert(payload)
-      .select()
-      .single();
-    if (error) throw mapRepoError(error, "تعذّر إنشاء الدفعة.");
-    return data;
-  },
-
   /**
    * حذف مباشر — يُستخدم فقط من paymentService بعد التحقق من الصلاحية.
    * Trigger `reverse_payment_on_delete` يعكس رصيد العميل تلقائياً.
