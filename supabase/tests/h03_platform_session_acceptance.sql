@@ -483,7 +483,11 @@ begin
     insert into _res(check_name, expected, actual, ok)
     values ('سحب الصلاحية: الدخول مرفوض', 'Access denied', _msg, _msg like '%Access denied%');
   end;
+  -- إعادة التفعيل بدور بيتخطى RLS: السياسة بتشترط get_platform_role = super_admin،
+  -- والصف دلوقتي is_active=false → التحديث تحت authenticated بيأثر على صفر صف بلا خطأ.
+  execute 'reset role';
   update public.platform_admins set is_active = true where user_id = _admin;
+  perform set_config('role', 'authenticated', true);
 
   -- ------------------- دور غير مالك (support) مش بيدخل جلسة المنصة
   perform public.platform_enter_tenant(_tenant);
@@ -501,7 +505,9 @@ begin
     insert into _res(check_name, expected, actual, ok)
     values ('دور support: الدخول مرفوض', 'Access denied', _msg, _msg like '%Access denied%');
   end;
+  execute 'reset role';
   update public.platform_admins set role = 'super_admin' where user_id = _admin;
+  perform set_config('role', 'authenticated', true);
   delete from public.platform_tenant_sessions where admin_id = _admin;
 
   -- --------------------------- عزل الكتابة من ناحية السيرفر (هـ)

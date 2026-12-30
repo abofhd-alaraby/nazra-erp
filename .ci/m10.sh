@@ -49,7 +49,7 @@ psql "$DB_URL" -At -c "select 'column tenants.archived_at: '||count(*) from info
 psql "$DB_URL" -At -c "select 'fn platform_archive_tenant: '||count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='platform_archive_tenant'"
 
 echo "########## (8) four rollback files, each on a fresh build ##########"
-for rb in $(ls supabase/rollbacks/*.sql | sort); do
+for rb in supabase/rollbacks/20261230030000_h02_platform_provision_for_owner_rollback.sql supabase/rollbacks/20261230045000_h03b_user_limit_overrides_suspended_at_rollback.sql supabase/rollbacks/20261230050000_h03_platform_owner_acting_tenant_rollback.sql supabase/rollbacks/20261230055000_h03c_platform_policies_definer_rollback.sql; do
   npx --yes supabase@2 db reset --yes > /tmp/rb_reset.log 2>&1
   out=$(psql "$DB_URL" -v ON_ERROR_STOP=0 -f "$rb" 2>&1)
   first=$(echo "$out" | grep -iE "ROLLBACK_BLOCKED|ERROR" | head -2 | tr '\n' ' | ')
