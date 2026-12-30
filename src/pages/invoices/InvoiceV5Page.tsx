@@ -532,7 +532,7 @@ export default function InvoiceV5Page() {
       extraDiscountValue={extraDiscountValue}
       onExtraDiscountModeChange={setExtraDiscountMode}
       onExtraDiscountValueChange={setExtraDiscountValue}
-      vatRate={VAT_RATE}
+      vatRate={vatRate}
       overStockCount={overStockLines.length}
       warehouseName={
         warehouses.find((store) => store.id === effectiveWarehouseId)?.name ??
