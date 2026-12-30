@@ -34,6 +34,9 @@ vi.mock("@/integrations/supabase/client", () => ({
       signUp: vi.fn(),
       signOut: vi.fn(),
     },
+    // بوابة محاولات التسجيل: الافتراضي إنها بتسمح، والاختبارات اللي عايزة
+    // تمنع أو تفشّل بتغيّر الـmock بنفسها.
+    rpc: vi.fn(async () => ({ data: { allowed: true }, error: null })),
     from: vi.fn(() => ({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
@@ -209,6 +212,64 @@ describe("useAuth Hook", () => {
       });
 
       expect(signUpResult?.error).toBeTruthy();
+    });
+
+    it("should refuse to sign up when the signup gate says the limit is reached", async () => {
+      const mockSignUp = vi.fn().mockResolvedValue({ error: null });
+      vi.mocked(supabase.auth.signUp).mockImplementation(mockSignUp);
+      vi.mocked(supabase.rpc).mockResolvedValue({
+        data: { allowed: false },
+        error: null,
+      } as never);
+
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+      });
+
+      let signUpResult;
+      await act(async () => {
+        signUpResult = await result.current.signUp(
+          "limited@example.com",
+          "password123",
+          "Limited User",
+        );
+      });
+
+      expect(signUpResult?.error?.message).toBe("SIGNUP_RATE_LIMITED");
+      expect(mockSignUp).not.toHaveBeenCalled();
+    });
+
+    it("should refuse to sign up when the signup gate itself fails", async () => {
+      const mockSignUp = vi.fn().mockResolvedValue({ error: null });
+      vi.mocked(supabase.auth.signUp).mockImplementation(mockSignUp);
+      vi.mocked(supabase.rpc).mockResolvedValue({
+        data: null,
+        error: new Error("gate down"),
+      } as never);
+
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false);
+      });
+
+      let signUpResult;
+      await act(async () => {
+        signUpResult = await result.current.signUp(
+          "gate-down@example.com",
+          "password123",
+          "Gate Down",
+        );
+      });
+
+      expect(signUpResult?.error?.message).toBe("SIGNUP_GATE_UNAVAILABLE");
+      expect(mockSignUp).not.toHaveBeenCalled();
     });
   });
 
