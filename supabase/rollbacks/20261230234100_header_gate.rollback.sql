@@ -1,11 +1,11 @@
--- HDRGATE rollback — يرجع log_activity لنصه المقيس قبل الحزمة وبيشيل المساعد.
+-- HDRGATE rollback — يرجع log_activity لنصه المقيس قبل الحزمة.
 do $pre$
 declare _len int; _md5 text;
 begin
   select length(p.prosrc), md5(p.prosrc) into _len, _md5
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname = 'log_activity';
-  if _md5 is distinct from '0bd35dc30de398d0b5d9fd28a7ede723' then
+  if _len is distinct from 4482 or _md5 is distinct from '4d93f5170351f9f3d3bcd37366db20e5' then
     raise exception 'HDRGATE ROLLBACK ABORTED: log_activity = % حرف / % — مش نسخة الحزمة. مفيش تغيير.', _len, _md5;
   end if;
 end $pre$;
@@ -120,10 +120,8 @@ END;
 $function$;
 
 
-drop function if exists private.request_header(text);
-
 do $post$
-declare _len int; _md5 text; _n int;
+declare _len int; _md5 text;
 begin
   select length(p.prosrc), md5(p.prosrc) into _len, _md5
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -131,10 +129,5 @@ begin
   if _len is distinct from 4078 or _md5 is distinct from '8236cb729c10c6ca1e16d193c6d4d3c9' then
     raise exception 'HDRGATE ROLLBACK POST-CHECK FAILED: % / %', _len, _md5;
   end if;
-  select count(*) into _n from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname='private' and p.proname='request_header';
-  if _n > 0 then
-    raise exception 'HDRGATE ROLLBACK POST-CHECK FAILED: private.request_header لسه موجود';
-  end if;
-  raise notice 'HDRGATE rollback: log_activity رجع % حرف / % والمساعد اتشال.', _len, _md5;
+  raise notice 'HDRGATE rollback: log_activity رجع % حرف / %.', _len, _md5;
 end $post$;
