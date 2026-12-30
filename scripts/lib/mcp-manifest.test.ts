@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { checkMcpManifest, expectedMcpIssuer } from "./mcp-manifest";
 
-const PROJECT_ID = "duturldzxmligtqhnzwx";
+const PROJECT_ID = "nazra-local";
 const OTHER_ID = "npwofemokwddtutugmas";
 
 function manifest(issuer: string): string {
