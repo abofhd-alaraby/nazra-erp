@@ -1,0 +1,156 @@
+-- =====================================================================
+-- H03 — اختبار قبول: جلسة مالك المنصة داخل شركة
+-- التشغيل:  psql "$DATABASE_URL" -f supabase/tests/h03_platform_session_acceptance.sql
+-- كل حاجة بتحصل جوه معاملة واحدة في الآخر بتتراجع (rollback).
+-- المخرجات: جدول نتيجة — الفحص · المتوقع · اللي حصل · نجح/فشل.
+-- =====================================================================
+begin;
+
+create temp table _res (
+  n serial,
+  check_name text,
+  expected   text,
+  actual     text,
+  ok         boolean
+) on commit drop;
+
+-- مالك منصة نشط + شركة عليها بيانات
+create temp table _fx on commit drop as
+select
+  (select pa.user_id from public.platform_admins pa
+    where pa.is_active order by pa.created_at limit 1) as admin_id,
+  (select t.id from public.tenants t
+    where t.archived_at is null
+    order by (select count(*) from public.user_tenants ut where ut.tenant_id = t.id) desc
+    limit 1) as tenant_id;
+
+do $t$
+declare
+  _admin  uuid := (select admin_id from _fx);
+  _tenant uuid := (select tenant_id from _fx);
+  _member uuid;
+  _v      uuid;
+  _b      boolean;
+  _j      jsonb;
+  _msg    text;
+  _n      bigint;
+begin
+  if _admin is null or _tenant is null then
+    insert into _res(check_name, expected, actual, ok)
+    values ('تهيئة', 'مالك منصة + شركة', 'ناقص: admin=' || coalesce(_admin::text,'-') || ' tenant=' || coalesce(_tenant::text,'-'), false);
+    return;
+  end if;
+
+  -- ---------------------------------------------------------------- خارج جلسة
+  perform set_config('request.jwt.claims', json_build_object('sub', _admin, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+
+  select public.get_current_tenant() into _v;
+  insert into _res(check_name, expected, actual, ok)
+  values ('خارج جلسة: get_current_tenant()', 'null', coalesce(_v::text,'null'), _v is null);
+
+  select public.has_role(_admin, 'admin'::public.app_role) into _b;
+  insert into _res(check_name, expected, actual, ok)
+  values ('خارج جلسة: has_role(admin)', 'false', _b::text, _b is false);
+
+  -- ---------------------------------------------------------------- داخل جلسة
+  perform public.platform_enter_tenant(_tenant);
+
+  select public.get_current_tenant() into _v;
+  insert into _res(check_name, expected, actual, ok)
+  values ('داخل جلسة: get_current_tenant() = الشركة', _tenant::text, coalesce(_v::text,'null'), _v = _tenant);
+
+  select public.has_role(_admin, 'admin'::public.app_role) into _b;
+  insert into _res(check_name, expected, actual, ok)
+  values ('داخل جلسة: has_role(admin)', 'true', _b::text, _b is true);
+
+  select public.effective_section_permission(_admin, 'invoices', 'create') into _b;
+  insert into _res(check_name, expected, actual, ok)
+  values ('داخل جلسة: صلاحية إنشاء فاتورة', 'true', _b::text, _b is true);
+
+  select public.check_financial_limit(_admin, _tenant, 'invoice', 1000000) into _b;
+  insert into _res(check_name, expected, actual, ok)
+  values ('داخل جلسة: حد الاعتماد المالي', 'true', _b::text, _b is true);
+
+  -- قراءة بيانات شركة عبر RLS (بدون عضوية)
+  if to_regclass('public.customers') is not null then
+    begin
+      select count(*) into _n from public.customers where tenant_id = _tenant;
+      insert into _res(check_name, expected, actual, ok)
+      values ('داخل جلسة: قراءة customers عبر RLS', 'مسموح (بلا استثناء)', 'مسموح، ' || _n || ' صف', true);
+    exception when others then
+      get stacked diagnostics _msg = message_text;
+      insert into _res(check_name, expected, actual, ok)
+      values ('داخل جلسة: قراءة customers عبر RLS', 'مسموح (بلا استثناء)', _msg, false);
+    end;
+  end if;
+
+  -- ---------------------------------------------------------------- جلسة منتهية
+  update public.platform_tenant_sessions set expires_at = now() - interval '1 minute' where admin_id = _admin;
+
+  select public.get_current_tenant() into _v;
+  insert into _res(check_name, expected, actual, ok)
+  values ('جلسة منتهية: get_current_tenant()', 'null', coalesce(_v::text,'null'), _v is null);
+
+  select public.has_role(_admin, 'admin'::public.app_role) into _b;
+  insert into _res(check_name, expected, actual, ok)
+  values ('جلسة منتهية: has_role(admin)', 'false', _b::text, _b is false);
+
+  -- ---------------------------------------------------------------- الخروج
+  perform public.platform_enter_tenant(_tenant);
+  perform public.platform_leave_tenant();
+  select public.get_current_tenant() into _v;
+  insert into _res(check_name, expected, actual, ok)
+  values ('بعد الخروج: get_current_tenant()', 'null', coalesce(_v::text,'null'), _v is null);
+
+  -- ---------------------------------------------------------------- عضو عادي لا يتأثر
+  select ut.user_id into _member from public.user_tenants ut where ut.tenant_id = _tenant limit 1;
+  if _member is not null then
+    perform set_config('request.jwt.claims', json_build_object('sub', _member, 'role', 'authenticated')::text, true);
+    select public.get_current_tenant() into _v;
+    insert into _res(check_name, expected, actual, ok)
+    values ('عضو عادي: شركته زي ما هي', _tenant::text, coalesce(_v::text,'null'), _v = _tenant);
+  end if;
+
+  -- ---------------------------------------------------------------- حراس المنصة
+  perform set_config('request.jwt.claims', json_build_object('sub', _admin, 'role', 'authenticated')::text, true);
+
+  begin
+    perform public.platform_update_tenant(_tenant, 'x');
+    insert into _res(check_name, expected, actual, ok) values ('تعديل: اسم أقل من حرفين مرفوض', 'INVALID_COMPANY_NAME', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('تعديل: اسم أقل من حرفين مرفوض', 'INVALID_COMPANY_NAME', _msg, _msg like '%INVALID_COMPANY_NAME%');
+  end;
+
+  begin
+    perform public.platform_delete_tenant(_tenant, 'اسم غلط');
+    insert into _res(check_name, expected, actual, ok) values ('حذف: اسم غلط مرفوض', 'NAME_MISMATCH', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('حذف: اسم غلط مرفوض', 'NAME_MISMATCH', _msg, _msg like '%NAME_MISMATCH%');
+  end;
+
+  select public.platform_delete_tenant(_tenant, (select name from public.tenants where id = _tenant)) into _j;
+  insert into _res(check_name, expected, actual, ok)
+  values ('حذف: فيه بيانات → أرشفة', 'archived', coalesce(_j->>'mode','-'),
+          (_j->>'mode') = 'archived');
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('حذف: الأعداد مسجّلة', 'rows_total > 0', coalesce(_j->>'rows_total','-'),
+          coalesce((_j->>'rows_total')::bigint, 0) > 0);
+
+  select public.platform_restore_tenant(_tenant) into _j;
+  insert into _res(check_name, expected, actual, ok)
+  values ('إرجاع المؤرشفة', 'archived = false', coalesce((_j->>'archived'),'-'),
+          (_j->>'archived') = 'false');
+end
+$t$;
+
+select n as "#", check_name as "الفحص", expected as "المتوقع", actual as "اللي حصل",
+       case when ok then 'نجح' else 'فشل' end as "النتيجة"
+  from _res order by n;
+
+rollback;
