@@ -321,6 +321,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signUp = async (email: string, password: string, fullName: string) => {
+    // بوابة محاولات التسجيل: حد لكل بريد وحد لكل IP، والدالة بتقرا الـIP من
+    // هيدر البوابة (مش من المتصفح). لو البوابة نفسها وقعت، بنقفل الباب
+    // ونطلب إعادة المحاولة بدل ما نعدّي تسجيل من غير فحص.
+    try {
+      const gate = await supabase.rpc("signup_gate_public", { p_email: email });
+      if (gate.error) {
+        return { error: new Error("SIGNUP_GATE_UNAVAILABLE") };
+      }
+      const verdict = gate.data as { allowed?: boolean } | null;
+      if (verdict && verdict.allowed === false) {
+        return { error: new Error("SIGNUP_RATE_LIMITED") };
+      }
+    } catch {
+      return { error: new Error("SIGNUP_GATE_UNAVAILABLE") };
+    }
+
     const redirectUrl = `${window.location.origin}/`;
     const { error } = await supabase.auth.signUp({
       email,

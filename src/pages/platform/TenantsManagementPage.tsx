@@ -125,10 +125,10 @@ export default function TenantsManagementPage() {
 
   const createTenantMutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("tenants").insert({
-        name: newTenant.name,
-        slug: newTenant.slug,
-        subscription_tier: newTenant.subscription_tier,
+      const { error } = await supabase.rpc("platform_create_tenant", {
+        p_name: newTenant.name,
+        p_slug: newTenant.slug,
+        p_tier: newTenant.subscription_tier,
       });
       if (error) throw error;
     },

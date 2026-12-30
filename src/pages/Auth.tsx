@@ -114,10 +114,18 @@ export default function Auth() {
 
     if (error) {
       logErrorSafely("Auth.handleSignup", error);
-      // رسالة موحدة لأخطاء التسجيل - لا تكشف تفاصيل الخطأ
-      toast.error(
-        "فشل إنشاء الحساب. يرجى التحقق من البيانات والمحاولة مرة أخرى",
-      );
+      if (error.message === "SIGNUP_RATE_LIMITED") {
+        toast.error(
+          "محاولات تسجيل كتير على نفس البريد أو نفس الشبكة. جرّب تاني بعد ساعة.",
+        );
+      } else if (error.message === "SIGNUP_GATE_UNAVAILABLE") {
+        toast.error("تعذّر التحقق من طلب التسجيل دلوقتي. جرّب تاني.");
+      } else {
+        // رسالة موحدة لأخطاء التسجيل - لا تكشف تفاصيل الخطأ
+        toast.error(
+          "فشل إنشاء الحساب. يرجى التحقق من البيانات والمحاولة مرة أخرى",
+        );
+      }
     } else {
       toast.success("تم إنشاء الحساب بنجاح");
       navigate(safeNext, { replace: true });

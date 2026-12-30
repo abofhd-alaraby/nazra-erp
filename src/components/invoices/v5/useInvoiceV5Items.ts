@@ -50,7 +50,15 @@ const nextKey = () => {
   return `line-${Date.now()}-${lineSeq}`;
 };
 
-export function useInvoiceV5Items() {
+export interface UseInvoiceV5ItemsOptions {
+  /** نسبة الضريبة ككسر (0.14 = ١٤٪). الافتراضي ٠: مفيش ضريبة. */
+  vatRate?: number;
+  /** الضريبة بتتحسب بس لما الشركة عندها نسبة محددة. */
+  vatEnabled?: boolean;
+}
+
+export function useInvoiceV5Items(options: UseInvoiceV5ItemsOptions = {}) {
+  const { vatRate = 0, vatEnabled = false } = options;
   const [lines, setLines] = useState<V5Line[]>([]);
 
   const addLine = useCallback((input: AddLineInput) => {
@@ -154,10 +162,10 @@ export function useInvoiceV5Items() {
           discountPercentage: line.discountPercentage,
         })),
         extraDiscount: 0,
-        vatRate: 0.14,
-        vatEnabled: true,
+        vatRate,
+        vatEnabled,
       }),
-    [lines],
+    [lines, vatRate, vatEnabled],
   );
 
   return {
