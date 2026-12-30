@@ -7153,6 +7153,10 @@ export type Database = {
       };
     };
     Functions: {
+      income_statement_cost: {
+        Args: { p_from: string; p_to: string; p_tenant?: string };
+        Returns: number;
+      };
       _has_posted_journal: {
         Args: { _source_id: string; _source_type: string };
         Returns: boolean;
