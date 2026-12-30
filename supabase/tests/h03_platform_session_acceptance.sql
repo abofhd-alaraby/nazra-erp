@@ -318,6 +318,16 @@ declare
   _login_a  uuid := coalesce(nullif(current_setting('app.acpt_login', true), ''),
                              gen_random_uuid()::text)::uuid;
 begin
+  -- تحقّق الإعداد: الصف موجود ونشط ومالك منصة حقيقي — قبل أي فحص
+  execute 'reset role';
+  insert into public.platform_admins (user_id, role, is_active)
+  values (_admin, 'super_admin', true)
+  on conflict (user_id) do update set role = 'super_admin', is_active = true;
+  perform set_config('role', 'authenticated', true);
+  insert into _res(check_name, expected, actual, ok)
+  select 'setup: المالك نشط و is_platform_owner', 'true',
+         public.is_platform_owner(_admin)::text, public.is_platform_owner(_admin) is true;
+
   -- نفس هوية مالك المنصة اللي الجزء الأول بيشتغل بيها
   perform set_config('request.jwt.claims',
     json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
@@ -469,7 +479,9 @@ begin
           coalesce(public.platform_acting_tenant()::text,'null'),
           public.platform_acting_tenant() = _tenant);
 
+  execute 'reset role';  -- كتابة على platform_admins ممنوع تحت authenticated
   update public.platform_admins set is_active = false where user_id = _admin;
+  perform set_config('role', 'authenticated', true);
   insert into _res(check_name, expected, actual, ok)
   values ('سحب الصلاحية: الجلسة اتقفلت فورًا', 'null',
           coalesce(public.platform_acting_tenant()::text,'null'),
@@ -491,7 +503,9 @@ begin
 
   -- ------------------- دور غير مالك (support) مش بيدخل جلسة المنصة
   perform public.platform_enter_tenant(_tenant);
+  execute 'reset role';  -- كتابة على platform_admins ممنوع تحت authenticated
   update public.platform_admins set role = 'support' where user_id = _admin;
+  perform set_config('role', 'authenticated', true);
   insert into _res(check_name, expected, actual, ok)
   values ('دور support: الجلسة اتقفلت', 'null',
           coalesce(public.platform_acting_tenant()::text,'null'),
@@ -546,8 +560,16 @@ $t2$;
 -- الجزء الثالث — سياسات جداول المنصة: definer مش استعلام على نفس الجدول
 -- =====================================================================
 do $t3$
-declare _q text; _n int;
+declare _q text; _n int; _admin uuid := (select admin_id from _fx);
 begin
+  execute 'reset role';
+  insert into public.platform_admins (user_id, role, is_active)
+  values (_admin, 'super_admin', true)
+  on conflict (user_id) do update set role = 'super_admin', is_active = true;
+  perform set_config('role', 'authenticated', true);
+  insert into _res(check_name, expected, actual, ok)
+  select 'setup (جزء ٣): المالك نشط و is_platform_owner', 'true',
+         public.is_platform_owner(_admin)::text, public.is_platform_owner(_admin) is true;
   select qual into _q from pg_policies
    where schemaname = 'public' and tablename = 'platform_admins'
      and policyname = 'Platform admins can view all';
@@ -691,13 +713,17 @@ begin
   insert into _res(check_name, expected, actual, ok)
   values ('سياسة: super_admin يقرا platform_admins', '> 0', _n::text, _n > 0);
 
+  execute 'reset role';  -- كتابة على platform_admins ممنوع تحت authenticated
   update public.platform_admins set role = 'support' where user_id = _admin;
+  perform set_config('role', 'authenticated', true);
   select count(*) into _n from public.platform_admins;
   insert into _res(check_name, expected, actual, ok)
   values ('سياسة: support يقرا (is_platform_admin)', '> 0', _n::text, _n > 0);
 
   begin
+    execute 'reset role';  -- كتابة على platform_admins ممنوع تحت authenticated
     update public.platform_admins set is_active = true where user_id = _admin;
+    perform set_config('role', 'authenticated', true);
     get diagnostics _n = row_count;
     insert into _res(check_name, expected, actual, ok)
     values ('سياسة: support مايديرش platform_admins', '0 صف', _n || ' صف', _n = 0);
