@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  INVOICE_PAYMENT_METHODS,
+  type InvoicePaymentMethod,
+} from "../../supabase/functions/_shared/payment-methods";
 
 // Common validation helpers
 const phoneRegex = /^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]*$/;
@@ -9,6 +13,12 @@ const optionalEmail = z
   .max(255)
   .optional()
   .or(z.literal(""));
+// The five values of public.payment_method, from the one shared list.
+const paymentMethodSchema = z.enum([...INVOICE_PAYMENT_METHODS] as [
+  InvoicePaymentMethod,
+  ...InvoicePaymentMethod[],
+]);
+
 export const PHONE_INVALID_MESSAGE =
   "رقم الهاتف غير صالح — استخدم أرقامًا فقط، مثل 01012345678 أو ‎+201012345678";
 export const isValidPhone = (v: string | null | undefined) =>
@@ -197,13 +207,7 @@ export type ProductFormData = z.infer<typeof productSchema>;
 // Invoice validation schema
 export const invoiceFormSchema = z.object({
   customer_id: z.string().uuid("يجب اختيار العميل"),
-  payment_method: z.enum([
-    "cash",
-    "bank_transfer",
-    "credit",
-    "advance_payment",
-    "installment",
-  ]),
+  payment_method: paymentMethodSchema,
   // the drawer that takes a cash receipt; empty means "the only active register, or refuse"
   cash_register_id: z.string().uuid().optional().or(z.literal("")),
   due_date: z.string().optional().or(z.literal("")),
@@ -338,13 +342,7 @@ export const paymentSchema = z.object({
     .number()
     .min(0.01, "المبلغ يجب أن يكون أكبر من صفر")
     .max(1000000000, "المبلغ كبير جداً"),
-  payment_method: z.enum([
-    "cash",
-    "bank_transfer",
-    "credit",
-    "advance_payment",
-    "installment",
-  ]),
+  payment_method: paymentMethodSchema,
   // the drawer that takes a cash receipt; empty means "the only active register, or refuse"
   cash_register_id: z.string().uuid().optional().or(z.literal("")),
   payment_date: z.string().min(1, "تاريخ الدفع مطلوب"),

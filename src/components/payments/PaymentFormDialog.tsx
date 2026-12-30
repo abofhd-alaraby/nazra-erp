@@ -34,6 +34,10 @@ import { useMutationToast } from "@/hooks/useMutationToast";
 import FormFieldError from "@/components/shared/FormFieldError";
 import type { Database } from "@/integrations/supabase/types";
 import { formatNumber, formatMoney } from "@/lib/format";
+import {
+  PAYMENT_METHOD_OPTIONS,
+  type InvoicePaymentMethod,
+} from "../../../supabase/functions/_shared/payment-methods";
 
 type Customer = Database["public"]["Tables"]["customers"]["Row"];
 type Invoice = Database["public"]["Tables"]["invoices"]["Row"];
@@ -44,14 +48,6 @@ interface PaymentFormDialogProps {
   prefillCustomerId?: string;
   prefillInvoiceId?: string;
 }
-
-const paymentMethods = [
-  { value: "cash", label: "نقدي" },
-  { value: "bank_transfer", label: "تحويل بنكي" },
-  { value: "credit", label: "آجل" },
-  { value: "advance_payment", label: "دفعة مقدمة" },
-  { value: "installment", label: "تقسيط" },
-];
 
 const defaultValues = (
   prefillCustomerId?: string,
@@ -128,8 +124,7 @@ const PaymentFormDialog = ({
         customer_id: data.customer_id,
         invoice_id: data.invoice_id || undefined,
         amount: data.amount,
-        payment_method: data.payment_method as
-          "cash" | "credit_card" | "bank_transfer" | "check",
+        payment_method: data.payment_method,
         cash_register_id: isCash ? registerId : undefined,
         reference_number: data.reference_number?.trim() || undefined,
         notes: data.notes?.trim() || undefined,
@@ -307,7 +302,7 @@ const PaymentFormDialog = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {paymentMethods.map((m) => (
+              {PAYMENT_METHOD_OPTIONS.map((m) => (
                 <SelectItem key={m.value} value={m.value}>
                   {m.label}
                 </SelectItem>
