@@ -11,7 +11,7 @@ begin
       ('1110', 'النقدية',                        'asset',     'debit'),
       ('1120', 'البنوك',                          'asset',     'debit'),
       ('1130', 'ذمم العملاء',                     'asset',     'debit'),
-      ('1250', 'حساب تسوية استلام البضاعة',       'asset',     'debit'),
+      ('1250', 'حساب تسوية استلام البضاعة',       'liability', 'credit'),
       ('2110', 'ذمم الموردين',                    'liability', 'credit'),
       ('2120', 'ضريبة قيمة مضافة (مخرجات)',      'liability', 'credit'),
       ('4110', 'خصم مسموح به',                    'revenue',   'debit'),
@@ -41,6 +41,38 @@ end $$;
 
 -- باكفيل للشركات الموجودة
 select private.ensure_full_posting_map(t.id) from public.tenants t;
+
+-- ---------------------------------------------------------------------------
+-- قرار محاسبي (٣٠ ديسمبر ٢٠٢٦): تصنيف الحسابات اللي بتتحرك في مسار الترحيل.
+--   (١) 1250 حساب تسوية استلام البضاعة = التزام (كان أصل). الاتجاه دائن.
+--       الشركة الجديدة بتتولد بيه التزام من الأول، والشركات القائمة بتتحوّل هنا،
+--       فمفيش شركة بتفضل على تصنيف مختلف حسب تاريخ ميلادها.
+--   (٢) SALES_DISCOUNT = 4110 «خصم مسموح به» في القائمتين. الخصم بيظهر كسطر
+--       مستقل مقابل للإيراد، مش مخصوم جوّه 4100 — نفس منطق خصم المشتريات.
+--       النتيجة المعروضة: الإيراد إجمالي، والخصم سطر مقابل.
+-- مفيش مبلغ بيتحرك: ده تصنيف وربط مفاتيح، مش قيود.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  _n1250 int := 0;
+  _nsd   int := 0;
+begin
+  update public.chart_of_accounts
+     set account_type = 'liability', normal_balance = 'credit'
+   where code = '1250' and account_type = 'asset';
+  get diagnostics _n1250 = row_count;
+
+  update public.posting_account_map m
+     set account_id = c.id
+    from public.chart_of_accounts c
+   where c.tenant_id = m.tenant_id
+     and c.code = '4110'
+     and m.posting_key = 'SALES_DISCOUNT'
+     and m.account_id <> c.id;
+  get diagnostics _nsd = row_count;
+
+  raise notice 'تصنيف: 1250 → التزام على % شركة · SALES_DISCOUNT → 4110 على % شركة', _n1250, _nsd;
+end $$;
 
 
 CREATE OR REPLACE FUNCTION private.provision_tenant_core(_uid uuid, _company_name text, _owner_full_name text DEFAULT NULL::text, _slug text DEFAULT NULL::text, _trial_days integer DEFAULT 14)
