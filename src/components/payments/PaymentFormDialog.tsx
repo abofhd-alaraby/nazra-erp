@@ -36,7 +36,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { formatNumber, formatMoney } from "@/lib/format";
 import {
   PAYMENT_RECEIPT_OPTIONS,
-  type InvoicePaymentMethod,
+  type PaymentReceiptMethod,
 } from "../../../supabase/functions/_shared/payment-methods";
 
 type Customer = Database["public"]["Tables"]["customers"]["Row"];
@@ -56,7 +56,9 @@ const defaultValues = (
   customer_id: prefillCustomerId || "",
   invoice_id: prefillInvoiceId || "",
   amount: 0,
-  payment_method: "cash",
+  // لا طريقة افتراضية: العقد فيه أربع قيم للتحصيل ومفيش واحدة "الأصل". الحقل فاضي لحد
+  // ما المستخدم يختار، وpaymentSchema بيرفض الفاضي، والزرار معطّل قبل الاختيار.
+  payment_method: "" as PaymentFormData["payment_method"],
   cash_register_id: "",
   payment_date: new Date().toISOString().split("T")[0],
   reference_number: "",
@@ -289,17 +291,12 @@ const PaymentFormDialog = ({
           <Label>طريقة الدفع</Label>
           <Select
             value={watch("payment_method")}
-            onValueChange={(
-              v:
-                | "cash"
-                | "bank_transfer"
-                | "credit"
-                | "advance_payment"
-                | "installment",
-            ) => setValue("payment_method", v)}
+            onValueChange={(v: PaymentReceiptMethod) =>
+              setValue("payment_method", v)
+            }
           >
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue placeholder="اختر طريقة الدفع" />
             </SelectTrigger>
             <SelectContent>
               {PAYMENT_RECEIPT_OPTIONS.map((m) => (
@@ -371,10 +368,12 @@ const PaymentFormDialog = ({
   // says why, and the button does not pretend it will work.
   const blockedForRegister =
     watch("payment_method") === "cash" && cashRegisters.length === 0;
+  // مفيش طريقة افتراضية، فالزرار مش بيتفعّل قبل ما المستخدم يختار بنفسه.
+  const noMethodChosen = !watch("payment_method");
 
   const submitBtn = (
     <Button
-      disabled={isSubmitting || blockedForRegister}
+      disabled={isSubmitting || blockedForRegister || noMethodChosen}
       onClick={() => void experience.save()}
       className="flex-1 min-h-11"
     >
