@@ -3,7 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
 import { CompaniesScreen } from "@/pages/platform/companies/CompaniesScreen";
-import { daysUntil, type CompanyRow, type SubscriptionState } from "@/pages/platform/companies/types";
+import {
+  daysUntil,
+  type CompanyRow,
+  type SubscriptionState,
+} from "@/pages/platform/companies/types";
 
 export const Route = createFileRoute("/platform/companies")({
   component: CompaniesRoute,
@@ -35,7 +39,10 @@ interface OverviewRow {
   created_at: string;
 }
 
-function normalizeState(value: string | null, isActive: boolean | null): SubscriptionState {
+function normalizeState(
+  value: string | null,
+  isActive: boolean | null,
+): SubscriptionState {
   const v = (value ?? "").toLowerCase().replace(/_/g, "");
   if (v === "trial") return "trial";
   if (v === "active") return "active";
@@ -48,7 +55,9 @@ function normalizeState(value: string | null, isActive: boolean | null): Subscri
 
 async function fetchCompanies(): Promise<CompanyRow[]> {
   const client = supabase as unknown as {
-    rpc: (fn: string) => Promise<{ data: OverviewRow[] | null; error: unknown }>;
+    rpc: (
+      fn: string,
+    ) => Promise<{ data: OverviewRow[] | null; error: unknown }>;
   };
 
   const [overview, tiers] = await Promise.all([
@@ -60,7 +69,10 @@ async function fetchCompanies(): Promise<CompanyRow[]> {
   if (tiers.error) throw new Error("تعذّر تحميل الخطط");
 
   const tierById = new Map<string, string>(
-    (tiers.data ?? []).map((t) => [t.id as string, (t.subscription_tier as string) ?? "free"]),
+    (tiers.data ?? []).map((t) => [
+      t.id as string,
+      (t.subscription_tier as string) ?? "free",
+    ]),
   );
 
   return (overview.data ?? []).map((row): CompanyRow => {
@@ -70,7 +82,10 @@ async function fetchCompanies(): Promise<CompanyRow[]> {
       name: row.name,
       slug: row.slug,
       planTier: tierById.get(row.id) ?? "free",
-      subscription: normalizeState(row.effective_state ?? row.subscription_status, row.is_active),
+      subscription: normalizeState(
+        row.effective_state ?? row.subscription_status,
+        row.is_active,
+      ),
       trialDaysLeft: row.trial_ends_at ? daysUntil(row.trial_ends_at) : null,
       provisioning: userCount && userCount > 0 ? "complete" : "failed",
       provisioningMissing: userCount && userCount > 0 ? [] : ["مستخدم"],
@@ -91,8 +106,16 @@ function CompaniesRoute() {
     <CompaniesScreen
       rows={data ?? []}
       loading={isLoading}
-      error={error instanceof Error ? error.message : error ? "تعذّر تحميل الشركات" : null}
-      onCreated={() => queryClient.invalidateQueries({ queryKey: ["platform-companies"] })}
+      error={
+        error instanceof Error
+          ? error.message
+          : error
+            ? "تعذّر تحميل الشركات"
+            : null
+      }
+      onCreated={() =>
+        queryClient.invalidateQueries({ queryKey: ["platform-companies"] })
+      }
     />
   );
 }

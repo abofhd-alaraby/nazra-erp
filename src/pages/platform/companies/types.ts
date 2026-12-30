@@ -21,7 +21,11 @@ export type SubscriptionState =
  * الممكنة عمليًا: مكتمل أو فاشل. «ناقص» تظهر بس لو حساب القراءة لقى شركة
  * فعلًا ناقصة (مستخدم موجود وفترة أو دليل غايب) — وده بند، مش حالة عادية.
  */
-export type ProvisioningState = "complete" | "incomplete" | "failed" | "unknown";
+export type ProvisioningState =
+  | "complete"
+  | "incomplete"
+  | "failed"
+  | "unknown";
 
 export interface CompanyRow {
   id: string;
