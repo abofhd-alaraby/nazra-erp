@@ -70,5 +70,17 @@ begin
     (_j->>'mode')='archived' and coalesce((_j->>'business_rows')::bigint,0)>0);
 end $$;
 
+
+-- تفصيل: إيه الجداول اللي اتحسبت بيانات أعمال في شركة لسه متولدة
+do $$
+declare _j jsonb; _t uuid;
+begin
+  select ut.tenant_id into _t from public.user_tenants ut where ut.user_id='bbbbbbbb-0000-0000-0000-000000000002' limit 1;
+  perform set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000006', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','ffffffff-0000-0000-0000-000000000006','role','authenticated')::text, true);
+  _j := public.platform_tenant_row_counts(_t);
+  raise notice 'ROW_COUNTS_JSON %', _j::text;
+end $$;
+
 select seq as "#", test as "الفحص", expected as "المتوقع", actual as "اللي حصل",
        case when ok then 'نجح' else 'فشل' end as "النتيجة" from r order by seq;
