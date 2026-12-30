@@ -60,6 +60,8 @@ export interface GeographicReportInputs {
 }
 
 export interface IncomeStatementInputs {
+  /** تكلفة الفترة من الدفتر: (مصروف مدين) − (مصروف دائن) — تشمل 5100 وخصم المشتريات 4.2.2. */
+  ledgerCost: number;
   invoices: Array<{
     total_amount: number | null;
     subtotal: number | null;
@@ -71,7 +73,13 @@ export interface IncomeStatementInputs {
     total_amount: number | null;
     subtotal: number | null;
     tax_amount: number | null;
+    discount_amount: number | null;
     status: string | null;
+  }>;
+  creditNotes: Array<{
+    amount: number | null;
+    status: string | null;
+    created_at: string | null;
   }>;
   expenses: Array<{
     amount: number | null;
@@ -199,7 +207,9 @@ export const reportsQueryService = {
     // included in full and the boundary is the user's midnight, not UTC's.
     const periodStart = startOfDayIso(startDate);
     const periodEnd = startOfNextDayIso(endDate);
-    const [invoicesRes, purchasesRes, expensesRes, paymentsRes] =
+    // التكلفة من الدفتر، مش من المشتريات: المشتريات بضاعة دخلت المخزن، والتكلفة
+    // هي اللي خرجت مع البيع. الدالة بترجّع (مصروف مدين) − (مصروف دائن) للفترة.
+    const [invoicesRes, purchasesRes, expensesRes, creditNotesRes, paymentsRes, costRes] =
       await Promise.all([
         supabase
           .from("invoices")
@@ -209,7 +219,7 @@ export const reportsQueryService = {
           .in("status", SALES_COUNTED_STATUSES),
         supabase
           .from("purchase_invoices")
-          .select("total_amount, subtotal, tax_amount, status")
+          .select("total_amount, subtotal, tax_amount, discount_amount, status")
           .gte("created_at", periodStart)
           .lt("created_at", periodEnd)
           .in("status", PURCHASE_COUNTED_STATUSES),
@@ -220,22 +230,36 @@ export const reportsQueryService = {
           .lte("expense_date", localDateOnly(endDate))
           .in("status", EXPENSE_COUNTED_STATUSES),
         supabase
+          .from("credit_notes")
+          .select("amount, status, created_at")
+          .gte("created_at", periodStart)
+          .lt("created_at", periodEnd)
+          .eq("status", "confirmed"),
+        supabase
           .from("payments")
           .select("amount, payment_method")
           .gte("payment_date", localDateOnly(startDate))
           .lte("payment_date", localDateOnly(endDate)),
+        supabase.rpc("income_statement_cost", {
+          p_from: localDateOnly(startDate),
+          p_to: localDateOnly(endDate),
+        }),
       ]);
     if (invoicesRes.error) throw invoicesRes.error;
     if (purchasesRes.error) throw purchasesRes.error;
     if (expensesRes.error) throw expensesRes.error;
+    if (creditNotesRes.error) throw creditNotesRes.error;
     if (paymentsRes.error) throw paymentsRes.error;
+    if (costRes.error) throw costRes.error;
     return {
+      ledgerCost: Number(costRes.data ?? 0),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       invoices: (invoicesRes.data ?? []) as any,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       purchases: (purchasesRes.data ?? []) as any,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expenses: (expensesRes.data ?? []) as any,
+      creditNotes: (creditNotesRes.data ?? []) as any,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       payments: (paymentsRes.data ?? []) as any,
     };
