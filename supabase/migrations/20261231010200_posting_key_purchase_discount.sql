@@ -32,22 +32,19 @@ begin
                                   and conrelid = 'public.posting_account_map'::regclass));
   v_md5 := md5(v_def);
   raise notice 'KEYCONSTRAINT: db=%, md5=%', current_database(), v_md5;
+  -- القيد ممكن يغيب في بناء من الصفر لو حزمة المصالحة (20261230071000) ماتشغلتش.
+  -- مش بنوقف: الحزمة بتنشئه بنفسها بـ١٥ مفتاح في آخر الملف، فالترتيب مابيفرقش.
   if v_def is null then
-    raise exception 'KEYCONSTRAINT_GUARD: القيد posting_account_map_key_chk مش موجود';
+    raise notice 'KEYCONSTRAINT: القيد مش موجود على القاعدة دي — الحزمة هتنشئه بـ١٥ مفتاح';
   end if;
+  -- القيد موجود بنص تالت غير المنشورة وغير الموسّع = انحراف: وقف، مفيش تخطي.
   if v_md5 <> '83b55ede42e24c5703b61567d2fdb524' and position('PURCHASE_DISCOUNT' in v_def) = 0 then
-    -- قاعدة فيها بيانات = قاعدة حقيقية: الحارس بيفشل. قاعدة بناء من الصفر (مفيش
-    -- مستخدمين ولا شركات) مفيش فيها «منشورة» تقارن بيها، فبتتخطى بنداء صريح
-    -- SKIPPED بدل ما تعدّي في صمت.
-    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
-      raise exception 'KEYCONSTRAINT_GUARD: القيد اتغير عن المنشورة (md5=%)', v_md5;
-    end if;
-    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build posting_account_map_key_chk md5=%', v_md5;
+    raise exception 'KEYCONSTRAINT_GUARD: القيد اتغير عن المنشورة (md5=%)', v_md5;
   end if;
 end
 $guard$;
 
-alter table public.posting_account_map drop constraint posting_account_map_key_chk;
+alter table public.posting_account_map drop constraint if exists posting_account_map_key_chk;
 alter table public.posting_account_map
   add constraint posting_account_map_key_chk check (posting_key = any (array[
     'AP', 'AR', 'BANK', 'CASH', 'COGS', 'EXPENSE_DEFAULT', 'GR_IR', 'GR_IR_CLEARING',
