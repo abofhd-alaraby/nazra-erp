@@ -35,14 +35,8 @@ begin
   raise notice 'PHASE1: db=% handle_new_user md5=% len=%', current_database(), v_md5, v_len;
 
   if v_md5 not in ('672dc9c51f15e54770de0a4b42e91b7e', '8f3ce1db88da13ad3cec09116968cf03') then
-    -- قاعدة فيها بيانات = قاعدة حقيقية: الحارس بيفشل. قاعدة بناء من الصفر (مفيش
-    -- مستخدمين ولا شركات) مفيش فيها «منشورة» تقارن بيها، فبتتخطى بنداء صريح
-    -- SKIPPED بدل ما تعدّي في صمت.
-    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
-      raise exception 'PHASE1_GUARD: handle_new_user مختلفة عن المنشورة (md5=%, len=%) — الحزمة اتوقفت', v_md5, v_len
-        using hint = 'اقرأ نص الدالة من الكتالوج وقارنه قبل التطبيق.';
-    end if;
-    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build handle_new_user md5=% len=%', v_md5, v_len;
+    raise exception 'PHASE1_GUARD: handle_new_user مختلفة عن المنشورة (md5=%, len=%) — الحزمة اتوقفت', v_md5, v_len
+      using hint = 'اقرأ نص الدالة من الكتالوج وقارنه قبل التطبيق.';
   end if;
 
   if not exists (
@@ -56,10 +50,10 @@ begin
     -- نفس القاعدة: تريجر الوصل مالوش معنى في بناء من الصفر (المستودع نفسه
     -- بيعتبره اختياري في نسخة مبنية من ميجريشنز). على قاعدة فيها بيانات،
     -- غيابه عيب حقيقي والملف بيتوقف.
-    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+    if exists (select 1 from auth.users) then
       raise exception 'PHASE1_GUARD: تريجر on_auth_user_created مش موجود على auth.users';
     end if;
-    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build on_auth_user_created trigger';
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build on_auth_user_created trigger (مفيش مستخدمين في القاعدة)';
   end if;
 end
 $guard$;
