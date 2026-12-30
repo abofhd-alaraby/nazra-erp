@@ -14,28 +14,17 @@ declare
   _deleted int := 0;
   _kept int := 0;
 begin
-  -- بيمسح بالظبط الصفوف اللي الميجريشن سجّلتها في posting_map_backfill_log.
-  -- الصفوف اللي كانت موجودة قبل الحزمة مالهاش سجل، فمش بتتمسح.
-  -- الصف اللي حسابه عليه قيد محاسبي بيفضل (وقف آمن) ويسيب سطره في السجل.
-  with del as (
-    delete from public.posting_account_map m
-     using public.posting_map_backfill_log l
-     where l.tenant_id = m.tenant_id
-       and l.posting_key = m.posting_key
-       and l.backfill_run = 'b7c1e0d4-0000-4000-8000-000000180001'
-       and not exists (select 1 from public.journal_entries je where je.account_id = m.account_id)
-    returning m.tenant_id, m.posting_key
-  )
-  delete from public.posting_map_backfill_log g
-   using del d
-   where g.tenant_id = d.tenant_id and g.posting_key = d.posting_key
-     and g.backfill_run = 'b7c1e0d4-0000-4000-8000-000000180001';
-
+  -- صفوف الخريطة نفسها مابتتمسحش هنا. شكل الـ١٥ مفتاح بيملكه 20261230093000،
+  -- والرجوع بتاعه هو اللي بيرجّع الشركات لـ١١. لو الرجوع ده مسح الصفوف،
+  -- الشركات القائمة كانت هترجع ١١ والتجهيز يفضل يدي ١٥ — يعني شركة اترجعت
+  -- مش زي شركة اتجهزت. الرجوع هنا بيمسح سجل الباكفيل بتاعه بس.
+  delete from public.posting_map_backfill_log
+   where backfill_run = 'b7c1e0d4-0000-4000-8000-000000180001';
   get diagnostics _deleted = row_count;
-  raise notice 'rollback: صفوف من سجل الباكفيل اتحذفت = %', _deleted;
+  raise notice 'rollback: صفوف سجل الباكفيل اتحذفت = % (صفوف الخريطة اتسابت زي ما هي)', _deleted;
 
   select count(*) into _kept from public.posting_map_backfill_log;
-  raise notice 'rollback: صفوف باقية في السجل (حسابها عليه قيود) = %', _kept;
+  raise notice 'rollback: صفوف باقية في السجل = %', _kept;
 end $$;
 CREATE OR REPLACE FUNCTION private.ensure_full_posting_map(p_tenant uuid)
  RETURNS void
@@ -50,7 +39,7 @@ begin
       ('1110', 'النقدية',                        'asset',     'debit'),
       ('1120', 'البنوك',                          'asset',     'debit'),
       ('1130', 'ذمم العملاء',                     'asset',     'debit'),
-      ('1250', 'حساب تسوية استلام البضاعة',       'asset',     'debit'),
+      ('1250', 'حساب تسوية استلام البضاعة',       'liability', 'credit'),
       ('2110', 'ذمم الموردين',                    'liability', 'credit'),
       ('2120', 'ضريبة قيمة مضافة (مخرجات)',      'liability', 'credit'),
       ('4110', 'خصم مسموح به',                    'revenue',   'debit'),
