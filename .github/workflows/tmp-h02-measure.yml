@@ -1,0 +1,29 @@
+name: TMP H02 measure
+# TEMPORARY — measurement only, removed in the next commit on this branch.
+on:
+  push:
+    branches: [feat/platform-provision-tenant]
+  workflow_dispatch:
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+      - name: Build the database from this commit's migrations
+        run: |
+          npx --yes supabase@2 start
+          npx --yes supabase@2 db reset --yes
+      - name: Measure
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then echo "no DB_URL"; exit 2; fi
+          psql "$DB_URL" -v ON_ERROR_STOP=0 -f .ci/h02-measure.sql
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
