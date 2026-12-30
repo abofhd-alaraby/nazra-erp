@@ -100,6 +100,7 @@ declare
   _n      bigint;
   _struct_before bigint;
   _biz_before    bigint;
+  _struct_before_json jsonb;
   _overview record;
 begin
   if _admin is null or _tenant is null then
@@ -248,6 +249,7 @@ begin
   -- ---------------------------------------------------------------- الأرشفة
   _struct_before := (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint;
   _biz_before := (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint;
+  _struct_before_json := public.platform_tenant_row_counts(_tenant)->'structure';
 
   select public.platform_archive_tenant(_tenant, _company) into _j;
   insert into _res(check_name, expected, actual, ok)
@@ -271,6 +273,16 @@ begin
   values ('أرشفة: صفوف البنية زي ما هي', _struct_before::text,
           public.platform_tenant_row_counts(_tenant)->>'structure_rows',
           (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before);
+
+  -- probe: الفرق بالاسم — أنهي جدول بالظبط زاد في تصنيف البنية
+  insert into _res(check_name, expected, actual, ok)
+  select 'probe: فرق البنية بعد الأرشفة', 'مفيش جدول زاد',
+         coalesce(string_agg(x.k || ' ' || coalesce(x.v,'0') || '→' || coalesce(y.v,'0'), ' · '), 'مفيش فرق'),
+         count(*) filter (where coalesce(x.v,'0') <> coalesce(y.v,'0')) = 0
+    from (select key as k, value as v from jsonb_each_text(_struct_before_json)) x
+    full join (select key as k, value as v
+                 from jsonb_each_text(public.platform_tenant_row_counts(_tenant)->'structure')) y
+      using (k);
 
   -- ---------------------------------------------------------------- الإرجاع
   select public.platform_restore_tenant(_tenant) into _j;
@@ -338,6 +350,9 @@ begin
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: رجع tenant_id', 'uuid', coalesce(_t_new::text,'null'), _t_new is not null);
 
+  -- الحالة الحقيقية: نقرا بدور المالك (reset role) — القراءة تحت RLS كانت
+  -- بترجع صفر لأن المالك الجديد لسه مش عضو، فمش شايف صفوفه.
+  execute 'reset role';
   select count(*) into _cnt from public.user_tenants where tenant_id = _t_new;
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: عضوية واحدة بس للشركة', '1', _cnt::text, _cnt = 1);
@@ -357,6 +372,7 @@ begin
   select count(*) into _cnt from public.chart_of_accounts where tenant_id = _t_new;
   insert into _res(check_name, expected, actual, ok)
   values ('تجهيز: فيه دليل حسابات', '> 0', _cnt::text, _cnt > 0);
+  perform set_config('role', 'authenticated', true);
 
   -- ------------------------------------- فشل في النص: مفيش أي أثر (ذرّية)
   select count(*) into _n2 from public.tenants;
@@ -400,9 +416,11 @@ begin
     values ('سلَج مكرر: مرفوض', 'SLUG_TAKEN', _msg, _msg like '%SLUG_TAKEN%');
   end;
 
+  execute 'reset role';
   select count(*) into _cnt from public.tenants where lower(slug) = lower(_slug);
   insert into _res(check_name, expected, actual, ok)
   values ('سلَج مكرر: شركة واحدة بالسلَج ده', '1', _cnt::text, _cnt = 1);
+  perform set_config('role', 'authenticated', true);
 
   -- ----------------------------------- الشركة المؤرشفة مش شغّالة (أ)
   perform public.platform_enter_tenant(_t_new);
@@ -594,6 +612,8 @@ end $t3$;
 do $clean$
 declare _msg text;
 begin
+  -- التنظيف بدور المالك: حذف من auth.users ممنوع تحت authenticated
+  execute 'reset role';
   delete from public.platform_admins where user_id in (select admin_id from _fixture);
   delete from auth.users
    where id in (select admin_id from _fixture union select owner_id from _fixture);
