@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   INVOICE_PAYMENT_METHODS,
@@ -16,16 +16,37 @@ import {
 // public.payment_method is the authority (20251224113132_*.sql); this file fails if the code
 // list and the enum drift apart.
 
+/**
+ * Find the repo root by walking up from the working directory until a folder holds
+ * supabase/migrations.
+ *
+ * Neither cwd nor import.meta.url can be trusted on their own:
+ *  - a relative path from cwd passes on a developer machine and fails wherever the runner
+ *    starts somewhere else;
+ *  - import.meta.url is http://localhost/... under jsdom (the environment this repo's
+ *    vitest.config.ts sets), so fileURLToPath throws ERR_INVALID_URL_SCHEME there.
+ * Walking up from cwd uses only the filesystem: it works from the repo root, from any
+ * subfolder, and under any test environment.
+ */
+function findRepoRoot(start: string): string {
+  let dir = resolve(start);
+  for (let depth = 0; depth < 32; depth++) {
+    if (existsSync(join(dir, 'supabase', 'migrations'))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error(`supabase/migrations not found above ${start} (cwd=${process.cwd()})`);
+}
+
 describe('INVOICE_PAYMENT_METHODS', () => {
   it('is exactly the five values of public.payment_method, in the enum order', () => {
     // Resolved from this file, not from the process cwd: a relative path here passes on a
     // developer machine and fails in any runner that starts somewhere else.
     const migration = readFileSync(
-      fileURLToPath(
-        new URL(
-          '../../../../supabase/migrations/20251224113132_45851229-ef2f-4fec-81c0-21bfd56e0b5d.sql',
-          import.meta.url,
-        ),
+      join(
+        findRepoRoot(process.cwd()),
+        'supabase/migrations/20251224113132_45851229-ef2f-4fec-81c0-21bfd56e0b5d.sql',
       ),
       'utf8',
     );
