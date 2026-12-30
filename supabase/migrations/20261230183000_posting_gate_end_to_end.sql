@@ -33,6 +33,14 @@ declare
   _ar_ledger numeric; _ar_docs numeric;
   _cn_journal uuid; _cn_lines int; _cn_dr numeric; _cn_cr numeric; _cn_src int;
   _journals_before int; _journals_after int; _probe_left int;
+  _gr_lines int; _gr_dr numeric; _gr_cr numeric;
+  _pi_lines int; _pi_dr numeric; _pi_cr numeric;
+  _dn_lines int; _dn_dr numeric; _dn_cr numeric;
+  _doc_expected numeric; _pd text;
+  _entries_before int; _entries_after int;
+  _plog_before int; _plog_after int;
+  _docs_before int; _docs_after int;
+  _stock_before numeric; _stock_after numeric;
 begin
   -- (١) تثبيت التعريف والصلاحيات
   -- بصمة الجسم بتتثبت لـensure_full_posting_map لأن الميجريشن دي هي اللي بتملكها.
@@ -41,7 +49,7 @@ begin
   -- secdef وsearch_path والصلاحيات، والنتيجة نفسها بتتقيس في الفحص الحقيقي تحت.
   select md5(p.prosrc) into _h from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'private' and p.proname = 'ensure_full_posting_map';
-  if _h is distinct from '57f515993083d728580c915c74ea11c2' then
+  if _h is distinct from 'ffd1620209bca70c3c7ceb82ec11db48' then
     raise exception 'GATE FAILED: جسم ensure_full_posting_map اتغيّر (md5 %)', coalesce(_h,'<missing>');
   end if;
 
@@ -58,6 +66,14 @@ begin
   end if;
 
   select count(*) into _journals_before from public.journals;
+  select count(*) into _entries_before from public.journal_entries;
+  select count(*) into _plog_before from public.document_posting_log;
+  select (select count(*) from public.goods_receipts)
+       + (select count(*) from public.purchase_invoices)
+       + (select count(*) from public.invoices)
+       + (select count(*) from public.delivery_notes)
+       + (select count(*) from public.credit_notes) into _docs_before;
+  select coalesce(sum(quantity),0) into _stock_before from public.product_stock;
 
   -- (٢)+(٣) شركة حقيقية ومستند من كل عائلة — كله جوه معاملة فرعية بترجع في الآخر
   begin
@@ -131,6 +147,70 @@ begin
      where j.id = _cn_journal and j.source_type = 'credit_note' and j.source_id = _cn
        and j.tenant_id = _t and j.is_posted;
 
+    -- (٣ب) كل مستند مربوط بيوميته وسطوره — مش رأس اليومية بس.
+    -- القيمة المتوقعة بتتحسب من المستند نفسه، مش رقم مكتوب في البوابة.
+    select count(*), coalesce(sum(je.debit_amount),0), coalesce(sum(je.credit_amount),0)
+      into _gr_lines, _gr_dr, _gr_cr
+      from public.journals j join public.journal_entries je on je.journal_id = j.id
+     where j.tenant_id = _t and j.source_type = 'goods_receipt' and j.source_id = _gr and j.is_posted;
+    select coalesce(sum(gi.received_qty * gi.unit_cost),0) into _doc_expected
+      from public.goods_receipt_items gi where gi.receipt_id = _gr;
+    if _gr_lines < 2 then
+      raise exception 'GATE FAILED: قيد الاستلام فيه % سطر بس', _gr_lines;
+    end if;
+    if _gr_dr <> _doc_expected or _gr_cr <> _doc_expected then
+      raise exception 'GATE FAILED: قيد الاستلام مدين % · دائن % — قيمة الاستلام %', _gr_dr, _gr_cr, _doc_expected;
+    end if;
+
+    select count(*), coalesce(sum(je.debit_amount),0), coalesce(sum(je.credit_amount),0)
+      into _pi_lines, _pi_dr, _pi_cr
+      from public.journals j join public.journal_entries je on je.journal_id = j.id
+     where j.tenant_id = _t and j.source_type = 'purchase_invoice' and j.source_id = _pi and j.is_posted;
+    select coalesce(pi.total_amount,0) into _doc_expected
+      from public.purchase_invoices pi where pi.id = _pi;
+    if _pi_lines < 2 then
+      raise exception 'GATE FAILED: قيد فاتورة المشتريات فيه % سطر بس', _pi_lines;
+    end if;
+    if _pi_dr <> _doc_expected or _pi_cr <> _doc_expected then
+      raise exception 'GATE FAILED: قيد فاتورة المشتريات مدين % · دائن % — إجمالي الفاتورة %', _pi_dr, _pi_cr, _doc_expected;
+    end if;
+
+    select count(*), coalesce(sum(je.debit_amount),0), coalesce(sum(je.credit_amount),0)
+      into _dn_lines, _dn_dr, _dn_cr
+      from public.journals j join public.journal_entries je on je.journal_id = j.id
+     where j.tenant_id = _t and j.source_type = 'delivery_note' and j.source_id = _dn and j.is_posted;
+    select coalesce(sum(dni.delivered_qty * p.cost_price),0) into _doc_expected
+      from public.delivery_note_items dni join public.products p on p.id = dni.product_id
+     where dni.delivery_id = _dn;
+    if _dn_lines < 2 then
+      raise exception 'GATE FAILED: قيد إذن التسليم فيه % سطر بس', _dn_lines;
+    end if;
+    if _dn_dr <> _doc_expected or _dn_cr <> _doc_expected then
+      raise exception 'GATE FAILED: قيد إذن التسليم مدين % · دائن % — تكلفة التسليم %', _dn_dr, _dn_cr, _doc_expected;
+    end if;
+
+    -- عقد خصم المشتريات: الحساب اللي التجهيز بيزرعه، ونوعه، ورمز الحساب — على الشركة اللي اتجهزت هنا.
+    select c.code || '/' || c.account_type::text into _pd
+      from public.posting_account_map m join public.chart_of_accounts c on c.id = m.account_id
+     where m.tenant_id = _t and m.posting_key = 'PURCHASE_DISCOUNT';
+    if _pd is distinct from '4.2.2/revenue' then
+      raise exception 'GATE FAILED: عقد خصم المشتريات متوقع 4.2.2/revenue — الشركة اتجهزت بـ%', coalesce(_pd, '<مش مربوط>');
+    end if;
+
+    -- نوع كل مفتاح على الشركة اللي اتجهزت في التجربة نفسها (مش على شركة تانية بعد الرجوع).
+    select string_agg(m.posting_key || '=' || c.code || '/' || c.account_type::text, ', ') into _bad
+      from public.posting_account_map m join public.chart_of_accounts c on c.id = m.account_id
+     where m.tenant_id = _t and not (
+           (m.posting_key in ('CASH','BANK','AR','INVENTORY','VAT_RECEIVABLE') and c.account_type::text = 'asset')
+        or (m.posting_key in ('AP','VAT_PAYABLE') and c.account_type::text = 'liability')
+        or (m.posting_key in ('GR_IR','GR_IR_CLEARING') and c.account_type::text in ('asset','liability'))
+        or (m.posting_key in ('REVENUE','SALES_DISCOUNT','SALES_RETURNS') and c.account_type::text = 'revenue')
+        or (m.posting_key = 'PURCHASE_DISCOUNT' and c.account_type::text in ('revenue','expense'))
+        or (m.posting_key in ('COGS','EXPENSE_DEFAULT') and c.account_type::text = 'expense'));
+    if _bad is not null then
+      raise exception 'GATE FAILED: شركة البوابة عندها مفتاح بنوع غلط: %', _bad;
+    end if;
+
     -- إعادة تشغيل الخريطة: مفيش صف قائم بيتغيّر
     perform private.ensure_full_posting_map(_t);
     select md5(string_agg(posting_key || '=' || account_id::text, '|' order by posting_key))
@@ -199,6 +279,24 @@ begin
     raise notice 'GATE ENTRY_COUNT = % — FAIL', _probe_left;
     raise exception 'GATE FAILED: البوابة سابت % قيد في القاعدة', _probe_left;
   end if;
+
+  -- آثار الحركة والخريطة، مش رؤوس اليوميات بس: سطور القيود، سجل الترحيل، المستندات، المخزون.
+  select count(*) into _entries_after from public.journal_entries;
+  select count(*) into _plog_after from public.document_posting_log;
+  select (select count(*) from public.goods_receipts)
+       + (select count(*) from public.purchase_invoices)
+       + (select count(*) from public.invoices)
+       + (select count(*) from public.delivery_notes)
+       + (select count(*) from public.credit_notes) into _docs_after;
+  select coalesce(sum(quantity),0) into _stock_after from public.product_stock;
+
+  if _entries_after <> _entries_before or _plog_after <> _plog_before
+     or _docs_after <> _docs_before or _stock_after <> _stock_before then
+    raise exception 'GATE FAILED: آثار متبقية بعد البوابة (سطور %→% · سجل %→% · مستندات %→% · مخزون %→%)',
+      _entries_before, _entries_after, _plog_before, _plog_after, _docs_before, _docs_after, _stock_before, _stock_after;
+  end if;
+  raise notice 'GATE RESIDUE: سطور %→% · سجل %→% · مستندات %→% · مخزون %→%',
+    _entries_before, _entries_after, _plog_before, _plog_after, _docs_before, _docs_after, _stock_before, _stock_after;
   raise notice 'GATE ENTRY_COUNT = 0 — PASS';
 
   select string_agg(m.posting_key || '=' || c.account_type::text, ', ') into _bad
