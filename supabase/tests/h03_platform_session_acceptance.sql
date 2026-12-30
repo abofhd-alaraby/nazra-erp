@@ -1,8 +1,11 @@
 -- =====================================================================
--- H03 — اختبار قبول: جلسة مالك المنصة داخل شركة
+-- H03 — اختبار قبول: جلسة مالك المنصة داخل شركة + الأرشفة
 -- التشغيل:  psql "$DATABASE_URL" -f supabase/tests/h03_platform_session_acceptance.sql
 -- كل حاجة بتحصل جوه معاملة واحدة في الآخر بتتراجع (rollback).
 -- المخرجات: جدول نتيجة — الفحص · المتوقع · اللي حصل · نجح/فشل.
+--
+-- قاعدة التصميم: أي فحص بيقيس أثر حركة منصة، بيقيسه من **نفس المسار اللي
+-- الشاشة بتقرا منه** — `platform_tenants_overview` — مش من جدول محمي بـRLS.
 -- =====================================================================
 begin;
 
@@ -28,7 +31,7 @@ begin
   end loop;
 end $$;
 
--- مالك منصة نشط + شركة عليها بيانات
+-- مالك منصة نشط + شركة عليها أكبر عدد مستخدمين + اسمها
 create temp table _fx on commit drop as
 select
   (select pa.user_id from public.platform_admins pa
@@ -48,6 +51,7 @@ do $t$
 declare
   _admin  uuid := (select admin_id from _fx);
   _tenant uuid := (select tenant_id from _fx);
+  _company text := (select company_name from _fx);
   _member uuid;
   _v      uuid;
   _b      boolean;
@@ -56,10 +60,12 @@ declare
   _n      bigint;
   _struct_before bigint;
   _biz_before    bigint;
+  _overview record;
 begin
   if _admin is null or _tenant is null then
     insert into _res(check_name, expected, actual, ok)
-    values ('تهيئة', 'مالك منصة + شركة', 'ناقص: admin=' || coalesce(_admin::text,'-') || ' tenant=' || coalesce(_tenant::text,'-'), false);
+    values ('تهيئة', 'مالك منصة + شركة',
+            'ناقص: admin=' || coalesce(_admin::text,'-') || ' tenant=' || coalesce(_tenant::text,'-'), false);
     return;
   end if;
 
@@ -94,7 +100,6 @@ begin
   insert into _res(check_name, expected, actual, ok)
   values ('داخل جلسة: حد الاعتماد المالي', 'true', _b::text, _b is true);
 
-  -- قراءة بيانات شركة عبر RLS (بدون عضوية)
   if to_regclass('public.customers') is not null then
     begin
       select count(*) into _n from public.customers where tenant_id = _tenant;
@@ -108,7 +113,16 @@ begin
   end if;
 
   -- ---------------------------------------------------------------- جلسة منتهية
-  update public.platform_tenant_sessions set expires_at = now() - interval '1 minute' where admin_id = _admin;
+  -- الجدول بصفر سياسات، فالإنهاء بيتم بدور أعلى ثم نرجع لـauthenticated.
+  execute 'reset role';
+  update public.platform_tenant_sessions
+     set expires_at = now() - interval '1 minute'
+   where admin_id = _admin;
+  get diagnostics _n = row_count;
+  perform set_config('role', 'authenticated', true);
+
+  insert into _res(check_name, expected, actual, ok)
+  values ('جلسة منتهية: صف الجلسة اتعدّل', '1', _n::text, _n = 1);
 
   select public.get_current_tenant() into _v;
   insert into _res(check_name, expected, actual, ok)
@@ -139,7 +153,8 @@ begin
 
   begin
     perform public.platform_update_tenant(_tenant, 'x');
-    insert into _res(check_name, expected, actual, ok) values ('تعديل: اسم أقل من حرفين مرفوض', 'INVALID_COMPANY_NAME', 'مرّ', false);
+    insert into _res(check_name, expected, actual, ok)
+    values ('تعديل: اسم أقل من حرفين مرفوض', 'INVALID_COMPANY_NAME', 'مرّ', false);
   exception when others then
     get stacked diagnostics _msg = message_text;
     insert into _res(check_name, expected, actual, ok)
@@ -148,55 +163,50 @@ begin
 
   begin
     perform public.platform_archive_tenant(_tenant, 'اسم غلط');
-    insert into _res(check_name, expected, actual, ok) values ('أرشفة: اسم غلط مرفوض', 'NAME_MISMATCH', 'مرّ', false);
+    insert into _res(check_name, expected, actual, ok)
+    values ('أرشفة: اسم غلط مرفوض', 'NAME_MISMATCH', 'مرّ', false);
   exception when others then
     get stacked diagnostics _msg = message_text;
     insert into _res(check_name, expected, actual, ok)
     values ('أرشفة: اسم غلط مرفوض', 'NAME_MISMATCH', _msg, _msg like '%NAME_MISMATCH%');
   end;
 
+  -- ---------------------------------------------------------------- الأرشفة
   _struct_before := (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint;
   _biz_before := (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint;
 
-  select public.platform_archive_tenant(_tenant, (select company_name from _fx)) into _j;
+  select public.platform_archive_tenant(_tenant, _company) into _j;
   insert into _res(check_name, expected, actual, ok)
   values ('أرشفة: mode = archived', 'archived', coalesce(_j->>'mode','-'), (_j->>'mode') = 'archived');
 
+  -- من نفس المسار اللي الشاشة بتقرا منه
+  select * into _overview from public.platform_tenants_overview() o where o.id = _tenant;
   insert into _res(check_name, expected, actual, ok)
-  values ('أرشفة: الشركة لسه موجودة', 'موجودة',
-          (select count(*)::text from public.tenants where id = _tenant),
-          (select count(*) from public.tenants where id = _tenant) = 1);
+  values ('أرشفة: الشركة ظاهرة في overview', 'صف موجود', coalesce(_overview.name,'-'), _overview.id is not null);
 
   insert into _res(check_name, expected, actual, ok)
-  values ('أرشفة: archived_at اتسجل', 'مش null',
-          coalesce((select archived_at::text from public.tenants where id = _tenant), 'null'),
-          (select archived_at from public.tenants where id = _tenant) is not null);
+  values ('أرشفة: archived_at مسجّل', 'مش null',
+          coalesce(_overview.archived_at::text,'null'), _overview.archived_at is not null);
 
   insert into _res(check_name, expected, actual, ok)
-  values ('أرشفة: صفوف البنية لسه موجودة', '> 0', coalesce(_j->>'structure_rows','-'),
-          coalesce((_j->>'structure_rows')::bigint, 0) > 0);
-
-  -- البيانات بتفضل: الأعداد بعد الأرشفة زي قبلها بالظبط
-  insert into _res(check_name, expected, actual, ok)
-  values ('أرشفة: صفوف الشغل زي ما هي',
-          _biz_before::text,
-          (public.platform_tenant_row_counts(_tenant)->>'business_rows'),
+  values ('أرشفة: صفوف الشغل زي ما هي', _biz_before::text,
+          public.platform_tenant_row_counts(_tenant)->>'business_rows',
           (public.platform_tenant_row_counts(_tenant)->>'business_rows')::bigint = _biz_before);
 
   insert into _res(check_name, expected, actual, ok)
-  values ('أرشفة: صفوف البنية زي ما هي',
-          _struct_before::text,
-          (public.platform_tenant_row_counts(_tenant)->>'structure_rows'),
+  values ('أرشفة: صفوف البنية زي ما هي', _struct_before::text,
+          public.platform_tenant_row_counts(_tenant)->>'structure_rows',
           (public.platform_tenant_row_counts(_tenant)->>'structure_rows')::bigint = _struct_before);
 
+  -- ---------------------------------------------------------------- الإرجاع
   select public.platform_restore_tenant(_tenant) into _j;
   insert into _res(check_name, expected, actual, ok)
   values ('إرجاع: archived = false', 'false', coalesce(_j->>'archived','-'), (_j->>'archived') = 'false');
 
+  select * into _overview from public.platform_tenants_overview() o where o.id = _tenant;
   insert into _res(check_name, expected, actual, ok)
-  values ('إرجاع: archived_at بقى null', 'null',
-          coalesce((select archived_at::text from public.tenants where id = _tenant), 'null'),
-          (select archived_at from public.tenants where id = _tenant) is null);
+  values ('إرجاع: archived_at = null في overview', 'null',
+          coalesce(_overview.archived_at::text,'null'), _overview.archived_at is null);
 end
 $t$;
 
