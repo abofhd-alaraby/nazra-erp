@@ -627,6 +627,7 @@ declare
   _tenant  uuid := (select tenant_id from _fx);
   _owner   uuid := (select owner_id from _fixture);
   _arch    uuid;
+  _arch_name text;
   _login_a uuid := gen_random_uuid();
   _login_b uuid := gen_random_uuid();
   _v       uuid;
@@ -662,13 +663,15 @@ begin
 
   -- ------------------------------- (أ) شركة مؤرشفة: عضوها العادي بيتقفل
   execute 'reset role';
-  select ut.tenant_id into _arch from public.user_tenants ut where ut.user_id = _owner limit 1;
+  select ut.tenant_id, t.name into _arch, _arch_name
+    from public.user_tenants ut join public.tenants t on t.id = ut.tenant_id
+   where ut.user_id = _owner limit 1;
   perform set_config('role', 'authenticated', true);
   if _arch is null then
     insert into _res(check_name, expected, actual, ok)
     values ('أرشفة: شركة العضو موجودة للقياس', 'شركة', 'مفيش', false);
   else
-    perform public.platform_archive_tenant(_arch, (select t.name from public.tenants t where t.id = _arch));
+    perform public.platform_archive_tenant(_arch, _arch_name);
 
     perform set_config('request.jwt.claims',
       json_build_object('sub', _owner, 'role', 'authenticated')::text, true);
