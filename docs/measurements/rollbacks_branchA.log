@@ -1,0 +1,81 @@
+## قاعدة القياس: host=/tmp/nazra-pg port=5433 user=postgres dbname=nazra_rb7
+## الرأس: 06ac361ca11f13793fb3af7c3aa47a4754976959
+## شجرة الميجريشنات (subtree ‏supabase/migrations): e2d926236edb1fc395d7f3678984d98659095c65
+## عدد ملفات الميجريشن: 339
+## ترتيب الرجوع: عكسي بالتاريخ (الأحدث الأول)
+## كل ملف بيتنفذ بـ--single-transaction (نفس ضمان run_package.sh) — فشل في النص بيرجّع الملف كله
+
+### 20261230107000_grants_tenants_write_authenticated_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230106000_grants_match_live_residual_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230105000_revert_h01a_tenant_policies_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230104000_shape_parity_pkey_and_status_chk_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230103000_security_parity_rls_and_invoker_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230102000_truncate_revoke_before_columns_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230101000_repo_missing_constraints_indexes_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230095000_grants_match_live_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+## حالة الكتالوج بعد الرجوع
+    أعمدة private.truncate_revoke_before = relname,role_name,captured_at
+    فهرس idx_invoices_warehouse = 0
+    سياسات tenants/user_tenants = 2
+    منح الجداول (public/private) = 2792
+    منح الدوال (public/private) = 776
+    RLS على money_gate_baseline = false
+    security_invoker = لا يوجد
+
+## مطابقة الكتالوج بعد الرجوع — pre8 مقابل rb7
+## الرأس: 06ac361ca11f13793fb3af7c3aa47a4754976959 · الشجرة: e2d926236edb1fc395d7f3678984d98659095c65
+column_grants.tsv diff_lines=0
+columns.tsv diff_lines=0
+constraints.tsv diff_lines=0
+cron_jobs.tsv diff_lines=6
+default_acl.tsv diff_lines=0
+enums.tsv diff_lines=0
+event_triggers.tsv diff_lines=0
+ext_members.tsv diff_lines=0
+extensions.tsv diff_lines=0
+function_grants.tsv diff_lines=0
+functions.tsv diff_lines=0
+grants.tsv diff_lines=0
+indexes.tsv diff_lines=0
+inheritance.tsv diff_lines=0
+policies.tsv diff_lines=0
+publications.tsv diff_lines=0
+relations.tsv diff_lines=0
+schemas.tsv diff_lines=0
+sequences.tsv diff_lines=0
+triggers.tsv diff_lines=0
+views.tsv diff_lines=0
+
+$ diff <(sort pre8/cron_jobs.tsv | sed -E 's/"database":"[^"]*"/"database":"<db>"/') <(sort rb7/cron_jobs.tsv | sed -E 's/"database":"[^"]*"/"database":"<db>"/')
+(مفيش مخرج = صفر فرق)
+
+## ذرّية رجوع 20261230104000 عند فشل مزروع
+## الرأس: 06ac361ca11f13793fb3af7c3aa47a4754976959 · شجرة الميجريشنات: e2d926236edb1fc395d7f3678984d98659095c65
+## الخطوة ١: رجوع 107000 و106000 و105000 (تمهيد للوصول لـ104000)
+    20261230107000_grants_tenants_write_authenticated_rollback: تم
+    20261230106000_grants_match_live_residual_rollback: تم
+    20261230105000_revert_h01a_tenant_policies_rollback: تم
+## الخطوة ٢: الحالة قبل رجوع 104000
+    PRIMARY KEY (obj_oid, role_name) | CHECK ((status = ANY (ARRAY['running'::text, 'ok'::text, 'failed'::text, 'abandoned'::text])))
+## الخطوة ٣: نفس ملف الرجوع + فشل مزروع في آخره (select 1/0) داخل معاملة واحدة
+    exit=3
+    psql:/tmp/tmp.wAJ8ZJMtiD:32: ERROR:  division by zero
+## الخطوة ٤: الحالة بعد الفشل المزروع
+    PRIMARY KEY (obj_oid, role_name) | CHECK ((status = ANY (ARRAY['running'::text, 'ok'::text, 'failed'::text, 'abandoned'::text])))
+## الحكم: ذرّي — القاعدة رجعت لحالتها الكاملة، ولا جزء من الرجوع ثبت
