@@ -2,11 +2,28 @@
 -- Every row is marked: names start with "اختبار -" and notes contain TEST-SEED.
 do $$
 declare
+  v_uid uuid;
   v_tenant uuid;
+  v_res jsonb;
   v_cat_house uuid; v_cat_feed uuid; v_cat_water uuid; v_cat_spare uuid;
 begin
-  select id into v_tenant from tenants order by created_at limit 1;
-  if v_tenant is null then raise exception 'no tenant'; end if;
+  -- التجهيز بيمر على نفس دالة الزرع اللي provision_tenant_core بيناديها:
+  -- private.seed_tenant_chart. مش بنكرر أرقام الدليل هنا، ومش محتاجين جلسة
+  -- مصادقة (auth.uid() بيرجّع NULL على أي نسخة مسترجعة، فالـseed لازم يشتغل
+  -- من غير مستخدم مصادق).
+  select id into v_tenant from public.tenants where name = 'اختبار - شركة البذور' limit 1;
+
+  if v_tenant is null then
+    insert into public.tenants (name, slug, is_active)
+    values ('اختبار - شركة البذور', 'seed-test-company', true)
+    returning id into v_tenant;
+
+    perform private.seed_tenant_chart(v_tenant);
+    perform private.seed_tenant_fiscal_periods(v_tenant);
+    raise notice 'seeded tenant % via private.seed_tenant_chart', v_tenant;
+  else
+    raise notice 'seed tenant already exists: %', v_tenant;
+  end if;
 
   -- categories
   insert into product_categories (tenant_id, name, description, sort_order)

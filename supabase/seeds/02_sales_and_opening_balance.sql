@@ -11,7 +11,8 @@ declare
   v_fp uuid;
   i int := 0;
 begin
-  select id into v_tenant from tenants order by created_at limit 1;
+  select id into v_tenant from public.tenants where name = 'اختبار - شركة البذور' limit 1;
+  if v_tenant is null then raise exception 'run 01_master_data.sql first'; end if;
 
   -- Idempotent: this seed moves balances by direct UPDATE as well as by journal, so a
   -- second run used to double them (the test tenant ended up with bank 200000 against a
