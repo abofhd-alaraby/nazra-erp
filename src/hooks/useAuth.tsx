@@ -339,7 +339,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // H03: جلسة مالك المنصة على شركة معيّنة صف في الداتابيز — الخروج من
       // التطبيق مش بيمسحه، فبنقفله هنا قبل ما ننهي الـJWT. لو المستخدم مش
       // مالك منصة النداء بيرجع خطأ وبنعدّيه؛ الخروج مايتعلقش بيه.
-      const { error: leaveError } = await supabase.rpc("platform_leave_tenant" as never);
+      const { error: leaveError } = await supabase.rpc(
+        "platform_leave_tenant" as never,
+      );
       if (leaveError && leaveError.code !== "42501") {
         console.warn("platform_leave_tenant failed", leaveError.message);
       }

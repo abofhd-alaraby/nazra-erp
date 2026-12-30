@@ -2,9 +2,13 @@
 # =====================================================================
 # H02 — اختبار التزامن: تجهيزان بنفس السلَج في نفس اللحظة
 #
-# بيتشغّل مرتين psql متوازيين على نفس القاعدة. المتوقع: واحد بس ينجح،
+# بيشغّل عمليتين psql متوازيين على نفس القاعدة. المتوقع: واحد بس ينجح،
 # والتاني يرفض SLUG_TAKEN. لو الاتنين نجحوا يبقى القفل مش شغّال (النواة
 # بتولّد سلَجًا بديل -xxxx وده اللي القفل بيمنعه).
+#
+# الـfixture بيصنع مالك منصة super_admin بنفسه: القاعدة المبنية من
+# الميجريشنز مفيهاش أي مستخدم، والاعتماد على الموجود بيوقف السكربت قبل
+# ما يقيس أي حاجة.
 #
 # التشغيل:  DATABASE_URL=postgres://... bash supabase/tests/h02_provision_concurrency.sh
 # المخرجات: جدول نتيجة + كود خروج 0 لو النتيجة صح، 1 لو غلط.
@@ -14,22 +18,36 @@ set -u
 : "${DATABASE_URL:?DATABASE_URL مطلوب}"
 PSQL=(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -At)
 
-slug="conc-$(date +%s)-$$"
-out1=$(mktemp); out2=$(mktemp); err1=$(mktemp); err2=$(mktemp)
+tag="conc-$(date +%s)-$$"
+slug="$tag"
 
-# مالك منصة (super_admin) + مرشّح مالك متاح
-read -r admin owner <<<"$("${PSQL[@]}" -c "
-  select pa.user_id, c.id
-    from public.platform_admins pa
-    cross join lateral public.platform_owner_candidates(null, 1) c
-   where pa.is_active and pa.role = 'super_admin'
-   order by pa.created_at
-   limit 1;")"
+# --- الـfixture: مالك منصة + حساب مالك شركة، الاتنين جداد -----------------
+ids=$("${PSQL[@]}" -c "
+  with a as (
+    insert into auth.users (id, email, email_confirmed_at, created_at, updated_at)
+    values (gen_random_uuid(), 'conc-admin-$tag@local.test', now(), now(), now())
+    returning id),
+  pa as (
+    insert into public.platform_admins (user_id, role, is_active)
+    select a.id, 'super_admin', true from a
+    returning user_id),
+  o as (
+    insert into auth.users (id, email, email_confirmed_at, created_at, updated_at)
+    values (gen_random_uuid(), 'conc-owner-$tag@local.test', now(), now(), now())
+    returning id)
+  select (select user_id from pa), (select id from o);") || {
+  echo "تعذّر تجهيز مالك منصة للاختبار — راجع رسالة الخطأ فوق." >&2
+  exit 1
+}
 
-if [ -z "${admin:-}" ] || [ -z "${owner:-}" ]; then
-  echo "تعذّر التجهيز: مفيش مالك منصة super_admin أو مفيش مرشّح مالك." >&2
+admin="${ids%%|*}"
+owner="${ids##*|}"
+if [ -z "$admin" ] || [ -z "$owner" ]; then
+  echo "تعذّر التجهيز: admin='$admin' owner='$owner'" >&2
   exit 1
 fi
+
+out1=$(mktemp); out2=$(mktemp); err1=$(mktemp); err2=$(mktemp)
 
 run_one() {
   local out=$1 err=$2
@@ -51,16 +69,18 @@ p2=$!
 wait $p1 $p2
 c1=$(cat "$out1.code"); c2=$(cat "$out2.code")
 
-# التنظيف: الحذف الفعلي للشركة ممنوع (activity_logs append-only — ZA001)،
-# فبنسجّل المعرّف بدل ما نفشل بصمت.
-leftover=$("${PSQL[@]}" -c "select id from public.tenants where slug = '$slug';" 2>/dev/null | head -1)
-"${PSQL[@]}" -c "delete from public.tenants where slug = '$slug';" >/dev/null 2>&1
-leftover_after=$("${PSQL[@]}" -c "select id from public.tenants where slug = '$slug';" 2>/dev/null | head -1)
-
 successes=0
 [ "$c1" -eq 0 ] && successes=$((successes + 1))
 [ "$c2" -eq 0 ] && successes=$((successes + 1))
 taken=$(grep -l "SLUG_TAKEN" "$err1" "$err2" 2>/dev/null | wc -l | tr -d ' ')
+
+# التنظيف: الحذف الفعلي للشركة ممنوع (activity_logs append-only — ZA001)،
+# فبنسجّل اللي فضل بدل ما نفشل بصمت.
+leftover=$("${PSQL[@]}" -c "select id from public.tenants where slug = '$slug';" 2>/dev/null | head -1)
+"${PSQL[@]}" -c "delete from public.tenants where slug = '$slug';" >/dev/null 2>&1
+"${PSQL[@]}" -c "delete from public.platform_admins where user_id = '$admin';" >/dev/null 2>&1
+"${PSQL[@]}" -c "delete from auth.users where id in ('$admin','$owner');" >/dev/null 2>&1
+leftover_after=$("${PSQL[@]}" -c "select id from public.tenants where slug = '$slug';" 2>/dev/null | head -1)
 
 printf '%-42s %s\n' "السلَج" "$slug"
 printf '%-42s %s\n' "نداء 1 (كود الخروج)" "$c1"

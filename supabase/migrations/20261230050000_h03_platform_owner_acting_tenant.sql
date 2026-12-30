@@ -602,7 +602,11 @@ declare
     'company_settings', 'tenant_appearance', 'role_field_permissions',
     -- append-only وعليهم FK على tenants: التجهيز نفسه بيكتبهم لكل شركة جديدة،
     -- فمستحيل يتصنّفوا بيانات أعمال وإلا الحذف الفعلي يبقى مستحيل للأبد.
-    'activity_logs', 'audit_trail'
+    'activity_logs', 'audit_trail',
+    -- H03: الجدولين دول أخدوا tenant_id في الميجريشن ده نفسه. سطر تدقيق
+    -- الأرشفة وصّف جلسة منصة مش بيانات أعمال، وكان بيزوّد business_rows
+    -- بعد كل أرشفة (3 → 4 في القياس). الاتنين سجلات منصة عن الشركة.
+    'platform_audit_logs', 'platform_tenant_sessions'
   ];
   _business  jsonb := '{}'::jsonb;
   _struct    jsonb := '{}'::jsonb;

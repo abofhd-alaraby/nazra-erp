@@ -8,7 +8,16 @@
  */
 import { useEffect, useState } from "react";
 
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from "@/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from "@/ui";
 import { AlertTriangle, Archive } from "@/ui/icons";
 import { supabase } from "@/integrations/supabase/client";
 import type { CompanyRow } from "./types";
@@ -28,7 +37,11 @@ interface Preview {
   structure: Record<string, number>;
 }
 
-export function DeleteCompanyDialog({ company, onOpenChange, onDone }: DeleteCompanyDialogProps) {
+export function DeleteCompanyDialog({
+  company,
+  onOpenChange,
+  onDone,
+}: DeleteCompanyDialogProps) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(false);
   const [typed, setTyped] = useState("");
@@ -42,7 +55,10 @@ export function DeleteCompanyDialog({ company, onOpenChange, onDone }: DeleteCom
     setPreview(null);
     setLoading(true);
     void supabase
-      .rpc("platform_tenant_archive_preview" as never, { _tenant_id: company.id } as never)
+      .rpc(
+        "platform_tenant_archive_preview" as never,
+        { _tenant_id: company.id } as never,
+      )
       .then(({ data, error: rpcError }) => {
         setLoading(false);
         if (rpcError) {
@@ -56,10 +72,13 @@ export function DeleteCompanyDialog({ company, onOpenChange, onDone }: DeleteCom
   async function confirm() {
     if (!company) return;
     setBusy(true);
-    const { error: rpcError } = await supabase.rpc("platform_archive_tenant" as never, {
-      _tenant_id: company.id,
-      _confirm_name: typed,
-    } as never);
+    const { error: rpcError } = await supabase.rpc(
+      "platform_archive_tenant" as never,
+      {
+        _tenant_id: company.id,
+        _confirm_name: typed,
+      } as never,
+    );
     setBusy(false);
     if (rpcError) {
       setError(
@@ -76,7 +95,10 @@ export function DeleteCompanyDialog({ company, onOpenChange, onDone }: DeleteCom
   const counts = preview ? Object.entries(preview.business).slice(0, 6) : [];
 
   return (
-    <Dialog open={company !== null} onOpenChange={(next) => !busy && onOpenChange(next)}>
+    <Dialog
+      open={company !== null}
+      onOpenChange={(next) => !busy && onOpenChange(next)}
+    >
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -93,25 +115,37 @@ export function DeleteCompanyDialog({ company, onOpenChange, onDone }: DeleteCom
         {preview && (
           <div className="flex flex-col gap-2 py-1">
             <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-2xs leading-relaxed text-foreground">
-                <div className="mb-1 font-bold">
-                  {preview.business_rows} صف شغل في {Object.keys(preview.business).length} جدول، و{preview.structure_rows} صف تجهيز — كلهم هيفضلوا مكانهم:
-                </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-                  {counts.map(([table, n]) => (
-                    <span key={table}>
-                      {table} <b className="font-bold text-foreground">{n}</b>
-                    </span>
-                  ))}
-                  {Object.keys(preview.business).length > 6 && <span>وغيرها…</span>}
-                  <span className="text-muted-foreground/80">(اللي بيتغير حاجة واحدة: الشركة بتختفي من القائمة.)</span>
-                </div>
+              <div className="mb-1 font-bold">
+                {preview.business_rows} صف شغل في{" "}
+                {Object.keys(preview.business).length} جدول، و
+                {preview.structure_rows} صف تجهيز — كلهم هيفضلوا مكانهم:
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                {counts.map(([table, n]) => (
+                  <span key={table}>
+                    {table} <b className="font-bold text-foreground">{n}</b>
+                  </span>
+                ))}
+                {Object.keys(preview.business).length > 6 && (
+                  <span>وغيرها…</span>
+                )}
+                <span className="text-muted-foreground/80">
+                  (اللي بيتغير حاجة واحدة: الشركة بتختفي من القائمة.)
+                </span>
+              </div>
             </div>
 
             <label className="flex flex-col gap-1">
               <span className="text-2xs font-bold text-foreground">
-                اكتب اسم الشركة للتأكيد: <span className="text-muted-foreground">{preview.company}</span>
+                اكتب اسم الشركة للتأكيد:{" "}
+                <span className="text-muted-foreground">{preview.company}</span>
               </span>
-              <Input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={busy} className="h-9 text-xs" />
+              <Input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                disabled={busy}
+                className="h-9 text-xs"
+              />
             </label>
           </div>
         )}
@@ -124,7 +158,12 @@ export function DeleteCompanyDialog({ company, onOpenChange, onDone }: DeleteCom
         )}
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
             إلغاء
           </Button>
           <Button

@@ -31,12 +31,51 @@ begin
   end loop;
 end $$;
 
+-- ---------------------------------------------------------------------
+-- الـfixture بيصنع نفسه. قاعدة مبنية من الميجريشنز مفيهاش أي مستخدم ولا
+-- مالك منصة، فالاعتماد على الموجود كان بيوقف الاختبار عند اختيار المالك
+-- قبل ما يوصل لأي فحص (الصف 25 والتزامن ما اتقاسوش خالص).
+-- كل ده جوه نفس المعاملة اللي بتتراجع في الآخر.
+-- ---------------------------------------------------------------------
+create temp table _fixture (
+  admin_id uuid,
+  owner_id uuid
+) on commit drop;
+grant select on _fixture to authenticated;
+
+do $fx$
+declare
+  _admin uuid := gen_random_uuid();
+  _owner uuid := gen_random_uuid();
+  _tag   text := substr(replace(gen_random_uuid()::text, '-', ''), 1, 10);
+begin
+  -- حساب مالك المنصة
+  begin
+    insert into auth.users (id, email, email_confirmed_at, created_at, updated_at)
+    values (_admin, 'acpt-admin-' || _tag || '@local.test', now(), now(), now());
+  exception when others then
+    raise exception 'fixture: مقدرناش ننشئ حساب مالك المنصة (%)', sqlerrm;
+  end;
+
+  insert into public.platform_admins (user_id, role, is_active)
+  values (_admin, 'super_admin', true)
+  on conflict (user_id) do update set role = 'super_admin', is_active = true;
+
+  -- حساب يصلح مالك شركة: بريد مؤكد، مش مالك منصة، ومش تابع لشركة
+  begin
+    insert into auth.users (id, email, email_confirmed_at, created_at, updated_at)
+    values (_owner, 'acpt-owner-' || _tag || '@local.test', now(), now(), now());
+  exception when others then
+    raise exception 'fixture: مقدرناش ننشئ حساب المالك المرشّح (%)', sqlerrm;
+  end;
+
+  insert into _fixture (admin_id, owner_id) values (_admin, _owner);
+end $fx$;
+
 -- مالك منصة نشط + شركة عليها أكبر عدد مستخدمين + اسمها
 create temp table _fx on commit drop as
 select
-  (select pa.user_id from public.platform_admins pa
-    where pa.is_active and pa.role = 'super_admin'
-    order by pa.created_at limit 1) as admin_id,
+  (select f.admin_id from _fixture f) as admin_id,
   (select t.id from public.tenants t
     where t.archived_at is null
     order by (select count(*) from public.user_tenants ut where ut.tenant_id = t.id) desc
@@ -278,7 +317,7 @@ begin
   perform set_config('role', 'authenticated', true);
 
   -- ---------------------------------------------------------- التجهيز
-  select c.id into _owner from public.platform_owner_candidates(null, 1) c limit 1;
+  select f.owner_id into _owner from _fixture f;
   if _owner is null then
     insert into _res(check_name, expected, actual, ok)
     values ('تجهيز: فيه مرشّح مالك متاح', 'مرشّح واحد على الأقل', 'مفيش', false);
@@ -489,6 +528,22 @@ begin
   perform set_config('app.acpt_done','1',true);
 end
 $t2$;
+
+-- تنظيف الـfixture جوه نفس المعاملة (الـrollback بيمسح كل حاجة على أي حال،
+-- بس بنثبت إن المسار شغّال ومش سايب أثر).
+do $clean$
+declare _msg text;
+begin
+  delete from public.platform_admins where user_id in (select admin_id from _fixture);
+  delete from auth.users
+   where id in (select admin_id from _fixture union select owner_id from _fixture);
+  insert into _res(check_name, expected, actual, ok)
+  values ('fixture: اتمسح في الآخر', '0 مستخدم', 'اتمسح', true);
+exception when others then
+  get stacked diagnostics _msg = message_text;
+  insert into _res(check_name, expected, actual, ok)
+  values ('fixture: اتمسح في الآخر', '0 مستخدم', _msg, false);
+end $clean$;
 
 select n as "#", check_name as "الفحص", expected as "المتوقع", actual as "اللي حصل",
        case when ok then 'نجح' else 'فشل' end as "النتيجة"
