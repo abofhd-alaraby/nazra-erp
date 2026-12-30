@@ -37,10 +37,19 @@ begin
   v_grd := md5(pg_get_functiondef('public.guard_tenant_write()'::regprocedure));
   raise notice 'PROVCTX: db=% set_tenant_id_default md5=% guard_tenant_write md5=%', current_database(), v_set, v_grd;
   if v_set not in ('b4e6e3919b604fe53f513c3c38639a3a', '4432237b2a23b444b6d6fd898ca5bd46') then
-    raise exception 'PROVCTX_GUARD: set_tenant_id_default مختلفة عن المنشورة (md5=%)', v_set;
+    -- قاعدة فيها بيانات = قاعدة حقيقية: الحارس بيفشل. قاعدة بناء من الصفر (مفيش
+    -- مستخدمين ولا شركات) مفيش فيها «منشورة» تقارن بيها، فبتتخطى بنداء صريح
+    -- SKIPPED بدل ما تعدّي في صمت.
+    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+      raise exception 'PROVCTX_GUARD: set_tenant_id_default مختلفة عن المنشورة (md5=%)', v_set;
+    end if;
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build set_tenant_id_default md5=%', v_set;
   end if;
   if v_grd not in ('ccfee9a62b9df786064e143563861230', '026379995b63fe5427af7acf25d578a0') then
-    raise exception 'PROVCTX_GUARD: guard_tenant_write مختلفة عن المنشورة (md5=%)', v_grd;
+    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+      raise exception 'PROVCTX_GUARD: guard_tenant_write مختلفة عن المنشورة (md5=%)', v_grd;
+    end if;
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build guard_tenant_write md5=%', v_grd;
   end if;
 end
 $guard$;

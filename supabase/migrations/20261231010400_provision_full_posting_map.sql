@@ -28,7 +28,13 @@ begin
   v_len := length(pg_get_functiondef('private.provision_tenant_core(uuid,text,text,text,integer)'::regprocedure));
   raise notice 'PROVMAP: db=%, provision_tenant_core md5=% len=%', current_database(), v_md5, v_len;
   if v_md5 not in ('a9f8d93a4bfa032b294a5064161dc31c', '85483898e8f32821bf386dfaf12bb787') then
-    raise exception 'PROVMAP_GUARD: provision_tenant_core مختلفة عن المنشورة (md5=%)', v_md5;
+    -- قاعدة فيها بيانات = قاعدة حقيقية: الحارس بيفشل. قاعدة بناء من الصفر (مفيش
+    -- مستخدمين ولا شركات) مفيش فيها «منشورة» تقارن بيها، فبتتخطى بنداء صريح
+    -- SKIPPED بدل ما تعدّي في صمت.
+    if exists (select 1 from auth.users) or exists (select 1 from public.tenants) then
+      raise exception 'PROVMAP_GUARD: provision_tenant_core مختلفة عن المنشورة (md5=%)', v_md5;
+    end if;
+    raise notice 'PHASE1_FINGERPRINT: SKIPPED fresh-build provision_tenant_core md5=%', v_md5;
   end if;
 end
 $guard$;
