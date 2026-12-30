@@ -35,16 +35,19 @@ echo "## ٢) توليد المستندات من اللقطة + البناء"
 GEN_OUT=$(python3 scripts/parity/gen_parity_docs.py --snapshot scripts/parity/live_catalog.json --dsn "$DSN" --out docs 2>&1)
 echo "$GEN_OUT"
 echo "$GEN_OUT" | grep -q '^wrote 3 docs' || { echo "النتيجة: المولّد مامشيش — التوليد فشل، والفحص مش صالح"; exit 1; }
+PERM_OUT=$(python3 scripts/parity/effective_permissions.py --snapshot scripts/parity/live_catalog.json --dsn "$DSN" --out docs 2>&1)
+echo "$PERM_OUT"
+echo "$PERM_OUT" | grep -q '^wrote PERMISSIONS_branchA.md' || { echo "النتيجة: مولّد الصلاحيات مامشيش"; exit 1; }
 echo
 
 echo "## ٣) بصمات المستندات المولّدة"
 sha256sum docs/OBJECT_TABLE_branchA.md docs/GRANTS_TABLE_branchA.md \
-  docs/EXPECTED_DIVERGENCES_branchA.md docs/METHOD_branchA.md
+  docs/EXPECTED_DIVERGENCES_branchA.md docs/METHOD_branchA.md docs/PERMISSIONS_branchA.md
 echo
 
 echo "## ٤) الفحص: أي فرق عن الملتزم يعني المستندات قديمة"
 if git diff --exit-code --stat docs/OBJECT_TABLE_branchA.md docs/GRANTS_TABLE_branchA.md \
-   docs/EXPECTED_DIVERGENCES_branchA.md docs/METHOD_branchA.md; then
+   docs/EXPECTED_DIVERGENCES_branchA.md docs/METHOD_branchA.md docs/PERMISSIONS_branchA.md docs/PERMISSIONS_branchA.md; then
   echo "النتيجة: صفر فرق — المستندات المولّدة مطابقة للملتزمة"
 else
   echo "النتيجة: فيه فرق — المستندات الملتزمة مش من نفس المدخلات"

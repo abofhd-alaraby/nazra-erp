@@ -1,9 +1,9 @@
-## رأس الالتزام: ba0fc6964d579a0f12f97e8c99e8872676ff42d5
+## رأس الالتزام: 60b50d1f92c02440f667f18c5ab7bef3deee7085
 ## شجرة الميجريشنات: e2d926236edb1fc395d7f3678984d98659095c65
 ## ملفات الميجريشن: 339
 ## بصمة اللقطة: 93f10c8780e57e390ac0fe82e835175aae1af2bccc48622f96c3ce729dd978cc  scripts/parity/live_catalog.json
-## بصمة المولّد: 23da1d723758430094a63e9b741ff9c2e2575cd853a771ff075a9d9a9b96c532
-## بصمة القالب: d5adf10a74b7000dacc1ffe0488f3dee192fffaef02643d79a9a07cac3a9d496
+## بصمة المولّد: c80c00d559917835533015a10976fdb18401587bbd890acb37b611ddd42a4ff9
+## بصمة القالب: 8564e84a9b4c297d373273c3380a9e53deeabdd245a04bb72dcc171cb117bcce
 ## سكربت البناء: من الالتزام b47f3ae · 973f10067e394d3bec39a437fde1ea313e5b97849dd7500aa15ae729a7e6a2b1
 
 ## ١) بناء قاعدة من ملفات الريبو لوحدها
@@ -12,15 +12,16 @@ BUILD nazra_repro: ok=339 fail=0
 ## ٢) توليد المستندات من اللقطة + البناء
 expected-divergences: present=25 intended=25 open=0 absent=23 fn_absent=78
 wrote 3 docs · tree e2d926236edb · migrations 339 · log rows 339 · objects 10/10
+wrote PERMISSIONS_branchA.md · auth={'INSERT': 109, 'SELECT': 132, 'UPDATE': 108, 'DELETE': 108, 'REFERENCES': 118, 'TRIGGER': 118, 'MAINTAIN': 119, 'USAGE': 9} · anon={'REFERENCES': 9, 'TRIGGER': 9, 'MAINTAIN': 9} · rls=[['private', '14', '14', '0'], ['public', '125', '0', '0']] · no_rls=14
 
 ## ٣) بصمات المستندات المولّدة
 eeed086ae3640b7fae1d8b8ff58c7716cc7102712d9bd30035ac543b7b53b076  docs/OBJECT_TABLE_branchA.md
 8c245dc4cf305d8341b9fb81d33feaa04bbb97162fc0c8a45f854ad54879bf36  docs/GRANTS_TABLE_branchA.md
 746a6935433ddc303b18076d60eaf21ab9d52fd750bf60e66fbb34ebd43f2270  docs/EXPECTED_DIVERGENCES_branchA.md
-147f910a1c9124171223d14c0bb3965e70f2d41c5df2a5f26b49a0f98af8bf2e  docs/METHOD_branchA.md
+4b35b172a9c85eff722a1a875b5bde8105aa7eef7561ed24ce769e8c1fe9f5db  docs/METHOD_branchA.md
+724177fafd6d1883f0d29ce4db657ac1a45baf55c191824b2eb9ddce6decb1e1  docs/PERMISSIONS_branchA.md
 
 ## ٤) الفحص: أي فرق عن الملتزم يعني المستندات قديمة
- docs/EXPECTED_DIVERGENCES_branchA.md | 67 +++++++++++++++++++----------------
- docs/METHOD_branchA.md               | 68 +++++++++++++++++++++++++++++-------
- 2 files changed, 92 insertions(+), 43 deletions(-)
+ docs/METHOD_branchA.md | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
 النتيجة: فيه فرق — المستندات الملتزمة مش من نفس المدخلات

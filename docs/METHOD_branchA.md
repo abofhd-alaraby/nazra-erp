@@ -18,6 +18,8 @@
 | تقسيم الـ48: **25** كائنهم موجود · 23 غايب | نفس الأمر (استعلام وجود الكائن في `pg_class`) | نفس المدخلات | `docs/GRANTS_TABLE_branchA.md` (قسم الدليل) | أيوه |
 | تصنيف الـ25: **25** مقصود · 0 فجوة مفتوحة | نفس الأمر (جسم `pg_proc` + ملفات `supabase/functions/` و`src/`) | نفس المدخلات + شجرة الريبو | `docs/EXPECTED_DIVERGENCES_branchA.md` (قسم أ) | أيوه |
 | الكائنات المقيسة **10 من 10** | نفس الأمر | اللقطة + البناء | `docs/OBJECT_TABLE_branchA.md` | أيوه |
+| الصلاحيات الفعلية (منح · ملكية · RLS · وراثة · افتراضيات) | `python3 scripts/parity/effective_permissions.py --dsn "<dsn>"` | اللقطة الملتزمة + كتالوج البناء | `docs/PERMISSIONS_branchA.md` | أيوه |
+| قاعدة فيها بيانات (البند ٦) | قياس وكيل الأمن والتشغيل على `nazra_measure` | نسخة الشغّالة ٢٨ ديسمبر ٠٧:٥٨ + dry runs — **مش شجرة الفرع** | `docs/measurements/ITEM6_DATA_DB_EVIDENCE.md` | **لأ — قياس خارجي، المخرج محفوظ بالحرف** |
 | عزل الشركات **10/10** | `bash scripts/parity/isolation_check.sh "<dsn>"` | بناء من نفس الشجرة (`nazra_iso_m`) | `docs/measurements/isolation_branchA.log` | **لأ — أمر ومخرج محفوظ، مش من المولّد** |
 | الرجوع **8/8** ومطابقة الكتالوج بعد الرجوع | `bash scripts/parity/rollback_check.sh "<dsn>"` | بناء من نفس الشجرة (`nazra_rb3`) + بناء بدون الميجريشنات التمانية (`nazra_pre8`) | `docs/measurements/rollbacks_branchA.log` | **لأ — أمر ومخرج محفوظ** |
 
@@ -110,6 +112,19 @@
 **حد الدليل:** الاسم اللي بيتكوّن نصًا وقت التشغيل مش بيظهر في التلاتة — ده مش مثبت ولا منفي.
 
 **تصحيح موقّع:** قلت قبل كده إن كل الـ132 على كائنات مش موجودة في البناء. **القياس بيقول غير كده**، والرقم الصح هو اللي فوق.
+
+
+## ٥ج) الصلاحيات الفعلية — منح صريحة · ملكية · وراثة · افتراضيات
+
+**المخرج المولّد: `docs/PERMISSIONS_branchA.md`** — مُولَّد بـ`scripts/parity/effective_permissions.py` من اللقطة الملتزمة + كتالوج البناء. **النطاق: `public` و`private` بس**؛ مخططات المنصة (`storage` · `graphql` · `graphql_public` · `auth` · `cron` · `realtime`) مش مقيسة هنا.
+
+- **منح `authenticated`** (من اللقطة): SELECT 132 · INSERT 109 · UPDATE 108 · DELETE 108 · MAINTAIN 119 · REFERENCES 118 · TRIGGER 118 · **TRUNCATE 0** · USAGE 9. و**`anon`: صفر DML**.
+- **الملكية** (من البناء): `postgres` مالك 165 جدول/view/sequence و300 دالة. **force RLS = 0** — يعني المالك بيتخطى RLS.
+- **RLS:** `public` 125 جدول كلهم بـRLS · `private` 14 جدول كلهم بدون RLS (و`private` مش مكشوف للـAPI).
+- **الوراثة:** `authenticated` عضو في صفر أدوار — مفيش منح خفي.
+- **الافتراضيات:** `pg_default_acl` على `public` بيمنح `authenticated` و`service_role` كل الامتيازات على أي جدول جديد.
+
+**جملة «كل جداولنا آمنة» ممنوعة.** الصح: **الجداول الجديدة بتاخد كتابة لـ`authenticated` افتراضيًا؛ الحماية الفعلية هي RLS + سياسة، مش المنحة.**
 
 ## ٦) خط الأساس — والدليل التاريخي الناقص
 

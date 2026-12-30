@@ -181,24 +181,20 @@ def main():
         for r in rows:
             fbc[r[0]] = int(r[1])
 
-    _cache = {}
+    _grep = {}
+    if names:
+        args = ["git", "grep", "-o", "-F"]
+        for n in names:
+            args += ["-e", n]
+        out = subprocess.run(args + ["--", "src", "supabase/functions"], capture_output=True, text=True)
+        for line in out.stdout.split("\n"):
+            if not line.strip() or ":" not in line:
+                continue
+            f, m = line.rsplit(":", 1)
+            _grep.setdefault(m, set()).add(f)
+
     def repo_refs(name):
-        hits = []
-        for d in ("supabase/functions", "src"):
-            if d not in _cache:
-                blobs = []
-                for root, _, fs in os.walk(d):
-                    for f in fs:
-                        p = os.path.join(root, f)
-                        try:
-                            if os.path.getsize(p) > 2_000_000:
-                                continue
-                            blobs.append((p, open(p, encoding="utf-8", errors="ignore").read()))
-                        except OSError:
-                            continue
-                _cache[d] = blobs
-            hits += [p for p, t in _cache[d] if name in t]
-        return hits
+        return sorted(_grep.get(name, ()))
 
     present_intended, present_open = [], []
     # التحقق من الامتياز الضمني للمالك: استعلام كتالوج، مش افتراض
