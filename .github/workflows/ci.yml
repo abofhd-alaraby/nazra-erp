@@ -265,6 +265,17 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      # Deno resolves a bare npm specifier through node_modules when the repo has a
+      # package.json, and this job had no install step: mcp/index.ts imports
+      # npm:@lovable.dev/mcp-js and deno check failed with "Could not find
+      # @lovable.dev/mcp-js in a node_modules folder. Did you forget to run deno
+      # install?" The lockfile is the source, and the repo has one package manager.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install node dependencies
+        run: npm ci
       - name: Type-check every function
         run: |
           set -o pipefail
