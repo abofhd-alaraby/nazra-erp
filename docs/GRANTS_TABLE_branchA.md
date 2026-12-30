@@ -1,18 +1,18 @@
 # جدول المنح والسياسات — مُولَّد
 
 **مُولَّد بـ`scripts/parity/gen_parity_docs.py`** من لقطة الشغّالة (مأخوذة 2026-12-30T10:00:10.420382Z) + كتالوج بناء محلي.
-**شجرة الميجريشنات:** `355a0fc4473cf187c12f91b32776c0605cea33a4` · **ملفات:** 338
+**شجرة الميجريشنات:** `e2d926236edb1fc395d7f3678984d98659095c65` · **ملفات:** 339
 
 | الطبقة | الشغّالة | البناء | في الاتنين | على الشغّالة بس | في البناء بس | تحقق |
 |---|---|---|---|---|---|---|
-| صلاحيات الجداول | 3126 | 3072 | 3072 | 54 | 0 | ✅ |
+| صلاحيات الجداول | 3126 | 3078 | 3078 | 48 | 0 | ✅ |
 | صلاحيات الدوال | 624 | 546 | 546 | 78 | 0 | ✅ |
 | سياسات tenants/user_tenants | 7 | 7 | 7 | 0 | 0 | ✅ |
 
-**إجمالي «على الشغّالة بس»:** جداول 54 · دوال 78 · سياسات 0
+**إجمالي «على الشغّالة بس»:** جداول 48 · دوال 78 · سياسات 0
 **إجمالي «في البناء بس»:** جداول 0 · دوال 0 · سياسات 0
 
-## صلاحيات الجداول — على الشغّالة بس (54)
+## صلاحيات الجداول — على الشغّالة بس (48)
 
 - `private.migration_log · postgres · DELETE`
 - `private.migration_log · postgres · INSERT`
@@ -62,12 +62,6 @@
 - `public.repair_metrics_snapshot · service_role · TRIGGER`
 - `public.repair_metrics_snapshot · service_role · TRUNCATE`
 - `public.repair_metrics_snapshot · service_role · UPDATE`
-- `public.tenants · authenticated · DELETE`
-- `public.tenants · authenticated · INSERT`
-- `public.tenants · authenticated · UPDATE`
-- `public.user_tenants · authenticated · DELETE`
-- `public.user_tenants · authenticated · INSERT`
-- `public.user_tenants · authenticated · UPDATE`
 
 ## صلاحيات الدوال — على الشغّالة بس (78)
 
@@ -229,12 +223,6 @@
 | `public.repair_metrics_snapshot · service_role · TRIGGER` | `public.repair_metrics_snapshot` | أيوه | موجود كـ relkind=r |
 | `public.repair_metrics_snapshot · service_role · TRUNCATE` | `public.repair_metrics_snapshot` | أيوه | موجود كـ relkind=r |
 | `public.repair_metrics_snapshot · service_role · UPDATE` | `public.repair_metrics_snapshot` | أيوه | موجود كـ relkind=r |
-| `public.tenants · authenticated · DELETE` | `public.tenants` | أيوه | موجود كـ relkind=r |
-| `public.tenants · authenticated · INSERT` | `public.tenants` | أيوه | موجود كـ relkind=r |
-| `public.tenants · authenticated · UPDATE` | `public.tenants` | أيوه | موجود كـ relkind=r |
-| `public.user_tenants · authenticated · DELETE` | `public.user_tenants` | أيوه | موجود كـ relkind=r |
-| `public.user_tenants · authenticated · INSERT` | `public.user_tenants` | أيوه | موجود كـ relkind=r |
-| `public.user_tenants · authenticated · UPDATE` | `public.user_tenants` | أيوه | موجود كـ relkind=r |
 | `public._assert_cash_register(p_tenant uuid, p_register uuid) · postgres · EXECUTE` | `public._assert_cash_register(p_tenant uuid, p_register uuid)` | لأ | مفيش دالة بالتوقيع ده في pg_proc داخل public/private |
 | `public._has_posted_journal(_source_type text, _source_id uuid, _tenant_id uuid) · postgres · EXECUTE` | `public._has_posted_journal(_source_type text, _source_id uuid, _tenant_id uuid)` | لأ | مفيش دالة بالتوقيع ده في pg_proc داخل public/private |
 | `public._money_impl_get_ar_aging_mv() · postgres · EXECUTE` | `public._money_impl_get_ar_aging_mv()` | لأ | مفيش دالة بالتوقيع ده في pg_proc داخل public/private |
@@ -314,4 +302,4 @@
 | `public.settle_invoices_atomic(p_payload jsonb) · postgres · EXECUTE` | `public.settle_invoices_atomic(p_payload jsonb)` | لأ | مفيش دالة بالتوقيع ده في pg_proc داخل public/private |
 | `public.sync_payment_cash_movement() · postgres · EXECUTE` | `public.sync_payment_cash_movement()` | لأ | مفيش دالة بالتوقيع ده في pg_proc داخل public/private |
 
-**من 54 صف جداول: 31 كائنهم موجود في البناء.** **من 78 صف دوال: 0 دالتهم موجودة في البناء.**
+**من 48 صف جداول: 25 كائنهم موجود في البناء.** **من 78 صف دوال: 0 دالتهم موجودة في البناء.**
