@@ -13,6 +13,7 @@ import { Route as Char91indexChar93RouteImport } from './routes/[index]'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CompaniesDemoRouteImport } from './routes/companies-demo'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as PlatformRouteImport } from './routes/platform'
@@ -51,6 +52,7 @@ import { Route as DevPdfTelemetryRouteImport } from './routes/dev/pdf-telemetry'
 import { Route as PlatformIndexRouteImport } from './routes/platform/index'
 import { Route as PlatformAdminsRouteImport } from './routes/platform/admins'
 import { Route as PlatformBillingRouteImport } from './routes/platform/billing'
+import { Route as PlatformCompaniesRouteImport } from './routes/platform/companies'
 import { Route as PlatformReportsRouteImport } from './routes/platform/reports'
 import { Route as PlatformSettingsRouteImport } from './routes/platform/settings'
 import { Route as PlatformAuthRouteImport } from './routes/platform_.auth'
@@ -139,6 +141,11 @@ const AppRoute = AppRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompaniesDemoRoute = CompaniesDemoRouteImport.update({
+  id: '/companies-demo',
+  path: '/companies-demo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -331,6 +338,11 @@ const PlatformAdminsRoute = PlatformAdminsRouteImport.update({
 const PlatformBillingRoute = PlatformBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const PlatformCompaniesRoute = PlatformCompaniesRouteImport.update({
+  id: '/companies',
+  path: '/companies',
   getParentRoute: () => PlatformRoute,
 } as any)
 const PlatformReportsRoute = PlatformReportsRouteImport.update({
@@ -695,6 +707,7 @@ const AppAdminKnowledgeDocSplatRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/companies-demo': typeof CompaniesDemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/index': typeof Char91indexChar93Route
   '/landing': typeof LandingRoute
@@ -733,6 +746,7 @@ export interface FileRoutesByFullPath {
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
   '/platform/admins': typeof PlatformAdminsRoute
   '/platform/billing': typeof PlatformBillingRoute
+  '/platform/companies': typeof PlatformCompaniesRoute
   '/platform/reports': typeof PlatformReportsRoute
   '/platform/settings': typeof PlatformSettingsRoute
   '/platform/auth': typeof PlatformAuthRoute
@@ -808,6 +822,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/companies-demo': typeof CompaniesDemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/index': typeof Char91indexChar93Route
   '/landing': typeof LandingRoute
@@ -844,6 +859,7 @@ export interface FileRoutesByTo {
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
   '/platform/admins': typeof PlatformAdminsRoute
   '/platform/billing': typeof PlatformBillingRoute
+  '/platform/companies': typeof PlatformCompaniesRoute
   '/platform/reports': typeof PlatformReportsRoute
   '/platform/settings': typeof PlatformSettingsRoute
   '/platform/auth': typeof PlatformAuthRoute
@@ -921,6 +937,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
+  '/companies-demo': typeof CompaniesDemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/index': typeof Char91indexChar93Route
   '/landing': typeof LandingRoute
@@ -959,6 +976,7 @@ export interface FileRoutesById {
   '/dev/pdf-telemetry': typeof DevPdfTelemetryRoute
   '/platform/admins': typeof PlatformAdminsRoute
   '/platform/billing': typeof PlatformBillingRoute
+  '/platform/companies': typeof PlatformCompaniesRoute
   '/platform/reports': typeof PlatformReportsRoute
   '/platform/settings': typeof PlatformSettingsRoute
   '/platform_/auth': typeof PlatformAuthRoute
@@ -1036,6 +1054,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/companies-demo'
     | '/forgot-password'
     | '/index'
     | '/landing'
@@ -1074,6 +1093,7 @@ export interface FileRouteTypes {
     | '/dev/pdf-telemetry'
     | '/platform/admins'
     | '/platform/billing'
+    | '/platform/companies'
     | '/platform/reports'
     | '/platform/settings'
     | '/platform/auth'
@@ -1149,6 +1169,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/companies-demo'
     | '/forgot-password'
     | '/index'
     | '/landing'
@@ -1185,6 +1206,7 @@ export interface FileRouteTypes {
     | '/dev/pdf-telemetry'
     | '/platform/admins'
     | '/platform/billing'
+    | '/platform/companies'
     | '/platform/reports'
     | '/platform/settings'
     | '/platform/auth'
@@ -1261,6 +1283,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/auth'
+    | '/companies-demo'
     | '/forgot-password'
     | '/index'
     | '/landing'
@@ -1299,6 +1322,7 @@ export interface FileRouteTypes {
     | '/dev/pdf-telemetry'
     | '/platform/admins'
     | '/platform/billing'
+    | '/platform/companies'
     | '/platform/reports'
     | '/platform/settings'
     | '/platform_/auth'
@@ -1376,6 +1400,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
+  CompaniesDemoRoute: typeof CompaniesDemoRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   Char91indexChar93Route: typeof Char91indexChar93Route
   LandingRoute: typeof LandingRoute
@@ -1418,6 +1443,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/companies-demo': {
+      id: '/companies-demo'
+      path: '/companies-demo'
+      fullPath: '/companies-demo'
+      preLoaderRoute: typeof CompaniesDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -1684,6 +1716,13 @@ declare module '@tanstack/react-router' {
       path: '/billing'
       fullPath: '/platform/billing'
       preLoaderRoute: typeof PlatformBillingRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/companies': {
+      id: '/platform/companies'
+      path: '/companies'
+      fullPath: '/platform/companies'
+      preLoaderRoute: typeof PlatformCompaniesRouteImport
       parentRoute: typeof PlatformRoute
     }
     '/platform/reports': {
@@ -2381,6 +2420,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 interface PlatformRouteChildren {
   PlatformAdminsRoute: typeof PlatformAdminsRoute
   PlatformBillingRoute: typeof PlatformBillingRoute
+  PlatformCompaniesRoute: typeof PlatformCompaniesRoute
   PlatformReportsRoute: typeof PlatformReportsRoute
   PlatformSettingsRoute: typeof PlatformSettingsRoute
   PlatformIndexRoute: typeof PlatformIndexRoute
@@ -2391,6 +2431,7 @@ interface PlatformRouteChildren {
 const PlatformRouteChildren: PlatformRouteChildren = {
   PlatformAdminsRoute: PlatformAdminsRoute,
   PlatformBillingRoute: PlatformBillingRoute,
+  PlatformCompaniesRoute: PlatformCompaniesRoute,
   PlatformReportsRoute: PlatformReportsRoute,
   PlatformSettingsRoute: PlatformSettingsRoute,
   PlatformIndexRoute: PlatformIndexRoute,
@@ -2406,6 +2447,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
+  CompaniesDemoRoute: CompaniesDemoRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   Char91indexChar93Route: Char91indexChar93Route,
   LandingRoute: LandingRoute,
