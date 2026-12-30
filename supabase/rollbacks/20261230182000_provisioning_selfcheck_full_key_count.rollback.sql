@@ -207,24 +207,17 @@ begin
   -- مرتجعات المبيعات: الحساب 4100 الموجود في الدليل القياسي هو «إيرادات المبيعات»،
   -- ودالة ensure_credit_note_posting_accounts الحالية بتستخدمه هو نفسه لـSALES_RETURNS.
   -- الحزمة بتكرر نفس السلوك بدل ما تخترع حساب عكسي جديد — ده قرار محاسبي مش قرار حزمة.
-  insert into public.posting_account_map (tenant_id, posting_key, account_id, description)
-  select _tid, m.pkey, c.id, m.descr
-    from (values
-      ('INVENTORY',         '1.1.4', 'المخزون'),
-      ('VAT_RECEIVABLE',    '1.1.6', 'ضريبة قيمة مضافة (مدخلات)'),
-      ('GR_IR_CLEARING',    '2.1.5', 'بضاعة في الطريق (وسيط)'),
-      ('PURCHASE_DISCOUNT', '4.2.2', 'خصم المشتريات المكتسب'),
-      ('SALES_RETURNS',     '4100',  'مرتجعات المبيعات')
-    ) as m(pkey, code, descr)
-    join public.chart_of_accounts c on c.tenant_id = _tid and c.code = m.code
-  on conflict (tenant_id, posting_key) do nothing;
+  -- نسخة الرجوع بتسيب الخريطة لدالة ensure_full_posting_map وحدها.
+  -- التعريف اللي الميجريشن ده رجّعه بيكتب ٥ مفاتيح مباشرة كمان، وده بيخلّي
+  -- الشركة الجديدة تطلع ١٤ مفتاح بينما الشركات القائمة بعد الرجوع ١١ —
+  -- يعني شركة اتجهزت مش زي شركة اترجعت. فالكتابة المباشرة اتشالت من النسخة دي،
+  -- والحصيلة بقت من الدالة بس.
+  perform private.ensure_full_posting_map(_tid);
 
   select count(*) into _n from public.posting_account_map m where m.tenant_id = _tid;
-  if _n < 5 then
-    raise exception 'PROVISION FAILED: خريطة الترحيل % مفتاح بس — متوقع ٥', _n;
+  if _n <> 11 then
+    raise exception 'PROVISION FAILED: خريطة الترحيل % مفتاح — متوقع ١١ في نسخة الرجوع', _n;
   end if;
-
-  perform private.ensure_full_posting_map(_tid);
 
   -- (ح) الفترة المحاسبية: تريجر 20261216120000 بيزرع 2027 و2028 لحظة إنشاء الشركة.
   --     اللي ناقص هو سنة التسجيل نفسها (شركة بتتسجل في ديسمبر ٢٠٢٦ محتاجة ٢٠٢٦
