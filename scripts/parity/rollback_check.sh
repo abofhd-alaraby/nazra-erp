@@ -23,10 +23,11 @@ echo "## الرأس: $(git rev-parse HEAD)"
 echo "## شجرة الميجريشنات (subtree ‏supabase/migrations): $(git rev-parse HEAD:supabase/migrations)"
 echo "## عدد ملفات الميجريشن: $(git ls-tree -r --name-only HEAD:supabase/migrations | grep -c '\.sql$')"
 echo "## ترتيب الرجوع: عكسي بالتاريخ (الأحدث الأول)"
+echo "## كل ملف بيتنفذ بـ--single-transaction (نفس ضمان run_package.sh) — فشل في النص بيرجّع الملف كله"
 echo
 for f in "${FILES[@]}"; do
   echo "### $f"
-  out=$("$PSQL" -X -q -v ON_ERROR_STOP=1 -d "$DSN" -f "supabase/rollbacks/$f.sql" 2>&1)
+  out=$("$PSQL" -X -q --single-transaction -v ON_ERROR_STOP=1 -d "$DSN" -f "supabase/rollbacks/$f.sql" 2>&1)
   rc=$?
   if [ $rc -eq 0 ]; then
     echo "    الناتج: تم بدون خطأ (exit 0)"

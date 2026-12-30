@@ -39,9 +39,17 @@
 
 **الاختبار:** `bash scripts/parity/rollback_atomicity_check.sh "<dsn>"` — نفس ملف الرجوع + `select 1/0` مزروع في آخره، داخل `psql --single-transaction -v ON_ERROR_STOP=1`.
 
-**النتيجة:** `exit=3` · `ERROR: division by zero` · والمفتاح والـcheck **مازالوا على الشكل الجديد** (`PRIMARY KEY (obj_oid, role_name)` و`CHECK` بالـ`abandoned`) — أي **صفر جزء من الرجوع ثبت**. **الحكم: ذرّي.**
+**النتيجة:** `exit=3` · `ERROR: division by zero` · والمفتاح والـcheck **مازالوا على الشكل الجديد** — أي **صفر جزء من الرجوع ثبت**. **الحكم: ذرّي على المسار ده.**
 
-**مصدر الضمان الرانر مش الملف:** `psql --single-transaction -v ON_ERROR_STOP=1`. **ملف بيتنفذ من غير الرانر مش محمي بالضمان ده.**
+### الذرّية مش صفة الملف — صفة المسار
+
+| المسار | الذرّية | السبب |
+|---|---|---|
+| `scripts/run_package.sh` | **مضمونة** | سطر ١٠٦: `psql --single-transaction -v ON_ERROR_STOP=1` · وسطور ٣٦–٣٨ بترفض أي ملف فيه `begin/commit/rollback` |
+| `scripts/parity/rollback_check.sh` (قبل الإصلاح) | **مش مضمونة** | كان `psql -f` بلا `--single-transaction`، فكل عبارة بتتcommit لوحدها — فشل في النص بيسيب نص-مرجوع |
+| `psql -f` مباشرة | **معدومة** | نفس السبب |
+
+**الإصلاح:** `rollback_check.sh` بقى بيشغّل كل ملف بـ`--single-transaction` — نفس ضمان الرانر. والفحص ده بيقيس إن الملفات بتتنفذ، مش إن أي مسار تنفيذ آمن.
 
 ## حد
 
