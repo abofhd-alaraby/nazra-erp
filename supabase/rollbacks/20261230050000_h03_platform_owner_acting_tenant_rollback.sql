@@ -5,6 +5,10 @@
 -- مفيش أي صف بيانات بيتحذف، وأرشفة الشركات بتتفك (archived_at بيتشال).
 -- =====================================================================
 
+-- ملاحظة: سياسات 20261230055000 (H03C) **مش بترجع** هنا. الإرجاع كان هيرجّع
+-- الشكل القديم اللي بيستعلم من platform_admins جوه سياسة عليه = لفة لا نهائية.
+-- سيبها زي ما هي.
+
 -- 1) كائنات H03
 drop function if exists public.platform_archive_tenant(uuid, text);
 drop function if exists public.platform_tenant_archive_preview(uuid);

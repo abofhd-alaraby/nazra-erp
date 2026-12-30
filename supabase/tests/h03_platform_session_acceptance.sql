@@ -529,6 +529,52 @@ begin
 end
 $t2$;
 
+-- =====================================================================
+-- الجزء الثالث — سياسات جداول المنصة: definer مش استعلام على نفس الجدول
+-- =====================================================================
+do $t3$
+declare _q text; _n int;
+begin
+  select qual into _q from pg_policies
+   where schemaname = 'public' and tablename = 'platform_admins'
+     and policyname = 'Platform admins can view all';
+  insert into _res(check_name, expected, actual, ok)
+  values ('سياسة: view all بتستخدم الدالة', 'is_platform_admin',
+          coalesce(_q,'-'), coalesce(_q,'') like '%is_platform_admin%');
+
+  select qual into _q from pg_policies
+   where schemaname = 'public' and tablename = 'platform_admins'
+     and policyname = 'Super admins can manage';
+  insert into _res(check_name, expected, actual, ok)
+  values ('سياسة: manage بتستخدم get_platform_role', 'get_platform_role',
+          coalesce(_q,'-'), coalesce(_q,'') like '%get_platform_role%');
+
+  select with_check into _q from pg_policies
+   where schemaname = 'public' and tablename = 'platform_admins'
+     and policyname = 'Super admins can manage';
+  insert into _res(check_name, expected, actual, ok)
+  values ('سياسة: manage عندها with check', 'get_platform_role',
+          coalesce(_q,'-'), coalesce(_q,'') like '%get_platform_role%');
+
+  select qual into _q from pg_policies
+   where schemaname = 'public' and tablename = 'platform_audit_logs'
+     and policyname = 'Platform admins can view audit logs';
+  insert into _res(check_name, expected, actual, ok)
+  values ('سياسة: تدقيق القراءة بالدالة', 'is_platform_admin',
+          coalesce(_q,'-'), coalesce(_q,'') like '%is_platform_admin%');
+
+  select count(*) into _n from pg_policies
+   where schemaname = 'public' and tablename = 'platform_admins'
+     and (qual ilike '%platform_admins%' or with_check ilike '%platform_admins%');
+  insert into _res(check_name, expected, actual, ok)
+  values ('سياسة: صفر استعلام على platform_admins من نفسه', '0', _n::text, _n = 0);
+
+  select count(*) into _n from pg_policies
+   where schemaname = 'public' and tablename = 'platform_tenant_sessions';
+  insert into _res(check_name, expected, actual, ok)
+  values ('سياسة: platform_tenant_sessions بصفر سياسات', '0', _n::text, _n = 0);
+end $t3$;
+
 -- تنظيف الـfixture جوه نفس المعاملة (الـrollback بيمسح كل حاجة على أي حال،
 -- بس بنثبت إن المسار شغّال ومش سايب أثر).
 do $clean$
