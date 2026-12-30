@@ -57,6 +57,13 @@ BEGIN
   -- فاتورة باعت ٥ اتقبل، والمخزون رجع من ٩٥ لـ١٠٢، وقيد العكس ٤٢٠ بدل ٣٠٠.
   FOR v_item IN SELECT product_id, quantity FROM public.credit_note_items
                  WHERE credit_note_id = p_credit_note_id LOOP
+    -- قفل على بند الفاتورة: قراءة-ثم-كتابة من غير قفل بتسمح لجلستين متزامنتين
+    -- يعدّوا الاتنين. القفل بيخلّي الجلسة التانية تستنى، وبعدها تقرا المجموع
+    -- المحدَّث فترفض.
+    PERFORM 1 FROM public.invoice_items ii
+      WHERE ii.invoice_id = v_cn.invoice_id AND ii.product_id = v_item.product_id
+      FOR UPDATE;
+
     SELECT COALESCE(SUM(ii.quantity), 0) INTO v_sold
       FROM public.invoice_items ii
      WHERE ii.invoice_id = v_cn.invoice_id AND ii.product_id = v_item.product_id;
@@ -135,5 +142,9 @@ begin
   select count(*) into _n from pg_proc where proname='confirm_credit_note' and prosrc ilike '%RETURN_QUANTITY_EXCEEDED%';
   raise notice 'G5 — سقف الكمية في confirm_credit_note: % [%]', _n, case when _n=1 then 'PASS' else 'FAIL' end;
   if _n <> 1 then raise exception 'ACCEPTANCE_FAILED: G5'; end if;
+
+  select count(*) into _n from pg_proc where proname='confirm_credit_note' and prosrc ilike '%FOR UPDATE%';
+  raise notice 'G5b — قفل بند الفاتورة داخل الدالة: % [%]', _n, case when _n >= 1 then 'PASS' else 'FAIL' end;
+  if _n < 1 then raise exception 'ACCEPTANCE_FAILED: G5b'; end if;
 end
 $gate$;
