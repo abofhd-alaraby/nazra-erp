@@ -27,30 +27,49 @@ do $rb$
 declare
   _r record;
   _n int := 0;
-  _skipped int := 0;
+  _cur_oid oid;
+  _cur_kind "char";
+  _cur_acl text;
 begin
   if to_regclass('private.truncate_revoke_before') is null then
     raise exception 'ROLLBACK_NO_BASELINE: private.truncate_revoke_before مش موجودة — مفيش «قبل» مسجّل، فالتراجع مش هيفترض';
   end if;
 
-  -- السجل بقى بنفس مدى السحب (r,p,v,m,f). و`grant truncate` مش مقبول على
-  -- كل نوع كائن (view مثلًا بيرفض الأمر)، فكل منحة في بلوك استثناء لوحدها:
-  -- منحة واحدة مرفوضة ما ينفعش توقف التراجع كله وتسيبه نصّه.
-  for _r in select relname, role_name from private.truncate_revoke_before order by relname, role_name loop
-    if to_regclass(format('public.%I', _r.relname)) is not null then
-      begin
-        execute format('grant truncate on public.%I to %I', _r.relname, _r.role_name);
-        _n := _n + 1;
-      exception when others then
-        _skipped := _skipped + 1;
-        raise notice 'revoke truncate rollback: تخطّي %.% — %', _r.relname, _r.role_name, sqlerrm;
-      end;
-    else
-      _skipped := _skipped + 1;
+  -- ١) الإرجاع: بالهوية، ووقف فوري عند أول فشل.
+  --    كائن اتعمل من جديد بنفس الاسم مش نفس الكائن: الـoid مختلف، فمفيش منحة
+  --    عليه. أي فشل هنا بيرمي — مفيش تخطّي بإشعار، لأن رجوع جزئي بيبان كأنه
+  --    رجوع كامل.
+  for _r in select * from private.truncate_revoke_before order by obj_oid, role_name loop
+    _cur_oid := to_regclass(format('%I.%I', _r.nspname, _r.relname));
+    if _cur_oid is null then
+      raise exception 'ROLLBACK_OBJECT_GONE: %.% مش موجود — البيزلاين بيشير لكائن اتشال', _r.nspname, _r.relname;
+    end if;
+    if _cur_oid <> _r.obj_oid then
+      raise exception 'ROLLBACK_OBJECT_REPLACED: %.% اتعمل من جديد (oid البيزلاين % والحالي %) — مش نفس الكائن، ومش همنح عليه',
+        _r.nspname, _r.relname, _r.obj_oid, _cur_oid;
+    end if;
+    select relkind into _cur_kind from pg_class where oid = _cur_oid;
+    if _cur_kind <> _r.relkind then
+      raise exception 'ROLLBACK_OBJECT_KIND_CHANGED: %.% كان % وبقى %', _r.nspname, _r.relname, _r.relkind, _cur_kind;
+    end if;
+    execute format('grant truncate on %I.%I to %I', _r.nspname, _r.relname, _r.role_name);
+    _n := _n + 1;
+  end loop;
+
+  -- ٢) الفحص بعد الإرجاع: كل منحة في البيزلاين موجودة فعليًا، ونص الـACL مطابق
+  --    لنصه المسجّل. أي اختلاف = الرجوع فشل، مش «قريب».
+  for _r in select * from private.truncate_revoke_before order by obj_oid, role_name loop
+    if not has_table_privilege(_r.role_name, _r.obj_oid, 'TRUNCATE') then
+      raise exception 'ROLLBACK_VERIFY_FAILED: %.% — % لسه مش عنده TRUNCATE', _r.nspname, _r.relname, _r.role_name;
+    end if;
+    select array_to_string(relacl, ' ') into _cur_acl from pg_class where oid = _r.obj_oid;
+    if coalesce(_cur_acl, '(null)') <> coalesce(_r.acl_before, '(null)') then
+      raise exception 'ROLLBACK_ACL_MISMATCH: %.% — النص الحالي % مش مطابق للبيزلاين %',
+        _r.nspname, _r.relname, coalesce(_cur_acl,'(null)'), coalesce(_r.acl_before,'(null)');
     end if;
   end loop;
 
-  raise notice 'revoke truncate rollback: رجّع % منح (جدول × دور) · تخطّي %', _n, _skipped;
+  raise notice 'revoke truncate rollback: رجّع % منحة (كائن × دور) · والـACL مطابق نصًا للبيزلاين', _n;
 end
 $rb$;
 

@@ -30,15 +30,23 @@ create schema if not exists private;
 
 -- ١) تسجيل «قبل» — منح (جدول × دور)، مش جدول بس. التراجع بيعتمد عليه، ولو
 --    الدور مش في القايمة التراجع مش هيعرف يرجّعه لمين.
+--    وبيتحفظ معاها **هوية الكائن** (سكيما + اسم + relkind + oid) ونص الـACL
+--    قبل السحب: كائن اتعمل من جديد بنفس الاسم مش نفس الكائن، والرجوع لازم
+--    يقارن الهوية ما يطابقش بالاسم. والـACL نصه هو مرجع «مطابق» في فحص الرجوع.
 create table if not exists private.truncate_revoke_before (
+  nspname     text not null,
   relname     text not null,
+  relkind     "char" not null,
+  obj_oid     oid not null,
   role_name   text not null,
+  acl_before  text,
   captured_at timestamptz not null default now(),
-  primary key (relname, role_name)
+  primary key (obj_oid, role_name)
 );
 
-insert into private.truncate_revoke_before (relname, role_name)
-select c.relname, r.role_name
+insert into private.truncate_revoke_before (nspname, relname, relkind, obj_oid, role_name, acl_before)
+select n.nspname, c.relname, c.relkind, c.oid, r.role_name,
+       array_to_string(c.relacl, ' ')
   from pg_class c
   join pg_namespace n on n.oid = c.relnamespace
   cross join unnest(array['authenticated','anon']) r(role_name)
@@ -50,7 +58,7 @@ select c.relname, r.role_name
    and c.relkind in ('r','p','v','m','f')
    and to_regrole(r.role_name) is not null
    and has_table_privilege(r.role_name, c.oid, 'TRUNCATE')
-on conflict (relname, role_name) do nothing;
+on conflict (obj_oid, role_name) do nothing;
 
 -- ١ب) وتسجيل حالة الـdefault قبل التغيير — لكل (دور مانح × دور مستفيد).
 --     من غير ده، تراجع على default ماكانش فيه D بيدّي D.
