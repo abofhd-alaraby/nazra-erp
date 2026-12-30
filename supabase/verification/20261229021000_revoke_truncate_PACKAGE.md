@@ -31,7 +31,7 @@
 | `supabase_admin` | `r` | `postgres=arwdDxtm … anon=arwdDxtm authenticated=arwdDxtm service_role=arwdDxtm` | **آه** (`D`) |
 | `postgres` | `r` | `postgres=arwdDxtm/postgres authenticated=arwdDxtm/postgres service_role=arwdDxtm/postgres` | **آه** (`D`) |
 
-## حد معروف، مكتوب في الميجريشن نفسه
+## حد معروف — **واتقفل بالقياس** (شوف §٦)
 
 `supabase_admin` مالك السكيما، و`postgres` **مش عضو فيه**، فالميجريشن **مش قادر**
 يعدّل الـdefault بتاعه. يعني أي جدول جديد يعمله `supabase_admin` ممكن يرجع بـ`TRUNCATE`
@@ -66,3 +66,60 @@
 **وملاحظة المراجع التانية، مسجّلة زي ما هي:** مباشرية المنح (صفر عضوية أدوار)
 **مش إثبات** إن دور التنفيذ قادر يسحب كل منحة، ولا إن الفحص هينجّح — **دي تتقاس
 وقت التطبيق**، مش بتستنتج من قراءة.
+
+## ٦. أسئلة الشريك — مقاسة، مش مفترضة
+
+### ٦.١ مين الدور اللي بينشئ الكائنات في `public` فعلًا؟
+
+من `pg_class.relowner` على الموجود، ومن `migration_log`:
+
+| المالك | الكائنات |
+|---|---|
+| `postgres` | **125 جدول (`r`) · 11 view (`v`) · 1 matview (`m`)** |
+| `supabase_admin` | **صفر** |
+
+و`migration_log`: **37 ترحيل، كلهم `applied_by = postgres`**، `environment = published`، آخرهم 2026-12-28.
+**يعني المنشئ الفعلي هو `postgres`، مش `supabase_admin`.**
+
+### ٦.٢ هل `postgres` عضو في `supabase_admin`، أو يقدر يعدّل الـdefault بتاعه؟
+
+- **العضوية:** `pg_auth_members` مفيهاش أي صف فيه `supabase_admin`. `postgres` مش عضو فيه.
+- **المحاولة الفعلية** (جوه معاملة واترجعت):
+  `alter default privileges for role supabase_admin in schema public revoke truncate on tables from authenticated;`
+  → **`ERROR: 42501: permission denied to change default privileges`**
+- **ونفس الأمر لـ`postgres`:** → **نجح** (جوه معاملة واترجعت).
+
+### ٦.٣ الطريق الوحيد القابل للتنفيذ عندنا
+
+**تعديل الـdefault عند `postgres`** — وهو اللي الميجريشن بيعمله أصلًا، **واللي بيمثل ١٠٠٪ من الكائنات الموجودة والمنشئ الفعلي للجداول الجديدة**.
+`supabase_admin` default مالهوش أثر على أي كائن في المشروع لأنه **بينشئ صفر كائن**، والميجريشن بيسجّله كـ`raise notice` للعلم مش كفجوة قائمة.
+**وأي مسار إنشاء مستقبلي بدور تاني لازم يتحقق من منح المنشئ — وده شرط في الحزمة، مش استنتاج.**
+
+## ٧. `DELETE` — إثبات إن الحزمة ملمستهوش
+
+**خط الأساس قبل التطبيق (يُعاد بنفس الاستعلام بعده):**
+
+| القياس | القيمة |
+|---|---|
+| جداول `r,p` | 125 |
+| `authenticated` عنده `DELETE` فعّال | **107** |
+| `anon` عنده `DELETE` فعّال | **0** |
+| سياسات `DELETE` (`polcmd='d'`) | **171** |
+| سياسات `SELECT` / `INSERT` / `UPDATE` / `ALL` | 252 / 191 / 184 / 33 |
+
+الحزمة بتسحب `TRUNCATE` بس، والاستعلامات دي بتتقاس **قبل وبعد** للمقارنة الحرفية.
+
+### الاختبار المعزول (اتنفّذ فعلًا، وبلا أثر)
+
+في معاملة واحدة: **حذف مسموح** (`fiscal_periods` للتينانت) ثم **حذف مرفوض** (`activity_logs`):
+
+- المرفوض اترفض: `ERROR: ZA001: activity_logs append-only: DELETE مرفوض`
+- **المسموح ما اتنفذش:** بعد الاختبار `fiscal_periods` = 2 و`activity_logs` = 3 — **نفس الأرقام قبل الاختبار بالحرف**.
+
+**يعني: الحذف المسموح لسه مسموح، والمرفوض لسه مرفوض، والفشل ماسابش أثر جزئي.**
+
+## ٨. الرجوع
+
+قرار منفصل بخط أساس معتمد (`private.truncate_revoke_before` و`private.truncate_default_before`)،
+بفحص أي تغيّر في الجداول والأدوار قبل الرجوع، **وبلا منح على جداول جديدة بالتخمين**
+وبلا منح أوسع من اللي كان مسجّل.
