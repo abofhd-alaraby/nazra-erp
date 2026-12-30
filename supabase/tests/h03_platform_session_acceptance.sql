@@ -101,6 +101,7 @@ declare
   _login_a uuid := gen_random_uuid();
   _struct_before bigint;
   _biz_before    bigint;
+  _claims        text;
   _overview record;
 begin
   if _admin is null or _tenant is null then
@@ -125,6 +126,12 @@ begin
   values ('خارج جلسة: has_role(admin)', 'false', _b::text, _b is false);
 
   -- ---------------------------------------------------------------- داخل جلسة
+  -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+  execute 'reset role';
+  insert into auth.sessions (id, user_id, created_at)
+  select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+  on conflict (id) do nothing;
+  perform set_config('role', 'authenticated', true);
   perform public.platform_enter_tenant(_tenant);
 
   select public.get_current_tenant() into _v;
@@ -210,6 +217,12 @@ begin
   values ('جلسة منتهية: has_role(admin)', 'false', _b::text, _b is false);
 
   -- ---------------------------------------------------------------- الخروج
+  -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+  execute 'reset role';
+  insert into auth.sessions (id, user_id, created_at)
+  select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+  on conflict (id) do nothing;
+  perform set_config('role', 'authenticated', true);
   perform public.platform_enter_tenant(_tenant);
   perform public.platform_leave_tenant();
   select public.get_current_tenant() into _v;
@@ -297,6 +310,7 @@ $t$;
 -- =====================================================================
 do $t2$
 declare
+  _claims   text;
   _admin    uuid := (select admin_id from _fx);
   _tenant   uuid := (select tenant_id from _fx);
   _owner    uuid;
@@ -428,6 +442,12 @@ begin
   perform set_config('role', 'authenticated', true);
 
   -- ----------------------------------- الشركة المؤرشفة مش شغّالة (أ)
+  -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+  execute 'reset role';
+  insert into auth.sessions (id, user_id, created_at)
+  select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+  on conflict (id) do nothing;
+  perform set_config('role', 'authenticated', true);
   perform public.platform_enter_tenant(_t_new);
   insert into _res(check_name, expected, actual, ok)
   values ('أرشفة: دخول شغّال قبل الأرشفة', _t_new::text,
@@ -449,6 +469,12 @@ begin
   values ('أرشفة: صفوف الجلسة اتمسحت', '0', _cnt::text, _cnt = 0);
 
   begin
+    -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+    execute 'reset role';
+    insert into auth.sessions (id, user_id, created_at)
+    select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+    on conflict (id) do nothing;
+    perform set_config('role', 'authenticated', true);
     perform public.platform_enter_tenant(_t_new);
     insert into _res(check_name, expected, actual, ok)
     values ('أرشفة: الدخول على شركة مؤرشفة مرفوض', 'TENANT_ARCHIVED', 'مرّ', false);
@@ -479,6 +505,12 @@ begin
           public.platform_acting_tenant() is null);
 
   -- ------------------------------------- سحب صلاحية المالك بتقفل الجلسة (2)
+  -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+  execute 'reset role';
+  insert into auth.sessions (id, user_id, created_at)
+  select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+  on conflict (id) do nothing;
+  perform set_config('role', 'authenticated', true);
   perform public.platform_enter_tenant(_tenant);
   insert into _res(check_name, expected, actual, ok)
   values ('جلسة: مفتوحة على شركة شغّالة', _tenant::text,
@@ -493,6 +525,12 @@ begin
           coalesce(public.platform_acting_tenant()::text,'null'),
           public.platform_acting_tenant() is null);
   begin
+    -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+    execute 'reset role';
+    insert into auth.sessions (id, user_id, created_at)
+    select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+    on conflict (id) do nothing;
+    perform set_config('role', 'authenticated', true);
     perform public.platform_enter_tenant(_tenant);
     insert into _res(check_name, expected, actual, ok)
     values ('سحب الصلاحية: الدخول مرفوض', 'Access denied', 'مرّ', false);
@@ -508,6 +546,12 @@ begin
   perform set_config('role', 'authenticated', true);
 
   -- ------------------- دور غير مالك (support) مش بيدخل جلسة المنصة
+  -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+  execute 'reset role';
+  insert into auth.sessions (id, user_id, created_at)
+  select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+  on conflict (id) do nothing;
+  perform set_config('role', 'authenticated', true);
   perform public.platform_enter_tenant(_tenant);
   execute 'reset role';  -- كتابة على platform_admins ممنوع تحت authenticated
   update public.platform_admins set role = 'support' where user_id = _admin;
@@ -517,6 +561,12 @@ begin
           coalesce(public.platform_acting_tenant()::text,'null'),
           public.platform_acting_tenant() is null);
   begin
+    -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+    execute 'reset role';
+    insert into auth.sessions (id, user_id, created_at)
+    select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+    on conflict (id) do nothing;
+    perform set_config('role', 'authenticated', true);
     perform public.platform_enter_tenant(_tenant);
     insert into _res(check_name, expected, actual, ok)
     values ('دور support: الدخول مرفوض', 'Access denied', 'مرّ', false);
@@ -534,17 +584,26 @@ begin
   -- بنحاول نكتب صف موجود في شركة بمعرّف شركة تانية، من غير ما نكون عضو فيها.
   select t.id into _other from public.tenants t where t.id <> _tenant order by t.created_at limit 1;
 
-  -- دور على أي شركة فيها صفوف بيانات أعمال فعلية (البناء النضيف ممكن ميكونش فيه)
-  select tbl into _tbl from (
-    select key as tbl
-      from public.tenants t2
-      cross join lateral jsonb_each_text(public.platform_tenant_row_counts(t2.id)->'business') e
-     where e.value::bigint > 0
-     order by e.value::bigint desc limit 1) z;
+  -- H03d: الفحص بيعمل صفه بنفسه. «مفيش صف للقياس» مش نتيجة — دي بوابة ما اتقاستش.
+  _claims := current_setting('request.jwt.claims', true);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  if _other is null then
+    insert into public.tenants (name, slug)
+    values ('شركة قياس تانية', 'acpt-other-' || substr(replace(gen_random_uuid()::text,'-',''),1,8))
+    returning id into _other;
+  end if;
+  insert into public.customers (tenant_id, name) values (_tenant, 'عميل قياس عزل الكتابة');
+  select count(*) into _cnt from public.customers where tenant_id = _tenant;
+  insert into _res(check_name, expected, actual, ok)
+  values ('عزل الكتابة: صف القياس اتكتب فعلًا', '> 0', _cnt::text, _cnt > 0);
+  perform set_config('request.jwt.claims', _claims, true);
+  perform set_config('role', 'authenticated', true);
+  _tbl := 'customers';
 
-  if _tbl is null or _other is null then
+  if _other is null then
     insert into _res(check_name, expected, actual, ok)
-    values ('عزل الكتابة: صف قابل للقياس', 'جدول فيه صفوف', 'مفيش جدول بيانات للقياس — الفحص ما اتقاسش', false);
+    values ('عزل الكتابة: شركة تانية للقياس', 'شركة موجودة', 'مفيش شركة تانية — الفحص ما اتقاسش', false);
   else
     begin
       execute format('update public.%I set tenant_id = $1 where tenant_id = $2', _tbl)
@@ -558,6 +617,7 @@ begin
       values ('عزل الكتابة: نقل صفوف لشركة تانية', 'مرفوض', _msg, true);
     end;
   end if;
+
 
   select count(*) into _cnt from public.platform_tenant_sessions where admin_id = _admin;
   delete from public.platform_tenant_sessions where admin_id = _admin;
@@ -586,26 +646,23 @@ begin
   values ('سياسة: view all بتستخدم الدالة', 'is_platform_admin',
           coalesce(_q,'-'), coalesce(_q,'') like '%is_platform_admin%');
 
-  select qual into _q from pg_policies
+  select count(*) into _n from pg_policies
    where schemaname = 'public' and tablename = 'platform_admins'
-     and policyname = 'Super admins can manage';
+     and cmd in ('INSERT','UPDATE','DELETE','ALL');
   insert into _res(check_name, expected, actual, ok)
-  values ('سياسة: manage بتستخدم get_platform_role', 'get_platform_role',
-          coalesce(_q,'-'), coalesce(_q,'') like '%get_platform_role%');
+  values ('H03d: صفر سياسة كتابة على platform_admins', '0', _n::text, _n = 0);
 
-  select with_check into _q from pg_policies
-   where schemaname = 'public' and tablename = 'platform_admins'
-     and policyname = 'Super admins can manage';
   insert into _res(check_name, expected, actual, ok)
-  values ('سياسة: manage عندها with check', 'get_platform_role',
-          coalesce(_q,'-'), coalesce(_q,'') like '%get_platform_role%');
+  values ('H03d: authenticated مالوش كتابة على platform_admins', 'false',
+          has_table_privilege('authenticated','public.platform_admins','INSERT')::text,
+          has_table_privilege('authenticated','public.platform_admins','INSERT') is false);
 
   select qual into _q from pg_policies
    where schemaname = 'public' and tablename = 'platform_audit_logs'
-     and policyname = 'Platform admins can view audit logs';
+     and policyname = 'Platform owners can view audit logs';
   insert into _res(check_name, expected, actual, ok)
-  values ('سياسة: تدقيق القراءة بالدالة', 'is_platform_admin',
-          coalesce(_q,'-'), coalesce(_q,'') like '%is_platform_admin%');
+  values ('H03d: قراءة سجل المنصة لمالك المنصة بس', 'is_platform_owner',
+          coalesce(_q,'-'), coalesce(_q,'') like '%is_platform_owner%');
 
   select count(*) into _n from pg_policies
    where schemaname = 'public' and tablename = 'platform_admins'
@@ -642,6 +699,12 @@ begin
   perform set_config('role', 'authenticated', true);
 
   -- ------------------------------------------- (٢) الربط بجلسة الدخول
+  -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+  execute 'reset role';
+  insert into auth.sessions (id, user_id, created_at)
+  select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+  on conflict (id) do nothing;
+  perform set_config('role', 'authenticated', true);
   perform public.platform_enter_tenant(_tenant);
   insert into _res(check_name, expected, actual, ok)
   values ('جلسة: مربوطة بجلسة الدخول', _tenant::text,
@@ -751,6 +814,12 @@ begin
   end;
 
   begin
+    -- H03d: جلسة الدخول لازم تكون موجودة على السيرفر، فالاختبار بيعملها زي ما Supabase بتعملها.
+    execute 'reset role';
+    insert into auth.sessions (id, user_id, created_at)
+    select nullif(auth.jwt() ->> 'session_id', '')::uuid, auth.uid(), now()
+    on conflict (id) do nothing;
+    perform set_config('role', 'authenticated', true);
     perform public.platform_enter_tenant(_tenant);
     insert into _res(check_name, expected, actual, ok)
     values ('سياسة: support مايدخلش جلسة شركة', 'Access denied', 'مرّ', false);
@@ -768,6 +837,158 @@ end $t4$;
 
 -- تنظيف الـfixture جوه نفس المعاملة (الـrollback بيمسح كل حاجة على أي حال،
 -- بس بنثبت إن المسار شغّال ومش سايب أثر).
+-- =====================================================================
+-- الجزء الرابع — موانع المراجعة الخمسة: كل واحد بمقياس، وبيفشل لو ما اتقاسش
+-- =====================================================================
+do $t4$
+declare
+  _admin  uuid := (select admin_id from _fixture);
+  _tenant uuid := (select tenant_id from _fx);
+  _other  uuid;
+  _sid    uuid;
+  _msg    text;
+  _n      int;
+  _b      boolean;
+  _cnt    int;
+  _claims text;
+  _member uuid;
+begin
+  execute 'reset role';
+  insert into public.platform_admins (user_id, role, is_active)
+  values (_admin, 'super_admin', true)
+  on conflict (user_id) do update set role = 'super_admin', is_active = true;
+  select t.id into _other from public.tenants t where t.id <> _tenant limit 1;
+
+  -- (١) التفويض: العميل ما بيكتبش أدوار المنصة
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', _admin, 'role', 'authenticated',
+                      'session_id', gen_random_uuid())::text, true);
+  perform set_config('role', 'authenticated', true);
+  begin
+    update public.platform_admins set role = 'super_admin' where user_id = _admin;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تفويض: كتابة العميل على أدوار المنصة', 'مرفوض', 'مرّت', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تفويض: كتابة العميل على أدوار المنصة', 'مرفوض', _msg,
+            _msg ilike '%permission denied%' or _msg ilike '%42501%');
+  end;
+
+  -- (٢) التفويض: مينفعش تعدّل صلاحيتك انت
+  begin
+    perform public.platform_set_admin(_admin, 'support', false);
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تفويض: تعديل صلاحيتك انت', 'SELF_CHANGE_REFUSED', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تفويض: تعديل صلاحيتك انت', 'SELF_CHANGE_REFUSED', _msg,
+            _msg like '%SELF_CHANGE_REFUSED%');
+  end;
+
+  -- (٣) التفويض: آخر مالك نشط محمي
+  execute 'reset role';
+  update public.platform_admins set is_active = false where user_id = _admin;
+  perform set_config('role', 'authenticated', true);
+  begin
+    perform public.platform_set_admin(_admin, 'support', false);
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تفويض: مالك متوقف ما بيدخلش الدالة', 'Access denied', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تفويض: مالك متوقف ما بيدخلش الدالة', 'Access denied', _msg,
+            _msg like '%Access denied%' or _msg like '%SELF_CHANGE_REFUSED%');
+  end;
+  execute 'reset role';
+  update public.platform_admins set is_active = true where user_id = _admin;
+
+  -- (٤) سلامة التدقيق: سطر بجلسة على شركة تانية مرفوض
+  _claims := current_setting('request.jwt.claims', true);
+  insert into auth.sessions (id, user_id, created_at)
+  select nullif(auth.jwt() ->> 'session_id','')::uuid, _admin, now()
+  on conflict (id) do nothing;
+  perform set_config('role', 'authenticated', true);
+  perform public.platform_enter_tenant(_tenant);
+  execute 'reset role';
+  select s.session_id into _sid from public.platform_tenant_sessions s where s.admin_id = _admin;
+  perform set_config('role', 'authenticated', true);
+  insert into _res(check_name, expected, actual, ok)
+  values ('H03d · تدقيق: جلسة منصة معرّفة قبل قياس الربط', 'uuid',
+          coalesce(_sid::text,'null'), _sid is not null);
+
+  execute 'reset role';
+  if _other is null then
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تدقيق: ربط الشركة والجلسة', 'شركة تانية', 'ما اتقاسش', false);
+  else
+    begin
+      insert into public.platform_audit_logs (admin_id, tenant_id, session_id, action)
+      values (_admin, _other, _sid, 'forged_binding');
+      insert into _res(check_name, expected, actual, ok)
+      values ('H03d · تدقيق: ربط الشركة والجلسة', 'AUDIT_SESSION_MISMATCH', 'مرّ', false);
+    exception when others then
+      get stacked diagnostics _msg = message_text;
+      insert into _res(check_name, expected, actual, ok)
+      values ('H03d · تدقيق: ربط الشركة والجلسة', 'AUDIT_SESSION_MISMATCH', _msg,
+              _msg like '%AUDIT_SESSION_MISMATCH%');
+    end;
+  end if;
+
+  -- (٥) سجل المنصة append-only
+  perform set_config('role', 'authenticated', true);
+  begin
+    update public.platform_audit_logs set action = 'tampered' where admin_id = _admin;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تدقيق: تعديل سطر تدقيق', 'مرفوض', 'مرّ', false);
+  exception when others then
+    get stacked diagnostics _msg = message_text;
+    insert into _res(check_name, expected, actual, ok)
+    values ('H03d · تدقيق: تعديل سطر تدقيق', 'مرفوض', _msg,
+            _msg like '%PLATFORM_AUDIT_APPEND_ONLY%' or _msg ilike '%permission denied%');
+  end;
+
+  -- (٦) حد المال نافذ على مالك المنصة (مفيش استثناء)
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', _claims, true);
+  insert into public.user_limit_overrides (tenant_id, user_id, suspended_at)
+  values (_tenant, _admin, now())
+  on conflict do nothing;
+  select public.check_financial_limit(_admin, _tenant, 'invoice', 100) into _b;
+  insert into _res(check_name, expected, actual, ok)
+  values ('H03d · مال: الإيقاف نافذ على مالك المنصة', 'false', _b::text, _b is false);
+  execute 'reset role';
+  delete from public.user_limit_overrides where user_id = _admin and tenant_id = _tenant;
+
+  -- (٧) الشركة المؤرشفة ميتة في مسارات العضوية
+  select ut.user_id into _member from public.user_tenants ut where ut.tenant_id = _tenant limit 1;
+  update public.tenants set archived_at = now() where id = _tenant;
+  select public.is_tenant_member(_member, _tenant) into _b;
+  insert into _res(check_name, expected, actual, ok)
+  values ('H03d · أرشفة: is_tenant_member = false', 'false', _b::text, _b is false);
+  select public.tenant_is_writable(_tenant) into _b;
+  insert into _res(check_name, expected, actual, ok)
+  values ('H03d · أرشفة: tenant_is_writable = false', 'false', _b::text, _b is false);
+  update public.tenants set archived_at = null where id = _tenant;
+
+  -- (٨) إنهاء السياق على السيرفر: مسح جلسة الدخول بيقفل جلسة المنصة
+  execute 'reset role';
+  select count(*) into _cnt from public.platform_tenant_sessions where admin_id = _admin;
+  perform set_config('role', 'authenticated', true);
+  insert into _res(check_name, expected, actual, ok)
+  values ('H03d · خروج: جلسة منصة مفتوحة قبل الخروج', '1', _cnt::text, _cnt = 1);
+  execute 'reset role';
+  delete from auth.sessions where user_id = _admin;
+  perform set_config('role', 'authenticated', true);
+  insert into _res(check_name, expected, actual, ok)
+  values ('H03d · خروج: مسح جلسة الدخول قفل جلسة المنصة', 'null',
+          coalesce(public.platform_acting_tenant()::text,'null'),
+          public.platform_acting_tenant() is null);
+  execute 'reset role';
+end
+$t4$;
+
 do $clean$
 declare _msg text;
 begin
