@@ -165,7 +165,8 @@ begin
       -- وتصنيف ١٢٥٠ قرار محاسبي منفصل.
       ('GR_IR_CLEARING','{asset,liability}'),
       ('REVENUE','{revenue}'),('SALES_DISCOUNT','{revenue}'),('SALES_RETURNS','{revenue}'),
-      ('PURCHASE_DISCOUNT','{revenue}'),('COGS','{expense}'),('EXPENSE_DEFAULT','{expense}')
+      -- ٤.٢.٢ بيقلّل التكلفة مش إيراد: الحسابان مقبولان عن قصد لأن الحساب بيتحرك في الاتجاهين.
+      ('PURCHASE_DISCOUNT','{revenue,expense}'),('COGS','{expense}'),('EXPENSE_DEFAULT','{expense}')
     ) as e(k, allowed) on e.k = m.posting_key
    where not (c.account_type::text = any (e.allowed::text[]));
   if _bad is not null then

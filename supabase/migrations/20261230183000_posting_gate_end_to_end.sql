@@ -213,7 +213,7 @@ begin
       ('GR_IR_CLEARING','asset|liability'),
       ('REVENUE','revenue'),
       ('SALES_DISCOUNT','revenue'),('SALES_RETURNS','revenue'),
-      ('PURCHASE_DISCOUNT','revenue'),('COGS','expense'),('EXPENSE_DEFAULT','expense')
+      ('PURCHASE_DISCOUNT','revenue|expense'),('COGS','expense'),('EXPENSE_DEFAULT','expense')
     ) as e(k, allowed) on e.k = m.posting_key
    where not (c.account_type::text = any (string_to_array(e.allowed,'|')));
   if _bad is not null then
