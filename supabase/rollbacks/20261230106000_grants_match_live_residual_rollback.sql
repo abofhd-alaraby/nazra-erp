@@ -5,6 +5,19 @@
 -- مفيش REVOKE أعمى، ومفيش سحب على كائن مش موجود: الجداول والدوال دي
 -- موجودة في البناء، والسحب بيتنفذ عليها بالاسم.
 
+-- حارس الأساس: الرجوع بيتوقف لو الميجريشن مش مطبّق على القاعدة دي.
+-- السبب: على قاعدة الشغّالة الكائنات دي كانت موجودة قبل الميجريشن، فتنفيذ الرجوع
+-- عليها بيسقط كائنات مالمسهاش الميجريشن. الحارس بيمنع التنفيذ على قاعدة مش مطبّق عليها.
+do $$
+begin
+  if not exists (
+    select 1 from public.migration_log
+    where filename like '20261230106000_grants_match_live_residual%'
+  ) then
+    raise exception 'rollback 20261230106000: الميجريشن مش مطبق على القاعدة دي — الرجوع متوقف';
+  end if;
+end $$;
+
 -- ١) صلاحيات الجداول (30)
 grant delete on table public.activity_logs to authenticated;
 grant update on table public.activity_logs to authenticated;

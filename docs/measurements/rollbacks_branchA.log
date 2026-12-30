@@ -1,0 +1,72 @@
+## قاعدة القياس: host=/tmp/nazra-pg port=5433 user=postgres dbname=nazra_rb3
+## ترتيب الرجوع: عكسي بالتاريخ (الأحدث الأول)
+
+### 20261230107000_grants_tenants_write_authenticated_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230106000_grants_match_live_residual_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230105000_revert_h01a_tenant_policies_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230104000_shape_parity_pkey_and_status_chk_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230103000_security_parity_rls_and_invoker_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230102000_truncate_revoke_before_columns_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230101000_repo_missing_constraints_indexes_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+### 20261230095000_grants_match_live_rollback
+    الناتج: تم بدون خطأ (exit 0)
+
+## حالة الكتالوج بعد الرجوع
+    أعمدة private.truncate_revoke_before = relname,role_name,captured_at
+    فهرس idx_invoices_warehouse = 0
+    سياسات tenants/user_tenants = 2
+    منح الجداول (public/private) = 2792
+    منح الدوال (public/private) = 776
+    RLS على money_gate_baseline = false
+    security_invoker = لا يوجد
+
+## مطابقة الكتالوج بعد الرجوع — pre8 (بدون الميجريشنات التمانية) مقابل rb_after (بعد التمانية رجوع)
+## الأقسام: 21 · لكل قسم عدد أسطر الفرق
+column_grants.tsv diff_lines=0
+columns.tsv diff_lines=0
+constraints.tsv diff_lines=0
+cron_jobs.tsv diff_lines=6
+default_acl.tsv diff_lines=0
+enums.tsv diff_lines=0
+event_triggers.tsv diff_lines=0
+ext_members.tsv diff_lines=0
+extensions.tsv diff_lines=0
+function_grants.tsv diff_lines=0
+functions.tsv diff_lines=0
+grants.tsv diff_lines=0
+indexes.tsv diff_lines=0
+inheritance.tsv diff_lines=0
+policies.tsv diff_lines=0
+publications.tsv diff_lines=0
+relations.tsv diff_lines=0
+schemas.tsv diff_lines=0
+sequences.tsv diff_lines=0
+triggers.tsv diff_lines=0
+views.tsv diff_lines=0
+
+## فرق cron_jobs — اسم القاعدة فقط
+< {"jobname":"ops_check","schedule":"*/15 * * * *","command":"select public.ops_check()","database":"<db>","username":"postgres","active":true}
+< {"jobname":"refresh-enterprise-mvs","schedule":"7 * * * *","command":"select public.refresh_enterprise_mvs()","database":"<db>","username":"postgres","active":true}
+< {"jobname":"refresh-mv-dashboard-counts","schedule":"*/5 * * * *","command":" SELECT public.refresh_mv_dashboard_counts(); ","database":"<db>","username":"postgres","active":true}
+> {"jobname":"ops_check","schedule":"*/15 * * * *","command":"select public.ops_check()","database":"<db>","username":"postgres","active":true}
+> {"jobname":"refresh-enterprise-mvs","schedule":"7 * * * *","command":"select public.refresh_enterprise_mvs()","database":"<db>","username":"postgres","active":true}
+> {"jobname":"refresh-mv-dashboard-counts","schedule":"*/5 * * * *","command":" SELECT public.refresh_mv_dashboard_counts(); ","database":"<db>","username":"postgres","active":true}
+
+## حارس الأساس: رجوع 20261230102000 على قاعدة مافيهاش الميجريشن (nazra_pre8)
+psql:supabase/rollbacks/20261230102000_truncate_revoke_before_columns_rollback.sql:14: ERROR:  rollback 20261230102000: الميجريشن مش مطبق على القاعدة دي — الرجوع متوقف
+CONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE
+psql_exit=3

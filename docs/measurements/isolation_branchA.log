@@ -1,0 +1,89 @@
+## قاعدة القياس: host=/tmp/nazra-pg port=5433 user=postgres dbname=nazra_iso_m
+## إصدار: PostgreSQL 17.12 on x86_64-pc-linux-gnu,
+## الشجرة: 0 صف في schema_migrations
+
+## التهيئة (superuser)
+roles_for_uC = 0
+
+## الجزء الأول: uA — عضو أدمن في الشركة أ
+[1] insert شركة جديدة
+    الدور: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa (admin A) · المتوقع: عدّى
+    الأمر: insert into public.tenants (name,slug) values ('شركة جديدة','co-new')
+    المخرج: (بدون خطأ)
+    التحقق (superuser): select count(*) from public.tenants where slug='co-new'
+    الناتج: 1 · المتوقع: 1
+    الحكم: مطابق
+
+[2] update شركته (أ)
+    الدور: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa (admin A) · المتوقع: عدّى
+    الأمر: update public.tenants set name='A-renamed' where id='11111111-1111-1111-1111-111111111111'
+    المخرج: (بدون خطأ)
+    التحقق (superuser): select name from public.tenants where id='11111111-1111-1111-1111-111111111111'
+    الناتج: A-renamed · المتوقع: A-renamed
+    الحكم: مطابق
+
+[3] update شركة تانية (ب)
+    الدور: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa (admin A) · المتوقع: مرفوض
+    الأمر: update public.tenants set name='B-renamed' where id='22222222-2222-2222-2222-222222222222'
+    المخرج: (بدون خطأ)
+    التحقق (superuser): select name from public.tenants where id='22222222-2222-2222-2222-222222222222'
+    الناتج: شركة ب · المتوقع: شركة ب
+    الحكم: مطابق
+
+[4] إضافة عضوية في الشركة ب
+    الدور: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa (admin A) · المتوقع: مرفوض
+    الأمر: insert into public.user_tenants (user_id,tenant_id,role,is_default) values ('dddddddd-dddd-dddd-dddd-dddddddddddd','22222222-2222-2222-2222-222222222222','member',false)
+    المخرج: ERROR:  new row violates row-level security policy for table "user_tenants"
+    التحقق (superuser): select count(*) from public.user_tenants where user_id='dddddddd-dddd-dddd-dddd-dddddddddddd' and tenant_id='22222222-2222-2222-2222-222222222222'
+    الناتج: 0 · المتوقع: 0
+    الحكم: مطابق
+
+[5] إضافة عضوية في شركته (أ)
+    الدور: aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa (admin A) · المتوقع: عدّى
+    الأمر: insert into public.user_tenants (user_id,tenant_id,role,is_default) values ('dddddddd-dddd-dddd-dddd-dddddddddddd','11111111-1111-1111-1111-111111111111','member',false)
+    المخرج: (بدون خطأ)
+    التحقق (superuser): select count(*) from public.user_tenants where user_id='dddddddd-dddd-dddd-dddd-dddddddddddd' and tenant_id='11111111-1111-1111-1111-111111111111'
+    الناتج: 1 · المتوقع: 1
+    الحكم: مطابق
+
+## الجزء التاني: uC — عضو عادي في الشركة أ (صفر صفوف في user_roles)
+[6] insert شركة جديدة
+    الدور: cccccccc-cccc-cccc-cccc-cccccccccccc (member A) · المتوقع: مرفوض
+    الأمر: insert into public.tenants (name,slug) values ('شركة من عضو','co-member')
+    المخرج: ERROR:  new row violates row-level security policy for table "tenants"
+    التحقق (superuser): select count(*) from public.tenants where slug='co-member'
+    الناتج: 0 · المتوقع: 0
+    الحكم: مطابق
+
+[7] update شركته (أ)
+    الدور: cccccccc-cccc-cccc-cccc-cccccccccccc (member A) · المتوقع: مرفوض
+    الأمر: update public.tenants set name='C-renamed' where id='11111111-1111-1111-1111-111111111111'
+    المخرج: (بدون خطأ)
+    التحقق (superuser): select name from public.tenants where id='11111111-1111-1111-1111-111111111111'
+    الناتج: A-renamed · المتوقع: A-renamed
+    الحكم: مطابق
+
+[8] update شركة تانية (ب)
+    الدور: cccccccc-cccc-cccc-cccc-cccccccccccc (member A) · المتوقع: مرفوض
+    الأمر: update public.tenants set name='C-b' where id='22222222-2222-2222-2222-222222222222'
+    المخرج: (بدون خطأ)
+    التحقق (superuser): select name from public.tenants where id='22222222-2222-2222-2222-222222222222'
+    الناتج: شركة ب · المتوقع: شركة ب
+    الحكم: مطابق
+
+[9] إضافة عضوية في الشركة ب
+    الدور: cccccccc-cccc-cccc-cccc-cccccccccccc (member A) · المتوقع: مرفوض
+    الأمر: insert into public.user_tenants (user_id,tenant_id,role,is_default) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','22222222-2222-2222-2222-222222222222','member',false)
+    المخرج: ERROR:  ONE_COMPANY_PER_USER: المستخدم bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb عضو بالفعل في شركة 22222222-2222-2222-2222-222222222222 — ممنوع عضوية تانية
+    التحقق (superuser): select count(*) from public.user_tenants where user_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and tenant_id='22222222-2222-2222-2222-222222222222' and role='member'
+    الناتج: 0 · المتوقع: 0
+    الحكم: مطابق
+
+[10] إضافة عضوية في شركته (أ)
+    الدور: cccccccc-cccc-cccc-cccc-cccccccccccc (member A) · المتوقع: مرفوض
+    الأمر: insert into public.user_tenants (user_id,tenant_id,role,is_default) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','11111111-1111-1111-1111-111111111111','member',false)
+    المخرج: ERROR:  ONE_COMPANY_PER_USER: المستخدم bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb عضو بالفعل في شركة 22222222-2222-2222-2222-222222222222 — ممنوع عضوية تانية
+    التحقق (superuser): select count(*) from public.user_tenants where user_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and tenant_id='11111111-1111-1111-1111-111111111111'
+    الناتج: 0 · المتوقع: 0
+    الحكم: مطابق
+

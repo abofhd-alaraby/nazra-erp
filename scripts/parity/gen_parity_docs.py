@@ -170,12 +170,71 @@ def main():
         schema, rel = k.split(" · ")[0].split(".")
         (present_rows if f"{schema}.{rel}" in relmap else absent_rows).append(k)
     fn_absent = [k for k in f_lo]
-    E += ["## أ) الكائن موجود في البناء والمنحة مش موجودة — ومفيش مسار تطبيق بيطلبها", "",
-          f"**{len(present_rows)} صف.** كلهم على `postgres` (مالك الجدول) أو `service_role` (جداول تشغيل داخلي).",
-          "**الدليل:** البحث في `src/` و`supabase/functions/` مالاقش أي استخدام — اللي بيلمس الجداول دي سكربتات النشر بس.", "",
-          "| الصف | السبب |", "|---|---|"]
+    # ---------- دليل تجاوز البحث النصي: جسم دوال البناء + edge functions + مسارات العميل ----------
+    names = sorted({k.split(" · ")[0].split(".", 1)[1] for k in present_rows})
+    fbc = {}
+    if names:
+        vals = ",".join("('" + n.replace("'", "''") + "')" for n in names)
+        rows = q(a.dsn, f"""with names(n) as (values {vals})
+            select n, (select count(*) from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace
+                       where ns.nspname in ('public','private') and p.prosrc ilike '%'||n||'%') from names""")
+        for r in rows:
+            fbc[r[0]] = int(r[1])
+
+    _cache = {}
+    def repo_refs(name):
+        hits = []
+        for d in ("supabase/functions", "src"):
+            if d not in _cache:
+                blobs = []
+                for root, _, fs in os.walk(d):
+                    for f in fs:
+                        p = os.path.join(root, f)
+                        try:
+                            if os.path.getsize(p) > 2_000_000:
+                                continue
+                            blobs.append((p, open(p, encoding="utf-8", errors="ignore").read()))
+                        except OSError:
+                            continue
+                _cache[d] = blobs
+            hits += [p for p, t in _cache[d] if name in t]
+        return hits
+
+    present_intended, present_open = [], []
+    # التحقق من الامتياز الضمني للمالك: استعلام كتالوج، مش افتراض
+    owner_checks = {}
+    prows = [k for k in present_rows if k.split(" · ")[1] == "postgres"]
+    if prows:
+        vals = ",".join("('" + k.split(" · ")[0] + "','" + k.split(" · ")[2].lower() + "')"
+                        for k in prows)
+        for r in q(a.dsn, f"""with v(t,p) as (values {vals})
+                 select distinct t||' · '||p, has_table_privilege('postgres', t, p)::text from v"""):
+            owner_checks[r[0]] = r[1]
+    E += ["## أ) الكائن موجود في البناء والمنحة مش موجودة", "",
+          f"**{len(present_rows)} صف.** التصنيف بقاعدة واحدة مطبقة على كل صف، والقاعدة بتفرق حسب **الدور**:", "",
+          "1. **`postgres` (مالك الجدول):** الامتياز ممنوح للمالك ضمنيًا، فالمنحة الصريحة زيادة مش فجوة. **متحقق باستعلام كتالوج** "
+          "`has_table_privilege('postgres', …)` لكل صف — مش افتراض.",
+          "2. **`service_role`:** فجوة لو فيه أي مسار بيستخدمه — ملف في `supabase/functions/` أو `src/`. غير كده فرق مقصود.",
+          "3. **عمود «جسم الدوال»** مسجل كسياق: دالة `SECURITY DEFINER` مالكها `postgres` بتشتغل بامتيازات المالك، فذكرها للجدول **مش** بيخلق حاجة على `service_role`.", "",
+          "**حد الدليل:** الاسم اللي بيتكوّن نصًا وقت التشغيل (تجميع سلاسل) مش بيظهر في أي من الفحوص التلاتة. ده مش مثبت ولا منفي.", "",
+          "| الصف | الكائن | جسم دوال البناء | `supabase/functions/` | `src/` | امتياز المالك ضمني؟ | التصنيف |", "|---|---|---|---|---|---|---|"]
     for k in present_rows:
-        E.append(f"| `{k}` | مفيش مسار تطبيق · {'دور المالك' if k.split(' · ')[1]=='postgres' else 'دور خدمة داخلي'} |")
+        schema, rel = k.split(" · ")[0].split(".", 1)
+        grantee, priv = k.split(" · ")[1], k.split(" · ")[2]
+        fb = fbc.get(rel, 0)
+        hits = repo_refs(rel)
+        edge = sum(1 for h in hits if h.startswith("supabase/functions"))
+        cli = len(hits) - edge
+        if grantee == "postgres":
+            implicit = owner_checks.get(f"{schema}.{rel} · {priv.lower()}", "?")
+            verdict = "فرق مقصود (المالك)" if implicit == "true" else "**فجوة مفتوحة**"
+            imp = "أيوه" if implicit == "true" else "**لأ**"
+        else:
+            verdict = "فرق مقصود" if (edge == 0 and cli == 0) else "**فجوة مفتوحة**"
+            imp = "—"
+        (present_intended if verdict.startswith("فرق مقصود") else present_open).append(k)
+        E.append(f"| `{k}` | `{schema}.{rel}` | {fb} | {edge} | {cli} | {imp} | {verdict} |")
+    E += ["", f"**الحصيلة: {len(present_intended)} فرق مقصود · {len(present_open)} فجوة مفتوحة** من {len(present_rows)}."]
     E += ["", "## ب) الكائن مش موجود في البناء أصلاً — مش فجوة منح", "",
           f"**{len(absent_rows)} صف جدول + {len(fn_absent)} صف دالة.**", "",
           "| الصف | السبب |", "|---|---|"]
@@ -184,7 +243,7 @@ def main():
     E += ["", "## ج) `_backfill_20261205_sales_role`", "",
           "**7 صفوف كتالوج** (جدول + 3 أعمدة + تريجر + pkey في طبقتين). موجود على الشغّالة ومش في الريبو، ومفيش ميجريشن بيعمله. **أي بناء نضيف مش هيعمله، وأي كود بيعتمد عليه هيفشل في بناء نضيف.**", ""]
     open(os.path.join(a.out, "EXPECTED_DIVERGENCES_branchA.md"), "w", encoding="utf-8").write("\n".join(E))
-    print(f"expected-divergences: present={len(present_rows)} absent={len(absent_rows)} fn_absent={len(fn_absent)}")
+    print(f"expected-divergences: present={len(present_rows)} intended={len(present_intended)} open={len(present_open)} absent={len(absent_rows)} fn_absent={len(fn_absent)}")
 
     # ---------- METHOD ----------
     tpl = open("scripts/parity/method_template.md", encoding="utf-8").read()
@@ -207,6 +266,8 @@ def main():
         "{{GRANTS_FN_ABSENT}}": str(len(f_lo) - fn_present),
         "{{POLICIES_LIVE_ONLY}}": str(len(p_lo)),
         "{{POLICIES_BUILD_ONLY}}": str(len(p_bo)),
+        "{{PRESENT_INTENDED}}": str(len(present_intended)),
+        "{{PRESENT_OPEN}}": str(len(present_open)),
         "{{OBJ_MATCHED}}": str(same),
         "{{OBJ_TOTAL}}": str(len(set(live_obj) | set(build_obj))),
     }

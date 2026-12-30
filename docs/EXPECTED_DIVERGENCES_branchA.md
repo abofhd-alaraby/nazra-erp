@@ -5,38 +5,45 @@
 
 كل بند هنا **مش فجوة**، ومسجّل بسببه. أي صف مش في القوايم دي بيتعدّ فجوة.
 
-## أ) الكائن موجود في البناء والمنحة مش موجودة — ومفيش مسار تطبيق بيطلبها
+## أ) الكائن موجود في البناء والمنحة مش موجودة
 
-**25 صف.** كلهم على `postgres` (مالك الجدول) أو `service_role` (جداول تشغيل داخلي).
-**الدليل:** البحث في `src/` و`supabase/functions/` مالاقش أي استخدام — اللي بيلمس الجداول دي سكربتات النشر بس.
+**25 صف.** التصنيف بقاعدة واحدة مطبقة على كل صف، والقاعدة بتفرق حسب **الدور**:
 
-| الصف | السبب |
-|---|---|
-| `private.migration_log · postgres · DELETE` | مفيش مسار تطبيق · دور المالك |
-| `private.migration_log · postgres · INSERT` | مفيش مسار تطبيق · دور المالك |
-| `private.migration_log · postgres · MAINTAIN` | مفيش مسار تطبيق · دور المالك |
-| `private.migration_log · postgres · REFERENCES` | مفيش مسار تطبيق · دور المالك |
-| `private.migration_log · postgres · SELECT` | مفيش مسار تطبيق · دور المالك |
-| `private.migration_log · postgres · TRIGGER` | مفيش مسار تطبيق · دور المالك |
-| `private.migration_log · postgres · TRUNCATE` | مفيش مسار تطبيق · دور المالك |
-| `private.migration_log · postgres · UPDATE` | مفيش مسار تطبيق · دور المالك |
-| `public.backup_runs · service_role · DELETE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.backup_runs · service_role · TRUNCATE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.backup_runs · service_role · UPDATE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.migration_log · service_role · DELETE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.migration_log · service_role · MAINTAIN` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.migration_log · service_role · REFERENCES` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.migration_log · service_role · TRIGGER` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.migration_log · service_role · TRUNCATE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.migration_log · service_role · UPDATE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.repair_log · service_role · DELETE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.repair_log · service_role · TRIGGER` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.repair_log · service_role · TRUNCATE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.repair_log · service_role · UPDATE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.repair_metrics_snapshot · service_role · DELETE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.repair_metrics_snapshot · service_role · TRIGGER` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.repair_metrics_snapshot · service_role · TRUNCATE` | مفيش مسار تطبيق · دور خدمة داخلي |
-| `public.repair_metrics_snapshot · service_role · UPDATE` | مفيش مسار تطبيق · دور خدمة داخلي |
+1. **`postgres` (مالك الجدول):** الامتياز ممنوح للمالك ضمنيًا، فالمنحة الصريحة زيادة مش فجوة. **متحقق باستعلام كتالوج** `has_table_privilege('postgres', …)` لكل صف — مش افتراض.
+2. **`service_role`:** فجوة لو فيه أي مسار بيستخدمه — ملف في `supabase/functions/` أو `src/`. غير كده فرق مقصود.
+3. **عمود «جسم الدوال»** مسجل كسياق: دالة `SECURITY DEFINER` مالكها `postgres` بتشتغل بامتيازات المالك، فذكرها للجدول **مش** بيخلق حاجة على `service_role`.
+
+**حد الدليل:** الاسم اللي بيتكوّن نصًا وقت التشغيل (تجميع سلاسل) مش بيظهر في أي من الفحوص التلاتة. ده مش مثبت ولا منفي.
+
+| الصف | الكائن | جسم دوال البناء | `supabase/functions/` | `src/` | امتياز المالك ضمني؟ | التصنيف |
+|---|---|---|---|---|---|---|
+| `private.migration_log · postgres · DELETE` | `private.migration_log` | 1 | 0 | 0 | أيوه | فرق مقصود (المالك) |
+| `private.migration_log · postgres · INSERT` | `private.migration_log` | 1 | 0 | 0 | أيوه | فرق مقصود (المالك) |
+| `private.migration_log · postgres · MAINTAIN` | `private.migration_log` | 1 | 0 | 0 | أيوه | فرق مقصود (المالك) |
+| `private.migration_log · postgres · REFERENCES` | `private.migration_log` | 1 | 0 | 0 | أيوه | فرق مقصود (المالك) |
+| `private.migration_log · postgres · SELECT` | `private.migration_log` | 1 | 0 | 0 | أيوه | فرق مقصود (المالك) |
+| `private.migration_log · postgres · TRIGGER` | `private.migration_log` | 1 | 0 | 0 | أيوه | فرق مقصود (المالك) |
+| `private.migration_log · postgres · TRUNCATE` | `private.migration_log` | 1 | 0 | 0 | أيوه | فرق مقصود (المالك) |
+| `private.migration_log · postgres · UPDATE` | `private.migration_log` | 1 | 0 | 0 | أيوه | فرق مقصود (المالك) |
+| `public.backup_runs · service_role · DELETE` | `public.backup_runs` | 4 | 0 | 0 | — | فرق مقصود |
+| `public.backup_runs · service_role · TRUNCATE` | `public.backup_runs` | 4 | 0 | 0 | — | فرق مقصود |
+| `public.backup_runs · service_role · UPDATE` | `public.backup_runs` | 4 | 0 | 0 | — | فرق مقصود |
+| `public.migration_log · service_role · DELETE` | `public.migration_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.migration_log · service_role · MAINTAIN` | `public.migration_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.migration_log · service_role · REFERENCES` | `public.migration_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.migration_log · service_role · TRIGGER` | `public.migration_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.migration_log · service_role · TRUNCATE` | `public.migration_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.migration_log · service_role · UPDATE` | `public.migration_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.repair_log · service_role · DELETE` | `public.repair_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.repair_log · service_role · TRIGGER` | `public.repair_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.repair_log · service_role · TRUNCATE` | `public.repair_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.repair_log · service_role · UPDATE` | `public.repair_log` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.repair_metrics_snapshot · service_role · DELETE` | `public.repair_metrics_snapshot` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.repair_metrics_snapshot · service_role · TRIGGER` | `public.repair_metrics_snapshot` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.repair_metrics_snapshot · service_role · TRUNCATE` | `public.repair_metrics_snapshot` | 1 | 0 | 0 | — | فرق مقصود |
+| `public.repair_metrics_snapshot · service_role · UPDATE` | `public.repair_metrics_snapshot` | 1 | 0 | 0 | — | فرق مقصود |
+
+**الحصيلة: 25 فرق مقصود · 0 فجوة مفتوحة** من 25.
 
 ## ب) الكائن مش موجود في البناء أصلاً — مش فجوة منح
 
