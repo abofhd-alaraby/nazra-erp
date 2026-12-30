@@ -169,7 +169,7 @@ export function CreateCompanyDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-w-[560px]">
+      <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {phase === "success"

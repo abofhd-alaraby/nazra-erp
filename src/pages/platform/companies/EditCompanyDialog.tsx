@@ -86,7 +86,7 @@ export function EditCompanyDialog({
       open={company !== null}
       onOpenChange={(next) => !busy && onOpenChange(next)}
     >
-      <DialogContent className="max-w-[480px]">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>تعديل الشركة</DialogTitle>
           <DialogDescription>

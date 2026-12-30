@@ -522,7 +522,10 @@ declare
   _structure text[] := array[
     'user_tenants', 'user_roles', 'custom_roles', 'role_section_permissions',
     'chart_of_accounts', 'posting_account_map', 'fiscal_periods',
-    'company_settings', 'tenant_appearance'
+    'company_settings', 'tenant_appearance', 'role_field_permissions',
+    -- append-only وعليهم FK على tenants: التجهيز نفسه بيكتبهم لكل شركة جديدة،
+    -- فمستحيل يتصنّفوا بيانات أعمال وإلا الحذف الفعلي يبقى مستحيل للأبد.
+    'activity_logs', 'audit_trail'
   ];
   _business  jsonb := '{}'::jsonb;
   _struct    jsonb := '{}'::jsonb;
@@ -631,6 +634,8 @@ declare
   _biz    bigint;
   _str    bigint;
   _mode   text;
+  _purged_logs  bigint := 0;
+  _purged_audit bigint := 0;
 begin
   if not public.is_platform_admin() then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
@@ -657,7 +662,20 @@ begin
      where id = _tenant_id;
   else
     _mode := 'deleted';
-    delete from public.tenants where id = _tenant_id;
+
+    -- الجدولان دول append-only وعليهم FK على tenants. بنمسح صفوف الشركة دي بس
+    -- جوه نفس المعاملة، قبل حذف الشركة — مفيش أي ON DELETE CASCADE عليهم.
+    delete from public.activity_logs where tenant_id = _tenant_id;
+    get diagnostics _purged_logs = row_count;
+    delete from public.audit_trail where tenant_id = _tenant_id;
+    get diagnostics _purged_audit = row_count;
+
+    begin
+      delete from public.tenants where id = _tenant_id;
+    exception when foreign_key_violation then
+      raise exception 'FK_BLOCKED: في جدول تاني بيرجع للشركة دي ومنع الحذف. الحذف الفعلي مش آمن — استخدم الأرشفة.'
+        using errcode = '23503';
+    end;
   end if;
 
   insert into public.platform_audit_logs (admin_id, action, target_type, target_id, details)
@@ -666,10 +684,14 @@ begin
           'tenant', _tenant_id::text,
           jsonb_build_object('company', _name, 'mode', _mode,
                              'business_rows', _biz, 'structure_rows', _str,
+                             'purged_activity_logs', _purged_logs,
+                             'purged_audit_trail', _purged_audit,
                              'business', _counts->'business', 'structure', _counts->'structure'));
 
   return jsonb_build_object('tenant_id', _tenant_id, 'company', _name, 'mode', _mode,
                             'business_rows', _biz, 'structure_rows', _str,
+                            'purged_activity_logs', _purged_logs,
+                            'purged_audit_trail', _purged_audit,
                             'business', _counts->'business', 'structure', _counts->'structure');
 end
 $fn$;

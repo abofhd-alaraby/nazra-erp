@@ -447,7 +447,7 @@ export function CompaniesScreen({
                   <TableRow key={r.id} className="h-11 hover:bg-accent/40">
                     <TableCell className="ps-3">
                       <span
-                        className="block size-3.5 rounded-[3px] border-[1.5px] border-input bg-background"
+                        className="block size-3.5 rounded-sm border-[1.5px] border-input bg-background"
                         aria-hidden
                       />
                     </TableCell>

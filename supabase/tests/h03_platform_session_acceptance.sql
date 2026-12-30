@@ -14,8 +14,19 @@ create temp table _res (
   ok         boolean
 ) on commit drop;
 
--- الجلسة بتتحول لـauthenticated جوه الاختبار، فالجداول المؤقتة لازم تكون ممنوحة
+-- الجلسة بتتحول لـauthenticated جوه الاختبار، فالجداول المؤقتة وتسلسلاتها
+-- لازم تكون ممنوحة قبل التحويل.
 grant all on _res to authenticated;
+do $$
+declare r record;
+begin
+  for r in select c.oid::regclass as seq
+             from pg_class c
+            where c.relkind = 'S' and c.relnamespace = pg_my_temp_schema()
+  loop
+    execute format('grant usage, select on sequence %s to authenticated', r.seq);
+  end loop;
+end $$;
 
 -- مالك منصة نشط + شركة عليها بيانات
 create temp table _fx on commit drop as

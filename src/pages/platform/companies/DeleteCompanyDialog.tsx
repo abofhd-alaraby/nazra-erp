@@ -84,7 +84,7 @@ export function DeleteCompanyDialog({
       setError(
         `${rpcError.message ?? ""}`.includes("NAME_MISMATCH")
           ? "الاسم مش مطابق. اكتبه زي ما هو بالظبط."
-          : "الحذف ماحصلش. مفيش حاجة اتغيرت.",
+          : "الإجراء ماحصلش. مفيش حاجة اتغيرت.",
       );
       return;
     }
@@ -100,7 +100,7 @@ export function DeleteCompanyDialog({
       open={company !== null}
       onOpenChange={(next) => !busy && onOpenChange(next)}
     >
-      <DialogContent className="max-w-[500px]">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {archive ? (
@@ -108,14 +108,14 @@ export function DeleteCompanyDialog({
             ) : (
               <Trash2 className="size-5 text-destructive" aria-hidden />
             )}
-            {archive ? "أرشفة الشركة" : "حذف الشركة"}
+            {archive ? "أرشفة الشركة" : "مسح نهائي للشركة"}
           </DialogTitle>
           <DialogDescription>
             {loading
               ? "بنشوف الشركة فيها بيانات ولا لأ…"
               : archive
                 ? "الشركة فيها بيانات، فهتتأرشف: تختفي من القائمة والبيانات تفضل زي ما هي، وترجع بأمر واحد."
-                : "مفيش أي بيانات مرتبطة بالشركة، فالحذف هيمسحها فعليًا."}
+                : "مفيش أي بيانات شغل مرتبطة بالشركة، فالمسح النهائي هيمسحها هي وسجلاتها. مفيش رجوع بعد كده."}
           </DialogDescription>
         </DialogHeader>
 
@@ -181,7 +181,7 @@ export function DeleteCompanyDialog({
             disabled={busy || !preview || typed.trim() !== preview.company}
             onClick={confirm}
           >
-            {busy ? "بيتنفذ…" : archive ? "أرشفة" : "حذف نهائي"}
+            {busy ? "بيتنفذ…" : archive ? "أرشفة" : "مسح نهائي"}
           </Button>
         </DialogFooter>
       </DialogContent>
