@@ -701,8 +701,12 @@ begin
       values ('أرشفة: عضو عادي — القراءة مرفوضة', '0 صف', _msg, true);
     end;
 
+    -- رجّع هوية مالك المنصة قبل الإرجاع: الجلسة كانت متحوّلة للعضو العادي
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', _admin, 'role', 'authenticated', 'session_id', _login_a)::text, true);
     execute 'reset role';
     perform public.platform_restore_tenant(_arch);
+    perform set_config('role', 'authenticated', true);
   end if;
 
   -- ------------------------------------- (٣) مدخل التدقيق مقفول للعميل
