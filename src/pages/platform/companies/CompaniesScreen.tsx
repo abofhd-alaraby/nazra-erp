@@ -12,7 +12,7 @@
  *
  * الشكل: كثافة بيانات عالية، صفر كروت KPI، أرقام لاتينية، حالة بلون + كلمة.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Badge,
   Button,
@@ -26,8 +26,11 @@ import {
 } from "@/ui";
 import {
   AlertTriangle,
+  Archive,
   ArrowUpDown,
   Building2,
+  LogIn,
+  LogOut,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
@@ -36,6 +39,7 @@ import {
   Plus,
   RotateCw,
   Search,
+  RefreshCw,
   Trash2,
   Users,
   Wrench,
@@ -43,6 +47,9 @@ import {
 } from "@/ui/icons";
 import { useNavigate } from "@/lib/router-compat";
 import { CreateCompanyDialog } from "./CreateCompanyDialog";
+import { EditCompanyDialog } from "./EditCompanyDialog";
+import { DeleteCompanyDialog } from "./DeleteCompanyDialog";
+import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import {
   formatDate,
@@ -84,6 +91,79 @@ export function CompaniesScreen({
   const [plan, setPlan] = useState("all");
   const [state, setState] = useState<SubscriptionState | "all">("all");
   const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<CompanyRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CompanyRow | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [session, setSession] = useState<{
+    tenant_id: string;
+    company: string;
+    expires_at: string;
+  } | null>(null);
+  const [nowTick, setNowTick] = useState(Date.now());
+
+  // جلسة المنصة الحالية (لو مالك المنصة داخل شركة) + عدّاد بلا تجديد صامت
+  useEffect(() => {
+    if (demo) return;
+    void supabase
+      .rpc("platform_acting_session" as never)
+      .then(({ data }) =>
+        setSession((data as unknown as typeof session) ?? null),
+      );
+    const timer = window.setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [demo]);
+
+  const sessionMinutes = session
+    ? Math.max(
+        0,
+        Math.ceil((new Date(session.expires_at).getTime() - nowTick) / 60_000),
+      )
+    : 0;
+
+  async function setSubscription(
+    row: CompanyRow,
+    status: "active" | "suspended",
+    paidUntil?: string,
+  ) {
+    setBusyId(row.id);
+    await supabase.rpc(
+      "platform_set_subscription" as never,
+      {
+        _tenant_id: row.id,
+        _status: status,
+        _paid_until: paidUntil ?? null,
+        _note: null,
+      } as never,
+    );
+    setBusyId(null);
+    onCreated?.();
+  }
+
+  function renew(row: CompanyRow) {
+    const base = new Date();
+    base.setFullYear(base.getFullYear() + 1);
+    void setSubscription(row, "active", base.toISOString());
+  }
+
+  async function enterCompany(row: CompanyRow) {
+    setBusyId(row.id);
+    const { data } = await supabase.rpc(
+      "platform_enter_tenant" as never,
+      { _tenant_id: row.id } as never,
+    );
+    setBusyId(null);
+    if (data) {
+      setSession(data as unknown as typeof session);
+      navigate("/dashboard");
+    }
+  }
+
+  async function leaveCompany() {
+    await supabase.rpc("platform_leave_tenant" as never);
+    setSession(null);
+    navigate("/platform/companies");
+  }
 
   const plans = useMemo(() => {
     const set = new Map<string, number>();
@@ -109,6 +189,8 @@ export function CompaniesScreen({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((r) => {
+      const archived = Boolean(r.archivedAt);
+      if (!showArchived && archived) return false;
       if (state !== "all" && r.subscription !== state) return false;
       if (plan !== "all" && r.planTier !== plan) return false;
       if (!q) return true;
@@ -116,7 +198,7 @@ export function CompaniesScreen({
         r.name.toLowerCase().includes(q) || r.slug.toLowerCase().includes(q)
       );
     });
-  }, [rows, query, plan, state]);
+  }, [rows, query, plan, state, showArchived]);
 
   return (
     <div className="flex min-h-0 flex-col gap-3 p-5">
@@ -145,6 +227,26 @@ export function CompaniesScreen({
           </Button>
         </div>
       </div>
+
+      {session && (
+        <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-[11px] font-semibold text-foreground">
+          <LogIn className="size-3.5 text-primary" aria-hidden />
+          إنت جوه شركة <b className="font-bold">{session.company}</b> بصلاحية
+          مالك المنصة.
+          <span className="text-muted-foreground">
+            الجلسة بتقفل بعد {sessionMinutes} دقيقة، ومفيش تجديد صامت.
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ms-auto h-7"
+            onClick={() => void leaveCompany()}
+          >
+            <LogOut className="size-3.5" aria-hidden />
+            راجع للمنصة
+          </Button>
+        </div>
+      )}
 
       {demo && (
         <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] font-semibold text-warning">
@@ -214,6 +316,28 @@ export function CompaniesScreen({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setShowArchived((v) => !v)}
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors",
+              showArchived
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-card text-foreground hover:bg-accent",
+            )}
+          >
+            <Archive className="size-3" aria-hidden />
+            المؤرشفة
+            <span
+              className={cn(
+                "text-[10px] font-bold",
+                showArchived ? "text-background/70" : "text-muted-foreground",
+              )}
+            >
+              {rows.filter((r) => r.archivedAt).length}
+            </span>
+          </button>
+
           {notProvisioned > 0 && (
             <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 text-[11px] font-semibold text-warning">
               <AlertTriangle className="size-3" aria-hidden />
@@ -231,7 +355,7 @@ export function CompaniesScreen({
             className="inline-block size-1.5 rounded-full bg-muted-foreground/50"
             aria-hidden
           />
-          التعديل والإيقاف والتجديد والحذف لسه مش متاحين من هنا — الإنشاء شغال.
+          كل حركة من هنا بتتسجل في سجل المنصة: مين، وأنهي شركة، وإيه اللي حصل.
         </div>
 
         <div className="min-h-0 flex-1 overflow-auto">
@@ -352,24 +476,34 @@ export function CompaniesScreen({
                     </TableCell>
 
                     <TableCell>
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      {r.archivedAt ? (
                         <Badge
-                          tone={subscriptionTone(r.subscription)}
+                          tone="neutral"
                           className="gap-1 px-2 py-0 text-[10.5px]"
                         >
-                          <span
-                            className="size-1.5 rounded-full bg-current"
-                            aria-hidden
-                          />
-                          {SUBSCRIPTION_LABEL[r.subscription]}
+                          <Archive className="size-2.5" aria-hidden />
+                          مؤرشفة
                         </Badge>
-                        {r.subscription === "trial" &&
-                          r.trialDaysLeft !== null && (
-                            <span className="text-[10px] font-semibold text-muted-foreground">
-                              · {r.trialDaysLeft} أيام
-                            </span>
-                          )}
-                      </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          <Badge
+                            tone={subscriptionTone(r.subscription)}
+                            className="gap-1 px-2 py-0 text-[10.5px]"
+                          >
+                            <span
+                              className="size-1.5 rounded-full bg-current"
+                              aria-hidden
+                            />
+                            {SUBSCRIPTION_LABEL[r.subscription]}
+                          </Badge>
+                          {r.subscription === "trial" &&
+                            r.trialDaysLeft !== null && (
+                              <span className="text-[10px] font-semibold text-muted-foreground">
+                                · {r.trialDaysLeft} أيام
+                              </span>
+                            )}
+                        </span>
+                      )}
                     </TableCell>
 
                     <TableCell>
@@ -409,26 +543,64 @@ export function CompaniesScreen({
                         >
                           <ExternalLink className="size-3.5" aria-hidden />
                         </RowAction>
-                        <RowAction label="تعديل" disabled>
-                          <Pencil className="size-3.5" aria-hidden />
+                        <RowAction
+                          label="ادخل الشركة"
+                          onClick={() => void enterCompany(r)}
+                        >
+                          <LogIn className="size-3.5" aria-hidden />
                         </RowAction>
                         <RowAction
-                          label={
-                            r.subscription === "suspended" ? "تفعيل" : "إيقاف"
-                          }
-                          disabled
+                          label="تعديل"
+                          onClick={() => setEditTarget(r)}
                         >
-                          {r.subscription === "suspended" ? (
+                          <Pencil className="size-3.5" aria-hidden />
+                        </RowAction>
+                        {r.archivedAt ? (
+                          <RowAction
+                            label="إرجاع"
+                            onClick={() => void setSubscription(r, "active")}
+                          >
                             <RotateCw className="size-3.5" aria-hidden />
-                          ) : (
-                            <Pause className="size-3.5" aria-hidden />
-                          )}
-                        </RowAction>
-                        <RowAction label="تجديد" disabled>
-                          <RotateCw className="size-3.5" aria-hidden />
-                        </RowAction>
+                          </RowAction>
+                        ) : (
+                          <>
+                            <RowAction
+                              label={
+                                r.subscription === "suspended"
+                                  ? "تفعيل"
+                                  : "إيقاف"
+                              }
+                              busy={busyId === r.id}
+                              onClick={() =>
+                                void setSubscription(
+                                  r,
+                                  r.subscription === "suspended"
+                                    ? "active"
+                                    : "suspended",
+                                )
+                              }
+                            >
+                              {r.subscription === "suspended" ? (
+                                <RotateCw className="size-3.5" aria-hidden />
+                              ) : (
+                                <Pause className="size-3.5" aria-hidden />
+                              )}
+                            </RowAction>
+                            <RowAction
+                              label="تجديد سنة"
+                              busy={busyId === r.id}
+                              onClick={() => renew(r)}
+                            >
+                              <RefreshCw className="size-3.5" aria-hidden />
+                            </RowAction>
+                          </>
+                        )}
                         <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-                        <RowAction label="حذف" disabled destructive>
+                        <RowAction
+                          label="حذف"
+                          destructive
+                          onClick={() => setDeleteTarget(r)}
+                        >
                           <Trash2 className="size-3.5" aria-hidden />
                         </RowAction>
                       </div>
@@ -455,6 +627,17 @@ export function CompaniesScreen({
           </span>
         </div>
       </div>
+
+      <EditCompanyDialog
+        company={editTarget}
+        onOpenChange={(o) => !o && setEditTarget(null)}
+        onSaved={onCreated}
+      />
+      <DeleteCompanyDialog
+        company={deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        onDone={onCreated}
+      />
 
       <CreateCompanyDialog
         open={createOpen}
@@ -519,24 +702,26 @@ function RowAction({
   children,
   disabled,
   destructive,
+  busy,
   onClick,
 }: {
   label: string;
   children: ReactNode;
   disabled?: boolean;
   destructive?: boolean;
+  busy?: boolean;
   onClick?: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || busy}
       title={disabled ? `${label} — لسه مش متاح من هنا` : label}
       aria-label={label}
       className={cn(
         "inline-flex size-6 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors",
-        disabled
+        disabled || busy
           ? "cursor-not-allowed opacity-40"
           : "hover:bg-accent hover:text-foreground",
         destructive && "text-destructive/70",

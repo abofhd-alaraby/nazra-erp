@@ -61,6 +61,39 @@ $fn$;
 revoke all on function public.platform_acting_tenant() from public, anon;
 grant execute on function public.platform_acting_tenant() to authenticated;
 
+create or replace function public.platform_acting_session()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
+declare
+  _t uuid;
+  _exp timestamptz;
+  _name text;
+begin
+  if auth.uid() is null or not public.is_platform_admin(auth.uid()) then
+    return null;
+  end if;
+
+  select s.tenant_id, s.expires_at into _t, _exp
+    from public.platform_tenant_sessions s
+   where s.admin_id = auth.uid() and s.expires_at > now()
+   limit 1;
+
+  if _t is null then
+    return null;
+  end if;
+
+  select t.name into _name from public.tenants t where t.id = _t;
+  return jsonb_build_object('tenant_id', _t, 'company', _name, 'expires_at', _exp);
+end
+$fn$;
+
+revoke all on function public.platform_acting_session() from public, anon;
+grant execute on function public.platform_acting_session() to authenticated;
+
 create or replace function public.platform_enter_tenant(_tenant_id uuid)
 returns jsonb
 language plpgsql
@@ -469,37 +502,25 @@ grant execute on function public.platform_update_tenant(uuid, text, text, int) t
 -- ---------------------------------------------------------------------
 -- 7) حذف: أرشفة لو فيه أي بيانات، حذف فعلي لو مفيش
 --    الحارس: كتابة اسم الشركة بالظبط. والأعداد بتتسجل مش كلمة «تم».
+--    العدّ في دالة واحدة، والحوار بيسألها قبل ما يأكد — عشان يقول الحقيقة.
 -- ---------------------------------------------------------------------
-create or replace function public.platform_delete_tenant(
-  _tenant_id    uuid,
-  _confirm_name text
-) returns jsonb
+create or replace function public.platform_tenant_row_counts(_tenant_id uuid)
+returns jsonb
 language plpgsql
+stable
 security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 declare
-  _name    text;
-  _counts  jsonb := '{}'::jsonb;
-  _total   bigint := 0;
-  _n       bigint;
-  _r       record;
-  _mode    text;
+  _counts jsonb := '{}'::jsonb;
+  _n      bigint;
+  _r      record;
 begin
   if not public.is_platform_admin() then
     raise exception 'Access denied: not a platform admin' using errcode = '42501';
   end if;
 
-  select t.name into _name from public.tenants t where t.id = _tenant_id;
-  if _name is null then
-    raise exception 'TENANT_NOT_FOUND' using errcode = '22023';
-  end if;
-
-  if btrim(coalesce(_confirm_name, '')) <> _name then
-    raise exception 'NAME_MISMATCH: اكتب اسم الشركة بالظبط للتأكيد' using errcode = '22023';
-  end if;
-
-  -- عدّ كل جدول فيه tenant_id — من الكتالوج، مش من قائمة مكتوبة بإيد
+  -- من الكتالوج، مش من قائمة مكتوبة بإيد: أي جدول فيه tenant_id بيتعدّ.
   for _r in
     select c.table_name
       from information_schema.columns c
@@ -514,8 +535,88 @@ begin
       into _n using _tenant_id;
     if coalesce(_n, 0) > 0 then
       _counts := _counts || jsonb_build_object(_r.table_name, _n);
-      _total := _total + _n;
     end if;
+  end loop;
+
+  return _counts;
+end
+$fn$;
+
+revoke all on function public.platform_tenant_row_counts(uuid) from public, anon;
+grant execute on function public.platform_tenant_row_counts(uuid) to authenticated;
+
+-- معاينة قبل التأكيد: إيه اللي هيحصل بالظبط
+create or replace function public.platform_tenant_delete_preview(_tenant_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
+declare
+  _name   text;
+  _counts jsonb;
+  _total  bigint := 0;
+  _k      text;
+begin
+  if not public.is_platform_admin() then
+    raise exception 'Access denied: not a platform admin' using errcode = '42501';
+  end if;
+
+  select t.name into _name from public.tenants t where t.id = _tenant_id;
+  if _name is null then
+    raise exception 'TENANT_NOT_FOUND' using errcode = '22023';
+  end if;
+
+  _counts := public.platform_tenant_row_counts(_tenant_id);
+  for _k in select jsonb_object_keys(_counts) loop
+    _total := _total + (_counts ->> _k)::bigint;
+  end loop;
+
+  return jsonb_build_object(
+    'tenant_id', _tenant_id,
+    'company', _name,
+    'mode', case when _total > 0 then 'archived' else 'deleted' end,
+    'rows', _counts,
+    'rows_total', _total
+  );
+end
+$fn$;
+
+revoke all on function public.platform_tenant_delete_preview(uuid) from public, anon;
+grant execute on function public.platform_tenant_delete_preview(uuid) to authenticated;
+
+create or replace function public.platform_delete_tenant(
+  _tenant_id    uuid,
+  _confirm_name text
+) returns jsonb
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
+declare
+  _name   text;
+  _counts jsonb;
+  _total  bigint := 0;
+  _k      text;
+  _mode   text;
+begin
+  if not public.is_platform_admin() then
+    raise exception 'Access denied: not a platform admin' using errcode = '42501';
+  end if;
+
+  select t.name into _name from public.tenants t where t.id = _tenant_id;
+  if _name is null then
+    raise exception 'TENANT_NOT_FOUND' using errcode = '22023';
+  end if;
+
+  if btrim(coalesce(_confirm_name, '')) <> _name then
+    raise exception 'NAME_MISMATCH: اكتب اسم الشركة بالظبط للتأكيد' using errcode = '22023';
+  end if;
+
+  _counts := public.platform_tenant_row_counts(_tenant_id);
+  for _k in select jsonb_object_keys(_counts) loop
+    _total := _total + (_counts ->> _k)::bigint;
   end loop;
 
   if _total > 0 then

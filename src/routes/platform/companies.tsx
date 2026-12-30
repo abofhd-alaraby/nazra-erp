@@ -37,6 +37,7 @@ interface OverviewRow {
   paid_until: string | null;
   user_count: number | string | null;
   created_at: string;
+  archived_at: string | null;
 }
 
 function normalizeState(
@@ -91,6 +92,7 @@ async function fetchCompanies(): Promise<CompanyRow[]> {
       provisioningMissing: userCount && userCount > 0 ? [] : ["مستخدم"],
       userCount,
       createdAt: row.created_at,
+      archivedAt: row.archived_at ?? null,
     };
   });
 }

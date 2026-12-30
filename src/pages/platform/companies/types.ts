@@ -42,6 +42,8 @@ export interface CompanyRow {
   /** عدد المستخدمين الفعلي. null = مش متاح من قراءة واحدة، وبيتعرض «—». */
   userCount: number | null;
   createdAt: string;
+  /** وقت الأرشفة. null/غائب = مش مؤرشفة. */
+  archivedAt?: string | null;
 }
 
 export const SUBSCRIPTION_LABEL: Record<SubscriptionState, string> = {

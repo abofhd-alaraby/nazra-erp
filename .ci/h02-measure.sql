@@ -26,6 +26,7 @@ do $$
 declare r jsonb;
 begin
   perform set_config('request.jwt.claim.sub','eeeeeeee-0000-0000-0000-000000000005', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-0000-0000-000000000005','role','authenticated')::text, true);
   begin
     r := public.platform_provision_tenant_for_owner('bbbbbbbb-0000-0000-0000-000000000002','H02 Real Co');
     insert into m(test,outcome,detail) values ('T1 non-admin calls wrapper','FAIL-OPEN', coalesce(r::text,''));
@@ -39,6 +40,7 @@ do $$
 declare r jsonb;
 begin
   perform set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000006', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','ffffffff-0000-0000-0000-000000000006','role','authenticated')::text, true);
   begin
     r := public.platform_provision_tenant_for_owner('ffffffff-0000-0000-0000-000000000006','H02 Self Co');
     insert into m(test,outcome,detail) values ('T2 admin provisions himself','FAIL-OPEN', coalesce(r::text,''));
@@ -52,6 +54,7 @@ do $$
 declare r jsonb; tid uuid; v_roles int; v_acc int; v_periods int; v_keys int; v_state text; v_members int;
 begin
   perform set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000006', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','ffffffff-0000-0000-0000-000000000006','role','authenticated')::text, true);
   begin
     r := public.platform_provision_tenant_for_owner('bbbbbbbb-0000-0000-0000-000000000002','H02 Real Co','Owner One','h02-real',14);
     tid := (r->>'tenant_id')::uuid;
@@ -76,6 +79,7 @@ begin
   select count(*) into before_t from public.tenants;
   select count(*) into before_u from public.user_tenants;
   perform set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000006', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','ffffffff-0000-0000-0000-000000000006','role','authenticated')::text, true);
   begin
     r := public.platform_provision_tenant_for_owner('cccccccc-0000-0000-0000-000000000003','H02 Real Co Two','Owner Two','h02-real',14);
     insert into m(test,outcome,detail) values ('T4 duplicate slug','FAIL-OPEN', coalesce(r::text,''));
@@ -93,6 +97,7 @@ do $$
 declare n int; names text; cols text;
 begin
   perform set_config('request.jwt.claim.sub','eeeeeeee-0000-0000-0000-000000000005', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-0000-0000-000000000005','role','authenticated')::text, true);
   begin
     select count(*) into n from public.platform_owner_candidates(null, 25);
     insert into m(test,outcome,detail) values ('T5a candidates as non-admin','FAIL-OPEN', 'rows='||n);
@@ -100,6 +105,7 @@ begin
     insert into m(test,outcome,detail) values ('T5a candidates as non-admin', case when SQLSTATE='42501' then 'PASS-refused' else 'WRONG-CODE' end, SQLSTATE||' '||SQLERRM);
   end;
   perform set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000006', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','ffffffff-0000-0000-0000-000000000006','role','authenticated')::text, true);
   select count(*), string_agg(email, ',' order by email) into n, names from public.platform_owner_candidates(null, 25);
   insert into m(test,outcome,detail) values ('T5b candidates as admin', 'INFO', 'rows='||n||' emails='||coalesce(names,'-'));
   select count(*) into n from public.platform_owner_candidates('Owner', 25);
@@ -113,6 +119,7 @@ do $$
 declare r jsonb;
 begin
   perform set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000006', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','ffffffff-0000-0000-0000-000000000006','role','authenticated')::text, true);
   begin
     r := public.platform_provision_tenant_for_owner('dddddddd-0000-0000-0000-000000000004','H02 Unconfirmed Co');
     insert into m(test,outcome,detail) values ('T6 unconfirmed email','FAIL-OPEN', coalesce(r::text,''));
@@ -127,6 +134,7 @@ declare r jsonb; tid uuid;
 begin
   select tenant_id into tid from public.user_tenants where user_id='aaaaaaaa-0000-0000-0000-000000000001' limit 1;
   perform set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000006', true);
+  perform set_config('request.jwt.claims', json_build_object('sub','ffffffff-0000-0000-0000-000000000006','role','authenticated')::text, true);
   begin
     r := public.platform_provision_tenant_for_owner('aaaaaaaa-0000-0000-0000-000000000001','H02 Signup Co');
     insert into m(test,outcome,detail) values ('T7 signup user has a company already','FAIL-OPEN', coalesce(r::text,''));

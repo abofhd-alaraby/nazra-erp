@@ -151,4 +151,17 @@ export const DEMO_COMPANIES: CompanyRow[] = [
     userCount: 4,
     createdAt: "2026-10-07",
   },
+  {
+    id: "13",
+    name: "إسكندرية للأسمدة",
+    slug: "alex-fertilizers",
+    planTier: "basic",
+    subscription: "readonly",
+    trialDaysLeft: null,
+    provisioning: "complete",
+    provisioningMissing: [],
+    userCount: 2,
+    createdAt: "2025-06-19",
+    archivedAt: "2026-11-02",
+  },
 ];
