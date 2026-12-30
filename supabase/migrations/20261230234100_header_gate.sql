@@ -5,9 +5,9 @@
 -- الأثر المقيس: أي INSERT/UPDATE/DELETE على ٢٢ جدول عليها تريجر log_activity
 -- بيفشل — ومنها tenants نفسها، فالتجهيز بيفشل من psql.
 --
--- التغيير: تعبير واحد. الباقي منقول حرفيًا من النص المقيس على b5.
+-- التغيير: قراءة الهيدر محليًا داخل log_activity، مع حصر الاستثناء في parsing الهيدر.
 --   قبل: current_setting('request.headers', true)::json->>'x-forwarded-for'
---   بعد: private.request_header('x-forwarded-for')
+--   بعد: current_setting ثم تحويل JSON محليًا قبل INSERT.
 --
 -- مفيش begin/commit جوه الملف. التنفيذ بـ psql -1.
 -- =====================================================================
@@ -25,31 +25,6 @@ begin
   raise notice 'HEADERGATE preflight: log_activity = % حرف / % — مطابق للمقيس.', _len, _md5;
 end $pre$;
 
--- مساعد واحد لقراءة الهيدر: الفاضي والمسافات والـJSON الغلط كلهم «غايب».
-create or replace function private.request_header(_name text)
-returns text
-language plpgsql
-stable
-security definer
-set search_path = public, pg_temp
-as $fn$
-declare
-  _raw text;
-begin
-  _raw := btrim(coalesce(current_setting('request.headers', true), ''));
-  if _raw = '' then
-    return null;
-  end if;
-  begin
-    return _raw::json ->> _name;
-  exception when others then
-    return null;   -- هيدرز مش JSON صحيح = مفيش هيدر، مش استثناء
-  end;
-end
-$fn$;
-
-revoke all on function private.request_header(text) from public, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.log_activity()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -64,6 +39,8 @@ DECLARE
     _entity_name TEXT;
     _new_jsonb JSONB;
     _old_jsonb JSONB;
+    _headers TEXT;
+    _ip_address TEXT;
 BEGIN
     _user_id := auth.uid();
     
@@ -128,6 +105,18 @@ BEGIN
         END
     );
     
+    -- Parse request headers locally. Malformed, blank, or absent headers are treated as missing.
+    BEGIN
+        _headers := btrim(coalesce(current_setting('request.headers', true), ''));
+        IF _headers = '' THEN
+            _ip_address := NULL;
+        ELSE
+            _ip_address := _headers::json ->> 'x-forwarded-for';
+        END IF;
+    EXCEPTION WHEN others THEN
+        _ip_address := NULL;
+    END;
+
     INSERT INTO activity_logs (
         user_id,
         action,
@@ -150,7 +139,7 @@ BEGIN
         _entity_name,
         _old_values,
         _new_values,
-        private.request_header('x-forwarded-for'),
+        _ip_address,
         CASE WHEN TG_OP = 'DELETE' THEN (_old_jsonb->>'tenant_id')::UUID 
         ELSE (_new_jsonb->>'tenant_id')::UUID END
     );
@@ -171,11 +160,17 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname = 'log_activity';
 
-  if _src like '%current_setting(''request.headers''%' then
+  if _src like '%current_setting(''request.headers'', true)::json->>%' then
     raise exception 'HEADERGATE POST-CHECK FAILED: التعبير القديم لسه في الجسم';
   end if;
-  if _src not like '%private.request_header(''x-forwarded-for'')%' then
-    raise exception 'HEADERGATE POST-CHECK FAILED: التعبير الجديد مش موجود';
+  if _src not like '%current_setting(''request.headers'', true)%' then
+    raise exception 'HEADERGATE POST-CHECK FAILED: القراءة المحلية للهيدر مش موجودة';
+  end if;
+  if _src not like '%_ip_address := _headers::json%' then
+    raise exception 'HEADERGATE POST-CHECK FAILED: تحويل الهيدر المحلي مش موجود';
+  end if;
+  if _src not like '%EXCEPTION WHEN others THEN%' then
+    raise exception 'HEADERGATE POST-CHECK FAILED: استثناء parsing الهيدر مش موجود';
   end if;
   if not _def then
     raise exception 'HEADERGATE POST-CHECK FAILED: SECURITY DEFINER ضاع';
