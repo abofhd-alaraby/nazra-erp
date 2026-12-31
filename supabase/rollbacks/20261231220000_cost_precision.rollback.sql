@@ -55,6 +55,9 @@ $function$;
 --   select p.proname, pg_get_userbyid(p.proowner), p.proacl
 --   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 --   where n.nspname = 'public' and p.proname = 'get_inventory_valuation_mv';
+--
+--   المخرج:
+--     get_inventory_valuation_mv | postgres | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
 revoke all on function public.get_inventory_valuation_mv() from public;
 revoke all on function public.get_inventory_valuation_mv() from anon;
 grant execute on function public.get_inventory_valuation_mv() to authenticated;

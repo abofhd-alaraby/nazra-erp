@@ -42,6 +42,9 @@ $function$;
 --   select p.proname, pg_get_userbyid(p.proowner), p.proacl
 --   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 --   where n.nspname = 'public' and p.proname = 'get_sales_summary_mv';
+--
+--   المخرج:
+--     get_sales_summary_mv       | postgres | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
 revoke all on function public.get_sales_summary_mv() from public;
 revoke all on function public.get_sales_summary_mv() from anon;
 grant execute on function public.get_sales_summary_mv() to authenticated;
