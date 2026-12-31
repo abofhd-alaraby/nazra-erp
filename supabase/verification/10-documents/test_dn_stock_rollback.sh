@@ -26,6 +26,13 @@ $P -c "$SRC" | grep -q "DOC-01: الإذن" && echo "  ✔ تخطّي DOC-01 ف�
 
 echo "  إعادة الترحيل لتَرْك القاعدة على حالها…"
 $P -v ON_ERROR_STOP=1 -f "$MIG" >/dev/null 2>&1
+# لو الترحيل اللي بعده (TENANT-ISO) مطبَّق، لازم يترجع كمان — الترحيل ده بيعيد
+# تعريف نفس الدالة، فإعادة 050000 لوحدها بتشيل فحص العزل.
+NEXT=supabase/migrations/20270101060000_tenant_isolation_stock_path.sql
+if [ -f "$NEXT" ]; then
+  $P -v ON_ERROR_STOP=1 -f "$NEXT" >/dev/null 2>&1
+  echo "  (أعيد TENANT-ISO كمان — نفس الدالة)"
+fi
 RESTORED=$($P -c "$DEF")
 [ "$RESTORED" = "$BEFORE" ] && echo "  ✔ الترحيل رجع الجسم المدموج ($RESTORED)" || { echo "  ✘ بعد إعادة الترحيل التعريف $RESTORED مش $BEFORE"; FAIL=1; }
 

@@ -308,8 +308,9 @@ ERROR: relation "supabase_migrations.schema_migrations" does not exist
 | 17 | `20270101020000_doc01_owner` | `…doc01_owner.rollback.sql` |
 | 18 | `20270101030000_doc01_full` | ← `…doc01_owner.rollback.sql` (رجوع مشترك) |
 | 19 | `20270101050000_dn_stock_deduction_fix` | `…dn_stock_deduction_fix.rollback.sql` |
+| 20 | `20270101060000_tenant_isolation_stock_path` | `…tenant_isolation_stock_path.rollback.sql` |
 
-**19 ميجريشن · 15 ملف رجوع · الفرق 4، كلهم مذكورين فوق بتغطيتهم.**
+**20 ميجريشن · 16 ملف رجوع · الفرق 4، كلهم مذكورين فوق بتغطيتهم.**
 <!-- END GENERATED ROLLBACK COVERAGE -->
 
 ---
@@ -687,6 +688,7 @@ f3369960a1392f3d2c8d29f02c0dc7b6fa32193fa8a99480d74ebeaf630f0547  supabase/migra
 c505a546ece3729f60cec952421982d7bed4e062a5115d9a7064b18c74cc33bf  supabase/migrations/20270101020000_doc01_owner.sql
 a8d6c221e040494767264a14a0f23cc502e90398434a6eee21caa665a05b113a  supabase/migrations/20270101030000_doc01_full.sql
 8e27c672401ef5123b3674acfd180ce2a666eceda63d1c59fb6623c6d5228640  supabase/migrations/20270101050000_dn_stock_deduction_fix.sql
+1d3c00c7a32ca304322000ff2e65fd4e59687fcd2972bf7c995b11b0ca41cc19  supabase/migrations/20270101060000_tenant_isolation_stock_path.sql
 8f774af973d516228e750e313699ed97a10afbf40c9a691aa21f211547dfb55f  supabase/rollbacks/20261205000600_document_numbering_counters.rollback.sql
 64c837be14088f6344a63a8b752c59437cf5ef5aa19873b7016f20958a32e41d  supabase/rollbacks/20261205000700_document_numbering_triggers.rollback.sql
 84c54c8129271aa072eb858c9eae2855c3b42ab9ff291e037abb9d8393d08668  supabase/rollbacks/20261205000800_doc_number_uniqueness_per_tenant.rollback.sql
@@ -734,6 +736,7 @@ c094c652fc5324632093399eb0f9ee2ff30b4e1cac50d888076aa88e351d37ef  supabase/rollb
 5c3117ae43ded108379639b3dcd5dcbf55124fc43f64685581ded3ac5f5e6ab6  supabase/rollbacks/20270101015000_inv_wh.rollback.sql
 29482ef48d057ba1e3b73c6e7d5f59f975715d2e3e6a775cb772604726b7abda  supabase/rollbacks/20270101020000_doc01_owner.rollback.sql
 efcd49d6bd44d668af0ebe1ff79e9b506264808d287c2db43c22c1978485c2dd  supabase/rollbacks/20270101050000_dn_stock_deduction_fix.rollback.sql
+34d52587865ea2d9335bc568b6974579501a221f8dd0f23b13de210e54ff0eff  supabase/rollbacks/20270101060000_tenant_isolation_stock_path.rollback.sql
 95930414dd19d7e3be89e687f743c46ff2583742ccd30c8c633c43a1d7887ce5  supabase/verification/00-prerequisites/README.md
 c8d59ecd8b3a0047d2ca25bb37a721df26a5301503b33af1706f417d7e720492  supabase/verification/00-prerequisites/apply-package.sh
 03d329a0d0b423e76176633a0b63549f474d9f227d6da050fe94ea949bed9110  supabase/verification/00-prerequisites/prove_order.sh
@@ -764,7 +767,8 @@ b2542652d4846043502242e2573c2c759dfcd98e593a2cb899b157adc2c07532  supabase/verif
 a500543c76bb8a0ba7efc27150e897dbed945a7e6057661cc77298edbe70891d  supabase/verification/10-documents/orig_approve.sql
 44180fc725d7b2929b05c696640d77e3cbaf85ce2dc88ffff82dd2e7fad1ddf9  supabase/verification/10-documents/orig_dn.sql
 31477ddab31cf84c6b65ccc309755dbff4203d238655eef7887abe0c3ad640e3  supabase/verification/10-documents/test_dn_stock_merge.sh
-dcb34a64a1454d2d7284da7eee00dfcd9952d1c9969f00a1e95bd5d6ecc7f405  supabase/verification/10-documents/test_dn_stock_rollback.sh
+6fef8d86b720571506efdb09c16e48d6550d52f51188b1ae348e623edc5ba134  supabase/verification/10-documents/test_dn_stock_rollback.sh
+f4c345a95b1bc1749881d55aca4394ed2438b63ed2c8ed8e84ee28c985541ec9  supabase/verification/10-documents/test_dn_tenant_isolation.sh
 6f91e0ddad1764dea3b341741f42c3737878365ec3cb8d19ec72c7622f049e48  supabase/verification/20261205000700_acceptance_one_doc_per_family.sql
 d88a5f818636c02bd0b8fbf96e24937afe224d358a5d6241c4a3711bf9c568e1  supabase/verification/20261205000800_acceptance_two_tenant_isolation.sql
 f8e9f1911b7c34b0ba24424f71c42ebbe4bf122e3b51f943ceedbd2533345dc8  supabase/verification/document_numbering_concurrency_test.sh
