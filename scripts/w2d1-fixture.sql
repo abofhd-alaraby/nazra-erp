@@ -37,10 +37,12 @@ delete from auth.users where id in ('aaaaaaaa-0000-0000-0000-000000000001','aaaa
 insert into public.tenants(id,name,slug,is_active) values
  ('11111111-1111-1111-1111-111111111111','شركة أ','w2-a',true),
  ('22222222-2222-2222-2222-222222222222','شركة ب','w2-b',true);
-insert into auth.users(id,email,email_confirmed_at) values
- ('aaaaaaaa-0000-0000-0000-000000000001','a-admin@w2.test',now()),
- ('aaaaaaaa-0000-0000-0000-000000000002','a-sales@w2.test',now()),
- ('bbbbbbbb-0000-0000-0000-000000000001','b-admin@w2.test',now());
+-- (CI) auth.users على صورة Supabase الحقيقية أعمدة إلزامية زيادة عن الشيم المحلي
+-- (instance_id/aud/role/created_at/updated_at) — بدونها الإدخال بيفشل على الـCI بس.
+insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,created_at,updated_at) values
+ ('aaaaaaaa-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','a-admin@w2.test',now(),now(),now()),
+ ('aaaaaaaa-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','a-sales@w2.test',now(),now(),now()),
+ ('bbbbbbbb-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','b-admin@w2.test',now(),now(),now());
 insert into public.user_tenants(user_id,tenant_id,role,is_default) values
  ('aaaaaaaa-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','admin',true),
  ('aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','sales',true),
