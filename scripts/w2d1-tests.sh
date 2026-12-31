@@ -72,6 +72,25 @@ expect_eq "T4b شركة ب شافت عدد عملائها" "$EXP_B" "$GOT_B"
 if [ "$GOT_A" != "$GOT_B" ]; then echo "PASS  T4c الرقمين مختلفين ($GOT_A ≠ $GOT_B)"; pass=$((pass+1));
 else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبار مش بيثبت العزل"; fail=$((fail+1)); fi
 
+# T7 (مراجعة #96، قرار منتج ٣١ ديسمبر) — نافذة فحص الاتساق = نافذة المؤشر (الشهر الحالي).
+# صف غير متسق **خارج** الشهر ⇒ الهامش يظهر. صف غير متسق **داخل** الشهر ⇒ يتحجب.
+# الاتنين على نفس البيانات، والفرق الوحيد هو تاريخ الفاتورة.
+probe_row() { # created_at_expression -> jsonb
+  printf "begin;
+insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('33333333-0000-0000-0000-0000000000cc','W2-D1-7','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001', $1);
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000cc','99999999-0000-0000-0000-000000000002',1,10,10,'$TA');
+set local role authenticated; select set_config('request.jwt.claim.sub','$U_ADMIN',true);
+select public.get_dashboard_overview()::text; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1
+}
+OUT_OLD=$(probe_row "now() - interval '2 months'")
+expect_eq "T7a صف غير متسق خارج الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_OLD" | grep -o '\"suspect_rows\": [0-9]*')"
+if printf '%s' "$OUT_OLD" | grep -q '"gross_margin_value": null'; then
+  echo "FAIL  T7a صف قديم حجب الهامش الحالي"; fail=$((fail+1))
+else echo "PASS  T7a صف قديم خارج الشهر والهامش ظاهر"; pass=$((pass+1)); fi
+OUT_NEW=$(probe_row "now()")
+expect_eq "T7b صف غير متسق داخل الشهر ⇒ حجب" '"suspect_rows": 1' "$(printf '%s' "$OUT_NEW" | grep -o '\"suspect_rows\": [0-9]*')"
+expect_eq "T7c الهامش محجوب جوه النافذة" '"gross_margin_value": null' "$(printf '%s' "$OUT_NEW" | grep -o '\"gross_margin_value\": [^,]*')"
+
 # (مراجعة #96) وضع القاعدة: هل الدالة العامة غلاف بوابة مال؟
 # على أساس بلا غلاف (main) قايمة السماح مش في المسار خالص، فأي اختبار بيتحقق من
 # مفاتيح الرد لمستخدم بلا صلاحية مال بيمر **بلا ما يقيس حاجة** — نجاح فاضي.
@@ -84,10 +103,9 @@ echo "MODE  بوابة المال على القاعدة دي: $([ "$GATE" = "1" 
 echo "GATE=$GATE"
 
 # T5 (مراجعة #96، البند ٤) — الشركة وعلامة السلامة لازم يظهروا للمستخدم بلا صلاحية مال.
-# **متوقع يفشل دلوقتي**: قايمة السماح في غلاف بوابة المال (#92) بتحجب أي مفتاح جديد
-# مش معروف كمفتاح مبلغ، فبتحجب `tenant` و`integrity`. الإصلاح ملك #92 (إضافة المفتاحين
-# للقايمة). عشان كده ده XFAIL مش FAIL: مش عيب في الحزمة دي، ومش عايزينه يلوّن الـCI
-# على الفرع ده. لما #92 يتصلح، الاختبار هيعدّي لوحده (XPASS) ويبان في السطر.
+# قايمة السماح في غلاف بوابة المال (#99، اللي كان #92) بتحجب أي مفتاح جديد مش معروف
+# كمفتاح مبلغ. الاختبار بيقيس إن `tenant` و`integrity` بيعدّوا من البوابة.
+# **مالوش هدف على قاعدة بلا غلاف** (main النهارده) — بيتخطى صراحة، مش بينجح فاضي.
 # الهوية بتتأكد **قبل** الاختبار: مستخدم موجود في user_tenants بدور sales.
 SALES_ROWS=$("${PSQL[@]}" -c "select count(*) from public.user_tenants where user_id = '$U_SALES' and role = 'sales'" 2>&1)
 if [ "$GATE" = "0" ]; then

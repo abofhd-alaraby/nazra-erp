@@ -158,16 +158,25 @@ BEGIN
   -- اللوحة ترجع عادية وكل العدادات من صفوف الشركة النشطة بس (مفيش رقم بيعدّي من
   -- شركة تانية)، لكن حقول الهامش بتبقى NULL: هامش ناقص يبان كامل غلط أكبر من غيابه.
   -- التفاصيل بتتسجل للسيرفر، والمستدعي بيشوف علامة محايدة بس — مش تفاصيل بنية البيانات.
+  -- (مراجعة #96، قرار منتج ٣١ ديسمبر) نافذة الفحص = نافذة المؤشر نفسها (الشهر الحالي).
+  -- صف قديم خارج الشهر مالوش علاقة بالهامش الحالي، وحجب رقم سليم بسببه بيخلي المؤشر
+  -- ما يتقراش أبدًا — والأمان اللي بيخلي الرقم ما يتقراش مش أمان.
   SELECT count(*) INTO v_suspect
   FROM invoice_items ii
     JOIN invoices inv ON inv.id = ii.invoice_id
    WHERE inv.tenant_id = v_tenant
+     AND inv.created_at >= v_month_start
      AND (ii.tenant_id IS DISTINCT FROM v_tenant
           OR EXISTS (SELECT 1 FROM products p2
                       WHERE p2.id = ii.product_id AND p2.tenant_id IS DISTINCT FROM v_tenant));
 
+  -- (مراجعة #96) سطر لوج واحد لكل شركة في المعاملة الواحدة — اللوحة بتتنادى كتير،
+  -- وتكرار نفس السطر مش بيضيف دليل، بيغرق اللي بيدوّر.
   IF v_suspect > 0 THEN
-    RAISE LOG 'DASHBOARD_DATA_INCOMPLETE: % بند في شركة % بيشاور على شركة تانية — حقول الهامش محجوبة', v_suspect, v_tenant;
+    IF coalesce(current_setting('w2d1.integrity_logged', true), '') IS DISTINCT FROM v_tenant::text THEN
+      RAISE LOG 'DASHBOARD_DATA_INCOMPLETE: % بند في شركة % بيشاور على شركة تانية داخل نافذة الشهر — حقول الهامش محجوبة', v_suspect, v_tenant;
+      PERFORM set_config('w2d1.integrity_logged', v_tenant::text, true);
+    END IF;
   END IF;
 
   IF v_suspect = 0 THEN
@@ -224,7 +233,10 @@ $body$;
     'create or replace function %s() returns jsonb language plpgsql stable security definer set search_path to ''public'' as %L',
     replace(_target, '()', ''), _body);
 
-  raise notice 'W2-D1: الجسم اتكتب على %', _target;
+  -- (مراجعة #96) تسجيل الهدف المعدّل: الاسم + بصمة ما بعد الكتابة، مطبوعين في مخرجات
+  -- الترحيل ومحفوظين في اللقطة (target_signature / post_fingerprint).
+  raise notice 'W2-D1: أهداف معدّلة = [%] · بصمة الهدف = %', _target,
+    md5(pg_get_functiondef(to_regprocedure(_target)));
 end $install$;
 
 -- البصمة على **الهدف المسجل**، مش على تعبير بيتحسب تاني وقت القراءة.
