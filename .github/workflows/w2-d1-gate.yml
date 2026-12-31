@@ -24,6 +24,15 @@ jobs:
         run: |
           if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
 
+      # (زي بوابة الموجة ٢) الميجريشن بيتنقل برّه **قبل** البناء: البناء بيطبّق كل
+      # الترحيلات، فلو D1 فضل مكانه اللقطة بتتعمل في البناء والخطوة اللي بعده
+      # بتحاول تطبّقه تاني — والحارس بيرفض (وده صح).
+      - name: استبعاد ميجريشن D1 من البناء
+        run: |
+          mkdir -p /tmp/w2d1
+          mv supabase/migrations/20261231016000_w2_d1_dashboard_tenant_scope.sql /tmp/w2d1/
+          ls -la /tmp/w2d1/
+
       - name: Build the database from this commit's migrations
         run: bash scripts/w2-db-build.sh start+reset
 
@@ -41,7 +50,7 @@ jobs:
           fi
           fp /tmp/d1-before.txt
 
-          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -f supabase/migrations/20261231016000_w2_d1_dashboard_tenant_scope.sql > /tmp/d1-mig.txt 2>&1; then
+          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -f /tmp/w2d1/20261231016000_w2_d1_dashboard_tenant_scope.sql > /tmp/d1-mig.txt 2>&1; then
             echo "::error::W2-D1: الميجريشن فشل — $(grep -i error /tmp/d1-mig.txt | head -2 | tr '\n' ' ' | cut -c1-600)"
             exit 1
           fi
@@ -71,7 +80,7 @@ jobs:
             head -40 /tmp/d1-residue.txt
             exit 1
           fi
-          echo "::notice::W2-D1: صفر أثر بعد التراجع · البصمة رجعت بالحرف"
+          echo "::notice::W2-D1: بصمات — قبل=$(wc -l < /tmp/d1-before.txt) · بعد الميجريشن=$(wc -l < /tmp/d1-after.txt) · بعد التراجع=$(wc -l < /tmp/d1-rollback.txt)"
 
           SNAP=$(psql "$(dburl)" -X -At -c "select coalesce(to_regclass('private.w2d1_definition_snapshot')::text,'NULL')")
           if [ "$SNAP" != "NULL" ]; then
