@@ -137,7 +137,10 @@ values ('$NAME', '$ACTUAL', $(wc -l < "$FILE"), '{}', '$ATTEMPT',
              where n.nspname='public' and p.proname ~ '$PAT'), '') || ']');
 SQL
   if [ "${APPLY:-0}" != "1" ]; then
-    printf '\ndo $$ begin raise exception %s; end $$;\n' "'DRYRUN_ROLLBACK'"
+    # إثباتان قبل الرفع المقصود: إن جسم الحزمة وصل لآخره (notice بيطلع لو كل اللي
+    # قبله عدّى)، وإن الرفع اللي أنهى المحاولة هو رفعنا إحنا — بالـattempt بتاعها.
+    printf "\ndo $$ begin raise notice 'DRYRUN_REACHED_END:%s'; end $$;\n" "$ATTEMPT"
+    printf "do $$ begin raise exception 'DRYRUN_ROLLBACK:%s'; end $$;\n" "$ATTEMPT"
   fi
 } > "$WRAP"
 
@@ -148,7 +151,11 @@ AFTER=$($PSQL -X -At -f "$HERE/catalog_signature.sql")
 
 if [ "${APPLY:-0}" != "1" ]; then
   # الـdry run بيعرض نفس اللي هيحصل: لو الحزمة كانت هتفشل، هو بيفشل.
-  if ! printf '%s' "$OUT" | grep -q 'DRYRUN_ROLLBACK'; then
+  # والنجاح مربوط بالمحاولة: نفس الـattempt في إثبات الوصول لآخر الحزمة وفي رفع
+  # الرجوع، وكود خروج غير صفري. رمز عام ممكن يتحقق بمحاولة ما نفذتش الحزمة.
+  if ! printf '%s' "$OUT" | grep -q "DRYRUN_REACHED_END:$ATTEMPT" \
+     || ! printf '%s' "$OUT" | grep -q "DRYRUN_ROLLBACK:$ATTEMPT" \
+     || [ "$RC" -eq 0 ]; then
     echo "DRY RUN: FAILED — الحزمة كانت هتفشل (أو الهوية كانت هترفض)، ومفيش حاجة اتحفظت."
     echo "  attempt         : $ATTEMPT"
     echo "  target          : $TG_EXPECTED"
@@ -166,8 +173,9 @@ if [ "${APPLY:-0}" != "1" ]; then
 fi
 
 if [ $RC -ne 0 ]; then
-  if printf '%s' "$OUT" | grep -q 'ALREADY_APPLIED'; then
-    echo "RESULT: REFUSED — الحزمة دي (نفس الاسم ونفس البصمة) ليها صف في migration_log خلاص."
+  if printf '%s' "$OUT" | grep -q 'ALREADY_APPLIED' \
+     || printf '%s' "$OUT" | grep -q 'migration_log_filename_sha_key'; then
+    echo "RESULT: REFUSED — الحزمة دي (نفس الاسم ونفس البصمة) ليها صف في migration_log خلاص (أو تنفيذ تاني سبقك)."
     echo "  attempt         : $ATTEMPT"
     echo "  sha256          : $ACTUAL"
     echo "  مفيش إعادة تنفيذ: إعادة تطبيق DDL متطبق مش no-op، والسطر لازم يقابل تنفيذ واحد."
@@ -208,6 +216,18 @@ T_REF=$(printf '%s' "$ROW" | cut -d'|' -f1)
 T_HOST=$(printf '%s' "$ROW" | cut -d'|' -f2)
 T_ENV=$(printf '%s' "$ROW" | cut -d'|' -f3)
 T_AT=$(printf '%s' "$ROW" | cut -d'|' -f4)
+
+# مسار النجاح كان بيطبع البصمتين من غير ما يتأكد إن حماية السجل لسه قائمة.
+# التلاتة بالاسم: عدّ كل التريجرات كان بيعدّي لما واحد منهم يتعطّل (التالت الختم
+# بيكمّل العدد). الحماية = التلاتة دول بالتحديد وقائمين.
+PROTECT=$($PSQL -X -At -c "select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='migration_log' and not t.tgisinternal and t.tgenabled='O' and t.tgname in ('migration_log_no_update','migration_log_no_delete','migration_log_no_truncate')")
+if [ "${PROTECT:-0}" -lt 3 ]; then
+  echo "RESULT: APPLIED BUT AUDIT PROTECTION MISSING — عدد تريجرات الحماية القائمة على migration_log: ${PROTECT:-0} (المتوقع 3)."
+  echo "  attempt         : $ATTEMPT"
+  echo "  sha256          : $ACTUAL"
+  echo "  الحزمة اتحفظت، والسجل مش محمي — وقفة فورية."
+  exit 7
+fi
 
 echo "RESULT: OK — applied and logged in one transaction"
 echo "  attempt         : $ATTEMPT"

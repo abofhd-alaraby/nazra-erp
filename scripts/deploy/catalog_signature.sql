@@ -10,8 +10,9 @@
 -- المشغلات (مع الدالة) · السياسات (مع الأدوار) · القيود · الأنواع والـenums · الامتدادات ·
 -- الصلاحيات الافتراضية · معاملات التسلسلات · صلاحيات المخطط public.
 -- اللي مش مغطى: صفوف البيانات · قيم التسلسلات الحالية · التعليقات · أدوار الكلستر.
-\pset tuples_only on
-\pset format unaligned
+-- مفيش \pset هنا بقصد: الرانر والاختبار بينادوا بـ-At. سطر \pset كان بيطبع
+-- «Output format is unaligned.» كسطر أول، فالبصمة تطلع نص ثابت والاتنين يتساووا
+-- دايمًا — مقارنة فاضية. الملف بيرجع سطر md5 واحد وبس.
 select md5(string_agg(x, '|' order by x)) from (
   select 'F:'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||md5(p.prosrc)||':'||p.prosecdef::text||':'||coalesce(p.proconfig::text,'')||':'||coalesce(p.proacl::text,'')||':'||coalesce(l.lanname,'')||':'||coalesce(pg_get_userbyid(p.proowner),'') x
     from pg_proc p join pg_namespace n on n.oid=p.pronamespace left join pg_language l on l.oid=p.prolang where n.nspname='public'
@@ -58,3 +59,4 @@ select md5(string_agg(x, '|' order by x)) from (
     from pg_sequence s join pg_class c on c.oid=s.seqrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'
   union all
   select 'G:'||n.nspname||':'||coalesce(n.nspacl::text,'') from pg_namespace n where n.nspname='public'
+) s;

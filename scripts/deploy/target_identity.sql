@@ -13,7 +13,9 @@
 \pset fieldsep '|'
 select (to_regclass('public.deployment_identity') is not null) as has_ident \gset
 \if :has_ident
-select coalesce((select project_ref from public.deployment_identity), 'UNREGISTERED')
+-- صف موجود ومش مقروء (RLS أو project_ref فاضي) ≠ «مش مسجّلة»: دي حالة «مش قابلة للتحقق».
+select coalesce((select project_ref from public.deployment_identity),
+                case when exists (select 1 from public.deployment_identity) then 'UNREADABLE' else 'UNREGISTERED' end)
        || '|' || coalesce((select environment from public.deployment_identity), 'copy')
        || '|' || coalesce((select host_marker from public.deployment_identity), '-')
        || '|' || coalesce(host(inet_server_addr()), 'local')

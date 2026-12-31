@@ -44,11 +44,17 @@ if [ -n "$file" ]; then
         cp "$file" "$TMP/lastwrap" 2>/dev/null || true
         printf 'EXEC\n' >> "$PSQL_LOG"
         # dry run: الرانر بيحط رفع متعمد في آخر اللفافة، والحكم عليه من المخرج.
-        if grep -q 'DRYRUN_ROLLBACK' "$file"; then
+        if grep -q 'DRYRUN_ROLLBACK:' "$file"; then
           [ "${STUB_DRY_FAIL:-}" = "1" ] && { echo "psql: error: syntax error at or near \"oops\""; exit 3; }
-          echo "psql: error: DRYRUN_ROLLBACK"; exit 3
+          reach=$(grep -o 'DRYRUN_REACHED_END:[A-Za-z0-9-]*' "$file" | head -1)
+          roll=$(grep -o 'DRYRUN_ROLLBACK:[A-Za-z0-9-]*' "$file" | head -1)
+          [ "${STUB_DRY_NOREACH:-}" = "1" ] || echo "NOTICE:  $reach"
+          echo "ERROR:  $roll"
+          [ "${STUB_DRY_EXIT0:-}" = "1" ] && exit 0
+          exit 3
         fi
         [ "${STUB_ALREADY:-}" = "1" ] && { echo "psql: error: ALREADY_APPLIED: الحزمة pkg ببصمة x ليها صف"; exit 1; }
+        [ "${STUB_DUPKEY:-}" = "1" ] && { echo "psql: error: duplicate key value violates unique constraint \"migration_log_filename_sha_key\""; exit 1; }
         [ "${STUB_EXEC_FAIL:-}" = "1" ] && { echo "psql: error: stub failure"; exit 1; }
         exit 0
       fi
@@ -59,6 +65,7 @@ fi
 case "$*" in
   *"select 1"*) exit 0 ;;
   *"count(*) from public.migration_log"*) echo "${STUB_ROWS:-0}"; exit 0 ;;
+  *"count(*) from pg_trigger"*) echo "${STUB_TRIGGERS:-3}"; exit 0 ;;
   *"select target_ref, target_host"*) echo "${STUB_ROWVAL-testref0000000000000|127.0.0.1:5432|copy|2026-12-31 00:00:00+00}"; exit 0 ;;
   *"string_agg"*) echo "stubcatsig"; exit 0 ;;
 esac
@@ -177,6 +184,33 @@ check "exit code (بلا replace)" "$RC" "2"
 reset_log
 OUT=$(bash "$TMP/repo/scripts/deploy/register_target.sh" --ref otherref000000000000 --environment copy --confirm otherref000000000000 --replace testref0000000000000 2>&1); RC=$?
 check "exit code (مع replace)" "$RC" "0"
+
+echo "== V. dry run: النجاح مربوط بالمحاولة والنتيجة النهائية"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_DRY_NOREACH=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code (مفيش إثبات وصول لآخر الحزمة)" "$RC" "3"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_DRY_EXIT0=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code (كود خروج صفري)" "$RC" "3"
+
+echo "== W. تنفيذ متزامن: انتهاك القيد الفريد = نفس حالة «متطبقة» (5)"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_DUPKEY=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "5"
+
+echo "== X. سطر غير صالح في expected_target — رفض قبل أي اتصال"
+printf 'ref:not-a-valid-ref\n' > "$TMP/repo/scripts/deploy/expected_target"
+reset_log
+OUT=$(APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "4"
+check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
+rm -f "$TMP/repo/scripts/deploy/expected_target"
+
+echo "== Y. حماية السجل مش قائمة بعد التنفيذ — مفيش تقرير نجاح"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_TRIGGERS=2 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "7"
+echo "$OUT" | grep -q 'AUDIT PROTECTION MISSING' && echo "  PASS رسالة صريحة" || { echo "  FAIL مفيش رسالة"; fail=1; }
 
 echo "== I. الباب القديم apply_package.sh — نفس البوابات"
 reset_log

@@ -47,6 +47,10 @@ target_guard_expected() {
   local e="" fval="" f="$TARGET_GUARD_DIR/expected_target"
   if [ -f "$f" ]; then
     fval=$(grep -E '^ref:[a-z0-9]{20}$' "$f" | head -1)
+    # سطر غير تعليق ومش ref صالح = إعداد غلط، ومش بيتجاهل بصمت.
+    if [ -z "$fval" ] && grep -qvE '^[[:space:]]*(#|$)' "$f"; then
+      target_guard_refuse "scripts/deploy/expected_target فيه سطر مش ref صالح — إعداد غلط، ومفيش تنفيذ."
+    fi
   fi
   if [ -n "$fval" ]; then
     if [ -n "${NAZRA_EXPECTED_TARGET:-}" ] && [ "$NAZRA_EXPECTED_TARGET" != "$fval" ]; then
@@ -114,6 +118,9 @@ target_guard_assert() {
   want_ref=${expected#ref:}
   if [ "$TG_REF" = "NO_IDENTITY_TABLE" ]; then
     target_guard_unverifiable "مفيش جدول deployment_identity — الهوية مش قابلة للتحقق (مش نفس «مش مسجّلة»). طبّق الترحيل 20261231123000 الأول."
+  fi
+  if [ "$TG_REF" = "UNREADABLE" ]; then
+    target_guard_unverifiable "فيه صف هوية بس مش مقروء (RLS أو project_ref فاضي) — الهوية مش قابلة للتحقق، مش «مش مسجّلة»."
   fi
   if [ "$TG_REF" = "UNREGISTERED" ]; then
     target_guard_refuse "القاعدة ($TG_ADDR:$TG_PORT/$TG_DB) مش مسجّلة بهوية، والمقصود ref:$want_ref.

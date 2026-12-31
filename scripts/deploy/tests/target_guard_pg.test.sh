@@ -45,7 +45,15 @@ q -c "create sequence public.canary_seq; create table public.canary(id int prima
 seqval() { "$PSQL" -X -At -c "select last_value from public.canary_seq"; }
 
 # نفس البصمة اللي الرانر بيقيس بيها (ملف واحد للاتنين، مفيش نسختين تختلفوا).
-sig() { "$PSQL" -X -At -f "$ROOT/scripts/deploy/catalog_signature.sql"; }
+sig() {
+  local v
+  v=$("$PSQL" -X -At -f "$ROOT/scripts/deploy/catalog_signature.sql")
+  # البصمة لازم تكون md5 واحد. لو طلعت نص تاني (رسالة psql مثلًا) المقارنة فاضية.
+  case "$v" in
+    *[!0-9a-f]*|'') echo "SIG_INVALID:$v" ;;
+    *) [ ${#v} -eq 32 ] && printf '%s' "$v" || echo "SIG_INVALID:$v" ;;
+  esac
+}
 rows() { "$PSQL" -X -At -c "select (select count(*) from public.canary)||'|'||(select count(*) from public.migration_log)"; }
 
 mkdir -p "$TMP/repo/scripts/deploy"
@@ -70,6 +78,8 @@ SHA_BAD=$(sha256sum "$TMP/pkgBad.sql" | cut -d' ' -f1)
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "  PASS $1 ($3)"; else echo "  FAIL $1 — متوقع '$3' وطلع '$2'"; fail=1; fi; }
 
+check "شكل البصمة" "$(case "$(sig)" in SIG_INVALID*) echo bad;; *) echo ok;; esac)" "ok"
+
 echo "== D. قاعدة مش مسجّلة — رفض (حالة معروفة، مش 'مش قادر أتحقق')"
 BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
@@ -93,17 +103,21 @@ check "بصمة الكتالوج" "$(sig)" "$BEFORE_SIG"
 check "صفر محاولة كتابة (تسلسل)" "$(seqval)" "$BEFORE_SEQ"
 
 echo "== B. مفيش وجهة معلنة"
+BEFORE_SIG=$(sig)
 BEFORE_SEQ=$(seqval)
 OUT=$(env -u NAZRA_EXPECTED_TARGET APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 
 echo "== C. صيغة host — مش اعتماد"
+BEFORE_SIG=$(sig)
 BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET="host:127.0.0.1:$PORT" APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 check "صفر محاولة كتابة (تسلسل)" "$(seqval)" "$BEFORE_SEQ"
+check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 
 echo "== E. وجهة صح — تنفيذ وسجل في معاملة واحدة"
 refresh_backup
@@ -178,6 +192,7 @@ OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/p
 check "exit code" "$RC" "3"
 echo "$OUT" | grep -q 'TARGET_MARKER_MISSING' && echo "  PASS TARGET_MARKER_MISSING" || { echo "  FAIL مفيش رفض"; echo "$OUT" | head -4; fail=1; }
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 
 echo "== S. تغيير هوية قائمة — لازم --replace"
 OUT=$(bash "$REG" --ref otherref000000000000 --environment copy --confirm otherref000000000000 2>&1); RC=$?
@@ -186,6 +201,38 @@ OUT=$(bash "$REG" --ref otherref000000000000 --environment copy --confirm otherr
 check "exit code (مع replace)" "$RC" "0"
 check "الهوية اتغيرت" "$(q -c 'select project_ref from public.deployment_identity')" "otherref000000000000"
 q -c "update public.deployment_identity set project_ref='testref0000000000000', host_marker=host(inet_server_addr())||':'||inet_server_port()" >/dev/null
+
+echo "== U. صف هوية موجود ومش مقروء — 6 (مش «مش مسجّلة»)"
+q -c "update public.deployment_identity set project_ref = null" >/dev/null
+BEFORE_SEQ=$(seqval)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
+check "exit code" "$RC" "6"
+check "صفر محاولة كتابة" "$(seqval)" "$BEFORE_SEQ"
+check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
+q -c "update public.deployment_identity set project_ref='testref0000000000000'" >/dev/null
+
+echo "== Y. حماية السجل مش قائمة — النجاح مايتقالش"
+refresh_backup
+q -c "alter table public.migration_log disable trigger migration_log_no_delete" >/dev/null
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
+check "exit code" "$RC" "7"
+echo "$OUT" | grep -q 'AUDIT PROTECTION MISSING' && echo "  PASS رسالة صريحة" || { echo "  FAIL مفيش رسالة"; fail=1; }
+q -c "alter table public.migration_log enable trigger migration_log_no_delete" >/dev/null
+
+echo "== Z. قاعدة أخدت الرقم القديم — الترحيل الجديد بيرقّيها"
+q -c "create database upgrade_path" >/dev/null 2>&1 || true
+PU() { "$PSQL" -X -At -q -v ON_ERROR_STOP=1 -d upgrade_path "$@"; }
+PU -c "create role if not exists service_role" >/dev/null 2>&1 || true
+PU -f "$ROOT/supabase/migrations/20261228165000_migration_log.sql" >/dev/null
+# الشكل القديم للترحيل: نفس الملف بدون attempt_id وبـ::text بدل host()
+sed -e '/attempt_id/d' -e 's/host(inet_server_addr())/inet_server_addr()::text/' \
+    "$ROOT/supabase/migrations/20261231123000_deployment_identity.sql" > "$TMP/old_identity.sql"
+PU -f "$TMP/old_identity.sql" >/dev/null || { echo "  FAIL الشكل القديم ما اتبناش"; fail=1; }
+check "قبل الترقية: مفيش attempt_id" "$(PU -c "select count(*) from information_schema.columns where table_name='migration_log' and column_name='attempt_id'")" "0"
+PU -f "$ROOT/supabase/migrations/20261231123000_deployment_identity.sql" >/dev/null || { echo "  FAIL الترقية فشلت"; fail=1; }
+check "بعد الترقية: attempt_id موجود" "$(PU -c "select count(*) from information_schema.columns where table_name='migration_log' and column_name='attempt_id'")" "1"
+check "الفهرس الفريد موجود" "$(PU -c "select count(*) from pg_indexes where tablename='migration_log' and indexname='migration_log_attempt_id_key'")" "1"
+check "الدالة بقت host() بلا قناع" "$(PU -c "select (pg_get_functiondef('public.deployment_target_host()'::regprocedure) like '%host(inet_server_addr())%')::text")" "true"
 
 echo "== I. الباب القديم apply_package.sh — نفس البوابات"
 BEFORE_ROWS=$(rows)
