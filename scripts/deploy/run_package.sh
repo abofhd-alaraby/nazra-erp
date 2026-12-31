@@ -199,12 +199,17 @@ if [ $RC -ne 0 ]; then
   echo "  target          : $TG_EXPECTED"
   echo "  catalog unchanged: $([ "$BEFORE" = "$AFTER" ] && echo YES || echo NO)"
   echo "$OUT" | tail -20
-  if [ "$ROW" = "0" ]; then
-    echo "  log row         : none (rolled back with the package)"
-    exit 3
-  fi
-  echo "  log row         : $ROW — الرجوع ساب صف، والحالة دي متناقضة. راجع السجل فورًا."
-  exit 8
+  case "$ROW" in
+    0) echo "  log row         : none (rolled back with the package)"
+       exit 3 ;;
+    ''|*[!0-9]*)
+       # مش قادر أقرأ حالة السجل: مش دليل على رجوع نظيف، ومش دليل على صف.
+       echo "  log row         : غير مقروء ('$ROW') — مش قادر أتحقق من حالة السجل بعد الفشل."
+       echo "RESULT: FAILED — تدقيق غير مؤكد بعد الرجوع. راجع migration_log قبل أي حزمة تانية."
+       exit 7 ;;
+    *) echo "  log row         : $ROW — الرجوع ساب صف، والحالة دي متناقضة. راجع السجل فورًا."
+       exit 8 ;;
+  esac
 fi
 
 # النجاح لازم يكون مقروء: الصف اللي المفروض إنه اتكتب في نفس المعاملة.
