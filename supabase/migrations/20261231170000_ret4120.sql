@@ -12,6 +12,27 @@
 
 begin;
 
+-- ٠) ضمان وجود 4120 لكل مستأجر عنده خريطة SALES_RETURNS — بمفتاح وجود، مش بافتراض.
+-- على قاعدة مبنية من الصفر المستودع بيزرع SALES_RETURNS على 4100 ومفيش 4120 خالص،
+-- فالتحويل من غير الخطوة دي بيسيب الخريطة على 4100 والحزمة بترمي RET4120_INCOMPLETE
+-- وتوقف بناء القاعدة.
+do $ret4120_seed$
+declare
+  v_n int;
+begin
+  insert into public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, parent_id)
+  select distinct pam.tenant_id, '4120', 'مرتجع مبيعات', 'revenue'::public.account_type, 'debit'::public.balance_type, p.id
+    from public.posting_account_map pam
+    left join public.chart_of_accounts p
+      on p.tenant_id = pam.tenant_id and p.code = '4100'
+   where pam.posting_key = 'SALES_RETURNS'
+     and not exists (
+       select 1 from public.chart_of_accounts c
+        where c.tenant_id = pam.tenant_id and c.code = '4120');
+  get diagnostics v_n = row_count;
+  raise notice 'RET4120: % حساب 4120 اتزرع', v_n;
+end $ret4120_seed$;
+
 update public.posting_account_map pam
    set account_id = c.id,
        updated_at = now()

@@ -6,7 +6,7 @@ H08 `fd71bf69…` · 3.3 `c6cf1d72…` · H13 `b3c9ea0f…` · H15 counters `64f
 ## H08b — void_invoice
 **v3 هي السارية. v1 وv2 ملغيين.**
 ```
-/workspace/h08b/20261228210000_h08b_void_invoice_idempotent.sql
+/workspace/h08b/20261228203001_h08b_void_invoice_idempotent.sql
   sha256 037429ac79e0ef9386349bc6d7eeb60370642ab1489626b30eab0491034ffe49
 /workspace/h08b/h08b-rollback-v3.sql
   sha256 9c8188d5f3aa9a403b225e5ffae4631529e7448f346a13913d85d5906a023e58
@@ -22,7 +22,7 @@ H08 `fd71bf69…` · 3.3 `c6cf1d72…` · H13 `b3c9ea0f…` · H15 counters `64f
 ## H08c — أقفال الدوال اللي بتعدّل مبالغ
 **v3 هي السارية (FOR NO KEY UPDATE). v2 (FOR UPDATE) ملغية — كانت بتعمل ٣١ جمود.**
 ```
-/workspace/h08c/20261228220000_h08c_amount_locks_nokey.sql
+/workspace/h08c/20261228220001_h08c_amount_locks_nokey.sql
   sha256 0db84cd380d724992fbbfd38c39796efee110678becd82f4e80e27c8f75dacb7
 /workspace/h08c/h08c-rollback.sql
   sha256 757828d9b1eddb614c38a60187dbb7116b9d00ea779f104e306befeae632e40f

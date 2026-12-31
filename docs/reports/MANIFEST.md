@@ -61,10 +61,10 @@
 | الملف | الحزمة | البصمة | بتصلح إيه |
 |---|---|---|---|
 | `20261228203000_h08b_void_invoice_lock.sql` | H08b-١ | `fa4137e28a51587c…` | قفل الفاتورة أثناء الإلغاء |
-| `20261228210000_h08b_void_invoice_idempotent.sql` | H08b-٢ | `037429ac79e0ef93…` | إلغاء واحد + ALREADY_VOIDED |
-| `20261228220000_h08c_amount_locks_nokey.sql` | H08c | `0db84cd380d72499…` | FOR NO KEY UPDATE على المبالغ — صفر جمود مقابل ٣١ |
+| `20261228203001_h08b_void_invoice_idempotent.sql` | H08b-٢ | `037429ac79e0ef93…` | إلغاء واحد + ALREADY_VOIDED |
+| `20261228220001_h08c_amount_locks_nokey.sql` | H08c | `0db84cd380d72499…` | FOR NO KEY UPDATE على المبالغ — صفر جمود مقابل ٣١ |
 
-مرافق: `20261228203000_h08b_void_invoice_lock.rollback.sql` · `20261228220000_h08c_amount_locks_nokey.rollback.sql` · `lostupdate_test.sh` · `new_recompute.sql` · `new_sync.sql` · `orig_recompute.sql` · `orig_sync.sql` · `orig_void_invoice.sql` · `void_race3.sh` · `writers.md`
+مرافق: `20261228203000_h08b_void_invoice_lock.rollback.sql` · `20261228220001_h08c_amount_locks_nokey.rollback.sql` · `lostupdate_test.sh` · `new_recompute.sql` · `new_sync.sql` · `orig_recompute.sql` · `orig_sync.sql` · `orig_void_invoice.sql` · `void_race3.sh` · `writers.md`
 
 ### `02-accounts/`
 
@@ -74,7 +74,7 @@
 
 | الملف | الحزمة | البصمة | بتصلح إيه |
 |---|---|---|---|
-| `20261230190000_acc01_chart_parents.sql` | ACC-01 | `35839f8dbd86b18e…` | آباء الحسابات 1250 · 1290 · 4120 لكل مستأجر |
+| `20261230190000_acc01_chart_parents.sql` | ACC-01 | `01608070c3f98a2a…` | آباء الحسابات 1250 · 1290 · 4120 لكل مستأجر |
 
 مرافق: `20261230190000_acc01_chart_parents.rollback.sql`
 
@@ -111,7 +111,7 @@
 
 | الملف | الحزمة | البصمة | بتصلح إيه |
 |---|---|---|---|
-| `20261231170000_ret4120.sql` | RET4120 | `a687b0b38027540e…` | SALES_RETURNS 4100 ← 4120 |
+| `20261231170000_ret4120.sql` | RET4120 | `b73562cc541d6475…` | SALES_RETURNS 4100 ← 4120 |
 
 مرافق: `orig_ensure.sql` · `20261231170000_ret4120.rollback.sql`
 
@@ -149,7 +149,7 @@
 
 | الملف | الحزمة | البصمة | بتصلح إيه |
 |---|---|---|---|
-| `20261231233000_mv_revival.sql` | MVFIX | `7c25c76054f33348…` | إحياء ٥ MVs + عزل خطأ لكل واحدة |
+| `20261231233000_mv_revival.sql` | MVFIX | `a99d46e5360ddca9…` | إحياء ٥ MVs + عزل خطأ لكل واحدة |
 | `20270101000000_mvss.sql` | MVSS | `b9a805d5ab080047…` | ملخص المبيعات 12.0M ← 10.3M (المسودات خرجت) |
 
 مرافق: `fn.sql` · `20261231233000_mv_revival.rollback.sql` · `20270101000000_mvss.rollback.sql` · `orig_refresh_cust.sql` · `orig_refresh_ent.sql`
@@ -187,8 +187,8 @@
 95930414dd19d7e3be89e687f743c46ff2583742ccd30c8c633c43a1d7887ce5  00-prerequisites/README.md
 03d329a0d0b423e76176633a0b63549f474d9f227d6da050fe94ea949bed9110  00-prerequisites/prove_order.sh
 fa4137e28a51587c35d2384f616f59873dbb33c01cf13708bb589848f2149e24  01-invoices-core/20261228203000_h08b_void_invoice_lock.sql
-037429ac79e0ef9386349bc6d7eeb60370642ab1489626b30eab0491034ffe49  01-invoices-core/20261228210000_h08b_void_invoice_idempotent.sql
-0db84cd380d724992fbbfd38c39796efee110678becd82f4e80e27c8f75dacb7  01-invoices-core/20261228220000_h08c_amount_locks_nokey.sql
+037429ac79e0ef9386349bc6d7eeb60370642ab1489626b30eab0491034ffe49  01-invoices-core/20261228203001_h08b_void_invoice_idempotent.sql
+0db84cd380d724992fbbfd38c39796efee110678becd82f4e80e27c8f75dacb7  01-invoices-core/20261228220001_h08c_amount_locks_nokey.sql
 9c8188d5f3aa9a403b225e5ffae4631529e7448f346a13913d85d5906a023e58  01-invoices-core/h08b-rollback-v3.sql
 757828d9b1eddb614c38a60187dbb7116b9d00ea779f104e306befeae632e40f  01-invoices-core/h08c-rollback.sql
 3fdb06846316c5746d12bd6c5da661590f0847aa609d063f31688398875117e2  01-invoices-core/lostupdate_test.sh
@@ -199,7 +199,7 @@ f116cad3313fc430f1305d20c2adcaa35190895deed81fa0034d5457e4c7954a  01-invoices-co
 dc73d093a76f0dfa959910bb9ac48247bb6f213d9f1abbb95c4f83af3fa70a7b  01-invoices-core/orig_void_invoice.sql
 e7e07e7194e10edfc9f9eb8f3e2b1135976c469a2d64c3e96ce020cdc48c4993  01-invoices-core/void_race3.sh
 57f8aa022e1ea4ada438dea1b5a8e43b4b3314af6237de1d4db4a2197a9c69c0  01-invoices-core/writers.md
-35839f8dbd86b18ebe3dd27d0aef29ae2e0c0451d09af3abebd30d2943264f0e  02-accounts/20261230190000_acc01_chart_parents.sql
+01608070c3f98a2a1101b8f61e1f15379adc29b6114899376c498a645e7c723b  02-accounts/20261230190000_acc01_chart_parents.sql
 070470efe822922d0c64a3e1219fd412bd7c4f62ec17b97cfe9b9142be42839b  02-accounts/acc01-rollback.sql
 79e4aa12d170a3419aa6193a9fbf153242c51ab8dc093139399d86ca6953fc5d  03-cogs/20261231120000_cogs_invoice_cost.sql
 98dd1399bb61e1b887b5455a1653bf0b54211086a72d2e9fb15e412afa9c9676  03-cogs/20261231120001_cogs_approve_patch.sql
@@ -210,7 +210,7 @@ a500543c76bb8a0ba7efc27150e897dbed945a7e6057661cc77298edbe70891d  03-cogs/orig_a
 7431cc350c27d775d3bd0b43a3bce0a432c97c8a9636a8af7e6d5ba9eb21a3fe  04-vat/20261231150000_cnvat.sql
 431408904ffc225d8c961b44c4e85fa13e3a4cbb7946d897703b846e75c08cf8  04-vat/cnvat-rollback.sql
 ffa2d894c03769fb466074b376a66cc66c38c0c333114ee9a4f5cc516c721d60  04-vat/orig.sql
-a687b0b38027540ec0c26e075d542366e15cfc054c329e09072747b4c2242e2c  05-returns/20261231170000_ret4120.sql
+b73562cc541d6475b8a1d17f0037cf9c1242a8a74b9b2150c4f06391322b0593  05-returns/20261231170000_ret4120.sql
 af09b8e57cc6b038f96b009c153d060199866c860dc3a51494ae199bf63f8f15  05-returns/orig_ensure.sql
 87c1d8a9a0741b6d246798dfca14326cfcd0a5c09e833812b642b2c62c3e45d5  05-returns/ret4120-rollback.sql
 6b7dd52a409e72479449489e4bf789e4fefb684838af5a17aa6c06563d4b4266  06-vat-correction/20261231180000_cn21_vat_correction.sql
@@ -222,7 +222,7 @@ b8371c1b4ecebaf2e1d2cf6a24873d1ffee82c74b62a3c49f77ff2f7fe14f8b1  06-vat-correct
 3c8711b4073cb47c5a8cb449a89317d745f42d02ce1016057f1dbb5ad07d0ce8  07-costing/fn_ivmv.sql
 8b5b05b94c6fa4e6d912d97d4bc9e3f58426e84a9035dc350429d29169fb7dd1  07-costing/orig_apply_gr.sql
 a4a5ad470f30bdf171544377ebb62014290d73cc81b5eafcd10d8a4a89c7c2e0  07-costing/wac-rollback.sql
-7c25c76054f33348b75bfe78da1bf0c0ac5eb5d2cbcec1c00b69466e8869c6d5  08-materialized-views/20261231233000_mv_revival.sql
+a99d46e5360ddca910938ffcad09eaf1419451be42b250536e078c5f4016c68d  08-materialized-views/20261231233000_mv_revival.sql
 b9a805d5ab080047ef63411210f44d2501322ad6cd7731efdc93d200eca54078  08-materialized-views/20270101000000_mvss.sql
 5e1c034982c80e149deaa43aeeacd405ef83ae886815ea6cdd1c53bc48611655  08-materialized-views/fn.sql
 33d2b6e5f1a20847619994b8ab9ca3645fd44af0213313dd1b521e16d778629b  08-materialized-views/mvfix-rollback.sql
