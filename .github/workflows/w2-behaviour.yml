@@ -44,8 +44,13 @@ jobs:
           set -e
           echo "=== نتيجة الاختبارات ==="
           cat /tmp/behaviour.txt
-          echo "::error::behaviour summary $(tail -1 /tmp/behaviour.txt)"
-          grep '^FAIL' /tmp/behaviour.txt | head -6 | tr '\n' ' ' | cut -c1-900 | sed 's/^/::error::fail /' || true
+          # نفس القاعدة: `notice` وهو أخضر، و`error` بس لما يفشل.
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::behaviour summary $(tail -1 /tmp/behaviour.txt)"
+            grep '^FAIL' /tmp/behaviour.txt | head -6 | tr '\n' ' ' | cut -c1-900 | sed 's/^/::error::fail /' || true
+          else
+            echo "::notice::behaviour summary $(tail -1 /tmp/behaviour.txt)"
+          fi
           echo "=== آخر سطر ==="
           tail -1 /tmp/behaviour.txt || true
           if [ "$rc" -ne 0 ]; then echo "سكربت الاختبارات رجع $rc"; exit "$rc"; fi
