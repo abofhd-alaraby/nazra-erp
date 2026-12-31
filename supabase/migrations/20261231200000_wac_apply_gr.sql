@@ -43,6 +43,4 @@ BEGIN
   END LOOP;
 
   RETURN NEW;
-END $function$
-
-
+END $function$;

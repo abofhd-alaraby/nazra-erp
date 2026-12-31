@@ -14,6 +14,39 @@
 
 begin;
 
+-- ٠) توقيع الثلاث وسائط — لازم موجود في الشجرة، مش على المنشورة بس.
+--
+-- تصحيح ٢٠٢٦-١٢-٣١: المنشورة فيها _has_posted_journal(text, uuid, uuid) مع
+-- _tenant_id uuid DEFAULT NULL، والشجرة فيها (text, uuid) بس. النداءات الأربعة تحت
+-- بتلات وسائط، فالبناء بينجح (PL/pgSQL مش بيحل التوقيع وقت الإنشاء) والنداء بيفشل
+-- وقت التشغيل: function public._has_posted_journal(unknown, uuid, uuid) does not exist.
+--
+-- الحل: توقيع واحد في البيئتين — (text, uuid, uuid DEFAULT NULL). الـ2-arg بيتشال
+-- لو موجود عشان مايبقاش فيه غموض على النداءات القديمة؛ والـDEFAULT بيخلي
+-- COALESCE(NULL, get_current_tenant()) = get_current_tenant() يعني نفس سلوكه بالظبط.
+drop function if exists public._has_posted_journal(text, uuid);
+
+create or replace function public._has_posted_journal(_source_type text, _source_id uuid, _tenant_id uuid default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public'
+as $hpj$
+  select exists (
+    select 1 from public.journals
+     where source_type = _source_type
+       and source_id = _source_id
+       and tenant_id = coalesce(_tenant_id, public.get_current_tenant())
+       and coalesce(is_posted, false) = true
+  );
+$hpj$;
+
+revoke all on function public._has_posted_journal(text, uuid, uuid) from public;
+revoke all on function public._has_posted_journal(text, uuid, uuid) from anon;
+grant execute on function public._has_posted_journal(text, uuid, uuid) to authenticated;
+grant execute on function public._has_posted_journal(text, uuid, uuid) to service_role;
+
 CREATE OR REPLACE FUNCTION public.prevent_approved_invoice_mutation()
  RETURNS trigger
  LANGUAGE plpgsql

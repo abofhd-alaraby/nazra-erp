@@ -1,13 +1,46 @@
--- ACC-01 rollback — يرجّع الأب لـNULL للستة صفوف بالمعرّفات المسجلة.
--- الأصل: parent_id = NULL للستة (اتأكد بالقياس قبل التطبيق).
+-- ACC-01 rollback — بيمشي على سجل الحالة اللي الحزمة كتبته، مش على معرّفات ثابتة.
+--
+-- الرجوع بيرجّع السلوك مش الأرقام: الحسابات اللي الحزمة زرعتها بتتشال، والربط اللي
+-- عملته بيتفكّ. اللي كان موجود قبل الحزمة وبلا أب بيرجع بلا أب.
+--
+-- ١١) مفيش معرّف ثابت هنا: كله من private.acc01_log — (شركة، كود، حساب).
 begin;
-update public.chart_of_accounts set parent_id = null, updated_at = now()
- where id in (
-   '56c98526-35cf-45f9-83fa-19f30ea9b6c7',  -- 1250 · شركة أولاد الشيخ
-   'abffe27e-23be-46e8-965a-08846428a5d2',  -- 1290 · شركة أولاد الشيخ
-   '1e99d0a1-726a-4dcf-938c-59bfe5068770',  -- 4120 · شركة أولاد الشيخ
-   'c2f4c51a-ab08-44f9-bc96-ce62e0de772b',  -- 1250 · شركة النيل للدواجن
-   'fc610f0a-abe7-4f8e-b1d5-34eea2289960',  -- 1290 · شركة النيل للدواجن
-   '95dc5b3a-758a-4b3c-83d3-f18cf0eab140'   -- 4120 · شركة النيل للدواجن
- );
+
+do $$
+declare
+  v_unbound int := 0;
+  v_deleted int := 0;
+begin
+  -- ١) فكّ الربط اللي الحزمة عملته
+  with upd as (
+    update public.chart_of_accounts c
+       set parent_id = null, updated_at = now()
+      from private.acc01_log l
+     where l.kind = 'bound' and c.id = l.account_id
+    returning c.id
+  )
+  select count(*) into v_unbound from upd;
+
+  -- ٢) شيل الحسابات اللي الحزمة زرعتها — الأبناء الأول (الـFK على الأب)، وبعدين الآباء
+  with del as (
+    delete from public.chart_of_accounts c
+     using private.acc01_log l
+     where l.kind = 'seeded' and c.id = l.account_id and l.code in ('1250','1290','4120')
+    returning c.id
+  )
+  select count(*) into v_deleted from del;
+
+  with del as (
+    delete from public.chart_of_accounts c
+     using private.acc01_log l
+     where l.kind = 'seeded' and c.id = l.account_id and l.code in ('1100','4100')
+    returning c.id
+  )
+  select count(*) + v_deleted into v_deleted from del;
+
+  delete from private.acc01_log;
+
+  raise notice 'ACC01 rollback: % ربط اتفكّ · % حساب اتشال', v_unbound, v_deleted;
+end $$;
+
 commit;

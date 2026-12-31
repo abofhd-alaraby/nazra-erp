@@ -55,9 +55,15 @@ stable
 security definer
 set search_path to 'public', 'pg_temp'
 as $function$
-  -- الفاتورة «بتملك» حركة المخزون لو مفيش إذن تسليم عليها.
+  -- الفاتورة «بتملك» حركة المخزون إلا لو فيه إذن تسليم **اتسلّم فعلًا** (status='delivered').
+  --
+  -- تصحيح ٢٠٢٦-١٢-٣١: الشرط كان «فيه إذن تسليم» بغض النظر عن حالته، فإذن مسودة كان
+  -- بيأجّل الخصم والتكلفة للأبد حتى لو عمره ما اترحّل. الشرط بقى حالة الإذن، وهو نفس
+  -- الشرط اللي apply_dn_stock_on_post بتتحرك عليه (draft/in_transit → delivered).
   select not exists (
-    select 1 from public.delivery_notes d where d.invoice_id = _invoice_id
+    select 1 from public.delivery_notes d
+     where d.invoice_id = _invoice_id
+       and d.status = 'delivered'
   );
 $function$;
 
@@ -77,7 +83,7 @@ declare
   _moved  int := 0;
   _uid    uuid := auth.uid();
 begin
-  select i.id, i.tenant_id, i.invoice_number, i.created_by into v_inv
+  select i.id, i.tenant_id, i.invoice_number, i.created_by, i.warehouse_id into v_inv
     from public.invoices i where i.id = _invoice_id;
   if v_inv.id is null then
     return jsonb_build_object('moved', 0, 'reason', 'invoice_not_found');
@@ -94,11 +100,16 @@ begin
     return jsonb_build_object('moved', 0, 'reason', 'delivery_note_owns');
   end if;
 
-  select id into _wh from public.warehouses
-   where tenant_id = v_inv.tenant_id and is_active = true
-   order by created_at asc limit 1;
+  -- مخزن الفاتورة المحدد — ممنوع تغييره بصمت.
+  --
+  -- تصحيح ٢٠٢٦-١٢-٣١: الكود كان بياخد أول مخزن نشط بالتاريخ، وده ممكن يخالف مخزن
+  -- الفاتورة نفسها فيخصم من مخزن تاني. دلوقتي: المخزن اللي على الفاتورة، ولو ناقص
+  -- بنرفض برسالة واضحة بدل ما نختار واحد تاني من عندنا.
+  _wh := v_inv.warehouse_id;
   if _wh is null then
-    return jsonb_build_object('moved', 0, 'reason', 'no_warehouse');
+    raise exception 'DOC01_NO_INVOICE_WAREHOUSE: الفاتورة % مالها مخزن محدد — الحركة محتاجة مخزن صريح على الفاتورة.',
+      coalesce(v_inv.invoice_number, _invoice_id::text)
+      using errcode = 'check_violation';
   end if;
 
   for _it in
@@ -156,17 +167,36 @@ begin
                               'owner', 'delivery_note');
   end if;
 
-  select coalesce(sum(ii.quantity * coalesce(p.cost_price,0)),0)::numeric(15,2), count(*)
+  -- التكلفة بتتحسب من **الكميات المتحركة فعلًا**، مش من بنود الفاتورة.
+  --
+  -- تصحيح ٢٠٢٦-١٢-٣١: منع الصرف مرتين حاجة، ومنع قيد التكلفة مرتين حاجة تانية.
+  -- ربط التكلفة ببنود الفاتورة كان بيسمح بسطر 5100 بلا حركة مخزون أصلًا.
+  -- دلوقتي: مفيش حركة ⇒ مفيش تكلفة، والكمية والتكلفة من صفوف stock_movements نفسها.
+  if not exists (select 1 from public.stock_movements s
+                  where s.reference_type = 'invoice' and s.reference_id = _invoice_id) then
+    return jsonb_build_object('cost', 0, 'lines', '[]'::jsonb, 'stock_lines', 0, 'service_lines', 0,
+                              'owner', 'invoice', 'reason', 'no_stock_movement');
+  end if;
+
+  -- قيد تكلفة واحد لكل فاتورة: لو 5100 اتسجّل قبل كده، مفيش سطر تاني.
+  if exists (
+       select 1 from public.journals j
+         join public.journal_entries je on je.journal_id = j.id
+         join public.chart_of_accounts ca on ca.id = je.account_id
+        where j.source_type = 'invoice' and j.source_id = _invoice_id and ca.code = '5100') then
+    return jsonb_build_object('cost', 0, 'lines', '[]'::jsonb, 'stock_lines', 0, 'service_lines', 0,
+                              'owner', 'invoice', 'reason', 'already_costed');
+  end if;
+
+  select coalesce(sum(s.quantity * coalesce(p.cost_price,0)),0)::numeric(15,2), count(*)
     into v_cost, v_stock_ln
-    from public.invoice_items ii join public.products p on p.id = ii.product_id
-   where ii.invoice_id = _invoice_id and ii.product_id is not null
-     and exists (select 1 from public.product_stock s where s.product_id = ii.product_id and s.tenant_id = ii.tenant_id);
+    from public.stock_movements s join public.products p on p.id = s.product_id
+   where s.reference_type = 'invoice' and s.reference_id = _invoice_id
+     and s.movement_type = 'out';
 
   select count(*) into v_service_ln
     from public.invoice_items ii
-   where ii.invoice_id = _invoice_id
-     and (ii.product_id is null
-          or not exists (select 1 from public.product_stock s where s.product_id = ii.product_id and s.tenant_id = ii.tenant_id));
+   where ii.invoice_id = _invoice_id and ii.product_id is null;
 
   if coalesce(v_cost,0) <= 0 then
     return jsonb_build_object('cost', 0, 'lines', '[]'::jsonb, 'stock_lines', v_stock_ln, 'service_lines', v_service_ln, 'owner', 'invoice');
@@ -347,11 +377,20 @@ BEGIN
        'delivery_note', NEW.id,
        'DN ' || NEW.delivery_number, NEW.posted_by);
 
-    -- Decrement product_stock (allow negative)
+    -- Decrement product_stock.
+    -- تصحيح ٢٠٢٦-١٢-٣١: الإدخال بالسالب كان بيرمي STOCK_NEGATIVE من nz_stock_guard
+    -- قبل ما ON CONFLICT DO UPDATE يشتغل، فـ post_delivery_note كانت بتفشل على أي صنف
+    -- ليه صف موجود. الصف بيتعمل بصفر لو مش موجود، وبعدها UPDATE هو اللي بيخصم.
     INSERT INTO public.product_stock (tenant_id, product_id, variant_id, warehouse_id, quantity, updated_at)
-    VALUES (NEW.tenant_id, _it.product_id, _it.variant_id, NEW.warehouse_id, -_it.delivered_qty, now())
+    VALUES (NEW.tenant_id, _it.product_id, _it.variant_id, NEW.warehouse_id, 0, now())
     ON CONFLICT (product_id, COALESCE(variant_id, '00000000-0000-0000-0000-000000000000'::uuid), warehouse_id)
-    DO UPDATE SET quantity = public.product_stock.quantity - _it.delivered_qty, updated_at = now();
+    DO NOTHING;
+
+    UPDATE public.product_stock
+       SET quantity = quantity - _it.delivered_qty, updated_at = now()
+     WHERE product_id = _it.product_id
+       AND COALESCE(variant_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(_it.variant_id, '00000000-0000-0000-0000-000000000000'::uuid)
+       AND warehouse_id = NEW.warehouse_id;
   END LOOP;
 
   RETURN NEW;

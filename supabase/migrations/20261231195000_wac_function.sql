@@ -37,6 +37,19 @@ begin
     return jsonb_build_object('updated', false, 'reason', 'product_not_found');
   end if;
 
+  -- ٩) المقام غير صالح: رصيد سالب + كمية مستلمة ممكن يخلي المقام صفر أو سالب.
+  -- متوسط على مقام صفر أو سالب مش متوسط — بيطلّع تكلفة وهمية بتتكرر على كل صرف بعد كده.
+  -- بنوقف التحديث وبنقول السبب، بدل ما نكتب رقم غلط.
+  if (v_qty_on_hand + _qty) <= 0 then
+    return jsonb_build_object(
+      'updated', false,
+      'reason', 'invalid_denominator',
+      'qty_on_hand', v_qty_on_hand,
+      'received_qty', _qty,
+      'denominator', v_qty_on_hand + _qty,
+      'note', 'الرصيد السالب بيساوي أو بيكبر الكمية المستلمة — المتوسط مش معرّف، والتكلفة ما اتغيّرتش');
+  end if;
+
   v_old_value := v_qty_on_hand * v_old_cost;
   v_new_value := v_old_value + (_qty * _unit_cost);
   v_new_cost  := round(v_new_value / (v_qty_on_hand + _qty), 6);

@@ -55,6 +55,16 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'no_open_fiscal_period');
   END IF;
 
+  -- ٨) التاريخ لازم يقع جوه الفترة المختارة. لو اخترنا فترة بديلة (تاريخ الإشعار بره
+  -- كل الفترات المفتوحة)، القيد بيتاريخ بره فترته = قيد مرفوض محاسبيًا. بناخد آخر
+  -- يوم في الفترة المفتوحة بدل ما نكتب بره.
+  IF NOT EXISTS (SELECT 1 FROM public.fiscal_periods
+                  WHERE id = _period_id AND _cn_date BETWEEN start_date AND end_date) THEN
+    SELECT LEAST(GREATEST(_cn_date, start_date), end_date) INTO _cn_date
+      FROM public.fiscal_periods WHERE id = _period_id;
+    RAISE NOTICE 'CNVAT: تاريخ الإشعار الأصلي بره الفترة المفتوحة — القيد بتاريخ %', _cn_date;
+  END IF;
+
   _ar_acct  := public.resolve_posting_account(_cn.tenant_id, 'AR');
   _ret_acct := public.resolve_posting_account(_cn.tenant_id, 'SALES_RETURNS');
   _vat_acct := public.resolve_posting_account(_cn.tenant_id, 'VAT_PAYABLE');
@@ -74,6 +84,14 @@ BEGIN
    WHERE c.id = _credit_note_id;
   _vat := COALESCE(_vat, 0);
   IF _vat < 0 THEN _vat := 0; END IF;
+
+  -- ٦) ضريبة غير صفرية ومفتاح VAT_PAYABLE ناقص ⇒ السطر كان بيتخطى والذمم بتتخفض
+  -- بالضريبة، فالقيد بيطلع غير متوازن بمقدار الضريبة. دلوقتي بنرفض قبل أي كتابة.
+  IF _vat > 0 AND _vat_acct IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'missing_account_mapping',
+                              'detail', jsonb_build_object('VAT_PAYABLE', null, 'required_vat', _vat),
+                              'note', 'ضريبة الإشعار غير صفرية ومفتاح VAT_PAYABLE مش مربوط — القيد هيتطلع غير متوازن');
+  END IF;
 
   INSERT INTO public.journals (tenant_id, fiscal_period_id, journal_date, description,
                                source_type, source_id, created_by, is_posted)
@@ -104,6 +122,16 @@ BEGIN
   INSERT INTO public.journal_entries (tenant_id, journal_id, account_id, line_number, debit_amount, credit_amount, memo)
   VALUES (_cn.tenant_id, _journal_id, _ar_acct, _line_no, 0, _cn.amount + _vat, 'تخفيض ذمم العميل');
 
+  -- ٦) تأكيد التوازن قبل الترحيل — قيد غير متوازن ما بيترحّلش.
+  IF (SELECT COALESCE(SUM(debit_amount),0) - COALESCE(SUM(credit_amount),0)
+        FROM public.journal_entries WHERE journal_id = _journal_id) <> 0 THEN
+    RAISE EXCEPTION 'CNVAT_UNBALANCED: قيد الإشعار % غير متوازن — مدين % · دائن %',
+      _credit_note_id,
+      (SELECT COALESCE(SUM(debit_amount),0) FROM public.journal_entries WHERE journal_id = _journal_id),
+      (SELECT COALESCE(SUM(credit_amount),0) FROM public.journal_entries WHERE journal_id = _journal_id)
+      USING ERRCODE = 'P0001';
+  END IF;
+
   -- Mark journal posted
   UPDATE public.journals SET is_posted = true, posted_at = now() WHERE id = _journal_id;
 
@@ -117,6 +145,4 @@ BEGIN
 
   RETURN jsonb_build_object('success', true, 'journal_id', _journal_id);
 END;
-$function$
-
-
+$function$;

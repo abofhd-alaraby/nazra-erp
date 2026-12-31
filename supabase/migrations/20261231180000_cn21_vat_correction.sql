@@ -48,6 +48,12 @@ begin
             and j.source_id = c.id
             and ca.code = '2120'
        )
+       -- ٧) منع التكرار: مفتاح ثابت لكل (شركة) — لو التصحيح اتعمل قبل كده، متعملوش تاني.
+       and not exists (
+         select 1 from public.journals j2
+          where j2.source_type = 'credit_note_vat_fix'
+            and j2.source_id = md5(c.tenant_id::text || ':cn21')::uuid
+       )
      group by c.tenant_id
   loop
     if r.vat is null or r.vat <= 0 then continue; end if;
@@ -76,7 +82,11 @@ begin
                                  source_type, source_id, is_posted, posted_at, total_debit, total_credit)
     values (r.tenant_id, v_period, v_date,
             'تصحيح ضريبة مرتجعات: ' || r.notes || ' إشعار دائن',
-            'credit_note_vat_fix', gen_random_uuid(), true, now(), r.vat, r.vat)
+            'credit_note_vat_fix',
+            -- ٧) مفتاح ثابت حسب الشركة — مش gen_random_uuid() اللي كان بيسمح بتصحيح
+            -- تاني كل مرة الحزمة تتنفذ. ربط بـ(الشركة) لأن السطر ملخّص لكل شركة.
+            md5(r.tenant_id::text || ':cn21')::uuid,
+            true, now(), r.vat, r.vat)
     returning id into v_journal;
 
     insert into public.journal_entries (tenant_id, journal_id, account_id, line_number, debit_amount, credit_amount, memo)

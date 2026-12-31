@@ -105,6 +105,4 @@ BEGIN
 
   RETURN v_journal;
 END;
-$function$
-
-
+$function$;
