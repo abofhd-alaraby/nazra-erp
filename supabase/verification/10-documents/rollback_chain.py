@@ -154,6 +154,8 @@ def main():
 
     known = {}          # مفتاح → (نوع الفرق, الملف المسؤول, القيم)
     step_clean = 0
+    step_dirty = 0
+    new_total = 0
     print("\n— الرجوع خطوة بخطوة، وكل خطوة بتتقارن بما قبل الترحيل المقابل —")
     for n, (rb, earliest) in enumerate(order, 1):
         psql(db, path=os.path.join("supabase/rollbacks", rb))
@@ -163,10 +165,12 @@ def main():
         new = [x for x in d if x[0] not in known]
         for k, kind, vals in new:
             known[k] = (kind, rb, vals)
+        new_total += len(new)
         if not d:
             step_clean += 1
             print(f"  ✔ {n:2d}. {rb}")
         else:
+            step_dirty += 1
             tag = f" ({len(new)} جديد)" if new else " (كلها فروق معروفة من خطوة سابقة)"
             print(f"  ✘ {n:2d}. {rb}  ⇒ {len(d)} فرق{tag}")
 
@@ -191,6 +195,8 @@ def main():
                     print(f"      {attr}: {vals[0].get(attr)!r} ← {vals[1].get(attr)!r}")
 
     print()
+    print(f"إحصاء: خطوات={len(order)} · مطابقة_تمامًا={step_clean} · فيها_فروق={step_dirty} · "
+          f"فروق_جديدة={new_total} · كائنات_باقية={len(final)}")
     if not final:
         print(f"النتيجة: ✔ — السلسلة كاملة ({len(order)} ملف)، والحالة النهائية مطابقة للأصل")
         rc = 0
