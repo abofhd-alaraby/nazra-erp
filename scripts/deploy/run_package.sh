@@ -8,6 +8,11 @@
 # rollback ran, and the transaction-mode pooler kept the transaction open on the server connection.
 #
 # Guarantees:
+#   0. the connection must be the target you meant: NAZRA_EXPECTED_TARGET is required
+#      and compared against what the database says it is (deployment_identity +
+#      inet_server_addr/port, read on a read-only connection). Wrong or undeclared
+#      target -> exit 4 before the backup gate and before any statement that writes.
+#      A non-empty PGHOST is not a target; it is only an address.
 #   1. no expected hash -> no execution
 #   2. hash mismatch -> stops before opening a connection
 #   3. the package must be plain SQL (no begin/commit) — the runner owns the transaction
@@ -50,11 +55,16 @@ fi
 # 5432 إجباري. مفيش fallback للـpooler: الـpooler في وضع transaction بيسيب المعاملة مفتوحة
 # على السيرفر بعد ما العميل يموت — وده بالظبط اللي الحادثة الأصلية كانت عنده.
 export PGPORT=5432
-PSQL=/usr/bin/psql
+PSQL=${PSQL_BIN:-/usr/bin/psql}   # PSQL_BIN: for the refusal tests only (stub psql)
 if [ -z "${PGHOST:-}" ]; then
   echo "REFUSED: PGHOST فاضي بعد conn.sh — مش عارف أنا متصل بمين، فمش هنفذ."
   exit 4
 fi
+
+# بوابة الوجهة: «فيه PGHOST» مش هوية. المقارنة بتحصل هنا — قبل بوابة النسخة
+# الاحتياطية وقبل أي جملة ممكن تكتب — على اتصال للقراءة فقط.
+. "$HERE/target_guard.sh"
+target_guard_assert
 if ! $PSQL -X -At -c 'select 1' >/dev/null 2>&1; then
   echo "REFUSED: الاتصال المباشر على 5432 فشل. مش هنبادل ضمان الرجوع بالسهولة — جرّب بعد شوية."
   exit 4
@@ -134,9 +144,13 @@ fi
 
 SIG=$($PSQL -X -At -v pat="'$PAT'" -f "$HERE/signature.sql" 2>&1 | grep '^SIG_' | tr '\n' ' ')
 NAME=$(basename "$FILE" .sql)
-$PSQL -X -At -q -c "insert into migration_log (filename,file_sha256,file_lines,environment,applied_at,touched_objects,note) values ('$NAME','$ACTUAL',$(wc -l < "$FILE"),'published',now(),'{}','run_package.sh v3: expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE after_catalog=$AFTER signature=[$SIG]') on conflict (filename,file_sha256) do nothing" >/dev/null
+# الوجهة (target_ref/target_host) وenvironment مش بيتكتبوا هنا: القاعدة بتولّدهم
+# وقت الإدخال (تريجر migration_log_stamp). السطر ده بيسجل الحزمة والنيّة المتوقعة
+# في note — وده الفرق بين «اللي كنت قاصده» و«اللي القاعدة قالت إنها هي».
+$PSQL -X -At -q -c "insert into migration_log (filename,file_sha256,file_lines,touched_objects,note) values ('$NAME','$ACTUAL',$(wc -l < "$FILE"),'{}','run_package.sh v4: expected_target=$TG_EXPECTED observed_ref=$TG_REF observed_env=$TG_ENV expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE after_catalog=$AFTER signature=[$SIG]') on conflict (filename,file_sha256) do nothing" >/dev/null
 
 echo "RESULT: OK"
+echo "  target          : expected=$TG_EXPECTED observed_ref=$TG_REF observed_host=$TG_ADDR:$TG_PORT db=$TG_DB"
 echo "  expected sha256 : $EXPECT"
 echo "  computed sha256 : $ACTUAL"
 echo "  catalog before  : $BEFORE"

@@ -1,0 +1,26 @@
+-- target_identity.sql — الاستعلام التعريفي الوحيد اللي بوابة الوجهة بتقراه.
+-- قراءة بس: الاتصال اللي بيشغّله بيبدأ بـdefault_transaction_read_only=on،
+-- فحتى لو حد زوّد سطر هنا، مفيش كتابة ممكنة على الاتصال ده.
+--
+-- المخرج: سطر واحد، ستة حقول مفصولة بـ|:
+--   project_ref | environment | host_marker | server_addr | server_port | database
+-- project_ref = UNREGISTERED معناها القاعدة ما قالتش هي مين (لسه ما اتسجلتش).
+-- server_addr/server_port من السيرفر نفسه (inet_server_addr/inet_server_port)،
+-- مش من PGHOST اللي المتصل كتبه.
+\pset tuples_only on
+\pset format unaligned
+\pset fieldsep '|'
+select (to_regclass('public.deployment_identity') is not null) as has_ident \gset
+\if :has_ident
+select coalesce((select project_ref from public.deployment_identity), 'UNREGISTERED')
+       || '|' || coalesce((select environment from public.deployment_identity), 'copy')
+       || '|' || coalesce((select host_marker from public.deployment_identity), '-')
+       || '|' || coalesce(inet_server_addr()::text, 'local')
+       || '|' || coalesce(inet_server_port()::text, '-')
+       || '|' || current_database();
+\else
+select 'UNREGISTERED' || '|' || 'copy' || '|' || '-'
+       || '|' || coalesce(inet_server_addr()::text, 'local')
+       || '|' || coalesce(inet_server_port()::text, '-')
+       || '|' || current_database();
+\endif
