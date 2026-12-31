@@ -241,7 +241,16 @@ export const deliveryNoteRepository = {
     const { data, error } = await supabase.rpc("post_delivery_note", {
       p_id: id,
     });
-    if (error) throw mapRepoError(error, "فشل الترحيل.");
+    if (error) {
+      // أخطاء المخزون بتيجي من كاتب الحركة/الحارس بنص فيه الصنف والمتاح.
+      // mapRepoError بيحوّل P0001 لرسالة عامة، فالمستخدم ما يشوفش الأرقام
+      // اللي بتفرق بين «مفيش رصيد» و«الرصيد مش كافي». بنمرّر نص القاعدة
+      // لأخطاء المخزون بس، وباقي P0001 يفضل على الرسالة العامة.
+      const raw = (error as { message?: string }).message ?? "";
+      const stockError = raw.match(/^(STOCK_[A-Z_]+):\s*(.+)$/s);
+      if (stockError) throw new Error(stockError[2].trim());
+      throw mapRepoError(error, "فشل الترحيل.");
+    }
     const res = data as {
       success: boolean;
       error?: string;
