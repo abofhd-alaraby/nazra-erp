@@ -77,6 +77,25 @@ function bodyOf(sql, object) {
   return { md5: createHash('md5').update(found, 'utf8').digest('hex'), length: found.length };
 }
 
+// the body the declared baseline actually ends up with: the last migration in
+// version order that defines the object. An entry pointing at an earlier one
+// describes a body the baseline no longer produces - green, and out of date.
+function lastDefinitions(objects, migrations) {
+  const want = new Map(objects.map((o) => [o.split('.').pop().toLowerCase(), o]));
+  const last = new Map();
+  for (const p of [...migrations].sort()) {
+    if (!existsSync(p)) continue;
+    const sql = readFileSync(p, 'utf8');
+    if (!/CREATE\s+(OR\s+REPLACE\s+)?FUNCTION/i.test(sql)) continue;
+    for (const [name, object] of want) {
+      if (!new RegExp(`FUNCTION\\s+(?:[\\w]+\\.)?${name}\\s*\\(`, 'i').test(sql)) continue;
+      const b = bodyOf(sql, object);
+      if (b) last.set(name, { path: p, ...b });
+    }
+  }
+  return last;
+}
+
 function readRegistry(path) {
   if (!existsSync(path)) return { declared: null, entries: [], lines: [] };
   const lines = readFileSync(path, 'utf8').split('\n');
@@ -117,6 +136,7 @@ function check({ registryPath, baselinePath }) {
   }
 
   const seen = new Map();
+  const lastDef = lastDefinitions([...new Set(entries.map((e) => e.object))], [...baseline.keys()]);
   let checked = 0;
   for (const e of entries) {
     const where = `${e.object || '(no object)'} in ${e.migration || '(no migration)'}`;
@@ -147,6 +167,10 @@ function check({ registryPath, baselinePath }) {
     }
     if (String(body.length) !== String(e.length)) {
       errors.push(`${where}: recorded length ${e.length} but the baseline body is ${body.length} — the fingerprint is from another body (the #89 shape)`);
+    }
+    const latest = lastDef.get(e.object.split('.').pop().toLowerCase());
+    if (latest && latest.path !== e.migration) {
+      errors.push(`${where}: stale - the baseline's last definition of ${e.object} is in ${latest.path} (${latest.md5}, ${latest.length}); re-register from there`);
     }
     if (e.status === 'guard') {
       if (!CLEAN_BUILD.test(e.builtFrom)) {
@@ -198,10 +222,20 @@ function selftest() {
     ['a guard naming a clean build passes', [head, entry({ status: 'guard', builtFrom: 'db-gates/build-from-scratch@52927797366' })], 0],
     ['two fingerprints for one object fail', [head, entry(), entry({ md5: '1'.repeat(32) })], 1],
     ['an unregistered migration fails', [head, entry({ migration: 'supabase/migrations/20260102000000_b.sql' })], 1],
+    ['an entry pointing at an earlier body is stale', [head, entry()], 1, true],
   ];
   let failed = 0;
-  for (const [name, lines, want] of cases) {
+  for (const [name, lines, want, makeStale] of cases) {
+    // a later migration redefines public.alpha: an entry that still points at the
+    // earlier file now describes a body the baseline no longer produces
+    if (makeStale) {
+      writeFileSync(join(mig, '20260103000000_c.sql'), fn('alpha', 'BEGIN\n  PERFORM 3;\nEND;'));
+      writeFileSync(baselinePath, `${sha(file)}  supabase/migrations/20260101000000_a.sql\n${sha(join(mig, '20260102000000_b.sql'))}  supabase/migrations/20260102000000_b.sql\n${sha(join(mig, '20260103000000_c.sql'))}  supabase/migrations/20260103000000_c.sql\n`);
+    }
     const got = reg(lines).errors.length ? 1 : 0;
+    if (makeStale) {
+      writeFileSync(baselinePath, `${sha(file)}  supabase/migrations/20260101000000_a.sql\n${sha(join(mig, '20260102000000_b.sql'))}  supabase/migrations/20260102000000_b.sql\n`);
+    }
     const ok = got === want;
     if (!ok) failed += 1;
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} — expected ${want ? 'reject' : 'accept'}, got ${got ? 'reject' : 'accept'}`);
@@ -237,6 +271,13 @@ if (argv.includes('--write')) {
   if (!body) { console.error(`FAIL: no definition of ${object} in ${migration}`); process.exit(2); }
   if (status === 'guard' && !CLEAN_BUILD.test(builtFrom)) {
     console.error('FAIL: a guard fingerprint must name the clean build that produced it: --built-from db-gates/build-from-scratch@<run id>');
+    process.exit(2);
+  }
+  const baselinePaths = [...baseline.keys()];
+  const latest = lastDefinitions([object], baselinePaths).get(object.split('.').pop().toLowerCase());
+  if (latest && latest.path !== migration) {
+    console.error(`FAIL: ${migration} is not the last definition of ${object} in the baseline; it is ${latest.path}.`);
+    console.error('Registering an earlier body records a fingerprint the baseline no longer produces.');
     process.exit(2);
   }
   const { entries, lines, declared } = readRegistry(REGISTRY);
