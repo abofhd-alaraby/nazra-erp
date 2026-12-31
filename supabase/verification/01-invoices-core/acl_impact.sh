@@ -25,6 +25,10 @@ OPEN_NAMES="select p.proname || '(' || pg_get_function_identity_arguments(p.oid)
 ACL_SNAP="select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' || ' = ' || coalesce(array_to_string(p.proacl,','),'NULL')
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname='public' order by 1"
+ANON_NAMES="select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')
+            order by 1"
 AUTH_NAMES="select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' 
             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -76,6 +80,7 @@ cat "$TMP/open_before.txt"
 echo "البصمة (عدد | md5): $(fp_of_file "$TMP/open_before.txt")"
 $PSQL -d "$DB" -tA -c "$ACL_SNAP" > "$TMP/acl_before.txt"
 $PSQL -d "$DB" -tA -c "$AUTH_NAMES" > "$TMP/auth_before.txt"
+$PSQL -d "$DB" -tA -c "$ANON_NAMES" > "$TMP/anon_before.txt"
 echo
 
 echo "## (٢) تطبيق خط الأساس وقراءة القيمة المرجعة"
@@ -110,7 +115,7 @@ PY
 cat "$TMP/changed.txt"
 echo "البصمة: $(fp_of_file "$TMP/changed.txt")"
 echo
-echo "مقارنة (١) و(٤) — هل اللي اتسحب = اللي الحارس كان شايفه؟ $(if [ -s "$TMP/changed.txt" ] && diff -q <(sort "$TMP/open_before.txt") <(sort "$TMP/changed.txt") >/dev/null; then echo 'متطابقتان بالاسم ✔'; else echo 'مختلفتان ✘'; diff <(sort "$TMP/open_before.txt") <(sort "$TMP/changed.txt"); fi)"
+echo "مقارنة (١) و(٤) — هل اللي اتسحب = اللي الحارس كان شايفه؟ $(if [ -s "$TMP/changed.txt" ] && diff -q <(sort "$TMP/open_before.txt") <(sort "$TMP/changed.txt") >/dev/null; then echo 'متطابقتان بالاسم والتوقيع ✔'; else echo 'مختلفتان ✘'; diff <(sort "$TMP/open_before.txt") <(sort "$TMP/changed.txt"); fi)"
 echo
 
 echo "## (٥) منح المجموعة (٤) بعد السحب"
@@ -128,13 +133,14 @@ fi
 echo "(العمودان الأخيران: auth_can · anon_can — t/f)"
 echo
 
-echo "## (٦) مجموعة ما يقدر عليه authenticated — بالبصمة، مش بالعدد"
+echo "## (٦) مجموعة ما يقدر عليه authenticated — بالبصمة (اسم + توقيع)، مش بالعدد"
 $PSQL -d "$DB" -tA -c "$AUTH_NAMES" > "$TMP/auth_after.txt"
+$PSQL -d "$DB" -tA -c "$ANON_NAMES" > "$TMP/anon_after.txt"
 echo "قبل خط الأساس: $(fp_of_file "$TMP/auth_before.txt")"
 echo "بعد خط الأساس: $(fp_of_file "$TMP/auth_after.txt")"
 lost=$(comm -23 "$TMP/auth_before.txt" "$TMP/auth_after.txt")
 echo "الدوال اللي بقت ممنوعة على authenticated: $(if [ -z "$lost" ]; then echo 'صفر'; else echo; echo "$lost"; fi)"
-echo "البصمتان متساويتان؟ $(if [ "$(fp_of_file "$TMP/auth_before.txt")" = "$(fp_of_file "$TMP/auth_after.txt")" ]; then echo 'أيوة — نفس المجموعة بالاسم ✔'; else echo 'لأ ✘'; fi)"
+echo "البصمتان متساويتان؟ $(if [ "$(fp_of_file "$TMP/auth_before.txt")" = "$(fp_of_file "$TMP/auth_after.txt")" ]; then echo 'أيوة — نفس المجموعة بالاسم والتوقيع ✔'; else echo 'لأ ✘'; fi)"
 echo
 
 echo "## (٧) البحث النصي في الواجهة"
@@ -157,4 +163,4 @@ echo
 echo "## حدّ القياس"
 echo "١. البحث النصي بيثبت إن الاسم مش مكتوب في الواجهة — مش إنها مش بتنادي عليه بطريق غير مباشر."
 echo "٢. الدوال دي داخلية وبتتنادى من دوال SQL تانية بـSECURITY DEFINER (بصلاحيات المالك)."
-echo "٣. المجموعات اتقاست بالبصمة (md5 على الأسماء المرتبة) — نفس البصمة = نفس المجموعة، مش نفس العدد."
+echo "٣. المجموعات اتقاست بالبصمة على **اسم الدالة + توقيعها** (pg_get_function_identity_arguments) مرتبة، مفصولة بفاصلة."

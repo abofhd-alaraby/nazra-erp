@@ -8,7 +8,7 @@ TPL=${2:?اسم قاعدة القالب (الاسترجاع)}
 : "${PGHOST:?}"; : "${PGPORT:?}"; : "${PGUSER:?}"
 PSQL="psql -h $PGHOST -p $PGPORT -U $PGUSER -X -q -v ON_ERROR_STOP=1"
 
-echo "# سجل تشغيل — قياس منح الدوال"
+echo "# سجل تشغيل — قياس حالة منح الدوال (لقطة، بلا سحب ولا منح)"
 echo "# الكوميت: $(git rev-parse HEAD)"
 echo "# الشجرة : $(git rev-parse HEAD^{tree})"
 echo "# الوقت  : $(date -Iseconds)"
@@ -35,6 +35,7 @@ echo "## تعريف «مفتوحة»"
 echo "دالة public مفتوحة = \`proacl IS NULL\` (الافتراضي = PUBLIC execute)"
 echo "أو فيه منح EXECUTE لـPUBLIC (grantee = 0) أو للدور 'anon' بالاسم الكامل — من aclexplode، مش ببادئة نصية."
 echo "المجموع ٢٧٧ = كل الدوال في المخطط public في قاعدة القياس بعد الحزمة."
+echo "الترحيل 01070000 **مابيسحبش ومابيمنحش** — الأرقام هنا حالة، مش أثر تغيير."
 echo
 echo "## المخرج الخام"
 echo "\$ psql -d $DB -c \"<استعلام المنح>\""

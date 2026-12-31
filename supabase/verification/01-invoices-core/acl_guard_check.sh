@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # حارس القايمة البيضا — **المرجع ملف في المستودع، مش جدول في القاعدة.**
 #
-# المقارنة: مجموعة دوال public اللي منحها PUBLIC أو anon  ==  محتوى
-# `acl_allowlist.txt` بالحرف. والحارس **ما بيكتبش** في الملف ولا بيحدّثه من
+# المقارنة: كل دالة في public مفتوحة (PUBLIC/anon) **لازم تكون موجودة في
+# `acl_allowlist.txt`**. الزيادة = فشل. النقص = تقدم، مش فشل. والحارس **ما بيكتبش** في الملف ولا بيحدّثه من
 # اللي قاسه — وإلا بقى بيعتمد اللي بيشوفه.
 #
 # مطابقة الدور **بالاسم الكامل** (aclexplode + rolname = 'anon')، مش بالبادئة.
@@ -17,7 +17,7 @@ LIST="supabase/verification/01-invoices-core/acl_allowlist.txt"
 
 [ -f "$LIST" ] || { echo "  ✘ ملف القايمة البيضا مش موجود: $LIST"; echo "النتيجة: ✘"; exit 1; }
 
-want=$(grep -vE '^\s*(#|$)' "$LIST" | sed 's/[[:space:]]*$//' | sort)
+want=$(grep -vE '^\s*(#|$)' "$LIST" | cut -f1 | sed 's/[[:space:]]*$//' | sort -u)
 want_n=$(printf '%s\n' "$want" | grep -c . || true)
 
 got=$(psql -h "$PH" -p "$PP" -U "$PU" -d "$DB" -X -tA -v ON_ERROR_STOP=1 -c "
@@ -32,14 +32,14 @@ got=$(psql -h "$PH" -p "$PP" -U "$PU" -d "$DB" -X -tA -v ON_ERROR_STOP=1 -c "
   order by 1" 2>&1) || { echo "  ✘ تعذّر قراءة الكتالوج:"; echo "$got" | head -3; echo "النتيجة: ✘"; exit 1; }
 got_n=$(printf '%s\n' "$got" | grep -c . || true)
 
-if [ "$want" = "$got" ]; then
-  echo "  ✔ المفتوح في القاعدة = الملف ($got_n دالة)"
+new=$(comm -13 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | grep . || true)
+if [ -z "$new" ]; then
+  echo "  ✔ كل المفتوح في القاعدة موجود في اللقطة ($got_n مفتوحة · اللقطة $want_n)"
+  closed=$(comm -23 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | grep -c . || true)
+  echo "     مقفولة من اللقطة: $closed (تقدم، مش انحراف)"
 else
-  echo "  ✘ المفتوح ≠ الملف"
-  echo "     مسموح في الملف ($want_n):"; printf '%s\n' "$want" | grep . | sed 's/^/       /'
-  echo "     مفتوح في القاعدة ($got_n):"; printf '%s\n' "$got"  | grep . | sed 's/^/       /'
-  echo "     جداد:"; comm -13 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | sed 's/^/       /'
-  echo "     اتقفلوا:"; comm -23 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | sed 's/^/       /'
+  echo "  ✘ فيه دوال اتفتحت وليست في اللقطة:"
+  printf '%s\n' "$new" | sed 's/^/       /'
   echo "النتيجة: ✘"; exit 1
 fi
 

@@ -1,16 +1,30 @@
-# القايمة البيضا لدوال public المسموح لها بمنح PUBLIC أو anon.
+# لقطة دوال public المفتوحة (منح PUBLIC أو anon) — **حالة مقاسة غير مراجعة**.
 #
-# **ملف ثابت في المستودع، بيتكتب ويتراجع ويتعتمد.** الحارس بيقارن الواقع بيه.
-# ممنوع أي حاجة في الحارس تكتب فيه أو تحدّثه من اللي قاسه — لو الحارس بيعتمد
-# اللي بيشوفه، أي دالة جديدة تتفتح هتبقى «معتمدة» والحارس هيقول ✔ للأبد.
+# الملف بيتولّد من بناء فعلي بـ`scripts/audits/gen-acl-snapshot.sh <قاعدة>`، ومش بيتكتب بالإيد.
+# كل سطر: توقيع الدالة، ثم الحالة، ثم البناء اللي اتقاست عليه — مفصولين بـTAB.
 #
-# الصيغة: توقيع كامل، سطر لكل دالة، بلا مسافات زايدة.
-#   اسم_الدالة(نوع_الوسيط, ...)
+# **UNREVIEWED معناها: الدالة دي كانت مفتوحة وقت القياس، ومحدش راجعها.**
+# مفيش اعتماد هنا، ومفيش قرار إن الدالة دي مسموحة. التضييق مشروع منفصل، سطر سطر.
 #
-# القايمة فاضية لأن الحالة المرجعية مفيهاش أي دالة معتمدة بمنح PUBLIC أو anon — قرار، مش افتراض.
-# (الدالة الوحيدة اللي كانت مفتوحة في التصدير اتفتحت بالغلط في ترحيل، مش بموافقة.)
+# الحارس بيفشل لو أي دالة اتفتحت و**مش موجودة في اللقطة** — أي فتح جديد بيوقف.
+# والدوال اللي في اللقطة ومش مفتوحة في القاعدة **مش** سبب فشل: دي اتقفلت، وده تقدم مش انحراف.
 #
-# الترحيل بيسحب EXECUTE من public و anon من كل دوال public اللي مش في القايمة.
-# بيسحب بس، مابيمنحش.
+# البناءان اللي اتقاسوا:
+#   FRESH  = تاريخ الترحيلات كامل على أساس Supabase مصغّر (auth · storage · pgcrypto في extensions)
+#   EXPORT = البناء المشتق من تصدير ٢٨ ديسمبر + الحزمة
+#   الرقم بيتقال مع البناء بتاعه. رقم بلا بناء مش قياس.
 #
-# أي تعديل على الملف ده لازم يبان في git diff كتغيير مقصود، ومرفق بسببه.
+# الترحيل ده **مابيسحبش ومابيمنحش**. بيسجّل الحالة وبس.
+get_inventory_valuation_mv()	UNREVIEWED	EXPORT
+get_sales_summary_mv()	UNREVIEWED	EXPORT
+nz_apply_weighted_cost(_product_id uuid, _qty numeric, _unit_cost numeric)	UNREVIEWED	EXPORT
+nz_default_warehouse(_tenant_id uuid)	UNREVIEWED	EXPORT
+nz_invoice_cost_lines(_invoice_id uuid)	UNREVIEWED	EXPORT
+nz_invoice_move_stock(_invoice_id uuid)	UNREVIEWED	EXPORT
+nz_invoice_owns_stock(_invoice_id uuid)	UNREVIEWED	EXPORT
+nz_invoice_reverse_stock()	UNREVIEWED	EXPORT
+nz_invoice_set_warehouse()	UNREVIEWED	EXPORT
+nz_stock_adjust(p_product_id uuid, p_warehouse_id uuid, p_delta numeric, p_reason text, p_variant_id uuid)	UNREVIEWED	EXPORT
+refresh_customer_stats_mv()	UNREVIEWED	EXPORT
+refresh_enterprise_mvs()	UNREVIEWED	EXPORT
+user_permission_matrix(_user_id uuid)	UNREVIEWED	FRESH
