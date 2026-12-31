@@ -12,4 +12,14 @@ begin
   end if;
   execute d;
 end $$;
+
+-- إزالة الدالة المساعدة اللي أنشأتها الحزمة (بتوقيع صريح، جوّه نفس المعاملة)
+do $do$
+begin
+  if to_regprocedure('private.w2_purge_allowed()') is not null then
+    drop function private.w2_purge_allowed();
+    raise notice 'W2-03 rollback: private.w2_purge_allowed() اتشالت';
+  end if;
+end $do$;
+
 commit;

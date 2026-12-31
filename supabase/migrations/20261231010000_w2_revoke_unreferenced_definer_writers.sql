@@ -90,9 +90,13 @@ select 'W2-01', p.oid, p.oid::regprocedure::text,
        a.privilege_type
 from pg_proc p
 join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a on true
+-- (مراجعة #93): اللقطة بتغطي **كل** أهداف الحزمة، مش السحب بس. المحتفظ بها
+-- بتاخد `grant execute … to service_role` في الخطوة ٤، ولازم التراجع يقدر
+-- يشيلها — لقطة على قرار `revoke` بس كانت بتسيبه أثر بعد التراجع
+-- (اتقاس: acl|ensure_credit_note_posting_accounts()|service_role|EXECUTE).
 where p.oid in (select oid from _w2_targets)
   and exists (select 1 from private.w2_revoke_decisions d
-               where d.run_tag = 'W2-01' and d.signature = p.oid::regprocedure::text and d.decision = 'revoke');
+               where d.run_tag = 'W2-01' and d.signature = p.oid::regprocedure::text);
 
 -- ٤) السحب — للقرارات اللي مالهاش اعتماد داخلي بس
 do $$

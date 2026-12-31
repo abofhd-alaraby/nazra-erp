@@ -52,7 +52,9 @@ jobs:
           removed=$(grep -c '^<' /tmp/d.txt || true)
           added=$(grep -c '^>' /tmp/d.txt || true)
           unexpected=$(grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)[|]private[.]w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' | wc -l)
-          clientgrants=$(grep '^>' /tmp/d.txt | grep -cE '^> (tab|col|acl|sch|dacl)[|]' || true)
+          # منح أدوار العميل بس: سطور tab/col/sch/dacl، وسطور acl اللي الـgrantee فيها دور عميل.
+          # سطر acl بصاحب الدالة (postgres) مش منح دور عميل، ومش بيتعدّ.
+          clientgrants=$(grep '^>' /tmp/d.txt | grep -cE '^> (tab|col|sch|dacl)[|]|^> acl[|][^|]*[|](anon|authenticated|service_role)[|]' || true)
           echo "removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
           # تشخيص مقروء من برّه الـlogs: الأنوتيشن بيرجّع الأرقام وأول سطور الفرق
           echo "::error::fingerprint counters removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
