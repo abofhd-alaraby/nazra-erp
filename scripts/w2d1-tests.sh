@@ -80,6 +80,8 @@ PUB='public.get_dashboard_overview()'
 PUB_DEF=$("${PSQL[@]}" -c "select pg_get_functiondef('$PUB'::regprocedure)")
 if printf '%s' "$PUB_DEF" | grep -q '_money_impl_get_dashboard_overview'; then GATE=1; else GATE=0; fi
 echo "MODE  بوابة المال على القاعدة دي: $([ "$GATE" = "1" ] && echo 'غلاف' || echo 'مفيش غلاف')"
+# سطر للآلة: الجوب بيحسب منه العدد المتوقع بدل ملف ثابت بيفضل قديم.
+echo "GATE=$GATE"
 
 # T5 (مراجعة #96، البند ٤) — الشركة وعلامة السلامة لازم يظهروا للمستخدم بلا صلاحية مال.
 # **متوقع يفشل دلوقتي**: قايمة السماح في غلاف بوابة المال (#92) بتحجب أي مفتاح جديد
