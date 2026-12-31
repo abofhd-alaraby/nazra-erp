@@ -819,3 +819,26 @@ f8e9f1911b7c34b0ba24424f71c42ebbe4bf122e3b51f943ceedbd2533345dc8  supabase/verif
 d02cec6c3a150ee30a91c726d072ffa05cc99477b154e1b1f33690130cb1f2af  supabase/verification/fingerprint_hdate_b.sql
 ```
 <!-- END GENERATED HASHES -->
+
+---
+
+## خاصية تشغيلية: حارس تكافؤ الرصيد يوقف المعاملة كلها، لا السطر
+
+`private.nz_stock_assert_balance` مربوط بتريجر مؤجل:
+```
+20261228181000_33_stock_guard.sql:105
+CREATE CONSTRAINT TRIGGER trg_nz_stock_balance
+  AFTER INSERT OR UPDATE OF quantity ON public.product_stock
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION private.nz_stock_assert_balance();
+```
+
+**معناه:** عند الـCOMMIT، كل صف رصيد اتلمس لازم يكون مساويًا لصافي حركاته (وارد − صادر لنفس الصنف والمتغير والمخزن). **ولو مش متكافئ، المعاملة كلها بترفض — مش السطر بس، ومش بتحذير.**
+
+**الأثر:** صف رصيد واحد منحرف بيمنع **كل** مستند بيمسّه — إذن تسليم، فاتورة، إشعار دائن — بلا نجاح جزئي وبلا تحذير مسبق.
+
+**الحالة المقاسة (استرجاع باكاب ٢٨ ديسمبر):** ٨٠ صف رصيد · **صفر منحرف** · صفر نسبة. **يعني مفيش مستند متوقف دلوقتي بسبب الحارس ده.**
+
+**وده مقصود، مش عيب:** الحارس بيحوّل الانحراف الصامت لرفض صريح. **المسار الموثّق لإصلاح أي انحراف هو `public.nz_stock_adjust`** — بيسجّل حركة `adjustment` مع الرصيد، بدل التعديل المباشر على `product_stock`.
+
+**تحذير للاختبار:** `session_replication_role = replica` بيتخطى التريجرات، فالكتابة على `product_stock` بيه بتعمل انحراف حقيقي. أي تركيبة اختبار بتستخدمه لازم تتصلح قبل أي ترحيل.
