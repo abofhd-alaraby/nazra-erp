@@ -12,25 +12,32 @@
 --   where n.nspname='public' and p.proname in (...);
 
 create table if not exists public.nz_function_acl_baseline (
-  function_name text primary key,
-  expected_acl  text[] not null,
-  source        text not null,
-  recorded_at   timestamptz not null default now()
+  -- **التوقيع الكامل** مفتاحًا، مش الاسم: مع overload الاسم لوحده مش بيثبت الدالة.
+  function_signature text primary key,
+  expected_acl       text[] not null,
+  source             text not null,
+  recorded_at        timestamptz not null default now()
 );
+
+-- الجدول مرجع للحارس: مفيش كتابة من أي دور غير المالك.
+alter table public.nz_function_acl_baseline enable row level security;
+revoke all on public.nz_function_acl_baseline from public;
+revoke all on public.nz_function_acl_baseline from anon;
+revoke all on public.nz_function_acl_baseline from authenticated;
 
 comment on table public.nz_function_acl_baseline is
   'المصدر الوحيد لمنح الدوال الحسّاسة. مأخوذ من proacl على البناء المرجعي قبل الحزمة.';
 
-insert into public.nz_function_acl_baseline (function_name, expected_acl, source) values
-  ('get_inventory_valuation_mv', '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',
-   'proacl على استرجاع ٢٨ ديسمبر قبل الحزمة'),
-  ('get_sales_summary_mv',       '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',
-   'proacl على استرجاع ٢٨ ديسمبر قبل الحزمة'),
-  ('refresh_customer_stats_mv',  '{postgres=X/postgres,service_role=X/postgres}',
-   'proacl على استرجاع ٢٨ ديسمبر قبل الحزمة'),
-  ('refresh_enterprise_mvs',     '{postgres=X/postgres,service_role=X/postgres}',
-   'proacl على استرجاع ٢٨ ديسمبر قبل الحزمة')
-on conflict (function_name) do update
+insert into public.nz_function_acl_baseline (function_signature, expected_acl, source) values
+  ('get_inventory_valuation_mv()', '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',
+   'proacl مقروء على قاعدة استرجاع ٢٨ ديسمبر قبل تطبيق الحزمة — وصف، مش أثر مستقل'),
+  ('get_sales_summary_mv()',       '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',
+   'proacl مقروء على قاعدة استرجاع ٢٨ ديسمبر قبل تطبيق الحزمة — وصف، مش أثر مستقل'),
+  ('refresh_customer_stats_mv()',  '{postgres=X/postgres,service_role=X/postgres}',
+   'proacl مقروء على قاعدة استرجاع ٢٨ ديسمبر قبل تطبيق الحزمة — وصف، مش أثر مستقل'),
+  ('refresh_enterprise_mvs()',     '{postgres=X/postgres,service_role=X/postgres}',
+   'proacl مقروء على قاعدة استرجاع ٢٨ ديسمبر قبل تطبيق الحزمة — وصف، مش أثر مستقل')
+on conflict (function_signature) do update
   set expected_acl = excluded.expected_acl,
       source       = excluded.source,
       recorded_at  = now();
@@ -45,27 +52,40 @@ as $function$
 declare
   r record;
   v_actual text[];
+  v_cnt bigint;
 begin
-  for r in select * from public.nz_function_acl_baseline order by function_name loop
-    select p.proacl into v_actual
-      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'public' and p.proname = r.function_name
-     limit 1;
+  -- (١) الأساس نفسه لازم يكون كامل: أربع صفوف بالظبط
+  if (select count(*) from public.nz_function_acl_baseline) <> 4 then
+    raise exception 'ACL_BASELINE: الأساس فيه % صف بدل ٤ — حارس على أساس ناقص مش حارس',
+      (select count(*) from public.nz_function_acl_baseline);
+  end if;
 
-    if not found then
-      raise exception 'ACL_BASELINE: الدالة % مش موجودة', r.function_name;
+  for r in select * from public.nz_function_acl_baseline order by function_signature loop
+    -- (٢) مطابقة بالتوقيع الكامل، وبلا LIMIT: صفر أو أكتر من واحد = فشل
+    select count(*), min(p.proacl)
+      into v_cnt, v_actual
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' = r.function_signature;
+
+    if v_cnt = 0 then
+      raise exception 'ACL_BASELINE: الدالة % مش موجودة', r.function_signature;
+    end if;
+    if v_cnt > 1 then
+      raise exception 'ACL_BASELINE: % ليها % تعريف بنفس التوقيع — مش قادر أحدد',
+        r.function_signature, v_cnt;
     end if;
 
     if v_actual is null then
       raise exception 'ACL_BASELINE: % صلاحياتها DEFAULT (PUBLIC execute) — المتوقع %',
-        r.function_name, r.expected_acl;
+        r.function_signature, r.expected_acl;
     end if;
 
     if (select array_agg(x::text order by x::text) from unnest(v_actual) x)
        is distinct from
        (select array_agg(y::text order by y::text) from unnest(r.expected_acl) y) then
       raise exception 'ACL_BASELINE: % خرجت عن الأساس. المتوقع % · الموجود %',
-        r.function_name, r.expected_acl, v_actual;
+        r.function_signature, r.expected_acl, v_actual;
     end if;
   end loop;
 end;
