@@ -54,6 +54,9 @@ jobs:
           unexpected=$(grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)[|]private[.]w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' | wc -l)
           clientgrants=$(grep '^>' /tmp/d.txt | grep -cE '^> (tab|col|acl|sch|dacl)[|]' || true)
           echo "removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
+          # تشخيص مقروء من برّه الـlogs: الأنوتيشن بيرجّع الأرقام وأول سطور الفرق
+          echo "::error::fingerprint counters removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
+          if [ -s /tmp/d.txt ]; then head -12 /tmp/d.txt | tr '\n' ' ' | cut -c1-900 | sed 's/^/::error::diff /'; fi
           if [ "$removed" -ne 0 ] || [ "$unexpected" -ne 0 ] || [ "$clientgrants" -ne 0 ]; then
             echo "ROLLBACK LEFT UNEXPECTED RESIDUE"
             head -60 /tmp/d.txt
