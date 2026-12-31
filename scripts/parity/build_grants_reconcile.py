@@ -8,6 +8,7 @@
 القاعدة: مطابقة نص الدالة مش مطابقة صلاحية. كل توقيع بياخد ACL المنشورة بالحرف.
 """
 from _txn import ensure_txn
+from _version import assert_unique
 import argparse, json, os, re, subprocess, sys, tempfile
 
 PSQL = os.environ.get("PSQL", "psql")
@@ -63,6 +64,7 @@ def main():
     ap.add_argument("--version", required=True)
     ap.add_argument("--name", default="function_execute_grants_match_published")
     a = ap.parse_args()
+    assert_unique(a.outdir, a.version, a.name)
 
     txt = open(a.export, encoding="utf-8").read()
     entries = []

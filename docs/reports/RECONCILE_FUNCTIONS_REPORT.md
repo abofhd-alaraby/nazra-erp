@@ -32,21 +32,22 @@ grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 
 | `supabase/rollbacks/20261231000200_posting_account_map_purchase_discount_rollback.sql` | `bc0f457257fe2b6cfe897fde2df1febcbc419fba5672d5169ccef05212dd9e2b` |
 | `supabase/rollbacks/20261231000300_posting_map_health_final_state_rollback.sql` | `9ff79a441ee76b8db3dd4dccf5eb5627ca56f415711577e795fc4cb75b261084` |
 | `supabase/rollbacks/20261231000400_function_execute_grants_match_published_rollback.sql` | `ace77d799910e5d4b325f6657475c2aa9fd47e51a9f41545e28039df3038665c` |
-| `supabase/rollbacks/20261231130000_money_impl_from_latest_rollback.sql` | `90613bf85245ebdef9f76fcf3ade7e9342bbb45c8f65f4ef33bd83c5867a7dc3` |
+| `supabase/rollbacks/20261231130000_money_impl_from_latest_rollback.sql` | `273aeaf7ffe2c706d6f1b9fe939ddc39ba842d2a279c823011db2fe65ddfa19d` |
 | `scripts/parity/reconcile_functions.py` | `1a78ed3665fcae0fc6e839bde9c66930a00f99090d29124f3a64d2462d7d1851` |
-| `scripts/parity/build_reconciliation.py` | `c56d28c0a88d8d75adf2cfead7a13bb8616da6a445b0cd8d8da5d5076a67da3f` |
-| `scripts/parity/build_published_only.py` | `9953801d0ff9300420509f382c6a3437772e60e101f8639ebe0c39552d4f9665` |
-| `scripts/parity/build_grants_reconcile.py` | `043b5cecd33bd85553701ed832e5de9a925731ab733e1f854bd3be305bd17932` |
-| `scripts/parity/build_posting_map_health_final.py` | `bc7a395ebd50d8e37e55862723fdc442a477700288602c08ac47940a37783e56` |
-| `scripts/parity/build_money_impl_from_latest.py` | `0dca00d78f11eedd003af461abd7924efad3c67d957fd9d52ae833c4010c334e` |
+| `scripts/parity/build_reconciliation.py` | `6d139daec2e0fcbfe949bc288278c25f281480a71e20f596829ee246c956685a` |
+| `scripts/parity/build_published_only.py` | `947eefcb2be0beeb135c68d92870d5d0f897d03767e881a7d65c3ecc63f33738` |
+| `scripts/parity/build_grants_reconcile.py` | `7ac2ef25030f278c1b1e0e3596b6f4af16c08a3aada3d26ee19cbe6cd25da835` |
+| `scripts/parity/build_posting_map_health_final.py` | `ca6de62538d33058e3da76679160ea9b6f218068cf0cc1fefb3411df86229a49` |
+| `scripts/parity/build_money_impl_from_latest.py` | `521d016af4475e79ba13012ec291c93f1fcb8da83a16b2b8bafd3cfd9ee26a33` |
 | `scripts/parity/grants_diff.py` | `6a7465ab58fb30e6db7e1fb275a4d0b6b5a4079da942f7c0653925f3fde23962` |
-| `scripts/parity/check_pairs.py` | `58c04d8e6d7fb3bcfae9266754b8505e896ee72c71ca00099f5880c2ebfd32a6` |
+| `scripts/parity/check_pairs.py` | `36294bde5ef23edecfd89f5269e10abf52e8aa0aa26a4e451bc5111fd15ba8d4` |
 | `scripts/parity/tests/dashboard_quotations_count.sql` | `6887d3926e5b018907dba74d84c640f07e15614a955207b2bd2d8b75b1f0e81e` |
 | `scripts/parity/tests/dashboard_payload_keys.sql` | `1c43128aa5faed5f25cd660277ab6a84c8a5031afb9441b784bafaafa013acf5` |
 | `scripts/parity/tests/refusal_leaves_no_file.sh` | `3a3fa3e37dba838445ba721d87ac107fa041bd30d6736974e74920890c3bd1a9` |
 | `scripts/parity/tests/version_floor.sh` | `37a7d3695732970803b7a208bccd53ddb8dfe982d5523a97bc60cc3ac39d7bd3` |
 | `scripts/parity/check_versions.py` | `6b4e31d77fa4883464585db694d9a75a41813f463f491e3fa76da796067958ab` |
 | `scripts/parity/_txn.py` | `058c17f60aead001fe06df323e5e9cbe83ef2779ff623032ee0f5cb07f9ae9dd` |
+| `scripts/parity/_version.py` | `88292d0443fcd941a84dd9d16cb58ed33905e32fef7fe02317480d34c4c39853` |
 | `docs/measurements/PUBLISHED_FUNCTIONS.sql` | `2b3ad34a893d194c0a7f7915638e8853b621ae8c777cfff2384aa16e30e8f803` |
 
 ## ١) الرقم
@@ -260,6 +261,12 @@ psql -X -q -v ON_ERROR_STOP=1 -d nazra_n2 -f supabase/rollbacks/20261231000000_f
 | الرجوع مش معاملة واحدة | كل ملفات الـrollback الستة بقت `begin; … commit;` **من المولّد** (`scripts/parity/_txn.py`)، مش بإيد | `grep -c '^begin;$'` و`grep -c '^commit;$'` = `1` و`1` في الستة |
 | «425→425» مش إثبات عدم أثر جزئي | القياس بقى على المحتوى: لقطة `md5(pg_get_functiondef)` + `proacl` لكل توقيع قبل المحاولة وبعد الفشل | **0 سطر اختلاف** للاختبارين (000000 و130000) |
 | `version_floor` وقع بعد ما `--after-dsn` بقى إجباري | الاختبار بيدّي `--after-dsn` البناء اللي فيه الحزم مطبَّقة | `bash scripts/parity/tests/version_floor.sh <مبني> <main>` → **٣/٣ OK · exit=0** (auto ولّد 20261231140000 · رقم أقل exit=1 وصفر ملفات · أرضية أعلى بتغلب) |
+
+**(١) تفرّد مخرجات المولّد قبل الكتابة.** `scripts/parity/_version.py::assert_unique` بيتنادى في المولّدات الخمسة قبل أي كتابة، وبيفحص **المخرج** (مجلد الميجريشنز + مجلد الـrollbacks) على أي ملف بنفس الرقم وباسم تاني. الدليل: `python3 scripts/parity/build_published_only.py --reconcile /tmp/reconcile.json --version 20261231000300` → `FAIL: الرقم 20261231000300 مستخدم بالفعل في الشجرة بأسماء تانية: …posting_map_health_final_state.sql, …_rollback.sql — التوليد متوقف قبل أي كتابة`، وبعد المحاولة `ls supabase/migrations/20261231000300_*` = **1 ملف** (مافيش كتابة).
+
+**(٤) حارس الغلاف نفسه، مش الجسم بس.** حارس `130000` بقى **هدفين**: `public.get_dashboard_overview()` (الغلاف) و`_money_impl_get_dashboard_overview()` (الجسم). اختبار سلبي على الغلاف: تعديل جسم `get_dashboard_overview` بعد البناء ⇒ `ERROR: بصمة public.get_dashboard_overview() اتغيرت — المتوقعة d50ec82136e681625d9593e7f0573f7b والموجودة 9fd87eb6…` · **exit=3** · **0 سطر** اختلاف في المحتوى قبل المحاولة وبعدها. وحارس `000000` أصلاً فيه `get_dashboard_overview` ضمن الـ31.
+
+**تصحيح في `check_pairs`:** بلوك `do $fp$` بيتشال قبل عد التوقيعات — **المحروس مش بالضرورة مستعاد**، وده اللي كان بيطلّع `rollback=2` لـ130000. وكمان اتصلحت مطابقة عنوان الاستعادة (`· قبل =====` بمسافة) اللي كانت بتخلي التوقيع المستعاد مش متعدود.
 
 **الترتيب بين #96 و130000 (بند ٦).** `20261231130000` بيجدّد الجسم من **أحدث تعريف في الشجرة**؛ لو نزل قبل #96، الجسم بيتجمّد على حالة ما قبل الإصلاح و#96 بيتبخر بصمت. **شرط نشر: 130000 ما ينشرش قبل #96.** بعد ما #96 ينزل: يعاد توليده بنفس الأمر (`--after-dsn <بناء نظيف>`) ويتقاس (بناء 338/0 · الستة rollback · صفر فرق · `dashboard_quotations_count` = 1) وينشر في رفعة تانية. الحارس هيرفض الرجوع لو الدالة اتغيرت بعد التوليد، فالخطر مش صامت من ناحية الرجوع — لكنه صامت من ناحية **الجسم المطبَّق**، وعشان كده الشرط فوق.
 
