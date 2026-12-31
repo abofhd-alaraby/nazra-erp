@@ -1,0 +1,1206 @@
+{
+  "private.assert_invoice_approved_posted()": {
+    "version": "20261228180000",
+    "md5": "da59ca67548fbfeee2f6dd200aa84e65"
+  },
+  "private.can_view_money(_section text)": {
+    "version": "20261216151000",
+    "md5": "42e3f61eec0163425d98c4b76248058f"
+  },
+  "private.doc_guard_phase()": {
+    "version": "20261228180000",
+    "md5": "dd543da7ec60e90cabd19a35a3409e7a"
+  },
+  "private.doc_state(_parent text, _id uuid, out _status text, out _tenant uuid)": {
+    "version": "20261204400000",
+    "md5": "12d8ee4c70abc7d83e21b887bd4391fe"
+  },
+  "private.doc_write_guard()": {
+    "version": "20261228180000",
+    "md5": "15b12ec28be14e60eb262838560f14a6"
+  },
+  "private.enforce_field(p_fn text, p_field text, p_sent text, p_server text, p_tenant uuid, p_doc uuid)": {
+    "version": "20261204075100",
+    "md5": "2879a024f0beb7aae314ae3bd0c68a95"
+  },
+  "private.ensure_fiscal_periods(_tenant_id uuid, _run_id uuid)": {
+    "version": "20261216120000",
+    "md5": "cb92c6d44b6ddbf8d3b8380c8a9f831b"
+  },
+  "private.field_policy_phase()": {
+    "version": "20261204075100",
+    "md5": "ce2799a2ce6b8301adcb5c05aada82ab"
+  },
+  "private.fiscal_fp_date(_d date)": {
+    "version": "20261216120000",
+    "md5": "1f3dd469be0db136c7d2cc1c2859cc86"
+  },
+  "private.fiscal_fp_field(_v text)": {
+    "version": "20261216120000",
+    "md5": "d45e8095b7d2d9cc41c63e55881d5feb"
+  },
+  "private.fiscal_fp_ts(_t timestamptz)": {
+    "version": "20261216120000",
+    "md5": "1896295bed20fb56089604fdf3f4a6dc"
+  },
+  "private.fiscal_period_fp(_period_id uuid)": {
+    "version": "20261216120000",
+    "md5": "06677f023d118c672c90fa0b7db2e1ae"
+  },
+  "private.fiscal_periods_gap(_tenant_id uuid, _start date, _end date)": {
+    "version": "20261216120000",
+    "md5": "fbdbd7efc52a89053fb6f380a2d1c052"
+  },
+  "private.fiscal_periods_no_open_overlap()": {
+    "version": "20261216120000",
+    "md5": "3b12d51aac5fdad7d055d870afd4916d"
+  },
+  "private.has_posted_journal(_source_type text, _source_id uuid)": {
+    "version": "20261204400000",
+    "md5": "fef1541d7c34d1678777eae1f0cc165b"
+  },
+  "private.log_totals_mismatch(p_fn text, p_hdr jsonb, p_items jsonb, p_tenant uuid, p_doc uuid)": {
+    "version": "20261204075100",
+    "md5": "1f56906427b31d895927e44af82c87cf"
+  },
+  "private.money_field_legacy(_section text)": {
+    "version": "20261216151000",
+    "md5": "27249e2977026e8bdad9fc306aab3a22"
+  },
+  "private.money_field_real(_section text)": {
+    "version": "20261216151000",
+    "md5": "63b703c09277ba3baca79aae1e904ac5"
+  },
+  "private.nazra_money_gate_assert()": {
+    "version": "20261216151000",
+    "md5": "cd757c5826ca961945b26eeb5f7d598b"
+  },
+  "private.nz_quote_totals_from_lines()": {
+    "version": "20261228183000",
+    "md5": "b8c2fd4331a4be0f8bbebcf3900b6121"
+  },
+  "private.nz_stock_assert_balance()": {
+    "version": "20261228181000",
+    "md5": "045a4032d4372e70511eb6188dd85e24"
+  },
+  "private.nz_stock_guard()": {
+    "version": "20261228181000",
+    "md5": "cd3d4e0e0eb274d6ce86a04b9d7e17ff"
+  },
+  "private.provision_tenant_core(_uid uuid, _company_name text, _owner_full_name text, _slug text, _trial_days int)": {
+    "version": "20261230021000",
+    "md5": "09dec3f9f8add90e3d974773a1503ca7"
+  },
+  "private.public_has_execute(_fn regprocedure)": {
+    "version": "20261216151000",
+    "md5": "2f8784d906c08c410af3171e1988ff00"
+  },
+  "private.seed_tenant_system_roles(p_tenant_id uuid)": {
+    "version": "20261230022000",
+    "md5": "d642dd5851248ec0e700478f94a2b4a7"
+  },
+  "private.state_log_purge(p_days integer)": {
+    "version": "20261204075100",
+    "md5": "408d7724497b3c4cef8454c90a8973f8"
+  },
+  "private.state_log_trg()": {
+    "version": "20261204075100",
+    "md5": "16478cc70383c4fe799e55caba375498"
+  },
+  "private.state_log_write(p_tbl text, p_op text, p_row uuid, p_tenant uuid, p_changed text[], p_old jsonb, p_new jsonb, p_uid uuid, p_user text, p_jwt text, p_writer text, p_locked boolean, p_verdict text)": {
+    "version": "20261204075100",
+    "md5": "c96b358b61d6f1a16ae1cab41a79a212"
+  },
+  "private.tenants_seed_fiscal_periods()": {
+    "version": "20261216120000",
+    "md5": "4a7f6a5218cf5edf0e52994f679cd3f0"
+  },
+  "private.tenants_seed_system_roles()": {
+    "version": "20261230022000",
+    "md5": "372708fce57bde83ef3d18f29b654dbd"
+  },
+  "public._has_posted_journal(_source_type text, _source_id uuid)": {
+    "version": "20261204090000",
+    "md5": "1624d8d635c72b1418e81704c308d6e3"
+  },
+  "public._parent_doc_status(_parent text, _id uuid)": {
+    "version": "20261204390000",
+    "md5": "7d9c81ead6827812712900aef5bb096b"
+  },
+  "public._resolve_open_period(_tenant_id uuid, _date date)": {
+    "version": "20260506051935",
+    "md5": "c36ea1778c6a9916beb27c3490f7a8d1"
+  },
+  "public.activity_logs_append_only()": {
+    "version": "20261230090000",
+    "md5": "ed05cc15b96c0d733a01a1b3bc80cb92"
+  },
+  "public.activity_logs_retention_allowed()": {
+    "version": "20261230090000",
+    "md5": "9bf4994eab85997acb8aec3584600e21"
+  },
+  "public.admin_requeue_event(_event_id uuid)": {
+    "version": "20260424172824",
+    "md5": "a9294f17c6f0859f5c46411e294e0779"
+  },
+  "public.admin_set_user_active(_user_id uuid, _active boolean)": {
+    "version": "20260522145032",
+    "md5": "cb54eb72192ab920f9bed87956d3abec"
+  },
+  "public.admin_users_overview()": {
+    "version": "20261204075100",
+    "md5": "5b767e5294bc3fa4734d6f40c4cfb08b"
+  },
+  "public.apply_dn_stock_on_post()": {
+    "version": "20261209131500",
+    "md5": "6873d9baf756827beb45c1c12da33410"
+  },
+  "public.apply_gr_stock_on_post()": {
+    "version": "20260506045232",
+    "md5": "99388270d99198832e3c10f19751b3be"
+  },
+  "public.approve_expense_posted(p_expense_id uuid)": {
+    "version": "20261228194500",
+    "md5": "1c65225c411d8253da2e484cd2e7debf"
+  },
+  "public.approve_invoice_posted(_invoice_id uuid)": {
+    "version": "20261228194500",
+    "md5": "e83f929c5e2457b61c7d9e2ef223c8b5"
+  },
+  "public.assign_doc_number()": {
+    "version": "20261205000700",
+    "md5": "8491c53f6bda598d76a5b4537e4e7a67"
+  },
+  "public.assign_journal_number()": {
+    "version": "20261205000700",
+    "md5": "b0b6fa3b0c193b750954f3ec1d5a9454"
+  },
+  "public.assign_new_user_role(p_user_id uuid, p_tenant_id uuid, p_is_owner boolean)": {
+    "version": "20261230021000",
+    "md5": "417ee62ebae7cb064dcddfd2c0c75182"
+  },
+  "public.atomic_customer_balance_update(_customer_id uuid, _amount numeric)": {
+    "version": "20260616092639",
+    "md5": "e361d76fdb2b122b418fec4d55e8f737"
+  },
+  "public.atomic_customer_balance_update(_customer_id uuid, _amount numeric, _tenant_id uuid)": {
+    "version": "20261204075100",
+    "md5": "188d74f56f409f78d85bd64bb2a64f66"
+  },
+  "public.atomic_supplier_balance_update(_supplier_id uuid, _amount numeric)": {
+    "version": "20260616092639",
+    "md5": "1548c15e32a364981cd706270eac34d3"
+  },
+  "public.audit_trail_append_only()": {
+    "version": "20261230090000",
+    "md5": "78e51cec449247e6d826a22f3a1abe18"
+  },
+  "public.auto_assign_default_tenant()": {
+    "version": "20261228210000",
+    "md5": "68c2f46b136d4f33c0ed8b318b7eaef5"
+  },
+  "public.backup_health(_max_age_hours integer)": {
+    "version": "20261228270000",
+    "md5": "d64bec8fcf92a7e3d4c9b018f962659d"
+  },
+  "public.backup_run_finish(_id uuid, _status text, _sha256 text, _size_bytes bigint, _tables_count integer, _rows_count bigint, _location text, _error text, _detail jsonb)": {
+    "version": "20261228270000",
+    "md5": "d4569d61db19536b7e963c878112affd"
+  },
+  "public.backup_run_start(_kind text, _location text)": {
+    "version": "20261228270000",
+    "md5": "0bb2aed2eb22ed816c9ac247359dd415"
+  },
+  "public.batch_validate_delete(p_ids uuid[])": {
+    "version": "20261204210000",
+    "md5": "17bf73f83d1044c148968895132d6f82"
+  },
+  "public.cancel_credit_note(p_credit_note_id uuid)": {
+    "version": "20261209142300",
+    "md5": "cbd54458b3dfd09e0c1e255923b2da6a"
+  },
+  "public.cancel_delivery_note(p_id uuid, _reason text)": {
+    "version": "20261209131500",
+    "md5": "ee4d3adaed432a31e405910fcc10496a"
+  },
+  "public.cancel_goods_receipt(p_id uuid, _reason text)": {
+    "version": "20261209131500",
+    "md5": "453832f61870cf555c1a1dee7bd756c2"
+  },
+  "public.cash_transaction_set_balance_after()": {
+    "version": "20261205170000",
+    "md5": "8b6f39c6d3a6506cdc7bb878420975fa"
+  },
+  "public.cash_transaction_sync_register()": {
+    "version": "20261205170000",
+    "md5": "842765682463cf3241635aa9f6545182"
+  },
+  "public.check_financial_limit(_user_id uuid, _limit_type text, _value decimal)": {
+    "version": "20260203051448",
+    "md5": "892c1f7f3281511123fff1af74c3c608"
+  },
+  "public.check_financial_limit(_user_id uuid, _limit_type text, _value numeric)": {
+    "version": "20261228174500",
+    "md5": "f06cd9603696db514615f0a24a0d37c6"
+  },
+  "public.check_financial_limit(_user_id uuid, _tenant uuid, _limit_type text, _amount numeric)": {
+    "version": "20261228174500",
+    "md5": "f1084d94aae12aff3067a396409285f7"
+  },
+  "public.check_permission_item(_item_key text)": {
+    "version": "20261204075100",
+    "md5": "0c586eab0a691878d88b2bd4ae1bafc4"
+  },
+  "public.check_rate_limit(_user_id uuid, _endpoint text)": {
+    "version": "20261209131500",
+    "md5": "5a6888225d957f076daa56f8046067d4"
+  },
+  "public.check_section_permission(_user_id uuid, _section text, _action text)": {
+    "version": "20261204061000",
+    "md5": "96e59c7ae2023764ae5ad3a215e96823"
+  },
+  "public.check_sod_violation(_user_id uuid, _section text, _action text, _entity_id uuid)": {
+    "version": "20261204260000",
+    "md5": "5e265a5ef6a6b1e10195db0f6f4b7741"
+  },
+  "public.claim_invite(_token text)": {
+    "version": "20261228160000",
+    "md5": "2bf7f8c8449ccab6fa03d00088c3ca47"
+  },
+  "public.claim_pending_events(_batch_size int)": {
+    "version": "20260424171600",
+    "md5": "94e0c23f1a5738ca3ec1990702a5fdd3"
+  },
+  "public.compute_permission_matrix(_user_id uuid)": {
+    "version": "20261204210000",
+    "md5": "da91e2bb0781ffca9ad8f9a369740215"
+  },
+  "public.compute_three_way_matching()": {
+    "version": "20261228190000",
+    "md5": "d9b1eadd63f5fadca9c3c5dc1cd69417"
+  },
+  "public.confirm_credit_note(p_credit_note_id uuid)": {
+    "version": "20261209142300",
+    "md5": "ce1c4b5dc786e4084d1469c46ece0b17"
+  },
+  "public.convert_invoice_to_delivery(p_invoice_id uuid, p_warehouse_id uuid)": {
+    "version": "20261209131500",
+    "md5": "6dd9b8908b6cbc7985f771ef8a853959"
+  },
+  "public.convert_order_to_invoice(p_order_id uuid)": {
+    "version": "20261209131500",
+    "md5": "23b5046470a20667414f295d36ea07e7"
+  },
+  "public.convert_quote_to_order(p_quote_id uuid)": {
+    "version": "20261228183000",
+    "md5": "5a13caa81fdf71aea73104e1cf04dd02"
+  },
+  "public.count_users_with_sensitive_access()": {
+    "version": "20261204076000",
+    "md5": "bfc1eb282dbb4d586e16ee10af5617b9"
+  },
+  "public.create_invite(_email text, _role public.app_role, _custom_role_id uuid, _expires_in_hours integer)": {
+    "version": "20261228160000",
+    "md5": "52098dc024c1b66339af67e3615c7e84"
+  },
+  "public.create_journal_for_credit_note(_credit_note_id uuid)": {
+    "version": "20261228184500",
+    "md5": "6f4f0c76b321c7fdf74da10a81c0946e"
+  },
+  "public.create_journal_for_delivery_note(_delivery_id uuid)": {
+    "version": "20261209170000",
+    "md5": "2d70e9022c43d3a403b8578126d30ef9"
+  },
+  "public.create_journal_for_expense(_expense_id uuid)": {
+    "version": "20260424190230",
+    "md5": "b21d30f3177d0272f40454de31025f01"
+  },
+  "public.create_journal_for_goods_receipt(_receipt_id uuid)": {
+    "version": "20261209170000",
+    "md5": "a4d3567569f6cf4688486ae993ac7778"
+  },
+  "public.create_journal_for_invoice(_invoice_id uuid)": {
+    "version": "20260424185500",
+    "md5": "bb47ebb216c964a25a5a5dac27fe612c"
+  },
+  "public.create_journal_for_payment(_payment_id uuid)": {
+    "version": "20260424185140",
+    "md5": "68d0e2455691d939e7f6658694e5d021"
+  },
+  "public.create_journal_for_purchase_invoice(_invoice_id uuid)": {
+    "version": "20261204114000",
+    "md5": "4e93472ca704b9a8616e5bdceded68e7"
+  },
+  "public.create_journal_for_supplier_payment(_payment_id uuid)": {
+    "version": "20261204114000",
+    "md5": "cb4c7d81feaee31334a2219c9d91b112"
+  },
+  "public.create_journal_reversal(_original_journal_id uuid, _reason text, _reversal_date date)": {
+    "version": "20260508113658",
+    "md5": "1f906642bb4b00c92b883b50784dc3cd"
+  },
+  "public.create_tenant_notification(target_user_id uuid, title text, message text, notification_type text, link text)": {
+    "version": "20261205160000",
+    "md5": "c4e47a841048adfca102ae0b47efc7ad"
+  },
+  "public.current_tenant()": {
+    "version": "20260630164748",
+    "md5": "4a51a4871a1a70bbb89825b073bf1a60"
+  },
+  "public.decrypt_totp_secret(_user_id uuid)": {
+    "version": "20261204085000",
+    "md5": "8837ed153b1d1ac80d428eaa3a2dfc45"
+  },
+  "public.effective_permission_item(_user_id uuid, _item_key text)": {
+    "version": "20261204075100",
+    "md5": "5c7f9f5f25059930ab29ee8bfe8eb6d9"
+  },
+  "public.effective_section_permission(_user_id uuid, _section text, _action text)": {
+    "version": "20261209193000",
+    "md5": "edf059ef382a87634c940aa24ecddc93"
+  },
+  "public.effective_section_permission_full(_user_id uuid, _section text, _action text)": {
+    "version": "20261204074000",
+    "md5": "493da8dc6b96a5e2c4569da306cc46f5"
+  },
+  "public.emit_customer_credit_exceeded()": {
+    "version": "20260422060334",
+    "md5": "b59edf808a77213f7a8873580b1d913d"
+  },
+  "public.emit_event(_event_type text, _aggregate_type text, _aggregate_id uuid, _payload jsonb)": {
+    "version": "20260422060334",
+    "md5": "4ae00d9bf69b12aa7fc7beea111603a2"
+  },
+  "public.emit_expense_approved()": {
+    "version": "20260422060334",
+    "md5": "9644c39f3b18d7cf9b3afb1ec0a0203b"
+  },
+  "public.emit_invoice_approved()": {
+    "version": "20260422060334",
+    "md5": "6321aa9119acac8211a5f906c6de11ee"
+  },
+  "public.emit_payment_received()": {
+    "version": "20260422060334",
+    "md5": "452d81c77b45f854d5629ed2262c7415"
+  },
+  "public.emit_stock_depleted()": {
+    "version": "20260422060334",
+    "md5": "a052f499a8f2511c72774316836dfb49"
+  },
+  "public.enforce_fiscal_period_open()": {
+    "version": "20260526081514",
+    "md5": "ed029563f2f7397753abdf70e0c2669d"
+  },
+  "public.enforce_invoice_item_permissions()": {
+    "version": "20261204075100",
+    "md5": "968f7d051f9dd20420d4483a77eddd8b"
+  },
+  "public.enforce_invoice_permissions()": {
+    "version": "20261204075100",
+    "md5": "03fb2bd0fc8b96cc58718ac0cabd6251"
+  },
+  "public.enforce_quote_totals_consistency()": {
+    "version": "20260525231318",
+    "md5": "49c67eabb0ab9f5d95aa856c497498a9"
+  },
+  "public.ensure_credit_note_posting_accounts()": {
+    "version": "20260506054353",
+    "md5": "86dc6cb45ac600dd6a1967d3cf65ce13"
+  },
+  "public.ensure_logistics_posting_accounts()": {
+    "version": "20260506052159",
+    "md5": "22f107352dcf88a43c8965841214c5c9"
+  },
+  "public.explicit_section_deny(_user_id uuid, _section text, _action text)": {
+    "version": "20261204073000",
+    "md5": "c52299653cfeeff97484959115fea2bb"
+  },
+  "public.find_duplicate_customers(p_tenant_id uuid)": {
+    "version": "20261204240000",
+    "md5": "31160b603e730ff3b776428b8df09db7"
+  },
+  "public.fn_log_pdf_profile_change()": {
+    "version": "20260525121341",
+    "md5": "ed789e8387e279db9ac9f949b91b05ee"
+  },
+  "public.fn_sync_pdf_asset_ref_count()": {
+    "version": "20260525143221",
+    "md5": "32c0fafd47508667672b8addc15cbff2"
+  },
+  "public.gen_quote_number()": {
+    "version": "20260506052652",
+    "md5": "6ed309c47a79bd1693658d6c50ca4ab9"
+  },
+  "public.generate_cash_transaction_number()": {
+    "version": "20260121003341",
+    "md5": "593b32a81d4141e92a1c000dee07b3e4"
+  },
+  "public.generate_credit_note_number()": {
+    "version": "20260328104131",
+    "md5": "0eb3086c0207c03ea628ce060e48ac42"
+  },
+  "public.generate_delivery_note_number()": {
+    "version": "20260506045232",
+    "md5": "6757cc54202691cbf7b258a335725916"
+  },
+  "public.generate_expense_number()": {
+    "version": "20260121003341",
+    "md5": "e89422169946f83d7d906e3ca985c6e9"
+  },
+  "public.generate_goods_receipt_number()": {
+    "version": "20260506045232",
+    "md5": "5fa6ff14df2036ee211ec8aa20daf3b9"
+  },
+  "public.generate_journal_number()": {
+    "version": "20260203063444",
+    "md5": "c1010876a27be90944b32ea4ee8b941a"
+  },
+  "public.generate_payment_number()": {
+    "version": "20260328083614",
+    "md5": "1fe8cc1a1d49741c37c6a796cdb66f07"
+  },
+  "public.generate_purchase_invoice_number()": {
+    "version": "20260506045232",
+    "md5": "fb3f0df65e45cf088758ab5d4e91f7fc"
+  },
+  "public.get_all_tenants_admin()": {
+    "version": "20260207003356",
+    "md5": "b50f8dac42758880798a75b721eb1e57"
+  },
+  "public.get_approval_chain(_entity_type text, _amount decimal)": {
+    "version": "20260204082948",
+    "md5": "aa948c4e90804d620ebb0a25922fae65"
+  },
+  "public.get_ar_aging_mv()": {
+    "version": "20260422060334",
+    "md5": "249403985da13570527647829d151d14"
+  },
+  "public.get_current_tenant()": {
+    "version": "20261209193000",
+    "md5": "2937a4ae57df8cc29ad5dfb161638ad1"
+  },
+  "public.get_customer_aging(_customer_id uuid)": {
+    "version": "20261216151000",
+    "md5": "9ba6a4da8846266495912e83c3185344"
+  },
+  "public.get_customer_balance_at(_customer_id uuid, _at timestamp with time zone)": {
+    "version": "20261209130000",
+    "md5": "d3500ec1185ae40c4de47041d5828e42"
+  },
+  "public.get_customer_balance_discrepancies()": {
+    "version": "20261209131500",
+    "md5": "9b1e21f9bf084278d67af4f686c1f894"
+  },
+  "public.get_customer_chart_data(_customer_id uuid)": {
+    "version": "20261216151000",
+    "md5": "5cbce587ee11582f82273b955eceeec3"
+  },
+  "public.get_customer_financial_summary(_customer_id uuid)": {
+    "version": "20261216151000",
+    "md5": "ad1b8c4656abf0b204b5b69dfb1b858f"
+  },
+  "public.get_customer_health_score(_customer_id uuid)": {
+    "version": "20261216151000",
+    "md5": "ba62bacf88c1c3162552b0e2df79fe20"
+  },
+  "public.get_customer_statement(_customer_id uuid, _date_from date, _date_to date)": {
+    "version": "20261216151000",
+    "md5": "3976ac8fff0f90538808e669bf9d3723"
+  },
+  "public.get_customer_stats()": {
+    "version": "20261209131500",
+    "md5": "b37fbd900ac214f60292fe46943c36c5"
+  },
+  "public.get_dashboard_overview()": {
+    "version": "20261228182000",
+    "md5": "c1a77625c7aa614745295953b3540af8"
+  },
+  "public.get_inventory_valuation_mv()": {
+    "version": "20260422060334",
+    "md5": "d8eb8385c60e01297ae68ae94b1511a3"
+  },
+  "public.get_invoice_item_returnable(_invoice_item_id uuid)": {
+    "version": "20261204090000",
+    "md5": "496374d91093fd8f7a75a15bbbd26f1d"
+  },
+  "public.get_invoice_item_returnable(_invoice_item_id uuid, _include_drafts boolean)": {
+    "version": "20261204090000",
+    "md5": "259e9efa6b1f075644364aba766facf9"
+  },
+  "public.get_low_stock_products()": {
+    "version": "20260513235750",
+    "md5": "35a3405c12635fd21397b2cd57be9654"
+  },
+  "public.get_monthly_sales_decline()": {
+    "version": "20261216151000",
+    "md5": "19a479ffd0d42047bab21fd08bab547a"
+  },
+  "public.get_permission_matrix(_user_id uuid)": {
+    "version": "20261204260000",
+    "md5": "ddc290ecc314a239f4de1273f4a2b01d"
+  },
+  "public.get_platform_role(_user_id uuid)": {
+    "version": "20261209193000",
+    "md5": "0ff3c307d25de59c876cc626340c58b3"
+  },
+  "public.get_platform_stats()": {
+    "version": "20261209131500",
+    "md5": "a1115ccdd7122cb6b9565549bee02a5d"
+  },
+  "public.get_sales_summary_mv()": {
+    "version": "20260422060334",
+    "md5": "5a75da423829be114b32e37bde6bce82"
+  },
+  "public.get_sidebar_counts()": {
+    "version": "20261228182000",
+    "md5": "065439e6f334545dbd79548fc7bb59e4"
+  },
+  "public.get_supplier_aging(_supplier_id uuid)": {
+    "version": "20261204085000",
+    "md5": "671e77491a34cac06e8602ff0ba820d1"
+  },
+  "public.get_supplier_chart_data(_supplier_id uuid)": {
+    "version": "20261204085000",
+    "md5": "42cf3ff8d20e9c75448a5d17c95f7d4a"
+  },
+  "public.get_supplier_financial_summary(_supplier_id uuid)": {
+    "version": "20261204085000",
+    "md5": "598fe7b6837f1a9aef40b7006ff375dd"
+  },
+  "public.get_supplier_health_score(_supplier_id uuid)": {
+    "version": "20261204085000",
+    "md5": "7f6e48a71f8e2c09b916fa187dd12c6e"
+  },
+  "public.get_supplier_statement(_supplier_id uuid, _date_from date, _date_to date)": {
+    "version": "20261204085000",
+    "md5": "478945b77d182d93abb7477e65cc4efc"
+  },
+  "public.get_unpaid_invoices_summary()": {
+    "version": "20261216151000",
+    "md5": "3f8281451e9b2c014c9808649524e1a3"
+  },
+  "public.get_user_limits(_user_id uuid)": {
+    "version": "20261209130000",
+    "md5": "9ea2e1cf34de3a04b078ef431516b999"
+  },
+  "public.get_user_tenant_id(_user_id uuid)": {
+    "version": "20261209193000",
+    "md5": "1004c5529ce16928a1a64d0dd5680f31"
+  },
+  "public.get_user_tenants(_user_id uuid)": {
+    "version": "20261209193000",
+    "md5": "d721d120db5d8a31e0bc4bd82c304d2a"
+  },
+  "public.guard_account_balance()": {
+    "version": "20261205210000",
+    "md5": "7b6575f3f2d62b1f6f8ae3098df9294f"
+  },
+  "public.guard_child_lines()": {
+    "version": "20261204400000",
+    "md5": "cc349c2a3b7cebb5449763d1171b89fa"
+  },
+  "public.guard_credit_note_items_immutable()": {
+    "version": "20260506150046",
+    "md5": "f45964fcb421706dd3098b524fc078a7"
+  },
+  "public.guard_customer_balance()": {
+    "version": "20261205190000",
+    "md5": "162d2b1787420c8a83d14c8441402a14"
+  },
+  "public.guard_invoice_paid_amount_writer()": {
+    "version": "20261209142300",
+    "md5": "071c3c865baf7adafaf1196bfbae8aa5"
+  },
+  "public.guard_invoice_self_approval()": {
+    "version": "20261209130000",
+    "md5": "606305e9610d4b30e295bf20e8576a5b"
+  },
+  "public.guard_linked_delete()": {
+    "version": "20261204340000",
+    "md5": "5f8c1353fd8138519f44882cd55fbca6"
+  },
+  "public.guard_platform_admin_not_member()": {
+    "version": "20261230021000",
+    "md5": "1f67c64ca9dc46fd72b18f93071debc4"
+  },
+  "public.guard_profile_activation()": {
+    "version": "20261204100000",
+    "md5": "158336cecf2d8b7986c3c7c1ad11da66"
+  },
+  "public.guard_resolved_approval_request()": {
+    "version": "20261204330000",
+    "md5": "030cbdf004e4505152613a1ac9ae8d60"
+  },
+  "public.guard_supplier_balance()": {
+    "version": "20261205200000",
+    "md5": "162d2b1787420c8a83d14c8441402a14"
+  },
+  "public.guard_tenant_write()": {
+    "version": "20261230021000",
+    "md5": "6dbc0e0f7f761ec5786ddd33756d9f2c"
+  },
+  "public.guard_user_roles_custom_role()": {
+    "version": "20261209130000",
+    "md5": "79cca5317ed8ee4c64873071a47304bc"
+  },
+  "public.guard_user_tenants_single_company()": {
+    "version": "20261230021000",
+    "md5": "c78170e8023957e246bfcddfa906053c"
+  },
+  "public.handle_new_user()": {
+    "version": "20261228210000",
+    "md5": "847746307aafda33fbb0cdc95875af63"
+  },
+  "public.has_any_role(_user_id uuid)": {
+    "version": "20261209193000",
+    "md5": "3a3624123bde76c3fcea0583f4e09161"
+  },
+  "public.has_role(_user_id uuid, _role app_role)": {
+    "version": "20260424193242",
+    "md5": "01a654a314331f4064c3fff97f788b91"
+  },
+  "public.invalidate_permission_cache()": {
+    "version": "20260422060334",
+    "md5": "156668ba038fd3d502171860ddc5d1bc"
+  },
+  "public.invoice_posting_state(_invoice_id uuid)": {
+    "version": "20261209130000",
+    "md5": "3f1281ef2714e90dbdc1c6bcc5374e26"
+  },
+  "public.is_active_member(_user_id uuid)": {
+    "version": "20261204150000",
+    "md5": "0a1ed66a8bf0ab7ec3ba989e722ae1b2"
+  },
+  "public.is_admin_equivalent_custom_role(_role_id uuid, _tenant_id uuid)": {
+    "version": "20260505222500",
+    "md5": "2da7832390a6c0b7952aa9e75f7926c3"
+  },
+  "public.is_approved_invoice(_status document_status, _approval text)": {
+    "version": "20261209130000",
+    "md5": "882336e7f7114eb23c547b7feef262e3"
+  },
+  "public.is_period_closed(_tenant_id uuid, _date date)": {
+    "version": "20261209170000",
+    "md5": "34436960733ec7b92f056f6dd7d2115d"
+  },
+  "public.is_platform_admin(_user_id uuid)": {
+    "version": "20260207003356",
+    "md5": "6caf2d18b66897619920d1695e224f35"
+  },
+  "public.is_tenant_member(_user_id uuid, _tenant_id uuid)": {
+    "version": "20260204082253",
+    "md5": "5027f130e8f26ef9fb035e63dabc24a6"
+  },
+  "public.list_invites()": {
+    "version": "20261228160000",
+    "md5": "ae471d93b1400b914386051ee79d324b"
+  },
+  "public.lock_customer_for_doc()": {
+    "version": "20261205190000",
+    "md5": "786646a54870280432286428946e63bf"
+  },
+  "public.lock_supplier_for_doc()": {
+    "version": "20261205200000",
+    "md5": "f3cb9fbaef8b3e2dc18e95216aad1841"
+  },
+  "public.log_activity()": {
+    "version": "20260204082733",
+    "md5": "035c42e06df402af4a6d063fc491d260"
+  },
+  "public.log_bulk_operation(_action text, _entity_type text, _entity_ids uuid[], _details jsonb)": {
+    "version": "20260327110913",
+    "md5": "c918fd9f707cf5bc9415f6b69a334d68"
+  },
+  "public.log_posting_failure(p_tenant uuid, p_doc_type text, p_doc_id uuid, p_event text, p_reason text)": {
+    "version": "20260526084059",
+    "md5": "2ca20af077a061538ad3e56181ae97ae"
+  },
+  "public.log_slow_query(_endpoint text, _duration_ms numeric, _query_name text, _metadata jsonb)": {
+    "version": "20260422060334",
+    "md5": "df72de8cdbd3765a4e09deac360b6844"
+  },
+  "public.mark_event_processed(_event_id uuid, _new_status text, _error text)": {
+    "version": "20260424171600",
+    "md5": "42f05fa4e00421b36a2481710ba9df83"
+  },
+  "public.merge_customers_atomic(p_primary_id uuid, p_duplicate_id uuid)": {
+    "version": "20261205190000",
+    "md5": "a9945917f08e18fb7747bb699de5ad4f"
+  },
+  "public.migration_log_append_only()": {
+    "version": "20261228165000",
+    "md5": "8e9f31135a31e5cabd9d31a0ddf5c70d"
+  },
+  "public.migration_log_stamp()": {
+    "version": "20261228165000",
+    "md5": "16893de312568d741e52646bb18d14a7"
+  },
+  "public.my_section_access()": {
+    "version": "20261204082000",
+    "md5": "1646409a029b325a3e1a5154e61ec991"
+  },
+  "public.needs_approval(_entity_type text, _amount decimal)": {
+    "version": "20260204082948",
+    "md5": "e75866688ccb89715651302de4b4c4a8"
+  },
+  "public.next_doc_number(_tenant_id uuid, _prefix text, _doc_year integer, _width integer)": {
+    "version": "20261209131500",
+    "md5": "be760ef48b719eaa0d954d0e4878580f"
+  },
+  "public.nz_app_record_denial(p_sqlstate text, p_table text, p_operation text, p_message text, p_actor uuid, p_correlation_id text, p_tenant_id uuid)": {
+    "version": "20261227120000",
+    "md5": "bef8d6f9f08f085782fbbb27d0dda3b1"
+  },
+  "public.nz_approval_chain_satisfied(_entity_type text, _entity_id uuid)": {
+    "version": "20261228180000",
+    "md5": "be26b6f844bc2ee82c7644ebf26e4968"
+  },
+  "public.nz_dispatch_events(_batch int)": {
+    "version": "20261228230000",
+    "md5": "f217f8017741ad358de37163d48b21a1"
+  },
+  "public.nz_stock_adjust(p_product_id uuid, p_warehouse_id uuid, p_delta numeric, p_reason text, p_variant_id uuid)": {
+    "version": "20261228181000",
+    "md5": "cfd4a5d6308848e9fbaf71663fabf61f"
+  },
+  "public.ops_alert(_key text, _severity text, _title text, _detail jsonb)": {
+    "version": "20261228193000",
+    "md5": "4cc25c80a84ee50653ea0b8df6074a81"
+  },
+  "public.ops_alert_clear(_key text)": {
+    "version": "20261228193000",
+    "md5": "f3812d1c539617b5d8ead2d8948e5a01"
+  },
+  "public.ops_check()": {
+    "version": "20261228193000",
+    "md5": "014e5e294ee8d4d11236ec126ef364cc"
+  },
+  "public.pin_cash_register_balance()": {
+    "version": "20261209144000",
+    "md5": "8e55ae0c92288edd9b37ff1dfbe2de74"
+  },
+  "public.platform_grant_admin(_user_id uuid, _role text)": {
+    "version": "20261230021000",
+    "md5": "099b51a73b60106e5b593c2a827e4970"
+  },
+  "public.platform_revoke_admin(_user_id uuid)": {
+    "version": "20261230021000",
+    "md5": "0e56b424a9ca5b6cbe0c398f77bd609b"
+  },
+  "public.platform_set_subscription(_tenant_id uuid, _status text, _paid_until timestamptz, _note text)": {
+    "version": "20261230021000",
+    "md5": "0b3d7182a3df1d79d03f558be71056fd"
+  },
+  "public.platform_tenants_overview()": {
+    "version": "20261230021000",
+    "md5": "a99b5de2a46d2bd745347dd41640b842"
+  },
+  "public.post_delivery_note(p_id uuid)": {
+    "version": "20261230110000",
+    "md5": "f006d729131aa19eaadceda1738f480c"
+  },
+  "public.post_document_atomic(p_event text, p_source_type text, p_source_id uuid, p_context jsonb)": {
+    "version": "20261228140000",
+    "md5": "412b9d0f4e379792b42968c067bbc800"
+  },
+  "public.post_goods_receipt(p_id uuid)": {
+    "version": "20261230110000",
+    "md5": "18ffd0ae69ae51f73c445ad19a1e390a"
+  },
+  "public.post_purchase_invoice(p_id uuid)": {
+    "version": "20261228190000",
+    "md5": "9dcfb5ca4943d74f8c2c46c83578b5a5"
+  },
+  "public.posting_policy_activation_append_only()": {
+    "version": "20261229000000",
+    "md5": "cb2a7d8f9def4f43e2269d85b2327f78"
+  },
+  "public.prevent_approved_invoice_mutation()": {
+    "version": "20260424190804",
+    "md5": "01315baf23b105484eed101026da1ed9"
+  },
+  "public.prevent_posted_expense_mutation()": {
+    "version": "20260424190804",
+    "md5": "190ca0d00e3a461221f71acd1e641960"
+  },
+  "public.prevent_posted_journal_entry_mutation()": {
+    "version": "20260424190804",
+    "md5": "bad35f1fc9d360abc8f20510e942e3e1"
+  },
+  "public.prevent_posted_journal_mutation()": {
+    "version": "20261209140000",
+    "md5": "42757bb78eea403bc9683a9a248e971f"
+  },
+  "public.prevent_posted_payment_mutation()": {
+    "version": "20260424190804",
+    "md5": "7ca39b0245796e96a747a9949b9b6c92"
+  },
+  "public.protect_journal_reversals_append_only()": {
+    "version": "20260616092902",
+    "md5": "e8159548aadd0599ce08d2c3729138d1"
+  },
+  "public.protect_posted_dn()": {
+    "version": "20260506045232",
+    "md5": "5e7fc886dd81c590fbccf1d56dd83d73"
+  },
+  "public.protect_posted_gr()": {
+    "version": "20260506045232",
+    "md5": "389c43847c90afdfd0c65100c0324b0c"
+  },
+  "public.protect_posted_journal()": {
+    "version": "20260508113658",
+    "md5": "382d7dbf19cceaf68d576fbbd89df7ef"
+  },
+  "public.protect_posted_journal_lines()": {
+    "version": "20260508113658",
+    "md5": "6a728f049a531f54c4d389018b9392a3"
+  },
+  "public.protect_posted_pinv()": {
+    "version": "20260506045232",
+    "md5": "bed70c74e602245b15ae82cef77c466a"
+  },
+  "public.provision_tenant(_company_name text, _owner_full_name text, _slug text, _trial_days int)": {
+    "version": "20261230021000",
+    "md5": "958d5784b069a6df4034b4d93f32473a"
+  },
+  "public.prune_expired_idempotency()": {
+    "version": "20260508235510",
+    "md5": "27b89953e15f11336e56c20042814ded"
+  },
+  "public.purge_old_activity_logs(p_tenant uuid, p_retention_days integer, p_batch integer)": {
+    "version": "20261230090000",
+    "md5": "62e73f7d3a85cfe7cf3a7b4d5153a38d"
+  },
+  "public.purge_old_audit_records()": {
+    "version": "20261230090000",
+    "md5": "33ba7ec305074571f821a31b21ff7728"
+  },
+  "public.purge_orphan_activity_logs(p_retention_days integer, p_batch integer)": {
+    "version": "20261230090000",
+    "md5": "0438faa69c2a95476dd5f7618fbd719e"
+  },
+  "public.recalc_account_balance(p_account_id uuid)": {
+    "version": "20261205210000",
+    "md5": "fabc38f91a3da7d974f5807e51844179"
+  },
+  "public.recompute_customer_balance(p_customer_id uuid)": {
+    "version": "20261228143000",
+    "md5": "34482c0bd9baf5f4026c1a6aad3e92ed"
+  },
+  "public.recompute_invoice_paid_amount(_invoice_id uuid, _row_tenant uuid)": {
+    "version": "20261228143000",
+    "md5": "be3eef154bbb7ecce890c8d97cc0e3ba"
+  },
+  "public.recompute_register_balance(p_register_id uuid)": {
+    "version": "20261205170000",
+    "md5": "9dc0ac188abeb68320ba3912663b78bd"
+  },
+  "public.recompute_supplier_balance(p_supplier_id uuid)": {
+    "version": "20261205200000",
+    "md5": "b8a08c1ad35bfd26514eb0a94460383e"
+  },
+  "public.record_dispatcher_batch(_correlation_id text, _processed integer, _failed integer, _skipped integer, _batch_size integer, _claimed_count integer, _total_ms integer, _auth_mode text, _started_at timestamptz)": {
+    "version": "20260516231755",
+    "md5": "b9c0699f5641eee867344768fd3183e6"
+  },
+  "public.record_dispatcher_event_execution(_correlation_id text, _event_id uuid, _event_type text, _aggregate_type text, _aggregate_id uuid, _tenant_id uuid, _status text, _error text, _latency_ms integer, _attempts integer)": {
+    "version": "20260516232212",
+    "md5": "b6b5eced549d2401cbf57ecbf82aa127"
+  },
+  "public.record_event_metric(_event_type text, _success boolean, _latency_ms numeric)": {
+    "version": "20260424173955",
+    "md5": "34c3186d4da90da9f97bca1252c9b9ce"
+  },
+  "public.record_payment_posted(p_payment_id uuid)": {
+    "version": "20261228194500",
+    "md5": "73ef18583d13af339569d15b297b3307"
+  },
+  "public.record_supplier_payment(_supplier_id uuid, _amount numeric, _payment_method text, _payment_date date, _reference_number text, _notes text)": {
+    "version": "20261205200000",
+    "md5": "6925b94fc2e0f3a633081ab087f15b6a"
+  },
+  "public.redeem_invite(_user_id uuid, _token text)": {
+    "version": "20261228160000",
+    "md5": "05b6778af429863f7ceb65dacf271797"
+  },
+  "public.refresh_customer_stats_mv()": {
+    "version": "20260331173522",
+    "md5": "18a8061984158eade9d9622b10ff1bc8"
+  },
+  "public.refresh_enterprise_mvs()": {
+    "version": "20261228195000",
+    "md5": "7c974fb53a96d214c1eeae1339a68c1b"
+  },
+  "public.refresh_mv_dashboard_counts()": {
+    "version": "20260514055458",
+    "md5": "6ee694d051e810c072b51e7977328b34"
+  },
+  "public.repair_log_append_only()": {
+    "version": "20261229010000",
+    "md5": "c09cd1f2f8f229a43e3e9a18becb4c1d"
+  },
+  "public.repair_metrics_snapshot_append_only()": {
+    "version": "20261229011000",
+    "md5": "532dd255ad6a5c828611c5341f20c434"
+  },
+  "public.request_period_reopen(_period_id uuid, _reason text)": {
+    "version": "20261205160000",
+    "md5": "5269f13f7bcd43bb848644546f2b4c5a"
+  },
+  "public.require_invoice_approve_permission()": {
+    "version": "20261209145000",
+    "md5": "609b1d2075250f3a42c4c1965c0d95b9"
+  },
+  "public.require_invoice_journal()": {
+    "version": "20261209130000",
+    "md5": "dcb865c6888d1b08c234e8bee7d20635"
+  },
+  "public.reset_approval_on_invoice_edit()": {
+    "version": "20261209130000",
+    "md5": "029890f646b1a576fadb2c1eee0475d7"
+  },
+  "public.reset_approval_on_invoice_item_change()": {
+    "version": "20261209130000",
+    "md5": "372d38d5811681b4738f138ce90cebb6"
+  },
+  "public.resolve_period_reopen(_request_id uuid, _approve boolean, _reason text)": {
+    "version": "20261205160000",
+    "md5": "43dc357ee23c5a9f28f54431ad097b45"
+  },
+  "public.resolve_posting_account(_tenant_id uuid, _posting_key text)": {
+    "version": "20260424185140",
+    "md5": "139760ab02c59ae6f105b1dffa1dad8b"
+  },
+  "public.reverse_invoice_on_delete()": {
+    "version": "20260328083614",
+    "md5": "a744efe0e17862d7ea727da0bad5c9e5"
+  },
+  "public.reverse_journal_for_credit_note(_credit_note_id uuid)": {
+    "version": "20260506054353",
+    "md5": "0ae299065521885a7e2f986f95eca00d"
+  },
+  "public.reverse_payment_on_delete()": {
+    "version": "20261209142300",
+    "md5": "5ee0b554547b8cdb3a557753c2cc0e83"
+  },
+  "public.reverse_stock_for_credit_note(_credit_note_id uuid)": {
+    "version": "20260506055056",
+    "md5": "b719ccd23ef8470b3af80ed4ca590347"
+  },
+  "public.revoke_invite(_invite_id uuid)": {
+    "version": "20261228160000",
+    "md5": "510a28b6694c11786685269b7ca89146"
+  },
+  "public.run_activity_logs_retention(p_tenant uuid, p_retention_days integer, p_batch integer)": {
+    "version": "20261230090000",
+    "md5": "0792d5658ccd9dd3eefe9f17f763e076"
+  },
+  "public.save_invoice_with_items(p_id uuid, p_header jsonb, p_items jsonb)": {
+    "version": "20261209142300",
+    "md5": "71950fb22081fb6ed7d098f995fd2654"
+  },
+  "public.save_quotation_with_items(p_id uuid, p_header jsonb, p_items jsonb)": {
+    "version": "20261209131500",
+    "md5": "15454d12a82fbf8d11befcf4d5de92d4"
+  },
+  "public.save_role_field_permissions(_role_id uuid, _changes jsonb)": {
+    "version": "20261216144000",
+    "md5": "2725987c9c8e3a9e81f0d36fc77472ed"
+  },
+  "public.save_role_field_permissions(_role_id uuid, _changes jsonb, _reason text)": {
+    "version": "20261216146000",
+    "md5": "f7a6366e917df423f0ff6bbedcf6f744"
+  },
+  "public.save_role_section_permissions(_role_id uuid, _changes jsonb)": {
+    "version": "20261216120500",
+    "md5": "1cbfb1b04ec085f604bb3a3e53947b04"
+  },
+  "public.save_user_limits(_user_id uuid, _limits jsonb)": {
+    "version": "20261209130000",
+    "md5": "36fb7978ab8fc28af4496380ed6c8a6a"
+  },
+  "public.save_user_permission_changes(_user_id uuid, _sections jsonb, _items jsonb)": {
+    "version": "20261204075100",
+    "md5": "fdddf9c27c94b69e79fc6c4e33a77d91"
+  },
+  "public.save_user_permissions(_user_id uuid, _changes jsonb)": {
+    "version": "20261204084000",
+    "md5": "728cdaab8b4d619eb830bcfb4cadfb0d"
+  },
+  "public.seed_role_field_permissions()": {
+    "version": "20261216147000",
+    "md5": "048f91a642e46e1f4ff2a58512a43d3e"
+  },
+  "public.set_dn_item_tenant()": {
+    "version": "20260506045232",
+    "md5": "785eb70aae823dea97a8e830cfef85a7"
+  },
+  "public.set_gr_item_tenant()": {
+    "version": "20260506045232",
+    "md5": "80f851e20585bfb5bad015853832d546"
+  },
+  "public.set_pinv_item_tenant()": {
+    "version": "20260506045232",
+    "md5": "d421fd78cd7621c7db951b93f36ac773"
+  },
+  "public.set_supplier_notes_tenant()": {
+    "version": "20260424223052",
+    "md5": "3df599cf7bce0ad17507bf27e8904d80"
+  },
+  "public.set_tenant_id_default()": {
+    "version": "20260424184154",
+    "md5": "f3a2359e4962e44a55b14ddf7de7b31e"
+  },
+  "public.set_user_active(_user_id uuid, _active boolean)": {
+    "version": "20261204110000",
+    "md5": "ab2b83cf0c228ea6a05353c07de205f6"
+  },
+  "public.storage_tenant_from_path(_name text)": {
+    "version": "20260424184236",
+    "md5": "03ff0c2da99d86bfe3ae37cc354eac1d"
+  },
+  "public.switch_user_tenant(_user_id uuid, _tenant_id uuid)": {
+    "version": "20261230021000",
+    "md5": "c176dd8189f0f4bced36d6e4d5ffde2a"
+  },
+  "public.sync_credit_note_amount()": {
+    "version": "20260506150046",
+    "md5": "01bbe870109b4beaed98a0f8ea7095b0"
+  },
+  "public.sync_customer_balance_from_doc()": {
+    "version": "20261205190000",
+    "md5": "e05636437546bd992bd03d441450b580"
+  },
+  "public.sync_expense_cash_movement()": {
+    "version": "20261209144000",
+    "md5": "be46ce14fab5ba8794570dd369c8fbab"
+  },
+  "public.sync_fiscal_period_status()": {
+    "version": "20261204075100",
+    "md5": "6a9243842b4f79608da49008e30fccc7"
+  },
+  "public.sync_invoice_paid_amount_from_credit_notes()": {
+    "version": "20261209142300",
+    "md5": "334319018bdfb450685c4850c9c793c0"
+  },
+  "public.sync_invoice_paid_amount_from_payments()": {
+    "version": "20261209142300",
+    "md5": "334319018bdfb450685c4850c9c793c0"
+  },
+  "public.sync_invoice_paid_amount_from_total()": {
+    "version": "20261209142300",
+    "md5": "1d69dfcd6ad8f98d432efd7fb9de4f22"
+  },
+  "public.sync_invoice_status()": {
+    "version": "20261209130000",
+    "md5": "ee5045205b941b7eb93ca65d58fde714"
+  },
+  "public.sync_supplier_balance_from_doc()": {
+    "version": "20261205200000",
+    "md5": "9fba26c8a0e7e91934472c89c223c4dc"
+  },
+  "public.tenant_is_writable(_tenant_id uuid)": {
+    "version": "20261230021000",
+    "md5": "11522ea03952c6333944630364fe3a0d"
+  },
+  "public.tenant_subscription_state(_tenant_id uuid)": {
+    "version": "20261230021000",
+    "md5": "9f1d25b7c7bea6c1241661b9d1b1c704"
+  },
+  "public.toggle_tenant_status(_tenant_id uuid, _is_active boolean)": {
+    "version": "20260207003356",
+    "md5": "b47274985e419dc1bcb2448432961820"
+  },
+  "public.touch_tenant_appearance()": {
+    "version": "20261217190000",
+    "md5": "014a7a8f2be6ec6bf0839d2ab64c3b9c"
+  },
+  "public.touch_user_limit_overrides()": {
+    "version": "20261209130000",
+    "md5": "ba151046deb2851bef013bf39c4b63f0"
+  },
+  "public.track_changes()": {
+    "version": "20260424173929",
+    "md5": "27e47266fb59d254c16c341ecf7a6bd3"
+  },
+  "public.trg_journal_entries_balance()": {
+    "version": "20261204075100",
+    "md5": "3efc9cb68cfd7ec2a7ff9e3f104fc659"
+  },
+  "public.trg_journal_posted_balance()": {
+    "version": "20261205210000",
+    "md5": "233f78bacf619e22726aad08f13bded4"
+  },
+  "public.ulim_effective(_override numeric, _role numeric)": {
+    "version": "20261228220000",
+    "md5": "c57ea401c8f79b322184714e5a987c1b"
+  },
+  "public.ulim_guard_customer_credit_ceiling()": {
+    "version": "20261228220000",
+    "md5": "b131fc8f1b91199e09f3ad8f479edb3b"
+  },
+  "public.ulim_guard_invoice_ceiling()": {
+    "version": "20261228220000",
+    "md5": "8c3212b69c4d940d49314ec76e65219e"
+  },
+  "public.ulim_is_service_call()": {
+    "version": "20261228220000",
+    "md5": "b6cb7490a00f449cb6638b09a8a916a1"
+  },
+  "public.ulim_state(_override numeric, _role numeric)": {
+    "version": "20261228220000",
+    "md5": "9114b4a2aea80b980cf8bf4a14f26363"
+  },
+  "public.update_customer_activity_on_payment()": {
+    "version": "20260327110913",
+    "md5": "732c1cf5f8a98cdb047465c30a78dbe6"
+  },
+  "public.update_customer_balance_on_invoice()": {
+    "version": "20260331010438",
+    "md5": "c5144aa741d7e7f58f32dd890269fb36"
+  },
+  "public.update_customer_cached_stats()": {
+    "version": "20260327110913",
+    "md5": "25dc72325e50695ff5790ed836163e48"
+  },
+  "public.update_customer_last_communication()": {
+    "version": "20260329060014",
+    "md5": "2f128502f99b715a91da72eff6e21c33"
+  },
+  "public.update_journal_totals()": {
+    "version": "20260203063444",
+    "md5": "9e62eb502e35c95b9d1105fcdb97d7c9"
+  },
+  "public.update_tenant_subscription(_tenant_id uuid, _tier text)": {
+    "version": "20260207003356",
+    "md5": "3fa9895cc846fbcf26bb35f1ab379d37"
+  },
+  "public.update_updated_at_column()": {
+    "version": "20251224113132",
+    "md5": "f019c2a85daf0ed4058b77a7a14664a9"
+  },
+  "public.user_permission_matrix(_user_id uuid)": {
+    "version": "20261204074000",
+    "md5": "3b2e4a028e5c8d52f8186b30f2d0e942"
+  },
+  "public.validate_credit_note_before_confirm(p_credit_note_id uuid)": {
+    "version": "20261204090000",
+    "md5": "afd0ec19de33b251327a254e5014197a"
+  },
+  "public.validate_credit_note_item()": {
+    "version": "20260506150046",
+    "md5": "df762445703e0528661a49872978f4ca"
+  },
+  "public.validate_journal_balance()": {
+    "version": "20260203063444",
+    "md5": "f0d483a5f37666034faaf8cd3b68acdd"
+  },
+  "public.validate_ledger_integrity(_tenant_id uuid)": {
+    "version": "20261204240000",
+    "md5": "06807cb386bf86922e65fc5086cbdfa1"
+  },
+  "public.void_invoice(_invoice_id uuid, _reason text)": {
+    "version": "20261228180000",
+    "md5": "139b99ae4a57b8924d0e42983e4894b0"
+  }
+}
