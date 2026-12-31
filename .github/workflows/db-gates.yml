@@ -40,6 +40,27 @@ jobs:
         name: Migration versions are unique
         run: node scripts/db/check-migration-versions.mjs
 
+      # An applied migration is a record, not source: editing one gives two
+      # databases two different schemas, decided by when each was built, with no
+      # migration in between. scripts/db/migrations-immutability-baseline.txt
+      # holds sha256 of every migration as it stands on main; a new file is
+      # allowed and reported, an edited, renamed or deleted one fails here,
+      # before Docker starts. Measured case: 20261209142300 (applied 9 December)
+      # and 20261228181000 (the `\set` line) were both edited by open branches.
+      - id: immutable
+        name: Applied migrations are unchanged
+        run: node scripts/db/check-migration-immutability.mjs
+
+      # One rule from scripts/deploy/self-check.sh — the one with no pre-existing
+      # findings on main. A line starting with a backslash is a psql client
+      # command, not SQL: psql -f runs it, `supabase db reset` fails on it with
+      # SQLSTATE 42601, and the build stops there (20261228261000 records the
+      # incident; #40 tried to put the line back). The other self-check rules
+      # report 29 pre-existing issues on main and stay a separate cleanup item.
+      - id: meta
+        name: No psql meta-command in a migration
+        run: node scripts/db/check-migration-meta-commands.mjs
+
       - id: init
         name: Local Supabase config
         run: |
@@ -87,6 +108,8 @@ jobs:
         if: always()
         env:
           O_VERSIONS: ${{ steps.versions.outcome }}
+          O_IMMUTABLE: ${{ steps.immutable.outcome }}
+          O_META: ${{ steps.meta.outcome }}
           O_INIT: ${{ steps.init.outcome }}
           O_START: ${{ steps.start.outcome }}
           O_RESET: ${{ steps.reset.outcome }}
@@ -95,6 +118,8 @@ jobs:
           fail=0
           for pair in \
             "versions:$O_VERSIONS" \
+            "immutable:$O_IMMUTABLE" \
+            "meta-commands:$O_META" \
             "init:$O_INIT" \
             "start:$O_START" \
             "build-from-scratch:$O_RESET" \

@@ -62,7 +62,9 @@
     "fitness:rtl-baseline": "node scripts/fitness/check-rtl-logical-baseline.mjs",
     "fitness:design-tokens:palette": "node scripts/fitness/check-design-tokens.mjs",
     "fitness:no-raw-colors": "node scripts/fitness/check-no-raw-colors.mjs",
-    "fitness:ds-inventory": "node scripts/fitness/check-design-system-inventory.mjs"
+    "fitness:ds-inventory": "node scripts/fitness/check-design-system-inventory.mjs",
+    "db:migrations:baseline": "node scripts/db/check-migration-immutability.mjs --write",
+    "db:migrations:check": "node scripts/db/check-migration-versions.mjs && node scripts/db/check-migration-immutability.mjs && node scripts/db/check-migration-meta-commands.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",
