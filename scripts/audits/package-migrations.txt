@@ -1,0 +1,31 @@
+# ميجريشنات حزمة المستندات والتكلفة — المصدر الوحيد للقائمة والترتيب.
+#
+# كل سطر: <اسم ملف الترحيل>
+# ولو الترحيل بيشترك في ملف رجوع مع ترحيل تاني في نفس الحزمة:
+#          <اسم ملف الترحيل> -> <اسم ملف الرجوع>
+#
+# الترتيب هنا = ترتيب التنفيذ، ولازم يطابق الترتيب الأبجدي لبصمة اسم الملف.
+# scripts/audits/gen-rollback-coverage.sh بيقرا الملف ده، وبيتحقق إن كل ترحيل
+# ليه ملف رجوع موجود فعلًا في supabase/rollbacks/ — وبيولّد جدول التغطية في
+# المانيفست منه. أي ترحيل هنا بلا رجوع = فشل، مش تحذير.
+20261228203000_h08b_void_invoice_lock.sql
+20261228203001_h08b_void_invoice_idempotent.sql -> 20261228203000_h08b_void_invoice_lock.rollback.sql
+20261228220001_h08c_amount_locks_nokey.sql
+20261230190000_acc01_chart_parents.sql
+20261231121000_cogs_invoice_cost.sql
+20261231121001_cogs_approve_patch.sql -> 20261231121000_cogs_invoice_cost.rollback.sql
+20261231150000_cnvat.sql
+20261231170000_ret4120.sql
+20261231180000_cn21_vat_correction.sql
+20261231195000_wac_function.sql
+20261231200000_wac_apply_gr.sql -> 20261231195000_wac_function.rollback.sql
+20261231220000_cost_precision.sql
+20261231233000_mv_revival.sql
+20270101000000_mvss.sql
+20270101010000_guard_tenant.sql
+20270101015000_inv_wh.sql
+20270101020000_doc01_owner.sql
+20270101030000_doc01_full.sql -> 20270101020000_doc01_owner.rollback.sql
+20270101050000_dn_stock_deduction_fix.sql
+20270101060000_tenant_isolation_stock_path.sql
+20270101070000_acl_baseline.sql
