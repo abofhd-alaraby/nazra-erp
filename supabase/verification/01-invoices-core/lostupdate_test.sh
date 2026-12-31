@@ -1,6 +1,6 @@
 #!/bin/bash
 export PATH=/home/sandbox/.local/lib/python3.10/site-packages/pgserver/pginstall/bin:$PATH
-DB=nazra_clean; P="psql -h 127.0.0.1 -p 5434 -U postgres -d $DB -X -tA -q"
+DB=nazra_clean; P="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $DB -X -tA -q"
 run() {
   INV=$($P -c "select i.id from invoices i where i.status='approved' and not exists (select 1 from payments p where p.invoice_id=i.id) limit 1")
   CUST=$($P -c "select customer_id from invoices where id='$INV'")

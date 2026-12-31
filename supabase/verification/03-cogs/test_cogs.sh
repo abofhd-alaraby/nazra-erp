@@ -1,6 +1,6 @@
 #!/bin/bash
 export PATH=/home/sandbox/.local/lib/python3.10/site-packages/pgserver/pginstall/bin:$PATH
-DB=nazra_cogs; P="psql -h 127.0.0.1 -p 5434 -U postgres -d $DB -X -tA -q"
+DB=nazra_cogs; P="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $DB -X -tA -q"
 $P -f /workspace/cogs/cogs-rollback.sql >/dev/null 2>&1
 $P -f /workspace/cogs/20261231121000_cogs_invoice_cost.sql >/dev/null 2>&1
 $P -f /workspace/cogs/20261231121001_cogs_approve_patch.sql >/dev/null 2>&1
