@@ -1,18 +1,40 @@
--- تراجع W2-01: إرجاع التنفيذ للمستخدم على نفس الدوال
+-- تراجع W2-01 · مراجعة #93 اعتراض ٨: الرجوع بيرجّع **المنح السابقة بالظبط**
+-- من اللقطة اللي الحزمة لقطتها قبل السحب، مش منح جديد لكل الدوال.
+-- لو اللقطة مش موجودة (حزمة ما اشتغلتش) التراجع مابيعملش حاجة وبيقول كده.
+begin;
+
 do $$
 declare
-  _targets text[] := array['assign_new_user_role','ensure_credit_note_posting_accounts',
-    'purge_old_activity_logs','purge_orphan_activity_logs','recompute_register_balance',
-    'state_log_write','log_slow_query','nz_stock_adjust','platform_grant_admin',
-    'platform_revoke_admin','platform_set_subscription','save_user_limits',
-    'save_user_permission_changes','create_invite'];
   r record;
+  g record;
+  _restored int := 0;
+  _fns int := 0;
 begin
-  for r in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname = any(_targets)
+  if to_regclass('private.w2_grant_snapshot') is null then
+    raise notice 'W2-01 rollback: مفيش لقطة منح — مفيش حاجة تترجع';
+    return;
+  end if;
+
+  for r in select distinct function_oid, signature from private.w2_grant_snapshot where run_tag = 'W2-01'
   loop
-    execute format('grant execute on function %s to authenticated', r.sig);
+    _fns := _fns + 1;
+    -- نشيل كل المنح اللي الحزمة ممكن تكون ضافتها
+    execute format('revoke all on function %s from authenticated, anon, service_role', r.signature);
+    for g in select grantee, privilege_type from private.w2_grant_snapshot
+             where run_tag = 'W2-01' and function_oid = r.function_oid
+    loop
+      if g.grantee = 'PUBLIC' then
+        execute format('grant %s on function %s to public', g.privilege_type, r.signature);
+      elsif g.grantee = pg_get_userbyid((select proowner from pg_proc where oid = r.function_oid)) then
+        null;  -- مالك الدالة، مش محتاج منح
+      else
+        execute format('grant %s on function %s to %I', g.privilege_type, r.signature, g.grantee);
+      end if;
+      _restored := _restored + 1;
+    end loop;
   end loop;
+
+  raise notice 'W2-01 rollback: % دالة · % منح اترجعت من اللقطة', _fns, _restored;
 end $$;
 
--- ملاحظة: التراجع بيرجّع كل حاجة ما عدا منح service_role اللي الحزمة ضافته (بيفضل، ومش ضار).
+commit;

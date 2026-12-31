@@ -1,13 +1,40 @@
--- تراجع W2-04
+-- تراجع W2-04 · مراجعة #93 اعتراض ٧: بيرجّع السياسات اللي كانت موجودة بس،
+-- من اللقطة اللي الحزمة لقطتها. مش بينشئ سياسة ماكانتش موجودة.
 begin;
-drop policy if exists invoice_items_delete_permission_gate on public.invoice_items;
-create policy invoice_items_delete_policy on public.invoice_items
-  for delete to authenticated
-  using (tenant_id = public.get_current_tenant()
-         and (public.has_role(auth.uid(), 'admin'::public.app_role)
-              or public.has_role(auth.uid(), 'sales'::public.app_role)));
 
-drop policy if exists "platform admins manage rate limit config" on public.rate_limit_config;
-create policy "Admins can manage rate limit config" on public.rate_limit_config
-  for all to authenticated using (public.has_role(auth.uid(), 'admin'::public.app_role));
+do $$
+declare
+  r record;
+  _restored int := 0;
+begin
+  if to_regclass('private.w2_policy_snapshot') is null then
+    raise notice 'W2-04 rollback: مفيش لقطة سياسات — مفيش حاجة تترجع';
+    return;
+  end if;
+
+  -- نشيل اللي الحزمة ضافته
+  drop policy if exists invoice_items_delete_permission_gate on public.invoice_items;
+  drop policy if exists "platform admins manage rate limit config" on public.rate_limit_config;
+  drop policy if exists "Admins can view rate limit config" on public.rate_limit_config;
+
+  -- نرجّع اللي كان موجود قبل الحزمة، بنفس تعريفه
+  for r in select * from private.w2_policy_snapshot where run_tag = 'W2-04'
+  loop
+    execute format('drop policy if exists %I on %I.%I', r.policyname, r.schemaname, r.tablename);
+    execute format(
+      'create policy %I on %I.%I as %s for %s to %s %s %s',
+      r.policyname, r.schemaname, r.tablename,
+      case when r.permissive = 'RESTRICTIVE' then 'restrictive' else 'permissive' end,
+      case r.cmd when 'ALL' then 'all' when 'SELECT' then 'select' when 'INSERT' then 'insert'
+                 when 'UPDATE' then 'update' when 'DELETE' then 'delete' else 'all' end,
+      array_to_string(r.roles, ', '),
+      case when r.qual is not null then 'using (' || r.qual || ')' else '' end,
+      case when r.with_check is not null then 'with check (' || r.with_check || ')' else '' end
+    );
+    _restored := _restored + 1;
+  end loop;
+
+  raise notice 'W2-04 rollback: % سياسة اترجعت من اللقطة', _restored;
+end $$;
+
 commit;

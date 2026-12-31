@@ -1,14 +1,31 @@
 -- ============================================================================
--- W2-06 · بصمة سطح المنح: عشان فرق «الحيّة أضيق من المستودع» يبقى مقيس بالاسم
+-- W2-06 · بصمة سطح المنح (للبند ٦: الفرق بين المنشورة والمستودع)
 -- ----------------------------------------------------------------------------
--- البند: ١٧ دالة على المنشورة أضيق من المستودع في صلاحياتها؛ النشر من المستودع
---   بيرجّعهم أوسع. البصمة الحالية للكتالوج (AUD-8-400) مش بتشوف proacl/relacl،
---   فأي حزمة بتغيّر منح بس بتطلع «ما اتغيرتش».
--- الحل: دالة واحدة بترجّع سطح المنح كامل (مين ينفّذ إيه، وهل الدالة بتكتب،
---   وهل هي definer). المقارنة بين بيئتين = فرق سطرين، والأسماء بتطلع بالاسم.
--- التشغيل: scripts/w2-grant-diff.sh <db_a_url> <db_b_url>
+-- مراجعة #93 — ملاحظة الحزمة السادسة: لازم شرط يحمي أي تعريف موجود قبل
+-- الاستبدال أو الحذف. الإصلاح: بنسجّل وجود الدالة وتعريفها قبل أي تغيير في
+-- `private.w2_object_snapshot`، والرجوع بيرجّع التعريف القديم لو كان موجود،
+-- وبيحذف بس لو الحزمة هي اللي أنشأتها.
 -- تراجع: supabase/rollbacks/20261231015000_w2_grant_surface_snapshot_rollback.sql
 -- ============================================================================
+begin;
+
+create schema if not exists private;
+create table if not exists private.w2_object_snapshot (
+  run_tag     text not null,
+  object_name text not null,
+  existed     boolean not null,
+  definition  text,
+  primary key (run_tag, object_name)
+);
+
+delete from private.w2_object_snapshot where run_tag = 'W2-06';
+
+insert into private.w2_object_snapshot (run_tag, object_name, existed, definition)
+select 'W2-06', 'public.security_grant_snapshot()',
+       to_regprocedure('public.security_grant_snapshot()') is not null,
+       (select pg_get_functiondef(p.oid) from pg_proc p
+         where p.oid = to_regprocedure('public.security_grant_snapshot()'));
+
 create or replace function public.security_grant_snapshot()
 returns table (
   schema_name text,
@@ -46,4 +63,9 @@ begin
   if has_function_privilege('authenticated', 'public.security_grant_snapshot()', 'EXECUTE') then
     raise exception 'W2-06 فشل التحقق: بصمة المنح متاحة للمستخدم';
   end if;
+  if not exists (select 1 from private.w2_object_snapshot where run_tag = 'W2-06') then
+    raise exception 'W2-06 فشل التحقق: لقطة الكائن مش مكتوبة';
+  end if;
 end $$;
+
+commit;

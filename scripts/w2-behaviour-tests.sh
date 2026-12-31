@@ -25,7 +25,7 @@ expect() { # name expected_regex sql
   fi
 }
 echo "== الموجة ٢: اختبارات سلوك =="
-expect "T1  سيلز ما يقراش مصفوفة صلاحيات زميل"        'W2_FORBIDDEN' "$(as_user $U_SALES "select count(*) from public.user_permission_matrix('$U_ADMIN');")"
+expect "T1  سيلز ما يقراش مصفوفة صلاحيات زميل"        'W2_FORBIDDEN|PERMISSION_DENIED' "$(as_user $U_SALES "select count(*) from public.user_permission_matrix('$U_ADMIN');")"
 expect "T2  سيلز يقرا مصفوفة صلاحياته هو (موجب)"      '^[1-9][0-9]*$' "$(as_user $U_SALES "select count(*) from public.user_permission_matrix('$U_SALES');")"
 expect "T3  أدمن يقرا مصفوفة صلاحيات سيلز (موجب)"     '^[1-9][0-9]*$' "$(as_user $U_ADMIN "select count(*) from public.user_permission_matrix('$U_SALES');")"
 expect "T4  سيلز يمسح بند فاتورة (لازم صفر صفوف)"     '^0$|permission denied' "$(as_user $U_SALES "with d as (delete from public.invoice_items where id='$II_A' returning 1) select count(*) from d;")"

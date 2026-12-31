@@ -1,4 +1,7 @@
--- تراجع W2-02: إرجاع النسخة بلا بوابة (الحالة القديمة)
+-- تراجع W2-02 · بيرجّع الجسم الأصلي بالحرف وبيشيل الأغلفة (بدون ما يلمس الأجسام الأصلية)
+begin;
+
+-- ١) مصفوفة الصلاحيات: النسخة الأصلية بلا فحص
 create or replace function public.user_permission_matrix(_user_id uuid)
 returns table(section text, action text, role_baseline boolean, section_permission boolean, override_value boolean, effective boolean)
 language plpgsql stable security definer set search_path to 'public', 'pg_temp'
@@ -34,3 +37,43 @@ begin
     and ur.tenant_id = public.get_current_tenant();
 end
 $function$;
+
+-- ٢) نشيل الأغلفة ونرجّع الأجسام الأصلية لأسماءها
+do $$
+begin
+  if to_regprocedure('public.effective_section_permission_full_base(uuid,text,text)') is not null then
+    drop function if exists public.effective_section_permission_full(uuid, text, text);
+    alter function public.effective_section_permission_full_base(uuid, text, text)
+      rename to effective_section_permission_full;
+  end if;
+  if to_regprocedure('public.effective_permission_item_base(uuid,text)') is not null then
+    drop function if exists public.effective_permission_item(uuid, text);
+    alter function public.effective_permission_item_base(uuid, text)
+      rename to effective_permission_item;
+  end if;
+end $$;
+
+-- ٣) المنح: ترجع من اللقطة (الاسم الأصلي، بعد إعادة التسمية)
+do $$
+declare g record; _owner text;
+begin
+  if to_regclass('private.w2_acl_snapshot') is null then
+    raise notice 'W2-02 rollback: مفيش لقطة منح — المنح زي ما هي';
+    return;
+  end if;
+  for g in select object_name, grantee, privilege_type from private.w2_acl_snapshot where run_tag = 'W2-02'
+  loop
+    _owner := pg_get_userbyid((select proowner from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+                                where n.nspname='public' and p.proname = g.object_name limit 1));
+    if g.grantee = _owner then
+      continue;
+    end if;
+    if g.grantee = 'PUBLIC' then
+      execute format('grant %s on function public.%I to public', g.privilege_type, g.object_name);
+    else
+      execute format('grant %s on function public.%I to %I', g.privilege_type, g.object_name, g.grantee);
+    end if;
+  end loop;
+end $$;
+
+commit;
