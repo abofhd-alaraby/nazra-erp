@@ -5,6 +5,7 @@
 rollback بحارس أساس.
 """
 from _txn import ensure_txn
+from _version import assert_unique
 import argparse, json, os, re, sys
 
 
@@ -41,6 +42,7 @@ def main():
     ap.add_argument("--version", required=True)
     ap.add_argument("--name", default="published_only_functions")
     a = ap.parse_args()
+    assert_unique(a.outdir, a.version, a.name)
 
     rows = json.load(open(a.reconcile, encoding="utf-8"))
     # مستبعدة من الحزمة دي لأن لها مالك واحد في ملف تاني:

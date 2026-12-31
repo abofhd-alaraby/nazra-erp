@@ -57,10 +57,13 @@ def migration_sigs(path):
 
 def rollback_sigs(path):
     t = open(path, encoding="utf-8").read()
+    # بلوك حارس البصمة بيتشال قبل العد: التوقيع اللي بيتحرس مش بالضرورة بيتستعاد.
+    # الحارس بيمنع الرجوع لو الهدف اتغيّر؛ مش معناه إن الميجريشن بيكتبه.
+    t = re.sub(r"do \$fp\$.*?end \$fp\$;", "", t, flags=re.S)
     sigs = set()
     for m in re.findall(r'^-- إرجاع main: (.+)$', t, re.M):
         sigs.add(norm(m))
-    for m in re.findall(r'^-- ===== (.+?) · قبل=', t, re.M):
+    for m in re.findall(r'^-- ===== (.+?) · قبل\s*=', t, re.M):
         sigs.add(norm(m))
     for m in re.findall(r"'(public\.[^']*\([^']*\))'", t):
         sigs.add(norm(m))

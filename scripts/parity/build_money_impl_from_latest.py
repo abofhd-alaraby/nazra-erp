@@ -14,6 +14,7 @@
 المخرج: ميجريشن + rollback. الملفان بيتكتبوا بعد نجاح كل الفحوص فقط (مفيش مخرج جزئي).
 """
 from _txn import ensure_txn
+from _version import assert_unique
 import argparse, datetime, os, re, subprocess, sys, tempfile
 
 PSQL = "psql"
@@ -126,6 +127,7 @@ def main():
         a.version = next_version(a.tree_dir, a.min_version)
     if not re.fullmatch(r"\d{14}", a.version):
         sys.exit("FAIL: --version لازم 14 رقم أو auto")
+    assert_unique(a.outdir, a.version, a.name)
     if a.version < a.min_version:
         sys.exit(f"FAIL: الرقم {a.version} أقل من الأرضية {a.min_version} — التوليد متوقف")
 
@@ -173,7 +175,17 @@ def main():
         L += [f"-- ===== _money_impl_{sig} =====", body + ";", ""]
     mig_text = "\n".join(L)
 
+    # الغلاف نفسه كمان متسجل: #96 بيعدّل تعريف get_dashboard_overview، ولو نزل
+    # بعد التوليد لازم الرجوع يرفض بدل ما يرجّع غلاف أحدث لصيغة أقدم.
+    WRAPPER = "public.get_dashboard_overview()"
     fps = []
+    out = subprocess.run([PSQL, "-X", "-q", "-A", "-t", "-d", a.after_dsn, "-c",
+                          f"select coalesce(md5(pg_get_functiondef('{WRAPPER}'::regprocedure)),'-')"],
+                         capture_output=True, text=True)
+    mw = out.stdout.strip()
+    if out.returncode != 0 or not mw or mw == "-":
+        sys.exit(f"FAIL: مقدرتش أقرا بصمة الغلاف {WRAPPER} من {a.after_dsn} — الحارس مش هيتكتب بلا بصمة")
+    fps.append((WRAPPER, mw))
     for sig, _ in old:
         q = "public._money_impl_" + sig
         out = subprocess.run([PSQL, "-X", "-q", "-A", "-t", "-d", a.after_dsn, "-c",

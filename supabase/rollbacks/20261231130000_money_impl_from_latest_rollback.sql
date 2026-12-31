@@ -6,6 +6,7 @@ do $fp$
 declare r record; v_now text;
 begin
   for r in select * from (values
+    ('public.get_dashboard_overview()', 'd50ec82136e681625d9593e7f0573f7b'),
     ('public._money_impl_get_dashboard_overview()', '069e877685925e163d1f157527f4b03e')
   ) as t(sig, want) loop
     execute format('select md5(pg_get_functiondef(%L::regprocedure))', r.sig) into v_now;

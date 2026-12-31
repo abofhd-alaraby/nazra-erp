@@ -7,6 +7,7 @@
 كل تعريف بيتكتب **بالحرف** من نص `pg_get_functiondef` اللي جمعه الطرفان — مفيش إعادة كتابة.
 """
 from _txn import ensure_txn
+from _version import assert_unique
 import argparse, json, os, re, subprocess, sys
 
 PSQL = "psql"
@@ -119,6 +120,7 @@ def main():
     ap.add_argument("--after-dsn", required=True,
                     help="بناء مطبَّق عليه الميجريشن — منه تتسجل بصمة md5 لكل هدف")
     a = ap.parse_args()
+    assert_unique(a.outdir, a.version, a.name)
 
     rows = json.load(open(a.reconcile, encoding="utf-8"))
     differing = [x for x in rows if x["in_main"] and not x["same"]]

@@ -16,6 +16,7 @@ INELIGIBLE_ACCOUNT).
 ('PURCHASE_DISCOUNT', '4.2.2', 'خصم المشتريات المكتسب', 'revenue', 'credit').
 """
 from _txn import ensure_txn
+from _version import assert_unique
 import argparse, os, re, sys
 
 KEY = "posting_map_health(uuid)"
@@ -48,6 +49,7 @@ def main():
     ap.add_argument("--version", required=True)
     ap.add_argument("--name", default="posting_map_health_final_state")
     a = ap.parse_args()
+    assert_unique(a.outdir, a.version, a.name)
 
     pub = extract(a.export)
     if OLD_LIST not in pub:
