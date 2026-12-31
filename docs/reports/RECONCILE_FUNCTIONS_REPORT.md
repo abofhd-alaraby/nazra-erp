@@ -114,7 +114,7 @@ python3 scripts/parity/reconcile_functions.py \
 | القاعدة | `get_dashboard_overview` | مين بينادي `_money_impl_get_dashboard_overview` |
 |---|---|---|
 | `main` (332) | **5917 حرف · بلا بوابة** (`position('can_view_money')=0`) | `private.nazra_money_gate_assert` بس (فحص اتساق) |
-| بناء الحزم (337) | 2425 حرف · فيها البوابة | `nazra_money_gate_assert` + `public.get_dashboard_overview` |
+| بناء الحزم (337) | **2576** حرف · فيها البوابة (`position=455`) | `nazra_money_gate_assert` + `public.get_dashboard_overview` |
 
 **يعني `main` الحالي فيه لوحة بلا بوابة مال، والجسم المولّد كود ميت عليها، و#92 هو اللي بيرجّع البوابة.** ده كان في الخطة كـ«رجوع الغلاف»، لكن **الأثر ده (لوحة بلا بوابة على main) مكانش مكتوب صريح قبل كده.**
 
@@ -284,3 +284,26 @@ python3 scripts/parity/grants_diff.py --dsn <بناء-بعد-التجديد>
 ## ١٢) صفر كتابة على المنشورة
 
 كل القياس على قواعد محلية مبنية من ملفات الميجريشنز: `nazra_p332` · `nazra_acl3` · `nazra_v3` · `nazra_full3` · `nazra_fixprobe`. **المنشورة اتقرت من تصدير محفوظ، مش من جلسة كتابة.**
+
+## ملحق: جدول مصادر الأرقام
+
+**كل الأرقام دي على رأس محلي `7fcbe7ca570a5750819779c6b23fc12f72bb8959`، مش مرفوع.** البناء `nazra_v5` = 337 ميجريشن · صفر فشل. المرجع `nazra_p332` = 332 ميجريشن.
+
+| الرقم | معناه بالظبط | الأمر | المخرج حرفيًا |
+|---|---|---|---|
+| **83** | عدد **التوقيعات** في التصدير (مفتاح = `schema.name(types)`)، مش «دوال» بالسطح | `grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql` | `83` |
+| **345** | كل التوقيعات في `public` و`private` في البناء (المقام الكامل) | `select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.prokind='f'` | `345` |
+| **76 مطابق** | توقيعات في التصدير نصّها يساوي نص البناء بعد التطبيع | `python3 scripts/parity/reconcile_functions.py --export docs/measurements/PUBLISHED_FUNCTIONS.sql --dsn nazra_v5` | `identical after normalization: 76 / 83 · different: 7` |
+| **7 استثناءات** | التوقيعات المختلفة، وكلها مكتوبة في بند ٢ | نفس الأمر | `auto_assign_default_tenant()` · `backup_health(integer)` · `get_dashboard_overview()` · `handle_new_user()` · `posting_map_health(uuid)` · `private.can_view_money(text)` · `save_role_section_permissions(uuid,jsonb)` |
+| **0 اختلاف في ACL** | كل توقيع من الـ83 مجموعة أدواره اللي عندها EXECUTE تساوي المنشورة | `python3 scripts/parity/grants_diff.py --dsn nazra_v5` | `ACL مطابق: 83` · `ACL مختلف: 0` · `ناقصة من البناء: 0` |
+| **835** | إجمالي منح EXECUTE على دوال `public` و`private` في البناء (مقام المنح، مش مقارَن كله) | `select count(*) from information_schema.routine_privileges where routine_schema in ('public','private')` | `835` |
+| **39/39** | الحزمة الأولى: 39 توقيع في الميجريشن، 39 في الـrollback | `python3 scripts/parity/check_pairs.py` | `OK 20261231010000…: ميجريشن=39 · rollback=39 · ناقص=0 · زايد=0` |
+| **36/36** | الحزمة التانية (بعد استثناء `posting_map_health`) | نفس الأمر | `OK 20261231020000…: ميجريشن=36 · rollback=36 · ناقص=0 · زايد=0` |
+| **83/83** | حزمة منح EXECUTE: 83 توقيع في الميجريشن، 83 في الـrollback | نفس الأمر | `OK 20261231050000…: ميجريشن=83 · rollback=83 · ناقص=0 · زايد=0` |
+| **1/1** | حزمة `posting_map_health`: دالة واحدة | نفس الأمر | `OK 20261231040000…: ميجريشن=1 · rollback=1 · ناقص=0 · زايد=0` |
+| **5917** | طول `pg_get_functiondef` للوحة على `main` (الجسم المباشر، بلا بوابة) | `select length(pg_get_functiondef('public.get_dashboard_overview()'::regprocedure))` على `nazra_p332` | `5917` |
+| **2576** | نفس الطول على بناء الحزم (الغلاف بعد قايمة السماح) | نفس الأمر على `nazra_v5` | `2576` |
+| **position=0** | `can_view_money` مش موجودة في جسم اللوحة على `main` | `select position('can_view_money' in pg_get_functiondef('public.get_dashboard_overview()'::regprocedure))` على `nazra_p332` | `0` |
+| **position=455** | موجودة في بناء الحزم | نفس الأمر على `nazra_v5` | `455` |
+
+**في كل العدّادات الأربعة، «ناقص» و«زايد» لازم يكونوا صفر** — يعني كل توقيع في الميجريشن له مقابل في الـrollback والعكس. الأرقام الأربعة نفسها هي عدد التوقيعات في كل ملف، مش عدد مطابقات.
