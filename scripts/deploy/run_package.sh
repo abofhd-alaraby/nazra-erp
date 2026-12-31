@@ -30,6 +30,7 @@
 #   2  refused before any connection (no hash, bad hash, transaction control, missing input)
 #   3  failed and rolled back: nothing applied, nothing logged
 #   4  target refused (wrong, undeclared, unregistered, moved) or backup gate refused
+#   5  refused: this package and hash are already logged (a re-run is not a re-apply)
 #   6  identity could not be verified (probe failed or its output had an unexpected shape)
 #   7  applied but audit unconfirmed (the row could not be read back)
 #   8  rollback left a row (a failure that contradicts the transaction)
@@ -48,9 +49,10 @@ if [ "$ACTUAL" != "$EXPECT" ]; then
 fi
 
 # A package must be plain SQL: the runner owns the transaction. -i: case-insensitive.
-if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback)[[:space:]]*;' "$FILE"; then
+# END هو مرادف COMMIT في SQL: لو عدّى، الحزمة بتقفل معاملة الرانر قبل سطر السجل.
+if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback|end)[[:space:]]*;' "$FILE"; then
   echo "FAIL: package contains transaction control (begin/commit/rollback). Remove it — the runner owns the transaction."
-  grep -Eni '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback)[[:space:]]*;' "$FILE" | head -5
+  grep -Eni '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback|end)[[:space:]]*;' "$FILE" | head -5
   exit 2
 fi
 
@@ -155,6 +157,12 @@ case "$TG_EXPECTED" in *"'"*|*'\'*) echo "FAIL: NAZRA_EXPECTED_TARGET فيه ' �
 WRAP=$(mktemp)
 {
   sed "s|__EXPECTED__|$TG_EXPECTED|" "$HERE/target_assert.sql"
+  # الحزمة اللي ليها صف بنفس (الاسم، البصمة) متطبقة خلاص. إعادة تنفيذ DDL مطبق
+  # مش no-op، والسطر لازم يقابل تنفيذ واحد — فالرفض جوه المعاملة قبل جسم الحزمة.
+  printf 'do $dup$ begin\n'
+  printf "  if exists (select 1 from public.migration_log where filename = '%s' and file_sha256 = '%s') then\n" "$NAME" "$ACTUAL"
+  printf "    raise exception 'ALREADY_APPLIED: الحزمة %%s ببصمة %%s ليها صف في migration_log — مفيش إعادة تنفيذ.', '%s', '%s';\n" "$NAME" "$ACTUAL"
+  printf '  end if;\nend $dup$;\n'
   cat "$FILE"
   # البصمة شرط قبل السطر، مش زينة بعده: نمط مطلوب ومفيش دالة طابقت = رجوع كامل.
   printf 'do $sig_require$ begin\n'
@@ -181,6 +189,14 @@ rm -f "$WRAP"
 AFTER=$($PSQL -X -At -c "$CATSIG_SQL")
 
 if [ "${APPLY:-0}" != "1" ]; then
+  # الـdry run بيعرض نفس اللي هيحصل: لو الحزمة كانت هتفشل، هو بيفشل.
+  if ! printf '%s' "$OUT" | grep -q 'DRYRUN_ROLLBACK'; then
+    echo "DRY RUN: FAILED — الحزمة كانت هتفشل (أو الهوية كانت هترفض)، ومفيش حاجة اتحفظت."
+    echo "  attempt         : $ATTEMPT"
+    echo "  target          : $TG_EXPECTED"
+    echo "$OUT" | tail -20
+    exit 3
+  fi
   echo "DRY RUN: rolled back, nothing committed, no migration_log row."
   echo "  attempt         : $ATTEMPT"
   echo "  target          : $TG_EXPECTED"
@@ -192,6 +208,14 @@ if [ "${APPLY:-0}" != "1" ]; then
 fi
 
 if [ $RC -ne 0 ]; then
+  if printf '%s' "$OUT" | grep -q 'ALREADY_APPLIED'; then
+    echo "RESULT: REFUSED — الحزمة دي (نفس الاسم ونفس البصمة) ليها صف في migration_log خلاص."
+    echo "  attempt         : $ATTEMPT"
+    echo "  sha256          : $ACTUAL"
+    echo "  مفيش إعادة تنفيذ: إعادة تطبيق DDL متطبق مش no-op، والسطر لازم يقابل تنفيذ واحد."
+    echo "  لو الحزمة اتغيّرت، بصمتها بتتغيّر وبتبقى حزمة تانية (سطر تاني)."
+    exit 5
+  fi
   # الرجوع: مفيش صف. لو فيه صف بالبصمة دي، يبقى الحكم على المعاملة غلط — وده حالة تانية.
   ROW=$($PSQL -X -At -c "select count(*) from public.migration_log where file_sha256 = '$ACTUAL' and attempt_id = '$ATTEMPT'" 2>/dev/null || echo "?")
   echo "RESULT: FAILED (psql exit $RC) — الحزمة اترجعت، مفيش أثر."

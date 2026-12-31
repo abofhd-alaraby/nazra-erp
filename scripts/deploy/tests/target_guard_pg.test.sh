@@ -32,7 +32,7 @@ if [ -x "$BIN/psql" ]; then PSQL=$BIN/psql; else PSQL=$(command -v psql || true)
 q() { "$PSQL" -X -At -q -v ON_ERROR_STOP=1 "$@"; }
 
 q -c "create role service_role; create role anon; create role authenticated;" || exit 2
-for m in 20261228165000_migration_log 20261229012000_migration_log_grants 20261231120000_deployment_identity; do
+for m in 20261228165000_migration_log 20261229012000_migration_log_grants 20261231123000_deployment_identity; do
   q -f "$ROOT/supabase/migrations/$m.sql" >/dev/null || { echo "FAIL: الترحيل $m مش بيبني"; exit 2; }
 done
 # بديل جدول backup_runs الحقيقي: الأعمدة اللي بوابة D-422 بتقراها بس.
@@ -125,6 +125,27 @@ BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" '^no_such_function$' 2>&1); RC=$?
 check "exit code" "$RC" "3"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+
+echo "== N. إعادة تنفيذ حزمة متطبقة — رفض (5) وصفر أثر"
+refresh_backup
+BEFORE_ROWS=$(rows)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "5"
+check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "لسه صف واحد" "$(q -c "select count(*) from public.migration_log where file_sha256='$SHA'")" "1"
+
+echo "== O. dry run لحزمة هتفشل — بيفشل، ومفيش أثر"
+refresh_backup
+BEFORE_ROWS=$(rows)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 bash "$RUN" "$TMP/pkgBad.sql" "$SHA_BAD" 2>&1); RC=$?
+check "exit code" "$RC" "3"
+check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+
+echo "== P. حماية السجل بعد التنفيذ — التعديل والحذف والتفريغ لسه مرفوضين"
+q -c "update public.migration_log set note='x'" >/dev/null 2>&1; check "update مرفوض" "$?" "1"
+q -c "delete from public.migration_log" >/dev/null 2>&1; check "delete مرفوض" "$?" "1"
+q -c "truncate public.migration_log" >/dev/null 2>&1; check "truncate مرفوض" "$?" "1"
+check "الصفوف زي ما هي" "$(q -c 'select count(*) from public.migration_log')" "1"
 
 echo "== H. المتصل بيبعت وجهة كدب — التريجر بيغلب"
 q -c "insert into public.migration_log (filename,file_sha256,file_lines,environment,target_ref,target_host,attempt_id)

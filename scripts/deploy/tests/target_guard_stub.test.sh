@@ -43,6 +43,12 @@ if [ -n "$file" ]; then
       if grep -q 'insert into public.migration_log' "$file" 2>/dev/null; then
         cp "$file" "$TMP/lastwrap" 2>/dev/null || true
         printf 'EXEC\n' >> "$PSQL_LOG"
+        # dry run: الرانر بيحط رفع متعمد في آخر اللفافة، والحكم عليه من المخرج.
+        if grep -q 'DRYRUN_ROLLBACK' "$file"; then
+          [ "${STUB_DRY_FAIL:-}" = "1" ] && { echo "psql: error: syntax error at or near \"oops\""; exit 3; }
+          echo "psql: error: DRYRUN_ROLLBACK"; exit 3
+        fi
+        [ "${STUB_ALREADY:-}" = "1" ] && { echo "psql: error: ALREADY_APPLIED: الحزمة pkg ببصمة x ليها صف"; exit 1; }
         [ "${STUB_EXEC_FAIL:-}" = "1" ] && { echo "psql: error: stub failure"; exit 1; }
         exit 0
       fi
@@ -119,6 +125,22 @@ echo "== H. الرجوع ساب صف — حالة تانية"
 reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_EXEC_FAIL=1 STUB_ROWS=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "8"
+
+echo "== N. إعادة تنفيذ حزمة متطبقة — رفض (5)، مش إعادة تطبيق صامتة"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_ALREADY=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "5"
+
+echo "== O. dry run لحزمة هتفشل — بيفشل زي التنفيذ"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_DRY_FAIL=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "3"
+echo "$OUT" | grep -q 'DRY RUN: FAILED' && echo "  PASS بيقول فشل" || { echo "  FAIL بيقول نجاح"; fail=1; }
+
+echo "== P. dry run سليم — 0"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "0"
 
 echo "== I. الباب القديم apply_package.sh — نفس البوابات"
 reset_log
