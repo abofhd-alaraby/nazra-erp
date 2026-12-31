@@ -13,7 +13,7 @@
 
 المخرج: ميجريشن + rollback. الملفان بيتكتبوا بعد نجاح كل الفحوص فقط (مفيش مخرج جزئي).
 """
-import argparse, os, re, subprocess, sys, tempfile
+import argparse, datetime, os, re, subprocess, sys, tempfile
 
 PSQL = "psql"
 
@@ -27,6 +27,26 @@ DEFAULT_FUNCS = [
     "get_customer_chart_data(uuid)",
     "get_monthly_sales_decline()",
 ]
+
+
+def next_version(outdir):
+    """أعلى رقم موجود في المجلد + ساعة. بيتحسب من الشجرة نفسها، مش رقم مكتوب بإيد.
+
+    ليه ساعة: كل الملفات بتقف على حدود الدقايق، و+ساعة بتضمن الترتيب بعد أي ملف
+    ممكن ينزل قبلنا (زي 20261231016000)، ومعالجة اليوم بتتم بالتقويم مش بالجمع.
+    """
+    pref = [int(os.path.basename(f)[:14]) for f in os.listdir(outdir)
+            if re.match(r"^\d{14}_", os.path.basename(f))]
+    if not pref:
+        sys.exit("FAIL: مفيش ملفات ميجريشن في المجلد — مفيش مرجع للرقم")
+    mx = max(pref)
+    dt = datetime.datetime.strptime(str(mx), "%Y%m%d%H%M%S") + datetime.timedelta(hours=1)
+    if dt.hour == 0 and dt.minute == 0:
+        dt = dt  # بعد منتصف الليل: الرقم صالح زي ما هو
+    out = dt.strftime("%Y%m%d%H%M%S")
+    if int(out) <= mx:
+        sys.exit("FAIL: الرقم المحسوب مش أعلى من أعلى رقم في الشجرة")
+    return out
 
 
 def q(dsn, sql):
@@ -61,11 +81,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source-dsn", required=True)
     ap.add_argument("--current-dsn", required=True)
-    ap.add_argument("--version", required=True)
+    ap.add_argument("--version", required=True,
+                    help="رقم الترحيل، أو auto = أعلى رقم في مجلد الميجريشنز + ساعة (بحد أقصى اليوم)")
     ap.add_argument("--name", default="money_impl_from_latest")
     ap.add_argument("--outdir", default="supabase/migrations")
     ap.add_argument("--functions", nargs="*", default=DEFAULT_FUNCS)
     a = ap.parse_args()
+
+    if a.version == "auto":
+        a.version = next_version(a.outdir)
 
     new, old, changed, same, wrapped = [], [], [], [], []
     missing = []
