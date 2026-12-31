@@ -1,4 +1,6 @@
 -- اختبار سلوكي: quotations_count في get_dashboard_overview لازم يساوي COUNT(*) من quotes.
+-- المصدر: الكارت في StatsWidget.tsx:113-116 بيفتح /quotations، والراوت
+-- src/routes/_app/quotations/index.tsx بيريدايركت لـ/quotes، و/quotes بتقرا quotes.
 --
 -- العيب اللي بيمنع الاختبار ده: غلاف get_dashboard_overview بينادي
 -- _money_impl_get_dashboard_overview، والجسم ده اتجمّد يوم الـRENAME (١٦ ديسمبر)،
@@ -21,7 +23,8 @@ insert into public.user_roles (user_id, tenant_id, role) values ('e0000000-0000-
 on conflict do nothing;
 insert into public.customers (id, tenant_id, name) values ('e0000000-0000-0000-0000-0000000000c1','e0000000-0000-0000-0000-0000000000b1','probe customer')
 on conflict (id) do nothing;
--- صف في quotes (مسار save_quotation_with_items) وصف في quotations (المسار القديم)
+-- صف في quotes (مصدر /quotes، اللي /quotations بيريدايركت عليه) وصف في quotations
+-- (الجدول القديم) — الاختبار بيتأكد إن العدّاد بيتبع مصدر الصفحة مش الجدول القديم.
 insert into public.quotes (tenant_id, quote_number, customer_id, quote_date, valid_until, status, subtotal, discount_amount, tax_amount, total_amount)
 values ('e0000000-0000-0000-0000-0000000000b1','Q-PROBE-1','e0000000-0000-0000-0000-0000000000c1', CURRENT_DATE, CURRENT_DATE+30, 'draft', 100, 0, 0, 100)
 on conflict do nothing;
@@ -37,9 +40,7 @@ declare
   v_real     bigint;
 begin
   select (public.get_dashboard_overview() ->> 'quotations_count')::bigint into v_reported;
-  select (select count(*) from public.quotes      where tenant_id = 'e0000000-0000-0000-0000-0000000000b1')
-       + (select count(*) from public.quotations where tenant_id = 'e0000000-0000-0000-0000-0000000000b1')
-    into v_real;
+  select count(*) into v_real from public.quotes where tenant_id = 'e0000000-0000-0000-0000-0000000000b1';
   if v_real = 0 then
     raise exception 'TEST SETUP: مفيش عروض أسعار في الشركة، الاختبار مش بيقيس حاجة';
   end if;
