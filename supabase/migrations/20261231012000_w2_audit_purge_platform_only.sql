@@ -38,6 +38,21 @@ select 'W2-03', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_fun
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.oid::regprocedure::text = 'purge_old_audit_records()';
 
+alter table private.w2_definition_snapshot add column if not exists existed boolean not null default true;
+
+insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition, existed)
+select 'W2-03', v.sig, v.sig, null, false
+from (values ('purge_old_audit_records()')) v(sig)
+where to_regprocedure('public.' || v.sig) is null;
+
+do $$
+declare _n int;
+begin
+  select count(*) into _n from private.w2_definition_snapshot
+   where run_tag = 'W2-03' and object_name = 'purge_old_audit_records()';
+  if _n <> 1 then raise exception 'W2-03: سجل ناقص — % صف بدل ١ لهدف الحزمة', _n; end if;
+end $$;
+
 -- شرط الهوية كدالة قابلة للقياس (البوابة بتقيس الشرط نفسه، مش علامة نصية)
 create or replace function private.w2_purge_allowed()
 returns boolean

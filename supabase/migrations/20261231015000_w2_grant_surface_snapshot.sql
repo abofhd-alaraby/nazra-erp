@@ -34,6 +34,14 @@ select 'W2-06', 'public.security_grant_snapshot()',
        (select pg_get_functiondef(p.oid) from pg_proc p
          where p.oid = to_regprocedure('public.security_grant_snapshot()'));
 
+do $$
+declare _n int;
+begin
+  select count(*) into _n from private.w2_object_snapshot
+   where run_tag = 'W2-06' and object_name = 'public.security_grant_snapshot()';
+  if _n <> 1 then raise exception 'W2-06: سجل ناقص — % صف بدل ١ لهدف الحزمة', _n; end if;
+end $$;
+
 create or replace function public.security_grant_snapshot()
 returns table (
   schema_name text,

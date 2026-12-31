@@ -65,6 +65,34 @@ where n.nspname = 'public' and p.oid::regprocedure::text in (
   'count_users_with_sensitive_access()','get_user_limits(uuid)',
   'has_role(uuid,app_role)','is_admin_equivalent_custom_role(uuid,uuid)');
 
+-- (مراجعة #93، البند ٢) الهدف المش موجود بيتسجل صف صريح بـexisted=false،
+-- والتحقق بيفشل لو أي هدف من الـ١١ مالوش صف واحد بالظبط.
+alter table private.w2_definition_snapshot add column if not exists existed boolean not null default true;
+
+insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition, existed)
+select 'W2-02', v.sig, v.sig, null, false
+from (values ('user_permission_matrix(uuid)','compute_permission_matrix(uuid)','get_permission_matrix(uuid)',
+  'effective_section_permission_full(uuid,text,text)','effective_section_permission(uuid,text,text)',
+  'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)',
+  'count_users_with_sensitive_access()','get_user_limits(uuid)',
+  'has_role(uuid,app_role)','is_admin_equivalent_custom_role(uuid,uuid)')) v(sig)
+where to_regprocedure('public.' || v.sig) is null;
+
+do $$
+declare _n int;
+begin
+  select count(*) into _n from private.w2_definition_snapshot
+   where run_tag = 'W2-02'
+     and object_name in ('user_permission_matrix(uuid)','compute_permission_matrix(uuid)','get_permission_matrix(uuid)',
+  'effective_section_permission_full(uuid,text,text)','effective_section_permission(uuid,text,text)',
+  'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)',
+  'count_users_with_sensitive_access()','get_user_limits(uuid)',
+  'has_role(uuid,app_role)','is_admin_equivalent_custom_role(uuid,uuid)');
+  if _n <> 11 then
+    raise exception 'W2-02: سجل ناقص — % صف بدل ١١ لهدف الحزمة', _n;
+  end if;
+end $$;
+
 insert into private.w2_acl_snapshot (run_tag, object_name, signature, grantee, privilege_type)
 select 'W2-02', p.oid::regprocedure::text, p.oid::regprocedure::text,
        case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
