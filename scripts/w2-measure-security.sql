@@ -52,7 +52,7 @@ select * from (
   union all select 'S1a', 'منهم متاحة لـ anon كمان', count(*)::text from sd_auth where anon_exec
   union all select 'S2',  'definer متاحة وفيها صفر إشارة لـ auth.uid() (تخطي الهوية)', count(*)::text from sd_nouid
   union all select 'S3a', 'user_permission_matrix متاحة للمستخدم', case when (select ppm from body) is null then 'MISSING' when exists (select 1 from sd_auth where proname='user_permission_matrix') then '1' else '0' end
-  union all select 'S3b', 'user_permission_matrix فيها فحص مستدعٍ (1 = فيها فحص — كل ما زاد أأمن)', case when (select ppm from body) ~* 'auth\.uid\(\)' then '1' else '0' end
+  union all select 'S3b', 'user_permission_matrix فيها فحص مستدعٍ (1 = فيها فحص — كل ما زاد أأمن)', case when (select ppm from body) ~* 'w2_can_read_permission_data|auth\.uid\(\)' then '1' else '0' end
   union all select 'S3c', 'مسارات مصفوفة الصلاحيات المكشوفة بلا فحص (كل ما قل أأمن)', (
      select count(*)::text from f
      where proname in ('user_permission_matrix','get_permission_matrix','compute_permission_matrix')
@@ -65,11 +65,19 @@ select * from (
   union all select 'S5d', 'fiscal_periods UPDATE: سياسات / بلا فحص صلاحية / بلا أي بوابة', coalesce((select policies||'/'||without_perm_check||'/'||without_any_gate from target_pol where tablename='fiscal_periods' and cmd='UPDATE'),'0/0/0')
   union all select 'S6',  'دوال بتقرا صف بلا فلتر شركة وبعدين ترمي «غير موجود» (مرشحو MS-03/MS-04)', count(*)::text
      from f where def ~* 'raise' and def ~* '(غير موجود|not found|NOT_FOUND|P0002)' and def !~* 'tenant_id'
+  union all select 'S3d', 'قرّاء بيانات صلاحيات مستخدم بلا القاعدة الموحّدة (٧ مسارات، منها effective_section_permission ثلاثية الوسائط) — كل ما قل أأمن', (
+     select count(*)::text from f where proname in ('user_permission_matrix','compute_permission_matrix','get_permission_matrix','effective_section_permission','effective_section_permission_full','effective_permission_item','explicit_section_deny')
+       and def !~* 'w2_can_read_permission_data')
+  union all select 'S8',  'كائنات مسار سجل الحالة/التدقيق في المخطط الخاص موجودة (state_log_write · state_log_trg · state_log_purge) — التنفيذ عبر المشغّل بصلاحية مالك الجدول', (
+     select count(*)::text || '/3' from unnest(array['state_log_write','state_log_trg','state_log_purge']) nm
+     where exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname=nm))
+  union all select 'S8b', 'مشغّلات سجل الحالة المثبتة على الجداول المحمية (٨ متوقعة)', (
+     select count(*)::text || '/8' from pg_trigger t join pg_proc p on p.oid=t.tgfoid where p.proname='state_log_trg' and not t.tgisinternal)
   union all select 'P1',  'تحكم موجب: دوال العميل الأساسية لسه متاحة للمستخدم', (
      select count(*)::text || '/6' from unnest(array['get_current_tenant','has_role','check_section_permission','check_permission_item','post_document_atomic','save_invoice_with_items']) nm
      where exists (select 1 from f where proname = nm and auth_exec))
   union all select 'P2',  'تحكم موجب: الدوال المسحوبة لسه شغالة لـ service_role', (
-     select count(*)::text || '/13' from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+     select count(*)::text || '/12' from pg_proc p join pg_namespace n on n.oid=p.pronamespace
      where n.nspname='public' and p.proname = any(array['assign_new_user_role','purge_old_activity_logs','purge_orphan_activity_logs','recompute_register_balance','ensure_credit_note_posting_accounts','log_slow_query','nz_stock_adjust','platform_grant_admin','platform_revoke_admin','platform_set_subscription','save_user_limits','save_user_permission_changes','create_invite'])
        and has_function_privilege('service_role',p.oid,'EXECUTE'))
 ) t order by item;

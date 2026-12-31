@@ -16,6 +16,21 @@
 -- ============================================================================
 begin;
 
+-- ٠) لقطة تعريف الكائن قبل استبداله (مراجعة الدورة الثانية — اعتراض ٦)
+create schema if not exists private;
+create table if not exists private.w2_definition_snapshot (
+  run_tag     text not null,
+  object_name text not null,
+  signature   text,
+  definition  text,
+  primary key (run_tag, object_name)
+);
+delete from private.w2_definition_snapshot where run_tag = 'W2-03';
+insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition)
+select 'W2-03', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_functiondef(p.oid)
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.oid::regprocedure::text = 'purge_old_audit_records()';
+
 create or replace function public.purge_old_audit_records()
 returns void
 language plpgsql
@@ -52,9 +67,22 @@ begin
      or has_function_privilege('anon', 'public.purge_old_audit_records()', 'EXECUTE') then
     raise exception 'W2-03 فشل التحقق: الدالة لسه متاحة لـ authenticated/anon';
   end if;
-  if pg_get_functiondef('public.purge_old_audit_records()'::regprocedure)
-       !~* 'session_user' then
-    raise exception 'W2-03 فشل التحقق: هوية الصيانة مش مثبتة صريحة';
+  -- تحقق تنفيذي مش نصي: نداء بهوية مستخدم لازم يترفض برمز 42501
+  begin
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000dd', true);
+    perform public.purge_old_audit_records();
+    reset role;
+    raise exception 'W2-03 فشل التحقق التنفيذي: النداء بهوية مستخدم ما اترفضش';
+  exception
+    when insufficient_privilege then
+      reset role;  -- مرفوض كما هو مطلوب
+    when others then
+      reset role;
+      if sqlstate = '42501' then null; else raise; end if;
+  end;
+  if not exists (select 1 from private.w2_definition_snapshot where run_tag = 'W2-03') then
+    raise exception 'W2-03 فشل التحقق: لقطة التعريف مش مكتوبة';
   end if;
 end $$;
 

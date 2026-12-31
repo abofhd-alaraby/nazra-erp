@@ -1,10 +1,15 @@
--- تراجع W2-03: إرجاع النسخة بلا بوابة
-create or replace function public.purge_old_audit_records()
-returns void language plpgsql security definer set search_path to 'pg_catalog'
-as $function$
+-- تراجع W2-03 · بيرجّع التعريف الأصلي من اللقطة (مش نسخة مكتوبة بخط اليد)
+begin;
+do $$
+declare d text;
 begin
-  perform set_config('nazra.audit_retention', 'on', true);
-  delete from public.audit_trail where created_at < now() - interval '1825 days';
-  perform set_config('nazra.audit_retention', 'off', true);
-end;
-$function$;
+  if to_regclass('private.w2_definition_snapshot') is null then
+    raise exception 'W2-03 rollback: لقطة التعريف مش موجودة — مش هخمّن';
+  end if;
+  select definition into d from private.w2_definition_snapshot where run_tag = 'W2-03';
+  if d is null then
+    raise exception 'W2-03 rollback: مفيش تعريف محفوظ';
+  end if;
+  execute d;
+end $$;
+commit;

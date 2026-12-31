@@ -25,7 +25,7 @@ expect() { # name expected_regex sql
   fi
 }
 echo "== الموجة ٢: اختبارات سلوك =="
-expect "T1  سيلز ما يقراش مصفوفة صلاحيات زميل"        'W2_FORBIDDEN|PERMISSION_DENIED' "$(as_user $U_SALES "select count(*) from public.user_permission_matrix('$U_ADMIN');")"
+expect "T1  سيلز ما يقراش مصفوفة صلاحيات زميل"        'W2_FORBIDDEN|PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select count(*) from public.user_permission_matrix('$U_ADMIN');")"
 expect "T2  سيلز يقرا مصفوفة صلاحياته هو (موجب)"      '^[1-9][0-9]*$' "$(as_user $U_SALES "select count(*) from public.user_permission_matrix('$U_SALES');")"
 expect "T3  أدمن يقرا مصفوفة صلاحيات سيلز (موجب)"     '^[1-9][0-9]*$' "$(as_user $U_ADMIN "select count(*) from public.user_permission_matrix('$U_SALES');")"
 expect "T4  سيلز يمسح بند فاتورة (لازم صفر صفوف)"     '^0$|permission denied' "$(as_user $U_SALES "with d as (delete from public.invoice_items where id='$II_A' returning 1) select count(*) from d;")"
@@ -40,10 +40,20 @@ expect "T12 مستخدم بينادي assign_new_user_role (لازم رفض)" 'p
 expect "T13 سيلز يقرا بنود فاتورة شركته (موجب)"       '^1$'          "$(as_user $U_SALES "select count(*) from public.invoice_items where id='$II_A';")"
 expect "T14 سيلز يقرا بنود شركة تانية (لازم صفر)"     '^0$'          "$(as_user $U_SALES "select count(*) from public.invoice_items where id='$II_B';")"
 expect "T15 دوال العميل الأساسية لسه متاحة (موجب)"    '^6/6$'        "select count(*)::text||'/6' from unnest(array['get_current_tenant','has_role','check_section_permission','check_permission_item','post_document_atomic','save_invoice_with_items']) nm where exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=nm and has_function_privilege('authenticated',p.oid,'EXECUTE'));"
-expect "T16 الدوال المسحوبة لسه شغالة للخدمة (موجب)"  '^13/13$'      "select count(*)::text||'/13' from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname = any(array['assign_new_user_role','state_log_write','purge_old_activity_logs','purge_orphan_activity_logs','recompute_register_balance','ensure_credit_note_posting_accounts','log_slow_query','nz_stock_adjust','platform_grant_admin','platform_revoke_admin','platform_set_subscription','save_user_limits','save_user_permission_changes','create_invite']) and has_function_privilege('service_role',p.oid,'EXECUTE');"
+expect "T16 الدوال المسحوبة لسه شغالة للخدمة (موجب)"  '^12/12$'      "select count(*)::text||'/12' from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname = any(array['assign_new_user_role','purge_old_activity_logs','purge_orphan_activity_logs','recompute_register_balance','ensure_credit_note_posting_accounts','log_slow_query','nz_stock_adjust','platform_grant_admin','platform_revoke_admin','platform_set_subscription','save_user_limits','save_user_permission_changes','create_invite']) and has_function_privilege('service_role',p.oid,'EXECUTE');"
 expect "T17 مسح سجل التدقيق شغال لدور الصيانة (موجب)" '^$' "select public.purge_old_audit_records();"
 expect "T18 أدمن الشركة بيقرا حدود المعدّل (موجب)" '^[1-9][0-9]*$' "$(as_user $U_ADMIN "select count(*) from public.rate_limit_config;")"
 expect "T19 سيلز يستجوب صلاحيات عضو شركة تانية (لازم رفض)" 'PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select public.effective_permission_item('bbbbbbbb-0000-0000-0000-000000000001','invoices.delete_line');")"
 expect "T20 سيلز يستجوب صلاحيات نفسه (موجب)" '^[tf]$' "$(as_user $U_SALES "select public.effective_permission_item('$U_SALES','invoices.delete_line');")"
+
+# T21 (مراجعة #93، اعتراض ٢): سجل الحالة والتدقيق لسه بيتكتبوا بعد الحزم — والكائن في المخطط الخاص
+expect "T21 سجل الحالة والتدقيق بيستمرا بعد الحزم (موجب)" '^ok [1-9][0-9]* [1-9][0-9]*$' "\
+begin; \
+create temp table _sl as select count(*) c from private.state_log; \
+create temp table _at as select count(*) c from public.audit_trail; \
+update public.invoices set subtotal = coalesce(subtotal,0) + 1 where id = (select id from public.invoices where status in ('draft','pending') order by id limit 1); \
+select 'ok '||((select count(*) from private.state_log)-(select c from _sl))||' '||((select count(*) from public.audit_trail)-(select c from _at)); \
+rollback;"
+
 echo "== النتيجة: نجح $pass · فشل $fail =="
 [ "$fail" -eq 0 ]

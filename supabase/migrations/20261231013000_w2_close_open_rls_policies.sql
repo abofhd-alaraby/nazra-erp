@@ -41,13 +41,22 @@ create table if not exists private.w2_policy_snapshot (
 
 delete from private.w2_policy_snapshot where run_tag = 'W2-04';
 
+-- اللقطة بتغطي **بالظبط** مجموعة التغيير: كل سياسة بينشأها أو يشيلها الملف.
+-- (مراجعة الدورة الثانية — اعتراض ٤: اللي بيتاخد لازم يساوي اللي بيتغيّر.)
+create temp table if not exists _w2_policy_change_set on commit drop as
+select * from (values
+  ('invoice_items',     'invoice_items_delete_policy'),
+  ('invoice_items',     'invoice_items_delete_permission_gate'),
+  ('rate_limit_config', 'Admins can manage rate limit config'),
+  ('rate_limit_config', 'platform admins manage rate limit config'),
+  ('rate_limit_config', 'Admins can view rate limit config')
+) v(tablename, policyname);
+
 insert into private.w2_policy_snapshot (run_tag, schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check)
-select 'W2-04', schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
-from pg_policies
-where schemaname = 'public'
-  and ((tablename = 'invoice_items'     and cmd = 'DELETE')
-    or (tablename = 'rate_limit_config')
-    or (tablename = 'fiscal_periods'    and cmd = 'UPDATE'));
+select 'W2-04', p.schemaname, p.tablename, p.policyname, p.permissive, p.roles, p.cmd, p.qual, p.with_check
+from pg_policies p
+join _w2_policy_change_set c on c.tablename = p.tablename and c.policyname = p.policyname
+where p.schemaname = 'public';
 
 -- ١) invoice_items DELETE: إسقاط سياسة الدور المفتوحة + سياسة واحدة مقيّدة
 drop policy if exists invoice_items_delete_policy on public.invoice_items;
@@ -112,17 +121,42 @@ begin
     raise exception 'W2-04: سياسة الحذف الجديدة مش موجودة أو مش مقيّدة بشركة';
   end if;
 
-  -- (ب) تنفيذ حقيقي: مستخدم عشوائي مش أدمن ومش حامل الصلاحية ⇒ البوابة بترفض
+  -- (ب) تنفيذ حقيقي: مستخدم عشوائي مش أدمن ومش حامل الصلاحية ⇒ البوابة بترفض.
+  --     **رفض الصلاحية ≠ فشل التنفيذ:** أي خطأ غير متوقّع بيفشل الملف،
+  --     عشان ما نعدّش «مقدرتش أقيس» على إنه «البوابة شغالة».
+  -- شرط مسبق: الدالتين نفسهم قابلين للتنفيذ — عشان ما نخلطش «الدالة مش متاحة»
+  -- مع «البوابة رفضت».
+  if not has_function_privilege('authenticated', 'public.check_permission_item(text)', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'public.has_role(uuid,public.app_role)', 'EXECUTE') then
+    raise exception 'W2-04: دالة الفحص نفسها مش متاحة للمستخدم — الفحص مش مقيس';
+  end if;
+
   begin
     set local role authenticated;
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000cc', true);
     _gate_returns_true := coalesce(public.check_permission_item('invoices.delete_line'), true);
     _admin_role_true  := coalesce(public.has_role('00000000-0000-0000-0000-0000000000cc'::uuid, 'admin'::public.app_role), true);
-  exception when others then
-    _gate_returns_true := false;
-    _admin_role_true  := false;
+  exception
+    when insufficient_privilege then
+      -- 42501 = النظام رفض العملية (بوابة أو صلاحية). ده **رفض**، مش فشل قياس.
+      reset role;
+      _gate_returns_true := false;
+      _admin_role_true  := false;
+    when others then
+      reset role;
+      raise exception 'W2-04: تعذّر قياس البوابة (%) — الفحص مش مقيس', sqlerrm;
   end;
   reset role;
+
+  -- (ب٢) اللقطة = مجموعة التغيير بالظبط
+  if exists (
+    select 1 from private.w2_policy_snapshot s
+    where s.run_tag = 'W2-04'
+      and not exists (select 1 from _w2_policy_change_set c
+                       where c.tablename = s.tablename and c.policyname = s.policyname)
+  ) then
+    raise exception 'W2-04: لقطة السياسات فيها صفوف برّه مجموعة التغيير';
+  end if;
 
   if _gate_returns_true then
     raise exception 'W2-04: check_permission_item رجّعت true لمستخدم عشوائي — البوابة شكلية';

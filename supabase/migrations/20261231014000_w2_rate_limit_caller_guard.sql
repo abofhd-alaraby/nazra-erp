@@ -4,8 +4,25 @@
 -- القياس: الدالة definer، مناحة للمستخدم، وجسمها فيه صفر إشارة لـ auth.uid()،
 --   وبتاخد _user_id كوسيط ⇒ أي مستخدم بيناديها بمعرّف زميل فيستهلك حدّه
 --   (تعطيل خدمة موجّه). مسار وظايف الحافة بيستخدم service_role فمش بيتأثر.
+-- مراجعة #93 (الدورة الثانية) اعتراض ٢: الملف ده كان الملف الوحيد اللي بيعتمد على
+-- المشغّل في المعاملة. دلوقتي بيفتح معاملته بنفسه زي الخمسة التانيين، والبوابة
+-- قبل الـcommit، وحالة الخروج واحدة: نجاح = كل التغييرات ثابتة، فشل = ولا تغيير.
 -- تراجع: supabase/rollbacks/20261231014000_w2_rate_limit_caller_guard_rollback.sql
 -- ============================================================================
+begin;
+
+-- ٠) لقطة تعريف الكائن قبل استبداله
+create schema if not exists private;
+create table if not exists private.w2_definition_snapshot (
+  run_tag text not null, object_name text not null, signature text, definition text,
+  primary key (run_tag, object_name)
+);
+delete from private.w2_definition_snapshot where run_tag = 'W2-05';
+insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition)
+select 'W2-05', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_functiondef(p.oid)
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.oid::regprocedure::text = 'check_rate_limit(uuid,text)';
+
 CREATE OR REPLACE FUNCTION public.check_rate_limit(_user_id uuid, _endpoint text)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -65,3 +82,5 @@ begin
     raise exception 'W2-05 فشل التحقق: البوابة مش موجودة';
   end if;
 end $$;
+
+commit;
