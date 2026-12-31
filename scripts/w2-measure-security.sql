@@ -52,7 +52,11 @@ select * from (
   union all select 'S1a', 'منهم متاحة لـ anon كمان', count(*)::text from sd_auth where anon_exec
   union all select 'S2',  'definer متاحة وفيها صفر إشارة لـ auth.uid() (تخطي الهوية)', count(*)::text from sd_nouid
   union all select 'S3a', 'user_permission_matrix متاحة للمستخدم', case when (select ppm from body) is null then 'MISSING' when exists (select 1 from sd_auth where proname='user_permission_matrix') then '1' else '0' end
-  union all select 'S3b', 'user_permission_matrix بتفحص المستدعي (auth.uid)', case when (select ppm from body) ~* 'auth\.uid\(\)' then '1' else '0' end
+  union all select 'S3b', 'user_permission_matrix فيها فحص مستدعٍ (1 = فيها فحص — كل ما زاد أأمن)', case when (select ppm from body) ~* 'auth\.uid\(\)' then '1' else '0' end
+  union all select 'S3c', 'مسارات مصفوفة الصلاحيات المكشوفة بلا فحص (كل ما قل أأمن)', (
+     select count(*)::text from f
+     where proname in ('user_permission_matrix','get_permission_matrix','compute_permission_matrix')
+       and auth_exec and def !~* 'PERMISSION_DENIED|PERMISSION_SCOPE_DENIED')
   union all select 'S4a', 'purge_old_audit_records متاحة للمستخدم', case when exists (select 1 from sd_auth where proname='purge_old_audit_records') then '1' else '0' end
   union all select 'S4b', 'purge_old_audit_records فيها فلتر شركة', case when (select purge from body) ~* 'tenant_id' then '1' else '0' end
   union all select 'S5a', 'invoice_items DELETE: سياسات / بلا فحص صلاحية / بلا أي بوابة', coalesce((select policies||'/'||without_perm_check||'/'||without_any_gate from target_pol where tablename='invoice_items' and cmd='DELETE'),'0/0/0')
