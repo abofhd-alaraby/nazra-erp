@@ -142,6 +142,42 @@ reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "0"
 
+echo "== Q. مفيش جدول هوية — «مش قادر أتحقق» (6) مش «مش مسجّلة» (4)"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_IDENTITY='NO_IDENTITY_TABLE|copy|-|127.0.0.1|5432|postgres' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "6"
+check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
+
+echo "== R. conn.sh بيحدد التوقّع — مستقل ولا لأ؟"
+reset_log
+cp "$TMP/repo/scripts/conn.sh" "$TMP/conn.bak"
+printf 'export NAZRA_EXPECTED_TARGET=ref:testref0000000000000
+' >> "$TMP/repo/scripts/conn.sh"
+OUT=$(APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "2"
+check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
+cp "$TMP/conn.bak" "$TMP/repo/scripts/conn.sh"
+
+echo "== S. ملف expected_target مستقل عن البيئة — والتعارض بيرفض"
+printf 'ref:testref0000000000000
+' > "$TMP/repo/scripts/deploy/expected_target"
+reset_log
+OUT=$(env -u NAZRA_EXPECTED_TARGET APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code (الملف لوحده)" "$RC" "0"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code (تعارض)" "$RC" "4"
+check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
+rm -f "$TMP/repo/scripts/deploy/expected_target"
+
+echo "== T. تغيير هوية قائمة — لازم --replace"
+reset_log
+OUT=$(bash "$TMP/repo/scripts/deploy/register_target.sh" --ref otherref000000000000 --environment copy --confirm otherref000000000000 2>&1); RC=$?
+check "exit code (بلا replace)" "$RC" "2"
+reset_log
+OUT=$(bash "$TMP/repo/scripts/deploy/register_target.sh" --ref otherref000000000000 --environment copy --confirm otherref000000000000 --replace testref0000000000000 2>&1); RC=$?
+check "exit code (مع replace)" "$RC" "0"
+
 echo "== I. الباب القديم apply_package.sh — نفس البوابات"
 reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref000000000000 bash "$TMP/repo/scripts/deploy/apply_package.sh" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
@@ -169,6 +205,10 @@ reset_log
 OUT=$(bash "$TMP/repo/scripts/deploy/register_target.sh" --ref testref --environment copy --confirm testref 2>&1); RC=$?
 check "exit code" "$RC" "2"
 check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
+
+echo "== U. اسم القاعدة مش جزء من المقارنة (فحص ثابت على ملفات القرار)"
+check "target_assert.sql بلا current_database" "$(grep -c 'current_database' "$TMP/repo/scripts/deploy/target_assert.sql" || true)" "0"
+check "target_guard.sh بلا current_database" "$(grep -c 'current_database' "$TMP/repo/scripts/deploy/target_guard.sh" || true)" "0"
 
 echo
 if [ "$fail" -ne 0 ]; then

@@ -16,12 +16,13 @@
 # هوية تتقارن بيها لسه.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-REF=""; ENVN=""; CONFIRM=""
+REF=""; ENVN=""; CONFIRM=""; REPLACE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ref) REF="${2:-}"; shift 2 ;;
     --environment) ENVN="${2:-}"; shift 2 ;;
     --confirm) CONFIRM="${2:-}"; shift 2 ;;
+    --replace) REPLACE="${2:-}"; shift 2 ;;
     *) echo "FAIL: وسيط مش معروف: $1"; exit 2 ;;
   esac
 done
@@ -50,9 +51,22 @@ ADDR=$(printf '%s' "$PROBE" | cut -d'|' -f4)
 PORT=$(printf '%s' "$PROBE" | cut -d'|' -f5)
 DB=$(printf '%s' "$PROBE" | cut -d'|' -f6)
 
+# «مش قادر أتحقق» ≠ «مش مسجّلة»: جدول الهوية نفسه مش موجود = الترحيل لسه ما اتطبقش.
+if [ "$CUR_REF" = "NO_IDENTITY_TABLE" ]; then
+  echo "REFUSED (identity unverifiable): مفيش جدول deployment_identity على القاعدة دي."
+  echo "  طبّق الترحيل 20261231123000 الأول (مرة واحدة، بـpsql مباشر — مفيش هوية تتقارن بيها لسه)."
+  exit 6
+fi
+# تغيير هوية قائمة فعل واعٍ: لازم --replace يطابق الهوية الحالية بالحرف.
+if [ "$CUR_REF" != "UNREGISTERED" ] && [ "$CUR_REF" != "$REF" ] && [ "$REPLACE" != "$CUR_REF" ]; then
+  echo "REFUSED: القاعدة مسجّلة بالفعل ref:$CUR_REF، وانت بتسجل ref:$REF."
+  echo "  لو ده مقصود: --replace $CUR_REF"
+  exit 2
+fi
+
 echo "القاعدة اللي متصل بيها:"
-echo "  db        : $DB"
-echo "  address   : $ADDR:$PORT"
+echo "  db        : $DB  (تشخيص، مش جزء من الهوية)"
+echo "  address   : $ADDR:$PORT  (علامة قدم، مش اعتماد)"
 echo "  الحالة    : ref=$CUR_REF environment=$CUR_ENV"
 echo "هتتسجل الهوية:"
 echo "  ref         : $REF"

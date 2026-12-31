@@ -57,7 +57,7 @@ if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|roll
 fi
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-for f in target_assert.sql target_guard.sh target_identity.sql; do
+for f in target_assert.sql target_guard.sh target_identity.sql catalog_signature.sql; do
   [ -f "$HERE/$f" ] || { echo "FAIL: $HERE/$f مش موجود — بوابة ناقصة، ومفيش تنفيذ ببوابة ناقصة."; exit 2; }
 done
 if [ ! -f "$HERE/../conn.sh" ]; then
@@ -67,6 +67,12 @@ if [ ! -f "$HERE/../conn.sh" ]; then
   exit 2
 fi
 . "$HERE/../conn.sh"
+# التوقّع مايجيش من ملف الاتصال: لو conn.sh بيحدد NAZRA_EXPECTED_TARGET، الغلطة اللي
+# بتحرّك العنوان هتحرّك التوقّع معاها، والمقارنة تبقى غلط-مع-غلط.
+if grep -q 'NAZRA_EXPECTED_TARGET' "$HERE/../conn.sh" 2>/dev/null; then
+  echo "REFUSED (target): conn.sh بيحدد NAZRA_EXPECTED_TARGET — التوقّع لازم يكون مستقل عن إعداد الاتصال."
+  exit 2
+fi
 # 5432 إجباري. مفيش fallback للـpooler: الـpooler في وضع transaction بيسيب المعاملة مفتوحة.
 export PGPORT=5432
 PSQL=${PSQL_BIN:-/usr/bin/psql}   # PSQL_BIN: for the refusal tests only (stub psql)
@@ -94,57 +100,9 @@ case "$GATE" in
      exit 4 ;;
 esac
 
-# Catalog signature: what the claim covers is what is measured.
-CATSIG_SQL="
-select md5(string_agg(x, '|' order by x)) from (
-  select 'F:'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||md5(p.prosrc)||':'||p.prosecdef::text||':'||coalesce(p.proconfig::text,'')||':'||coalesce(p.proacl::text,'')||':'||coalesce(l.lanname,'')||':'||coalesce(pg_get_userbyid(p.proowner),'') x
-    from pg_proc p join pg_namespace n on n.oid=p.pronamespace left join pg_language l on l.oid=p.prolang where n.nspname='public'
-  union all
-  select 'C:'||c.relname||':'||c.relkind::text||':'||c.relrowsecurity::text||':'||c.relforcerowsecurity::text||':'||coalesce(c.relacl::text,'')||':'||coalesce(c.reloptions::text,'')||':'||coalesce(pg_get_userbyid(c.relowner),'')
-    from pg_class c join pg_namespace n on n.oid=c.relnamespace
-   where n.nspname='public' and c.relkind in ('r','v','m','p','f','S')
-  union all
-  select 'A:'||c.relname||'.'||a.attname||':'||format_type(a.atttypid,a.atttypmod)||':'||a.attnotnull::text||':'||coalesce(pg_get_expr(d.adbin,d.adrelid),'')||':'||coalesce(a.attacl::text,'')||':'||a.attidentity::text||':'||a.attgenerated::text
-    from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace
-    left join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum
-   where n.nspname='public' and a.attnum>0 and not a.attisdropped and c.relkind in ('r','v','m','p','f')
-  union all
-  select 'I:'||schemaname||'.'||indexname||':'||md5(indexdef) from pg_indexes where schemaname='public'
-  union all
-  select 'V:'||c.relname||':'||md5(pg_get_viewdef(c.oid))
-    from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('v','m')
-  union all
-  select 'T:'||t.tgname||':'||t.tgrelid::regclass::text||':'||t.tgenabled::text||':'||t.tgfoid::regproc::text
-    from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
-   where n.nspname='public' and not t.tgisinternal
-  union all
-  select 'P:'||pol.polname||':'||pol.polrelid::regclass::text||':'||pol.polcmd::text||':'||coalesce(pol.polroles::text,'')||':'||coalesce(pg_get_expr(pol.polqual,pol.polrelid),'')||':'||coalesce(pg_get_expr(pol.polwithcheck,pol.polrelid),'')
-    from pg_policy pol join pg_class c on c.oid=pol.polrelid join pg_namespace n on n.oid=c.relnamespace
-   where n.nspname='public'
-  union all
-  select 'K:'||con.conname||':'||con.conrelid::regclass::text||':'||pg_get_constraintdef(con.oid)
-    from pg_constraint con join pg_class c on c.oid=con.conrelid join pg_namespace n on n.oid=c.relnamespace
-   where n.nspname='public'
-  union all
-  select 'Y:'||t.typname||':'||t.typtype::text||':'||coalesce(t.typrelid::text,'')||':'||coalesce(t.typacl::text,'')||':'||coalesce((select string_agg(e.enumlabel, ',' order by e.enumsortorder) from pg_enum e where e.enumtypid=t.oid),'')
-    from pg_type t join pg_namespace n on n.oid=t.typnamespace where n.nspname='public'
-  union all
-  select 'R:'||r.rulename||':'||c.relname||':'||md5(pg_get_ruledef(r.oid))
-    from pg_rewrite r join pg_class c on c.oid=r.ev_class join pg_namespace n on n.oid=c.relnamespace
-   where n.nspname='public'
-  union all
-  select 'X:'||e.extname||':'||e.extversion from pg_extension e
-  union all
-  select 'D:'||coalesce(pg_get_userbyid(d.defaclrole),'')||':'||coalesce(d.defaclnamespace::regnamespace::text,'')||':'||d.defaclobjtype::text||':'||d.defaclacl::text
-    from pg_default_acl d
-  union all
-  select 'S:'||c.relname||':'||s.seqstart::text||':'||s.seqincrement::text||':'||s.seqmax::text||':'||s.seqmin::text||':'||s.seqcycle::text
-    from pg_sequence s join pg_class c on c.oid=s.seqrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'
-  union all
-  select 'G:'||n.nspname||':'||coalesce(n.nspacl::text,'') from pg_namespace n where n.nspname='public'
-) s"
-
-BEFORE=$($PSQL -X -At -c "$CATSIG_SQL")
+# Catalog signature: what the claim covers is what is measured. The SQL lives in
+# catalog_signature.sql so the refusal test measures the same thing this runner does.
+BEFORE=$($PSQL -X -At -f "$HERE/catalog_signature.sql")
 
 NAME=$(basename "$FILE" .sql)
 # الاسم بيدخل في SQL كسطر السجل: شكل ثابت، وإلا رفض قبل أي اتصال.
@@ -186,7 +144,7 @@ SQL
 OUT=$($PSQL -X -At --single-transaction -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=$?
 rm -f "$WRAP"
 
-AFTER=$($PSQL -X -At -c "$CATSIG_SQL")
+AFTER=$($PSQL -X -At -f "$HERE/catalog_signature.sql")
 
 if [ "${APPLY:-0}" != "1" ]; then
   # الـdry run بيعرض نفس اللي هيحصل: لو الحزمة كانت هتفشل، هو بيفشل.

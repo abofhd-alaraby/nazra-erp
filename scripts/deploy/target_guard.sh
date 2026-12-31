@@ -38,10 +38,26 @@ target_guard_unverifiable() {
   exit 6
 }
 
+# التوقّع لازم يكون مستقل عن إعداد الاتصال: ملف `expected_target` جانب البوابة
+# (بيتحفظ مع الكود) هو المصدر الأول. متغيّر البيئة مقبول بس لو الملف فاضي، ولو
+# الاتنين موجودين لازم يتفقوا. `conn.sh` ممنوع يحتوي على NAZRA_EXPECTED_TARGET
+# (الرانر بيرفض قبل ما يقرا البوابة) — عشان الغلطة اللي بتحرّك العنوان ماتحرّكش
+# التوقّع معاه.
 target_guard_expected() {
-  local e="${NAZRA_EXPECTED_TARGET:-}"
+  local e="" fval="" f="$TARGET_GUARD_DIR/expected_target"
+  if [ -f "$f" ]; then
+    fval=$(grep -E '^ref:[a-z0-9]{20}$' "$f" | head -1)
+  fi
+  if [ -n "$fval" ]; then
+    if [ -n "${NAZRA_EXPECTED_TARGET:-}" ] && [ "$NAZRA_EXPECTED_TARGET" != "$fval" ]; then
+      target_guard_refuse "الملف expected_target بيقول '$fval' والبيئة بتقول '$NAZRA_EXPECTED_TARGET' — تعارض، ومفيش تنفيذ."
+    fi
+    e="$fval"
+  else
+    e="${NAZRA_EXPECTED_TARGET:-}"
+  fi
   if [ -z "$e" ]; then
-    target_guard_refuse "NAZRA_EXPECTED_TARGET مش متحدد — مفيش تنفيذ على وجهة مش معلنة.
+    target_guard_refuse "مفيش توقّع معلن (لا scripts/deploy/expected_target ولا NAZRA_EXPECTED_TARGET) — مفيش تنفيذ على وجهة مش معلنة.
   الاعتماد المقبول: ref:<project_ref>
   (host:<host>:<port> مش اعتماد — سجّل الهوية بـregister_target.sh واستخدم الـref.)"
   fi
@@ -96,6 +112,9 @@ target_guard_assert() {
 
   local want_ref
   want_ref=${expected#ref:}
+  if [ "$TG_REF" = "NO_IDENTITY_TABLE" ]; then
+    target_guard_unverifiable "مفيش جدول deployment_identity — الهوية مش قابلة للتحقق (مش نفس «مش مسجّلة»). طبّق الترحيل 20261231123000 الأول."
+  fi
   if [ "$TG_REF" = "UNREGISTERED" ]; then
     target_guard_refuse "القاعدة ($TG_ADDR:$TG_PORT/$TG_DB) مش مسجّلة بهوية، والمقصود ref:$want_ref.
   سجّل الهوية الأول: scripts/deploy/register_target.sh"

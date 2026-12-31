@@ -39,12 +39,13 @@ done
 q -c "create table public.backup_runs(status text, size_bytes bigint, sha256 text, location text, kind text, finished_at timestamptz);" >/dev/null
 refresh_backup() { q -c "update public.backup_runs set status='ok', size_bytes=1024, sha256=repeat('a',64), location='drive:/test', kind='full', finished_at=now();" >/dev/null; }
 q -c "insert into public.backup_runs values ('ok',1024,repeat('a',64),'drive:/test','full',now());" >/dev/null
-q -c "create table public.canary(id int primary key); insert into public.canary values (1);" >/dev/null
+# التسلسل مش بيتأثر بالتراجع: قيمته بتثبت إن محاولة كتابة وصلت الجدول حتى لو
+# الصف اترجع. عدّ الصفوف لوحده مش بيثبت «صفر أثر» — دي الطبقة التانية.
+q -c "create sequence public.canary_seq; create table public.canary(id int primary key default nextval('public.canary_seq')); insert into public.canary default values;" >/dev/null
+seqval() { "$PSQL" -X -At -c "select last_value from public.canary_seq"; }
 
-sig() { "$PSQL" -X -At -c "select md5(string_agg(x,'|' order by x)) from (
-  select 'R:'||relname||':'||relkind::text x from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'
-  union all select 'A:'||relname||'.'||attname x from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and a.attnum>0 and not a.attisdropped
-) s"; }
+# نفس البصمة اللي الرانر بيقيس بيها (ملف واحد للاتنين، مفيش نسختين تختلفوا).
+sig() { "$PSQL" -X -At -f "$ROOT/scripts/deploy/catalog_signature.sql"; }
 rows() { "$PSQL" -X -At -c "select (select count(*) from public.canary)||'|'||(select count(*) from public.migration_log)"; }
 
 mkdir -p "$TMP/repo/scripts/deploy"
@@ -59,22 +60,23 @@ RUN="$TMP/repo/scripts/deploy/run_package.sh"
 APPLY="$TMP/repo/scripts/deploy/apply_package.sh"
 REG="$TMP/repo/scripts/deploy/register_target.sh"
 
-printf 'insert into public.canary select coalesce(max(id),0)+1 from public.canary;\n' > "$TMP/pkg.sql"
+printf 'insert into public.canary default values;\n' > "$TMP/pkg.sql"
 SHA=$(sha256sum "$TMP/pkg.sql" | cut -d' ' -f1)
-printf 'insert into public.canary select coalesce(max(id),0)+1 from public.canary;\n-- b\n' > "$TMP/pkgB.sql"
+printf 'insert into public.canary default values;\n-- b\n' > "$TMP/pkgB.sql"
 SHA_B=$(sha256sum "$TMP/pkgB.sql" | cut -d' ' -f1)
-printf 'insert into public.canary values (999);\ninsert into public.no_such_table values (1);\n' > "$TMP/pkgBad.sql"
+printf 'insert into public.canary default values;\ninsert into public.no_such_table values (1);\n' > "$TMP/pkgBad.sql"
 SHA_BAD=$(sha256sum "$TMP/pkgBad.sql" | cut -d' ' -f1)
 
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "  PASS $1 ($3)"; else echo "  FAIL $1 — متوقع '$3' وطلع '$2'"; fail=1; fi; }
 
 echo "== D. قاعدة مش مسجّلة — رفض (حالة معروفة، مش 'مش قادر أتحقق')"
-BEFORE_ROWS=$(rows)
+BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 echo "$OUT" | grep -q 'مش مسجّلة' && echo "  PASS رسالة 'مش مسجّلة'" || { echo "  FAIL رسالة غلط"; echo "$OUT" | head -3; fail=1; }
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "صفر محاولة كتابة (تسلسل)" "$(seqval)" "$BEFORE_SEQ"
 
 echo "== التسجيل (register_target.sh) — الفعل الإنساني الوحيد برّه البوابة"
 OUT=$(bash "$REG" --ref testref0000000000000 --environment copy --confirm testref0000000000000 2>&1); RC=$?
@@ -82,22 +84,26 @@ check "exit code" "$RC" "0"
 check "host_marker بلا قناع" "$(q -c 'select host_marker from public.deployment_identity')" "127.0.0.1:$PORT"
 
 echo "== A. ref غلط"
-BEFORE_SIG=$(sig); BEFORE_ROWS=$(rows)
+BEFORE_SIG=$(sig); BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 echo "$OUT" | grep -q 'REFUSED (target)' && echo "  PASS رفض الوجهة" || { echo "  FAIL رفض تاني"; fail=1; }
 check "canary|migration_log" "$(rows)" "$BEFORE_ROWS"
 check "بصمة الكتالوج" "$(sig)" "$BEFORE_SIG"
+check "صفر محاولة كتابة (تسلسل)" "$(seqval)" "$BEFORE_SEQ"
 
 echo "== B. مفيش وجهة معلنة"
+BEFORE_SEQ=$(seqval)
 OUT=$(env -u NAZRA_EXPECTED_TARGET APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 
 echo "== C. صيغة host — مش اعتماد"
+BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET="host:127.0.0.1:$PORT" APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "صفر محاولة كتابة (تسلسل)" "$(seqval)" "$BEFORE_SEQ"
 
 echo "== E. وجهة صح — تنفيذ وسجل في معاملة واحدة"
 refresh_backup
@@ -111,13 +117,14 @@ check "target_host بلا قناع" "$(q -c "select target_host from public.migr
 check "environment" "$(q -c "select environment from public.migration_log where file_sha256='$SHA'")" "copy"
 check "attempt_id موجود" "$(q -c "select (attempt_id is not null)::text from public.migration_log where file_sha256='$SHA'")" "true"
 
-echo "== F. حزمة بتفشل — رجوع، وصفر صف"
+echo "== F. حزمة بتفشل — رجوع، وصفر صف (والتسلسل بيثبت إن المحاولة وصلت)"
 refresh_backup
-BEFORE_ROWS=$(rows)
+BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgBad.sql" "$SHA_BAD" 2>&1); RC=$?
 check "exit code" "$RC" "3"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 check "مفيش صف للحزمة الفاشلة" "$(q -c "select count(*) from public.migration_log where file_sha256='$SHA_BAD'")" "0"
+check "التسلسل زاد (محاولة وصلت واترجرعت)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
 
 echo "== G. نمط دوال مطلوب ومفيش دالة مطابقة — رجوع كامل، مش 'اتنفذ ومش مقاس'"
 refresh_backup
@@ -162,6 +169,23 @@ check "exit code" "$RC" "3"
 echo "$OUT" | grep -q 'TARGET_MOVED' && echo "  PASS TARGET_MOVED من جوه المعاملة" || { echo "  FAIL مفيش TARGET_MOVED"; echo "$OUT" | head -4; fail=1; }
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 q -c "update public.deployment_identity set host_marker='127.0.0.1:$PORT'" >/dev/null
+
+echo "== R. علامة العنوان ناقصة — رفض (مش تخطي)"
+refresh_backup
+q -c "update public.deployment_identity set host_marker = null" >/dev/null
+BEFORE_ROWS=$(rows)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
+check "exit code" "$RC" "3"
+echo "$OUT" | grep -q 'TARGET_MARKER_MISSING' && echo "  PASS TARGET_MARKER_MISSING" || { echo "  FAIL مفيش رفض"; echo "$OUT" | head -4; fail=1; }
+check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+
+echo "== S. تغيير هوية قائمة — لازم --replace"
+OUT=$(bash "$REG" --ref otherref000000000000 --environment copy --confirm otherref000000000000 2>&1); RC=$?
+check "exit code (بلا replace)" "$RC" "2"
+OUT=$(bash "$REG" --ref otherref000000000000 --environment copy --confirm otherref000000000000 --replace testref0000000000000 2>&1); RC=$?
+check "exit code (مع replace)" "$RC" "0"
+check "الهوية اتغيرت" "$(q -c 'select project_ref from public.deployment_identity')" "otherref000000000000"
+q -c "update public.deployment_identity set project_ref='testref0000000000000', host_marker=host(inet_server_addr())||':'||inet_server_port()" >/dev/null
 
 echo "== I. الباب القديم apply_package.sh — نفس البوابات"
 BEFORE_ROWS=$(rows)

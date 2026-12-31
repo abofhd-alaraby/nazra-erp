@@ -20,7 +20,8 @@ select coalesce((select project_ref from public.deployment_identity), 'UNREGISTE
        || '|' || coalesce(inet_server_port()::text, '-')
        || '|' || current_database();
 \else
-select 'UNREGISTERED' || '|' || 'copy' || '|' || '-'
+-- جدول مش موجود = «مش قادر أتحقق» (6)، مش «مش مسجّلة» (4). الاتنين مش حالة واحدة.
+select 'NO_IDENTITY_TABLE' || '|' || 'copy' || '|' || '-'
        || '|' || coalesce(host(inet_server_addr()), 'local')
        || '|' || coalesce(inet_server_port()::text, '-')
        || '|' || current_database();
