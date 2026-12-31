@@ -2,7 +2,6 @@ import { useState, useMemo } from "react";
 import type { InvoicePaymentMethod } from "../../../supabase/functions/_shared/payment-methods";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import {
   Dialog,
   DialogContent,
@@ -40,7 +39,6 @@ export default function MultiInvoiceSettlement({
   preselectedCustomerId,
 }: Props) {
   const { toast } = useToast();
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [customerId, setCustomerId] = useState(preselectedCustomerId || "");
   const [totalAmount, setTotalAmount] = useState("");
@@ -48,12 +46,26 @@ export default function MultiInvoiceSettlement({
   const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(
     new Set(),
   );
+  const [cashRegisterId, setCashRegisterId] = useState("");
 
   const { data: customers = [] } = useQuery({
     queryKey: ["customers-settlement"],
     queryFn: async () => {
       const { data } = await supabase
         .from("customers_safe")
+        .select("id, name")
+        .eq("is_active", true)
+        .order("name");
+      return data || [];
+    },
+    enabled: open,
+  });
+
+  const { data: cashRegisters = [] } = useQuery({
+    queryKey: ["cash-registers-settlement"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("cash_registers")
         .select("id, name")
         .eq("is_active", true)
         .order("name");
@@ -113,28 +125,69 @@ export default function MultiInvoiceSettlement({
     return { allocations: result, remaining };
   }, [totalAmount, openInvoices, selectedInvoices]);
 
+  // الدفعات كانت بتتكتب في حلقة: صف لكل فاتورة، كل صف معاملة مستقلة. لو الفاتورة التالتة
+  // فشلت، الأوليين كانوا اتحفظوا خلاص والتسوية تبقى نص-نص بلا إشارة. النداء ده معاملة واحدة
+  // على القاعدة: يا التسوية كلها، يا ولا حاجة.
+  // settle_invoices_atomic موجود على القاعدة المنشورة ومش في types.ts المولّدة من سلسلة
+  // الترحيلات في الريبو، فالنداء بتحويل ضيّق بدل تعديل ملف مولّد.
+  type SettlementPayload = {
+    customer_id: string;
+    payment_method: string;
+    payment_date: string;
+    cash_register_id: string | null;
+    reference_number: string | null;
+    notes: string | null;
+    allocations: { invoice_id: string; amount: number }[];
+  };
+  type SettlementResult = { total: number; count: number; payments: unknown[] };
+  type SettleRpc = (
+    fn: "settle_invoices_atomic",
+    args: { p_payload: SettlementPayload },
+  ) => Promise<{
+    data: SettlementResult | null;
+    error: { message: string } | null;
+  }>;
+
   const settleMutation = useMutation({
     mutationFn: async () => {
-      const { data: tenantData } = await supabase.rpc("get_current_tenant");
-
-      for (const alloc of distribution.allocations) {
-        if (alloc.allocated <= 0) continue;
-        const { error } = await supabase.from("payments").insert({
-          customer_id: customerId,
+      const allocations = distribution.allocations
+        .filter((alloc) => alloc.allocated > 0)
+        .map((alloc) => ({
           invoice_id: alloc.invoiceId,
           amount: alloc.allocated,
-          payment_method: paymentMethod as
-            | "cash"
-            | "bank_transfer"
-            | "credit"
-            | "advance_payment"
-            | "installment",
-          payment_number: "",
-          created_by: user?.id,
-          tenant_id: tenantData ?? undefined,
-        });
-        if (error) throw error;
+        }));
+
+      if (allocations.length === 0) {
+        throw new Error("NO_ALLOCATIONS: مفيش توزيع صالح");
       }
+      if (paymentMethod === "cash" && !cashRegisterId) {
+        throw new Error("REGISTER_REQUIRED: التسوية النقدية لازم يكون لها صندوق");
+      }
+
+      // تاريخ محلي، مش UTC: بعد ١٠ مساءً بتوقيت القاهرة UTC+2 بيدّي تاريخ بكرة.
+      const today = new Date();
+      const localDate = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0"),
+      ].join("-");
+
+      const payload: SettlementPayload = {
+        customer_id: customerId,
+        payment_method: paymentMethod,
+        payment_date: localDate,
+        cash_register_id: paymentMethod === "cash" ? cashRegisterId : null,
+        reference_number: null,
+        notes: null,
+        allocations,
+      };
+
+      const settle = supabase.rpc.bind(supabase) as unknown as SettleRpc;
+      const { data, error } = await settle("settle_invoices_atomic", {
+        p_payload: payload,
+      });
+      if (error) throw new Error(error.message);
+      return data;
     },
     onSuccess: () => {
       toast({ title: "تم تسوية الفواتير بنجاح" });
@@ -144,8 +197,12 @@ export default function MultiInvoiceSettlement({
       onOpenChange(false);
       onSuccess();
     },
-    onError: () => {
-      toast({ title: "خطأ في عملية التسوية", variant: "destructive" });
+    onError: (error: Error) => {
+      toast({
+        title: "خطأ في عملية التسوية",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -219,6 +276,29 @@ export default function MultiInvoiceSettlement({
               </Select>
             </div>
           </div>
+
+          {paymentMethod === "cash" && (
+            <div>
+              <Label>الصندوق *</Label>
+              <Select value={cashRegisterId} onValueChange={setCashRegisterId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="اختر الصندوق" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cashRegisters.map((r) => (
+                    <SelectItem key={r.id ?? ""} value={r.id ?? ""}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {cashRegisters.length === 0 && (
+                <p className="text-xs text-warning mt-1">
+                  مفيش صندوق نشط. التسوية النقدية محتاجة صندوق.
+                </p>
+              )}
+            </div>
+          )}
 
           {customerId && openInvoices.length > 0 && (
             <div>
@@ -294,6 +374,7 @@ export default function MultiInvoiceSettlement({
             disabled={
               !customerId ||
               distribution.allocations.length === 0 ||
+              (paymentMethod === "cash" && !cashRegisterId) ||
               settleMutation.isPending
             }
           >
