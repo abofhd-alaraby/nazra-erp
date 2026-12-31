@@ -1,4 +1,4 @@
--- 20261231017500_fiscal_period_registration_year.sql
+-- 20261231060400_fiscal_period_registration_year.sql
 --
 -- الغرض: مسار إنشاء الشركة يفتح **سنة التسجيل** كمان، مش ٢٠٢٧ و٢٠٢٨ بس.
 --
