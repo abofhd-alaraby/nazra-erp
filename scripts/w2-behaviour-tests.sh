@@ -107,7 +107,17 @@ expect "T41a أدمن بيحذف بند في شركته (موجب)" 'DELETED' "$
 # البند بيتعمل بمالك القاعدة (RLS بترفض الإدخال من عضو شركة تانية — وده صح في نفسه)،
 # وبعدها عضو الشركة التانية بيحاول يحذفه: لازم الصف يفضل موجود.
 "${PSQL[@]}" -c "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000c2','W2-41b','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001') on conflict (id) do nothing; insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values ('44444444-0000-0000-0000-0000000000c2','33333333-0000-0000-0000-0000000000c2','99999999-0000-0000-0000-000000000001',1,10,10,'$TA') on conflict (id) do nothing" >/dev/null 2>&1
-expect "T41b عضو شركة تانية ما بيحذفش بند شركة أ (سالب)" 'ROWS 1 DELETED 0' "$(as_user 'bbbbbbbb-0000-0000-0000-000000000001' "select 'ROWS '||count(*) from public.invoice_items where id='44444444-0000-0000-0000-0000000000c2'; with d as (delete from public.invoice_items where id='44444444-0000-0000-0000-0000000000c2' returning 1) select 'DELETED '||count(*) from d;")"
+# الصف من الـfixture نفسه (بند 44444444-…0001 في شركة أ). عضو الشركة التانية بيحاول
+# يحذفه: لازم الصف يفضل موجود (ROWS 1) والحذف يأثر على صفر صفوف (DELETED 0).
+# الصف من الـfixture (بند 44444444-…0001 في شركة أ). عضو الشركة التانية بيحاول يحذفه:
+# الحذف لازم يأثر على صفر صفوف، والصف يفضل موجود — والاتنين مقاسين من مكانين:
+# عدّ الحذف من ناحية المستخدم (RETURNING)، ووجود الصف من ناحية المالك (RLS بتخفيه عن المستخدم).
+expect "T41b عضو شركة تانية: الحذف بيأثر على صفر صفوف" 'DELETED 0' "$(as_user 'bbbbbbbb-0000-0000-0000-000000000001' "with d as (delete from public.invoice_items where id='44444444-0000-0000-0000-000000000001' returning 1) select 'DELETED '||count(*) from d;")"
+if [ "$("${PSQL[@]}" -c "select count(*) from public.invoice_items where id='44444444-0000-0000-0000-000000000001'")" = "1" ]; then
+  echo "PASS  T41c الصف لسه موجود بعد محاولة عضو الشركة التانية"; pass=$((pass+1))
+else
+  echo "FAIL  T41c الصف اختفى بعد محاولة عضو الشركة التانية"; fail=$((fail+1))
+fi
 
 # T42 (مراجعة #93، البند ٣) W2-06: security_grant_snapshot — مصرّح بياخد صفوف، وغير المصرّح بيترفض.
 expect "T42a security_grant_snapshot للمصرّح بترجع صفوف (موجب)" '^[1-9][0-9]*$' "begin; set local role service_role; select count(*) from public.security_grant_snapshot(); rollback;"
