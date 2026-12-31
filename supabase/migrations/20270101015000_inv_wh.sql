@@ -84,6 +84,7 @@ set search_path to 'public', 'pg_temp'
 as $function$
 declare
   v_wh uuid;
+  v_n  int;
 begin
   if new.warehouse_id is not null then
     return new;   -- ١) اختيار المستخدم هو اللي يتكتب
@@ -91,8 +92,18 @@ begin
 
   v_wh := public.nz_default_warehouse(new.tenant_id);
   if v_wh is null then
-    -- الرسالة بتقول للمستخدم هو محتاج يعمل إيه، مش بس الكود.
-    raise exception 'INV_WH_UNRESOLVED: الفاتورة محتاجة مخزن. حدّد المخزن على الفاتورة — فيه أكتر من مخزن نشط ومفيش واحد فيهم رصيد موجب يميّزهم. (الشركة %)', new.tenant_id
+    -- رسالة بحسب السبب: «مفيش مخزن نشط» حاجة، و«أكتر من واحد ومفيش رصيد يميّزهم»
+    -- حاجة تانية. الرسالة اللي بتقول للمستخدم سبب مش صحيح أسوأ من رسالة عامة.
+    select count(*) into v_n
+      from public.warehouses w
+     where w.tenant_id = new.tenant_id and w.is_active = true;
+
+    if coalesce(v_n, 0) = 0 then
+      raise exception 'INV_WH_NO_ACTIVE_WAREHOUSE: مفيش مخزن نشط للشركة. فعّل مخزن أو حدّد المخزن على الفاتورة. (الشركة %)', new.tenant_id
+        using errcode = 'check_violation';
+    end if;
+
+    raise exception 'INV_WH_UNRESOLVED: حدّد المخزن على الفاتورة — فيه أكتر من مخزن نشط ومفيش واحد فيهم رصيد موجب يميّزهم. (الشركة %)', new.tenant_id
       using errcode = 'check_violation';
   end if;
 

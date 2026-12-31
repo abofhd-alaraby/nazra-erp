@@ -170,67 +170,75 @@ echo "$OUT" | grep -q E5_OK && ok "الفاتورة اترفضت: $(echo "$OUT" 
 #    كل نداء في اتصال مستقل (مش نفس المعاملة)، والترتيب بيتعكس بين الشركتين
 #    عشان يبان إن النتيجة مش بتعتمد على ترتيب الإدخال.
 # ─────────────────────────────────────────────────────────────
-echo; echo "=== ٦) كسر التعادل — معاملات منفصلة وترتيب معكوس ==="
-$PSQL_BASE -c "drop table if exists _invwh_tie; create table _invwh_tie(tenant uuid, lo uuid, hi uuid);" >/dev/null 2>&1
-$PSQL_BASE >/dev/null 2>&1 <<'SQL'
+echo; echo "=== ٦) كسر التعادل — قاعدة مؤقتة، معاملات منفصلة، ترتيب معكوس ==="
+# **قاعدة مؤقتة، مش نفس القاعدة.** السيناريو ده لازم يلتزم عشان النداءات تبقى في
+# معاملات منفصلة، وصفوف المستأجرين **مش قابلة للتنضيف** بعد الالتزام:
+# activity_logs عليه حارس append-only بيرفض DELETE، والمفتاح الأجنبي بيمنع حذف
+# المستأجر. فبدل تنضيف «بيحاول»، بنشغّل السيناريو في قاعدة بتتحذف كلها.
+TIE_DB="${DB}_tie_$$"
+TB="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5434} -U ${PGUSER:-postgres} -d $TIE_DB -X -q -tA -v ON_ERROR_STOP=0"
+if ! createdb -h "${PGHOST:-/tmp}" -p "${PGPORT:-5434}" -U "${PGUSER:-postgres}" -T "$DB" "$TIE_DB" 2>/dev/null; then
+  bad "فشل ٦: ماقدرتش أعمل القاعدة المؤقتة $TIE_DB"
+else
+  $TB >/dev/null 2>&1 <<'SQL'
+create table _tie(tenant uuid, lo uuid, hi uuid);
 do $$
 declare t uuid := gen_random_uuid(); w1 uuid := gen_random_uuid(); w2 uuid := gen_random_uuid();
   p1 uuid := gen_random_uuid(); p2 uuid := gen_random_uuid(); p3 uuid := gen_random_uuid();
 begin
-  insert into public.tenants (id,name,slug) values (t,'حواف ٦','e6-'||left(t::text,8));
+  insert into public.tenants (id,name,slug) values (t,'تعادل أ','tie-a-'||left(t::text,8));
   insert into public.warehouses (id,tenant_id,name,is_active) values (w1,t,'أ',true),(w2,t,'ب',true);
-  insert into public.products (id,tenant_id,name,sku) values (p1,t,'ص١','E6-1'),(p2,t,'ص٢','E6-2'),(p3,t,'ص٣','E6-3');
+  insert into public.products (id,tenant_id,name,sku) values
+    (p1,t,'ص١','TIE-A1-'||left(t::text,6)),(p2,t,'ص٢','TIE-A2-'||left(t::text,6)),(p3,t,'ص٣','TIE-A3-'||left(t::text,6));
   insert into public.product_stock (tenant_id,product_id,warehouse_id,quantity) values
     (t,p1,w1,10), (t,p2,w2,4), (t,p3,w2,6);
-  -- الحارس المؤجل بيرفض صف رصيد بلا حركات عند COMMIT، والسيناريو ده بيلتزم
-  -- عشان النداءات تبقى في معاملات منفصلة. فبنكتب الحركة المطابقة لكل صف.
   insert into public.stock_movements (tenant_id,product_id,to_warehouse_id,movement_type,quantity,reference_type)
     values (t,p1,w1,'in',10,'test_seed'), (t,p2,w2,'in',4,'test_seed'), (t,p3,w2,'in',6,'test_seed');
-  insert into _invwh_tie values (t, least(w1,w2), greatest(w1,w2));
+  insert into _tie values (t, least(w1,w2), greatest(w1,w2));
 end $$;
 SQL
-T=$($PSQL_BASE -c "select tenant from _invwh_tie")
-LO=$($PSQL_BASE -c "select lo from _invwh_tie")
-HI=$($PSQL_BASE -c "select hi from _invwh_tie")
-R1=$($PSQL_BASE -c "select public.nz_default_warehouse('$T')")
-R2=$($PSQL_BASE -c "select public.nz_default_warehouse('$T')")
-R3=$($PSQL_BASE -c "select public.nz_default_warehouse('$T')")
-if [ -n "$LO" ] && [ "$R1" = "$LO" ] && [ "$R2" = "$LO" ] && [ "$R3" = "$LO" ]; then
-  ok "٣ معاملات منفصلة (٣ اتصالات) رجّعوا الأدنى id ($LO) — مش نداء واحد مكرر"
-else
-  bad "فشل ٦: المتوقع $LO والمرجّع '$R1' / '$R2' / '$R3'"
-fi
-# الترتيب المعكوس: نفس البيانات بترتيب إدخال مخالف لازم تدّي نفس المخزن
-$PSQL_BASE >/dev/null 2>&1 <<SQL
-do \$\$
+  T=$($TB -c "select tenant from _tie"); LO=$($TB -c "select lo from _tie")
+  R1=$($TB -c "select public.nz_default_warehouse('$T')")
+  R2=$($TB -c "select public.nz_default_warehouse('$T')")
+  R3=$($TB -c "select public.nz_default_warehouse('$T')")
+  if [ -n "$LO" ] && [ "$R1" = "$LO" ] && [ "$R2" = "$LO" ] && [ "$R3" = "$LO" ]; then
+    ok "٣ معاملات منفصلة (٣ اتصالات) رجّعوا الأدنى id ($LO) — مش نداء واحد مكرر"
+  else
+    bad "فشل ٦: المتوقع $LO والمرجّع '$R1' / '$R2' / '$R3'"
+  fi
+  # الترتيب المعكوس
+  $TB >/dev/null 2>&1 <<'SQL2'
+do $$
 declare t uuid := gen_random_uuid(); w1 uuid := gen_random_uuid(); w2 uuid := gen_random_uuid();
   p1 uuid := gen_random_uuid(); p2 uuid := gen_random_uuid(); p3 uuid := gen_random_uuid();
 begin
-  insert into public.tenants (id,name,slug) values (t,'حواف ٦ب','e6b-'||left(t::text,8));
-  -- الترتيب معكوس: المخزن الأعلى id بيتكتب الأول
+  insert into public.tenants (id,name,slug) values (t,'تعادل ب','tie-b-'||left(t::text,8));
   insert into public.warehouses (id,tenant_id,name,is_active) values (w2,t,'ب',true),(w1,t,'أ',true);
-  insert into public.products (id,tenant_id,name,sku) values (p3,t,'ص٣','E6B-3'),(p2,t,'ص٢','E6B-2'),(p1,t,'ص١','E6B-1');
+  insert into public.products (id,tenant_id,name,sku) values
+    (p3,t,'ص٣','TIE-B3-'||left(t::text,6)),(p2,t,'ص٢','TIE-B2-'||left(t::text,6)),(p1,t,'ص١','TIE-B1-'||left(t::text,6));
   insert into public.product_stock (tenant_id,product_id,warehouse_id,quantity) values
     (t,p3,w2,6), (t,p2,w2,4), (t,p1,w1,10);
   insert into public.stock_movements (tenant_id,product_id,to_warehouse_id,movement_type,quantity,reference_type)
     values (t,p3,w2,'in',6,'test_seed'), (t,p2,w2,'in',4,'test_seed'), (t,p1,w1,'in',10,'test_seed');
-  insert into _invwh_tie values (t, least(w1,w2), greatest(w1,w2));
-end \$\$;
-SQL
-T2=$($PSQL_BASE -c "select tenant from _invwh_tie offset 1")
-LO2=$($PSQL_BASE -c "select lo from _invwh_tie offset 1")
-RX=$($PSQL_BASE -c "select public.nz_default_warehouse('$T2')")
-if [ -n "$LO2" ] && [ "$RX" = "$LO2" ]; then
-  ok "بترتيب إدخال معكوس برضه اختار الأدنى id — النتيجة مش بتعتمد على ترتيب الإدخال"
-else
-  bad "فشل ٦ب: المتوقع $LO2 والمرجّع '$RX'"
+  insert into _tie values (t, least(w1,w2), greatest(w1,w2));
+end $$;
+SQL2
+  T2=$($TB -c "select tenant from _tie offset 1"); LO2=$($TB -c "select lo from _tie offset 1")
+  RX=$($TB -c "select public.nz_default_warehouse('$T2')")
+  if [ -n "$LO2" ] && [ "$RX" = "$LO2" ]; then
+    ok "بترتيب إدخال معكوس برضه اختار الأدنى id — النتيجة مش بتعتمد على ترتيب الإدخال"
+  else
+    bad "فشل ٦ب: المتوقع $LO2 والمرجّع '$RX'"
+  fi
+  # الحذف **متحقَّق منه**: لو القاعدة فضلت، الاختبار بيفشل
+  dropdb -h "${PGHOST:-/tmp}" -p "${PGPORT:-5434}" -U "${PGUSER:-postgres}" --if-exists "$TIE_DB" 2>/dev/null
+  LEFT_DB=$($PSQL_BASE -c "select count(*) from pg_database where datname='$TIE_DB'")
+  if [ "$LEFT_DB" = "0" ]; then
+    ok "القاعدة المؤقتة $TIE_DB اتحذفت — صفر صفوف باقية في قاعدة القياس"
+  else
+    bad "القاعدة المؤقتة $TIE_DB لسه موجودة — الاختبار بيلتزم بيانات ولازم يتوقف"
+  fi
 fi
-$PSQL_BASE -c "delete from public.stock_movements where tenant_id in (select tenant from _invwh_tie);
-               delete from public.product_stock where tenant_id in (select tenant from _invwh_tie);
-               delete from public.products where tenant_id in (select tenant from _invwh_tie);
-               delete from public.warehouses where tenant_id in (select tenant from _invwh_tie);
-               delete from public.tenants where id in (select tenant from _invwh_tie);
-               drop table _invwh_tie;" >/dev/null 2>&1
 
 # ─────────────────────────────────────────────────────────────
 # ٧) السالب/الكسر/NULL — مستحيلة على السكيما، والقيد هو الدليل
