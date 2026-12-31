@@ -15,48 +15,27 @@
 // FAILING IT DOES NOT MEAN THE ACL IS OPEN.
 // Both need a measurement on a database; this only saves time before that.
 //
-// How far off it is, measured by the reviewer on synthetic inputs (2026-12-31):
-// 11 cases passed with the property not satisfied, 2 were rejected with the
-// property satisfied in the model. The text scope it analyses is narrower than
-// the property its name describes. Known blind spots, from reading this file:
-//   passes though PUBLIC still has EXECUTE:
-//     - a revoke from anon only, with no revoke from public
-//     - a revoke naming the same function with a different argument list (an
-//       overload) - arguments are not compared
-//     - a revoke inside a comment or a string literal - the scan does not strip
-//       either
-//     - a revoke inside a conditional branch that never runs
-//     - a grant execute ... to public after the revoke
-//     - a function created through dynamic SQL inside a DO block: never matched,
-//       so treated as never created
-//   rejects though PUBLIC lost EXECUTE:
-//     - REVOKE ... ON ROUTINE instead of ON FUNCTION
-//     - REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC after the
-//       create - a blanket revoke is not recognised
+// The reviewer measured this checker against synthetic inputs and found it both
+// too loose and too tight: cases passed where the property did not hold, and cases
+// were rejected where it did. That measurement was made against an earlier version
+// of this file, so it does not describe this one - re-run those cases to get the
+// current number. Four of the reported gaps are closed (2026-12-31):
+//   - a revoke inside a comment or a string no longer counts: line comments, block
+//     comments, strings and dollar-quoted blocks are stripped before the scan
+//   - a revoke from anon only no longer counts: the revoke must name PUBLIC, which
+//     is the whole point - DROP resets to the PUBLIC default, not to anon
+//   - ON ROUTINE is accepted as ON FUNCTION
+//   - REVOKE ... ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC at or after the
+//     create satisfies it instead of being missed
+// The selftest grew to 13 cases, one per behaviour above plus the earlier ones.
 //
-// Why the pattern is worth rejecting anyway: DROP + CREATE is a new object, so its
-// privileges reset to the Postgres default, EXECUTE to PUBLIC. CREATE OR REPLACE
-// keeps the ACL. A migration that drops a function to change its signature or
-// return type therefore brings it back callable by anon and silently undoes
-// 20261204089000_revoke_public_execute.sql - and the diff looks correct, because
-// the only visible change is the drop. This gate prevents that pattern; it does
-// not prove the privileges that result.
-//
-// It reads files. It applies nothing, and it does not run any migration.
-//
-// TWO DIFFERENT MEASUREMENTS, KEPT APART:
-//   1. A REPORTED ACL MEASUREMENT - not made by this file, not re-measured here.
-//      On a clean build, get_inventory_valuation_mv and get_sales_summary_mv were
-//      postgres, authenticated, service_role before the package and =X/postgres
-//      (PUBLIC) after it. That is a statement about a database.
-//   2. THIS CHECKER, reading files. In 20261231220000_cost_precision,
-//      20270101000000_mvss and 20261231233000_mv_revival it finds a DROP followed
-//      by a CREATE of the same function with no REVOKE after it - four functions,
-//      each found when its file is scanned alone. That is a statement about text.
-//      It is not evidence that a revoke ran, failed to run, or was ever reached.
-// On main@968946d1 the pattern appears twice, and both files carry a revoke after
-// the create (get_customer_statement, save_role_field_permissions), so this gate
-// starts green there - which is also a statement about text.
+// Still open, on purpose - limits, not bugs waiting for a fix:
+//   - a GRANT EXECUTE ... TO public after the revoke re-opens it, and this does not
+//     see it
+//   - a function created through dynamic SQL inside a DO block is never matched, so
+//     it is treated as never created
+//   - argument lists are still not compared: a revoke on one overload satisfies a
+//     create of another
 //
 // The rule: for each function, if any DROP precedes its LAST creation in the
 // baseline, a REVOKE naming that function must come at or after that creation - in
@@ -82,13 +61,67 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
 const NAME = "(?:public\\.|private\\.)?([\\w]+)";
 
+// strip what is not SQL: line comments, block comments, single-quoted strings and
+// dollar-quoted blocks. A revoke inside a comment is not a revoke, and neither is
+// one inside a function body that only runs if somebody calls it.
+function stripNoise(sql) {
+  let out = "";
+  let i = 0;
+  const n = sql.length;
+  while (i < n) {
+    const c = sql[i];
+    if (c === "-" && sql[i + 1] === "-") {
+      const j = sql.indexOf("\n", i);
+      i = j < 0 ? n : j;
+      continue;
+    }
+    if (c === "/" && sql[i + 1] === "*") {
+      const j = sql.indexOf("*/", i + 2);
+      i = j < 0 ? n : j + 2;
+      out += " ";
+      continue;
+    }
+    if (c === "'") {
+      i += 1;
+      while (i < n) {
+        if (sql[i] === "'") {
+          if (sql[i + 1] === "'") {
+            i += 2;
+            continue;
+          }
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      out += " ";
+      continue;
+    }
+    if (c === "$") {
+      const m = /^\$[A-Za-z_0-9]*\$/.exec(sql.slice(i));
+      if (m) {
+        const tag = m[0];
+        const j = sql.indexOf(tag, i + tag.length);
+        i = j < 0 ? n : j + tag.length;
+        out += " ";
+        continue;
+      }
+    }
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
 function scan(files) {
   const creates = new Map(); // name -> {file, at} (last one wins)
   const drops = new Map(); // name -> [{file, at}]
-  const revokes = new Map(); // name -> [{file, at}]
+  const revokes = new Map(); // name -> [{file, at}] - only revokes FROM public
+  const blankets = []; // REVOKE ... ON ALL FUNCTIONS IN SCHEMA <s> FROM public
   const push = (m, k, v) => (m.get(k) ?? m.set(k, []).get(k)).push(v);
+  const ON = "(?:FUNCTION|ROUTINE)"; // ON ROUTINE is the same thing in SQL
   for (const p of files) {
-    const sql = readFileSync(p, "utf8");
+    const sql = stripNoise(readFileSync(p, "utf8"));
     for (const m of sql.matchAll(
       new RegExp(
         `CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+${NAME}\\s*\\(`,
@@ -102,28 +135,43 @@ function scan(files) {
     )) {
       push(drops, m[1].toLowerCase(), { file: p, at: m.index });
     }
+    // FROM public, or a list containing public. FROM anon alone does not remove the
+    // PUBLIC default, and that is the mistake this whole file exists for.
     for (const m of sql.matchAll(
-      new RegExp(`REVOKE\\s+[^;]*?\\s+ON\\s+FUNCTION\\s+${NAME}`, "gi"),
+      new RegExp(
+        `REVOKE\\s+[^;]*?\\s+ON\\s+${ON}\\s+${NAME}[^;]*?\\bFROM\\b[^;]*?\\bPUBLIC\\b`,
+        "gi",
+      ),
     )) {
       push(revokes, m[1].toLowerCase(), { file: p, at: m.index });
     }
+    for (const m of sql.matchAll(
+      new RegExp(
+        `REVOKE\\s+[^;]*?\\s+ON\\s+ALL\\s+(?:FUNCTIONS|ROUTINES)\\s+IN\\s+SCHEMA\\s+(\\w+)[^;]*?\\bFROM\\b[^;]*?\\bPUBLIC\\b`,
+        "gi",
+      ),
+    )) {
+      blankets.push({ file: p, at: m.index, schema: m[1].toLowerCase() });
+    }
   }
-  return { creates, drops, revokes };
+  return { creates, drops, revokes, blankets };
 }
 
 // returns [{name, createdIn, droppedIn}] - the functions where the pattern is present
 function pattern(files) {
-  const { creates, drops, revokes } = scan(files);
+  const { creates, drops, revokes, blankets } = scan(files);
   const out = [];
+  const after = (x, c) => x.file > c.file || (x.file === c.file && x.at > c.at);
   for (const [name, c] of creates) {
     const ds = (drops.get(name) ?? []).filter(
       (d) => d.file < c.file || (d.file === c.file && d.at < c.at),
     );
     if (!ds.length) continue; // created and never dropped: CREATE OR REPLACE keeps the ACL
-    const rs = (revokes.get(name) ?? []).filter(
-      (r) => r.file > c.file || (r.file === c.file && r.at > c.at),
-    );
-    if (!rs.length)
+    const rs = (revokes.get(name) ?? []).filter((r) => after(r, c));
+    // a blanket revoke over the schema covers every function that exists at that
+    // point, so one at or after the create covers this one
+    const bl = blankets.filter((b) => after(b, c) && b.schema === "public");
+    if (!rs.length && !bl.length)
       out.push({
         name,
         createdIn: c.file,
@@ -236,6 +284,50 @@ function selftest() {
       ],
       1,
       ["f"],
+    ],
+    [
+      "a revoke inside a comment does not count",
+      [
+        [
+          "20260101000000_a.sql",
+          `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}-- revoke all on function public.f(uuid) from public;\n`,
+        ],
+      ],
+      1,
+      ["f"],
+    ],
+    [
+      "a revoke from anon only does not count",
+      [
+        [
+          "20260101000000_a.sql",
+          `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}revoke all on function public.f(uuid) from anon;\n`,
+        ],
+      ],
+      1,
+      ["f"],
+    ],
+    [
+      "ON ROUTINE is accepted",
+      [
+        [
+          "20260101000000_a.sql",
+          `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}revoke all on routine public.f(uuid) from public, anon;\n`,
+        ],
+      ],
+      0,
+      [],
+    ],
+    [
+      "a blanket revoke over the schema after the create is accepted",
+      [
+        [
+          "20260101000000_a.sql",
+          `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}revoke execute on all functions in schema public from public;\n`,
+        ],
+      ],
+      0,
+      [],
     ],
     ["an empty migrations directory fails (exit 2)", [], 2, []],
     ["a missing migrations directory fails (exit 2)", null, 2, []],
