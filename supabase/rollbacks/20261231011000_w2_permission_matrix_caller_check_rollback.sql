@@ -17,14 +17,7 @@ begin
     _defs := _defs + 1;
   end loop;
 
-  -- الأجسام المنقولة (_base) بتتشال بعد ما الأغلفة اتبدلت بالأصل
-  for r in select p.oid::regprocedure::text as sig
-           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname like '%\_base' escape '\'
-  loop
-    execute format('drop function if exists %s', r.sig);
-  end loop;
-
+  -- (مفيش كائنات منقولة: الحل المعتمد بيحقن البوابة في الجسم نفسه)
   raise notice 'W2-02 rollback: % تعريف اترجع من اللقطة', _defs;
 end $$;
 
@@ -57,21 +50,19 @@ begin
   raise notice 'W2-02 rollback: % منح اترجعت من اللقطة', _restored;
 end $$;
 
-commit;
-
--- إزالة مساعدات القاعدة الموحّدة (مش مشتركة مع أي حزمة تانية)
+-- إزالة مساعدات القاعدة الموحّدة — بتوقيعات صريحة، جوّه نفس المعاملة
 do $$
+declare _sig text;
 begin
-  if exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-             where n.nspname='private' and p.proname='w2_can_read_permission_data') then
-    drop function private.w2_can_read_permission_data(uuid);
-  end if;
-  if exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-             where n.nspname='private' and p.proname='w2_user_tenant') then
-    drop function private.w2_user_tenant(uuid);
-  end if;
-  if exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-             where n.nspname='private' and p.proname='w2_can_read_tenant_permission_data') then
-    drop function private.w2_can_read_tenant_permission_data();
-  end if;
+  foreach _sig in array array[
+    'private.w2_can_read_permission_data(uuid)',
+    'private.w2_user_tenant(uuid)',
+    'private.w2_can_read_tenant_permission_data()'
+  ] loop
+    if to_regprocedure(_sig) is not null then
+      execute format('drop function %s', _sig);
+    end if;
+  end loop;
 end $$;
+
+commit;
