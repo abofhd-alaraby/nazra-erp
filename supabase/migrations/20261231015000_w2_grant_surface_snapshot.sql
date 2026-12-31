@@ -60,13 +60,41 @@ revoke all on function public.security_grant_snapshot() from public, anon, authe
 grant execute on function public.security_grant_snapshot() to service_role;
 
 do $$
+declare _st text; _msg text; _denied boolean := false; _rows int;
 begin
   if has_function_privilege('authenticated', 'public.security_grant_snapshot()', 'EXECUTE') then
     raise exception 'W2-06 فشل التحقق: بصمة المنح متاحة للمستخدم';
   end if;
+
+  -- (١) رفض فعلي بسبب محدد
+  begin
+    set local role authenticated;
+    perform count(*) from public.security_grant_snapshot();
+    reset role;
+    raise exception 'W2-06 فشل التحقق: النداء بهوية مستخدم ما اترفضش';
+  exception
+    when others then
+      get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+      reset role;
+      if _st <> '42501' or _msg not like 'permission denied for function%security_grant_snapshot%' then
+        raise exception 'W2-06 فشل التحقق: الرفض مش بسبب منع التنفيذ (state=%, msg=%)', _st, _msg;
+      end if;
+      _denied := true;
+  end;
+  if not _denied then
+    raise exception 'W2-06 فشل التحقق: مفيش رفض';
+  end if;
+
+  -- (٢) تحكم موجب: المالك بياخد صفوف فعلية
+  _rows := (select count(*) from public.security_grant_snapshot());
+  if _rows = 0 then
+    raise exception 'W2-06 فشل التحكم الموجب: البصمة رجّعت صفر صفوف';
+  end if;
+
   if not exists (select 1 from private.w2_object_snapshot where run_tag = 'W2-06') then
     raise exception 'W2-06 فشل التحقق: لقطة الكائن مش مكتوبة';
   end if;
+  raise notice 'W2-06: الرفض بسبب منع التنفيذ · المالك بياخد % صف', _rows;
 end $$;
 
 commit;

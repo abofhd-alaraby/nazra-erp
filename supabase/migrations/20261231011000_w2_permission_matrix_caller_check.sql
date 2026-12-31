@@ -608,6 +608,24 @@ begin
 end
 $function$;
 
+
+-- ٢د) مسار الخدمة لازم يفضل شغال: منح صريح لـservice_role (سحب PUBLIC بيشيله)
+do $$
+declare _sig text;
+begin
+  foreach _sig in array array[
+    'public.user_permission_matrix(uuid)','public.compute_permission_matrix(uuid)','public.get_permission_matrix(uuid)',
+    'public.effective_section_permission_full(uuid,text,text)','public.effective_section_permission(uuid,text,text)',
+    'public.effective_permission_item(uuid,text)','public.explicit_section_deny(uuid,text,text)',
+    'public.count_users_with_sensitive_access()','public.get_user_limits(uuid)',
+    'public.has_role(uuid,public.app_role)','public.is_admin_equivalent_custom_role(uuid,uuid)'
+  ] loop
+    if to_regprocedure(_sig) is not null then
+      execute format('grant execute on function %s to service_role', _sig);
+    end if;
+  end loop;
+end $$;
+
 -- ٣) بوابة: كل قارئ بيمر على القاعدة + لقطات مطابقة + تنفيذ حقيقي
 do $$
 declare
@@ -616,7 +634,7 @@ declare
   _u_sales uuid := 'aaaaaaaa-0000-0000-0000-000000000002';
   _u_other uuid := 'bbbbbbbb-0000-0000-0000-000000000001';
   _probe text;
-  _self uuid;
+  _self uuid; _st text; _msg text;
   _probes text[] := array[
     'select count(*) from public.user_permission_matrix(''%T%'')',
     'select public.compute_permission_matrix(''%T%'')',
@@ -641,12 +659,22 @@ begin
     begin
       execute 'set local role authenticated';
       perform set_config('request.jwt.claim.sub', _u_sales::text, true);
-      execute replace(_probe, '%T%', _u_other);
+      execute replace(_probe, '%T%', _u_other::text);
       raise exception 'W2-02 فشل التحقق: قارئ ما اترفضش: %', _probe;
     exception
-      when insufficient_privilege then _denied := _denied + 1;
       when others then
-        if sqlerrm like 'W2-02 فشل التحقق%' then raise; end if;
+        get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+        if _msg like 'W2-02 فشل التحقق%' then raise; end if;
+        -- سبب الرفض المتوقع: قاعدة الإفصاح. المسارات اللي بتستدعي تحليل الهوية
+        -- بترمي ACCOUNT_INACTIVE على قاعدة مفيها عضو مطابق (نفس 42501، رفض هوية).
+        if _st <> '42501' or not (
+             _msg like 'PERMISSION_SCOPE_DENIED%'
+             or (_msg like 'ACCOUNT_INACTIVE%'
+                 and (_probe like '%is_admin_equivalent_custom_role%'
+                      or _probe like '%count_users_with_sensitive_access%'))
+           ) then
+          raise exception 'W2-02 فشل التحقق: رفض بغير السبب المقصود على % (state=%, msg=%)', _probe, _st, _msg;
+        end if;
         _denied := _denied + 1;
     end;
     execute 'reset role';
@@ -659,12 +687,15 @@ begin
     perform public.count_users_with_sensitive_access();
     raise exception 'W2-02 فشل التحقق: عدّ أصحاب الصلاحيات ما اترفضش للمستخدم العادي';
   exception
-    when insufficient_privilege then _denied := _denied + 1;
     when others then
-      if sqlerrm like 'W2-02 فشل التحقق%' then raise; end if;
+      get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+      execute 'reset role';
+      if _msg like 'W2-02 فشل التحقق%' then raise; end if;
+      if _st <> '42501' or not (_msg like 'PERMISSION_SCOPE_DENIED%' or _msg like 'ACCOUNT_INACTIVE%') then
+        raise exception 'W2-02 فشل التحقق: العدّ اترفض بغير السبب المقصود (state=%, msg=%)', _st, _msg;
+      end if;
       _denied := _denied + 1;
   end;
-  execute 'reset role';
 
   -- (ج) المسار المصرّح به لازم ينجح (تحكم موجب): عضو حقيقي على مصفوفة نفسه.
   --     لو القاعدة فاضية من الأعضاء (بناء جديد) بيتخطّى ويتسجّل، عشان البوابة
@@ -684,15 +715,29 @@ begin
       raise exception 'W2-02 فشل التحقق الموجب: المسار المصرّح به ما نجحش (%)', sqlerrm;
     end;
     execute 'reset role';
+    raise notice 'W2-02: التحكم الموجب على عضو حقيقي نجح (%)', _self;
   else
-    raise notice 'W2-02: مفيش عضو في القاعدة — التحكم الموجب اتخطّى (يتقاس على قاعدة فيها بيانات)';
+    raise notice 'W2-02: مفيش عضو في القاعدة — الموجب على عضو حقيقي مش ممكن هنا';
   end if;
+
+  -- (د) تحكم موجب دائم (مش مشروط ببيانات): مسار الخدمة لازم يرجّع بلا استثناء
+  begin
+    set local role service_role;
+    perform set_config('request.jwt.claim.sub', '', true);
+    perform count(*) from public.user_permission_matrix(null);
+    reset role;
+    _allowed := _allowed + 1;
+  exception when others then
+    get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+    reset role;
+    raise exception 'W2-02 فشل التحكم الموجب (مسار الخدمة): % / %', _st, _msg;
+  end;
 
   if _denied < 11 then
     raise exception 'W2-02 فشل التحقق: رفض % من ١١ مسار', _denied;
   end if;
-  if _allowed > 1 then
-    raise exception 'W2-02 فشل التحقق الموجب: % بدل ٠/١', _allowed;
+  if _allowed < 1 then
+    raise exception 'W2-02 فشل التحقق الموجب: مفيش تحكم موجب اتنفّذ';
   end if;
   raise notice 'W2-02: ١١ مسار مرفوض · المسار المصرّح به نجح';
 end $$;

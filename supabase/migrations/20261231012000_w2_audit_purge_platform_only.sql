@@ -31,6 +31,21 @@ select 'W2-03', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_fun
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.oid::regprocedure::text = 'purge_old_audit_records()';
 
+-- شرط الهوية كدالة قابلة للقياس (البوابة بتقيس الشرط نفسه، مش علامة نصية)
+create or replace function private.w2_purge_allowed()
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'pg_catalog'
+as $function$
+  select (session_user = 'postgres'
+          or pg_has_role(session_user, 'nazra_retention', 'member'))
+     and coalesce(current_setting('request.jwt.claims', true), '') = ''
+     and coalesce(current_setting('request.jwt.claim.sub', true), '') = '';
+$function$;
+revoke all on function private.w2_purge_allowed() from public, anon, authenticated;
+
 create or replace function public.purge_old_audit_records()
 returns void
 language plpgsql
@@ -41,16 +56,9 @@ declare
   v_session_user text := session_user;
   v_claims       text := coalesce(current_setting('request.jwt.claims', true), '');
 begin
-  -- W2-03 (أ): هوية الصيانة من جلسة الاتصال نفسها
-  if v_session_user <> 'postgres'
-     and not pg_has_role(v_session_user, 'nazra_retention', 'member') then
-    raise exception 'W2_PLATFORM_ONLY: الدالة لدور صيانة فقط (session_user=%)', v_session_user
-      using errcode = '42501';
-  end if;
-
-  -- W2-03 (ب): مفيش جلسة مستخدم عبر الـAPI
-  if auth.uid() is not null or v_claims <> '' then
-    raise exception 'W2_PLATFORM_ONLY: مسح سجل التدقيق وظيفة صيانة منصة، مش عملية مستخدم'
+  -- W2-03: الشرط في دالة واحدة، والبوابة بتقيسها بنفسها
+  if not private.w2_purge_allowed() then
+    raise exception 'W2_PLATFORM_ONLY: مسح سجل التدقيق وظيفة صيانة منصة (session_user=%)', v_session_user
       using errcode = '42501';
   end if;
 
@@ -60,30 +68,64 @@ begin
 end;
 $function$;
 
--- بوابة: مفيش منح للمستخدم ولا لـ anon، والجسم فيه الشرطين
+-- بوابة: منح + نداء فعلي بسبب رفض محدد + تحكم موجب على الشرط نفسه
 do $$
+declare _denied boolean := false; _msg text; _st text; _allowed boolean;
 begin
   if has_function_privilege('authenticated', 'public.purge_old_audit_records()', 'EXECUTE')
      or has_function_privilege('anon', 'public.purge_old_audit_records()', 'EXECUTE') then
     raise exception 'W2-03 فشل التحقق: الدالة لسه متاحة لـ authenticated/anon';
   end if;
-  -- تحقق تنفيذي مش نصي: نداء بهوية مستخدم لازم يترفض برمز 42501
+
+  -- (١) رفض فعلي، بسبب محدد: 42501 + رسالة W2_PLATFORM_ONLY
   begin
     set local role authenticated;
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000dd', true);
     perform public.purge_old_audit_records();
     reset role;
-    raise exception 'W2-03 فشل التحقق التنفيذي: النداء بهوية مستخدم ما اترفضش';
+    raise exception 'W2-03 فشل التحقق: النداء بهوية مستخدم ما اترفضش';
   exception
-    when insufficient_privilege then
-      reset role;  -- مرفوض كما هو مطلوب
     when others then
+      get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
       reset role;
-      if sqlstate = '42501' then null; else raise; end if;
+      -- الرفض من طبقة المنح أو من شرط الهوية — الاتنين مقبولين، وغيرهم فشل
+      if _st <> '42501'
+         or not (_msg like 'W2_PLATFORM_ONLY%' or _msg like 'permission denied for function%') then
+        raise exception 'W2-03 فشل التحقق: الرفض مش بسبب الشرط المقصود (state=%, msg=%)', _st, _msg;
+      end if;
+      _denied := true;
   end;
+  if not _denied then
+    raise exception 'W2-03 فشل التحقق: مفيش رفض';
+  end if;
+
+  -- (٢) شرط الهوية نفسه، مقيس على الحالتين (مش علامة نصية):
+  --     (أ) جلسة عليها مطالبات مستخدم ⇒ لازم false
+  begin
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000dd', true);
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000dd"}', true);
+    if private.w2_purge_allowed() then
+      raise exception 'W2-03 فشل التحقق: الشرط سمح لجلسة عليها مطالبات مستخدم';
+    end if;
+  exception when others then
+    get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+    perform set_config('request.jwt.claim.sub', '', true);
+    perform set_config('request.jwt.claims', '', true);
+    if _msg like 'W2-03 فشل التحقق%' then raise; end if;
+  end;
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('request.jwt.claims', '', true);
+
+  --     (ب) جلسة الصيانة (الحالية) ⇒ لازم true
+  _allowed := private.w2_purge_allowed();
+  if _allowed is not true then
+    raise exception 'W2-03 فشل التحكم الموجب: الشرط مش بيسمح لجلسة الصيانة (session_user=%)', session_user;
+  end if;
+
   if not exists (select 1 from private.w2_definition_snapshot where run_tag = 'W2-03') then
     raise exception 'W2-03 فشل التحقق: لقطة التعريف مش مكتوبة';
   end if;
+  raise notice 'W2-03: الرفض بسبب الشرط المقصود · الشرط بيسمح للصيانة';
 end $$;
 
 commit;

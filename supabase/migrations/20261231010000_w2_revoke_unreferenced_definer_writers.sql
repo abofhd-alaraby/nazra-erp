@@ -108,7 +108,7 @@ end $$;
 
 -- ٥) بوابة: كل هدف له قرار، والسحب اتنفّذ، والمعتمد داخليًا لسه شغال
 do $$
-declare _c int; _names text; _kept int; _revoked int; _denied boolean := false;
+declare _c int; _names text; _kept int; _revoked int; _denied boolean := false; _allowed boolean := false; _st text; _msg text; _probe text; _probe_sig text; _args text; _nargs int;
 begin
   _c := (select count(*) from _w2_targets t
          where not exists (select 1 from private.w2_revoke_decisions d
@@ -130,23 +130,58 @@ begin
   _revoked := (select count(*) from private.w2_revoke_decisions where run_tag='W2-01' and decision='revoke');
   _kept    := (select count(*) from private.w2_revoke_decisions where run_tag='W2-01' and decision='kept_internal');
 
-  -- تنفيذ حقيقي على دالة بلا وسائط من المسحوبة (لو موجودة)
-  if exists (select 1 from _w2_targets t join private.w2_revoke_decisions d
-               on d.run_tag='W2-01' and d.signature=t.sig and d.decision='revoke'
-             where t.proname='purge_old_activity_logs') then
-    begin
-      set local role authenticated;
-      perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
-      perform public.purge_old_activity_logs();
-    exception when insufficient_privilege then
-      _denied := true;
+  -- (١) رفض فعلي على دالة مسحوبة، بسبب محدد — الدالة بتتختار من قرارات السحب نفسها
+  select n.nspname||'.'||p.proname, p.pronargs, d.signature into _probe, _nargs, _probe_sig
+    from private.w2_revoke_decisions d
+    join pg_proc p on p.oid = to_regprocedure(d.signature)
+    join pg_namespace n on n.oid = p.pronamespace
+   where d.run_tag='W2-01' and d.decision='revoke'
+   order by p.pronargs, d.signature limit 1;
+  if _probe is null then
+    raise exception 'W2-01 فشل التحقق: مفيش دالة مسحوبة — بيانات الاختبار غابت';
+  end if;
+  _args := (select string_agg('null', ', ') from generate_series(1, greatest(_nargs,0)));
+
+  begin
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
+    execute format('select %s(%s)', _probe, coalesce(_args,''));
+    reset role;
+    raise exception 'W2-01 فشل التحقق: دالة مسحوبة اتنفذت بهوية مستخدم (%)', _probe_sig;
+  exception
     when others then
+      get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+      reset role;
+      if _st <> '42501' or _msg not like 'permission denied for function%' then
+        raise exception 'W2-01 فشل التحقق: الرفض مش بسبب منع التنفيذ (state=%, msg=%)', _st, _msg;
+      end if;
       _denied := true;
+  end;
+  if not _denied then
+    raise exception 'W2-01 فشل التحقق: مفيش رفض';
+  end if;
+
+  -- (٢) تحكم موجب: نفس الدالة بتشتغل لدور الخدمة (نداء حقيقي جوّه بلوك بيترجع)
+  begin
+    set local role service_role;
+    begin
+      execute format('select %s(%s)', _probe, coalesce(_args,''));
+      raise exception 'W2_PROBE_ROLLBACK' using errcode = 'W2S01';
+    exception when sqlstate 'W2S01' then null;
     end;
     reset role;
-    if not _denied then
-      raise exception 'W2-01 فشل التحقق التنفيذي: دالة مسحوبة اتنفذت بهوية مستخدم';
-    end if;
+    _allowed := true;
+  exception
+    when others then
+      get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+      reset role;
+      if _st = '42501' and _msg like 'permission denied for function%' then
+        raise exception 'W2-01 فشل التحكم الموجب: دور الخدمة ممنوع من % (%)', _probe, _msg;
+      end if;
+      _allowed := true;  -- خطأ بيانات (وسائط null) مقبول: المهم إنه مش منع تنفيذ
+  end;
+  if not _allowed then
+    raise exception 'W2-01 فشل التحكم الموجب: مفيش تنفيذ للخدمة';
   end if;
 
   raise notice 'W2-01: % سحب · % محتفظ بها لاعتماد داخلي (التفاصيل في private.w2_revoke_decisions)', _revoked, _kept;

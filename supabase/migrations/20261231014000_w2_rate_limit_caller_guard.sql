@@ -77,10 +77,53 @@ END $function$
 ;
 
 do $$
+declare
+  _st text; _msg text; _denied boolean := false; _allowed boolean := false;
+  _u_self uuid := '00000000-0000-0000-0000-0000000000cc';
+  _u_other uuid := '00000000-0000-0000-0000-0000000000dd';
 begin
-  if pg_get_functiondef('public.check_rate_limit(uuid,text)'::regprocedure) !~* 'W2-05' then
-    raise exception 'W2-05 فشل التحقق: البوابة مش موجودة';
+  -- (١) رفض فعلي: مستخدم بيستهلك حد مستخدم تاني ⇒ 42501 + W2_FORBIDDEN
+  begin
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub', _u_self::text, true);
+    perform public.check_rate_limit(_u_other, 'w2-gate-probe');
+    reset role;
+    raise exception 'W2-05 فشل التحقق: استهلاك حد مستخدم تاني ما اترفضش';
+  exception
+    when others then
+      get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+      reset role;
+      if _st <> '42501' or _msg not like 'W2_FORBIDDEN%' then
+        raise exception 'W2-05 فشل التحقق: الرفض مش بسبب الحارس المقصود (state=%, msg=%)', _st, _msg;
+      end if;
+      _denied := true;
+  end;
+  if not _denied then
+    raise exception 'W2-05 فشل التحقق: مفيش رفض';
   end if;
+
+  -- (٢) تحكم موجب: نفس المستخدم على حدّه هو ⇒ الحارس بيعدّي (أي خطأ تاني مقبول،
+  --     إلا رفض الحارس نفسه: لو طلع W2_FORBIDDEN يبقى الحارس بيمنع الحالة السليمة)
+  begin
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub', _u_self::text, true);
+    perform public.check_rate_limit(_u_self, 'w2-gate-probe');
+    reset role;
+    _allowed := true;
+  exception
+    when others then
+      get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
+      reset role;
+      if _st = '42501' and _msg like 'W2_FORBIDDEN%' then
+        raise exception 'W2-05 فشل التحكم الموجب: الحارس بيمنع المستخدم على حدّه هو (%)', _msg;
+      end if;
+      _allowed := true;   -- خطأ إعداد (زي RATE_LIMIT_ENDPOINT_NOT_CONFIGURED) = الحارس عدّى
+  end;
+  if not _allowed then
+    raise exception 'W2-05 فشل التحكم الموجب: الحالة السليمة ما اتقاستش';
+  end if;
+
+  raise notice 'W2-05: رفض الغير بسبب الحارس · الحالة السليمة عدّت';
 end $$;
 
 commit;
