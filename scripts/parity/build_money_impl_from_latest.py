@@ -61,14 +61,8 @@ def next_version(outdir, min_version="20261231130000"):
 #   quotes     ← save_quotation_with_items (useQuotes في /quotes)
 # فقراءة جدول واحد بتغلط على مستخدمي الشاشة التانية. العدّاد بيجمع الاتنين بنطاق الشركة.
 BODY_PATCHES = {
-    "get_dashboard_overview()": [
-        ("-- H15/6.4: quotations جدول ميت — المصدر quotes",
-         "-- العدّاد بيجمع quotes و quotations: الاتنين بياخدوا كتابات من مسارين مختلفين", 1),
-        ("SELECT COUNT(*) INTO v_quotations FROM quotes WHERE tenant_id = v_tenant;",
-         "SELECT (SELECT COUNT(*) FROM quotes WHERE tenant_id = v_tenant)\n"
-         "             + (SELECT COUNT(*) FROM quotations WHERE tenant_id = v_tenant)\n"
-         "      INTO v_quotations;", 0),
-    ],
+    # مفيش تعديلات على الجسم دلوقتي. العدّاد بيفضل على quotes زي أحدث تعريف في الشجرة،
+    # لأن /quotations بيريدايركت لـ/quotes ودي بتقرا quotes (routes/_app/quotations/index.tsx).
 }
 
 

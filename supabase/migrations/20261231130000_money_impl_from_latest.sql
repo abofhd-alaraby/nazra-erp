@@ -50,18 +50,14 @@ BEGIN
       INTO v_customers, v_products, v_invoices
     FROM public.mv_dashboard_counts WHERE tenant_id = v_tenant;
   END IF;
-  SELECT (SELECT COUNT(*) FROM quotes WHERE tenant_id = v_tenant)
-             + (SELECT COUNT(*) FROM quotations WHERE tenant_id = v_tenant)
-      INTO v_quotations;
+  SELECT COUNT(*) INTO v_quotations FROM quotes WHERE tenant_id = v_tenant;
 
   IF v_customers IS NULL THEN
     SELECT COUNT(*) INTO v_customers FROM customers WHERE tenant_id = v_tenant;
     SELECT COUNT(*) INTO v_products  FROM products  WHERE tenant_id = v_tenant;
     SELECT COUNT(*) INTO v_invoices  FROM invoices  WHERE tenant_id = v_tenant;
-    -- العدّاد بيجمع quotes و quotations: الاتنين بياخدوا كتابات من مسارين مختلفين
-    SELECT (SELECT COUNT(*) FROM quotes WHERE tenant_id = v_tenant)
-             + (SELECT COUNT(*) FROM quotations WHERE tenant_id = v_tenant)
-      INTO v_quotations;
+    -- H15/6.4: quotations جدول ميت — المصدر quotes
+    SELECT COUNT(*) INTO v_quotations FROM quotes WHERE tenant_id = v_tenant;
   END IF;
 
   SELECT COUNT(*) INTO v_current_period FROM invoices WHERE tenant_id = v_tenant AND created_at >= v_thirty;

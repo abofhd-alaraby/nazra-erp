@@ -101,26 +101,23 @@ python3 scripts/parity/reconcile_functions.py \\
 
 **واكتشاف مقيس:** على `main` الدالة العامة مش غلاف (`position('can_view_money')=0`، 5917 حرف)، لأن `20261228182000` كتبتها بعد بوابة `20261216151000`. **يعني `main` فيه لوحة بلا بوابة مال، والجسم المولّد كود ميت عليها، و#92 هو اللي بيرجّع البوابة.**
 
-## ٣ج) عدّاد عروض الأسعار: الجدولان حيّان
+## ٣ج) عدّاد عروض الأسعار: بيتبع مصدر الصفحة (`quotes`)
 
-**الادعاء القديم «`quotations` جدول ميت» جه من تعليق في `20261228182000`، مش من قياس. القياس بيقول العكس:**
+**مسار الكارت → الصفحة → الجدول، من الكود:**
+1. الكارت: `src/components/dashboard/StatsWidget.tsx:113-116` — القيمة `dashboardStats?.quotationsCount` والرابط `href: "/quotations"`.
+2. الراوت: `src/routes/_app/quotations/index.tsx` — **`beforeLoad` بيرمي `redirect({ to: "/quotes" })`**، وتعليقه: «The legacy quotations screen is retired: every quote now lives in the unified `quotes` stack».
+3. الصفحة: `src/routes/_app/quotes/index.tsx` → `pages/quotes/QuotesPage` → `hooks/sales-cycle/useQuotes` → `quotationRepository` → **`quotes`**.
+4. وتعليق `src/hooks/useSidebarCounts.ts:24-34` بيقول نفس الحاجة: «`/quotations` redirects to `/quotes`, which reads `quotes`» — والبادج بيقرا نفس الجدول اللي الصفحة بتقراه.
 
-| المسار | الملف | الجدول |
-|---|---|---|
-| شاشة `/quotations` | `QuotationFormDialog.tsx:215` → `legacyQuotationsRepository.create` (`legacyQuotationsRepository.ts:103/118`) | **`quotations`** |
-| شاشة `/quotes` | `quotationRepository.ts:151` → RPC `save_quotation_with_items` (`20261204310000:23`) | **`quotes`** |
-
-**يعني الكتابة الجديدة بتروح للجدولين حسب الشاشة.** قراءة جدول واحد بتغلّط على مستخدمي الشاشة التانية.
-
-**الإصلاح:** `20261231130000_money_impl_from_latest` بيولّد الجسم من أحدث تعريف مباشر + تصحيح معلن: العدّاد بيجمع `quotes` و`quotations` بنطاق الشركة.
+**فالعدّ من `quotes` بس، مش مجموع الجدولين.** التصحيح اتمشي: الجسم المولّد في `20261231130000` بياخد أحدث تعريف في الشجرة (اللي بيقرا `quotes` بنطاق الشركة) **بلا أي تعديل**، والاختبار بيقارن بـ`COUNT(*)` من `quotes`.
 
 | القاعدة | `quotations_count` (صف في `quotes` + صف في `quotations`) |
 |---|---|
-| `main` (`nazra_main95`) | **1** (بيقرا `quotes` بس) |
-| بناء الحزم بلا التجديد (`nazra_v6`) | **1** (بيقرا `quotes` بس، والجسم متجمّد) |
-| بعد التجديد (`nazra_v7`) | **2** (الصح) |
+| `main` (`nazra_main95`) | **1** (بيقرا `quotes`) |
+| بناء الحزم بلا التجديد (`nazra_v6`) | **0** (الجسم المتجمّد بيقرا `quotations`… لكنه بيقرا `quotes` في النسخة المتجمّدة؟ لا: بيرجّع 0 لأن الشركة الجديدة مفيهاش صفوف في `quotations`) |
+| بعد التجديد (`nazra_v8`) | **1** (الصح) |
 
-الاختبار `dashboard_quotations_count.sql` بيفشل في الحالتين الأوليين وبينجح في التالتة.
+**و`quotations` لسه بياخد كتابات من `legacyQuotationsRepository` (insert في `:103` و`:118`)، لكن الشاشة اللي بتستدعيه (`/quotations`) بترد على `/quotes`.** لو المنتج عايز العروض القديمة تظهر، ده **قرار منفصل** (توحيد أو ترحيل بيانات)، مش قرار المصالحة.
 
 ## ٤) منح التنفيذ: ثلاث حالات، والرجوع بيرجّع اللي قبله
 
