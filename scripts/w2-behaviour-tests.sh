@@ -70,5 +70,12 @@ reset role; \
 select 'ok '||coalesce((select auth_uid::text from private.state_log order by at desc limit 1),'none'); \
 rollback;"
 
+
+# T25 (مراجعة #93، الجزء ٢/١): has_role بقت محروسة — عضوية الغير مرفوضة، والنفس والأدمن شغالين
+expect "T25 سيلز ما يسألش عن عضوية غيره (لازم رفض)" 'PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select public.has_role('$U_ADMIN','admin');")"
+expect "T26 سيلز يسأل عن عضويته هو (موجب)" '^[tf]$' "$(as_user $U_SALES "select public.has_role('$U_SALES','sales');")"
+expect "T27 أدمن يسأل عن عضوية عضو شركته (موجب)" '^[tf]$' "$(as_user $U_ADMIN "select public.has_role('$U_SALES','sales');")"
+expect "T28 سيلز ما يقراش إعداد صلاحيات دور (لازم رفض)" 'PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select public.is_admin_equivalent_custom_role(gen_random_uuid(),'$TA');")"
+
 echo "== النتيجة: نجح $pass · فشل $fail =="
 [ "$fail" -eq 0 ]

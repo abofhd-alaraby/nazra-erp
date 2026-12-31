@@ -48,7 +48,8 @@ where n.nspname = 'public' and p.oid::regprocedure::text in (
   'user_permission_matrix(uuid)','compute_permission_matrix(uuid)','get_permission_matrix(uuid)',
   'effective_section_permission_full(uuid,text,text)','effective_section_permission(uuid,text,text)',
   'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)',
-  'count_users_with_sensitive_access()','get_user_limits(uuid)');
+  'count_users_with_sensitive_access()','get_user_limits(uuid)',
+  'has_role(uuid,app_role)','is_admin_equivalent_custom_role(uuid,uuid)');
 
 insert into private.w2_acl_snapshot (run_tag, object_name, signature, grantee, privilege_type)
 select 'W2-02', p.oid::regprocedure::text, p.oid::regprocedure::text,
@@ -60,7 +61,8 @@ where n.nspname = 'public' and p.oid::regprocedure::text in (
   'user_permission_matrix(uuid)','compute_permission_matrix(uuid)','get_permission_matrix(uuid)',
   'effective_section_permission_full(uuid,text,text)','effective_section_permission(uuid,text,text)',
   'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)',
-  'count_users_with_sensitive_access()','get_user_limits(uuid)');
+  'count_users_with_sensitive_access()','get_user_limits(uuid)',
+  'has_role(uuid,app_role)','is_admin_equivalent_custom_role(uuid,uuid)');
 
 -- ١ب) شركة المستخدم الهدف — قراءة مباشرة من العضوية (الدالة العامة بتحجب عن غير المصرّح)
 create or replace function private.w2_user_tenant(_user_id uuid)
@@ -562,6 +564,50 @@ begin
 end;
 $function$;
 
+
+-- ٢ج) مسارات إفصاح حقيقية باقية (مراجعة #93، الجزء ٢/١): عضوية الأدوار وإعداد صلاحيات الدور
+--     القياس قبل الحراسة: صفر سياسة بتنادي has_role بغير auth.uid()؛ وسياسة واحدة
+--     بتنادي is_admin_equivalent_custom_role وبتشترط قبلها has_role(auth.uid(),'admin').
+create or replace function public.has_role(_user_id uuid, _role public.app_role)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if not private.w2_can_read_permission_data(_user_id) then
+    raise exception 'PERMISSION_SCOPE_DENIED' using errcode = '42501';
+  end if;
+  return exists (
+    select 1 from public.user_roles
+     where user_id = _user_id and role = _role and tenant_id = public.get_current_tenant()
+  );
+end
+$function$;
+
+create or replace function public.is_admin_equivalent_custom_role(_role_id uuid, _tenant_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $function$
+begin
+  if not private.w2_can_read_tenant_permission_data() then
+    raise exception 'PERMISSION_SCOPE_DENIED' using errcode = '42501';
+  end if;
+  return exists (
+    select 1 from public.role_section_permissions rsp
+    join public.custom_roles cr on cr.id = rsp.role_id
+     where rsp.role_id = _role_id and cr.tenant_id = _tenant_id
+       and rsp.can_delete = true
+       and rsp.section in ('users','roles','tenants','accounting','settings')
+     limit 1
+  );
+end
+$function$;
+
 -- ٣) بوابة: كل قارئ بيمر على القاعدة + لقطات مطابقة + تنفيذ حقيقي
 do $$
 declare
@@ -579,13 +625,15 @@ declare
     'select public.effective_section_permission(''%T%'',''invoices'',''view'')',
     'select public.effective_permission_item(''%T%'',''invoices.delete_line'')',
     'select public.explicit_section_deny(''%T%'',''invoices'',''delete'')',
-    'select public.get_user_limits(''%T%'')'
+    'select public.get_user_limits(''%T%'')',
+    'select public.has_role(''%T%'',''admin'')',
+    'select public.is_admin_equivalent_custom_role(gen_random_uuid(),''00000000-0000-0000-0000-000000000000'')'
   ];
 begin
   _n := (select count(*) from private.w2_definition_snapshot where run_tag = 'W2-02');
-  if _n <> 9 then raise exception 'W2-02 فشل التحقق: لقطة التعريف % بدل ٩', _n; end if;
-  if (select count(distinct signature) from private.w2_acl_snapshot where run_tag = 'W2-02') <> 9 then
-    raise exception 'W2-02 فشل التحقق: لقطة المنح مش ٩ توقيع';
+  if _n <> 11 then raise exception 'W2-02 فشل التحقق: لقطة التعريف % بدل ١١', _n; end if;
+  if (select count(distinct signature) from private.w2_acl_snapshot where run_tag = 'W2-02') <> 11 then
+    raise exception 'W2-02 فشل التحقق: لقطة المنح مش ١١ توقيع';
   end if;
 
   -- (أ) كل قارئ: نداء حقيقي بهوية مستخدم عادي على هدف برّه نطاقه ⇒ لازم يترفض
@@ -640,13 +688,13 @@ begin
     raise notice 'W2-02: مفيش عضو في القاعدة — التحكم الموجب اتخطّى (يتقاس على قاعدة فيها بيانات)';
   end if;
 
-  if _denied < 9 then
-    raise exception 'W2-02 فشل التحقق: رفض % من ٩ مسارات', _denied;
+  if _denied < 11 then
+    raise exception 'W2-02 فشل التحقق: رفض % من ١١ مسار', _denied;
   end if;
   if _allowed > 1 then
     raise exception 'W2-02 فشل التحقق الموجب: % بدل ٠/١', _allowed;
   end if;
-  raise notice 'W2-02: ٩ مسارات مرفوضة · المسار المصرّح به نجح';
+  raise notice 'W2-02: ١١ مسار مرفوض · المسار المصرّح به نجح';
 end $$;
 
 commit;
