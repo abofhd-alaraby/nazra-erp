@@ -73,10 +73,10 @@ begin
     v_accounts = 0, 'chart_of_accounts=' || v_accounts);
 
   insert into m_res values (
-    'A5 قبل الإصلاح: الدالة الصحية مابتشوفش PURCHASE_DISCOUNT',
-    (select count(*) from public.posting_map_health(v_tid) where problem = 'MISSING_KEY') = 14
-      and not exists (select 1 from public.posting_map_health(v_tid)
-                       where problem = 'MISSING_KEY' and posting_key = 'PURCHASE_DISCOUNT'),
+    'A5 قبل الحزمة (بعد #92): الدالة الصحية بتشوف ١٥ مفتاح منهم PURCHASE_DISCOUNT',
+    (select count(*) from public.posting_map_health(v_tid) where problem = 'MISSING_KEY') = 15
+      and exists (select 1 from public.posting_map_health(v_tid)
+                   where problem = 'MISSING_KEY' and posting_key = 'PURCHASE_DISCOUNT'),
     'MISSING_KEY=' || (select count(*) from public.posting_map_health(v_tid) where problem = 'MISSING_KEY'));
 end
 $pre$;
@@ -84,12 +84,11 @@ $pre$;
 -- ---------------------------------------------------------------------
 -- ب) تطبيق الحزمة
 -- ---------------------------------------------------------------------
-\ir ../migrations/20261231017000_phase1_signup_lockdown.sql
-\ir ../migrations/20261231017100_provisioning_tenant_context.sql
-\ir ../migrations/20261231017200_posting_map_health_expected_keys.sql
-\ir ../migrations/20261231017300_provision_full_posting_map.sql
-\ir ../migrations/20261231017400_company_tax_rate.sql
-\ir ../migrations/20261231017500_fiscal_period_registration_year.sql
+\ir ../migrations/20261231060000_phase1_signup_lockdown.sql
+\ir ../migrations/20261231060100_provisioning_tenant_context.sql
+\ir ../migrations/20261231060200_provision_full_posting_map.sql
+\ir ../migrations/20261231060300_company_tax_rate.sql
+\ir ../migrations/20261231060400_fiscal_period_registration_year.sql
 
 -- ---------------------------------------------------------------------
 -- ج) حالة ما بعد الحزمة
@@ -141,8 +140,8 @@ select 'C5 قيد مفاتيح الترحيل فيه PURCHASE_DISCOUNT (ملك �
          where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass)));
 
 insert into m_res
-select 'C6 الدالة الصحية بقت شايفة PURCHASE_DISCOUNT',
-       md5(pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure)) = '577c8e74c590ec06c4926924863c42d0',
+select 'C6 الدالة الصحية شايفة PURCHASE_DISCOUNT (نصها ملك #92)',
+       position('PURCHASE_DISCOUNT' in pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure)) > 0,
        'md5=' || md5(pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure));
 
 -- ---------------------------------------------------------------------
@@ -909,13 +908,12 @@ delete from public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
 -- ---------------------------------------------------------------------
 -- ك) التراجع: طبّق، تراجع، أعد التطبيق
 -- ---------------------------------------------------------------------
-\ir ../rollbacks/20261231017500_fiscal_period_registration_year.rollback.sql
+\ir ../rollbacks/20261231060400_fiscal_period_registration_year.rollback.sql
 update public.company_settings set tax_rate = null where tax_rate is not null;
-\ir ../rollbacks/20261231017400_company_tax_rate.rollback.sql
-\ir ../rollbacks/20261231017300_provision_full_posting_map.rollback.sql
-\ir ../rollbacks/20261231017200_posting_map_health_expected_keys.rollback.sql
-\ir ../rollbacks/20261231017100_provisioning_tenant_context.rollback.sql
-\ir ../rollbacks/20261231017000_phase1_signup_lockdown.rollback.sql
+\ir ../rollbacks/20261231060300_company_tax_rate.rollback.sql
+\ir ../rollbacks/20261231060200_provision_full_posting_map.rollback.sql
+\ir ../rollbacks/20261231060100_provisioning_tenant_context.rollback.sql
+\ir ../rollbacks/20261231060000_phase1_signup_lockdown.rollback.sql
 
 insert into m_res
 select 'K1 بعد التراجع: handle_new_user رجعت لنص المنشورة',
@@ -953,8 +951,8 @@ select 'K5 بعد التراجع: القيد فضل ١٥ مفتاح (الحزم�
          where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass)));
 
 insert into m_res
-select 'K6 بعد التراجع: الدالة الصحية رجعت ١٤ مفتاح',
-       md5(pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure)) = 'b09d902d340f7531f7e08eacd00cfab2',
+select 'K6 بعد التراجع: الدالة الصحية فضلت ١٥ مفتاح (ملك #92، الحزمة مالمستوش)',
+       position('PURCHASE_DISCOUNT' in pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure)) > 0,
        'md5=' || md5(pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure));
 
 insert into m_res
@@ -971,8 +969,8 @@ select 'K8 بعد التراجع: ensure_fiscal_periods رجعت لنص المن
        'md5=' || md5(pg_get_functiondef('private.ensure_fiscal_periods(uuid,uuid)'::regprocedure));
 
 -- إعادة التطبيق
-\ir ../migrations/20261231017000_phase1_signup_lockdown.sql
-\ir ../migrations/20261231017100_provisioning_tenant_context.sql
+\ir ../migrations/20261231060000_phase1_signup_lockdown.sql
+\ir ../migrations/20261231060100_provisioning_tenant_context.sql
 
 insert into m_res
 select 'L1 إعادة التطبيق: النسخة الجديدة رجعت',

@@ -1,4 +1,4 @@
--- 20261231017300_provision_full_posting_map.rollback.sql
+-- 20261231060200_provision_full_posting_map.rollback.sql
 --
 -- رجوع provision_tenant_core لنص المنشورة حرفيًا
 -- (a9f8d93a4bfa032b294a5064161dc31c · 13043): ٥ مفاتيح و٣١ حساب.
