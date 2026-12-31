@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# ============================================================================
+# W2 · اختبارات سلوك الموجة ٢ — تحكم موجب إجباري
+# كل اختبار بيتأكد إن الحالة المكسورة بقت مرفوضة، وإن الحالة السليمة لسه شغالة.
+# الاستخدام: DB="postgres://..." scripts/w2-behaviour-tests.sh
+# يفترض وجود بيانات الاختبار من scripts/w2-fixture.sql (شركتين + أدمن + سيلز).
+# ============================================================================
+set -uo pipefail
+DB="${DB:-postgres://postgres@/nazra?host=/tmp/pg/lab}"
+PSQL=(psql "$DB" -X -q -tA -v ON_ERROR_STOP=1)
+TA=11111111-1111-1111-1111-111111111111; TB=22222222-2222-2222-2222-222222222222
+U_ADMIN=aaaaaaaa-0000-0000-0000-000000000001
+U_SALES=aaaaaaaa-0000-0000-0000-000000000002
+II_A=44444444-0000-0000-0000-000000000001
+II_B=44444444-0000-0000-0000-000000000002
+pass=0; fail=0
+as_user() { printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','%s',true); %s rollback;" "$1" "$2"; }
+expect() { # name expected_regex sql
+  local name="$1" want="$2" sql="$3" out
+  out=$(printf '%s\n' "$sql" | "${PSQL[@]}" -f - 2>&1)
+  if echo "$out" | grep -qE "$want"; then
+    printf 'PASS  %-58s %s\n' "$name" "$(echo "$out" | grep -oE "$want" | head -1)"; pass=$((pass+1))
+  else
+    printf 'FAIL  %-58s got: %s\n' "$name" "$(echo "$out" | tr '\n' ' ' | cut -c1-120)"; fail=$((fail+1))
+  fi
+}
+echo "== الموجة ٢: اختبارات سلوك =="
+expect "T1  سيلز ما يقراش مصفوفة صلاحيات زميل"        'W2_FORBIDDEN' "$(as_user $U_SALES "select count(*) from public.user_permission_matrix('$U_ADMIN');")"
+expect "T2  سيلز يقرا مصفوفة صلاحياته هو (موجب)"      '^[1-9][0-9]*$' "$(as_user $U_SALES "select count(*) from public.user_permission_matrix('$U_SALES');")"
+expect "T3  أدمن يقرا مصفوفة صلاحيات سيلز (موجب)"     '^[1-9][0-9]*$' "$(as_user $U_ADMIN "select count(*) from public.user_permission_matrix('$U_SALES');")"
+expect "T4  سيلز يمسح بند فاتورة (لازم صفر صفوف)"     '^0$|permission denied' "$(as_user $U_SALES "with d as (delete from public.invoice_items where id='$II_A' returning 1) select count(*) from d;")"
+expect "T5  سيلز يمسح بند شركة تانية (لازم صفر)"      '^0$|permission denied' "$(as_user $U_SALES "with d as (delete from public.invoice_items where id='$II_B' returning 1) select count(*) from d;")"
+expect "T6  سيلز يعدّل فترة محاسبية (لازم صفر)"       '^0$|permission denied' "$(as_user $U_SALES "with u as (update public.fiscal_periods set is_closed=true where tenant_id='$TA' returning 1) select count(*) from u;")"
+expect "T7  أدمن يعدّل فترة شركته (موجب)"             '^[1-9][0-9]*$' "$(as_user $U_ADMIN "with u as (update public.fiscal_periods set is_closed=false where tenant_id='$TA' returning 1) select count(*) from u;")"
+expect "T8  أدمن شركة يعدّل حدود المنصة (لازم صفر)"   '^0$|permission denied' "$(as_user $U_ADMIN "with u as (update public.rate_limit_config set max_requests=999999 where endpoint='w2-test' returning 1) select count(*) from u;")"
+expect "T9  سيلز يستهلك حد مستخدم تاني (لازم رفض)"    'W2_FORBIDDEN' "$(as_user $U_SALES "select public.check_rate_limit('$U_ADMIN','w2-test');")"
+expect "T10 سيلز يستهلك حدّه هو (موجب)"               '^[tf]$'        "$(as_user $U_SALES "select public.check_rate_limit('$U_SALES','w2-test');")"
+expect "T11 مستخدم بينادي مسح سجل التدقيق (لازم رفض)" 'W2_PLATFORM_ONLY|permission denied' "$(as_user $U_ADMIN "select public.purge_old_audit_records();")"
+expect "T12 مستخدم بينادي assign_new_user_role (لازم رفض)" 'permission denied' "$(as_user $U_SALES "select public.assign_new_user_role('$U_SALES','$TB',true);")"
+expect "T13 سيلز يقرا بنود فاتورة شركته (موجب)"       '^1$'          "$(as_user $U_SALES "select count(*) from public.invoice_items where id='$II_A';")"
+expect "T14 سيلز يقرا بنود شركة تانية (لازم صفر)"     '^0$'          "$(as_user $U_SALES "select count(*) from public.invoice_items where id='$II_B';")"
+expect "T15 دوال العميل الأساسية لسه متاحة (موجب)"    '^6/6$'        "select count(*)::text||'/6' from unnest(array['get_current_tenant','has_role','check_section_permission','check_permission_item','post_document_atomic','save_invoice_with_items']) nm where exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=nm and has_function_privilege('authenticated',p.oid,'EXECUTE'));"
+expect "T16 الدوال المسحوبة لسه شغالة للخدمة (موجب)"  '^13/13$'      "select count(*)::text||'/13' from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname = any(array['assign_new_user_role','state_log_write','purge_old_activity_logs','purge_orphan_activity_logs','recompute_register_balance','ensure_credit_note_posting_accounts','log_slow_query','nz_stock_adjust','platform_grant_admin','platform_revoke_admin','platform_set_subscription','save_user_limits','save_user_permission_changes','create_invite']) and has_function_privilege('service_role',p.oid,'EXECUTE');"
+expect "T17 مسح سجل التدقيق شغال لدور الصيانة (موجب)" '^$' "select public.purge_old_audit_records();"
+echo "== النتيجة: نجح $pass · فشل $fail =="
+[ "$fail" -eq 0 ]
