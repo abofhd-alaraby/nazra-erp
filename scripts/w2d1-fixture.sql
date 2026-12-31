@@ -4,12 +4,21 @@
 -- مش «اسم في قايمة». الاتصال بسوكيت محلي (inet_server_addr() = NULL) أو عبر
 -- loopback (127.0.0.0/8 · ::1) مسموح — ده اللي بيغطي اللاب وقاعدة الـCI
 -- (`supabase start` بيطلّع DB_URL على 127.0.0.1). أي عنوان تاني = قاعدة بعيدة ⇒ رفض.
+-- حارس (مراجعة #96، البند ٥): السكربت بيعدّل بيانات. القاعدة على **العنوان** مش الاسم:
+-- المنشورة بتتوصل من الإنترنت يعني عنوانها **عام**، والعناوين الخاصة/اللوكل مستحيل
+-- تكون المنشورة. `supabase start` بيشغّل Postgres في كونتينر، فالـjob بيوصله على
+-- شبكة دوكر (172.16.0.0/12) — عشان كده النطاقات الخاصة مسموحة.
 do $$
 declare _addr inet := inet_server_addr();
 begin
-  if _addr is not null
-     and not (_addr << inet '127.0.0.0/8' or _addr = '::1'::inet) then
-    raise exception 'W2-D1 fixture: اتصال بعيد (%) — مفيش تعديل بيانات', _addr;
+  if _addr is not null and not (
+       _addr << inet '127.0.0.0/8'      -- loopback
+    or _addr << inet '10.0.0.0/8'       -- RFC1918
+    or _addr << inet '172.16.0.0/12'    -- RFC1918 (دوكر)
+    or _addr << inet '192.168.0.0/16'   -- RFC1918
+    or _addr = '::1'::inet              -- IPv6 loopback
+  ) then
+    raise exception 'W2-D1 fixture: اتصال بعنوان عام (%) — مفيش تعديل بيانات', _addr;
   end if;
 end $$;
 
