@@ -42,12 +42,13 @@ grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 
 | `scripts/parity/grants_diff.py` | `6a7465ab58fb30e6db7e1fb275a4d0b6b5a4079da942f7c0653925f3fde23962` |
 | `scripts/parity/check_pairs.py` | `36294bde5ef23edecfd89f5269e10abf52e8aa0aa26a4e451bc5111fd15ba8d4` |
 | `scripts/parity/tests/dashboard_quotations_count.sql` | `6887d3926e5b018907dba74d84c640f07e15614a955207b2bd2d8b75b1f0e81e` |
-| `scripts/parity/tests/dashboard_payload_keys.sql` | `1c43128aa5faed5f25cd660277ab6a84c8a5031afb9441b784bafaafa013acf5` |
+| `scripts/parity/tests/dashboard_payload_keys.sql` | `c15fe2b4a142eb1d67f5e81f02d1f29b5ed6f5a06708059d3aad13c135b1440a` |
 | `scripts/parity/tests/refusal_leaves_no_file.sh` | `3a3fa3e37dba838445ba721d87ac107fa041bd30d6736974e74920890c3bd1a9` |
 | `scripts/parity/tests/version_floor.sh` | `37a7d3695732970803b7a208bccd53ddb8dfe982d5523a97bc60cc3ac39d7bd3` |
 | `scripts/parity/check_versions.py` | `6b4e31d77fa4883464585db694d9a75a41813f463f491e3fa76da796067958ab` |
 | `scripts/parity/_txn.py` | `058c17f60aead001fe06df323e5e9cbe83ef2779ff623032ee0f5cb07f9ae9dd` |
 | `scripts/parity/_version.py` | `88292d0443fcd941a84dd9d16cb58ed33905e32fef7fe02317480d34c4c39853` |
+| `scripts/parity/tests/dashboard_tenant_scope.sql` | `ed18c072efa99b28408805146cadd69f29d7492d0fb66b80ba3fbb0db65b8f62` |
 | `docs/measurements/PUBLISHED_FUNCTIONS.sql` | `2b3ad34a893d194c0a7f7915638e8853b621ae8c777cfff2384aa16e30e8f803` |
 
 ## ١) الرقم
@@ -273,6 +274,27 @@ psql -X -q -v ON_ERROR_STOP=1 -d nazra_n2 -f supabase/rollbacks/20261231000000_f
 **التوقيع المشترك بين #96 و#99 (بند ٧) — مش مقاس.** قاعدة أقل صلاحية مطبقة في `000400`: `revoke all` ثم منح اللي المنشورة بتمنحه بس. لكن اختبار المنح على **الشجرة المجمّعة** (فرعي + #96) مش ممكن هنا: #96 مش في الشجرة، ومفيش ريموت. الاختبار المطلوب بعد الدمج: `python3 scripts/parity/grants_diff.py --dsn <بناء الشجرة المجمّعة>` + `check_pairs.py`. **الفرق بين أقل صلاحية والأوسع مش محسوم بالقياس، فهو فجوة معلنة مش نتيجة.**
 
 **دالة الصحة بقت `20261231000300`** (بند ٤): أي إشارة لرقم قديم في بند #91 لازم تتحدّث.
+
+## ١٤) القياس على شجرة مجمّعة (#99 + #96) — ٣١ ديسمبر
+
+**البناء:** شجرة #99 + `20261231016000_w2_d1_dashboard_tenant_scope` من `e1036874` على قاعدة نضيفة: **339 ميجريشن · 0 فشل**.
+
+| القياس | الشجرة المجمّعة | #99 لوحده |
+|---|---|---|
+| `md5(pg_get_functiondef('public.get_dashboard_overview()'))` | `d50ec82136e681625d9593e7f0573f7b` (٢٥٧٦ حرف · `can_view_money` ×2 · بينادي `_money_impl_get_dashboard_overview`) | نفسه |
+| `md5(pg_get_functiondef('public._money_impl_get_dashboard_overview()'))` | **`ddca074541312204c5207b982c32bc39`** | `069e877685925e163d1f157527f4b03e` |
+| فلتر الشركة على `invoice_items` في الجسم | **موجود**: `WHERE ii.tenant_id = v_tenant` في الاستعلامين (عدّ البنود + الهامش) + `p.tenant_id = v_tenant` في JOIN المنتجات | **مش موجود** |
+| `integrity` في الجسم | ١ | ٠ |
+| `dashboard_payload_keys` | **OK** — «فُحص 2 مفتاح وصفي … والمبلغ متحجب لغير المصرّح» | **PAYLOAD_KEY_ABSENT (tenant)** |
+| `dashboard_tenant_scope` (اختبار سلوكي جديد) | **OK** | **SCOPE_TENANT** |
+
+**الحكم:** الشجرة المجمّعة بتبني **غلاف بحارس المال** (`d50ec821`) **وجسم هو جسم #96** (`ddca0745`، فيه فلتر `invoice_items` و`integrity`) — **والجسم القديم (`069e8776`) مش هو اللي بينزل.** السلوك: مستخدم بلا صلاحية مال بياخد `tenant` و`integrity` والمبلغ متحجب؛ صف شركة تانية ماغيّرش أرقام شركتي؛ بند في شركتي على منتج شركة تانية حجب الهامش واللوحة رجعت.
+
+**تصحيح على كلامي السابق:** فشل `dashboard_payload_keys` على #99 كان **ليه سببين**: (أ) المفاتيح فعلًا مش في الجسم القديم — ده الحقيقي، و(ب) عيب في الاختبار نفسه: `v_raw` كان بيتقرا **قبل** ضبط `request.jwt.claims`، فكان بيرجع `{"error":"no_tenant"}` والغياب مالوش علاقة بالبوابة. اتصلح (الـclaims بتتضبط قبل القراءة)، والفشل على #99 فضل قايم للسبب (أ) — والنجاح على المجمّعة مقاس بعد التصحيح.
+
+**اختبار جديد في الشجرة:** `scripts/parity/tests/dashboard_tenant_scope.sql` — سلوكي (مش نص): صف في شركة تانية ماغيّرش الأرقام، وبند على منتج شركة تانية حجب الهامش واللوحة رجعت. **بيفشل على #99 لوحده وبينجح على المجمّعة** — يعني بوابته حمرا لحد #96، وده مقصود.
+
+**ملاحظة على التجديد:** إعادة توليد `130000` **على الشجرة المجمّعة** بتطلع **ميجريشن فاضي** (`8 غلاف في المصدر · 0 متغيرة`) لأن #96 بيخلّي `get_dashboard_overview` غلافًا في المصدر — فمالوش جسم يتجدّد. **التوصية: `130000` يتشال من #99 لما #96 ينزل** بدل ما يفضل ملف فاضي، والرجوع بتاعه كمان.
 
 ## ملحق: جدول مصادر الأرقام
 

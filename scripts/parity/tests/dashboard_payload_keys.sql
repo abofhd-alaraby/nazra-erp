@@ -40,9 +40,10 @@ declare
   v_checked int := 0;
 begin
   -- الرد الداخلي (قبل البوابة): ده اللي #96 بيغيّره.
-  v_raw := public._money_impl_get_dashboard_overview();
-
+  -- لازم يتقرا في سياق مستخدم: من غير claims الشركة مش بتتحل، والرد بيرجع
+  -- {"error":"no_tenant"} — وساعتها غياب المفاتيح مالوش علاقة بالبوابة.
   set local request.jwt.claims = '{"sub":"f0000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+  v_raw := public._money_impl_get_dashboard_overview();
   v_admin := public.get_dashboard_overview();
 
   set local request.jwt.claims = '{"sub":"f0000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
