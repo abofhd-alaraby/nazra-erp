@@ -64,7 +64,7 @@
     "fitness:no-raw-colors": "node scripts/fitness/check-no-raw-colors.mjs",
     "fitness:ds-inventory": "node scripts/fitness/check-design-system-inventory.mjs",
     "db:migrations:baseline": "node scripts/db/check-migration-immutability.mjs --write",
-    "db:migrations:check": "node scripts/db/check-migration-versions.mjs && node scripts/db/check-migration-immutability.mjs && node scripts/db/check-migration-meta-commands.mjs && node scripts/db/check-guard-fingerprints.mjs && node scripts/db/check-drop-function-revokes.mjs",
+    "db:migrations:check": "node scripts/db/check-migration-versions.mjs && node scripts/db/check-migration-immutability.mjs && node scripts/db/check-migration-meta-commands.mjs && node scripts/db/check-guard-fingerprints.mjs && node scripts/db/check-drop-function-revoke-pattern.mjs",
     "db:guards:selftest": "node scripts/db/check-guard-fingerprints.mjs --selftest"
   },
   "overrides": {
