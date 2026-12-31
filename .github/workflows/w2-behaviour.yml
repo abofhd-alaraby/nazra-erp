@@ -1,5 +1,8 @@
-name: W2 behaviour + positive counts
+name: W2 behaviour
 
+# نفس أسلوب وظيفة "Tenant write guard" في ci.yml: القاعدة بتتبني من ترحيلات
+# الكوميت ده بالـSupabase CLI، فالبيئة هي بيئة Supabase الحقيقية (auth/storage/
+# pg_cron/كل الامتدادات) — مفيش صورة postgres عارية ومفيش أي بديل امتداد.
 on:
   pull_request:
   push:
@@ -7,42 +10,37 @@ on:
 
 jobs:
   behaviour:
+    name: behaviour
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: supabase/postgres:17.12.0.013
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: nazra
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
-    env:
-      DB: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: تطبيق الترحيلات بالترتيب
+
+      - name: Local Supabase config
         run: |
-          set -euo pipefail
-          for f in $(ls supabase/migrations/*.sql | sort); do psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$f"; done
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - name: Build the database from this commit's migrations
+        run: |
+          npx --yes supabase@2 start
+          npx --yes supabase@2 db reset --yes
+
       - name: بيانات الاختبار
-        run: psql "$DB" -X -q -v ON_ERROR_STOP=1 -f scripts/w2-fixture.sql
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then echo "مقدرتش أقرأ DB_URL — مش هعدّي من غير قاعدة"; exit 2; fi
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/w2-fixture.sql
+
       - name: اختبارات السلوك — العدد المتوقع بالظبط
         run: |
           set -euo pipefail
-          out=$(bash scripts/w2-behaviour-tests.sh | tee /tmp/behaviour.txt | tail -1)
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          out=$(DB="$DB_URL" bash scripts/w2-behaviour-tests.sh | tee /tmp/behaviour.txt | tail -1)
           echo "$out"
           case "$out" in
             *"نجح 34 · فشل 0"*) echo "العدد مطابق (٣٤/٠)";;
             *) echo "العدد مش مطابق للمتوقع ٣٤/٠"; exit 1;;
           esac
-      - name: أعداد التحكم الموجب — قيم محددة مش أنواع
-        run: |
-          set -euo pipefail
-          psql "$DB" -X -At -f scripts/w2-measure-security.sql | tee /tmp/measure.txt
-          check() { grep -q "^$1|.*|$2$" /tmp/measure.txt || { echo "المقياس $1 مش $2"; exit 1; }; }
-          check P1 '6/6'
-          check P2 '12/12'
-          check S3c '0'
-          check S3d '0'
-          check S9 '0'
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true

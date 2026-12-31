@@ -1,5 +1,8 @@
 name: W2 schema fingerprint (rollback leaves no residue)
 
+# نفس أسلوب "Tenant write guard": قاعدة من ترحيلات الكوميت بالـSupabase CLI.
+# المقارنة تفاضلية في نفس البيئة: (أ) بلا حزم الموجة ← (ب) بالحزم ← (ج) بعد التراجع.
+# الادعاء: (ج) = (أ) إلا جداول لقطات الموجة، وبلا أي منح لدور عميل عليها.
 on:
   pull_request:
   push:
@@ -7,52 +10,56 @@ on:
 
 jobs:
   fingerprint:
+    name: fingerprint
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: supabase/postgres:17.12.0.013
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
-    env:
-      PGURL: postgres://postgres:postgres@localhost:5432
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: بناء قاعدتين — نضيفة، وواحدة اتطبقت عليها الحزم واتراجعت
+      - name: Local Supabase config
         run: |
-          set -euo pipefail
-          psql "$PGURL/postgres" -c "create database w2_clean" -c "create database w2_roundtrip"
-          for db in w2_clean w2_roundtrip; do
-            for f in $(ls supabase/migrations/*.sql | sort); do
-              psql "$PGURL/$db" -X -q -v ON_ERROR_STOP=1 -f "$f"
-            done
-          done
-          for f in $(ls supabase/migrations/2026123101*.sql | sort); do
-            psql "$PGURL/w2_roundtrip" -X -q -v ON_ERROR_STOP=1 -f "$f"
-          done
-          for f in $(ls supabase/rollbacks/2026123101*_rollback.sql | sort); do
-            psql "$PGURL/w2_roundtrip" -X -q -v ON_ERROR_STOP=1 -f "$f"
-          done
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
 
-      - name: بصمة النضيف مقابل اللي رجع
+      - name: بصمة قبل حزم الموجة
         run: |
           set -euo pipefail
-          psql "$PGURL/w2_clean"     -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/clean.txt
-          psql "$PGURL/w2_roundtrip" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/rt.txt
-          diff /tmp/clean.txt /tmp/rt.txt > /tmp/d.txt || true
+          npx --yes supabase@2 start
+          mkdir -p /tmp/w2pkg && mv supabase/migrations/2026123101*.sql /tmp/w2pkg/
+          npx --yes supabase@2 db reset --yes
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          psql "$DB_URL" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/p0.txt
+          echo "pre-wave lines=$(wc -l < /tmp/p0.txt)"
+
+      - name: بصمة بعد الحزم ثم التراجع
+        run: |
+          set -euo pipefail
+          mv /tmp/w2pkg/2026123101*.sql supabase/migrations/
+          npx --yes supabase@2 db reset --yes
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          psql "$DB_URL" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/p1.txt
+          echo "with-wave lines=$(wc -l < /tmp/p1.txt)"
+          for f in $(ls supabase/rollbacks/2026123101*_rollback.sql | sort); do
+            echo "rollback $f"
+            psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f "$f"
+          done
+          psql "$DB_URL" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/p2.txt
+          echo "rolled-back lines=$(wc -l < /tmp/p2.txt)"
+
+      - name: المقارنة — التراجع ما بيسيبش أثر غير جداول اللقطات
+        run: |
+          set -euo pipefail
+          diff /tmp/p0.txt /tmp/p2.txt > /tmp/d.txt || true
           removed=$(grep -c '^<' /tmp/d.txt || true)
           added=$(grep -c '^>' /tmp/d.txt || true)
-          echo "removed=$removed added=$added"
           unexpected=$(grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)[|]private[.]w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' | wc -l)
-          echo "unexpected=$unexpected"
           clientgrants=$(grep '^>' /tmp/d.txt | grep -cE '^> (tab|col|acl|sch|dacl)[|]' || true)
-          echo "client_grants=$clientgrants"
+          echo "removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
           if [ "$removed" -ne 0 ] || [ "$unexpected" -ne 0 ] || [ "$clientgrants" -ne 0 ]; then
             echo "ROLLBACK LEFT UNEXPECTED RESIDUE"
             head -60 /tmp/d.txt
             exit 1
           fi
-          echo "ROLLBACK RESTORED EVERY PRIOR OBJECT, RESIDUE IS THE SIX SNAPSHOT TABLES ONLY"
+          echo "ROLLBACK RESTORED EVERY PRIOR OBJECT"
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
