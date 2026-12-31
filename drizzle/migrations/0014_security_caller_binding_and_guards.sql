@@ -310,10 +310,11 @@ DECLARE
   _custom_role_id UUID;
   _matrix JSONB := '{}'::jsonb;
 BEGIN
-  IF auth.uid() IS NULL THEN
-    IF COALESCE(auth.role(), '') <> 'service_role' THEN RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501'; END IF;
-  ELSIF _user_id IS DISTINCT FROM auth.uid() AND NOT public.has_role(auth.uid(), 'admin'::app_role) THEN
-    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
+  -- W2-02 (مراجعة #93): نفس قاعدة الإفصاح الموحّدة المستخدمة في ترحيل الموجة ٢.
+  -- القاعدة: المستدعي نفسه · أدمن شركة/منصة · حامل users.view أو permissions.view —
+  -- ومع تحقق الشركة. مسار الخدمة الداخلي (auth.uid() فاضي) مسموح.
+  IF NOT private.w2_can_read_permission_data(_user_id) THEN
+    RAISE EXCEPTION 'PERMISSION_SCOPE_DENIED' USING ERRCODE = '42501';
   END IF;
   _is_admin := has_role(_user_id, 'admin');
   IF _is_admin THEN

@@ -55,5 +55,20 @@ update public.invoices set subtotal = coalesce(subtotal,0) + 1 where id = (selec
 select 'ok '||((select count(*) from private.state_log)-(select c from _sl))||' '||((select count(*) from public.audit_trail)-(select c from _at)); \
 rollback;"
 
+
+# T22 (مراجعة #93، الجزء ١/٣): المسار المصرّح به لسه بياخد العدّ — مش بس الممنوع بقى ممنوع
+expect "T22 أدمن بياخد عدّ أصحاب الصلاحيات الحساسة (موجب)" '^[0-9]+$' "$(as_user $U_ADMIN "select public.count_users_with_sensitive_access();")"
+expect "T23 سيلز ما ياخدش عدّ أصحاب الصلاحيات (لازم رفض)" 'PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select public.count_users_with_sensitive_access();")"
+
+# T24 (مراجعة #93، الجزء ١/٥): التدقيق بيتكتب بهوية المستخدم الفعلية مش هوية الاتصال
+expect "T24 سجل الحالة بيسجّل هوية المستخدم الفعلية (موجب)" "^ok $U_ADMIN$" "\
+begin; \
+set local role authenticated; \
+select set_config('request.jwt.claim.sub','$U_ADMIN',true); \
+update public.invoices set subtotal = coalesce(subtotal,0) + 1 where id = (select id from public.invoices where status in ('draft','pending') order by id limit 1); \
+reset role; \
+select 'ok '||coalesce((select auth_uid::text from private.state_log order by at desc limit 1),'none'); \
+rollback;"
+
 echo "== النتيجة: نجح $pass · فشل $fail =="
 [ "$fail" -eq 0 ]

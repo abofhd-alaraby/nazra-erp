@@ -36,6 +36,7 @@ create table if not exists private.w2_grant_snapshot (
   privilege_type text not null,
   primary key (run_tag, function_oid, grantee, privilege_type)
 );
+revoke all on private.w2_grant_snapshot from public, anon, authenticated;
 delete from private.w2_revoke_decisions where run_tag = 'W2-01';
 delete from private.w2_grant_snapshot   where run_tag = 'W2-01';
 

@@ -17,6 +17,7 @@ create table if not exists private.w2_object_snapshot (
   definition  text,
   primary key (run_tag, object_name)
 );
+revoke all on private.w2_object_snapshot from public, anon, authenticated;
 
 delete from private.w2_object_snapshot where run_tag = 'W2-06';
 

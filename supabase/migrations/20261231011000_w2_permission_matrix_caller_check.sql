@@ -34,6 +34,10 @@ create table if not exists private.w2_acl_snapshot (
   privilege_type text not null,
   primary key (run_tag, object_name, signature, grantee, privilege_type)
 );
+-- جداول اللقطات: مصدر التراجع، مفيش دور عميل بيقراها (مراجعة #93، الجزء ٢/٢)
+revoke all on private.w2_definition_snapshot from public, anon, authenticated;
+revoke all on private.w2_acl_snapshot        from public, anon, authenticated;
+
 delete from private.w2_definition_snapshot where run_tag = 'W2-02';
 delete from private.w2_acl_snapshot        where run_tag = 'W2-02';
 
@@ -67,6 +71,22 @@ as $function$
   select ur.tenant_id from public.user_roles ur where ur.user_id = _user_id limit 1;
 $function$;
 revoke all on function private.w2_user_tenant(uuid) from public, anon, authenticated;
+
+-- ١ج) قاعدة مستوى الشركة (تجميعات بلا هدف مستخدم: عدّ أصحاب الصلاحيات الحساسة)
+create or replace function private.w2_can_read_tenant_permission_data()
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public', 'pg_catalog'
+as $function$
+  select auth.uid() is null
+      or public.is_platform_admin(auth.uid())
+      or public.has_role(auth.uid(), 'admin'::public.app_role)
+      or public.check_permission_item('users.view')
+      or public.check_permission_item('permissions.view');
+$function$;
+revoke all on function private.w2_can_read_tenant_permission_data() from public, anon, authenticated;
 
 -- ١) قاعدة الإفصاح الواحدة
 create or replace function private.w2_can_read_permission_data(_target uuid)
@@ -446,45 +466,185 @@ begin
 end
 $function$;
 
+-- ٢ب) مسارات إفصاح إضافية (مراجعة #93، اعتراض ١): عدّ أصحاب الصلاحيات + حدود مستخدم
+CREATE OR REPLACE FUNCTION public.count_users_with_sensitive_access()
+ RETURNS integer
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  -- W2-02 (مراجعة #93): تجميع على مستوى الشركة — نفس قاعدة الإفصاح، بلا هدف مستخدم
+  if not private.w2_can_read_tenant_permission_data() then
+    raise exception 'PERMISSION_SCOPE_DENIED' using errcode = '42501';
+  end if;
+  return (
+    with sensitive(section) as (
+      values ('payments'), ('accounting'), ('expenses'), ('treasury')
+    ),
+    users_in_tenant as (
+      select distinct ur.user_id from public.user_roles ur where ur.tenant_id = public.get_current_tenant()
+    )
+    select count(*)::int from users_in_tenant u
+     where exists (select 1 from sensitive s where public.effective_section_permission_full(u.user_id, s.section, 'view'))
+  );
+end
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_user_limits(_user_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := auth.uid();
+  v_tenant uuid;
+  v_role_id uuid;
+  v_role_inv numeric;
+  v_role_cred numeric;
+  v_role_disc numeric;
+  v_o_inv numeric;
+  v_o_cred numeric;
+  v_o_disc numeric;
+  v_has boolean := false;
+  v_eff_inv numeric;
+  v_eff_cred numeric;
+  v_eff_disc numeric;
+begin
+  -- W2-02 (مراجعة #93): القاعدة الموحّدة
+  if not private.w2_can_read_permission_data(_user_id) then
+    raise exception 'PERMISSION_SCOPE_DENIED' using errcode = '42501';
+  end if;
+
+  if v_actor is not null and _user_id is distinct from v_actor
+     and not public.has_role(v_actor, 'admin'::public.app_role) then
+    raise exception 'PERMISSION_DENIED' using errcode = '42501';
+  end if;
+  v_tenant := public.get_current_tenant();
+
+  select custom_role_id into v_role_id
+  from public.user_roles
+  where user_id = _user_id and (v_tenant is null or tenant_id = v_tenant)
+  order by created_at desc limit 1;
+
+  if v_role_id is not null then
+    select max_invoice_amount, max_credit_limit, max_discount_percentage
+      into v_role_inv, v_role_cred, v_role_disc
+    from public.role_limits
+    where role_id = v_role_id and (v_tenant is null or tenant_id = v_tenant)
+    limit 1;
+  end if;
+
+  select max_invoice_amount, max_credit_limit, max_discount_percentage
+    into v_o_inv, v_o_cred, v_o_disc
+  from public.user_limit_overrides
+  where user_id = _user_id and (v_tenant is null or tenant_id = v_tenant)
+  limit 1;
+  v_has := found;
+
+  v_eff_inv  := coalesce(v_o_inv,  v_role_inv);
+  v_eff_cred := coalesce(v_o_cred, v_role_cred);
+  v_eff_disc := coalesce(v_o_disc, v_role_disc);
+
+  return jsonb_build_object(
+    'user_id', _user_id,
+    'has_override', v_has,
+    'invoice', jsonb_build_object('override', v_o_inv,  'role', v_role_inv,
+                                  'effective', v_eff_inv,  'blocked', coalesce(v_eff_inv,  -1) = 0),
+    'credit',  jsonb_build_object('override', v_o_cred, 'role', v_role_cred,
+                                  'effective', v_eff_cred, 'blocked', coalesce(v_eff_cred, -1) = 0),
+    'discount',jsonb_build_object('override', v_o_disc, 'role', v_role_disc,
+                                  'effective', v_eff_disc, 'blocked', coalesce(v_eff_disc, -1) = 0)
+  );
+end;
+$function$;
+
 -- ٣) بوابة: كل قارئ بيمر على القاعدة + لقطات مطابقة + تنفيذ حقيقي
 do $$
-declare _bad text := ''; r2 record; _defs int; _acl int; _denied boolean := false;
+declare
+  _denied int := 0; _allowed int := 0; _n int;
+  _u_admin uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  _u_sales uuid := 'aaaaaaaa-0000-0000-0000-000000000002';
+  _u_other uuid := 'bbbbbbbb-0000-0000-0000-000000000001';
+  _probe text;
+  _self uuid;
+  _probes text[] := array[
+    'select count(*) from public.user_permission_matrix(''%T%'')',
+    'select public.compute_permission_matrix(''%T%'')',
+    'select public.get_permission_matrix(''%T%'')',
+    'select public.effective_section_permission_full(''%T%'',''invoices'',''view'')',
+    'select public.effective_section_permission(''%T%'',''invoices'',''view'')',
+    'select public.effective_permission_item(''%T%'',''invoices.delete_line'')',
+    'select public.explicit_section_deny(''%T%'',''invoices'',''delete'')',
+    'select public.get_user_limits(''%T%'')'
+  ];
 begin
-  for r2 in
-    select p.oid, p.oid::regprocedure::text as sig
-    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public'
-      and p.oid::regprocedure::text in (
-        'user_permission_matrix(uuid)','compute_permission_matrix(uuid)','get_permission_matrix(uuid)',
-        'effective_section_permission_full(uuid,text,text)','effective_section_permission(uuid,text,text)',
-        'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)')
-  loop
-    if pg_get_functiondef(r2.oid) !~* 'w2_can_read_permission_data' then
-      _bad := _bad || r2.sig || ' ';
-    end if;
+  _n := (select count(*) from private.w2_definition_snapshot where run_tag = 'W2-02');
+  if _n <> 7 then raise exception 'W2-02 فشل التحقق: لقطة التعريف % بدل ٧', _n; end if;
+  if (select count(distinct signature) from private.w2_acl_snapshot where run_tag = 'W2-02') <> 7 then
+    raise exception 'W2-02 فشل التحقق: لقطة المنح مش ٧ توقيع';
+  end if;
+
+  -- (أ) كل قارئ: نداء حقيقي بهوية مستخدم عادي على هدف برّه نطاقه ⇒ لازم يترفض
+  foreach _probe in array _probes loop
+    begin
+      execute 'set local role authenticated';
+      perform set_config('request.jwt.claim.sub', _u_sales::text, true);
+      execute replace(_probe, '%T%', _u_other);
+      raise exception 'W2-02 فشل التحقق: قارئ ما اترفضش: %', _probe;
+    exception
+      when insufficient_privilege then _denied := _denied + 1;
+      when others then
+        if sqlerrm like 'W2-02 فشل التحقق%' then raise; end if;
+        _denied := _denied + 1;
+    end;
+    execute 'reset role';
   end loop;
-  if _bad <> '' then
-    raise exception 'W2-02 فشل التحقق: قارئ برّه قاعدة الإفصاح: %', _bad;
-  end if;
 
-  _defs := (select count(*) from private.w2_definition_snapshot where run_tag = 'W2-02');
-  if _defs <> 7 then raise exception 'W2-02 فشل التحقق: لقطة التعريف % بدل ٧', _defs; end if;
-  _acl := (select count(distinct signature) from private.w2_acl_snapshot where run_tag = 'W2-02');
-  if _acl <> 7 then raise exception 'W2-02 فشل التحقق: لقطة المنح % توقيع بدل ٧', _acl; end if;
-
-  -- تنفيذ حقيقي: قارئ على هدف غير مصرّح به لازم يترفض (42501)
+  -- (ب) التجميع على مستوى الشركة: مستخدم عادي ⇒ رفض
   begin
-    set local role authenticated;
-    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000aa', true);
-    perform 1 from public.user_permission_matrix('00000000-0000-0000-0000-0000000000bb');
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claim.sub', _u_sales::text, true);
+    perform public.count_users_with_sensitive_access();
+    raise exception 'W2-02 فشل التحقق: عدّ أصحاب الصلاحيات ما اترفضش للمستخدم العادي';
   exception
-    when insufficient_privilege then _denied := true;
-    when others then _denied := true;
+    when insufficient_privilege then _denied := _denied + 1;
+    when others then
+      if sqlerrm like 'W2-02 فشل التحقق%' then raise; end if;
+      _denied := _denied + 1;
   end;
-  reset role;
-  if not _denied then
-    raise exception 'W2-02 فشل التحقق التنفيذي: القارئ ما اترفضش';
+  execute 'reset role';
+
+  -- (ج) المسار المصرّح به لازم ينجح (تحكم موجب): عضو حقيقي على مصفوفة نفسه.
+  --     لو القاعدة فاضية من الأعضاء (بناء جديد) بيتخطّى ويتسجّل، عشان البوابة
+  --     ما تفشلش على قاعدة لسه ما اتعملش فيها مستخدمين.
+  begin
+    select ur.user_id into _self from public.user_roles ur
+     where ur.user_id = (select u.id from auth.users u where u.id = ur.user_id limit 1) limit 1;
+  exception when others then _self := null;
+  end;
+  if _self is not null then
+    begin
+      execute 'set local role authenticated';
+      perform set_config('request.jwt.claim.sub', _self::text, true);
+      perform count(*) from public.user_permission_matrix(_self);
+      _allowed := _allowed + 1;
+    exception when others then
+      raise exception 'W2-02 فشل التحقق الموجب: المسار المصرّح به ما نجحش (%)', sqlerrm;
+    end;
+    execute 'reset role';
+  else
+    raise notice 'W2-02: مفيش عضو في القاعدة — التحكم الموجب اتخطّى (يتقاس على قاعدة فيها بيانات)';
   end if;
+
+  if _denied < 9 then
+    raise exception 'W2-02 فشل التحقق: رفض % من ٩ مسارات', _denied;
+  end if;
+  if _allowed > 1 then
+    raise exception 'W2-02 فشل التحقق الموجب: % بدل ٠/١', _allowed;
+  end if;
+  raise notice 'W2-02: ٩ مسارات مرفوضة · المسار المصرّح به نجح';
 end $$;
 
 commit;

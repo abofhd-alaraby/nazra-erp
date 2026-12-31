@@ -38,6 +38,7 @@ create table if not exists private.w2_policy_snapshot (
   with_check   text,
   primary key (run_tag, schemaname, tablename, policyname)
 );
+revoke all on private.w2_policy_snapshot from public, anon, authenticated;
 
 delete from private.w2_policy_snapshot where run_tag = 'W2-04';
 

@@ -73,6 +73,17 @@ select * from (
      where exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname=nm))
   union all select 'S8b', 'مشغّلات سجل الحالة المثبتة على الجداول المحمية (٨ متوقعة)', (
      select count(*)::text || '/8' from pg_trigger t join pg_proc p on p.oid=t.tgfoid where p.proname='state_log_trg' and not t.tgisinternal)
+  union all select 'S9', 'منح أدوار العميل على جداول لقطات الموجة ٢ (كل ما قل أأمن)', (
+     select count(*)::text from (
+       select c.oid from pg_class c join pg_namespace n on n.oid=c.relnamespace
+       where n.nspname='private' and c.relname like 'w2\_%' and c.relkind='r'
+     ) t cross join unnest(array['anon','authenticated']) r(role)
+     where has_table_privilege(r.role, t.oid, 'SELECT'))
+  union all select 'S3e', 'قرّاء بيانات دور/عضوية/صلاحيات مستخدم تاني متاحين للمستخدم بلا فحص (محصورة بالقياس) — كل ما قل أأمن', (
+     select count(*)::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'EXECUTE')
+       and p.prosrc ~* 'user_roles|role_section_permissions'
+       and p.prosrc !~* 'w2_can_read_permission_data|w2_can_read_tenant_permission_data|auth\.uid\(\)\s*(is not null|IS NOT NULL)')
   union all select 'P1',  'تحكم موجب: دوال العميل الأساسية لسه متاحة للمستخدم', (
      select count(*)::text || '/6' from unnest(array['get_current_tenant','has_role','check_section_permission','check_permission_item','post_document_atomic','save_invoice_with_items']) nm
      where exists (select 1 from f where proname = nm and auth_exec))
