@@ -771,6 +771,7 @@ a500543c76bb8a0ba7efc27150e897dbed945a7e6057661cc77298edbe70891d  supabase/verif
 6fef8d86b720571506efdb09c16e48d6550d52f51188b1ae348e623edc5ba134  supabase/verification/10-documents/test_dn_stock_rollback.sh
 f4c345a95b1bc1749881d55aca4394ed2438b63ed2c8ed8e84ee28c985541ec9  supabase/verification/10-documents/test_dn_tenant_isolation.sh
 710094223c6fbeab7a1d84230390a570f8674e9f9ae5fc72493246583a80bd19  supabase/verification/10-documents/test_invoice_tenant_isolation.sh
+c7145938854aa6beac86b5c505448fab372d3b95bb2d32685527aab485682ace  supabase/verification/10-documents/test_package_rollback_chain.sh
 6f91e0ddad1764dea3b341741f42c3737878365ec3cb8d19ec72c7622f049e48  supabase/verification/20261205000700_acceptance_one_doc_per_family.sql
 d88a5f818636c02bd0b8fbf96e24937afe224d358a5d6241c4a3711bf9c568e1  supabase/verification/20261205000800_acceptance_two_tenant_isolation.sql
 f8e9f1911b7c34b0ba24424f71c42ebbe4bf122e3b51f943ceedbd2533345dc8  supabase/verification/document_numbering_concurrency_test.sh
@@ -801,3 +802,37 @@ CREATE CONSTRAINT TRIGGER trg_nz_stock_balance
 **وده مقصود، مش عيب:** الحارس بيحوّل الانحراف الصامت لرفض صريح. **المسار الموثّق لإصلاح أي انحراف هو `public.nz_stock_adjust`** — بيسجّل حركة `adjustment` مع الرصيد، بدل التعديل المباشر على `product_stock`.
 
 **تحذير للاختبار:** `session_replication_role = replica` بيتخطى التريجرات، فالكتابة على `product_stock` بيه بتعمل انحراف حقيقي. أي تركيبة اختبار بتستخدمه لازم تتصلح قبل أي ترحيل.
+
+<!-- BEGIN GENERATED ROLLBACK ORDER -->
+
+### ترتيب الرجوع
+
+الرجوع بيتنفّذ **بترتيب معاكس للتطبيق**، ملف واحد في المرة، وبنفس الجلسة:
+
+```
+16. supabase/rollbacks/20270101060000_tenant_isolation_stock_path.rollback.sql
+15. supabase/rollbacks/20270101050000_dn_stock_deduction_fix.rollback.sql
+14. supabase/rollbacks/20270101020000_doc01_owner.rollback.sql
+13. supabase/rollbacks/20270101015000_inv_wh.rollback.sql
+12. supabase/rollbacks/20270101010000_guard_tenant.rollback.sql
+11. supabase/rollbacks/20270101000000_mvss.rollback.sql
+10. supabase/rollbacks/20261231233000_mv_revival.rollback.sql
+ 9. supabase/rollbacks/20261231220000_cost_precision.rollback.sql
+ 8. supabase/rollbacks/20261231195000_wac_function.rollback.sql
+ 7. supabase/rollbacks/20261231180000_cn21_vat_correction.rollback.sql
+ 6. supabase/rollbacks/20261231170000_ret4120.rollback.sql
+ 5. supabase/rollbacks/20261231150000_cnvat.rollback.sql
+ 4. supabase/rollbacks/20261231121000_cogs_invoice_cost.rollback.sql
+ 3. supabase/rollbacks/20261230190000_acc01_chart_parents.rollback.sql
+ 2. supabase/rollbacks/20261228220001_h08c_amount_locks_nokey.rollback.sql
+ 1. supabase/rollbacks/20261228203000_h08b_void_invoice_lock.rollback.sql
+```
+
+**دوال معرَّفة في أكتر من ملف رجوع في الحزمة — آخر ملف بيشتغل هو اللي بيفوز:**
+
+| الدالة | ملفات الرجوع اللي بتعرّفها (بترتيب التطبيق) | لازم تتراجع الأول |
+|---|---|---|
+| `apply_dn_stock_on_post` | `20270101020000_doc01_owner` · `20270101050000_dn_stock_deduction_fix` · `20270101060000_tenant_isolation_stock_path` | **16** — `20270101060000_tenant_isolation_stock_path` |
+| `approve_invoice_posted` | `20261231121000_cogs_invoice_cost` · `20270101020000_doc01_owner` | **14** — `20270101020000_doc01_owner` |
+
+<!-- END GENERATED ROLLBACK ORDER -->
