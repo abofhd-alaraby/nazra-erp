@@ -43,7 +43,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--export", default="docs/measurements/PUBLISHED_FUNCTIONS.sql")
     ap.add_argument("--outdir", default="supabase/migrations")
-    ap.add_argument("--version", default="20261231040000")
+    ap.add_argument("--version", default="20261231000300")
     ap.add_argument("--name", default="posting_map_health_final_state")
     a = ap.parse_args()
 

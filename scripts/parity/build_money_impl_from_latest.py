@@ -52,6 +52,34 @@ def next_version(outdir, min_version="20261231130000"):
     return out
 
 
+# تعديلات معلنة على الجسم المولّد، لكل دالة. استبدال حرفي، ولو المقطع مش موجود
+# التوليد بيفشل. count=0 يعني كل التكرارات.
+#
+# get_dashboard_overview: عدّاد عروض الأسعار.
+# التصحيح المقيس (٣١ ديسمبر): الجدولين **الاتنين بياخدوا كتابات**:
+#   quotations ← legacyQuotationsRepository.create (QuotationFormDialog في /quotations)
+#   quotes     ← save_quotation_with_items (useQuotes في /quotes)
+# فقراءة جدول واحد بتغلط على مستخدمي الشاشة التانية. العدّاد بيجمع الاتنين بنطاق الشركة.
+BODY_PATCHES = {
+    "get_dashboard_overview()": [
+        ("-- H15/6.4: quotations جدول ميت — المصدر quotes",
+         "-- العدّاد بيجمع quotes و quotations: الاتنين بياخدوا كتابات من مسارين مختلفين", 1),
+        ("SELECT COUNT(*) INTO v_quotations FROM quotes WHERE tenant_id = v_tenant;",
+         "SELECT (SELECT COUNT(*) FROM quotes WHERE tenant_id = v_tenant)\n"
+         "             + (SELECT COUNT(*) FROM quotations WHERE tenant_id = v_tenant)\n"
+         "      INTO v_quotations;", 0),
+    ],
+}
+
+
+def _patch_body(key, body):
+    for old, new, cnt in BODY_PATCHES.get(key, []):
+        if old not in body:
+            sys.exit(f"FAIL: مقطع التعديل مش موجود في {key}: {old[:70]!r}")
+        body = body.replace(old, new) if cnt == 0 else body.replace(old, new, cnt)
+    return body
+
+
 def q(dsn, sql):
     out = subprocess.run([PSQL, "-X", "-q", "-A", "-t", "-d", dsn, "-c", sql],
                          capture_output=True, text=True)
@@ -120,7 +148,7 @@ def main():
         if "_money_impl_" + fn_name(sig) + "(" in src:
             wrapped.append(sig)
             continue
-        body = rename_to_impl(src, sig)
+        body = _patch_body(sig, rename_to_impl(src, sig))
         # الفحص على متن الجسم بعد سطر التعريف (السطر الأول بيحمل الاسم نفسه).
         if "_money_impl_" + fn_name(sig) + "(" in body.split("\n", 1)[1]:
             sys.exit(f"FAIL: الجسم المولّد لـ{sig} بينادي نفسه — التوليد متوقف")

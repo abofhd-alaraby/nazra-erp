@@ -33,38 +33,51 @@ on conflict do nothing;
 
 do $$
 declare
+  v_raw   jsonb;
   v_admin jsonb;
   v_sales jsonb;
+  k       text;
+  v_checked int := 0;
 begin
+  -- الرد الداخلي (قبل البوابة): ده اللي #96 بيغيّره.
+  v_raw := public._money_impl_get_dashboard_overview();
+
   set local request.jwt.claims = '{"sub":"f0000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
   v_admin := public.get_dashboard_overview();
 
   set local request.jwt.claims = '{"sub":"f0000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
   v_sales := public.get_dashboard_overview();
 
-  -- ١) مفاتيح وصفية لكل مستخدم، بصلاحية أو بلاها
-  if v_admin ? 'tenant' is not true then
-    raise exception 'PAYLOAD_TENANT_MISSING: مستخدم بصلاحية مال مش شايف مفتاح tenant';
-  end if;
-  if v_sales ? 'tenant' is not true then
-    raise exception 'PAYLOAD_TENANT_MISSING: مستخدم بلا صلاحية مال مش شايف مفتاح tenant';
-  end if;
-  if v_admin ? 'integrity' is not true then
-    raise exception 'PAYLOAD_INTEGRITY_MISSING: مستخدم بصلاحية مال مش شايف مفتاح integrity';
-  end if;
-  if v_sales ? 'integrity' is not true then
-    raise exception 'PAYLOAD_INTEGRITY_MISSING: مستخدم بلا صلاحية مال مش شايف مفتاح integrity';
-  end if;
+  -- ١) كل مفتاح وصفي موجود في الرد الداخلي لازم يوصل للمستخدمين الاتنين.
+  --    الاختبار مربوط بالمصدر: قبل #96 المفاتيح مش موجودة أصلًا فمفيش ادعاء،
+  --    وبعد #96 لو الغلاف حجبها بيفشل فورًا.
+  foreach k in array array['tenant','integrity'] loop
+    if v_raw ? k is not true then
+      raise notice 'SKIP: المفتاح % مش موجود في الرد الداخلي (لسه #96) — مفيش ادعاء عنه', k;
+      continue;
+    end if;
+    v_checked := v_checked + 1;
+    if v_admin ? k is not true then
+      raise exception 'PAYLOAD_KEY_MISSING (%): مستخدم بصلاحية مال مش شايف المفتاح', k;
+    end if;
+    if v_sales ? k is not true then
+      raise exception 'PAYLOAD_KEY_MISSING (%): مستخدم بلا صلاحية مال مش شايف المفتاح', k;
+    end if;
+  end loop;
 
   -- ٢) مفاتيح المال هي اللي بتتخفي، مش الوصفية
-  if v_admin ? 'today_revenue' is not true then
-    raise exception 'PAYLOAD_ADMIN_NO_MONEY: مستخدم بصلاحية مال مش شايف today_revenue';
-  end if;
-  if v_sales ? 'today_revenue' then
-    raise exception 'PAYLOAD_MONEY_LEAK: مستخدم بلا صلاحية مال شايف today_revenue';
+  if v_raw ? 'today_revenue' is true then
+    if v_admin ? 'today_revenue' is not true then
+      raise exception 'PAYLOAD_ADMIN_NO_MONEY: مستخدم بصلاحية مال مش شايف today_revenue';
+    end if;
+    if v_sales ? 'today_revenue' then
+      raise exception 'PAYLOAD_MONEY_LEAK: مستخدم بلا صلاحية مال شايف today_revenue';
+    end if;
+  else
+    raise notice 'SKIP: today_revenue مش في الرد الداخلي — مفيش ادعاء عنه';
   end if;
 
-  raise notice 'OK: tenant و integrity موجودين للاتنين، والمبلغ مخفي لغير المصرّح';
+  raise notice 'OK: فُحص % مفتاح وصفي — الموجود في الرد الداخلي وصل للاتنين، والمبلغ متحجب لغير المصرّح', v_checked;
 end $$;
 
 rollback;

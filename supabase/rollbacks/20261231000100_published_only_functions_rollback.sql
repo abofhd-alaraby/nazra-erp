@@ -1,4 +1,4 @@
--- rollback: 20261231020000_published_only_functions
+-- rollback: 20261231000100_published_only_functions
 -- يسقط الدوال اللي الحزمة دي ضافتها (بالعكس من ترتيب الإنشاء).
 -- الحارس مربوط بأثر التطبيق نفسه، وبالتوقيع الكامل مش بالاسم: لو أول دالة في الحزمة
 -- مش موجودة بنفس التوقيع، مفيش حاجة ترجع.
@@ -6,7 +6,7 @@
 do $guard$
 begin
   if to_regprocedure('public._assert_cash_register(uuid, uuid)') is null then
-    raise exception 'rollback 20261231020000: أثر الميجريشن مش موجود (الدوال مش موجودة) — الرجوع متوقف';
+    raise exception 'rollback 20261231000100: أثر الميجريشن مش موجود (الدوال مش موجودة) — الرجوع متوقف';
   end if;
 end $guard$;
 
