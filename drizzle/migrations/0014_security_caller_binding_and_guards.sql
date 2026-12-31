@@ -164,10 +164,13 @@ DECLARE
     _tokens_to_add INTEGER;
     _new_tokens INTEGER;
 BEGIN
-  IF auth.uid() IS NULL THEN
-    IF COALESCE(auth.role(), '') <> 'service_role' THEN RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501'; END IF;
-  ELSIF _user_id IS DISTINCT FROM auth.uid() AND NOT public.has_role(auth.uid(), 'admin'::app_role) THEN
-    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
+  -- W2-05 (مراجعة #93): نفس حارس الترحيل المعتمد — المستدعي البشري ما بيستهلكش
+  -- حد مستخدم تاني (ولا الأدمن: الحد شخصي)، ومسار الخدمة (auth.uid() فاضي) مسموح.
+  IF auth.uid() IS NOT NULL AND _user_id IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'W2_FORBIDDEN: حد المعدّل بيتحسب على المستخدم نفسه فقط' USING ERRCODE = '42501';
+  END IF;
+  IF auth.uid() IS NULL AND COALESCE(auth.role(), '') NOT IN ('service_role', 'postgres') THEN
+    RAISE EXCEPTION 'W2_FORBIDDEN: مسار الخدمة فقط' USING ERRCODE = '42501';
   END IF;
     SELECT * INTO _config
     FROM rate_limit_config

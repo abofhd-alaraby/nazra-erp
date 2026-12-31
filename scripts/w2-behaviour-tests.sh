@@ -77,5 +77,18 @@ expect "T26 سيلز يسأل عن عضويته هو (موجب)" '^[tf]$' "$(as_
 expect "T27 أدمن يسأل عن عضوية عضو شركته (موجب)" '^[tf]$' "$(as_user $U_ADMIN "select public.has_role('$U_SALES','sales');")"
 expect "T28 سيلز ما يقراش إعداد صلاحيات دور (لازم رفض)" 'PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select public.is_admin_equivalent_custom_role(gen_random_uuid(),'$TA');")"
 
+
+# T29 (مراجعة #93، الجزء ١/٤): سجل التدقيق العام بيسجّل هوية المستخدم الفعلية (مش هوية الاتصال)
+expect "T29 سجل التدقيق بيسجّل هوية المستخدم (موجب)" '^ok [1-9][0-9]*$' "$(as_user $U_ADMIN "update public.customers set phone = coalesce(phone,'') where id = (select id from public.customers limit 1); reset role; select 'ok '||count(*) from public.audit_trail a where a.user_id = '$U_ADMIN';")"
+
+# T30–T32 (مراجعة #93، ملاحظة ١): عقد فحص القسم مثبّت لكل حالة
+expect "T30 المستخدم بيسأل عن قسمه هو (موجب)" '^[tf]$' "$(as_user $U_SALES "select public.check_section_permission('$U_SALES','invoices','view');")"
+expect "T31 أدمن بيسأل عن عضو شركته (موجب)" '^[tf]$' "$(as_user $U_ADMIN "select public.check_section_permission('$U_SALES','invoices','view');")"
+expect "T32 سيلز بيسأل عن عضو تاني (لازم رفض)" 'PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select public.check_section_permission('$U_ADMIN','invoices','view');")"
+
+# T33/T34 (مراجعة #93، ملاحظة ٢): سجل غايب وعضو شركة تانية — نفس الرفض بالضبط (مفيش أوراكل وجود)
+expect "T33 سجل غايب بيترفض بسبب النطاق" 'PERMISSION_SCOPE_DENIED' "$(as_user $U_SALES "select public.user_permission_matrix('99999999-9999-9999-9999-999999999999');")"
+expect "T34 عضو شركة تانية بيترفض بنفس السبب" 'PERMISSION_SCOPE_DENIED' "$(as_user $U_SALES "select public.user_permission_matrix('bbbbbbbb-0000-0000-0000-000000000001');")"
+
 echo "== النتيجة: نجح $pass · فشل $fail =="
 [ "$fail" -eq 0 ]
