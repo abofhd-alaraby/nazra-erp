@@ -11,6 +11,29 @@
 // see. The final privileges are proven by a clean build plus a proacl reading -
 // the two are not substitutes, and this file does not replace that.
 //
+// PASSING THIS CHECK DOES NOT MEAN THE ACL IS SOUND.
+// FAILING IT DOES NOT MEAN THE ACL IS OPEN.
+// Both need a measurement on a database; this only saves time before that.
+//
+// How far off it is, measured by the reviewer on synthetic inputs (2026-12-31):
+// 11 cases passed with the property not satisfied, 2 were rejected with the
+// property satisfied in the model. The text scope it analyses is narrower than
+// the property its name describes. Known blind spots, from reading this file:
+//   passes though PUBLIC still has EXECUTE:
+//     - a revoke from anon only, with no revoke from public
+//     - a revoke naming the same function with a different argument list (an
+//       overload) - arguments are not compared
+//     - a revoke inside a comment or a string literal - the scan does not strip
+//       either
+//     - a revoke inside a conditional branch that never runs
+//     - a grant execute ... to public after the revoke
+//     - a function created through dynamic SQL inside a DO block: never matched,
+//       so treated as never created
+//   rejects though PUBLIC lost EXECUTE:
+//     - REVOKE ... ON ROUTINE instead of ON FUNCTION
+//     - REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC after the
+//       create - a blanket revoke is not recognised
+//
 // Why the pattern is worth rejecting anyway: DROP + CREATE is a new object, so its
 // privileges reset to the Postgres default, EXECUTE to PUBLIC. CREATE OR REPLACE
 // keeps the ACL. A migration that drops a function to change its signature or
@@ -19,12 +42,21 @@
 // the only visible change is the drop. This gate prevents that pattern; it does
 // not prove the privileges that result.
 //
-// Measured, 2026-12-31, reported from a clean build: get_inventory_valuation_mv and
-// get_sales_summary_mv were postgres, authenticated, service_role before the
-// package and =X/postgres (PUBLIC) after it, from 20261231220000_cost_precision and
-// 20270101000000_mvss. On main@968946d1 the text pattern appears twice and both
-// sites re-revoke (get_customer_statement, save_role_field_permissions), so this
-// gate starts green there.
+// It reads files. It applies nothing, and it does not run any migration.
+//
+// TWO DIFFERENT MEASUREMENTS, KEPT APART:
+//   1. A REPORTED ACL MEASUREMENT - not made by this file, not re-measured here.
+//      On a clean build, get_inventory_valuation_mv and get_sales_summary_mv were
+//      postgres, authenticated, service_role before the package and =X/postgres
+//      (PUBLIC) after it. That is a statement about a database.
+//   2. THIS CHECKER, reading files. In 20261231220000_cost_precision,
+//      20270101000000_mvss and 20261231233000_mv_revival it finds a DROP followed
+//      by a CREATE of the same function with no REVOKE after it - four functions,
+//      each found when its file is scanned alone. That is a statement about text.
+//      It is not evidence that a revoke ran, failed to run, or was ever reached.
+// On main@968946d1 the pattern appears twice, and both files carry a revoke after
+// the create (get_customer_statement, save_role_field_permissions), so this gate
+// starts green there - which is also a statement about text.
 //
 // The rule: for each function, if any DROP precedes its LAST creation in the
 // baseline, a REVOKE naming that function must come at or after that creation - in
