@@ -7,6 +7,20 @@
 -- مكان قاعدة **بترفض القراءة**، والفرق ده مقصود ومكتوب، مش سهو.
 --
 -- دي مش مساواة بالأصل. اختبار السلسلة بيسجلها كفرق معروف، مش بيقبلها كنجاح.
+--
+-- **لقطة المنح — من قراءة، مش من اليد.** الأمر اللي طلّعها، على البناء المرجعي
+-- (استرجاع ٢٨ ديسمبر، قاعدة `postgres`، قبل تطبيق الحزمة):
+--
+--   select p.proname, pg_get_userbyid(p.proowner), p.proacl
+--   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+--   where n.nspname = 'public'
+--     and p.proname in ('refresh_enterprise_mvs','refresh_customer_stats_mv');
+--
+--   refresh_customer_stats_mv | postgres | {postgres=X/postgres,service_role=X/postgres}
+--   refresh_enterprise_mvs    | postgres | {postgres=X/postgres,service_role=X/postgres}
+--
+-- يعني: المالك postgres · service_role بيقدر ينفّذ · PUBLIC **مش** مقدر ·
+-- authenticated **مش** مقدر. والمنح تحت مكتوبة من السطرين دول، مش من الذاكرة.
 -- ورجوع الدوال بيرجّع الفشل من أول MV تاني (CONCURRENTLY على غير مليان).
 begin;
 -- لازم drop قبل الإنشاء: الترحيل غيّر نوع الإرجاع (void → jsonb)،
