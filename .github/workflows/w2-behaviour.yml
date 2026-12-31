@@ -8,6 +8,11 @@ on:
   push:
     branches: [main]
 
+# نفس الكوميت ممكن يطلق أكتر من تشغيل؛ مجموعة واحدة بالـsha تمنع بناءين متزامنين
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   behaviour:
     name: behaviour
@@ -20,9 +25,7 @@ jobs:
           if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
 
       - name: Build the database from this commit's migrations
-        run: |
-          npx --yes supabase@2 start
-          npx --yes supabase@2 db reset --yes
+        run: bash scripts/w2-db-build.sh start+reset
 
       - name: بيانات الاختبار
         run: |

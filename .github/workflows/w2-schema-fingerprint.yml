@@ -9,6 +9,10 @@ on:
   push:
     branches: [main]
 
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 jobs:
   fingerprint:
     name: fingerprint
@@ -26,7 +30,7 @@ jobs:
           dburl() { npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p'; }
           fp() { psql "$(dburl)" -X -At -f scripts/w2-schema-fingerprint.sql | sort > "$1"; echo "$1 lines=$(wc -l < "$1")"; }
 
-          npx --yes supabase@2 start
+          bash scripts/w2-db-build.sh start
 
           # (أ) بلا حزم الموجة
           mkdir -p /tmp/w2pkg && mv supabase/migrations/2026123101*.sql /tmp/w2pkg/
