@@ -31,6 +31,10 @@ TG_ADDR=""
 TG_PORT=""
 TG_DB=""
 
+# العنوان في القاعدة ممكن يرجع بقناع شبكة (127.0.0.1/32) لو حد استخدم ::text بدل
+# host(). القناع مش جزء من هوية الوجهة، فبينشال من الطرفين قبل المقارنة.
+tg_norm_host() { printf '%s' "${1%%/*}"; }
+
 target_guard_refuse() {
   echo "REFUSED (target): $*" >&2
   exit 4
@@ -101,7 +105,7 @@ target_guard_assert() {
       if [ "$TG_ENV" = "published" ]; then
         target_guard_refuse "قاعدة بتعلن environment=published مش بتتنفذ عليها بصيغة host."
       fi
-      if [ "$TG_ADDR" != "$want_host" ] || [ "$TG_PORT" != "$want_port" ]; then
+      if [ "$(tg_norm_host "$TG_ADDR")" != "$(tg_norm_host "$want_host")" ] || [ "$TG_PORT" != "$want_port" ]; then
         target_guard_refuse "الوجهة غلط — مش هننفذ.
   المقصود : host:$want_host:$want_port
   اللي متصل بيه فعلاً: $TG_ADDR:$TG_PORT/$TG_DB (ref:$TG_REF)"

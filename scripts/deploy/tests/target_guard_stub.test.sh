@@ -73,6 +73,22 @@ OUT=$(NAZRA_EXPECTED_TARGET=host:127.0.0.1:5432 APPLY=1 bash "$RUN" "$TMP/pkg.sq
 check "exit code" "$RC" "4"
 check "الحزمة ما اتبعتتش" "$(grep -c 'EXECUTED:pkg.sql' "$PSQL_LOG" || true)" "0"
 
+echo "== M1. القاعدة بترجع العنوان بقناع /32 والمقصود بلا قناع"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=host:127.0.0.1:5432 STUB_IDENTITY='UNREGISTERED|copy|-|127.0.0.1/32|5432|postgres' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "0"
+
+echo "== M2. العكس: القاعدة بلا قناع والمقصود بقناع /32"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=host:127.0.0.1/32:5432 STUB_IDENTITY='UNREGISTERED|copy|-|127.0.0.1|5432|postgres' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "0"
+
+echo "== M3. قناع على قاعدة مسجّلة — صيغة host مرفوضة برضه"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=host:127.0.0.1/32:5432 STUB_IDENTITY='testref|copy|-|127.0.0.1/32|5432|postgres' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "4"
+check "الحزمة ما اتبعتتش" "$(grep -c 'EXECUTED:pkg.sql' "$PSQL_LOG" || true)" "0"
+
 echo "== D. الباب القديم apply_package.sh"
 reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref bash "$TMP/repo/scripts/deploy/apply_package.sh" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?

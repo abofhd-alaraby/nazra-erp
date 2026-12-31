@@ -6,7 +6,8 @@
 --   project_ref | environment | host_marker | server_addr | server_port | database
 -- project_ref = UNREGISTERED معناها القاعدة ما قالتش هي مين (لسه ما اتسجلتش).
 -- server_addr/server_port من السيرفر نفسه (inet_server_addr/inet_server_port)،
--- مش من PGHOST اللي المتصل كتبه.
+-- مش من PGHOST اللي المتصل كتبه. host() مش ::text: نص الـinet بيطبع القناع
+-- (127.0.0.1/32) والقناع مش جزء من الهوية.
 \pset tuples_only on
 \pset format unaligned
 \pset fieldsep '|'
@@ -15,12 +16,12 @@ select (to_regclass('public.deployment_identity') is not null) as has_ident \gse
 select coalesce((select project_ref from public.deployment_identity), 'UNREGISTERED')
        || '|' || coalesce((select environment from public.deployment_identity), 'copy')
        || '|' || coalesce((select host_marker from public.deployment_identity), '-')
-       || '|' || coalesce(inet_server_addr()::text, 'local')
+       || '|' || coalesce(host(inet_server_addr()), 'local')
        || '|' || coalesce(inet_server_port()::text, '-')
        || '|' || current_database();
 \else
 select 'UNREGISTERED' || '|' || 'copy' || '|' || '-'
-       || '|' || coalesce(inet_server_addr()::text, 'local')
+       || '|' || coalesce(host(inet_server_addr()), 'local')
        || '|' || coalesce(inet_server_port()::text, '-')
        || '|' || current_database();
 \endif

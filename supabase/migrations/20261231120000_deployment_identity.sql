@@ -57,7 +57,9 @@ language sql
 stable
 set search_path to 'public'
 as $fn$
-  select coalesce(inet_server_addr()::text, 'local') || ':' || coalesce(inet_server_port()::text, '-');
+  -- host() مش ::text: نص الـinet بيطبع قناع الشبكة (127.0.0.1/32)، والقناع مش جزء
+  -- من هوية الوجهة — اتحاد في CI (DB gates #14) لما target_host اتكتب بالقناع.
+  select coalesce(host(inet_server_addr()), 'local') || ':' || coalesce(inet_server_port()::text, '-');
 $fn$;
 
 create or replace function public.deployment_target_ref()
