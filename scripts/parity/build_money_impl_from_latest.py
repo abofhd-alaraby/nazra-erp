@@ -29,7 +29,7 @@ DEFAULT_FUNCS = [
 ]
 
 
-def next_version(outdir, min_version="20261231070000"):
+def next_version(outdir, min_version="20261231130000"):
     """أعلى رقم موجود في المجلد + ساعة. بيتحسب من الشجرة نفسها، مش رقم مكتوب بإيد.
 
     ليه ساعة: كل الملفات بتقف على حدود الدقايق، و+ساعة بتضمن الترتيب بعد أي ملف
@@ -86,8 +86,10 @@ def main():
     ap.add_argument("--current-dsn", required=True)
     ap.add_argument("--version", required=True,
                     help="رقم الترحيل، أو auto = أعلى رقم في مجلد الميجريشنز + ساعة، بشرط ألا يقل عن --min-version")
-    ap.add_argument("--min-version", default="20261231070000",
-                    help="أرضية الرقم: أداة التوليد بترفض أي رقم أقل منها (الافتراضي 20261231070000)")
+    ap.add_argument("--tree-dir", default="supabase/migrations",
+                    help="مجلد ميجريشنات الشجرة اللي بيتحسب منه الرقم (مش مجلد المخرج)")
+    ap.add_argument("--min-version", default="20261231130000",
+                    help="أرضية الرقم: أداة التوليد بترفض أي رقم أقل منها (الافتراضي 20261231130000)")
     ap.add_argument("--name", default="money_impl_from_latest")
     ap.add_argument("--outdir", default="supabase/migrations")
     ap.add_argument("--functions", nargs="*", default=DEFAULT_FUNCS)
@@ -96,7 +98,7 @@ def main():
     if not re.fullmatch(r"\d{14}", a.min_version):
         sys.exit("FAIL: --min-version لازم 14 رقم")
     if a.version == "auto":
-        a.version = next_version(a.outdir, a.min_version)
+        a.version = next_version(a.tree_dir, a.min_version)
     if not re.fullmatch(r"\d{14}", a.version):
         sys.exit("FAIL: --version لازم 14 رقم أو auto")
     if a.version < a.min_version:

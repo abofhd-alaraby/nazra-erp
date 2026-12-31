@@ -127,6 +127,17 @@ jobs:
           fi
           bash scripts/parity/tests/refusal_leaves_no_file.sh "$DB_URL"
 
+      - name: Parity — أرضية رقم ترحيل التجديد
+        # الأرضية موجودة لأن شجرة الفرع مافيهاش الفروع التانية. الاختبار بيتأكد إن
+        # الأداة بترفض أي رقم أقل من الأرضية ومابتكتبش حاجة، وإن الأرضية بتغلب.
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "parity-floor: مقدرتش أقرأ DB_URL — الاختبار مش هيقول أخضر من غير قاعدة."
+            exit 2
+          fi
+          bash scripts/parity/tests/version_floor.sh "$DB_URL" "$DB_URL"
+
       - name: Parity — quotations_count في اللوحة = COUNT(*) من quotes
         # الغلاف بينادي _money_impl_get_dashboard_overview، والجسم ده بيتجمّد يوم
         # الـRENAME. لو حد رجّعه لحالة أقدم، العدّاد بيرجع صفر دايمًا. الاختبار ده
