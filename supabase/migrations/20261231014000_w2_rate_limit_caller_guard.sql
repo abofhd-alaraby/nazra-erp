@@ -30,6 +30,27 @@ select 'W2-05', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_fun
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.oid::regprocedure::text = 'check_rate_limit(uuid,text)';
 
+-- (مراجعة #93، البند ٢) التفريق بين «الكائن ما كانش موجود» و«مفيش سجل وجود»:
+-- هدف مش موجود بيتسجل صف صريح بـ`existed = false` بدل ما يختفي من اللقطة، فالتراجع
+-- يعرف إنه يتشال بدل ما يفشل أو يسيب أثر.
+alter table private.w2_definition_snapshot add column if not exists existed boolean not null default true;
+
+insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition, existed)
+select 'W2-05', v.sig, v.sig, null, false
+from (values ('check_rate_limit(uuid,text)')) v(sig)
+where to_regprocedure('public.' || v.sig) is null;
+
+-- تحقق إلزامي من اكتمال السجل: كل هدف في الحزمة له صف واحد بالظبط.
+do $$
+declare _n int;
+begin
+  select count(*) into _n from private.w2_definition_snapshot
+   where run_tag = 'W2-05' and object_name = 'check_rate_limit(uuid,text)';
+  if _n <> 1 then
+    raise exception 'W2-05: سجل ناقص — % صف بدل ١ لهدف الحزمة', _n;
+  end if;
+end $$;
+
 CREATE OR REPLACE FUNCTION public.check_rate_limit(_user_id uuid, _endpoint text)
  RETURNS boolean
  LANGUAGE plpgsql
