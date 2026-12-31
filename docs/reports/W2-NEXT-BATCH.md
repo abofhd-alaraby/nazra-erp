@@ -24,3 +24,17 @@
 - **تقاعد جداول لقطات الموجة ٢:** بعد قبول الموجة على المنشورة وقفل نافذة التراجع، ترحيل واحد `drop table private.w2_definition_snapshot, private.w2_acl_snapshot, private.w2_grant_snapshot, private.w2_object_snapshot, private.w2_policy_snapshot, private.w2_revoke_decisions;`
 - **`has_role(uuid, app_role)`:** حراسة مباشرة بقاعدة الإفصاح — مشروطة بمسار داخلي مسموح، لأن ٧ مواضع داخلية بتناديها بمستخدم غير المستدعي (المقيس: صفر سياسة بتناديها بغير `auth.uid()`).
 - **إعادة قياس توافق `supabase db push`** على الرأس النهائي في بيئة فيها الـCLI.
+
+
+## مسجّل من مراجعة #96 (بند ٦) — مسارات قراءة المخزون المنخفض
+
+**١) عدم تطابق حدّ المخزون المنخفض بين العدّاد والقايمة.**
+- القايمة: `HAVING COALESCE(SUM(ps.quantity),0) <= p.min_stock` — `supabase/migrations/20260513235750_3b1b20d3-067a-4e53-b2a9-efd5fe355177.sql:14`
+- الشارة: `) < p.min_stock` — `supabase/migrations/20261228182000_h15_quote_counters.sql:27`
+- الأثر: منتج مخزونه **بالظبط** عند الحد الأدنى بيظهر في القايمة ومش بيتعدّ في الشارة.
+- كمان: القايمة `LIMIT 500` والعدّاد غير محدود — فوق ٥٠٠ منتج الشارة أكبر من طول القايمة.
+- **الحكم:** عيب عرض مش أمني، سطر واحد، **برّه حزمة الموجة ٢**.
+
+**٢) `public.ops_check()` — حارس هوية ميّت.** اتضم للموجة ٢ كـW2-07 (نفس صنف «دوال بتتخطى فحص الهوية»):
+`if current_user = 'authenticated' and (auth.uid() is null or not has_role(...))` — جوّه دالة `SECURITY DEFINER` الـ`current_user` هو مالك الدالة، فالشرط عمره ما يتحقق. مقاس: أدمن وسيلز بيرجّعوا نفس الرد، أي مستخدم مسجّل بياخد عدادات تشغيلية على كل الشركات. الإصلاح: `auth.uid() is not null and not has_role(auth.uid(),'admin')`.
+**جرد النمط:** `grep -rn "current_user" supabase/migrations/*.sql | grep -icE "authenticated|anon|service_role"` = **١** (الملف `20261228193000_h22_ops_alerts.sql:81`). الموضعان الآخران لـ`current_user` في القاعدة (`private.doc_write_guard`، `private.assert_invoice_approved_posted`) بيستخدموه **للتسجيل** مش كحارس، ومش متاحين للمستخدم.

@@ -94,5 +94,10 @@ expect "T34 عضو شركة تانية بيترفض بنفس السبب" 'PERMIS
 # T38 (مراجعة #93، الجزء ٢/٥): سجل الحالة لسه بيتكتب بهوية المستخدم بعد ضبط المنح
 expect "T38 سجل الحالة بيتكتب بعد ضبط منح المحتفظ بها (موجب)" '^ok 1$' "$(as_user $U_ADMIN "update public.invoices set subtotal = coalesce(subtotal,0) + 1 where id = (select id from public.invoices where status in ('draft','pending') order by id limit 1); reset role; select 'ok '||count(*) from private.state_log where auth_uid = '$U_ADMIN';")"
 
+# T39/T40 (الموجة ٢، W2-07): حارس ops_check كان ميّتًا (`current_user` جوّه definer = المالك)
+# فبقى على هوية المستدعي. الحالتين لازم يبانوا: السيلز يترفض، والأدمن يعدّي.
+expect "T39 ops_check بترفض السيلز (42501)" 'ops_check: admin only' "$(as_user $U_SALES "select public.ops_check()::text;")"
+expect "T40 ops_check بتشتغل للأدمن (موجب)" 'critical' "$(as_user $U_ADMIN "select public.ops_check()::text;")"
+
 echo "== النتيجة: نجح $pass · فشل $fail =="
 [ "$fail" -eq 0 ]
