@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: supabase/postgres:17.12.0.013
         env:
           POSTGRES_PASSWORD: postgres
         ports: ['5432:5432']
@@ -26,7 +26,6 @@ jobs:
           set -euo pipefail
           psql "$PGURL/postgres" -c "create database w2_clean" -c "create database w2_roundtrip"
           for db in w2_clean w2_roundtrip; do
-            psql "$PGURL/$db" -X -q -v ON_ERROR_STOP=1 -f scripts/w2-ci-shim.sql
             for f in $(ls supabase/migrations/*.sql | sort); do
               psql "$PGURL/$db" -X -q -v ON_ERROR_STOP=1 -f "$f"
             done

@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: supabase/postgres:17.12.0.013
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: nazra
@@ -18,11 +18,9 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      DB: postgres://postgres:postgres@localhost:5432/nazra
+      DB: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: شيم البيئة
-        run: psql "$DB" -v ON_ERROR_STOP=1 -f scripts/w2-ci-shim.sql
       - name: تطبيق الترحيلات بالترتيب
         run: |
           set -euo pipefail
