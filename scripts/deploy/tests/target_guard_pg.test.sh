@@ -23,6 +23,13 @@ BIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1)
 [ -x "$BIN/initdb" ] || { echo "SKIP/FAIL: مفيش initdb — الاختبار محتاج Postgres محلي"; exit 2; }
 
 TMP=$(mktemp -d); PORT=5432
+# run_package.sh pins 5432 on purpose (no pooler), so the test cluster lives there.
+# A busy port is a finding, not something to route around: fail and say so.
+if (command -v ss >/dev/null && ss -ltn 2>/dev/null | grep -q ":$PORT ") || \
+   (command -v netstat >/dev/null && netstat -ltn 2>/dev/null | grep -q ":$PORT "); then
+  echo "FAIL: البورت $PORT مشغول — الرانر بيثبت 5432، والاختبار مش هيلف حواليه."
+  exit 2
+fi
 cleanup() { [ -n "${PGDATA:-}" ] && "$BIN/pg_ctl" -D "$PGDATA" -m immediate stop >/dev/null 2>&1; rm -rf "$TMP"; }
 trap cleanup EXIT
 
