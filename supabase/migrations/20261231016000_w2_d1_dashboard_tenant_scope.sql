@@ -20,6 +20,13 @@ create table if not exists private.w2d1_definition_snapshot (
   post_fingerprint text,
   primary key (run_tag, object_name));
 
+-- (مراجعة #96، المانع ٢) هوية الهدف: البصمة والاستعادة لازم يكونوا على نفس الدالة.
+-- في وضع الغلاف الجسم الداخلي هو اللي بيتكتب، فلو التراجع بصم/رجّع الدالة العامة
+-- كان بيقارن هدف بحاجة تانية ويرجّع الغلاف فوق نفسه (الجسم الجديد بيفضل مكانه).
+alter table private.w2d1_definition_snapshot
+  add column if not exists target_signature text,
+  add column if not exists wrapper_signature text;
+
 -- (مراجعة #96، البند ٣/١): اللقطة مابتتكتبش فوق نفسها. إعادة تطبيق الحزمة على قاعدة
 -- فيها لقطة = خطأ صريح، مش مسح وإعادة كتابة. المسح (اللي كان هنا) كان بيسمح
 -- باستبدال الأساس بتعريف أي حد يعدّله قبل إعادة التطبيق.
@@ -30,11 +37,30 @@ begin
   end if;
 end $$;
 
-insert into private.w2d1_definition_snapshot (run_tag, object_name, signature, definition)
-select 'W2-D1', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_functiondef(p.oid)
-from pg_proc p where p.oid = to_regprocedure('public.get_dashboard_overview()');
+-- اللقطة بتتحل **مرة واحدة** لهوية هدف واحدة، والصف بيحمل الهوية دي معاه:
+-- definition = تعريف الهدف نفسه (مش الدالة العامة بالضرورة)،
+-- target_signature = الهدف اللي البصمة والاستعادة بيشتغلوا عليه،
+-- wrapper_signature = بصمة الغلاف العام قبل الحزمة (NULL = مفيش غلاف).
+do $resolve$
+declare _pub text; _is_wrapper boolean; _target text; _target_def text;
+begin
+  _pub := pg_get_functiondef('public.get_dashboard_overview()'::regprocedure);
+  _is_wrapper := (_pub ~ '_money_impl_get_dashboard_overview');
+  if _is_wrapper then
+    _target := 'public._money_impl_get_dashboard_overview()';
+  else
+    _target := 'public.get_dashboard_overview()';
+  end if;
+  if to_regprocedure(_target) is null then
+    raise exception 'W2-D1: هوية الهدف % مش موجودة — مش هخمّن', _target;
+  end if;
+  _target_def := pg_get_functiondef(to_regprocedure(_target));
+  insert into private.w2d1_definition_snapshot
+    (run_tag, object_name, signature, definition, target_signature, wrapper_signature)
+  values ('W2-D1', 'get_dashboard_overview', _target, _target_def, _target,
+          case when _is_wrapper then md5(_pub) else null end);
+end $resolve$;
 
--- (البند ٣/٢) دورة حياة ومنح محددة: مش صفر منح ومش مفتوح.
 revoke all on private.w2d1_definition_snapshot from public, anon, authenticated;
 grant select on private.w2d1_definition_snapshot to service_role;
 
@@ -187,39 +213,59 @@ $body$;
   -- الشكل بيتحدد من **الغلاف** مش من وجود الدالة الداخلية: الجسم الداخلي موجود على
   -- main ككود ميت بعد ما h15 كتب التعريف العام من جديد. فبنكتب على الداخلي بس لما
   -- تكون الدالة العامة فعلًا غلاف بيناديه.
-  if (pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) ~ '_money_impl_get_dashboard_overview') then
-    _target := 'public._money_impl_get_dashboard_overview';
-  else
-    _target := 'public.get_dashboard_overview';
-  end if;
+  -- (مراجعة #96، المانع ٢) والهوية بتتقرأ من اللقطة، مش بتتحسب تاني: نفس الهوية
+  -- اللي البصمة والتراجع بيشتغلوا عليها.
+  select target_signature into _target
+    from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
+  if _target is null then raise exception 'W2-D1: هوية الهدف مش مسجلة قبل التثبيت'; end if;
 
+  -- الهوية المسجلة بالتوقيع الكامل (للـto_regprocedure)، والاسم للتنسيق من غير الأقواس.
   execute format(
     'create or replace function %s() returns jsonb language plpgsql stable security definer set search_path to ''public'' as %L',
-    _target, _body);
+    replace(_target, '()', ''), _body);
 
   raise notice 'W2-D1: الجسم اتكتب على %', _target;
 end $install$;
 
+-- البصمة على **الهدف المسجل**، مش على تعبير بيتحسب تاني وقت القراءة.
 update private.w2d1_definition_snapshot
-   set post_fingerprint = md5(pg_get_functiondef(case when (pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) ~ '_money_impl_get_dashboard_overview')
-                                   then to_regprocedure('public._money_impl_get_dashboard_overview()')
-                                   else to_regprocedure('public.get_dashboard_overview()') end))
+   set post_fingerprint = md5(pg_get_functiondef(to_regprocedure(target_signature)))
  where run_tag = 'W2-D1';
 
 do $$
-declare _defs int; _d text; _post text;
+declare _defs int; _d text; _post text; _target text; _wrap text; _pub text;
 begin
   select count(*) into _defs from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
   if _defs <> 1 then raise exception 'W2-D1 فشل التحقق: لقطة التعريف % بدل ١', _defs; end if;
-  select pg_get_functiondef(case when (pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) ~ '_money_impl_get_dashboard_overview')
-                                 then to_regprocedure('public._money_impl_get_dashboard_overview()')
-                                 else to_regprocedure('public.get_dashboard_overview()') end) into _d;
-  -- لو الغلاف موجود: لازم يفضل بينادي الجسم الداخلي (بوابة المال ما اتلمستش)
-  if (pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) ~ '_money_impl_get_dashboard_overview') then
-    if pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) !~ '_money_impl_get_dashboard_overview' then
-      raise exception 'W2-D1: الغلاف العام مش بينادي الجسم الداخلي بعد التثبيت';
+  select target_signature, wrapper_signature, post_fingerprint
+    into _target, _wrap, _post
+    from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
+  if _target is null then raise exception 'W2-D1: هوية الهدف مش مسجلة'; end if;
+  if to_regprocedure(_target) is null then raise exception 'W2-D1: الهدف المسجل % مش موجود', _target; end if;
+  _d := pg_get_functiondef(to_regprocedure(_target));
+
+  -- (مراجعة #96، المانع ٢) فحص بقاء ارتباط الغلاف: قبل/بعد، مش الشرط اللي بيفحص نفسه.
+  -- الفحص القديم كان بيسأل «لو الغلاف بينادي الجسم، هل الغلاف بينادي الجسم؟» — ما يقدرش يفشل.
+  _pub := pg_get_functiondef('public.get_dashboard_overview()'::regprocedure);
+  if _wrap is not null then
+    if md5(_pub) <> _wrap then
+      raise exception 'W2-D1: الغلاف العام اتغيّر بعد التثبيت (بصمته %) — البصمة مش على نفس الهدف', md5(_pub);
+    end if;
+    if _pub !~ '_money_impl_get_dashboard_overview' then
+      raise exception 'W2-D1: الغلاف العام بقى مش بينادي الجسم الداخلي بعد التثبيت';
+    end if;
+    if _target <> 'public._money_impl_get_dashboard_overview()' then
+      raise exception 'W2-D1: الغلاف موجود والكتابة راحت على % بدل الجسم الداخلي', _target;
+    end if;
+  else
+    if _pub ~ '_money_impl_get_dashboard_overview' then
+      raise exception 'W2-D1: مفيش غلاف قبل الحزمة وطلع غلاف بعدها — مش هسيب الحالة كده';
+    end if;
+    if _target <> 'public.get_dashboard_overview()' then
+      raise exception 'W2-D1: مفيش غلاف والكتابة راحت على % بدل الدالة العامة', _target;
     end if;
   end if;
+
   if _d !~ 'ii\.tenant_id = v_tenant' then raise exception 'W2-D1: فلتر شركة بنود الفاتورة مش موجود'; end if;
   if _d !~ 'p\.tenant_id = v_tenant' then raise exception 'W2-D1: شرط شركة المنتج مش موجود'; end if;
   if _d ~ 'can_view_money' then raise exception 'W2-D1: الحزمة دي مش بتلمس بوابة المال'; end if;
@@ -232,7 +278,6 @@ begin
   if _d ~ 'DASHBOARD_TENANT_MISMATCH' then raise exception 'W2-D1: مسار الرفض القديم لسه موجود'; end if;
   if _d !~ '''integrity''' then raise exception 'W2-D1: علامة سلامة البيانات مش موجودة'; end if;
   -- (البند ٣/٣) بصمة ما بعد الحزمة مسجلة — بيها التراجع بيرفض الكتابة فوق تعريف أحدث
-  select post_fingerprint into _post from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
   if _post is null then raise exception 'W2-D1: بصمة ما بعد الحزمة مش مسجلة'; end if;
   if _post <> md5(_d) then raise exception 'W2-D1: بصمة التعريف المركّب مش مطابقة للمسجل'; end if;
   perform set_config('request.jwt.claim.sub', '', true);

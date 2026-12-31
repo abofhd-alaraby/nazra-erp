@@ -5,6 +5,10 @@ DB="${DB:-postgres://postgres@/postgres?host=/tmp/pg/lab}"
 PSQL=(psql "$DB" -X -q -tA -v ON_ERROR_STOP=1)
 TA=11111111-1111-1111-1111-111111111111; TB=22222222-2222-2222-2222-222222222222
 U_ADMIN=aaaaaaaa-0000-0000-0000-000000000001
+# (مراجعة #96، البند ٤) هوية مستخدم المبيعات: كانت مستخدمة في T5 وغير معرّفة هنا،
+# وset -u بيوقّف السكربت عليها **قبل** ما يوصل لاختبار التفويض — فالفشل بيبان
+# كأنه فشل الاختبار. الهوية بتتأكد من التجهيز قبل ما تتستخدم.
+U_SALES=aaaaaaaa-0000-0000-0000-000000000002
 pass=0; fail=0; xfail=0
 expect() { # name expected_regex sql
   local name="$1" want="$2" sql="$3" out
@@ -73,11 +77,18 @@ else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبا
 # مش معروف كمفتاح مبلغ، فبتحجب `tenant` و`integrity`. الإصلاح ملك #92 (إضافة المفتاحين
 # للقايمة). عشان كده ده XFAIL مش FAIL: مش عيب في الحزمة دي، ومش عايزينه يلوّن الـCI
 # على الفرع ده. لما #92 يتصلح، الاختبار هيعدّي لوحده (XPASS) ويبان في السطر.
-KEYS_SALES=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','$U_SALES',true); select string_agg(k,',' order by k) from jsonb_object_keys(public.get_dashboard_overview()) k; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1)
-if printf '%s' "$KEYS_SALES" | grep -q 'tenant' && printf '%s' "$KEYS_SALES" | grep -q 'integrity'; then
-  echo "PASS  T5 (XPASS) الشركة وعلامة السلامة ظاهرين لمستخدم بلا صلاحية مال"; pass=$((pass+1))
+# الهوية بتتأكد **قبل** الاختبار: مستخدم موجود في user_tenants بدور sales.
+SALES_ROWS=$("${PSQL[@]}" -c "select count(*) from public.user_tenants where user_id = '$U_SALES' and role = 'sales'" 2>&1)
+if [ "${SALES_ROWS:-}" != "1" ]; then
+  echo "FAIL  T5 هوية مستخدم المبيعات ($U_SALES) مش معرّفة بدور sales في التجهيز — الاختبار مابيقيسش تفويض دور المبيعات (رد القاعدة: ${SALES_ROWS:-فاضي})"
+  fail=$((fail+1))
 else
-  echo "XFAIL T5 متوقع يفشل لحد إصلاح #92: مفاتيح السيلز = $KEYS_SALES"; xfail=$((xfail+1))
+  KEYS_SALES=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','$U_SALES',true); select string_agg(k,',' order by k) from jsonb_object_keys(public.get_dashboard_overview()) k; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1)
+  if printf '%s' "$KEYS_SALES" | grep -q 'tenant' && printf '%s' "$KEYS_SALES" | grep -q 'integrity'; then
+    echo "PASS  T5 (XPASS) الشركة وعلامة السلامة ظاهرين لمستخدم بلا صلاحية مال"; pass=$((pass+1))
+  else
+    echo "XFAIL T5 متوقع يفشل لحد إصلاح #92: مفاتيح السيلز = $KEYS_SALES"; xfail=$((xfail+1))
+  fi
 fi
 
 echo "== النتيجة: نجح $pass · فشل $fail =="
