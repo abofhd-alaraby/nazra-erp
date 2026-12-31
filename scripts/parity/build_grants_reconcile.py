@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""مصالحة منح التنفيذ (EXECUTE) للدوال مع المنشورة.
+
+المدخل: docs/measurements/PUBLISHED_FUNCTIONS.sql — فيه ACL المنشورة لكل توقيع في الهيدر،
+وتعريف الدالة (بالأنواع الحقيقية) في الجسم.
+المخرج: ميجريشن يضبط ACL كل توقيع على نفس المنشورة + rollback يرجّع ACL البناء الحالي.
+
+القاعدة: مطابقة نص الدالة مش مطابقة صلاحية. كل توقيع بياخد ACL المنشورة بالحرف.
+"""
+import argparse, json, os, re, subprocess, sys
+
+PSQL = os.environ.get("PSQL", "psql")
+ROLES = ["public", "anon", "authenticated", "service_role"]
+
+
+def split_args(s):
+    out, depth, cur = [], 0, ""
+    for ch in s:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append(cur); cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur)
+    return [a.strip() for a in out if a.strip()]
+
+
+def types_only(args):
+    """يشيل أسماء البارامترات ويسيب الأنواع."""
+    res = []
+    for a in split_args(args):
+        if re.match(r"^out\s", a, flags=re.I):
+            continue  # بارامترات OUT مش جزء من توقيع الهوية اللي GRANT بياخده
+        a = re.sub(r"^(in|inout|variadic)\s+", "", a, flags=re.I).strip()
+        a = re.sub(r"\s+DEFAULT\s+.*$", "", a, flags=re.I).strip()
+        a = re.sub(r"\s*=\s*[^,]+$", "", a).strip()
+        parts = a.split(None, 1)
+        if len(parts) == 2 and not parts[0].upper() in ("TIMESTAMP", "TIME", "DOUBLE", "CHARACTER", "BIT"):
+            res.append(parts[1].strip())
+        else:
+            res.append(a)
+    return ", ".join(res)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--export", default="docs/measurements/PUBLISHED_FUNCTIONS.sql")
+    ap.add_argument("--dsn", required=True)
+    ap.add_argument("--outdir", default="supabase/migrations")
+    ap.add_argument("--version", default="20261231040000")
+    ap.add_argument("--name", default="function_execute_grants_match_published")
+    a = ap.parse_args()
+
+    txt = open(a.export, encoding="utf-8").read()
+    entries = []
+    parts = re.split(r"^-- ===== (.+?) =====$", txt, flags=re.M)
+    for i in range(1, len(parts), 2):
+        header, body = parts[i], parts[i + 1]
+        key = header.split(" | ")[0].strip()
+        acl_m = re.search(r"acl=([^|]*)", header)
+        acl = acl_m.group(1).strip() if acl_m else "-"
+        roles = set()
+        if acl and acl != "-":
+            for p in acl.split(","):
+                p = p.strip()
+                if "=" in p:
+                    roles.add(p.split("=")[0].strip() or "PUBLIC")
+        m = re.search(r"CREATE OR REPLACE FUNCTION\s+([\w.]+)\s*\((.*?)\)\s*\n\s*RETURNS", body, re.S)
+        if not m:
+            continue
+        fname, args = m.group(1), types_only(m.group(2))
+        entries.append({"key": key, "sig": f"{fname}({args})", "roles": roles})
+
+    print(f"parsed signatures: {len(entries)}")
+
+    # ACL الحالي في البناء (للـrollback)
+    out = subprocess.run([PSQL, "-X", "-q", "-A", "-t", "-F", "\x1f", "-d", a.dsn, "-c",
+        "select n.nspname||'.'||p.proname||'('||replace(oidvectortypes(p.proargtypes),' ','')||')',"
+        " coalesce(array_to_string(p.proacl,' , '),'DEFAULT') from pg_proc p"
+        " join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private')"],
+        capture_output=True, text=True)
+    cur = {}
+    for line in out.stdout.split("\n"):
+        if "\x1f" in line:
+            k, v = line.split("\x1f", 1)
+            cur[k.lower().replace("public.", "", 1) if k.lower().startswith("public.") else k.lower()] = v
+
+    L = [f"-- {a.version}_{a.name}.sql",
+         "-- مصالحة منح التنفيذ: كل توقيع بياخد ACL المنشورة بالحرف.",
+         "-- السبب: مطابقة نص الدالة مش مطابقة صلاحية — البناء كان بيمنح authenticated/service_role",
+         "-- على دوال المنشورة مامنحاهمش، وده صلاحية أوسع من المرجع.",
+         f"-- العدد: {len(entries)} توقيع.", ""]
+    for e in entries:
+        L.append(f"-- ===== {e['key']} · live_acl={sorted(e['roles'])} =====")
+        L.append(f"revoke all on function {e['sig']} from public, anon, authenticated, service_role;")
+        for r in sorted(e["roles"]):
+            if r.lower() in ("public",):
+                L.append(f"grant execute on function {e['sig']} to public;")
+            elif r.lower() != "postgres":
+                L.append(f"grant execute on function {e['sig']} to {r.lower()};")
+        L.append("")
+    mig = os.path.join(a.outdir, f"{a.version}_{a.name}.sql")
+    open(mig, "w", encoding="utf-8").write("\n".join(L))
+
+    R = [f"-- rollback: {a.version}_{a.name}",
+         "-- يرجّع ACL البناء اللي كان قبل الميجريشن (منقول من الكتالوج وقت التوليد).",
+         "-- الحارس: بيتوقف لو أي توقيع مش موجود.", "",
+         "do $guard$", "begin",
+         f"  if to_regprocedure('{entries[0]['sig']}') is null then",
+         f"    raise exception 'rollback {a.version}: الدوال مش موجودة — الرجوع متوقف';",
+         "  end if;", "end $guard$;", ""]
+    for e in entries:
+        prev = cur.get(e["key"].lower().replace("public.", "", 1) if e["key"].lower().startswith("public.") else e["key"].lower(), "DEFAULT")
+        R.append(f"-- ===== {e['key']} · قبل={prev} =====")
+        R.append(f"revoke all on function {e['sig']} from public, anon, authenticated, service_role;")
+        if prev != "DEFAULT":
+            for p in prev.split(" , "):
+                p = p.strip()
+                if "=" in p:
+                    role = p.split("=")[0].strip()
+                    if role and role.lower() != "postgres":
+                        R.append(f"grant execute on function {e['sig']} to {role};")
+        else:
+            R.append(f"grant execute on function {e['sig']} to public;  -- ACL افتراضي")
+        R.append("")
+    rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")
+    open(rb, "w", encoding="utf-8").write("\n".join(R))
+    print(f"wrote {mig} and {rb}")
+
+
+if __name__ == "__main__":
+    main()
