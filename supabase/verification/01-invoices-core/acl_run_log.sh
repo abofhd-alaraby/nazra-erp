@@ -33,7 +33,7 @@ echo "ترحيلات مطبّقة: $n (من scripts/audits/package-migrations.tx
 echo
 echo "## تعريف «مفتوحة»"
 echo "دالة public مفتوحة = \`proacl IS NULL\` (الافتراضي = PUBLIC execute)"
-echo "أو فيه عنصر في proacl بيبدأ بـ '=X/' (PUBLIC) أو 'anon='."
+echo "أو فيه منح EXECUTE لـPUBLIC (grantee = 0) أو للدور 'anon' بالاسم الكامل — من aclexplode، مش ببادئة نصية."
 echo "المجموع ٢٧٧ = كل الدوال في المخطط public في قاعدة القياس بعد الحزمة."
 echo
 echo "## المخرج الخام"
@@ -44,10 +44,11 @@ with f as (
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public')
 select count(*) as total,
        count(*) filter (where proacl is null) as acl_null,
-       count(*) filter (where exists(select 1 from unnest(proacl) a where a::text like '=X/%')) as public_exec,
-       count(*) filter (where exists(select 1 from unnest(proacl) a where a::text like 'anon=%')) as anon_exec,
+       count(*) filter (where exists(select 1 from aclexplode(proacl) e where e.privilege_type='EXECUTE' and e.grantee=0)) as public_exec,
+       count(*) filter (where exists(select 1 from aclexplode(proacl) e join pg_roles ro on ro.oid=e.grantee where e.privilege_type='EXECUTE' and ro.rolname='anon')) as anon_exec,
        count(*) filter (where proacl is null
-                          or exists(select 1 from unnest(proacl) a where a::text like '=X/%' or a::text like 'anon=%')) as open_any
+                          or exists(select 1 from aclexplode(proacl) e left join pg_roles ro on ro.oid=e.grantee
+                                    where e.privilege_type='EXECUTE' and (e.grantee=0 or ro.rolname='anon'))) as open_any
 from f"
 echo
 echo "\$ psql -d $DB -c \"select has_function_privilege('public', p.oid, 'EXECUTE') ...\""

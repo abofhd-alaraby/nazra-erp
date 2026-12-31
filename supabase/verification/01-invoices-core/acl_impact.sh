@@ -14,7 +14,10 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 
 # شرط الحارس بالحرف
 OPEN_WHERE="(p.proacl is null
-             or exists (select 1 from unnest(p.proacl) x where x::text like '=X/%' or x::text like 'anon=%'))"
+             or exists (select 1 from aclexplode(p.proacl) e
+                        left join pg_roles ro on ro.oid = e.grantee
+                        where e.privilege_type = 'EXECUTE'
+                          and (e.grantee = 0 or ro.rolname = 'anon')))"
 OPEN_NAMES="select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
             from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
             where ns.nspname = 'public' and $OPEN_WHERE
@@ -46,8 +49,8 @@ echo "# الأمر  : supabase/verification/01-invoices-core/acl_impact.sh $DB $
 echo
 echo "## تعريف «مفتوحة» — بالحرف من الحارس"
 echo "دالة public مفتوحة = \`proacl IS NULL\` (الافتراضي = PUBLIC execute)"
-echo "أو عنصر في proacl بيبدأ بـ '=X/' (منح PUBLIC، اسم المانح فاضي) أو 'anon='."
-echo "ملاحظة: '=X/%' مقيّدة بالبداية — منح صريح زي 'authenticated=X/postgres' **مش** بيمطابقها."
+echo "أو فيه منح EXECUTE لـPUBLIC (grantee = 0) أو للدور 'anon' بالاسم الكامل — من aclexplode، مش ببادئة نصية."
+echo "المطابقة بالاسم الكامل: دور اسمه 'anon_readonly' مش هيتحسب 'anon'."
 echo
 
 echo "## بناء القاعدة — كل الترحيلات ما عدا خط الأساس"

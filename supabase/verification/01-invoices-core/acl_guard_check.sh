@@ -5,6 +5,8 @@
 # `acl_allowlist.txt` بالحرف. والحارس **ما بيكتبش** في الملف ولا بيحدّثه من
 # اللي قاسه — وإلا بقى بيعتمد اللي بيشوفه.
 #
+# مطابقة الدور **بالاسم الكامل** (aclexplode + rolname = 'anon')، مش بالبادئة.
+#
 # وكمان بيتأكد إن نسخة الجدول في القاعدة (`nz_function_acl_allowlist`) مطابقة
 # للملف — فمحدش يقدر يوسّع الجدول من جوه القاعدة ويعدّي.
 set -uo pipefail
@@ -23,7 +25,10 @@ got=$(psql -h "$PH" -p "$PP" -U "$PU" -d "$DB" -X -tA -v ON_ERROR_STOP=1 -c "
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public'
     and (p.proacl is null
-         or exists(select 1 from unnest(p.proacl) a where a::text like '=X/%' or a::text like 'anon=%'))
+         or exists (select 1 from aclexplode(p.proacl) e
+                    left join pg_roles ro on ro.oid = e.grantee
+                    where e.privilege_type = 'EXECUTE'
+                      and (e.grantee = 0 or ro.rolname = 'anon')))
   order by 1" 2>&1) || { echo "  ✘ تعذّر قراءة الكتالوج:"; echo "$got" | head -3; echo "النتيجة: ✘"; exit 1; }
 got_n=$(printf '%s\n' "$got" | grep -c . || true)
 
