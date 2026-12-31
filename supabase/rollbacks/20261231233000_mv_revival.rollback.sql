@@ -2,6 +2,10 @@
 -- **الـMVs بتفضل populated** — الرجوع مش بيرجّعهم فاضيين.
 -- ورجوع الدوال بيرجّع الفشل من أول MV تاني (CONCURRENTLY على غير مليان).
 begin;
+-- لازم drop قبل الإنشاء: الترحيل غيّر نوع الإرجاع (void → jsonb)،
+-- وCREATE OR REPLACE بيرفض تغيير نوع الإرجاع. الإسقاط بيشيل الصلاحيات معاه،
+-- فبترجع صريحة تحت (الأصل: postgres + service_role، ومن غير PUBLIC).
+drop function if exists public.refresh_enterprise_mvs();
 CREATE OR REPLACE FUNCTION public.refresh_enterprise_mvs()
  RETURNS void
  LANGUAGE plpgsql
@@ -14,6 +18,13 @@ BEGIN
   REFRESH MATERIALIZED VIEW CONCURRENTLY extensions.mv_inventory_valuation;
 END;
 $function$;
+revoke all on function public.refresh_enterprise_mvs() from public;
+revoke all on function public.refresh_enterprise_mvs() from authenticated;
+grant execute on function public.refresh_enterprise_mvs() to service_role;
+-- لازم drop قبل الإنشاء: الترحيل غيّر نوع الإرجاع (void → jsonb)،
+-- وCREATE OR REPLACE بيرفض تغيير نوع الإرجاع. الإسقاط بيشيل الصلاحيات معاه،
+-- فبترجع صريحة تحت (الأصل: postgres + service_role، ومن غير PUBLIC).
+drop function if exists public.refresh_customer_stats_mv();
 CREATE OR REPLACE FUNCTION public.refresh_customer_stats_mv()
  RETURNS void
  LANGUAGE plpgsql
@@ -24,4 +35,7 @@ BEGIN
   REFRESH MATERIALIZED VIEW CONCURRENTLY extensions.customer_stats_mv;
 END;
 $function$;
+revoke all on function public.refresh_customer_stats_mv() from public;
+revoke all on function public.refresh_customer_stats_mv() from authenticated;
+grant execute on function public.refresh_customer_stats_mv() to service_role;
 commit;
