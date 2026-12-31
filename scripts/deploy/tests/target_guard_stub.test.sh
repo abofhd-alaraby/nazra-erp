@@ -37,6 +37,9 @@ if [ -n "$file" ]; then
     */target_identity.sql)
       if [ "${STUB_GARBAGE:-}" = "1" ]; then printf 'not|a|shape\n'; else echo "${STUB_IDENTITY:-testref0000000000000|copy|127.0.0.1:5432|127.0.0.1|5432|postgres}"; fi
       exit 0 ;;
+    */catalog_signature.sql)
+      if [ "${STUB_SIG_INVALID:-}" = "1" ]; then echo "not-a-signature"; else echo "0123456789abcdef0123456789abcdef"; fi
+      exit 0 ;;
     */backup_gate.sql)
       echo "OK|2026-12-31 00:00:00+00|stub|1|cond2: skipped"; exit 0 ;;
     *)
@@ -195,7 +198,7 @@ check "exit code (كود خروج صفري)" "$RC" "3"
 
 echo "== W. تنفيذ متزامن: انتهاك القيد الفريد = نفس حالة «متطبقة» (5)"
 reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_DUPKEY=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_DUPKEY=1 STUB_ROWS=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "5"
 
 echo "== X. سطر غير صالح في expected_target — رفض قبل أي اتصال"
@@ -211,6 +214,12 @@ reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_TRIGGERS=2 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "7"
 echo "$OUT" | grep -q 'AUDIT PROTECTION MISSING' && echo "  PASS رسالة صريحة" || { echo "  FAIL مفيش رسالة"; fail=1; }
+
+echo "== AA. بصمة كتالوج غير صالحة — رفض قبل التنفيذ (الرانر نفسه)"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_SIG_INVALID=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "2"
+check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
 
 echo "== I. الباب القديم apply_package.sh — نفس البوابات"
 reset_log

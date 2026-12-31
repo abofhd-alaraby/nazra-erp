@@ -147,6 +147,34 @@ OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/p
 check "exit code" "$RC" "3"
 check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
 
+echo "== O2. تشغيل جاف سليم على قاعدة حقيقية — نجاح، وصفر صف، وإثبات المحاولة"
+refresh_backup
+BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
+check "exit code" "$RC" "0"
+[ "$RC" = "0" ] || echo "$OUT" | tail -8
+check "مفيش صف اتكتب" "$(rows)" "$BEFORE_ROWS"
+check "التسلسل زاد (الحزمة اتنفذت واترجرعت)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
+echo "$OUT" | grep -q 'DRY RUN: rolled back' && echo "  PASS تقرير تشغيل جاف" || { echo "  FAIL مفيش تقرير"; echo "$OUT" | tail -5; fail=1; }
+
+echo "== O3. تأكيد الهوية جوه المعاملة — الحالات الأربعة، مباشرة"
+ASSERT="$TMP/repo/scripts/deploy/target_assert.sql"
+run_assert() { sed "s|__EXPECTED__|$1|" "$ASSERT" | "$PSQL" -X -At -q -v ON_ERROR_STOP=1 -f - 2>&1 | grep -oE 'TARGET_[A-Z_]+' | head -1; }
+q -c "update public.deployment_identity set project_ref='otherref000000000000'" >/dev/null
+check "عدم تطابق" "$(run_assert ref:testref0000000000000)" "TARGET_MISMATCH"
+q -c "update public.deployment_identity set project_ref=null" >/dev/null
+check "صف غير مقروء" "$(run_assert ref:testref0000000000000)" "TARGET_UNVERIFIABLE"
+q -c "update public.deployment_identity set project_ref='testref0000000000000', host_marker=null" >/dev/null
+check "علامة ناقصة" "$(run_assert ref:testref0000000000000)" "TARGET_MARKER_MISSING"
+q -c "update public.deployment_identity set host_marker=host(inet_server_addr())||':'||inet_server_port()" >/dev/null
+q -c "delete from public.deployment_identity" >/dev/null 2>&1 || true
+q -c "alter table public.deployment_identity disable trigger all" >/dev/null 2>&1 || true
+q -c "delete from public.deployment_identity" >/dev/null 2>&1 || true
+q -c "alter table public.deployment_identity enable trigger all" >/dev/null 2>&1 || true
+check "مش مسجّلة" "$(run_assert ref:testref0000000000000)" "TARGET_UNREGISTERED"
+q -c "insert into public.deployment_identity (project_ref, environment, host_marker, registered_at, registered_by) values ('testref0000000000000','copy', host(inet_server_addr())||':'||inet_server_port(), now(), 'test')" >/dev/null
+check "بعد الإرجاع: الحالة سليمة" "$(run_assert ref:testref0000000000000)" ""
+
 echo "== N. إعادة تنفيذ حزمة متطبقة — رفض (5) وصفر أثر"
 refresh_backup
 BEFORE_ROWS=$(rows)

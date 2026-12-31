@@ -23,7 +23,7 @@ begin
     raise exception 'TARGET_UNVERIFIABLE: مفيش جدول deployment_identity — الهوية مش قابلة للتحقق، ومفيش تنفيذ.';
   end if;
 
-  select coalesce(project_ref, 'UNREGISTERED'),
+  select coalesce(project_ref, case when exists (select 1 from public.deployment_identity) then 'UNREADABLE' else 'UNREGISTERED' end),
          coalesce(environment, 'copy'),
          coalesce(host(inet_server_addr()), 'local'),
          coalesce(inet_server_port()::text, '-'),
@@ -31,12 +31,22 @@ begin
     into _ref, _env, _addr, _port, _marker
     from public.deployment_identity;
 
+  -- مفيش صف = «مش مسجّلة» (حالة معروفة)، مش «مش قابلة للتحقق». الصف الموجود
+  -- وغير المقروء بيتحول لـUNREADABLE جوه الاستعلام فوق.
+  if not found then
+    _ref := 'UNREGISTERED';
+    _marker := '-';
+  end if;
   if _ref is null then
-    raise exception 'TARGET_UNVERIFIABLE: صف الهوية مش موجود أو مش مقروء — رفض.';
+    raise exception 'TARGET_UNVERIFIABLE: صف الهوية مش مقروء — رفض.';
   end if;
 
   if _expected not like 'ref:%' or length(_expected) < 5 then
     raise exception 'TARGET_UNDECLARED: الاعتماد المقبول هو ref:<project_ref> بس. القيمة: %', _expected;
+  end if;
+
+  if _ref = 'UNREADABLE' then
+    raise exception 'TARGET_UNVERIFIABLE: صف الهوية موجود ومش مقروء (RLS أو مرجع فاضي) — مش «مش مسجّلة».';
   end if;
 
   if _ref = 'UNREGISTERED' then

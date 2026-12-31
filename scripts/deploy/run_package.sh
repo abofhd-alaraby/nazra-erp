@@ -34,6 +34,7 @@
 #   6  identity could not be verified (probe failed or its output had an unexpected shape)
 #   7  applied but audit unconfirmed (the row could not be read back)
 #   8  rollback left a row (a failure that contradicts the transaction)
+#   9  a dry run committed: a row exists for this attempt, which must never happen
 set -uo pipefail
 FILE="${1:?usage: run_package.sh <file.sql> <expected_sha256> [fn_regex]}"
 EXPECT="${2:?expected sha256 is required - no hash, no execution}"
@@ -103,6 +104,11 @@ esac
 # Catalog signature: what the claim covers is what is measured. The SQL lives in
 # catalog_signature.sql so the refusal test measures the same thing this runner does.
 BEFORE=$($PSQL -X -At -f "$HERE/catalog_signature.sql")
+# البصمة بوابة مش زينة: قيمة فاضية أو مش md5 بتخلّي أي مقارنة فاضية.
+case "$BEFORE" in
+  *[!0-9a-f]*|'') echo "REFUSED (signature): بصمة الكتالوج مش صالحة ('$BEFORE') — المقارنة هتبقى فاضية، ومفيش تنفيذ."; exit 2 ;;
+esac
+[ ${#BEFORE} -eq 32 ] || { echo "REFUSED (signature): طول بصمة الكتالوج ${#BEFORE} بدل 32."; exit 2; }
 
 NAME=$(basename "$FILE" .sql)
 # الاسم بيدخل في SQL كسطر السجل: شكل ثابت، وإلا رفض قبل أي اتصال.
@@ -123,9 +129,12 @@ WRAP=$(mktemp)
   printf '  end if;\nend $dup$;\n'
   cat "$FILE"
   # البصمة شرط قبل السطر، مش زينة بعده: نمط مطلوب ومفيش دالة طابقت = رجوع كامل.
-  printf 'do $sig_require$ begin\n'
-  printf "  if '%s' <> '^(__none__)$' and not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname ~ '%s') then\n" "$PAT" "$PAT"
-  printf "    raise exception 'SIGNATURE_UNMEASURED: مفيش دالة طابقت النمط %%s — الحزمة اترجعت.', '%s';\n" "$PAT"
+  printf 'do $sig_require$ declare _s text; begin\n'
+  printf "  select coalesce(string_agg('SIG_'||p.proname||'='||md5(p.prosrc), ' ' order by p.proname), '') into _s\n"
+  printf "    from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname ~ '%s';\n" "$PAT"
+  printf "  if '%s' <> '^(__none__)$' then\n" "$PAT"
+  printf "    if coalesce(_s,'') = '' then raise exception 'SIGNATURE_UNMEASURED: مفيش دالة طابقت النمط %%s — الحزمة اترجعت.', '%s'; end if;\n" "$PAT"
+  printf "    if _s !~ '^SIG_[A-Za-z0-9_]+=[0-9a-f]{32}' then raise exception 'SIGNATURE_INVALID: %%', _s; end if;\n"
   printf '  end if;\nend $sig_require$;\n'
   # السطر جوه نفس المعاملة: تنفيذ بلا تدقيق مستحيل.
   cat <<SQL
@@ -139,8 +148,12 @@ SQL
   if [ "${APPLY:-0}" != "1" ]; then
     # إثباتان قبل الرفع المقصود: إن جسم الحزمة وصل لآخره (notice بيطلع لو كل اللي
     # قبله عدّى)، وإن الرفع اللي أنهى المحاولة هو رفعنا إحنا — بالـattempt بتاعها.
-    printf "\ndo $$ begin raise notice 'DRYRUN_REACHED_END:%s'; end $$;\n" "$ATTEMPT"
-    printf "do $$ begin raise exception 'DRYRUN_ROLLBACK:%s'; end $$;\n" "$ATTEMPT"
+    # \$\$ مقصودة: $$ في نص مزدوج القوس بيتفسر كـPID الشِل، والكتلة تطلع مش صالحة.
+    # نص مزدوج القوس هنا كان بيحوّل $$ لـPID الشِل، وpsql كان بيقراها أمرًا
+    # خاطئًا: المعاملة بتتفتح على السيرفر، الخطأ عند العميل، وبعدها COMMIT.
+    # ده بالظبط اللي الرانر ده موجود يمنعه، فاتصلح + اتحط فحص أثر بعده.
+    printf '\ndo $$ begin raise notice %s; end $$;\n' "'DRYRUN_REACHED_END:$ATTEMPT'"
+    printf 'do $$ begin raise exception %s; end $$;\n' "'DRYRUN_ROLLBACK:$ATTEMPT'"
   fi
 } > "$WRAP"
 
@@ -148,12 +161,31 @@ OUT=$($PSQL -X -At --single-transaction -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=
 rm -f "$WRAP"
 
 AFTER=$($PSQL -X -At -f "$HERE/catalog_signature.sql")
+case "$AFTER" in
+  *[!0-9a-f]*|'') echo "RESULT: FAILED (signature) — بصمة ما بعد التنفيذ مش صالحة ('$AFTER')."; exit 7 ;;
+esac
 
 if [ "${APPLY:-0}" != "1" ]; then
   # الـdry run بيعرض نفس اللي هيحصل: لو الحزمة كانت هتفشل، هو بيفشل.
   # والنجاح مربوط بالمحاولة: نفس الـattempt في إثبات الوصول لآخر الحزمة وفي رفع
   # الرجوع، وكود خروج غير صفري. رمز عام ممكن يتحقق بمحاولة ما نفذتش الحزمة.
-  if ! printf '%s' "$OUT" | grep -q "DRYRUN_REACHED_END:$ATTEMPT" \
+  # «متطبقة» حالة واحدة بكود واحد، في التشغيل الجاف كمان.
+  if printf '%s' "$OUT" | grep -q 'ALREADY_APPLIED'; then
+    echo "RESULT: REFUSED — الحزمة دي ليها صف في migration_log خلاص (تشغيل جاف)."
+    exit 5
+  fi
+  # فحص أثر بعد التشغيل الجاف: لو صف بالمحاولة دي اتكتب، يبقى التشغيل الجاف
+  # اتنفذ فعلاً — ودي أخطر حالة في الملف كله.
+  DRYROW=$($PSQL -X -At -c "select count(*) from public.migration_log where attempt_id='$ATTEMPT'" 2>/dev/null || echo "?")
+  if [ "$DRYROW" != "0" ]; then
+    echo "RESULT: DRY RUN COMMITTED — صف بالمحاولة دي اتكتب ($DRYROW). التشغيل الجاف نفّذ فعلاً."
+    echo "  attempt         : $ATTEMPT"
+    echo "  sha256          : $ACTUAL"
+    echo "  وقفة فورية: راجع القاعدة قبل أي حزمة تانية."
+    exit 9
+  fi
+  if printf '%s' "$OUT" | grep -q 'error: invalid command' \
+     || ! printf '%s' "$OUT" | grep -q "DRYRUN_REACHED_END:$ATTEMPT" \
      || ! printf '%s' "$OUT" | grep -q "DRYRUN_ROLLBACK:$ATTEMPT" \
      || [ "$RC" -eq 0 ]; then
     echo "DRY RUN: FAILED — الحزمة كانت هتفشل (أو الهوية كانت هترفض)، ومفيش حاجة اتحفظت."
@@ -174,7 +206,8 @@ fi
 
 if [ $RC -ne 0 ]; then
   if printf '%s' "$OUT" | grep -q 'ALREADY_APPLIED' \
-     || printf '%s' "$OUT" | grep -q 'migration_log_filename_sha_key'; then
+     || { printf '%s' "$OUT" | grep -q 'migration_log_filename_sha_key' \
+          && [ "$($PSQL -X -At -c "select count(*) from public.migration_log where filename='$NAME' and file_sha256='$ACTUAL'")" != "0" ]; }; then
     echo "RESULT: REFUSED — الحزمة دي (نفس الاسم ونفس البصمة) ليها صف في migration_log خلاص (أو تنفيذ تاني سبقك)."
     echo "  attempt         : $ATTEMPT"
     echo "  sha256          : $ACTUAL"
@@ -220,8 +253,15 @@ T_AT=$(printf '%s' "$ROW" | cut -d'|' -f4)
 # مسار النجاح كان بيطبع البصمتين من غير ما يتأكد إن حماية السجل لسه قائمة.
 # التلاتة بالاسم: عدّ كل التريجرات كان بيعدّي لما واحد منهم يتعطّل (التالت الختم
 # بيكمّل العدد). الحماية = التلاتة دول بالتحديد وقائمين.
-PROTECT=$($PSQL -X -At -c "select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='migration_log' and not t.tgisinternal and t.tgenabled='O' and t.tgname in ('migration_log_no_update','migration_log_no_delete','migration_log_no_truncate')")
-if [ "${PROTECT:-0}" -lt 3 ]; then
+# الحماية = تلات تريجرات قائمة بتستدعي الدالة اللي بترفض فعلًا، مش تلات أسماء.
+PROTECT=$($PSQL -X -At -c "select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace join pg_proc f on f.oid=t.tgfoid where n.nspname='public' and c.relname='migration_log' and not t.tgisinternal and t.tgenabled='O' and t.tgname in ('migration_log_no_update','migration_log_no_delete','migration_log_no_truncate') and f.proname='migration_log_append_only' and f.prosrc like '%raise exception%'" 2>/dev/null)
+case "$PROTECT" in
+  ''|*[!0-9]*)
+    echo "RESULT: APPLIED BUT AUDIT UNCONFIRMED — مش قادر أتحقق من حماية السجل ('${PROTECT:-لا شيء}')."
+    echo "  attempt         : $ATTEMPT"
+    exit 7 ;;
+esac
+if [ "$PROTECT" -lt 3 ]; then
   echo "RESULT: APPLIED BUT AUDIT PROTECTION MISSING — عدد تريجرات الحماية القائمة على migration_log: ${PROTECT:-0} (المتوقع 3)."
   echo "  attempt         : $ATTEMPT"
   echo "  sha256          : $ACTUAL"
@@ -237,3 +277,4 @@ echo "  expected sha256 : $EXPECT"
 echo "  computed sha256 : $ACTUAL"
 echo "  catalog before  : $BEFORE"
 echo "  catalog after   : $AFTER"
+[ "$BEFORE" = "$AFTER" ] && echo "  catalog unchanged: YES (تشخيص على اتصالين، مش إثبات ذرّية)" || echo "  catalog unchanged: NO (تشخيص — تغيير سكيما مقصود بيدّي NO)"
