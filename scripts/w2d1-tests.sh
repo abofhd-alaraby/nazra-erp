@@ -5,7 +5,7 @@ DB="${DB:-postgres://postgres@/postgres?host=/tmp/pg/lab}"
 PSQL=(psql "$DB" -X -q -tA -v ON_ERROR_STOP=1)
 TA=11111111-1111-1111-1111-111111111111; TB=22222222-2222-2222-2222-222222222222
 U_ADMIN=aaaaaaaa-0000-0000-0000-000000000001
-pass=0; fail=0
+pass=0; fail=0; xfail=0
 expect() { # name expected_regex sql
   local name="$1" want="$2" sql="$3" out
   out=$(printf '%s\n' "$sql" | "${PSQL[@]}" -f - 2>&1)
@@ -68,5 +68,18 @@ expect_eq "T4b شركة ب شافت عدد عملائها" "$EXP_B" "$GOT_B"
 if [ "$GOT_A" != "$GOT_B" ]; then echo "PASS  T4c الرقمين مختلفين ($GOT_A ≠ $GOT_B)"; pass=$((pass+1));
 else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبار مش بيثبت العزل"; fail=$((fail+1)); fi
 
+# T5 (مراجعة #96، البند ٤) — الشركة وعلامة السلامة لازم يظهروا للمستخدم بلا صلاحية مال.
+# **متوقع يفشل دلوقتي**: قايمة السماح في غلاف بوابة المال (#92) بتحجب أي مفتاح جديد
+# مش معروف كمفتاح مبلغ، فبتحجب `tenant` و`integrity`. الإصلاح ملك #92 (إضافة المفتاحين
+# للقايمة). عشان كده ده XFAIL مش FAIL: مش عيب في الحزمة دي، ومش عايزينه يلوّن الـCI
+# على الفرع ده. لما #92 يتصلح، الاختبار هيعدّي لوحده (XPASS) ويبان في السطر.
+KEYS_SALES=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','$U_SALES',true); select string_agg(k,',' order by k) from jsonb_object_keys(public.get_dashboard_overview()) k; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1)
+if printf '%s' "$KEYS_SALES" | grep -q 'tenant' && printf '%s' "$KEYS_SALES" | grep -q 'integrity'; then
+  echo "PASS  T5 (XPASS) الشركة وعلامة السلامة ظاهرين لمستخدم بلا صلاحية مال"; pass=$((pass+1))
+else
+  echo "XFAIL T5 متوقع يفشل لحد إصلاح #92: مفاتيح السيلز = $KEYS_SALES"; xfail=$((xfail+1))
+fi
+
 echo "== النتيجة: نجح $pass · فشل $fail =="
+echo "(XFAIL معروف: $xfail)"
 [ "$fail" -eq 0 ]
