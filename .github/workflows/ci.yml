@@ -138,6 +138,17 @@ jobs:
           fi
           bash scripts/parity/tests/version_floor.sh "$DB_URL" "$DB_URL"
 
+      - name: Parity — مفاتيح tenant و integrity توصل لكل مستخدم
+        # الغلاف بيفلتر بقايمة سماح. #96 بيضيف tenant و integrity، والاتنين بيانات
+        # وصفية: لازم يوصلوا للمستخدم بلا صلاحية مال كمان، والمبلغ هو اللي يتحجب.
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "parity-payload: مقدرتش أقرأ DB_URL — الاختبار مش هيقول أخضر من غير قاعدة."
+            exit 2
+          fi
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f scripts/parity/tests/dashboard_payload_keys.sql
+
       - name: Parity — quotations_count في اللوحة = COUNT(*) من quotes
         # الغلاف بينادي _money_impl_get_dashboard_overview، والجسم ده بيتجمّد يوم
         # الـRENAME. لو حد رجّعه لحالة أقدم، العدّاد بيرجع صفر دايمًا. الاختبار ده

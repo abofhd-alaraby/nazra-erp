@@ -28,6 +28,34 @@ DECISIONS = {
 }
 
 
+# تعديلات معلنة على نص المنشورة، لكل دالة على حدة. مش إعادة كتابة: استبدال حرفي
+# لمقطع معروف، ولو المقطع مش موجود التوليد بيفشل (مش بيسكت).
+#
+# get_dashboard_overview: الغلاف بيفلتر المفاتيح بقايمة سماح صريحة. #96 بيضيف
+# مفتاحين للرد: tenant (الشركة اللي اتقرأت) و integrity (علامة سلامة البيانات).
+# الاتنين بيانات وصفية مش مبالغ، فلازم يكونوا في القايمة وفي الإسقاط، وإلا
+# المستخدم اللي بلا صلاحية مال هيخسر الشركة وعلامة السلامة بعد الدمج.
+BODY_PATCHES = {
+    "get_dashboard_overview()": [
+        ("'current_period_invoices','previous_period_invoices','pending_approvals','error')",
+         "'current_period_invoices','previous_period_invoices','pending_approvals','error',\n"
+         "                    'tenant','integrity')"),
+        ("    'error',                    v_payload->'error'",
+         "    'tenant',                   v_payload->'tenant',\n"
+         "    'integrity',                v_payload->'integrity',\n"
+         "    'error',                    v_payload->'error'"),
+    ],
+}
+
+
+def _patch_body(key, body):
+    for old, new in BODY_PATCHES.get(key, []):
+        if old not in body:
+            sys.exit(f"FAIL: مقطع التعديل مش موجود في نص {key} — التوليد متوقف: {old[:60]!r}")
+        body = body.replace(old, new, 1)
+    return body
+
+
 ENUM_TYPES = ["payment_method", "document_status", "balance_type", "account_type", "app_role"]
 
 
@@ -80,13 +108,13 @@ def main():
     for x in sorted(differing, key=sort_key):
         side, why = DECISIONS.get(x["key"], ("pub", None))
         if side == "pub":
-            defs.append((x["key"], _qualify(_semi(x["pub_def"]))))
+            defs.append((x["key"], _qualify(_semi(_patch_body(x["key"], x["pub_def"])))))
         reasons.append((x["key"], side, why or "", "published-only" if not x["in_main"] else ""))
 
     # الدوال اللي على المنشورة بس — الـ8 اللي البوابة بتعتمد عليهم لازم يدخلوا
     impls = [x for x in pub_only if x["key"].startswith("_money_impl_")]
     for x in sorted(impls, key=lambda z: z["key"]):
-        defs.append((x["key"], _qualify(_semi(x["pub_def"]))))
+        defs.append((x["key"], _qualify(_semi(_patch_body(x["key"], x["pub_def"])))))
         reasons.append((x["key"], "pub", "موجودة على المنشورة بس، والـ9 البوابة بتنادي عليها", "published-only"))
 
     L = [f"-- {a.version}_{a.name}.sql",
