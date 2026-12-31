@@ -66,15 +66,23 @@ jobs:
           fi
           fp /tmp/d1-after.txt
 
-          # أثر إيجابي سلوكي: الاختبارات على القاعدة اللي بعد الميجريشن
-          EXPECTED=$(tr -d '[:space:]' < scripts/w2-expected-count.txt)
+          # أثر إيجابي سلوكي: الاختبارات على القاعدة اللي بعد الميجريشن.
+          # (مراجعة #96) العدد المتوقع بيتحسب من وضع القاعدة اللي السكربت بيعلنه
+          # (`GATE=0|1`) مش من ملف ثابت: الملف الثابت كان بيوصف حالة واحدة وبيفضل
+          # قديم أول ما الوضع يتغيّر — وده اللي وقّف البوابة على عدّاد ١٠ و١١.
           DB="$(dburl)" bash scripts/w2d1-tests.sh > /tmp/d1-tests.txt 2>&1 || true
           cat /tmp/d1-tests.txt
+          GATE=$(grep -m1 '^GATE=' /tmp/d1-tests.txt | cut -d= -f2)
+          case "$GATE" in
+            0) EXPECTED=10 ;;   # بلا بوابة مال: T5 وT6 بيتخطوا
+            1) EXPECTED=12 ;;   # بوابة مال: T5 وT6 بيشتغلوا
+            *) echo "::error::W2-D1: مفيش سطر GATE= في مخرجات الاختبارات — مش هحسب عدّاد متوقع"; exit 1 ;;
+          esac
           if ! grep -q "فشل 0" /tmp/d1-tests.txt || ! grep -q "نجح $EXPECTED " /tmp/d1-tests.txt; then
-            echo "::error::W2-D1: الاختبارات على القاعدة بعد الميجريشن مش $EXPECTED/0"
+            echo "::error::W2-D1: الاختبارات على القاعدة بعد الميجريشن مش $EXPECTED/0 (وضع GATE=$GATE)"
             exit 1
           fi
-          echo "::notice::W2-D1: الاختبارات بعد الميجريشن = $EXPECTED/0"
+          echo "::notice::W2-D1: الاختبارات بعد الميجريشن = $EXPECTED/0 (وضع GATE=$GATE)"
 
           psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261231016000_w2_d1_dashboard_tenant_scope.rollback.sql
           fp /tmp/d1-rollback.txt
