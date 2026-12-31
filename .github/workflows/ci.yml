@@ -115,6 +115,30 @@ jobs:
           fi
           SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
 
+      - name: Parity — كل ميجريشن وله rollback بنفس التوقيعات
+        run: python3 scripts/parity/check_pairs.py
+
+      - name: Parity — الرفض ميسيبش مخرج جزئي
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "parity-refusal: مقدرتش أقرأ DB_URL — الاختبار مش هيقول أخضر من غير قاعدة."
+            exit 2
+          fi
+          bash scripts/parity/tests/refusal_leaves_no_file.sh "$DB_URL"
+
+      - name: Parity — quotations_count في اللوحة = COUNT(*) من quotes
+        # الغلاف بينادي _money_impl_get_dashboard_overview، والجسم ده بيتجمّد يوم
+        # الـRENAME. لو حد رجّعه لحالة أقدم، العدّاد بيرجع صفر دايمًا. الاختبار ده
+        # بيمسك الرجوع ده على كل تغيير.
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "parity-quotations: مقدرتش أقرأ DB_URL — الاختبار مش هيقول أخضر من غير قاعدة."
+            exit 2
+          fi
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f scripts/parity/tests/dashboard_quotations_count.sql
+
       - name: Stop local Supabase
         if: always()
         run: npx --yes supabase@2 stop --no-backup || true

@@ -1,4 +1,4 @@
--- 20261231050000_posting_map_health_final_state.sql
+-- 20261231040000_posting_map_health_final_state.sql
 -- بوابة القيم المسموحة في posting_map_health مربوطة بالحالة النهائية: 15 مفتاح مش 14.
 -- السبب: 20261231030000 بيوسّع posting_account_map_key_chk لـ15، وprivate.provision_tenant_core
 -- بيزرع 15. الدالة بـ14 كانت بتسيب PURCHASE_DISCOUNT برّه أي فحص (MISSING_KEY / INELIGIBLE_ACCOUNT).
