@@ -1,7 +1,5 @@
 # MANIFEST — حزم المستندات والتكلفة (H08 · H11 · H13 · H15 · H16 · H18)
 
-`head = 77829e2e15ab44f72d83ff51d3d24fbccbdf62b4 (main) · البيئة = بناء نضيف / قراءة على المنشورة · التاريخ`
-
 > ## ⛔ قاعدة إجبارية قبل أي تنفيذ على المنشورة
 >
 > **قبل `INV-WH` وقبل أي حزمة بتعتمد على أعداد: قراءة جديدة على القاعدة الحيّة.**
@@ -27,7 +25,7 @@
         ↓
 المرحلة ١أ (قيد ١٥)          ← خارج هذه الحزمة
         ↓
-إصلاح apply_dn_stock_on_post ← خارج هذه الحزمة، وكيل الفلوس
+إصلاح apply_dn_stock_on_post ← **جوه 10-documents**، آخر الحزمة (20270101050000)
         ↓
 التجهيز                        ← خارج هذه الحزمة
         ↓
@@ -190,8 +188,9 @@
 |---|---|---|
 | `20270101020000_doc01_owner.sql` | DOC-01-١ | nz_invoice_owns_stock + nz_invoice_move_stock |
 | `20270101030000_doc01_full.sql` | DOC-01-٢ | ربط الفاتورة بحركة المخزون والتكلفة |
+| `20270101050000_dn_stock_deduction_fix.sql` | DN-STOCK | الجسم النهائي لـ`apply_dn_stock_on_post`: تخطّي DOC-01 + فحص كفاية بإجمالي المستند (NT001) + شبكة أمان |
 
-مرافق: `20270101020000_doc01_owner.rollback.sql` · `orig_approve.sql` · `orig_dn.sql`
+مرافق: `20270101020000_doc01_owner.rollback.sql` · `20270101050000_dn_stock_deduction_fix.rollback.sql` · `orig_approve.sql` · `orig_dn.sql`
 
 ---
 
@@ -282,32 +281,36 @@ ERROR: relation "supabase_migrations.schema_migrations" does not exist
 
 ---
 
-## تغطية الرجوع: ١٨ ميجريشن مقابل ١٤ ملف
+## تغطية الرجوع
 
-**كل الحزم ليها رجوع. أربع ميجريشنات مالهمش ملف بنفس الاسم، وتغطيتهم مشتركة مع ميجريشن تاني في نفس الحزمة.**
+**القائمة والترتيب من `scripts/audits/package-migrations.txt`، والجدول بيتولّد من الشجرة — مايتكتبش بالإيد.**
+`scripts/audits/gen-rollback-coverage.sh --check` بيرفض أي ترحيل في الحزمة بلا ملف رجوع، وبيفشل لو الجدول اختلف عن الشجرة.
 
-| الميجريشن | ملف الرجوع |
-|---|---|
-| `20261228203000_h08b_void_invoice_lock` | `…203000_h08b_void_invoice_lock.rollback.sql` |
-| `20261228203001_h08b_void_invoice_idempotent` | ← `…203000_h08b_void_invoice_lock.rollback.sql` (نفس حزمة H08b) |
-| `20261228220001_h08c_amount_locks_nokey` | `…220001_h08c_amount_locks_nokey.rollback.sql` |
-| `20261230190000_acc01_chart_parents` | `…190000_acc01_chart_parents.rollback.sql` |
-| `20261231121000_cogs_invoice_cost` | `…121000_cogs_invoice_cost.rollback.sql` |
-| `20261231121001_cogs_approve_patch` | ← `…121000_cogs_invoice_cost.rollback.sql` (نفس حزمة COGS-01) |
-| `20261231150000_cnvat` | `…150000_cnvat.rollback.sql` |
-| `20261231170000_ret4120` | `…170000_ret4120.rollback.sql` |
-| `20261231180000_cn21_vat_correction` | `…180000_cn21_vat_correction.rollback.sql` |
-| `20261231195000_wac_function` | `…195000_wac_function.rollback.sql` |
-| `20261231200000_wac_apply_gr` | ← `…195000_wac_function.rollback.sql` (نفس حزمة WAC-01) |
-| `20261231220000_cost_precision` | `…220000_cost_precision.rollback.sql` |
-| `20261231233000_mv_revival` | `…233000_mv_revival.rollback.sql` |
-| `20270101000000_mvss` | `…01000000_mvss.rollback.sql` |
-| `20270101010000_guard_tenant` | `…01010000_guard_tenant.rollback.sql` |
-| `20270101020000_doc01_owner` | `…01020000_doc01_owner.rollback.sql` |
-| `20270101030000_doc01_full` | ← `…01020000_doc01_owner.rollback.sql` (نفس حزمة DOC-01) |
-| `20270101040000_inv_wh` | `…01040000_inv_wh.rollback.sql` |
+<!-- BEGIN GENERATED ROLLBACK COVERAGE -->
+| # | الميجريشن | ملف الرجوع |
+|---|---|---|
+| 1 | `20261228203000_h08b_void_invoice_lock` | `…h08b_void_invoice_lock.rollback.sql` |
+| 2 | `20261228203001_h08b_void_invoice_idempotent` | ← `…h08b_void_invoice_lock.rollback.sql` (رجوع مشترك) |
+| 3 | `20261228220001_h08c_amount_locks_nokey` | `…h08c_amount_locks_nokey.rollback.sql` |
+| 4 | `20261230190000_acc01_chart_parents` | `…acc01_chart_parents.rollback.sql` |
+| 5 | `20261231121000_cogs_invoice_cost` | `…cogs_invoice_cost.rollback.sql` |
+| 6 | `20261231121001_cogs_approve_patch` | ← `…cogs_invoice_cost.rollback.sql` (رجوع مشترك) |
+| 7 | `20261231150000_cnvat` | `…cnvat.rollback.sql` |
+| 8 | `20261231170000_ret4120` | `…ret4120.rollback.sql` |
+| 9 | `20261231180000_cn21_vat_correction` | `…cn21_vat_correction.rollback.sql` |
+| 10 | `20261231195000_wac_function` | `…wac_function.rollback.sql` |
+| 11 | `20261231200000_wac_apply_gr` | ← `…wac_function.rollback.sql` (رجوع مشترك) |
+| 12 | `20261231220000_cost_precision` | `…cost_precision.rollback.sql` |
+| 13 | `20261231233000_mv_revival` | `…mv_revival.rollback.sql` |
+| 14 | `20270101000000_mvss` | `…mvss.rollback.sql` |
+| 15 | `20270101010000_guard_tenant` | `…guard_tenant.rollback.sql` |
+| 16 | `20270101015000_inv_wh` | `…inv_wh.rollback.sql` |
+| 17 | `20270101020000_doc01_owner` | `…doc01_owner.rollback.sql` |
+| 18 | `20270101030000_doc01_full` | ← `…doc01_owner.rollback.sql` (رجوع مشترك) |
+| 19 | `20270101050000_dn_stock_deduction_fix` | `…dn_stock_deduction_fix.rollback.sql` |
 
-**١٨ ميجريشن · ١٤ ملف رجوع · الفرق ٤، كلهم مذكورين فوق بتغطيتهم.**
+**19 ميجريشن · 15 ملف رجوع · الفرق 4، كلهم مذكورين فوق بتغطيتهم.**
+<!-- END GENERATED ROLLBACK COVERAGE -->
 
 ---
 
@@ -730,6 +733,7 @@ bfc2f993d49b91f453ec9de44f054a6b9ce17f5bc7372353a65588092465d7d6  supabase/rollb
 c094c652fc5324632093399eb0f9ee2ff30b4e1cac50d888076aa88e351d37ef  supabase/rollbacks/20270101010000_guard_tenant.rollback.sql
 5c3117ae43ded108379639b3dcd5dcbf55124fc43f64685581ded3ac5f5e6ab6  supabase/rollbacks/20270101015000_inv_wh.rollback.sql
 29482ef48d057ba1e3b73c6e7d5f59f975715d2e3e6a775cb772604726b7abda  supabase/rollbacks/20270101020000_doc01_owner.rollback.sql
+efcd49d6bd44d668af0ebe1ff79e9b506264808d287c2db43c22c1978485c2dd  supabase/rollbacks/20270101050000_dn_stock_deduction_fix.rollback.sql
 95930414dd19d7e3be89e687f743c46ff2583742ccd30c8c633c43a1d7887ce5  supabase/verification/00-prerequisites/README.md
 03d329a0d0b423e76176633a0b63549f474d9f227d6da050fe94ea949bed9110  supabase/verification/00-prerequisites/prove_order.sh
 3fdb06846316c5746d12bd6c5da661590f0847aa609d063f31688398875117e2  supabase/verification/01-invoices-core/lostupdate_test.sh
