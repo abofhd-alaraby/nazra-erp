@@ -40,7 +40,9 @@ jobs:
       # (مراجعة #96) مصدر واحد: أي ترحيل أحدث بيعيد تعريف جسم اللوحة لازم يشيل
       # علامات D1، وإلا الجسم النهائي مش جسم D1 — الفحص قبل البناء، بلا Docker.
       - name: مصدر واحد لجسم اللوحة
-        run: node scripts/w2d1-single-source.mjs
+        run: |
+          bash scripts/w2d1-single-source.test.sh
+          node scripts/w2d1-single-source.mjs
 
       - name: استبعاد ميجريشن D1 من البناء
         run: |
@@ -79,8 +81,8 @@ jobs:
           cat /tmp/d1-tests.txt
           GATE=$(grep -m1 '^GATE=' /tmp/d1-tests.txt | cut -d= -f2)
           case "$GATE" in
-            0) EXPECTED=14 ;;   # بلا بوابة مال: T5 وT6 بيتخطوا
-            1) EXPECTED=16 ;;   # بوابة مال: T5 وT6 بيشتغلوا
+            0) EXPECTED=16 ;;   # بلا بوابة مال: T5 وT6 بيتخطوا
+            1) EXPECTED=18 ;;   # بوابة مال: T5 وT6 بيشتغلوا
             *) echo "::error::W2-D1: مفيش سطر GATE= في مخرجات الاختبارات — مش هحسب عدّاد متوقع"; exit 1 ;;
           esac
           if ! grep -q "فشل 0" /tmp/d1-tests.txt || ! grep -q "نجح $EXPECTED " /tmp/d1-tests.txt; then
