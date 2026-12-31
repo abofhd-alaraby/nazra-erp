@@ -73,6 +73,16 @@ jobs:
           node scripts/db/check-guard-fingerprints.mjs --selftest
           node scripts/db/check-guard-fingerprints.mjs
 
+      # DROP + CREATE is a new object: its privileges reset to the Postgres default,
+      # EXECUTE to PUBLIC, so the function comes back callable by anon and the
+      # migration silently undoes 20261204089000_revoke_public_execute.sql.
+      # CREATE OR REPLACE keeps the ACL, which is why this is invisible in a diff.
+      - id: droprevoke
+        name: No DROP+CREATE without a following REVOKE (text pattern)
+        run: |
+          node scripts/db/check-drop-function-revoke-pattern.mjs --selftest
+          node scripts/db/check-drop-function-revoke-pattern.mjs
+
       - id: init
         name: Local Supabase config
         run: |
@@ -123,6 +133,7 @@ jobs:
           O_IMMUTABLE: ${{ steps.immutable.outcome }}
           O_META: ${{ steps.meta.outcome }}
           O_FINGERPRINTS: ${{ steps.fingerprints.outcome }}
+          O_DROPREVOKE: ${{ steps.droprevoke.outcome }}
           O_INIT: ${{ steps.init.outcome }}
           O_START: ${{ steps.start.outcome }}
           O_RESET: ${{ steps.reset.outcome }}
@@ -134,6 +145,7 @@ jobs:
             "immutable:$O_IMMUTABLE" \
             "meta-commands:$O_META" \
             "guard-fingerprints:$O_FINGERPRINTS" \
+            "drop-function-revoke-pattern:$O_DROPREVOKE" \
             "init:$O_INIT" \
             "start:$O_START" \
             "build-from-scratch:$O_RESET" \
