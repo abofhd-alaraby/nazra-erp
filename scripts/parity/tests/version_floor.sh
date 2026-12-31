@@ -15,7 +15,9 @@ mkdir -p "$TMP/migrations" "$TMP/rollbacks"
 rc=0
 
 # ١) auto بيحترم الأرضية
-got=$(python3 "$GEN" --source-dsn "$SRC" --current-dsn "$CUR" --version auto \
+# الأداة بتطلب --after-dsn إجباريًا (بصمات الحراسة). الاختبار بيدّيها البناء اللي
+# فيه حزم المصالحة مطبَّقة، وده اللي فيها الأجسام اللي بتتاخد منها البصمة.
+got=$(python3 "$GEN" --source-dsn "$SRC" --current-dsn "$CUR" --after-dsn "$CUR" --version auto \
         --outdir "$TMP/migrations" --name floor_probe >"$TMP/auto.out" 2>&1 && \
       ls "$TMP/migrations" | sed 's/_.*//' | head -1)
 if [ "$got" -ge "$FLOOR" ] 2>/dev/null; then
@@ -26,7 +28,7 @@ fi
 rm -f "$TMP/migrations"/* "$TMP/rollbacks"/*
 
 # ٢) رقم أقل من الأرضية: مرفوض ومفيش ملف
-python3 "$GEN" --source-dsn "$SRC" --current-dsn "$CUR" --version 20261231060000 \
+python3 "$GEN" --source-dsn "$SRC" --current-dsn "$CUR" --after-dsn "$CUR" --version 20261231060000 \
   --outdir "$TMP/migrations" --name floor_probe >"$TMP/low.out" 2>&1
 low=$?
 m=$(ls "$TMP/migrations" | wc -l); r=$(ls "$TMP/rollbacks" | wc -l)
@@ -38,7 +40,7 @@ fi
 
 # ٣) أرضية أعلى بتغلب
 hi=20261231140000
-python3 "$GEN" --source-dsn "$SRC" --current-dsn "$CUR" --version auto --min-version "$hi" \
+python3 "$GEN" --source-dsn "$SRC" --current-dsn "$CUR" --after-dsn "$CUR" --version auto --min-version "$hi" \
   --outdir "$TMP/migrations" --name floor_probe >"$TMP/hi.out" 2>&1
 got2=$(ls "$TMP/migrations" | sed 's/_.*//' | head -1)
 if [ "$got2" = "$hi" ]; then

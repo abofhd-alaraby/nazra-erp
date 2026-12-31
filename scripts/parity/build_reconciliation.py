@@ -6,6 +6,7 @@
 
 كل تعريف بيتكتب **بالحرف** من نص `pg_get_functiondef` اللي جمعه الطرفان — مفيش إعادة كتابة.
 """
+from _txn import ensure_txn
 import argparse, json, os, re, subprocess, sys
 
 PSQL = "psql"
@@ -113,7 +114,7 @@ def main():
     ap.add_argument("--reconcile", default="/tmp/reconcile.json")
     ap.add_argument("--outdir", default="supabase/migrations")
     ap.add_argument("--docs", default="docs/reports")
-    ap.add_argument("--version", default="20261231000000")
+    ap.add_argument("--version", required=True)
     ap.add_argument("--name", default="functions_reconcile_published")
     ap.add_argument("--after-dsn", required=True,
                     help="بناء مطبَّق عليه الميجريشن — منه تتسجل بصمة md5 لكل هدف")
@@ -182,7 +183,7 @@ def main():
               "    execute 'drop function ' || r.sig;",
               "  end loop;", "end $drop$;", ""]
     rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")
-    open(rb, "w", encoding="utf-8").write("\n".join(R))
+    open(rb, "w", encoding="utf-8").write(ensure_txn("\n".join(R)))
 
     # جدول القرارات
     M = ["# قرارات مصالحة الدوال — مُولَّد", "",

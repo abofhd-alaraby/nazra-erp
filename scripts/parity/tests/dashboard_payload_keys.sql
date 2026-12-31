@@ -51,10 +51,17 @@ begin
   -- ١) كل مفتاح وصفي موجود في الرد الداخلي لازم يوصل للمستخدمين الاتنين.
   --    الاختبار مربوط بالمصدر: قبل #96 المفاتيح مش موجودة أصلًا فمفيش ادعاء،
   --    وبعد #96 لو الغلاف حجبها بيفشل فورًا.
+  -- الغياب يفشل. SKIP مسموح في حالة واحدة بس: الغلاف نفسه مش موجود في البناء،
+  -- ساعتها مفيش ادعاء عن محتوى رد مش موجود.
+  if to_regprocedure('public.get_dashboard_overview()') is null
+     or to_regprocedure('public._money_impl_get_dashboard_overview()') is null then
+    raise notice 'SKIP: الغلاف أو الجسم مش موجود في البناء — الاختبار مش بيتطبق';
+    return;
+  end if;
+
   foreach k in array array['tenant','integrity'] loop
     if v_raw ? k is not true then
-      raise notice 'SKIP: المفتاح % مش موجود في الرد الداخلي (لسه #96) — مفيش ادعاء عنه', k;
-      continue;
+      raise exception 'PAYLOAD_KEY_ABSENT (%): الغلاف موجود والمفتاح مش في الرد الداخلي — الغياب فشل مش SKIP', k;
     end if;
     v_checked := v_checked + 1;
     if v_admin ? k is not true then

@@ -1,7 +1,9 @@
 -- 20261231000300_posting_map_health_final_state.sql
 -- بوابة القيم المسموحة في posting_map_health مربوطة بالحالة النهائية: 15 مفتاح مش 14.
--- السبب: 20261231000200 بيوسّع posting_account_map_key_chk لـ15، وprivate.provision_tenant_core
--- بيزرع 15. الدالة بـ14 كانت بتسيب PURCHASE_DISCOUNT برّه أي فحص (MISSING_KEY / INELIGIBLE_ACCOUNT).
+-- الـ15 مقاسة من القيد بعد 000200 بأمر واحد: عدّ المفاتيح في pg_get_constraintdef
+-- لـ posting_account_map_key_chk (14 قبل 000200 + PURCHASE_DISCOUNT).
+-- قبل 000200 كان 14، والفرق PURCHASE_DISCOUNT. وprivate.provision_tenant_core بيزرع 5 (مش 15).
+-- الدالة بـ14 كانت بتسيب PURCHASE_DISCOUNT برّه أي فحص (MISSING_KEY / INELIGIBLE_ACCOUNT).
 -- نص المنشورة بالحرف + ('PURCHASE_DISCOUNT','revenue') بس. الانحراف ده معلن، مش صامت.
 -- مصدر نوع الحساب: 20260506052159_dc3c82bf-f73d-456c-9fbd-24c3ff121460.sql:22.
 

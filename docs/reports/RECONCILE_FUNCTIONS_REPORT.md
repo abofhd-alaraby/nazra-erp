@@ -24,27 +24,29 @@ grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 
 | `supabase/migrations/20261231000000_functions_reconcile_published.sql` | `da25195417193dcbc326a215628c874ca57e8ae9c3c1035ffa79daffb1e7746a` |
 | `supabase/migrations/20261231000100_published_only_functions.sql` | `9e76141cd3e7cb8803fbfffb3e8b0c97f9b7e99a95b75c0ccb48503f4eed96e2` |
 | `supabase/migrations/20261231000200_posting_account_map_purchase_discount.sql` | `bd71c07dd823cfb554778abc566a4359c3e4309d21302a7361807a4d55840085` |
-| `supabase/migrations/20261231000300_posting_map_health_final_state.sql` | `0f66a38f80b722586729e30de260e6fad1f092886f3ab6a47d45411d25490fa1` |
+| `supabase/migrations/20261231000300_posting_map_health_final_state.sql` | `e3d3a1b9700e6ccc9cda3cf7a2595ab0192ef132396d444a4bd5ed45e05dcc36` |
 | `supabase/migrations/20261231000400_function_execute_grants_match_published.sql` | `d0dab0b634267abc8dc6cff60f24e10f6213b816d0db2f525518b8035387e1b7` |
 | `supabase/migrations/20261231130000_money_impl_from_latest.sql` | `6511c54d10808bc9a0722e3b6f6dba237e703fa98b067fe2b41861460ab6f038` |
-| `supabase/rollbacks/20261231000000_functions_reconcile_published_rollback.sql` | `c5889e89f810c76408c556894291bc6e076a8a9409ecd1c10f73222a44dc65eb` |
-| `supabase/rollbacks/20261231000100_published_only_functions_rollback.sql` | `c5b6eb8686a18b9ff331d272d6668fbbe373fabb075897dd7690e1fa3dc44439` |
-| `supabase/rollbacks/20261231000200_posting_account_map_purchase_discount_rollback.sql` | `fc4a0f9446735fb456a370ec39e62a38cd3e8322c32bf6d4748b73ef8d06ddff` |
-| `supabase/rollbacks/20261231000300_posting_map_health_final_state_rollback.sql` | `52f8b7ff06b50a9d752227c9c11d431b44f0fac8eaed635cf6f188f06bdf3900` |
-| `supabase/rollbacks/20261231000400_function_execute_grants_match_published_rollback.sql` | `d7e2fcc56fcc2423c5025b798f941292319f3b88de8a4587cc5c96a18a50cff5` |
-| `supabase/rollbacks/20261231130000_money_impl_from_latest_rollback.sql` | `e78296fd259a9c8a4a7e8f5ad414811d00ca8575a04de13f9deab3d59c2d1369` |
+| `supabase/rollbacks/20261231000000_functions_reconcile_published_rollback.sql` | `66cdc975a600a16537171bd256e4e05bf5f2ac4e1674979726151bc470542d1f` |
+| `supabase/rollbacks/20261231000100_published_only_functions_rollback.sql` | `9bf699cca9812442bda00828bf04646a71dc74de26bbf3e5f9a7b0f33ee7a20f` |
+| `supabase/rollbacks/20261231000200_posting_account_map_purchase_discount_rollback.sql` | `bc0f457257fe2b6cfe897fde2df1febcbc419fba5672d5169ccef05212dd9e2b` |
+| `supabase/rollbacks/20261231000300_posting_map_health_final_state_rollback.sql` | `9ff79a441ee76b8db3dd4dccf5eb5627ca56f415711577e795fc4cb75b261084` |
+| `supabase/rollbacks/20261231000400_function_execute_grants_match_published_rollback.sql` | `ace77d799910e5d4b325f6657475c2aa9fd47e51a9f41545e28039df3038665c` |
+| `supabase/rollbacks/20261231130000_money_impl_from_latest_rollback.sql` | `90613bf85245ebdef9f76fcf3ade7e9342bbb45c8f65f4ef33bd83c5867a7dc3` |
 | `scripts/parity/reconcile_functions.py` | `1a78ed3665fcae0fc6e839bde9c66930a00f99090d29124f3a64d2462d7d1851` |
-| `scripts/parity/build_reconciliation.py` | `6e434639b42f82afa52ec3e60c7e728c0b178470d521a264058810ab40e62581` |
-| `scripts/parity/build_published_only.py` | `f88eed4afa7a664d8c0f7f703d0841073978503b0ffc231841598cf45019250a` |
-| `scripts/parity/build_grants_reconcile.py` | `06a95deb894935ff42fbc478a4bd3bf1401241903895f62dc91afc86e9bcb1b0` |
-| `scripts/parity/build_posting_map_health_final.py` | `815e73a93a4ac462c04d33436d3dd2462677e25ef9b2846f03bb5b905ac76981` |
-| `scripts/parity/build_money_impl_from_latest.py` | `576bea4b4f8edcabd298b97207e3e5e68a2883c8399825cfdb484707d6076e46` |
+| `scripts/parity/build_reconciliation.py` | `c56d28c0a88d8d75adf2cfead7a13bb8616da6a445b0cd8d8da5d5076a67da3f` |
+| `scripts/parity/build_published_only.py` | `9953801d0ff9300420509f382c6a3437772e60e101f8639ebe0c39552d4f9665` |
+| `scripts/parity/build_grants_reconcile.py` | `043b5cecd33bd85553701ed832e5de9a925731ab733e1f854bd3be305bd17932` |
+| `scripts/parity/build_posting_map_health_final.py` | `bc7a395ebd50d8e37e55862723fdc442a477700288602c08ac47940a37783e56` |
+| `scripts/parity/build_money_impl_from_latest.py` | `0dca00d78f11eedd003af461abd7924efad3c67d957fd9d52ae833c4010c334e` |
 | `scripts/parity/grants_diff.py` | `6a7465ab58fb30e6db7e1fb275a4d0b6b5a4079da942f7c0653925f3fde23962` |
-| `scripts/parity/check_pairs.py` | `580274a0becf762efddec1ef1d25d9852b86cbd275db9f9c5456f73e2bc909b0` |
+| `scripts/parity/check_pairs.py` | `58c04d8e6d7fb3bcfae9266754b8505e896ee72c71ca00099f5880c2ebfd32a6` |
 | `scripts/parity/tests/dashboard_quotations_count.sql` | `6887d3926e5b018907dba74d84c640f07e15614a955207b2bd2d8b75b1f0e81e` |
-| `scripts/parity/tests/dashboard_payload_keys.sql` | `f57898407de019a56a0a3398c1113ab5b434e633fbabcbf6144affe6e0b17e6d` |
+| `scripts/parity/tests/dashboard_payload_keys.sql` | `1c43128aa5faed5f25cd660277ab6a84c8a5031afb9441b784bafaafa013acf5` |
 | `scripts/parity/tests/refusal_leaves_no_file.sh` | `3a3fa3e37dba838445ba721d87ac107fa041bd30d6736974e74920890c3bd1a9` |
-| `scripts/parity/tests/version_floor.sh` | `3e120e9669462bddf9b93641f6307f066fab3af82c1a4ea9493bd2d57b4bfb82` |
+| `scripts/parity/tests/version_floor.sh` | `37a7d3695732970803b7a208bccd53ddb8dfe982d5523a97bc60cc3ac39d7bd3` |
+| `scripts/parity/check_versions.py` | `6b4e31d77fa4883464585db694d9a75a41813f463f491e3fa76da796067958ab` |
+| `scripts/parity/_txn.py` | `058c17f60aead001fe06df323e5e9cbe83ef2779ff623032ee0f5cb07f9ae9dd` |
 | `docs/measurements/PUBLISHED_FUNCTIONS.sql` | `2b3ad34a893d194c0a7f7915638e8853b621ae8c777cfff2384aa16e30e8f803` |
 
 ## ١) الرقم
@@ -247,6 +249,24 @@ psql -X -q -v ON_ERROR_STOP=1 -d nazra_n2 -f supabase/rollbacks/20261231000000_f
 
 كل القياس على قواعد محلية مبنية من الملفات: `nazra_main95` · `nazra_v6` · `nazra_v7` · `nazra_fix2` · `nazra_keys2`. **المنشورة اتقرت من تصدير محفوظ.**
 
+## ١٣) بنود المراجعة على `ead84ecf`
+
+| البند | اللي اتعمل | الدليل |
+|---|---|---|
+| أرقام الترويسة والرفض مكتوبة بالإيد | كل مولّد بيكتب الاسم من `--version` **إجباري** (مفيش افتراضي)، و`check_versions.py` بيفشل لو أي رقم داخلي ≠ اسم الملف | `python3 scripts/parity/check_versions.py` → `OK: كل الأرقام الداخلية = أسماء الملفات (355 ملف)`. **وطلعت عيب حقيقي:** ترويسة `000400` كانت `20261231050000` (الرقم القديم) واتصلحت بالتوليد |
+| تعليق `000300` بينسب 15 مفتاح للتجهيز | التعليق اتصلح: الـ15 من القيد نفسه (14 قبل 000200 + PURCHASE_DISCOUNT)، و`provision_tenant_core` **بيزرع 5** | `select (select count(*) from regexp_matches(pg_get_constraintdef(oid), '''[A-Z_]+''', 'g')) from pg_constraint where conname='posting_account_map_key_chk'` → `15` بعد 000200 · `14` على `nazra_main95` |
+| `check_pairs` بيغطي أربعة أزواج | الاكتشاف بقى من أسماء الملفات (كل زوج موجود)، والزوج اللي مالوش توقيعات (000200) بيتفحص بأسماء الكائنات | `python3 scripts/parity/check_pairs.py` → **ستة أسطر OK** (000000 · 000100 · 000200 · 000300 · 000400 · 130000) |
+| `dashboard_payload_keys` بيتخطى المفتاح الغايب | الغياب بقى فشل؛ `SKIP` بس لو الغلاف أو الجسم نفسه مش موجود | على فرعي: `ERROR: PAYLOAD_KEY_ABSENT (tenant): الغلاف موجود والمفتاح مش في الرد الداخلي` · **exit=3**. ده متوقع: المفتاحين من #96، والترتيب إن #96 ينزل الأول |
+| الرجوع مش معاملة واحدة | كل ملفات الـrollback الستة بقت `begin; … commit;` **من المولّد** (`scripts/parity/_txn.py`)، مش بإيد | `grep -c '^begin;$'` و`grep -c '^commit;$'` = `1` و`1` في الستة |
+| «425→425» مش إثبات عدم أثر جزئي | القياس بقى على المحتوى: لقطة `md5(pg_get_functiondef)` + `proacl` لكل توقيع قبل المحاولة وبعد الفشل | **0 سطر اختلاف** للاختبارين (000000 و130000) |
+| `version_floor` وقع بعد ما `--after-dsn` بقى إجباري | الاختبار بيدّي `--after-dsn` البناء اللي فيه الحزم مطبَّقة | `bash scripts/parity/tests/version_floor.sh <مبني> <main>` → **٣/٣ OK · exit=0** (auto ولّد 20261231140000 · رقم أقل exit=1 وصفر ملفات · أرضية أعلى بتغلب) |
+
+**الترتيب بين #96 و130000 (بند ٦).** `20261231130000` بيجدّد الجسم من **أحدث تعريف في الشجرة**؛ لو نزل قبل #96، الجسم بيتجمّد على حالة ما قبل الإصلاح و#96 بيتبخر بصمت. **شرط نشر: 130000 ما ينشرش قبل #96.** بعد ما #96 ينزل: يعاد توليده بنفس الأمر (`--after-dsn <بناء نظيف>`) ويتقاس (بناء 338/0 · الستة rollback · صفر فرق · `dashboard_quotations_count` = 1) وينشر في رفعة تانية. الحارس هيرفض الرجوع لو الدالة اتغيرت بعد التوليد، فالخطر مش صامت من ناحية الرجوع — لكنه صامت من ناحية **الجسم المطبَّق**، وعشان كده الشرط فوق.
+
+**التوقيع المشترك بين #96 و#99 (بند ٧) — مش مقاس.** قاعدة أقل صلاحية مطبقة في `000400`: `revoke all` ثم منح اللي المنشورة بتمنحه بس. لكن اختبار المنح على **الشجرة المجمّعة** (فرعي + #96) مش ممكن هنا: #96 مش في الشجرة، ومفيش ريموت. الاختبار المطلوب بعد الدمج: `python3 scripts/parity/grants_diff.py --dsn <بناء الشجرة المجمّعة>` + `check_pairs.py`. **الفرق بين أقل صلاحية والأوسع مش محسوم بالقياس، فهو فجوة معلنة مش نتيجة.**
+
+**دالة الصحة بقت `20261231000300`** (بند ٤): أي إشارة لرقم قديم في بند #91 لازم تتحدّث.
+
 ## ملحق: جدول مصادر الأرقام
 
 كل الأرقام على رأس محلي، **مش مرفوع**.
@@ -269,3 +289,8 @@ psql -X -q -v ON_ERROR_STOP=1 -d nazra_n2 -f supabase/rollbacks/20261231000000_f
 | **31 / 1** | أهداف متسجلة في حارس البصمة | `sed -n '/do \$fp\$/,/end \$fp\$/p' <rollback> \| grep -c "^    ('"` | `31` (000000) · `1` (130000) |
 | **exit=3 ×2** | الرفض عند تغيير دالة هدف بعد التوليد | أمرا `psql … -f <rollback>` في القسم ٥ب | بصمتان مطبوعتان + صفر تغيير في عدّاد الدوال |
 | **sha256** | بصمات الملفات في القسم ٠ | `sha256sum supabase/migrations/20261231*.sql supabase/rollbacks/20261231*_rollback.sql scripts/parity/build_*.py` | مطابقة لجدول القسم ٠ |
+| **345 → 300** | دوال `public`+`private` قبل/بعد الستة على بناء نظيف | لقطة `md5(pg_get_functiondef)`+`proacl` | `nazra_g5`: قبل `345` · بعد `300` · `nazra_main95` `300` · فرق `0` |
+| **1 / 1** | `begin;` و`commit;` في كل rollback | `grep -c '^begin;$'` · `grep -c '^commit;$'` | الستة: `1` و`1` |
+| **0 سطر** | أثر الفشل بعد الرفض (محتوى، مش عدد) | `diff` لقطة قبل المحاولة ↔ بعد الفشل | `0` للاختبارين |
+| **355 / 0** | ملفات فحص أرقام الإصدار / الفاشلة | `python3 scripts/parity/check_versions.py` | `OK: … (355 ملف)` |
+| **3/3** | اختبار الأرضية بعد إصلاح `--after-dsn` | `bash scripts/parity/tests/version_floor.sh nazra_g4 nazra_main95` | ثلاثة `OK` · `exit=0` |
