@@ -27,6 +27,7 @@ args="$*"
 case "$args" in
   *target_identity.sql*) echo "${STUB_IDENTITY:-testref|copy|127.0.0.1:5432|127.0.0.1|5432|postgres}"; exit 0 ;;
   *backup_gate.sql*)     echo "OK|2026-12-31 00:00:00+00|stub|1|cond2: skipped"; exit 0 ;;
+  *signature.sql*)       [ -n "${STUB_SIG:-}" ] && echo "SIG_${STUB_SIG}=0123456789abcdef0123456789abcdef"; exit 0 ;;
   *"select 1"*)          exit 0 ;;
 esac
 case "$args" in
@@ -101,6 +102,27 @@ case "$LOGINSERT" in
   *"'published'"*) echo "  FAIL لسه فيه published ثابتة"; fail=1 ;;
   *) echo "  PASS مفيش published ثابتة" ;;
 esac
+
+echo "== F. نمط دوال مطلوب، والبصمة موجودة"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref STUB_SIG=post_document_atomic APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" '^post_document_atomic$' 2>&1); RC=$?
+check "exit code" "$RC" "0"
+echo "$OUT" | grep -q 'SIG_post_document_atomic=' && echo "  PASS البصمة اتقرأت" || { echo "  FAIL مفيش بصمة"; fail=1; }
+
+echo "== G. نمط مطلوب ومفيش دالة مطابقة — البوابة لازم تسقط مش تقول OK"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" '^no_such_function$' 2>&1); RC=$?
+check "exit code" "$RC" "3"
+echo "$OUT" | grep -q 'RESULT: FAILED (signature)' && echo "  PASS فشل صريح" || { echo "  FAIL عدّى"; fail=1; }
+check "السجل مكتوب UNMEASURED" "$(grep -c 'signature=\[UNMEASURED\]' "$PSQL_LOG")" "1"
+
+echo "== H. signature.sql مش موجود — الرانر يرفض قبل أي اتصال"
+mv "$TMP/repo/scripts/deploy/signature.sql" "$TMP/sig.bak"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "2"
+check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
+mv "$TMP/sig.bak" "$TMP/repo/scripts/deploy/signature.sql"
 
 echo
 [ "$fail" -eq 0 ] && { echo "RESULT: PASS"; exit 0; } || { echo "RESULT: FAIL"; exit 1; }

@@ -45,6 +45,12 @@ if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|roll
 fi
 
 HERE=$(cd "$(dirname "$0")" && pwd)
+# البصمة بوابة مش زينة: من غير ملف البصمة مفيش قياس، ومن غير قياس مفيش ادعاء.
+# (اتقاست 2026-12-31: الملف كان ناقص، فSIG طلعت فاضية والرانر قال OK.)
+if [ ! -f "$HERE/signature.sql" ]; then
+  echo "FAIL: scripts/deploy/signature.sql مش موجود — بوابة التوقيع مش قادرة تقيس. مش هننفذ بلا قياس."
+  exit 2
+fi
 if [ ! -f "$HERE/../conn.sh" ]; then
   echo "FAIL: conn.sh مش موجود — انسخه من conn.sh.example:"
   echo "      cp scripts/conn.sh.example scripts/conn.sh && chmod 600 scripts/conn.sh"
@@ -142,12 +148,21 @@ if [ $RC -ne 0 ]; then
   exit 3
 fi
 
-SIG=$($PSQL -X -At -v pat="'$PAT'" -f "$HERE/signature.sql" 2>&1 | grep '^SIG_' | tr '\n' ' ')
+SIG=$($PSQL -X -At -v pat="$PAT" -f "$HERE/signature.sql" 2>&1 | grep '^SIG_' | tr '\n' ' ')
 NAME=$(basename "$FILE" .sql)
 # الوجهة (target_ref/target_host) وenvironment مش بيتكتبوا هنا: القاعدة بتولّدهم
 # وقت الإدخال (تريجر migration_log_stamp). السطر ده بيسجل الحزمة والنيّة المتوقعة
 # في note — وده الفرق بين «اللي كنت قاصده» و«اللي القاعدة قالت إنها هي».
-$PSQL -X -At -q -c "insert into migration_log (filename,file_sha256,file_lines,touched_objects,note) values ('$NAME','$ACTUAL',$(wc -l < "$FILE"),'{}','run_package.sh v4: expected_target=$TG_EXPECTED observed_ref=$TG_REF observed_env=$TG_ENV expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE after_catalog=$AFTER signature=[$SIG]') on conflict (filename,file_sha256) do nothing" >/dev/null
+SIG_NOTE="${SIG:-UNMEASURED}"
+$PSQL -X -At -q -c "insert into migration_log (filename,file_sha256,file_lines,touched_objects,note) values ('$NAME','$ACTUAL',$(wc -l < "$FILE"),'{}','run_package.sh v4: expected_target=$TG_EXPECTED observed_ref=$TG_REF observed_env=$TG_ENV expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE after_catalog=$AFTER signature=[$SIG_NOTE]') on conflict (filename,file_sha256) do nothing" >/dev/null
+
+# نمط دوال مطلوب ونتيجة فاضية = القياس مش حاصل. الصف اتكتب بصراحة UNMEASURED،
+# والأمر بيسقط: «تم» بلا قياس هو بالظبط اللي البوابة دي موجودة تمنعه.
+if [ "$PAT" != "^(__none__)$" ] && [ -z "$SIG" ]; then
+  echo "RESULT: FAILED (signature) — الحزمة اتنفذت، ومفيش دالة طابقت النمط '$PAT'."
+  echo "  التوقيع مش مقاس، والسجل مكتوب signature=[UNMEASURED]. راجع النمط قبل أي ادعاء."
+  exit 3
+fi
 
 echo "RESULT: OK"
 echo "  target          : expected=$TG_EXPECTED observed_ref=$TG_REF observed_host=$TG_ADDR:$TG_PORT db=$TG_DB"
