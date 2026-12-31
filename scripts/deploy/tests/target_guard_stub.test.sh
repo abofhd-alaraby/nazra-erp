@@ -22,29 +22,38 @@ CONN
 cat > "$TMP/bin/psql" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$PSQL_LOG"
-args="$*"
-case "$args" in
-  *target_identity.sql*)
-    if [ "${STUB_GARBAGE:-}" = "1" ]; then printf 'not|a|shape\n'; else echo "${STUB_IDENTITY:-testref0000000000000|copy|127.0.0.1:5432|127.0.0.1|5432|postgres}"; fi
-    exit 0 ;;
-  *backup_gate.sql*) echo "OK|2026-12-31 00:00:00+00|stub|1|cond2: skipped"; exit 0 ;;
-  *"select 1"*)      exit 0 ;;
-esac
-# التنفيذ: ملف اللفافة (فيه سطر السجل) — بنحفظه عشان الاختبار يفحصه
-case "$args" in
-  *"-f"*)
-    f=$(printf '%s' "$args" | sed -n 's/.*-f \([^ ]*\).*/\1/p')
-    if grep -q 'insert into public.migration_log' "$f" 2>/dev/null; then
-      cp "$f" "$TMP/lastwrap" 2>/dev/null || true
-      printf 'EXEC\n' >> "$PSQL_LOG"
-      [ "${STUB_EXEC_FAIL:-}" = "1" ] && { echo "psql: error: stub failure"; exit 1; }
-      exit 0
-    fi
-    printf 'OTHER_F:%s\n' "$(basename "$f")" >> "$PSQL_LOG"; exit 0 ;;
-esac
-case "$args" in
+
+# الوسائط بتتفك بالترتيب: -f بياخد اللي بعده كاسم ملف. المطابقة على نص "‎-f"
+# كانت بتقع على أي شرطة متبوعة بحرف f — زي في UUID فيه "-f..." — فالاختبار كان
+# بيقلب عشوائي (اتشاف 3 مرات في 15 تشغيلة، ومرة على CI).
+file=""; prev=""
+for a in "$@"; do
+  [ "$prev" = "-f" ] && file="$a"
+  prev="$a"
+done
+
+if [ -n "$file" ]; then
+  case "$file" in
+    */target_identity.sql)
+      if [ "${STUB_GARBAGE:-}" = "1" ]; then printf 'not|a|shape\n'; else echo "${STUB_IDENTITY:-testref0000000000000|copy|127.0.0.1:5432|127.0.0.1|5432|postgres}"; fi
+      exit 0 ;;
+    */backup_gate.sql)
+      echo "OK|2026-12-31 00:00:00+00|stub|1|cond2: skipped"; exit 0 ;;
+    *)
+      if grep -q 'insert into public.migration_log' "$file" 2>/dev/null; then
+        cp "$file" "$TMP/lastwrap" 2>/dev/null || true
+        printf 'EXEC\n' >> "$PSQL_LOG"
+        [ "${STUB_EXEC_FAIL:-}" = "1" ] && { echo "psql: error: stub failure"; exit 1; }
+        exit 0
+      fi
+      printf 'OTHER_F:%s\n' "$(basename "$file")" >> "$PSQL_LOG"; exit 0 ;;
+  esac
+fi
+
+case "$*" in
+  *"select 1"*) exit 0 ;;
   *"count(*) from public.migration_log"*) echo "${STUB_ROWS:-0}"; exit 0 ;;
-  *"select target_ref, target_host"*) echo "${STUB_ROWVAL-testref|127.0.0.1:5432|copy|2026-12-31 00:00:00+00}"; exit 0 ;;
+  *"select target_ref, target_host"*) echo "${STUB_ROWVAL-testref0000000000000|127.0.0.1:5432|copy|2026-12-31 00:00:00+00}"; exit 0 ;;
   *"string_agg"*) echo "stubcatsig"; exit 0 ;;
 esac
 exit 0
@@ -140,4 +149,9 @@ check "exit code" "$RC" "2"
 check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
 
 echo
-[ "$fail" -eq 0 ] && { echo "RESULT: PASS"; exit 0; } || { echo "RESULT: FAIL"; exit 1; }
+if [ "$fail" -ne 0 ]; then
+  echo "--- تشخيص: نداءات psql المسجلة ---"; cat "$PSQL_LOG"
+  echo "--- تشخيص: اللفافة الأخيرة (أول ٢٥ سطر) ---"; [ -f "$TMP/lastwrap" ] && head -25 "$TMP/lastwrap"
+  echo "RESULT: FAIL"; exit 1
+fi
+echo "RESULT: PASS"; exit 0
