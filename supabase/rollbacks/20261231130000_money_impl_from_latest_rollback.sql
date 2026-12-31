@@ -1,6 +1,7 @@
 -- rollback: 20261231130000_money_impl_from_latest
 -- حارس البصمة: كل جسم متسجل بmd5 وقت التوليد. لو اتغيّر بعده، الرجوع يرفض
 -- ويطبع البصمتين بدل ما يستبدل تعريف أحدث بلا ما حد يعرف.
+begin;
 do $fp$
 declare r record; v_now text;
 begin
@@ -114,3 +115,4 @@ BEGIN
   );
 END;
 $function$;
+commit;

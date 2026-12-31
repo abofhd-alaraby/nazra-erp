@@ -2,8 +2,9 @@
 """بوابة القيم المسموحة في posting_map_health مربوطة بالحالة النهائية.
 
 المنشورة (ومعاها المستودع) بتعرّف 14 مفتاح في expected. الميجريشن
-20261231030000 بيوسّع قيد posting_account_map_key_chk لـ15 (PURCHASE_DISCOUNT)
-لأن private.provision_tenant_core بيزرع 15. يعني الحالة النهائية 15 مفتاح،
+20261231000200 بيوسّع قيد posting_account_map_key_chk لـ15 (PURCHASE_DISCOUNT).
+الـ15 مقاسة من القيد نفسه (regexp_matches على pg_get_constraintdef) = 14 قبل + 1.
+private.provision_tenant_core بيزرع **5** وبيشترط count(*) >= 5 — مش 15.
 والدالة بـ14 — فالمفتاح الخمستاشر بيتزرع ومش بيتفحص (لا MISSING_KEY ولا
 INELIGIBLE_ACCOUNT).
 
@@ -14,6 +15,7 @@ INELIGIBLE_ACCOUNT).
 20260506052159_dc3c82bf-f73d-456c-9fbd-24c3ff121460.sql:22
 ('PURCHASE_DISCOUNT', '4.2.2', 'خصم المشتريات المكتسب', 'revenue', 'credit').
 """
+from _txn import ensure_txn
 import argparse, os, re, sys
 
 KEY = "posting_map_health(uuid)"
@@ -43,7 +45,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--export", default="docs/measurements/PUBLISHED_FUNCTIONS.sql")
     ap.add_argument("--outdir", default="supabase/migrations")
-    ap.add_argument("--version", default="20261231000300")
+    ap.add_argument("--version", required=True)
     ap.add_argument("--name", default="posting_map_health_final_state")
     a = ap.parse_args()
 
@@ -55,8 +57,10 @@ def main():
 
     L = [f"-- {a.version}_{a.name}.sql",
          "-- بوابة القيم المسموحة في posting_map_health مربوطة بالحالة النهائية: 15 مفتاح مش 14.",
-         "-- السبب: 20261231030000 بيوسّع posting_account_map_key_chk لـ15، وprivate.provision_tenant_core",
-         "-- بيزرع 15. الدالة بـ14 كانت بتسيب PURCHASE_DISCOUNT برّه أي فحص (MISSING_KEY / INELIGIBLE_ACCOUNT).",
+         "-- الـ15 مقاسة من القيد بعد 000200 بأمر واحد: عدّ المفاتيح في pg_get_constraintdef",
+         "-- لـ posting_account_map_key_chk (14 قبل 000200 + PURCHASE_DISCOUNT).",
+         "-- قبل 000200 كان 14، والفرق PURCHASE_DISCOUNT. وprivate.provision_tenant_core بيزرع 5 (مش 15).",
+         "-- الدالة بـ14 كانت بتسيب PURCHASE_DISCOUNT برّه أي فحص (MISSING_KEY / INELIGIBLE_ACCOUNT).",
          "-- نص المنشورة بالحرف + ('PURCHASE_DISCOUNT','revenue') بس. الانحراف ده معلن، مش صامت.",
          "-- مصدر نوع الحساب: 20260506052159_dc3c82bf-f73d-456c-9fbd-24c3ff121460.sql:22.",
          "", fixed, ""]
@@ -73,7 +77,7 @@ def main():
          "  end if;", "end $guard$;", "",
          "drop function public.posting_map_health(uuid);", ""]
     rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")
-    open(rb, "w", encoding="utf-8").write("\n".join(R))
+    open(rb, "w", encoding="utf-8").write(ensure_txn("\n".join(R)))
     print(f"wrote {mig} and {rb}")
 
 

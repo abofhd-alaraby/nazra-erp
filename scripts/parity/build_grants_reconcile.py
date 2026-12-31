@@ -7,6 +7,7 @@
 
 القاعدة: مطابقة نص الدالة مش مطابقة صلاحية. كل توقيع بياخد ACL المنشورة بالحرف.
 """
+from _txn import ensure_txn
 import argparse, json, os, re, subprocess, sys, tempfile
 
 PSQL = os.environ.get("PSQL", "psql")
@@ -59,7 +60,7 @@ def main():
     ap.add_argument("--export", default="docs/measurements/PUBLISHED_FUNCTIONS.sql")
     ap.add_argument("--dsn", required=True)
     ap.add_argument("--outdir", default="supabase/migrations")
-    ap.add_argument("--version", default="20261231050000")
+    ap.add_argument("--version", required=True)
     ap.add_argument("--name", default="function_execute_grants_match_published")
     a = ap.parse_args()
 
@@ -159,8 +160,11 @@ def main():
     try:
         for path, lines in ((mig, L), (rb, R)):
             fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", suffix=".tmp")
+            text = "\n".join(lines)
+            if path == rb:
+                text = ensure_txn(text)
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write("\n".join(lines))
+                fh.write(text)
             written.append((tmp, path))
         for tmp, path in written:
             os.replace(tmp, path)

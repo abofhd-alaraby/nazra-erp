@@ -2,16 +2,28 @@
 """اختبار اكتمال زوج (ميجريشن، rollback): نفس مجموعة التوقيعات في الاتنين.
 
 يفشل لو توقيع في الميجريشن مالوش أثر في الـrollback، أو العكس.
-المدى: الملفات الخمسة في هذه الحزمة. مش بديل عن مقارنة الكتالوج الكامل.
+المدى: كل زوج موجود فعلاً في الشجرة (اكتشاف من أسماء الملفات، مش قايمة مكتوبة بالإيد).
+مش بديل عن مقارنة الكتالوج الكامل.
 """
 import re, sys
+from pathlib import Path
 
-PKGS = [
-    ("20261231000000_functions_reconcile_published", "supabase/migrations", "supabase/rollbacks"),
-    ("20261231000100_published_only_functions", "supabase/migrations", "supabase/rollbacks"),
-    ("20261231000400_function_execute_grants_match_published", "supabase/migrations", "supabase/rollbacks"),
-    ("20261231000300_posting_map_health_final_state", "supabase/migrations", "supabase/rollbacks"),
-]
+MIG_DIR, RB_DIR = "supabase/migrations", "supabase/rollbacks"
+
+
+def discover():
+    """كل rollback في الحزمة لازم يكون له ميجريشن بنفس الاسم — والعكس."""
+    rbs = sorted(p.name[:-len("_rollback.sql")] for p in Path(RB_DIR).glob("20261231*_rollback.sql"))
+    migs = sorted(p.name[:-4] for p in Path(MIG_DIR).glob("20261231*.sql"))
+    missing_mig = [r for r in rbs if r not in migs]
+    missing_rb = [m for m in migs if m not in rbs]
+    if missing_mig or missing_rb:
+        print("FAIL: زوج ناقص — rollback بلا ميجريشن:", missing_mig, "· ميجريشن بلا rollback:", missing_rb)
+        raise SystemExit(1)
+    return [(n, MIG_DIR, RB_DIR) for n in migs]
+
+
+PKGS = discover()
 
 
 def norm(sig):
@@ -59,11 +71,29 @@ def rollback_sigs(path):
     return sigs
 
 
+
+OBJ = re.compile(r'(?:constraint|table|function|type|view)\s+([\w.\"]+)', re.I)
+
+
+def objects(path):
+    """أسماء الكائنات اللي الملف بيلمسها — للزوج اللي مالوش توقيعات (زي قيد)."""
+    return {m.lower().strip('"') for m in OBJ.findall(open(path, encoding="utf-8").read())}
+
+
 def main():
     rc = 0
     for name, md, rd in PKGS:
-        m = migration_sigs(f"{md}/{name}.sql")
-        r = rollback_sigs(f"{rd}/{name}_rollback.sql")
+        mig, rb = f"{md}/{name}.sql", f"{rd}/{name}_rollback.sql"
+        m = migration_sigs(mig)
+        r = rollback_sigs(rb)
+        if not m and not r:
+            # زوج بلا توقيعات (زي توسيع قيد): الشرط إن كل كائن الميجريشن بيلمسه
+            # الـrollback كمان — مش إن الاتنين فاضيين وخلاص.
+            mo, ro = objects(mig), objects(rb)
+            ok = bool(mo) and mo <= ro
+            rc = rc or (0 if ok else 1)
+            print(f"{'OK  ' if ok else 'FAIL'} {name}: بلا توقيعات · كائنات الميجريشن={len(mo)} · في الـrollback={len(mo & ro)} · ناقص={sorted(mo - ro)}")
+            continue
         miss = m - r
         extra = r - m
         ok = not miss and not extra

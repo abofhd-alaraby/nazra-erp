@@ -1,4 +1,4 @@
--- 20261231050000_function_execute_grants_match_published.sql
+-- 20261231000400_function_execute_grants_match_published.sql
 -- مصالحة منح التنفيذ: كل توقيع بياخد ACL المنشورة بالحرف.
 -- السبب: مطابقة نص الدالة مش مطابقة صلاحية — البناء كان بيمنح authenticated/service_role
 -- على دوال المنشورة مامنحاهمش، وده صلاحية أوسع من المرجع.

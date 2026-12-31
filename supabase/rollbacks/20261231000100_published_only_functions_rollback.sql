@@ -3,6 +3,7 @@
 -- الحارس مربوط بأثر التطبيق نفسه، وبالتوقيع الكامل مش بالاسم: لو أول دالة في الحزمة
 -- مش موجودة بنفس التوقيع، مفيش حاجة ترجع.
 
+begin;
 do $guard$
 begin
   if to_regprocedure('public._assert_cash_register(uuid, uuid)') is null then
@@ -21,3 +22,4 @@ begin
     execute 'drop function ' || r.sig;
   end loop;
 end $drop$;
+commit;

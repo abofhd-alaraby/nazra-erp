@@ -2,6 +2,7 @@
 -- يرجع نسخة main من كل دالة كانت موجودة، ويسقط اللي اتضافت من المنشورة.
 -- الحارس مربوط بأثر التطبيق نفسه وبالتوقيع الكامل، مش بالاسم ومش بسجل نشر خارجي:
 
+begin;
 do $guard$
 begin
   if to_regprocedure('public.get_customer_stats()') is null then
@@ -1992,3 +1993,4 @@ begin
     execute 'drop function ' || r.sig;
   end loop;
 end $drop$;
+commit;

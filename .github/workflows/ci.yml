@@ -116,7 +116,14 @@ jobs:
           SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
 
       - name: Parity — كل ميجريشن وله rollback بنفس التوقيعات
+        # الاكتشاف من أسماء الملفات: أي زوج جديد (أو ناقص) بيتلقط لوحده،
+        # والزوج اللي مالوش توقيعات (زي توسيع قيد) بيتفحص بأسماء الكائنات.
         run: python3 scripts/parity/check_pairs.py
+
+      - name: Parity — كل رقم إصدار داخلي = اسم الملف
+        # الترويسة ورسائل الرفض بتشير لرقم الملف نفسه. الرقم المكتوب بالإيد
+        # بيتلقط هنا بدل ما يفضل قديم بعد إعادة الترقيم.
+        run: python3 scripts/parity/check_versions.py
 
       - name: Parity — الرفض ميسيبش مخرج جزئي
         run: |

@@ -13,6 +13,7 @@
 
 المخرج: ميجريشن + rollback. الملفان بيتكتبوا بعد نجاح كل الفحوص فقط (مفيش مخرج جزئي).
 """
+from _txn import ensure_txn
 import argparse, datetime, os, re, subprocess, sys, tempfile
 
 PSQL = "psql"
@@ -197,7 +198,7 @@ def main():
          "    end if;", "  end loop;", "end $fp$;", ""]
     for sig, body in old:
         R += [f"-- ===== _money_impl_{sig} · قبل =====", body + ";", ""]
-    rb_text = "\n".join(R)
+    rb_text = ensure_txn("\n".join(R))
 
     mig = os.path.join(a.outdir, f"{a.version}_{a.name}.sql")
     rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")

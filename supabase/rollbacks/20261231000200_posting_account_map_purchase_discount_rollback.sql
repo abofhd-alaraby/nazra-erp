@@ -1,7 +1,8 @@
--- rollback: 20261231030000_posting_account_map_purchase_discount
+-- rollback: 20261231000200_posting_account_map_purchase_discount
 -- يرجّع القيد لـ14 مفتاح (بدون PURCHASE_DISCOUNT). الحارس: بيتوقف لو الميجريشن مش مطبق.
 -- تحذير: لو فيه صفوف PURCHASE_DISCOUNT في posting_account_map، الرجوع هيفشل — وده مقصود:
 -- الرجوع مش بيمسح بيانات، بيفشل ويقول.
+begin;
 do $chk$
 declare
   v_def text;
@@ -13,13 +14,13 @@ begin
    where c.conrelid = 'public.posting_account_map'::regclass
      and c.conname = 'posting_account_map_key_chk';
   if v_def is null or position('PURCHASE_DISCOUNT' in v_def) = 0 then
-    raise exception 'rollback 20261231030000: القيد مش موسّع (مفيش PURCHASE_DISCOUNT) — الرجوع متوقف';
+    raise exception 'rollback 20261231000200: القيد مش موسّع (مفيش PURCHASE_DISCOUNT) — الرجوع متوقف';
   end if;
 
   -- توافق الصفوف قبل التضييق: لو فيه صفوف بالمفتاح ده، التضييق بيرفضها.
   select count(*) into v_rows from public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
   if v_rows > 0 then
-    raise exception 'rollback 20261231030000: فيه % صف PURCHASE_DISCOUNT في posting_account_map — التضييق لـ14 هيفشل، والرجوع مش بيمسح بيانات. راجع الصفوف الأول.', v_rows;
+    raise exception 'rollback 20261231000200: فيه % صف PURCHASE_DISCOUNT في posting_account_map — التضييق لـ14 هيفشل، والرجوع مش بيمسح بيانات. راجع الصفوف الأول.', v_rows;
   end if;
 end
 $chk$;
@@ -31,3 +32,4 @@ alter table public.posting_account_map
     'INVENTORY','REVENUE','SALES_DISCOUNT','SALES_RETURNS',
     'VAT_PAYABLE','VAT_RECEIVABLE'
   ]));
+commit;

@@ -4,6 +4,7 @@
 نص المنشورة بالحرف · ترتيب طوبولوجي حسب الاعتماديات بين الدوال دي نفسها ·
 rollback بحارس أساس.
 """
+from _txn import ensure_txn
 import argparse, json, os, re, sys
 
 
@@ -37,7 +38,7 @@ def main():
     ap.add_argument("--reconcile", default="/tmp/reconcile.json")
     ap.add_argument("--outdir", default="supabase/migrations")
     ap.add_argument("--docs", default="docs/reports")
-    ap.add_argument("--version", default="20261231020000")
+    ap.add_argument("--version", required=True)
     ap.add_argument("--name", default="published_only_functions")
     a = ap.parse_args()
 
@@ -105,7 +106,7 @@ def main():
               "    execute 'drop function ' || r.sig;",
               "  end loop;", "end $drop$;"]
     rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")
-    open(rb, "w", encoding="utf-8").write("\n".join(R))
+    open(rb, "w", encoding="utf-8").write(ensure_txn("\n".join(R)))
 
     M = ["# الحزمة التانية — دوال على المنشورة بس (مُولَّد)", "",
          f"**الميجريشن:** `{a.version}_{a.name}.sql` · **العدد:** {len(order)} · **ترتيب طوبولوجي** حسب الاعتماديات بينهم.", "",

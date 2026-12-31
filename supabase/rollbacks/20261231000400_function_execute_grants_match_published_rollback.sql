@@ -1,11 +1,12 @@
--- rollback: 20261231050000_function_execute_grants_match_published
+-- rollback: 20261231000400_function_execute_grants_match_published
 -- يرجّع ACL البناء اللي كان قبل الميجريشن (منقول من الكتالوج وقت التوليد).
 -- الحارس: بيتوقف لو أي توقيع مش موجود.
 
+begin;
 do $guard$
 begin
   if to_regprocedure('private.can_view_money(text)') is null then
-    raise exception 'rollback 20261231050000: الدوال مش موجودة — الرجوع متوقف';
+    raise exception 'rollback 20261231000400: الدوال مش موجودة — الرجوع متوقف';
   end if;
 end $guard$;
 
@@ -409,3 +410,4 @@ grant execute on function public.repair_metrics() to service_role;
 revoke all on function public.settle_invoices_atomic(jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.settle_invoices_atomic(jsonb) to authenticated;
 grant execute on function public.settle_invoices_atomic(jsonb) to service_role;
+commit;
