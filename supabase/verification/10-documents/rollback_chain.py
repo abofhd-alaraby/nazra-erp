@@ -132,8 +132,21 @@ def defines(rb_path, key):
     return re.search(pat, body, re.S) is not None
 
 
+ALLOWED = re.compile(r"^t_chain_[a-z0-9]{1,24}$")
+
+
 def main():
-    db = sys.argv[1] if len(sys.argv) > 1 else "t_chain"
+    # ── الرفض قبل أي أثر: مفيش createdb ولا dropdb قبل الفحص ده ──────────────
+    if len(sys.argv) < 2 or not sys.argv[1].strip():
+        return None, [("المدخل", "مفيش اسم قاعدة صريح — الأداة مش بتخمّن هدفًا")]
+    db = sys.argv[1].strip()
+    if db in ("postgres", "template0", "template1") or db == SRC:
+        return None, [("الهدف", f"'{db}' قاعدة محظورة — مش هدف اختبار")]
+    if not ALLOWED.match(db):
+        return None, [("الهدف", f"'{db}' خارج النمط المسموح t_chain_<معرّف تشغيل>")]
+    if psql("postgres", f"select 1 from pg_database where datname='{db}'").stdout.strip() == "1":
+        return None, [("الهدف", f"'{db}' موجودة بالفعل — مش هلمسها. هدف التشغيل لازم يكون جديدًا")]
+
     pairs = load_package()
     print("# سلسلة الرجوع — **تشخيص، مش حكم نهائي**")
     commit = subprocess.run(["git","rev-parse","HEAD"],capture_output=True,text=True).stdout.strip()
@@ -148,12 +161,12 @@ def main():
     if not pairs:
         print("\nالنتيجة: ؟ امتناع — قايمة الحزمة فاضية. مفيش حاجة أقيسها.")
         return None, [("قايمة الحزمة", "فاضية")]
-    if db == SRC or db in ("postgres", "template0", "template1"):
-        raise RuntimeError(f"قاعدة اختبار غير مسموحة: {db} — لازم تكون قاعدة منفصلة عن المصدر")
-    psql("postgres", f'drop database if exists "{db}"', check=False)
     psql("postgres", f'create database "{db}" template "{SRC}"')
     if psql("postgres", f"select 1 from pg_database where datname='{db}'").stdout.strip() != "1":
-        raise RuntimeError(f"قاعدة الاختبار {db} مااتعملتش")
+        raise RuntimeError(f"قاعدة الاختبار {db} مااتعملتش — ومفيش تنظيف هيحصل")
+    global CREATED_BY_US, DB_NAME
+    CREATED_BY_US = True
+    DB_NAME = db
 
     snaps = [fingerprint(db)]
     fwd = []                      # هل الترحيل غيّر حاجة؟
@@ -226,7 +239,7 @@ def main():
         kind2, rb, _, conf = known.get(k, (kind, "—", vals, False))
         print(f"  · {k}")
         print(f"    {kind2}")
-        print(f"    المسؤول: {rb}  [{'مؤكد' if conf else 'غير مؤكد'}]")
+        print(f"    المسؤول: {rb}  [{'مؤكد من نص الملف' if conf else 'غير مؤكد'}]")
         if vals[0] is not None and vals[1] is not None:
             for attr in sorted(set(vals[0]) | set(vals[1])):
                 if vals[0].get(attr) != vals[1].get(attr):
@@ -235,20 +248,21 @@ def main():
     print()
     print(f"إحصاء: خطوات={len(order)} · مطابقة_تمامًا={step_clean} · فيها_فروق={step_dirty} · "
           f"فروق_جديدة={new_total} · كائنات_باقية={len(final)} · امتناع={len(abstain)}")
-    if abstain:
-        print("— امتناع (مش فشل ومش نجاح) —")
-        for what, why in abstain:
-            print(f"  ؟ {what}  ←  {why}")
     return final, abstain
 
 
+CREATED_BY_US = False
+DB_NAME = None
+
 if __name__ == "__main__":
-    db = sys.argv[1] if len(sys.argv) > 1 else "t_chain"
     rc = 3
     try:
         final, abstain = main()
         if abstain:
-            print("\nالنتيجة: ؟ امتناع — فيه فرق أو خطوة بلا مسؤول مؤكد. مش حكم.")
+            print("\n— امتناع (مش فشل ومش نجاح) —")
+            for what, why in abstain:
+                print(f"  ؟ {what}  ←  {why}")
+            print("\nالنتيجة: ؟ امتناع — مش حكم.")
             rc = 2
         elif final:
             print(f"\nالنتيجة: ✘ — {len(final)} كائن باقٍ فيه فرق عن الأصل، وكلهم منسوبين بملف مؤكد.")
@@ -261,6 +275,14 @@ if __name__ == "__main__":
         traceback.print_exc()
         rc = 3
     finally:
-        subprocess.run(["psql","-h",PH,"-p",PP,"-U",PU,"-d","postgres","-X","-q",
-                        "-c",f'drop database if exists "{db}"'], capture_output=True)
+        # التنظيف بس لو إحنا اللي أنشأنا القاعدة في التشغيل ده
+        if CREATED_BY_US and DB_NAME:
+            subprocess.run(["psql","-h",PH,"-p",PP,"-U",PU,"-d","postgres","-X","-q",
+                            "-c",f'drop database if exists "{DB_NAME}"'], capture_output=True)
+            still = subprocess.run(["psql","-h",PH,"-p",PP,"-U",PU,"-d","postgres","-X","-tA","-q",
+                                    "-c",f"select count(*) from pg_database where datname='{DB_NAME}'"],
+                                   capture_output=True, text=True).stdout.strip()
+            print(f"# تنظيف: {'✔ اتسقطت' if still == '0' else '✘ لسه موجودة: ' + still}")
+        else:
+            print("# تنظيف: مفيش — التشغيل ده مانشأش قاعدة")
     sys.exit(rc)
