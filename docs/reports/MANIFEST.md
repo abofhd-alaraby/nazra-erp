@@ -100,10 +100,10 @@
 
 | الملف | الحزمة | البصمة | بتصلح إيه |
 |---|---|---|---|
-| `20261231120000_cogs_invoice_cost.sql` | COGS-01-١ | `79e4aa12d170a341…` | nz_invoice_cost_lines — سطور تكلفة البضاعة |
-| `20261231120001_cogs_approve_patch.sql` | COGS-01-٢ | `98dd1399bb61e1b8…` | ضمّ سطور التكلفة لقيد الفاتورة |
+| `20261231121000_cogs_invoice_cost.sql` | COGS-01-١ | `79e4aa12d170a341…` | nz_invoice_cost_lines — سطور تكلفة البضاعة |
+| `20261231121001_cogs_approve_patch.sql` | COGS-01-٢ | `98dd1399bb61e1b8…` | ضمّ سطور التكلفة لقيد الفاتورة |
 
-مرافق: `20261231120000_cogs_invoice_cost.rollback.sql` · `contract.md` · `orig_approve.sql` · `test_cogs.sh`
+مرافق: `20261231121000_cogs_invoice_cost.rollback.sql` · `contract.md` · `orig_approve.sql` · `test_cogs.sh`
 
 ### `04-vat/`
 
@@ -215,8 +215,8 @@ e7e07e7194e10edfc9f9eb8f3e2b1135976c469a2d64c3e96ce020cdc48c4993  01-invoices-co
 57f8aa022e1ea4ada438dea1b5a8e43b4b3314af6237de1d4db4a2197a9c69c0  01-invoices-core/writers.md
 01608070c3f98a2a1101b8f61e1f15379adc29b6114899376c498a645e7c723b  02-accounts/20261230190000_acc01_chart_parents.sql
 070470efe822922d0c64a3e1219fd412bd7c4f62ec17b97cfe9b9142be42839b  02-accounts/acc01-rollback.sql
-79e4aa12d170a3419aa6193a9fbf153242c51ab8dc093139399d86ca6953fc5d  03-cogs/20261231120000_cogs_invoice_cost.sql
-98dd1399bb61e1b887b5455a1653bf0b54211086a72d2e9fb15e412afa9c9676  03-cogs/20261231120001_cogs_approve_patch.sql
+79e4aa12d170a3419aa6193a9fbf153242c51ab8dc093139399d86ca6953fc5d  03-cogs/20261231121000_cogs_invoice_cost.sql
+98dd1399bb61e1b887b5455a1653bf0b54211086a72d2e9fb15e412afa9c9676  03-cogs/20261231121001_cogs_approve_patch.sql
 2cdfc94f4430b7a7bc255468ca59dc844532497897a4eabaf063d629bc81c02d  03-cogs/cogs-rollback.sql
 a768febdaebd24d859c5594ab5676c240a74d7a8fd17f32b9b854c7b2b43cc38  03-cogs/contract.md
 a500543c76bb8a0ba7efc27150e897dbed945a7e6057661cc77298edbe70891d  03-cogs/orig_approve.sql
@@ -349,8 +349,8 @@ ERROR: relation "supabase_migrations.schema_migrations" does not exist
 | `20261228203001_h08b_void_invoice_idempotent` | ← `…203000_h08b_void_invoice_lock.rollback.sql` (نفس حزمة H08b) |
 | `20261228220001_h08c_amount_locks_nokey` | `…220001_h08c_amount_locks_nokey.rollback.sql` |
 | `20261230190000_acc01_chart_parents` | `…190000_acc01_chart_parents.rollback.sql` |
-| `20261231120000_cogs_invoice_cost` | `…120000_cogs_invoice_cost.rollback.sql` |
-| `20261231120001_cogs_approve_patch` | ← `…120000_cogs_invoice_cost.rollback.sql` (نفس حزمة COGS-01) |
+| `20261231121000_cogs_invoice_cost` | `…121000_cogs_invoice_cost.rollback.sql` |
+| `20261231121001_cogs_approve_patch` | ← `…121000_cogs_invoice_cost.rollback.sql` (نفس حزمة COGS-01) |
 | `20261231150000_cnvat` | `…150000_cnvat.rollback.sql` |
 | `20261231170000_ret4120` | `…170000_ret4120.rollback.sql` |
 | `20261231180000_cn21_vat_correction` | `…180000_cn21_vat_correction.rollback.sql` |
@@ -726,8 +726,8 @@ fafa2c1284df9fd4eb8e683001d65c0042b1e73104b824c6fa3f6c80235c5fc5  supabase/migra
 e0ed1a040ccea0f3ac276fb04db5f92cacdbc64788daa57f3ab5f29c35d979c3  supabase/migrations/20261230100000_supplier_payments_doc_number_trigger.sql
 64c417d82cbc8b9ed653139886a93227fef55c2cb85e4fe8f51a0aa75734565e  supabase/migrations/20261230110000_post_goods_receipt_posting_log_status.sql
 f96268f4b9ee0110ab19e7966a170d5c3c69aa3eb68f8b6399f51179ec9f255b  supabase/migrations/20261230190000_acc01_chart_parents.sql
-79e4aa12d170a3419aa6193a9fbf153242c51ab8dc093139399d86ca6953fc5d  supabase/migrations/20261231120000_cogs_invoice_cost.sql
-9fbcd2759f263316a25225197314f2da01199fa3189f9e541b89d42550e6a841  supabase/migrations/20261231120001_cogs_approve_patch.sql
+79e4aa12d170a3419aa6193a9fbf153242c51ab8dc093139399d86ca6953fc5d  supabase/migrations/20261231121000_cogs_invoice_cost.sql
+9fbcd2759f263316a25225197314f2da01199fa3189f9e541b89d42550e6a841  supabase/migrations/20261231121001_cogs_approve_patch.sql
 9a887f8b1357254f30454af8b13020d5cb613110c646794c0c99e5faeea5e248  supabase/migrations/20261231150000_cnvat.sql
 b73562cc541d6475b8a1d17f0037cf9c1242a8a74b9b2150c4f06391322b0593  supabase/migrations/20261231170000_ret4120.sql
 6afba449558eeb40338d79f6300bf560d6cf9bc3a7df204bda3e7e82387b2fdf  supabase/migrations/20261231180000_cn21_vat_correction.sql
@@ -776,7 +776,7 @@ da6448db6cbc4ddc315dc9ebe597eae671b79ba66fc95ed1fa9546fce8833c20  supabase/rollb
 a1fd8fad20ded0c526da9d74ca0572eac4217a838cfb840bd868d0ae1efe7bb0  supabase/rollbacks/20261230100000_supplier_payments_doc_number_trigger_rollback.sql
 c354bc623de26228200de8eb54d1715b8e222f9e26070cfd1c3e24f2e52c73a8  supabase/rollbacks/20261230110000_post_goods_receipt_posting_log_status.rollback.sql
 a7c06d817200583e1531b0f9fdb308e2046901906041ce2d4ccca6941c55ac2c  supabase/rollbacks/20261230190000_acc01_chart_parents.rollback.sql
-2cdfc94f4430b7a7bc255468ca59dc844532497897a4eabaf063d629bc81c02d  supabase/rollbacks/20261231120000_cogs_invoice_cost.rollback.sql
+2cdfc94f4430b7a7bc255468ca59dc844532497897a4eabaf063d629bc81c02d  supabase/rollbacks/20261231121000_cogs_invoice_cost.rollback.sql
 431408904ffc225d8c961b44c4e85fa13e3a4cbb7946d897703b846e75c08cf8  supabase/rollbacks/20261231150000_cnvat.rollback.sql
 87c1d8a9a0741b6d246798dfca14326cfcd0a5c09e833812b642b2c62c3e45d5  supabase/rollbacks/20261231170000_ret4120.rollback.sql
 68d0b7cb9e3eb50e84da462683e46522eee06a6cd5c4d769f200b2ab4ec09c6d  supabase/rollbacks/20261231180000_cn21_vat_correction.rollback.sql
@@ -799,7 +799,7 @@ dc73d093a76f0dfa959910bb9ac48247bb6f213d9f1abbb95c4f83af3fa70a7b  supabase/verif
 57f8aa022e1ea4ada438dea1b5a8e43b4b3314af6237de1d4db4a2197a9c69c0  supabase/verification/01-invoices-core/writers.md
 a768febdaebd24d859c5594ab5676c240a74d7a8fd17f32b9b854c7b2b43cc38  supabase/verification/03-cogs/contract.md
 a500543c76bb8a0ba7efc27150e897dbed945a7e6057661cc77298edbe70891d  supabase/verification/03-cogs/orig_approve.sql
-89d37d43dcfe00e703dae297a2c80971da4053640246718940a0079bd9735c6d  supabase/verification/03-cogs/test_cogs.sh
+872604cdb8f75219fbd08bf6a855d246eeae515f07de7b69e4c22b20c1bb1f4e  supabase/verification/03-cogs/test_cogs.sh
 ffa2d894c03769fb466074b376a66cc66c38c0c333114ee9a4f5cc516c721d60  supabase/verification/04-vat/orig.sql
 af09b8e57cc6b038f96b009c153d060199866c860dc3a51494ae199bf63f8f15  supabase/verification/05-returns/orig_ensure.sql
 3c8711b4073cb47c5a8cb449a89317d745f42d02ce1016057f1dbb5ad07d0ce8  supabase/verification/07-costing/fn_ivmv.sql

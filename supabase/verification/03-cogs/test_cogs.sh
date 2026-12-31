@@ -2,8 +2,8 @@
 export PATH=/home/sandbox/.local/lib/python3.10/site-packages/pgserver/pginstall/bin:$PATH
 DB=nazra_cogs; P="psql -h 127.0.0.1 -p 5434 -U postgres -d $DB -X -tA -q"
 $P -f /workspace/cogs/cogs-rollback.sql >/dev/null 2>&1
-$P -f /workspace/cogs/20261231120000_cogs_invoice_cost.sql >/dev/null 2>&1
-$P -f /workspace/cogs/20261231120001_cogs_approve_patch.sql >/dev/null 2>&1
+$P -f /workspace/cogs/20261231121000_cogs_invoice_cost.sql >/dev/null 2>&1
+$P -f /workspace/cogs/20261231121001_cogs_approve_patch.sql >/dev/null 2>&1
 $P -c "insert into auth.users (id,email,aud,role) select distinct user_id,'u-'||left(user_id::text,8)||'@t.local','authenticated','authenticated' from user_tenants on conflict do nothing" >/dev/null 2>&1
 ADMIN=$($P -c "select ut.user_id from user_tenants ut join auth.users u on u.id=ut.user_id join user_roles ur on ur.user_id=ut.user_id where ut.is_default and ur.role::text in ('admin','accountant') limit 1")
 TEN=$($P -c "select tenant_id from user_tenants where user_id='$ADMIN' and is_default limit 1")
