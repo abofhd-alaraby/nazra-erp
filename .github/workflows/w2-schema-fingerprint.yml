@@ -1,7 +1,8 @@
 name: W2 schema fingerprint (rollback leaves no residue)
 
-# نفس أسلوب "Tenant write guard": قاعدة من ترحيلات الكوميت بالـSupabase CLI.
-# المقارنة تفاضلية في نفس البيئة: (أ) بلا حزم الموجة ← (ب) بالحزم ← (ج) بعد التراجع.
+# كومة Supabase واحدة بس. التبديل بين الحالات بـdb reset على نفس القاعدة —
+# مفيش كومة تانية ومفيش تصادم بورتات.
+# الحالات: (أ) بلا حزم الموجة ← (ب) بالحزم ← (ج) بعد الست تراجعات.
 # الادعاء: (ج) = (أ) إلا جداول لقطات الموجة، وبلا أي منح لدور عميل عليها.
 on:
   pull_request:
@@ -19,30 +20,30 @@ jobs:
         run: |
           if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
 
-      - name: بصمة قبل حزم الموجة
+      - name: بصمة تلات حالات على كومة واحدة
         run: |
           set -euo pipefail
+          dburl() { npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p'; }
+          fp() { psql "$(dburl)" -X -At -f scripts/w2-schema-fingerprint.sql | sort > "$1"; echo "$1 lines=$(wc -l < "$1")"; }
+
           npx --yes supabase@2 start
+
+          # (أ) بلا حزم الموجة
           mkdir -p /tmp/w2pkg && mv supabase/migrations/2026123101*.sql /tmp/w2pkg/
           npx --yes supabase@2 db reset --yes
-          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
-          psql "$DB_URL" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/p0.txt
-          echo "pre-wave lines=$(wc -l < /tmp/p0.txt)"
+          fp /tmp/p0.txt
 
-      - name: بصمة بعد الحزم ثم التراجع
-        run: |
-          set -euo pipefail
+          # (ب) بالحزم
           mv /tmp/w2pkg/2026123101*.sql supabase/migrations/
           npx --yes supabase@2 db reset --yes
-          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
-          psql "$DB_URL" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/p1.txt
-          echo "with-wave lines=$(wc -l < /tmp/p1.txt)"
+          fp /tmp/p1.txt
+
+          # (ج) بعد الست تراجعات
           for f in $(ls supabase/rollbacks/2026123101*_rollback.sql | sort); do
-            echo "rollback $f"
-            psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f "$f"
+            echo "rollback $(basename "$f")"
+            psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f "$f"
           done
-          psql "$DB_URL" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/p2.txt
-          echo "rolled-back lines=$(wc -l < /tmp/p2.txt)"
+          fp /tmp/p2.txt
 
       - name: المقارنة — التراجع ما بيسيبش أثر غير جداول اللقطات
         run: |
@@ -59,6 +60,12 @@ jobs:
             exit 1
           fi
           echo "ROLLBACK RESTORED EVERY PRIOR OBJECT"
+
+      - name: مخرجات المقارنة لو فشلت
+        if: failure()
+        run: |
+          echo "=== /tmp/d.txt ==="
+          if [ -f /tmp/d.txt ]; then head -80 /tmp/d.txt; else echo "مفيش ملف فرق — الفشل قبل المقارنة"; fi
 
       - name: Stop local Supabase
         if: always()
