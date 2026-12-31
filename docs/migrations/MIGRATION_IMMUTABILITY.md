@@ -62,7 +62,7 @@ npm run db:migrations:baseline     # بيضيف الملفات الجديدة و
 4. مفيش تحكم معاملة ومفيش أمر `psql` (`self-check` قاعدتين 5 و8).
 5. البوابة `Build from scratch` لازم تعدّي.
 
-مثال على النقل الصح: `20261231120000_invoice_paid_amount_converge_stored_rows.sql`
+مثال على النقل الصح: `20261231122000_invoice_paid_amount_converge_stored_rows.sql`
 — البلوك اللي كان بيصحّح صفين بالـid بقى ترحيل بيمشي على الحالة، بينادي الدالة
 نفسها (المصدر الوحيد)، وبيتخطى الفواتير الملغية زي ما البلوك الأصلي قال.
 

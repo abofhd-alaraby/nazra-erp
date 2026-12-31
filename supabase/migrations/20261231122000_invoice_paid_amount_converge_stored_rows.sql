@@ -1,4 +1,4 @@
--- 20261231120000_invoice_paid_amount_converge_stored_rows.sql
+-- 20261231122000_invoice_paid_amount_converge_stored_rows.sql
 -- ============================================================================
 -- سبب الملف: paid_amount وpayment_status عمودان محسوبان، والمصدر الوحيد لكتابتهما
 -- هو public.recompute_invoice_paid_amount (من 20261209142300). الدالة بتتنادى من
