@@ -140,6 +140,13 @@ declare
   v_def text;
   v_md5 text;
 begin
+  -- الحارس ده بيعتمد على posting_map_health، وهي ملك حزمة المصالحة (#92).
+  -- لو #92 مش مطبق، الرسالة بتقول كده بالاسم بدل «function does not exist».
+  if to_regprocedure('public.posting_map_health(uuid)') is null then
+    raise exception 'PHASE1_FINAL: #92 مش مطبق — الترحيل 20261231050000 (posting_map_health_final_state) مطلوب قبل الحزمة دي'
+      using hint = 'دمج حزمة المصالحة #92 قبل #91، وبعدها إعادة تطبيق الميجريشنز بالترتيب.';
+  end if;
+
   v_def := pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure);
   v_md5 := md5(v_def);
   if v_md5 <> '577c8e74c590ec06c4926924863c42d0'
