@@ -104,6 +104,18 @@ begin
     execute format('revoke all on function %s from authenticated, anon', r.signature);
     execute format('grant execute on function %s to service_role', r.signature);
   end loop;
+
+  -- (مراجعة #93، الجزء ٢/٥): المحتفظ بها لاعتماد داخلي لازم تفضل قابلة للتنفيذ
+  -- من مسارها الداخلي. **مش بنسحب منها من `authenticated`**: المشغّل
+  -- `state_log_trg` دالة invoker، فبتتنفّذ بصلاحية المستدعي — سحب التنفيذ
+  -- منها بيكسر كتابة سجل الحالة للمستخدم العادي (اتقاس: T24 بيسقط).
+  -- المطلوب بس إنها تكون قابلة للتنفيذ لـservice_role كمان، عشان المنح ما يبقاش
+  -- معتمد على منح افتراضي بيختلف بين البيئات (اتقاس: محليًا ١٢/١٣، على CI ١٣/١٣).
+  for r in select signature from private.w2_revoke_decisions
+           where run_tag = 'W2-01' and decision = 'kept_internal'
+  loop
+    execute format('grant execute on function %s to service_role', r.signature);
+  end loop;
 end $$;
 
 -- ٥) بوابة: كل هدف له قرار، والسحب اتنفّذ، والمعتمد داخليًا لسه شغال
@@ -125,6 +137,16 @@ begin
              where has_function_privilege('authenticated', t.oid, 'EXECUTE'));
   if _c > 0 then
     raise exception 'W2-01 فشل التحقق: % دالة لسه متاحة للمستخدم: %', _c, _names;
+  end if;
+
+  _c := (select count(*) from _w2_targets t join private.w2_revoke_decisions d
+           on d.run_tag='W2-01' and d.signature = t.sig and d.decision = 'kept_internal'
+         where not has_function_privilege('service_role', t.oid, 'EXECUTE'));
+  _names := (select string_agg(t.proname, ', ') from _w2_targets t join private.w2_revoke_decisions d
+               on d.run_tag='W2-01' and d.signature = t.sig and d.decision = 'kept_internal'
+             where not has_function_privilege('service_role', t.oid, 'EXECUTE'));
+  if _c > 0 then
+    raise exception 'W2-01 فشل التحقق: % دالة محتفظ بها داخليًا ومش قابلة للتنفيذ لـservice_role: %', _c, _names;
   end if;
 
   _revoked := (select count(*) from private.w2_revoke_decisions where run_tag='W2-01' and decision='revoke');

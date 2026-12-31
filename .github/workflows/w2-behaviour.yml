@@ -46,10 +46,10 @@ jobs:
           echo "=== آخر سطر ==="
           tail -1 /tmp/behaviour.txt || true
           if [ "$rc" -ne 0 ]; then echo "سكربت الاختبارات رجع $rc"; exit "$rc"; fi
-          if ! grep -q "نجح 34 · فشل 0" /tmp/behaviour.txt; then
-            echo "العدد مش مطابق للمتوقع ٣٤/٠"; exit 1
+          if ! grep -q "نجح 35 · فشل 0" /tmp/behaviour.txt; then
+            echo "العدد مش مطابق للمتوقع ٣٥/٠"; exit 1
           fi
-          echo "العدد مطابق (٣٤/٠)"
+          echo "العدد مطابق (٣٥/٠)"
 
       - name: مخرجات الاختبارات لو فشلت
         if: failure()
