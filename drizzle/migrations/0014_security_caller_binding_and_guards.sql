@@ -299,6 +299,38 @@ BEGIN
 END;
 $function$;
 
+-- W2-02 (مراجعة #93): قاعدة الإفصاح الموحّدة — معرّفة هنا كمان عشان مسار drizzle
+-- يبقى مكتفي بذاته لو اتشغّل لوحده (نفس التعريف في ترحيل الموجة ٢).
+create schema if not exists private;
+create or replace function private.w2_can_read_permission_data(_target uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public', 'pg_catalog'
+as $function$
+  select auth.uid() is null
+      or _target is null
+      or _target = auth.uid()
+      or public.is_platform_admin(auth.uid())
+      or (   private.w2_user_tenant(_target) is not null
+         and private.w2_user_tenant(_target) = private.w2_user_tenant(auth.uid())
+         and (   public.has_role(auth.uid(), 'admin'::public.app_role)
+              or public.check_permission_item('users.view')
+              or public.check_permission_item('permissions.view') ) );
+$function$;
+create or replace function private.w2_user_tenant(_user_id uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path to 'public', 'pg_catalog'
+as $function$
+  select ur.tenant_id from public.user_roles ur where ur.user_id = _user_id limit 1;
+$function$;
+revoke all on function private.w2_can_read_permission_data(uuid) from public, anon, authenticated;
+revoke all on function private.w2_user_tenant(uuid) from public, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.compute_permission_matrix(_user_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql

@@ -70,4 +70,8 @@ begin
              where n.nspname='private' and p.proname='w2_user_tenant') then
     drop function private.w2_user_tenant(uuid);
   end if;
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+             where n.nspname='private' and p.proname='w2_can_read_tenant_permission_data') then
+    drop function private.w2_can_read_tenant_permission_data();
+  end if;
 end $$;

@@ -47,7 +47,8 @@ from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.oid::regprocedure::text in (
   'user_permission_matrix(uuid)','compute_permission_matrix(uuid)','get_permission_matrix(uuid)',
   'effective_section_permission_full(uuid,text,text)','effective_section_permission(uuid,text,text)',
-  'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)');
+  'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)',
+  'count_users_with_sensitive_access()','get_user_limits(uuid)');
 
 insert into private.w2_acl_snapshot (run_tag, object_name, signature, grantee, privilege_type)
 select 'W2-02', p.oid::regprocedure::text, p.oid::regprocedure::text,
@@ -58,7 +59,8 @@ join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a on tr
 where n.nspname = 'public' and p.oid::regprocedure::text in (
   'user_permission_matrix(uuid)','compute_permission_matrix(uuid)','get_permission_matrix(uuid)',
   'effective_section_permission_full(uuid,text,text)','effective_section_permission(uuid,text,text)',
-  'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)');
+  'effective_permission_item(uuid,text)','explicit_section_deny(uuid,text,text)',
+  'count_users_with_sensitive_access()','get_user_limits(uuid)');
 
 -- ١ب) شركة المستخدم الهدف — قراءة مباشرة من العضوية (الدالة العامة بتحجب عن غير المصرّح)
 create or replace function private.w2_user_tenant(_user_id uuid)
@@ -109,7 +111,7 @@ $function$;
 revoke all on function private.w2_can_read_permission_data(uuid) from public, anon, authenticated;
 
 
--- ٢) البوابة بتتحقن في الأجسام السبعة (نفس الكود، زيادة الفحص في أوله)
+-- ٢) البوابة بتتحقن في الأجسام السبعة (+ مسارين إفصاح إضافيين في ٢ب) (نفس الكود، زيادة الفحص في أوله)
 CREATE OR REPLACE FUNCTION public.user_permission_matrix(_user_id uuid)
  RETURNS TABLE(section text, action text, role_baseline boolean, section_permission boolean, override_value boolean, effective boolean)
  LANGUAGE plpgsql
@@ -581,9 +583,9 @@ declare
   ];
 begin
   _n := (select count(*) from private.w2_definition_snapshot where run_tag = 'W2-02');
-  if _n <> 7 then raise exception 'W2-02 فشل التحقق: لقطة التعريف % بدل ٧', _n; end if;
-  if (select count(distinct signature) from private.w2_acl_snapshot where run_tag = 'W2-02') <> 7 then
-    raise exception 'W2-02 فشل التحقق: لقطة المنح مش ٧ توقيع';
+  if _n <> 9 then raise exception 'W2-02 فشل التحقق: لقطة التعريف % بدل ٩', _n; end if;
+  if (select count(distinct signature) from private.w2_acl_snapshot where run_tag = 'W2-02') <> 9 then
+    raise exception 'W2-02 فشل التحقق: لقطة المنح مش ٩ توقيع';
   end if;
 
   -- (أ) كل قارئ: نداء حقيقي بهوية مستخدم عادي على هدف برّه نطاقه ⇒ لازم يترفض
