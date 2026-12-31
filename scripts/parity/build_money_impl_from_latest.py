@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""توليد جسم `_money_impl_*` من **أحدث تعريف مباشر** في الشجرة، بدل الحالة المتجمّدة يوم الـRENAME.
+
+المشكلة اللي بيحلها: `20261216151000` بيحوّل دوال المال لـ`_money_impl_*` بالـRENAME.
+أي تعديل بعد كده على الدالة المباشرة (زي `20261228182000` لعدّادات عروض الأسعار) بيروح
+على الدالة المباشرة، والجسم المولّد بيفضل على حالة يوم التحويل. الغلاف بيرجّع الجسم القديم.
+
+المدخلات:
+  --source-dsn   بناء من الشجرة **بلا** حزم المصالحة (main + أي PR أحدث دخل).
+                 منه بيُقرأ التعريف المباشر الأحدث لكل دالة.
+  --current-dsn  بناء **بحزم المصالحة**. منه تُقرأ أجسام `_money_impl_*` الحالية (للـrollback).
+  --version      رقم الترحيل. لازم يكون أعلى من أي ترحيل بيغيّر نفس الدوال.
+
+المخرج: ميجريشن + rollback. الملفان بيتكتبوا بعد نجاح كل الفحوص فقط (مفيش مخرج جزئي).
+"""
+import argparse, os, re, subprocess, sys, tempfile
+
+PSQL = "psql"
+
+DEFAULT_FUNCS = [
+    "get_unpaid_invoices_summary()",
+    "get_dashboard_overview()",
+    "get_customer_statement(uuid, date, date)",
+    "get_customer_financial_summary(uuid)",
+    "get_customer_aging(uuid)",
+    "get_customer_health_score(uuid)",
+    "get_customer_chart_data(uuid)",
+    "get_monthly_sales_decline()",
+]
+
+
+def q(dsn, sql):
+    out = subprocess.run([PSQL, "-X", "-q", "-A", "-t", "-d", dsn, "-c", sql],
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        print(out.stderr, file=sys.stderr)
+        sys.exit(1)
+    return out.stdout
+
+
+def fn_name(sig):
+    return sig.split("(")[0]
+
+
+def defof(dsn, sig):
+    txt = q(dsn, f"select pg_get_functiondef('public.{sig}'::regprocedure)").strip()
+    return txt or None
+
+
+def rename_to_impl(body, sig):
+    name = fn_name(sig)
+    impl = "_money_impl_" + name
+    # أول سطر: CREATE OR REPLACE FUNCTION public.<name>(
+    pat = re.compile(r"(CREATE OR REPLACE FUNCTION\s+)public\." + re.escape(name) + r"(\s*\()")
+    if not pat.search(body):
+        sys.exit(f"FAIL: مش لاقي ترويسة الدالة {name} في التعريف")
+    return pat.sub(lambda m: m.group(1) + "public." + impl + m.group(2), body, count=1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source-dsn", required=True)
+    ap.add_argument("--current-dsn", required=True)
+    ap.add_argument("--version", required=True)
+    ap.add_argument("--name", default="money_impl_from_latest")
+    ap.add_argument("--outdir", default="supabase/migrations")
+    ap.add_argument("--functions", nargs="*", default=DEFAULT_FUNCS)
+    a = ap.parse_args()
+
+    new, old, changed, same, wrapped = [], [], [], [], []
+    missing = []
+    for sig in a.functions:
+        src = defof(a.source_dsn, sig)
+        cur = defof(a.current_dsn, "_money_impl_" + sig)
+        if not src:
+            missing.append(sig)
+            continue
+        if not cur:
+            missing.append("_money_impl_" + sig)
+            continue
+        # لو التعريف المباشر نفسه بقى غلاف (بينادي _money_impl_*)، فالجسم الحالي هو الأحدث
+        # أصلًا: مفيش تعديل مباشر بعده. تحويل الغلاف لجسم = نداء ذاتي، فبيتخطى.
+        if "_money_impl_" + fn_name(sig) + "(" in src:
+            wrapped.append(sig)
+            continue
+        body = rename_to_impl(src, sig)
+        # الفحص على متن الجسم بعد سطر التعريف (السطر الأول بيحمل الاسم نفسه).
+        if "_money_impl_" + fn_name(sig) + "(" in body.split("\n", 1)[1]:
+            sys.exit(f"FAIL: الجسم المولّد لـ{sig} بينادي نفسه — التوليد متوقف")
+        new.append((sig, body))
+        old.append((sig, cur))
+        if body.strip() == cur.strip():
+            same.append(sig)
+        else:
+            changed.append(sig)
+
+    if missing:
+        print("FAIL: التوقيعات دي مش موجودة — التوليد متوقف قبل أي كتابة:", file=sys.stderr)
+        for m in missing:
+            print("  " + m, file=sys.stderr)
+        sys.exit(2)
+
+    L = [f"-- {a.version}_{a.name}.sql",
+         "-- تجديد أجسام _money_impl_* من أحدث تعريف مباشر في الشجرة.",
+         "-- السبب: 20261216151000 حوّل دوال المال بالـRENAME، وأي تعديل بعد كده على الدالة",
+         "-- المباشرة (زي 20261228182000 لعدّادات عروض الأسعار) مش بيوصل للجسم المولّد.",
+         f"-- المدخل: بناء من الشجرة بلا حزم المصالحة ({a.source_dsn}) — مقروء بـpg_get_functiondef.",
+         f"-- الدوال: {len(new)} · متطابقة أصلًا: {len(same)} · متغيرة: {len(changed)} · لسه غلاف في المصدر: {len(wrapped)}.",
+         ""]
+    for sig, body in new:
+        L += [f"-- ===== _money_impl_{sig} =====", body + ";", ""]
+    mig_text = "\n".join(L)
+
+    R = [f"-- rollback: {a.version}_{a.name}",
+         "-- يرجّع أجسام _money_impl_* كما كانت قبل الميجريشن (منقولة من الكتالوج وقت التوليد).",
+         "", "do $guard$", "begin",
+         f"  if to_regprocedure('public._money_impl_{a.functions[0]}') is null then",
+         f"    raise exception 'rollback {a.version}: الأجسام مش موجودة — الرجوع متوقف';",
+         "  end if;", "end $guard$;", ""]
+    for sig, body in old:
+        R += [f"-- ===== _money_impl_{sig} · قبل =====", body + ";", ""]
+    rb_text = "\n".join(R)
+
+    mig = os.path.join(a.outdir, f"{a.version}_{a.name}.sql")
+    rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")
+    written = []
+    try:
+        for path, text in ((mig, mig_text), (rb, rb_text)):
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            written.append((tmp, path))
+        for tmp, path in written:
+            os.replace(tmp, path)
+        written = []
+    finally:
+        for tmp, _ in written:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    print(f"wrote {mig} and {rb}")
+    print(f"متطابقة: {len(same)} · متغيرة: {len(changed)} · غلاف في المصدر (اتخطّت): {len(wrapped)}")
+    for s in changed:
+        print("  تغيّرت:", s)
+
+
+if __name__ == "__main__":
+    main()

@@ -7,7 +7,7 @@
 
 القاعدة: مطابقة نص الدالة مش مطابقة صلاحية. كل توقيع بياخد ACL المنشورة بالحرف.
 """
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, re, subprocess, sys, tempfile
 
 PSQL = os.environ.get("PSQL", "psql")
 ROLES = ["public", "anon", "authenticated", "service_role"]
@@ -59,7 +59,7 @@ def main():
     ap.add_argument("--export", default="docs/measurements/PUBLISHED_FUNCTIONS.sql")
     ap.add_argument("--dsn", required=True)
     ap.add_argument("--outdir", default="supabase/migrations")
-    ap.add_argument("--version", default="20261231040000")
+    ap.add_argument("--version", default="20261231050000")
     ap.add_argument("--name", default="function_execute_grants_match_published")
     a = ap.parse_args()
 
@@ -105,6 +105,15 @@ def main():
             k, v = line.split("\x1f", 1)
             cur[nk(k)] = v
 
+    # الرفض قبل أي كتابة: لو توقيع واحد مالوش صف في كتالوج البناء، مفيش ملف بيتكتب خالص.
+    # (قبل كده كان الميجريشن بيتكتب الأول وبعدين الفحص يفشل، فيفضل مخرج جزئي بلا rollback.)
+    unresolved = [e["key"] for e in entries if nk(e["key"]) not in cur]
+    if unresolved:
+        print("FAIL: التوقيعات دي مش موجودة في كتالوج البناء — الـrollback مالوش حالة أصلية يرجّعها:", file=sys.stderr)
+        for u in unresolved:
+            print("  " + u, file=sys.stderr)
+        sys.exit(2)
+
     L = [f"-- {a.version}_{a.name}.sql",
          "-- مصالحة منح التنفيذ: كل توقيع بياخد ACL المنشورة بالحرف.",
          "-- السبب: مطابقة نص الدالة مش مطابقة صلاحية — البناء كان بيمنح authenticated/service_role",
@@ -120,7 +129,6 @@ def main():
                 L.append(f"grant execute on function {e['sig']} to {r.lower()};")
         L.append("")
     mig = os.path.join(a.outdir, f"{a.version}_{a.name}.sql")
-    open(mig, "w", encoding="utf-8").write("\n".join(L))
 
     R = [f"-- rollback: {a.version}_{a.name}",
          "-- يرجّع ACL البناء اللي كان قبل الميجريشن (منقول من الكتالوج وقت التوليد).",
@@ -129,12 +137,6 @@ def main():
          f"  if to_regprocedure('{entries[0]['sig']}') is null then",
          f"    raise exception 'rollback {a.version}: الدوال مش موجودة — الرجوع متوقف';",
          "  end if;", "end $guard$;", ""]
-    unresolved = [e["key"] for e in entries if nk(e["key"]) not in cur]
-    if unresolved:
-        print("FAIL: التوقيعات دي مش موجودة في كتالوج البناء — الـrollback مالوش حالة أصلية يرجّعها:", file=sys.stderr)
-        for u in unresolved:
-            print("  " + u, file=sys.stderr)
-        sys.exit(2)
     for e in entries:
         prev = cur[nk(e["key"])]
         R.append(f"-- ===== {e['key']} · قبل={prev} =====")
@@ -150,7 +152,23 @@ def main():
             R.append(f"grant execute on function {e['sig']} to public;  -- ACL افتراضي")
         R.append("")
     rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")
-    open(rb, "w", encoding="utf-8").write("\n".join(R))
+
+    # الكتابة بعد اكتمال النصين: كل ملف في ملف مؤقت في نفس المجلد، وبعدين os.replace.
+    # لو أي خطوة وقعت، مفيش ملف نهائي اتغيّر.
+    written = []
+    try:
+        for path, lines in ((mig, L), (rb, R)):
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(lines))
+            written.append((tmp, path))
+        for tmp, path in written:
+            os.replace(tmp, path)
+        written = []
+    finally:
+        for tmp, _ in written:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
     print(f"wrote {mig} and {rb}")
 
 

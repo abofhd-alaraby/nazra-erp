@@ -1,6 +1,6 @@
 # الحزمة التانية — دوال على المنشورة بس (مُولَّد)
 
-**الميجريشن:** `20261231020000_published_only_functions.sql` · **العدد:** 37 · **ترتيب طوبولوجي** حسب الاعتماديات بينهم.
+**الميجريشن:** `20261231020000_published_only_functions.sql` · **العدد:** 36 · **ترتيب طوبولوجي** حسب الاعتماديات بينهم.
 
 | # | الدالة | الاعتماديات داخل الحزمة |
 |---|---|---|
@@ -38,6 +38,5 @@
 | 32 | `nz_posting_state(uuid)` | — |
 | 33 | `nz_recompute_journal_totals(uuid)` | — |
 | 34 | `nz_require_operation(uuid,text,uuid)` | `nz_actor_kind` |
-| 35 | `posting_map_health(uuid)` | — |
-| 36 | `repair_metrics()` | — |
-| 37 | `settle_invoices_atomic(jsonb)` | `_assert_cash_register`, `_payment_row_and_journal` |
+| 35 | `repair_metrics()` | — |
+| 36 | `settle_invoices_atomic(jsonb)` | `_assert_cash_register`, `_payment_row_and_journal` |

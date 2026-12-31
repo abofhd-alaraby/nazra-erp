@@ -43,7 +43,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--export", default="docs/measurements/PUBLISHED_FUNCTIONS.sql")
     ap.add_argument("--outdir", default="supabase/migrations")
-    ap.add_argument("--version", default="20261231050000")
+    ap.add_argument("--version", default="20261231040000")
     ap.add_argument("--name", default="posting_map_health_final_state")
     a = ap.parse_args()
 
@@ -63,14 +63,15 @@ def main():
     mig = os.path.join(a.outdir, f"{a.version}_{a.name}.sql")
     open(mig, "w", encoding="utf-8").write("\n".join(L))
 
+    # الحالة قبل الميجريشن ده: الدالة مش موجودة أصلًا (الحزمة التانية مابتعرّفهاش،
+    # عشان مالكها يبقى واحد). فالرجوع بيسقطها، مش بيرجّع نص بـ14 مفتاح.
     R = [f"-- rollback: {a.version}_{a.name}",
-         "-- يرجّع نص المنشورة بالحرف (14 مفتاح في expected).",
-         "-- ملاحظة: بعد الرجوع، PURCHASE_DISCOUNT يفضل مسموح في القيد (الميجريشن 20261231030000)",
-         "-- لكنه برّه فحص posting_map_health — وده بالظبط الحالة اللي كانت قبل 20261231050000.", "",
+         "-- يسقط الدالة: قبل الميجريشن ده كانت مش موجودة (التعريف الوحيد ليها هنا).", "",
          "do $guard$", "begin",
          "  if to_regprocedure('public.posting_map_health(uuid)') is null then",
-         f"    raise exception 'rollback {a.version}: الدالة مش موجودة — الرجوع متوقف';",
-         "  end if;", "end $guard$;", "", pub, ""]
+         f"    raise exception 'rollback {a.version}: الدالة مش موجودة — مفيش حاجة ترجع';",
+         "  end if;", "end $guard$;", "",
+         "drop function public.posting_map_health(uuid);", ""]
     rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")
     open(rb, "w", encoding="utf-8").write("\n".join(R))
     print(f"wrote {mig} and {rb}")

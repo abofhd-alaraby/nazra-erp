@@ -42,7 +42,13 @@ def main():
     a = ap.parse_args()
 
     rows = json.load(open(a.reconcile, encoding="utf-8"))
-    pub_only = [x for x in rows if not x["in_main"] and not x["key"].startswith("_money_impl_")]
+    # مستبعدة من الحزمة دي لأن لها مالك واحد في ملف تاني:
+    # posting_map_health — بوابة القيم فيها مربوطة بالحالة النهائية (15 مفتاح)،
+    # فتعريفها في 20261231050000 بس. تعريفين لنفس الدالة = مالكين، وده مرفوض.
+    OWNED_ELSEWHERE = {"posting_map_health(uuid)"}
+    pub_only = [x for x in rows if not x["in_main"]
+                and not x["key"].startswith("_money_impl_")
+                and x["key"] not in OWNED_ELSEWHERE]
     print(f"published-only (excluding _money_impl): {len(pub_only)}")
 
     names = {x["key"].split("(")[0].split(".")[-1]: x for x in pub_only}

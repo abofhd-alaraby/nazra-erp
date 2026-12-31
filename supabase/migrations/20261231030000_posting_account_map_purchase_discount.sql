@@ -1,16 +1,20 @@
 -- 20261231030000_posting_account_map_purchase_discount.sql
 -- توسيع قيد posting_account_map_key_chk ليشمل PURCHASE_DISCOUNT.
 --
--- السبب: private.provision_tenant_core بيزرع 15 مفتاح في posting_account_map،
--- والقيد (في المستودع وفي المنشورة) بيسمح بـ14 بس — خصم المشتريات مش في القايمة.
--- النتيجة على بناء نظيف: تجهيز أي شركة جديدة بيفشل بـ
+-- السبب المقيس: private.provision_tenant_core (في 20261228210000) بيزرع **٥** مفاتيح
+-- في posting_account_map: INVENTORY · VAT_RECEIVABLE · GR_IR_CLEARING ·
+-- PURCHASE_DISCOUNT · SALES_RETURNS، وبعدها بيشترط `count(*) >= 5` (السطر ~896).
+-- والقيد (في المستودع وفي المنشورة) بيسمح بـ14 مفتاح من غير PURCHASE_DISCOUNT.
+-- النتيجة على بناء نضيف: تجهيز أي شركة جديدة بيفشل بـ
 --   violates check constraint "posting_account_map_key_chk"
 -- وده مقيس على بناء من main **بدون** أي حزمة مصالحة — يعني عيب في المستودع،
 -- مش أثر الحزمة.
 --
--- الاتجاه: القيد هو المتأخر، مش التجهيز. التجهيز بيزرع 15 وده الصح.
+-- يعني الخلل مفتاح واحد مش خمسة عشر: PURCHASE_DISCOUNT اللي التجهيز بيزرعه
+-- والقيد بيرفضه. التوسيع بيضيفه هو للـ14، فبقت القايمة 15.
+--
+-- الاتجاه: القيد هو المتأخر، مش التجهيز.
 -- الميجريشن idempotent: لو القيد بقى فيه PURCHASE_DISCOUNT، مابيعملش حاجة.
-
 do $chk$
 declare
   v_def text;
