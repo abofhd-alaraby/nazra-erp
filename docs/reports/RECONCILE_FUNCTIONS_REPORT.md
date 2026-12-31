@@ -8,7 +8,7 @@
 | ميجريشنات الأساس | **332** |
 | الفرع | `reconcile/on-main-77829e2e` (مبني على `968946d1`) |
 | ميجريشنات الفرع | **338** |
-| بناء القياس | `nazra_v7` = **338 ميجريشن · 338 نجح · صفر فشل** |
+| بناء القياس | `nazra_f2` = **338 ميجريشن · 338 نجح · صفر فشل** |
 | تصدير المنشورة | `docs/measurements/PUBLISHED_FUNCTIONS.sql` · 83 توقيع |
 
 ```bash
@@ -23,22 +23,22 @@ grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 
 |---|---|
 | `supabase/migrations/20261231000000_functions_reconcile_published.sql` | `da25195417193dcbc326a215628c874ca57e8ae9c3c1035ffa79daffb1e7746a` |
 | `supabase/migrations/20261231000100_published_only_functions.sql` | `9e76141cd3e7cb8803fbfffb3e8b0c97f9b7e99a95b75c0ccb48503f4eed96e2` |
-| `supabase/migrations/20261231000200_posting_account_map_purchase_discount.sql` | `f61fca1cf237fa1a02967406d92b8d9b726d8920ae27a92271eb962bce932c63` |
-| `supabase/migrations/20261231000300_posting_map_health_final_state.sql` | `81c9ba3ab545b2bcb41d0214967ca34a0aea112d6b37f6c3bc68a4141e0fc9b8` |
-| `supabase/migrations/20261231000400_function_execute_grants_match_published.sql` | `f122311003e0c0b798480d9abd4b4dc090e9d5e2309d0eb854296bead05541c2` |
-| `supabase/migrations/20261231130000_money_impl_from_latest.sql` | `f47046234a800a8c345a3f9deb42b5313ab34bebcc3cc73ed221e571d3ead976` |
-| `supabase/rollbacks/20261231000000_functions_reconcile_published_rollback.sql` | `63d854eae12a0246c5bf3a2054d13e125dcc9eca74cadc3948ea7e28156d9a37` |
+| `supabase/migrations/20261231000200_posting_account_map_purchase_discount.sql` | `bd71c07dd823cfb554778abc566a4359c3e4309d21302a7361807a4d55840085` |
+| `supabase/migrations/20261231000300_posting_map_health_final_state.sql` | `0f66a38f80b722586729e30de260e6fad1f092886f3ab6a47d45411d25490fa1` |
+| `supabase/migrations/20261231000400_function_execute_grants_match_published.sql` | `d0dab0b634267abc8dc6cff60f24e10f6213b816d0db2f525518b8035387e1b7` |
+| `supabase/migrations/20261231130000_money_impl_from_latest.sql` | `6511c54d10808bc9a0722e3b6f6dba237e703fa98b067fe2b41861460ab6f038` |
+| `supabase/rollbacks/20261231000000_functions_reconcile_published_rollback.sql` | `c5889e89f810c76408c556894291bc6e076a8a9409ecd1c10f73222a44dc65eb` |
 | `supabase/rollbacks/20261231000100_published_only_functions_rollback.sql` | `c5b6eb8686a18b9ff331d272d6668fbbe373fabb075897dd7690e1fa3dc44439` |
-| `supabase/rollbacks/20261231000200_posting_account_map_purchase_discount_rollback.sql` | `309780333f583b33bd78bf29a2ee53cd72a41ba9afaf4a42d3be1cbd8b1d0daa` |
+| `supabase/rollbacks/20261231000200_posting_account_map_purchase_discount_rollback.sql` | `fc4a0f9446735fb456a370ec39e62a38cd3e8322c32bf6d4748b73ef8d06ddff` |
 | `supabase/rollbacks/20261231000300_posting_map_health_final_state_rollback.sql` | `52f8b7ff06b50a9d752227c9c11d431b44f0fac8eaed635cf6f188f06bdf3900` |
-| `supabase/rollbacks/20261231000400_function_execute_grants_match_published_rollback.sql` | `7a311148a1cff6d08924a190913ed33aabd8eaa060ff04998c3759d4cfaf813c` |
-| `supabase/rollbacks/20261231130000_money_impl_from_latest_rollback.sql` | `8b7770db4a2b39aeb02354593032928da05ed21df82ac005f985f8eeb80dc18f` |
+| `supabase/rollbacks/20261231000400_function_execute_grants_match_published_rollback.sql` | `d7e2fcc56fcc2423c5025b798f941292319f3b88de8a4587cc5c96a18a50cff5` |
+| `supabase/rollbacks/20261231130000_money_impl_from_latest_rollback.sql` | `e78296fd259a9c8a4a7e8f5ad414811d00ca8575a04de13f9deab3d59c2d1369` |
 | `scripts/parity/reconcile_functions.py` | `1a78ed3665fcae0fc6e839bde9c66930a00f99090d29124f3a64d2462d7d1851` |
-| `scripts/parity/build_reconciliation.py` | `7a521f93040abd2d0c2467fce6038511862b5db14e63fc4a64a43718d22c7f23` |
+| `scripts/parity/build_reconciliation.py` | `6e434639b42f82afa52ec3e60c7e728c0b178470d521a264058810ab40e62581` |
 | `scripts/parity/build_published_only.py` | `f88eed4afa7a664d8c0f7f703d0841073978503b0ffc231841598cf45019250a` |
 | `scripts/parity/build_grants_reconcile.py` | `06a95deb894935ff42fbc478a4bd3bf1401241903895f62dc91afc86e9bcb1b0` |
 | `scripts/parity/build_posting_map_health_final.py` | `815e73a93a4ac462c04d33436d3dd2462677e25ef9b2846f03bb5b905ac76981` |
-| `scripts/parity/build_money_impl_from_latest.py` | `8d3ce440f9322a60b55d87be5cafe7696b91e8f7d0f8db3ffe694c79e4f34397` |
+| `scripts/parity/build_money_impl_from_latest.py` | `576bea4b4f8edcabd298b97207e3e5e68a2883c8399825cfdb484707d6076e46` |
 | `scripts/parity/grants_diff.py` | `6a7465ab58fb30e6db7e1fb275a4d0b6b5a4079da942f7c0653925f3fde23962` |
 | `scripts/parity/check_pairs.py` | `580274a0becf762efddec1ef1d25d9852b86cbd275db9f9c5456f73e2bc909b0` |
 | `scripts/parity/tests/dashboard_quotations_count.sql` | `6887d3926e5b018907dba74d84c640f07e15614a955207b2bd2d8b75b1f0e81e` |
@@ -135,12 +135,48 @@ python3 scripts/parity/reconcile_functions.py \\
 
 | الملف | الحارس |
 |---|---|
-| rollback 000000 | `to_regprocedure('public._money_impl_get_customer_stats()') is null` |
+| rollback 000000 | `to_regprocedure('public.get_customer_stats()') is null` |
 | rollback 000100 | `to_regprocedure('public._assert_cash_register(uuid, uuid)') is null` |
 | rollback 000300 | `to_regprocedure('public.posting_map_health(uuid)') is null` |
 | rollback 000400 | `to_regprocedure('private.can_view_money(text)') is null` |
 | rollback 00130000 | `to_regprocedure('public._money_impl_get_dashboard_overview()') is null` |
 | rollback 000200 | نص القيد لازم يحتوي `PURCHASE_DISCOUNT` (أثر التطبيق) |
+
+## ٥ب) حارس البصمة: الرجوع مابيستبدلش تعريف أحدث
+
+حارس الوجود بيسأل "الدالة موجودة؟" بس. لو حد عدّل دالة هدف بعد التطبيق، الرجوع كان بيرجّع نسخة `main` ويمسح التعديل بلا ما حد يعرف.
+
+**الإصلاح:** المولّدان (`build_reconciliation.py` و`build_money_impl_from_latest.py`) بقوا ياخدوا `--after-dsn` **إجباري**، وبيحسبوا `md5(pg_get_functiondef(...))` لكل هدف وقت التوليد ويسجّلوه في بلوك `do $fp$` جوّه الـrollback. البلوك بيقارن قبل أي تعديل وبيوقف بالبصمتين:
+
+```
+rollback <version>: بصمة <signature> اتغيرت — المتوقعة <md5> والموجودة <md5> — الرجوع متوقف
+```
+
+| الحزمة | أهداف متسجلة | عدّها |
+|---|---|---|
+| rollback 000000 | الدوال المستوردة من `main` | **31** |
+| rollback 130000 | `_money_impl_*` المعدّلة | **1** |
+
+```bash
+sed -n '/do \$fp\$/,/end \$fp\$/p' supabase/rollbacks/20261231000000_functions_reconcile_published_rollback.sql | grep -c "^    ('"   # 31
+sed -n '/do \$fp\$/,/end \$fp\$/p' supabase/rollbacks/20261231130000_money_impl_from_latest_rollback.sql | grep -c "^    ('"                    # 1
+```
+
+**الاختبار السلبي — الاثنين اتقاسوا على قاعدة مبنية من الشجرة (`nazra_n1` · `nazra_n2` · 338 ميجريشن):**
+
+| الحزمة | التعديل بعد البناء | المخرج |
+|---|---|---|
+| 130000 | `create or replace function public._money_impl_get_dashboard_overview() returns jsonb language sql stable as $$ select '{"probe":true}'::jsonb $$` | `ERROR: rollback 20261231130000: بصمة public._money_impl_get_dashboard_overview() اتغيرت — المتوقعة 069e877685925e163d1f157527f4b03e والموجودة 3ab35d6bbe682c1c6b4c5cf3ebd68d13` · **exit=3** · عدد الدوال قبل/بعد **425/425** · بصمة الدالة بعد المحاولة لسه المعدّلة (`3ab35d6b…`) |
+| 000000 | `create or replace` لجسم `public.approve_invoice_posted(uuid)` بإضافة `/* probe */` (الجسم متقرا من `pg_get_functiondef` نفسه فالتوقيع مابيتغيّرش) | `ERROR: rollback 20261231000000: بصمة public.approve_invoice_posted(uuid) اتغيرت — المتوقعة 4956e9d0da0ffefa9d935bda19b86d3b والموجودة e529928443d8ce7e6308af2d02f34c3d` · **exit=3** · عدد الدوال قبل/بعد **425/425** |
+
+```bash
+psql -X -q -v ON_ERROR_STOP=1 -d nazra_n1 -f supabase/rollbacks/20261231130000_money_impl_from_latest_rollback.sql   # exit=3
+psql -X -q -v ON_ERROR_STOP=1 -d nazra_n2 -f supabase/rollbacks/20261231000000_functions_reconcile_published_rollback.sql  # exit=3
+```
+
+**الرفض مابيسيبش أثر:** عدّاد الدوال مابيتغيّرش (425 قبل و425 بعد)، والدالة المعدّلة بتفضل بتعريفها المعدّل — يعني الرفض بيحصل قبل أي `DROP`/`CREATE`.
+
+**ملاحظة على حارس الوجود في 000000:** كان بيختبر `public._money_impl_get_customer_stats()`، والدالة دي مابقتش موجودة في مخرج 130000 الحالي (بقت غلاف)، فكان بيرفض الرجوع على أي بناء جديد برسالة "أثر الميجريشن مش موجود". اتغيّر لـ`public.get_customer_stats()`، وهي دالة من أهداف 000000 نفسها ومتحققة على `nazra_f2`.
 
 ## ٦) الرجوع الكامل = بناء `main` بالحرف
 
@@ -148,9 +184,10 @@ python3 scripts/parity/reconcile_functions.py \\
 
 | الفحص | النتيجة |
 |---|---|
-| الستة ملفات | **exit=0 · صفر `ERROR`** |
+| الستة ملفات | **exit=0 · صفر `ERROR`** (الستة على `nazra_f2` مبني من الشجرة: 338/338) |
 | `md5(pg_get_functiondef)` لكل توقيع مقابل بناء `main` (`nazra_main95`) | **300 دالة · 0 سطر اختلاف** |
 | لقطة `proacl` كاملة | **0 سطر اختلاف** |
+| دوال قبل/بعد الرجوع | **425 → 300** على `nazra_f2` · و`nazra_main95` = **300** |
 | القيد | رجع 14 مفتاح |
 | `posting_map_health` | **اتسقطت** |
 
@@ -222,3 +259,9 @@ python3 scripts/parity/reconcile_functions.py \\
 | **2576 / 455** | نفس القياس على بناء الحزم | نفس الأمر على `nazra_v7` | `2576` · `455` |
 | **5464 → 6175** | طول الجسم المولّد قبل/بعد التجديد | `select length(pg_get_functiondef('public._money_impl_get_dashboard_overview()'::regprocedure))` | `5464` على `nazra_main95` · `6175` على `nazra_v7` |
 | **2** | `quotations_count` بعد التجديد | `dashboard_quotations_count.sql` على `nazra_v7` | `OK: quotations_count = 2` |
+| **338/0** | بناء الشجرة كاملة | `bash scripts/deploy/build_local.sh nazra_f2 supabase/migrations` | `BUILD nazra_f2: ok=338 fail=0` |
+| **425 → 300** | دوال `public`+`private` قبل/بعد الستة rollbacks | `select count(*) … nspname in ('public','private') and prokind='f'` | `425` قبل · `300` بعد · `nazra_main95` = `300` |
+| **0 سطر** | فرق اللقطة الكاملة (تعريف + ACL) بعد الستة مقابل `main` | `diff /tmp/pub_f2.txt /tmp/pub_main.txt \| wc -l` | `0` |
+| **31 / 1** | أهداف متسجلة في حارس البصمة | `sed -n '/do \$fp\$/,/end \$fp\$/p' <rollback> \| grep -c "^    ('"` | `31` (000000) · `1` (130000) |
+| **exit=3 ×2** | الرفض عند تغيير دالة هدف بعد التوليد | أمرا `psql … -f <rollback>` في القسم ٥ب | بصمتان مطبوعتان + صفر تغيير في عدّاد الدوال |
+| **sha256** | بصمات الملفات في القسم ٠ | `sha256sum supabase/migrations/20261231*.sql supabase/rollbacks/20261231*_rollback.sql scripts/parity/build_*.py` | مطابقة لجدول القسم ٠ |

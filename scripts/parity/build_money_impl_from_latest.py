@@ -110,6 +110,8 @@ def main():
                     help="رقم الترحيل، أو auto = أعلى رقم في مجلد الميجريشنز + ساعة، بشرط ألا يقل عن --min-version")
     ap.add_argument("--tree-dir", default="supabase/migrations",
                     help="مجلد ميجريشنات الشجرة اللي بيتحسب منه الرقم (مش مجلد المخرج)")
+    ap.add_argument("--after-dsn", required=True,
+                    help="بناء مطبَّق عليه التجديد — منه تتسجل بصمة كل جسم لحراسة الرجوع")
     ap.add_argument("--min-version", default="20261231130000",
                     help="أرضية الرقم: أداة التوليد بترفض أي رقم أقل منها (الافتراضي 20261231130000)")
     ap.add_argument("--name", default="money_impl_from_latest")
@@ -170,12 +172,29 @@ def main():
         L += [f"-- ===== _money_impl_{sig} =====", body + ";", ""]
     mig_text = "\n".join(L)
 
+    fps = []
+    for sig, _ in old:
+        q = "public._money_impl_" + sig
+        out = subprocess.run([PSQL, "-X", "-q", "-A", "-t", "-d", a.after_dsn, "-c",
+                              f"select coalesce(md5(pg_get_functiondef('{q}'::regprocedure)),'-')"],
+                             capture_output=True, text=True)
+        m = out.stdout.strip()
+        if out.returncode != 0 or not m or m == "-":
+            sys.exit(f"FAIL: مقدرتش أقرا بصمة {q} من {a.after_dsn} — الحارس مش هيتكتب بلا بصمة")
+        fps.append((q, m))
+    vals = ",\n    ".join(f"('{q}', '{m}')" for q, m in fps)
+
     R = [f"-- rollback: {a.version}_{a.name}",
-         "-- يرجّع أجسام _money_impl_* كما كانت قبل الميجريشن (منقولة من الكتالوج وقت التوليد).",
-         "", "do $guard$", "begin",
-         f"  if to_regprocedure('public._money_impl_{a.functions[0]}') is null then",
-         f"    raise exception 'rollback {a.version}: الأجسام مش موجودة — الرجوع متوقف';",
-         "  end if;", "end $guard$;", ""]
+         "-- حارس البصمة: كل جسم متسجل بmd5 وقت التوليد. لو اتغيّر بعده، الرجوع يرفض",
+         "-- ويطبع البصمتين بدل ما يستبدل تعريف أحدث بلا ما حد يعرف.",
+         "do $fp$", "declare r record; v_now text;", "begin",
+         "  for r in select * from (values",
+         "    " + vals,
+         "  ) as t(sig, want) loop",
+         "    execute format('select md5(pg_get_functiondef(%L::regprocedure))', r.sig) into v_now;",
+         "    if v_now is distinct from r.want then",
+         f"      raise exception 'rollback {a.version}: بصمة % اتغيرت — المتوقعة % والموجودة % — الرجوع متوقف', r.sig, r.want, v_now;",
+         "    end if;", "  end loop;", "end $fp$;", ""]
     for sig, body in old:
         R += [f"-- ===== _money_impl_{sig} · قبل =====", body + ";", ""]
     rb_text = "\n".join(R)
