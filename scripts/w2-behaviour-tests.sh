@@ -99,5 +99,19 @@ expect "T38 سجل الحالة بيتكتب بعد ضبط منح المحتفظ
 expect "T39 ops_check بترفض السيلز (42501)" 'ops_check: admin only' "$(as_user $U_SALES "select public.ops_check()::text;")"
 expect "T40 ops_check بتشتغل للأدمن (موجب)" 'critical' "$(as_user $U_ADMIN "select public.ops_check()::text;")"
 
+# T41 (مراجعة #93، البند ٣) W2-04: سياسات حذف بنود الفواتير — تلات حالات مقاسة.
+# لو السياسات الخمسة اتشالت، واحدة من الحالات دي هتعدّي غلط.
+# (أ) أدمن شركة في شركته: بيحذف (موجب)
+expect "T41a أدمن بيحذف بند في شركته (موجب)" 'DELETED' "$(as_user $U_ADMIN "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000c1','W2-41','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001'); insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values ('44444444-0000-0000-0000-0000000000c1','33333333-0000-0000-0000-0000000000c1','99999999-0000-0000-0000-000000000001',1,10,10,'$TA'); delete from public.invoice_items where id='44444444-0000-0000-0000-0000000000c1'; select 'DELETED '||count(*) from public.invoice_items where id='44444444-0000-0000-0000-0000000000c1';")"
+# (ب) عضو شركة تانية: مش بيشوف ولا بيحذف بند في شركة أ (سالب)
+# البند بيتعمل بمالك القاعدة (RLS بترفض الإدخال من عضو شركة تانية — وده صح في نفسه)،
+# وبعدها عضو الشركة التانية بيحاول يحذفه: لازم الصف يفضل موجود.
+"${PSQL[@]}" -c "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000c2','W2-41b','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001') on conflict (id) do nothing; insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values ('44444444-0000-0000-0000-0000000000c2','33333333-0000-0000-0000-0000000000c2','99999999-0000-0000-0000-000000000001',1,10,10,'$TA') on conflict (id) do nothing" >/dev/null 2>&1
+expect "T41b عضو شركة تانية ما بيحذفش بند شركة أ (سالب)" 'ROWS 1 DELETED 0' "$(as_user 'bbbbbbbb-0000-0000-0000-000000000001' "select 'ROWS '||count(*) from public.invoice_items where id='44444444-0000-0000-0000-0000000000c2'; with d as (delete from public.invoice_items where id='44444444-0000-0000-0000-0000000000c2' returning 1) select 'DELETED '||count(*) from d;")"
+
+# T42 (مراجعة #93، البند ٣) W2-06: security_grant_snapshot — مصرّح بياخد صفوف، وغير المصرّح بيترفض.
+expect "T42a security_grant_snapshot للمصرّح بترجع صفوف (موجب)" '^[1-9][0-9]*$' "begin; set local role service_role; select count(*) from public.security_grant_snapshot(); rollback;"
+expect "T42b security_grant_snapshot بترفض المستخدم العادي" 'permission denied|42501|does not exist' "$(as_user $U_SALES "select count(*) from public.security_grant_snapshot();")"
+
 echo "== النتيجة: نجح $pass · فشل $fail =="
 [ "$fail" -eq 0 ]
