@@ -47,5 +47,13 @@ CREATE OR REPLACE FUNCTION public.get_inventory_valuation_mv()
 AS $function$
   SELECT * FROM extensions.mv_inventory_valuation WHERE tenant_id = get_current_tenant() ORDER BY valuation DESC;
 $function$;
+-- إعادة المنح: الـdrop فوق بيرجّع ACL للافتراضي (PUBLIC execute)، فالدالة كانت
+-- بترجع أوسع من الأصل. اللقطة من البناء المرجعي (استرجاع ٢٨ ديسمبر، قبل الحزمة):
+--   get_inventory_valuation_mv | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+revoke all on function public.get_inventory_valuation_mv() from public;
+revoke all on function public.get_inventory_valuation_mv() from anon;
+grant execute on function public.get_inventory_valuation_mv() to authenticated;
+grant execute on function public.get_inventory_valuation_mv() to service_role;
+
 
 commit;
