@@ -9,7 +9,7 @@ U_ADMIN=aaaaaaaa-0000-0000-0000-000000000001
 # وset -u بيوقّف السكربت عليها **قبل** ما يوصل لاختبار التفويض — فالفشل بيبان
 # كأنه فشل الاختبار. الهوية بتتأكد من التجهيز قبل ما تتستخدم.
 U_SALES=aaaaaaaa-0000-0000-0000-000000000002
-pass=0; fail=0; xfail=0; skip=0
+pass=0; fail=0; skip=0
 expect() { # name expected_regex sql
   local name="$1" want="$2" sql="$3" out
   out=$(printf '%s\n' "$sql" | "${PSQL[@]}" -f - 2>&1)
@@ -72,6 +72,15 @@ expect_eq "T4b شركة ب شافت عدد عملائها" "$EXP_B" "$GOT_B"
 if [ "$GOT_A" != "$GOT_B" ]; then echo "PASS  T4c الرقمين مختلفين ($GOT_A ≠ $GOT_B)"; pass=$((pass+1));
 else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبار مش بيثبت العزل"; fail=$((fail+1)); fi
 
+# (مراجعة #96) وضع القاعدة: هل الدالة العامة غلاف بوابة مال؟
+# على أساس بلا غلاف (main) قايمة السماح مش في المسار خالص، فأي اختبار بيتحقق من
+# مفاتيح الرد لمستخدم بلا صلاحية مال بيمر **بلا ما يقيس حاجة** — نجاح فاضي.
+# عشان كده T5 وT6 بيتخطوا صراحة في الوضع ده بدل ما ينجحوا.
+PUB='public.get_dashboard_overview()'
+PUB_DEF=$("${PSQL[@]}" -c "select pg_get_functiondef('$PUB'::regprocedure)")
+if printf '%s' "$PUB_DEF" | grep -q '_money_impl_get_dashboard_overview'; then GATE=1; else GATE=0; fi
+echo "MODE  بوابة المال على القاعدة دي: $([ "$GATE" = "1" ] && echo 'غلاف' || echo 'مفيش غلاف')"
+
 # T5 (مراجعة #96، البند ٤) — الشركة وعلامة السلامة لازم يظهروا للمستخدم بلا صلاحية مال.
 # **متوقع يفشل دلوقتي**: قايمة السماح في غلاف بوابة المال (#92) بتحجب أي مفتاح جديد
 # مش معروف كمفتاح مبلغ، فبتحجب `tenant` و`integrity`. الإصلاح ملك #92 (إضافة المفتاحين
@@ -79,15 +88,18 @@ else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبا
 # على الفرع ده. لما #92 يتصلح، الاختبار هيعدّي لوحده (XPASS) ويبان في السطر.
 # الهوية بتتأكد **قبل** الاختبار: مستخدم موجود في user_tenants بدور sales.
 SALES_ROWS=$("${PSQL[@]}" -c "select count(*) from public.user_tenants where user_id = '$U_SALES' and role = 'sales'" 2>&1)
-if [ "${SALES_ROWS:-}" != "1" ]; then
+if [ "$GATE" = "0" ]; then
+  echo "SKIP  T5 (وضع بلا بوابة) قايمة السماح مش في المسار — نجاح هنا فاضي مش دليل"
+  skip=$((skip+1))
+elif [ "${SALES_ROWS:-}" != "1" ]; then
   echo "FAIL  T5 هوية مستخدم المبيعات ($U_SALES) مش معرّفة بدور sales في التجهيز — الاختبار مابيقيسش تفويض دور المبيعات (رد القاعدة: ${SALES_ROWS:-فاضي})"
   fail=$((fail+1))
 else
   KEYS_SALES=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','$U_SALES',true); select string_agg(k,',' order by k) from jsonb_object_keys(public.get_dashboard_overview()) k; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1)
   if printf '%s' "$KEYS_SALES" | grep -q 'tenant' && printf '%s' "$KEYS_SALES" | grep -q 'integrity'; then
-    echo "PASS  T5 (XPASS) الشركة وعلامة السلامة ظاهرين لمستخدم بلا صلاحية مال"; pass=$((pass+1))
+    echo "PASS  T5 الشركة وعلامة السلامة ظاهرين لمستخدم بلا صلاحية مال (عبر بوابة المال)"; pass=$((pass+1))
   else
-    echo "XFAIL T5 متوقع يفشل لحد إصلاح #92: مفاتيح السيلز = $KEYS_SALES"; xfail=$((xfail+1))
+    echo "FAIL  T5 بوابة المال بتحجب الشركة/علامة السلامة عن مستخدم بلا صلاحية مال: مفاتيح = $KEYS_SALES"; fail=$((fail+1))
   fi
 fi
 
@@ -98,11 +110,9 @@ fi
 # النداء بيتم بأدمن: بوابة المال بترفض مستخدم بلا صلاحية مبالغ قبل الجسم،
 # فالفحص كان هيفشل لسبب مالوش علاقة بالغلاف.
 IMPL='public._money_impl_get_dashboard_overview()'
-PUB='public.get_dashboard_overview()'
 def_md5() { "${PSQL[@]}" -c "select coalesce(md5(pg_get_functiondef(to_regprocedure('$1'))),'NULL')"; }
 acl_snapshot() { "${PSQL[@]}" -c "select coalesce(string_agg(x, '|' order by x),'NULL') from (select p.oid::regprocedure::text || ':' || coalesce(array_to_string(p.proacl, ','), 'NULL') as x from pg_proc p where p.oid in (to_regprocedure('$PUB'), to_regprocedure('$IMPL'))) s"; }
-PUB_DEF=$("${PSQL[@]}" -c "select pg_get_functiondef('$PUB'::regprocedure)")
-if ! printf '%s' "$PUB_DEF" | grep -q '_money_impl_get_dashboard_overview'; then
+if [ "$GATE" = "0" ]; then
   echo "SKIP  T6 (وضع بلا غلاف) الدالة العامة مش غلاف على القاعدة دي — الفحص السلوكي مالوش هدف، ومش دليل على الغلاف"
   skip=$((skip+1))
 else
@@ -130,6 +140,6 @@ else
   fi
 fi
 
-echo "== النتيجة: نجح $pass · فشل $fail =="
-echo "(XFAIL معروف: $xfail · SKIP معروف: $skip)"
+# SKIP بيتحسب في عدّاد لوحده ومابيدخلش عدّاد النجاح أبدًا.
+echo "== النتيجة: نجح $pass · فشل $fail · متخطي $skip =="
 [ "$fail" -eq 0 ]
