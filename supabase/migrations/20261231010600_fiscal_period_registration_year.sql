@@ -129,3 +129,24 @@ begin
   raise notice 'FISCALYEAR: سنة التسجيل بقت بتتفتح مع التريجر';
 end
 $post$;
+
+-- ---------------------------------------------------------------------------
+-- حارس الحالة النهائية: بعد السلسلة كلها (المصالحة ← المرحلة ١أ) الدالة الصحية
+-- لازم تشوف ١٥ مفتاح. لو رجعت ١٤ (إعادة ترتيب، أو ميجريشن أحدث أعاد تعريفها)،
+-- الملف بيفشل باسمه بدل ما التعديل يتمسح بصمت.
+-- ---------------------------------------------------------------------------
+do $final$
+declare
+  v_def text;
+  v_md5 text;
+begin
+  v_def := pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure);
+  v_md5 := md5(v_def);
+  if v_md5 <> '577c8e74c590ec06c4926924863c42d0'
+     and position('PURCHASE_DISCOUNT' in v_def) = 0 then
+    raise exception 'PHASE1_FINAL: posting_map_health رجعت لقائمة ١٤ مفتاح بعد السلسلة (md5=%) — التعديل اتمسح', v_md5
+      using hint = 'راجع ترتيب الميجريشنز: ميجريشن الحزمة دي لازم يجي بعد أي ميجريشن بيعيد تعريف الدالة.';
+  end if;
+  raise notice 'PHASE1_FINAL: posting_map_health بتشوف ١٥ مفتاح (md5=%)', v_md5;
+end
+$final$;
