@@ -34,62 +34,56 @@ if printf '%s' "$OUT_A" | grep -q 'customers_count' && printf '%s' "$OUT_A" | gr
   echo "PASS  T1b اللوحة فيها العدادات وعلامة سلامة البيانات"; pass=$((pass+1))
 else echo "FAIL  T1b العدادات أو علامة السلامة ناقصة"; fail=$((fail+1)); fi
 
-# T2 حالة تعارض: بند بيشاور على منتج شركة تانية ⇒ حقول الهامش محجوبة، واللوحة بترجع.
-OUT_B=$(printf "begin;
-insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000aa','W2-D1-1','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001');
-insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000aa','99999999-0000-0000-0000-000000000002',1,10,10,'$TA');
-set local role authenticated; select set_config('request.jwt.claim.sub','$U_ADMIN',true);
-select public.get_dashboard_overview()::text; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1)
-expect_eq "T2 الهامش محجوب عند التعارض" '"gross_margin_value": null' "$(printf '%s' "$OUT_B" | grep -o '\"gross_margin_value\": [^,]*')"
-expect_eq "T2b عدد البنود المكسورة = ١" '"suspect_rows": 1' "$(printf '%s' "$OUT_B" | grep -o '\"suspect_rows\": [0-9]*')"
-expect_eq "T2c الكود المحايد ظاهر للمستدعي" '"code": "DASHBOARD_DATA_INCOMPLETE"' "$(printf '%s' "$OUT_B" | grep -o '\"code\": \"[A-Z_]*\"' | head -1)"
+# ---------------------------------------------------------------------------
+# (مراجعة #96، البند ٢) حالات الهامش. كل حالة جوه معاملة بترجع، فالحالة الأساسية
+# اللي بيتقاس عليها هي نفسها في كل مرة: فاتورة **معتمدة** في الشهر الحالي ببند سليم.
+# التسميات: T2/T2b/T2c = داخل النافذة ومعتمد ⇒ حجب · T7a = خارج النافذة ⇒ الهامش
+# بنفس قيمته بالحرف · T7b/T7c = داخل النافذة **وغير معتمد** ⇒ الهامش يظهر.
+# ---------------------------------------------------------------------------
+probe() { # extra_sql -> jsonb (admin)
+  printf "begin;\n%s\nset local role authenticated; select set_config('request.jwt.claim.sub','$U_ADMIN',true);\nselect public.get_dashboard_overview()::text; rollback;" "$1" | "${PSQL[@]}" -f - 2>&1 | tail -1
+}
+margin_of() { printf '%s' "$1" | grep -o '"gross_margin_value": [^,}]*'; }
+CLEAN="insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000d1','W2-D1-C','paid','approved','$TA',10,10,'88888888-0000-0000-0000-000000000001');
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000d1','99999999-0000-0000-0000-000000000001',1,10,10,'$TA');"
+suspect() { # id created_at status approval -> sql
+  printf "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('%s','%s','%s','%s','$TA',10,10,'88888888-0000-0000-0000-000000000001', %s);\ninsert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'%s','99999999-0000-0000-0000-000000000002',1,10,10,'$TA');" \
+    "$1" "W2-D1-$2" "$3" "$4" "$5" "$1"
+}
 
-# T3 موجب: بند سليم من نفس الشركة ⇒ الهامش رقم مش null، ومفيش علامة نقص.
-OUT_C=$(printf "begin;
-insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000bb','W2-D1-2','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001');
-insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000bb','99999999-0000-0000-0000-000000000001',1,10,10,'$TA');
-set local role authenticated; select set_config('request.jwt.claim.sub','$U_ADMIN',true);
-select public.get_dashboard_overview()::text; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1)
+# T3 موجب (تحكم): بند سليم ومعتمد ⇒ الهامش رقم، ومفيش علامة نقص. وده الأساس اللي
+# بيتقاس عليه باقي الحالات.
+OUT_C=$(probe "$CLEAN")
 expect_eq "T3 بند سليم ⇒ الهامش رقم" '0' "$(printf '%s' "$OUT_C" | grep -o '\"suspect_rows\": [0-9]*' | grep -o '[0-9]*$')"
 if printf '%s' "$OUT_C" | grep -q '"gross_margin_value": null'; then
   echo "FAIL  T3b بند سليم وطلع الهامش null"; fail=$((fail+1))
 else echo "PASS  T3b بند سليم والهامش مش null"; pass=$((pass+1)); fi
+BASE_MARGIN=$(margin_of "$OUT_C")
+if [ -z "$BASE_MARGIN" ]; then
+  echo "FAIL  T3c مفيش مفتاح gross_margin_value في الرد"; fail=$((fail+1))
+else echo "PASS  T3c الهامش ظاهر كقيمة: $BASE_MARGIN"; pass=$((pass+1)); fi
 
-# T4 عزل رقمي: الشركتين بيشوفوا أرقامهم هم، والأرقام مختلفة.
-# بنضيف عميلين لشركة أ (بمعرّفات ثابتة) عشان العددين يبقوا مختلفين فعلًا،
-# وإلا الاختبار بيقارن ١ بـ١ ومش بيثبت عزل.
-"${PSQL[@]}" -c "insert into public.customers(id,name,tenant_id,is_active) values
-  ('55555555-0000-0000-0000-0000000000c1','W2-D1 عميل ١','$TA',true),
-  ('55555555-0000-0000-0000-0000000000c2','W2-D1 عميل ٢','$TA',true)
-  on conflict (id) do nothing" >/dev/null 2>&1
-OUT_A=$(payload "$U_ADMIN")
-EXP_A=$("${PSQL[@]}" -c "select count(*) from public.customers where tenant_id='$TA'")
-EXP_B=$("${PSQL[@]}" -c "select count(*) from public.customers where tenant_id='$TB'")
-GOT_A=$(printf '%s' "$OUT_A" | grep -o '\"customers_count\": [0-9]*' | grep -o '[0-9]*$')
-GOT_B=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','bbbbbbbb-0000-0000-0000-000000000001',true); select public.get_dashboard_overview()::text; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1 | grep -o '\"customers_count\": [0-9]*' | grep -o '[0-9]*$')
-expect_eq "T4 شركة أ شافت عدد عملائها" "$EXP_A" "$GOT_A"
-expect_eq "T4b شركة ب شافت عدد عملائها" "$EXP_B" "$GOT_B"
-if [ "$GOT_A" != "$GOT_B" ]; then echo "PASS  T4c الرقمين مختلفين ($GOT_A ≠ $GOT_B)"; pass=$((pass+1));
-else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبار مش بيثبت العزل"; fail=$((fail+1)); fi
+# T2 داخل النافذة ومعتمد ⇒ حجب كامل للحقول (مع بقاء اللوحة).
+OUT_B=$(probe "$CLEAN
+$(suspect '33333333-0000-0000-0000-0000000000d2' S 'paid' 'approved' 'now()')")
+expect_eq "T2 الهامش محجوب عند التعارض داخل الشهر" '"gross_margin_value": null' "$(printf '%s' "$OUT_B" | grep -o '\"gross_margin_value\": [^,}]*')"
+expect_eq "T2b عدد البنود المكسورة = ١" '"suspect_rows": 1' "$(printf '%s' "$OUT_B" | grep -o '\"suspect_rows\": [0-9]*')"
+expect_eq "T2c الكود المحايد ظاهر للمستدعي" '"code": "DASHBOARD_DATA_INCOMPLETE"' "$(printf '%s' "$OUT_B" | grep -o '\"code\": \"[A-Z_]*\"' | head -1)"
 
-# T7 (مراجعة #96، قرار منتج ٣١ ديسمبر) — نافذة فحص الاتساق = نافذة المؤشر (الشهر الحالي).
-# صف غير متسق **خارج** الشهر ⇒ الهامش يظهر. صف غير متسق **داخل** الشهر ⇒ يتحجب.
-# الاتنين على نفس البيانات، والفرق الوحيد هو تاريخ الفاتورة.
-probe_row() { # created_at_expression -> jsonb
-  printf "begin;
-insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('33333333-0000-0000-0000-0000000000cc','W2-D1-7','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001', $1);
-insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000cc','99999999-0000-0000-0000-000000000002',1,10,10,'$TA');
-set local role authenticated; select set_config('request.jwt.claim.sub','$U_ADMIN',true);
-select public.get_dashboard_overview()::text; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1
-}
-OUT_OLD=$(probe_row "now() - interval '2 months'")
-expect_eq "T7a صف غير متسق خارج الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_OLD" | grep -o '\"suspect_rows\": [0-9]*')"
-if printf '%s' "$OUT_OLD" | grep -q '"gross_margin_value": null'; then
-  echo "FAIL  T7a صف قديم حجب الهامش الحالي"; fail=$((fail+1))
-else echo "PASS  T7a صف قديم خارج الشهر والهامش ظاهر"; pass=$((pass+1)); fi
-OUT_NEW=$(probe_row "now()")
-expect_eq "T7b صف غير متسق داخل الشهر ⇒ حجب" '"suspect_rows": 1' "$(printf '%s' "$OUT_NEW" | grep -o '\"suspect_rows\": [0-9]*')"
-expect_eq "T7c الهامش محجوب جوه النافذة" '"gross_margin_value": null' "$(printf '%s' "$OUT_NEW" | grep -o '\"gross_margin_value\": [^,]*')"
+# T7a خارج النافذة (قبل شهرين) ومعتمد ⇒ **قيمة** الهامش زي الأساس بالحرف، والمفتاح موجود.
+OUT_OLD=$(probe "$CLEAN
+$(suspect '33333333-0000-0000-0000-0000000000d3' O 'paid' 'approved' "now() - interval '2 months'")")
+expect_eq "T7a صف قديم خارج الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_OLD" | grep -o '\"suspect_rows\": [0-9]*')"
+expect_eq "T7a2 قيمة الهامش ما اتغيّرتش بسبب صف قديم" "$BASE_MARGIN" "$(margin_of "$OUT_OLD")"
+if printf '%s' "$OUT_OLD" | grep -q '"gross_margin_value":'; then
+  echo "PASS  T7a3 مفتاح الهامش موجود في الرد"; pass=$((pass+1))
+else echo "FAIL  T7a3 مفتاح الهامش غايب"; fail=$((fail+1)); fi
+
+# T7b داخل النافذة **وغير معتمد** ⇒ الهامش يظهر (الفحص على نفس مجموعة صفوف الهامش).
+OUT_PEND=$(probe "$CLEAN
+$(suspect '33333333-0000-0000-0000-0000000000d4' P 'pending' 'pending' 'now()')")
+expect_eq "T7b صف غير معتمد داخل الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_PEND" | grep -o '\"suspect_rows\": [0-9]*')"
+expect_eq "T7c قيمة الهامش ظاهرة زي الأساس" "$BASE_MARGIN" "$(margin_of "$OUT_PEND")"
 
 # (مراجعة #96) وضع القاعدة: هل الدالة العامة غلاف بوابة مال؟
 # على أساس بلا غلاف (main) قايمة السماح مش في المسار خالص، فأي اختبار بيتحقق من

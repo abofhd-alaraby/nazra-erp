@@ -161,14 +161,23 @@ BEGIN
   -- (مراجعة #96، قرار منتج ٣١ ديسمبر) نافذة الفحص = نافذة المؤشر نفسها (الشهر الحالي).
   -- صف قديم خارج الشهر مالوش علاقة بالهامش الحالي، وحجب رقم سليم بسببه بيخلي المؤشر
   -- ما يتقراش أبدًا — والأمان اللي بيخلي الرقم ما يتقراش مش أمان.
+
+  -- (مراجعة #96، البند ٢) **نفس مجموعة الصفوف** اللي الهامش بيحسب عليها بالحرف:
+  -- نفس شرط الاعتماد (`is_approved_invoice`)، ونفس `ii.tenant_id = v_tenant`،
+  -- ونفس `LEFT JOIN products ... AND p.tenant_id = v_tenant`. الفحص الأوسع كان
+  -- بيحجب هامشًا مش داخل فيه أصلًا: فاتورة غير معتمدة، أو بند مش من صفوف شركتنا.
+  -- اللي بيفضل مشتبهًا هو البند اللي **داخل** حساب الهامش ومنتجه مش من شركتنا —
+  -- ساعتها الـLEFT JOIN بياخد تكلفة صفر والهامش بيطلع أكبر من الحقيقة.
   SELECT count(*) INTO v_suspect
   FROM invoice_items ii
     JOIN invoices inv ON inv.id = ii.invoice_id
-   WHERE inv.tenant_id = v_tenant
+    LEFT JOIN products p ON p.id = ii.product_id AND p.tenant_id = v_tenant
+   WHERE ii.tenant_id = v_tenant
+     AND inv.tenant_id = v_tenant
      AND inv.created_at >= v_month_start
-     AND (ii.tenant_id IS DISTINCT FROM v_tenant
-          OR EXISTS (SELECT 1 FROM products p2
-                      WHERE p2.id = ii.product_id AND p2.tenant_id IS DISTINCT FROM v_tenant));
+     AND public.is_approved_invoice(inv.status, inv.approval_status)
+     AND ii.product_id IS NOT NULL
+     AND p.id IS NULL;
 
   -- (مراجعة #96) سطر لوج واحد لكل شركة في المعاملة الواحدة — اللوحة بتتنادى كتير،
   -- وتكرار نفس السطر مش بيضيف دليل، بيغرق اللي بيدوّر.
