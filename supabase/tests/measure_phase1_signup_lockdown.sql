@@ -86,7 +86,6 @@ $pre$;
 -- ---------------------------------------------------------------------
 \ir ../migrations/20261231010000_phase1_signup_lockdown.sql
 \ir ../migrations/20261231010100_provisioning_tenant_context.sql
-\ir ../migrations/20261231010200_posting_key_purchase_discount.sql
 \ir ../migrations/20261231010300_posting_map_health_expected_keys.sql
 \ir ../migrations/20261231010400_provision_full_posting_map.sql
 \ir ../migrations/20261231010500_company_tax_rate.sql
@@ -135,7 +134,7 @@ select 'C4 جدول signup_attempts موجود وRLS شغال ومفيش سيا�
        ' · authenticated_select=' || has_table_privilege('authenticated','public.signup_attempts','SELECT');
 
 insert into m_res
-select 'C5 قيد مفاتيح الترحيل بقى فيه PURCHASE_DISCOUNT',
+select 'C5 قيد مفاتيح الترحيل فيه PURCHASE_DISCOUNT (ملك حزمة المصالحة #92، مش من الحزمة دي)',
        position('PURCHASE_DISCOUNT' in pg_get_constraintdef((select oid from pg_constraint
          where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass))) > 0,
        'md5=' || md5(pg_get_constraintdef((select oid from pg_constraint
@@ -915,7 +914,6 @@ update public.company_settings set tax_rate = null where tax_rate is not null;
 \ir ../rollbacks/20261231010500_company_tax_rate.rollback.sql
 \ir ../rollbacks/20261231010400_provision_full_posting_map.rollback.sql
 \ir ../rollbacks/20261231010300_posting_map_health_expected_keys.rollback.sql
-\ir ../rollbacks/20261231010200_posting_key_purchase_discount.rollback.sql
 \ir ../rollbacks/20261231010100_provisioning_tenant_context.rollback.sql
 \ir ../rollbacks/20261231010000_phase1_signup_lockdown.rollback.sql
 
@@ -948,9 +946,9 @@ select 'K4 بعد التراجع: set_tenant_id_default رجعت لنص المن
        'md5=' || md5(pg_get_functiondef('public.set_tenant_id_default()'::regprocedure));
 
 insert into m_res
-select 'K5 بعد التراجع: القيد رجع ١٤ مفتاح',
+select 'K5 بعد التراجع: القيد فضل ١٥ مفتاح (الحزمة دي مابتلمسوش)',
        position('PURCHASE_DISCOUNT' in pg_get_constraintdef((select oid from pg_constraint
-         where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass))) = 0,
+         where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass))) > 0,
        'md5=' || md5(pg_get_constraintdef((select oid from pg_constraint
          where conname = 'posting_account_map_key_chk' and conrelid = 'public.posting_account_map'::regclass)));
 
@@ -975,7 +973,6 @@ select 'K8 بعد التراجع: ensure_fiscal_periods رجعت لنص المن
 -- إعادة التطبيق
 \ir ../migrations/20261231010000_phase1_signup_lockdown.sql
 \ir ../migrations/20261231010100_provisioning_tenant_context.sql
-\ir ../migrations/20261231010200_posting_key_purchase_discount.sql
 
 insert into m_res
 select 'L1 إعادة التطبيق: النسخة الجديدة رجعت',
