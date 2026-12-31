@@ -25,7 +25,14 @@ create table if not exists private.w2_definition_snapshot (
   definition  text,
   primary key (run_tag, object_name)
 );
-delete from private.w2_definition_snapshot where run_tag = 'W2-03';
+-- (مراجعة #93، البند ٢) خط أساس غير قابل للاستبدال: إعادة تطبيق الحزمة على قاعدة
+-- فيها لقطة لنفس التشغيل = خطأ صريح، مش مسح وإعادة كتابة فوق الأساس.
+do $$
+begin
+  if exists (select 1 from private.w2_definition_snapshot where run_tag = 'W2-03') then
+    raise exception 'W2-03: اللقطة موجودة بالفعل في private.w2_definition_snapshot — مش هكتب فوق الأساس';
+  end if;
+end $$;
 insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition)
 select 'W2-03', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_functiondef(p.oid)
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace

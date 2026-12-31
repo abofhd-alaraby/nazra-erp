@@ -38,8 +38,22 @@ create table if not exists private.w2_grant_snapshot (
 );
 revoke all on private.w2_grant_snapshot from public, anon, authenticated;
 revoke all on private.w2_revoke_decisions from public, anon, authenticated;
-delete from private.w2_revoke_decisions where run_tag = 'W2-01';
-delete from private.w2_grant_snapshot   where run_tag = 'W2-01';
+-- (مراجعة #93، البند ٢) خط أساس غير قابل للاستبدال: إعادة تطبيق الحزمة على قاعدة
+-- فيها لقطة لنفس التشغيل = خطأ صريح، مش مسح وإعادة كتابة فوق الأساس.
+do $$
+begin
+  if exists (select 1 from private.w2_revoke_decisions where run_tag = 'W2-01') then
+    raise exception 'W2-01: اللقطة موجودة بالفعل في private.w2_revoke_decisions — مش هكتب فوق الأساس';
+  end if;
+end $$;
+-- (مراجعة #93، البند ٢) خط أساس غير قابل للاستبدال: إعادة تطبيق الحزمة على قاعدة
+-- فيها لقطة لنفس التشغيل = خطأ صريح، مش مسح وإعادة كتابة فوق الأساس.
+do $$
+begin
+  if exists (select 1 from private.w2_grant_snapshot where run_tag = 'W2-01') then
+    raise exception 'W2-01: اللقطة موجودة بالفعل في private.w2_grant_snapshot — مش هكتب فوق الأساس';
+  end if;
+end $$;
 
 -- ١) مجموعة الهدف (public + private، بالأسماء والنمط)
 create temp table if not exists _w2_targets on commit drop as
@@ -97,6 +111,27 @@ join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a on tr
 where p.oid in (select oid from _w2_targets)
   and exists (select 1 from private.w2_revoke_decisions d
                where d.run_tag = 'W2-01' and d.signature = p.oid::regprocedure::text);
+
+-- (مراجعة #93، البند ٢) تحقق إلزامي من اكتمال السجل: كل هدف في الحزمة لازم يكون
+-- له صف قرار، وله صف لقطة منح واحد على الأقل. وجود اللقطة لوحده مش دليل اكتمال —
+-- هدف واحد ناقص معناه إن التراجع هيسيبه على حاله بعد الحزمة.
+do $$
+declare _missing_decisions int; _missing_grants int;
+begin
+  select count(*) into _missing_decisions
+  from _w2_targets t
+  where not exists (select 1 from private.w2_revoke_decisions d
+                     where d.run_tag = 'W2-01' and d.signature = t.sig);
+
+  select count(*) into _missing_grants
+  from _w2_targets t
+  where not exists (select 1 from private.w2_grant_snapshot g
+                     where g.run_tag = 'W2-01' and g.function_oid = t.oid);
+
+  if _missing_decisions > 0 or _missing_grants > 0 then
+    raise exception 'W2-01: سجل ناقص — % هدف بلا قرار و% هدف بلا لقطة منح', _missing_decisions, _missing_grants;
+  end if;
+end $$;
 
 -- ٤) السحب — للقرارات اللي مالهاش اعتماد داخلي بس
 do $$

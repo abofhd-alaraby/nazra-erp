@@ -19,7 +19,14 @@ create table if not exists private.w2_object_snapshot (
 );
 revoke all on private.w2_object_snapshot from public, anon, authenticated;
 
-delete from private.w2_object_snapshot where run_tag = 'W2-06';
+-- (مراجعة #93، البند ٢) خط أساس غير قابل للاستبدال: إعادة تطبيق الحزمة على قاعدة
+-- فيها لقطة لنفس التشغيل = خطأ صريح، مش مسح وإعادة كتابة فوق الأساس.
+do $$
+begin
+  if exists (select 1 from private.w2_object_snapshot where run_tag = 'W2-06') then
+    raise exception 'W2-06: اللقطة موجودة بالفعل في private.w2_object_snapshot — مش هكتب فوق الأساس';
+  end if;
+end $$;
 
 insert into private.w2_object_snapshot (run_tag, object_name, existed, definition)
 select 'W2-06', 'public.security_grant_snapshot()',

@@ -38,8 +38,22 @@ create table if not exists private.w2_acl_snapshot (
 revoke all on private.w2_definition_snapshot from public, anon, authenticated;
 revoke all on private.w2_acl_snapshot        from public, anon, authenticated;
 
-delete from private.w2_definition_snapshot where run_tag = 'W2-02';
-delete from private.w2_acl_snapshot        where run_tag = 'W2-02';
+-- (مراجعة #93، البند ٢) خط أساس غير قابل للاستبدال: إعادة تطبيق الحزمة على قاعدة
+-- فيها لقطة لنفس التشغيل = خطأ صريح، مش مسح وإعادة كتابة فوق الأساس.
+do $$
+begin
+  if exists (select 1 from private.w2_definition_snapshot where run_tag = 'W2-02') then
+    raise exception 'W2-02: اللقطة موجودة بالفعل في private.w2_definition_snapshot — مش هكتب فوق الأساس';
+  end if;
+end $$;
+-- (مراجعة #93، البند ٢) خط أساس غير قابل للاستبدال: إعادة تطبيق الحزمة على قاعدة
+-- فيها لقطة لنفس التشغيل = خطأ صريح، مش مسح وإعادة كتابة فوق الأساس.
+do $$
+begin
+  if exists (select 1 from private.w2_acl_snapshot where run_tag = 'W2-02') then
+    raise exception 'W2-02: اللقطة موجودة بالفعل في private.w2_acl_snapshot — مش هكتب فوق الأساس';
+  end if;
+end $$;
 
 insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition)
 select 'W2-02', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_functiondef(p.oid)
