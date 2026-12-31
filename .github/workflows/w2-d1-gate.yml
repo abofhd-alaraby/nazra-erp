@@ -80,7 +80,11 @@ jobs:
             head -40 /tmp/d1-residue.txt
             exit 1
           fi
-          echo "::notice::W2-D1: بصمات — قبل=$(wc -l < /tmp/d1-before.txt) · بعد الميجريشن=$(wc -l < /tmp/d1-after.txt) · بعد التراجع=$(wc -l < /tmp/d1-rollback.txt)"
+          # المقارنة **بالمحتوى** (`diff` على بصمة مرتبة)، والـmd5 في الأنوتيشن عشان
+          # الدليل يبان من غير لوج. عدد السطور سياق مش دليل: سطر يتغيّر وسطر يتشال
+          # والعدد يفضل زي ما هو.
+          echo "::notice::W2-D1: md5 — قبل=$(md5sum < /tmp/d1-before.txt | cut -d' ' -f1) · بعد الميجريشن=$(md5sum < /tmp/d1-after.txt | cut -d' ' -f1) · بعد التراجع=$(md5sum < /tmp/d1-rollback.txt | cut -d' ' -f1)"
+          echo "::notice::W2-D1: أسطر — قبل=$(wc -l < /tmp/d1-before.txt) · بعد=$(wc -l < /tmp/d1-after.txt) · تراجع=$(wc -l < /tmp/d1-rollback.txt)"
 
           SNAP=$(psql "$(dburl)" -X -At -c "select coalesce(to_regclass('private.w2d1_definition_snapshot')::text,'NULL')")
           if [ "$SNAP" != "NULL" ]; then
