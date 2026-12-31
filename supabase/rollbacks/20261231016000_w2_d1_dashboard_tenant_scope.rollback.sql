@@ -11,4 +11,9 @@ begin
   execute d;
   raise notice 'W2-D1 rollback: التعريف اترجع من اللقطة';
 end $$;
+
+-- (مراجعة #93، نفس المعيار): التراجع بيشيل الجدول اللي الحزمة أنشأته.
+-- سيبان الجدول كان بيسيب تعريف الدالة القديم محفوظ في القاعدة بعد التراجع.
+drop table if exists private.w2d1_definition_snapshot;
+
 commit;
