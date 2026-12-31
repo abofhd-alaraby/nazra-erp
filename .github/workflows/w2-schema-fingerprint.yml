@@ -38,20 +38,22 @@ jobs:
             psql "$PGURL/w2_roundtrip" -X -q -v ON_ERROR_STOP=1 -f "$f"
           done
 
-      - name: البصمة: النضيف مقابل اللي رجع
+      - name: بصمة النضيف مقابل اللي رجع
         run: |
           set -euo pipefail
           psql "$PGURL/w2_clean"     -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/clean.txt
           psql "$PGURL/w2_roundtrip" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/rt.txt
           diff /tmp/clean.txt /tmp/rt.txt > /tmp/d.txt || true
-          echo "أسطر محذوفة: $(grep -c '^<' /tmp/d.txt || true) · مضافة: $(grep -c '^>' /tmp/d.txt || true)"
-          # المسموح الوحيد: جداول لقطات الموجة ٢ (وفهارسها وقيودها)
-          unexpected=$(grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)\|private\.w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' | wc -l)
           removed=$(grep -c '^<' /tmp/d.txt || true)
-          if [ "$removed" -ne 0 ] || [ "$unexpected" -ne 0 ]; then
-            echo "التراجع ساب أثر غير متوقع:"; head -60 /tmp/d.txt; exit 1
+          added=$(grep -c '^>' /tmp/d.txt || true)
+          echo "removed=$removed added=$added"
+          unexpected=$(grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)[|]private[.]w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' | wc -l)
+          echo "unexpected=$unexpected"
+          clientgrants=$(grep '^>' /tmp/d.txt | grep -cE '^> (tab|col|acl|sch|dacl)[|]' || true)
+          echo "client_grants=$clientgrants"
+          if [ "$removed" -ne 0 ] || [ "$unexpected" -ne 0 ] || [ "$clientgrants" -ne 0 ]; then
+            echo "ROLLBACK LEFT UNEXPECTED RESIDUE"
+            head -60 /tmp/d.txt
+            exit 1
           fi
-          if grep '^>' /tmp/d.txt | grep -qE '^> (tab|col|acl|sch|dacl)\|'; then
-            echo "جداول اللقطات عليها منح لدور عميل:"; grep '^>' /tmp/d.txt | grep -E '^> (tab|col|acl|sch|dacl)\|'; exit 1
-          fi
-          echo "التراجع رجّع كل كائن قديم (صفر سطر محذوف) والأثر الوحيد جداول اللقطات الستة بلا منح"
+          echo "ROLLBACK RESTORED EVERY PRIOR OBJECT, RESIDUE IS THE SIX SNAPSHOT TABLES ONLY"

@@ -21,18 +21,17 @@ create schema if not exists extensions;
 create schema if not exists cron;
 create schema if not exists vault;
 -- contrib not shipped with the embedded server: stub the few functions the migrations use
-create or replace function public.digest(t text, a text) returns bytea language sql immutable as $$ select decode(md5(t),'hex') $$;
-create or replace function public.hmac(t text, k text, a text) returns bytea language sql immutable as $$ select decode(md5(t||k),'hex') $$;
-create or replace function public.gen_random_bytes(n int) returns bytea language sql volatile as $$ select decode(substr(md5(random()::text||clock_timestamp()::text),1,2*n),'hex') $$;
-create or replace function public.pgp_sym_encrypt(t text, k text) returns bytea language sql immutable as $$ select convert_to(coalesce(t,''),'UTF8') $$;
-create or replace function public.pgp_sym_encrypt(t text, k text, o text) returns bytea language sql immutable as $$ select convert_to(coalesce(t,''),'UTF8') $$;
-create or replace function public.pgp_sym_decrypt(b bytea, k text) returns text language sql immutable as $$ select convert_from(b,'UTF8') $$;
-create or replace function public.crypt(t text, s text) returns text language sql immutable as $$ select md5(s||t) $$;
-create or replace function public.gen_salt(k text) returns text language sql volatile as $$ select md5(random()::text) $$;
-create or replace function public.gen_salt(k text, n int) returns text language sql volatile as $$ select md5(random()::text) $$;
-create or replace function public.similarity(a text, b text) returns real language sql immutable as $$ select 0.0::real $$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='digest' and pg_get_function_identity_arguments(p.oid)='text, text') then create or replace function public.digest(t text, a text) returns bytea language sql immutable as $$ select decode(md5(t),'hex') $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='hmac' and pg_get_function_identity_arguments(p.oid)='text, text, text') then create or replace function public.hmac(t text, k text, a text) returns bytea language sql immutable as $$ select decode(md5(t||k),'hex') $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='gen_random_bytes' and pg_get_function_identity_arguments(p.oid)='int') then create or replace function public.gen_random_bytes(n int) returns bytea language sql volatile as $$ select decode(substr(md5(random()::text||clock_timestamp()::text),1,2*n),'hex') $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='pgp_sym_encrypt' and pg_get_function_identity_arguments(p.oid)='text, text') then create or replace function public.pgp_sym_encrypt(t text, k text) returns bytea language sql immutable as $$ select convert_to(coalesce(t,''),'UTF8') $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='pgp_sym_encrypt' and pg_get_function_identity_arguments(p.oid)='text, text, text') then create or replace function public.pgp_sym_encrypt(t text, k text, o text) returns bytea language sql immutable as $$ select convert_to(coalesce(t,''),'UTF8') $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='pgp_sym_decrypt' and pg_get_function_identity_arguments(p.oid)='bytea, text') then create or replace function public.pgp_sym_decrypt(b bytea, k text) returns text language sql immutable as $$ select convert_from(b,'UTF8') $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='crypt' and pg_get_function_identity_arguments(p.oid)='text, text') then create or replace function public.crypt(t text, s text) returns text language sql immutable as $$ select md5(s||t) $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='gen_salt' and pg_get_function_identity_arguments(p.oid)='text') then create or replace function public.gen_salt(k text) returns text language sql volatile as $$ select md5(random()::text) $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='gen_salt' and pg_get_function_identity_arguments(p.oid)='text, int') then create or replace function public.gen_salt(k text, n int) returns text language sql volatile as $$ select md5(random()::text) $$; end if; end $do$;
+do $do$ begin if not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='similarity' and pg_get_function_identity_arguments(p.oid)='text, text') then create or replace function public.similarity(a text, b text) returns real language sql immutable as $$ select 0.0::real $$; end if; end $do$;
 create or replace function extensions.similarity(a text, b text) returns real language sql immutable as $$ select 0.0::real $$;
-
 create table if not exists auth.users (
   instance_id uuid,
   id uuid primary key default gen_random_uuid(),
@@ -57,7 +56,6 @@ create or replace function auth.email() returns text language sql stable as $$
   select nullif(current_setting('request.jwt.claim.email', true), '')::text $$;
 create or replace function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
-
 create table if not exists storage.buckets (
   id text primary key, name text not null, owner uuid, public boolean default false,
   avif_autodetection boolean default false, file_size_limit bigint, allowed_mime_types text[],
@@ -75,6 +73,7 @@ create or replace function storage.filename(name text) returns text language plp
 declare _parts text[]; begin _parts := string_to_array(name,'/'); return _parts[array_length(_parts,1)]; end $$;
 create or replace function storage.extension(name text) returns text language plpgsql as $$
 declare _parts text[]; begin _parts := string_to_array(name,'.'); return _parts[array_length(_parts,1)]; end $$;
+
 grant usage on schema auth, storage to anon, authenticated, service_role;
 grant all on all tables in schema storage to authenticated, service_role;
 
