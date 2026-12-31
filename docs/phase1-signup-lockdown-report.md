@@ -6,12 +6,12 @@
 
 | الملف | إيه فيه |
 |---|---|
-| `supabase/migrations/20261231010000_phase1_signup_lockdown.sql` | `handle_new_user` بروفايل بس · سحب الكتابة المباشرة على `tenants` · `platform_create_tenant` · `platform_update_tenant` · `update_own_tenant` · `account_identity()` · `signup_attempts` + `check_signup_rate_limit` + `record_signup_attempt` + `signup_gate` + `signup_gate_public` · `purge_unconfirmed_signups()` |
-| `supabase/migrations/20261231010100_provisioning_tenant_context.sql` | `private.current_tenant_or_null()` + `set_tenant_id_default` + `guard_tenant_write` |
-| `supabase/migrations/20261231010200_posting_key_purchase_discount.sql` | توسيع قيد `posting_account_map_key_chk` بمفتاح `PURCHASE_DISCOUNT` |
-| `supabase/rollbacks/…` | تراجع لكل واحدة (٣ ملفات) |
-| `supabase/migrations/20261231010500_company_tax_rate.sql` | نسبة الضريبة لكل شركة + حارس حفظ المستندات + حارس سطور الضريبة في القيود |
-| `supabase/migrations/20261231010600_fiscal_period_registration_year.sql` | سنة التسجيل بتتفتح على مسار إنشاء الشركة كمان |
+| `supabase/migrations/20261231017000_phase1_signup_lockdown.sql` | `handle_new_user` بروفايل بس · سحب الكتابة المباشرة على `tenants` · `platform_create_tenant` · `platform_update_tenant` · `update_own_tenant` · `account_identity()` · `signup_attempts` + `check_signup_rate_limit` + `record_signup_attempt` + `signup_gate` + `signup_gate_public` · `purge_unconfirmed_signups()` |
+| `supabase/migrations/20261231017100_provisioning_tenant_context.sql` | `private.current_tenant_or_null()` + `set_tenant_id_default` + `guard_tenant_write` |
+| — (مش موجود في الحزمة) | توسيع قيد `posting_account_map_key_chk` بقى ملك حزمة المصالحة (#92) في ميجريشنها `20261231030000`. الحزمة دي بتعتمد عليه ومابتعرّفوش ولا بتوسّعه |
+| `supabase/rollbacks/…` | تراجع لكل واحدة (٦ ملفات) |
+| `supabase/migrations/20261231017400_company_tax_rate.sql` | نسبة الضريبة لكل شركة + حارس حفظ المستندات + حارس سطور الضريبة في القيود |
+| `supabase/migrations/20261231017500_fiscal_period_registration_year.sql` | سنة التسجيل بتتفتح على مسار إنشاء الشركة كمان |
 | `supabase/rollbacks/…` | تراجع لكل واحدة (٦ ملفات) |
 | `supabase/tests/measure_phase1_signup_lockdown.sql` | ٨٦ خطوة قياس، معاملة واحدة تنتهي بـ ROLLBACK |
 
@@ -202,7 +202,7 @@ VAT_RECEIVABLE · PURCHASE_DISCOUNT (الثلاثة الأولى موجودة أ
 
 ## ١١) إصلاح `posting_map_health()` — اتعمل واتقاس
 
-ميجريشن `20261231010300`: القائمة المتوقعة بقت ١٥ مفتاح بإضافة `('PURCHASE_DISCOUNT','revenue')`.
+ميجريشن `20261231017200`: القائمة المتوقعة بقت ١٥ مفتاح بإضافة `('PURCHASE_DISCOUNT','revenue')`.
 البصمة `b09d902d…` (١٤) → `577c8e74…` (١٥)، والتراجع بيرجّعها.
 
 القياس (الخطوات A5 · C6 · Q1 · Q2 · K6):
@@ -284,7 +284,7 @@ VAT_RECEIVABLE · PURCHASE_DISCOUNT (الثلاثة الأولى موجودة أ
 
 ## ١٣) قرار الخريطة: مطبّق ومقيس
 
-**الميجريشن:** `20261231010400_provision_full_posting_map.sql` (وتراجع في `supabase/rollbacks/`).
+**الميجريشن:** `20261231017300_provision_full_posting_map.sql` (وتراجع في `supabase/rollbacks/`).
 **البصمة:** `a9f8d93a…` · 13043 → **`85483898…` · 14967**.
 
 ### اللي اتعمل
@@ -325,7 +325,7 @@ SALES_DISCOUNT 4110 · SALES_RETURNS 4120 · VAT_PAYABLE 2120 · VAT_RECEIVABLE 
 `tax_rate`)، و**٢٢٨ من ٢٢٨** فاتورة عليها ضريبة، والنسبة **٠٫١٤ مثبتة في كود الواجهة**
 (`InvoiceV5Page.tsx:66` · `useInvoiceV5Items.ts:157`).
 
-**الحزمة `20261231010500`:**
+**الحزمة `20261231017400`:**
 
 | البند | التفصيل |
 |---|---|
@@ -350,7 +350,7 @@ SALES_DISCOUNT 4110 · SALES_RETURNS 4120 · VAT_PAYABLE 2120 · VAT_RECEIVABLE 
 ٢٠٢٦**. السبب: `private.ensure_fiscal_periods` بتفتح `array[2027, 2028]` مثبتة، ومسار
 التجهيز بس هو اللي بيفتح السنة الحالية بعدها.
 
-**الحزمة `20261231010600`:** سطر واحد — قائمة السنوات بقت **سنة التسجيل (بتوقيت القاهرة) +
+**الحزمة `20261231017500`:** سطر واحد — قائمة السنوات بقت **سنة التسجيل (بتوقيت القاهرة) +
 ٢٠٢٧ + ٢٠٢٨**، من غير تكرار ومرتبة. باقي الدالة زي ما هي (نفس الـlocks والحمايات).
 
 **القياس (S1–S3):**
@@ -383,6 +383,6 @@ SALES_DISCOUNT 4110 · SALES_RETURNS 4120 · VAT_PAYABLE 2120 · VAT_RECEIVABLE 
 
 ## ١٨) تعارض أرقام إصدارات الميجريشن بين الفروع (ملاحظة مطلوبة)
 
-- **المشكلة مش خاصة بالحزمة دي:** أرقام إصدارات الميجريشن مش منسّقة بين الفروع. في نفس الليلة وقع فرع تاني (#94) في استخدام `20261228210000` و`20261228220000` مرتين، والحزمة دي استخدمت `20261231010000` وهو مستخدم كمان في حزمة المصالحة (#92). سبب واحد، حادثتان.
+- **المشكلة مش خاصة بالحزمة دي:** أرقام إصدارات الميجريشن مش منسّقة بين الفروع. في نفس الليلة وقع فرع تاني (#94) في استخدام `20261228210000` و`20261228220000` مرتين، والحزمة دي استخدمت `20261231017000` وهو مستخدم كمان في حزمة المصالحة (#92). سبب واحد، حادثتان.
 - **المطلوب تنظيميًا:** حجز نطاق أرقام لكل فرع قبل أول ميجريشن، والنطاق يتحدد بعد دمج الحزم اللي قبله.
 - **مقيس، مش مفترض:** على قاعدة نظيفة، بعد تطبيق حزمة المرحلة ١أ بترتيبها الحالي، `posting_map_health` بتبقى `577c8e74…` (قائمة ١٥ مفتاح). وبتطبيق `20261231020000_published_only_functions` من #92 بعدها (صفر أخطاء) بترجع `b09d902d…` (قائمة ١٤). يعني الترتيب الحالي **بيمسح التعديل بصمت**. الحل المقترح: إعادة ترقيم حزمة المرحلة ١أ بعد أعلى رقم في #92، وتُحدَّد الأرقام بعد دمج #92.
