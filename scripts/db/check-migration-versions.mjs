@@ -6,7 +6,7 @@
 // This check names the files, before any database is started.
 //
 // Exit codes: 0 unique, 1 duplicates or unversioned files found.
-import { readdirSync } from 'node:fs';
+import { readdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DIR = process.env.MIGRATIONS_DIR ?? 'supabase/migrations';
@@ -41,12 +41,32 @@ const sidecars = otherFiles
 console.log(`migrations: ${files.length} .sql files, ${byVersion.size} distinct versions`);
 console.log(`ignored: ${otherFiles.length} non-.sql file(s) in ${DIR} — not applied by the CLI, so not checked for duplicate versions`);
 
+// A warning buried in the log is a warning nobody reads. Every collision is
+// also emitted as a workflow annotation (visible on the run page) and appended
+// to the job summary, both of which exist without touching the workflow file.
+const summary = process.env.GITHUB_STEP_SUMMARY;
+const summaryLines = [];
 for (const [f, v] of sidecars) {
   console.log(`WARN: ${f} shares version ${v} with a .sql migration (not applied by the CLI, but ambiguous by name)`);
+  console.log(`::warning title=Migration version shared with a non-.sql file::${f} shares version ${v} with a .sql migration in ${DIR}`);
+  summaryLines.push(`- \`${f}\` shares version \`${v}\` with a .sql migration`);
 }
 if (sidecars.length) {
   console.log(`WARN: ${sidecars.length} non-.sql file(s) share a version with a migration`);
   if (FAIL_ON_SIDECAR) console.error('FAIL: a non-.sql file shares a version with a migration (--fail-on-sidecar-collision)');
+}
+if (summary) {
+  const lines = [
+    '## Migration version check',
+    '',
+    `- ${files.length} .sql migrations, ${byVersion.size} distinct versions`,
+    `- ${otherFiles.length} non-.sql file(s) ignored (not applied by the CLI)`,
+    ...(summaryLines.length ? ['', `### ${sidecars.length} shared version(s)`, ...summaryLines] : []),
+    '',
+    duplicates.length || unversioned.length || (FAIL_ON_SIDECAR && sidecars.length) ? '**FAILED**' : '**OK**',
+    '',
+  ];
+  appendFileSync(summary, lines.join('\n') + '\n');
 }
 
 if (unversioned.length) {
