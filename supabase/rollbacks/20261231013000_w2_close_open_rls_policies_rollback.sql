@@ -21,6 +21,10 @@ begin
   for r in select * from private.w2_policy_snapshot where run_tag = 'W2-04'
   loop
     execute format('drop policy if exists %I on %I.%I', r.policyname, r.schemaname, r.tablename);
+    -- (مراجعة #93) سياسة ما كانتش موجودة قبل الحزمة: تتشال وما تتعادش.
+    if not coalesce(r.existed, true) then
+      continue;
+    end if;
     execute format(
       'create policy %I on %I.%I as %s for %s to %s %s %s',
       r.policyname, r.schemaname, r.tablename,

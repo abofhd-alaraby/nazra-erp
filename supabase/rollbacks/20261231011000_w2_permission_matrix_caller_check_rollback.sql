@@ -11,10 +11,16 @@ begin
   end if;
 
   -- (أ) التعريفات الأصلية ترجع بأسمائها
-  for r in select definition from private.w2_definition_snapshot where run_tag = 'W2-02' order by object_name
+  -- (مراجعة #93) الهدف اللي ما كانش موجود قبل الحزمة بيتشال؛ اللي كان موجود بيرجع تعريفه.
+  for r in select definition, coalesce(existed, true) as existed, object_name
+             from private.w2_definition_snapshot where run_tag = 'W2-02' order by object_name
   loop
-    execute r.definition;
-    _defs := _defs + 1;
+    if r.existed then
+      execute r.definition;
+      _defs := _defs + 1;
+    else
+      execute format('drop function if exists public.%s', r.object_name);
+    end if;
   end loop;
 
   -- (مفيش كائنات منقولة: الحل المعتمد بيحقن البوابة في الجسم نفسه)

@@ -66,6 +66,25 @@ from pg_policies p
 join _w2_policy_change_set c on c.tablename = p.tablename and c.policyname = p.policyname
 where p.schemaname = 'public';
 
+-- (مراجعة #93، البند ٢) سياسة مش موجودة قبل الحزمة = صف صريح بـexisted=false،
+-- فالتراجع يعرف يشيلها بدل ما يفتكر إن مفيش سجل وجود.
+alter table private.w2_policy_snapshot add column if not exists existed boolean not null default true;
+
+insert into private.w2_policy_snapshot (run_tag, schemaname, tablename, policyname, existed)
+select 'W2-04', 'public', c.tablename, c.policyname, false
+from _w2_policy_change_set c
+where not exists (select 1 from pg_policies p
+                   where p.schemaname = 'public' and p.tablename = c.tablename and p.policyname = c.policyname);
+
+do $$
+declare _n int;
+begin
+  select count(*) into _n from private.w2_policy_snapshot where run_tag = 'W2-04';
+  if _n <> 5 then
+    raise exception 'W2-04: سجل ناقص — % صف بدل ٥ لسياسات مجموعة التغيير', _n;
+  end if;
+end $$;
+
 -- ١) invoice_items DELETE: إسقاط سياسة الدور المفتوحة + سياسة واحدة مقيّدة
 drop policy if exists invoice_items_delete_policy on public.invoice_items;
 drop policy if exists invoice_items_delete_permission_gate on public.invoice_items;
