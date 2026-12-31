@@ -28,9 +28,7 @@ export function SectionCard({
           </span>
         ) : null}
         {hint ? (
-          <span className="ms-auto text-2xs text-muted-foreground">
-            {hint}
-          </span>
+          <span className="ms-auto text-2xs text-muted-foreground">{hint}</span>
         ) : null}
       </header>
       <div className="p-3">{children}</div>

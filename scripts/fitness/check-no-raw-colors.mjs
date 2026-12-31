@@ -39,7 +39,8 @@ const EXTS = new Set([".ts", ".tsx"]);
 // #2026-0001 is not a colour, even though its first four digits look like
 // CSS #RGBA. Fragment links like #features and the Invoice #123 text fixture
 // are identifiers, not colours.
-const HEX_RE = /#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])/g;
+const HEX_RE =
+  /#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])/g;
 const FUNCTION_RE = /\brgba?\(\s*\d|\bhsla?\(\s*\d/;
 
 function hasRawColour(line) {

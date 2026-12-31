@@ -149,7 +149,9 @@ try {
       continue;
     }
     if (typeof entry.reason !== "string" || entry.reason.trim().length < 15) {
-      exceptionErrors.push(`design-token exception has no written reason: ${entry.file}`);
+      exceptionErrors.push(
+        `design-token exception has no written reason: ${entry.file}`,
+      );
       continue;
     }
     if (exceptions.has(entry.file)) {
@@ -160,7 +162,9 @@ try {
   }
 } catch (error) {
   if (error.code !== "ENOENT")
-    exceptionErrors.push(`could not read design-token exceptions: ${error.message}`);
+    exceptionErrors.push(
+      `could not read design-token exceptions: ${error.message}`,
+    );
 }
 
 for (const file of exceptions.keys()) {
@@ -203,7 +207,9 @@ for (const [file, hits] of Object.entries(baseline)) {
 }
 
 if (problems.length || exceptionErrors.length) {
-  console.error("design-tokens: new hardcoded values or exception errors found\n");
+  console.error(
+    "design-tokens: new hardcoded values or exception errors found\n",
+  );
   for (const p of problems) {
     console.error(
       `  ${p.file}  [${p.rule}] ${p.found} found, ${p.allowed} allowed`,
