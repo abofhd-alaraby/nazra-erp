@@ -16,11 +16,20 @@ expect() {
   fi
 }
 expect "T1 اللوحة بترجع للمستخدم المصرّح بلا خطأ (موجب)" 'customers_count' "begin; set local role authenticated; select set_config('request.jwt.claim.sub','$U_ADMIN',true); select public.get_dashboard_overview()::text; rollback;"
-expect "T2 بند منتجه من شركة تانية = استثناء صريح" 'DASHBOARD_TENANT_MISMATCH' "begin;
+# الرفض بيتأكد من الاتنين: الـSQLSTATE (العقد الثابت) ونص الرسالة (اللي المستخدم بيشوفه).
+# الدالة بترمي ERRCODE = '42501' صراحةً (insufficient_privilege) مع رسالة DASHBOARD_TENANT_MISMATCH،
+# فالاختبار بيمسك الاستثناء ويطابق الاتنين مع بعض — تغيير أي واحد منهم بيفشّل الاختبار.
+expect "T2 بند منتجه من شركة تانية = استثناء صريح (42501 + النص)" 'CAUGHT:42501[|]DASHBOARD_TENANT_MISMATCH' "begin;
 insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000aa','W2-D1-1','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001');
 insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000aa','99999999-0000-0000-0000-000000000002',1,10,10,'$TA');
 set local role authenticated; select set_config('request.jwt.claim.sub','$U_ADMIN',true);
-select public.get_dashboard_overview()::text; rollback;"
+do \$\$ begin
+  perform public.get_dashboard_overview();
+  raise notice 'CAUGHT:NO_EXCEPTION|اللوحة عدّت من غير رفض';
+exception when others then
+  raise notice 'CAUGHT:%|%', SQLSTATE, SQLERRM;
+end \$\$;
+rollback;"
 expect "T3 بند سليم من شركة الفاتورة نفسها بيعدّي (موجب)" 'customers_count' "begin;
 insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000bb','W2-D1-2','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001');
 insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000bb','99999999-0000-0000-0000-000000000001',1,10,10,'$TA');
