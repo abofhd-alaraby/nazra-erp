@@ -34,8 +34,14 @@ begin
 
   raise notice 'PHASE1: db=% handle_new_user md5=% len=%', current_database(), v_md5, v_len;
 
-  if v_md5 not in ('672dc9c51f15e54770de0a4b42e91b7e', '8f3ce1db88da13ad3cec09116968cf03') then
-    raise exception 'PHASE1_GUARD: handle_new_user مختلفة عن المنشورة (md5=%, len=%) — الحزمة اتوقفت', v_md5, v_len
+  -- التلاتة المعروفين: نص المنشورة، نص الحزمة، ونص البناء النظيف من المستودع
+  -- (20261228210000_h01_single_company_provisioning — بروفايل بس، من غير شركة
+  -- ولا عضوية). التالت مقاس: md5=44ee4017256e80aff75f319cf064489b · len=382.
+  -- أي نص رابع = وقف.
+  if v_md5 not in ('672dc9c51f15e54770de0a4b42e91b7e',
+                   '8f3ce1db88da13ad3cec09116968cf03',
+                   '44ee4017256e80aff75f319cf064489b') then
+    raise exception 'PHASE1_GUARD: handle_new_user مختلفة عن المنشورة وعن بناء المستودع (md5=%, len=%) — الحزمة اتوقفت', v_md5, v_len
       using hint = 'اقرأ نص الدالة من الكتالوج وقارنه قبل التطبيق.';
   end if;
 
