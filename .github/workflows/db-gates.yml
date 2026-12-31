@@ -61,6 +61,18 @@ jobs:
         name: No psql meta-command in a migration
         run: node scripts/db/check-migration-meta-commands.mjs
 
+      # A guard fingerprint is only worth what its source is worth: read it from a
+      # database carrying the leftovers of an experiment and the guard goes green
+      # on the wrong database. Every entry is recomputed from the migration that
+      # produced it, that migration must still be the baseline version, and a
+      # `guard` entry must name the clean build it came from. --selftest runs
+      # first, so the gate proves it bites before it reports.
+      - id: fingerprints
+        name: Guard fingerprints come from the declared baseline
+        run: |
+          node scripts/db/check-guard-fingerprints.mjs --selftest
+          node scripts/db/check-guard-fingerprints.mjs
+
       - id: init
         name: Local Supabase config
         run: |
@@ -110,6 +122,7 @@ jobs:
           O_VERSIONS: ${{ steps.versions.outcome }}
           O_IMMUTABLE: ${{ steps.immutable.outcome }}
           O_META: ${{ steps.meta.outcome }}
+          O_FINGERPRINTS: ${{ steps.fingerprints.outcome }}
           O_INIT: ${{ steps.init.outcome }}
           O_START: ${{ steps.start.outcome }}
           O_RESET: ${{ steps.reset.outcome }}
@@ -120,6 +133,7 @@ jobs:
             "versions:$O_VERSIONS" \
             "immutable:$O_IMMUTABLE" \
             "meta-commands:$O_META" \
+            "guard-fingerprints:$O_FINGERPRINTS" \
             "init:$O_INIT" \
             "start:$O_START" \
             "build-from-scratch:$O_RESET" \

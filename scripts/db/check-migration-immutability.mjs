@@ -28,6 +28,10 @@
 //      already applied the newer one will still run this, but in a different
 //      order than a database built from scratch)
 //
+// The same baseline is the provenance source for scripts/db/check-guard-fingerprints.mjs:
+// a guard fingerprint records the sha256 of the migration that produced it, taken
+// from this file. One baseline, two gates - edit a migration and both go red.
+//
 // The baseline only ever grows. --write appends new files and REFUSES to rewrite
 // an existing entry, so this tool cannot be used to bless an edit. The only way
 // to change an applied migration is to edit the baseline by hand in a commit
