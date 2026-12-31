@@ -19,6 +19,7 @@ import { DashboardChip } from "./_shared/DashboardChip";
 import { formatCompactEGP, formatEGP } from "@/lib/format/money";
 import { BasisNote } from "@/components/reports/BasisNote";
 import { useSectionAccess } from "@/hooks/useSectionAccess";
+import type { DashboardIntegrity } from "@/hooks/useDashboardData";
 
 export interface FinancialKPIData {
   todayRevenue: number;
@@ -28,10 +29,17 @@ export interface FinancialKPIData {
   cashBalance: number;
   pendingApprovals: number;
   dsoDays: number | null;
-  grossMarginValue: number;
-  grossMarginPct: number;
+  /**
+   * null = the server withheld the margin because the month's line items point at
+   * another company's products. "Not available" is not zero, and must not be drawn
+   * as one: an incomplete margin shown as 0% reads as a real, terrible margin.
+   */
+  grossMarginValue: number | null;
+  grossMarginPct: number | null;
   /** The money gate answered: show the reason, never a zero standing in for an amount. */
   moneyRestricted?: boolean;
+  /** The server's partial-answer marker (`code`, `partial_fields`, `suspect_rows`). */
+  integrity?: DashboardIntegrity | null;
 }
 
 interface FinancialKPIRowProps {
@@ -44,10 +52,14 @@ interface KpiCard {
   value: string;
   /** exact amount shown on hover for compact money values */
   exact?: string;
+  /** hover text when there is no amount to show (a reason, not a number) */
+  title?: string;
   icon: LucideIcon;
   tone: "primary" | "success" | "warning" | "destructive" | "info";
   href?: string;
   hint?: string;
+  /** the server's partial-answer code, carried so the withheld state is inspectable */
+  integrityCode?: string;
 }
 
 const fmtCurrency = (n: number) => formatCompactEGP(n);
@@ -85,6 +97,10 @@ const toneClasses: Record<
 
 const MONEY_RESTRICTED_LABEL = "مش من حقك تشوف المبالغ";
 
+/** Why the margin is missing. The card says this instead of a number. */
+const MARGIN_WITHHELD_REASON =
+  "الهامش غير متاح: فيه بنود فواتير مربوطة بمنتج شركة تانية، فالرقم مش كامل. ده مش صفر.";
+
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
   const Icon = card.icon;
@@ -121,7 +137,8 @@ const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
           </p>
           <p
             data-amount={card.exact !== undefined ? "" : undefined}
-            title={card.exact}
+            data-integrity={card.integrityCode}
+            title={card.title ?? card.exact}
             dir={card.exact && card.value !== "—" ? "ltr" : undefined}
             className="text-sm sm:text-lg xl:text-xl font-bold mt-0.5 whitespace-nowrap tabular-nums leading-tight"
           >
@@ -184,6 +201,13 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
 
   if (!data) return null;
 
+  // Withheld = the fields are null, or the server's marker says the answer is partial.
+  // Either one is enough: the marker is the server's word, the null is the payload.
+  const marginAvailable =
+    data.grossMarginPct != null &&
+    data.grossMarginValue != null &&
+    data.integrity?.code !== "DASHBOARD_DATA_INCOMPLETE";
+
   const cards: KpiCard[] = [
     {
       label: "إيرادات اليوم",
@@ -202,17 +226,30 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
       href: "/reports",
     },
     {
+      // The server withholds both margin fields together and says so in `integrity`.
+      // A withheld margin shows the reason, keeps a neutral tone (a null used to fall
+      // through both comparisons into "destructive"), and never prints 0.
       label: "هامش الربح (شهري)",
-      value: `${data.grossMarginPct}%`,
+      ...(marginAvailable
+        ? {
+            value: `${data.grossMarginPct}%`,
+            hint: fmtCurrency(data.grossMarginValue as number),
+            tone:
+              (data.grossMarginPct as number) >= 20
+                ? "success"
+                : (data.grossMarginPct as number) >= 10
+                  ? "warning"
+                  : "destructive",
+          }
+        : {
+            value: "غير متاح",
+            title: MARGIN_WITHHELD_REASON,
+            hint: "بيانات ناقصة — مش صفر",
+            tone: "info",
+            integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
+          }),
       icon: Percent,
-      tone:
-        data.grossMarginPct >= 20
-          ? "success"
-          : data.grossMarginPct >= 10
-            ? "warning"
-            : "destructive",
       href: "/reports",
-      hint: fmtCurrency(data.grossMarginValue),
     },
     {
       label: "مستحقات العملاء",
