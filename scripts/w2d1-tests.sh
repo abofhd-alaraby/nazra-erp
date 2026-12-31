@@ -107,15 +107,19 @@ expect_eq "T7c قيمة الهامش ظاهرة زي الأساس" "$BASE_MARGIN
 
 # T8 (مراجعة #96) ثغرة المقام: بند لشركة تانية **مش** داخل الهامش ولا الفحص (لأن
 # الاتنين بيشترطوا ii.tenant_id = v_tenant)، لكن إجمالي فاتورته **داخل مقام النسبة**
-# (mtd_revenue). النتيجة: النسبة بتتغيّر بلا أي علامة. الاختبار ده بيثبت السلوك
-# الحالي صريح — مش بيدّعي إنه صح.
+# (mtd_revenue). القرار (٣١ ديسمبر): **نعلّمها** بنفس علامة الاتساق بدل ما نسيب
+# نسبة بتقارن مجموعتين مختلفتين تبان رقم عادي. الحساب نفسه ما اتلمسش.
 OUT_DEN=$(probe "$CLEAN
 insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000e1','W2-D1-DEN','paid','approved','$TA',100,100,'88888888-0000-0000-0000-000000000001');
 insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e1','99999999-0000-0000-0000-000000000001',1,100,100,'$TB');")
 expect_eq "T8a بند شركة تانية مش بيتحسب مشتبهًا" '"suspect_rows": 0' "$(printf '%s' "$OUT_DEN" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T8b الهامش من صفوف شركتنا بس" '"gross_margin_value": 10.00' "$(margin_of "$OUT_DEN")"
-expect_eq "T8c النسبة اتغيّرت بسبب المقام (١٠/١١٠)" '"gross_margin_pct": 9.1' "$(printf '%s' "$OUT_DEN" | grep -o '\"gross_margin_pct\": [^,}]*')"
-expect_eq "T8d مفيش علامة على التغيّر ده" '"code": null' "$(printf '%s' "$OUT_DEN" | grep -o '\"code\": [^,}]*')"
+expect_eq "T8c النسبة محجوبة (البسط والمقام من مجموعتين)" '"gross_margin_pct": null' "$(printf '%s' "$OUT_DEN" | grep -o '\"gross_margin_pct\": [^,}]*')"
+expect_eq "T8d الكود نفسه بيعلّم الحالة" '"code": "DASHBOARD_DATA_INCOMPLETE"' "$(printf '%s' "$OUT_DEN" | grep -o '\"code\": \"[A-Z_]*\"' | head -1)"
+PF=$(printf '%s' "$OUT_DEN" | grep -o '\"partial_fields\": \[[^]]*\]')
+if printf '%s' "$PF" | grep -q 'gross_margin_pct' && ! printf '%s' "$PF" | grep -q 'gross_margin_value'; then
+  echo "PASS  T8e partial_fields بيسمّي النسبة بس مش الهامش: $PF"; pass=$((pass+1))
+else echo "FAIL  T8e partial_fields مش مضبوط: $PF"; fail=$((fail+1)); fi
 
 # T9 (مراجعة #96) تكلفة معروفة: الصنف '...0003' تكلفته ٤. ١ × (١٠ − ٤) = ٦.٠٠.
 # مع T3d (صنف تكلفته NULL ⇒ ١٠.٠٠) الاتنين بيفرّقوا بين «تكلفة مش معروفة اتحسبت صفر»

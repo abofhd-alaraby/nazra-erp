@@ -92,6 +92,7 @@ DECLARE
   v_gross_margin_value numeric;
   v_gross_margin_pct numeric;
   v_suspect int := 0;
+  v_denom_gap int := 0;
   v_thirty timestamptz := now() - interval '30 days';
   v_sixty timestamptz := now() - interval '60 days';
   v_ninety timestamptz := now() - interval '90 days';
@@ -179,11 +180,24 @@ BEGIN
      AND ii.product_id IS NOT NULL
      AND p.id IS NULL;
 
+  -- (مراجعة #96، قرار ٣١ ديسمبر) ثغرة المقام: بند **مش من صفوف شركتنا** (ii.tenant_id
+  -- مختلف أو فاضي) على فاتورة معتمدة في الشهر — البند مش داخل الهامش ولا الفحص،
+  -- لكن إجمالي فاتورته **داخل** مقام النسبة (mtd_revenue). النسبة ساعتها بتقارن
+  -- بسط ومقام من مجموعتين مختلفتين، فبتطلع رقم مش اللي بيبان. مش بنلمس الحساب
+  -- (شيل إجمالي الفاتورة من المقام قرار أكبر) — بنعلّم النسبة كجزئية.
+  SELECT count(*) INTO v_denom_gap
+  FROM invoice_items ii
+    JOIN invoices inv ON inv.id = ii.invoice_id
+   WHERE inv.tenant_id = v_tenant
+     AND inv.created_at >= v_month_start
+     AND public.is_approved_invoice(inv.status, inv.approval_status)
+     AND ii.tenant_id IS DISTINCT FROM v_tenant;
+
   -- (مراجعة #96) سطر لوج واحد لكل شركة في المعاملة الواحدة — اللوحة بتتنادى كتير،
   -- وتكرار نفس السطر مش بيضيف دليل، بيغرق اللي بيدوّر.
-  IF v_suspect > 0 THEN
+  IF v_suspect > 0 OR v_denom_gap > 0 THEN
     IF coalesce(current_setting('w2d1.integrity_logged', true), '') IS DISTINCT FROM v_tenant::text THEN
-      RAISE LOG 'DASHBOARD_DATA_INCOMPLETE: % بند في شركة % بيشاور على شركة تانية داخل نافذة الشهر — حقول الهامش محجوبة', v_suspect, v_tenant;
+      RAISE LOG 'DASHBOARD_DATA_INCOMPLETE: شركة % — بنود مشتبهة % (هامش محجوب) · بنود بره مجموعة الهامش وجوه المقام % (نسبة محجوبة)', v_tenant, v_suspect, v_denom_gap;
       PERFORM set_config('w2d1.integrity_logged', v_tenant::text, true);
     END IF;
   END IF;
@@ -204,6 +218,12 @@ BEGIN
     v_gross_margin_pct := NULL;
   END IF;
 
+  -- النسبة بتتحجب لما البسط والمقام ما يبقوش من نفس المجموعة (ثغرة المقام)،
+  -- حتى لو الهامش نفسه سليم.
+  IF v_suspect = 0 AND v_denom_gap > 0 THEN
+    v_gross_margin_pct := NULL;
+  END IF;
+
   RETURN jsonb_build_object(
     'customers_count', v_customers, 'products_count', v_products,
     'invoices_count', v_invoices, 'quotations_count', v_quotations,
@@ -217,10 +237,11 @@ BEGIN
     -- البند ٢: علامة صريحة بدل رقم ناقص. الحقول المتأثرة مذكورة بالاسم.
     'integrity', jsonb_build_object(
       'suspect_rows', v_suspect,
-      'partial_fields', CASE WHEN v_suspect > 0
-                             THEN jsonb_build_array('gross_margin_value', 'gross_margin_pct')
-                             ELSE '[]'::jsonb END,
-      'code', CASE WHEN v_suspect > 0 THEN 'DASHBOARD_DATA_INCOMPLETE' ELSE NULL END),
+      'partial_fields', CASE
+        WHEN v_suspect > 0 THEN jsonb_build_array('gross_margin_value', 'gross_margin_pct')
+        WHEN v_denom_gap > 0 THEN jsonb_build_array('gross_margin_pct')
+        ELSE '[]'::jsonb END,
+      'code', CASE WHEN v_suspect > 0 OR v_denom_gap > 0 THEN 'DASHBOARD_DATA_INCOMPLETE' ELSE NULL END),
     -- البند ١: الشركة اللي اتقرأت أرقامها ظاهرة في النتيجة — قابلة للفحص.
     'tenant', jsonb_build_object('id', v_tenant,
                                  'name', (SELECT t.name FROM public.tenants t WHERE t.id = v_tenant))

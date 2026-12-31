@@ -99,7 +99,7 @@ const MONEY_RESTRICTED_LABEL = "مش من حقك تشوف المبالغ";
 
 /** Why the margin is missing. The card says this instead of a number. */
 const MARGIN_WITHHELD_REASON =
-  "الهامش غير متاح: فيه بنود فواتير مربوطة بمنتج شركة تانية، فالرقم مش كامل. ده مش صفر.";
+  "الهامش غير متاح: فيه بنود في الشهر مش من صفوف شركتنا (أو منتجها مش من شركتنا)، فالرقم مش كامل. ده مش صفر.";
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
