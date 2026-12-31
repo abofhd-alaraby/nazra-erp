@@ -64,7 +64,7 @@
 | `20261228210000_h08b_void_invoice_idempotent.sql` | H08b-٢ | `037429ac79e0ef93…` | إلغاء واحد + ALREADY_VOIDED |
 | `20261228220000_h08c_amount_locks_nokey.sql` | H08c | `0db84cd380d72499…` | FOR NO KEY UPDATE على المبالغ — صفر جمود مقابل ٣١ |
 
-مرافق: `h08b-rollback-v3.sql` · `h08c-rollback.sql` · `lostupdate_test.sh` · `new_recompute.sql` · `new_sync.sql` · `orig_recompute.sql` · `orig_sync.sql` · `orig_void_invoice.sql` · `void_race3.sh` · `writers.md`
+مرافق: `20261228203000_h08b_void_invoice_lock.rollback.sql` · `20261228220000_h08c_amount_locks_nokey.rollback.sql` · `lostupdate_test.sh` · `new_recompute.sql` · `new_sync.sql` · `orig_recompute.sql` · `orig_sync.sql` · `orig_void_invoice.sql` · `void_race3.sh` · `writers.md`
 
 ### `02-accounts/`
 
@@ -76,7 +76,7 @@
 |---|---|---|---|
 | `20261230190000_acc01_chart_parents.sql` | ACC-01 | `35839f8dbd86b18e…` | آباء الحسابات 1250 · 1290 · 4120 لكل مستأجر |
 
-مرافق: `acc01-rollback.sql`
+مرافق: `20261230190000_acc01_chart_parents.rollback.sql`
 
 ### `03-cogs/`
 
@@ -89,7 +89,7 @@
 | `20261231120000_cogs_invoice_cost.sql` | COGS-01-١ | `79e4aa12d170a341…` | nz_invoice_cost_lines — سطور تكلفة البضاعة |
 | `20261231120001_cogs_approve_patch.sql` | COGS-01-٢ | `98dd1399bb61e1b8…` | ضمّ سطور التكلفة لقيد الفاتورة |
 
-مرافق: `cogs-rollback.sql` · `contract.md` · `orig_approve.sql` · `test_cogs.sh`
+مرافق: `20261231120000_cogs_invoice_cost.rollback.sql` · `contract.md` · `orig_approve.sql` · `test_cogs.sh`
 
 ### `04-vat/`
 
@@ -101,7 +101,7 @@
 |---|---|---|---|
 | `20261231150000_cnvat.sql` | CNVAT-01 | `7431cc350c27d775…` | عكس ض.ق.م على إشعار الدائن (2120 مدين) |
 
-مرافق: `cnvat-rollback.sql` · `orig.sql`
+مرافق: `20261231150000_cnvat.rollback.sql` · `orig.sql`
 
 ### `05-returns/`
 
@@ -113,7 +113,7 @@
 |---|---|---|---|
 | `20261231170000_ret4120.sql` | RET4120 | `a687b0b38027540e…` | SALES_RETURNS 4100 ← 4120 |
 
-مرافق: `orig_ensure.sql` · `ret4120-rollback.sql`
+مرافق: `orig_ensure.sql` · `20261231170000_ret4120.rollback.sql`
 
 ### `06-vat-correction/`
 
@@ -125,7 +125,7 @@
 |---|---|---|---|
 | `20261231180000_cn21_vat_correction.sql` | CN21 | `6b7dd52a409e7247…` | تصحيح ض.ق.م لـ٢١ إشعار قديم — 41,955.76 |
 
-مرافق: `cn21-rollback.sql`
+مرافق: `20261231180000_cn21_vat_correction.rollback.sql`
 
 ### `07-costing/`
 
@@ -139,7 +139,7 @@
 | `20261231200000_wac_apply_gr.sql` | WAC-01-٢ | `4ae7f55d77ff5d0b…` | تطبيق المتوسط عند الاستلام |
 | `20261231220000_cost_precision.sql` | COST6 | `5a744f0adccc5a31…` | cost_price ← numeric(18,6)؛ الفرق ← 0.00 |
 
-مرافق: `cost6-rollback.sql` · `fn_ivmv.sql` · `orig_apply_gr.sql` · `wac-rollback.sql`
+مرافق: `20261231220000_cost_precision.rollback.sql` · `fn_ivmv.sql` · `orig_apply_gr.sql` · `20261231195000_wac_function.rollback.sql`
 
 ### `08-materialized-views/`
 
@@ -152,7 +152,7 @@
 | `20261231233000_mv_revival.sql` | MVFIX | `7c25c76054f33348…` | إحياء ٥ MVs + عزل خطأ لكل واحدة |
 | `20270101000000_mvss.sql` | MVSS | `b9a805d5ab080047…` | ملخص المبيعات 12.0M ← 10.3M (المسودات خرجت) |
 
-مرافق: `fn.sql` · `mvfix-rollback.sql` · `mvss-rollback.sql` · `orig_refresh_cust.sql` · `orig_refresh_ent.sql`
+مرافق: `fn.sql` · `20261231233000_mv_revival.rollback.sql` · `20270101000000_mvss.rollback.sql` · `orig_refresh_cust.sql` · `orig_refresh_ent.sql`
 
 ### `09-guards/`
 
@@ -164,7 +164,7 @@
 |---|---|---|---|
 | `20270101010000_guard_tenant.sql` | GUARD-TENANT | `83c562399418cd10…` | حارسان بيعدّوا صامتين لما مفيش مستأجر |
 
-مرافق: `guard-tenant-rollback.sql` · `new_exp.sql` · `new_inv.sql` · `orig_exp.sql` · `orig_inv.sql`
+مرافق: `20270101010000_guard_tenant.rollback.sql` · `new_exp.sql` · `new_inv.sql` · `orig_exp.sql` · `orig_inv.sql`
 
 ### `10-documents/`
 
@@ -177,7 +177,7 @@
 | `20270101020000_doc01_owner.sql` | DOC-01-١ | `c505a546ece3729f…` | nz_invoice_owns_stock + nz_invoice_move_stock |
 | `20270101030000_doc01_full.sql` | DOC-01-٢ | `1b27af0b27020d57…` | ربط الفاتورة بحركة المخزون والتكلفة |
 
-مرافق: `doc01-rollback.sql` · `orig_approve.sql` · `orig_dn.sql`
+مرافق: `20270101020000_doc01_owner.rollback.sql` · `orig_approve.sql` · `orig_dn.sql`
 
 ---
 
