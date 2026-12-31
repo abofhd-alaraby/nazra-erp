@@ -4,6 +4,7 @@
 نص المنشورة بالحرف · ترتيب طوبولوجي حسب الاعتماديات بين الدوال دي نفسها ·
 rollback بحارس أساس.
 """
+import re
 from _txn import ensure_txn
 from _version import assert_unique
 import argparse, json, os, re, sys
@@ -83,8 +84,20 @@ def main():
          "-- الحزمة التانية: دوال موجودة على المنشورة بس — نص المنشورة بالحرف.",
          f"-- العدد: {len(order)} دالة · الترتيب طوبولوجي حسب الاعتماديات بينهم.",
          f"-- دورات اعتماديات: {len(cyc)}" + (f" ({', '.join(cyc)})" if cyc else ""), ""]
+    # انحراف معلن: التعريف الثلاثي لـ_has_posted_journal على المنشورة فيه
+    # `_tenant_id uuid DEFAULT NULL`. الـDEFAULT بيخلّي النداء الثنائي
+    # `_has_posted_journal('approved', id)` ملتبسًا بين توقيعين ⇒
+    # `ERROR: function public._has_posted_journal(unknown, uuid) is not unique`
+    # وقت التنفيذ (اعتماد فاتورة/تسجيل دفعة). فبيتشال هنا، والتوقيعين بيفضلوا.
+    NO_DEFAULT = {"_has_posted_journal(text,uuid,uuid)"}
+
+    def _strip_default(key, body):
+        if key not in NO_DEFAULT:
+            return body
+        return re.sub(r"\s+DEFAULT\s+NULL(::[\w\[\] ]+)?(?=[,\n)])", "", body, count=1)
+
     for n in order:
-        L += [f"-- ===== {names[n]['key']} =====", _qualify(_semi(names[n]["pub_def"])), ""]
+        L += [f"-- ===== {names[n]['key']} =====", _qualify(_strip_default(names[n]["key"], _semi(names[n]["pub_def"]))), ""]
     mig = os.path.join(a.outdir, f"{a.version}_{a.name}.sql")
     open(mig, "w", encoding="utf-8").write("\n".join(L))
 

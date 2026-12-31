@@ -41,6 +41,13 @@ insert into public.user_tenants(user_id,tenant_id,role,is_default) values
 insert into public.user_roles(user_id,tenant_id,role) values
  ('d1000000-0000-0000-0000-000000000001','d1000000-0000-0000-0000-0000000000a1','admin') on conflict do nothing;
 
+-- الاعتماد بيتطلب هوية مستخدم (تريجر APPROVAL_PERMISSION_REQUIRED)، فبيتعمل بعد المستخدم.
+-- الاعتماد بيتطلب هوية مستخدم (تريجر APPROVAL_PERMISSION_REQUIRED)، والتريجرات نفسها
+-- مش موضوع الاختبار — فالتحديث بيتم بلا تريجرات جوه المعاملة وبس.
+set local session_replication_role = replica;
+update public.invoices set status='approved', approval_status='approved' where id='d1000000-0000-0000-0000-0000000000e1';
+set local session_replication_role = origin;
+
 do $$
 declare
   v_a1 jsonb; v_a2 jsonb; v_a3 jsonb;

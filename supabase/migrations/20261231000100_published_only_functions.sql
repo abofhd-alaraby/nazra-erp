@@ -30,7 +30,7 @@ END;
 $function$;
 
 -- ===== _has_posted_journal(text,uuid,uuid) =====
-CREATE OR REPLACE FUNCTION public._has_posted_journal(_source_type text, _source_id uuid, _tenant_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public._has_posted_journal(_source_type text, _source_id uuid, _tenant_id uuid)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
