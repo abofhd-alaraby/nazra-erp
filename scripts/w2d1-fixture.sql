@@ -1,9 +1,15 @@
 -- حارس (مراجعة #96، البند ٥): السكربت بيعدّل بيانات، فممنوع يشتغل على أي قاعدة
 -- برّه قائمة المختبر المعتمدة. قاعدة Supabase المنشورة اسمها `postgres` — بتترفض.
+-- حارس (مراجعة #96، البند ٥): السكربت بيعدّل بيانات. القاعدة: **محلي مقابل بعيد**،
+-- مش «اسم في قايمة». الاتصال بسوكيت محلي (inet_server_addr() = NULL) أو عبر
+-- loopback (127.0.0.0/8 · ::1) مسموح — ده اللي بيغطي اللاب وقاعدة الـCI
+-- (`supabase start` بيطلّع DB_URL على 127.0.0.1). أي عنوان تاني = قاعدة بعيدة ⇒ رفض.
 do $$
+declare _addr inet := inet_server_addr();
 begin
-  if current_database() !~ '^(nazra|d1m|w2lab)' then
-    raise exception 'W2-D1 fixture: قاعدة % مش من قائمة المختبر المعتمدة — مفيش تعديل بيانات', current_database();
+  if _addr is not null
+     and not (_addr << inet '127.0.0.0/8' or _addr = '::1'::inet) then
+    raise exception 'W2-D1 fixture: اتصال بعيد (%) — مفيش تعديل بيانات', _addr;
   end if;
 end $$;
 
