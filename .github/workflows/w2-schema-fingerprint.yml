@@ -1,4 +1,4 @@
-name: W2 schema fingerprint
+name: W2 schema fingerprint (rollback leaves no residue)
 
 on:
   pull_request:
@@ -13,22 +13,45 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: nazra
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      DB: postgres://postgres:postgres@localhost:5432/nazra
+      PGURL: postgres://postgres:postgres@localhost:5432
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: شيم البيئة (auth/storage/extensions) — نفس شيم بناء المخطط
-        run: psql "$DB" -v ON_ERROR_STOP=1 -f scripts/w2-ci-shim.sql
-      - name: تطبيق الترحيلات بالترتيب
+
+      - name: بناء قاعدتين — نضيفة، وواحدة اتطبقت عليها الحزم واتراجعت
         run: |
           set -euo pipefail
-          for f in $(ls supabase/migrations/*.sql | sort); do
-            echo "→ $f"
-            psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$f"
+          psql "$PGURL/postgres" -c "create database w2_clean" -c "create database w2_roundtrip"
+          for db in w2_clean w2_roundtrip; do
+            psql "$PGURL/$db" -X -q -v ON_ERROR_STOP=1 -f scripts/w2-ci-shim.sql
+            for f in $(ls supabase/migrations/*.sql | sort); do
+              psql "$PGURL/$db" -X -q -v ON_ERROR_STOP=1 -f "$f"
+            done
           done
-      - name: بصمة المخطط لازم تطابق الأساس
-        run: scripts/w2-schema-compare.sh
+          for f in $(ls supabase/migrations/2026123101*.sql | sort); do
+            psql "$PGURL/w2_roundtrip" -X -q -v ON_ERROR_STOP=1 -f "$f"
+          done
+          for f in $(ls supabase/rollbacks/2026123101*_rollback.sql | sort); do
+            psql "$PGURL/w2_roundtrip" -X -q -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: البصمة: النضيف مقابل اللي رجع
+        run: |
+          set -euo pipefail
+          psql "$PGURL/w2_clean"     -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/clean.txt
+          psql "$PGURL/w2_roundtrip" -X -At -f scripts/w2-schema-fingerprint.sql | sort > /tmp/rt.txt
+          diff /tmp/clean.txt /tmp/rt.txt > /tmp/d.txt || true
+          echo "أسطر محذوفة: $(grep -c '^<' /tmp/d.txt || true) · مضافة: $(grep -c '^>' /tmp/d.txt || true)"
+          # المسموح الوحيد: جداول لقطات الموجة ٢ (وفهارسها وقيودها)
+          unexpected=$(grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)\|private\.w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' | wc -l)
+          removed=$(grep -c '^<' /tmp/d.txt || true)
+          if [ "$removed" -ne 0 ] || [ "$unexpected" -ne 0 ]; then
+            echo "التراجع ساب أثر غير متوقع:"; head -60 /tmp/d.txt; exit 1
+          fi
+          if grep '^>' /tmp/d.txt | grep -qE '^> (tab|col|acl|sch|dacl)\|'; then
+            echo "جداول اللقطات عليها منح لدور عميل:"; grep '^>' /tmp/d.txt | grep -E '^> (tab|col|acl|sch|dacl)\|'; exit 1
+          fi
+          echo "التراجع رجّع كل كائن قديم (صفر سطر محذوف) والأثر الوحيد جداول اللقطات الستة بلا منح"
