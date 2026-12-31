@@ -1,11 +1,11 @@
--- rollback: 20261231040000_function_execute_grants_match_published
+-- rollback: 20261231050000_function_execute_grants_match_published
 -- يرجّع ACL البناء اللي كان قبل الميجريشن (منقول من الكتالوج وقت التوليد).
 -- الحارس: بيتوقف لو أي توقيع مش موجود.
 
 do $guard$
 begin
   if to_regprocedure('private.can_view_money(text)') is null then
-    raise exception 'rollback 20261231040000: الدوال مش موجودة — الرجوع متوقف';
+    raise exception 'rollback 20261231050000: الدوال مش موجودة — الرجوع متوقف';
   end if;
 end $guard$;
 
