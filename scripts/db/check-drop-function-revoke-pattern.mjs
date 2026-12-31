@@ -15,32 +15,30 @@
 // FAILING IT DOES NOT MEAN THE ACL IS OPEN.
 // Both need a measurement on a database; this only saves time before that.
 //
-// The reviewer measured this checker against synthetic inputs and found it both
-// too loose and too tight: cases passed where the property did not hold, and cases
-// were rejected where it did. That measurement was made against an earlier version
-// of this file, so it does not describe this one - re-run those cases to get the
-// current number. Four of the reported gaps are closed (2026-12-31):
-//   - a revoke inside a comment or a string no longer counts: line comments, block
-//     comments, strings and dollar-quoted blocks are stripped before the scan
-//   - a revoke from anon only no longer counts: the revoke must name PUBLIC, which
-//     is the whole point - DROP resets to the PUBLIC default, not to anon
-//   - ON ROUTINE is accepted as ON FUNCTION
-//   - REVOKE ... ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC at or after the
-//     create satisfies it instead of being missed
-// The selftest grew to 13 cases, one per behaviour above plus the earlier ones.
+// IT DOES NOT READ A DATABASE, but "reads only" would be wrong: it writes two
+// things. The selftest writes fixtures under the system temp directory, and a run
+// appends a step summary to the file named by GITHUB_STEP_SUMMARY when that
+// variable is set. It writes nothing inside the repository and applies nothing.
 //
-// Still open, on purpose - limits, not bugs waiting for a fix:
-//   - a GRANT EXECUTE ... TO public after the revoke re-opens it, and this does not
-//     see it
-//   - a function created through dynamic SQL inside a DO block is never matched, so
-//     it is treated as never created
-//   - argument lists are still not compared: a revoke on one overload satisfies a
-//     create of another
+// THREE OUTCOMES PER FUNCTION, AND THE THIRD ONE FAILS:
+//   PRESENT    - created, and no DROP comes after its last CREATE: it exists at the
+//                end, so the pattern is checked.
+//   REMOVED    - a DROP comes after its last CREATE: it does not exist at the end,
+//                there is nothing left to grant, and that is not a violation.
+//   UNANALYSED - a CREATE or DROP FUNCTION appears somewhere this scan does not
+//                parse (dynamic SQL inside a dollar-quoted body), or a file cannot
+//                be read. Not analysed is not clean: it fails with exit 2. A
+//                construct nobody looked at must not read as a green check.
 //
-// The rule: for each function, if any DROP precedes its LAST creation in the
-// baseline, a REVOKE naming that function must come at or after that creation - in
-// the same file after the CREATE, or in a later migration. A revoke before the
-// drop does not count. A function dropped and never re-created is not checked.
+// The limits - file ordering, the precision of a function's identity, the schema
+// scope, and the privilege type - are written out in
+// docs/governance/GUARD_FINGERPRINTS.md, next to the cases this does not cover.
+//
+// The rule: for each function present at the end, if any DROP precedes its LAST
+// creation in the baseline, a REVOKE naming that function must come at or after
+// that creation - in the same file after the CREATE, or in a later migration. The
+// revoke must name PUBLIC: DROP resets to the PUBLIC default, not to anon. A
+// revoke before the drop does not count.
 //
 // usage: node scripts/db/check-drop-function-revoke-pattern.mjs [--selftest]
 // exit: 0 no pattern found · 1 the pattern is present · 2 cannot check
@@ -52,19 +50,28 @@ import {
   mkdtempSync,
   writeFileSync,
   appendFileSync,
+  rmSync,
 } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
 const NAME = "(?:public\\.|private\\.)?([\\w]+)";
+const UNANALYSED_BASELINE =
+  process.env.UNANALYSED_BASELINE ?? join(HERE, "unanalysed-baseline.txt");
+const sha256 = (p) =>
+  createHash("sha256")
+    .update(readFileSync(p, "utf8").replace(/\r\n/g, "\n"), "utf8")
+    .digest("hex");
 
-// strip what is not SQL: line comments, block comments, single-quoted strings and
-// dollar-quoted blocks. A revoke inside a comment is not a revoke, and neither is
-// one inside a function body that only runs if somebody calls it.
-function stripNoise(sql) {
+// Strip what is not SQL, so a revoke in a comment is not a revoke and a revoke
+// inside a function body is not one either. With keepDollar the dollar-quoted
+// blocks stay, which is how a construct inside a body gets noticed instead of
+// silently disappearing.
+function stripNoise(sql, keepDollar = false, keepStrings = false) {
   let out = "";
   let i = 0;
   const n = sql.length;
@@ -82,6 +89,7 @@ function stripNoise(sql) {
       continue;
     }
     if (c === "'") {
+      const start = i;
       i += 1;
       while (i < n) {
         if (sql[i] === "'") {
@@ -94,10 +102,12 @@ function stripNoise(sql) {
         }
         i += 1;
       }
-      out += " ";
+      // with keepStrings the literal stays, so a CREATE inside dynamic SQL is seen
+      // and reported as unanalysed instead of vanishing with the string
+      out += keepStrings ? sql.slice(start, i) : " ";
       continue;
     }
-    if (c === "$") {
+    if (c === "$" && !keepDollar) {
       const m = /^\$[A-Za-z_0-9]*\$/.exec(sql.slice(i));
       if (m) {
         const tag = m[0];
@@ -113,16 +123,39 @@ function stripNoise(sql) {
   return out;
 }
 
+const count = (text, re) => (text.match(re) ?? []).length;
+const CREATE_RE = /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\b/gi;
+const DROP_RE = /DROP\s+FUNCTION\b/gi;
+
 function scan(files) {
   const creates = new Map(); // name -> {file, at} (last one wins)
   const drops = new Map(); // name -> [{file, at}]
   const revokes = new Map(); // name -> [{file, at}] - only revokes FROM public
   const blankets = []; // REVOKE ... ON ALL FUNCTIONS IN SCHEMA <s> FROM public
+  const readErrors = []; // file -> message
+  const unanalysed = []; // {file, what, count}
   const push = (m, k, v) => (m.get(k) ?? m.set(k, []).get(k)).push(v);
   const ON = "(?:FUNCTION|ROUTINE)"; // ON ROUTINE is the same thing in SQL
   for (const p of files) {
-    const sql = stripNoise(readFileSync(p, "utf8"));
-    for (const m of sql.matchAll(
+    let raw;
+    try {
+      raw = readFileSync(p, "utf8");
+    } catch (e) {
+      readErrors.push({ file: p, message: e.message });
+      continue;
+    }
+    const cleaned = stripNoise(raw);
+    const withBodies = stripNoise(raw, true, true);
+    // a CREATE or DROP that exists in the file but not in the analysed text lives
+    // inside a dollar-quoted body: this scan did not look at it
+    for (const [re, what] of [
+      [CREATE_RE, "CREATE FUNCTION"],
+      [DROP_RE, "DROP FUNCTION"],
+    ]) {
+      const missing = count(withBodies, re) - count(cleaned, re);
+      if (missing > 0) unanalysed.push({ file: p, what, count: missing });
+    }
+    for (const m of cleaned.matchAll(
       new RegExp(
         `CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+${NAME}\\s*\\(`,
         "gi",
@@ -130,14 +163,14 @@ function scan(files) {
     )) {
       creates.set(m[1].toLowerCase(), { file: p, at: m.index });
     }
-    for (const m of sql.matchAll(
+    for (const m of cleaned.matchAll(
       new RegExp(`DROP\\s+FUNCTION\\s+(?:IF\\s+EXISTS\\s+)?${NAME}`, "gi"),
     )) {
       push(drops, m[1].toLowerCase(), { file: p, at: m.index });
     }
     // FROM public, or a list containing public. FROM anon alone does not remove the
     // PUBLIC default, and that is the mistake this whole file exists for.
-    for (const m of sql.matchAll(
+    for (const m of cleaned.matchAll(
       new RegExp(
         `REVOKE\\s+[^;]*?\\s+ON\\s+${ON}\\s+${NAME}[^;]*?\\bFROM\\b[^;]*?\\bPUBLIC\\b`,
         "gi",
@@ -145,7 +178,7 @@ function scan(files) {
     )) {
       push(revokes, m[1].toLowerCase(), { file: p, at: m.index });
     }
-    for (const m of sql.matchAll(
+    for (const m of cleaned.matchAll(
       new RegExp(
         `REVOKE\\s+[^;]*?\\s+ON\\s+ALL\\s+(?:FUNCTIONS|ROUTINES)\\s+IN\\s+SCHEMA\\s+(\\w+)[^;]*?\\bFROM\\b[^;]*?\\bPUBLIC\\b`,
         "gi",
@@ -154,52 +187,100 @@ function scan(files) {
       blankets.push({ file: p, at: m.index, schema: m[1].toLowerCase() });
     }
   }
-  return { creates, drops, revokes, blankets };
+  return { creates, drops, revokes, blankets, readErrors, unanalysed };
 }
 
-// returns [{name, createdIn, droppedIn}] - the functions where the pattern is present
+// [{name, createdIn, droppedIn}] - the functions present at the end where the
+// pattern is present; plus the ones that ended up removed, reported separately
 function pattern(files) {
   const { creates, drops, revokes, blankets } = scan(files);
-  const out = [];
+  const bad = [];
+  const removed = [];
   const after = (x, c) => x.file > c.file || (x.file === c.file && x.at > c.at);
   for (const [name, c] of creates) {
     const ds = (drops.get(name) ?? []).filter(
       (d) => d.file < c.file || (d.file === c.file && d.at < c.at),
     );
     if (!ds.length) continue; // created and never dropped: CREATE OR REPLACE keeps the ACL
+    // a drop after the last create means it does not exist at the end: nothing to grant
+    const later = (drops.get(name) ?? []).filter((d) => after(d, c));
+    if (later.length) {
+      removed.push({
+        name,
+        createdIn: c.file,
+        droppedIn: [...new Set(later.map((d) => d.file))],
+      });
+      continue;
+    }
     const rs = (revokes.get(name) ?? []).filter((r) => after(r, c));
+    if (rs.length) continue;
     // a blanket revoke over the schema covers every function that exists at that
     // point, so one at or after the create covers this one
     const bl = blankets.filter((b) => after(b, c) && b.schema === "public");
-    if (!rs.length && !bl.length)
-      out.push({
-        name,
-        createdIn: c.file,
-        droppedIn: [...new Set(ds.map((d) => d.file))],
-      });
+    if (bl.length) continue;
+    bad.push({
+      name,
+      createdIn: c.file,
+      droppedIn: [...new Set(ds.map((d) => d.file))],
+    });
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    bad: bad.sort((a, b) => a.name.localeCompare(b.name)),
+    removed: removed.sort((a, b) => a.name.localeCompare(b.name)),
+  };
 }
 
-// one entry point for the real directory and for the fixtures, so the scope cases
-// below exercise the same code the gate runs
-function evaluate(dir) {
+// one entry point for the real directory and for the fixtures, so the scope and
+// read-failure cases below exercise the same code the gate runs
+function evaluate(dir, baselinePath = UNANALYSED_BASELINE) {
   if (!existsSync(dir))
     return {
       code: 2,
       reason: `cannot read ${dir} - a gate that checked nothing is not a gate`,
     };
-  const files = readdirSync(dir)
-    .filter((f) => f.endsWith(".sql"))
-    .sort()
-    .map((f) => join(dir, f));
+  let files;
+  try {
+    files = readdirSync(dir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .map((f) => join(dir, f));
+  } catch (e) {
+    return { code: 2, reason: `cannot list ${dir}: ${e.message}` };
+  }
   if (!files.length)
     return {
       code: 2,
       reason: `no .sql files in ${dir} - a gate that checked nothing is not a gate`,
     };
-  const bad = pattern(files);
-  return { code: bad.length ? 1 : 0, bad, files };
+  const { readErrors, unanalysed } = scan(files);
+  const { bad, removed } = pattern(files);
+  // a construct this scan cannot parse is not clean. The only exception is a file
+  // listed by sha256 in unanalysed-baseline.txt with its reason written next to
+  // it, and editing that file takes the exception away.
+  const grandfathered = new Map();
+  if (existsSync(baselinePath)) {
+    for (const line of readFileSync(baselinePath, "utf8").split("\n")) {
+      const m = line.trim().match(/^([0-9a-f]{64})\s{2}(\S.*)$/);
+      if (m) grandfathered.set(m[2], m[1]);
+    }
+  }
+  const known = [];
+  const unknown = [];
+  for (const u of unanalysed) {
+    const h = grandfathered.get(u.file);
+    let current = null;
+    try {
+      current = sha256(u.file);
+    } catch {
+      current = null;
+    }
+    if (h && h === current) known.push(u);
+    else unknown.push(u);
+  }
+  let code = 0;
+  if (readErrors.length || unknown.length) code = 2;
+  else if (bad.length) code = 1;
+  return { code, bad, removed, readErrors, unanalysed: unknown, known, files };
 }
 
 function selftest() {
@@ -207,13 +288,16 @@ function selftest() {
   const mig = join(dir, "m");
   mkdirSync(mig, { recursive: true });
   const clear = () => {
-    for (const f of readdirSync(mig)) writeFileSync(join(mig, f), "");
+    // rmSync, not writeFileSync(""): one fixture is a directory whose name ends in
+    // .sql, and leaving it behind made every later case look unreadable
+    for (const f of readdirSync(mig))
+      rmSync(join(mig, f), { recursive: true, force: true });
   };
   const write = (n, body) => writeFileSync(join(mig, n), body);
-  const fn = (sig, args) =>
+  const fn = (sig) =>
     `create or replace function public.${sig} returns void as $f$ begin end $f$;\n`;
   const cases = [
-    // [name, files, expected exit, expected function names]
+    // [name, files, expected exit, expected violating names]
     [
       "drop + create with a revoke passes",
       [
@@ -329,23 +413,91 @@ function selftest() {
       0,
       [],
     ],
+    [
+      "a function dropped again after its last create is REMOVED, not a violation",
+      [
+        [
+          "20260101000000_a.sql",
+          `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}`,
+        ],
+        ["20260102000000_b.sql", "drop function if exists public.f(uuid);\n"],
+      ],
+      0,
+      [],
+    ],
+    [
+      "a create inside a dollar-quoted body is UNANALYSED, not clean",
+      [
+        [
+          "20260101000000_a.sql",
+          `do $do$ begin execute 'create function public.g() returns void as $g$ begin end $g$'; end $do$;\n`,
+        ],
+      ],
+      2,
+      [],
+    ],
+    [
+      "an unreadable file is a read failure, not a clean run",
+      [
+        ["20260101000000_a.sql", fn("f(a uuid)")],
+        ["20260199000000_broken.sql", null],
+      ],
+      2,
+      [],
+    ],
+    [
+      "an unanalysed construct listed in the baseline by sha256 is grandfathered",
+      [
+        [
+          "20260101000000_a.sql",
+          `do $do$ begin execute 'create function public.g() returns void as $g$ begin end $g$'; end $do$;\n`,
+        ],
+      ],
+      0,
+      [],
+      (f) => `${sha256(f)}  ${f}\n`,
+    ],
+    [
+      "the same construct fails once the file is edited after being listed",
+      [
+        [
+          "20260101000000_a.sql",
+          `do $do$ begin execute 'create function public.g() returns void as $g$ begin end $g$'; end $do$;\n`,
+        ],
+      ],
+      2,
+      [],
+      () => `${"0".repeat(64)}  supabase/migrations/20260101000000_a.sql\n`,
+    ],
     ["an empty migrations directory fails (exit 2)", [], 2, []],
     ["a missing migrations directory fails (exit 2)", null, 2, []],
   ];
   let failed = 0;
-  for (const [name, files, wantCode, wantNames] of cases) {
+  for (const [name, files, wantCode, wantNames, baselineFor] of cases) {
     clear();
     let target = mig;
     if (files === null) {
       target = join(dir, "does-not-exist");
     } else if (!files.length) {
-      // a real empty directory, not a directory full of empty files
       target = join(dir, `empty-${Math.random().toString(16).slice(2)}`);
       mkdirSync(target, { recursive: true });
     } else {
-      for (const [n, body] of files) write(n, body);
+      for (const [n, body] of files) {
+        if (body === null) {
+          // a directory whose name ends in .sql: readdirSync lists it, readFileSync
+          // fails on it. That is the unreadable-input case, for real.
+          mkdirSync(join(mig, n), { recursive: true });
+        } else {
+          write(n, body);
+        }
+      }
     }
-    const r = evaluate(target);
+    let bp = join(dir, "unanalysed-baseline.txt");
+    writeFileSync(
+      bp,
+      baselineFor ? baselineFor(join(mig, files?.[0]?.[0] ?? "x")) : "",
+    );
+    const r = evaluate(target, bp);
     const gotNames = (r.bad ?? []).map((b) => b.name).sort();
     const namesOk =
       JSON.stringify(gotNames) === JSON.stringify([...wantNames].sort());
@@ -354,6 +506,7 @@ function selftest() {
     console.log(
       `${ok ? "PASS" : "FAIL"}  ${name} — expected exit ${wantCode} ${wantNames.length ? `on ${wantNames.join(",")}` : ""}, got exit ${r.code} ${gotNames.length ? `on ${gotNames.join(",")}` : ""}`,
     );
+    if (!ok && r.reason) console.log(`        reason: ${r.reason}`);
   }
   console.log(
     failed
@@ -365,7 +518,8 @@ function selftest() {
 
 if (process.argv.includes("--selftest")) selftest();
 
-const { code, reason, bad, files } = evaluate(DIR);
+const { code, reason, bad, removed, readErrors, unanalysed, known, files } =
+  evaluate(DIR);
 const summary = process.env.GITHUB_STEP_SUMMARY;
 if (summary) {
   appendFileSync(
@@ -376,6 +530,8 @@ if (summary) {
       "- text pattern only; the database's proacl is not read here",
       `- ${files?.length ?? 0} migrations scanned`,
       `- ${bad?.length ?? 0} DROP+CREATE site(s) with no following REVOKE`,
+      `- ${removed?.length ?? 0} function(s) removed by a later DROP (not a violation)`,
+      `- ${(readErrors?.length ?? 0) + (unanalysed?.length ?? 0)} unreadable or unanalysed input(s)`,
       "",
       code ? "**FAILED**" : "**OK**",
       "",
@@ -383,19 +539,39 @@ if (summary) {
   );
 }
 if (code === 2) {
-  console.error(`FAIL: ${reason}`);
+  if (reason) {
+    console.error(`FAIL: ${reason}`);
+    process.exit(2);
+  }
+  console.error(
+    "FAIL: this run could not reach a verdict. Not analysed is not clean.",
+  );
+  for (const r of readErrors) {
+    console.error(`  unreadable: ${r.file}: ${r.message}`);
+    console.error(
+      `::error title=Unreadable migration::${r.file} could not be read: ${r.message}`,
+    );
+  }
+  for (const u of unanalysed) {
+    console.error(
+      `  unanalysed: ${u.file} has ${u.count} ${u.what} statement(s) inside a dollar-quoted body - this scan does not parse them`,
+    );
+    console.error(
+      `::error title=Unanalysed SQL::${u.file} has ${u.count} ${u.what} inside a dollar-quoted body; the pattern check did not look at it.`,
+    );
+  }
   process.exit(2);
 }
 if (code === 1) {
   console.error(
-    `PATTERN PRESENT: ${bad.length} function(s) are dropped and re-created with no REVOKE after the CREATE:`,
+    `PATTERN PRESENT: ${bad.length} function(s) are dropped and re-created with no REVOKE from PUBLIC after the CREATE:`,
   );
   for (const b of bad) {
     console.error(
       `  ${b.name} - created in ${b.createdIn}, dropped in ${b.droppedIn.join(", ")}`,
     );
     console.error(
-      `::error title=DROP+CREATE with no following REVOKE::${b.name} (${b.createdIn}) is dropped and re-created with no revoke after the create. Add: revoke all on function ${b.name}(...) from public, anon;`,
+      `::error title=DROP+CREATE with no following REVOKE::${b.name} (${b.createdIn}) is dropped and re-created with no revoke from PUBLIC after the create. Add: revoke all on function ${b.name}(...) from public, anon;`,
     );
   }
   console.error(
@@ -406,6 +582,14 @@ if (code === 1) {
   );
   process.exit(1);
 }
+for (const k of known ?? [])
+  console.log(
+    `note: ${k.file} has ${k.count} ${k.what} this scan does not parse, grandfathered in unanalysed-baseline.txt by sha256 - editing that file takes the exception away`,
+  );
+for (const r of removed)
+  console.log(
+    `note: ${r.name} was dropped after its last create in ${r.droppedIn.join(", ")} - removed, not a violation`,
+  );
 console.log(
   `OK: no DROP+CREATE site without a following REVOKE in ${files.length} migrations (text pattern only; proacl is not measured here)`,
 );
