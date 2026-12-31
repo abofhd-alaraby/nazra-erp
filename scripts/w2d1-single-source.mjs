@@ -15,7 +15,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DIR = "supabase/migrations";
-const D1 = "20261231016000_w2_d1_dashboard_tenant_scope.sql";
+const D1 = "20261231023000_w2_d1_dashboard_tenant_scope.sql";
 const TARGETS = [
   { name: "get_dashboard_overview", re: /create\s+(or\s+replace\s+)?function\s+public\.get_dashboard_overview\s*\(/gi },
   { name: "_money_impl_get_dashboard_overview", re: /create\s+(or\s+replace\s+)?function\s+public\._money_impl_get_dashboard_overview\s*\(/gi },
@@ -30,6 +30,22 @@ const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
 if (!files.includes(D1)) {
   console.error(`W2-D1 single-source: مفيش ${D1} في ${DIR}`);
   process.exit(2);
+}
+
+// (مراجعة #96) رقم ترحيل الحزمة نفسها لازم يكون توقيت صالح: مولّد المصالحة في #99
+// بيفكّ الرقم كتوقيت، ورقم زي 20261231016000 (الدقيقة ٦٠) بيطلّع نتيجة غلط أو رفض.
+// **الفحص على ترحيل الحزمة بس**: المستودع فيه أرقام أقدم بنفس الشكل (24:00 · 26:10)
+// وده بند مستودع قديم مش بند الحزمة دي — بند منفصل، مش هخفي بيه اللي أنا مسؤول عنه.
+{
+  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_/.exec(D1);
+  const [, y, mo, d, h, mi, se] = m.map(Number);
+  const t = new Date(Date.UTC(y, mo - 1, d, h, mi, se));
+  const ok = t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d
+    && t.getUTCHours() === h && t.getUTCMinutes() === mi && t.getUTCSeconds() === se;
+  if (!ok) {
+    console.error(`::error title=W2-D1 migration stamp::${D1} مش توقيت صالح (${y}-${mo}-${d} ${h}:${mi}:${se})`);
+    process.exit(1);
+  }
 }
 
 const later = files.filter((f) => f > D1);

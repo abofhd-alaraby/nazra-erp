@@ -11,7 +11,7 @@
 -- **تحذير مالك واحد:** لو فرع المصالحة اتدمج، `get_dashboard_overview` بيبقى
 -- غلاف حول `_money_impl_get_dashboard_overview()` — وده جسم مش موجود في
 -- المستودع، فالإصلاح ده لازم ينتقل للجسم الداخلي وإلا الغلاف هيغطّيه.
--- تراجع: supabase/rollbacks/20261231016000_w2_d1_dashboard_tenant_scope.rollback.sql
+-- تراجع: supabase/rollbacks/20261231023000_w2_d1_dashboard_tenant_scope.rollback.sql
 -- ============================================================================
 begin;
 

@@ -62,6 +62,9 @@ BASE_MARGIN=$(margin_of "$OUT_C")
 if [ -z "$BASE_MARGIN" ]; then
   echo "FAIL  T3c مفيش مفتاح gross_margin_value في الرد"; fail=$((fail+1))
 else echo "PASS  T3c الهامش ظاهر كقيمة: $BASE_MARGIN"; pass=$((pass+1)); fi
+# (مراجعة #96) مش بس المفاتيح بتوصل: **الرقم نفسه صح** لمستخدم عنده صلاحية مال.
+# الصف اللي أدخلناه: كمية ١ × (سعر ١٠ − تكلفة ٠) = ١٠.٠٠.
+expect_eq "T3d قيمة الهامش = ١٠.٠٠ لصف أدخلناه إحنا" '"gross_margin_value": 10.00' "$BASE_MARGIN"
 
 # T2 داخل النافذة ومعتمد ⇒ حجب كامل للحقول (مع بقاء اللوحة).
 OUT_B=$(probe "$CLEAN
