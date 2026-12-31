@@ -55,10 +55,13 @@ jobs:
           diff /tmp/p0.txt /tmp/p2.txt > /tmp/d.txt || true
           removed=$(grep -c '^<' /tmp/d.txt || true)
           added=$(grep -c '^>' /tmp/d.txt || true)
-          unexpected=$(grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)[|]private[.]w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' | wc -l)
+          # `grep -v` بيرجع ١ لما مفيش ولا سطر بيفضل، و`pipefail` بيحوّله لفشل للخطوة
+          # كلها — فالبوابة كانت بتموت **قبل** ما تطبع الأرقام لما `unexpected=0`
+          # (وده اللي حصل على 2d7531ef: فشل في نفس ثانية بداية الخطوة، صفر أنوتيشن).
+          unexpected=$( { grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)[|]private[.]w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' || true; } | wc -l)
           # منح أدوار العميل بس: سطور tab/col/sch/dacl، وسطور acl اللي الـgrantee فيها دور عميل.
           # سطر acl بصاحب الدالة (postgres) مش منح دور عميل، ومش بيتعدّ.
-          clientgrants=$(grep '^>' /tmp/d.txt | grep -cE '^> (tab|col|sch|dacl)[|]|^> acl[|][^|]*[|](anon|authenticated|service_role)[|]' || true)
+          clientgrants=$( { grep '^>' /tmp/d.txt | grep -E '^> (tab|col|sch|dacl)[|]|^> acl[|][^|]*[|](anon|authenticated|service_role)[|]' || true; } | wc -l)
           echo "removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
           # تشخيص مقروء من برّه الـlogs: الأنوتيشن بيرجّع الأرقام وأول سطور الفرق
           echo "::error::fingerprint counters removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
