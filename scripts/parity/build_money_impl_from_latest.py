@@ -14,7 +14,7 @@
 المخرج: ميجريشن + rollback. الملفان بيتكتبوا بعد نجاح كل الفحوص فقط (مفيش مخرج جزئي).
 """
 from _txn import ensure_txn
-from _version import assert_unique
+from _version import assert_unique, valid_stamp
 import argparse, datetime, os, re, subprocess, sys, tempfile
 
 PSQL = "psql"
@@ -37,8 +37,10 @@ def next_version(outdir, min_version="20261231130000"):
     ليه ساعة: كل الملفات بتقف على حدود الدقايق، و+ساعة بتضمن الترتيب بعد أي ملف
     ممكن ينزل قبلنا (زي 20261231016000)، ومعالجة اليوم بتتم بالتقويم مش بالجمع.
     """
-    pref = [int(os.path.basename(f)[:14]) for f in os.listdir(outdir)
-            if re.match(r"^\d{14}_", os.path.basename(f))]
+    names = [os.path.basename(f) for f in os.listdir(outdir) if re.match(r"^\d{14}_", os.path.basename(f))]
+    # أسماء قديمة بأرقام مش توقيت (زي 20261204076000) بتتخطى في حساب الأعلى،
+    # لكن الرقم اللي بيتولّد لازم يكون توقيتًا صالحًا — assert_unique بيرفض غيره.
+    pref = [int(n[:14]) for n in names if valid_stamp(n[:14])]
     if not pref:
         sys.exit("FAIL: مفيش ملفات ميجريشن في المجلد — مفيش مرجع للرقم")
     mx = max(pref)
