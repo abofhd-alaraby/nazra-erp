@@ -40,13 +40,17 @@ declare
   v_wh    uuid;
   v_count int;
 begin
-  -- ٢) المخزن اللي عليه رصيد فعلي — الأكتر صفوف، والفصل بالـid
+  -- ٢) المخزن اللي عليه **كمية فعلية** — مش صفوف رصيد.
+  --
+  -- تصحيح ٢٠٢٦-١٢-٣١: القاعدة كانت بتعدّ الصفوف. صف رصيد ممكن يكون بكمية صفر،
+  -- فمخزن فاضي تمامًا بصفوف صفرية كان بيتقدّم على مخزن فيه بضاعة. المعيار الكمية.
   select s.warehouse_id into v_wh
     from public.product_stock s
     join public.warehouses w on w.id = s.warehouse_id
    where w.tenant_id = _tenant_id and w.is_active = true
    group by s.warehouse_id
-   order by count(*) desc, s.warehouse_id asc
+  having sum(s.quantity) > 0
+   order by sum(s.quantity) desc, s.warehouse_id asc
    limit 1;
   if v_wh is not null then
     return v_wh;
