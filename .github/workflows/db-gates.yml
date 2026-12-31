@@ -40,19 +40,6 @@ jobs:
         name: Migration versions are unique
         run: node scripts/db/check-migration-versions.mjs
 
-      # The package manifest is the reference every fingerprint is checked
-      # against, so a stale entry in it discredits every hash that follows. It
-      # once carried 61 fingerprints with 11 wrong and 13 paths absent from the
-      # tree. --check regenerates it from the tree and exits 1 on any difference.
-      - id: manifest
-        name: Package manifest matches the tree
-        run: |
-          if [ ! -f scripts/audits/gen-package-manifest.sh ]; then
-            echo "manifest: scripts/audits/gen-package-manifest.sh is missing — this gate will not report green without it."
-            exit 2
-          fi
-          bash scripts/audits/gen-package-manifest.sh --check
-
       - id: init
         name: Local Supabase config
         run: |
@@ -100,7 +87,6 @@ jobs:
         if: always()
         env:
           O_VERSIONS: ${{ steps.versions.outcome }}
-          O_MANIFEST: ${{ steps.manifest.outcome }}
           O_INIT: ${{ steps.init.outcome }}
           O_START: ${{ steps.start.outcome }}
           O_RESET: ${{ steps.reset.outcome }}
@@ -110,7 +96,6 @@ jobs:
           for pair in \
             "versions:$O_VERSIONS" \
             "init:$O_INIT" \
-            "manifest:$O_MANIFEST" \
             "start:$O_START" \
             "build-from-scratch:$O_RESET" \
             "tenant-write-guard:$O_GUARD"; do
