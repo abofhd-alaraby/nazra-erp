@@ -198,11 +198,12 @@ def main():
     print(f"إحصاء: خطوات={len(order)} · مطابقة_تمامًا={step_clean} · فيها_فروق={step_dirty} · "
           f"فروق_جديدة={new_total} · كائنات_باقية={len(final)}")
     if not final:
-        print(f"النتيجة: ✔ — السلسلة كاملة ({len(order)} ملف)، والحالة النهائية مطابقة للأصل")
+        print(f"النتيجة: ✔ — السلسلة كاملة ({len(order)} ملف)، والحالة النهائية مطابقة للأصل في كل الكائنات")
         rc = 0
     else:
-        print(f"النتيجة: ✘ — السلسلة اتنفّذت بالكامل ({len(order)} ملف، {step_clean} خطوة مطابقة)، "
-              f"وفيه {len(final)} فرق باقٍ عن الأصل في {len(final_keys)} كائن")
+        print(f"النتيجة: ✘ — السلسلة اتنفّذت بالكامل ({len(order)} ملف)، "
+              f"و{step_clean} خطوة فقط طابقت الحالة المتوقعة تمامًا، "
+              f"و{len(final)} كائن باقٍ فيه فرق عن الأصل")
         rc = 1
     psql("postgres", f'drop database if exists "{db}"', check=False)
     return rc
