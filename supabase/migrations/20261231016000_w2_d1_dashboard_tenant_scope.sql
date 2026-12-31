@@ -11,26 +11,41 @@
 -- **تحذير مالك واحد:** لو فرع المصالحة اتدمج، `get_dashboard_overview` بيبقى
 -- غلاف حول `_money_impl_get_dashboard_overview()` — وده جسم مش موجود في
 -- المستودع، فالإصلاح ده لازم ينتقل للجسم الداخلي وإلا الغلاف هيغطّيه.
--- تراجع: supabase/rollbacks/20261231016000_w2_d1_dashboard_tenant_scope_rollback.sql
+-- تراجع: supabase/rollbacks/20261231016000_w2_d1_dashboard_tenant_scope.rollback.sql
 -- ============================================================================
 begin;
 
 create table if not exists private.w2d1_definition_snapshot (
   run_tag text not null, object_name text not null, signature text, definition text,
+  post_fingerprint text,
   primary key (run_tag, object_name));
 
-delete from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
+-- (مراجعة #96، البند ٣/١): اللقطة مابتتكتبش فوق نفسها. إعادة تطبيق الحزمة على قاعدة
+-- فيها لقطة = خطأ صريح، مش مسح وإعادة كتابة. المسح (اللي كان هنا) كان بيسمح
+-- باستبدال الأساس بتعريف أي حد يعدّله قبل إعادة التطبيق.
+do $$
+begin
+  if exists (select 1 from private.w2d1_definition_snapshot where run_tag = 'W2-D1') then
+    raise exception 'W2-D1: اللقطة موجودة بالفعل — مش هكتب فوق الأساس';
+  end if;
+end $$;
 
 insert into private.w2d1_definition_snapshot (run_tag, object_name, signature, definition)
 select 'W2-D1', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_functiondef(p.oid)
 from pg_proc p where p.oid = to_regprocedure('public.get_dashboard_overview()');
 
-CREATE OR REPLACE FUNCTION public.get_dashboard_overview()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
+-- (البند ٣/٢) دورة حياة ومنح محددة: مش صفر منح ومش مفتوح.
+revoke all on private.w2d1_definition_snapshot from public, anon, authenticated;
+grant select on private.w2d1_definition_snapshot to service_role;
+
+-- (مراجعة #96، البند ٤) التثبيت واعي بالشكل: في فرع المصالحة الدالة العامة بقت
+-- غلاف بوابة مال بينادي public._money_impl_get_dashboard_overview()، والجسم هناك.
+-- لو الحزمة كتبت على الغلاف بس، الجسم الداخلي بيفضل بالتعريف القديم وقيود نطاق
+-- الشركة تضيع. فبنكتب على **الجسم** اللي فيه الكود فعلًا، والغلاف يفضل زي ما هو.
+do $install$
+declare _body text; _target text;
+begin
+  _body := $body$
 DECLARE
   v_tenant uuid;
   v_customers bigint;
@@ -50,6 +65,7 @@ DECLARE
   v_credit_sales_90 numeric;
   v_gross_margin_value numeric;
   v_gross_margin_pct numeric;
+  v_suspect int := 0;
   v_thirty timestamptz := now() - interval '30 days';
   v_sixty timestamptz := now() - interval '60 days';
   v_ninety timestamptz := now() - interval '90 days';
@@ -57,7 +73,9 @@ DECLARE
   v_today_start timestamptz := date_trunc('day', now());
   v_month_start timestamptz := date_trunc('month', now());
 BEGIN
-  v_tenant := public.get_user_tenant_id(auth.uid());
+  -- (البند ١) مرجع واحد للشركة: نفس الدالة اللي سياسات RLS بتستخدمها، وبترفض
+  -- الحساب الموقوف (ACCOUNT_INACTIVE). get_user_tenant_id كانت بتتخطى الفحص ده.
+  v_tenant := public.get_current_tenant();
   IF v_tenant IS NULL THEN
     RETURN jsonb_build_object('error', 'no_tenant');
   END IF;
@@ -110,32 +128,37 @@ BEGIN
 
   v_dso := CASE WHEN v_credit_sales_90 > 0 THEN ROUND((v_outstanding_ar / v_credit_sales_90 * 90)::numeric, 1) ELSE 0 END;
 
-  -- W2-D1: فلتر شركة صريح على بنود الفاتورة + شرط شركة على المنتج في الـJOIN.
-  -- البند اللي منتجه من شركة تانية = استثناء صريح: صفر هامش رقم كاذب، والاستبعاد
-  -- الصامت بيمنع صاحب البيانات من إنه يعرف إن فيه صف مكسور.
-  IF EXISTS (
-    SELECT 1 FROM invoice_items ii
-      JOIN invoices inv ON inv.id = ii.invoice_id
-     WHERE inv.tenant_id = v_tenant
-       AND (ii.tenant_id IS DISTINCT FROM v_tenant
-            OR EXISTS (SELECT 1 FROM products p2
-                        WHERE p2.id = ii.product_id AND p2.tenant_id IS DISTINCT FROM v_tenant))
-  ) THEN
-    RAISE EXCEPTION 'DASHBOARD_TENANT_MISMATCH: بنود فواتير في شركتك بتشاور على شركة تانية'
-      USING ERRCODE = '42501',
-            HINT = 'راجع بنود الفواتير ومنتجاتها قبل ما تعتمد أرقام الهامش.';
+  -- W2-D1 (مراجعة #96، البند ٢): بند مشاور على شركة تانية = حجب الحقول المتأثرة بس.
+  -- اللوحة ترجع عادية وكل العدادات من صفوف الشركة النشطة بس (مفيش رقم بيعدّي من
+  -- شركة تانية)، لكن حقول الهامش بتبقى NULL: هامش ناقص يبان كامل غلط أكبر من غيابه.
+  -- التفاصيل بتتسجل للسيرفر، والمستدعي بيشوف علامة محايدة بس — مش تفاصيل بنية البيانات.
+  SELECT count(*) INTO v_suspect
+  FROM invoice_items ii
+    JOIN invoices inv ON inv.id = ii.invoice_id
+   WHERE inv.tenant_id = v_tenant
+     AND (ii.tenant_id IS DISTINCT FROM v_tenant
+          OR EXISTS (SELECT 1 FROM products p2
+                      WHERE p2.id = ii.product_id AND p2.tenant_id IS DISTINCT FROM v_tenant));
+
+  IF v_suspect > 0 THEN
+    RAISE LOG 'DASHBOARD_DATA_INCOMPLETE: % بند في شركة % بيشاور على شركة تانية — حقول الهامش محجوبة', v_suspect, v_tenant;
   END IF;
 
-  SELECT COALESCE(SUM((ii.unit_price - COALESCE(p.cost_price, 0)) * ii.quantity), 0) INTO v_gross_margin_value
-  FROM invoice_items ii
-  JOIN invoices inv ON inv.id = ii.invoice_id
-  LEFT JOIN products p ON p.id = ii.product_id AND p.tenant_id = v_tenant
-  WHERE ii.tenant_id = v_tenant
-    AND inv.tenant_id = v_tenant
-    AND inv.created_at >= v_month_start
-    AND public.is_approved_invoice(inv.status, inv.approval_status);
+  IF v_suspect = 0 THEN
+    SELECT COALESCE(SUM((ii.unit_price - COALESCE(p.cost_price, 0)) * ii.quantity), 0) INTO v_gross_margin_value
+    FROM invoice_items ii
+    JOIN invoices inv ON inv.id = ii.invoice_id
+    LEFT JOIN products p ON p.id = ii.product_id AND p.tenant_id = v_tenant
+    WHERE ii.tenant_id = v_tenant
+      AND inv.tenant_id = v_tenant
+      AND inv.created_at >= v_month_start
+      AND public.is_approved_invoice(inv.status, inv.approval_status);
 
-  v_gross_margin_pct := CASE WHEN v_mtd_revenue > 0 THEN ROUND((v_gross_margin_value / v_mtd_revenue * 100)::numeric, 1) ELSE 0 END;
+    v_gross_margin_pct := CASE WHEN v_mtd_revenue > 0 THEN ROUND((v_gross_margin_value / v_mtd_revenue * 100)::numeric, 1) ELSE 0 END;
+  ELSE
+    v_gross_margin_value := NULL;
+    v_gross_margin_pct := NULL;
+  END IF;
 
   RETURN jsonb_build_object(
     'customers_count', v_customers, 'products_count', v_products,
@@ -144,26 +167,79 @@ BEGIN
     'monthly_sales', v_monthly, 'today_revenue', v_today_revenue, 'mtd_revenue', v_mtd_revenue,
     'outstanding_ar', v_outstanding_ar, 'overdue_ar', v_overdue_ar,
     'cash_balance', v_cash_balance, 'pending_approvals', v_pending_approvals,
-    'dso_days', v_dso, 'gross_margin_value', ROUND(v_gross_margin_value::numeric, 2),
-    'gross_margin_pct', v_gross_margin_pct
+    'dso_days', v_dso,
+    'gross_margin_value', CASE WHEN v_gross_margin_value IS NULL THEN NULL ELSE ROUND(v_gross_margin_value::numeric, 2) END,
+    'gross_margin_pct', v_gross_margin_pct,
+    -- البند ٢: علامة صريحة بدل رقم ناقص. الحقول المتأثرة مذكورة بالاسم.
+    'integrity', jsonb_build_object(
+      'suspect_rows', v_suspect,
+      'partial_fields', CASE WHEN v_suspect > 0
+                             THEN jsonb_build_array('gross_margin_value', 'gross_margin_pct')
+                             ELSE '[]'::jsonb END,
+      'code', CASE WHEN v_suspect > 0 THEN 'DASHBOARD_DATA_INCOMPLETE' ELSE NULL END),
+    -- البند ١: الشركة اللي اتقرأت أرقامها ظاهرة في النتيجة — قابلة للفحص.
+    'tenant', jsonb_build_object('id', v_tenant,
+                                 'name', (SELECT t.name FROM public.tenants t WHERE t.id = v_tenant))
   );
 END;
-$function$;
+$body$;
+
+  -- الشكل بيتحدد من **الغلاف** مش من وجود الدالة الداخلية: الجسم الداخلي موجود على
+  -- main ككود ميت بعد ما h15 كتب التعريف العام من جديد. فبنكتب على الداخلي بس لما
+  -- تكون الدالة العامة فعلًا غلاف بيناديه.
+  if (pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) ~ '_money_impl_get_dashboard_overview') then
+    _target := 'public._money_impl_get_dashboard_overview';
+  else
+    _target := 'public.get_dashboard_overview';
+  end if;
+
+  execute format(
+    'create or replace function %s() returns jsonb language plpgsql stable security definer set search_path to ''public'' as %L',
+    _target, _body);
+
+  raise notice 'W2-D1: الجسم اتكتب على %', _target;
+end $install$;
+
+update private.w2d1_definition_snapshot
+   set post_fingerprint = md5(pg_get_functiondef(case when (pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) ~ '_money_impl_get_dashboard_overview')
+                                   then to_regprocedure('public._money_impl_get_dashboard_overview()')
+                                   else to_regprocedure('public.get_dashboard_overview()') end))
+ where run_tag = 'W2-D1';
 
 do $$
-declare _defs int; _d text;
+declare _defs int; _d text; _post text;
 begin
   select count(*) into _defs from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
   if _defs <> 1 then raise exception 'W2-D1 فشل التحقق: لقطة التعريف % بدل ١', _defs; end if;
-  select pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) into _d;
+  select pg_get_functiondef(case when (pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) ~ '_money_impl_get_dashboard_overview')
+                                 then to_regprocedure('public._money_impl_get_dashboard_overview()')
+                                 else to_regprocedure('public.get_dashboard_overview()') end) into _d;
+  -- لو الغلاف موجود: لازم يفضل بينادي الجسم الداخلي (بوابة المال ما اتلمستش)
+  if (pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) ~ '_money_impl_get_dashboard_overview') then
+    if pg_get_functiondef('public.get_dashboard_overview()'::regprocedure) !~ '_money_impl_get_dashboard_overview' then
+      raise exception 'W2-D1: الغلاف العام مش بينادي الجسم الداخلي بعد التثبيت';
+    end if;
+  end if;
   if _d !~ 'ii\.tenant_id = v_tenant' then raise exception 'W2-D1: فلتر شركة بنود الفاتورة مش موجود'; end if;
   if _d !~ 'p\.tenant_id = v_tenant' then raise exception 'W2-D1: شرط شركة المنتج مش موجود'; end if;
   if _d ~ 'can_view_money' then raise exception 'W2-D1: الحزمة دي مش بتلمس بوابة المال'; end if;
+  -- (البند ١) مرجع الشركة الموحّد، والشركة ظاهرة في النتيجة
+  if _d !~ 'get_current_tenant\(\)' then raise exception 'W2-D1: الدالة مش بتستخدم get_current_tenant()'; end if;
+  -- الفحص على النداء نفسه مش على الاسم: التعليق جوه الجسم بيذكر الاسم القديم.
+  if _d ~ 'get_user_tenant_id\(' then raise exception 'W2-D1: الدالة لسه بتنادي get_user_tenant_id'; end if;
+  if _d !~ '''tenant''' then raise exception 'W2-D1: الشركة مش ظاهرة في النتيجة'; end if;
+  -- (البند ٢) مفيش رفض كامل للمستدعي، وفيه علامة سلامة بيانات
+  if _d ~ 'DASHBOARD_TENANT_MISMATCH' then raise exception 'W2-D1: مسار الرفض القديم لسه موجود'; end if;
+  if _d !~ '''integrity''' then raise exception 'W2-D1: علامة سلامة البيانات مش موجودة'; end if;
+  -- (البند ٣/٣) بصمة ما بعد الحزمة مسجلة — بيها التراجع بيرفض الكتابة فوق تعريف أحدث
+  select post_fingerprint into _post from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
+  if _post is null then raise exception 'W2-D1: بصمة ما بعد الحزمة مش مسجلة'; end if;
+  if _post <> md5(_d) then raise exception 'W2-D1: بصمة التعريف المركّب مش مطابقة للمسجل'; end if;
   perform set_config('request.jwt.claim.sub', '', true);
   if (public.get_dashboard_overview()->>'error') is distinct from 'no_tenant' then
     raise exception 'W2-D1: مسار الخدمة من غير هوية ما رجّعش no_tenant';
   end if;
-  raise notice 'W2-D1: نطاق الشركة مثبت على المسارين · بوابة المال مش متلمسة';
+  raise notice 'W2-D1: نطاق الشركة مثبت · مرجع شركة واحد · حقول الهامش محجوبة عند التعارض · بوابة المال مش متلمسة';
 end $$;
 
 commit;
