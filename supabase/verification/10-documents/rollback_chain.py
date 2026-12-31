@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""رجوع الحزمة بالسلسلة الكاملة، بقياس **بعد كل خطوة** لا عند النهاية بس.
+"""سلسلة الرجوع — **تشخيص، مش حكم نهائي.**
 
-البصمة بتشمل ما يكفي للحكم على الرجوع:
-  الدوال: التوقيع · **نوع الإرجاع** · المالك · التطاير · SECURITY DEFINER ·
-          STRICT · الإعدادات (search_path) · الصلاحيات · md5(prosrc)
-  التريجرات · العروض المادية · سياسات RLS — وكل المخططات غير النظامية.
+النطاق الفعلي أربع فئات بس، مش الموجة كلها:
+  (١) الدوال في كل المخططات غير النظامية — التوقيع · نوع الإرجاع · المالك ·
+      التطاير · SECURITY DEFINER · STRICT · الإعدادات · الصلاحيات · md5(prosrc)
+  (٢) التريجرات غير الداخلية
+  (٣) العروض المادية (الوجود والتعمير)
+  (٤) سياسات RLS
+مش داخل النطاق: الجداول والأعمدة والفهارس والقيود والمنح على الجداول والبيانات.
 
-مفيش تطبيع: المقارنة على md5(prosrc) الخام. أي فرق نصي بيظهر، ومش بيتخفي.
-
-كل خطوة رجوع بتتقارن بلقطة **ما قبل الترحيل المقابل**، فالفرق بيتنسب للملف
-المسؤول مش للمجموع.
+أكواد الخروج:
+  0  كل خطوة رجعت لحالتها المتوقعة
+  1  فيه فرق، وكل فرق منسوب لملف **مؤكد**
+  2  امتناع: فيه فرق بلا مسؤول مؤكد، أو ترحيل بلا أثر أمامي ⇒ مش قادر أحكم
+  3  انهيار الأداة (مش فرق)
 """
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, traceback
+from datetime import datetime
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 os.chdir(ROOT)
@@ -24,55 +29,48 @@ SRC = os.environ.get("SRC_DB", "postgres")
 FP_SQL = r"""
 with fns as (
   select 'دالة '||n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as k,
-         jsonb_build_object(
-           'النوع', pg_get_function_result(p.oid),
-           'المالك', pg_get_userbyid(p.proowner),
-           'التطاير', p.provolatile,
-           'SECURITY DEFINER', p.prosecdef,
-           'STRICT', p.proisstrict,
+         jsonb_build_object('النوع', pg_get_function_result(p.oid),
+           'المالك', pg_get_userbyid(p.proowner), 'التطاير', p.provolatile,
+           'SECURITY DEFINER', p.prosecdef, 'STRICT', p.proisstrict,
            'الإعدادات', coalesce(array_to_json(p.proconfig)::text,'[]'),
-           'الصلاحيات', coalesce(array_to_json(p.proacl)::text,'[]'),
+           'الصلاحيات', case when p.proacl is null then 'DEFAULT' else array_to_json(p.proacl)::text end,
            'الجسم', md5(p.prosrc)) as v
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname not in ('pg_catalog','information_schema','pg_toast')
 ), trg as (
   select 'تريجر '||n.nspname||'.'||c.relname||'.'||t.tgname as k,
-         jsonb_build_object('الدالة', p.proname, 'النوع', t.tgtype,
-                            'مفعّل', t.tgenabled) as v
+         jsonb_build_object('الدالة', p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',
+                            'النوع', t.tgtype, 'مفعّل', t.tgenabled,
+                            'قابل_للتأجيل', t.tgdeferrable, 'مؤجّل', t.tginitdeferred) as v
   from pg_trigger t join pg_class c on c.oid=t.tgrelid
   join pg_namespace n on n.oid=c.relnamespace join pg_proc p on p.oid=t.tgfoid
   where not t.tgisinternal and n.nspname not in ('pg_catalog','information_schema','pg_toast')
 ), mv as (
   select 'عرض '||n.nspname||'.'||c.relname as k,
-         jsonb_build_object('معمول', c.relispopulated,
-                            'المالك', pg_get_userbyid(c.relowner)) as v
+         jsonb_build_object('معمول', c.relispopulated, 'المالك', pg_get_userbyid(c.relowner)) as v
   from pg_class c join pg_namespace n on n.oid=c.relnamespace
   where c.relkind='m' and n.nspname not in ('pg_catalog','information_schema','pg_toast')
 ), pol as (
   select 'سياسة '||n.nspname||'.'||c.relname||'.'||p.polname as k,
-         jsonb_build_object('الأمر', p.polcmd,
-                            'الأدوار', coalesce(array_to_json(p.polroles)::text,'[]'),
-                            'الشرط', coalesce(pg_get_expr(p.polqual, p.polrelid),''),
-                            'التحقق', coalesce(pg_get_expr(p.polwithcheck, p.polrelid),'')) as v
+         jsonb_build_object('الأمر', p.polcmd, 'متساهلة', p.polpermissive,
+           'الأدوار', coalesce(array_to_json(p.polroles)::text,'[]'),
+           'الشرط', coalesce(pg_get_expr(p.polqual, p.polrelid),''),
+           'التحقق', coalesce(pg_get_expr(p.polwithcheck, p.polrelid),'')) as v
   from pg_policy p join pg_class c on c.oid=p.polrelid
   join pg_namespace n on n.oid=c.relnamespace
   where n.nspname not in ('pg_catalog','information_schema','pg_toast')
 )
 select jsonb_object_agg(k, v)::text from (
-  select * from fns union all select * from trg union all select * from mv union all select * from pol
-) s;
+  select * from fns union all select * from trg union all select * from mv union all select * from pol) s;
 """
 
 
 def psql(db, sql=None, path=None, check=True):
     cmd = ["psql", "-h", PH, "-p", PP, "-U", PU, "-d", db, "-X", "-q", "-tA", "-v", "ON_ERROR_STOP=1"]
-    if path:
-        cmd += ["-f", path]
-    else:
-        cmd += ["-c", sql]
+    cmd += ["-f", path] if path else ["-c", sql]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if check and r.returncode != 0:
-        raise RuntimeError(r.stderr.strip()[:600])
+        raise RuntimeError(f"psql فشل: {r.stderr.strip()[:400]}")
     return r
 
 
@@ -81,8 +79,16 @@ def fingerprint(db):
     return json.loads(out) if out else {}
 
 
+def cats(fp):
+    c = {"دالة": 0, "تريجر": 0, "عرض": 0, "سياسة": 0}
+    for k in fp:
+        for name in c:
+            if k.startswith(name + " "):
+                c[name] += 1
+    return c
+
+
 def load_package():
-    """[(migration, rollback)] بترتيب التطبيق، مع دعم ملف الرجوع المشترك."""
     pairs = []
     for line in open("scripts/audits/package-migrations.txt", encoding="utf-8"):
         line = line.strip()
@@ -97,7 +103,6 @@ def load_package():
 
 
 def diff(a, b):
-    """كل الفروق، مش عيّنة. بيرجّع [(مفتاح, نوع الفرق, قيم)]."""
     out = []
     for k in sorted(set(a) | set(b)):
         if k not in a:
@@ -111,84 +116,117 @@ def diff(a, b):
     return out
 
 
-def owner_file(key, rollbacks):
-    """مين الملف المسؤول: آخر ملف رجوع بيعرّف الكائن ده."""
-    name = key.split(" ", 1)[1]
-    base = name.split("(")[0].split(".")[-1]
-    hits = []
-    for rb in rollbacks:
-        p = os.path.join("supabase/rollbacks", rb)
-        if os.path.exists(p):
-            try:
-                body = open(p, encoding="utf-8", errors="ignore").read().lower()
-            except OSError:
-                continue
-            if base.lower() in body:
-                hits.append(rb)
-    return hits[-1] if hits else "—"
+def defines(rb_path, key):
+    """هل ملف الرجوع بيعرّف الكائن ده فعلًا؟ العزو من نص الملف، مش من التخمين."""
+    if not os.path.exists(rb_path):
+        return False
+    body = open(rb_path, encoding="utf-8", errors="ignore").read().lower()
+    name = key.split(" ", 1)[1].split("(")[0].split(".")[-1].lower()
+    if not name:
+        return False
+    if key.startswith("عرض "):
+        # العرض بيتغيّر بالتعمير كمان، مش بالإنشاء بس
+        pat = r"(create materialized view|refresh materialized view)[^;]*\b" + re.escape(name) + r"\b"
+    else:
+        pat = (r"(create (or replace )?(function|trigger|policy))[^;]*\b" + re.escape(name) + r"\b")
+    return re.search(pat, body, re.S) is not None
 
 
 def main():
     db = sys.argv[1] if len(sys.argv) > 1 else "t_chain"
     pairs = load_package()
+    print("# سلسلة الرجوع — **تشخيص، مش حكم نهائي**")
+    commit = subprocess.run(["git","rev-parse","HEAD"],capture_output=True,text=True).stdout.strip()
+    tree = subprocess.run(["git","rev-parse","HEAD^{tree}"],capture_output=True,text=True).stdout.strip()
+    print(f"# الكوميت: {commit}  ·  الشجرة: {tree}  ·  الوقت: {datetime.now().isoformat(timespec='seconds')}")
+    print(f"# الخادم: {psql('postgres','select version()').stdout.strip()[:80]}")
+    print(f"# القالب/المرجع: {SRC}  ·  قاعدة العمل: {db}")
+    print(f"# النطاق: ٤ فئات — الدوال · التريجرات غير الداخلية · العروض المادية · سياسات RLS")
+    print("# خارج النطاق: الجداول والأعمدة والفهارس والقيود ومنح الجداول والبيانات")
+    print()
+
+    if not pairs:
+        print("\nالنتيجة: ؟ امتناع — قايمة الحزمة فاضية. مفيش حاجة أقيسها.")
+        return None, [("قايمة الحزمة", "فاضية")]
+    if db == SRC or db in ("postgres", "template0", "template1"):
+        raise RuntimeError(f"قاعدة اختبار غير مسموحة: {db} — لازم تكون قاعدة منفصلة عن المصدر")
     psql("postgres", f'drop database if exists "{db}"', check=False)
     psql("postgres", f'create database "{db}" template "{SRC}"')
+    if psql("postgres", f"select 1 from pg_database where datname='{db}'").stdout.strip() != "1":
+        raise RuntimeError(f"قاعدة الاختبار {db} مااتعملتش")
 
-    # لقطة لكل حالة: قبل التطبيق، وبعد كل ترحيل
     snaps = [fingerprint(db)]
+    fwd = []                      # هل الترحيل غيّر حاجة؟
     for m, _ in pairs:
         psql(db, path=os.path.join("supabase/migrations", m))
         snaps.append(fingerprint(db))
-    print(f"تطبيق: {len(pairs)} ترحيل · كائنات البصمة: {len(snaps[-1])}")
+        fwd.append(snaps[-1] != snaps[-2])
+    print(f"تطبيق: {len(pairs)} ترحيل · الفئات: {cats(snaps[-1])}")
+    print(f"أثر أمامي: {sum(fwd)} ترحيل غيّر البصمة · {len(fwd)-sum(fwd)} ماغيّروش")
+    if sum(fwd) == 0:
+        print("\nالنتيجة: ؟ امتناع — ولا ترحيل غيّر البصمة. القراءة أو القايمة مش سليمة، "
+              "والرجوع مش بيتحكم عليه بدليل فاضي.")
+        return None, [("كل الترحيلات", "صفر أثر أمامي")]
 
-    # الرجوع بالترتيب المعاكس؛ كل ملف رجوع بيغطي ترحيلًا أو أكتر
-    order = []            # [(rollback_file, earliest_index)]
+    order = []
     for i, (m, rb) in enumerate(pairs):
-        for entry in order:
-            if entry[0] == rb:
-                entry[1] = min(entry[1], i)
-                break
+        for e in order:
+            if e[0] == rb:
+                e[1] = min(e[1], i); break
         else:
             order.append([rb, i])
     order.reverse()
 
-    known = {}          # مفتاح → (نوع الفرق, الملف المسؤول, القيم)
-    step_clean = 0
-    step_dirty = 0
-    new_total = 0
-    print("\n— الرجوع خطوة بخطوة، وكل خطوة بتتقارن بما قبل الترحيل المقابل —")
+    known, abstain, step_clean, step_dirty, new_total = {}, [], 0, 0, 0
+    print("\n— الرجوع خطوة بخطوة (تشخيصي: كل خطوة بتتقارن بلقطة ما قبل الترحيل المقابل) —")
     for n, (rb, earliest) in enumerate(order, 1):
         psql(db, path=os.path.join("supabase/rollbacks", rb))
         got = fingerprint(db)
-        want = snaps[earliest]          # الحالة قبل أول ترحيل بيغطيه الملف ده
+        want = snaps[earliest]
         d = diff(want, got)
         new = [x for x in d if x[0] not in known]
-        for k, kind, vals in new:
-            known[k] = (kind, rb, vals)
         new_total += len(new)
-        if not d:
+        for k, kind, vals in new:
+            conf = defines(os.path.join("supabase/rollbacks", rb), k)
+            known[k] = (kind, rb, vals, conf)
+            if not conf:
+                abstain.append((k, rb))
+        if not fwd[earliest]:
+            abstain.append((f"الترحيل {pairs[earliest][0]}", rb))
+            print(f"  ⚠ {n:2d}. {rb} — الترحيل ماغيّرش البصمة ⇒ مفيش أثر أمامي أتأكد منه")
+        elif not d:
             step_clean += 1
             print(f"  ✔ {n:2d}. {rb}")
         else:
             step_dirty += 1
-            tag = f" ({len(new)} جديد)" if new else " (كلها فروق معروفة من خطوة سابقة)"
+            tag = f" ({len(new)} جديد)" if new else " (كلها معروفة من خطوة سابقة)"
             print(f"  ✘ {n:2d}. {rb}  ⇒ {len(d)} فرق{tag}")
 
-    # الحكم على الحالة النهائية مقابل الأصل — مش على تراكم اللقطات
-    final = diff(snaps[0], fingerprint(db))
-    final_keys = {x[0] for x in final}
-    mvs = [k for k in snaps[-1] if k.startswith("عرض ")]
-    pop_end = sum(1 for k in mvs if fingerprint(db).get(k, {}).get("معمول") is True)
-    pop_start = sum(1 for k in mvs if snaps[0].get(k, {}).get("معمول") is True)
-    print(f"\nالعروض المادية populated: {pop_end}/{len(mvs)} (الأصل: {pop_start}/{len(mvs)})")
-    print("\n— الفروق الباقية في الحالة النهائية، كل فرق مرة واحدة —")
+    end = fingerprint(db)
+    final = diff(snaps[0], end)
+
+    # فحص مسمّى للعروض المادية: المقام من المرجع، مش من اتحاد الحالتين
+    ref_mvs = {k for k in snaps[0] if k.startswith("عرض ")}
+    end_mvs = {k for k in end if k.startswith("عرض ")}
+    mv_check = "✔" if ref_mvs == end_mvs else "✘"
+    pop_ref = sum(1 for k in ref_mvs if snaps[0][k].get("معمول") is True)
+    pop_end = sum(1 for k in end_mvs if end.get(k, {}).get("معمول") is True)
+    print(f"\nفحص مسمّى — العروض المادية: {mv_check} الوجود {len(end_mvs)}/{len(ref_mvs)} "
+          f"· معمول {pop_end} بعد الرجوع مقابل {pop_ref} في المرجع")
+    if ref_mvs != end_mvs:
+        for k in sorted(ref_mvs - end_mvs):
+            print(f"    راح: {k}")
+        for k in sorted(end_mvs - ref_mvs):
+            print(f"    ظهر: {k}")
+
+    print("\n— الفروق الباقية في الحالة النهائية —")
     if not final:
         print("  (مفيش)")
     for k, kind, vals in final:
-        rb = known.get(k, (None, "—", None))[1]
+        kind2, rb, _, conf = known.get(k, (kind, "—", vals, False))
         print(f"  · {k}")
-        print(f"    {kind}")
-        print(f"    ظهر عند: {rb}")
+        print(f"    {kind2}")
+        print(f"    المسؤول: {rb}  [{'مؤكد' if conf else 'غير مؤكد'}]")
         if vals[0] is not None and vals[1] is not None:
             for attr in sorted(set(vals[0]) | set(vals[1])):
                 if vals[0].get(attr) != vals[1].get(attr):
@@ -196,18 +234,33 @@ def main():
 
     print()
     print(f"إحصاء: خطوات={len(order)} · مطابقة_تمامًا={step_clean} · فيها_فروق={step_dirty} · "
-          f"فروق_جديدة={new_total} · كائنات_باقية={len(final)}")
-    if not final:
-        print(f"النتيجة: ✔ — السلسلة كاملة ({len(order)} ملف)، والحالة النهائية مطابقة للأصل في كل الكائنات")
-        rc = 0
-    else:
-        print(f"النتيجة: ✘ — السلسلة اتنفّذت بالكامل ({len(order)} ملف)، "
-              f"و{step_clean} خطوة فقط طابقت الحالة المتوقعة تمامًا، "
-              f"و{len(final)} كائن باقٍ فيه فرق عن الأصل")
-        rc = 1
-    psql("postgres", f'drop database if exists "{db}"', check=False)
-    return rc
+          f"فروق_جديدة={new_total} · كائنات_باقية={len(final)} · امتناع={len(abstain)}")
+    if abstain:
+        print("— امتناع (مش فشل ومش نجاح) —")
+        for what, why in abstain:
+            print(f"  ؟ {what}  ←  {why}")
+    return final, abstain
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    db = sys.argv[1] if len(sys.argv) > 1 else "t_chain"
+    rc = 3
+    try:
+        final, abstain = main()
+        if abstain:
+            print("\nالنتيجة: ؟ امتناع — فيه فرق أو خطوة بلا مسؤول مؤكد. مش حكم.")
+            rc = 2
+        elif final:
+            print(f"\nالنتيجة: ✘ — {len(final)} كائن باقٍ فيه فرق عن الأصل، وكلهم منسوبين بملف مؤكد.")
+            rc = 1
+        else:
+            print("\nالنتيجة: ✔ — كل الكائنات في النطاق رجعت لحالة الأصل.")
+            rc = 0
+    except Exception:
+        print("\nالنتيجة: ⚠ انهيار الأداة — ده مش فرق، ده خطأ في التشغيل.")
+        traceback.print_exc()
+        rc = 3
+    finally:
+        subprocess.run(["psql","-h",PH,"-p",PP,"-U",PU,"-d","postgres","-X","-q",
+                        "-c",f'drop database if exists "{db}"'], capture_output=True)
+    sys.exit(rc)
