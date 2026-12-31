@@ -49,12 +49,13 @@ jobs:
           psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f scripts/w2-fixture.sql
           DB="$(dburl)" bash scripts/w2-behaviour-tests.sh > /tmp/behaviour-p1.txt 2>&1 || true
           tail -1 /tmp/behaviour-p1.txt
-          if ! grep -q "نجح 37 · فشل 0" /tmp/behaviour-p1.txt; then
-            echo "::error::positive effect: السويت على p1 مش ٣٧/٠ — الحزم ما أثّرتشت سلوكيًا"
+          EXPECTED=$(tr -d '[:space:]' < scripts/w2-expected-count.txt)
+          if ! grep -q "نجح $EXPECTED · فشل 0" /tmp/behaviour-p1.txt; then
+            echo "::error::positive effect: السويت على p1 مش $EXPECTED/0 — الحزم ما أثّرتشت سلوكيًا"
             grep '^FAIL' /tmp/behaviour-p1.txt | head -6 | tr '\n' ' ' | cut -c1-900 | sed 's/^/::error::fail /'
             exit 1
           fi
-          echo "::notice::positive effect: السويت على p1 = ٣٧/٠"
+          echo "::notice::positive effect: السويت على p1 = $EXPECTED/0"
 
           # (ج) بعد الست تراجعات
           for f in $(ls supabase/rollbacks/2026123101*_rollback.sql | sort); do

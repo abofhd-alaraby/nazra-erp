@@ -54,10 +54,12 @@ jobs:
           echo "=== آخر سطر ==="
           tail -1 /tmp/behaviour.txt || true
           if [ "$rc" -ne 0 ]; then echo "سكربت الاختبارات رجع $rc"; exit "$rc"; fi
-          if ! grep -q "نجح 42 · فشل 0" /tmp/behaviour.txt; then
-            echo "العدد مش مطابق للمتوقع ٤٢/٠"; exit 1
+          # مصدر واحد للعدد المتوقع: scripts/w2-expected-count.txt (مش رقم مكرر في وركفلوهين)
+          EXPECTED=$(tr -d '[:space:]' < scripts/w2-expected-count.txt)
+          if ! grep -q "نجح $EXPECTED · فشل 0" /tmp/behaviour.txt; then
+            echo "العدد مش مطابق للمتوقع $EXPECTED/0"; exit 1
           fi
-          echo "العدد مطابق (٤٢/٠)"
+          echo "العدد مطابق ($EXPECTED/0)"
 
       - name: مخرجات الاختبارات لو فشلت
         if: failure()
