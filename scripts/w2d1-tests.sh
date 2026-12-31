@@ -34,6 +34,23 @@ if printf '%s' "$OUT_A" | grep -q 'customers_count' && printf '%s' "$OUT_A" | gr
   echo "PASS  T1b اللوحة فيها العدادات وعلامة سلامة البيانات"; pass=$((pass+1))
 else echo "FAIL  T1b العدادات أو علامة السلامة ناقصة"; fail=$((fail+1)); fi
 
+# T4 عزل رقمي (مراجعة #96: اتشال بالغلط في 20a8c5e2 واترجّع هنا): الشركتين
+# بيشوفوا أرقامهم هم، والأرقام مختلفة. بنضيف عميلين لشركة أ (بمعرّفات ثابتة)
+# عشان العددين يبقوا مختلفين فعلًا، وإلا الاختبار بيقارن ١ بـ١ ومش بيثبت عزل.
+"${PSQL[@]}" -c "insert into public.customers(id,name,tenant_id,is_active) values
+  ('55555555-0000-0000-0000-0000000000c1','W2-D1 عميل ١','$TA',true),
+  ('55555555-0000-0000-0000-0000000000c2','W2-D1 عميل ٢','$TA',true)
+  on conflict (id) do nothing" >/dev/null 2>&1
+OUT_A=$(payload "$U_ADMIN")
+EXP_A=$("${PSQL[@]}" -c "select count(*) from public.customers where tenant_id='$TA'")
+EXP_B=$("${PSQL[@]}" -c "select count(*) from public.customers where tenant_id='$TB'")
+GOT_A=$(printf '%s' "$OUT_A" | grep -o '\"customers_count\": [0-9]*' | grep -o '[0-9]*$')
+GOT_B=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','bbbbbbbb-0000-0000-0000-000000000001',true); select public.get_dashboard_overview()::text; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1 | grep -o '\"customers_count\": [0-9]*' | grep -o '[0-9]*$')
+expect_eq "T4 شركة أ شافت عدد عملائها" "$EXP_A" "$GOT_A"
+expect_eq "T4b شركة ب شافت عدد عملائها" "$EXP_B" "$GOT_B"
+if [ "$GOT_A" != "$GOT_B" ]; then echo "PASS  T4c الرقمين مختلفين ($GOT_A ≠ $GOT_B)"; pass=$((pass+1));
+else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبار مش بيثبت العزل"; fail=$((fail+1)); fi
+
 # ---------------------------------------------------------------------------
 # (مراجعة #96، البند ٢) حالات الهامش. كل حالة جوه معاملة بترجع، فالحالة الأساسية
 # اللي بيتقاس عليها هي نفسها في كل مرة: فاتورة **معتمدة** في الشهر الحالي ببند سليم.
@@ -87,6 +104,54 @@ OUT_PEND=$(probe "$CLEAN
 $(suspect '33333333-0000-0000-0000-0000000000d4' P 'pending' 'pending' 'now()')")
 expect_eq "T7b صف غير معتمد داخل الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_PEND" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T7c قيمة الهامش ظاهرة زي الأساس" "$BASE_MARGIN" "$(margin_of "$OUT_PEND")"
+
+# T8 (مراجعة #96) ثغرة المقام: بند لشركة تانية **مش** داخل الهامش ولا الفحص (لأن
+# الاتنين بيشترطوا ii.tenant_id = v_tenant)، لكن إجمالي فاتورته **داخل مقام النسبة**
+# (mtd_revenue). النتيجة: النسبة بتتغيّر بلا أي علامة. الاختبار ده بيثبت السلوك
+# الحالي صريح — مش بيدّعي إنه صح.
+OUT_DEN=$(probe "$CLEAN
+insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000e1','W2-D1-DEN','paid','approved','$TA',100,100,'88888888-0000-0000-0000-000000000001');
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e1','99999999-0000-0000-0000-000000000001',1,100,100,'$TB');")
+expect_eq "T8a بند شركة تانية مش بيتحسب مشتبهًا" '"suspect_rows": 0' "$(printf '%s' "$OUT_DEN" | grep -o '\"suspect_rows\": [0-9]*')"
+expect_eq "T8b الهامش من صفوف شركتنا بس" '"gross_margin_value": 10.00' "$(margin_of "$OUT_DEN")"
+expect_eq "T8c النسبة اتغيّرت بسبب المقام (١٠/١١٠)" '"gross_margin_pct": 9.1' "$(printf '%s' "$OUT_DEN" | grep -o '\"gross_margin_pct\": [^,}]*')"
+expect_eq "T8d مفيش علامة على التغيّر ده" '"code": null' "$(printf '%s' "$OUT_DEN" | grep -o '\"code\": [^,}]*')"
+
+# T9 (مراجعة #96) تكلفة معروفة: الصنف '...0003' تكلفته ٤. ١ × (١٠ − ٤) = ٦.٠٠.
+# مع T3d (صنف تكلفته NULL ⇒ ١٠.٠٠) الاتنين بيفرّقوا بين «تكلفة مش معروفة اتحسبت صفر»
+# و«تكلفة صفر فعلًا».
+OUT_COST=$(probe "insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000e2','W2-D1-K','paid','approved','$TA',10,10,'88888888-0000-0000-0000-000000000001');
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e2','99999999-0000-0000-0000-000000000003',1,10,10,'$TA');")
+expect_eq "T9 تكلفة معروفة (٤) ⇒ الهامش ٦.٠٠" '"gross_margin_value": 6.00' "$(margin_of "$OUT_COST")"
+
+# T10 (مراجعة #96) سطر اللوج مش مكرر: نداءين في نفس المعاملة ⇒ سطر واحد.
+# القياس على stderr بتاع psql بعد ما نرفع client_min_messages لـlog.
+LOG_OUT=$(printf "begin;\nset local client_min_messages to log;\n%s\n%s\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','$U_ADMIN',true);\nselect public.get_dashboard_overview();\nselect public.get_dashboard_overview();\nrollback;" "$CLEAN" "$(suspect '33333333-0000-0000-0000-0000000000e3' L 'paid' 'approved' 'now()')" | "${PSQL[@]}" -f - 2>&1)
+LOG_LINES=$(printf '%s' "$LOG_OUT" | grep -c 'DASHBOARD_DATA_INCOMPLETE')
+expect_eq "T10 نداءان في معاملة واحدة ⇒ سطر لوج واحد" "1" "$LOG_LINES"
+
+# T11 حدود النافذة والمجموعة:
+# T11a أول لحظة في الشهر (date_trunc) **داخل** النافذة.
+OUT_BOM=$(probe "$CLEAN
+$(suspect '33333333-0000-0000-0000-0000000000e4' B 'paid' 'approved' "date_trunc('month', now())")")
+expect_eq "T11a أول الشهر داخل النافذة" '"suspect_rows": 1' "$(printf '%s' "$OUT_BOM" | grep -o '\"suspect_rows\": [0-9]*')"
+# T11b معتمد + غير معتمد في نفس الشهر ⇒ العدّ ١ (المعتمد بس).
+OUT_MIX=$(probe "$CLEAN
+$(suspect '33333333-0000-0000-0000-0000000000e5' M 'paid' 'approved' 'now()')
+$(suspect '33333333-0000-0000-0000-0000000000e6' N 'pending' 'pending' 'now()')")
+expect_eq "T11b معتمد + غير معتمد ⇒ العدّ ١" '"suspect_rows": 1' "$(printf '%s' "$OUT_MIX" | grep -o '\"suspect_rows\": [0-9]*')"
+# T11c صف مشتبه في شركة ب مايأثرش على لوحة شركة أ.
+OUT_OTHER=$(probe "$CLEAN
+insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values ('33333333-0000-0000-0000-0000000000e7','W2-D1-B','paid','approved','$TB',10,10,'88888888-0000-0000-0000-000000000002');
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e7','99999999-0000-0000-0000-000000000001',1,10,10,'$TB');")
+expect_eq "T11c صف شركة ب مايأثرش على شركة أ" '"suspect_rows": 0' "$(printf '%s' "$OUT_OTHER" | grep -o '\"suspect_rows\": [0-9]*')"
+
+# T12 القيم والكود منفصلين: في حالة الحجب النسبة كمان null، والكود في مكانه،
+# والشركة لسه ظاهرة (العلامة مش بديل عن البيانات).
+expect_eq "T12a النسبة null مع الهامش" '"gross_margin_pct": null' "$(printf '%s' "$OUT_B" | grep -o '\"gross_margin_pct\": [^,}]*')"
+if printf '%s' "$OUT_B" | grep -q '"tenant"' && printf '%s' "$OUT_B" | grep -q 'DASHBOARD_DATA_INCOMPLETE'; then
+  echo "PASS  T12b الشركة ظاهرة والكود في مكانه"; pass=$((pass+1))
+else echo "FAIL  T12b الشركة أو الكود ناقص في حالة الحجب"; fail=$((fail+1)); fi
 
 # (مراجعة #96) وضع القاعدة: هل الدالة العامة غلاف بوابة مال؟
 # على أساس بلا غلاف (main) قايمة السماح مش في المسار خالص، فأي اختبار بيتحقق من
