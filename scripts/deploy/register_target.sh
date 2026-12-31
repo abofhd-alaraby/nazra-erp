@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # register_target.sh — تسجيل هوية القاعدة مرة واحدة: «القاعدة دي هي مين».
 #
-#   NAZRA_EXPECTED_TARGET=host:<host>:<port> ./register_target.sh \
-#       --ref <project_ref> --environment published|copy --confirm <project_ref>
+#   ./register_target.sh --ref <project_ref> --environment published|copy --confirm <project_ref>
 #
-# ده الأمر الإداري الوحيد اللي بيكتب صف الهوية. مش بيعمل أي حاجة تانية، ومش
-# بيمس أي جدول غيره. بيسأل القاعدة هي متصلة بمين قبل ما يكتب، وبيطلب --confirm
-# مطابق للـref (حماية من غلطة كتابة بتحوّل قاعدة محلية لمنشورة أو العكس).
+# ده مش تنفيذ حزمة، ومش بيمس أي جدول غير deployment_identity (سطر واحد). بيعرض
+# القاعدة اللي متصل بيها (عنوان السيرفر والمنفذ والاسم) والحالة الحالية، وبيطلب
+# --confirm مطابق للـref — الحماية من غلطة كتابة بتحوّل قاعدة محلية لمنشورة أو العكس.
 #
-# بعد التسجيل: البوابة (target_guard.sh) بترفض أي تنفيذ على القاعدة دي إلا بـ
-# NAZRA_EXPECTED_TARGET=ref:<project_ref> مطابق.
+# ليه مش بيعدي على target_guard.sh: البوابة بتقارن بهوية مسجّلة، والقاعدة دي لسه
+# بتتسجل. الاعتماد هنا فعل إنساني: انت بتقرا العنوان وتأكد الـref بنفسك. وده كمان
+# المسار الوحيد برّه البوابة — مذكور بالاسم في docs/deploy-target-guard.md.
+#
+# قاعدة جديدة تمامًا: جدول deployment_identity بيتعمل بالترحيل 20261231120000،
+# والترحيل ده بيتطبق مرة واحدة خارج البوابة (psql مباشر) قبل أول تسجيل — لأن مفيش
+# هوية تتقارن بيها لسه.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REF=""; ENVN=""; CONFIRM=""
@@ -24,28 +28,47 @@ done
 [ -n "$REF" ] || { echo "FAIL: --ref مطلوب"; exit 2; }
 [ -n "$ENVN" ] || { echo "FAIL: --environment مطلوب (published|copy)"; exit 2; }
 case "$ENVN" in published|copy) : ;; *) echo "FAIL: --environment لازم published أو copy"; exit 2 ;; esac
-[ "$CONFIRM" = "$REF" ] || { echo "FAIL: --confirm لازم يطابق --ref بالحرف (حماية من غلطة كتابة)"; exit 2; }
+[ "$CONFIRM" = "$REF" ] || { echo "FAIL: --confirm لازم يطابق --ref بالحرف"; exit 2; }
+# شكل الـref: ٢٠ حرف لاتيني صغير أو رقم. التحقق قبل أي اتصال — القيمة دي بتوصل
+# لاستعلام، وشكل ثابت بيمنع أي حقن قبل ما يبدأ.
+case "$REF" in
+  *[!a-z0-9]*|'') echo "FAIL: --ref لازم يكون حروف لاتينية صغيرة وأرقام بس ([a-z0-9]{20})"; exit 2 ;;
+esac
+[ "${#REF}" -eq 20 ] || { echo "FAIL: --ref لازم ٢٠ حرف بالظبط (المدخل ${#REF} حرف)"; exit 2; }
 
 . "$HERE/../conn.sh" 2>/dev/null || true
 export PGPORT=5432
 PSQL=${PSQL_BIN:-/usr/bin/psql}
 [ -n "${PGHOST:-}" ] || { echo "REFUSED: PGHOST فاضي"; exit 4; }
-. "$HERE/target_guard.sh"
-target_guard_assert   # نفس بوابة الوجهة: مفيش كتابة على قاعدة مش عارفها
 
+PROBE=$("$PSQL" -X -At -q -f "$HERE/target_identity.sql" 2>&1) || { echo "$PROBE"; echo "REFUSED: مش قادر أقرأ هوية القاعدة."; exit 6; }
+[ "$(printf '%s\n' "$PROBE" | wc -l | tr -d ' ')" = "1" ] || { echo "$PROBE"; echo "REFUSED: مخرج الاستعلام مش سطر واحد."; exit 6; }
+[ "$(printf '%s' "$PROBE" | awk -F'|' '{print NF}')" = "6" ] || { echo "$PROBE"; echo "REFUSED: شكل المخرج مش متوقع."; exit 6; }
+CUR_REF=$(printf '%s' "$PROBE" | cut -d'|' -f1)
+CUR_ENV=$(printf '%s' "$PROBE" | cut -d'|' -f2)
+ADDR=$(printf '%s' "$PROBE" | cut -d'|' -f4)
+PORT=$(printf '%s' "$PROBE" | cut -d'|' -f5)
+DB=$(printf '%s' "$PROBE" | cut -d'|' -f6)
+
+echo "القاعدة اللي متصل بيها:"
+echo "  db        : $DB"
+echo "  address   : $ADDR:$PORT"
+echo "  الحالة    : ref=$CUR_REF environment=$CUR_ENV"
 echo "هتتسجل الهوية:"
 echo "  ref         : $REF"
 echo "  environment : $ENVN"
-echo "  host (من السيرفر) : $TG_ADDR:$TG_PORT"
-$PSQL -X -At -q -v ON_ERROR_STOP=1 -c "
+# استعلام مُعامَل: القيم بتمرر كمتغيّرات psql وبتتقتبس بـ:'x' — مفيش تحميل نصي
+# لقيمة في SQL في الملف ده.
+cat <<'SQL' | "$PSQL" -X -At -q -v ON_ERROR_STOP=1 -v ref="$REF" -v env="$ENVN" -v marker="$ADDR:$PORT" -f - >/dev/null || { echo "FAIL: الكتابة فشلت"; exit 3; }
 insert into public.deployment_identity (singleton, project_ref, environment, host_marker, registered_at, registered_by, note)
-values (true, '$REF', '$ENVN', '$TG_ADDR:$TG_PORT', now(), session_user, 'register_target.sh')
+values (true, :'ref', :'env', :'marker', now(), session_user, 'register_target.sh')
 on conflict (singleton) do update
   set project_ref = excluded.project_ref,
       environment = excluded.environment,
       host_marker = excluded.host_marker,
       registered_at = excluded.registered_at,
       registered_by = excluded.registered_by,
-      note = excluded.note" >/dev/null || { echo "FAIL: الكتابة فشلت"; exit 3; }
+      note = excluded.note;
+SQL
 echo "RESULT: OK — القاعدة دلوقتي بتقول إنها ref:$REF ($ENVN)."
 echo "  من هنا ورايح: NAZRA_EXPECTED_TARGET=ref:$REF"

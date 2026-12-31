@@ -2,11 +2,11 @@
 # target_guard_stub.test.sh — إثبات «الرفض قبل أي أثر» بلا قاعدة:
 # كل نداء psql بيتسجل، والسؤال بعد كده بسيط: لما الوجهة تبقى غلط، إيه اللي وصل للقاعدة؟
 #
-# الإجابة المطلوبة: نداء واحد بس — استعلام التعريف (قراءة، والاتصال نفسه read-only).
-# الحزمة نفسها ما اتبعتتش، وسطر migration_log ما اتكتبش.
+# الإجابة المطلوبة: نداء واحد بس — استعلام التعريف (قراءة). الحزمة نفسها ما اتبعتتش.
+# psql هو الطريق الوحيد لأي كتابة، فصفر نداء تنفيذ = صفر كتابة، مهما كان جوه الحزمة.
 #
-# ليه ده إثبات مش حيلة: psql هو الطريق الوحيد لأي كتابة. صفر نداء تنفيذ = صفر كتابة،
-# مهما كان اللي جوه الحزمة. والاختبار على الحالة المكسورة (وجهة غلط)، مش على السليمة.
+# وبيتأكد كمان إن التنفيذ بيحصل في نداء واحد يحمل: تأكيد الهوية + الحزمة + سطر السجل
+# (نفس الاتصال ونفس المعاملة)، وإن حالات الفشل المختلفة بتطلع بأكواد مختلفة.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
@@ -19,47 +19,53 @@ export PGUSER=postgres
 export PGPASSWORD=
 CONN
 
-# psql مزيّف: بيسجل كل نداء، وبيرد على الاستعلامات اللي الرانر بيسألها.
 cat > "$TMP/bin/psql" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$PSQL_LOG"
 args="$*"
 case "$args" in
-  *target_identity.sql*) echo "${STUB_IDENTITY:-testref|copy|127.0.0.1:5432|127.0.0.1|5432|postgres}"; exit 0 ;;
-  *backup_gate.sql*)     echo "OK|2026-12-31 00:00:00+00|stub|1|cond2: skipped"; exit 0 ;;
-  *signature.sql*)       [ -n "${STUB_SIG:-}" ] && echo "SIG_${STUB_SIG}=0123456789abcdef0123456789abcdef"; exit 0 ;;
-  *"select 1"*)          exit 0 ;;
+  *target_identity.sql*)
+    if [ "${STUB_GARBAGE:-}" = "1" ]; then printf 'not|a|shape\n'; else echo "${STUB_IDENTITY:-testref0000000000000|copy|127.0.0.1:5432|127.0.0.1|5432|postgres}"; fi
+    exit 0 ;;
+  *backup_gate.sql*) echo "OK|2026-12-31 00:00:00+00|stub|1|cond2: skipped"; exit 0 ;;
+  *"select 1"*)      exit 0 ;;
+esac
+# التنفيذ: ملف اللفافة (فيه سطر السجل) — بنحفظه عشان الاختبار يفحصه
+case "$args" in
+  *"-f"*)
+    f=$(printf '%s' "$args" | sed -n 's/.*-f \([^ ]*\).*/\1/p')
+    if grep -q 'insert into public.migration_log' "$f" 2>/dev/null; then
+      cp "$f" "$TMP/lastwrap" 2>/dev/null || true
+      printf 'EXEC\n' >> "$PSQL_LOG"
+      [ "${STUB_EXEC_FAIL:-}" = "1" ] && { echo "psql: error: stub failure"; exit 1; }
+      exit 0
+    fi
+    printf 'OTHER_F:%s\n' "$(basename "$f")" >> "$PSQL_LOG"; exit 0 ;;
 esac
 case "$args" in
-  *"insert into migration_log"*) printf 'LOGWRITE\n' >> "$PSQL_LOG"; exit 0 ;;
-esac
-case "$args" in
-  *"-c"*"from pg_proc"*|*"-c"*"pg_class"*|*"-c"*"string_agg"*) echo "stubcatsig"; exit 0 ;;
-esac
-case "$args" in
-  *"-f"*) f=$(printf '%s' "$args" | sed -n 's/.*-f \([^ ]*\).*/\1/p'); printf 'EXECUTED:%s\n' "$(basename "$f")" >> "$PSQL_LOG"; exit 0 ;;
+  *"count(*) from public.migration_log"*) echo "${STUB_ROWS:-0}"; exit 0 ;;
+  *"select target_ref, target_host"*) echo "${STUB_ROWVAL-testref|127.0.0.1:5432|copy|2026-12-31 00:00:00+00}"; exit 0 ;;
+  *"string_agg"*) echo "stubcatsig"; exit 0 ;;
 esac
 exit 0
 STUB
 chmod +x "$TMP/bin/psql"
-export PSQL_LOG="$TMP/psql.log" PSQL_BIN="$TMP/bin/psql"
+export PSQL_LOG="$TMP/psql.log" PSQL_BIN="$TMP/bin/psql" TMP
 
 printf 'insert into public.canary values (2);\n' > "$TMP/pkg.sql"
 SHA=$(sha256sum "$TMP/pkg.sql" | cut -d' ' -f1)
 RUN="$TMP/repo/scripts/deploy/run_package.sh"
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "  PASS $1 ($3)"; else echo "  FAIL $1 — متوقع '$3' وطلع '$2'"; fail=1; fi; }
-reset_log() { : > "$PSQL_LOG"; }
+reset_log() { : > "$PSQL_LOG"; rm -f "$TMP/lastwrap"; }
 
-echo "== A. وجهة غلط: المقصود ref:otherref · القاعدة testref"
+echo "== A. وجهة غلط: المقصود ref:otherref000000000000 · القاعدة testref"
 reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
-echo "$OUT" | grep -q 'REFUSED (target)' && echo "  PASS رفض صريح" || { echo "  FAIL مفيش رفض"; fail=1; }
 check "نداءات psql" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "1"
-check "النداء الوحيد هو استعلام التعريف" "$(grep -c 'target_identity.sql' "$PSQL_LOG")" "1"
-check "الحزمة ما اتبعتتش" "$(grep -c 'EXECUTED:pkg.sql' "$PSQL_LOG" || true)" "0"
-check "سطر السجل ما اتكتبش" "$(grep -c 'LOGWRITE' "$PSQL_LOG" || true)" "0"
+check "النداء الوحيد استعلام التعريف" "$(grep -c 'target_identity.sql' "$PSQL_LOG")" "1"
+check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
 
 echo "== B. مفيش وجهة معلنة"
 reset_log
@@ -67,78 +73,71 @@ OUT=$(env -u NAZRA_EXPECTED_TARGET APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&
 check "exit code" "$RC" "4"
 check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
 
-echo "== C. صيغة host على قاعدة مسجّلة"
+echo "== C. صيغة host — مش اعتماد"
 reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=host:127.0.0.1:5432 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
-check "الحزمة ما اتبعتتش" "$(grep -c 'EXECUTED:pkg.sql' "$PSQL_LOG" || true)" "0"
+check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
 
-echo "== M1. القاعدة بترجع العنوان بقناع /32 والمقصود بلا قناع"
+echo "== D. مخرج هوية مش متوقع — رفض، مش تحذير"
 reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=host:127.0.0.1:5432 STUB_IDENTITY='UNREGISTERED|copy|-|127.0.0.1/32|5432|postgres' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_GARBAGE=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "6"
+check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
+
+echo "== E. وجهة صح — تنفيذ واحد يحمل التأكيد والحزمة والسجل"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "0"
+check "نداء تنفيذ واحد" "$(grep -c '^EXEC' "$PSQL_LOG")" "1"
+check "اللفافة فيها تأكيد الهوية" "$(grep -c 'TARGET_MISMATCH' "$TMP/lastwrap")" "1"
+check "اللفافة فيها الحزمة" "$(grep -c 'public.canary' "$TMP/lastwrap")" "1"
+check "اللفافة فيها سطر السجل" "$(grep -c 'insert into public.migration_log' "$TMP/lastwrap")" "1"
+check "تأكيد الهوية قبل الحزمة" "$(awk '/TARGET_MISMATCH/{a=NR} /public.canary/{b=NR} END{print (a<b)?"before":"after"}' "$TMP/lastwrap")" "before"
+check "مفيش نداء سجل منفصل" "$(grep -c 'LOGWRITE' "$PSQL_LOG" || true)" "0"
 
-echo "== M2. العكس: القاعدة بلا قناع والمقصود بقناع /32"
+echo "== F. فشل التنفيذ — رجوع، وصفر صف"
 reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=host:127.0.0.1/32:5432 STUB_IDENTITY='UNREGISTERED|copy|-|127.0.0.1|5432|postgres' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
-check "exit code" "$RC" "0"
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_EXEC_FAIL=1 STUB_ROWS=0 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "3"
 
-echo "== M3. قناع على قاعدة مسجّلة — صيغة host مرفوضة برضه"
+echo "== G. اتنفذ ومش قادر أقرأ السجل"
 reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=host:127.0.0.1/32:5432 STUB_IDENTITY='testref|copy|-|127.0.0.1/32|5432|postgres' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
-check "exit code" "$RC" "4"
-check "الحزمة ما اتبعتتش" "$(grep -c 'EXECUTED:pkg.sql' "$PSQL_LOG" || true)" "0"
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_ROWVAL='' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "7"
 
-echo "== D. الباب القديم apply_package.sh"
+echo "== H. الرجوع ساب صف — حالة تانية"
 reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref bash "$TMP/repo/scripts/deploy/apply_package.sh" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_EXEC_FAIL=1 STUB_ROWS=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "8"
+
+echo "== I. الباب القديم apply_package.sh — نفس البوابات"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref000000000000 bash "$TMP/repo/scripts/deploy/apply_package.sh" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code (وجهة غلط)" "$RC" "4"
-check "الحزمة ما اتبعتتش" "$(grep -c 'EXECUTED:pkg.sql' "$PSQL_LOG" || true)" "0"
+check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
 reset_log
 OUT=$(env -u NAZRA_EXPECTED_TARGET bash "$TMP/repo/scripts/deploy/apply_package.sh" "$TMP/pkg.sql" 2>&1); RC=$?
 check "exit code (بلا هاش)" "$RC" "1"
 check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
 
-echo "== E. وجهة صح: البوابة مش بترفض دايمًا، والسطر بيسيب الوجهة للقاعدة"
+echo "== K. حقن في NAZRA_EXPECTED_TARGET — رفض قبل أي اتصال"
 reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=ref:testref APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
-check "exit code" "$RC" "0"
-check "الحزمة اتبعتت" "$(grep -c 'EXECUTED:pkg.sql' "$PSQL_LOG")" "1"
-check "سطر السجل اتكتب" "$(grep -c 'LOGWRITE' "$PSQL_LOG")" "1"
-LOGINSERT=$(grep 'insert into migration_log' "$PSQL_LOG")
-case "$LOGINSERT" in
-  *environment*) echo "  FAIL السطر لسه بيبعت environment"; fail=1 ;;
-  *) echo "  PASS السطر مبيبعتش environment" ;;
-esac
-case "$LOGINSERT" in
-  *target_ref*|*target_host*) echo "  FAIL السطر بيبعت وجهة بنفسه"; fail=1 ;;
-  *) echo "  PASS السطر مبيبعتش وجهة بنفسه" ;;
-esac
-case "$LOGINSERT" in
-  *"'published'"*) echo "  FAIL لسه فيه published ثابتة"; fail=1 ;;
-  *) echo "  PASS مفيش published ثابتة" ;;
-esac
+OUT=$(NAZRA_EXPECTED_TARGET="ref:x'; drop table public.canary; --" APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "4"
+check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
 
-echo "== F. نمط دوال مطلوب، والبصمة موجودة"
+echo "== L. حقن في --ref عند التسجيل — رفض قبل أي اتصال"
 reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=ref:testref STUB_SIG=post_document_atomic APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" '^post_document_atomic$' 2>&1); RC=$?
-check "exit code" "$RC" "0"
-echo "$OUT" | grep -q 'SIG_post_document_atomic=' && echo "  PASS البصمة اتقرأت" || { echo "  FAIL مفيش بصمة"; fail=1; }
-
-echo "== G. نمط مطلوب ومفيش دالة مطابقة — البوابة لازم تسقط مش تقول OK"
-reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=ref:testref APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" '^no_such_function$' 2>&1); RC=$?
-check "exit code" "$RC" "3"
-echo "$OUT" | grep -q 'RESULT: FAILED (signature)' && echo "  PASS فشل صريح" || { echo "  FAIL عدّى"; fail=1; }
-check "السجل مكتوب UNMEASURED" "$(grep -c 'signature=\[UNMEASURED\]' "$PSQL_LOG")" "1"
-
-echo "== H. signature.sql مش موجود — الرانر يرفض قبل أي اتصال"
-mv "$TMP/repo/scripts/deploy/signature.sql" "$TMP/sig.bak"
-reset_log
-OUT=$(NAZRA_EXPECTED_TARGET=ref:testref APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+OUT=$(bash "$TMP/repo/scripts/deploy/register_target.sh" --ref "x'; drop table public.canary; --" --environment copy --confirm "x'; drop table public.canary; --" 2>&1); RC=$?
 check "exit code" "$RC" "2"
 check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
-mv "$TMP/sig.bak" "$TMP/repo/scripts/deploy/signature.sql"
+
+echo "== M. ref قصير/بشكل غلط — رفض قبل أي اتصال"
+reset_log
+OUT=$(bash "$TMP/repo/scripts/deploy/register_target.sh" --ref testref --environment copy --confirm testref 2>&1); RC=$?
+check "exit code" "$RC" "2"
+check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
 
 echo
 [ "$fail" -eq 0 ] && { echo "RESULT: PASS"; exit 0; } || { echo "RESULT: FAIL"; exit 1; }

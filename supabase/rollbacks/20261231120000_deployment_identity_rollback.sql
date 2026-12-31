@@ -17,5 +17,7 @@ begin
 end;
 $function$;
 
+drop index if exists public.migration_log_attempt_id_key;
+alter table public.migration_log drop column if exists attempt_id;
 alter table public.migration_log drop column if exists target_ref;
 alter table public.migration_log drop column if exists target_host;

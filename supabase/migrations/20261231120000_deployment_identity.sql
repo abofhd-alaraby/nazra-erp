@@ -90,6 +90,11 @@ alter table public.migration_log alter column target_host set default public.dep
 
 comment on column public.migration_log.target_ref is
   'من القاعدة وقت التنفيذ (deployment_target_ref). المتصل مبيبعتهاش.';
+-- attempt_id: كل محاولة تنفيذ ليها معرّفها. محاولتين مش هيتخلطوا في السجل حتى لو
+-- نفس الحزمة، وفريد: صف واحد لكل محاولة.
+alter table public.migration_log add column if not exists attempt_id text;
+create unique index if not exists migration_log_attempt_id_key on public.migration_log (attempt_id);
+
 comment on column public.migration_log.target_host is
   'inet_server_addr:port وقت التنفيذ. مش من PGHOST.';
 
