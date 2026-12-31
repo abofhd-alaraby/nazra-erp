@@ -84,12 +84,12 @@ $pre$;
 -- ---------------------------------------------------------------------
 -- ب) تطبيق الحزمة
 -- ---------------------------------------------------------------------
-\ir ../migrations/20261231010000_phase1_signup_lockdown.sql
-\ir ../migrations/20261231010100_provisioning_tenant_context.sql
-\ir ../migrations/20261231010300_posting_map_health_expected_keys.sql
-\ir ../migrations/20261231010400_provision_full_posting_map.sql
-\ir ../migrations/20261231010500_company_tax_rate.sql
-\ir ../migrations/20261231010600_fiscal_period_registration_year.sql
+\ir ../migrations/20261231017000_phase1_signup_lockdown.sql
+\ir ../migrations/20261231017100_provisioning_tenant_context.sql
+\ir ../migrations/20261231017200_posting_map_health_expected_keys.sql
+\ir ../migrations/20261231017300_provision_full_posting_map.sql
+\ir ../migrations/20261231017400_company_tax_rate.sql
+\ir ../migrations/20261231017500_fiscal_period_registration_year.sql
 
 -- ---------------------------------------------------------------------
 -- ج) حالة ما بعد الحزمة
@@ -909,13 +909,13 @@ delete from public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
 -- ---------------------------------------------------------------------
 -- ك) التراجع: طبّق، تراجع، أعد التطبيق
 -- ---------------------------------------------------------------------
-\ir ../rollbacks/20261231010600_fiscal_period_registration_year.rollback.sql
+\ir ../rollbacks/20261231017500_fiscal_period_registration_year.rollback.sql
 update public.company_settings set tax_rate = null where tax_rate is not null;
-\ir ../rollbacks/20261231010500_company_tax_rate.rollback.sql
-\ir ../rollbacks/20261231010400_provision_full_posting_map.rollback.sql
-\ir ../rollbacks/20261231010300_posting_map_health_expected_keys.rollback.sql
-\ir ../rollbacks/20261231010100_provisioning_tenant_context.rollback.sql
-\ir ../rollbacks/20261231010000_phase1_signup_lockdown.rollback.sql
+\ir ../rollbacks/20261231017400_company_tax_rate.rollback.sql
+\ir ../rollbacks/20261231017300_provision_full_posting_map.rollback.sql
+\ir ../rollbacks/20261231017200_posting_map_health_expected_keys.rollback.sql
+\ir ../rollbacks/20261231017100_provisioning_tenant_context.rollback.sql
+\ir ../rollbacks/20261231017000_phase1_signup_lockdown.rollback.sql
 
 insert into m_res
 select 'K1 بعد التراجع: handle_new_user رجعت لنص المنشورة',
@@ -971,8 +971,8 @@ select 'K8 بعد التراجع: ensure_fiscal_periods رجعت لنص المن
        'md5=' || md5(pg_get_functiondef('private.ensure_fiscal_periods(uuid,uuid)'::regprocedure));
 
 -- إعادة التطبيق
-\ir ../migrations/20261231010000_phase1_signup_lockdown.sql
-\ir ../migrations/20261231010100_provisioning_tenant_context.sql
+\ir ../migrations/20261231017000_phase1_signup_lockdown.sql
+\ir ../migrations/20261231017100_provisioning_tenant_context.sql
 
 insert into m_res
 select 'L1 إعادة التطبيق: النسخة الجديدة رجعت',
