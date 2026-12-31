@@ -62,6 +62,14 @@ const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
 const NAME = "(?:public\\.|private\\.)?([\\w]+)";
 const UNANALYSED_BASELINE =
   process.env.UNANALYSED_BASELINE ?? join(HERE, "unanalysed-baseline.txt");
+// A cap, because an exception list grows by itself if nobody stops it. When this
+// is hit the answer is a better parser, not another line.
+const MAX_UNANALYSED = 5;
+// The baseline's own sha256. Editing unanalysed-baseline.txt therefore takes two
+// files in one commit, which is a deliberate change somebody reviews - not a line
+// added in passing.
+const BASELINE_SHA256 =
+  "4212eb503882c1f4f61f7ec4a48d34e4118c931f53bf85facf2f8f54350a7e55";
 const sha256 = (p) =>
   createHash("sha256")
     .update(readFileSync(p, "utf8").replace(/\r\n/g, "\n"), "utf8")
@@ -232,7 +240,10 @@ function pattern(files) {
 
 // one entry point for the real directory and for the fixtures, so the scope and
 // read-failure cases below exercise the same code the gate runs
-function evaluate(dir, baselinePath = UNANALYSED_BASELINE) {
+function evaluate(
+  dir,
+  { baselinePath = UNANALYSED_BASELINE, pinnedSha = BASELINE_SHA256 } = {},
+) {
   if (!existsSync(dir))
     return {
       code: 2,
@@ -258,10 +269,57 @@ function evaluate(dir, baselinePath = UNANALYSED_BASELINE) {
   // listed by sha256 in unanalysed-baseline.txt with its reason written next to
   // it, and editing that file takes the exception away.
   const grandfathered = new Map();
+  if (pinnedSha && pinnedSha !== "PINNED") {
+    if (!existsSync(baselinePath)) {
+      return {
+        code: 2,
+        reason: `${baselinePath} is missing; the pinned hash in this script says it should exist`,
+      };
+    }
+    let actual = null;
+    try {
+      actual = sha256(baselinePath);
+    } catch (e) {
+      return { code: 2, reason: `cannot read ${baselinePath}: ${e.message}` };
+    }
+    if (actual !== pinnedSha) {
+      return {
+        code: 2,
+        reason: `${baselinePath} changed (pinned ${pinnedSha.slice(0, 12)}, now ${String(actual).slice(0, 12)}). An exception list is edited on purpose: update BASELINE_SHA256 in this script in the same commit and say why in the message.`,
+      };
+    }
+  }
   if (existsSync(baselinePath)) {
     for (const line of readFileSync(baselinePath, "utf8").split("\n")) {
-      const m = line.trim().match(/^([0-9a-f]{64})\s{2}(\S.*)$/);
-      if (m) grandfathered.set(m[2], m[1]);
+      const t = line.trim();
+      if (!t || t.startsWith("#")) continue;
+      const f = line.split("\t");
+      const [hash, path, addedBy, reason] = f;
+      if (
+        f.length !== 4 ||
+        !/^[0-9a-f]{64}$/.test(hash ?? "") ||
+        !path ||
+        !addedBy ||
+        !reason
+      ) {
+        return {
+          code: 2,
+          reason: `${baselinePath} has a line without four tab-separated fields (sha256, path, added-by, reason): ${t}`,
+        };
+      }
+      if (reason.trim().length < 10) {
+        return {
+          code: 2,
+          reason: `${baselinePath}: the reason for ${path} is too short to be a reason: "${reason}"`,
+        };
+      }
+      grandfathered.set(path, hash);
+    }
+    if (grandfathered.size > MAX_UNANALYSED) {
+      return {
+        code: 2,
+        reason: `${baselinePath} has ${grandfathered.size} entries, over the cap of ${MAX_UNANALYSED}. An exception list that keeps growing is a parser that needs work, not a list that needs lines.`,
+      };
     }
   }
   const known = [];
@@ -455,7 +513,13 @@ function selftest() {
       ],
       0,
       [],
-      (f) => `${sha256(f)}  ${f}\n`,
+      (f) => {
+        const content = `${sha256(f)}\t${f}\tInstinct 2026-12-31\tfixture for the grandfathering path\n`;
+        return {
+          content,
+          pinned: sha256(join(dir, "unanalysed-baseline.txt")),
+        };
+      },
     ],
     [
       "the same construct fails once the file is edited after being listed",
@@ -467,7 +531,35 @@ function selftest() {
       ],
       2,
       [],
-      () => `${"0".repeat(64)}  supabase/migrations/20260101000000_a.sql\n`,
+      () => {
+        const content = `${"0".repeat(64)}\tsupabase/migrations/20260101000000_a.sql\tInstinct 2026-12-31\tlisted, then the file was edited\n`;
+        return {
+          content,
+          pinned: sha256(join(dir, "unanalysed-baseline.txt")),
+        };
+      },
+    ],
+    [
+      "a baseline line without a reason is rejected",
+      [["20260101000000_a.sql", fn("f(a uuid)")]],
+      2,
+      [],
+      () => ({
+        content: `${"a".repeat(64)}\tsupabase/migrations/20260101000000_a.sql\tInstinct 2026-12-31\tshort\n`,
+      }),
+    ],
+    [
+      "a baseline over the cap is rejected",
+      [["20260101000000_a.sql", fn("f(a uuid)")]],
+      2,
+      [],
+      () => ({
+        content: Array.from(
+          { length: 6 },
+          (_, i) =>
+            `${"b".repeat(64)}\tsupabase/migrations/2026010${i}000000_x.sql\tInstinct 2026-12-31\tentry number ${i}\n`,
+        ).join(""),
+      }),
     ],
     ["an empty migrations directory fails (exit 2)", [], 2, []],
     ["a missing migrations directory fails (exit 2)", null, 2, []],
@@ -492,12 +584,16 @@ function selftest() {
         }
       }
     }
-    let bp = join(dir, "unanalysed-baseline.txt");
-    writeFileSync(
-      bp,
-      baselineFor ? baselineFor(join(mig, files?.[0]?.[0] ?? "x")) : "",
-    );
-    const r = evaluate(target, bp);
+    const bp = join(dir, "unanalysed-baseline.txt");
+    const built = baselineFor
+      ? baselineFor(join(mig, files?.[0]?.[0] ?? "x"))
+      : null;
+    writeFileSync(bp, built?.content ?? "");
+    const r = evaluate(target, {
+      baselinePath: bp,
+      // the pin is the baseline's own hash, taken after it is written
+      pinnedSha: built ? sha256(bp) : null,
+    });
     const gotNames = (r.bad ?? []).map((b) => b.name).sort();
     const namesOk =
       JSON.stringify(gotNames) === JSON.stringify([...wantNames].sort());
