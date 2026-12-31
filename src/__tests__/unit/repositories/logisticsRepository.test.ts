@@ -88,4 +88,31 @@ describe("deliveryNoteRepository.post — أخطاء المخزون", () => {
 
     expect(err.message).toBe(GENERIC_BUSINESS_RULE);
   });
+
+  it("سبب الخطأ الخام بيفضل مربوط بالخطأ اللي المستخدم شايفه", async () => {
+    const original = {
+      code: "P0001",
+      message: "STOCK_NOT_AVAILABLE: الصنف «سلك» — المطلوب صرف 60 والمتاح 41",
+    };
+    const err = await postAndCatch(original);
+    expect(err.message).toBe("الصنف «سلك» — المطلوب صرف 60 والمتاح 41");
+    expect(err.cause).toBe(original);
+  });
+
+  it("خطأ المخزون بيمرّ على مصرف الأخطاء — مش بيعدّي صامت", async () => {
+    // repoLogger بيسجّل عبر console.error في وضع التطوير، وده اللي vitest بيشغّله.
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const original = {
+      code: "NZ003",
+      message: "STOCK_NEGATIVE: الصنف «سلك» — المطلوب صرف 60 والمتاح 41",
+    };
+    const err = await postAndCatch(original);
+
+    expect(err.message).toBe("الصنف «سلك» — المطلوب صرف 60 والمتاح 41");
+    expect(spy).toHaveBeenCalled();
+    const logged = spy.mock.calls.find((c) => c[0] === "[repo]");
+    expect(logged, "repoLogger ما اتنداش لخطأ المخزون").toBeDefined();
+    expect(logged?.[2]).toBe(original);
+    spy.mockRestore();
+  });
 });

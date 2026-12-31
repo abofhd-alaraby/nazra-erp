@@ -246,10 +246,17 @@ export const deliveryNoteRepository = {
       // mapRepoError بيحوّل P0001 لرسالة عامة، فالمستخدم ما يشوفش الأرقام
       // اللي بتفرق بين «مفيش رصيد» و«الرصيد مش كافي». بنمرّر نص القاعدة
       // لأخطاء المخزون بس، وباقي P0001 يفضل على الرسالة العامة.
+      //
+      // mapRepoError بينده repoLogger وبيحط الـcause، فبنمرّ عليه الأول قبل
+      // ما نرمي نص المخزون: الخطأ الخام بيتسجّل في مصرف الأخطاء زي باقي
+      // مسارات المستودع، والـcause بيفضل مربوط بالخطأ اللي المستخدم شايفه.
+      const mapped = mapRepoError(error, "فشل الترحيل.");
       const raw = (error as { message?: string }).message ?? "";
       const stockError = raw.match(/^(STOCK_[A-Z_]+):\s*(.+)$/s);
-      if (stockError) throw new Error(stockError[2].trim());
-      throw mapRepoError(error, "فشل الترحيل.");
+      if (stockError) {
+        throw new Error(stockError[2].trim(), { cause: mapped.cause });
+      }
+      throw mapped;
     }
     const res = data as {
       success: boolean;
