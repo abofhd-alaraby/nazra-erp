@@ -9,7 +9,7 @@ U_ADMIN=aaaaaaaa-0000-0000-0000-000000000001
 # وset -u بيوقّف السكربت عليها **قبل** ما يوصل لاختبار التفويض — فالفشل بيبان
 # كأنه فشل الاختبار. الهوية بتتأكد من التجهيز قبل ما تتستخدم.
 U_SALES=aaaaaaaa-0000-0000-0000-000000000002
-pass=0; fail=0; xfail=0
+pass=0; fail=0; xfail=0; skip=0
 expect() { # name expected_regex sql
   local name="$1" want="$2" sql="$3" out
   out=$(printf '%s\n' "$sql" | "${PSQL[@]}" -f - 2>&1)
@@ -91,6 +91,45 @@ else
   fi
 fi
 
+# T6 (مراجعة #96، المانع ٢) — إثبات سلوكي إن الغلاف بينادي الجسم الداخلي.
+# الفحص النصي (regex على التعريف) بيثبت النص مش النداء؛ ده بيقيس النداء نفسه.
+# وضعين: على main بلا غلاف مفيش هدف للفحص ⇒ SKIP معروف (مش PASS).
+# في وضع الغلاف ⇒ PASS، والغياب أو عدم النداء ⇒ FAIL.
+# النداء بيتم بأدمن: بوابة المال بترفض مستخدم بلا صلاحية مبالغ قبل الجسم،
+# فالفحص كان هيفشل لسبب مالوش علاقة بالغلاف.
+IMPL='public._money_impl_get_dashboard_overview()'
+PUB='public.get_dashboard_overview()'
+def_md5() { "${PSQL[@]}" -c "select coalesce(md5(pg_get_functiondef(to_regprocedure('$1'))),'NULL')"; }
+acl_snapshot() { "${PSQL[@]}" -c "select coalesce(string_agg(x, '|' order by x),'NULL') from (select p.oid::regprocedure::text || ':' || coalesce(array_to_string(p.proacl, ','), 'NULL') as x from pg_proc p where p.oid in (to_regprocedure('$PUB'), to_regprocedure('$IMPL'))) s"; }
+PUB_DEF=$("${PSQL[@]}" -c "select pg_get_functiondef('$PUB'::regprocedure)")
+if ! printf '%s' "$PUB_DEF" | grep -q '_money_impl_get_dashboard_overview'; then
+  echo "SKIP  T6 (وضع بلا غلاف) الدالة العامة مش غلاف على القاعدة دي — الفحص السلوكي مالوش هدف، ومش دليل على الغلاف"
+  skip=$((skip+1))
+else
+  ACL_BEFORE=$(acl_snapshot)
+  IMPL_BEFORE=$(def_md5 "$IMPL")
+  PUB_BEFORE=$(def_md5 "$PUB")
+  PROBE_OUT=$(psql "$DB" -X -q -tA -v ON_ERROR_STOP=1 -v uid="$U_ADMIN" -f scripts/w2d1-wrapper-probe.sql 2>&1)
+  # المنح والتعريفات بتتقري بعد الفحص في كل الحالات — النجاح مش بيفترض إن التراجع شغّل،
+  # بيثبت إن الحالة رجعت (منح + تعريف + غلاف).
+  ACL_AFTER=$(acl_snapshot)
+  IMPL_AFTER=$(def_md5 "$IMPL")
+  PUB_AFTER=$(def_md5 "$PUB")
+  if printf '%s' "$PROBE_OUT" | grep -q 'W2D1_PROBE_OK'; then
+    if [ "$ACL_AFTER" != "$ACL_BEFORE" ]; then
+      echo "FAIL  T6b المنح ما رجعتش زي ما كانت بعد التراجع: قبل=$ACL_BEFORE · بعد=$ACL_AFTER"; fail=$((fail+1))
+    elif [ "$IMPL_AFTER" != "$IMPL_BEFORE" ] || [ "$PUB_AFTER" != "$PUB_BEFORE" ]; then
+      echo "FAIL  T6b التعريف ما رجعش زي ما كان بعد التراجع (impl: $IMPL_BEFORE→$IMPL_AFTER · pub: $PUB_BEFORE→$PUB_AFTER)"; fail=$((fail+1))
+    else
+      echo "PASS  T6 الغلاف بينادي الجسم الداخلي (سلوكي)، والتراجع رجّع التعريف والمنح"; pass=$((pass+1))
+    fi
+  elif printf '%s' "$PROBE_OUT" | grep -q 'W2D1_PROBE_NO_IMPL_CALL'; then
+    echo "FAIL  T6 النداء العام ما وصلش للجسم الداخلي — الغلاف شكله صح وبينادي حاجة تانية"; fail=$((fail+1))
+  else
+    echo "FAIL  T6 الفحص السلوكي ما كملش: $(printf '%s' "$PROBE_OUT" | tr '\n' ' ' | cut -c1-240)"; fail=$((fail+1))
+  fi
+fi
+
 echo "== النتيجة: نجح $pass · فشل $fail =="
-echo "(XFAIL معروف: $xfail)"
+echo "(XFAIL معروف: $xfail · SKIP معروف: $skip)"
 [ "$fail" -eq 0 ]
