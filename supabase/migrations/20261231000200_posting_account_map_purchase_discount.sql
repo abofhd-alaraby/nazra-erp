@@ -1,4 +1,4 @@
--- 20261231030000_posting_account_map_purchase_discount.sql
+-- 20261231000200_posting_account_map_purchase_discount.sql
 -- توسيع قيد posting_account_map_key_chk ليشمل PURCHASE_DISCOUNT.
 --
 -- السبب المقيس: private.provision_tenant_core (في 20261228210000) بيزرع **٥** مفاتيح
