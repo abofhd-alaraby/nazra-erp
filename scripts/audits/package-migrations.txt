@@ -28,3 +28,4 @@
 20270101030000_doc01_full.sql -> 20270101020000_doc01_owner.rollback.sql
 20270101050000_dn_stock_deduction_fix.sql
 20270101060000_tenant_isolation_stock_path.sql
+20270101070000_acl_baseline.sql

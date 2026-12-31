@@ -309,8 +309,9 @@ ERROR: relation "supabase_migrations.schema_migrations" does not exist
 | 18 | `20270101030000_doc01_full` | ← `…doc01_owner.rollback.sql` (رجوع مشترك) |
 | 19 | `20270101050000_dn_stock_deduction_fix` | `…dn_stock_deduction_fix.rollback.sql` |
 | 20 | `20270101060000_tenant_isolation_stock_path` | `…tenant_isolation_stock_path.rollback.sql` |
+| 21 | `20270101070000_acl_baseline` | `…acl_baseline.rollback.sql` |
 
-**20 ميجريشن · 16 ملف رجوع · الفرق 4، كلهم مذكورين فوق بتغطيتهم.**
+**21 ميجريشن · 17 ملف رجوع · الفرق 4، كلهم مذكورين فوق بتغطيتهم.**
 <!-- END GENERATED ROLLBACK COVERAGE -->
 
 ---
@@ -689,6 +690,7 @@ c505a546ece3729f60cec952421982d7bed4e062a5115d9a7064b18c74cc33bf  supabase/migra
 a8d6c221e040494767264a14a0f23cc502e90398434a6eee21caa665a05b113a  supabase/migrations/20270101030000_doc01_full.sql
 8e27c672401ef5123b3674acfd180ce2a666eceda63d1c59fb6623c6d5228640  supabase/migrations/20270101050000_dn_stock_deduction_fix.sql
 1d3c00c7a32ca304322000ff2e65fd4e59687fcd2972bf7c995b11b0ca41cc19  supabase/migrations/20270101060000_tenant_isolation_stock_path.sql
+1245830038c5bfdcfc377357ef40fd7395b7221041ffd4203ac8912dc47605a6  supabase/migrations/20270101070000_acl_baseline.sql
 8f774af973d516228e750e313699ed97a10afbf40c9a691aa21f211547dfb55f  supabase/rollbacks/20261205000600_document_numbering_counters.rollback.sql
 64c837be14088f6344a63a8b752c59437cf5ef5aa19873b7016f20958a32e41d  supabase/rollbacks/20261205000700_document_numbering_triggers.rollback.sql
 84c54c8129271aa072eb858c9eae2855c3b42ab9ff291e037abb9d8393d08668  supabase/rollbacks/20261205000800_doc_number_uniqueness_per_tenant.rollback.sql
@@ -737,6 +739,7 @@ c094c652fc5324632093399eb0f9ee2ff30b4e1cac50d888076aa88e351d37ef  supabase/rollb
 29482ef48d057ba1e3b73c6e7d5f59f975715d2e3e6a775cb772604726b7abda  supabase/rollbacks/20270101020000_doc01_owner.rollback.sql
 efcd49d6bd44d668af0ebe1ff79e9b506264808d287c2db43c22c1978485c2dd  supabase/rollbacks/20270101050000_dn_stock_deduction_fix.rollback.sql
 34d52587865ea2d9335bc568b6974579501a221f8dd0f23b13de210e54ff0eff  supabase/rollbacks/20270101060000_tenant_isolation_stock_path.rollback.sql
+c8dcb4ddf7e642fc956a6c24809ac857f2a68c0a1f58e450eed7b6cd1ad308fd  supabase/rollbacks/20270101070000_acl_baseline.rollback.sql
 95930414dd19d7e3be89e687f743c46ff2583742ccd30c8c633c43a1d7887ce5  supabase/verification/00-prerequisites/README.md
 c8d59ecd8b3a0047d2ca25bb37a721df26a5301503b33af1706f417d7e720492  supabase/verification/00-prerequisites/apply-package.sh
 03d329a0d0b423e76176633a0b63549f474d9f227d6da050fe94ea949bed9110  supabase/verification/00-prerequisites/prove_order.sh
@@ -814,6 +817,7 @@ CREATE CONSTRAINT TRIGGER trg_nz_stock_balance
 الرجوع بيتنفّذ **بترتيب معاكس للتطبيق**، ملف واحد في المرة، وبنفس الجلسة:
 
 ```
+17. supabase/rollbacks/20270101070000_acl_baseline.rollback.sql
 16. supabase/rollbacks/20270101060000_tenant_isolation_stock_path.rollback.sql
 15. supabase/rollbacks/20270101050000_dn_stock_deduction_fix.rollback.sql
 14. supabase/rollbacks/20270101020000_doc01_owner.rollback.sql
