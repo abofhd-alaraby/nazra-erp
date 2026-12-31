@@ -36,23 +36,22 @@ def sha(s):
 
 
 def norm_key(k):
-    """schema.name(a uuid, b text) -> schema.name(uuid,text)"""
-    k = k.strip().replace(" ", "")
+    """schema.name(a, b) -> name(a,b)
+
+    المسافة بعد الفاصلة بس هي اللي بتتشال. النوع متعدد الكلمات زي
+    "timestamp with time zone" بيفضل زي ما هو: النسخة القديمة كانت بتشيل
+    كل المسافات فبقى timestampwithtimezone، والتوقيع ده مالوش وجود في الكتالوج
+    فحارس الرجوع وإسقاط الدوال كانوا بيدوّروا على مفتاح مش موجود.
+    """
+    k = k.strip().replace(", ", ",")
     if "(" not in k:
-        return k.lower()
-    base, _, args = k.partition("(")
-    args = args.rstrip(")")
-    out = []
-    for a in args.split(","):
-        a = a.strip()
-        if not a:
-            continue
-        # لو فيه مسافة: آخر جزء هو النوع
-        out.append(a.split()[-1] if " " in a else a)
-    key = (base + "(" + ",".join(out) + ")").lower()
-    if key.startswith("public."):
-        key = key[len("public."):]
-    return key
+        k = k.lower()
+    else:
+        base, _, args = k.partition("(")
+        k = (base + "(" + args).lower()
+    if k.startswith("public."):
+        k = k[len("public."):]
+    return k
 
 
 def parse_export(path):

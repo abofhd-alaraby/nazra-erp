@@ -40,6 +40,15 @@ def _qualify(sql):
     return sql
 
 
+def qual_sig(key):
+    """توقيع مؤهل بالمخطط بنفس شكل oidvectortypes: public.f(a, b)."""
+    name, args = key.split("(", 1)
+    args = args.rsplit(")", 1)[0]
+    if "." not in name:
+        name = "public." + name
+    return name + "(" + ", ".join(a.strip() for a in args.split(",") if a.strip()) + ")"
+
+
 def _semi(sql):
     sql = sql.rstrip()
     return sql if sql.endswith(";") else sql + ";"
@@ -49,7 +58,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reconcile", default="/tmp/reconcile.json")
     ap.add_argument("--outdir", default="supabase/migrations")
-    ap.add_argument("--docs", default="docs")
+    ap.add_argument("--docs", default="docs/reports")
     ap.add_argument("--version", default="20261231010000")
     ap.add_argument("--name", default="functions_reconcile_published")
     a = ap.parse_args()
@@ -92,24 +101,24 @@ def main():
     # rollback: يرجّع نسخة main للدوال اللي كانت موجودة، ويسقط اللي كانت published-only
     R = [f"-- rollback: {a.version}_{a.name}",
          "-- يرجع نسخة main من كل دالة كانت موجودة، ويسقط اللي اتضافت من المنشورة.",
-         "-- الحارس مربوط بأثر التطبيق نفسه، مش بسجل نشر خارجي:", "",
+         "-- الحارس مربوط بأثر التطبيق نفسه وبالتوقيع الكامل، مش بالاسم ومش بسجل نشر خارجي:", "",
          "do $guard$", "begin",
-         "  if to_regprocedure('public._money_impl_get_customer_stats()') is null",
-         "     and not exists (select 1 from pg_proc where proname = '_money_impl_get_customer_stats') then",
+         "  if to_regprocedure('public._money_impl_get_customer_stats()') is null then",
          f"    raise exception 'rollback {a.version}: أثر الميجريشن مش موجود (الدوال المستوردة مش موجودة) — الرجوع متوقف';",
          "  end if;", "end $guard$;", ""]
     for x in sorted(differing, key=sort_key):
         side, _ = DECISIONS.get(x["key"], ("pub", ""))
         if side == "pub" and x["main_def"]:
-            R += [f"-- إرجاع main: {x['key']}", _qualify(_semi(x["main_def"])), ""]
+            # بالحرف: الرجوع بيرجّع نص main كما كان، بلا تأهيل أنواع (التأهيل بيغيّر نص الدالة).
+            R += [f"-- إرجاع main: {x['key']}", _semi(x["main_def"]), ""]
     if impls:
-        names = ", ".join("'" + x["key"].replace(" ", "") + "'" for x in impls)
+        names = ", ".join("'" + qual_sig(x["key"]) + "'" for x in impls)
         R += ["-- إسقاط الـ_money_impl_* اللي الحزمة ضافتها (بالتوقيع الحقيقي من pg_proc، مش من نص المفتاح)",
               "do $drop$", "declare r record;", "begin",
               "  for r in select p.oid::regprocedure as sig from pg_proc p",
               "             join pg_namespace n on n.oid = p.pronamespace",
               "            where n.nspname in ('public','private')",
-              f"              and p.proname || '(' || replace(oidvectortypes(p.proargtypes), ' ', '') || ')' = any (array[{names}]) loop",
+              f"              and n.nspname || '.' || p.proname || '(' || oidvectortypes(p.proargtypes) || ')' = any (array[{names}]) loop",
               "    execute 'drop function ' || r.sig;",
               "  end loop;", "end $drop$;", ""]
     rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")

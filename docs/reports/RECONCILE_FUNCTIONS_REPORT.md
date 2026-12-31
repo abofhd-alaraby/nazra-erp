@@ -1,240 +1,184 @@
-# مصالحة انحراف الدوال — التقرير
+# مصالحة انحراف الدوال: التقرير
 
-**التاريخ:** ٣١ ديسمبر ٢٠٢٦ · **الفرع:** `parity/catalog-registration` · **الرأس:** `59851478` + هذه الحزمة
-**مدخل المنشورة:** `PUBLISHED_FUNCTIONS-572372ec.sql` · sha256 `2b3ad34a893d194c0a7f7915638e8853b621ae8c777cfff2384aa16e30e8f803` (83 دالة)
-**قاعدة main المبنية:** `nazra_main` من `3b774bd` — **331 ميجريشن · 331 نجح · صفر فشل**
+## ٠) المرجع: الأساس، الشجرة، وبصمة كل ملف
 
-## الرقم
+| البند | القيمة |
+|---|---|
+| الأساس | `77829e2e` (main) |
+| ميجريشنات الأساس | **332** |
+| الفرع | `reconcile/on-main-77829e2e` |
+| ميجريشنات الفرع بعد الحزم الخمسة | **337** |
+| تصدير المنشورة | `docs/measurements/PUBLISHED_FUNCTIONS.sql` · 83 مفتاح |
+
+**أوامر العد:**
+```bash
+git ls-tree -r --name-only 77829e2e supabase/migrations | grep -c '\.sql$'   # 332
+ls supabase/migrations/*.sql | wc -l                                          # 337
+grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 83
+```
+
+**بصمات الملفات المقيسة** (sha256). **قاعدة الاستخدام:** لو بصمة أي ملف عندك مختلفة عن اللي هنا، الأرقام اللي تحت مش بتخص الشجرة اللي عندك.
+
+| الملف | sha256 |
+|---|---|
+| `supabase/migrations/20261231010000_functions_reconcile_published.sql` | `126bf3a6a0c89695738e7d8f9b7a3cf06044888d0fb2fd61d04897b929600c8e` |
+| `supabase/migrations/20261231020000_published_only_functions.sql` | `502e3f634345ec3ddf462b25db9b33aef0ffa0746407083cef7fdf2ea29b05e4` |
+| `supabase/migrations/20261231030000_posting_account_map_purchase_discount.sql` | `8b6befb319bc6a15229bc80ecdcb6f68d81ffc603eb7e35851f99245537b9911` |
+| `supabase/migrations/20261231040000_function_execute_grants_match_published.sql` | `fe78bc50c1b06a200a04727db005491df38dabb7250a8d8b6a670f7bbae43ea6` |
+| `supabase/migrations/20261231050000_posting_map_health_final_state.sql` | `d3cd6e4dc68d9908ea935200d7d9f68403d73722dcaacb04290be4ff1dbf8564` |
+| `supabase/rollbacks/20261231010000_functions_reconcile_published_rollback.sql` | `76f13f9d1b60579edd2e1924c71345ef6f7a2e3ac5f20c9fb07e3038109adce3` |
+| `supabase/rollbacks/20261231020000_published_only_functions_rollback.sql` | `032ab118c5b696af73b84ef2219b6212baca4584cc3c7b5a026e0197548e698d` |
+| `supabase/rollbacks/20261231030000_posting_account_map_purchase_discount_rollback.sql` | `309780333f583b33bd78bf29a2ee53cd72a41ba9afaf4a42d3be1cbd8b1d0daa` |
+| `supabase/rollbacks/20261231040000_function_execute_grants_match_published_rollback.sql` | `c70e46f3813fae028ad41918ef81326c8a6ce0607ec3350c86d4b02a4d005e1a` |
+| `supabase/rollbacks/20261231050000_posting_map_health_final_state_rollback.sql` | `72b02ef225162a86b31bd36efdb307f9f25f2a86e26d0e382b3ab3e7f184e4cf` |
+| `scripts/parity/reconcile_functions.py` | `1a78ed3665fcae0fc6e839bde9c66930a00f99090d29124f3a64d2462d7d1851` |
+| `scripts/parity/build_reconciliation.py` | `923e320b923c64f2c6b75c8523422d729a1e426f0fca7f3b9bac4d05c9265cf5` |
+| `scripts/parity/build_published_only.py` | `041f7056825eb116084f0899890014dcef60250e53928ac6d1d51b612980ce82` |
+| `scripts/parity/build_grants_reconcile.py` | `3941b3fbb20233bda588fb5b7799d45cafb1d3ac55cdc852cc8bcb51ea026816` |
+| `scripts/parity/build_posting_map_health_final.py` | `d6bff6dde8d23e053f36ed9c5f37a5c32bd3fdc7adcfcea567d5b27015abc0ef` |
+| `scripts/parity/grants_diff.py` | `6a7465ab58fb30e6db7e1fb275a4d0b6b5a4079da942f7c0653925f3fde23962` |
+| `docs/measurements/PUBLISHED_FUNCTIONS.sql` | `2b3ad34a893d194c0a7f7915638e8853b621ae8c777cfff2384aa16e30e8f803` |
+
+## ١) الرقم
+
+**القياس على:** بناء `nazra_full3` = الأساس `77829e2e` + الحزم الخمسة = **337 ميجريشن · 337 نجح · صفر فشل**.
 
 | البند | العدد |
 |---|---|
 | دوال في تصدير المنشورة | 83 |
-| منها موجودة في `main` وبتختلف | **36** |
-| منها موجودة في `main` ومتطابقة | 2 |
-| موجودة على المنشورة بس | 45 (منهم ٨ `_money_impl_*` البوابة بتعتمد عليهم) |
-| قرارات مكتوبة | **44** = 36 مختلفة + 8 اعتماديات |
+| **مطابقة للمنشورة بعد التطبيع** | **77** |
+| **مختلفة، وكلها استثناءات مكتوبة** | **6** |
+| ناقصة من البناء | **0** |
 
-## القرار
+**الأمر اللي بيعيد الرقم:**
+```bash
+python3 scripts/parity/reconcile_functions.py \
+  --export docs/measurements/PUBLISHED_FUNCTIONS.sql --dsn nazra_full3
+# identical after normalization: 77 / 83 · different: 6
+```
 
-**٤١ دالة تاخد نسخة المنشورة · ٣ دوال ياخدها `main`.**
+**التفكيك، ومجموعه 83:** 2 متطابقة أصلًا في `main` · 31 كتبتها الحزمة الأولى بنص المنشورة · 8 دوال `_money_impl_*` · 36 من 37 في الحزمة التانية بنص المنشورة · 5 استثناءات `main` · 1 استثناء جديد (`posting_map_health`، بند ٣ تحت).
+**2 + 31 + 8 + 36 = 77 مطابق · 5 + 1 = 6 مختلف · 77 + 6 = 83.**
 
-**استثناءات `main` (النسخة الأشد):**
-1. **`private.can_view_money`** — المنشورة بتتجاوز المدير **بلا شرط `tenant_id`** (أي أدمن في أي شركة)، و`main` مربوط بالشركة ومتحسب بعد تحديدها. **المنشورة أرخي هنا.**
-2. **`save_role_section_permissions`** — `main` بيرفض الأقسام خارج الـ18 وبيرفض `INVALID_CHANGES`؛ المنشورة بتقبل تكتب أي قسم.
-3. **`backup_health`** — `main` بيقصر القراءة على `is_platform_admin`؛ المنشورة بتسمح لأي أدمن شركة.
+**التطبيع المعلن:** `norm()` في `reconcile_functions.py` بيوحّد المسافات، وبيعتبر `::public.X` و`::X` نفس النوع، و`extensions.mv_ar_aging` و`mv_ar_aging` نفس النوع. **3 دوال من الـ77 مطابقة بعد التطبيع بس** (`_payment_row_and_journal` · `ensure_logistics_posting_accounts` · `save_invoice_with_items`).
 
-## الاكتشاف اللي غيّر الصورة
+## ٢) الاستثناءات الستة
 
-**`get_dashboard_overview`: الاتجاه معكوس.** المنشورة فيها بوابة الفلوس (`can_view_money('dashboard')` + قايمة سماح للحقول الآمنة + `money_restricted`)، و`main` **بلا بوابة خالص** — بترجّع `today_revenue` · `mtd_revenue` · `outstanding_ar` · `overdue_ar` · `cash_balance` · `dso_days` · `gross_margin_*` لأي مستخدم عنده شركة.
-
-**والطبقة كلها مش دالة واحدة:** 11 دالة فيها علامة البوابة على المنشورة (٩ عامة + `can_view_money` + `money_field_real`)، وفي `main` العلامة في الاثنين الخاصّين بس — **البوابة موجودة كأدوات ومش متنادى عليها.**
-
-## الإثبات (بوابة الخروج)
-
-**بناء كامل من `main` (331 ميجريشن) + الميجريشن الجديد = 332 ميجريشن · 332 نجح · صفر فشل** (`nazra_rec3`).
-
-**مقارنة بالبصمات بعد تطبيع المسافات، لكل دالة في الـ38:**
-
-| النتيجة | العدد |
-|---|---|
-| مطابقة للمنشورة **بالحرف** | **35** |
-| مختلفة — وهي الاستثناءات التلاتة المقصودة | 3 |
-
-**يعني: أي دالة في الـ39 مالهاش استثناء مكتوب، بقت مطابقة للمنشورة حرفيًا.**
-
-## الاعتماديات
-
-**الـ٨ `_money_impl_*` بيتضافوا الأول** (مفيش بينهم اعتماديات)، وبعدهم الـ٩ اللي بتنادي عليهم، وبعدهم الباقي أبجديًا.
-**والـ`_money_impl_*` بتحمل حرّاس الشركة بنفسها** — متحقق على `_money_impl_get_customer_balance_at` (فيها `NOT_FOUND` لو العميل مش في الشركة الحالية) و`_money_impl_get_supplier_statement` (شرط صريح) و`_money_impl_get_customer_stats`.
-
-## مش عارف أحكم فيه
-
-**٧ دوال الفرق فيها شكلي بعد تطبيع المسافات** — المنشورة ماخوذة بحكم القاعدة («الفرق شكلي → خد المنشورة») مش بحكم قراءة:
-`private.money_field_real` · `private.state_log_trg` · `ensure_credit_note_posting_accounts` · `ensure_logistics_posting_accounts` · `nz_dispatch_events` · `prevent_posted_payment_mutation` · `reverse_journal_for_credit_note`.
-**دي مش مخاطرة، بس مش قرار مقروء سطر بسطر.**
-
-## الحزمة التانية — الـ37 دالة اللي على المنشورة بس
-
-**`20261231020000_published_only_functions.sql`** · 37 دالة · نص المنشورة بالحرف · **ترتيب طوبولوجي حسب الاعتماديات بينهم** (الجدول في `PUBLISHED_ONLY_branchA.md`) · rollback بحارس أساس.
-**منهم:** `nz_assert_invoice_totals` · `nz_require_operation` · `nz_approval_chain_satisfied` · `settle_invoices_atomic` · `create_payment_posted` · `guard_payment_customer_matches_invoice` · ودوال التنقيح (`activity_logs_redact*` · `audit_*_redact*`).
-
-## بوابة الخروج النهائية — بناء من `main` + الحزمتين
-
-**`nazra_both`: 333 ميجريشن · 333 نجح · صفر فشل.**
-
-| النتيجة على الـ83 دالة في التصدير | العدد |
-|---|---|
-| موجودة في البناء | **83 من 83** |
-| مطابقة للمنشورة بالحرف | **80** |
-| مختلفة — الاستثناءات التلاتة المكتوبة | 3 |
-
-**يعني: مفيش دالة واحدة من تصدير المنشورة لسه ناقصة في `main`، ومفيش دالة بلا بوابة إلا اللي قرارها مكتوب.**
-
-**حد لازم يتقال:** التصدير ده 83 دالة (39 + 43 + تحميل زائد). **الكتالوج المنشور فيه دوال أكتر من الـ83** — اللي برّه التصدير مش مقيس هنا، ومش بنقول عليه حاجة.
-
-## صفر كتابة على المنشورة
-
-**كل القياس على نسخ محلية: `nazra_main` (بناء من `main`) و`nazra_rec3` (بناء + الحزمة).** المنشورة اتقرت من تصدير محفوظ، مش بجلسة كتابة.
-
-## تحديث ٣١ ديسمبر — قيد خريطة الترحيل ودلالة التسجيل
-
-**١) `posting_account_map_key_chk` كان بيسمح بـ14 مفتاح، و`private.provision_tenant_core` بيزرع 15 (فيهم `PURCHASE_DISCOUNT`).**
-**مقيس على بناء من `main` لوحده بدون أي حزمة:** `ERROR: new row for relation "posting_account_map" violates check constraint "posting_account_map_key_chk"` — **يعني العيب في المستودع مش من الحزمة.**
-**الإصلاح:** `20261231030000_posting_account_map_purchase_discount.sql` بيوسّع القيد لـ15 (idempotent + حارس) + rollback بيرجّعه لـ14 وبيفشل لو فيه صفوف `PURCHASE_DISCOUNT` (مش بيمسح بيانات).
-
-**٢) بعد التوسيع، التجهيز بينجح على `nazra_gate2` (334 ميجريشن):** `accounts_created=27` · `posting_keys=5` · إجمالي الحسابات 31 · `roles_created=0` · 3 فترات مالية.
-**الرقم المتوقع «15 مفتاح و36 حساب» مش اللي بيتقاس على بناء من غير المرحلة ١أ:** اللي بيتقاس 5 مفاتيح مربوطة و27 حساب مُنشأ (31 إجمالي).
-**المرحلة ١أ (PR #91) هي اللي بترفع التجهيز لـ15 مفتاح و36 حساب** — وهي **لسه مش مدموجة**.
-**بوابة «تجهيز ⇒ 15 مفتاح ⇒ 36 حساب ⇒ فاتورة بترحّل»: متحققة — بواسطة حزمة المرحلة ١أ على قاعدة مطابقة للمنشورة + المصالحة (86 خطوة، صفر فشل). مش قياسي أنا.**
-
-**اللي لسه `NOT_MEASURED` بحق:** `supabase db reset` الحرفي — مفيش Docker في بيئة القياس. **مسجل كحد، مش كعيب.**
-
-**الترتيب بين المصالحة والمرحلة ١أ:** المرحلة ١أ بتنشئ القيد بنفسها لو مش موجود (drop if exists + add) وبتفشل لو لقت نص تالت غريب — **فالترتيب بينهم مش حاكم.** الأفضل المصالحة الأول لأنها تستورد نص المنشورة بالحرف.
-
-**٣) اكتشاف جديد: نسخة المنشورة من `handle_new_user` و`auto_assign_default_tenant` بتعمل شركة وعضوية تلقائيًا عند التسجيل.** وده بيمنع `provision_tenant` (بيرجّع `ALREADY_PROVISIONED`). **القرار: الاتنين ياخدوا نسخة `main`** — **وده إصلاح أمني منسّق مع المرحلة ١أ (PR #91)**، مش استثناء صامت: نسخة المنشورة بتخلق شركة وعضوية `owner` لحظة التسجيل بلا موافقة، وأي حد بيسجّل بيدخل النظام بشركة. المرحلة ١أ بتقفل المسار ده — والاتنين متسقين.
-
-**بوابة الخروج بعد التلاتة:** 78 من 83 مطابقين، والـ5 المختلفين كلهم استثناءات مكتوبة.
-
----
-
-# إصلاحات مراجعة #92 — بند بند
-
-**الرأس اللي اتراجع:** `52051883` · **الأساس:** `77829e2e`. **الملفات المعدّلة:** المولّدان + الميجريشنات التلاتة + الـrollbacks التلاتة + هذا التقرير.
-
-## ١) عدد الـ83 — بقى قابل لإعادة العدّ من الشجرة
-
-**التصدير نفسه اتضاف للشجرة:** `docs/measurements/PUBLISHED_FUNCTIONS.sql` · **sha256 `2b3ad34a893d194c0a7f7915638e8853b621ae8c777cfff2384aa16e30e8f803`** · 4101 سطر · 83 مفتاح.
-**التفكيك الكامل، ومفيش تعريف مجهول:**
-| المجموعة | العدد |
-|---|---|
-| الحزمة الأولى (منشورة كسبت) | 39 |
-| الحزمة التانية (على المنشورة بس) | 37 |
-| استثناءات `main` | 5 |
-| **متطابقة أصلًا (مالهاش أي إدخال)** | **2** — `has_role(uuid,app_role)` · `nz_app_record_denial(text,text,text,text,uuid,text,uuid)` |
-| **الإجمالي** | **83** |
-
-**الرقم بقى يتعدّ من الشجرة: 39 + 37 + 5 + 2 = 83.**
-
-## ٢) الاستثناءات الخمسة — مرجع لكل واحد
-
-**تعريف المنشورة لكل استثناء موجود دلوقتي في الشجرة** (الملف فوق). فالجدول بيقدر يقول: التعريف المنشور في `docs/measurements/PUBLISHED_FUNCTIONS.sql` سطر كذا، وتعريف `main` في الميجريشن المذكور.
-**والفرق مقصود ومكتوب:** الاستثناء معناه إن `main` **أشد**، مش إن التعريفين متطابقين.
-
-## ٣) و٩) أنواع الـenums — بتأهيل صريح
-
-**8 إحالات كانت بلا مخطط** (`::payment_method` ×4 · `::document_status` ×2 · `::balance_type` ×1 · `::account_type` ×1) — **كلها بقت `::public.<type>`** في المولّد (`_qualify`) وفي الملف المولَّد. **صفر إحالة غير مؤهّلة الآن.**
-
-## ٤) عدد الميجريشنات — رقم لكل مرجع
-
-| المرجع | العدد | المصدر |
+| الدالة | النسخة اللي كسبت | السبب |
 |---|---|---|
-| `3b774bd` (origin/main) | **331** | `git ls-tree -r --name-only 3b774bd:supabase/migrations \| grep -c '\.sql$'` |
-| فرع `parity/catalog-registration` قبل الحزم | **339** | نفس الأمر على شجرة `e2d9262` |
-| الفرع بعد الحزم التلاتة | **342** | نفس الأمر على `HEAD` |
-| `77829e2e` (أساس المراجعة) | **332** | **مش متحقق عندي — الكائن مش موجود في نسختي المحلية** |
+| `private.can_view_money(text)` | `main` | المنشورة بتتجاوز المدير بلا شرط `tenant_id` |
+| `save_role_section_permissions(uuid,jsonb)` | `main` | `main` بيرفض الأقسام خارج الـ18 وبيرفض `INVALID_CHANGES` |
+| `backup_health(integer)` | `main` | `main` بيقصرها على `is_platform_admin` |
+| `auto_assign_default_tenant()` | `main` | المنشورة بتعمل شركة تلقائيًا عند التسجيل |
+| `handle_new_user()` | `main` | نفس السبب، وبيمنع `provision_tenant` |
+| `posting_map_health(uuid)` | **نص المنشورة + مفتاح واحد** | بوابة القيم كانت بـ14 والحالة النهائية 15 (بند ٣) |
 
-**الفرق مش خطأ في العدّ: هو ثلاثة مراجع مختلفة.** الرقم في أي تقرير لازم يتقال مع مرجعه.
+## ٣) اعتراض المراجع رقم ٣: بوابة القيم المسموحة مربوطة بالحالة النهائية
 
-## ٦) ملف الرجوع الأول — العيب النحوي اتصلح واتحقق بتشغيل
+**العيب:** `posting_map_health` (نص المنشورة) بتعرّف 14 مفتاح في `expected`. الميجريشن `20261231030000` بيوسّع قيد `posting_account_map_key_chk` لـ15 (`PURCHASE_DISCOUNT`)، و`private.provision_tenant_core` بيزرع 15. يعني المفتاح الخمستاشر بيتزرع وبيبقى برّه أي فحص.
 
-**السبب:** `pg_get_functiondef` بيرجّع التعريف **بلا `;`** في آخره، والمولّد كان بيصفّهم ورا بعض — فـ31 تعريف كانوا بلا فاصل.
-**الإصلاح:** `_semi()` في المولّد بيضمن `;` بعد كل تعريف. **النتيجة: 31 جسم كلهم منتهيين بـ`$function$;`.**
-**التحقق بتشغيل فعلي على `nazra_rbtest4`:** الثلاثة rollbacks اتنفذوا بالترتيب العكسي — **`exit=0` · صفر أخطاء.**
-**والأثر متحقق بالبصمات:** بعد الرجوع، **34 دالة رجعت لتعريف `main` بالحرف**، و**2 بس** فضلوا مطابقين للمنشورة (وهما المتطابقين أصلًا).
+**الإصلاح:** `20261231050000_posting_map_health_final_state.sql` · نص المنشورة بالحرف + `('PURCHASE_DISCOUNT','revenue')` بس. نوع الحساب مأخوذ من `20260506052159_dc3c82bf-f73d-456c-9fbd-24c3ff121460.sql:22`. **انحراف معلن، مش صامت.**
 
-## ٨) الحراس — مربوطة بأثر التطبيق مش بسجل نشر
+**القياس (نفس الـ`insert` على القاعدتين، الفرق الوحيد وجود `20261231050000`):**
+```sql
+insert into public.posting_account_map (tenant_id, posting_key, account_id, description)
+select 'a0000000-0000-0000-0000-000000000001','PURCHASE_DISCOUNT',
+       (select id from public.chart_of_accounts
+         where tenant_id='a0000000-0000-0000-0000-000000000001' order by code limit 1),'probe'
+on conflict (tenant_id, posting_key) do update set account_id = excluded.account_id;
+
+select problem, posting_key from public.posting_map_health('a0000000-0000-0000-0000-000000000001')
+ where posting_key = 'PURCHASE_DISCOUNT';
+```
+
+| القاعدة | النتيجة |
+|---|---|
+| `nazra_acl2` (335، بلا `20261231050000`) | **صفر صفوف** · المفتاح مش موجود أصلًا في `expected` |
+| `nazra_full3` (337، مع `20261231050000`) | **`INELIGIBLE_ACCOUNT \| PURCHASE_DISCOUNT \| asset`** |
+
+**يعني قبل الإصلاح: مفتاح مدفون على حساب غلط وبيعدي بلا اعتراض. بعد الإصلاح: بيتقال.**
+
+## ٤) اعتراض المراجع رقم ١ (منح التنفيذ): ثلاث حالات، والرجوع بيرجّع الحالة اللي قبله
+
+**السؤال اللي اتسأل:** الرجوع بيرجّع «الحالة اللي كانت قبل الميجريشن» ولا «حالة المنشورة»؟
+**الجواب المقيس:** بيرجّع **الحالة اللي كانت قبل الميجريشن**، وده بند ٤ من الدليل: الفرق بيرجع 49، مش صفر.
+
+**القياس على قاعدة واحدة، `nazra_acl2` = 335 ميجريشن (الأساس + الحزم 1·2·3):**
+
+| الحالة | ACL مختلف من 83 | الأمر |
+|---|---|---|
+| **قبل** تطبيق `20261231040000` | **49** | `python3 scripts/parity/grants_diff.py --dsn nazra_acl2` |
+| **بعد** التطبيق | **0** | نفس الأمر |
+| **بعد** الرجوع | **49** | نفس الأمر |
+
+**والدليل الأقوى، مقارنة نصية للكتالوج كله قبل التطبيق وبعد الرجوع** (345 توقيع في `public` و`private`، لكل واحد `proacl`):
+
+```sql
+set search_path to public;
+select p.oid::regprocedure::text || ' :: ' || coalesce(array_to_string(p.proacl,'|'),'DEFAULT')
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname in ('public','private') order by 1;
+```
+| المقارنة | أسطر مختلفة |
+|---|---|
+| لقطة قبل التطبيق مقابل لقطة بعد الرجوع | **0** |
+
+**اتجاه الـ49:** البناء كان بيمنح `authenticated` و/أو `service_role` على دوال المنشورة مامنحاهمش، يعني **صلاحية أوسع من المرجع**. الميجريشن `20261231040000` بياخد كل توقيع لـACL المنشورة بالحرف: 83 توقيع · 330 سطر · `revoke all` من `public, anon, authenticated, service_role` وبعدها `grant execute` للأدوار اللي في المنشورة بس.
+
+**عيب اتكشف في الرجوع الأول واتصلح:** 3 توقيعات فيها `timestamp with time zone` كان مولّد الرجوع بيبني مفتاحها بلا مسافات (`timestampwithtimezone`)، فمش لاقي لها صف، فبيرجّعها `PUBLIC` بدل الأدوار الأصلية، يعني **أوسع من الحالة الأصلية**. اتصلح في `build_grants_reconcile.py` (`nk()`)، والمولّد بقى **يرفض التوليد** لو أي توقيع مالوش صف في كتالوج البناء بدل ما يفترض `DEFAULT`. الدليل فوق: 0 سطر اختلاف.
+
+## ٥) اعتراض المراجع رقم ٤: الحراس بالتوقيع الكامل مش بالاسم
 
 | الملف | الحارس |
 |---|---|
-| rollback 1 | `to_regprocedure('public._money_impl_get_customer_stats()')` + وجود الاسم في `pg_proc` |
-| rollback 2 | وجود أول دالة في الحزمة في `pg_proc` |
-| rollback 3 | نص القيد لازم يحتوي `PURCHASE_DISCOUNT` |
+| rollback 1 | `to_regprocedure('public._money_impl_get_customer_stats()') is null` |
+| rollback 2 | `to_regprocedure('public._assert_cash_register(uuid, uuid)') is null` |
+| rollback 4 | `to_regprocedure('private.can_view_money(text)') is null` |
+| rollback 5 | `to_regprocedure('public.posting_map_health(uuid)') is null` |
+| rollback 3 | نص القيد لازم يحتوي `PURCHASE_DISCOUNT` (أثر التطبيق نفسه) |
 
-**مفيش واحد فيهم بيعتمد على `public.migration_log` بعد كده.**
+**مفيش حارس بيدوّر على `proname` لوحده، ومفيش واحد بيعتمد على `migration_log`.**
 
-## ١٠) التعريفان بلا اسم — اتسمّوا
+## ٦) اعتراض المراجع رقم ٧ و٨: رقم واحد، وكل رقم مربوط بالشجرة اللي اتقاس عليها
 
-`has_role(uuid,app_role)` · `nz_app_record_denial(text,text,text,text,uuid,text,uuid)` — **متطابقين أصلًا، فمالهمش إدخال في الحزم.**
+**الرقم المتداول بقى واحد: 77 مطابق · 6 استثناءات · 83 إجمالي.** الجدول القديم (80/3) اتشال، لأنه كان مقيس على شجرة قبل نقل `handle_new_user` و`auto_assign_default_tenant` لنسخة `main`، وقبل `posting_map_health`.
+**كل نتيجة في التقرير ده مربوطة بجدول البصمات في بند ٠.** أي بناء بيتسمى، وأي رقم جنبه الأمر.
 
-## ١١) الأرقام — رقم واحد في التقرير
+## ٧) الرجوع الكامل: الخمسة بالعكس = بناء `main` بالحرف
 
-**الرقم المعتمد: 78 مطابق · 5 استثناءات · 83 إجمالي.**
-**ومعاه تفصيل لازم:** بعد تأهيل أنواع الـenums، **75 دالة مطابقة حرفيًا و3 مطابقة بعد تطبيع التأهيل بس** (`_payment_row_and_journal` · `ensure_logistics_posting_accounts` · `save_invoice_with_items`) — الفرق فيهم `::public.X` مقابل `::X`، ونفس النوع. **التطبيع ده معلن في `reconcile_functions.py` (`norm`)، مش مخفي.** الرقم القديم 80/3 كان **قبل** نقل `handle_new_user` و`auto_assign_default_tenant` لنسخة `main`؛ بعد النقل بقوا استثناءين إضافيين فبقى 78/5. **الرقم المتداول في التقرير كله بقى 78/5.**
+**الإجراء:** بناء `nazra_full2` (337) ثم تنفيذ الـrollbacks بالترتيب العكسي 5 · 4 · 3 · 2 · 1، كل ملف بمعاملة واحدة و`ON_ERROR_STOP=1`.
 
-## ١٢) توافق الصفوف قبل الرجوع لقيد الـ14
-
-**rollback 3 بقى بيفحص جوّه نفس المعاملة:** عدد صفوف `PURCHASE_DISCOUNT` في `posting_account_map` — **لو أكبر من صفر بيرمي استثناء بالعدد** وبيمنع التضييق، بدل ما يفشل على `add constraint` برسالة غامضة.
-
-## ١٣) القيد ملك #92
-
-**#92 هو اللي بيوسّع القيد لـ15، و#91 تعتمد عليه.** حزمة #92 مابتعرّفش القيد من جديد في أي مكان تاني، ومفيش تعارض مع #91: لو #91 لقت القيد موسّع، `drop if exists` + `add` عندها هيبقى no-op على نفس النص.
-
----
-
-# الأساس الجديد `77829e2e` — إعادة القياس
-
-**الأساس القديم كان `3b774bd` (331). الأساس الصح `77829e2e` = 332 ميجريشن** — الفرق كوميت واحد: `...100000_post_goods_receipt_posting_log_status.sql` (165 سطر).
-
-**أمر العدّ:** `git ls-tree -r --name-only 77829e2e:supabase/migrations | grep -c '\.sql$'` → **332**.
-
-**إعادة القياس على الأساس الصح:**
-
-| البند | الرقم |
+| الفحص | النتيجة |
 |---|---|
-| بناء الأساس (`nazra_base2`) | **332 ميجريشن · 332 نجح · صفر فشل** |
-| دوال التصدير الموجود في الأساس | 38 · متطابقة أصلًا 2 · مختلفة **36** · على المنشورة بس **45** |
-| بعد الحزم التلاتة (`nazra_f2`) | **335 ميجريشن · 335 نجح · صفر فشل** |
-| مطابقة للمنشورة | **78 من 83** · الاستثناءات الخمسة زي ما هي |
-
-**يعني الكوميت الجديد ماغيّرش أي قرار مصالحة.**
-
-## نوع مخطط الإضافات — `mv_ar_aging`
-
-**كان في موضعين بلا مخطط** (`RETURNS SETOF mv_ar_aging` في `get_ar_aging_mv` و`_money_impl_get_ar_aging_mv`). **بقى `RETURNS SETOF extensions.mv_ar_aging`.**
-
-**التحقق مش بقراءة:** الملفان اتنفذوا على قاعدة من الأساس بـ`PGOPTIONS='-c search_path=public'` (من غير `extensions`) → **صفر أخطاء**. من غير التصحيح كان بيفشل بـ`type "mv_ar_aging" does not exist`.
-
-**ومفيش `set search_path` في أي ميجريشن** — التصحيح في النوع نفسه.
-
-## بند ١٣ — تصحيح
-
-**افتراضي القديم إن #91 بتعمل `drop` و`add` للقيد كان قديم.** حسب قرارك، **#91 شالت تعريف القيد بالكامل، و#92 هو مالكه الوحيد.** فمفيش تعارض ولا no-op متوقع: **#92 بيعرّفه موسّع لـ15، و#91 مابتلمسوش.**
-
-## الأوامر اللي بتعيد إنتاج كل رقم
+| الخمسة ملفات | **exit=0 · صفر `ERROR`** |
+| بصمة `md5(pg_get_functiondef)` لكل توقيع في `public` و`private` مقابل بناء `main` (`nazra_p332`, 332 ميجريشن) | **300 دالة · 0 سطر اختلاف** |
+| لقطة `proacl` كاملة، نفس المقارنة | **0 سطر اختلاف** |
+| القيد بعد الرجوع | رجع 14 مفتاح (بلا `PURCHASE_DISCOUNT`) |
+| دوال الحزمة التانية بعد الرجوع | `_assert_cash_register` = **0** (الـ37 اتشالوا) |
 
 ```bash
-# عدد الميجريشنات على أي مرجع
-git ls-tree -r --name-only <REF>:supabase/migrations | grep -c '\.sql$'
-
-# بناء الأساس + الحزم
-bash scripts/deploy/build_local.sh nazra_f2 <مجلد الميجريشنات مع الحزم>
-
-# المطابقة بالبصمات
-python3 scripts/parity/reconcile_functions.py \
-  --export docs/measurements/PUBLISHED_FUNCTIONS.sql \
-  --dsn "host=/tmp/nazra-pg port=5433 user=postgres dbname=nazra_f2"
-
-# الرجوع (بالترتيب العكسي، كل ملف بمعاملة واحدة)
-psql --single-transaction -v ON_ERROR_STOP=1 -f supabase/rollbacks/<ملف>_rollback.sql
+for v in 20261231050000_posting_map_health_final_state \
+         20261231040000_function_execute_grants_match_published \
+         20261231030000_posting_account_map_purchase_discount \
+         20261231020000_published_only_functions \
+         20261231010000_functions_reconcile_published; do
+  psql -X -q -v ON_ERROR_STOP=1 -d nazra_full2 -f supabase/rollbacks/${v}_rollback.sql
+done
 ```
 
----
+## ٨) اعتراض المراجع رقم ٩: الحد على دوال الفلوس
 
-# مصالحة منح التنفيذ (EXECUTE) — اعتراض المراجع رقم ١
+**اللي اتقاس بالظبط:** `private.can_view_money` بنص المنشورة، و**دورين فقط** كعينة سلوك (مستخدم أدمن في شركة تانية، ومستخدم أدمن في شركته)، والاستدعاء عبر `get_dashboard_overview()` لأن `private.can_view_money` نفسه مش ممنوح لـ`authenticated`.
 
-**القياس:** مقارنة `proacl` المنشورة (من هيدر كل دالة في `docs/measurements/PUBLISHED_FUNCTIONS.sql`) بـ`proacl` في البناء (`nazra_g2`).
+**اللي ماتقاسش ومش بيتقال عنه حاجة:** باقي الأدوار (owner · accountant · viewer · أي دور مخصص) · كل شاشة أو تقرير بيقرأ المبالغ · الدوال التسعة المالية سلوكيًا (اتقارنت **بصمة نص** بـmd5 على الطرفين، مش بتشغيل: `get_dashboard_overview` · `get_ar_aging_mv` · `get_customer_balance_at` · `get_customer_stats` · `get_supplier_aging` · `get_supplier_chart_data` · `get_supplier_financial_summary` · `get_supplier_health_score` · `get_supplier_statement`) · القاعدة المنشورة نفسها.
 
-| البند | الرقم |
-|---|---|
-| توقيعات في التصدير | 83 |
-| **توقيعات ACL بتاعها مختلف** | **49 من 83** |
-| **بعد الميجريشن `20261231040000`** | **صفر فرق** |
+**حد عام:** كل ده على الـ83 دالة في التصدير. **منح الجداول والأعمدة والتسلسلات، وسياسات RLS، والدوال اللي برّه الـ83: برّه القياس ده بالكامل.** والكتالوج المنشور فيه دوال أكتر من الـ83.
 
-**الاتجاه واحد في الـ49:** البناء بيمنح `authenticated` و/أو `service_role` على دوال المنشورة مامنحاهمش — **صلاحية أوسع من المرجع**. أمثلة: `_money_impl_*` (8) · `activity_logs_*` · `audit_*` · `prevent_posted_*` · `has_role` · `get_current_tenant` · `_payment_row_and_journal`.
+## ٩) اللي لسه مفتوح
 
-**الإصلاح:** `20261231040000_function_execute_grants_match_published.sql` — لكل توقيع: `revoke all ... from public, anon, authenticated, service_role` وبعدها `grant execute` للأدوار اللي في المنشورة بس. **83 توقيع · 330 سطر · بلا أي اعتماد على الافتراضيات.**
-**والـrollback** بيرجّع ACL البناء اللي كان قبل الميجريشن (منقول من الكتالوج وقت التوليد)، وبحارس على وجود أول توقيع.
+1. **الأشياء التلاتة اللي مش في التصدير ومش في المستودع:** `approve_expense_atomic(uuid)` · `post_manual_journal(uuid)` · العلاقة `journal_totals_mismatch`. محتاجين `to_regprocedure` على المنشورة من عند اللي عنده وصول.
+2. **قائمة إعداد الكاتب:** 9 أسماء، 7 منهم مش في القائمة المسجّلة. محتاجين تحديد مصدرها.
 
-**التحقق:** الميجريشن اتنفذ على `nazra_g2` بصفر أخطاء، **وبعده الفرق في الـ83 = صفر**؛ والـrollback اتنفذ بصفر أخطاء.
+## ١٠) صفر كتابة على المنشورة
 
-**حد لازم يتقال:** ده يقيس `EXECUTE` على الدوال الـ83 بس. **منح الجداول والأعمدة والتسلسلات برّه القياس ده**، و`PUBLIC` الافتراضي مش مقيس كطبقة منفصلة.
+كل القياس على قواعد محلية مبنية من ملفات الميجريشنز: `nazra_p332` · `nazra_acl2` · `nazra_full2` · `nazra_full3`. **المنشورة اتقرت من تصدير محفوظ (`PUBLISHED_FUNCTIONS.sql`)، مش من جلسة كتابة.**

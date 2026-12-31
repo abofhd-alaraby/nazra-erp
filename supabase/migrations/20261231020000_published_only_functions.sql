@@ -866,7 +866,7 @@ begin
 end
 $function$;
 
--- ===== nz_log_posting_failure(text,uuid,text,text,text,text,uuid,timestampwithtimezone) =====
+-- ===== nz_log_posting_failure(text,uuid,text,text,text,text,uuid,timestamp with time zone) =====
 CREATE OR REPLACE FUNCTION public.nz_log_posting_failure(p_source_type text, p_source_id uuid, p_event text, p_reason text, p_status text DEFAULT 'failed'::text, p_sqlstate text DEFAULT NULL::text, p_tenant_id uuid DEFAULT NULL::uuid, p_deadline timestamp with time zone DEFAULT NULL::timestamp with time zone)
  RETURNS uuid
  LANGUAGE plpgsql

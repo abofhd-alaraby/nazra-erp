@@ -1,11 +1,10 @@
 -- rollback: 20261231010000_functions_reconcile_published
 -- يرجع نسخة main من كل دالة كانت موجودة، ويسقط اللي اتضافت من المنشورة.
--- الحارس مربوط بأثر التطبيق نفسه، مش بسجل نشر خارجي:
+-- الحارس مربوط بأثر التطبيق نفسه وبالتوقيع الكامل، مش بالاسم ومش بسجل نشر خارجي:
 
 do $guard$
 begin
-  if to_regprocedure('public._money_impl_get_customer_stats()') is null
-     and not exists (select 1 from pg_proc where proname = '_money_impl_get_customer_stats') then
+  if to_regprocedure('public._money_impl_get_customer_stats()') is null then
     raise exception 'rollback 20261231010000: أثر الميجريشن مش موجود (الدوال المستوردة مش موجودة) — الرجوع متوقف';
   end if;
 end $guard$;
@@ -610,7 +609,7 @@ BEGIN
     -- Create if missing
     IF _id IS NULL THEN
       INSERT INTO public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
-      VALUES (_tenant, _code, _name, _type::public.account_type, _normal::normal_balance_type, true)
+      VALUES (_tenant, _code, _name, _type::account_type, _normal::normal_balance_type, true)
       RETURNING id INTO _id;
       _created := _created || jsonb_build_object('key', _key, 'code', _code, 'name', _name);
     END IF;
@@ -629,7 +628,7 @@ END $function$;
 
 -- إرجاع main: get_ar_aging_mv()
 CREATE OR REPLACE FUNCTION public.get_ar_aging_mv()
- RETURNS SETOF extensions.mv_ar_aging
+ RETURNS SETOF mv_ar_aging
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
@@ -661,7 +660,7 @@ begin
 end
 $function$;
 
--- إرجاع main: get_customer_balance_at(uuid,timestampwithtimezone)
+-- إرجاع main: get_customer_balance_at(uuid,timestamp with time zone)
 CREATE OR REPLACE FUNCTION public.get_customer_balance_at(_customer_id uuid, _at timestamp with time zone DEFAULT now())
  RETURNS numeric
  LANGUAGE plpgsql
@@ -1651,7 +1650,7 @@ BEGIN
     IF v_has_payments
        AND p_header ? 'payment_method'
        AND NULLIF(p_header->>'payment_method','') IS NOT NULL
-       AND (p_header->>'payment_method')::public.payment_method IS DISTINCT FROM v_stored_method THEN
+       AND (p_header->>'payment_method')::payment_method IS DISTINCT FROM v_stored_method THEN
       RAISE EXCEPTION 'PAYMENT_METHOD_LOCKED: invoice % has payments, the payment method cannot change', p_id
         USING ERRCODE = 'check_violation';
     END IF;
@@ -1671,7 +1670,7 @@ BEGIN
   END IF;
 
   -- header field policy (equal-or-reject; observe phase ignores and logs)
-  v_status := CASE WHEN p_header->>'status' IN ('draft','pending') THEN (p_header->>'status')::public.document_status ELSE NULL END;
+  v_status := CASE WHEN p_header->>'status' IN ('draft','pending') THEN (p_header->>'status')::document_status ELSE NULL END;
   PERFORM private.enforce_field('save_invoice_with_items','status', p_header->>'status',
             CASE WHEN p_header->>'status' IN ('draft','pending') THEN p_header->>'status' ELSE COALESCE(v_stored_status,'draft') END, v_tenant, p_id);
   PERFORM private.enforce_field('save_invoice_with_items','payment_status', p_header->>'payment_status', COALESCE((SELECT payment_status::text FROM public.invoices WHERE id=p_id),'pending'), v_tenant, p_id);
@@ -1680,7 +1679,7 @@ BEGIN
   PERFORM private.log_totals_mismatch('save_invoice_with_items', p_header, p_items, v_tenant, p_id);
 
   IF p_id IS NULL THEN
-    v_method   := COALESCE((p_header->>'payment_method')::public.payment_method, 'cash'::public.payment_method);
+    v_method   := COALESCE((p_header->>'payment_method')::payment_method, 'cash'::payment_method);
     v_total    := COALESCE((p_header->>'total_amount')::numeric, 0);
     v_customer := (p_header->>'customer_id')::uuid;
     -- cash is collected at the counter: the invoice is created already paid and the
@@ -1699,7 +1698,7 @@ BEGIN
                'INV-' || to_char(now(),'YYYYMMDD') || '-' || substr(gen_random_uuid()::text,1,6)),
       NULLIF(p_header->>'order_id','')::uuid,
       (p_header->>'customer_id')::uuid,
-      COALESCE(v_status, 'draft'::public.document_status),
+      COALESCE(v_status, 'draft'::document_status),
       -- payment_status is not written here any more: the column keeps its own default ('pending')
       -- and part 7 of the package recomputes the row right after this INSERT.
       v_method,
@@ -1742,7 +1741,7 @@ BEGIN
       INSERT INTO public.payments (
         invoice_id, customer_id, amount, payment_method, payment_date, notes, created_by, tenant_id, cash_register_id
       ) VALUES (
-        v_id, v_customer, v_paid, 'cash'::public.payment_method, CURRENT_DATE,
+        v_id, v_customer, v_paid, 'cash'::payment_method, CURRENT_DATE,
         'دفعة تلقائية — فاتورة نقدية', auth.uid(), v_tenant, v_register
       ) RETURNING id INTO v_payment_id;
 
@@ -1761,7 +1760,7 @@ BEGIN
       order_id        = COALESCE(NULLIF(p_header->>'order_id','')::uuid, order_id),
       customer_id     = COALESCE((p_header->>'customer_id')::uuid, customer_id),
       status          = COALESCE(v_status, status),
-      payment_method  = COALESCE((p_header->>'payment_method')::public.payment_method, payment_method),
+      payment_method  = COALESCE((p_header->>'payment_method')::payment_method, payment_method),
       subtotal        = COALESCE((p_header->>'subtotal')::numeric, subtotal),
       discount_amount = COALESCE((p_header->>'discount_amount')::numeric, discount_amount),
       tax_amount      = COALESCE((p_header->>'tax_amount')::numeric, tax_amount),
@@ -1944,7 +1943,7 @@ begin
   for r in select p.oid::regprocedure as sig from pg_proc p
              join pg_namespace n on n.oid = p.pronamespace
             where n.nspname in ('public','private')
-              and p.proname || '(' || replace(oidvectortypes(p.proargtypes), ' ', '') || ')' = any (array['_money_impl_get_ar_aging_mv()', '_money_impl_get_customer_balance_at(uuid,timestampwithtimezone)', '_money_impl_get_customer_stats()', '_money_impl_get_supplier_aging(uuid)', '_money_impl_get_supplier_chart_data(uuid)', '_money_impl_get_supplier_financial_summary(uuid)', '_money_impl_get_supplier_health_score(uuid)', '_money_impl_get_supplier_statement(uuid,date,date)']) loop
+              and n.nspname || '.' || p.proname || '(' || oidvectortypes(p.proargtypes) || ')' = any (array['public._money_impl_get_ar_aging_mv()', 'public._money_impl_get_customer_balance_at(uuid, timestamp with time zone)', 'public._money_impl_get_customer_stats()', 'public._money_impl_get_supplier_aging(uuid)', 'public._money_impl_get_supplier_chart_data(uuid)', 'public._money_impl_get_supplier_financial_summary(uuid)', 'public._money_impl_get_supplier_health_score(uuid)', 'public._money_impl_get_supplier_statement(uuid, date, date)']) loop
     execute 'drop function ' || r.sig;
   end loop;
 end $drop$;
