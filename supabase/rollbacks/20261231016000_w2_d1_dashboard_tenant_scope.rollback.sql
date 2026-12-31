@@ -37,8 +37,15 @@ begin
     end if;
   end if;
 
+  -- (مراجعة #96) تحقق هوية الهدف المحفوظ قبل الاستعادة: النص المحفوظ لازم يعرّف
+  -- الدالة اللي في target_signature بالظبط — مش أي دالة تانية.
+  if d !~* ('function\s+public\.' || regexp_replace(replace(_target, '()', ''), '^public\.', '')) then
+    raise exception 'W2-D1 rollback: التعريف المحفوظ مش بيعرّف الهدف المسجل % — مش هرجّع نص على دالة تانية', _target;
+  end if;
+
   -- تعريف اللقطة بيسمّي الهدف بنفسه (الجسم الداخلي أو العامة)، فالاستعادة بتقع على نفس الهدف.
   execute d;
+  raise notice 'W2-D1 rollback: أهداف معدّلة = [%] · الغلاف قبل الحزمة = %', _target, coalesce(_wrap, 'مفيش');
   raise notice 'W2-D1 rollback: التعريف اترجع على %', _target;
 end $$;
 
