@@ -217,3 +217,24 @@ python3 scripts/parity/reconcile_functions.py \
 # الرجوع (بالترتيب العكسي، كل ملف بمعاملة واحدة)
 psql --single-transaction -v ON_ERROR_STOP=1 -f supabase/rollbacks/<ملف>_rollback.sql
 ```
+
+---
+
+# مصالحة منح التنفيذ (EXECUTE) — اعتراض المراجع رقم ١
+
+**القياس:** مقارنة `proacl` المنشورة (من هيدر كل دالة في `docs/measurements/PUBLISHED_FUNCTIONS.sql`) بـ`proacl` في البناء (`nazra_g2`).
+
+| البند | الرقم |
+|---|---|
+| توقيعات في التصدير | 83 |
+| **توقيعات ACL بتاعها مختلف** | **49 من 83** |
+| **بعد الميجريشن `20261231040000`** | **صفر فرق** |
+
+**الاتجاه واحد في الـ49:** البناء بيمنح `authenticated` و/أو `service_role` على دوال المنشورة مامنحاهمش — **صلاحية أوسع من المرجع**. أمثلة: `_money_impl_*` (8) · `activity_logs_*` · `audit_*` · `prevent_posted_*` · `has_role` · `get_current_tenant` · `_payment_row_and_journal`.
+
+**الإصلاح:** `20261231040000_function_execute_grants_match_published.sql` — لكل توقيع: `revoke all ... from public, anon, authenticated, service_role` وبعدها `grant execute` للأدوار اللي في المنشورة بس. **83 توقيع · 330 سطر · بلا أي اعتماد على الافتراضيات.**
+**والـrollback** بيرجّع ACL البناء اللي كان قبل الميجريشن (منقول من الكتالوج وقت التوليد)، وبحارس على وجود أول توقيع.
+
+**التحقق:** الميجريشن اتنفذ على `nazra_g2` بصفر أخطاء، **وبعده الفرق في الـ83 = صفر**؛ والـrollback اتنفذ بصفر أخطاء.
+
+**حد لازم يتقال:** ده يقيس `EXECUTE` على الدوال الـ83 بس. **منح الجداول والأعمدة والتسلسلات برّه القياس ده**، و`PUBLIC` الافتراضي مش مقيس كطبقة منفصلة.
