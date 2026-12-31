@@ -1,3 +1,12 @@
+-- حارس (مراجعة #96، البند ٥): السكربت بيعدّل بيانات، فممنوع يشتغل على أي قاعدة
+-- برّه قائمة المختبر المعتمدة. قاعدة Supabase المنشورة اسمها `postgres` — بتترفض.
+do $$
+begin
+  if current_database() !~ '^(nazra|d1m|w2lab)' then
+    raise exception 'W2-D1 fixture: قاعدة % مش من قائمة المختبر المعتمدة — مفيش تعديل بيانات', current_database();
+  end if;
+end $$;
+
 begin;
 delete from public.invoice_items where tenant_id in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222');
 delete from public.invoices where tenant_id in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222');
