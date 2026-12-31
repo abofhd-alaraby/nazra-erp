@@ -29,7 +29,7 @@ DEFAULT_FUNCS = [
 ]
 
 
-def next_version(outdir):
+def next_version(outdir, min_version="20261231070000"):
     """أعلى رقم موجود في المجلد + ساعة. بيتحسب من الشجرة نفسها، مش رقم مكتوب بإيد.
 
     ليه ساعة: كل الملفات بتقف على حدود الدقايق، و+ساعة بتضمن الترتيب بعد أي ملف
@@ -44,7 +44,10 @@ def next_version(outdir):
     if dt.hour == 0 and dt.minute == 0:
         dt = dt  # بعد منتصف الليل: الرقم صالح زي ما هو
     out = dt.strftime("%Y%m%d%H%M%S")
-    if int(out) <= mx:
+    if out < min_version:
+        # الأرضية بتغلب: شجرتي مافيهاش الفروع التانية، فأعلى رقم عندي مش دليل تفرّد.
+        out = min_version
+    if out <= str(mx):
         sys.exit("FAIL: الرقم المحسوب مش أعلى من أعلى رقم في الشجرة")
     return out
 
@@ -82,14 +85,22 @@ def main():
     ap.add_argument("--source-dsn", required=True)
     ap.add_argument("--current-dsn", required=True)
     ap.add_argument("--version", required=True,
-                    help="رقم الترحيل، أو auto = أعلى رقم في مجلد الميجريشنز + ساعة (بحد أقصى اليوم)")
+                    help="رقم الترحيل، أو auto = أعلى رقم في مجلد الميجريشنز + ساعة، بشرط ألا يقل عن --min-version")
+    ap.add_argument("--min-version", default="20261231070000",
+                    help="أرضية الرقم: أداة التوليد بترفض أي رقم أقل منها (الافتراضي 20261231070000)")
     ap.add_argument("--name", default="money_impl_from_latest")
     ap.add_argument("--outdir", default="supabase/migrations")
     ap.add_argument("--functions", nargs="*", default=DEFAULT_FUNCS)
     a = ap.parse_args()
 
+    if not re.fullmatch(r"\d{14}", a.min_version):
+        sys.exit("FAIL: --min-version لازم 14 رقم")
     if a.version == "auto":
-        a.version = next_version(a.outdir)
+        a.version = next_version(a.outdir, a.min_version)
+    if not re.fullmatch(r"\d{14}", a.version):
+        sys.exit("FAIL: --version لازم 14 رقم أو auto")
+    if a.version < a.min_version:
+        sys.exit(f"FAIL: الرقم {a.version} أقل من الأرضية {a.min_version} — التوليد متوقف")
 
     new, old, changed, same, wrapped = [], [], [], [], []
     missing = []
