@@ -81,9 +81,10 @@ revoke all on function public.get_current_tenant() from public, anon, authentica
 grant execute on function public.get_current_tenant() to authenticated;
 grant execute on function public.get_current_tenant() to service_role;
 
--- ===== get_customer_balance_at(uuid,timestamp with time zone) · قبل=DEFAULT =====
+-- ===== get_customer_balance_at(uuid,timestamp with time zone) · قبل=postgres=X/postgres , authenticated=X/postgres , service_role=X/postgres =====
 revoke all on function public.get_customer_balance_at(uuid, timestamp with time zone) from public, anon, authenticated, service_role;
-grant execute on function public.get_customer_balance_at(uuid, timestamp with time zone) to public;  -- ACL افتراضي
+grant execute on function public.get_customer_balance_at(uuid, timestamp with time zone) to authenticated;
+grant execute on function public.get_customer_balance_at(uuid, timestamp with time zone) to service_role;
 
 -- ===== get_customer_stats() · قبل=postgres=X/postgres , authenticated=X/postgres , service_role=X/postgres =====
 revoke all on function public.get_customer_stats() from public, anon, authenticated, service_role;
@@ -204,9 +205,10 @@ revoke all on function public._money_impl_get_ar_aging_mv() from public, anon, a
 grant execute on function public._money_impl_get_ar_aging_mv() to authenticated;
 grant execute on function public._money_impl_get_ar_aging_mv() to service_role;
 
--- ===== _money_impl_get_customer_balance_at(uuid,timestamp with time zone) · قبل=DEFAULT =====
+-- ===== _money_impl_get_customer_balance_at(uuid,timestamp with time zone) · قبل=postgres=X/postgres , authenticated=X/postgres , service_role=X/postgres =====
 revoke all on function public._money_impl_get_customer_balance_at(uuid, timestamp with time zone) from public, anon, authenticated, service_role;
-grant execute on function public._money_impl_get_customer_balance_at(uuid, timestamp with time zone) to public;  -- ACL افتراضي
+grant execute on function public._money_impl_get_customer_balance_at(uuid, timestamp with time zone) to authenticated;
+grant execute on function public._money_impl_get_customer_balance_at(uuid, timestamp with time zone) to service_role;
 
 -- ===== _money_impl_get_customer_stats() · قبل=postgres=X/postgres , authenticated=X/postgres , service_role=X/postgres =====
 revoke all on function public._money_impl_get_customer_stats() from public, anon, authenticated, service_role;
@@ -358,9 +360,10 @@ revoke all on function public.nz_dpl_no_truncate() from public, anon, authentica
 grant execute on function public.nz_dpl_no_truncate() to authenticated;
 grant execute on function public.nz_dpl_no_truncate() to service_role;
 
--- ===== nz_log_posting_failure(text,uuid,text,text,text,text,uuid,timestamp with time zone) · قبل=DEFAULT =====
+-- ===== nz_log_posting_failure(text,uuid,text,text,text,text,uuid,timestamp with time zone) · قبل=postgres=X/postgres , authenticated=X/postgres , service_role=X/postgres =====
 revoke all on function public.nz_log_posting_failure(text, uuid, text, text, text, text, uuid, timestamp with time zone) from public, anon, authenticated, service_role;
-grant execute on function public.nz_log_posting_failure(text, uuid, text, text, text, text, uuid, timestamp with time zone) to public;  -- ACL افتراضي
+grant execute on function public.nz_log_posting_failure(text, uuid, text, text, text, text, uuid, timestamp with time zone) to authenticated;
+grant execute on function public.nz_log_posting_failure(text, uuid, text, text, text, text, uuid, timestamp with time zone) to service_role;
 
 -- ===== nz_payment_requires_approved_invoice() · قبل=postgres=X/postgres , authenticated=X/postgres , service_role=X/postgres =====
 revoke all on function public.nz_payment_requires_approved_invoice() from public, anon, authenticated, service_role;

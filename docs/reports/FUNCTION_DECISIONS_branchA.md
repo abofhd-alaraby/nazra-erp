@@ -19,7 +19,7 @@
 | `ensure_logistics_posting_accounts()` | **pub** | فرق شكلي — المنشورة | — |
 | `get_ar_aging_mv()` | **pub** | بوابة الفلوس: المنشورة بتحجب المبالغ | `_money_impl_get_ar_aging_mv` |
 | `get_current_tenant()` | **pub** | المنشورة بتتحقق من الحساب الموقوف وتحدد الشركة | — |
-| `get_customer_balance_at(uuid,timestampwithtimezone)` | **pub** | بوابة الفلوس: المنشورة بتحجب المبالغ | `_money_impl_get_customer_balance_at` |
+| `get_customer_balance_at(uuid,timestamp with time zone)` | **pub** | بوابة الفلوس: المنشورة بتحجب المبالغ | `_money_impl_get_customer_balance_at` |
 | `get_customer_stats()` | **pub** | بوابة الفلوس: المنشورة بتحجب المبالغ | `_money_impl_get_customer_stats` |
 | `get_dashboard_overview()` | **pub** | بوابة الفلوس: المنشورة بتحجب المبالغ | — |
 | `get_supplier_aging(uuid)` | **pub** | بوابة الفلوس: المنشورة بتحجب المبالغ | `_money_impl_get_supplier_aging` |
@@ -41,7 +41,7 @@
 | `save_role_section_permissions(uuid,jsonb)` | **main** | main بيرفض الأقسام خارج الـ18 وبيرفض INVALID_CHANGES — المنشورة بتقبل أي مفتاح | `has_role` |
 | `save_user_limits(uuid,jsonb)` | **pub** | المنشورة +3 فحص صريح | `has_role` |
 | `_money_impl_get_ar_aging_mv()` | **pub** | موجودة على المنشورة بس، والـ9 البوابة بتنادي عليها | — |
-| `_money_impl_get_customer_balance_at(uuid,timestampwithtimezone)` | **pub** | موجودة على المنشورة بس، والـ9 البوابة بتنادي عليها | — |
+| `_money_impl_get_customer_balance_at(uuid,timestamp with time zone)` | **pub** | موجودة على المنشورة بس، والـ9 البوابة بتنادي عليها | — |
 | `_money_impl_get_customer_stats()` | **pub** | موجودة على المنشورة بس، والـ9 البوابة بتنادي عليها | — |
 | `_money_impl_get_supplier_aging(uuid)` | **pub** | موجودة على المنشورة بس، والـ9 البوابة بتنادي عليها | — |
 | `_money_impl_get_supplier_chart_data(uuid)` | **pub** | موجودة على المنشورة بس، والـ9 البوابة بتنادي عليها | — |
