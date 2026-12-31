@@ -9,7 +9,7 @@ DB=${1:?اسم القاعدة مطلوب}
 cd "$(dirname "$0")/../../.."
 MIG=supabase/migrations/20270101050000_dn_stock_deduction_fix.sql
 RB=supabase/rollbacks/20270101050000_dn_stock_deduction_fix.rollback.sql
-P="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5434} -U ${PGUSER:-postgres} -d $DB -X -q -tA"
+P="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $DB -X -q -tA"
 DEF="select md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='apply_dn_stock_on_post'"
 SRC="select prosrc from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='apply_dn_stock_on_post'"
 FAIL=0

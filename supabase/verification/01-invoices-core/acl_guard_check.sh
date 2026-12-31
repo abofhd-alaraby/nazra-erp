@@ -10,7 +10,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 1
 DB=${1:?اسم قاعدة للفحص}
-PH=${PGHOST:-/tmp}; PP=${PGPORT:-5434}; PU=${PGUSER:-postgres}
+: "${PGHOST:?}"; : "${PGPORT:?}"; : "${PGUSER:?}"; PH=$PGHOST; PP=$PGPORT; PU=$PGUSER
 LIST="supabase/verification/01-invoices-core/acl_allowlist.txt"
 
 [ -f "$LIST" ] || { echo "  ✘ ملف القايمة البيضا مش موجود: $LIST"; echo "النتيجة: ✘"; exit 1; }

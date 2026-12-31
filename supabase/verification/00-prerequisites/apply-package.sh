@@ -6,7 +6,7 @@ set -u
 DB=${1:?اسم القاعدة مطلوب}
 cd "$(dirname "$0")/../../.."
 LIST=scripts/audits/package-migrations.txt
-P="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5434} -U ${PGUSER:-postgres} -d $DB -X -q -v ON_ERROR_STOP=1"
+P="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $DB -X -q -v ON_ERROR_STOP=1"
 N=0
 while IFS= read -r line; do
   case "$line" in \#*|"") continue;; esac

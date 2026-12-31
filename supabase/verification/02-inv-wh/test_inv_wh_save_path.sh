@@ -9,7 +9,7 @@
 # كل الحالات جوه معاملة + ROLLBACK، على مستأجر موجود. مفيش أثر.
 set -u
 DB=${1:?اسم القاعدة مطلوب}
-PG="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5434} -U ${PGUSER:-postgres} -d $DB -X -q -tA -v ON_ERROR_STOP=0"
+PG="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $DB -X -q -tA -v ON_ERROR_STOP=0"
 FAIL=0
 
 ADMIN=$($PG -c "select ut.user_id from user_tenants ut join user_roles ur on ur.user_id=ut.user_id where ur.role::text in ('admin','accountant') and ut.is_default order by ut.user_id limit 1")

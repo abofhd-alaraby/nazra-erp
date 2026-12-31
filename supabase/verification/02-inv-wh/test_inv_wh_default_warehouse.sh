@@ -8,7 +8,7 @@
 # (حارس تكافؤ الرصيد مؤجل وبيتطلق عند COMMIT، فالـROLLBACK ما بيوصلهوش.)
 set -u
 DB=${1:-t_invwh}
-PSQL="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5434} -U ${PGUSER:-postgres} -d $DB -X -q -v ON_ERROR_STOP=1"
+PSQL="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $DB -X -q -v ON_ERROR_STOP=1"
 FAIL=0
 
 run () { $PSQL -tA <<SQL

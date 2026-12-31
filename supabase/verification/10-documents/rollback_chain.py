@@ -24,8 +24,8 @@ from datetime import datetime
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 os.chdir(ROOT)
 
-PH = os.environ.get("PGHOST", "/tmp"); PP = os.environ.get("PGPORT", "5434")
-PU = os.environ.get("PGUSER", "postgres")
+PH = os.environ["PGHOST"]; PP = os.environ["PGPORT"]
+PU = os.environ["PGUSER"]
 SRC = os.environ.get("SRC_DB", "postgres")
 
 FP_SQL = r"""

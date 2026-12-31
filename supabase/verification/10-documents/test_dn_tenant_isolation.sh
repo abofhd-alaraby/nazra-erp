@@ -6,7 +6,7 @@
 # كل سيناريو جوه معاملة + ROLLBACK.
 set -u
 DB=${1:?اسم القاعدة مطلوب}
-P="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5434} -U ${PGUSER:-postgres} -d $DB -X -q -tA -v ON_ERROR_STOP=0"
+P="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $DB -X -q -tA -v ON_ERROR_STOP=0"
 FAIL=0
 
 echo "=== TENANT-ISO: عزل المستأجر في مسار المخزون ==="

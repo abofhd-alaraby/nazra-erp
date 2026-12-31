@@ -12,7 +12,7 @@
 # لأن الفاتورة اتعلّقت بمخزن فاضي والخصم بيقع على مخزن تاني.
 set -u
 DB=${1:?اسم القاعدة مطلوب}
-PSQL_BASE="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5434} -U ${PGUSER:-postgres} -d $DB -X -q -tA -v ON_ERROR_STOP=0"
+PSQL_BASE="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $DB -X -q -tA -v ON_ERROR_STOP=0"
 FAIL=0
 ok () { echo "  ✔ $1"; }
 bad () { echo "  ✘ $1"; FAIL=1; }
@@ -176,8 +176,8 @@ echo; echo "=== ٦) كسر التعادل — قاعدة مؤقتة، معامل
 # activity_logs عليه حارس append-only بيرفض DELETE، والمفتاح الأجنبي بيمنع حذف
 # المستأجر. فبدل تنضيف «بيحاول»، بنشغّل السيناريو في قاعدة بتتحذف كلها.
 TIE_DB="${DB}_tie_$$"
-TB="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-5434} -U ${PGUSER:-postgres} -d $TIE_DB -X -q -tA -v ON_ERROR_STOP=0"
-if ! createdb -h "${PGHOST:-/tmp}" -p "${PGPORT:-5434}" -U "${PGUSER:-postgres}" -T "$DB" "$TIE_DB" 2>/dev/null; then
+TB="psql -h ${PGHOST:?} -p ${PGPORT:?} -U ${PGUSER:?} -d $TIE_DB -X -q -tA -v ON_ERROR_STOP=0"
+if ! createdb -h "${PGHOST:?}" -p "${PGPORT:?}" -U "${PGUSER:?}" -T "$DB" "$TIE_DB" 2>/dev/null; then
   bad "فشل ٦: ماقدرتش أعمل القاعدة المؤقتة $TIE_DB"
 else
   $TB >/dev/null 2>&1 <<'SQL'
@@ -231,7 +231,7 @@ SQL2
     bad "فشل ٦ب: المتوقع $LO2 والمرجّع '$RX'"
   fi
   # الحذف **متحقَّق منه**: لو القاعدة فضلت، الاختبار بيفشل
-  dropdb -h "${PGHOST:-/tmp}" -p "${PGPORT:-5434}" -U "${PGUSER:-postgres}" --if-exists "$TIE_DB" 2>/dev/null
+  dropdb -h "${PGHOST:?}" -p "${PGPORT:?}" -U "${PGUSER:?}" --if-exists "$TIE_DB" 2>/dev/null
   LEFT_DB=$($PSQL_BASE -c "select count(*) from pg_database where datname='$TIE_DB'")
   if [ "$LEFT_DB" = "0" ]; then
     ok "القاعدة المؤقتة $TIE_DB اتحذفت — صفر صفوف باقية في قاعدة القياس"

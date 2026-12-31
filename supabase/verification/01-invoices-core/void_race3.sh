@@ -21,7 +21,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 1
 
 DB=${1:-${DB:-t_h08b}}
-PH=${PGHOST:-/tmp}; PP=${PGPORT:-5434}; PU=${PGUSER:-postgres}
+: "${PGHOST:?}"; : "${PGPORT:?}"; : "${PGUSER:?}"; PH=$PGHOST; PP=$PGPORT; PU=$PGUSER
 P="psql -h $PH -p $PP -U $PU -d $DB -X -tA -q"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 
