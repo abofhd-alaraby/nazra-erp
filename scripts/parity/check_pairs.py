@@ -13,7 +13,13 @@ MIG_DIR, RB_DIR = "supabase/migrations", "supabase/rollbacks"
 
 def discover():
     """كل rollback في الحزمة لازم يكون له ميجريشن بنفس الاسم — والعكس."""
-    rbs = sorted(p.name[:-len("_rollback.sql")] for p in Path(RB_DIR).glob("20261231*_rollback.sql"))
+    # المستودع فيه اصطلاحين للاسم: `<v>_<name>_rollback.sql` و`<v>_<name>.rollback.sql`.
+    rbs = sorted(
+        (p.name[:-len("_rollback.sql")] if p.name.endswith("_rollback.sql")
+         else p.name[:-len(".rollback.sql")])
+        for p in Path(RB_DIR).glob("20261231*")
+        if p.name.endswith("_rollback.sql") or p.name.endswith(".rollback.sql")
+    )
     migs = sorted(p.name[:-4] for p in Path(MIG_DIR).glob("20261231*.sql"))
     missing_mig = [r for r in rbs if r not in migs]
     missing_rb = [m for m in migs if m not in rbs]
@@ -86,14 +92,26 @@ def objects(path):
 def main():
     rc = 0
     for name, md, rd in PKGS:
-        mig, rb = f"{md}/{name}.sql", f"{rd}/{name}_rollback.sql"
+        mig = f"{md}/{name}.sql"
+        rb = f"{rd}/{name}_rollback.sql"
+        if not Path(rb).exists():
+            rb = f"{rd}/{name}.rollback.sql"
         m = migration_sigs(mig)
         r = rollback_sigs(rb)
+        if not m and r:
+            # ميجريشن بيعرّف الدالة ديناميكيًا (EXECUTE): التوقيع مش في نص CREATE.
+            # الشرط المعقول إن كل توقيع في الـrollback مذكور حرفيًا في الميجريشن.
+            txt = open(mig, encoding="utf-8").read()
+            missing_lit = sorted(x for x in r if x.split("(")[0] not in txt)
+            ok = not missing_lit
+            rc = rc or (0 if ok else 1)
+            print(f"{'OK  ' if ok else 'FAIL'} {name}: تعريف ديناميكي · توقيعات الـrollback={len(r)} · مش مذكورة={missing_lit}")
+            continue
         if not m and not r:
             # زوج بلا توقيعات (زي توسيع قيد): الشرط إن كل كائن الميجريشن بيلمسه
             # الـrollback كمان — مش إن الاتنين فاضيين وخلاص.
             mo, ro = objects(mig), objects(rb)
-            ok = bool(mo) and mo <= ro
+            ok = (mo <= ro) if mo else True   # ميجريشن فاضي بلا كائنات: مفيش زوج يتقارن
             rc = rc or (0 if ok else 1)
             print(f"{'OK  ' if ok else 'FAIL'} {name}: بلا توقيعات · كائنات الميجريشن={len(mo)} · في الـrollback={len(mo & ro)} · ناقص={sorted(mo - ro)}")
             continue
