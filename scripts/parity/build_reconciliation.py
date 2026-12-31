@@ -6,7 +6,9 @@
 
 كل تعريف بيتكتب **بالحرف** من نص `pg_get_functiondef` اللي جمعه الطرفان — مفيش إعادة كتابة.
 """
-import argparse, json, os, re, sys
+import argparse, json, os, re, subprocess, sys
+
+PSQL = "psql"
 
 # القرارات: المفتاح -> (الجهة, السبب)
 #   "pub"  = المنشورة هي الحقيقة
@@ -77,6 +79,30 @@ def qual_sig(key):
     return name + "(" + ", ".join(a.strip() for a in args.split(",") if a.strip()) + ")"
 
 
+def fingerprint_guard(dsn, sigs, version):
+    """حارس بصمة: كل هدف ليه md5 مسجل وقت التوليد، والرجوع يرفض لو اتغير."""
+    rows = []
+    for sig in sigs:
+        q = sig if "." in sig.split("(")[0] else "public." + sig
+        out = subprocess.run([PSQL, "-X", "-q", "-A", "-t", "-d", dsn, "-c",
+                              f"select coalesce(md5(pg_get_functiondef('{q}'::regprocedure)),'-')"],
+                             capture_output=True, text=True)
+        md5 = out.stdout.strip()
+        if out.returncode != 0 or not md5 or md5 == "-":
+            sys.exit(f"FAIL: مقدرتش أقرا بصمة {sig} من {dsn} — الحارس مش هيتكتب بلا بصمة")
+        rows.append((q, md5))
+    vals = ",\n    ".join(f"('{s}', '{m}')" for s, m in rows)
+    return ["-- حارس البصمة: كل هدف متسجل بmd5 وقت التوليد. لو أي دالة اتغيّرت بعده،",
+            "-- الرجوع بيرفض ويطبع البصمتين، بدل ما يستبدل تعريف أحدث بلا ما حد يعرف.",
+            "do $fp$", "declare r record; v_now text;", "begin",
+            "  for r in select * from (values", "    " + vals,
+            "  ) as t(sig, want) loop",
+            "    execute format('select md5(pg_get_functiondef(%L::regprocedure))', r.sig) into v_now;",
+            "    if v_now is distinct from r.want then",
+            f"      raise exception 'rollback {version}: بصمة % اتغيرت — المتوقعة % والموجودة % — الرجوع متوقف', r.sig, r.want, v_now;",
+            "    end if;", "  end loop;", "end $fp$;", ""]
+
+
 def _semi(sql):
     sql = sql.rstrip()
     return sql if sql.endswith(";") else sql + ";"
@@ -87,8 +113,10 @@ def main():
     ap.add_argument("--reconcile", default="/tmp/reconcile.json")
     ap.add_argument("--outdir", default="supabase/migrations")
     ap.add_argument("--docs", default="docs/reports")
-    ap.add_argument("--version", default="20261231010000")
+    ap.add_argument("--version", default="20261231000000")
     ap.add_argument("--name", default="functions_reconcile_published")
+    ap.add_argument("--after-dsn", required=True,
+                    help="بناء مطبَّق عليه الميجريشن — منه تتسجل بصمة md5 لكل هدف")
     a = ap.parse_args()
 
     rows = json.load(open(a.reconcile, encoding="utf-8"))
@@ -131,9 +159,13 @@ def main():
          "-- يرجع نسخة main من كل دالة كانت موجودة، ويسقط اللي اتضافت من المنشورة.",
          "-- الحارس مربوط بأثر التطبيق نفسه وبالتوقيع الكامل، مش بالاسم ومش بسجل نشر خارجي:", "",
          "do $guard$", "begin",
-         "  if to_regprocedure('public._money_impl_get_customer_stats()') is null then",
+         "  if to_regprocedure('public.get_customer_stats()') is null then",
          f"    raise exception 'rollback {a.version}: أثر الميجريشن مش موجود (الدوال المستوردة مش موجودة) — الرجوع متوقف';",
          "  end if;", "end $guard$;", ""]
+    restored = [x["key"] for x in sorted(differing, key=sort_key)
+                if DECISIONS.get(x["key"], ("pub", ""))[0] == "pub" and x["main_def"]]
+    R += fingerprint_guard(a.after_dsn, restored, a.version)
+
     for x in sorted(differing, key=sort_key):
         side, _ = DECISIONS.get(x["key"], ("pub", ""))
         if side == "pub" and x["main_def"]:

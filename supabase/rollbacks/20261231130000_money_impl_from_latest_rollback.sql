@@ -1,12 +1,18 @@
 -- rollback: 20261231130000_money_impl_from_latest
--- يرجّع أجسام _money_impl_* كما كانت قبل الميجريشن (منقولة من الكتالوج وقت التوليد).
-
-do $guard$
+-- حارس البصمة: كل جسم متسجل بmd5 وقت التوليد. لو اتغيّر بعده، الرجوع يرفض
+-- ويطبع البصمتين بدل ما يستبدل تعريف أحدث بلا ما حد يعرف.
+do $fp$
+declare r record; v_now text;
 begin
-  if to_regprocedure('public._money_impl_get_unpaid_invoices_summary()') is null then
-    raise exception 'rollback 20261231130000: الأجسام مش موجودة — الرجوع متوقف';
-  end if;
-end $guard$;
+  for r in select * from (values
+    ('public._money_impl_get_dashboard_overview()', '069e877685925e163d1f157527f4b03e')
+  ) as t(sig, want) loop
+    execute format('select md5(pg_get_functiondef(%L::regprocedure))', r.sig) into v_now;
+    if v_now is distinct from r.want then
+      raise exception 'rollback 20261231130000: بصمة % اتغيرت — المتوقعة % والموجودة % — الرجوع متوقف', r.sig, r.want, v_now;
+    end if;
+  end loop;
+end $fp$;
 
 -- ===== _money_impl_get_dashboard_overview() · قبل =====
 CREATE OR REPLACE FUNCTION public._money_impl_get_dashboard_overview()

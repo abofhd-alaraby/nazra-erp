@@ -4,10 +4,55 @@
 
 do $guard$
 begin
-  if to_regprocedure('public._money_impl_get_customer_stats()') is null then
+  if to_regprocedure('public.get_customer_stats()') is null then
     raise exception 'rollback 20261231000000: أثر الميجريشن مش موجود (الدوال المستوردة مش موجودة) — الرجوع متوقف';
   end if;
 end $guard$;
+
+-- حارس البصمة: كل هدف متسجل بmd5 وقت التوليد. لو أي دالة اتغيّرت بعده،
+-- الرجوع بيرفض ويطبع البصمتين، بدل ما يستبدل تعريف أحدث بلا ما حد يعرف.
+do $fp$
+declare r record; v_now text;
+begin
+  for r in select * from (values
+    ('private.doc_state(text,uuid)', 'e6eb5284c5bdaedcf9252aaea0a3dfbc'),
+    ('private.money_field_real(text)', '508d08cf279e46e894ba9cb04b06177b'),
+    ('private.state_log_trg()', '3111c2fde06d64c0ec84b9fa63c5cc58'),
+    ('public.approve_invoice_posted(uuid)', '4956e9d0da0ffefa9d935bda19b86d3b'),
+    ('public.cancel_credit_note(uuid)', '0f06df47bfb3560814ed7bf5888c6ace'),
+    ('public.confirm_credit_note(uuid)', 'fabd42accb9f4b61f88bf51de58062f6'),
+    ('public.create_journal_for_delivery_note(uuid)', '893a63d0f993a87c02fe39aa4d218180'),
+    ('public.create_journal_for_goods_receipt(uuid)', 'd5ce53f81aaea6dfe9d15b046ac2ff51'),
+    ('public.ensure_credit_note_posting_accounts()', 'f803bada08dc292b35e9a3485c4f6e33'),
+    ('public.ensure_logistics_posting_accounts()', '245df0246a96756769ee787d5a5e30cf'),
+    ('public.get_ar_aging_mv()', 'c081e8515515bfe04e6b45c015f9e0e4'),
+    ('public.get_current_tenant()', '28d42ac9202e07a3083e481bbe870803'),
+    ('public.get_customer_balance_at(uuid,timestamp with time zone)', '1a37cf53c85989fe20aca5675e0cb07f'),
+    ('public.get_customer_stats()', 'abb5c2ffeb94c28175aab67c3c3348ef'),
+    ('public.get_dashboard_overview()', 'd50ec82136e681625d9593e7f0573f7b'),
+    ('public.get_supplier_aging(uuid)', '0aa5971ea5d3ed440249767e2ce25ddc'),
+    ('public.get_supplier_chart_data(uuid)', '5e6c79dc434c747fd71c16112a3776a8'),
+    ('public.get_supplier_financial_summary(uuid)', '5020d65af47cc941c76ca24da53bb548'),
+    ('public.get_supplier_health_score(uuid)', '6506364c2bdbd631d155cc48ae92e286'),
+    ('public.get_supplier_statement(uuid,date,date)', '55b20c3193006698f96b4cb7a06310da'),
+    ('public.get_user_limits(uuid)', 'e9be37fcee507323524478c214895f3e'),
+    ('public.is_tenant_member(uuid,uuid)', 'c0f78b8164a4af228ce617831f73ec63'),
+    ('public.nz_dispatch_events(integer)', 'c7e79da0a510ba1dbc1f230a42c4ec3e'),
+    ('public.prevent_posted_journal_mutation()', 'fef312a159c9bc44b5a2450b959f21d7'),
+    ('public.prevent_posted_payment_mutation()', '935b51e0dd3bb3a2eb1a07836b80daaf'),
+    ('public.refresh_mv_dashboard_counts()', 'd3982ec7b1ecc5d259798f198b72fc65'),
+    ('public.resolve_posting_account(uuid,text)', '4a765c0bf1e6c4d9432b8e69622389e8'),
+    ('public.reverse_journal_for_credit_note(uuid)', '8e4c3ff30fbd4a9dc56c6da202f16a3e'),
+    ('public.reverse_stock_for_credit_note(uuid)', 'aa50504544a22d71c270f449d8a29168'),
+    ('public.save_invoice_with_items(uuid,jsonb,jsonb)', '0681812a99474ca992fa2c9783fe0217'),
+    ('public.save_user_limits(uuid,jsonb)', 'db39902c1fb9fabdd15c5c979380acd5')
+  ) as t(sig, want) loop
+    execute format('select md5(pg_get_functiondef(%L::regprocedure))', r.sig) into v_now;
+    if v_now is distinct from r.want then
+      raise exception 'rollback 20261231000000: بصمة % اتغيرت — المتوقعة % والموجودة % — الرجوع متوقف', r.sig, r.want, v_now;
+    end if;
+  end loop;
+end $fp$;
 
 -- إرجاع main: private.doc_state(text,uuid)
 CREATE OR REPLACE FUNCTION private.doc_state(_parent text, _id uuid, OUT _status text, OUT _tenant uuid)
