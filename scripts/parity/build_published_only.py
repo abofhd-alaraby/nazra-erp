@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""الحزمة التانية: الدوال الموجودة على المنشورة بس (ما عدا _money_impl اللي في الحزمة الأولى).
+
+نص المنشورة بالحرف · ترتيب طوبولوجي حسب الاعتماديات بين الدوال دي نفسها ·
+rollback بحارس أساس.
+"""
+import argparse, json, os, re, sys
+
+
+ENUM_TYPES = ["payment_method", "document_status", "balance_type", "account_type", "app_role"]
+
+
+def _qualify(sql):
+    """يؤهل أنواع الـenums باسم المخطط — عشان التعريف مايعتمدش على search_path."""
+    for e in ENUM_TYPES:
+        sql = re.sub(r"::(?!public\.)" + e + r"\b", "::public." + e, sql)
+    # نوع من مخطط الإضافات: RETURNS SETOF mv_ar_aging لازم يتأهل باسم مخططه.
+    sql = re.sub(r"(?<!extensions\.)\bmv_ar_aging\b", "extensions.mv_ar_aging", sql)
+    return sql
+
+
+def _semi(sql):
+    sql = sql.rstrip()
+    return sql if sql.endswith(";") else sql + ";"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--reconcile", default="/tmp/reconcile.json")
+    ap.add_argument("--outdir", default="supabase/migrations")
+    ap.add_argument("--docs", default="docs")
+    ap.add_argument("--version", default="20261231020000")
+    ap.add_argument("--name", default="published_only_functions")
+    a = ap.parse_args()
+
+    rows = json.load(open(a.reconcile, encoding="utf-8"))
+    pub_only = [x for x in rows if not x["in_main"] and not x["key"].startswith("_money_impl_")]
+    print(f"published-only (excluding _money_impl): {len(pub_only)}")
+
+    names = {x["key"].split("(")[0].split(".")[-1]: x for x in pub_only}
+    # اعتماديات: دالة بتظهر في جسم دالة تانية
+    deps = {n: set() for n in names}
+    for n, x in names.items():
+        body = x["pub_def"]
+        for other in names:
+            if other != n and re.search(r"\b" + re.escape(other) + r"\s*\(", body):
+                deps[n].add(other)
+
+    order, seen, cyc = [], set(), []
+    def visit(n, stack):
+        if n in seen:
+            return
+        if n in stack:
+            cyc.append(n)
+            return
+        stack.add(n)
+        for d in sorted(deps.get(n, ())):
+            visit(d, stack)
+        stack.discard(n)
+        seen.add(n)
+        order.append(n)
+    for n in sorted(names):
+        visit(n, set())
+
+    L = [f"-- {a.version}_{a.name}.sql",
+         "-- الحزمة التانية: دوال موجودة على المنشورة بس — نص المنشورة بالحرف.",
+         f"-- العدد: {len(order)} دالة · الترتيب طوبولوجي حسب الاعتماديات بينهم.",
+         f"-- دورات اعتماديات: {len(cyc)}" + (f" ({', '.join(cyc)})" if cyc else ""), ""]
+    for n in order:
+        L += [f"-- ===== {names[n]['key']} =====", _qualify(_semi(names[n]["pub_def"])), ""]
+    mig = os.path.join(a.outdir, f"{a.version}_{a.name}.sql")
+    open(mig, "w", encoding="utf-8").write("\n".join(L))
+
+    first = names[order[0]]["key"].split("(")[0].split(".")[-1] if order else None
+    R = [f"-- rollback: {a.version}_{a.name}",
+         "-- يسقط الدوال اللي الحزمة دي ضافتها (بالعكس من ترتيب الإنشاء).",
+         "-- الحارس مربوط بأثر التطبيق نفسه: لو أول دالة في الحزمة مش موجودة، مفيش حاجة ترجع.", "",
+         "do $guard$", "begin",
+         f"  if not exists (select 1 from pg_proc where proname = '{first}') then",
+         f"    raise exception 'rollback {a.version}: أثر الميجريشن مش موجود (الدوال مش موجودة) — الرجوع متوقف';",
+         "  end if;", "end $guard$;", ""]
+    if order:
+        nm_list = ", ".join("'" + names[n]["key"].replace(" ", "") + "'" for n in order)
+        R += ["-- إسقاط دوال الحزمة بالتوقيع الحقيقي من pg_proc (مش من نص المفتاح)",
+              "do $drop$", "declare r record;", "begin",
+              "  for r in select p.oid::regprocedure as sig from pg_proc p",
+              "             join pg_namespace n on n.oid = p.pronamespace",
+              "            where n.nspname in ('public','private')",
+              f"              and p.proname || '(' || replace(oidvectortypes(p.proargtypes), ' ', '') || ')' = any (array[{nm_list}]) loop",
+              "    execute 'drop function ' || r.sig;",
+              "  end loop;", "end $drop$;"]
+    rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")
+    open(rb, "w", encoding="utf-8").write("\n".join(R))
+
+    M = ["# الحزمة التانية — دوال على المنشورة بس (مُولَّد)", "",
+         f"**الميجريشن:** `{a.version}_{a.name}.sql` · **العدد:** {len(order)} · **ترتيب طوبولوجي** حسب الاعتماديات بينهم.", "",
+         "| # | الدالة | الاعتماديات داخل الحزمة |", "|---|---|---|"]
+    for i, n in enumerate(order, 1):
+        M.append(f"| {i} | `{names[n]['key']}` | {', '.join(f'`{d}`' for d in sorted(deps[n])) or '—'} |")
+    M.append("")
+    open(os.path.join(a.docs, "PUBLISHED_ONLY_branchA.md"), "w", encoding="utf-8").write("\n".join(M))
+    print(f"wrote {mig} ({len(order)}) · {rb} · table")
+
+
+if __name__ == "__main__":
+    main()
