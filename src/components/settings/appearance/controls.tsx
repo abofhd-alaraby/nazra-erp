@@ -122,7 +122,7 @@ export function Segmented<T extends string | number>({
             onClick={() => onChange(option.value)}
             className={cn(
               "transition",
-              size === "sm" ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs",
+              size === "sm" ? "px-2.5 py-1 text-2xs" : "px-3 py-1.5 text-xs",
               active
                 ? "bg-primary text-primary-foreground"
                 : "bg-card text-muted-foreground hover:bg-muted",

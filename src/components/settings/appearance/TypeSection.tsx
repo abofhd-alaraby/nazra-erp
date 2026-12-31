@@ -45,7 +45,7 @@ export function TypeSection({ draft, onChange }: TypeSectionProps) {
               <span className="block text-sm font-semibold text-foreground">
                 {font.label}
               </span>
-              <span className="block text-[10px] text-muted-foreground">
+              <span className="block text-3xs text-muted-foreground">
                 عربية · 4 أوزان
               </span>
             </button>
@@ -53,7 +53,7 @@ export function TypeSection({ draft, onChange }: TypeSectionProps) {
         })}
       </div>
 
-      <label className="mt-2 flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-dashed border-border px-2 py-1.5 text-[11px] text-muted-foreground hover:bg-muted/40">
+      <label className="mt-2 flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-dashed border-border px-2 py-1.5 text-2xs text-muted-foreground hover:bg-muted/40">
         <Upload className="h-3.5 w-3.5" />
         إضافة خط (WOFF2 / TTF / OTF — حتى 2MB)
         <input type="file" accept=".woff2,.ttf,.otf" className="hidden" />
@@ -95,7 +95,7 @@ export function TypeSection({ draft, onChange }: TypeSectionProps) {
           onChange={(lineHeight) => onChange({ lineHeight })}
         />
       </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">
+      <p className="mt-1 text-2xs text-muted-foreground">
         الافتراضي 1.75 مقفول للعربية — أقل من كده الحروف بتتقارب. أصغر مقاس
         مسموح 12px.
       </p>

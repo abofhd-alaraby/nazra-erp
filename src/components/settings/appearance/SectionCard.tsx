@@ -23,12 +23,12 @@ export function SectionCard({
         </span>
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {summary ? (
-          <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+          <span className="rounded-full border border-border px-2 py-0.5 text-2xs text-muted-foreground">
             {summary}
           </span>
         ) : null}
         {hint ? (
-          <span className="ms-auto text-[11px] text-muted-foreground">
+          <span className="ms-auto text-2xs text-muted-foreground">
             {hint}
           </span>
         ) : null}

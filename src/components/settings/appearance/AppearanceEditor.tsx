@@ -156,22 +156,22 @@ export function AppearanceEditor({ onDataChange }: AppearanceEditorProps) {
           <h2 className="text-sm font-semibold text-foreground">
             إعدادات المظهر
           </h2>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             الإعدادات دي بتحكم كل الشاشات مرة واحدة، مش الشاشة اللي قدامك بس.
           </p>
         </div>
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning-text">
+          <span className="rounded-full bg-warning/15 px-2 py-0.5 text-2xs font-medium text-warning-text">
             {dirty.length} تغيير غير محفوظ
           </span>
-          <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+          <span className="rounded-full border border-border px-2 py-0.5 text-2xs text-muted-foreground">
             آخر حفظ: {lastSavedAt}
           </span>
           <span
             className={
               verdict === "aa"
-                ? "rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
-                : "rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive-text"
+                ? "rounded-full bg-primary/10 px-2 py-0.5 text-2xs font-medium text-primary"
+                : "rounded-full bg-destructive/10 px-2 py-0.5 text-2xs font-medium text-destructive-text"
             }
           >
             فحص التباين: {ratio}

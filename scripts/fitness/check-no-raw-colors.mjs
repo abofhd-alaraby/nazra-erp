@@ -35,7 +35,21 @@ const EXCLUDE = [
   "src/components/print",
 ];
 const EXTS = new Set([".ts", ".tsx"]);
-const RE = /(#[0-9a-fA-F]{3,8}\b|\brgba?\(\s*\d|\bhsla?\(\s*\d)/;
+// Match valid CSS hex lengths only. A numeric invoice identifier such as
+// #2026-0001 is not a colour, even though its first four digits look like
+// CSS #RGBA. Fragment links like #features and the Invoice #123 text fixture
+// are identifiers, not colours.
+const HEX_RE = /#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])/g;
+const FUNCTION_RE = /\brgba?\(\s*\d|\bhsla?\(\s*\d/;
+
+function hasRawColour(line) {
+  for (const match of line.matchAll(HEX_RE)) {
+    const before = line.slice(0, match.index);
+    if (/\bInvoice\s*$/i.test(before)) continue;
+    return true;
+  }
+  return FUNCTION_RE.test(line);
+}
 
 function walk(dir, acc = []) {
   for (const name of readdirSync(dir)) {
@@ -79,7 +93,7 @@ for (const rel of walk(SRC)) {
   const src = readFileSync(join(ROOT, rel), "utf8");
   for (const line of src.split("\n")) {
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue;
-    if (RE.test(line)) {
+    if (hasRawColour(line)) {
       offenders.add(rel);
       break;
     }

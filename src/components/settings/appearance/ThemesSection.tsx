@@ -76,16 +76,16 @@ export function ThemesSection({
                   {palette.name}
                 </span>
                 {isActive ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary">
                     <Check className="h-3 w-3" />
                     الحالي
                   </span>
                 ) : null}
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-2xs text-muted-foreground">
                 <Hex value={palette.primary} /> · {palette.radius}px
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-2xs text-muted-foreground">
                 AA · {palette.ratio}:1
               </span>
             </button>
@@ -94,13 +94,13 @@ export function ThemesSection({
         <div className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border p-2 text-center">
           <Plus className="h-4 w-4 text-muted-foreground" />
           <span className="text-xs font-medium text-foreground">ثيم جديد</span>
-          <span className="text-[10px] leading-tight text-muted-foreground">
+          <span className="text-3xs leading-tight text-muted-foreground">
             نسخة من الثيم المختار
           </span>
         </div>
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-border px-2 py-1.5 text-[11px] sm:grid-cols-3">
+      <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-border px-2 py-1.5 text-2xs sm:grid-cols-3">
         <span className="text-muted-foreground">
           الأساسي{" "}
           <b className="ms-1 font-semibold text-foreground">
@@ -142,7 +142,7 @@ export function ThemesSection({
           value={draft.mode}
           onChange={(mode) => onChange({ mode })}
         />
-        <span className="ms-auto text-[11px] text-muted-foreground">
+        <span className="ms-auto text-2xs text-muted-foreground">
           الوضع لكل مستخدم، والثيم لكل شركة.
         </span>
       </div>
@@ -151,7 +151,7 @@ export function ThemesSection({
         <button
           type="button"
           onClick={onCopy}
-          className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-foreground hover:bg-muted"
+          className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-2xs text-foreground hover:bg-muted"
         >
           <Copy className="h-3.5 w-3.5" />
           نسخ الثيم
@@ -159,14 +159,14 @@ export function ThemesSection({
         <button
           type="button"
           onClick={onResetTheme}
-          className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-foreground hover:bg-muted"
+          className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-2xs text-foreground hover:bg-muted"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           إعادة ضبط الثيم
         </button>
       </div>
 
-      <p className="mt-2 text-[11px] text-muted-foreground">
+      <p className="mt-2 text-2xs text-muted-foreground">
         الثيم النشط: {activeName}. الثيم بيتحفظ لكل شركة، والموظف بيختار الوضع
         بس.
       </p>

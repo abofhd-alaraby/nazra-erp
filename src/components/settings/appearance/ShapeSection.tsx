@@ -44,7 +44,7 @@ export function ShapeSection({ draft, onChange }: ShapeSectionProps) {
               type="button"
               onClick={() => onChange({ radius: value })}
               className={cn(
-                "rounded px-1 text-[10px] tabular-nums",
+                "rounded px-1 text-3xs tabular-nums",
                 value === draft.radius
                   ? "font-semibold text-primary"
                   : "text-muted-foreground",

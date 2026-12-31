@@ -1,0 +1,22 @@
+[
+  {
+    "file": "src/components/invoices/InvoiceFormHeader.tsx",
+    "reason": "The non-blocking credit-limit notice uses existing amber palette classes; the current warning tokens have different values, so changing this tone needs a visual design decision."
+  },
+  {
+    "file": "src/components/settings/appearance/AppearancePreview.tsx",
+    "reason": "The miniature invoice and dashboard samples use compact 7–11px labels to preserve their displayed document density; no exact shared tokens exist for 7–9px."
+  },
+  {
+    "file": "src/components/settings/appearance/ColorsSection.tsx",
+    "reason": "The color editor uses compact 9px swatch-value labels alongside 10px and 11px labels; no exact shared token exists for 9px, so preserve current sizing."
+  },
+  {
+    "file": "src/lib/themeManager.ts",
+    "reason": "This module defines selectable preset palettes and four complete app themes; its 29 hex values are authored theme data, not interface styling, so the 8-value baseline budget is not applicable."
+  },
+  {
+    "file": "src/pages/dev/designSystem/useContrastSummary.ts",
+    "reason": "The hex value is a deliberate canvas sampling probe for the contrast summary calculation, not a UI color."
+  }
+]

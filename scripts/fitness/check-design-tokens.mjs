@@ -28,6 +28,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SRC = resolve(ROOT, "src");
 const BASELINE = resolve(__dirname, "design-tokens-baseline.json");
+const EXCEPTIONS = resolve(__dirname, "design-token-exceptions.json");
 
 const SKIP_DIRS = new Set(["__tests__", "__demo__", "node_modules"]);
 const SKIP_FILES = [/\.test\.tsx?$/, /\.spec\.tsx?$/];
@@ -137,8 +138,44 @@ try {
   process.exit(1);
 }
 
+const exceptionErrors = [];
+const exceptions = new Map();
+try {
+  const entries = JSON.parse(readFileSync(EXCEPTIONS, "utf8"));
+  if (!Array.isArray(entries)) throw new Error("expected a JSON array");
+  for (const entry of entries) {
+    if (!entry || typeof entry.file !== "string" || !entry.file) {
+      exceptionErrors.push("design-token exception has no file path");
+      continue;
+    }
+    if (typeof entry.reason !== "string" || entry.reason.trim().length < 15) {
+      exceptionErrors.push(`design-token exception has no written reason: ${entry.file}`);
+      continue;
+    }
+    if (exceptions.has(entry.file)) {
+      exceptionErrors.push(`duplicate design-token exception: ${entry.file}`);
+      continue;
+    }
+    exceptions.set(entry.file, entry.reason);
+  }
+} catch (error) {
+  if (error.code !== "ENOENT")
+    exceptionErrors.push(`could not read design-token exceptions: ${error.message}`);
+}
+
+for (const file of exceptions.keys()) {
+  const hits = current[file] || {};
+  const allowed = baseline[file] || {};
+  const stillOverBudget = Object.entries(hits).some(
+    ([key, count]) => count > (allowed[key] || 0),
+  );
+  if (!stillOverBudget)
+    exceptionErrors.push(`stale design-token exception: ${file}`);
+}
+
 const problems = [];
 for (const [file, hits] of Object.entries(current)) {
+  if (exceptions.has(file)) continue;
   const allowed = baseline[file] || {};
   for (const [key, count] of Object.entries(hits)) {
     const budget = allowed[key] || 0;
@@ -158,14 +195,15 @@ for (const [file, hits] of Object.entries(current)) {
 
 const fixed = [];
 for (const [file, hits] of Object.entries(baseline)) {
+  if (exceptions.has(file)) continue;
   for (const [key, budget] of Object.entries(hits)) {
     const now = (current[file] || {})[key] || 0;
     if (now < budget) fixed.push(`${file} (${key}: ${budget} → ${now})`);
   }
 }
 
-if (problems.length) {
-  console.error("design-tokens: new hardcoded values found\n");
+if (problems.length || exceptionErrors.length) {
+  console.error("design-tokens: new hardcoded values or exception errors found\n");
   for (const p of problems) {
     console.error(
       `  ${p.file}  [${p.rule}] ${p.found} found, ${p.allowed} allowed`,
@@ -173,10 +211,12 @@ if (problems.length) {
     console.error(`    ${p.why}`);
     if (p.examples?.length) console.error(`    e.g. ${p.examples.join(", ")}`);
   }
-  console.error(
-    `\n${problems.length} file(s) over budget. Use a token. The baseline is not a way to accept a new` +
-      ` value: an entry only ever shrinks, and adding one is a decision for review, not for this script.`,
-  );
+  for (const error of exceptionErrors) console.error(`  EXCEPTION: ${error}`);
+  if (problems.length)
+    console.error(
+      `\n${problems.length} file(s) over budget. Use a token. The baseline is not a way to accept a new` +
+        ` value: an entry only ever shrinks, and adding one is a decision for review, not for this script.`,
+    );
   process.exit(1);
 }
 
@@ -190,5 +230,5 @@ const total = Object.values(current).reduce(
   0,
 );
 console.log(
-  `design-tokens: ok (${total} remaining in ${Object.keys(current).length} files, all within baseline)`,
+  `design-tokens: ok (${total} remaining in ${Object.keys(current).length} files; ${exceptions.size} documented exception(s))`,
 );

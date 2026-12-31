@@ -1,0 +1,70 @@
+[
+  {
+    "file": "src/components/settings/ThemeCustomizer.tsx",
+    "reason": "Theme color presets are selectable user-defined theme data, not application UI colors. Keep these displayed and saved preset values unchanged."
+  },
+  {
+    "file": "src/pages/Auth.tsx",
+    "reason": "These SVG fills reproduce the Google brand mark. Brand colors are fixed third-party artwork and must not be replaced with app theme tokens."
+  },
+  {
+    "file": "src/domain/pdf/services/ProfileMerger.test.ts",
+    "reason": "These literals are deliberately arbitrary branded-color test input and expected output for verifying PDF profile merge behavior."
+  },
+  {
+    "file": "src/domain/pdf/value-objects/PdfBranding.test.ts",
+    "reason": "These literals are test vectors for PDF branding color parsing and contrast calculations, not rendered application theme colors."
+  },
+  {
+    "file": "src/test/mocks/handlers.ts",
+    "reason": "This mock supplies a user-configurable primary brand color in a test response; it is fixture data, not a UI color declaration."
+  },
+  {
+    "file": "src/pages/dev/designSystem/useContrastSummary.ts",
+    "reason": "The value is a deliberate canvas sampling probe used by the contrast summary algorithm, not a visible interface color."
+  },
+  {
+    "file": "src/components/ui/chart.tsx",
+    "reason": "The literal is a selector for Recharts default grid strokes in chart internals; it targets a library default, not the app theme."
+  },
+  {
+    "file": "src/components/reports/SalesReportTab.tsx",
+    "reason": "The literal is a Recharts pie palette fallback; per-slice Cell fills supply the actual rendered colors. Keep chart palette behavior separate from UI tokens."
+  },
+  {
+    "file": "src/lib/themeManager.ts",
+    "reason": "These literals define selectable preset palettes and complete app-theme configurations, which must retain their authored brand colors."
+  },
+  {
+    "file": "src/components/reports/ReportTemplateEditor.tsx",
+    "reason": "Template creation uses a hardcoded blue default that differs from --primary and does not follow the selected company theme; pending product decision."
+  },
+  {
+    "file": "src/components/reports/templateEditor/TemplateEditorDialog.tsx",
+    "reason": "Template editor fallbacks use a hardcoded blue that differs from --primary and does not follow the selected company theme; pending product decision."
+  },
+  {
+    "file": "src/components/settings/CompanyInfoSection.tsx",
+    "reason": "These are editable company primary and secondary brand colors used in the company and invoice previews; app theme tokens are not company-brand values."
+  },
+  {
+    "file": "src/components/settings/ExportCenter/LivePreviewPanel.tsx",
+    "reason": "The fixed light-gray border belongs to the invoice export preview, which preserves document styling rather than app theme colors; pending design review."
+  },
+  {
+    "file": "src/domain/pdf/value-objects/PdfBranding.ts",
+    "reason": "These are concrete default primary, secondary, and text colors for generated PDF branding, not application interface theme colors."
+  },
+  {
+    "file": "src/hooks/useUserPreferences.ts",
+    "reason": "These are initial values for user-editable primary and accent theme preferences; they are preference data, not fixed interface styling."
+  },
+  {
+    "file": "src/lib/printDocument.ts",
+    "reason": "This standalone print window uses concrete toolbar and paper-preview colors for print output; these are separate from the app interface theme."
+  },
+  {
+    "file": "src/pages/admin/RolesPage.tsx",
+    "reason": "The default is the editable color for custom-role metadata and its form preview, not a fixed application interface color."
+  }
+]

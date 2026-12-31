@@ -89,7 +89,7 @@ export default function PlatformDashboard() {
         {
           name: "مؤسسي",
           value: stats.enterprise_tier,
-          color: "hsl(262 83% 58%)",
+          color: "hsl(var(--violet))",
         },
       ]
     : [];
