@@ -42,20 +42,31 @@
 //   node scripts/db/check-migration-immutability.mjs --write    # record new files
 //
 // exit: 0 clean · 1 violations · 2 cannot check (baseline missing or unreadable)
-import { readdirSync, readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  appendFileSync,
+  existsSync,
+} from "node:fs";
+import { createHash } from "node:crypto";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DIR = process.env.MIGRATIONS_DIR ?? 'supabase/migrations';
-const BASELINE = process.env.MIGRATIONS_BASELINE ?? join(HERE, 'migrations-immutability-baseline.txt');
-const WRITE = process.argv.includes('--write');
+const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
+const BASELINE =
+  process.env.MIGRATIONS_BASELINE ??
+  join(HERE, "migrations-immutability-baseline.txt");
+const WRITE = process.argv.includes("--write");
 const VERSION = /^(\d{14})_/;
 
 // Line endings are normalised before hashing: a checkout that rewrites CRLF must
 // not read as an edit. A real content change still changes the hash.
-const sha256 = (p) => createHash('sha256').update(readFileSync(p, 'utf8').replace(/\r\n/g, '\n'), 'utf8').digest('hex');
+const sha256 = (p) =>
+  createHash("sha256")
+    .update(readFileSync(p, "utf8").replace(/\r\n/g, "\n"), "utf8")
+    .digest("hex");
 
 function fail(msg) {
   console.error(msg);
@@ -63,13 +74,15 @@ function fail(msg) {
 }
 
 if (!existsSync(BASELINE)) {
-  fail(`FAIL: baseline not found: ${BASELINE}\nA gate without its baseline cannot pass. Restore it from main.`);
+  fail(
+    `FAIL: baseline not found: ${BASELINE}\nA gate without its baseline cannot pass. Restore it from main.`,
+  );
 }
 
 const baseline = new Map(); // path -> hash
-for (const line of readFileSync(BASELINE, 'utf8').split('\n')) {
+for (const line of readFileSync(BASELINE, "utf8").split("\n")) {
   const t = line.trim();
-  if (!t || t.startsWith('#')) continue;
+  if (!t || t.startsWith("#")) continue;
   const m = t.match(/^([0-9a-f]{64})\s{2}(\S.*)$/);
   if (!m) fail(`FAIL: baseline line is not "<sha256>  <path>": ${t}`);
   baseline.set(m[2], m[1]);
@@ -77,7 +90,7 @@ for (const line of readFileSync(BASELINE, 'utf8').split('\n')) {
 
 const present = new Map(); // path -> hash, only .sql under DIR
 for (const f of readdirSync(DIR).sort()) {
-  if (!f.endsWith('.sql')) continue;
+  if (!f.endsWith(".sql")) continue;
   const p = join(DIR, f);
   present.set(p, sha256(p));
 }
@@ -91,9 +104,12 @@ for (const [p, h] of baseline) {
 const added = [...present.keys()].filter((p) => !baseline.has(p));
 
 // the version lives in the file name, not in the path: match the basename
-const versionOf = (p) => (p.split('/').pop().match(VERSION) ?? [])[1] ?? '';
-const baselineVersions = [...baseline.keys()].map(versionOf).filter(Boolean).sort();
-const newestBaseline = baselineVersions.at(-1) ?? '';
+const versionOf = (p) => (p.split("/").pop().match(VERSION) ?? [])[1] ?? "";
+const baselineVersions = [...baseline.keys()]
+  .map(versionOf)
+  .filter(Boolean)
+  .sort();
+const newestBaseline = baselineVersions.at(-1) ?? "";
 const backdated = added
   .map((p) => [p, versionOf(p)])
   .filter(([, v]) => v && v < newestBaseline);
@@ -105,30 +121,48 @@ const note = (line) => {
   summaryLines.push(line);
 };
 
-note(`applied migrations: ${baseline.size} in the baseline · ${present.size} .sql in ${DIR}`);
+note(
+  `applied migrations: ${baseline.size} in the baseline · ${present.size} .sql in ${DIR}`,
+);
 note(`new migrations (not in the baseline): ${added.length}`);
 
 if (WRITE) {
   if (edited.length || missing.length) {
-    console.error('\nFAIL: --write only records NEW migrations. It will not rewrite an applied one:');
-    for (const [p, was, now] of edited) console.error(`  edited   ${p}\n    baseline ${was}\n    now      ${now}`);
+    console.error(
+      "\nFAIL: --write only records NEW migrations. It will not rewrite an applied one:",
+    );
+    for (const [p, was, now] of edited)
+      console.error(
+        `  edited   ${p}\n    baseline ${was}\n    now      ${now}`,
+      );
     for (const p of missing) console.error(`  missing  ${p}`);
-    console.error('\nAn applied migration is a record, not source. Put the change in a NEW migration.');
+    console.error(
+      "\nAn applied migration is a record, not source. Put the change in a NEW migration.",
+    );
     process.exit(1);
   }
   if (!added.length) {
-    note('nothing to record: the baseline already covers every migration in this tree');
-    if (summary) appendFileSync(summary, `## Migration immutability\n\n- ${baseline.size} applied migrations, no new files\n\n**OK**\n`);
+    note(
+      "nothing to record: the baseline already covers every migration in this tree",
+    );
+    if (summary)
+      appendFileSync(
+        summary,
+        `## Migration immutability\n\n- ${baseline.size} applied migrations, no new files\n\n**OK**\n`,
+      );
     process.exit(0);
   }
   const lines = [...baseline.entries()].map(([p, h]) => `${h}  ${p}`);
   for (const p of added) lines.push(`${present.get(p)}  ${p}`);
   lines.sort((a, b) => a.slice(66).localeCompare(b.slice(66)));
-  writeFileSync(BASELINE, lines.join('\n') + '\n');
+  writeFileSync(BASELINE, lines.join("\n") + "\n");
   note(`recorded ${added.length} new migration(s) in ${BASELINE}`);
   for (const p of added) note(`  + ${p}`);
   if (summary) {
-    appendFileSync(summary, `## Migration immutability\n\n- recorded ${added.length} new migration(s)\n\n**OK**\n`);
+    appendFileSync(
+      summary,
+      `## Migration immutability\n\n- recorded ${added.length} new migration(s)\n\n**OK**\n`,
+    );
   }
   process.exit(0);
 }
@@ -137,40 +171,63 @@ for (const [p, was, now] of edited) {
   console.error(`FAIL: applied migration was edited: ${p}`);
   console.error(`  baseline sha256 ${was}`);
   console.error(`  now      sha256 ${now}`);
-  console.error(`::error title=Applied migration edited::${p} is already applied on the published database. Put the change in a NEW migration.`);
+  console.error(
+    `::error title=Applied migration edited::${p} is already applied on the published database. Put the change in a NEW migration.`,
+  );
   summaryLines.push(`- edited: \`${p}\``);
 }
 for (const p of missing) {
   console.error(`FAIL: applied migration is gone (deleted or renamed): ${p}`);
-  console.error(`::error title=Applied migration removed::${p} is in the baseline but not in ${DIR}. Renaming an applied migration re-runs it on every database that did not record the new name.`);
+  console.error(
+    `::error title=Applied migration removed::${p} is in the baseline but not in ${DIR}. Renaming an applied migration re-runs it on every database that did not record the new name.`,
+  );
   summaryLines.push(`- removed: \`${p}\``);
 }
 for (const p of added) note(`  new: ${p}`);
 for (const [p, v] of backdated) {
-  console.log(`WARN: ${p} is new but its version ${v} sorts before ${newestBaseline}, which is already applied. A database built from scratch runs it in a different order than one that already applied ${newestBaseline}.`);
-  console.log(`::warning title=New migration is back-dated::${p} (${v}) sorts before ${newestBaseline}.`);
-  summaryLines.push(`- back-dated new file: \`${p}\` (${v} < ${newestBaseline})`);
+  console.log(
+    `WARN: ${p} is new but its version ${v} sorts before ${newestBaseline}, which is already applied. A database built from scratch runs it in a different order than one that already applied ${newestBaseline}.`,
+  );
+  console.log(
+    `::warning title=New migration is back-dated::${p} (${v}) sorts before ${newestBaseline}.`,
+  );
+  summaryLines.push(
+    `- back-dated new file: \`${p}\` (${v} < ${newestBaseline})`,
+  );
 }
 
 if (summary) {
-  appendFileSync(summary, [
-    '## Migration immutability',
-    '',
-    `- ${baseline.size} applied migrations in the baseline, ${present.size} in the tree`,
-    `- ${added.length} new migration(s)`,
-    ...(summaryLines.some((l) => l.startsWith('- ')) ? ['', ...summaryLines.filter((l) => l.startsWith('- '))] : []),
-    '',
-    edited.length || missing.length ? '**FAILED**' : '**OK**',
-    '',
-  ].join('\n') + '\n');
+  appendFileSync(
+    summary,
+    [
+      "## Migration immutability",
+      "",
+      `- ${baseline.size} applied migrations in the baseline, ${present.size} in the tree`,
+      `- ${added.length} new migration(s)`,
+      ...(summaryLines.some((l) => l.startsWith("- "))
+        ? ["", ...summaryLines.filter((l) => l.startsWith("- "))]
+        : []),
+      "",
+      edited.length || missing.length ? "**FAILED**" : "**OK**",
+      "",
+    ].join("\n") + "\n",
+  );
 }
 
 if (edited.length || missing.length) {
-  console.error('\nAn applied migration is the record of what a database already did. Editing it makes the same file');
-  console.error('mean two things, decided by when the database was built, and no migration applies the difference.');
-  console.error('Write a new migration instead: a new 14-digit version that alters the final state, idempotent so it');
-  console.error('runs on a database that has the old file and on a clean build.');
+  console.error(
+    "\nAn applied migration is the record of what a database already did. Editing it makes the same file",
+  );
+  console.error(
+    "mean two things, decided by when the database was built, and no migration applies the difference.",
+  );
+  console.error(
+    "Write a new migration instead: a new 14-digit version that alters the final state, idempotent so it",
+  );
+  console.error(
+    "runs on a database that has the old file and on a clean build.",
+  );
   process.exit(1);
 }
 
-console.log('OK: every applied migration is unchanged');
+console.log("OK: every applied migration is unchanged");

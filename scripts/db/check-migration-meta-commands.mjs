@@ -21,27 +21,33 @@
 // and a gate that is red before your change teaches people to ignore it.
 //
 // exit: 0 clean · 1 a meta-command was found · 2 nothing to check
-import { readdirSync, readFileSync, appendFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync, appendFileSync } from "node:fs";
+import { join } from "node:path";
 
-const DIR = process.env.MIGRATIONS_DIR ?? 'supabase/migrations';
+const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
 
 let files;
 try {
-  files = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
+  files = readdirSync(DIR)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
 } catch {
-  console.error(`FAIL: cannot read ${DIR} — a gate that checked nothing is not a gate`);
+  console.error(
+    `FAIL: cannot read ${DIR} — a gate that checked nothing is not a gate`,
+  );
   process.exit(2);
 }
 if (!files.length) {
-  console.error(`FAIL: no .sql files in ${DIR} — a gate that checked nothing is not a gate`);
+  console.error(
+    `FAIL: no .sql files in ${DIR} — a gate that checked nothing is not a gate`,
+  );
   process.exit(2);
 }
 
 const hits = [];
 for (const f of files) {
   const p = join(DIR, f);
-  const lines = readFileSync(p, 'utf8').split('\n');
+  const lines = readFileSync(p, "utf8").split("\n");
   lines.forEach((line, i) => {
     const m = line.match(/^\s*(\\)(\S*)/);
     if (m) hits.push({ p, line: i + 1, cmd: `\\${m[2]}` });
@@ -50,16 +56,21 @@ for (const f of files) {
 
 const summary = process.env.GITHUB_STEP_SUMMARY;
 if (summary) {
-  appendFileSync(summary, [
-    '## Migration meta-command check',
-    '',
-    `- ${files.length} .sql migrations scanned`,
-    `- ${hits.length} psql meta-command line(s)`,
-    ...(hits.length ? ['', ...hits.map((h) => `- \`${h.p}\`:${h.line} \`${h.cmd}\``)] : []),
-    '',
-    hits.length ? '**FAILED**' : '**OK**',
-    '',
-  ].join('\n') + '\n');
+  appendFileSync(
+    summary,
+    [
+      "## Migration meta-command check",
+      "",
+      `- ${files.length} .sql migrations scanned`,
+      `- ${hits.length} psql meta-command line(s)`,
+      ...(hits.length
+        ? ["", ...hits.map((h) => `- \`${h.p}\`:${h.line} \`${h.cmd}\``)]
+        : []),
+      "",
+      hits.length ? "**FAILED**" : "**OK**",
+      "",
+    ].join("\n") + "\n",
+  );
 }
 
 if (!hits.length) {
@@ -68,11 +79,17 @@ if (!hits.length) {
 }
 
 console.error(`FAIL: ${hits.length} psql meta-command line(s) in ${DIR}.`);
-console.error('A backslash line is a psql client command, not SQL. psql -f runs it;');
-console.error('`supabase db reset` fails on it with SQLSTATE 42601 and the build stops there.');
+console.error(
+  "A backslash line is a psql client command, not SQL. psql -f runs it;",
+);
+console.error(
+  "`supabase db reset` fails on it with SQLSTATE 42601 and the build stops there.",
+);
 for (const h of hits) {
   console.error(`  ${h.p}:${h.line}  ${h.cmd}`);
-  console.error(`::error title=psql meta-command in a migration::${h.p}:${h.line} starts with ${h.cmd}. supabase db reset fails on it with SQLSTATE 42601.`);
+  console.error(
+    `::error title=psql meta-command in a migration::${h.p}:${h.line} starts with ${h.cmd}. supabase db reset fails on it with SQLSTATE 42601.`,
+  );
 }
-console.error('\nRemove the line. The runner already passes ON_ERROR_STOP=1.');
+console.error("\nRemove the line. The runner already passes ON_ERROR_STOP=1.");
 process.exit(1);
