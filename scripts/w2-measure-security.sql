@@ -87,8 +87,15 @@ select * from (
   union all select 'P1',  'تحكم موجب: دوال العميل الأساسية لسه متاحة للمستخدم', (
      select count(*)::text || '/6' from unnest(array['get_current_tenant','has_role','check_section_permission','check_permission_item','post_document_atomic','save_invoice_with_items']) nm
      where exists (select 1 from f where proname = nm and auth_exec))
-  union all select 'P2',  'تحكم موجب: الدوال المسحوبة لسه شغالة لـ service_role', (
-     select count(*)::text || '/12' from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-     where n.nspname='public' and p.proname = any(array['assign_new_user_role','purge_old_activity_logs','purge_orphan_activity_logs','recompute_register_balance','ensure_credit_note_posting_accounts','log_slow_query','nz_stock_adjust','platform_grant_admin','platform_revoke_admin','platform_set_subscription','save_user_limits','save_user_permission_changes','create_invite'])
-       and has_function_privilege('service_role',p.oid,'EXECUTE'))
+  -- المقام بيتحسب من نفس القايمة، مش رقم مكتوب. كان مكتوب '/12' والقايمة فيها
+  -- ١٣ اسم، فالنتيجة كانت بتطلع '13/12' — مقام مستحيل بيخفي الفرق.
+  union all select 'P2',  'تحكم موجب: الدوال المحتفظ بها (kept_internal) لسه شغالة لـ service_role', (
+     select (select count(*)::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname='public'
+                and p.proname = any(array['assign_new_user_role','purge_old_activity_logs','purge_orphan_activity_logs','recompute_register_balance','ensure_credit_note_posting_accounts','log_slow_query','nz_stock_adjust','platform_grant_admin','platform_revoke_admin','platform_set_subscription','save_user_limits','save_user_permission_changes','create_invite'])
+                and has_function_privilege('service_role',p.oid,'EXECUTE'))
+            || '/' ||
+            (select count(*)::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname='public'
+                and p.proname = any(array['assign_new_user_role','purge_old_activity_logs','purge_orphan_activity_logs','recompute_register_balance','ensure_credit_note_posting_accounts','log_slow_query','nz_stock_adjust','platform_grant_admin','platform_revoke_admin','platform_set_subscription','save_user_limits','save_user_permission_changes','create_invite'])))
 ) t order by item;
