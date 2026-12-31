@@ -21,8 +21,12 @@ insert into public.user_roles (user_id, tenant_id, role) values ('e0000000-0000-
 on conflict do nothing;
 insert into public.customers (id, tenant_id, name) values ('e0000000-0000-0000-0000-0000000000c1','e0000000-0000-0000-0000-0000000000b1','probe customer')
 on conflict (id) do nothing;
+-- صف في quotes (مسار save_quotation_with_items) وصف في quotations (المسار القديم)
 insert into public.quotes (tenant_id, quote_number, customer_id, quote_date, valid_until, status, subtotal, discount_amount, tax_amount, total_amount)
 values ('e0000000-0000-0000-0000-0000000000b1','Q-PROBE-1','e0000000-0000-0000-0000-0000000000c1', CURRENT_DATE, CURRENT_DATE+30, 'draft', 100, 0, 0, 100)
+on conflict do nothing;
+insert into public.quotations (tenant_id, quotation_number, customer_id, status, subtotal, total_amount)
+values ('e0000000-0000-0000-0000-0000000000b1','QT-PROBE-1','e0000000-0000-0000-0000-0000000000c1','draft',50,50)
 on conflict do nothing;
 
 set local request.jwt.claims = '{"sub":"e0000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
@@ -33,7 +37,9 @@ declare
   v_real     bigint;
 begin
   select (public.get_dashboard_overview() ->> 'quotations_count')::bigint into v_reported;
-  select count(*) into v_real from public.quotes where tenant_id = 'e0000000-0000-0000-0000-0000000000b1';
+  select (select count(*) from public.quotes      where tenant_id = 'e0000000-0000-0000-0000-0000000000b1')
+       + (select count(*) from public.quotations where tenant_id = 'e0000000-0000-0000-0000-0000000000b1')
+    into v_real;
   if v_real = 0 then
     raise exception 'TEST SETUP: مفيش عروض أسعار في الشركة، الاختبار مش بيقيس حاجة';
   end if;

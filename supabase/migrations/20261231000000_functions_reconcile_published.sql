@@ -1,4 +1,4 @@
--- 20261231010000_functions_reconcile_published.sql
+-- 20261231000000_functions_reconcile_published.sql
 -- مصالحة دوال: نقل نسخ المنشورة إلى الريبو كميجريشن تقدّمي (مش رجوع لنسخة أقدم).
 -- كل تعريف هنا منقول بالحرف من pg_get_functiondef على المنشورة.
 -- العدد: 39 دالة.

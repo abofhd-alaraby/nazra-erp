@@ -1,11 +1,11 @@
--- rollback: 20261231010000_functions_reconcile_published
+-- rollback: 20261231000000_functions_reconcile_published
 -- يرجع نسخة main من كل دالة كانت موجودة، ويسقط اللي اتضافت من المنشورة.
 -- الحارس مربوط بأثر التطبيق نفسه وبالتوقيع الكامل، مش بالاسم ومش بسجل نشر خارجي:
 
 do $guard$
 begin
   if to_regprocedure('public._money_impl_get_customer_stats()') is null then
-    raise exception 'rollback 20261231010000: أثر الميجريشن مش موجود (الدوال المستوردة مش موجودة) — الرجوع متوقف';
+    raise exception 'rollback 20261231000000: أثر الميجريشن مش موجود (الدوال المستوردة مش موجودة) — الرجوع متوقف';
   end if;
 end $guard$;
 

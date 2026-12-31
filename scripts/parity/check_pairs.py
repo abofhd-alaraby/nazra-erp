@@ -7,10 +7,10 @@
 import re, sys
 
 PKGS = [
-    ("20261231010000_functions_reconcile_published", "supabase/migrations", "supabase/rollbacks"),
-    ("20261231020000_published_only_functions", "supabase/migrations", "supabase/rollbacks"),
-    ("20261231050000_function_execute_grants_match_published", "supabase/migrations", "supabase/rollbacks"),
-    ("20261231040000_posting_map_health_final_state", "supabase/migrations", "supabase/rollbacks"),
+    ("20261231000000_functions_reconcile_published", "supabase/migrations", "supabase/rollbacks"),
+    ("20261231000100_published_only_functions", "supabase/migrations", "supabase/rollbacks"),
+    ("20261231000400_function_execute_grants_match_published", "supabase/migrations", "supabase/rollbacks"),
+    ("20261231000300_posting_map_health_final_state", "supabase/migrations", "supabase/rollbacks"),
 ]
 
 

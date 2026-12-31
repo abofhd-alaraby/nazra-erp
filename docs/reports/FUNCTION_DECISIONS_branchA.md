@@ -1,6 +1,6 @@
 # قرارات مصالحة الدوال — مُولَّد
 
-**المولّد:** `scripts/parity/build_reconciliation.py` · **الميجريشن:** `20261231010000_functions_reconcile_published.sql` (39 دالة)
+**المولّد:** `scripts/parity/build_reconciliation.py` · **الميجريشن:** `20261231000000_functions_reconcile_published.sql` (39 دالة)
 
 | الدالة | النسخة اللي كسبت | السبب | الاعتماديات |
 |---|---|---|---|
