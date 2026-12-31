@@ -20,7 +20,7 @@ grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 
 
 | الملف | sha256 |
 |---|---|
-| `supabase/migrations/20261231010000_functions_reconcile_published.sql` | `126bf3a6a0c89695738e7d8f9b7a3cf06044888d0fb2fd61d04897b929600c8e` |
+| `supabase/migrations/20261231010000_functions_reconcile_published.sql` | `2a8886aafce122258cbfea9ebbeae7a45a51c16d658ac90ba4322cc9b3e13c1a` |
 | `supabase/migrations/20261231020000_published_only_functions.sql` | `1d89d8c330dc2fe664b55eced2c12c08e2928dfadd94d90fa089bb4fd5e0e02e` |
 | `supabase/migrations/20261231030000_posting_account_map_purchase_discount.sql` | `f61fca1cf237fa1a02967406d92b8d9b726d8920ae27a92271eb962bce932c63` |
 | `supabase/migrations/20261231040000_posting_map_health_final_state.sql` | `9038b6fa92d57f19f85528ba85bfdae98f5b0f17478fba68444ba2f68065c8b6` |
@@ -31,7 +31,7 @@ grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 
 | `supabase/rollbacks/20261231040000_posting_map_health_final_state_rollback.sql` | `2449419db147867c3ecfe3f510e88e65b7d130f1a9be9ff967f0f7196e54979b` |
 | `supabase/rollbacks/20261231050000_function_execute_grants_match_published_rollback.sql` | `7a311148a1cff6d08924a190913ed33aabd8eaa060ff04998c3759d4cfaf813c` |
 | `scripts/parity/reconcile_functions.py` | `1a78ed3665fcae0fc6e839bde9c66930a00f99090d29124f3a64d2462d7d1851` |
-| `scripts/parity/build_reconciliation.py` | `923e320b923c64f2c6b75c8523422d729a1e426f0fca7f3b9bac4d05c9265cf5` |
+| `scripts/parity/build_reconciliation.py` | `40e520cd1dd62656df7175ee6a8277d3aaf2f31a6ad0dc923ede5f43cdb894d0` |
 | `scripts/parity/build_published_only.py` | `e87ceb90f8653d620c93b6e96e619d5905c149ae0b1fb7d6b36c965cba14ffc9` |
 | `scripts/parity/build_grants_reconcile.py` | `f9e64443329161c7c2571c863cf856e2ed7b47d501ec8b6f5e5691a1af7782ae` |
 | `scripts/parity/build_posting_map_health_final.py` | `50fcce07540eb8a9437847d3d7de42272895de8d8145a187ed5e56cf96d9fdd9` |
@@ -40,6 +40,7 @@ grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 
 | `scripts/parity/check_pairs.py` | `620661906d5a05b0706056e2727703cd4afe11d4f0f3c8706df9bea0530ead26` |
 | `scripts/parity/tests/dashboard_quotations_count.sql` | `c91e95f139bec371fac16d56420c0e31999d778e17c8401741e811824f8118a1` |
 | `scripts/parity/tests/refusal_leaves_no_file.sh` | `3a3fa3e37dba838445ba721d87ac107fa041bd30d6736974e74920890c3bd1a9` |
+| `scripts/parity/tests/dashboard_payload_keys.sql` | `57e6a22403518703d7f9f0d50c55fd15e7f31fc0ca29697bd865b24b2371a4fa` |
 | `scripts/parity/tests/version_floor.sh` | `3e120e9669462bddf9b93641f6307f066fab3af82c1a4ea9493bd2d57b4bfb82` |
 | `docs/measurements/PUBLISHED_FUNCTIONS.sql` | `2b3ad34a893d194c0a7f7915638e8853b621ae8c777cfff2384aa16e30e8f803` |
 
@@ -50,21 +51,21 @@ grep -c '^-- ===== ' docs/measurements/PUBLISHED_FUNCTIONS.sql                # 
 | البند | العدد |
 |---|---|
 | دوال في تصدير المنشورة | 83 |
-| **مطابقة للمنشورة بعد التطبيع** | **77** |
-| **مختلفة، وكلها استثناءات مكتوبة** | **6** |
+| **مطابقة للمنشورة بعد التطبيع** | **76** |
+| **مختلفة، وكلها استثناءات مكتوبة** | **7** |
 | ناقصة من البناء | **0** |
 
 ```bash
 python3 scripts/parity/reconcile_functions.py \
   --export docs/measurements/PUBLISHED_FUNCTIONS.sql --dsn nazra_v3
-# identical after normalization: 77 / 83 · different: 6
+# identical after normalization: 76 / 83 · different: 7
 ```
 
 **تصحيح في حساب التصدير نفسه:** ترويسة `PUBLISHED_FUNCTIONS.sql` بتقول «B. 39» وعلامة القسم بتقول «(39 keys)»، **والرقم غلط**. قسم B فيه **40** تعريف (آخرها `save_user_limits(uuid,jsonb)` عند السطر 2119)، وقسم C فيه **43**. **40 + 43 = 83**، وهو نفس عدد المفاتيح المقيس. مجموع الترويسة 82 لأنها ناقصة واحد.
 **الحزمة الأولى عندي 39 دالة، وده صح ومش بيتغيّر:** الـ40 بتاعة التصدير، مش بتاعة الترحيل.
 
 **التفكيك:** 2 متطابقة أصلًا في `main` · 31 في الحزمة الأولى · 8 دوال `_money_impl_*` · **36** في الحزمة التانية · **1** في `20261231040000` · 5 استثناءات `main`.
-**2 + 31 + 8 + 36 + 1 = 78 إدخال · 77 مطابق + 1 مختلف (`posting_map_health`) · و5 استثناءات = 83.**
+**2 + 31 + 8 + 36 + 1 = 78 إدخال · 76 مطابق + 2 مختلفين (`posting_map_health` · `get_dashboard_overview`) · و5 استثناءات = 83.**
 
 **التطبيع المعلن:** `norm()` بيوحّد المسافات، وبيعامل `::public.X` و`::X` كنفس النوع، وكذلك `extensions.mv_ar_aging`. **3 دوال مطابقة بعد التطبيع بس** (`_payment_row_and_journal` · `ensure_logistics_posting_accounts` · `save_invoice_with_items`).
 
@@ -78,6 +79,7 @@ python3 scripts/parity/reconcile_functions.py \
 | `auto_assign_default_tenant()` | `main` | المنشورة بتعمل شركة تلقائيًا عند التسجيل |
 | `handle_new_user()` | `main` | نفس السبب، وبيمنع `provision_tenant` |
 | `posting_map_health(uuid)` | نص المنشورة + مفتاح واحد | بوابة القيم كانت بـ14 والحالة النهائية 15 |
+| `get_dashboard_overview()` | نص المنشورة + مفتاحين في قايمة السماح | `tenant` و`integrity` بيانات وصفية بيضيفها #96، ولازم يوصلوا لكل مستخدم (بند ٣ب) |
 
 ## ٣) `posting_map_health`: مالك واحد، وبوابة مربوطة بالحالة النهائية
 
@@ -92,6 +94,29 @@ python3 scripts/parity/reconcile_functions.py \
 
 **المالك واحد:** الدالة متعرّفة في `20261231040000` **بس**. الحزمة التانية (`20261231020000`) بتستثنيها صريحًا (`OWNED_ELSEWHERE` في `build_published_only.py`) عشان ميبقاش ليها تعريفين. والـrollback بتاعها **بيسقطها**، لأن قبلها كانت مش موجودة.
 **وده كمان اتصلح بسببه ترتيب الأرقام:** `20261231040000` (التعريف) قبل `20261231050000` (المنح)، لأن المنح بتشمل التوقيع ده.
+
+## ٣ب) قايمة سماح اللوحة: مفتاحان لـ#96، وقبلها لوحة بلا بوابة على `main`
+
+**العيب اللي كان هيدخل بالدمج:** غلاف `get_dashboard_overview` بيفلتر الرد بقايمة سماح صريحة. أي مفتاح جديد مش في القايمة ومش معروف كمفتاح مبلغ بيتحجب. **#96 بيضيف `tenant` و`integrity`**، والاتنين بيانات وصفية مش مبالغ. من غير توسيع القايمة، المستخدم اللي بلا صلاحية مال بيخسر **الشركة** و**علامة السلامة** بعد الدمج.
+
+**الإصلاح (في المولّد، مش بإيد):** `BODY_PATCHES` في `build_reconciliation.py` بيضيف `'tenant'` و`'integrity'` في **مكانين**: شرط `k NOT IN (...)`، وإسقاط `jsonb_build_object(...)`. الاستبدال حرفي، ولو المقطع مش موجود **التوليد بيفشل** بدل ما يسكت. القايمة مش مفتوحة: مفتاحان بالاسم.
+
+**القياس** (قاعدة عليها الحزمة + جسم مُحاكي بيرجّع `tenant` و`integrity` و`today_revenue`، زي رد #96):
+
+| المستخدم | `tenant` | `integrity` | `today_revenue` |
+|---|---|---|---|
+| أدمن الشركة (بصلاحية مال) | موجود | موجود | **موجود** |
+| دور مخصص بلا صلاحية مال | موجود | موجود | **متحجب** |
+
+الاختبار: `scripts/parity/tests/dashboard_payload_keys.sql` → `OK: tenant و integrity موجودين للاتنين، والمبلغ مخفي لغير المصرّح`. **وعلى الشجرة الحالية (بلا #96) بيفشل بـ`PAYLOAD_TENANT_MISSING`**، وده مقصود: المفتاح مش موجود لسه.
+
+**والاكتشاف اللي أكده الفحص:** على `main` الدالة العامة **مش غلاف**. `20261228182000` كتبت تعريفها من جديد بعد بوابة المال في `20261216151000`، فالغلاف اتغطّى.
+| القاعدة | `get_dashboard_overview` | مين بينادي `_money_impl_get_dashboard_overview` |
+|---|---|---|
+| `main` (332) | **5917 حرف · بلا بوابة** (`position('can_view_money')=0`) | `private.nazra_money_gate_assert` بس (فحص اتساق) |
+| بناء الحزم (337) | 2425 حرف · فيها البوابة | `nazra_money_gate_assert` + `public.get_dashboard_overview` |
+
+**يعني `main` الحالي فيه لوحة بلا بوابة مال، والجسم المولّد كود ميت عليها، و#92 هو اللي بيرجّع البوابة.** ده كان في الخطة كـ«رجوع الغلاف»، لكن **الأثر ده (لوحة بلا بوابة على main) مكانش مكتوب صريح قبل كده.**
 
 ## ٤) منح التنفيذ: ثلاث حالات، والرجوع بيرجّع اللي قبله
 

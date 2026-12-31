@@ -798,7 +798,8 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM jsonb_object_keys(v_payload) AS k
     WHERE k NOT IN ('customers_count','products_count','invoices_count','quotations_count',
-                    'current_period_invoices','previous_period_invoices','pending_approvals','error')
+                    'current_period_invoices','previous_period_invoices','pending_approvals','error',
+                    'tenant','integrity')
       AND NOT EXISTS (
         SELECT 1 FROM unnest(private.money_field_real('dashboard')) AS r
         WHERE r = k OR r LIKE k || '.%')
@@ -813,6 +814,8 @@ BEGIN
     'current_period_invoices',  v_payload->'current_period_invoices',
     'previous_period_invoices', v_payload->'previous_period_invoices',
     'pending_approvals',        v_payload->'pending_approvals',
+    'tenant',                   v_payload->'tenant',
+    'integrity',                v_payload->'integrity',
     'error',                    v_payload->'error'
   )) || jsonb_build_object('money_restricted', true);
 END; $function$;
