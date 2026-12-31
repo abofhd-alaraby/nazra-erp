@@ -76,9 +76,14 @@ begin
     raise exception 'SCOPE_LEAK_COUNT: بند شركة تانية غيّر عدّاد الفواتير';
   end if;
 
-  -- ٢) بند في شركتي بيشاور على منتج شركة تانية: الهامش يتحجب، واللوحة تفضل ترجع
+  -- ٢) بند في شركتي بيشاور على منتج شركة تانية: الهامش يتحجب، واللوحة تفضل ترجع.
+  -- البند بيتضاف بلا تريجرات: تريجر البنود بيرجّع الفاتورة لحالة "مش معتمدة"
+  -- لحظة إضافة بند، وساعتها الفاتورة بتخرج من مجموعة صفوف الهامش والاختبار
+  -- بيقيس مجموعة فاضية (0.00) بدل ما يقيس بندًا جوّه المجموعة.
+  set local session_replication_role = replica;
   insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id)
   values ('d1000000-0000-0000-0000-0000000000f3','d1000000-0000-0000-0000-0000000000e1','d1000000-0000-0000-0000-0000000000c2',1,100,100,'d1000000-0000-0000-0000-0000000000a1');
+  set local session_replication_role = origin;
   v_a3 := public.get_dashboard_overview();
   if (v_a3 ->> 'gross_margin_value') is not null then
     raise exception 'SCOPE_CROSS_TENANT_MARGIN: بند على منتج شركة تانية والهامش لسه رقم (%)', v_a3 ->> 'gross_margin_value';
