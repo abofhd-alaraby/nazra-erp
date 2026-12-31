@@ -19,6 +19,9 @@ begin
 end $$;
 
 begin;
+-- الفيكستشر بيتزرع بلا تريجرات: تريجرات الاعتماد بتطلب هوية مستخدم، وهي مش
+-- موضوع الاختبار (بنقيس نطاق الشركة في اللوحة).
+set local session_replication_role = replica;
 
 insert into public.tenants(id,name,slug,is_active) values
  ('d1000000-0000-0000-0000-0000000000a1','نطاق أ','scope-a',true),
@@ -30,7 +33,7 @@ insert into public.customers(id,name,tenant_id,is_active) values
  ('d1000000-0000-0000-0000-0000000000d1','عميل أ','d1000000-0000-0000-0000-0000000000a1',true),
  ('d1000000-0000-0000-0000-0000000000d2','عميل ب','d1000000-0000-0000-0000-0000000000b2',true) on conflict (id) do nothing;
 insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id) values
- ('d1000000-0000-0000-0000-0000000000e1','SCOPE-A-1','pending','pending','d1000000-0000-0000-0000-0000000000a1',100,100,'d1000000-0000-0000-0000-0000000000d1'),
+ ('d1000000-0000-0000-0000-0000000000e1','SCOPE-A-1','approved','approved','d1000000-0000-0000-0000-0000000000a1',100,100,'d1000000-0000-0000-0000-0000000000d1'),
  ('d1000000-0000-0000-0000-0000000000e2','SCOPE-B-1','pending','pending','d1000000-0000-0000-0000-0000000000b2',5000,5000,'d1000000-0000-0000-0000-0000000000d2') on conflict (id) do nothing;
 insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values
  ('d1000000-0000-0000-0000-0000000000f1','d1000000-0000-0000-0000-0000000000e1','d1000000-0000-0000-0000-0000000000c1',1,100,100,'d1000000-0000-0000-0000-0000000000a1') on conflict (id) do nothing;
@@ -42,10 +45,6 @@ insert into public.user_roles(user_id,tenant_id,role) values
  ('d1000000-0000-0000-0000-000000000001','d1000000-0000-0000-0000-0000000000a1','admin') on conflict do nothing;
 
 -- الاعتماد بيتطلب هوية مستخدم (تريجر APPROVAL_PERMISSION_REQUIRED)، فبيتعمل بعد المستخدم.
--- الاعتماد بيتطلب هوية مستخدم (تريجر APPROVAL_PERMISSION_REQUIRED)، والتريجرات نفسها
--- مش موضوع الاختبار — فالتحديث بيتم بلا تريجرات جوه المعاملة وبس.
-set local session_replication_role = replica;
-update public.invoices set status='approved', approval_status='approved' where id='d1000000-0000-0000-0000-0000000000e1';
 set local session_replication_role = origin;
 
 do $$
