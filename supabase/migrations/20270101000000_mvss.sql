@@ -44,14 +44,7 @@ CREATE OR REPLACE FUNCTION public.get_sales_summary_mv()
 AS $function$
   SELECT * FROM extensions.mv_sales_summary WHERE tenant_id = get_current_tenant() ORDER BY month DESC;
 $function$;
--- إعادة المنح بعد الإنشاء: الإنشاء بلا drop مش بيلمس ACL، لكن أي drop
--- بيرجّعه للافتراضي (PUBLIC execute). اللقطة من البناء المرجعي (استرجاع
--- ٢٨ ديسمبر، قبل الحزمة):
---   get_sales_summary_mv | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
-revoke all on function public.get_sales_summary_mv() from public;
-revoke all on function public.get_sales_summary_mv() from anon;
-grant execute on function public.get_sales_summary_mv() to authenticated;
-grant execute on function public.get_sales_summary_mv() to service_role;
+
 
 
 commit;

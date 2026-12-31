@@ -9,7 +9,7 @@ out=$(psql -h "$PH" -p "$PP" -U "$PU" -d "$DB" -X -tA -v ON_ERROR_STOP=1 \
       -c "select public.nz_assert_function_acl();" 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then
-  echo "  ✔ الحارس عدّى — الأربع دوال مطابقة للأساس"
+  echo "  ✔ الحارس عدّى — مجموعة الدوال المفتوحة مطابقة للقايمة البيضا"
   echo "النتيجة: ✔"; exit 0
 fi
 echo "  ✘ الحارس رفض:"

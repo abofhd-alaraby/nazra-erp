@@ -47,21 +47,7 @@ CREATE OR REPLACE FUNCTION public.get_inventory_valuation_mv()
 AS $function$
   SELECT * FROM extensions.mv_inventory_valuation WHERE tenant_id = get_current_tenant() ORDER BY valuation DESC;
 $function$;
--- إعادة المنح: الـdrop فوق بيرجّع ACL للافتراضي (PUBLIC execute)، فالدالة كانت
--- بترجع أوسع من الأصل.
---
--- **اللقطة — من قراءة على البناء المرجعي، مش من اليد.** الأمر على استرجاع ٢٨ ديسمبر
--- (قاعدة `postgres`، قبل تطبيق الحزمة):
---   select p.proname, pg_get_userbyid(p.proowner), p.proacl
---   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
---   where n.nspname = 'public' and p.proname = 'get_inventory_valuation_mv';
---
---   المخرج:
---     get_inventory_valuation_mv | postgres | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}
-revoke all on function public.get_inventory_valuation_mv() from public;
-revoke all on function public.get_inventory_valuation_mv() from anon;
-grant execute on function public.get_inventory_valuation_mv() to authenticated;
-grant execute on function public.get_inventory_valuation_mv() to service_role;
+
 
 
 commit;

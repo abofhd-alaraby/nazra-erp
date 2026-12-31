@@ -39,9 +39,6 @@ BEGIN
   REFRESH MATERIALIZED VIEW CONCURRENTLY extensions.mv_inventory_valuation;
 END;
 $function$;
-revoke all on function public.refresh_enterprise_mvs() from public;
-revoke all on function public.refresh_enterprise_mvs() from authenticated;
-grant execute on function public.refresh_enterprise_mvs() to service_role;
 -- لازم drop قبل الإنشاء: الترحيل غيّر نوع الإرجاع (void → jsonb)،
 -- وCREATE OR REPLACE بيرفض تغيير نوع الإرجاع. الإسقاط بيشيل الصلاحيات معاه،
 -- فبترجع صريحة تحت (الأصل: postgres + service_role، ومن غير PUBLIC).
@@ -56,7 +53,4 @@ BEGIN
   REFRESH MATERIALIZED VIEW CONCURRENTLY extensions.customer_stats_mv;
 END;
 $function$;
-revoke all on function public.refresh_customer_stats_mv() from public;
-revoke all on function public.refresh_customer_stats_mv() from authenticated;
-grant execute on function public.refresh_customer_stats_mv() to service_role;
 commit;

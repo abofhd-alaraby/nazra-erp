@@ -107,14 +107,7 @@ begin
     'detail', v_res);
 end;
 $function$;
--- إعادة المنح بعد الإنشاء: الإنشاء بلا drop مش بيلمس ACL، لكن أي drop
--- بيرجّعه للافتراضي (PUBLIC execute). اللقطة من البناء المرجعي (استرجاع
--- ٢٨ ديسمبر، قبل الحزمة):
---   refresh_enterprise_mvs | {postgres=X/postgres,service_role=X/postgres}
-revoke all on function public.refresh_enterprise_mvs() from public;
-revoke all on function public.refresh_enterprise_mvs() from anon;
-revoke all on function public.refresh_enterprise_mvs() from authenticated;
-grant execute on function public.refresh_enterprise_mvs() to service_role;
+
 
 
 drop function if exists public.refresh_customer_stats_mv();
@@ -146,14 +139,7 @@ exception when others then
   return jsonb_build_object('ok', false, 'status', 'failed', 'error', sqlerrm);
 end;
 $function$;
--- إعادة المنح بعد الإنشاء: الإنشاء بلا drop مش بيلمس ACL، لكن أي drop
--- بيرجّعه للافتراضي (PUBLIC execute). اللقطة من البناء المرجعي (استرجاع
--- ٢٨ ديسمبر، قبل الحزمة):
---   refresh_customer_stats_mv | {postgres=X/postgres,service_role=X/postgres}
-revoke all on function public.refresh_customer_stats_mv() from public;
-revoke all on function public.refresh_customer_stats_mv() from anon;
-revoke all on function public.refresh_customer_stats_mv() from authenticated;
-grant execute on function public.refresh_customer_stats_mv() to service_role;
+
 
 
 commit;

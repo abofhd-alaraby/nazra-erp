@@ -1,48 +1,65 @@
--- خط أساس منح الدوال — **مصدر واحد + حارس، مش ترحيل بيمسح الغلط.**
+-- خط أساس منح الدوال — **قايمة بيضا على مستوى المخطط، مش قايمة أسماء ثابتة.**
 --
--- الفكرة: `drop function` بيرجّع ACL للافتراضي (PUBLIC execute)، فأي ترحيل بيعمل
--- drop + إنشاء من غير إعادة revoke بيلغي كل revoke سابق. النمط ده حصل أربع مرات
--- في الحزمة، ومحدش لاحظ لأن مفيش حاجة كانت بتقارن.
+-- الحارس القديم كان بيحمي أربع أسماء معروفة ساعتها. أي دالة جديدة تتفتح ومش في
+-- القايمة كانت بتعدّي في صمت — وده بالظبط اللي حصل: الحزمة فتحت ٧ دوال في مسار
+-- المخزون والتكلفة، ومحدش لاحظ.
 --
--- الترحيل ده **ما بيصلحش أي انحراف بصمت**. بيعرّف الأساس في مكان واحد، وبيتحقق
--- إن كل دالة مطابقة له. لو حد ضاف drop+create من غير revoke، الحزمة **تفشل**.
+-- المنطق هنا مقلوب: **مفيش دالة في public منحها PUBLIC أو anon إلا اللي في
+-- القايمة البيضا.** أي دالة تتفتح، دلوقتي أو بعد سنة، الفحص بيفشل. مش محتاج حد
+-- يفتكر يضيفها.
 --
--- الأساس من قراءة على البناء المرجعي (استرجاع ٢٨ ديسمبر، قبل تطبيق الحزمة):
---   select p.proname, p.proacl from pg_proc p join pg_namespace n on n.oid=p.pronamespace
---   where n.nspname='public' and p.proname in (...);
+-- القايمة البيضا فاضية. السبب: المرجع فيه دالة واحدة مفتوحة (`nz_stock_adjust`)،
+-- وهي مفتوحة **بالغلط** — أنشأها `20261228181000_33_stock_guard.sql` بلا grant
+-- ولا revoke، فخدت افتراضي Postgres (PUBLIC execute)، ومفيش أي استدعاء ليها من
+-- الواجهة. فمش معتمدة.
 
-create table if not exists public.nz_function_acl_baseline (
-  -- **التوقيع الكامل** مفتاحًا، مش الاسم: مع overload الاسم لوحده مش بيثبت الدالة.
+create table if not exists public.nz_function_acl_allowlist (
   function_signature text primary key,
-  expected_acl       text[] not null,
-  source             text not null,
-  recorded_at        timestamptz not null default now()
+  reason             text not null,
+  approved_at        timestamptz not null default now()
 );
 
--- الجدول مرجع للحارس: مفيش كتابة من أي دور غير المالك.
-alter table public.nz_function_acl_baseline enable row level security;
-revoke all on public.nz_function_acl_baseline from public;
-revoke all on public.nz_function_acl_baseline from anon;
-revoke all on public.nz_function_acl_baseline from authenticated;
+comment on table public.nz_function_acl_allowlist is
+  'الدوال المسموح لها بمنح PUBLIC أو anon في مخطط public. الفحص بيفشل لو المجموعة اختلفت.';
 
-comment on table public.nz_function_acl_baseline is
-  'المصدر الوحيد لمنح الدوال الحسّاسة. مأخوذ من proacl على البناء المرجعي قبل الحزمة.';
+alter table public.nz_function_acl_allowlist enable row level security;
+revoke all on public.nz_function_acl_allowlist from public;
+revoke all on public.nz_function_acl_allowlist from anon;
+revoke all on public.nz_function_acl_allowlist from authenticated;
 
-insert into public.nz_function_acl_baseline (function_signature, expected_acl, source) values
-  ('get_inventory_valuation_mv()', '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',
-   'proacl مقروء على قاعدة استرجاع ٢٨ ديسمبر قبل تطبيق الحزمة — وصف، مش أثر مستقل'),
-  ('get_sales_summary_mv()',       '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',
-   'proacl مقروء على قاعدة استرجاع ٢٨ ديسمبر قبل تطبيق الحزمة — وصف، مش أثر مستقل'),
-  ('refresh_customer_stats_mv()',  '{postgres=X/postgres,service_role=X/postgres}',
-   'proacl مقروء على قاعدة استرجاع ٢٨ ديسمبر قبل تطبيق الحزمة — وصف، مش أثر مستقل'),
-  ('refresh_enterprise_mvs()',     '{postgres=X/postgres,service_role=X/postgres}',
-   'proacl مقروء على قاعدة استرجاع ٢٨ ديسمبر قبل تطبيق الحزمة — وصف، مش أثر مستقل')
-on conflict (function_signature) do update
-  set expected_acl = excluded.expected_acl,
-      source       = excluded.source,
-      recorded_at  = now();
+-- سحب PUBLIC/anon من كل دالة مش في القايمة البيضا. عملية متكررة آمنة.
+create or replace function public.nz_apply_acl_baseline()
+returns integer
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  r record;
+  n integer := 0;
+begin
+  for r in
+    select p.oid, p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as sig
+      from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+     where ns.nspname = 'public'
+       and not exists (select 1 from public.nz_function_acl_allowlist a where a.function_signature = p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')')
+       and (p.proacl is null
+            or exists (select 1 from unnest(p.proacl) x where x::text like '=X/%' or x::text like 'anon=%'))
+  loop
+    execute format('revoke all on function public.%s from public', r.oid::regprocedure);
+    execute format('revoke all on function public.%s from anon', r.oid::regprocedure);
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$function$;
 
--- الحارس: بيرمي استثناء لو أي دالة خرجت عن الأساس. مش بيصلح.
+revoke all on function public.nz_apply_acl_baseline() from public;
+revoke all on function public.nz_apply_acl_baseline() from anon;
+revoke all on function public.nz_apply_acl_baseline() from authenticated;
+grant execute on function public.nz_apply_acl_baseline() to service_role;
+
+-- الحارس: مجموعة المفتوح == القايمة البيضا بالحرف. مش بيصلح.
 create or replace function public.nz_assert_function_acl()
 returns void
 language plpgsql
@@ -50,44 +67,25 @@ security definer
 set search_path to 'public'
 as $function$
 declare
-  r record;
-  v_actual text[];
-  v_cnt bigint;
+  v_open text[];
+  v_allowed text[];
 begin
-  -- (١) الأساس نفسه لازم يكون كامل: أربع صفوف بالظبط
-  if (select count(*) from public.nz_function_acl_baseline) <> 4 then
-    raise exception 'ACL_BASELINE: الأساس فيه % صف بدل ٤ — حارس على أساس ناقص مش حارس',
-      (select count(*) from public.nz_function_acl_baseline);
+  select coalesce(array_agg(sig order by sig), '{}') into v_open
+    from (
+      select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as sig
+        from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public'
+         and (p.proacl is null
+              or exists (select 1 from unnest(p.proacl) x where x::text like '=X/%' or x::text like 'anon=%'))
+    ) s;
+
+  select coalesce(array_agg(function_signature order by function_signature), '{}') into v_allowed
+    from public.nz_function_acl_allowlist;
+
+  if v_open is distinct from v_allowed then
+    raise exception 'ACL_BASELINE: مجموعة الدوال المفتوحة (PUBLIC/anon) مش مطابقة للقايمة البيضا.'
+      using detail = format('مفتوحة: %s · مسموح: %s', v_open, v_allowed);
   end if;
-
-  for r in select * from public.nz_function_acl_baseline order by function_signature loop
-    -- (٢) مطابقة بالتوقيع الكامل، وبلا LIMIT: صفر أو أكتر من واحد = فشل
-    select count(*), min(p.proacl)
-      into v_cnt, v_actual
-      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'public'
-       and p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' = r.function_signature;
-
-    if v_cnt = 0 then
-      raise exception 'ACL_BASELINE: الدالة % مش موجودة', r.function_signature;
-    end if;
-    if v_cnt > 1 then
-      raise exception 'ACL_BASELINE: % ليها % تعريف بنفس التوقيع — مش قادر أحدد',
-        r.function_signature, v_cnt;
-    end if;
-
-    if v_actual is null then
-      raise exception 'ACL_BASELINE: % صلاحياتها DEFAULT (PUBLIC execute) — المتوقع %',
-        r.function_signature, r.expected_acl;
-    end if;
-
-    if (select array_agg(x::text order by x::text) from unnest(v_actual) x)
-       is distinct from
-       (select array_agg(y::text order by y::text) from unnest(r.expected_acl) y) then
-      raise exception 'ACL_BASELINE: % خرجت عن الأساس. المتوقع % · الموجود %',
-        r.function_signature, r.expected_acl, v_actual;
-    end if;
-  end loop;
 end;
 $function$;
 
@@ -96,4 +94,5 @@ revoke all on function public.nz_assert_function_acl() from anon;
 revoke all on function public.nz_assert_function_acl() from authenticated;
 grant execute on function public.nz_assert_function_acl() to service_role;
 
+select public.nz_apply_acl_baseline();
 select public.nz_assert_function_acl();

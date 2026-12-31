@@ -1,6 +1,7 @@
--- رجوع خط أساس المنح: يشيل الحارس والجدول. مابيرجّعش أي منح — الترحيل ده
--- ماغيّرش منحًا أصلًا، عرّف أساسًا وحرس عليه.
+-- رجوع خط أساس المنح: يشيل القايمة البيضا والحارس. **مابيرجّعش** منح PUBLIC
+-- لأي دالة — الرجوع مش بيعيد فتح صلاحيات اتقفلت.
 begin;
 drop function if exists public.nz_assert_function_acl();
-drop table if exists public.nz_function_acl_baseline;
+drop function if exists public.nz_apply_acl_baseline();
+drop table if exists public.nz_function_acl_allowlist;
 commit;
