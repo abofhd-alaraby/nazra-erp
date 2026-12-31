@@ -10,6 +10,14 @@ import argparse, json, os, re, sys
 ENUM_TYPES = ["payment_method", "document_status", "balance_type", "account_type", "app_role"]
 
 
+def qual_sig(key):
+    """توقيع مؤهل بالمخطط بنفس شكل oidvectortypes: public.f(a, b)."""
+    name, args = key.split("(", 1)
+    args = args.rsplit(")", 1)[0]
+    if "." not in name:
+        name = "public." + name
+    return name + "(" + ", ".join(a.strip() for a in args.split(",") if a.strip()) + ")"
+
 def _qualify(sql):
     """يؤهل أنواع الـenums باسم المخطط — عشان التعريف مايعتمدش على search_path."""
     for e in ENUM_TYPES:
@@ -28,7 +36,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reconcile", default="/tmp/reconcile.json")
     ap.add_argument("--outdir", default="supabase/migrations")
-    ap.add_argument("--docs", default="docs")
+    ap.add_argument("--docs", default="docs/reports")
     ap.add_argument("--version", default="20261231020000")
     ap.add_argument("--name", default="published_only_functions")
     a = ap.parse_args()
@@ -71,22 +79,23 @@ def main():
     mig = os.path.join(a.outdir, f"{a.version}_{a.name}.sql")
     open(mig, "w", encoding="utf-8").write("\n".join(L))
 
-    first = names[order[0]]["key"].split("(")[0].split(".")[-1] if order else None
+    first = qual_sig(names[order[0]]["key"]) if order else None
     R = [f"-- rollback: {a.version}_{a.name}",
          "-- يسقط الدوال اللي الحزمة دي ضافتها (بالعكس من ترتيب الإنشاء).",
-         "-- الحارس مربوط بأثر التطبيق نفسه: لو أول دالة في الحزمة مش موجودة، مفيش حاجة ترجع.", "",
+         "-- الحارس مربوط بأثر التطبيق نفسه، وبالتوقيع الكامل مش بالاسم: لو أول دالة في الحزمة",
+         "-- مش موجودة بنفس التوقيع، مفيش حاجة ترجع.", "",
          "do $guard$", "begin",
-         f"  if not exists (select 1 from pg_proc where proname = '{first}') then",
+         f"  if to_regprocedure('{first}') is null then",
          f"    raise exception 'rollback {a.version}: أثر الميجريشن مش موجود (الدوال مش موجودة) — الرجوع متوقف';",
          "  end if;", "end $guard$;", ""]
     if order:
-        nm_list = ", ".join("'" + names[n]["key"].replace(" ", "") + "'" for n in order)
+        nm_list = ", ".join("'" + qual_sig(names[n]["key"]) + "'" for n in order)
         R += ["-- إسقاط دوال الحزمة بالتوقيع الحقيقي من pg_proc (مش من نص المفتاح)",
               "do $drop$", "declare r record;", "begin",
               "  for r in select p.oid::regprocedure as sig from pg_proc p",
               "             join pg_namespace n on n.oid = p.pronamespace",
               "            where n.nspname in ('public','private')",
-              f"              and p.proname || '(' || replace(oidvectortypes(p.proargtypes), ' ', '') || ')' = any (array[{nm_list}]) loop",
+              f"              and n.nspname || '.' || p.proname || '(' || oidvectortypes(p.proargtypes) || ')' = any (array[{nm_list}]) loop",
               "    execute 'drop function ' || r.sig;",
               "  end loop;", "end $drop$;"]
     rb = os.path.join(a.outdir.replace("migrations", "rollbacks"), f"{a.version}_{a.name}_rollback.sql")

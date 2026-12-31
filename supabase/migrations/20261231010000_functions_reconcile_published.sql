@@ -741,7 +741,7 @@ begin
 end
 $function$;
 
--- ===== get_customer_balance_at(uuid,timestampwithtimezone) =====
+-- ===== get_customer_balance_at(uuid,timestamp with time zone) =====
 CREATE OR REPLACE FUNCTION public.get_customer_balance_at(_customer_id uuid, _at timestamp with time zone DEFAULT now())
  RETURNS numeric
  LANGUAGE plpgsql
@@ -1839,7 +1839,7 @@ AS $function$
   SELECT * FROM extensions.mv_ar_aging WHERE tenant_id = get_current_tenant() ORDER BY total_outstanding DESC;
 $function$;
 
--- ===== _money_impl_get_customer_balance_at(uuid,timestampwithtimezone) =====
+-- ===== _money_impl_get_customer_balance_at(uuid,timestamp with time zone) =====
 CREATE OR REPLACE FUNCTION public._money_impl_get_customer_balance_at(_customer_id uuid, _at timestamp with time zone DEFAULT now())
  RETURNS numeric
  LANGUAGE plpgsql

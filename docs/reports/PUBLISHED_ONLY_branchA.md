@@ -32,7 +32,7 @@
 | 26 | `nz_document_posting_state(text,uuid)` | — |
 | 27 | `nz_dpl_guard_row()` | — |
 | 28 | `nz_dpl_no_truncate()` | — |
-| 29 | `nz_log_posting_failure(text,uuid,text,text,text,text,uuid,timestampwithtimezone)` | — |
+| 29 | `nz_log_posting_failure(text,uuid,text,text,text,text,uuid,timestamp with time zone)` | — |
 | 30 | `nz_payment_requires_approved_invoice()` | — |
 | 31 | `nz_posting_account_snapshot(uuid,text)` | — |
 | 32 | `nz_posting_state(uuid)` | — |

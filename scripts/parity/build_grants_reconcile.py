@@ -46,6 +46,14 @@ def types_only(args):
     return ", ".join(res)
 
 
+def nk(key):
+    """مفتاح مقارنة: بلا مخطط public، وبلا مسافة بعد الفاصلة. النوع "timestamp with time zone" بيفضل زي ما هو."""
+    k = key.strip()
+    if k.lower().startswith("public."):
+        k = k[len("public."):]
+    return k.replace(", ", ",").lower()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--export", default="docs/measurements/PUBLISHED_FUNCTIONS.sql")
@@ -77,17 +85,25 @@ def main():
 
     print(f"parsed signatures: {len(entries)}")
 
-    # ACL الحالي في البناء (للـrollback)
+    # ACL الحالي في البناء (للـrollback). المفتاح بنفس شكل مفتاح التصدير بالحرف:
+    # nspname.proname(oidvectortypes) — oidvectortypes بتحط مسافة بعد الفاصلة،
+    # وأنواع متعددة الكلمات زي "timestamp with time zone" لازم تفضل زي ما هي.
+    # (النسخة القديمة كانت بتشيل كل المسافات فبقت timestampwithtimezone ومفاتيح
+    #  تلاتة مالقيتش لها صف، والـrollback رجّعهم PUBLIC بدل الأدوار الأصلية.)
     out = subprocess.run([PSQL, "-X", "-q", "-A", "-t", "-F", "\x1f", "-d", a.dsn, "-c",
-        "select n.nspname||'.'||p.proname||'('||replace(oidvectortypes(p.proargtypes),' ','')||')',"
+        "set search_path to public;"
+        " select n.nspname||'.'||p.proname||'('||oidvectortypes(p.proargtypes)||')',"
         " coalesce(array_to_string(p.proacl,' , '),'DEFAULT') from pg_proc p"
         " join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private')"],
         capture_output=True, text=True)
+    if out.returncode != 0:
+        print(out.stderr, file=sys.stderr)
+        sys.exit(1)
     cur = {}
     for line in out.stdout.split("\n"):
         if "\x1f" in line:
             k, v = line.split("\x1f", 1)
-            cur[k.lower().replace("public.", "", 1) if k.lower().startswith("public.") else k.lower()] = v
+            cur[nk(k)] = v
 
     L = [f"-- {a.version}_{a.name}.sql",
          "-- مصالحة منح التنفيذ: كل توقيع بياخد ACL المنشورة بالحرف.",
@@ -113,8 +129,14 @@ def main():
          f"  if to_regprocedure('{entries[0]['sig']}') is null then",
          f"    raise exception 'rollback {a.version}: الدوال مش موجودة — الرجوع متوقف';",
          "  end if;", "end $guard$;", ""]
+    unresolved = [e["key"] for e in entries if nk(e["key"]) not in cur]
+    if unresolved:
+        print("FAIL: التوقيعات دي مش موجودة في كتالوج البناء — الـrollback مالوش حالة أصلية يرجّعها:", file=sys.stderr)
+        for u in unresolved:
+            print("  " + u, file=sys.stderr)
+        sys.exit(2)
     for e in entries:
-        prev = cur.get(e["key"].lower().replace("public.", "", 1) if e["key"].lower().startswith("public.") else e["key"].lower(), "DEFAULT")
+        prev = cur[nk(e["key"])]
         R.append(f"-- ===== {e['key']} · قبل={prev} =====")
         R.append(f"revoke all on function {e['sig']} from public, anon, authenticated, service_role;")
         if prev != "DEFAULT":
