@@ -9,10 +9,17 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // A refusal with no platform correlation header still has to point at something:
 // one id per page session, never a fresh id per report.
-const pageCorrelationId =
-  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `page-${Date.now()}`;
+let pageCorrelationId: string | undefined;
+
+function getPageCorrelationId(): string {
+  if (!pageCorrelationId) {
+    pageCorrelationId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `page-${Date.now()}`;
+  }
+  return pageCorrelationId;
+}
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
@@ -36,7 +43,7 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
           supabase.rpc(fn as never, args as never),
         ),
         fetch,
-        () => pageCorrelationId,
+        getPageCorrelationId,
       ),
     },
   },
