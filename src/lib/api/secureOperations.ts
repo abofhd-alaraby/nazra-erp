@@ -430,7 +430,8 @@ export function getErrorMessage(code: string, fallback?: string): string {
     INSUFFICIENT_STOCK: "الكمية المطلوبة غير متوفرة في المخزون",
     AMOUNT_EXCEEDS_BALANCE: "المبلغ يتجاوز رصيد الفاتورة المتبقي",
     INACTIVE_PRODUCTS: "بعض المنتجات غير نشطة",
-    SELF_APPROVAL: "لا يمكنك الموافقة على مصروفاتك الخاصة",
+    SELF_APPROVAL:
+      "لا يمكنك اعتماد أو رفض مصروف أنت اللي أنشأته — لازم حد تاني يقرره",
     INVALID_STATUS: "حالة العنصر لا تسمح بهذا الإجراء",
     MISSING_DATA: "بيانات ناقصة",
     MISSING_REASON: "يجب إدخال سبب الرفض",
@@ -442,6 +443,23 @@ export function getErrorMessage(code: string, fallback?: string): string {
     PERMISSION_ERROR: "تعذر التحقق من الصلاحيات",
     LIMIT_ERROR: "تعذر التحقق من الحد المالي",
     PRODUCTS_ERROR: "تعذر التحقق من المنتجات",
+    INVALID_ACTION: "إجراء غير معروف على المصروف",
+    DECISION_FAILED: "تعذر تنفيذ القرار، يرجى المحاولة لاحقاً",
+    AUDIT_WRITE_FAILED:
+      "القرار لم يُحفظ: تعذر تسجيله في سجل النشاط. لم يتغير المصروف — أعد المحاولة",
+    AUDIT_ACTOR_MISMATCH:
+      "القرار لم يُحفظ: سجل النشاط لم يُنسب إلى المستخدم الصحيح. لم يتغير المصروف — أعد المحاولة",
+    CASH_MOVEMENT_REQUIRED:
+      "مصروف نقدي لا يمكن اعتماده قبل تحديد الصندوق الذي تخرج منه الفلوس",
+    CASH_MOVEMENT_MISMATCH:
+      "القرار لم يُحفظ: حركة الصندوق غير مطابقة للمبلغ أو الصندوق — راجع الحركة وأعد المحاولة",
+    CASH_MOVEMENT_MISSING:
+      "القرار لم يُحفظ: حركة الصندوق لم تُكتب. لم يتغير المصروف — أعد المحاولة",
+    CASH_BALANCE_INCONSISTENT:
+      "رصيد الصندوق لا يطابق حركاته — راجع الصندوق قبل الاعتماد",
+    DECISION_FIELDS_READ_ONLY:
+      "حقول القرار لا تُعدّل من شاشة التعديل — القرار له مساره الخاص",
+    NO_ACTOR: "الطلب بلا مستخدم موثّق — سجّل الدخول وأعد المحاولة",
   };
 
   return messages[code] || fallback || "حدث خطأ غير متوقع";
