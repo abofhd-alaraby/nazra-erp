@@ -11,6 +11,7 @@
     "code": null,
     "cross_tenant_rows": 0,
     "estimated_fields": [],
+    "excluded_revenue": 0,
     "margin_basis": "line_items",
     "margin_rows": 1,
     "margin_state": "complete",
@@ -18,7 +19,9 @@
     "month_items_unapproved": 0,
     "partial_fields": [],
     "suspect_rows": 0,
-    "unknown_cost_rows": 0
+    "unassigned_tenant_rows": 0,
+    "unknown_cost_rows": 0,
+    "unregistered_tenant_rows": 0
   },
   "invoices_count": 1,
   "monthly_sales": [

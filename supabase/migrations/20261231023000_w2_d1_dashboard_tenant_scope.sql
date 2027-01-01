@@ -109,6 +109,15 @@ DECLARE
   -- (قرار المراجع) بنود الشهر اللي `ii.tenant_id` بتاعتها مش شركة الشركة: الفلتر
   -- بيستبعدها من البسط والمقام، والعدّاد ده بيعلن إن فيه صفوف اتستبعدت — بدل استبعاد صامت.
   v_cross_tenant int := 0;
+  -- (مراجعة الشريك، البند ١) «بند شركة تانية» ≠ «بند مستأجره غير مسجّل» ≠ «بند بلا مستأجر».
+  -- التلاتة بيتستبعدوا من الحساب، بس السبب مختلف: الأول شركة مسجّلة تانية، والتاني
+  -- مرجع مستأجر مش موجود في `public.tenants` أصلًا، والتالت الصف مالوش مستأجر.
+  -- خلطهم في عدّاد واحد بيدّي سبب غلط، فكل واحد ليه عدّاده.
+  v_cross_tenant_unregistered int := 0;
+  v_cross_tenant_unassigned int := 0;
+  -- (مراجعة الشريك، البند ٢) القدّ النقدي للاستبعاد: الواجهة كانت بتعرض العدد بس،
+  -- والإيراد المعروض ممكن يكون على أساس أوسع من نطاق الهامش. المبلغ ده بيقول القدّ.
+  v_cross_tenant_amount numeric := 0;
   -- (مراجعة ١٠١، البند ٤) بنود موجودة وإيرادها صفر ⇒ النسبة مش محسوبة، مش ٠٪.
   v_zero_revenue boolean := false;
   v_thirty timestamptz := now() - interval '30 days';
@@ -253,9 +262,15 @@ BEGIN
   -- (مراجعة الشريك، البند ١٠) نفس أساس الهامش بالحرف: فاتورة **معتمدة** في نافذة الشهر،
   -- وبند `ii.tenant_id` مش شركة الشركة. قبل كده كان الأساس أوسع (كل الفواتير) فالعدّاد
   -- كان بينسب استبعادًا لأسباب أوسع من الحساب اللي بيتكلم عنه.
-  SELECT count(*) INTO v_cross_tenant
+  SELECT
+    count(*) FILTER (WHERE ii.tenant_id IS NOT NULL AND tn.id IS NOT NULL),
+    count(*) FILTER (WHERE ii.tenant_id IS NOT NULL AND tn.id IS NULL),
+    count(*) FILTER (WHERE ii.tenant_id IS NULL),
+    COALESCE(sum(ii.unit_price * ii.quantity), 0)
+  INTO v_cross_tenant, v_cross_tenant_unregistered, v_cross_tenant_unassigned, v_cross_tenant_amount
   FROM invoice_items ii
   JOIN invoices inv ON inv.id = ii.invoice_id
+  LEFT JOIN public.tenants tn ON tn.id = ii.tenant_id
   WHERE inv.tenant_id = v_tenant
     AND inv.created_at >= v_month_start
     AND public.is_approved_invoice(inv.status, inv.approval_status)
@@ -348,6 +363,12 @@ BEGIN
       'month_items_unapproved', v_month_items_unapproved,
       'month_items_cancelled', v_month_items_cancelled,
       'cross_tenant_rows', v_cross_tenant,
+      -- (مراجعة الشريك، البند ١) مستأجر مش مسجّل في `public.tenants` ≠ شركة مسجّلة تانية.
+      'unregistered_tenant_rows', v_cross_tenant_unregistered,
+      -- (مراجعة الشريك، البند ١) الصف مالوش مستأجر خالص — مش «شركة تانية» ومش «غير مسجّل».
+      'unassigned_tenant_rows', v_cross_tenant_unassigned,
+      -- (مراجعة الشريك، البند ٢) قدّ الإيراد المستبعد بفلتر الشركة، بالجنيه، من نفس الصفوف.
+      'excluded_revenue', v_cross_tenant_amount,
       -- (مراجعة الشريك، البند ٤) تغطية الاعتماد على محورها: عشان «الإيراد الصفري»
       -- ما يغطّيش «الموافقة الجزئية» لما الحالتين يجتمعوا.
       'approval_state', CASE
@@ -486,6 +507,11 @@ begin
   if _d !~ '''month_items_cancelled''' then raise exception 'W2-D1: البنود الملغية مش مفصولة عن غير المعتمدة'; end if;
   if _d !~ '''approval_state''' then raise exception 'W2-D1: تغطية الاعتماد مش معلنة على محورها'; end if;
   if _d !~ '''cross_tenant_rows''' then raise exception 'W2-D1: البنود المستبعدة بفلتر الشركة مش معلنة'; end if;
+  -- (مراجعة الشريك، البند ١) التلات حالات مفصولة في الرد، ومفيش خلط بينهم.
+  if _d !~ '''unregistered_tenant_rows''' then raise exception 'W2-D1: البنود اللي مستأجرها مش مسجّل مش معلنة لوحدها'; end if;
+  if _d !~ '''unassigned_tenant_rows''' then raise exception 'W2-D1: البنود اللي مالهاش مستأجر مش معلنة لوحدها'; end if;
+  -- (مراجعة الشريك، البند ٢) القدّ النقدي للاستبعاد معلن، مش العدد بس.
+  if _d !~ '''excluded_revenue''' then raise exception 'W2-D1: مبلغ الإيراد المستبعد مش معلن'; end if;
   if _d !~ '''cancelled_only''' then raise exception 'W2-D1: شهر كل فواتيره ملغية بيتحسب «مفيش بنود»'; end if;
   -- (مراجعة ١٠١، البند ٤) العدّاد ما بيتصفّرش في فرع الحجب: ممنوع أي تصفير صريح ليه.
   if _d ~ 'v_unknown_cost\s*:=\s*0' then

@@ -436,6 +436,28 @@ fi
 # في وضع الغلاف ⇒ PASS، والغياب أو عدم النداء ⇒ FAIL.
 # النداء بيتم بأدمن: بوابة المال بترفض مستخدم بلا صلاحية مبالغ قبل الجسم،
 # فالفحص كان هيفشل لسبب مالوش علاقة بالغلاف.
+# T34 (مراجعة الشريك، البند ١) «بند شركة مسجّلة تانية» ≠ «بند مستأجره غير مسجّل» ≠ «بند بلا مستأجر».
+# الحالة التانية مش قابلة للوجود أصلًا: فيه مفتاح خارجي على `invoice_items.tenant_id` بيرفض
+# مستأجر مش مسجّل (T34d بيثبت ده بالفشل الصريح). فالعدّاد بتاعها بيفضل صفر **لأن القاعدة
+# بتمنعها**، مش لأن حد افترض كده.
+XT3_SQL="$(mk_invoice '33333333-0000-0000-0000-0000000000e1' 'W2-D1-XT3' '99999999-0000-0000-0000-000000000003' 10 'now()' 0)
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e1','99999999-0000-0000-0000-000000000003',1,10,10,'$TB');
+update public.invoices set approval_status='approved', status='approved' where id='33333333-0000-0000-0000-0000000000e1';"
+OUT_XT3=$(probe "$XT3_SQL")
+expect_eq "T34 بند شركة مسجّلة تانية في عدّاده" '"cross_tenant_rows": 1' "$(printf '%s' "$OUT_XT3" | grep -o '\"cross_tenant_rows\": [0-9]*')"
+expect_eq "T34b بند شركة مسجّلة تانية مش في عدّاد «غير مسجّل»" '"unregistered_tenant_rows": 0' "$(printf '%s' "$OUT_XT3" | grep -o '\"unregistered_tenant_rows\": [0-9]*')"
+expect_eq "T34c قدّ الإيراد المستبعد معلن بالجنيه" '"excluded_revenue": 10.00' "$(printf '%s' "$OUT_XT3" | grep -o '\"excluded_revenue\": [^,}]*')"
+# T34d «مستأجر غير مسجّل» مرفوض على مستوى القاعدة: الفحص هنا بيفشل صريح لو المفتاح اتشال يوم.
+XT_BAD=$("${PSQL[@]}" -c "begin; insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('33333333-0000-0000-0000-0000000000e3','W2-D1-XT5','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001',now()); insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000e3','99999999-0000-0000-0000-000000000003',1,10,10,'77777777-0000-0000-0000-0000000000ee'); rollback;" 2>&1)
+expect_eq "T34d مستأجر مش مسجّل مرفوض بالمفتاح الخارجي" 'fk' "$(printf '%s' "$XT_BAD" | grep -qi 'invoice_items_tenant_id_fkey' && echo fk || echo "$(printf '%s' "$XT_BAD" | tail -1 | head -c 120)")"
+
+# T35 (مراجعة الشريك، البند ١) «بند بلا مستأجر» كمان مش قابل للوجود: الإدخال نفسه مرفوض
+# على مستوى القاعدة. فالعدّاد التالت بيفضل صفر **لأن القاعدة بتمنع الصف**، والفحص هنا
+# بيثبت الرفض مش بيفترضه.
+XT_FILL=$("${PSQL[@]}" -c "begin; insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('33333333-0000-0000-0000-0000000000e4','W2-D1-XT6','pending','pending','$TA',10,10,'88888888-0000-0000-0000-000000000001',now()); insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values ('33333333-0000-0000-0000-0000000000f7','33333333-0000-0000-0000-0000000000e4','99999999-0000-0000-0000-000000000003',1,10,10,null); rollback;" 2>&1)
+expect_eq "T35 بند بلا مستأجر مرفوض على مستوى القاعدة" 'rejected' "$(printf '%s' "$XT_FILL" | grep -qi 'ERROR' && echo rejected || echo "$(printf '%s' "$XT_FILL" | tail -1 | head -c 120)")"
+expect_eq "T35b العدّاد التالت صفر لأن الصف مش موجود أصلًا" '"unassigned_tenant_rows": 0' "$(printf '%s' "$OUT_XT3" | grep -o '\"unassigned_tenant_rows\": [0-9]*')"
+
 IMPL='public._money_impl_get_dashboard_overview()'
 def_md5() { "${PSQL[@]}" -c "select coalesce(md5(pg_get_functiondef(to_regprocedure('$1'))),'NULL')"; }
 acl_snapshot() { "${PSQL[@]}" -c "select coalesce(string_agg(x, '|' order by x),'NULL') from (select p.oid::regprocedure::text || ':' || coalesce(array_to_string(p.proacl, ','), 'NULL') as x from pg_proc p where p.oid in (to_regprocedure('$PUB'), to_regprocedure('$IMPL'))) s"; }

@@ -13,6 +13,7 @@
     "estimated_fields": [
       "gross_margin_value"
     ],
+    "excluded_revenue": 0,
     "margin_basis": "line_items",
     "margin_rows": 1,
     "margin_state": "estimated",
@@ -20,7 +21,9 @@
     "month_items_unapproved": 0,
     "partial_fields": [],
     "suspect_rows": 0,
-    "unknown_cost_rows": 1
+    "unassigned_tenant_rows": 0,
+    "unknown_cost_rows": 1,
+    "unregistered_tenant_rows": 0
   },
   "invoices_count": 1,
   "monthly_sales": [

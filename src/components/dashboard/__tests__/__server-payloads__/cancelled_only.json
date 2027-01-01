@@ -11,6 +11,7 @@
     "code": "DASHBOARD_MARGIN_CANCELLED_ONLY",
     "cross_tenant_rows": 0,
     "estimated_fields": [],
+    "excluded_revenue": 0,
     "margin_basis": "line_items",
     "margin_rows": 0,
     "margin_state": "cancelled_only",
@@ -21,7 +22,9 @@
       "gross_margin_pct"
     ],
     "suspect_rows": 0,
-    "unknown_cost_rows": 0
+    "unassigned_tenant_rows": 0,
+    "unknown_cost_rows": 0,
+    "unregistered_tenant_rows": 0
   },
   "invoices_count": 1,
   "monthly_sales": [],
