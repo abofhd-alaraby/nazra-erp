@@ -71,15 +71,28 @@ const sha256File = (p) =>
 
 // the body Postgres stores as prosrc: the text between the dollar-quote tags of
 // the last definition of the function in the file
+// The key of a registry entry is the full signature, not the bare name: two overloads
+// of one name are two different functions, and a name-keyed registry lets one hide the
+// other while the gate reports the object as guarded.
+const normArgs = (t) => t.replace(/\s+/g, " ").trim().toLowerCase();
+const sigOf = (object) => {
+  const m = object.match(/^\s*([\w.]+)\s*(?:\(((?:[^()]|\([^()]*\))*)\))?\s*$/);
+  if (!m) return null;
+  return { name: m[1].split(".").pop(), args: normArgs(m[2] ?? "") };
+};
+
 function bodyOf(sql, object) {
-  const name = object.split(".").pop();
+  const sig = sigOf(object);
+  if (!sig) return null;
+  const name = sig.name;
   const re = new RegExp(
-    `CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:[\\w]+\\.)?${name}\\s*\\(`,
+    `CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:[\\w]+\\.)?${name}\\s*\\(((?:[^()]|\\([^()]*\\))*)\\)`,
     "gi",
   );
   let found = null;
   let m;
   while ((m = re.exec(sql))) {
+    if (normArgs(m[1]) !== sig.args) continue; // a different overload, not this one
     const rest = sql.slice(m.index + m[0].length);
     const a = rest.match(/\bAS\s+(\$[A-Za-z_0-9]*\$)/i);
     if (!a) continue;
@@ -100,21 +113,21 @@ function bodyOf(sql, object) {
 // version order that defines the object. An entry pointing at an earlier one
 // describes a body the baseline no longer produces - green, and out of date.
 function lastDefinitions(objects, migrations) {
-  const want = new Map(
-    objects.map((o) => [o.split(".").pop().toLowerCase(), o]),
-  );
+  const want = new Map(objects.map((o) => [o.toLowerCase(), o]));
   const last = new Map();
   for (const p of [...migrations].sort()) {
     if (!existsSync(p)) continue;
     const sql = readFileSync(p, "utf8");
     if (!/CREATE\s+(OR\s+REPLACE\s+)?FUNCTION/i.test(sql)) continue;
-    for (const [name, object] of want) {
+    for (const [key, object] of want) {
+      const sig = sigOf(object);
+      if (!sig) continue;
       if (
-        !new RegExp(`FUNCTION\\s+(?:[\\w]+\\.)?${name}\\s*\\(`, "i").test(sql)
+        !new RegExp(`FUNCTION\\s+(?:[\\w]+\\.)?${sig.name}\\s*\\(`, "i").test(sql)
       )
         continue;
       const b = bodyOf(sql, object);
-      if (b) last.set(name, { path: p, ...b });
+      if (b) last.set(key, { path: p, ...b });
     }
   }
   return last;
@@ -161,10 +174,13 @@ function check({ registryPath, baselinePath }) {
 
   const baseline = new Map();
   if (!existsSync(baselinePath)) {
-    errors.push(
-      `no migration baseline at ${baselinePath} — provenance cannot be checked, so this gate cannot pass`,
+    // Absence of the source is not a violation: nothing was compared, so nothing was
+    // found. 1 says "a violation was found"; 2 says "cannot check". Same convention as
+    // the immutability gate, which exits 2 when its baseline is missing.
+    console.error(
+      `FAIL: no migration baseline at ${baselinePath} - provenance cannot be checked, and a gate that cannot check is not a gate. This exits 2 (cannot check), not 1.`,
     );
-    return { errors, warnings, entries, checked: 0 };
+    process.exit(2);
   }
   let rawRegistry;
   try {
@@ -259,7 +275,7 @@ function check({ registryPath, baselinePath }) {
         `${where}: recorded length ${e.length} but the baseline body is ${body.length} — the fingerprint is from another body (the #89 shape)`,
       );
     }
-    const latest = lastDef.get(e.object.split(".").pop().toLowerCase());
+    const latest = lastDef.get(e.object.toLowerCase());
     if (latest && latest.path !== e.migration) {
       errors.push(
         `${where}: stale - the baseline's last definition of ${e.object} is in ${latest.path} (${latest.md5}, ${latest.length}); re-register from there`,
@@ -367,6 +383,11 @@ function selftest() {
         }),
       ],
       0,
+    ],
+    [
+      "the key is the signature, not the name (an overload does not answer for another)",
+      [head, entry({ object: "public.alpha(text)" })],
+      1,
     ],
     [
       "a guard with no head_sha fails (a run id is not a tree)",
