@@ -203,3 +203,66 @@ describe("FinancialKPIRow — الموبايل والأساس", () => {
     expect(card?.getAttribute("title")).toContain("مفيش بنود");
   });
 });
+
+describe("FinancialKPIRow — السبب ظاهر على الموبايل كنص", () => {
+  const chipFor = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll("button")).find((b) =>
+      (b.textContent ?? "").includes("الهامش"),
+    );
+
+  it("بنود مش من شركتنا: السبب نفسه نص ظاهر في الشريحة، مش سمة", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: null,
+          grossMarginPct: null,
+          integrity: {
+            code: "DASHBOARD_DATA_INCOMPLETE",
+            partial_fields: ["gross_margin_value", "gross_margin_pct"],
+            suspect_rows: 1,
+          },
+        }}
+      />,
+    );
+    expect(chipFor(container)?.textContent).toContain("بنود مش من شركتنا");
+  });
+
+  it("النسبة المحجوبة: الشريحة بتقول إن الرقم هو الهامش", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: 250,
+          grossMarginPct: null,
+          integrity: {
+            code: "DASHBOARD_DATA_INCOMPLETE",
+            partial_fields: ["gross_margin_pct"],
+          },
+        }}
+      />,
+    );
+    expect(chipFor(container)?.textContent).toContain("النسبة غير متاحة");
+  });
+
+  it("شهر بلا بنود: الشريحة بتقول مفيش بنود ومش صفر", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: null,
+          grossMarginPct: null,
+          integrity: {
+            code: null,
+            margin_rows: 0,
+            partial_fields: ["gross_margin_value", "gross_margin_pct"],
+          },
+        }}
+      />,
+    );
+    expect(chipFor(container)?.textContent).toContain("مفيش بنود الشهر");
+  });
+});

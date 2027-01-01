@@ -56,27 +56,30 @@ jobs:
       # (مراجعة #101، البند ١) الهدف المؤقت بيتحدد إيجابيًا قبل أي كتابة: البوابة هي
       # اللي بتبني القاعدة، فبتحط علامة «هدف تجهيز» على القاعدة، والتجهيز بيسلّم اسم
       # الهدف المعلن. مفيش استنتاج من العنوان أو الشبكة.
-      - name: تجهيز البيانات على هدف معلن
+      # (مراجعة 101) الهدف المؤقت بيتعمل **جوّه التشغيل ده**: البوابة بتولّد توكن،
+      # وبتعمل قاعدة جديدة اسمها `w2d1_<التوكن>` من نسخة القاعدة المبنية، وبتعلّمها
+      # بنفس التوكن. حارس التجهيز بيشترط الاسم ده + العلامة، فقاعدة موجودة قبل كده
+      # مستحيل تعدّي. وكل القياس بعد كده بيشتغل على القاعدة الجديدة.
+      - name: هدف مؤقت جديد للتشغيل ده
         run: |
           set -euo pipefail
           DBU=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
           if [ -z "$DBU" ]; then echo "::error::W2-D1: مقدرتش أقرا DB_URL"; exit 2; fi
-          echo "DB_URL=$DBU" > /tmp/d1-dburl
-          # (مراجعة 101) العلامة مربوطة بتوكن التشغيل ده: البوابة بتولّده، بتحطه في علامة
-          # القاعدة، وبتسلّمه للتجهيز — فعلامة تشغيل قديم مش بتعدّي.
-          TOKEN="$(date -u +%Y%m%dT%H%M%S)-${GITHUB_RUN_ID:-local}-${RANDOM}"
-          psql "$DBU" -X -q -v ON_ERROR_STOP=1 -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET:' || '$TOKEN'); end \$\$"
-          TARGET=$(psql "$DBU" -X -At -c "select current_database()")
-          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -v fixture_target="$TARGET" -v fixture_token="$TOKEN" -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
+          TOKEN="${GITHUB_RUN_ID:-local}-$(date -u +%Y%m%dT%H%M%S)-${RANDOM}"
+          TARGET="w2d1_${TOKEN}"
+          BASE=$(psql "$DBU" -X -At -c 'select current_database()')
+          psql "$DBU" -X -q -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()" > /dev/null
+          psql "$DBU" -X -q -v ON_ERROR_STOP=1 -c "create database \"$TARGET\" template \"$BASE\""
+          NEWURL=$(printf '%s' "$DBU" | sed -E "s#/[^/?]+(\?|$)#/$TARGET\1#")
+          psql "$NEWURL" -X -q -v ON_ERROR_STOP=1 -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET:' || '$TOKEN'); end \$\$"
+          { echo "DB_URL=$NEWURL"; echo "W2D1_TOKEN=$TOKEN"; } > /tmp/d1-dburl
+          if ! psql "$NEWURL" -X -q -v ON_ERROR_STOP=1 -v fixture_target="$TARGET" -v fixture_token="$TOKEN" -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
             echo "::error::W2-D1: بيانات الاختبار فشلت — $(grep -i error /tmp/d1-fixture.txt | head -2 | tr '\n' ' ' | cut -c1-600)"
             exit 1
           fi
-          cat /tmp/d1-fixture.txt | tail -3
+          tail -2 /tmp/d1-fixture.txt
+          echo "::notice::W2-D1: هدف التشغيل = $TARGET"
 
-      # (مراجعة #101، البندان ٤ و٦) القياس كله في سكربت واحد: حالة قبل الحزمة →
-      # تطبيق → **التعريف النافذ** مقارن بنص الحزمة → الاختبارات → تراجع → مقارنة
-      # الحالة بالأولى. المقارنة من برّه إطار الحزمة، والأمر اللي بين التطبيق
-      # والتراجع هو اللي بيشغّل التعريف النافذ والاختبارات.
       - name: الحزمة والتراجع — قياس من برّه
         run: |
           set -euo pipefail

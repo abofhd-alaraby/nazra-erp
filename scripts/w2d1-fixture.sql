@@ -7,7 +7,9 @@
 -- الشكل — تلات شروط إيجابية قبل أول كتابة:
 --   ١) المشغّل بيسلّم اسم القاعدة اللي فاكر إنه بيكتب عليها:
 --        psql -v fixture_target=<اسم القاعدة> -v fixture_token=<توكن> -f scripts/w2d1-fixture.sql
---   ٢) الاسم لازم يطابق `current_database()` بالحرف.
+--   ٢) الاسم لازم يطابق `current_database()` بالحرف، **والقاعدة نفسها لازم تكون
+--      اسمها `w2d1_<التوكن>`** — يعني اتعملت في التشغيل ده (قاعدة قديمة مستحيل
+--      تحمل توكن ما كانش موجود).
 --   ٣) القاعدة لازم تكون معلَّمة **بنفس التوكن**: التعليق على القاعدة لازم يساوي
 --      `W2D1-FIXTURE-TARGET:<التوكن>`. اللي بيبني القاعدة بيحط العلامة بالتوكن ده
 --      في نفس التشغيل، فعلامة من تشغيل قديم مش بتعدّي. مفيش استنتاج من العنوان أو
@@ -49,8 +51,15 @@ begin
     raise exception 'W2-D1 fixture: الهدف المعلن (%) مش القاعدة المتصلة (%) — مفيش كتابة',
       _declared, current_database();
   end if;
-  if _token is null or btrim(_token) = '' then
-    raise exception 'W2-D1 fixture: توكن التشغيل فاضي — مفيش كتابة';
+  if _token is null or _token !~ '^[A-Za-z0-9_-]{8,64}$' then
+    raise exception 'W2-D1 fixture: توكن التشغيل مش صالح (لازم ٨-٦٤ حرفًا: حروف/أرقام/-/_) — مفيش كتابة';
+  end if;
+  -- (مراجعة 101) الهدف نفسه لازم يكون **اتعمل في التشغيل ده**: اسم القاعدة لازم يكون
+  -- `w2d1_<التوكن>`. التوكن بيتولّد جوّه التشغيل، فقاعدة موجودة قبل كده مستحيل تحمل
+  -- اسمه — يعني العلامة مش مجرد لافتة على قاعدة قديمة.
+  if current_database() <> 'w2d1_' || _token then
+    raise exception 'W2-D1 fixture: القاعدة % مش هدف التشغيل ده (المطلوب w2d1_%) — مفيش كتابة',
+      current_database(), _token;
   end if;
   select shobj_description(oid, 'pg_database') into _marker
     from pg_database where datname = current_database();

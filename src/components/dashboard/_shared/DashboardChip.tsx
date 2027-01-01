@@ -53,8 +53,10 @@ interface DashboardChipProps {
   trend?: number | null;
   /** short state badge shown in the chip itself (e.g. «تقديري» / «ناقص») */
   marker?: string;
-  /** full reason, carried as title + aria-label so the compact strip still says why */
+  /** full reason, carried as title + aria-label (tooltip + screen readers) */
   hint?: string;
+  /** short reason rendered as a **visible second line** — a phone has no hover */
+  note?: string;
 }
 
 /**
@@ -70,6 +72,7 @@ export const DashboardChip = memo(function DashboardChip({
   trend,
   marker,
   hint,
+  note,
 }: DashboardChipProps) {
   const navigate = useNavigate();
   const t = toneClasses[tone];
@@ -83,13 +86,15 @@ export const DashboardChip = memo(function DashboardChip({
       onMouseEnter={onHover}
       onTouchStart={onHover}
       className={cn(
-        "shrink-0 inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-medium border",
+        "shrink-0 inline-flex px-3 rounded-lg text-xs font-medium border",
         "text-foreground transition-all duration-200 active:scale-95",
+        note ? "flex-col items-start justify-center gap-0.5 py-1" : "items-center gap-1.5 h-9",
         t.bg,
       )}
       title={hint}
       aria-label={`${label}: ${value}${marker ? ` (${marker})` : ""}${hint ? ` — ${hint}` : ""}`}
     >
+      <span className="inline-flex items-center gap-1.5">
       <Icon className={cn("h-3.5 w-3.5 shrink-0", t.icon)} />
       <span className="truncate max-w-[110px]">{label}</span>
       <span
@@ -118,6 +123,12 @@ export const DashboardChip = memo(function DashboardChip({
             <TrendingDown className="h-2.5 w-2.5" />
           )}
           {formatPercent(Math.abs(trend) / 100, 0)}
+        </span>
+      )}
+      </span>
+      {note && (
+        <span className="text-3xs text-muted-foreground leading-tight text-start">
+          {note}
         </span>
       )}
     </button>

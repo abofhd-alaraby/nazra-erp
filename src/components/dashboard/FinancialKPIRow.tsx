@@ -62,6 +62,8 @@ interface KpiCard {
   integrityCode?: string;
   /** the amount is present but rests on an unknown cost — show it as an estimate */
   estimated?: boolean;
+  /** short reason shown as a visible second line on the mobile chip (no hover there) */
+  mobileNote?: string;
 }
 
 const fmtCurrency = (n: number) => formatCompactEGP(n);
@@ -277,6 +279,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
           ? {
               value: fmtCurrency(data.grossMarginValue as number),
               title: MARGIN_PCT_WITHHELD_REASON,
+              mobileNote: "النسبة غير متاحة — الرقم ده الهامش",
               hint: marginEstimated
                 ? `النسبة غير متاحة — ده الهامش · ${MARGIN_ESTIMATED_HINT}`
                 : "النسبة غير متاحة — ده الهامش",
@@ -287,6 +290,9 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
           : {
               value: "غير متاح",
               title: noMarginRows ? MARGIN_NO_ROWS_REASON : MARGIN_BOTH_WITHHELD_REASON,
+              mobileNote: noMarginRows
+                ? "مفيش بنود الشهر — مش صفر"
+                : "بنود مش من شركتنا — الرقم مش كامل",
               hint: "بيانات ناقصة — مش صفر",
               tone: "info",
               integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
@@ -399,6 +405,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
                   : undefined
             }
             hint={c.title ?? c.hint}
+            note={c.mobileNote}
           />
         ))}
       </div>

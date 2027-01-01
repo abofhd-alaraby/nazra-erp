@@ -1,5 +1,13 @@
-import subprocess, json, re
-PSQL=["psql","-h","/tmp","-p","55432","-U","postgres","-X","-q","-tA","-f","-"]
+import os, subprocess, sys, json, re
+# (مراجعة 101) الهارنس ده بيعدّل بيانات. بيمشي بنفس عقد التجهيز: التوكن بيتولّد برّه،
+# والقاعدة لازم تكون اسمها w2d1_<التوكن> — يعني اتعملت في التشغيل ده. غير كده مفيش كتابة.
+TOKEN = os.environ.get("W2D1_TOKEN", "")
+DBNAME = os.environ.get("W2D1_DB", "w2d1_" + TOKEN if TOKEN else "")
+if not TOKEN or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", TOKEN):
+    sys.exit("W2D1 harness: مفيش W2D1_TOKEN صالح — مفيش تشغيل")
+if DBNAME != "w2d1_" + TOKEN:
+    sys.exit(f"W2D1 harness: القاعدة {DBNAME} مش w2d1_{TOKEN} — مفيش تشغيل")
+PSQL=["psql","-h","/tmp","-p","55432","-U","postgres","-d",DBNAME,"-X","-q","-tA","-f","-"]
 TA="11111111-1111-1111-1111-111111111111"; TB="22222222-2222-2222-2222-222222222222"
 U="aaaaaaaa-0000-0000-0000-000000000001"; C="88888888-0000-0000-0000-000000000001"
 PA="99999999-0000-0000-0000-000000000001"; PB="99999999-0000-0000-0000-000000000002"; PC="99999999-0000-0000-0000-000000000003"

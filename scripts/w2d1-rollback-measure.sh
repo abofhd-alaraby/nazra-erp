@@ -26,6 +26,17 @@ ANCHOR=$(basename "$MIG")
 fp() { psql "$DB" -X -At -f scripts/w2-schema-fingerprint.sql 2>/dev/null | sort > "$1"; echo "$1 lines=$(wc -l < "$1") md5=$(md5sum < "$1" | cut -d' ' -f1)"; }
 
 fp /tmp/w2d1-rm-before.txt
+
+# (مراجعة 101) منح الدوال قبل الحزمة: فحص التعريف النافذ بيقارن منح الهدف باللي كان
+# قبله — مش بيطبعها بس. الحزمة بتستخدم CREATE OR REPLACE، والمنح لازم تفضل زي ما هي.
+psql "$DB" -X -At -F'|' -c "
+  select p.oid::text || '|' || coalesce(array_to_string(p.proacl, ','), 'NULL')
+  from pg_proc p
+  where p.oid in (to_regprocedure('public.get_dashboard_overview()'),
+                  to_regprocedure('public._money_impl_get_dashboard_overview()'))" > /tmp/w2d1-acl-before.txt 2>/dev/null
+echo "/tmp/w2d1-acl-before.txt lines=$(wc -l < /tmp/w2d1-acl-before.txt)"
+export W2D1_ACL_BEFORE=/tmp/w2d1-acl-before.txt
+
 if ! psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$MIG" > /tmp/w2d1-rm-apply.txt 2>&1; then
   echo "::error::W2-D1 rollback: التطبيق فشل — $(grep -i error /tmp/w2d1-rm-apply.txt | head -2 | tr '\n' ' ' | cut -c1-500)"
   exit 1

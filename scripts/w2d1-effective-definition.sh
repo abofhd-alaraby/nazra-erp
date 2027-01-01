@@ -75,6 +75,28 @@ check_prop() { # key expected
     exit 1
   fi
 }
+# (مراجعة 101) المنح: مقارنة بقيمة متوقعة (اللي كانت قبل الحزمة)، مش طباعة بس.
+# الهدف المتوقع بيجي من قياس التراجع؛ ولو مش موجود (تشغيل مستقل) الفحص بيقوله صريح
+# بدل ما يدّعي إنه غطّى المنح.
+TARGET_OID=$(psql "$DB" -X -At -c "select to_regprocedure('$TARGET')::oid")
+ACL_NOW=$(psql "$DB" -X -At -F'|' -c "
+  select p.oid::text || '|' || coalesce(array_to_string(p.proacl, ','), 'NULL')
+  from pg_proc p where p.oid = to_regprocedure('$TARGET')")
+if [ -n "${W2D1_ACL_BEFORE:-}" ] && [ -f "${W2D1_ACL_BEFORE}" ]; then
+  ACL_WANT=$(grep -F "$TARGET_OID|" "$W2D1_ACL_BEFORE" | head -1)
+  if [ -z "$ACL_WANT" ]; then
+    echo "::error::W2-D1 effective: مفيش منح مسجّل للهدف $TARGET قبل الحزمة — مش هعتبره مطابق"
+    exit 1
+  fi
+  if [ "$ACL_NOW" != "$ACL_WANT" ]; then
+    echo "::error::W2-D1 effective: منح الهدف اتغيّرت — قبل: $ACL_WANT · بعد: $ACL_NOW"
+    exit 1
+  fi
+  echo "EFFECTIVE-DEFINITION: منح الهدف زي ما كانت قبل الحزمة ($ACL_NOW)"
+else
+  echo "EFFECTIVE-DEFINITION: تحذير — مفيش لقطة منح قبل الحزمة (W2D1_ACL_BEFORE)، فالمنح اتطبعوا وما اتقارنوش"
+fi
+
 check_prop language plpgsql
 check_prop security_definer true
 check_prop volatility s
