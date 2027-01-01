@@ -148,15 +148,17 @@ export function denialClient(
   options: Record<string, unknown> & { context?: () => DenialContext } = {},
 ) {
   const { context = () => ({}), ...clientOptions } = options;
-  let client: any;
-  const report = makeDenialReporter((fn, args) => client.rpc(fn, args));
+  // The reporter needs the client and the client needs the reporter. A holder keeps
+  // the one assignment and the one value: nothing is reassigned after it is set.
+  const holder: { client?: any } = {};
+  const report = makeDenialReporter((fn, args) => holder.client.rpc(fn, args));
   const baseFetch = (clientOptions.fetch as typeof fetch) ?? fetch;
-  client = createClient(url, key, {
+  holder.client = createClient(url, key, {
     ...clientOptions,
     global: {
       ...((clientOptions.global as Record<string, unknown>) ?? {}),
       fetch: withDenialReporting(report, baseFetch, context),
     },
   });
-  return client;
+  return holder.client;
 }

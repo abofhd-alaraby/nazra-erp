@@ -121,9 +121,9 @@ function disableJsPdfInternalArabicProcessing(): void {
 
   // Also neutralize processArabic on the API itself so getStringUnitWidth doesn't call it
   if (api.processArabic) {
-    api.processArabic = function () {
-      if (typeof arguments[0] === "string") return arguments[0];
-      return arguments[0];
+    api.processArabic = function (...args: unknown[]) {
+      if (typeof args[0] === "string") return args[0];
+      return args[0];
     };
   }
   if (api.__arabicParser__) {

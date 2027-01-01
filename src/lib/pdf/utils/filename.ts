@@ -10,6 +10,11 @@
  */
 
 const BIDI_RE = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+// U+0000-U+001F and U+007F are stripped from a filename before it is handed to the
+// download: a control character in a filename can truncate or escape the name in a
+// shell. The rule reads control characters in a pattern as a security hazard; here
+// they are exactly what is being removed, so the pattern has to name them.
+// eslint-disable-next-line no-control-regex -- the control characters are the input being sanitised
 const CONTROL_RE = /[\u0000-\u001F\u007F]/g;
 const SEPARATOR_RE = /[\\/:*?"<>|]+/g; // OS-illegal on Windows + path separators
 const REPEAT_UNDERSCORE_RE = /_+/g;
