@@ -267,6 +267,10 @@ check "anon مالوش EXECUTE على deployment_target_ref" "$(q -c "select has
 check "anon مالوش EXECUTE على deployment_target_host" "$(q -c "select has_function_privilege('anon','public.deployment_target_host()','EXECUTE')::text")" "false"
 check "authenticated مالوش EXECUTE على deployment_environment" "$(q -c "select has_function_privilege('authenticated','public.deployment_environment()','EXECUTE')::text")" "false"
 check "postgres عنده EXECUTE" "$(q -c "select has_function_privilege('postgres','public.deployment_target_ref()','EXECUTE')::text")" "true"
+# PUBLIC نفسه: مفيش دور اسمه public، فالمقاس هو proacl — مدخل PUBLIC بيظهر كـ'=X/...'
+check "proacl مافيهوش مدخل PUBLIC (ref)" "$(q -c "select (proacl is null or proacl::text ~ '(^|[ {])=X/')::text from pg_proc where proname='deployment_target_ref'")" "false"
+check "proacl مافيهوش مدخل PUBLIC (host)" "$(q -c "select (proacl is null or proacl::text ~ '(^|[ {])=X/')::text from pg_proc where proname='deployment_target_host'")" "false"
+check "proacl فيه postgres و service_role" "$(q -c "select (proacl::text like '%postgres=X/postgres%' and proacl::text like '%service_role=X/postgres%')::text from pg_proc where proname='deployment_target_ref'")" "true"
 
 echo "== AA2. حزمة بتغيّر صف الهوية في نص المعاملة — سطر السجل مش مطابق للوجهة المعتمدة"
 # الاختبار اللي قبله (S) خلّى الهوية otherref — نرجّعها testref قبل الحالة دي.
