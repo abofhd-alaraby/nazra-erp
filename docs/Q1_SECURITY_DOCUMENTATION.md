@@ -166,16 +166,21 @@
 ### `approve-expense`
 **الغرض**: سير عمل الموافقة على المصروفات
 
-**التحققات**:
-1. ✅ Only admin/accountant can approve
-2. ✅ Cannot self-approve (except admin)
+**التحققات** (كلها في `public.decide_expense()` — نسخة واحدة، تستدعيها الشاشة من خلال الـEdge و`approve_expense_posted` من قاعدة البيانات، ومفيش نسخة تانية من أي قاعدة فيهم):
+1. ✅ Only admin/accountant can approve or reject
+2. ✅ Cannot decide your own expense — **approval AND rejection** (a rejection is not a safe alternative to an approval). One exception, the same everywhere: an admin of that company (`public.expense_self_decision_allowed`)
 3. ✅ Only pending expenses can be processed
 4. ✅ Rejection requires reason
 
+**نسبة الفعل للمستخدم** (`20270101120000`):
+- الفاعل بيتاخد من الهوية الموثّقة في الـEdge Function (`claims.sub`)، مش من قيمة في جسم الطلب، وبيتسجل قبل التحديث في `app.actor_id`.
+- `log_activity()` و`track_changes()` بيقروا الفاعل من `private.audit_actor()`، فـ`activity_logs.user_id` و`audit_trail.user_id` بينسبوا الفعل لصاحبه على مسار الرفض والاعتماد الاتنين.
+- لو سجل النشاط ما اتكتبش، القرار بيفشل بالكامل (`AUDIT_WRITE_FAILED`) — مفيش اعتماد بلا أثر.
+
 **العمليات عند الموافقة**:
 - Update expense status → 'approved'
-- Update cash_register balance
-- Create cash_transaction record
+- حركة النقدية بيكتبها ترجر `sync_expense_cash_movement` جوّه نفس المعاملة
+- ترحيل القيد (GL) بعد كده، وممكن يتستكمل لو فشل
 
 ---
 

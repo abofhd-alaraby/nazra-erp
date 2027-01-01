@@ -1,0 +1,199 @@
+-- test_expense_decision_actor.sql
+--
+-- The two decisions and the audit defect, on a database built from this commit's migrations.
+--
+--   * the reject path and the approve path both record the verified actor in
+--     public.activity_logs and public.audit_trail (before 20270101120000 they recorded
+--     00000000-0000-0000-0000-000000000000 and NULL, even though expenses.approved_by
+--     named the user);
+--   * the creator of an expense may not approve it AND may not reject it, with one admin
+--     exception, on every path (public.decide_expense and public.approve_expense_posted);
+--   * a failed audit write takes the decision with it: nothing is left half-written;
+--   * public.decide_expense() is service-role only.
+--
+-- Run it against a local database built from the migrations, then read the NOTICEs:
+--   psql "$DB_URL" -f supabase/tests/test_expense_decision_actor.sql
+-- It writes nothing: the whole file runs in one transaction that ends in ROLLBACK.
+
+BEGIN;
+
+SET request.headers = '{}';
+\set ON_ERROR_STOP on
+
+-- Fixtures. Fixed ids so the assertions can name them; everything is rolled back at the end.
+INSERT INTO public.tenants(id,name) VALUES ('11111111-1111-1111-1111-111111111111','اختبار قرار المصروف')
+  ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.user_tenants(user_id,tenant_id,is_default) VALUES
+ ('aaaaaaaa-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',true),
+ ('aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111',true),
+ ('aaaaaaaa-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111',true)
+  ON CONFLICT DO NOTHING;
+INSERT INTO public.user_roles(user_id,role,tenant_id) VALUES
+ ('aaaaaaaa-0000-0000-0000-000000000001','accountant','11111111-1111-1111-1111-111111111111'),
+ ('aaaaaaaa-0000-0000-0000-000000000002','accountant','11111111-1111-1111-1111-111111111111'),
+ ('aaaaaaaa-0000-0000-0000-000000000003','admin','11111111-1111-1111-1111-111111111111')
+  ON CONFLICT DO NOTHING;
+
+INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
+ ('eeeeeeee-0000-0000-0000-000000000011','11111111-1111-1111-1111-111111111111','EXP-R1',100,'cash','aaaaaaaa-0000-0000-0000-000000000001'),
+ ('eeeeeeee-0000-0000-0000-000000000012','11111111-1111-1111-1111-111111111111','EXP-A1',200,'cash','aaaaaaaa-0000-0000-0000-000000000001'),
+ ('eeeeeeee-0000-0000-0000-000000000013','11111111-1111-1111-1111-111111111111','EXP-S1',300,'cash','aaaaaaaa-0000-0000-0000-000000000001'),
+ ('eeeeeeee-0000-0000-0000-000000000014','11111111-1111-1111-1111-111111111111','EXP-S2',400,'cash','aaaaaaaa-0000-0000-0000-000000000001'),
+ ('eeeeeeee-0000-0000-0000-000000000015','11111111-1111-1111-1111-111111111111','EXP-ADM',500,'cash','aaaaaaaa-0000-0000-0000-000000000003'),
+ ('eeeeeeee-0000-0000-0000-000000000016','11111111-1111-1111-1111-111111111111','EXP-AUD',600,'cash','aaaaaaaa-0000-0000-0000-000000000001');
+
+-- 1. REJECT by an accountant who is not the creator: the audit row names that accountant.
+SELECT public.decide_expense('eeeeeeee-0000-0000-0000-000000000011','reject',
+        'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','مبلغ مش مطابق') IS NOT NULL AS rejected;
+
+-- 2. APPROVE by the same accountant on another expense.
+SELECT public.decide_expense('eeeeeeee-0000-0000-0000-000000000012','approve',
+        'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111') IS NOT NULL AS approved;
+
+DO $$
+DECLARE v_log record; v_trail record; v_status text; v_approved_by uuid;
+BEGIN
+  -- 1 + 2: attribution, on both audit tables, for both actions.
+  SELECT user_id, action INTO v_log FROM public.activity_logs
+   WHERE entity_id = 'eeeeeeee-0000-0000-0000-000000000011' AND action='update'
+   ORDER BY created_at DESC LIMIT 1;
+  IF v_log.user_id IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
+    RAISE EXCEPTION 'FAIL reject: activity_logs.user_id = % (expected the accountant)', v_log.user_id;
+  END IF;
+  SELECT user_id INTO v_trail FROM public.audit_trail
+   WHERE record_id = 'eeeeeeee-0000-0000-0000-000000000011' AND operation='UPDATE'
+   ORDER BY created_at DESC LIMIT 1;
+  IF v_trail.user_id IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
+    RAISE EXCEPTION 'FAIL reject: audit_trail.user_id = % (expected the accountant)', v_trail.user_id;
+  END IF;
+
+  SELECT user_id INTO v_log FROM public.activity_logs
+   WHERE entity_id = 'eeeeeeee-0000-0000-0000-000000000012' AND action='update'
+   ORDER BY created_at DESC LIMIT 1;
+  IF v_log.user_id IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
+    RAISE EXCEPTION 'FAIL approve: activity_logs.user_id = %', v_log.user_id;
+  END IF;
+  SELECT status, approved_by INTO v_status, v_approved_by FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+  IF v_status <> 'approved' OR v_approved_by IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
+    RAISE EXCEPTION 'FAIL approve: status=% approved_by=%', v_status, v_approved_by;
+  END IF;
+  RAISE NOTICE 'PASS 1+2 attribution: reject and approve both recorded the accountant on activity_logs and audit_trail';
+END $$;
+
+-- 3. The creator may not reject their own expense.
+DO $$
+DECLARE v_status text; v_code text;
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000013','reject',
+      'aaaaaaaa-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','عايز أرفضه');
+    RAISE EXCEPTION 'FAIL: creator rejected their own expense and it was accepted';
+  EXCEPTION WHEN others THEN
+    GET STACKED DIAGNOSTICS v_code = RETURNED_SQLSTATE;
+    IF SQLERRM NOT LIKE 'SELF_DECISION%' THEN RAISE; END IF;
+  END;
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000013';
+  IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: status changed to %', v_status; END IF;
+  RAISE NOTICE 'PASS 3 self-reject refused (sqlstate %) and the expense is still pending', v_code;
+END $$;
+
+-- 4. The creator may not approve their own expense either.
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000014','approve',
+      'aaaaaaaa-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: creator approved their own expense';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'SELF_DECISION%' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS 4 self-approve refused';
+END $$;
+
+-- 5. The admin exception is real, on the same rule, for the admin's own expense.
+DO $$
+DECLARE v_status text;
+BEGIN
+  PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000015','approve',
+    'aaaaaaaa-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111');
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000015';
+  IF v_status <> 'approved' THEN RAISE EXCEPTION 'FAIL: admin self-approval status %', v_status; END IF;
+  RAISE NOTICE 'PASS 5 admin may decide their own expense (one shared rule)';
+END $$;
+
+-- 6. A non-admin, non-accountant is refused before anything is written.
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000016','approve',
+      'aaaaaaaa-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: creator (accountant) approved their own expense in test 6';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'SELF_DECISION%' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS 6 creator blocked';
+END $$;
+
+-- 7. An audit write that fails takes the decision with it: nothing is left half-written.
+ALTER TABLE public.activity_logs ADD CONSTRAINT tmp_audit_block CHECK (false) NOT VALID;
+DO $$
+DECLARE v_status text; v_seen boolean := false;
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000016','reject',
+      'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','سبب');
+    RAISE EXCEPTION 'FAIL: the decision was accepted although the audit row could not be written';
+  EXCEPTION WHEN check_violation THEN
+    v_seen := true;
+  END;
+  IF NOT v_seen THEN RAISE EXCEPTION 'FAIL: expected the audit failure to raise'; END IF;
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000016';
+  IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: decision survived a failed audit write (status %)', v_status; END IF;
+  RAISE NOTICE 'PASS 7 a failed audit write rolls the decision back; the expense is still pending';
+END $$;
+ALTER TABLE public.activity_logs DROP CONSTRAINT tmp_audit_block;
+
+-- 8. Grants: the decision is service-role only.
+DO $$
+BEGIN
+  IF has_function_privilege('authenticated','public.decide_expense(uuid,text,uuid,uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: authenticated can execute decide_expense';
+  END IF;
+  IF has_function_privilege('anon','public.decide_expense(uuid,text,uuid,uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: anon can execute decide_expense';
+  END IF;
+  IF NOT has_function_privilege('service_role','public.decide_expense(uuid,text,uuid,uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: service_role cannot execute decide_expense';
+  END IF;
+  RAISE NOTICE 'PASS 8 decide_expense is service_role only';
+END $$;
+
+-- 9. approve_expense_posted carries the same rule: creator refused, admin allowed.
+DO $$
+BEGIN
+  SET LOCAL request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+  BEGIN
+    PERFORM public.approve_expense_posted('eeeeeeee-0000-0000-0000-000000000016');
+    RAISE EXCEPTION 'FAIL: approve_expense_posted let the creator approve their own expense';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'SELF_APPROVAL%' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS 9a approve_expense_posted refuses the creator through the shared rule';
+END $$;
+
+DO $$
+BEGIN
+  SET LOCAL request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000003';
+  BEGIN
+    PERFORM public.approve_expense_posted('eeeeeeee-0000-0000-0000-000000000016');
+  EXCEPTION WHEN others THEN
+    IF SQLERRM LIKE 'SELF_APPROVAL%' THEN
+      RAISE EXCEPTION 'FAIL: the admin exception is missing from approve_expense_posted';
+    END IF;
+  END;
+  RAISE NOTICE 'PASS 9b approve_expense_posted lets the admin through the same rule';
+END $$;
+
+SELECT 'ALL TESTS PASSED' AS result;
+
+ROLLBACK;
