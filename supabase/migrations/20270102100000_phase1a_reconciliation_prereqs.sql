@@ -17,56 +17,20 @@
 --     في 20261228210000 بيزرع PURCHASE_DISCOUNT هو كمان.
 --
 -- اللي بيعمله الملف:
---   ١) يوسّع posting_account_map_key_chk لـ15 مفتاح لو كان 14 — idempotent.
---   ٢) ينشئ public.posting_map_health(uuid) بقائمة ١٥ مفتاح **لو مش موجودة**.
+--   ١) ينشئ public.posting_map_health(uuid) بقائمة ١٥ مفتاح **لو مش موجودة**.
 --      مش CREATE OR REPLACE بقصد: لو حزمة المصالحة موجودة (بأي ترقيم)، نسختها هي
 --      اللي تفضل، والملف ده مابيكتبش فوق تعريف أحدث منه. الجسم هنا منسوخ حرفيًا
 --      من #99 `20261231000300_posting_map_health_final_state.sql`.
---   ٣) حارس نهاية بيفشل باسمه لو أي من الاتنين ما اتمّش.
+--   ٢) حارس نهاية بيفشل باسمه لو الدالة ما اتعملتش.
+--
+-- **قيد posting_account_map_key_chk مش هنا:** ملك 20270102090000_posting_keys_wired
+-- (بيوسّعه لـ15). الملف ده مابيلمسوش خلاص — مفيش ميجريشنين لنفس الحكاية.
 --
 -- الأثر على ترتيب الدمج: صفر. حزمة المصالحة لو نزلت بأرقام أقل من 059000 بتتطبق
 -- الأول ونسختها تفضل؛ ولو نزلت بأرقام أعلى بتتطبق بعدنا ونسختها تفضل هي كمان.
 --
 -- التراجع: supabase/rollbacks/20270102100000_phase1a_reconciliation_prereqs.rollback.sql
 -- مفيش أي كتابة على المنشورة من الملف ده.
-
--- ---------------------------------------------------------------------------
--- ١) القيد: 14 → 15 مفتاح (نفس تعريف حزمة المصالحة بالحرف)
--- ---------------------------------------------------------------------------
-do $chk$
-declare
-  v_def text;
-begin
-  if to_regclass('public.posting_account_map') is null then
-    raise notice 'PHASE1A_PREREQ: public.posting_account_map مش موجود — مفيش قيد يتوسع ولا دالة تتعمل';
-    return;
-  end if;
-
-  select pg_get_constraintdef(c.oid) into v_def
-    from pg_constraint c
-   where c.conrelid = 'public.posting_account_map'::regclass
-     and c.conname = 'posting_account_map_key_chk';
-
-  if v_def is null then
-    raise notice 'PHASE1A_PREREQ: posting_account_map_key_chk مش موجود — مفيش قيد يتوسع';
-    return;
-  end if;
-
-  if position('PURCHASE_DISCOUNT' in v_def) > 0 then
-    raise notice 'PHASE1A_PREREQ: posting_account_map_key_chk فيه PURCHASE_DISCOUNT بالفعل — مفيش تغيير';
-    return;
-  end if;
-
-  alter table public.posting_account_map drop constraint posting_account_map_key_chk;
-  alter table public.posting_account_map
-    add constraint posting_account_map_key_chk check (posting_key = any (array[
-      'AP','AR','BANK','CASH','COGS','EXPENSE_DEFAULT','GR_IR','GR_IR_CLEARING',
-      'INVENTORY','PURCHASE_DISCOUNT','REVENUE','SALES_DISCOUNT','SALES_RETURNS',
-      'VAT_PAYABLE','VAT_RECEIVABLE'
-    ]));
-  raise notice 'PHASE1A_PREREQ: posting_account_map_key_chk اتوسع لـ15 مفتاح';
-end
-$chk$;
 
 -- ---------------------------------------------------------------------------
 -- ٢) الدالة: إنشاء بحت لو مش موجودة — مابنكتبش فوق تعريف موجود
@@ -128,28 +92,14 @@ $health$;
 -- ---------------------------------------------------------------------------
 do $post$
 declare
-  v_def text;
   v_md5 text;
 begin
-  if to_regclass('public.posting_account_map') is null then
-    raise notice 'PHASE1A_PREREQ: public.posting_account_map مش موجود — الحارس بيتخطى بنداء صريح';
+  if to_regprocedure('public.posting_map_health(uuid)') is null then
+    raise notice 'PHASE1A_PREREQ: posting_map_health مش موجودة والجداول مش موجودة — الحارس بيتخطى بنداء صريح';
     return;
   end if;
 
-  select pg_get_constraintdef(c.oid) into v_def
-    from pg_constraint c
-   where c.conrelid = 'public.posting_account_map'::regclass
-     and c.conname = 'posting_account_map_key_chk';
-
-  if v_def is not null and position('PURCHASE_DISCOUNT' in v_def) = 0 then
-    raise exception 'PHASE1A_PREREQ: posting_account_map_key_chk لسه 14 مفتاح (def=%) — التجهيز بيزرع PURCHASE_DISCOUNT', v_def;
-  end if;
-
-  if to_regprocedure('public.posting_map_health(uuid)') is null then
-    raise exception 'PHASE1A_PREREQ: public.posting_map_health(uuid) مش موجودة بعد الإنشاء';
-  end if;
-
   v_md5 := md5(pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure));
-  raise notice 'PHASE1A_PREREQ: 15 مفتاح على القيد · posting_map_health md5=%', v_md5;
+  raise notice 'PHASE1A_PREREQ: posting_map_health موجودة (md5=%) · قيد المفاتيح ملك 20270102090000', v_md5;
 end
 $post$;

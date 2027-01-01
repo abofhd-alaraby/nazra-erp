@@ -118,7 +118,6 @@ $pre$;
 \ir ../migrations/20270102100000_phase1a_reconciliation_prereqs.sql
 \ir ../migrations/20270102100100_phase1_signup_lockdown.sql
 \ir ../migrations/20270102100200_provisioning_tenant_context.sql
-\ir ../migrations/20270102100300_provision_full_posting_map.sql
 \ir ../migrations/20270102100400_company_tax_rate.sql
 \ir ../migrations/20270102100500_fiscal_period_registration_year.sql
 
