@@ -116,15 +116,19 @@ jobs:
   # ليه job لوحده: لو القياس فشل، لازم يبان كـcheck فاشل باسمه، مش يندفن جوه نجاح
   # بناء القاعدة.
   #
-  # القاعدة: اللي بيغيّر حزمة القاعدة لازم يشيل قياسها، واللي مابيلمسهاش مايتحمرش عنده
-  # check. عشان كده القرار جوه خطوة، مش `paths` على الـjob: الـjob المتخطي بيطلع
-  # check بحالة skipped، والـcheck المتخطي المطلوب على main بيمنع الدمج.
-  #   * الكوميت مش لامس supabase/ — الخطوة بتقول إنها متخطية بقصد وبتخرج ٠، والـcheck
-  #     بيرجّع نتيجة عادية على كل PR.
-  #   * لامس supabase/ والسكربت مش في الكوميت — ::error وفشل فورًا.
-  #   * لامس supabase/ والسكربت موجود — القياس بيشتغل، وأي طريق بيخلص من غير قياس
-  #     (مفيش DB_URL، مفيش psql/pg_dump، فشل القاعدة المؤقتة أو النسخ) ::error وفشل.
-  # البوابة اللي بتعدّي من غير قياس أسوأ من بوابة حمراء: بتعلن نجاح على غير حقيقة.
+  # شرط الفشل هنا هو «السكربت متاح والقياس مش قادر يشتغل»، مش «الكوميت لامس supabase/
+  # والسكربت مش موجود». السكربت بيقيس إغلاق تسجيل المرحلة ١أ، وPR بيضيف مفاتيح ترحيل
+  # مالوش دعوة يشيل قياس تسجيل — تحمير الفروع على حاجة مالهاش علاقة بيها بيموّت الإشارة.
+  #
+  #   * السكربت متاح (في الكوميت أو على الفرع الأساسي) — القياس لازم يشتغل. أي طريق
+  #     بيخلص من غيره (مفيش DB_URL، مفيش psql/pg_dump، فشل القاعدة المؤقتة، فشل النسخ)
+  #     ::error وفشل.
+  #   * السكربت مش متاح في الاتنين — notice واضحة إن مفيش سكربت قياس على الفرع الأساسي
+  #     فمفيش قياس اتعمل، والخطوات الباقية بتتخطى، والـjob أخضر. مفيش حاجة تتقاس، ومفيش
+  #     فشل. القياس نفسه مسؤولية الفرع اللي بيضيفه (#91/#120).
+  #
+  # القرار جوه خطوة مش `paths` على الـjob: الـjob المتخطي بيطلع check بحالة skipped،
+  # والـcheck المتخطي المطلوب على main بيمنع الدمج. كده الـcheck بيرجّع نتيجة على كل PR.
   phase1a-measurement:
     name: Phase 1a measurement
     runs-on: ubuntu-latest
@@ -135,53 +139,45 @@ jobs:
           fetch-depth: 0
 
       - id: scope
-        name: Does this commit touch the database package?
+        name: Is a measurement script available?
         run: |
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "touched=true" >> "$GITHUB_OUTPUT"
-            echo "مش قادر أحدد قاعدة المقارنة (BASE=$BASE) — بفترض إن الكوميت لامس supabase/ والبوابة بتكمل."
+          if [ -f supabase/tests/measure_phase1_signup_lockdown.sql ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "القياس: السكربت موجود في الكوميت ده."
             exit 0
           fi
-          if git diff --name-only "$BASE" "$GITHUB_SHA" | grep -q '^supabase/'; then
-            echo "touched=true" >> "$GITHUB_OUTPUT"
-            echo "الكوميت لامس supabase/ — القياس مطلوب."
-          else
-            echo "touched=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Phase 1a measurement::الكوميت مش لامس supabase/ — البوابة متخطية بقصد، ومفيش قياس مطلوب على التغيير ده."
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] \
+             && git cat-file -e "$BASE^{commit}" 2>/dev/null \
+             && git cat-file -e "$BASE:supabase/tests/measure_phase1_signup_lockdown.sql" 2>/dev/null; then
+            # السكربت من الفرع الأساسي بيتكتب في مكانه عشان الخطوة اللي بعدها تلاقيه.
+            mkdir -p supabase/tests
+            git show "$BASE:supabase/tests/measure_phase1_signup_lockdown.sql" > supabase/tests/measure_phase1_signup_lockdown.sql
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "القياس: السكربت مش في الكوميت، لكنه موجود على الفرع الأساسي ($BASE) — القياس بيشتغل."
+            exit 0
           fi
-
-      - id: script
-        if: steps.scope.outputs.touched == 'true'
-        name: Is the measurement script in this commit?
-        run: |
-          if [ -f supabase/tests/measure_phase1_signup_lockdown.sql ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-            echo "القياس: السكربت موجود في الكوميت ده."
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::error title=Phase 1a measurement::الكوميت لامس supabase/ و supabase/tests/measure_phase1_signup_lockdown.sql مش في الكوميت — مفيش قياس اتعمل، والبوابة بتفشل."
-            exit 1
-          fi
+          echo "available=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Phase 1a measurement::مفيش سكربت قياس على الكوميت ده ولا على الفرع الأساسي (supabase/tests/measure_phase1_signup_lockdown.sql) — مفيش قياس اتعمل، ومفيش فشل. السكربت بيتضاف في #91/#120."
 
       - id: init
-        if: steps.script.outputs.present == 'true'
+        if: steps.scope.outputs.available == 'true'
         name: Local Supabase config
         run: |
           if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
 
       - id: start
-        if: steps.script.outputs.present == 'true'
+        if: steps.scope.outputs.available == 'true'
         name: Start local Supabase
         run: npx --yes supabase@2 start
 
       - id: reset
-        if: steps.script.outputs.present == 'true'
+        if: steps.scope.outputs.available == 'true'
         name: Build the database from this commit's migrations
         run: npx --yes supabase@2 db reset --yes
 
       - id: measure
-        if: steps.script.outputs.present == 'true'
+        if: steps.scope.outputs.available == 'true'
         name: Run the Phase 1a measurement
         run: |
           set -o pipefail
@@ -224,6 +220,6 @@ jobs:
           psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 -f supabase/tests/measure_phase1_signup_lockdown.sql
 
       - id: stop
-        if: always() && steps.script.outputs.present == 'true'
+        if: always() && steps.scope.outputs.available == 'true'
         name: Stop local Supabase
         run: npx --yes supabase@2 stop --no-backup || true
