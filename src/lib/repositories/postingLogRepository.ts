@@ -25,6 +25,27 @@ export interface EnsureAccountsResult {
   created?: Array<{ code: string; name: string }>;
   linked?: Array<{ link: string; code: string }>;
   error?: string;
+  /**
+   * Correlation id for a failure. The technical detail (SQLSTATE and the raw
+   * database message) is written to a restricted log under this id; the screen
+   * only ever shows the general text plus this reference.
+   */
+  ref?: string;
+  /** Posting keys that failed, with their SQLSTATE — no raw database text. */
+  errors?: Array<{ key: string; sqlstate?: string }>;
+}
+
+/**
+ * Builds the message the screen shows on failure: the general text, the keys
+ * that failed, and the reference support needs to read the technical detail.
+ */
+function describeEnsureAccountsFailure(res: EnsureAccountsResult | undefined): string {
+  const base = res?.error || "فشل إعداد حسابات الترحيل.";
+  const keys = res?.errors?.length
+    ? ` (${res.errors.map((e) => e.key).join(" · ")})`
+    : "";
+  const ref = res?.ref ? ` — المرجع: ${res.ref}` : "";
+  return `${base}${keys}${ref}`;
 }
 
 /** DB rows carry `posted` (and legacy `error`); the UI speaks success/skipped/failed. */
@@ -59,8 +80,7 @@ export const postingLogRepository = {
     );
     if (error) throw mapRepoError(error, "تعذّر إعداد حسابات الترحيل.");
     const res = data as unknown as EnsureAccountsResult;
-    if (!res?.success)
-      throw new Error(res?.error || "فشل إعداد حسابات الترحيل.");
+    if (!res?.success) throw new Error(describeEnsureAccountsFailure(res));
     return res;
   },
 };
