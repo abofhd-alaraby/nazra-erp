@@ -16,9 +16,15 @@ DECLARE
     _entity_name TEXT;
     _new_jsonb JSONB;
     _old_jsonb JSONB;
+    _attempt UUID;
 BEGIN
-    _user_id := auth.uid();
-    
+    _user_id := private.audit_actor();
+    BEGIN
+        _attempt := NULLIF(current_setting('app.attempt_id', true), '')::UUID;
+    EXCEPTION WHEN others THEN
+        _attempt := NULL;
+    END;
+
     IF TG_OP = 'INSERT' THEN
         _action := 'create';
         _new_jsonb := to_jsonb(NEW);
@@ -37,11 +43,10 @@ BEGIN
         _new_values := NULL;
         _new_jsonb := NULL;
     END IF;
-    
-    -- Try to get entity name from JSONB representation
+
     _entity_name := COALESCE(
         CASE WHEN _new_jsonb IS NOT NULL THEN
-            CASE 
+            CASE
                 WHEN _new_jsonb ? 'name' THEN _new_jsonb->>'name'
                 WHEN _new_jsonb ? 'full_name' THEN _new_jsonb->>'full_name'
                 WHEN _new_jsonb ? 'invoice_number' THEN _new_jsonb->>'invoice_number'
@@ -60,7 +65,7 @@ BEGIN
         ELSE NULL
         END,
         CASE WHEN _old_jsonb IS NOT NULL THEN
-            CASE 
+            CASE
                 WHEN _old_jsonb ? 'name' THEN _old_jsonb->>'name'
                 WHEN _old_jsonb ? 'full_name' THEN _old_jsonb->>'full_name'
                 WHEN _old_jsonb ? 'invoice_number' THEN _old_jsonb->>'invoice_number'
@@ -79,23 +84,16 @@ BEGIN
         ELSE 'N/A'
         END
     );
-    
+
     INSERT INTO activity_logs (
-        user_id,
-        action,
-        entity_type,
-        entity_id,
-        entity_name,
-        old_values,
-        new_values,
-        ip_address,
-        tenant_id
+        user_id, action, entity_type, entity_id, entity_name,
+        old_values, new_values, ip_address, tenant_id, correlation_id
     ) VALUES (
         COALESCE(_user_id, '00000000-0000-0000-0000-000000000000'::UUID),
         _action,
         TG_TABLE_NAME,
         COALESCE(
-            CASE WHEN TG_OP = 'DELETE' THEN (_old_jsonb->>'id')::UUID 
+            CASE WHEN TG_OP = 'DELETE' THEN (_old_jsonb->>'id')::UUID
             ELSE (_new_jsonb->>'id')::UUID END,
             '00000000-0000-0000-0000-000000000000'::UUID
         )::TEXT,
@@ -103,10 +101,11 @@ BEGIN
         _old_values,
         _new_values,
         current_setting('request.headers', true)::json->>'x-forwarded-for',
-        CASE WHEN TG_OP = 'DELETE' THEN (_old_jsonb->>'tenant_id')::UUID 
-        ELSE (_new_jsonb->>'tenant_id')::UUID END
+        CASE WHEN TG_OP = 'DELETE' THEN (_old_jsonb->>'tenant_id')::UUID
+        ELSE (_new_jsonb->>'tenant_id')::UUID END,
+        _attempt
     );
-    
+
     RETURN COALESCE(NEW, OLD);
 END;
 $$;
@@ -124,7 +123,14 @@ DECLARE
   _changed text[] := '{}';
   _record_id uuid;
   _tenant uuid;
+  _attempt uuid;
 BEGIN
+  BEGIN
+    _attempt := NULLIF(current_setting('app.attempt_id', true), '')::uuid;
+  EXCEPTION WHEN others THEN
+    _attempt := NULL;
+  END;
+
   IF TG_OP = 'DELETE' THEN
     _before := to_jsonb(OLD);
     _after := NULL;
@@ -144,7 +150,6 @@ BEGIN
     END;
     _tenant := COALESCE(NULLIF(to_jsonb(NEW)->>'tenant_id','')::uuid, get_current_tenant());
   ELSE
-    -- Early-exit: identical rows
     IF to_jsonb(NEW) IS NOT DISTINCT FROM to_jsonb(OLD) THEN
       RETURN NEW;
     END IF;
@@ -158,13 +163,11 @@ BEGIN
     END;
     _tenant := COALESCE(NULLIF(to_jsonb(NEW)->>'tenant_id','')::uuid, get_current_tenant());
 
-    -- Diff via jsonb_each, excluding noisy housekeeping columns
     SELECT array_agg(e.key) INTO _changed
     FROM jsonb_each(_after) e
     WHERE _before -> e.key IS DISTINCT FROM e.value
       AND e.key NOT IN ('updated_at', 'last_activity_at', 'last_communication_at');
 
-    -- Skip if only noisy columns changed
     IF _changed IS NULL OR array_length(_changed, 1) IS NULL THEN
       RETURN NEW;
     END IF;
@@ -172,10 +175,10 @@ BEGIN
 
   INSERT INTO public.audit_trail (
     tenant_id, user_id, table_name, record_id, operation,
-    before_value, after_value, changed_fields
+    before_value, after_value, changed_fields, attempt_id
   ) VALUES (
-    _tenant, auth.uid(), TG_TABLE_NAME, _record_id, TG_OP,
-    _before, _after, _changed
+    _tenant, private.audit_actor(), TG_TABLE_NAME, _record_id, TG_OP,
+    _before, _after, _changed, _attempt
   );
 
   RETURN COALESCE(NEW, OLD);

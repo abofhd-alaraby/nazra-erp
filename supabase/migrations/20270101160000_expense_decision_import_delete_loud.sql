@@ -158,7 +158,7 @@ CREATE TRIGGER trg_expense_decision_guard
 -- ---------------------------------------------------------------------------
 -- 3. The corrected comment, back where it belongs
 -- ---------------------------------------------------------------------------
--- 20270101130000 carries this comment inside assert_expense_repair_allowed(), which
+-- 20270101130100 carries this comment inside assert_expense_repair_allowed(), which
 -- 20270101140000 drops. The version restored into the branch had the older, false wording
 -- ("the journal rows this path writes are audited too"); this is the true statement, kept
 -- next to the function that replaced it.

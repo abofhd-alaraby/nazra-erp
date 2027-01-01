@@ -1,6 +1,6 @@
 # تطبيق قرار المصروف: ترتيب وخطوات تحقق
 
-مرجع: `20270101120000_expense_decision_actor_audit.sql` و`20270101130000_expense_decision_guard_hardening.sql`
+مرجع: `20270101120000_expense_decision_actor_audit.sql` و`20270101130100_expense_decision_guard_hardening.sql`
 و`20270101140000_expense_decision_effect_site.sql` و`20270101150000_expense_decision_eligibility_everywhere.sql` و`20270101160000_expense_decision_import_delete_loud.sql` و`20270101170000_expense_decision_attempt_id.sql` و`20270101180000_expense_decision_single_path.sql` و`20270101190000_expense_decision_column_privileges.sql` و`20270101200000_expense_decision_grants_and_loader.sql`
 و`20270101210000_expense_decision_entrypoints_and_effects.sql`
 و`20270101230000_expense_decision_paths_and_integrity.sql`
@@ -8,7 +8,7 @@
 
 ## الترتيب الإلزامي
 
-1. **الترحيل أولًا، الدالة بعده.** طبّق `20270101120000` ثم `20270101130000` ثم `20270101140000` ثم `20270101150000` ثم `20270101160000` ثم `20270101170000` ثم `20270101180000` ثم `20270101190000` ثم `20270101200000` ثم `20270101210000` ثم `20270101230000`، وبعدها انشر `approve-expense`.
+1. **الترحيل أولًا، الدالة بعده.** طبّق `20270101120000` ثم `20270101130100` ثم `20270101140000` ثم `20270101150000` ثم `20270101160000` ثم `20270101170000` ثم `20270101180000` ثم `20270101190000` ثم `20270101200000` ثم `20270101210000` ثم `20270101230000`، وبعدها انشر `approve-expense`.
    لو الدالة اتنشرت الأول، هتنادي `decide_expense` و`assert_expense_repair_allowed` مش موجودين → كل قرار بيرجّع فشل.
    الترحيلات آمنة على الدالة القديمة: بتضيف دوال وترجر، ومابتغيّرش سلوك `approve-expense` القديم.
 2. **اتأكد إن الترحيلات نزلت فعلًا** قبل النشر:
