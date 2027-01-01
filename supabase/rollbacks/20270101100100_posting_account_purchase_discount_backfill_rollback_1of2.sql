@@ -17,12 +17,13 @@
 --  اللي بيترجع:
 --   ١) صفوف posting_account_map اللي **الحزمة كتبتها بس** — المسجّلة في
 --      private.posting_map_backfill_log (شركة · مفتاح · حساب). مش كل صف بالمفتاح.
---   ٢) ensure_logistics_posting_accounts ترجع نص تعريف main بالحرف
---      (20260506052159:1-56)، ومعاها نفس REVOKE/GRANT — **بفرق واحد مقصود
---      ومقيس**: main بيسقط `_normal::normal_balance_type`، والاسم ده مش نوع
---      موجود في السكيما (النوع `balance_type`). التعريف المستعاد بيستخدم
---      `balance_type`، والفحص (٢ب) بعد الإنشاء بيمنع رجوع الاسم الغلط.
---      باقي النص مطابق بالحرف — القياس في scripts/deploy/measure-restored-definition.sh.
+--   ٢) ensure_logistics_posting_accounts ترجع تعريف main **مطابقًا إلا سطرًا
+--      واحدًا مقصودًا**: `_normal::balance_type` بدل `_normal::normal_balance_type`
+--      — الاسم التاني مش نوع موجود (نص main نفسه بيرجّع 42704 عليه:
+--      type "normal_balance_type" does not exist). المرجع: نص main في
+--      20260506052159:1-56، ومعاه نفس REVOKE/GRANT. القياس: التعريف المستعاد
+--      ٤٣ سطر ونص main ٤٣ سطر، والفرق سطر واحد بس (اسم النوع). والفحص (٢ب) بعد
+--      الإنشاء بيمنع رجوع الاسم الغلط.
 --   ٣) private.ensure_logistics_posting_accounts_for وprivate.ensure_posting_map_for_tenant
 --      بيتشالوا.
 --   ٤) جدولا السجل private.posting_map_backfill_log وprivate.posting_map_failure_log
@@ -152,7 +153,7 @@ delete from public.posting_account_map m
    and m.posting_key = l.posting_key
    and m.account_id = l.account_id;
 
--- (٢) نص تعريف main بالحرف
+-- (٢) تعريف main — إلا سطرًا واحدًا مقصودًا (اسم النوع؛ شوف بند ٢ في الرأس)
 CREATE OR REPLACE FUNCTION public.ensure_logistics_posting_accounts()
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
