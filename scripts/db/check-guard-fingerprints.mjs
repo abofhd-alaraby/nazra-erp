@@ -170,6 +170,7 @@ function readRegistry(path) {
   if (!r.ok) return { error: r.error, declared: null, entries: [], lines: [] };
   const lines = r.text.split("\n");
   let declared = null;
+  let declaredTree = null;
   const entries = [];
   for (const line of lines) {
     const t = line.trim();
@@ -177,6 +178,8 @@ function readRegistry(path) {
     if (t.startsWith("#")) {
       const m = t.match(/^#\s*baseline_commit:\s*(\S+)/);
       if (m) declared = m[1];
+      const tr = t.match(/^#\s*baseline_tree:\s*([0-9a-f]{7,40})\s*$/);
+      if (tr) declaredTree = tr[1];
       continue;
     }
     const f = line.split("\t");
@@ -194,7 +197,7 @@ function readRegistry(path) {
       raw: line,
     });
   }
-  return { declared, entries, lines };
+  return { declared, declaredTree, entries, lines };
 }
 
 // Everything this gate asks git, in one place, so --selftest can answer from a
@@ -233,7 +236,8 @@ function check({ registryPath, baselinePath, provenance }) {
     };
   };
 
-  const { declared, entries, error: registryError } = readRegistry(registryPath);
+  const { declared, declaredTree, entries, error: registryError } =
+    readRegistry(registryPath);
   if (registryError)
     return done({
       cannot: [
@@ -307,7 +311,15 @@ function check({ registryPath, baselinePath, provenance }) {
       }
       const t = prov.tree(sealSha);
       if (!t.ok) cannot.push(t.error);
-      else sealTree = t.tree;
+      else {
+        sealTree = t.tree;
+        // A tree in the header that is written and never compared is a claim, not
+        // a check. If it is declared, it has to hold.
+        if (declaredTree && declaredTree !== sealTree && !sealTree.startsWith(declaredTree))
+          errors.push(
+            `the registry names baseline_tree ${declaredTree}, but baseline_commit ${sealSha.slice(0, 12)} has tree ${sealTree}. The tree in the header does not hold.`,
+          );
+      }
     }
   }
 
@@ -500,6 +512,7 @@ const KINDS = {
   "unreadable-migration": /cannot read .*\.sql/,
   "head-not-blob": /is not a blob in this repository/,
   "write-refuses-rewrite": /this tool will not rewrite it/,
+  "baseline-tree": /the registry names baseline_tree .* does not hold/,
 };
 const kindsOf = (text) =>
   Object.entries(KINDS)
@@ -609,6 +622,12 @@ function selftest() {
   add("a head_sha that is not in the repository cannot be checked", 2, ["head-not-blob"], (fx) =>
     reg(fx, fx.entry({ status: "guard", builtFrom: GUARD, headSha: "f".repeat(40) })),
   );
+  add("a baseline_tree in the header that does not hold is rejected", 1, ["baseline-tree"], (fx) => {
+    writeFileSync(
+      fx.registryPath,
+      `# baseline_commit: ${fx.seal}\n# baseline_tree: ${"e".repeat(40)}\n${fx.entry()}\n`,
+    );
+  });
   add("a baseline_commit that is not a commit cannot be checked", 2, ["seal-commit"], (fx) =>
     writeFileSync(fx.registryPath, `# baseline_commit: ${"9".repeat(40)}\n${fx.entry()}\n`),
   );

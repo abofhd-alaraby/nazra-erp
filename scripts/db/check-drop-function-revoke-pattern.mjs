@@ -340,9 +340,12 @@ function evaluate(
     if (h && h === current) known.push(u);
     else unknown.push(u);
   }
+  // A proven violation is not hidden by a file this run could not read, and a
+  // file it could not read is not hidden by a violation: both are reported, and
+  // the code says the stronger thing that is true (docs/governance/GATE_CONTRACT.md).
   let code = 0;
-  if (readErrors.length || unknown.length) code = 2;
-  else if (bad.length) code = 1;
+  if (bad.length) code = 1;
+  else if (readErrors.length || unknown.length) code = 2;
   return { code, bad, removed, readErrors, unanalysed: unknown, known, files };
 }
 
@@ -498,6 +501,18 @@ function selftest() {
       ],
       2,
       [],
+    ],
+    [
+      "a pattern is not hidden by an unreadable file next to it (1, not 2)",
+      [
+        [
+          "20260101000000_a.sql",
+          `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}`,
+        ],
+        ["20260199000000_broken.sql", null],
+      ],
+      1,
+      ["f"],
     ],
     [
       "an unreadable file is a read failure, not a clean run",
@@ -675,6 +690,17 @@ if (code === 1) {
   console.error(
     "build from scratch and read proacl for these functions - this gate cannot do that.",
   );
+  if (readErrors.length || unanalysed.length) {
+    console.error(
+      `\nNOTE: ${readErrors.length + unanalysed.length} input(s) could not be checked (this is not why the run failed; the pattern above is):`,
+    );
+    for (const r of readErrors)
+      console.error(`  unreadable: ${r.file}: ${r.message}`);
+    for (const u of unanalysed)
+      console.error(
+        `  unanalysed: ${u.file} has ${u.count} ${u.what} inside a dollar-quoted body`,
+      );
+  }
   finish({ name: GATE, code: EXIT.violation, summary });
 }
 for (const k of known ?? [])
