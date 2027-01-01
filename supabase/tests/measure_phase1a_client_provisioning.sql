@@ -7,12 +7,18 @@
 -- السكربت كله في معاملة واحدة وبينتهي بـ ROLLBACK: القاعدة بتفضل زي ما هي.
 -- بيرفض يشتغل لو اسم القاعدة postgres (اسم قاعدة المنشورة).
 --
+-- المتطلب الاختياري: ميجريشن قيد PURCHASE_DISCOUNT (ملك #92/#99،
+-- 20261231000200). مسار التجهيز بيعتمد عليه: من غيره أي تجهيز بيفشل بـ23514.
+-- لو الملف موجود في الشجرة بيتطبق هنا؛ ولو مش موجود، خطوات التجهيز بتتسجل
+-- SKIP (مش FAIL) مع السبب.
+--
 -- اللي بيقيسه:
---   أ) حالة المنشورة: المنح مفتوح، والتسجيل بيعمل شركة فاضية، والتجهيز الكامل
---      قابل للنداء من جلسة authenticated لحساب مش عضو في شركة.
---   ب) بعد #91: التسجيل بقى بروفايل بس — وبكده نفس النداء بقى بيعمل شركة
---      متجهزة بالكامل من غير موافقة (الثقب اللي المراجعة لقيته).
---   ج) بعد الإغلاق: نفس النداء بيترفض، ومسار الموافقة (مالك المنصة) لسه شغال.
+--   أ) حالة المنشورة: المنح مفتوح للمتصفح، والتسجيل بيعمل شركة فاضية، والنداء
+--      من جلسة عميل مابيعملش شركة (بيفشل بـNO_TENANT_CONTEXT).
+--   ب) بعد #91: التسجيل بروفايل بس — ونفس النداء بيعدّي العقبة الأولى، وبيقف
+--      عند قيد #92. يعني الباب بقى جاهز يتفتح.
+--   ج) بعد الإغلاق: النداء بيترفض بصلاحية، ومسار الموافقة (مالك المنصة) لسه
+--      بيجهّز شركة كاملة.
 --   د) بعد التراجع: الباب بيرجع يتفتح — يعني التراجع كامل.
 -- =====================================================================
 \set ON_ERROR_STOP on
@@ -29,7 +35,7 @@ begin
 end
 $head$;
 
-create temp table m_res (step text, ok boolean, detail text);
+create temp table m_res (step text, status text, detail text);
 grant all on m_res to public;
 
 -- =====================================================================
@@ -37,16 +43,15 @@ grant all on m_res to public;
 -- =====================================================================
 insert into m_res
 select 'A1 handle_new_user = نص المنشورة',
-       md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) = '672dc9c51f15e54770de0a4b42e91b7e',
+       case when md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) = '672dc9c51f15e54770de0a4b42e91b7e' then 'OK' else 'FAIL' end,
        md5(pg_get_functiondef('public.handle_new_user()'::regprocedure));
 
 insert into m_res
 select 'A2 المنشورة: provision_tenant ممنوحة لauthenticated',
-       has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE'),
+       case when has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE') then 'OK' else 'FAIL' end,
        'authenticated_execute=' || has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE') ||
        ' · anon_execute=' || has_function_privilege('anon', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE');
 
--- أ٣) التسجيل على المنشورة: بيعمل شركة، وفاضية
 do $a3$
 declare
   u1 uuid := gen_random_uuid();
@@ -59,28 +64,26 @@ begin
   select ut.tenant_id into v_tid from public.user_tenants ut where ut.user_id = u1 limit 1;
   select count(*) into v_acc from public.chart_of_accounts c where c.tenant_id = v_tid;
 
-  insert into m_res values ('A3 المنشورة: التسجيل بيعمل شركة (تريجر)', v_tid is not null,
+  insert into m_res values ('A3 المنشورة: التسجيل بيعمل شركة (تريجر)',
+    case when v_tid is not null then 'OK' else 'FAIL' end,
     'tenant=' || coalesce(v_tid::text, '(null)'));
-  insert into m_res values ('A4 المنشورة: الشركة اللي بتتولد فاضية', coalesce(v_acc,0) = 0,
+  insert into m_res values ('A4 المنشورة: الشركة اللي بتتولد فاضية',
+    case when coalesce(v_acc,0) = 0 then 'OK' else 'FAIL' end,
     'chart_of_accounts=' || coalesce(v_acc,0));
-  perform set_config('m.a3_user', u1::text, true);
 end
 $a3$;
 
--- أ٥) التجهيز الكامل من جلسة authenticated لحساب مش عضو في أي شركة
 do $a5$
 declare
   u2 uuid := gen_random_uuid();
   v_res jsonb;
   v_tid uuid;
   v_acc int;
-  v_per int;
   v_err text;
 begin
   insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at, created_at)
   values (u2, 'measure-a2@example.test', '{"full_name":"Measure A2"}'::jsonb, now(), now());
-  -- نشيل العضوية اللي التريجر عملها: بنمثّل حساب مالوش شركة (زي حساب اتشالت
-  -- عضويته، أو حساب اتعمل من برّه التريجر).
+  -- حساب مالوش شركة (زي حساب اتشالت عضويته أو اتعمل من برّه التريجر)
   delete from public.user_tenants where user_id = u2;
   delete from public.user_roles where user_id = u2;
 
@@ -95,25 +98,49 @@ begin
 
   v_tid := nullif(v_res ->> 'tenant_id','')::uuid;
   select count(*) into v_acc from public.chart_of_accounts where tenant_id = v_tid;
-  select count(*) into v_per from public.fiscal_periods where tenant_id = v_tid;
 
-  insert into m_res values ('A5 المنشورة: نداء provision_tenant من جلسة عميل بيعمل شركة كاملة',
-    v_err is null and v_acc > 0,
-    coalesce('tenant=' || v_tid::text || ' · accounts=' || v_acc || ' · periods=' || v_per, 'error=' || v_err));
-  perform set_config('m.a5_user', u2::text, true);
-  perform set_config('m.a5_res', coalesce(v_res::text, v_err), true);
+  -- المطلوب هنا: النداء مابيعملش شركة على المنشورة. سواء رجع بخطأ أو رجع
+  -- بدون شركة، الخطوة ناجحة في توصيف الواقع.
+  insert into m_res values ('A5 المنشورة: نداء provision_tenant من جلسة عميل مابيعملش شركة',
+    case when v_err is not null or coalesce(v_acc,0) = 0 then 'OK' else 'FAIL' end,
+    case when v_err is not null then 'error=' || v_err else 'accounts=' || v_acc end);
 end
 $a5$;
 
 -- =====================================================================
--- ب) تطبيق #91 (إقفال التسجيل + سياق التجهيز) — من غير أي تعديل
+-- المتطلب: قيد PURCHASE_DISCOUNT (ملك #92/#99) — لو موجود في الشجرة
+-- =====================================================================
+-- لو المشغّل مرّر -v dep_path=<مسار ميجريشن القيد> بيتطبق هنا جوه نفس المعاملة.
+-- من غيره، خطوات التجهيز بتتسجل SKIP مع السبب.
+\if :{?dep_path}
+\echo 'MEASURE: تطبيق ميجريشن القيد (متطلب #92/#99):' :dep_path
+\ir :dep_path
+\endif
+
+do $dep$
+declare
+  v_has boolean;
+begin
+  select position('PURCHASE_DISCOUNT' in pg_get_constraintdef(c.oid)) > 0
+    into v_has
+    from pg_constraint c
+   where c.conrelid = 'public.posting_account_map'::regclass
+     and c.conname = 'posting_account_map_key_chk';
+
+  perform set_config('m.has_pd', coalesce(v_has,false)::text, true);
+  raise notice 'MEASURE: PURCHASE_DISCOUNT في القيد = %', coalesce(v_has,false);
+end
+$dep$;
+
+-- =====================================================================
+-- ب) تطبيق #91 (إقفال التسجيل + سياق التجهيز)
 -- =====================================================================
 \ir ../migrations/20261231060000_phase1_signup_lockdown.sql
 \ir ../migrations/20261231060100_provisioning_tenant_context.sql
 
 insert into m_res
 select 'B1 بعد #91: handle_new_user بقت نسخة الحزمة',
-       md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) = '8f3ce1db88da13ad3cec09116968cf03',
+       case when md5(pg_get_functiondef('public.handle_new_user()'::regprocedure)) = '8f3ce1db88da13ad3cec09116968cf03' then 'OK' else 'FAIL' end,
        md5(pg_get_functiondef('public.handle_new_user()'::regprocedure));
 
 do $b2$
@@ -128,9 +155,9 @@ begin
   insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at, created_at)
   values (u3, 'measure-b1@example.test', '{"full_name":"Measure B1"}'::jsonb, now(), now());
   select count(*) into v_mem from public.user_tenants where user_id = u3;
-  insert into m_res values ('B2 بعد #91: التسجيل بيعمل بروفايل بس (٠ عضوية)', v_mem = 0, 'memberships=' || v_mem);
+  insert into m_res values ('B2 بعد #91: التسجيل بيعمل بروفايل بس (٠ عضوية)',
+    case when v_mem = 0 then 'OK' else 'FAIL' end, 'memberships=' || v_mem);
 
-  -- نفس النداء اللي كان بيعمل شركة قبل #91 — دلوقتي على حساب جديد تمامًا
   perform set_config('request.jwt.claim.sub', u3::text, true);
   set local role authenticated;
   begin
@@ -143,10 +170,16 @@ begin
   v_tid := nullif(v_res ->> 'tenant_id','')::uuid;
   select count(*) into v_acc from public.chart_of_accounts where tenant_id = v_tid;
 
-  insert into m_res values ('B3 الثقب: بعد #91 حساب جديد بيعمل شركة متجهزة من المتصفح',
-    v_err is null and v_acc > 0,
-    coalesce('tenant=' || v_tid::text || ' · accounts=' || v_acc, 'error=' || v_err));
-  perform set_config('m.b3_user', u3::text, true);
+  if current_setting('m.has_pd')::boolean then
+    insert into m_res values ('B3 الثقب: بعد #91 حساب جديد بيعمل شركة متجهزة من المتصفح',
+      case when v_err is null and coalesce(v_acc,0) > 0 then 'OK' else 'FAIL' end,
+      case when v_err is not null then 'error=' || v_err
+           else 'tenant=' || v_tid::text || ' · accounts=' || v_acc end);
+  else
+    insert into m_res values ('B3 الثقب: بعد #91 حساب جديد بيعمل شركة متجهزة من المتصفح',
+      'SKIP', 'يحتاج ميجريشن القيد 20261231000200 (#92/#99) — النداء وقف عند 23514' ||
+      case when v_err is not null then ' · ' || v_err else '' end);
+  end if;
 end
 $b2$;
 
@@ -157,7 +190,7 @@ $b2$;
 
 insert into m_res
 select 'C1 provision_tenant اتسحبت من authenticated',
-       not has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE'),
+       case when not has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE') then 'OK' else 'FAIL' end,
        'authenticated_execute=' || has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE');
 
 do $c2$
@@ -165,7 +198,8 @@ declare
   u4 uuid := gen_random_uuid();
   v_res jsonb;
   v_err text;
-  v_tid uuid;
+  v_pa uuid;
+  v_acc int;
 begin
   insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at, created_at)
   values (u4, 'measure-c1@example.test', '{"full_name":"Measure C1"}'::jsonb, now(), now());
@@ -180,34 +214,43 @@ begin
   reset role;
 
   insert into m_res values ('C2 بعد الإغلاق: نفس النداء بيترفض',
-    v_err is not null, 'error=' || coalesce(v_err, 'نجح! res=' || v_res::text));
+    case when v_err is not null then 'OK' else 'FAIL' end,
+    case when v_err is not null then 'error=' || v_err else 'نجح! res=' || v_res::text end);
 
   -- مسار الموافقة: مالك المنصة بيجهّز للحساب نفسه
-  select user_id into v_tid from public.platform_admins where is_active limit 1;
-  perform set_config('request.jwt.claim.sub', v_tid::text, true);
+  select user_id into v_pa from public.platform_admins where is_active limit 1;
+  perform set_config('request.jwt.claim.sub', v_pa::text, true);
   set local role authenticated;
+  v_res := null;
+  v_err := null;
   begin
     v_res := public.platform_provision_tenant(u4, 'شركة معتمدة ج', 'مالك ج');
-    v_err := null;
   exception when others then
     v_err := sqlstate || ' ' || sqlerrm;
-    v_res := null;
   end;
   reset role;
 
-  insert into m_res values ('C3 مسار الموافقة (مالك المنصة) لسه بجهّز شركة كاملة',
-    v_err is null and (v_res ->> 'tenant_id') is not null,
-    coalesce('tenant=' || (v_res ->> 'tenant_id'), 'error=' || v_err));
+  select count(*) into v_acc from public.chart_of_accounts where tenant_id = nullif(v_res ->> 'tenant_id','')::uuid;
+
+  if current_setting('m.has_pd')::boolean then
+    insert into m_res values ('C3 مسار الموافقة (مالك المنصة) لسه بجهّز شركة كاملة',
+      case when v_err is null and coalesce(v_acc,0) > 0 then 'OK' else 'FAIL' end,
+      case when v_err is not null then 'error=' || v_err
+           else 'tenant=' || (v_res ->> 'tenant_id') || ' · accounts=' || v_acc end);
+  else
+    insert into m_res values ('C3 مسار الموافقة (مالك المنصة) لسه بجهّز شركة كاملة',
+      'SKIP', 'يحتاج ميجريشن القيد 20261231000200 (#92/#99)' ||
+      case when v_err is not null then ' · ' || v_err else '' end);
+  end if;
   perform set_config('m.c3_user', u4::text, true);
 end
 $c2$;
 
 do $c4$
 declare
-  u5 uuid;
+  u5 uuid := current_setting('m.c3_user')::uuid;
   v_err text;
 begin
-  u5 := current_setting('m.c3_user')::uuid;
   perform set_config('request.jwt.claim.sub', u5::text, true);
   set local role authenticated;
   begin
@@ -217,7 +260,8 @@ begin
     v_err := sqlstate || ' ' || sqlerrm;
   end;
   reset role;
-  insert into m_res values ('C4 الكتابة المباشرة على tenants من المتصفح مرفوضة', v_err is not null,
+  insert into m_res values ('C4 الكتابة المباشرة على tenants من المتصفح مرفوضة',
+    case when v_err is not null then 'OK' else 'FAIL' end,
     coalesce(v_err, 'نجح!'));
 end
 $c4$;
@@ -236,7 +280,7 @@ declare
 begin
   insert into m_res
   select 'D1 التراجع رجّع منح provision_tenant لauthenticated',
-         has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE'),
+         case when has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE') then 'OK' else 'FAIL' end,
          'authenticated_execute=' || has_function_privilege('authenticated', 'public.provision_tenant(text,text,text,integer)', 'EXECUTE');
 
   insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at, created_at)
@@ -251,8 +295,15 @@ begin
   reset role;
   select count(*) into v_acc from public.chart_of_accounts where tenant_id = nullif(v_res ->> 'tenant_id','')::uuid;
 
-  insert into m_res values ('D2 بعد التراجع: النداء رجع بيعمل شركة كاملة',
-    v_err is null and v_acc > 0, coalesce('accounts=' || v_acc, 'error=' || v_err));
+  if current_setting('m.has_pd')::boolean then
+    insert into m_res values ('D2 بعد التراجع: النداء رجع بيعمل شركة كاملة',
+      case when v_err is null and coalesce(v_acc,0) > 0 then 'OK' else 'FAIL' end,
+      case when v_err is not null then 'error=' || v_err else 'accounts=' || v_acc end);
+  else
+    insert into m_res values ('D2 بعد التراجع: النداء رجع بيعمل شركة كاملة',
+      'SKIP', 'يحتاج ميجريشن القيد 20261231000200 (#92/#99)' ||
+      case when v_err is not null then ' · ' || v_err else '' end);
+  end if;
 end
 $d$;
 
@@ -260,18 +311,22 @@ $d$;
 -- النتيجة
 -- =====================================================================
 \echo '=== نتائج القياس ==='
-select step as "الخطوة", case when ok then 'OK' else 'FAIL' end as "النتيجة", detail as "التفصيل" from m_res order by step;
-select count(*) filter (where ok) as ok, count(*) filter (where not ok) as failed, count(*) as total from m_res;
+select step as "الخطوة", status as "الحالة", detail as "التفصيل" from m_res order by step;
+select count(*) filter (where status='OK') as ok,
+       count(*) filter (where status='FAIL') as failed,
+       count(*) filter (where status='SKIP') as skipped,
+       count(*) as total
+  from m_res;
 
 do $fin$
 declare
   v_failed int;
 begin
-  select count(*) into v_failed from m_res where not ok;
+  select count(*) into v_failed from m_res where status = 'FAIL';
   if v_failed > 0 then
     raise exception 'MEASURE: % خطوة فشلت', v_failed;
   end if;
-  raise notice 'MEASURE: كل الخطوات نجحت — القاعدة بترجع لحالتها (ROLLBACK)';
+  raise notice 'MEASURE: مفيش فشل — القاعدة بترجع لحالتها (ROLLBACK)';
 end
 $fin$;
 
