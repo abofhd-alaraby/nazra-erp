@@ -15,20 +15,26 @@
 --
 --  اللي الملف بيعمله، كله في معاملة واحدة:
 --   (١) سجلين مقيّدين في private:
---       · posting_map_backfill_log — بيسجّل بالظبط الصفوف اللي الحزمة كتبتها
---         (شركة · مفتاح · حساب). ده اللي بيخلّي التراجع يمسح كتابة الحزمة بس.
+--       · posting_map_backfill_log — صف واحد لكل (شركة · مفتاح) بيسجّل آخر كتابة
+--         للحزمة (الحساب اللي اتربط). ده اللي بيخلّي التراجع يمسح كتابة الحزمة بس.
+--         إعادة التطبيق بتحدّث الصف مش بتكرره.
 --       · posting_map_failure_log — التفصيل التقني لأي فشل غير متوقع (SQLSTATE
 --         والرسالة والمفاتيح). مفيش أي صلاحية ليه لأي دور عميل.
 --   (٢) private.ensure_logistics_posting_accounts_for(_tenant): نفس تعريفات
 --       الدالة القديمة بالحرف، بس من الكتالوج، وكل مفتاح في بلوكه، والأخطاء
 --       بتتجمّع بمفاتيحها.
---   (٣) **كل أو لا شيء (D2)**: لو أي مفتاح فشل، الدالة بترفع استثناء داخلي
---       فبيرجع كل اللي اتكتب. مفيش حالة جزئية مثبتة.
---   (٤) **الرد عند الفشل (D5 + ملاحظة المراجع ٥)**: الشاشة بتشوف نص عام قصير
+--   (٣) **كل أو لا شيء (D2) — بالتراجع اليدوي، مش بالاستثناء**: لو أي مفتاح فشل،
+--       الدالة بتمسح بإيدها كل اللي كتبته في النداء ده (روابط + حسابات أنشأتها)
+--       وبترجّع نتيجة فشل. مفيش حالة جزئية مثبتة، ومفيش استثناء بيوصل للمستدعي —
+--       وده اللي بيخلّي صف سجل التشخيص يعيش بعد النداء بدل ما يروح مع التراجع.
+--   (٤) **الرد عند الفشل (D5 + ملاحظات المراجع ٥)**: الشاشة بتشوف نص عام قصير
 --       و«رقم مرجعي» (ref) وقايمة المفاتيح اللي فشلت مع رمز SQLSTATE — **مفيش
 --       رسالة قاعدة بيانات خام على الشاشة**. الرسالة الخام ورمز الخطأ
---       والسياق بيتكتبوا في private.posting_map_failure_log تحت نفس الـref،
---       والدعم بيقرأ منه.
+--       والسياق بيتكتبوا في private.posting_map_failure_log تحت نفس الـref.
+--       الصف بيفضل موجود بعد النداء لأن مسار الفشل مابيرميش استثناء: النداء
+--       بينتهي بـreturn، فالمعاملة اللي المستدعي بيكمّلها بتشيل الصف معاها.
+--       (لو المستدعي نفسه رجّع معاملته بالكامل، الصف بيروح معاها — ده خارج
+--       إيد الدالة، وموثّق هنا.)
 --   (٥) الواجهة العامة public.ensure_logistics_posting_accounts() غلاف رفيع بنفس
 --       العقد القديم. فشل التحقق من الجلسة/الشركة بيرجّع نتيجة فشل، مش استثناء.
 --   (٦) private.ensure_posting_map_for_tenant(_tenant): الأربعة + SALES_RETURNS
@@ -39,19 +45,23 @@
 --   (٨) فحص بعدي سلوكي (D3 + ملاحظات المراجع ٣ و٤ و٦):
 --       · القيد الحيّ بيتقيّم على كل مفتاح في الكتالوج، ومفتاح تحكم بره الكتالوج
 --         لازم يترفض.
---       · كل صف الحزمة كتبته: لازم يكون **الحساب المقصود** — الحساب اللي بكوده
---         في الكتالوج وملك نفس الشركة وشغّال — ولازم resolve_posting_account
---         يرجّعه هو نفسه. مش أي حساب مؤهل.
+--       · كل صف كتبته الحزمة **في التشغيل ده**: لازم يكون **الحساب المقصود** —
+--         بكوده ونوعه وطبيعته في الكتالوج، ملك الشركة أو مشترك، وشغّال.
+--         (مش أي حساب مؤهل، ومش قراءة من الخريطة اللي بيتحرس عليها.)
+--         صفوف تشغيلات قديمة مش بتتحرس هنا: ممكن تكون اتغيّرت بعدها بفعل إداري.
 --       · كل مفتاح تجهيز لكل شركة: لازم يتحل لحساب موجود وشغّال (ملك الشركة أو
 --         حساب مشترك على مستوى المنصة) — للصفوف اللي كانت موجودة قبل الحزمة
 --         ومش من حق الحزمة تعيد توجيهها.
 --       · حارس انحراف: القايمة المكتوبة جوّه جسم private.provision_tenant_core
 --         بتتقارن بالكتالوج، وأي اختلاف بيفشل الملف.
 --
---  قاعدة الحساب المشترك (ملاحظة المراجع ٦) — شرط واحد في كل المسارات:
---  حساب الشركة أولًا (tenant_id = الشركة)، ولو مش موجود يُقبل حساب مشترك على
---  مستوى المنصة (tenant_id IS NULL) قبل إنشاء حساب جديد؛ ولو الاتنين مش موجودين
---  في مسار SALES_RETURNS الملف بيرفع. نفس الشرط بالحرف في الفحص البعدي.
+--  قاعدة اختيار الحساب (ملاحظات المراجع ١ و٢ و٦) — قاعدة واحدة في كل المسارات:
+--   ١) حساب الشركة (tenant_id = الشركة) الأول — بند صريح: `order by (tenant_id is null)`
+--      عشان NULL في DESC بيتقدّم في Postgres، وده كان بيقلب الترتيب قبل كده.
+--   ٢) ولو مفيش، حساب مشترك على مستوى المنصة (tenant_id IS NULL).
+--   ٣) ولو مفيش، إنشاء حساب جديد بكود الكتالوج ونوعه وطبيعته.
+--  نفس القاعدة بالحرف في الفحص البعدي: صف الحزمة بيتقبل على حساب الشركة أو المشترك
+--  (بكوده ونوعه وطبيعته وشغّال) — يعني الاختيار والفحص مابيتعارضوش أبدًا.
 --
 --  القرار المحاسبي (D6): PURCHASE_DISCOUNT بيروح **حساب مستقل** (4.2.2 «خصم
 --  المشتريات المكتسب»)، مش مخصوم من تكلفة الشراء: الخصم يفضل ظاهر ومصنّف،
@@ -74,7 +84,11 @@ create table if not exists private.posting_map_backfill_log (
   posting_key text not null,
   account_id  uuid not null,
   package     text not null default '20270101100100',
-  created_at  timestamptz not null default now()
+  run_id      uuid not null,
+  created_at  timestamptz not null default now(),
+  -- صف واحد لكل (شركة، مفتاح): بيمثل آخر كتابة للحزمة. إعادة التطبيق بتحدّثه
+  -- بدل ما تكرره، والتراجع بيتعامل مع آخر كتابة بس.
+  unique (tenant_id, posting_key)
 );
 
 create index if not exists idx_posting_map_backfill_log_key
@@ -108,13 +122,15 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 declare
-  _ref     uuid := gen_random_uuid();
-  _created jsonb := '[]'::jsonb;
-  _linked  jsonb := '[]'::jsonb;
-  _errors  jsonb := '[]'::jsonb;   -- اللي بيروح للشاشة: مفتاح + رمز
-  _detail  jsonb := '[]'::jsonb;   -- اللي بيروح للسجل: زائد الرسالة الخام
-  _id      uuid;
-  _row     record;
+  _ref      uuid := gen_random_uuid();
+  _created  jsonb := '[]'::jsonb;
+  _linked   jsonb := '[]'::jsonb;
+  _errors   jsonb := '[]'::jsonb;   -- اللي بيروح للشاشة: مفتاح + رمز
+  _detail   jsonb := '[]'::jsonb;   -- اللي بيروح للسجل: زائد الرسالة الخام
+  _new_acct uuid[] := '{}';         -- الحسابات اللي أنشأها النداء ده (للتراجع اليدوي)
+  _new_link text[] := '{}';         -- المفاتيح اللي اتربطت في النداء ده
+  _id       uuid;
+  _row      record;
 begin
   -- (٥) فشل التحقق نتيجة فشل، مش استثناء، ومفيش تفصيل تقني فيه
   if _tenant is null then
@@ -143,12 +159,15 @@ begin
       end if;
 
       -- حساب الشركة أولًا، وبعده حساب مشترك على مستوى المنصة، وبعدهم إنشاء جديد.
+      -- `tenant_id is null` بيرتّب تصاعديًا: false (حساب الشركة) قبل true (المشترك).
+      -- (الترتيب القديم بـ `(tenant_id = _tenant) desc` كان بيقدّم المشترك لأن NULL
+      -- في DESC بيتقدّم — ده العيب اللي اتصلح.)
       select c.id into _id
         from public.chart_of_accounts c
        where c.code = _row.account_code
          and (c.tenant_id = _tenant or c.tenant_id is null)
          and coalesce(c.is_active, true)
-       order by (c.tenant_id = _tenant) desc
+       order by (c.tenant_id is null), c.id
        limit 1;
 
       if _id is null then
@@ -159,11 +178,16 @@ begin
 
         _created := _created || jsonb_build_object(
           'key', _row.posting_key, 'code', _row.account_code, 'account_id', _id);
+        _new_acct := _new_acct || _id;
       end if;
 
       insert into public.posting_account_map (tenant_id, posting_key, account_id, description)
       values (_tenant, _row.posting_key, _id, _row.account_name)
       on conflict do nothing;
+
+      if found then
+        _new_link := _new_link || _row.posting_key;
+      end if;
 
       _linked := _linked || jsonb_build_object('key', _row.posting_key, 'account_id', _id);
     exception when others then
@@ -174,9 +198,34 @@ begin
   end loop;
 
   if jsonb_array_length(_errors) > 0 then
-    -- D2: مفيش حالة جزئية مثبتة. الرفع هنا بيرجّع كل المفاتيح اللي اتكتبت فوق،
-    -- والمعالج تحت بيكتب التفصيل في السجل ويرجّع نص عام.
-    raise exception using errcode = 'P0001', message = 'POSTING_MAP_PARTIAL';
+    -- D2: مفيش حالة جزئية مثبتة — بالتراجع اليدوي مش بالاستثناء.
+    -- السبب: الاستثناء كان بيتراجع معاه صف سجل التشخيص، فالمرجع اللي بيرجع
+    -- للمستخدم ماكانش بيبقى تحته حاجة. دلوقتي النداء بينتهي بـreturn عادي.
+    delete from public.posting_account_map m
+     where m.tenant_id = _tenant
+       and m.posting_key = any(_new_link);
+
+    if coalesce(array_length(_new_acct, 1), 0) > 0 then
+      delete from public.chart_of_accounts c
+       where c.tenant_id = _tenant
+         and c.id = any(_new_acct)
+         and not exists (select 1 from public.posting_account_map m where m.account_id = c.id)
+         and not exists (select 1 from public.journal_entries je where je.account_id = c.id);
+    end if;
+
+    begin
+      insert into private.posting_map_failure_log (ref, tenant_id, sqlstate, message, detail)
+      values (_ref, _tenant, 'POSTING_MAP_PARTIAL', 'POSTING_MAP_PARTIAL',
+              jsonb_build_object('rolled_back', true, 'keys', _detail));
+    exception when others then
+      null;
+    end;
+
+    return jsonb_build_object(
+      'success', false,
+      'error', 'تعذر تجهيز حسابات الترحيل — مفيش أي حساب أو ربط اتثبت. ابعت الرقم المرجعي للدعم.',
+      'ref', _ref,
+      'errors', _errors);
   end if;
 
   return jsonb_build_object(
@@ -268,7 +317,7 @@ begin
      where c.code = _code
        and (c.tenant_id = _tenant or c.tenant_id is null)
        and coalesce(c.is_active, true)
-     order by (c.tenant_id = _tenant) desc
+     order by (c.tenant_id is null), c.id
      limit 1;
 
     if _id is null then
@@ -303,9 +352,14 @@ declare
   _before  jsonb;
   _after   jsonb;
   _acct    uuid;
+  _run     uuid := gen_random_uuid();
   _ok      int := 0;
   _logged  int := 0;
 begin
+  -- معرّف تشغيل التعبئة: بيتخزن في إعداد الجلسة عشان الفحص البعدي يعرف صفوف
+  -- التشغيل ده بالظبط، مش صفوف تشغيلات قديمة ممكن تكون بقت قديمة بمرور الوقت.
+  perform set_config('nazra.posting_backfill_run', _run::text, true);
+
   for _t in select t.id from public.tenants t order by t.id loop
     select coalesce(jsonb_object_agg(m.posting_key, m.account_id), '{}'::jsonb)
       into _before
@@ -322,8 +376,23 @@ begin
     for _key in select jsonb_object_keys(_after) loop
       if not (_before ? _key) then
         _acct := (_after ->> _key)::uuid;
-        insert into private.posting_map_backfill_log (tenant_id, posting_key, account_id)
-        values (_t.id, _key, _acct);
+
+        insert into private.posting_map_backfill_log (tenant_id, posting_key, account_id, run_id)
+        values (_t.id, _key, _acct, _run)
+        on conflict (tenant_id, posting_key) do update
+           set account_id = excluded.account_id,
+               package    = excluded.package,
+               run_id     = excluded.run_id,
+               created_at = now();
+
+        -- إثبات إن الكتابة وصلت للمكان المقصود: الخريطة عند (شركة، مفتاح) لازم
+        -- تكون هي نفس الحساب اللي الحزمة كتبته. ده الفحص الوحيد اللي بيقرا
+        -- الخريطة، وبيتعمل لحظة الكتابة نفسها — مش بعدها في فحص منفصل.
+        if public.resolve_posting_account(_t.id, _key) is distinct from _acct then
+          raise exception 'BACKFILL_FAILED: الشركة % — المفتاح % اتسجل على % والخريطة بتشاور على %',
+            _t.id, _key, _acct, public.resolve_posting_account(_t.id, _key);
+        end if;
+
         _logged := _logged + 1;
       end if;
     end loop;
@@ -348,7 +417,9 @@ declare
   _pairs   jsonb;
   _cat     jsonb;
   _fn      text;
+  _run     uuid;
 begin
+  _run := current_setting('nazra.posting_backfill_run', true)::uuid;
   -- (أ) القيد الحيّ: بيقبل كل مفتاح في الكتالوج، وبيرفض مفتاح بره الكتالوج
   select pg_get_expr(c.conbin, c.conrelid) into _expr
     from pg_constraint c
@@ -373,23 +444,31 @@ begin
     raise exception 'VERIFY_FAILED: القيد الحيّ بيقبل مفتاح مش في الكتالوج';
   end if;
 
-  -- (ب) صفوف الحزمة: لازم تكون على الحساب المقصود بكوده، وملك نفس الشركة،
-  --     وresolve_posting_account يرجّعه هو نفسه.
+  -- (ب١) صفوف الحزمة على الحساب المقصود — **من غير قراءة خريطة الترحيل**:
+  --      الكود والنوع والطبيعة لازم يطابقوا الكتالوج، والحساب شغّال، وملك الشركة
+  --      أو مشترك على مستوى المنصة. ده نفس شرط الاختيار بالحرف.
   select count(*), string_agg(format('%s/%s', l.tenant_id, l.posting_key), ', ')
     into _bad, _detail
     from private.posting_map_backfill_log l
     join private.posting_keys() k on k.posting_key = l.posting_key
-   where not coalesce((
-           select c.tenant_id = l.tenant_id
-              and c.code = k.account_code
+   where l.run_id = _run
+     and not coalesce((
+           select c.code = k.account_code
+              and c.account_type = k.account_type::public.account_type
+              and c.normal_balance = k.normal_balance::public.balance_type
               and coalesce(c.is_active, true)
+              and (c.tenant_id = l.tenant_id or c.tenant_id is null)
              from public.chart_of_accounts c
-            where c.id = l.account_id), false)
-      or public.resolve_posting_account(l.tenant_id, l.posting_key) is distinct from l.account_id;
+            where c.id = l.account_id), false);
 
   if _bad > 0 then
-    raise exception 'VERIFY_FAILED: % صف من صفوف الحزمة مش على الحساب المقصود: %', _bad, _detail;
+    raise exception 'VERIFY_FAILED: % صف من صفوف الحزمة مش على الحساب المقصود (كود/نوع/طبيعة/ملكية/تشغيل): %',
+      _bad, _detail;
   end if;
+
+  -- ملاحظة: التحقق إن الكتابة وصلت للخريطة بيتعمل لحظة الكتابة نفسها جوّه
+  -- التعبئة (مقارنة resolve_posting_account بالحساب المسجّل)، مش هنا — عشان
+  -- الفحص ده مايقراش نفس المصدر اللي بيحرسه.
 
   -- (ج) كل مفتاح تجهيز لكل شركة بيتحل لحساب موجود وشغّال (ملك الشركة أو مشترك)
   select count(*), string_agg(format('%s/%s', t.id, k.posting_key), ', ')
