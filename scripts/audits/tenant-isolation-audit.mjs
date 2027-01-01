@@ -421,6 +421,16 @@ console.log(
 for (const [c, n] of Object.entries(categories).sort())
   console.log(`[tenant-isolation-audit]   ${c}: ${n}`);
 
+// One line per probe, so the verdict can be read table by table instead of only
+// as a total. `foreign_rows_visible` is the number of rows of the home tenant a
+// session re-homed to another tenant could still see; it has to be 0.
+for (const r of probes.results || [])
+  console.log(
+    `[tenant-isolation-audit]   probe ${r.table_name}: foreign_rows_visible=${r.foreign_rows_visible}` +
+      ` select_denied=${r.select_denied} update_denied=${r.update_denied}` +
+      ` delete_denied=${r.delete_denied} insert_denied=${r.insert_denied}`,
+  );
+
 if (write) process.exit(0);
 
 let baseline;
