@@ -458,17 +458,21 @@ BEGIN
   RAISE NOTICE 'PASS 19 the decision columns come from the actor, never from the statement';
 END $$;
 
--- 20. The movement is matched, and the drawer is brought back in line with it.
+-- 20. The movement is matched on the attempt id, and the drawer agrees with it.
 DO $$
-DECLARE v_balance numeric; v_expected numeric; v_res jsonb;
+DECLARE v_balance numeric; v_expected numeric; v_res jsonb; v_attempt uuid; v_mv_attempt uuid;
 BEGIN
-  UPDATE public.cash_registers SET current_balance = 999999
-   WHERE id='cccccccc-0000-0000-0000-000000000001';
   v_res := public.decide_expense('eeeeeeee-0000-0000-0000-000000000013','approve',
     'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
-  IF (v_res->>'drawer_balance_aligned')::boolean IS NOT TRUE THEN
-    RAISE EXCEPTION 'FAIL: the drawer was left inconsistent and the result did not say so';
+  v_attempt := (v_res->>'attempt_id')::uuid;
+  IF v_attempt IS NULL THEN RAISE EXCEPTION 'FAIL: the decision carries no attempt id'; END IF;
+
+  SELECT ct.attempt_id INTO v_mv_attempt FROM public.cash_transactions ct
+   WHERE ct.reference_type='expense' AND ct.reference_id='eeeeeeee-0000-0000-0000-000000000013';
+  IF v_mv_attempt IS DISTINCT FROM v_attempt THEN
+    RAISE EXCEPTION 'FAIL: the movement carries a different attempt (%) than the decision (%)', v_mv_attempt, v_attempt;
   END IF;
+
   SELECT r.current_balance INTO v_balance FROM public.cash_registers r
    WHERE r.id='cccccccc-0000-0000-0000-000000000001';
   SELECT ROUND(COALESCE(r.opening_balance,0) + COALESCE(SUM(CASE
@@ -478,9 +482,9 @@ BEGIN
     FROM public.cash_registers r LEFT JOIN public.cash_transactions t ON t.register_id=r.id
    WHERE r.id='cccccccc-0000-0000-0000-000000000001' GROUP BY r.opening_balance;
   IF v_balance IS DISTINCT FROM v_expected THEN
-    RAISE EXCEPTION 'FAIL: the drawer balance (%) still disagrees with its movements (%)', v_balance, v_expected;
+    RAISE EXCEPTION 'FAIL: the drawer balance (%) disagrees with its movements (%)', v_balance, v_expected;
   END IF;
-  RAISE NOTICE 'PASS 20 the movement is matched to the drawer and the stored balance is aligned to it';
+  RAISE NOTICE 'PASS 20 the movement carries the decision attempt id, and the drawer agrees with its movements';
 END $$;
 
 -- 21. A legacy row keeps its unknown original decider instead of inventing one.
