@@ -109,3 +109,99 @@ jobs:
             fi
           done
           exit $fail
+
+  # القياس الحقيقي لسلوك المرحلة ١أ: سكربت القياس بيطبّق الحزمة على قاعدة مبنية من
+  # ميجريشنات الكوميت، بيقيس ٨٦ خطوة، وبيتراجع في الآخر (معاملة + ROLLBACK).
+  #
+  # ليه job لوحده: لو القياس فشل، لازم يبان كـcheck فاشل باسمه، مش يندفن جوه نجاح
+  # بناء القاعدة.
+  #
+  # ولا حالة بتخرج بنجاح من غير قياس:
+  #   * السكربت مش في الكوميت — ::error وفشل. غياب الملف مش إعفاء من البوابة، ده
+  #     قياس ماتعملش، والبوابة بتقول نضيف على حاجة ماتقاستش.
+  #   * مفيش DB_URL أو psql/pg_dump، أو القاعدة المؤقتة أو النسخ فشل — ::error وفشل
+  #     بنفس السبب: القياس ماتعملش.
+  # البوابة اللي بتعدّي من غير قياس أسوأ من بوابة حمراء: بتعلن نجاح على غير حقيقة،
+  # وكل بوابة قياس بعدها بتعدّي على الفاضي.
+  phase1a-measurement:
+    name: Phase 1a measurement
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: script
+        name: Is the measurement script in this commit?
+        run: |
+          if [ -f supabase/tests/measure_phase1_signup_lockdown.sql ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "القياس: السكربت موجود في الكوميت ده."
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=Phase 1a measurement::supabase/tests/measure_phase1_signup_lockdown.sql مش في الكوميت ده — مفيش قياس اتعمل، والبوابة بتفشل."
+            exit 1
+          fi
+
+      - id: init
+        if: steps.script.outputs.present == 'true'
+        name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - id: start
+        if: steps.script.outputs.present == 'true'
+        name: Start local Supabase
+        run: npx --yes supabase@2 start
+
+      - id: reset
+        if: steps.script.outputs.present == 'true'
+        name: Build the database from this commit's migrations
+        run: npx --yes supabase@2 db reset --yes
+
+      - id: measure
+        if: steps.script.outputs.present == 'true'
+        name: Run the Phase 1a measurement
+        run: |
+          set -o pipefail
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=Phase 1a measurement::مقدرتش أقرأ DB_URL — القياس ماتعملش، والبوابة بتفشل."
+            exit 1
+          fi
+          for bin in psql pg_dump; do
+            if ! command -v "$bin" >/dev/null 2>&1; then
+              echo "::error title=Phase 1a measurement::$bin مش موجود على الـrunner — القياس ماتعملش، والبوابة بتفشل."
+              exit 1
+            fi
+          done
+
+          TEMP_DB=phase1a_measure
+          # التنضيف دايمًا، نجح القياس أو فشل.
+          cleanup() { psql "$DB_URL" -c "drop database if exists $TEMP_DB" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+
+          # السكربت بيرفض يشتغل على قاعدة اسمها postgres (اسم قاعدة المنشورة)،
+          # فبنقيس على نسخة، والقاعدة الأصلية بتفضل زي ما هي.
+          #
+          # النسخة بـpg_dump/psql مش `create database ... template postgres`:
+          # التمبلت بيفشل لو أي جلسة تانية ماسكة القاعدة (PostgREST/GoTrue/Realtime
+          # بيفضلوا متصلين)، وده مقيس: «source database is being accessed by other
+          # users». وبنحافظ على المنح (بلا --no-privileges) لأن سكربت القياس بيقيس
+          # has_table_privilege/has_function_privilege.
+          BASE="${DB_URL%/*}"
+          if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create database $TEMP_DB"; then
+            echo "::error title=Phase 1a measurement::مقدرتش أعمل قاعدة مؤقتة ($TEMP_DB) — القياس ماتعملش، والبوابة بتفشل. السبب فوق في اللوج."
+            exit 1
+          fi
+          if ! pg_dump "$DB_URL" | psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 >/tmp/phase1a-copy.log 2>&1; then
+            echo "::error title=Phase 1a measurement::نسخ القاعدة فشل — القياس ماتعملش، والبوابة بتفشل. آخر سطور اللوج:"
+            tail -5 /tmp/phase1a-copy.log || true
+            exit 1
+          fi
+
+          psql "$BASE/$TEMP_DB" -v ON_ERROR_STOP=1 -f supabase/tests/measure_phase1_signup_lockdown.sql
+
+      - id: stop
+        if: always() && steps.script.outputs.present == 'true'
+        name: Stop local Supabase
+        run: npx --yes supabase@2 stop --no-backup || true
