@@ -68,7 +68,26 @@ language sql
 stable
 set search_path to 'public'
 as $fn$
-  select coalesce((select project_ref from public.deployment_identity), 'UNREGISTERED');
+  -- تلات حالات، مش اتنين: صف مقروء بمرجع · صف موجود بس مش مقروء · مفيش صف.
+  -- «مش مقروء» بتتحدد من الكتالوج مش من الرؤية: RLS مفعّلة + المستدعي مش المالك ومش
+  -- BYPASSRLS + مفيش سياسة تخصه. الفرق مهم: «مفيش هوية» حالة معروفة، و«مش قادر أقراها»
+  -- حالة تحقق، والاتنين مش نفس الرفض.
+  select case
+    when exists (select 1 from public.deployment_identity where project_ref is not null)
+      then (select project_ref from public.deployment_identity where project_ref is not null)
+    when exists (select 1 from public.deployment_identity)
+      then 'UNREADABLE'
+    when coalesce((select c.relrowsecurity from pg_class c
+                     join pg_namespace n on n.oid = c.relnamespace
+                    where n.nspname = 'public' and c.relname = 'deployment_identity'), false)
+         and not coalesce((select pg_has_role(current_user, c.relowner, 'USAGE') from pg_class c
+                             join pg_namespace n on n.oid = c.relnamespace
+                            where n.nspname = 'public' and c.relname = 'deployment_identity'), false)
+         and not exists (select 1 from pg_policies
+                          where schemaname = 'public' and tablename = 'deployment_identity')
+      then 'UNREADABLE'
+    else 'UNREGISTERED'
+  end;
 $fn$;
 
 create or replace function public.deployment_environment()

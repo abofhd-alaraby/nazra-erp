@@ -275,6 +275,9 @@ echo "  ملاحظة: postgres=true من الملكية (proowner)؛ service_rol
 check "anon/authenticated مش أعضاء في postgres أو service_role" "$(q -c "select count(*) from (values ('anon'),('authenticated')) r(n) where pg_has_role(r.n,'postgres','MEMBER') or pg_has_role(r.n,'service_role','MEMBER')")" "0"
 check "aclexplode: مفيش EXECUTE لـPUBLIC" "$(q -c "select count(*) from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.proname in ('deployment_target_ref','deployment_target_host','deployment_environment') and a.grantee=0 and a.privilege_type='EXECUTE'")" "0"
 check "مفيش دالة بـproacl فاضي (يعني مفيش افتراضي)" "$(q -c "select count(*) from pg_proc where proname in ('deployment_target_ref','deployment_target_host','deployment_environment') and proacl is null")" "0"
+# أربع أدلة مستقلة، كل واحد بدليله: الملكية · العضوية · المنح الصريحة · الصلاحية الفعلية
+check "الملكية: الدوال التلاتة مملوكة لـpostgres" "$(q -c "select count(*) from pg_proc where proname in ('deployment_target_ref','deployment_target_host','deployment_environment') and proowner='postgres'::regrole")" "3"
+check "المنح الصريحة: EXECUTE لـpostgres وservice_role بس" "$(q -c "select coalesce(string_agg(distinct case when a.grantee=0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end, ',' order by case when a.grantee=0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end),'-') from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.proname in ('deployment_target_ref','deployment_target_host','deployment_environment') and a.privilege_type='EXECUTE'")" "postgres,service_role"
 # القيمة نفسها، مش مجرد نجاح النداء
 check "قيمة الهوية من المالك = المسجلة" "$(q -c 'select public.deployment_target_ref()')" "testref0000000000000"
 check "صف الهوية موجود فعلًا" "$(q -c 'select count(*) from public.deployment_identity')" "1"
@@ -284,7 +287,7 @@ OUTS=$(q -c "set role service_role; select public.deployment_target_ref();" 2>&1
 check "service_role: النداء ناجح" "$RCS" "0"
 # التصنيف المقاس: الصف موجود، والمنحة موجودة، والنتيجة UNREGISTERED لأن RLS مابتقراش.
 # ده تصنيف للحالة — مش توسيع صلاحية عشان الاختبار يعدّي.
-check "service_role: UNREGISTERED رغم وجود الصف (RLS)" "$(printf '%s' "$OUTS" | tail -1)" "UNREGISTERED"
+check "service_role: UNREADABLE رغم وجود الصف (RLS) — الحالتين متفرقتين" "$(printf '%s' "$OUTS" | tail -1)" "UNREADABLE"
 
 echo "== AA2. حزمة بتغيّر صف الهوية في نص المعاملة — سطر السجل مش مطابق للوجهة المعتمدة"
 # الاختبار اللي قبله (S) خلّى الهوية otherref — نرجّعها testref قبل الحالة دي.
