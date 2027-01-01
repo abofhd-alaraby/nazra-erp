@@ -1,0 +1,120 @@
+import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+/**
+ * (مراجعة #101، البندان ٢ و٩) الكارت بيقرر **لكل حقل**، مش للكارت كله.
+ * الحالة اللي كانت بتضيع: الخادم بيحجب النسبة بس (بسط ومقام من مجموعتين) وبيرجّع
+ * قيمة الهامش سليمة — والكارت كان بيحوّلها لـ«غير متاح» ويقول إن الرقم ناقص.
+ */
+vi.mock("@/hooks/useSectionAccess", () => ({
+  useSectionAccess: () => ({ can: () => true, isAdmin: true }),
+}));
+vi.mock("@/lib/router-compat", () => ({ useNavigate: () => () => {} }));
+vi.mock("@/lib/prefetch", () => ({ prefetchByPath: () => {} }));
+vi.mock("@/components/reports/BasisNote", () => ({
+  BasisNote: () => <span data-testid="basis-note" />,
+}));
+
+import { FinancialKPIRow } from "../FinancialKPIRow";
+
+const base = {
+  todayRevenue: 0,
+  mtdRevenue: 1000,
+  outstandingAR: 0,
+  overdueAR: 0,
+  cashBalance: 0,
+  pendingApprovals: 0,
+  dsoDays: null,
+  moneyRestricted: false,
+};
+
+const marginCard = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll("p")).find((p) =>
+    p.hasAttribute("data-integrity") || p.hasAttribute("data-estimated"),
+  ) ?? null;
+
+const cardText = (container: HTMLElement) =>
+  container.textContent?.replace(/\s+/g, " ") ?? "";
+
+describe("FinancialKPIRow — الهامش المحجوب جزئيًا", () => {
+  it("النسبة والقيمة موجودين: الكارت بيعرض النسبة ومفيش علامة نقص", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{ ...base, grossMarginValue: 250, grossMarginPct: 25 }}
+      />,
+    );
+    expect(cardText(container)).toContain("25%");
+    expect(cardText(container)).not.toContain("غير متاح");
+    expect(marginCard(container)?.getAttribute("data-estimated") ?? null).toBeNull();
+  });
+
+  it("النسبة بس محجوبة: القيمة السليمة بتظهر، والنص بيقول إن الناقص هو النسبة", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: 250,
+          grossMarginPct: null,
+          integrity: {
+            code: "DASHBOARD_DATA_INCOMPLETE",
+            partial_fields: ["gross_margin_pct"],
+            basis_rows: 1,
+          },
+        }}
+      />,
+    );
+    const text = cardText(container);
+    // القيمة (٢٥٠) ظاهرة، ومش «غير متاح» ولا «الرقم مش كامل»
+    expect(text).toContain("250");
+    expect(text).not.toContain("غير متاح");
+    expect(text).not.toContain("مش كامل");
+    expect(text).toContain("النسبة غير متاحة");
+    expect(marginCard(container)?.getAttribute("data-integrity")).toBe(
+      "DASHBOARD_DATA_INCOMPLETE",
+    );
+  });
+
+  it("الاتنين محجوبين: «غير متاح» بالسبب، ومفيش صفر", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: null,
+          grossMarginPct: null,
+          integrity: {
+            code: "DASHBOARD_DATA_INCOMPLETE",
+            partial_fields: ["gross_margin_value", "gross_margin_pct"],
+            suspect_rows: 1,
+          },
+        }}
+      />,
+    );
+    const text = cardText(container);
+    expect(text).toContain("غير متاح");
+    expect(text).toContain("مش صفر");
+    expect(text).not.toMatch(/0%/);
+  });
+
+  it("تكلفة غير معروفة: القيمة بتظهر متعلَّمة كتقديرية", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: 250,
+          grossMarginPct: 25,
+          integrity: {
+            code: null,
+            estimated_fields: ["gross_margin_value"],
+            unknown_cost_rows: 2,
+          },
+        }}
+      />,
+    );
+    expect(cardText(container)).toContain("تقديري");
+    expect(marginCard(container)?.getAttribute("data-estimated")).toBe("");
+  });
+});

@@ -47,10 +47,23 @@ export interface FinancialKPIs {
   integrity?: DashboardIntegrity | null;
 }
 
-/** `integrity` from get_dashboard_overview: which fields the server withheld, and why. */
+/**
+ * `integrity` from get_dashboard_overview: which fields the server withheld, why,
+ * and which are estimates. The card reads these names instead of guessing from a
+ * single code: a withheld percentage does not mean the margin amount is missing.
+ */
 export interface DashboardIntegrity {
   suspect_rows?: number;
+  /** invoices in the month whose total is not the sum of this company's lines */
+  basis_rows?: number;
+  /** margin rows whose product cost is unknown and entered the margin as zero */
+  unknown_cost_rows?: number;
+  /** which revenue figure the margin percentage is divided by */
+  margin_basis?: string | null;
+  /** fields the server withheld — these are absent, not zero */
   partial_fields?: string[];
+  /** fields that are present but estimated (an unknown cost entered as zero) */
+  estimated_fields?: string[];
   code?: string | null;
 }
 
@@ -93,6 +106,14 @@ export function useDashboardData() {
       markPhase("first_rpc_start");
       const { data, error } = await supabase.rpc("get_dashboard_overview");
       if (error) throw error;
+      // The server answers `no_tenant` when the caller's membership is not marked
+      // as default. That is a state the person can act on, not a broken dashboard:
+      // say so instead of drawing zeroed cards that look like real figures.
+      if ((data as { error?: string } | null)?.error === "no_tenant") {
+        throw new Error(
+          "مفيش شركة محددة كافتراضية لحسابك. اطلب من مدير النظام يحدد شركتك الافتراضية، ولو حسابك موقوف راجع مدير النظام.",
+        );
+      }
       markPhase("first_rpc_done");
       const restricted =
         (data as { money_restricted?: boolean } | null)?.money_restricted ===

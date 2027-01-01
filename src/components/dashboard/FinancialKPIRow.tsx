@@ -60,6 +60,8 @@ interface KpiCard {
   hint?: string;
   /** the server's partial-answer code, carried so the withheld state is inspectable */
   integrityCode?: string;
+  /** the amount is present but rests on an unknown cost — show it as an estimate */
+  estimated?: boolean;
 }
 
 const fmtCurrency = (n: number) => formatCompactEGP(n);
@@ -97,9 +99,15 @@ const toneClasses: Record<
 
 const MONEY_RESTRICTED_LABEL = "مش من حقك تشوف المبالغ";
 
-/** Why the margin is missing. The card says this instead of a number. */
-const MARGIN_WITHHELD_REASON =
+/**
+ * Why a margin field is missing. The reason names the field the server withheld:
+ * a withheld percentage with a valid amount is not "the number is incomplete".
+ */
+const MARGIN_BOTH_WITHHELD_REASON =
   "الهامش غير متاح: فيه بنود في الشهر مش من صفوف شركتنا (أو منتجها مش من شركتنا)، فالرقم مش كامل. ده مش صفر.";
+const MARGIN_PCT_WITHHELD_REASON =
+  "النسبة غير متاحة: بسط النسبة ومقامها من مجموعتين مختلفتين. قيمة الهامش نفسها متاحة.";
+const MARGIN_ESTIMATED_HINT = "تقديري — فيه تكلفة غير معروفة";
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
@@ -138,6 +146,7 @@ const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
           <p
             data-amount={card.exact !== undefined ? "" : undefined}
             data-integrity={card.integrityCode}
+            data-estimated={card.estimated ? "" : undefined}
             title={card.title ?? card.exact}
             dir={card.exact && card.value !== "—" ? "ltr" : undefined}
             className="text-sm sm:text-lg xl:text-xl font-bold mt-0.5 whitespace-nowrap tabular-nums leading-tight"
@@ -201,12 +210,14 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
 
   if (!data) return null;
 
-  // Withheld = the fields are null, or the server's marker says the answer is partial.
-  // Either one is enough: the marker is the server's word, the null is the payload.
-  const marginAvailable =
-    data.grossMarginPct != null &&
-    data.grossMarginValue != null &&
-    data.integrity?.code !== "DASHBOARD_DATA_INCOMPLETE";
+  // (مراجعة #101، البند ٧) القرار **لكل حقل**، مش للكارت كله: الخادم بيسمّي الحقول
+  // المحجوبة في `partial_fields`، فحجب النسبة لوحدها مش سبب لإخفاء قيمة الهامش
+  // السليمة ولا لقول إن الرقم ناقص وهو كامل.
+  const partialFields = data.integrity?.partial_fields ?? [];
+  const estimatedFields = data.integrity?.estimated_fields ?? [];
+  const pctWithheld = data.grossMarginPct == null || partialFields.includes("gross_margin_pct");
+  const valueWithheld = data.grossMarginValue == null || partialFields.includes("gross_margin_value");
+  const marginEstimated = estimatedFields.includes("gross_margin_value");
 
   const cards: KpiCard[] = [
     {
@@ -226,28 +237,46 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
       href: "/reports",
     },
     {
-      // The server withholds both margin fields together and says so in `integrity`.
-      // A withheld margin shows the reason, keeps a neutral tone (a null used to fall
-      // through both comparisons into "destructive"), and never prints 0.
+      // Three states, decided per field:
+      //  • both present  → the percentage, with the amount as the hint;
+      //  • only the pct withheld → show the **valid amount**, and say the percentage
+      //    is what is missing (not that the number is incomplete);
+      //  • both withheld → "غير متاح" with the reason. Never 0, never "destructive"
+      //    from a null falling through the comparisons.
       label: "هامش الربح (شهري)",
-      ...(marginAvailable
+      ...(!pctWithheld
         ? {
             value: `${data.grossMarginPct}%`,
-            hint: fmtCurrency(data.grossMarginValue as number),
+            hint: marginEstimated
+              ? `${fmtCurrency(data.grossMarginValue as number)} · ${MARGIN_ESTIMATED_HINT}`
+              : fmtCurrency(data.grossMarginValue as number),
             tone:
               (data.grossMarginPct as number) >= 20
                 ? "success"
                 : (data.grossMarginPct as number) >= 10
                   ? "warning"
                   : "destructive",
+            estimated: marginEstimated,
+            integrityCode: data.integrity?.code ?? undefined,
           }
-        : {
-            value: "غير متاح",
-            title: MARGIN_WITHHELD_REASON,
-            hint: "بيانات ناقصة — مش صفر",
-            tone: "info",
-            integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
-          }),
+        : !valueWithheld
+          ? {
+              value: fmtCurrency(data.grossMarginValue as number),
+              title: MARGIN_PCT_WITHHELD_REASON,
+              hint: marginEstimated
+                ? `النسبة غير متاحة — ده الهامش · ${MARGIN_ESTIMATED_HINT}`
+                : "النسبة غير متاحة — ده الهامش",
+              tone: "info",
+              estimated: marginEstimated,
+              integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
+            }
+          : {
+              value: "غير متاح",
+              title: MARGIN_BOTH_WITHHELD_REASON,
+              hint: "بيانات ناقصة — مش صفر",
+              tone: "info",
+              integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
+            }),
       icon: Percent,
       href: "/reports",
     },
