@@ -66,6 +66,22 @@ jobs:
           grep -iE 'ERROR|FATAL|duplicate key' /tmp/db-reset.log | tail -5 || true
           exit 1
 
+      # BND-05 evidence. It is produced here, from this commit's database, and read
+      # by check-tenant-column-and-rls-completeness in the fitness suite. It is NOT
+      # committed: audit outputs are measurements, and the opposite exception in
+      # .gitignore is gone with this change. The report carries GITHUB_RUN_ID, and
+      # the guard compares it, so a stale artifact from an earlier run cannot stand
+      # in for this one. The probes run inside a rolled-back transaction.
+      - id: tenant-evidence
+        name: Tenant isolation evidence (BND-05)
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "tenant-evidence: could not read DB_URL from supabase status — the evidence cannot be produced, and a guard with no evidence is not a guard."
+            exit 2
+          fi
+          SUPABASE_DB_URL="$DB_URL" node scripts/audits/tenant-isolation-audit.mjs
+
       - id: guard
         name: Tenant write guard coverage
         run: |
@@ -146,6 +162,7 @@ jobs:
           O_GUARD: ${{ steps.guard.outcome }}
           O_EXPENSE: ${{ steps.expense.outcome }}
           O_FINGERPRINT: ${{ steps.fingerprint.outcome }}
+          O_TENANT_EVIDENCE: ${{ steps.tenant-evidence.outcome }}
         run: |
           fail=0
           for pair in \
@@ -153,6 +170,7 @@ jobs:
             "init:$O_INIT" \
             "start:$O_START" \
             "build-from-scratch:$O_RESET" \
+            "tenant-isolation-evidence:$O_TENANT_EVIDENCE" \
             "tenant-write-guard:$O_GUARD" \
             "expense-decision:$O_EXPENSE" \
             "schema-fingerprint:$O_FINGERPRINT"; do

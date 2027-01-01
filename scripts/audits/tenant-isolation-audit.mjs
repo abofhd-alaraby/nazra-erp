@@ -333,6 +333,9 @@ const report = {
   boundary: "BND-05",
   contract: "PH1A-NAZRA-001",
   generatedAt: new Date().toISOString(),
+  // Which run produced this measurement. The guard reads it back, so an artifact
+  // left over from an earlier run cannot stand in for this one.
+  runId: process.env.GITHUB_RUN_ID ?? null,
   authority:
     "public.get_current_tenant() → auth.uid() (server-side, JWT-derived)",
   summary: {

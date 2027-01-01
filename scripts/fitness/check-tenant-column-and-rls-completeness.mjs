@@ -85,6 +85,19 @@ try {
   report = JSON.parse(readFileSync(REPORT, "utf8"));
 } catch {
   console.error(`[${NAME}] FAIL — missing evidence artifact ${REPORT}`);
+  console.error(
+    "The artifact is produced by scripts/audits/tenant-isolation-audit.mjs from a built database; the db-gates job runs it before this check. It is not committed: audit outputs are measurements.",
+  );
+  process.exit(1);
+}
+// Same run, not any run. GITHUB_RUN_ID is set inside a workflow run and is the same
+// value for every job in it, so the artifact the db-gates job produced carries the
+// id of the run that is reading it. Outside a run there is nothing to compare, and
+// the guard stays usable offline: it still requires the artifact to exist.
+if (process.env.GITHUB_RUN_ID && report.runId !== process.env.GITHUB_RUN_ID) {
+  console.error(
+    `[${NAME}] FAIL — the evidence was produced in run ${report.runId ?? "(no run id)"}, not in this run (${process.env.GITHUB_RUN_ID}). An artifact from another run is not evidence for this commit.`,
+  );
   process.exit(1);
 }
 

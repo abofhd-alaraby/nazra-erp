@@ -38,12 +38,15 @@ preview/dist/
 __pycache__/
 *.pyc
 
-# Audit outputs are measurements, not sources. Only files a guard or a workflow reads stay tracked.
+# Audit outputs are measurements, not sources. Only files a guard or a workflow reads
+# and cannot regenerate stay tracked. The tenant-isolation report is NOT one of them:
+# the db-gates job produces it from the database it just built, and
+# check-tenant-column-and-rls-completeness reads it and compares its runId, so a
+# tracked copy would be a stale measurement that can only go wrong.
 scripts/audits/output/**/*.json
 scripts/audits/output/*.json
 scripts/audits/output/**/*.csv
 scripts/audits/output/.determinism/
-!scripts/audits/output/tenant-isolation-report.json
 !scripts/audits/output/architecture-fingerprint.json
 !scripts/audits/output/baseline-*.json
 !scripts/audits/output/ux3a-wave1-lock.json
