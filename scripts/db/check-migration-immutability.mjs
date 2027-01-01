@@ -375,7 +375,7 @@ function summaryFor(result) {
   const lines = [
     "## Migration immutability",
     "",
-    ...result.notes.map((n) => `- ${n}`),
+    ...result.notes.map((n) => `- ${n.trim()}`),
     ...(result.warns ?? []).map((w) => `- WARN: ${w}`),
     ...(result.code === EXIT.violation
       ? ["", ...result.lines.map((l) => `- ${l.split("\n")[0]}`)]
