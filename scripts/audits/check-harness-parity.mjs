@@ -7,7 +7,7 @@
 // overdraw guard let an under-funded drawer pass locally and fail in CI. A harness that cannot
 // say which of its definitions are real is not evidence.
 //
-//   node scripts/audits/check-harness-parity.mjs /path/to/harness.sql
+//   node scripts/audits/check-harness-parity.mjs supabase/tests/harness/*.sql
 //
 // Exit 1 when a function differs from the migration and is not in ALLOWED_DIFFERENCES.
 
@@ -41,22 +41,30 @@ function functionsIn(text, pattern) {
   while ((m = re.exec(text)) !== null) {
     const name = m[1].toLowerCase();
     const start = m.index;
-    const end = text.indexOf('$function$;', start) >= 0
-      ? text.indexOf('$function$;', start) + '$function$;'.length
-      : text.indexOf('$$;', start) + '$$;'.length;
+    // A function body ends at whichever terminator comes first: $function$; or $$;.
+    // The offset belongs to the terminator that was actually found, so it is added per
+    // candidate rather than by position in a filtered array.
+    const ends = [];
+    const a = text.indexOf('$function$;', start);
+    const b = text.indexOf('$$;', start);
+    if (a >= 0) ends.push(a + '$function$;'.length);
+    if (b >= 0) ends.push(b + '$$;'.length);
+    if (ends.length === 0) continue;
+    const end = Math.min(...ends);
     if (end <= start) continue;
-    out.set(name, text.slice(start, end));  // last definition wins
+    out.set(name, text.slice(start, end)); // last definition wins
   }
   return out;
 }
 
-const harnessPath = process.argv[2];
-if (!harnessPath) {
-  console.error('usage: node scripts/audits/check-harness-parity.mjs <harness.sql>');
+const harnessPaths = process.argv.slice(2);
+if (harnessPaths.length === 0) {
+  console.error('usage: node scripts/audits/check-harness-parity.mjs <harness.sql> [more.sql ...]');
   process.exit(2);
 }
 
-const harness = readFileSync(harnessPath, 'utf8');
+// Later files win, the same order the harness is loaded in.
+const harness = harnessPaths.map((p) => readFileSync(p, 'utf8')).join('\n');
 const harnessFns = functionsIn(harness, 'create\\s+(?:or\\s+replace\\s+)?function\\s+public\\.(\\w+)');
 
 const migrationsDir = join(process.cwd(), 'supabase', 'migrations');
