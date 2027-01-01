@@ -1,0 +1,340 @@
+private.assert_invoice_approved_posted		943	5a9e47ec17e13c01e10a2292cff4149d	t
+private.can_view_money	_section text	8136	d1a8236245740f39e1128842146e3631	t
+private.doc_guard_phase		53	68b5a6b1e039871db7c6099d73f8fa07	t
+private.doc_state	_parent text, _id uuid, OUT _status text, OUT _tenant uuid	928	128320149b991056d5becc2a388a284b	t
+private.doc_write_guard		5704	2cbcc4c02a2f6e4f898106919e3c225b	t
+private.enforce_field	p_fn text, p_field text, p_sent text, p_server text, p_tenant uuid, p_doc uuid	422	69cab2b8625660bc17c090f786db47d5	t
+private.ensure_fiscal_periods	_tenant_id uuid, _run_id uuid	2547	468b8b95718551f7f94c53fdab89b808	t
+private.field_policy_phase		24	ec51d7a1df0bda98292d5b3fef2f4209	f
+private.fiscal_fp_date	_d date	76	fe1b8e04fd9a5726b4cb71a76fa1b334	f
+private.fiscal_fp_field	_v text	114	02b9c0346432c345c18f10c9b0c7b22d	f
+private.fiscal_fp_ts	_t timestamp with time zone	125	5a709b53dacfc6d60e9f8d115cb35d4a	f
+private.fiscal_period_fp	_period_id uuid	836	7898286299daa9c1aa75fdc8deeb8767	f
+private.fiscal_periods_gap	_tenant_id uuid, _start date, _end date	734	6b8fc7af6d93691809b463c59ff3bc15	f
+private.fiscal_periods_no_open_overlap		3721	65ff4410e1534c983425ff6473968689	t
+private.has_posted_journal	_source_type text, _source_id uuid	183	f9cbfe5f5de04c2deff39e309d580734	t
+private.log_totals_mismatch	p_fn text, p_hdr jsonb, p_items jsonb, p_tenant uuid, p_doc uuid	1010	c1fb589eb5ba712b46d70fb5ba4aadcf	t
+private.money_field_legacy	_section text	231	94b06ba09f210ce71bf69d949817ac0e	f
+private.money_field_real	_section text	941	386676cf79a95c19939fa1247c468c05	f
+private.nazra_money_gate_assert		3126	38f8ec5632b11ec6ba20ce89fac2d9ae	t
+private.nz_quote_totals_from_lines		1099	19d6802cc4e05717c8239645a2bb9282	t
+private.nz_stock_assert_balance		1332	5700de61deeea1c248b1fe2b8c10c685	t
+private.nz_stock_guard		1371	9e33fe703d641d4fd7cde7f9d782b4d5	t
+private.provision_tenant_core	_uid uuid, _company_name text, _owner_full_name text, _slug text, _trial_days integer	12727	04d6b1d8f76498b6b93a769b6d4d062e	t
+private.public_has_execute	_fn regprocedure	225	b687bad76c53de5eb1ee1217e97d2e5e	f
+private.seed_tenant_system_roles	p_tenant_id uuid	1525	26d64aa94ebf53e3655410c38e2a62e2	t
+private.state_log_purge	p_days integer	150	5e1d8adca1fb171487f416a3883cf973	t
+private.state_log_trg		3572	6b7e6dc1d8f669bd41eea230d4ba1b11	t
+private.state_log_write	p_tbl text, p_op text, p_row uuid, p_tenant uuid, p_changed text[], p_old jsonb, p_new jsonb, p_uid uuid, p_user text, p_jwt text, p_writer text, p_locked boolean, p_verdict text	267	4efe1a28b6327849d3819ac4a7cba8d9	t
+private.tenants_seed_fiscal_periods		666	77acf45c72b7ab61090669fa8f8d2b9d	t
+private.tenants_seed_system_roles		78	d1aa717fe7a876a03fc7335dc8a189da	t
+public._assert_cash_register	p_tenant uuid, p_register uuid	601	02c0cfbc3344931326ada1a678f92010	t
+public._has_posted_journal	_source_type text, _source_id uuid, _tenant_id uuid	244	61f6b9c82e3a815ed8809ededcf2811a	t
+public._money_impl_get_ar_aging_mv		112	9ca8f1e45fdab1fd2ae21e4b77dc2f80	t
+public._money_impl_get_customer_aging	_customer_id uuid	1618	cff757a3b80e6b2babc174d11f5d0601	t
+public._money_impl_get_customer_balance_at	_customer_id uuid, _at timestamp with time zone	1159	ad7ff2f98e210db73c078ce6ff494472	t
+public._money_impl_get_customer_chart_data	_customer_id uuid	2271	27bb94ccaca36bf5b5e0bd78383fc780	t
+public._money_impl_get_customer_financial_summary	_customer_id uuid	2046	da3bfb271a8ef8e41ff5860fcd306b54	t
+public._money_impl_get_customer_health_score	_customer_id uuid	4450	ee4ed95dc39ba8126774fbe29b0ed634	t
+public._money_impl_get_customer_statement	_customer_id uuid, _date_from date, _date_to date	3266	5c51f31be672667151b01f37e1e4f77d	t
+public._money_impl_get_customer_stats		603	5258802b64cbc8b0945be7c4d07eeea7	t
+public._money_impl_get_dashboard_overview		5643	e26eeb1269cc365311e0340b1805379a	t
+public._money_impl_get_monthly_sales_decline		785	8d215f473e45ae416a3add1b93135b5c	t
+public._money_impl_get_supplier_aging	_supplier_id uuid	1887	f0ce7f07bf67bbb88fa1e45e71bbe9f2	t
+public._money_impl_get_supplier_chart_data	_supplier_id uuid	2154	81755d0d03f172d98a0092daa099b204	t
+public._money_impl_get_supplier_financial_summary	_supplier_id uuid	2032	676b1ec4daacfdf0ffba7f9d81cb8b32	t
+public._money_impl_get_supplier_health_score	_supplier_id uuid	4980	d8b2f4d1f162cdf0e7f011d4cd4d9f76	t
+public._money_impl_get_supplier_statement	_supplier_id uuid, _date_from date, _date_to date	1702	17321a83d959180fd5d7ca8dbffa0e50	t
+public._money_impl_get_unpaid_invoices_summary		268	22c999b6403d84f78005c34cb4335252	t
+public._parent_doc_status	_parent text, _id uuid	406	dc0012deed1bff4873dbcbe30ff9b76f	t
+public._payment_row_and_journal	p_tenant uuid, p_invoice_id uuid, p_amount numeric, p_method text, p_payment_date date, p_reference text, p_notes text, p_register uuid	2331	7ac98fbfdf4616b1d73f096ba3724c56	t
+public.activity_logs_append_only		866	d01178462a86b761de9ded945cbb8376	t
+public.activity_logs_identifying_keys		93	a1fdafa24a7b51076651951b4d191bb3	f
+public.activity_logs_redact		164	8969e63d8e89de39cd1071634239857d	t
+public.activity_logs_redact_row	p_row jsonb	1075	86614624c6e9e54f090fb12e63b4d58d	f
+public.activity_logs_retention_allowed		773	5e8f7e15f4bb5a0f0d5ad81e963ec795	f
+public.activity_logs_secret_keys		545	13a0aba94e0631eeffeb5fe2fbf02648	f
+public.activity_logs_sensitive_keys		89	ca20f1d758e0ad4b8bdd2491a04c0634	f
+public.admin_requeue_event	_event_id uuid	903	e7d1e0c2596969a2d9415df94178aa4b	t
+public.admin_set_user_active	_user_id uuid, _active boolean	965	b6f57aec9d8560d770f55632a114d08f	t
+public.admin_users_overview		925	b5d5885b94b66f3d4bf6a27c8424c5dc	t
+public.apply_dn_stock_on_post		2779	aa7585ba96e3bd68fb56d3f056f9c913	t
+public.apply_gr_stock_on_post		1083	1deabcf039269d35a54bd26e1c5891a1	t
+public.approve_expense_posted	p_expense_id uuid	3159	90b20428ccda488040ead7ca8721ac10	t
+public.approve_invoice_posted	_invoice_id uuid	4335	884678d0942a977480b0b8f1fe136dec	t
+public.assign_doc_number		1209	95026a8a7bf79af9297214c2c3984ee0	t
+public.assign_journal_number		716	c91cacf429c6b3d2d785f3f780e9a398	t
+public.assign_new_user_role	p_user_id uuid, p_tenant_id uuid, p_is_owner boolean	1071	f028f9c64f54f781b369e5a20bd233cb	t
+public.audit_masked_keys		185	8e9d5d990ba0814de4020f72f8ca1e53	f
+public.audit_platform_admins_changes		2052	59c94664712306d772b3462e277f576c	t
+public.audit_redact_row	p_row jsonb	1292	3c2645674c41eff2c29faccc914c4491	f
+public.audit_sensitive_keys		620	2fc33bca396ae81bf90ce826453083c3	f
+public.audit_trail_append_only		3028	297772f5c1c03e5f301090a6d60dde9c	f
+public.audit_trail_redact		155	749b2d60e261237b461bd89e6a89625d	t
+public.auto_assign_default_tenant		822	31cafdfd9d4acadb0c694918293d19c9	t
+public.backfill_activity_logs_redaction		1436	2e27bf61454f8d1164f9fd4499d180f0	t
+public.backup_health	_max_age_hours integer	1628	6def69197a8ee94a0cb70c30d80f972a	t
+public.backup_run_finish	_id uuid, _status text, _sha256 text, _size_bytes bigint, _tables_count integer, _rows_count bigint, _location text, _error text, _detail jsonb	666	eb60894459210382c47ea89eac5df9f7	t
+public.backup_run_start	_kind text, _location text	184	6d9c62b01a1bfe11830a41991d94bf05	t
+public.batch_validate_delete	p_ids uuid[]	293	7e5594fbe374e9fb2329be2c98241060	t
+public.block_client_expense_status_change		601	a25bda0816585e9bc7fcd1a8fb3a4f0a	f
+public.cancel_credit_note	p_credit_note_id uuid	2892	ab537ba1905ceb77910e51ab5a815a45	t
+public.cancel_delivery_note	p_id uuid, _reason text	1827	84a5d019ff9ce9196d50ffd502d5f147	t
+public.cancel_goods_receipt	p_id uuid, _reason text	1966	6a1f4254709348c131daa6e6b7bcd487	t
+public.cash_transaction_set_balance_after		1663	84a3ba1a57c1dbba6744c19857984415	t
+public.cash_transaction_sync_register		464	51ebbed974816013758b91158922117f	t
+public.check_financial_limit	_user_id uuid, _limit_type text, _value numeric	355	5ab3540ca4664501424a2fe99ec773bd	t
+public.check_financial_limit	_user_id uuid, _tenant uuid, _limit_type text, _amount numeric	2408	49fdfe927c2714017871a2dc868a860b	t
+public.check_permission_item	_item_key text	67	2a6991a65480436ea8773c19999315f5	t
+public.check_rate_limit	_user_id uuid, _endpoint text	2089	c279d77414ba004433109bfd993bbb76	t
+public.check_section_permission	_user_id uuid, _section text, _action text	87	dd6d71a0a159bc735088b8c2c106818e	t
+public.check_sod_violation	_user_id uuid, _section text, _action text, _entity_id uuid	1440	8947d6d56dd554b1a77afb977d825c3b	t
+public.claim_invite	_token text	433	51dc6726eb147762ef526210b4403dd3	t
+public.claim_pending_events	_batch_size integer	451	b24ff1e9bfd6ec4f68101b4bee4dba7b	t
+public.compute_permission_matrix	_user_id uuid	1045	ccf1310456f7744ddebfff3adf214150	t
+public.compute_three_way_matching		5205	bc6aa1ee0c17d4b2e46b4a34ea12911f	t
+public.confirm_credit_note	p_credit_note_id uuid	3501	db17811bc46aebe3a82ad07562367b41	t
+public.convert_invoice_to_delivery	p_invoice_id uuid, p_warehouse_id uuid	2129	e8349d55c5576bac51c6025b982ef48a	t
+public.convert_order_to_invoice	p_order_id uuid	2415	639afd0e13ca46389bd49440e69dbc38	t
+public.convert_quote_to_order	p_quote_id uuid	3117	29e38e59c551b11abee9b73afab54e72	t
+public.count_users_with_sensitive_access		437	393a53de9497f88b3b34e8ac628aa3a4	t
+public.create_invite	_email text, _role app_role, _custom_role_id uuid, _expires_in_hours integer	3069	ba8132184498a87a3e7da145c55064d5	t
+public.create_journal_for_credit_note	_credit_note_id uuid	3633	49fa662b1a82e95503c0c3d3ddbb5549	t
+public.create_journal_for_delivery_note	_delivery_id uuid	4147	17e794637a1ac12867a784a6f4c027d8	t
+public.create_journal_for_expense	_expense_id uuid	3470	a7a6cc7aef364972cf9489607fe5f15b	t
+public.create_journal_for_goods_receipt	_receipt_id uuid	3757	0d1320601c35d6da1b6ed144ac53f370	t
+public.create_journal_for_invoice	_invoice_id uuid	4700	e1829a6538c4d827d4eb99e3e464f7f9	t
+public.create_journal_for_payment	_payment_id uuid	2961	b32435df3d3e2729a6e85f8faf3fc21a	t
+public.create_journal_for_purchase_invoice	_invoice_id uuid	4184	68858e168b45ecff454532aa67c3bbe1	t
+public.create_journal_for_supplier_payment	_payment_id uuid	3460	9c73025f923ca42fa8784e1b2fd0ec5d	t
+public.create_journal_reversal	_original_journal_id uuid, _reason text, _reversal_date date	1957	f993fb3891371880839453e308865431	t
+public.create_payment_posted	p_payload jsonb	4095	c2d0d212a5107956583fb99228ccb258	t
+public.create_tenant_notification	target_user_id uuid, title text, message text, notification_type text, link text	1807	b2dddb96e63060624e0a2a8416dea887	t
+public.current_tenant		139	2717b4c9542fe54e3a77ff1ae6ca5458	t
+public.decrypt_totp_secret	_user_id uuid	659	1c7a0d9036179a6233a53a66534dd80d	t
+public.effective_permission_item	_user_id uuid, _item_key text	903	2c4fec276aa32f70e921e77b787cc8d5	t
+public.effective_section_permission	_user_id uuid, _section text, _action text	1398	b004aca9f5868340487ef2434bedf48a	t
+public.effective_section_permission_full	_user_id uuid, _section text, _action text	1637	9e5730b95b0fbde235d3985cdc351338	t
+public.emit_customer_credit_exceeded		442	53f3bfc3339bee0d20c8bcba147e581f	t
+public.emit_event	_event_type text, _aggregate_type text, _aggregate_id uuid, _payload jsonb	291	e91ce29899f46491634cc240720ba83e	t
+public.emit_expense_approved		327	89227df840f2259d493a0689da3da00e	t
+public.emit_invoice_approved		372	bc18baff173fb483c33ad1a0a8391367	t
+public.emit_payment_received		241	c7503df1d76749a85d521c5a7274aa30	t
+public.emit_stock_depleted		582	2e97d4fb76352eb5df065222367f58f3	t
+public.enforce_fiscal_period_open		943	25170c87771d5ed59f87108132dd0656	t
+public.enforce_invoice_item_permissions		510	2e5f34bc1c8c4da5d8262a613bdb5f1d	t
+public.enforce_invoice_permissions		241	f2de217443906c97689f35de749304d5	t
+public.enforce_quote_totals_consistency		413	8a1a200ff043f29c35177083dcf6afe9	f
+public.ensure_credit_note_posting_accounts		989	de2750bea2ec1410cc6c3bfae4066fcd	t
+public.ensure_logistics_posting_accounts		2164	85c742f573e5fdf673d447fa32f58025	t
+public.explicit_section_deny	_user_id uuid, _section text, _action text	723	caf6a90fcc9f9abce8888fafeba1cc41	t
+public.find_duplicate_customers	p_tenant_id uuid	1093	5c23f1f2c6932ac6ebbb69b65504178b	t
+public.fn_log_pdf_profile_change		1387	c431354c7fb6a6f027c73a8af5c8c2c2	t
+public.fn_sync_pdf_asset_ref_count		2029	0a4261e7f0c89319c8506e9186ab1453	t
+public.force_client_expense_pending		249	24087d26d446828fe5e9fce9384d8fa5	f
+public.gen_quote_number		354	1e16e5d0fa650efdbcd590cd4e9be4ad	t
+public.generate_cash_transaction_number		230	691bf521ce1d0ff57089a2c34968a7f7	f
+public.generate_credit_note_number		232	8164128bd9134d4903bd5eadbff064a7	f
+public.generate_delivery_note_number		224	be9b3af260062b868809f94ce90c1130	f
+public.generate_expense_number		217	ea12f4fb2a7f298c1c8a5da2ed6561c8	f
+public.generate_goods_receipt_number		221	48b5e9439b6616ec2e9da9a9d72e05ed	f
+public.generate_journal_number		228	c736a7a94027611551b8df9e74163759	f
+public.generate_payment_number		252	5909e143c0c6a0c413b72a18a8787427	f
+public.generate_purchase_invoice_number		226	009da104f18b702511d44d980c768766	f
+public.get_all_tenants_admin		411	1aa6a9c99198ec82e1ca65f8fe99f3f8	t
+public.get_approval_chain	_entity_type text, _amount numeric	245	41eef156d60bc1d0933323ddd831e585	t
+public.get_ar_aging_mv		240	51b0c18dfa78cb06677a6777d66c9161	t
+public.get_current_tenant		681	e021d3fc1ed534f74b487a9fc7027887	t
+public.get_customer_aging	_customer_id uuid	236	9c3a08e6e30704c08f8da7f87cfd5c20	t
+public.get_customer_balance_at	_customer_id uuid, _at timestamp with time zone	245	d70d93895fa7d6c770fc630a1cf938b1	t
+public.get_customer_balance_discrepancies		1575	0280cafc510ebe73d238124c53f116be	f
+public.get_customer_chart_data	_customer_id uuid	241	d29095f82f35c0f1001b273aadb35b91	t
+public.get_customer_financial_summary	_customer_id uuid	248	57a0c89e5c3b109fb63ff6f2dc4c84ff	t
+public.get_customer_health_score	_customer_id uuid	243	69838b0d8c0d94c6e88dd2696b21dc22	t
+public.get_customer_statement	_customer_id uuid, _date_from date, _date_to date	282	e0ea439c04e452fffc434ccf7b960c08	t
+public.get_customer_stats		223	1f88e795a51e95cb1e67acae8284196e	t
+public.get_dashboard_overview		1868	45bacca7158b42e19711461d99d25abb	t
+public.get_inventory_valuation_mv		115	170aa171952d24f9c7021f48d8705ddb	t
+public.get_invoice_item_returnable	_invoice_item_id uuid, _include_drafts boolean	517	73fb1a4f1b0009221e94c602d9cdb13a	t
+public.get_low_stock_products		469	69efefa2d0b3d0be89ea65660a8d21ce	t
+public.get_monthly_sales_decline		250	4594982f31cdc290fe503dfb4c4167b4	t
+public.get_permission_matrix	_user_id uuid	897	fad04c26dbd878de2dd30d2cfc9f44bf	t
+public.get_platform_role	_user_id uuid	141	28a3c65993ffd18a29b995d901f12754	t
+public.get_platform_stats		1144	eb898916856b2746483ba48a9053166e	t
+public.get_sales_summary_mv		105	9331bfa95c4c9e403e082830a74fc37b	t
+public.get_sidebar_counts		1542	66b757f133422c699335bebdf94ba9e4	t
+public.get_supplier_aging	_supplier_id uuid	236	4e74f51c5ca44ce748c05ffe7f5f1a6f	t
+public.get_supplier_chart_data	_supplier_id uuid	241	a850a2b4c6dfa3b29d3d38f8a3b4a09c	t
+public.get_supplier_financial_summary	_supplier_id uuid	248	04dd43d2442720206f80224dc18a67d9	t
+public.get_supplier_health_score	_supplier_id uuid	243	ceb4f85bc8bb1991422e7780f7500558	t
+public.get_supplier_statement	_supplier_id uuid, _date_from date, _date_to date	380	a0288c916eacd7613c9dbfe7cbc7916c	t
+public.get_unpaid_invoices_summary		252	130c568eb5e3781933639b1cb8166f40	t
+public.get_user_limits	_user_id uuid	4949	9c686b417c417b1920b9a91f2323ebf0	t
+public.get_user_tenant_id	_user_id uuid	172	fedf9ec4eaade3f6407bdbe61ad93fc4	t
+public.get_user_tenants	_user_id uuid	122	da4bebf229d249c85c6856e42bd0b2e5	t
+public.guard_account_balance		297	e3cc9e381225949314194eb167d133c4	t
+public.guard_child_lines		1960	a10313b5b52b8f17c6671bccae23368a	f
+public.guard_credit_note_items_immutable		304	54da9eb024c140c3b31c2a6645575956	f
+public.guard_customer_balance		485	cf03850153087609dfdc07fa2a13c2e8	t
+public.guard_invoice_paid_amount_writer		507	d78ec5ad5e50913e437286420dd5eb31	t
+public.guard_invoice_self_approval		1932	7364e88f1c2f1d99ed834b239cf7fe9f	t
+public.guard_linked_delete		632	421157ecd1bd3ffcf7bb3b74c17391ef	t
+public.guard_payment_customer_matches_invoice		480	b1b134b5174f334e5835f56589e9deef	t
+public.guard_platform_admin_not_member		423	6c4490676d6df6c014f5583e182a7681	t
+public.guard_profile_activation		694	5c2ea9ecc4ddd56485de80c0b3b8d2be	t
+public.guard_resolved_approval_request		384	660a4470ad1682671ff7fc8182da4bd4	t
+public.guard_supplier_balance		485	cf03850153087609dfdc07fa2a13c2e8	t
+public.guard_tenant_write		1055	9c62b63af598cc47f60bc217bac0c3ba	t
+public.guard_user_roles_custom_role		624	8dbeb1bec2b4102ab9fcdeb57a1756df	f
+public.guard_user_tenants_single_company		932	5e11a836d7d92a76fb71df3143e3c3de	t
+public.handle_new_user		1034	eb0f8e503db42296cd61788ee5f583c1	t
+public.has_any_role	_user_id uuid	126	ac49362b4233e914c2adc423497421a5	t
+public.has_role	_user_id uuid, _role app_role	166	047c1f2514c6e5a690dbf0771b60867d	t
+public.has_role	_user_id uuid, _role app_role, _tenant_id uuid	149	acab098200bc93280a4278e4dcc2f907	t
+public.invalidate_permission_cache		449	0c3897bc0dc190f9910d466e0563ffc4	t
+public.invoice_posting_state	_invoice_id uuid	1827	de7772ac736d09fae8575492406b8388	f
+public.is_active_member	_user_id uuid	93	6d33c95367827a17abdd6d34fb56ec59	t
+public.is_admin_equivalent_custom_role	_role_id uuid, _tenant_id uuid	323	66996b3a242f8b279839c7d5ea5220a5	t
+public.is_approved_invoice	_status document_status, _approval text	99	38d05f5de4a022a662fa13f3df9c34e2	f
+public.is_period_closed	_tenant_id uuid, _date date	212	cacf33b53445fbccd8d4a1261ebfb164	t
+public.is_platform_admin	_user_id uuid	124	fe146c1653154d0da0055d336355b426	t
+public.is_tenant_member	_user_id uuid, _tenant_id uuid	559	7cc97edf303a7c471e0fbe244a74b7af	t
+public.list_invites		278	1db428a762988ab06ff734a7e4132be1	t
+public.lock_customer_for_doc		564	3b7557d0e0de3a013ca7d91f5430e0fe	t
+public.lock_supplier_for_doc		568	65182bcbdd25568ddd2f800b60bdb05d	t
+public.log_activity		4078	8236cb729c10c6ca1e16d193c6d4d3c9	t
+public.log_bulk_operation	_action text, _entity_type text, _entity_ids uuid[], _details jsonb	365	7798e4686f88de56f4c93d3cae01602c	t
+public.log_posting_failure	p_tenant uuid, p_doc_type text, p_doc_id uuid, p_event text, p_reason text	263	41af14b72170665b4d52c85e0374166f	t
+public.log_slow_query	_endpoint text, _duration_ms numeric, _query_name text, _metadata jsonb	248	7266f758efbd292c61f0534d9dadaaa6	t
+public.mark_event_processed	_event_id uuid, _new_status text, _error text	650	09c2897b66018c6492e96f645419032b	t
+public.merge_customers_atomic	p_primary_id uuid, p_duplicate_id uuid	2890	2f1434ffe1e7986631143c13b0669d20	t
+public.migration_log_append_only		75	dd0ed8f02b88b9879383450fa88f8e58	f
+public.migration_log_stamp		87	5835d1d3cbeeeb1244689998cfeaf9ed	f
+public.my_section_access		454	af53eae2195413295033c06a58d48807	t
+public.needs_approval	_entity_type text, _amount numeric	243	6e86d101b6257b51e4a6f3f70863d2b3	t
+public.next_doc_number	_tenant_id uuid, _prefix text, _doc_year integer, _width integer	1973	2b8fd026318be33566ffe7f82a45e2f4	t
+public.nz_actor_kind		170	addf31fa02762341924b6b218b1e6ac8	f
+public.nz_app_record_denial	p_sqlstate text, p_table text, p_operation text, p_message text, p_actor uuid, p_correlation_id text, p_tenant_id uuid	790	014d8ce002b7d5df3da48b9fc9c93740	t
+public.nz_approval_chain_satisfied	_entity_type text, _entity_id uuid	177	4a364f8845cf6208854c056c984474d7	t
+public.nz_assert_invoice_totals	p_invoice_id uuid	1334	b780006dcdeb5600dc2dfb530695f085	t
+public.nz_cn_inventory_trigger		179	8f8943df000af828b930d719054d1227	t
+public.nz_collect_cash_invoice_on_approval		1519	c367c2869621d9a8fc87e47fdb07ae24	t
+public.nz_cost_blocked_documents		301	9c5c7fe057485bb6f1a913a4de3481f8	t
+public.nz_dispatch_events	_batch integer	3659	27961f5acfe384bfec10502b65b5b206	t
+public.nz_document_posting_state	p_doc_type text, p_doc_id uuid	781	af9d3c4539b286e7c68be98d3b52d7d4	t
+public.nz_dpl_guard_row		223	0975ba33a4ceabffc7fa41cbe3a4e7df	f
+public.nz_dpl_no_truncate		206	ebaa47eba743384e3f5b6e8ca6340d9d	f
+public.nz_log_posting_failure	p_source_type text, p_source_id uuid, p_event text, p_reason text, p_status text, p_sqlstate text, p_tenant_id uuid, p_deadline timestamp with time zone	3203	82be87c521cd9b78dc2487eb74a11377	t
+public.nz_payment_requires_approved_invoice		642	5d7876cc95a903e1f036ae751d4d9823	t
+public.nz_post_credit_note_inventory	_credit_note_id uuid	2991	d3f0387a587bb57c438a6a28fe44797e	t
+public.nz_posting_account_snapshot	_tenant_id uuid, _posting_key text	323	24779174d4487871346948306005558d	t
+public.nz_posting_state	p_journal_id uuid	676	130f3ffbf9bd36af9b564ba0694044d9	t
+public.nz_recompute_journal_totals	p_journal_id uuid	1588	9402b50ad6901ba7d0992d88cdb43a5c	t
+public.nz_require_operation	_user_id uuid, _item_key text, _tenant_id uuid	320	fd1b2d40fb8c061c319aefd21bf2e2d1	t
+public.nz_stock_adjust	p_product_id uuid, p_warehouse_id uuid, p_delta numeric, p_reason text, p_variant_id uuid	1674	33a47ae63a19eb2055577fdb74549389	t
+public.ops_alert	_key text, _severity text, _title text, _detail jsonb	409	1c2642b4db738fc9edfc4460b369ad29	t
+public.ops_alert_clear	_key text	113	49add94f37d3e025c5966f40b95b6391	t
+public.ops_check		2859	5db741b674687d6da63e8e1d10c689a2	t
+public.pin_cash_register_balance		486	9fd0919420fd0cdc10044525c0168c68	t
+public.platform_grant_admin	_user_id uuid, _role text	1012	35a154a7925cd5cf0f3cc97e8e2811ec	t
+public.platform_revoke_admin	_user_id uuid	668	8762323029e716c50c4f30ce53e28884	t
+public.platform_set_subscription	_tenant_id uuid, _status text, _paid_until timestamp with time zone, _note text	1423	09c2d1afbe041fc2bc25368a07b6d7e7	t
+public.platform_tenants_overview		494	092bcf5e79ec2607445477d5d4054806	t
+public.post_delivery_note	p_id uuid	2813	0c62562071be6e04b23f7e57401c6e26	t
+public.post_document_atomic	p_event text, p_source_type text, p_source_id uuid, p_context jsonb	10994	700d93b8e0e8bc7a9413222aee6f46de	t
+public.post_goods_receipt	p_id uuid	2482	0d3a9e5dff788b4a3df142115f428692	t
+public.post_purchase_invoice	p_id uuid	3250	cbf80977d5109cde15ce2983739d346b	t
+public.posting_map_health	_tenant_id uuid	1764	263cb995f1b50f759ee94b275daba7df	t
+public.prevent_approved_invoice_mutation		1078	befb7f8bf46ba1168893cde9bf39a8f3	t
+public.prevent_posted_expense_mutation		757	7297a6892d6c3824ebf2e99758784c3c	t
+public.prevent_posted_journal_entry_mutation		1550	6ed1e741398e2df12f7718e12b45aab4	t
+public.prevent_posted_journal_mutation		1641	58da6385fd5be3347d34b3c8a9f62649	t
+public.prevent_posted_payment_mutation		950	173840fce17ca1b4ec049b53e1d7fe3f	t
+public.protect_journal_reversals_append_only		120	c9cca9996c9e27c5a8e6395b1f108f04	f
+public.protect_posted_dn		598	2eb02a7b654d6df6b6e2e3109ad1bdfe	f
+public.protect_posted_gr		699	8f18b2630f5e57902b26fdf4d53f092b	f
+public.protect_posted_pinv		683	14aff2c43d8257c0665ec77520f27314	f
+public.provision_tenant	_company_name text, _owner_full_name text, _slug text, _trial_days integer	220	2b43636a4c46ece12fe01514f846bdda	t
+public.prune_expired_idempotency		165	24243a6392caf17a0173f8933caa6849	t
+public.purge_old_activity_logs	p_tenant uuid, p_retention_days integer, p_batch integer	2146	3e28cca6fc60f8cc39fe731f8f25d8e3	t
+public.purge_old_audit_records		213	bbdb55527d8f50b4e2d2ab89387393b9	t
+public.purge_orphan_activity_logs	p_retention_days integer, p_batch integer	1814	1d2a8b1746317cc6a79ecd8150800f3a	t
+public.recalc_account_balance	p_account_id uuid	1960	422d160d5ef4c1f5297bf4c1eed41d1c	t
+public.recompute_customer_balance	p_customer_id uuid	1229	185c3117c975edb6d6a0f3a9cd031120	t
+public.recompute_invoice_paid_amount	_invoice_id uuid, _row_tenant uuid	2267	b50438afdcf9b83d03f142fa67abd9a2	t
+public.recompute_register_balance	p_register_id uuid	881	a7ed0b48afbd8be5839bbb90fbf62820	t
+public.recompute_supplier_balance	p_supplier_id uuid	763	ea72ca2ae917e11d39543dc4d80e3c9f	t
+public.record_dispatcher_batch	_correlation_id text, _processed integer, _failed integer, _skipped integer, _batch_size integer, _claimed_count integer, _total_ms integer, _auth_mode text, _started_at timestamp with time zone	315	f13d33ba7b596cddf6604a2bb45dfbf5	t
+public.record_dispatcher_event_execution	_correlation_id text, _event_id uuid, _event_type text, _aggregate_type text, _aggregate_id uuid, _tenant_id uuid, _status text, _error text, _latency_ms integer, _attempts integer	535	79c1dbead909551ffd332752ad26c8f1	t
+public.record_event_metric	_event_type text, _success boolean, _latency_ms numeric	590	192debdea8ab3d3b3fd705e812077c75	t
+public.record_payment_posted	p_payment_id uuid	2416	893f5c94531b9e7070f77d0d515e225b	t
+public.record_supplier_payment	_supplier_id uuid, _amount numeric, _payment_method text, _payment_date date, _reference_number text, _notes text	2005	cde0b46ba02a116309dd1558ffe37efc	t
+public.redeem_invite	_user_id uuid, _token text	2449	738cb2f9c9fed2e554c0ac910755ed12	t
+public.refresh_customer_stats_mv		83	ca5066af4d0780a1c067aab4973c8cb1	t
+public.refresh_enterprise_mvs		485	3798945155b4986e087c920a22d0fe88	t
+public.refresh_mv_dashboard_counts		1390	469cd8749eafec90b4537ee2e42319a7	t
+public.repair_metrics		2125	864a6664ccbc625bd802d50a5bb50957	f
+public.request_period_reopen	_period_id uuid, _reason text	1496	5cd3155a2700bc84ef857f66ab169107	t
+public.require_invoice_approve_permission		583	4c1c370f8d89b8f49923608b60361288	t
+public.require_invoice_journal		647	dcaef1e52fc2ad8e0864f9232b6029e9	t
+public.reset_approval_on_invoice_edit		983	11278b2b77ca045265eb7dc4e2e110f8	t
+public.reset_approval_on_invoice_item_change		674	4fc5aab8ca7fe940801ee0e83a67fddb	t
+public.resolve_period_reopen	_request_id uuid, _approve boolean, _reason text	2056	b48cd5a4c1189b537ede685fd67566e0	t
+public.resolve_posting_account	_tenant_id uuid, _posting_key text	473	073950552d68a91714ad5acb31d2e11f	t
+public.reverse_invoice_on_delete		256	1a4eed5f35d4033ea8f0a1f128352081	t
+public.reverse_journal_for_credit_note	_credit_note_id uuid	2761	ddf185e82164b4197ddf884bd4439516	t
+public.reverse_payment_on_delete		407	ee7ab217d6cf2b36d7103efc4c1c45ed	t
+public.reverse_stock_for_credit_note	_credit_note_id uuid	2494	553053fbdbcf17db90f8b06b2a3aff25	t
+public.revoke_invite	_invite_id uuid	419	687dff9dd41d85d7a3b42b298787cd64	t
+public.run_activity_logs_retention	p_tenant uuid, p_retention_days integer, p_batch integer	1704	70fab7ea578b003f1369f57629f85ab6	t
+public.save_invoice_with_items	p_id uuid, p_header jsonb, p_items jsonb	11205	362d403315ad354b298c0617b841489a	t
+public.save_quotation_with_items	p_id uuid, p_header jsonb, p_items jsonb	3881	21f6c0d1214d2fedbf46f19d56227e6f	t
+public.save_role_field_permissions	_role_id uuid, _changes jsonb, _reason text	3500	8e7a060f5d2ccb8696bf93244c845a3e	t
+public.save_role_section_permissions	_role_id uuid, _changes jsonb	2207	21bc69ead808f40ab917dc361e2a5e9f	t
+public.save_user_limits	_user_id uuid, _limits jsonb	9458	bf9a7604644903670fa17821b0973c65	t
+public.save_user_permission_changes	_user_id uuid, _sections jsonb, _items jsonb	8056	521c377d2bd7d4c50fa79e3ad63a5139	t
+public.save_user_permissions	_user_id uuid, _changes jsonb	2487	2f5492bd01ee092be22f26af5d29a8c2	t
+public.seed_role_field_permissions		334	d4f023d1a46f44291645a11ea28ce6f2	t
+public.set_dn_item_tenant		264	1e5d7fa5611ae8b50a41bd3fda1e82d2	t
+public.set_gr_item_tenant		263	5431b75de55e189bc40890b39686dcc1	t
+public.set_pinv_item_tenant		269	acea1bafd4a0cc6db19148b74a96afbf	t
+public.set_supplier_notes_tenant		275	2e2d5d7348492775f85bdf49081305c7	t
+public.set_tenant_id_default		118	e84b634943f6d197d176c46a35b71a97	t
+public.set_user_active	_user_id uuid, _active boolean	1823	b23135eb8bb21065b4047c9ef4f76c18	t
+public.settle_invoices_atomic	p_payload jsonb	5209	ba626d37178f425e67bb1a95e0eb70e5	t
+public.storage_tenant_from_path	_name text	257	c052a4facf44291c31ba60c161dc03bb	f
+public.switch_user_tenant	_user_id uuid, _tenant_id uuid	523	9169178360e3e8c89f8459a407a2d0e7	t
+public.sync_credit_note_amount		641	d3d16b12b22d6996b3a6249b684ee402	t
+public.sync_customer_balance_from_doc		327	56832fdc9e59bfc1d10f6abc0c49e121	t
+public.sync_expense_cash_movement		1089	ac4e737df65a0eecd0f206f5c2f393a7	t
+public.sync_fiscal_period_status		390	91dc96a6dcbbf5051673b5488db33f87	f
+public.sync_invoice_paid_amount_from_credit_notes		675	9948c2616c436b2c6aedd2fd33838ff8	t
+public.sync_invoice_paid_amount_from_payments		675	9948c2616c436b2c6aedd2fd33838ff8	t
+public.sync_invoice_paid_amount_from_total		98	e65b2d1827571c3ae80d221306c7e517	t
+public.sync_invoice_status		836	6cb3e8de604c74b948e39810ece73874	f
+public.sync_payment_cash_movement		1604	53c4917d818f238b21303add34a27d71	t
+public.sync_supplier_balance_from_doc		329	fb6bb6a098d65992d977ab570c0e0b16	t
+public.tenant_is_writable	_tenant_id uuid	247	aa00be84d11f9f554387f9f0cc5825ac	t
+public.tenant_subscription_state	_tenant_id uuid	1727	0862220d9ca549a86fc5743f0e65faa7	t
+public.toggle_tenant_status	_tenant_id uuid, _is_active boolean	509	ec47a80e8a7efe8990f85964a284f771	t
+public.touch_user_limit_overrides		52	2087ee763cae5a840d5f9851ac4e1eb8	f
+public.track_changes		1821	1e46ae43829b775c7eea0108fcf96421	t
+public.trg_journal_entries_balance		242	08d4b0699f9b90539880b1c33834b08c	t
+public.trg_journal_posted_balance		301	f8ad8cf0f07d9870a3522a4c8fb35dcc	t
+public.ulim_effective	_override numeric, _role numeric	79	baf1a9eaded8fd6e607a67d6eff417c1	f
+public.ulim_guard_customer_credit_ceiling		760	6bea9cefdff133bfa6e1b7c697d12510	t
+public.ulim_guard_invoice_ceiling		937	a5759e0f8edbd26a3ae97421cf1cfebc	t
+public.ulim_is_service_call		695	fca71a6db6cb9e90a6e0f3617b697321	f
+public.ulim_state	_override numeric, _role numeric	179	8af6b98b0019757dbc45a60d167977d3	f
+public.update_customer_activity_on_payment		295	2c71d5ce4dbb0924e5833b7846cc27f9	t
+public.update_customer_cached_stats		576	6a836f506446f4d73a7987a09a59db7c	t
+public.update_customer_last_communication		229	3fe6f40aaf852bfcec526cf8521f74d8	t
+public.update_journal_totals		402	18a8554002c87b9b7cde13c409ca0531	f
+public.update_tenant_subscription	_tenant_id uuid, _tier text	458	57c5db1fbe2e07c757e7be2a3143ad39	t
+public.update_updated_at_column		56	ef6b2d76360a727c9d6479352655b7ba	f
+public.user_permission_matrix	_user_id uuid	1648	9a005c03ed72c477ae5a1eee6c215baf	t
+public.validate_credit_note_before_confirm	p_credit_note_id uuid	3973	d1b0dc90c542d4f0d3192be1c24a9f0a	t
+public.validate_credit_note_item		2156	88a68bab935d7521802a3a8ac314ce0b	t
+public.validate_journal_balance		453	8ed03b32a2c48d051558112bcc8ab4c1	f
+public.validate_ledger_integrity	_tenant_id uuid	2420	37663eee66e67018c5d658ffaf93f970	t
+public.void_invoice	_invoice_id uuid, _reason text	3491	ad88ed170f294997f6ff5ac7373da26c	t
