@@ -110,6 +110,16 @@ begin
   new.target_ref  := public.deployment_target_ref();
   new.target_host := public.deployment_target_host();
   new.environment := public.deployment_environment();
+
+  -- إلزام، مش توثيق: لو المعاملة فيها وجهة معتمدة مثبتة (target_assert.sql بيثبتها
+  -- بعد ما يقارنها)، سطر السجل لازم يطابقها. الاختلاف — مثلًا حزمة غيّرت صف الهوية في
+  -- نص المعاملة — = استثناء = رجوع المعاملة كلها قبل التثبيت، مش سطر بيتكتب وبعدين
+  -- نكتشف إنه بيقول حاجة تانية.
+  if current_setting('nazra.asserted_target_ref', true) is not null
+     and new.target_ref is distinct from current_setting('nazra.asserted_target_ref', true) then
+    raise exception 'TARGET_LOG_MISMATCH: الوجهة المعتمدة % وسطر السجل بيقول % — مفيش تثبيت.',
+      current_setting('nazra.asserted_target_ref'), new.target_ref;
+  end if;
   return new;
 end;
 $function$;

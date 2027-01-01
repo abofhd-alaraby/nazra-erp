@@ -253,6 +253,32 @@ echo "== U. اسم القاعدة مش جزء من المقارنة (فحص ثا
 check "target_assert.sql بلا current_database" "$(grep -c 'current_database' "$TMP/repo/scripts/deploy/target_assert.sql" || true)" "0"
 check "target_guard.sh بلا current_database" "$(grep -c 'current_database' "$TMP/repo/scripts/deploy/target_guard.sh" || true)" "0"
 
+echo "== Z1. نطاق الحزمة: أمر psql بيخرج من الاتصال — رفض قبل أي اتصال"
+printf '\\connect otherdb\ninsert into public.canary values (3);\n' > "$TMP/pkg-scope.sql"
+SCSHA=$(sha256sum "$TMP/pkg-scope.sql" | cut -d' ' -f1)
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg-scope.sql" "$SCSHA" 2>&1); RC=$?
+check "exit code (\\connect)" "$RC" "2"
+check "نداءات psql (ولا اتصال)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
+
+echo "== Z2. نطاق الحزمة: برنامج على السيرفر · اتصال تاني · هوية تانية"
+for pat in "copy public.canary from program 'id';" "select dblink_connect('x');" "set role postgres;" "\\! id"; do
+  printf '%s\n' "$pat" > "$TMP/pkg-scope.sql"
+  SCSHA=$(sha256sum "$TMP/pkg-scope.sql" | cut -d' ' -f1)
+  reset_log
+  OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg-scope.sql" "$SCSHA" 2>&1); RC=$?
+  check "exit code ($pat)" "$RC" "2"
+  check "صفر اتصال ($pat)" "$(wc -l < "$PSQL_LOG" | tr -d ' ')" "0"
+done
+
+echo "== Z3. سطر السجل بيتقارن بالوجهة المعتمدة جوه المعاملة وقبل التثبيت"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "0"
+check "فحص الوجهة في اللفافة" "$(grep -c 'TARGET_LOG_MISMATCH' "$TMP/lastwrap")" "1"
+check "الفحص بعد سطر السجل" "$(awk '/insert into public.migration_log/{a=NR} /TARGET_LOG_MISMATCH/{b=NR} END{print (a&&b&&a<b)?"after":"wrong"}' "$TMP/lastwrap")" "after"
+check "المقارنة بالوجهة المعتمدة" "$(grep -c "distinct from 'testref0000000000000'" "$TMP/lastwrap")" "1"
+
 echo
 if [ "$fail" -ne 0 ]; then
   echo "--- تشخيص: نداءات psql المسجلة ---"; cat "$PSQL_LOG"

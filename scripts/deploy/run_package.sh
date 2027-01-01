@@ -35,6 +35,8 @@
 #   7  applied but audit unconfirmed (the row could not be read back)
 #   8  rollback left a row (a failure that contradicts the transaction)
 #   9  a dry run committed: a row exists for this attempt, which must never happen
+#  10  the log row's destination does not match the approved one: refused inside the
+#      executing transaction, before commit, and the whole transaction rolled back
 set -uo pipefail
 FILE="${1:?usage: run_package.sh <file.sql> <expected_sha256> [fn_regex]}"
 EXPECT="${2:?expected sha256 is required - no hash, no execution}"
@@ -58,9 +60,14 @@ if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|roll
 fi
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-for f in target_assert.sql target_guard.sh target_identity.sql catalog_signature.sql; do
+for f in target_assert.sql target_guard.sh target_identity.sql catalog_signature.sql package_scope_guard.sh; do
   [ -f "$HERE/$f" ] || { echo "FAIL: $HERE/$f مش موجود — بوابة ناقصة، ومفيش تنفيذ ببوابة ناقصة."; exit 2; }
 done
+# الشرط التاني: نطاق الحزمة هو الاتصال ده والمعاملة دي. الفحص قبل conn.sh، يعني
+# قبل أي اتصال — حزمة بتقدر تخرج من النطاق بتترفض بلا لمسة على أي قاعدة.
+. "$HERE/package_scope_guard.sh"
+package_scope_assert "$FILE"
+
 if [ ! -f "$HERE/../conn.sh" ]; then
   echo "FAIL: conn.sh مش موجود — انسخه من conn.sh.example:"
   echo "      cp scripts/conn.sh.example scripts/conn.sh && chmod 600 scripts/conn.sh"
@@ -145,6 +152,15 @@ values ('$NAME', '$ACTUAL', $(wc -l < "$FILE"), '{}', '$ATTEMPT',
               from pg_proc p join pg_namespace n on n.oid=p.pronamespace
              where n.nspname='public' and p.proname ~ '$PAT'), '') || ']');
 SQL
+  # الشرط الأول: المقارنة في أول المعاملة بتمنع التنفيذ على وجهة غلط، لكن سطر السجل
+  # نفسه بيتولد في الآخر — فمقارنته بعد التثبيت بتكتشف ومش بتمنع. السطر بيتقارن هنا،
+  # جوه نفس المعاملة وقبل التثبيت: اختلاف = استثناء = رجوع كامل، ومفيش تثبيت.
+  printf '\ndo $dest_check$ declare _ref text; begin\n'
+  printf "  select target_ref into _ref from public.migration_log where attempt_id = '%s';\n" "$ATTEMPT"
+  printf '  if not found then raise exception %s; end if;\n' "'TARGET_LOG_MISSING: سطر السجل مش موجود جوه المعاملة — مفيش تثبيت بلا سطر.'"
+  printf "  if _ref is distinct from '%s' then\n" "${TG_EXPECTED#ref:}"
+  printf "    raise exception 'TARGET_LOG_MISMATCH: الوجهة المعتمدة %% واللي في سطر السجل %% — رجوع كامل قبل التثبيت.', '%s', _ref;\n" "${TG_EXPECTED#ref:}"
+  printf '  end if;\nend $dest_check$;\n'
   if [ "${APPLY:-0}" != "1" ]; then
     # إثباتان قبل الرفع المقصود: إن جسم الحزمة وصل لآخره (notice بيطلع لو كل اللي
     # قبله عدّى)، وإن الرفع اللي أنهى المحاولة هو رفعنا إحنا — بالـattempt بتاعها.
@@ -184,6 +200,26 @@ if [ "${APPLY:-0}" != "1" ]; then
     echo "  وقفة فورية: راجع القاعدة قبل أي حزمة تانية."
     exit 9
   fi
+  # الوجهة المرفوضة حالة ليها كودها، مش «الحزمة كانت هتفشل» (3).
+  if printf '%s' "$OUT" | grep -q 'TARGET_LOG_MISMATCH'; then
+    echo "DRY RUN: REFUSED (destination) — سطر السجل مش مطابق للوجهة المعتمدة، واللفافة اترجعت."
+    echo "  attempt         : $ATTEMPT"
+    echo "  target          : $TG_EXPECTED"
+    echo "$OUT" | grep 'TARGET_LOG_MISMATCH' | head -3
+    exit 10
+  fi
+  if printf '%s' "$OUT" | grep -qE 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)'; then
+    echo "DRY RUN: REFUSED (destination) — الحزمة مكانتش هتتنفذ على الوجهة دي."
+    echo "  attempt         : $ATTEMPT"
+    echo "  target          : $TG_EXPECTED"
+    echo "$OUT" | grep -E 'TARGET_(MISMATCH|UNREGISTERED|UNDECLARED|MARKER_MISSING|MOVED)' | head -3
+    exit 4
+  fi
+  if printf '%s' "$OUT" | grep -q 'TARGET_UNVERIFIABLE'; then
+    echo "DRY RUN: REFUSED (identity unverifiable) — الهوية مش قابلة للتحقق."
+    echo "$OUT" | grep 'TARGET_UNVERIFIABLE' | head -3
+    exit 6
+  fi
   if printf '%s' "$OUT" | grep -q 'error: invalid command' \
      || ! printf '%s' "$OUT" | grep -q "DRYRUN_REACHED_END:$ATTEMPT" \
      || ! printf '%s' "$OUT" | grep -q "DRYRUN_ROLLBACK:$ATTEMPT" \
@@ -214,6 +250,14 @@ if [ $RC -ne 0 ]; then
     echo "  مفيش إعادة تنفيذ: إعادة تطبيق DDL متطبق مش no-op، والسطر لازم يقابل تنفيذ واحد."
     echo "  لو الحزمة اتغيّرت، بصمتها بتتغيّر وبتبقى حزمة تانية (سطر تاني)."
     exit 5
+  fi
+  if printf '%s' "$OUT" | grep -q 'TARGET_LOG_MISMATCH'; then
+    echo "RESULT: REFUSED (destination) — سطر السجل مش مطابق للوجهة المعتمدة."
+    echo "  attempt         : $ATTEMPT"
+    echo "  target          : $TG_EXPECTED"
+    echo "  المعاملة كلها اترجعت قبل التثبيت: مفيش حزمة ومفيش سطر."
+    echo "$OUT" | grep 'TARGET_LOG_MISMATCH' | head -3
+    exit 10
   fi
   # الرجوع: مفيش صف. لو فيه صف بالبصمة دي، يبقى الحكم على المعاملة غلط — وده حالة تانية.
   ROW=$($PSQL -X -At -c "select count(*) from public.migration_log where file_sha256 = '$ACTUAL' and attempt_id = '$ATTEMPT'" 2>/dev/null || echo "?")

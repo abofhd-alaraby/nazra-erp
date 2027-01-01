@@ -63,6 +63,11 @@ begin
     raise exception 'TARGET_MARKER_MISSING: صف الهوية مش فيه علامة عنوان — التحقق من القدم مش ممكن. أعد التسجيل بـregister_target.sh.';
   end if;
 
+  -- الوجهة المعتمدة بتتثبت في المعاملة نفسها: أي سطر سجل بيتكتب بعد كده لازم يطابقها،
+  -- والقاعدة بترفض غيره (migration_log_stamp). تثبيت is_local = بيموت مع المعاملة.
+  perform set_config('nazra.asserted_target_ref', _ref, true);
+  perform set_config('nazra.asserted_target_host', _addr || ':' || _port, true);
+
   -- مؤشر قدم مش اعتماد: لو العنوان اللي اتسجلت عليه الهوية اتغيّر، القاعدة اتحركت
   -- (استعادة على كلستر تاني أو مثيل جديد) — الهوية محتاجة تتسجل من جديد.
   if _marker <> '-' and _marker <> (_addr || ':' || _port) then
