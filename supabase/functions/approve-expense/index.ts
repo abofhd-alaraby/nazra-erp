@@ -31,59 +31,57 @@ interface ApprovalResult {
 function decisionFailure(error: { code?: string; message?: string } | null) {
   const raw = (error?.message ?? "").trim();
   const head = (raw.split(":")[0] ?? "").trim().toUpperCase();
-  const known: Record<
-    string,
-    { status: number; code: string; error: string }
-  > = {
-    NO_ACTOR: {
-      status: 401,
-      code: "UNAUTHORIZED",
-      error: "الطلب بلا فاعل موثّق",
-    },
-    NOT_FOUND: {
-      status: 404,
-      code: "NOT_FOUND",
-      error: "Expense not found",
-    },
-    PERMISSION_DENIED: {
-      status: 403,
-      code: "NO_PERMISSION",
-      error: "Only admins and accountants can approve expenses",
-    },
-    SELF_DECISION: {
-      status: 403,
-      code: "SELF_APPROVAL",
-      error:
-        "مينفعش تقرر مصروف أنت اللي أنشأته — لا اعتماد ولا رفض من المُنشئ",
-    },
-    INVALID_STATUS: {
-      status: 400,
-      code: "INVALID_STATUS",
-      error: raw || "Expense is not pending",
-    },
-    MISSING_REASON: {
-      status: 400,
-      code: "MISSING_REASON",
-      error: "Rejection reason is required",
-    },
-    INVALID_ACTION: {
-      status: 400,
-      code: "INVALID_ACTION",
-      error: "Unknown action",
-    },
-    AUDIT_WRITE_FAILED: {
-      status: 500,
-      code: "AUDIT_WRITE_FAILED",
-      error:
-        "القرار ما اتحفظش: سجل النشاط ما اتكتبش. مفيش تغيير على المصروف — أعد المحاولة.",
-    },
-    AUDIT_ACTOR_MISMATCH: {
-      status: 500,
-      code: "AUDIT_WRITE_FAILED",
-      error:
-        "القرار ما اتحفظش: سجل النشاط مش منسوب للفاعل. مفيش تغيير على المصروف — أعد المحاولة.",
-    },
-  };
+  const known: Record<string, { status: number; code: string; error: string }> =
+    {
+      NO_ACTOR: {
+        status: 401,
+        code: "UNAUTHORIZED",
+        error: "الطلب بلا فاعل موثّق",
+      },
+      NOT_FOUND: {
+        status: 404,
+        code: "NOT_FOUND",
+        error: "Expense not found",
+      },
+      PERMISSION_DENIED: {
+        status: 403,
+        code: "NO_PERMISSION",
+        error: "Only admins and accountants can approve expenses",
+      },
+      SELF_DECISION: {
+        status: 403,
+        code: "SELF_APPROVAL",
+        error:
+          "مينفعش تقرر مصروف أنت اللي أنشأته — لا اعتماد ولا رفض من المُنشئ",
+      },
+      INVALID_STATUS: {
+        status: 400,
+        code: "INVALID_STATUS",
+        error: raw || "Expense is not pending",
+      },
+      MISSING_REASON: {
+        status: 400,
+        code: "MISSING_REASON",
+        error: "Rejection reason is required",
+      },
+      INVALID_ACTION: {
+        status: 400,
+        code: "INVALID_ACTION",
+        error: "Unknown action",
+      },
+      AUDIT_WRITE_FAILED: {
+        status: 500,
+        code: "AUDIT_WRITE_FAILED",
+        error:
+          "القرار ما اتحفظش: سجل النشاط ما اتكتبش. مفيش تغيير على المصروف — أعد المحاولة.",
+      },
+      AUDIT_ACTOR_MISMATCH: {
+        status: 500,
+        code: "AUDIT_WRITE_FAILED",
+        error:
+          "القرار ما اتحفظش: سجل النشاط مش منسوب للفاعل. مفيش تغيير على المصروف — أعد المحاولة.",
+      },
+    };
   const hit = known[head];
   if (hit) return hit;
   return {
