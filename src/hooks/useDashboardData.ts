@@ -77,6 +77,8 @@ export interface DashboardIntegrity {
   month_items_cancelled?: number;
   /** (مراجعة الشريك، البند ٤) تغطية الاعتماد على محور مستقل: pending_only · partial · all_approved */
   approval_state?: string | null;
+  /** (قرار المراجع) بنود الشهر المستبعدة بفلتر الشركة — معلنة مش صامتة. */
+  cross_tenant_rows?: number;
   /**
    * (مراجعة ١٠١، البند ٢) the server's single explicit margin state:
    * `suspect_rows` · `pending_approval` · `no_rows` · `zero_revenue` · `estimated` ·
@@ -143,12 +145,29 @@ export function useDashboardData() {
             String((error as { message?: string })?.message ?? ""),
           )
         ) {
-          const probe = await supabase.rpc("ensure_default_tenant");
-          const status = (probe.data as { status?: string } | null)?.status;
+          // (مراجعة الشريك، البند ٥) تشخيص **بلا كتابة**: `_dry_run` بيرجّع الحالة
+          // اللي كانت هتحصل من غير ما يلمس صف.
+          const probe = await supabase.rpc("ensure_default_tenant", {
+            _dry_run: true,
+          });
+          const probePayload = probe.data as {
+            status?: string;
+            profile_active_null?: boolean;
+          } | null;
+          const status = probePayload?.status;
           if (status === "no_profile") {
             throw new Error(DASHBOARD_ERROR_MESSAGES.noProfile, {
               cause: error,
             });
+          }
+          if (status === "inactive") {
+            const named = describeTenantRepair(status, probePayload);
+            throw new Error(
+              named.message ?? DASHBOARD_ERROR_MESSAGES.inactive,
+              {
+                cause: error,
+              },
+            );
           }
           throw describeDashboardError(error);
         }
@@ -168,8 +187,13 @@ export function useDashboardData() {
         // (مراجعة الشريك، البند ٣) الفشل هنا مش بالضرورة «مفيش شركة»: بنفرّق
         // «الدالة مش موجودة» (ترتيب طرح) عن فشل شبكة/صلاحية، ولكل واحد رسالته.
         if (repair.error) throw describeRepairFailure(repair.error);
+        const repairPayload = repair.data as {
+          status?: string;
+          profile_active_null?: boolean;
+        } | null;
         const outcome = describeTenantRepair(
-          (repair.data as { status?: string } | null)?.status,
+          repairPayload?.status,
+          repairPayload,
         );
         if (!outcome.retry) throw new Error(outcome.message ?? "");
         const retried = await supabase.rpc("get_dashboard_overview");

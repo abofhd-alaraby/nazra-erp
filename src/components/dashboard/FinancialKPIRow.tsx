@@ -132,6 +132,9 @@ const MARGIN_ZERO_REVENUE_REASON =
 /** (مراجعة ١٠١، البند ٣) شهر مختلط: بنود معتمدة (داخلة الحساب) وبنود لسه مش معتمدة. */
 const MARGIN_PARTIAL_APPROVAL_REASON =
   "الهامش محسوب من البنود المعتمدة بس. فيه بنود تانية في الشهر فواتيرها لسه مش معتمدة، ومش داخلة الحساب — الرقم مش كامل للشهر.";
+/** (مراجعة الشريك، البند ٦) كل بنود الشهر على فواتير ملغية — مش شهر فاضي. */
+const MARGIN_CANCELLED_ONLY_REASON =
+  "كل بنود الشهر على فواتير ملغية، فمفيش بند ساري يتحسب عليه نسبة. الشهر مش فاضي: فيه بنود، بس كلها ملغية.";
 /** (مراجعة ١٠١، البند ٢) الخادم ما قالش السبب. السبب الغائب مش سبب: ممنوع نألّفه. */
 const MARGIN_UNKNOWN_REASON =
   "الهامش محجوب، بس الرد مش حامل سبب الحجب. الرقم مش صفر، والسبب لازم ييجي من الخادم قبل ما نقول حاجة محددة.";
@@ -147,6 +150,7 @@ type MarginState =
   | "suspect_rows"
   | "pending_approval"
   | "partial_approval"
+  | "cancelled_only"
   | "no_rows"
   | "zero_revenue"
   | "pct_withheld"
@@ -185,6 +189,12 @@ const MARGIN_VIEWS: Record<MarginState, MarginView> = {
     note: "فيه بنود فواتيرها مش معتمدة — مش داخلة الحساب",
     title: MARGIN_PARTIAL_APPROVAL_REASON,
   },
+  // (مراجعة الشريك، البند ٦) شهر كل فواتيره ملغية: فيه بنود، بس مش على فواتير سارية.
+  cancelled_only: {
+    marker: "كلها ملغية",
+    note: "بنود الشهر كلها على فواتير ملغية — مش شهر فاضي",
+    title: MARGIN_CANCELLED_ONLY_REASON,
+  },
   no_rows: {
     marker: "مفيش بنود",
     note: "مفيش بنود الشهر — مش صفر",
@@ -217,6 +227,7 @@ const KNOWN_MARGIN_STATES: MarginState[] = [
   "suspect_rows",
   "pending_approval",
   "partial_approval",
+  "cancelled_only",
   "no_rows",
   "zero_revenue",
   "pct_withheld",
@@ -397,6 +408,12 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   // (مراجعة 101) النسبة محسوبة على إيراد البنود، ورقم الإيراد المعروض على الشاشة
   // إجمالي فواتير. الفرق بيتقال مكتوب بدل ما الرقمين يبانوا من غير تفسير.
   // (مراجعة الشريك، البند ٤) الملغية معلنة كحالة مستقلة، مش مدموجة في «غير معتمدة».
+  // (قرار المراجع) البنود اللي اتستبعدت بفلتر الشركة بتتعلن، مش تتشال بصمت.
+  const crossTenantRows = data.integrity?.cross_tenant_rows ?? 0;
+  const crossTenantNote =
+    crossTenantRows > 0
+      ? `${crossTenantRows} بند على شركة تانية — مستبعد من حساب الشهر.`
+      : null;
   const cancelledNote =
     cancelledRows > 0
       ? `${cancelledRows} بند على فواتير ملغية — مستبعد من الحساب، ومش بند معلّق.`
@@ -599,6 +616,14 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
           <KpiCardView key={c.label} card={c} />
         ))}
       </div>
+      {crossTenantNote && (
+        <p
+          data-cross-tenant-rows={crossTenantRows}
+          className="mt-1 text-2xs text-muted-foreground"
+        >
+          {crossTenantNote}
+        </p>
+      )}
       {cancelledNote && (
         <p
           data-cancelled-rows={cancelledRows}

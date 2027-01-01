@@ -9,6 +9,7 @@
     "approval_state": "all_approved",
     "basis_rows": 0,
     "code": null,
+    "cross_tenant_rows": 0,
     "estimated_fields": [],
     "margin_basis": "line_items",
     "margin_rows": 1,

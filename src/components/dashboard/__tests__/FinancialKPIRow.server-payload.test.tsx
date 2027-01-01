@@ -126,6 +126,35 @@ describe("رد الخادم الفعلي ← الكارت", () => {
     expect(shown).toContain("60%");
   });
 
+  // (مراجعة الشريك، البند ٦) شهر كل فواتيره ملغية: فيه بنود، فمش «مفيش بنود».
+  it("كل الفواتير ملغية: «كلها ملغية» مش «مفيش بنود»", () => {
+    const { container } = renderPayload("cancelled_only");
+    expect(marginAmount(container)?.getAttribute("data-margin-state")).toBe(
+      "cancelled_only",
+    );
+    const shown = text(container);
+    expect(shown).toContain("فواتير ملغية");
+    expect(shown).not.toContain("مفيش بنود");
+    expect(chip(container)?.textContent).toContain("كلها ملغية");
+  });
+
+  it("مختلط مع ملغي: الرقم بيتحسب، والملغي معلن على محوره", () => {
+    const { container } = renderPayload("cancelled_mixed");
+    const shown = text(container);
+    expect(shown).toContain("60%");
+    expect(container.querySelector("[data-cancelled-rows]")).toBeTruthy();
+    expect(shown).toContain("ملغية");
+  });
+
+  it("بند مستبعد بفلتر الشركة: الاستبعاد معلن مش صامت", () => {
+    const { container } = renderPayload("cross_tenant_excluded");
+    const note = container.querySelector("[data-cross-tenant-rows]");
+    expect(note?.textContent).toContain("شركة تانية");
+    expect(note?.getAttribute("data-cross-tenant-rows")).toBe("1");
+    // والهامش نفسه ما اتغيّرش بالاستبعاد: ٦٠٪ من الفاتورة السليمة.
+    expect(text(container)).toContain("60%");
+  });
+
   it("شهر فاضي فعلًا: «مفيش بنود» — الحالة التالتة منفصلة", () => {
     const { container } = renderPayload("no_rows");
     expect(marginAmount(container)?.getAttribute("data-margin-state")).toBe(
@@ -154,6 +183,9 @@ describe("رد الخادم الفعلي ← الكارت", () => {
       "suspect_blocked",
       "pending_approval",
       "partial_approval",
+      "cancelled_only",
+      "cancelled_mixed",
+      "cross_tenant_excluded",
       "no_rows",
       "zero_revenue",
     ];
@@ -177,6 +209,9 @@ describe("رد الخادم الفعلي ← الكارت", () => {
       "suspect_blocked",
       "pending_approval",
       "partial_approval",
+      "cancelled_only",
+      "cancelled_mixed",
+      "cross_tenant_excluded",
       "no_rows",
       "zero_revenue",
     ]) {

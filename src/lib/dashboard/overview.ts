@@ -101,6 +101,12 @@ export function mapOverviewToFinancialKPIs(
 /** رسائل الحالات اللي المستخدم بيفهمها بدل الخطأ التقني الخام. */
 export const DASHBOARD_ERROR_MESSAGES = {
   inactive: "حسابك موقوف. اللوحة مش هتفتح لحد ما مدير النظام يرجّع الحساب نشط.",
+  /**
+   * (مراجعة الشريك، البند ٣) الخادم بيفرّق: صف موجود و`is_active` مش مضبوطة (NULL)
+   * مش «موقوف». التطبيق بيسمّي اللي الخادم قاله، مش بيوحّد الاتنين تحت «موقوف».
+   */
+  inactiveUnset:
+    "حسابك مش مفعّل: حالة التفعيل مش مضبوطة في ملفك. راجع مدير النظام — ده مش إيقاف.",
   noTenant: "مفيش شركة مربوطة بحسابك. اطلب من مدير النظام يضيفك لشركة.",
   noDefaultTenant:
     "فيه عضوية ليك بس مش محددة كافتراضية، ومحاولة الإصلاح ما نجحتش. راجع مدير النظام.",
@@ -173,7 +179,10 @@ export function describeRepairFailure(error: unknown): Error {
  * نتيجة إصلاح العضوية الافتراضية ⇒ هل نعيد المحاولة؟ (مراجعة ١٠١، البند ٧)
  * `repaired` و`ok` معناهم إن فيه شركة افتراضية دلوقتي. الباقي ليه رسالته.
  */
-export function describeTenantRepair(status: string | null | undefined): {
+export function describeTenantRepair(
+  status: string | null | undefined,
+  details?: { profile_active_null?: boolean } | null,
+): {
   retry: boolean;
   message: string | null;
 } {
@@ -182,7 +191,16 @@ export function describeTenantRepair(status: string | null | undefined): {
     case "ok":
       return { retry: true, message: null };
     case "inactive":
-      return { retry: false, message: DASHBOARD_ERROR_MESSAGES.inactive };
+      // (البند ٣) نفس تسمية الخادم: قيمة غير مضبوطة ≠ إيقاف.
+      return {
+        retry: false,
+        message: details?.profile_active_null
+          ? DASHBOARD_ERROR_MESSAGES.inactiveUnset
+          : DASHBOARD_ERROR_MESSAGES.inactive,
+      };
+    case "would_repair":
+      // تشخيص بلا كتابة: الحالة كانت هتتصلّح، فبنكمل بالنداء العادي.
+      return { retry: true, message: null };
     case "no_membership":
       return { retry: false, message: DASHBOARD_ERROR_MESSAGES.noTenant };
     case "ambiguous":

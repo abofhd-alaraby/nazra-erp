@@ -9,6 +9,7 @@
     "approval_state": "partial",
     "basis_rows": 0,
     "code": "DASHBOARD_DATA_INCOMPLETE",
+    "cross_tenant_rows": 0,
     "estimated_fields": [
       "gross_margin_value"
     ],

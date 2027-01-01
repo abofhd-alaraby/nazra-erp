@@ -9,6 +9,7 @@
     "approval_state": "partial",
     "basis_rows": 0,
     "code": "DASHBOARD_MARGIN_PARTIAL_APPROVAL",
+    "cross_tenant_rows": 0,
     "estimated_fields": [],
     "margin_basis": "line_items",
     "margin_rows": 1,

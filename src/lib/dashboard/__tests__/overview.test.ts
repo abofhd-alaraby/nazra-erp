@@ -89,6 +89,18 @@ describe("مسار إصلاح العضوية الافتراضية", () => {
     );
   });
 
+  // (مراجعة الشريك، البند ٣) تسمية الخادم: قيمة تفعيل غير مضبوطة ≠ إيقاف.
+  it("inactive مع profile_active_null ⇒ «مش مفعّل» مش «موقوف»", () => {
+    const out = describeTenantRepair("inactive", { profile_active_null: true });
+    expect(out.message).toBe(DASHBOARD_ERROR_MESSAGES.inactiveUnset);
+    expect(out.message).not.toBe(DASHBOARD_ERROR_MESSAGES.inactive);
+  });
+
+  // (البند ٥) التشخيص بلا كتابة بيرجّع would_repair، والعميل بيكمّل بالنداء العادي.
+  it("would_repair ⇒ إعادة المحاولة", () => {
+    expect(describeTenantRepair("would_repair").retry).toBe(true);
+  });
+
   it("حالة غريبة/غايبة ⇒ رسالة الإصلاح الفاشل، مش إعادة محاولة صامتة", () => {
     expect(describeTenantRepair(undefined).retry).toBe(false);
     expect(describeTenantRepair(undefined).message).toBe(

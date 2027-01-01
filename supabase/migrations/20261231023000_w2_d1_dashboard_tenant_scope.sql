@@ -106,6 +106,9 @@ DECLARE
   v_month_items_unapproved int := 0;
   -- (مراجعة الشريك، البند ٤) الفواتير **الملغية** حالة تالتة، مش «غير معتمدة».
   v_month_items_cancelled int := 0;
+  -- (قرار المراجع) بنود الشهر اللي `ii.tenant_id` بتاعتها مش شركة الشركة: الفلتر
+  -- بيستبعدها من البسط والمقام، والعدّاد ده بيعلن إن فيه صفوف اتستبعدت — بدل استبعاد صامت.
+  v_cross_tenant int := 0;
   -- (مراجعة ١٠١، البند ٤) بنود موجودة وإيرادها صفر ⇒ النسبة مش محسوبة، مش ٠٪.
   v_zero_revenue boolean := false;
   v_thirty timestamptz := now() - interval '30 days';
@@ -244,6 +247,16 @@ BEGIN
     AND inv.created_at >= v_month_start
     AND inv.status = 'cancelled';
 
+  -- (قرار المراجع) الاستبعاد معلن: أي بند على فاتورة شركة الشركة و`ii.tenant_id`
+  -- بتاعته شركة تانية بيتعدّ هنا. **مفيش تغيير سلوك**: الفلتر بيفضل زي ما هو،
+  -- والعدّاد بيقول إن الصف كان موجود واتستبعد.
+  SELECT count(*) INTO v_cross_tenant
+  FROM invoice_items ii
+  JOIN invoices inv ON inv.id = ii.invoice_id
+  WHERE inv.tenant_id = v_tenant
+    AND inv.created_at >= v_month_start
+    AND ii.tenant_id IS DISTINCT FROM v_tenant;
+
   -- (مراجعة ١٠١، البند ٤) التكلفة المجهولة بتتقاس **دايمًا**، قبل فرع الحجب.
   -- قبل كده كانت بتتصفّر جوه فرع الحجب (تصفير صريح للعدّاد)، فالعدّاد بيقول صفر
   -- وهو فيه صفوف تكلفتها مجهولة. العدّاد بيقيس الواقع، والحجب بيحجب القيمة مش العدّاد.
@@ -330,6 +343,7 @@ BEGIN
       -- (مراجعة ١٠١، البند ٢) بنود الشهر اللي فواتيرها لسه مش معتمدة.
       'month_items_unapproved', v_month_items_unapproved,
       'month_items_cancelled', v_month_items_cancelled,
+      'cross_tenant_rows', v_cross_tenant,
       -- (مراجعة الشريك، البند ٤) تغطية الاعتماد على محورها: عشان «الإيراد الصفري»
       -- ما يغطّيش «الموافقة الجزئية» لما الحالتين يجتمعوا.
       'approval_state', CASE
@@ -342,6 +356,9 @@ BEGIN
       'margin_state', CASE
         WHEN v_suspect > 0 THEN 'suspect_rows'
         WHEN v_margin_rows = 0 AND v_month_items_unapproved > 0 THEN 'pending_approval'
+        -- (مراجعة الشريك، البند ٦) شهر كل فواتيره ملغية مش «مفيش بنود»: فيه بنود،
+        -- بس كلها على فواتير ملغية.
+        WHEN v_margin_rows = 0 AND v_month_items_unapproved = 0 AND v_month_items_cancelled > 0 THEN 'cancelled_only'
         WHEN v_margin_rows = 0 THEN 'no_rows'
         WHEN v_zero_revenue THEN 'zero_revenue'
         -- (مراجعة الشريك على #101، البند ٣) شهر فيه معتمد وغير معتمد مع بعض: الهامش
@@ -360,6 +377,7 @@ BEGIN
       'code', CASE
         WHEN v_suspect > 0 THEN 'DASHBOARD_DATA_INCOMPLETE'
         WHEN v_margin_rows = 0 AND v_month_items_unapproved > 0 THEN 'DASHBOARD_MARGIN_PENDING_APPROVAL'
+        WHEN v_margin_rows = 0 AND v_month_items_unapproved = 0 AND v_month_items_cancelled > 0 THEN 'DASHBOARD_MARGIN_CANCELLED_ONLY'
         WHEN v_margin_rows = 0 THEN 'DASHBOARD_MARGIN_NO_ROWS'
         WHEN v_zero_revenue THEN 'DASHBOARD_MARGIN_ZERO_REVENUE'
         WHEN v_month_items_unapproved > 0 THEN 'DASHBOARD_MARGIN_PARTIAL_APPROVAL'
@@ -463,6 +481,8 @@ begin
   if _d !~ '''month_items_unapproved''' then raise exception 'W2-D1: عدّاد البنود غير المعتمدة مش في الرد'; end if;
   if _d !~ '''month_items_cancelled''' then raise exception 'W2-D1: البنود الملغية مش مفصولة عن غير المعتمدة'; end if;
   if _d !~ '''approval_state''' then raise exception 'W2-D1: تغطية الاعتماد مش معلنة على محورها'; end if;
+  if _d !~ '''cross_tenant_rows''' then raise exception 'W2-D1: البنود المستبعدة بفلتر الشركة مش معلنة'; end if;
+  if _d !~ '''cancelled_only''' then raise exception 'W2-D1: شهر كل فواتيره ملغية بيتحسب «مفيش بنود»'; end if;
   -- (مراجعة ١٠١، البند ٤) العدّاد ما بيتصفّرش في فرع الحجب: ممنوع أي تصفير صريح ليه.
   if _d ~ 'v_unknown_cost\s*:=\s*0' then
     raise exception 'W2-D1: عدّاد التكلفة المجهولة بيتصفّر في فرع الحجب';

@@ -18,7 +18,12 @@
 -- ============================================================================
 begin;
 
-create or replace function public.ensure_default_tenant()
+-- (مراجعة الشريك، البند ٥) `_dry_run`: الفروع اللي بتشخّص لازم ترجع **قبل أي كتابة**.
+-- العميل بينده بـ`true` وقت التشخيص، فالدالة بتحسب الحالة اللي كانت هتحصل وبترجّعها
+-- (`would_repair`) من غير ما تلمس صف. الافتراضي `false` = السلوك العادي.
+drop function if exists public.ensure_default_tenant();
+
+create or replace function public.ensure_default_tenant(_dry_run boolean default false)
 returns jsonb
 language plpgsql
 security definer
@@ -73,6 +78,14 @@ begin
   end if;
 
   if _was_default is not true then
+    if _dry_run then
+      -- تشخيص بس: بنقول الحالة اللي كانت هتحصل، ومفيش كتابة.
+      return jsonb_build_object(
+        'status', 'would_repair',
+        'tenant_id', _tenant,
+        'rows_fixed', 0,
+        'dry_run', true);
+    end if;
     update public.user_tenants ut
        set is_default = true
      where ut.user_id = _uid
@@ -89,26 +102,27 @@ end
 $fn$;
 
 -- المنح: المستخدم المسجّل بس. مفيش anon، ومفيش PUBLIC.
-revoke all on function public.ensure_default_tenant() from public, anon;
-grant execute on function public.ensure_default_tenant() to authenticated;
+revoke all on function public.ensure_default_tenant(boolean) from public, anon;
+grant execute on function public.ensure_default_tenant(boolean) to authenticated;
 
 -- فحص الحزمة: الحالة اللي المفروض تتصلّح بتتصلّح فعلًا، والحالة التانية بتترفض.
 do $verify$
 declare _def text;
 begin
-  _def := pg_get_functiondef('public.ensure_default_tenant()'::regprocedure);
+  _def := pg_get_functiondef('public.ensure_default_tenant(boolean)'::regprocedure);
   if _def !~ 'is_default' then raise exception 'W2-D1 repair: الدالة مش بتلمس is_default'; end if;
   if _def !~ 'auth\.uid\(\)' then raise exception 'W2-D1 repair: الدالة مش مربوطة بهوية المستدعي'; end if;
   if _def ~ 'insert into public\.user_tenants' then raise exception 'W2-D1 repair: الدالة بتخلق عضوية — مش من حقها'; end if;
   if _def !~ '''ambiguous''' then raise exception 'W2-D1 repair: التعدد مش مرفوض صريح'; end if;
   if _def !~ '''no_profile''' then raise exception 'W2-D1 repair: غياب الملف الشخصي مش مفروّق عن الإيقاف'; end if;
+  if _def !~ '''would_repair''' then raise exception 'W2-D1 repair: مسار التشخيص مش بلا كتابة'; end if;
   if not exists (select 1 from pg_proc p
-                  where p.oid = 'public.ensure_default_tenant()'::regprocedure
+                  where p.oid = 'public.ensure_default_tenant(boolean)'::regprocedure
                     and p.prosecdef
                     and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=public%') then
     raise exception 'W2-D1 repair: الدالة مش security definer أو search_path مش مثبّت';
   end if;
-  if has_function_privilege('anon', 'public.ensure_default_tenant()', 'EXECUTE') then
+  if has_function_privilege('anon', 'public.ensure_default_tenant(boolean)', 'EXECUTE') then
     raise exception 'W2-D1 repair: anon بيقدر ينادي دالة الإصلاح';
   end if;
   raise notice 'W2-D1 repair: مسار إصلاح العضوية الافتراضية جاهز (authenticated فقط)';

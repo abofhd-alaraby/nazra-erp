@@ -267,7 +267,7 @@ REAL_OWNER=$(psql "$DB" -X -At -c "select pg_get_userbyid(proowner) from pg_proc
 expect_eq "T24 بصمة المخطط شايلة مالك الدالة" "$REAL_OWNER" "$FN_OWNER"
 
 # T25 (البند ٧) دالة إصلاح العضوية: anon ممنوع، والمنح للمسجّلين بس.
-expect_eq "T25 anon ممنوع من دالة الإصلاح" 'f' "$(psql "$DB" -X -At -c "select has_function_privilege('anon','public.ensure_default_tenant()','EXECUTE')" 2>/dev/null)"
+expect_eq "T25 anon ممنوع من دالة الإصلاح" 'f' "$(psql "$DB" -X -At -c "select has_function_privilege('anon','public.ensure_default_tenant(boolean)','EXECUTE')" 2>/dev/null)"
 
 # T18 (البند ٧) مسار الإصلاح: عضوية بلا افتراضية (بتخطي المشغّل، زي استرجاع نسخة)
 # ⇒ دالة الإصلاح بترجّع `repaired`، والصف بيتصلّح، واللوحة بترجع بنفس المعاملة.
@@ -315,6 +315,43 @@ $(mk_invoice '33333333-0000-0000-0000-0000000000b3' 'W2-D1-ZP' '99999999-0000-00
 OUT_ZM=$(probe "$ZERO_MIX")
 expect_eq "T30 إيراد صفري + جزئي ⇒ الحالة الأساسية zero_revenue" '"margin_state": "zero_revenue"' "$(printf '%s' "$OUT_ZM" | grep -o '\"margin_state\": \"[a-z_]*\"')"
 expect_eq "T30b تغطية الاعتماد بتتقال على محورها" '"approval_state": "partial"' "$(printf '%s' "$OUT_ZM" | grep -o '\"approval_state\": \"[a-z_]*\"')"
+
+# T31 (قرار المراجع) البنود اللي `ii.tenant_id` بتاعتها شركة تانية على فاتورة شركة الشركة:
+# بتستبعد من الحساب (السلوك زي ما هو)، والاستبعاد **معلن** في `cross_tenant_rows`.
+# ترتيب الإدخال: الفاتورة والبنود الأول، وبعدين الاعتماد — لأن تعديل بند بعد الاعتماد
+# بيرجّع الاعتماد (`trg_reset_approval_on_edit`)، فالبند الإضافي لازم ييجي قبله.
+XT_SQL="$(mk_invoice '33333333-0000-0000-0000-0000000000d8' 'W2-D1-XT' '99999999-0000-0000-0000-000000000003' 10 'now()' 0)
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000d8','99999999-0000-0000-0000-000000000003',1,10,10,'$TB');
+update public.invoices set approval_status='approved', status='approved' where id='33333333-0000-0000-0000-0000000000d8';"
+OUT_XT=$(probe "$XT_SQL")
+expect_eq "T31 البند المستبعد بفلتر الشركة معلن" '"cross_tenant_rows": 1' "$(printf '%s' "$OUT_XT" | grep -o '\"cross_tenant_rows\": [0-9]*')"
+# الهامش = هامش الفاتورة السليمة بس (١٠ − ٤ = ٦)، والبند المستبعد مابيساهمش.
+expect_eq "T31b الاستبعاد ما بيغيّرش الهامش" '"gross_margin_value": 6.00' "$(printf '%s' "$OUT_XT" | grep -o '\"gross_margin_value\": [^,}]*')"
+
+# T32 (مراجعة الشريك، البند ٦) شهر كل بنوده على فواتير ملغية: فيه بنود، فمش «مفيش بنود».
+OUT_CONLY=$(probe "delete from public.invoice_items where tenant_id = '$TA';
+delete from public.invoices where tenant_id = '$TA';
+insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('33333333-0000-0000-0000-0000000000d9','W2-D1-CAN','cancelled','cancelled','$TA',10,10,'88888888-0000-0000-0000-000000000001',now());
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000d9','99999999-0000-0000-0000-000000000003',1,10,10,'$TA');")
+expect_eq "T32 شهر كله ملغي ⇒ cancelled_only مش no_rows" '"margin_state": "cancelled_only"' "$(printf '%s' "$OUT_CONLY" | grep -o '\"margin_state\": \"[a-z_]*\"')"
+expect_eq "T32b الكود بيفرّقه عن الشهر الفاضي" '"code": "DASHBOARD_MARGIN_CANCELLED_ONLY"' "$(printf '%s' "$OUT_CONLY" | grep -o '\"code\": \"[A-Z_]*\"')"
+
+# T33 (مراجعة الشريك، البند ٥) فرع التشخيص (`_dry_run = true`) **ما بيكتبش**:
+# عضوية بلا افتراضية ⇒ `would_repair`، وبعد النداء الصف لسه بلا افتراضية.
+DRY_OUT=$(printf "begin;
+set local session_replication_role = replica;
+insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,created_at,updated_at) values ('ffffffff-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000000','authenticated','authenticated','w2-dry@w2.test',now(),now(),now()) on conflict (id) do nothing;
+insert into public.profiles(id,full_name,is_active) values ('ffffffff-0000-0000-0000-000000000005','W2 Dry',true) on conflict (id) do nothing;
+insert into public.user_tenants(user_id,tenant_id,role,is_default) values ('ffffffff-0000-0000-0000-000000000005','11111111-1111-1111-1111-111111111111','admin',false);
+set local session_replication_role = origin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000005',true);
+select 'DRY=' || public.ensure_default_tenant(true)::text;
+reset role;
+select 'DEFAULTS=' || count(*) from public.user_tenants where user_id='ffffffff-0000-0000-0000-000000000005' and is_default is true;
+rollback;" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T33 التشخيص بيرجّع would_repair" '"status": "would_repair"' "$DRY_OUT"
+expect_out "T33b التشخيص ما بيكتبش صف" 'DEFAULTS=0' "$DRY_OUT"
 
 # T27 (مراجعة الشريك، البند ٧) التعدد **يفشل مقفولًا**: بنشيل الفهرس الفريد جوه المعاملة
 # (وبيرجع بالـrollback)، فنقدر نكوّن الحالة اللي ممكن تحصل باسترجاع نسخة قديمة.

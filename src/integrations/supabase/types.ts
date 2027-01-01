@@ -7380,7 +7380,7 @@ export type Database = {
         }[];
       };
       ensure_default_tenant: {
-        Args: Record<PropertyKey, never>;
+        Args: { _dry_run?: boolean };
         Returns: Json;
       };
       get_approval_chain: {

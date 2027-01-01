@@ -20,6 +20,7 @@ DB="${DB:?لازم DB}"
 OUT="${1:-src/components/dashboard/__tests__/__server-payloads__}"
 PSQL=(psql "$DB" -X -q -tA -v ON_ERROR_STOP=1)
 TA=11111111-1111-1111-1111-111111111111
+TB=22222222-2222-2222-2222-222222222222
 U_ADMIN=aaaaaaaa-0000-0000-0000-000000000001
 mkdir -p "$OUT" || exit 2
 
@@ -95,4 +96,19 @@ delete from public.invoices where tenant_id = '$TA';"
 # ٦) بنود موجودة وإيرادها صفر ⇒ النسبة مش محسوبة (مش ٠٪).
 emit zero_revenue "$CLEAN_MONTH
 $ZERO"
-echo "::notice::W2-D1 payload: ٧ حالات اتفَرّغت من رد الخادم نفسه"
+# ٧) شهر كل بنوده على فواتير ملغية: فيه بنود، بس مفيش بنود سارية — مش «مفيش بنود».
+emit cancelled_only "$CLEAN_MONTH
+$(mk_invoice '33333333-0000-0000-0000-0000000000c1' 'W2-D1-P-CAN' '99999999-0000-0000-0000-000000000003' 10 'now()' 0)
+update public.invoices set status='cancelled', approval_status='cancelled' where id='33333333-0000-0000-0000-0000000000c1';"
+# ٨) مختلط: معتمد + ملغي ⇒ الرقم بيتحسب من المعتمد، والملغي معلن على محوره.
+emit cancelled_mixed "$CLEAN_MONTH
+$CLEAN
+$(mk_invoice '33333333-0000-0000-0000-0000000000c2' 'W2-D1-P-CMX' '99999999-0000-0000-0000-000000000003' 10 'now()' 0)
+update public.invoices set status='cancelled', approval_status='cancelled' where id='33333333-0000-0000-0000-0000000000c2';"
+# ٩) بند على شركة تانية على فاتورة شركة الشركة: مستبعد، والاستبعاد معلن.
+# البند بيتكتب من الأول بشركة تانية (التعديل على tenant_id ممنوع بحارس الكتابة).
+emit cross_tenant_excluded "$CLEAN_MONTH
+$CLEAN
+insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('33333333-0000-0000-0000-0000000000c3','W2-D1-P-XT','approved','approved','$TA',10,10,'88888888-0000-0000-0000-000000000001',now());
+insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000c3','99999999-0000-0000-0000-000000000003',1,10,10,'$TB');"
+echo "::notice::W2-D1 payload: ٩ حالات اتفَرّغت من رد الخادم نفسه"
