@@ -32,6 +32,17 @@ import { logErrorSafely, getSafeErrorMessage } from "@/lib/errorHandler";
 import { ImportOptionsDialog, type ImportMode } from "./ImportOptionsDialog";
 import { formatNumber } from "@/lib/format";
 import { readWholeTable } from "@/lib/backup/readWholeTable";
+import {
+  buildBackupWorkbook,
+  overallFileSuffix,
+  overallLabel,
+  overallStatus,
+  readTableSheetRows,
+  reasonText,
+  statusLabel,
+  type ExportTableReport,
+  type XlsxLike,
+} from "@/lib/backup/exportWorkbook";
 
 // Table definitions with match keys for smart import
 const tables = [
@@ -64,18 +75,6 @@ interface ImportResult {
   errors: number;
 }
 
-/** What the export actually read, per table. Shown to the user and written into the file. */
-interface ExportTableReport {
-  table: string;
-  label: string;
-  rows: number;
-  complete: boolean;
-  error: string | null;
-}
-
-/** Sheet name for the export manifest. It is not one of the table labels, so import skips it. */
-const EXPORT_MANIFEST_SHEET = "بيانات التصدير";
-
 /**
  * A user-facing reason for a failed table. The raw database message stays in the
  * exported file and the logs; the screen never shows schema or policy details.
@@ -87,6 +86,15 @@ function describeExportError(error: string | null): string {
     return "الجدول غير موجود في قاعدة البيانات";
   if (/timeout|timed out/i.test(error)) return "انتهت مهلة القراءة";
   return "فشلت قراءة الجدول";
+}
+
+/** Identifies one export, so a sheet found on its own can be traced back to it. */
+function newExportId(): string {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === "function") {
+    return cryptoApi.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function BackupTab() {
@@ -142,66 +150,68 @@ export function BackupTab() {
       for (const tableName of selectedTables) {
         const label =
           tables.find((t) => t.name === tableName)?.label || tableName;
-        const { rows, complete, error } = await readWholeTable(tableName);
+        const read = await readWholeTable(tableName);
         report.push({
           table: tableName,
           label,
-          rows: rows.length,
-          complete,
-          error,
+          rows: read.rows.length,
+          total: read.total,
+          status: read.status,
+          reason: read.reason,
+          error: read.error,
         });
         // A table that failed on its first page is left out of the data body
         // entirely, so nobody can read it back as a real empty table. What was
         // read before a later failure is kept and marked partial in the manifest.
-        if (rows.length > 0) allData[tableName] = rows;
+        if (read.rows.length > 0) allData[tableName] = read.rows;
       }
 
-      const failed = report.filter((r) => !r.complete);
+      const overall = overallStatus(report);
+      const failed = report.filter((r) => r.status === "incomplete");
+      const unverified = report.filter((r) => r.status === "empty-or-denied");
       const totalRows = report.reduce((sum, r) => sum + r.rows, 0);
+      const exportedAt = new Date().toISOString();
+      const exportId = newExportId();
       const manifest = {
-        exported_at: new Date().toISOString(),
-        complete: failed.length === 0,
+        export_id: exportId,
+        exported_at: exportedAt,
+        status: overall,
+        complete: overall === "complete",
+        snapshot: {
+          // What "the same snapshot" rests on, so a reader of the file can
+          // judge the claim instead of taking the row count for proof.
+          rule: "كل صفحة بتقرأ عدد الصفوف من الخادم، والأرقام لازم تتصل من غير تكرار، والعدد بيتقرأ تاني بعد آخر صفحة",
+          tables: report.map((r) => ({
+            table: r.table,
+            status: r.status,
+            rows: r.rows,
+            total: r.total,
+            reason: r.reason,
+            ...(r.error ? { error: r.error } : {}),
+          })),
+        },
         tables: report.map((r) => ({
           table: r.table,
           label: r.label,
           rows: r.rows,
-          status: r.complete ? "complete" : "incomplete",
+          total: r.total,
+          status: r.status,
+          reason: r.reason,
           ...(r.error ? { error: r.error } : {}),
         })),
       };
 
-      const fileName = `backup_${format(new Date(), "yyyy-MM-dd_HH-mm")}${
-        failed.length > 0 ? "_INCOMPLETE" : ""
-      }`;
+      const fileName = `backup_${format(new Date(), "yyyy-MM-dd_HH-mm")}${overallFileSuffix(overall)}`;
 
       if (exportFormat === "excel") {
         const XLSX = await import("xlsx");
-        const workbook = XLSX.utils.book_new();
-        const manifestSheet = XLSX.utils.json_to_sheet(
-          report.map((r) => ({
-            الجدول: r.label,
-            الاسم: r.table,
-            "عدد الصفوف": r.rows,
-            الحالة: r.complete ? "كامل" : "ناقص",
-            الخطأ: r.error ?? "",
-          })),
-        );
-        XLSX.utils.book_append_sheet(
-          workbook,
-          manifestSheet,
-          EXPORT_MANIFEST_SHEET,
-        );
-        for (const [name, data] of Object.entries(allData)) {
-          if (data.length > 0) {
-            const ws = XLSX.utils.json_to_sheet(data);
-            XLSX.utils.book_append_sheet(
-              workbook,
-              ws,
-              tables.find((t) => t.name === name)?.label || name,
-            );
-          }
-        }
-        XLSX.writeFile(workbook, `${fileName}.xlsx`);
+        const workbook = buildBackupWorkbook(XLSX as unknown as XlsxLike, {
+          report,
+          data: allData,
+          exportedAt,
+          exportId,
+        });
+        XLSX.writeFile(workbook as never, `${fileName}.xlsx`);
       } else {
         const payload = { _meta: manifest, ...allData };
         const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -216,15 +226,19 @@ export function BackupTab() {
       }
 
       setExportReport(report);
-      if (failed.length === 0) {
+      if (overall === "incomplete") {
+        toast.error(
+          `التصدير ناقص: ${failed.length} من ${report.length} جدول لم يُقرأ بالكامل`,
+        );
+      } else if (overall === "unverified") {
+        toast.warning(
+          `التصدير غير متحقَّق: ${unverified.length} من ${report.length} جدول رجع فاضي أو غير مصرّح`,
+        );
+      } else {
         toast.success(
           `تم تصدير النسخة الاحتياطية: ${report.length} جدول كامل، ${formatNumber(
             totalRows,
           )} صف`,
-        );
-      } else {
-        toast.error(
-          `التصدير ناقص: ${failed.length} من ${report.length} جدول لم يُقرأ بالكامل`,
         );
       }
     } catch (error) {
@@ -257,7 +271,12 @@ export function BackupTab() {
           const tableName =
             tables.find((t) => t.label === sheetName)?.name || sheetName;
           const worksheet = workbook.Sheets[sheetName];
-          data[tableName] = XLSX.utils.sheet_to_json(worksheet);
+          // The export writes a marker block above each sheet's header row;
+          // this reads the table rows and leaves the marker behind.
+          data[tableName] = readTableSheetRows(
+            XLSX as unknown as XlsxLike,
+            worksheet,
+          );
         }
 
         setImportData(data);
@@ -456,8 +475,16 @@ export function BackupTab() {
     (sum, c) => sum + Math.max(c, 0),
     0,
   );
-  const exportFailed = (exportReport ?? []).filter((r) => !r.complete);
-  const exportSucceeded = (exportReport ?? []).filter((r) => r.complete);
+  const exportFailed = (exportReport ?? []).filter(
+    (r) => r.status === "incomplete",
+  );
+  const exportUnverified = (exportReport ?? []).filter(
+    (r) => r.status === "empty-or-denied",
+  );
+  const exportSucceeded = (exportReport ?? []).filter(
+    (r) => r.status === "complete",
+  );
+  const exportOverall = exportReport ? overallStatus(exportReport) : null;
 
   return (
     <>
@@ -485,6 +512,13 @@ export function BackupTab() {
               تعذّر قراءة عدد {unreadableCounts} جدول، فالإجمالي أعلى من المعروض.
             </p>
           )}
+          {unreadableCounts === 0 &&
+            Object.values(tableCounts).some((c) => c === 0) && (
+              <p className="text-xs text-muted-foreground">
+                الجداول اللي عددها صفر إما فارغة فعلًا أو محجوبة بصلاحيات القراءة
+                — التصدير بيسمّيها «فارغ أو غير مصرّح» بدل ما يعدّها فاضية.
+              </p>
+            )}
 
           <div className="flex gap-2">
             <Button
@@ -592,17 +626,20 @@ export function BackupTab() {
             <Alert
               variant={exportFailed.length > 0 ? "destructive" : "default"}
             >
-              {exportFailed.length > 0 ? (
-                <AlertTriangle className="h-4 w-4" />
-              ) : (
+              {exportOverall === "complete" ? (
                 <CheckCircle className="h-4 w-4" />
+              ) : (
+                <AlertTriangle className="h-4 w-4" />
               )}
               <AlertDescription>
                 <div className="space-y-2 mt-2">
                   <p className="font-medium">
-                    {exportFailed.length === 0
-                      ? `تم تصدير ${exportSucceeded.length} جدول كامل`
-                      : `تم تصدير ${exportSucceeded.length} من ${exportReport.length} جدول — ${exportFailed.length} جدول لم يُقرأ بالكامل`}
+                    {exportOverall === "complete" &&
+                      `تم تصدير ${exportSucceeded.length} جدول كامل`}
+                    {exportOverall === "unverified" &&
+                      `تم تصدير ${exportReport.length} جدول — ${exportUnverified.length} جدول رجع فاضي أو غير مصرّح، فمش دليل إنه فاضي`}
+                    {exportOverall === "incomplete" &&
+                      `تم تصدير ${exportSucceeded.length} من ${exportReport.length} جدول — ${exportFailed.length} جدول لم يُقرأ بالكامل`}
                   </p>
                   <div className="space-y-1">
                     {exportReport.map((r) => (
@@ -613,14 +650,26 @@ export function BackupTab() {
                         <span className="min-w-24">{r.label}:</span>
                         <span className="text-muted-foreground">
                           {formatNumber(r.rows)} صف
+                          {r.total !== null
+                            ? ` من ${formatNumber(r.total)}`
+                            : " — العدد الإجمالي غير مبلّغ"}
                         </span>
-                        {r.complete ? (
+                        {r.status === "complete" && (
                           <span className="text-emerald-600 dark:text-emerald-400">
                             كامل
                           </span>
-                        ) : (
+                        )}
+                        {r.status === "empty-or-denied" && (
+                          <span className="text-amber-600 dark:text-amber-400">
+                            فارغ أو غير مصرّح
+                          </span>
+                        )}
+                        {r.status === "incomplete" && (
                           <span className="text-destructive">
-                            ناقص — {describeExportError(r.error)}
+                            ناقص —{" "}
+                            {r.reason === "page-error"
+                              ? describeExportError(r.error)
+                              : reasonText(r.reason)}
                           </span>
                         )}
                       </div>
