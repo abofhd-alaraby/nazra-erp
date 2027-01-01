@@ -20,9 +20,17 @@
 --    الخطوة ٢ من ٢ ← الملف ده: يرجّع القيد ١٤ مفتاح ويشيل الكتالوج.
 --  الترتيب الأبجدي لأسماء الملفات **مش** ترتيب التنفيذ.
 --
---  **الرجوع الكامل مش حالة سليمة**: بعد الملف ده، تجهيز أي شركة جديدة بيرجع
---  يفشل على posting_account_map_key_chk — نفس العيب اللي الحزمة بتقفله — لحد ما
---  الحزمة تتطبق تاني. الرجوع مقصود بيه إلغاء الحزمة، مش حالة تشغيل.
+--  **الرجوع الكامل مش حالة سليمة — ومتوافقته مقاسة**: بعد الملف ده، دالة الزر
+--  المستعادة (اللي بتكتب PURCHASE_DISCOUNT) بترجع `success:false` بـ`23514`
+--  على `posting_account_map_key_chk`، وتجهيز أي شركة جديدة بيفشل — نفس عيب main
+--  اللي الحزمة بتقفله. يعني الدالة والقيد متوافقين مع بعض في **الخطوة ١ لوحدها**
+--  (القيد لسه ١٥)، ومش متوافقين بعد **الخطوتين** — وده متوقع ومقصود: الرجوع
+--  بيرجّع حالة main بعيبها، مش حالة تشغيل.
+--  **القابلية للعكس**: إعادة تطبيق الحزمتين (idempotent) بترجّع القيد ١٥
+--  والتجهيز شغّال — الدورة كاملة مقاسة.
+--  **مفيش بوابة بصمة/نسخة احتياطية هنا**: الملف بيتنفّذ بسكربت مشغّل، بره رانر
+--  الميجريشنز اللي بيحكم بالبصمة؛ ومفيش نسخة احتياطية بتتعمل تلقائيًا. النسخة
+--  الاحتياطية مسؤولية المشغّل قبل التنفيذ.
 --
 --  الرفض — شرطان، وكل واحد بيرفض بالاسم:
 --   (أ) **تراجع التعبئة (الخطوة ١) ما اكتملش**: أي أثر من الحزمة لسه موجود —
@@ -56,12 +64,32 @@ declare
   _n      int;
   _left   text[] := '{}';
   _body   text;
+  _last_step int;
+  _detail text;
 begin
   if to_regclass('public.posting_account_map') is null then
     raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود';
   end if;
 
-  -- (أ) اكتمال الخطوة ١: مفيش أثر من دوال/جداول الحزمة
+  -- (أ) **إثبات** إن الخطوة ١ تمّت — مش استنتاج من غياب آثارها.
+  --     سجل التراجع private.posting_package_rollback بيتكتب في الخطوة ١ داخل
+  --     معاملتها، وآخر صف ليه لازم يكون `step = 1`. الغياب أو صف خطوة ٢ = رفض.
+  if to_regclass('private.posting_package_rollback') is null then
+    raise exception 'ROLLBACK_REFUSED: سجل التراجع private.posting_package_rollback مش موجود — مفيش إثبات إن الخطوة ١ من ٢ نُفّذت. الخطوة ٢ مابتستنتجش الاكتمال من غياب الآثار.';
+  end if;
+
+  select r.step into _last_step
+    from private.posting_package_rollback r
+   where r.package = '20270101_posting_map'
+   order by r.id desc
+   limit 1;
+
+  if _last_step is distinct from 1 then
+    raise exception 'ROLLBACK_REFUSED: آخر صف مسجّل للحزمة هو % (المطلوب 1). الخطوة ١ من ٢ مش منفّذة، أو اتعملت بعدها خطوة ٢. نفّذ تراجع 20270101100100 الأول.',
+      coalesce(_last_step::text, 'مفيش صف');
+  end if;
+
+  -- (أ٢) تأكيد ثانوي: مفيش أثر من دوال/جداول الحزمة
   if to_regprocedure('private.ensure_logistics_posting_accounts_for(uuid)') is not null then
     _left := _left || 'private.ensure_logistics_posting_accounts_for'::text;
   end if;
@@ -86,10 +114,31 @@ begin
     raise exception 'ROLLBACK_REFUSED: تراجع التعبئة (الخطوة ١ من ٢) مش مكتمل — لسه موجود: %. نفّذ تراجع 20270101100100 الأول واتأكد إنه نجح.', array_to_string(_left, ' · ');
   end if;
 
-  -- (ب) مفيش صف بالمفتاح
-  select count(*) into _n from public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
+  -- (ب) صفوف PURCHASE_DISCOUNT — مفصّلة بحسب مصدرها:
+  --     (ب١) صفوف **قبل** وقت الخطوة ١: مصدر تاني، الرجوع مابيمسحهاش ⇒ رفض.
+  --     (ب٢) صفوف **بعد** وقت الخطوة ١: دي كتابة دالة الزر اللي الخطوة ١
+  --          استعادتها (هي بتكتب PURCHASE_DISCOUNT، والقيد لسه ١٥ في اللحظة دي).
+  --          مفيش مستند بيقرا المفتاح، فالحل: تتشال، أو يتعاد تطبيق الحزمة.
+  --          (الرسالة بتقول كده صريح — مش رفض غامض.)
+  select count(*), string_agg(format('%s/%s', m.tenant_id, m.posting_key), ', ')
+    into _n, _detail
+    from public.posting_account_map m
+   where m.posting_key = 'PURCHASE_DISCOUNT'
+     and m.created_at < (select r.executed_at from private.posting_package_rollback r
+                          where r.package = '20270101_posting_map' and r.step = 1
+                          order by r.id desc limit 1);
   if _n > 0 then
-    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT لسه موجود — القيد بـ١٤ مفتاح هيرفضهم.', _n;
+    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT موجود قبل الخطوة ١ — مصدر تاني، والرجوع مابيمسحهوش (%). راجعه الأول.', _n, _detail;
+  end if;
+
+  select count(*) into _n
+    from public.posting_account_map m
+   where m.posting_key = 'PURCHASE_DISCOUNT'
+     and m.created_at >= (select r.executed_at from private.posting_package_rollback r
+                           where r.package = '20270101_posting_map' and r.step = 1
+                           order by r.id desc limit 1);
+  if _n > 0 then
+    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT اتعمل بعد الخطوة ١ — دالة الزر اللي الخطوة ١ استعادتها بتكتب المفتاح ده، والقيد اللي الملف ده بيرجّعه (١٤ مفتاح) هيرفضه. مفيش مستند بيقرا المفتاح: شيل الصفوف دي (أو أعد تطبيق الحزمة) وبعدها نفّذ الخطوة ٢.', _n;
   end if;
 end
 $g$;
@@ -104,5 +153,10 @@ COMMENT ON CONSTRAINT posting_account_map_key_chk ON public.posting_account_map 
 
 -- (٣) الكتالوج
 DROP FUNCTION if exists private.posting_keys();
+
+-- (٤) تسجيل الخطوة ٢ في سجل التراجع (إثبات للخطوة اللي بعدها، وأثر للمراجعة)
+insert into private.posting_package_rollback (package, step, links_deleted, detail)
+values ('20270101_posting_map', 2, 0,
+        jsonb_build_object('constraint_keys', 14, 'catalog_dropped', true));
 
 COMMIT;

@@ -33,11 +33,17 @@
 --   ٢) ensure_logistics_posting_accounts ترجع تعريف main **مطابقًا إلا سطرًا
 --      واحدًا مقصودًا**: `_normal::balance_type` بدل `_normal::normal_balance_type`
 --      — الاسم التاني مش نوع موجود (نص main نفسه بيرجّع 42704 عليه:
---      type "normal_balance_type" does not exist). المرجع: نص main في
---      20260506052159:1-56، ومعاه نفس REVOKE/GRANT. القياس: **مدى المقارنة** ٤٣
---      سطر غير فاضي من جسم الدالة في الاتنين (بعد تطبيع المسافات)، والفرق سطر
---      واحد بس (اسم النوع) — يعني ٤٣ هو عدد الأسطر اللي اتقارنت، مش «التعريف كله
---      ٤٣ سطر». والفحص (٢ب) بعد الإنشاء بيمنع رجوع الاسم الغلط.
+--      type "normal_balance_type" does not exist). المرجع: **20260506052159:1-57**
+--      — ٥٧ سطر خام في الملف، منها سطرا المنح (REVOKE/GRANT) في ٥٦ و٥٧،
+--      والاستعادة بتشملهم بنفس النص.
+--      **الأرقام بتقيس حاجات مختلفة، وكل واحد مكتوب صريح:**
+--       · ٥٧ = أسطر الملف المرجعي خام · ٥٠ = غير الفاضي منه (٥٧ − ٧ أسطر فاضية).
+--       · ٤٨ = أسطر نص الدالة (من `CREATE OR REPLACE` لـ`END $$;`) غير الفاضية،
+--         **مع** الـ٥ تعليقات.
+--       · ٤٣ = كود الدالة بعد حذف الـ٥ تعليقات (٤٨ − ٥) — وده **مدى المقارنة**
+--         اللي اتعملت: كل الأسطر دي اتقارنت بعد تطبيع المسافات، والفرق سطر واحد.
+--      يعني ٤٣ مش «التعريف كله ٤٣ سطر» و٤٨ مش عدد أسطر الملف. والفحص (٢ب) بعد
+--      الإنشاء بيمنع رجوع الاسم الغلط.
 --   ٣) private.ensure_logistics_posting_accounts_for وprivate.ensure_posting_map_for_tenant
 --      بيتشالوا.
 --   ٤) جدولا السجل private.posting_map_backfill_log وprivate.posting_map_failure_log
@@ -69,6 +75,20 @@
 -- ============================================================================
 
 BEGIN;
+
+-- (٠) سجل التراجع: إثبات إن المرحلة تمّت فعلًا (المرحلة ٢ بتقراه)، وأثر اللي
+--     اتحذف (الصفوف والحسابات اللي كانت مربوطة) — بدل ما يضيع مع الجداول اللي
+--     بتتشال في الآخر.
+create table if not exists private.posting_package_rollback (
+  id            bigserial primary key,
+  package       text not null,
+  step          int  not null check (step in (1, 2)),
+  executed_at   timestamptz not null default now(),
+  links_deleted int not null default 0,
+  detail        jsonb not null default '{}'::jsonb
+);
+revoke all on private.posting_package_rollback from public, anon, authenticated, service_role;
+revoke all on sequence private.posting_package_rollback_id_seq from public, anon, authenticated, service_role;
 
 do $g$
 declare
@@ -119,30 +139,30 @@ begin
     raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT مش من الحزمة (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _foreign, _detail;
   end if;
 
-  -- (ج) مستند اترحّل على ربط الحزمة بعد ما الحزمة كتبته (ملاحظات المراجع ٢).
-  --     الرجوع بيشيل الربط، والمستند بيفضل قائم ومعتمد على الربط ده (مثال:
-  --     إشعار دائن اتعمل بعد الحزمة على SALES_RETURNS). بنرفض بالاسم، مش بنكسر
-  --     سلسلة مستند.
-  --     النطاق: نفس صفوف السجل اللي الرجوع بيمسحها — مش أوسع ولا أضيق.
-  --     الدليل: قيد مرحّل (أو سطر في document_posting_log) بعد `l.created_at`،
-  --     وفيه سطر على نفس الحساب.
+  -- (ج) القاعدة بالظبط (المرحلة الأولى) — مكتوبة هنا زي ما الكود بيعملها:
+  --     **أي سطر في `journal_entries` على الحساب اللي الربط بيشاور عليه، لقيد
+  --     `created_at` بتاعه ≥ وقت كتابة الربط (`l.created_at`)، لنفس الشركة** ⇒
+  --     رفض. مرحّل أو مسودة، بأي `source_type`، ووجود سطر في
+  --     `document_posting_log` مش شرط (بيستخدم للاسم في الرسالة لو موجود).
+  --     السبب: القيد بيعتمد على الحساب اللي الربط بيشاور عليه، والرجوع بيشيل
+  --     الربط — فالمستند بيفضل قائم على ربط اتشال.
+  --     القيد اللي بلا شركة بيتحسب كذلك: الرفض في اتجاه الأمان.
+  --     (الوصف القديم كان بيقول «قيد مرحّل» — أضيق من اللي الكود بيعمله؛
+  --     اتوحّدوا على القاعدة اللي فوق.)
   select count(*),
-         string_agg(format('%s/%s ← %s', l.tenant_id, l.posting_key, d.doc), ', ')
+         string_agg(format('%s/%s ← %s', l.tenant_id, l.posting_key,
+                           coalesce(d.doc, 'journal:' || j.id::text)), ', ')
     into _used, _detail3
     from private.posting_map_backfill_log l
     join public.journal_entries je on je.account_id = l.account_id
     join public.journals j on j.id = je.journal_id
     left join lateral (
-      select coalesce(
-        (select dp.document_type || ':' || dp.document_id::text
-           from public.document_posting_log dp
-          where dp.journal_id = j.id
-          limit 1),
-        coalesce(j.source_type, 'journal') || ':' || j.id::text) as doc
+      select dp.document_type || ':' || dp.document_id::text as doc
+        from public.document_posting_log dp
+       where dp.journal_id = j.id
+       limit 1
     ) d on true
-   where (j.is_posted or d.doc is not null)
-     -- قيد بلا شركة (صفوف قديمة) بيتحسب كذلك: الرفض في اتجاه الأمان.
-     and (j.tenant_id = l.tenant_id or j.tenant_id is null)
+   where (j.tenant_id = l.tenant_id or j.tenant_id is null)
      and coalesce(j.created_at, j.journal_date::timestamptz) >= l.created_at;
 
   if _used > 0 then
@@ -160,12 +180,24 @@ begin
 end
 $g$;
 
--- (١) صفوف الحزمة بس
-delete from public.posting_account_map m
- using private.posting_map_backfill_log l
- where m.tenant_id = l.tenant_id
-   and m.posting_key = l.posting_key
-   and m.account_id = l.account_id;
+-- (١) صفوف الحزمة بس — والحذف بيتسجل قبل ما جداول السجل تتشال
+with gone as (
+  delete from public.posting_account_map m
+   using private.posting_map_backfill_log l
+   where m.tenant_id = l.tenant_id
+     and m.posting_key = l.posting_key
+     and m.account_id = l.account_id
+  returning m.tenant_id, m.posting_key, m.account_id
+)
+insert into private.posting_package_rollback (package, step, links_deleted, detail)
+select '20270101_posting_map', 1, count(*),
+       jsonb_build_object(
+         'deleted_links', coalesce(jsonb_agg(jsonb_build_object(
+            'tenant_id',  tenant_id,
+            'posting_key', posting_key,
+            'account_id', account_id)), '[]'::jsonb),
+         'accounts_not_restored', true)
+  from gone;
 
 -- (٢) تعريف main — إلا سطرًا واحدًا مقصودًا (اسم النوع؛ شوف بند ٢ في الرأس)
 CREATE OR REPLACE FUNCTION public.ensure_logistics_posting_accounts()
