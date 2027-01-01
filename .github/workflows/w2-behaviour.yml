@@ -1,0 +1,72 @@
+name: W2 behaviour
+
+# نفس أسلوب وظيفة "Tenant write guard" في ci.yml: القاعدة بتتبني من ترحيلات
+# الكوميت ده بالـSupabase CLI، فالبيئة هي بيئة Supabase الحقيقية (auth/storage/
+# pg_cron/كل الامتدادات) — مفيش صورة postgres عارية ومفيش أي بديل امتداد.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# نفس الكوميت ممكن يطلق أكتر من تشغيل؛ مجموعة واحدة بالـsha تمنع بناءين متزامنين
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  behaviour:
+    name: behaviour
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - name: Build the database from this commit's migrations
+        run: bash scripts/w2-db-build.sh start+reset
+
+      - name: بيانات الاختبار
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then echo "مقدرتش أقرأ DB_URL — مش هعدّي من غير قاعدة"; exit 2; fi
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/w2-fixture.sql
+
+      # المخرج بيتطبع دايمًا: بناخد كود الخروج بنفسنا بدل ما pipefail يقطع
+      # الـpipeline قبل الطباعة — أي فشل هنا لازم يبان سببه في اللوج.
+      - name: اختبارات السلوك — العدد المتوقع بالظبط
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          set +e
+          DB="$DB_URL" bash scripts/w2-behaviour-tests.sh > /tmp/behaviour.txt 2>&1
+          rc=$?
+          set -e
+          echo "=== نتيجة الاختبارات ==="
+          cat /tmp/behaviour.txt
+          # نفس القاعدة: `notice` وهو أخضر، و`error` بس لما يفشل.
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::behaviour summary $(tail -1 /tmp/behaviour.txt)"
+            grep '^FAIL' /tmp/behaviour.txt | head -6 | tr '\n' ' ' | cut -c1-900 | sed 's/^/::error::fail /' || true
+          else
+            echo "::notice::behaviour summary $(tail -1 /tmp/behaviour.txt)"
+          fi
+          echo "=== آخر سطر ==="
+          tail -1 /tmp/behaviour.txt || true
+          if [ "$rc" -ne 0 ]; then echo "سكربت الاختبارات رجع $rc"; exit "$rc"; fi
+          # مصدر واحد للعدد المتوقع: scripts/w2-expected-count.txt (مش رقم مكرر في وركفلوهين)
+          EXPECTED=$(tr -d '[:space:]' < scripts/w2-expected-count.txt)
+          if ! grep -q "نجح $EXPECTED · فشل 0" /tmp/behaviour.txt; then
+            echo "العدد مش مطابق للمتوقع $EXPECTED/0"; exit 1
+          fi
+          echo "العدد مطابق ($EXPECTED/0)"
+
+      - name: مخرجات الاختبارات لو فشلت
+        if: failure()
+        run: |
+          echo "=== /tmp/behaviour.txt (عند الفشل) ==="
+          if [ -f /tmp/behaviour.txt ]; then cat /tmp/behaviour.txt; else echo "الملف مش موجود — الفشل حصل قبل تشغيل الاختبارات"; fi
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true

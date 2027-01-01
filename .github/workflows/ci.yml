@@ -4,6 +4,14 @@ on:
   push:
   pull_request:
 
+# نفس الكوميت بيطلق تشغيلين (push + pull_request) — اتشوف فعلًا على 39be0eb2:
+# تشغيلين في نفس الثانية، وكل واحد بيبني قاعدة كاملة لوحده. البناء المكرر ده
+# هو اللي بيخلّي سحب صور Docker يفشل عشوائيًا. المجموعة بمفتاح الـsha نفسه،
+# فالتشغيل الأحدث بيلغي الأقدم بدل ما يتنافسوا.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
 # Five independent jobs, one per gate.
 #
 # They used to run as steps in a single job, so the first failure hid
@@ -101,10 +109,12 @@ jobs:
         run: |
           if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
 
+      # البناء ده هو اللي بيسقط عشوائيًا: الجوب بيموت في ~٦٠–١٠٠ ثانية جوّه
+      # `supabase start` (سحب صور Docker) ومش بيوصل لخطوة الفحص. السكربت بيسجّل
+      # المخرج كله، ويطلع `::error` مصنَّف بالسبب، وإعادة المحاولة الواحدة
+      # مكتوبة في المخرج (مفيش إعادة صامتة).
       - name: Build the database from this commit's migrations
-        run: |
-          npx --yes supabase@2 start
-          npx --yes supabase@2 db reset --yes
+        run: bash scripts/w2-db-build.sh start+reset
 
       - name: Tenant write guard coverage
         run: |

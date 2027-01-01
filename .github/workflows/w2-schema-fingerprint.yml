@@ -1,0 +1,129 @@
+name: W2 schema fingerprint (rollback leaves no residue)
+
+# كومة Supabase واحدة بس. التبديل بين الحالات بـdb reset على نفس القاعدة —
+# مفيش كومة تانية ومفيش تصادم بورتات.
+# الحالات: (أ) بلا حزم الموجة ← (ب) بالحزم ← (ج) بعد الست تراجعات.
+# الادعاء: (ج) = (أ) إلا جداول لقطات الموجة، وبلا أي منح لدور عميل عليها.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+jobs:
+  fingerprint:
+    name: fingerprint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - name: بصمة تلات حالات على كومة واحدة
+        run: |
+          set -euo pipefail
+          dburl() { npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p'; }
+          fp() { psql "$(dburl)" -X -At -f scripts/w2-schema-fingerprint.sql | sort > "$1"; echo "$1 lines=$(wc -l < "$1")"; }
+
+          bash scripts/w2-db-build.sh start
+
+          # (أ) بلا حزم الموجة
+          mkdir -p /tmp/w2pkg
+          while read -r f; do
+            case "$f" in ''|'#'*) continue;; esac
+            mv "$f" /tmp/w2pkg/
+          done < scripts/w2-bundle-files.txt
+          npx --yes supabase@2 db reset --yes
+          fp /tmp/p0.txt
+
+          # (ب) بالحزم
+          while read -r f; do
+            case "$f" in ''|'#'*) continue;; esac
+            mv "/tmp/w2pkg/$(basename "$f")" "$(dirname "$f")/"
+          done < scripts/w2-bundle-files.txt
+          npx --yes supabase@2 db reset --yes
+          fp /tmp/p1.txt
+
+          # (مراجعة #93، البند ٣) الأثر الإيجابي **سلوكي** مش فرق بصمة: السويت بيتشغّل
+          # على القاعدة اللي بعد الحزم (p1) ولازم يوصل ٣٧/٠. فرق البصمة لوحده بيقول
+          # «اتغيّر» — ممكن يكون جدول لقطة جديد؛ السويت بيقول «اتغيّر صح».
+          # (البصمة تفضل شبكة أمان للتراجع، مش الدليل الأساسي.)
+          psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f scripts/w2-fixture.sql
+          DB="$(dburl)" bash scripts/w2-behaviour-tests.sh > /tmp/behaviour-p1.txt 2>&1 || true
+          tail -1 /tmp/behaviour-p1.txt
+          EXPECTED=$(tr -d '[:space:]' < scripts/w2-expected-count.txt)
+          if ! grep -q "نجح $EXPECTED · فشل 0" /tmp/behaviour-p1.txt; then
+            echo "::error::positive effect: السويت على p1 مش $EXPECTED/0 — الحزم ما أثّرتشت سلوكيًا"
+            grep '^FAIL' /tmp/behaviour-p1.txt | head -6 | tr '\n' ' ' | cut -c1-900 | sed 's/^/::error::fail /'
+            exit 1
+          fi
+          echo "::notice::positive effect: السويت على p1 = $EXPECTED/0"
+
+          # (ج) بعد الست تراجعات
+          while read -r f; do
+            case "$f" in ''|'#'*) continue;; esac
+            echo "rollback $(basename "$f")"
+            psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f "$f"
+          done < scripts/w2-bundle-rollbacks.txt
+          fp /tmp/p2.txt
+
+          # (د) إعادة التطبيق — (مراجعة #93، اعتراض ٣) نهاية الرجوع معرّفة: مفيش سجل
+          # تشغيل قائم، فإعادة التطبيق لازم تنجح. قبل الإصلاح كانت تترفض.
+          echo '=== re-apply ==='
+          while read -r f; do
+            case "$f" in ''|'#'*) continue;; esac
+            echo "re-apply $(basename "$f")"
+            psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null
+          done < scripts/w2-bundle-files.txt
+          fp /tmp/p3.txt
+          if ! diff -q /tmp/p1.txt /tmp/p3.txt >/dev/null; then
+            echo '::error::re-apply: الحالة بعد إعادة التطبيق مش مطابقة لحالة ما بعد الحزم'
+            diff /tmp/p1.txt /tmp/p3.txt | head -10
+            exit 1
+          fi
+          echo '::notice::re-apply: الحالة بعد الرجوع وإعادة التطبيق مطابقة بالحرف'
+
+      - name: المقارنة — التراجع ما بيسيبش أثر غير جداول اللقطات
+        run: |
+          set -euo pipefail
+          diff /tmp/p0.txt /tmp/p2.txt > /tmp/d.txt || true
+          removed=$(grep -c '^<' /tmp/d.txt || true)
+          added=$(grep -c '^>' /tmp/d.txt || true)
+          # `grep -v` بيرجع ١ لما مفيش ولا سطر بيفضل، و`pipefail` بيحوّله لفشل للخطوة
+          # كلها — فالبوابة كانت بتموت **قبل** ما تطبع الأرقام لما `unexpected=0`
+          # (وده اللي حصل على 2d7531ef: فشل في نفس ثانية بداية الخطوة، صفر أنوتيشن).
+          unexpected=$( { grep '^>' /tmp/d.txt | grep -vE '^> (rel|idx|con)[|]private[.]w2_(definition_snapshot|acl_snapshot|grant_snapshot|object_snapshot|policy_snapshot|revoke_decisions)' || true; } | wc -l)
+          # منح أدوار العميل بس: سطور tab/col/sch/dacl، وسطور acl اللي الـgrantee فيها دور عميل.
+          # سطر acl بصاحب الدالة (postgres) مش منح دور عميل، ومش بيتعدّ.
+          clientgrants=$( { grep '^>' /tmp/d.txt | grep -E '^> (tab|col|sch|dacl)[|]|^> acl[|][^|]*[|](anon|authenticated|service_role)[|]' || true; } | wc -l)
+          echo "removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
+          # الأرقام بتطلع أنوتيشن دايمًا عشان تتقرأ من غير لوجات — لكن بمستوى `notice`
+          # وهي خضراء، و`error` بس لما البوابة تفشل. `::error::` على تشغيل سليم
+          # كان بيلوّن الـPR بالأحمر من غير سبب.
+          if [ "$removed" -ne 0 ] || [ "$unexpected" -ne 0 ] || [ "$clientgrants" -ne 0 ]; then
+            echo "::error::fingerprint counters removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
+            if [ -s /tmp/d.txt ]; then head -12 /tmp/d.txt | tr '\n' ' ' | cut -c1-900 | sed 's/^/::error::diff /'; fi
+          else
+            echo "::notice::fingerprint counters removed=$removed added=$added unexpected=$unexpected client_grants=$clientgrants"
+          fi
+          if [ "$removed" -ne 0 ] || [ "$unexpected" -ne 0 ] || [ "$clientgrants" -ne 0 ]; then
+            echo "ROLLBACK LEFT UNEXPECTED RESIDUE"
+            head -60 /tmp/d.txt
+            exit 1
+          fi
+          echo "ROLLBACK RESTORED EVERY PRIOR OBJECT"
+
+      - name: مخرجات المقارنة لو فشلت
+        if: failure()
+        run: |
+          echo "=== /tmp/d.txt ==="
+          if [ -f /tmp/d.txt ]; then head -80 /tmp/d.txt; else echo "مفيش ملف فرق — الفشل قبل المقارنة"; fi
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
