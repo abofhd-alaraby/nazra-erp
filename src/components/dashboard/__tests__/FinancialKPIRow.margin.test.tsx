@@ -66,11 +66,11 @@ describe("FinancialKPIRow — الهامش المحجوب جزئيًا", () => {
       />,
     );
     const text = cardText(container);
-    // القيمة (٢٥٠) ظاهرة، ومش «غير متاح» ولا «الرقم مش كامل»
+    // القيمة (٢٥٠) ظاهرة كرقم الكارت نفسه، والناقص المعلن هو النسبة مش الرقم.
     expect(text).toContain("250");
-    expect(text).not.toContain("غير متاح");
-    expect(text).not.toContain("مش كامل");
     expect(text).toContain("النسبة غير متاحة");
+    expect(text).not.toContain("بيانات ناقصة");
+    expect(marginCard(container)?.textContent).toContain("250");
     expect(marginCard(container)?.getAttribute("data-integrity")).toBe(
       "DASHBOARD_DATA_INCOMPLETE",
     );
