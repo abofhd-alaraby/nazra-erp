@@ -91,6 +91,14 @@ for f in target_assert.sql target_guard.sh target_identity.sql catalog_signature
 done
 # الشرط التاني: نطاق الحزمة هو الاتصال ده والمعاملة دي. الفحص قبل conn.sh، يعني
 # قبل أي اتصال — حزمة بتقدر تخرج من النطاق بتترفض بلا لمسة على أي قاعدة.
+# بصمة ملفات السياسة بتتحسب هنا — **قبل** أي قرار على جسم الحزمة وقبل أي اتصال.
+# يعني البصمة اللي في السجل هي نفس البايتات اللي القرارات اتاخدت عليها، مش حساب
+# متأخر بيوصف حاجة تانية.
+POLICY=$(for f in target_assert.sql target_identity.sql backup_gate.sql catalog_signature.sql \
+               package_scope_guard.sh target_guard.sh run_package.sh; do
+           printf '%s=%s ' "$f" "$(sha256sum "$HERE/$f" 2>/dev/null | cut -c1-12)"; done)
+POLICY="$POLICY expected_target=$(sha256sum "$HERE/expected_target" 2>/dev/null | cut -c1-12 || echo none)"
+
 . "$HERE/package_scope_guard.sh"
 package_scope_assert "$PKG"
 
@@ -174,9 +182,15 @@ WRAP=$(mktemp)
   # الحزمة بتتنفذ جوه DO/EXECUTE: محرّك القاعدة بيرفض أوامر المعاملة جوه EXECUTE
   # («EXECUTE of transaction commands is not implemented»)، يعني أي commit/rollback في
   # نص الحزمة بيفشل **قبل** ما يلزم، مش بعد ما الجسم يكتب. ده منع إنشائي مش كشف.
-  printf 'do $nazra_pkg$ begin execute $%s$' "$TAG"
+  printf 'do $nazra_pkg$ declare _state text; _msg text; begin\n'
+  printf '  begin\n'
+  printf '    execute $%s$' "$TAG"
   cat "$PKG"
-  printf '$%s$; end $nazra_pkg$;\n' "$TAG"
+  printf '$%s$;\n' "$TAG"
+  printf '  exception when others then\n'
+  printf '    get stacked diagnostics _state = returned_sqlstate, _msg = message_text;\n'
+  printf "    raise exception 'NAZRA_PACKAGE_FAILED sqlstate=%% message=%%', _state, _msg;\n"
+  printf '  end;\nend $nazra_pkg$;\n' 
   # التوقيع الكامل: اسم الدالة + توقيع الوسائط. الاسم لوحده بيخلط دالتين بنفس
   # الاسم وتوقيعين مختلفين (ترتيب غير حتمي وتجميع غلط) — والتوقيع هو اللي بيفرّقهم.
   # البصمة شرط قبل السطر، مش زينة بعده: نمط مطلوب ومفيش دالة طابقت = رجوع كامل.
@@ -188,9 +202,6 @@ WRAP=$(mktemp)
   printf "    if _s !~ '^SIG_[A-Za-z0-9_]+[(][^)]*[)]=[0-9a-f]{32}' then raise exception 'SIGNATURE_INVALID: %%', _s; end if;\n"
   printf '  end if;\nend $sig_require$;\n'
   # السطر جوه نفس المعاملة: تنفيذ بلا تدقيق مستحيل.
-  # بصمة ملفات السياسة اللي القرار ده اتعمل عليها: السجل مايثبتش نسخة سياسة مش مسجّلة.
-  POLICY=$(for f in target_assert.sql target_identity.sql backup_gate.sql catalog_signature.sql package_scope_guard.sh target_guard.sh; do
-             printf '%s=%s ' "$f" "$(sha256sum "$HERE/$f" | cut -c1-12)"; done)
   cat <<SQL
 insert into public.migration_log (filename, file_sha256, file_lines, touched_objects, attempt_id, note)
 values ('$NAME', '$ACTUAL', $(wc -l < "$PKG"), '{}', '$ATTEMPT',
@@ -271,9 +282,9 @@ if [ "${APPLY:-0}" != "1" ]; then
     exit 9
   fi
   # الوجهة المرفوضة حالة ليها كودها، مش «الحزمة كانت هتفشل» (3).
-  if printf '%s' "$OUT" | grep -qE 'EXECUTE of transaction commands is not implemented|invalid transaction termination'; then
+  if printf '%s' "$OUT" | grep -q 'NAZRA_PACKAGE_FAILED sqlstate=0A000'; then
     echo "DRY RUN: REFUSED (transaction command in package) — القاعدة رفضت أمر المعاملة جوه EXECUTE، واللفافة اترجعت."
-    echo "$OUT" | grep -E 'transaction commands|transaction termination' | head -3
+    echo "$OUT" | grep 'NAZRA_PACKAGE_FAILED' | head -3
     exit 14
   fi
   if printf '%s' "$OUT" | grep -q 'TARGET_LOG_INTEGRITY'; then
@@ -339,11 +350,13 @@ if [ $RC -ne 0 ]; then
   fi
   # كل حالة ليها رقمها في المسار الحقيقي كمان، مش في التجريبي بس: القارئ مايفتكرش
   # إن المشكلة في الحزمة وهي في الوجهة أو في البصمة.
-  if printf '%s' "$OUT" | grep -qE 'EXECUTE of transaction commands is not implemented|invalid transaction termination'; then
+  # التصنيف على SQLSTATE مش على نص الرسالة: 0A000 = feature_not_supported، وهي اللي
+  # بترجع لما الحزمة تحاول أمر معاملة جوه EXECUTE. تغيير صياغة الرسالة مايوقعش الحارس.
+  if printf '%s' "$OUT" | grep -q 'NAZRA_PACKAGE_FAILED sqlstate=0A000'; then
     echo "RESULT: REFUSED (transaction command in package) — القاعدة رفضت أمر المعاملة جوه EXECUTE؛ الحزمة اترجعت بالكامل."
     echo "  attempt         : $ATTEMPT"
     echo "  target          : $TG_EXPECTED"
-    echo "$OUT" | grep -E 'transaction commands|transaction termination' | head -3
+    echo "$OUT" | grep 'NAZRA_PACKAGE_FAILED' | head -3
     exit 14
   fi
   if printf '%s' "$OUT" | grep -q 'TARGET_LOG_INTEGRITY'; then
@@ -399,7 +412,9 @@ if [ $RC -ne 0 ]; then
   esac
 fi
 
-# النجاح لازم يكون مقروء: الصف اللي المفروض إنه اتكتب في نفس المعاملة.
+# تأكيد بعد التثبيت (مش بوابة): البوابات كلها اشتغلت جوه المعاملة قبل الـCOMMIT.
+# اللي هنا بيثبت إن الصف اللي اتكتب هو صفنا وإن الوجهة المسجلة مطابقة — ولو اختلف،
+# التنفيذ واقع خلاص، فالحالة دي «تدقيق غير مؤكد» (7) مش رفض.
 ROW=$($PSQL -X -At -F'|' -c "select target_ref, target_host, environment, applied_at from public.migration_log where file_sha256 = '$ACTUAL' and attempt_id = '$ATTEMPT'")
 if [ -z "$ROW" ]; then
   echo "RESULT: APPLIED BUT AUDIT UNCONFIRMED — التغيير اتحفظ، ومش قادر أقرأ سطر السجل."

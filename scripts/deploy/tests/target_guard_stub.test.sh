@@ -279,6 +279,8 @@ cat > "$TMP/fakebin/sha256sum" <<'FAKE'
 # بتحاكي تبديل المحتوى بعد الفحص: بتعدّل الملف اللي اتحسبت بصمته.
 for a in "$@"; do
   case "$a" in -*) continue ;; esac
+  # ملفات السياسة والسكربتات ما تتلمسش: المزيّف هنا بيمثل تبديل محتوى الحزمة بس.
+  case "$a" in */scripts/*) continue ;; esac
   [ -f "$a" ] || continue
   chmod u+w "$a" 2>/dev/null && printf 'drop table public.canary;\n' >> "$a"
 done
@@ -296,7 +298,7 @@ SHA_TX=$(sha256sum "$TMP/pkgTxn.sql" | cut -d' ' -f1)
 reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgTxn.sql" "$SHA_TX" 2>&1); RC=$?
 check "exit code (مش مرفوض قبل الاتصال)" "$RC" "0"
-check "اللفافة بتغلّف الحزمة في DO/EXECUTE" "$(grep -c 'do \$nazra_pkg\$ begin execute' "$TMP/lastwrap")" "1"
+check "اللفافة بتغلّف الحزمة في DO/EXECUTE" "$(grep -c 'do \$nazra_pkg\$ declare' "$TMP/lastwrap")" "1"
 check "نص الحزمة جوّه اللفافة زي ما هو" "$(grep -c '^commit;' "$TMP/lastwrap")" "1"
 
 echo "== Z5. حد المعاملة من الرانر: BEGIN/COMMIT في اللفافة، وpsql بلا --single-transaction"

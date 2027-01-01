@@ -305,6 +305,14 @@ check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 check "الإدراج الأول وصل واترجع (تسلسل)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
 
 refresh_backup
+echo "== AA6. التصنيف على SQLSTATE مش على نص الرسالة: 0A000 بصياغة مختلفة لسه 14"
+printf "do \$\$ begin raise sqlstate '0A000' using message = 'wording changed by the provider';\nend \$\$;\n" > "$TMP/pkgState.sql"
+SHA_ST=$(sha256sum "$TMP/pkgState.sql" | cut -d' ' -f1)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgState.sql" "$SHA_ST" 2>&1); RC=$?
+check "exit code" "$RC" "14"
+echo "$OUT" | grep -q 'REFUSED (transaction command in package)' && echo "  PASS التصنيف بالـSQLSTATE مش بالنص" || { echo "  FAIL اتكأ على النص"; echo "$OUT" | head -4; fail=1; }
+
+refresh_backup
 echo "== AA3. توقيع الدالة الكامل في البصمة: دالتين بنفس الاسم وتوقيعين مختلفين"
 q -c "create or replace function public.overload_probe(a integer) returns integer language sql as 'select a';" >/dev/null
 q -c "create or replace function public.overload_probe(a text) returns text language sql as 'select a';" >/dev/null
