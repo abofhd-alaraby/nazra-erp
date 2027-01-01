@@ -34,10 +34,24 @@ export interface FinancialKPIs {
   pendingApprovals: number;
   /** null = not enough sales in the period to compute a meaningful DSO */
   dsoDays: number | null;
-  grossMarginValue: number;
-  grossMarginPct: number;
+  /**
+   * null = the server withheld the margin (a line item points at another
+   * company's product, so the margin would be incomplete). null is not zero:
+   * an incomplete margin shown as 0 reads as a real, terrible margin.
+   */
+  grossMarginValue: number | null;
+  grossMarginPct: number | null;
   /** Counts stay; the amounts behind them are not this caller's to see. */
   moneyRestricted?: boolean;
+  /** The server's own marker for a partial answer. The card reads this, not a guess. */
+  integrity?: DashboardIntegrity | null;
+}
+
+/** `integrity` from get_dashboard_overview: which fields the server withheld, and why. */
+export interface DashboardIntegrity {
+  suspect_rows?: number;
+  partial_fields?: string[];
+  code?: string | null;
 }
 
 export interface MonthlySalesPoint {
@@ -119,6 +133,8 @@ export function useDashboardData() {
         monthly_sales?: { month: string; sales: number }[];
         /** The money gate answered: this caller gets counts only, no amounts. */
         money_restricted?: boolean;
+        /** The dashboard's own marker: partial answer, named fields withheld. */
+        integrity?: DashboardIntegrity | null;
         today_revenue?: number;
         mtd_revenue?: number;
         outstanding_ar?: number;
@@ -126,8 +142,9 @@ export function useDashboardData() {
         cash_balance?: number;
         pending_approvals?: number;
         dso_days?: number;
-        gross_margin_value?: number;
-        gross_margin_pct?: number;
+        /** null = withheld by the server (see `integrity`), never a zero stand-in. */
+        gross_margin_value?: number | null;
+        gross_margin_pct?: number | null;
       };
     },
     staleTime: 300000,
@@ -165,9 +182,18 @@ export function useDashboardData() {
           periodSales: overview.period_sales_90,
           periodDays: DSO_PERIOD_DAYS,
         }),
-        grossMarginValue: Number(overview.gross_margin_value ?? 0),
-        grossMarginPct: Number(overview.gross_margin_pct ?? 0),
+        // A withheld margin stays null all the way to the card. `?? 0` here is
+        // what made "not available" look like a real 0% margin.
+        grossMarginValue:
+          overview.gross_margin_value == null
+            ? null
+            : Number(overview.gross_margin_value),
+        grossMarginPct:
+          overview.gross_margin_pct == null
+            ? null
+            : Number(overview.gross_margin_pct),
         moneyRestricted: overview.money_restricted === true,
+        integrity: overview.integrity ?? null,
       }
     : undefined;
 

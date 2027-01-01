@@ -1,0 +1,330 @@
+-- 20261231000400_function_execute_grants_match_published.sql
+-- مصالحة منح التنفيذ: كل توقيع بياخد ACL المنشورة بالحرف.
+-- السبب: مطابقة نص الدالة مش مطابقة صلاحية — البناء كان بيمنح authenticated/service_role
+-- على دوال المنشورة مامنحاهمش، وده صلاحية أوسع من المرجع.
+-- العدد: 83 توقيع.
+
+-- ===== private.can_view_money(text) · live_acl=['postgres'] =====
+revoke all on function private.can_view_money(text) from public, anon, authenticated, service_role;
+
+-- ===== private.doc_state(text,uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function private.doc_state(text, uuid) from public, anon, authenticated, service_role;
+grant execute on function private.doc_state(text, uuid) to authenticated;
+grant execute on function private.doc_state(text, uuid) to service_role;
+
+-- ===== private.money_field_real(text) · live_acl=['postgres'] =====
+revoke all on function private.money_field_real(text) from public, anon, authenticated, service_role;
+
+-- ===== private.state_log_trg() · live_acl=['postgres'] =====
+revoke all on function private.state_log_trg() from public, anon, authenticated, service_role;
+
+-- ===== _has_posted_journal(text,uuid,uuid) · live_acl=['postgres'] =====
+revoke all on function public._has_posted_journal(text, uuid, uuid) from public, anon, authenticated, service_role;
+
+-- ===== approve_invoice_posted(uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.approve_invoice_posted(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.approve_invoice_posted(uuid) to authenticated;
+grant execute on function public.approve_invoice_posted(uuid) to service_role;
+
+-- ===== auto_assign_default_tenant() · live_acl=['postgres'] =====
+revoke all on function public.auto_assign_default_tenant() from public, anon, authenticated, service_role;
+
+-- ===== backup_health(integer) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.backup_health(integer) from public, anon, authenticated, service_role;
+grant execute on function public.backup_health(integer) to authenticated;
+grant execute on function public.backup_health(integer) to service_role;
+
+-- ===== cancel_credit_note(uuid) · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.cancel_credit_note(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.cancel_credit_note(uuid) to authenticated;
+
+-- ===== confirm_credit_note(uuid) · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.confirm_credit_note(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.confirm_credit_note(uuid) to authenticated;
+
+-- ===== create_journal_for_delivery_note(uuid) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.create_journal_for_delivery_note(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.create_journal_for_delivery_note(uuid) to service_role;
+
+-- ===== create_journal_for_goods_receipt(uuid) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.create_journal_for_goods_receipt(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.create_journal_for_goods_receipt(uuid) to service_role;
+
+-- ===== ensure_credit_note_posting_accounts() · live_acl=['postgres'] =====
+revoke all on function public.ensure_credit_note_posting_accounts() from public, anon, authenticated, service_role;
+
+-- ===== ensure_logistics_posting_accounts() · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.ensure_logistics_posting_accounts() from public, anon, authenticated, service_role;
+grant execute on function public.ensure_logistics_posting_accounts() to authenticated;
+
+-- ===== get_ar_aging_mv() · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_ar_aging_mv() from public, anon, authenticated, service_role;
+grant execute on function public.get_ar_aging_mv() to authenticated;
+grant execute on function public.get_ar_aging_mv() to service_role;
+
+-- ===== get_current_tenant() · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.get_current_tenant() from public, anon, authenticated, service_role;
+grant execute on function public.get_current_tenant() to authenticated;
+
+-- ===== get_customer_balance_at(uuid,timestamp with time zone) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_customer_balance_at(uuid, timestamp with time zone) from public, anon, authenticated, service_role;
+grant execute on function public.get_customer_balance_at(uuid, timestamp with time zone) to authenticated;
+grant execute on function public.get_customer_balance_at(uuid, timestamp with time zone) to service_role;
+
+-- ===== get_customer_stats() · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_customer_stats() from public, anon, authenticated, service_role;
+grant execute on function public.get_customer_stats() to authenticated;
+grant execute on function public.get_customer_stats() to service_role;
+
+-- ===== get_dashboard_overview() · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.get_dashboard_overview() from public, anon, authenticated, service_role;
+grant execute on function public.get_dashboard_overview() to authenticated;
+
+-- ===== get_supplier_aging(uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_supplier_aging(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.get_supplier_aging(uuid) to authenticated;
+grant execute on function public.get_supplier_aging(uuid) to service_role;
+
+-- ===== get_supplier_chart_data(uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_supplier_chart_data(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.get_supplier_chart_data(uuid) to authenticated;
+grant execute on function public.get_supplier_chart_data(uuid) to service_role;
+
+-- ===== get_supplier_financial_summary(uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_supplier_financial_summary(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.get_supplier_financial_summary(uuid) to authenticated;
+grant execute on function public.get_supplier_financial_summary(uuid) to service_role;
+
+-- ===== get_supplier_health_score(uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_supplier_health_score(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.get_supplier_health_score(uuid) to authenticated;
+grant execute on function public.get_supplier_health_score(uuid) to service_role;
+
+-- ===== get_supplier_statement(uuid,date,date) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_supplier_statement(uuid, date, date) from public, anon, authenticated, service_role;
+grant execute on function public.get_supplier_statement(uuid, date, date) to authenticated;
+grant execute on function public.get_supplier_statement(uuid, date, date) to service_role;
+
+-- ===== get_user_limits(uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.get_user_limits(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.get_user_limits(uuid) to authenticated;
+grant execute on function public.get_user_limits(uuid) to service_role;
+
+-- ===== handle_new_user() · live_acl=['postgres'] =====
+revoke all on function public.handle_new_user() from public, anon, authenticated, service_role;
+
+-- ===== has_role(uuid,app_role) · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.has_role(uuid, app_role) from public, anon, authenticated, service_role;
+grant execute on function public.has_role(uuid, app_role) to authenticated;
+
+-- ===== has_role(uuid,app_role,uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.has_role(uuid, app_role, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.has_role(uuid, app_role, uuid) to authenticated;
+grant execute on function public.has_role(uuid, app_role, uuid) to service_role;
+
+-- ===== is_tenant_member(uuid,uuid) · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.is_tenant_member(uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.is_tenant_member(uuid, uuid) to authenticated;
+
+-- ===== nz_app_record_denial(text,text,text,text,uuid,text,uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.nz_app_record_denial(text, text, text, text, uuid, text, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.nz_app_record_denial(text, text, text, text, uuid, text, uuid) to authenticated;
+grant execute on function public.nz_app_record_denial(text, text, text, text, uuid, text, uuid) to service_role;
+
+-- ===== nz_dispatch_events(integer) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_dispatch_events(integer) from public, anon, authenticated, service_role;
+grant execute on function public.nz_dispatch_events(integer) to service_role;
+
+-- ===== prevent_posted_journal_mutation() · live_acl=['postgres'] =====
+revoke all on function public.prevent_posted_journal_mutation() from public, anon, authenticated, service_role;
+
+-- ===== prevent_posted_payment_mutation() · live_acl=['postgres'] =====
+revoke all on function public.prevent_posted_payment_mutation() from public, anon, authenticated, service_role;
+
+-- ===== refresh_mv_dashboard_counts() · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.refresh_mv_dashboard_counts() from public, anon, authenticated, service_role;
+grant execute on function public.refresh_mv_dashboard_counts() to service_role;
+
+-- ===== resolve_posting_account(uuid,text) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.resolve_posting_account(uuid, text) from public, anon, authenticated, service_role;
+grant execute on function public.resolve_posting_account(uuid, text) to service_role;
+
+-- ===== reverse_journal_for_credit_note(uuid) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.reverse_journal_for_credit_note(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.reverse_journal_for_credit_note(uuid) to service_role;
+
+-- ===== reverse_stock_for_credit_note(uuid) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.reverse_stock_for_credit_note(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.reverse_stock_for_credit_note(uuid) to service_role;
+
+-- ===== save_invoice_with_items(uuid,jsonb,jsonb) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.save_invoice_with_items(uuid, jsonb, jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.save_invoice_with_items(uuid, jsonb, jsonb) to authenticated;
+grant execute on function public.save_invoice_with_items(uuid, jsonb, jsonb) to service_role;
+
+-- ===== save_role_section_permissions(uuid,jsonb) · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.save_role_section_permissions(uuid, jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.save_role_section_permissions(uuid, jsonb) to authenticated;
+
+-- ===== save_user_limits(uuid,jsonb) · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.save_user_limits(uuid, jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.save_user_limits(uuid, jsonb) to authenticated;
+
+-- ===== _assert_cash_register(uuid,uuid) · live_acl=['postgres'] =====
+revoke all on function public._assert_cash_register(uuid, uuid) from public, anon, authenticated, service_role;
+
+-- ===== _money_impl_get_ar_aging_mv() · live_acl=['postgres'] =====
+revoke all on function public._money_impl_get_ar_aging_mv() from public, anon, authenticated, service_role;
+
+-- ===== _money_impl_get_customer_balance_at(uuid,timestamp with time zone) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public._money_impl_get_customer_balance_at(uuid, timestamp with time zone) from public, anon, authenticated, service_role;
+grant execute on function public._money_impl_get_customer_balance_at(uuid, timestamp with time zone) to service_role;
+
+-- ===== _money_impl_get_customer_stats() · live_acl=['postgres'] =====
+revoke all on function public._money_impl_get_customer_stats() from public, anon, authenticated, service_role;
+
+-- ===== _money_impl_get_supplier_aging(uuid) · live_acl=['postgres'] =====
+revoke all on function public._money_impl_get_supplier_aging(uuid) from public, anon, authenticated, service_role;
+
+-- ===== _money_impl_get_supplier_chart_data(uuid) · live_acl=['postgres'] =====
+revoke all on function public._money_impl_get_supplier_chart_data(uuid) from public, anon, authenticated, service_role;
+
+-- ===== _money_impl_get_supplier_financial_summary(uuid) · live_acl=['postgres'] =====
+revoke all on function public._money_impl_get_supplier_financial_summary(uuid) from public, anon, authenticated, service_role;
+
+-- ===== _money_impl_get_supplier_health_score(uuid) · live_acl=['postgres'] =====
+revoke all on function public._money_impl_get_supplier_health_score(uuid) from public, anon, authenticated, service_role;
+
+-- ===== _money_impl_get_supplier_statement(uuid,date,date) · live_acl=['postgres'] =====
+revoke all on function public._money_impl_get_supplier_statement(uuid, date, date) from public, anon, authenticated, service_role;
+
+-- ===== _payment_row_and_journal(uuid,uuid,numeric,text,date,text,text,uuid) · live_acl=['postgres'] =====
+revoke all on function public._payment_row_and_journal(uuid, uuid, numeric, text, date, text, text, uuid) from public, anon, authenticated, service_role;
+
+-- ===== activity_logs_identifying_keys() · live_acl=['postgres'] =====
+revoke all on function public.activity_logs_identifying_keys() from public, anon, authenticated, service_role;
+
+-- ===== activity_logs_redact() · live_acl=['postgres'] =====
+revoke all on function public.activity_logs_redact() from public, anon, authenticated, service_role;
+
+-- ===== activity_logs_redact_row(jsonb) · live_acl=['postgres'] =====
+revoke all on function public.activity_logs_redact_row(jsonb) from public, anon, authenticated, service_role;
+
+-- ===== activity_logs_secret_keys() · live_acl=['postgres'] =====
+revoke all on function public.activity_logs_secret_keys() from public, anon, authenticated, service_role;
+
+-- ===== activity_logs_sensitive_keys() · live_acl=['postgres'] =====
+revoke all on function public.activity_logs_sensitive_keys() from public, anon, authenticated, service_role;
+
+-- ===== audit_masked_keys() · live_acl=['postgres'] =====
+revoke all on function public.audit_masked_keys() from public, anon, authenticated, service_role;
+
+-- ===== audit_platform_admins_changes() · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.audit_platform_admins_changes() from public, anon, authenticated, service_role;
+grant execute on function public.audit_platform_admins_changes() to service_role;
+
+-- ===== audit_redact_row(jsonb) · live_acl=['postgres'] =====
+revoke all on function public.audit_redact_row(jsonb) from public, anon, authenticated, service_role;
+
+-- ===== audit_sensitive_keys() · live_acl=['postgres'] =====
+revoke all on function public.audit_sensitive_keys() from public, anon, authenticated, service_role;
+
+-- ===== audit_trail_redact() · live_acl=['postgres'] =====
+revoke all on function public.audit_trail_redact() from public, anon, authenticated, service_role;
+
+-- ===== backfill_activity_logs_redaction() · live_acl=['postgres'] =====
+revoke all on function public.backfill_activity_logs_redaction() from public, anon, authenticated, service_role;
+
+-- ===== block_client_expense_status_change() · live_acl=['postgres'] =====
+revoke all on function public.block_client_expense_status_change() from public, anon, authenticated, service_role;
+
+-- ===== create_payment_posted(jsonb) · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.create_payment_posted(jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.create_payment_posted(jsonb) to authenticated;
+
+-- ===== force_client_expense_pending() · live_acl=['postgres'] =====
+revoke all on function public.force_client_expense_pending() from public, anon, authenticated, service_role;
+
+-- ===== guard_payment_customer_matches_invoice() · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.guard_payment_customer_matches_invoice() from public, anon, authenticated, service_role;
+grant execute on function public.guard_payment_customer_matches_invoice() to service_role;
+
+-- ===== nz_actor_kind() · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.nz_actor_kind() from public, anon, authenticated, service_role;
+grant execute on function public.nz_actor_kind() to authenticated;
+grant execute on function public.nz_actor_kind() to service_role;
+
+-- ===== nz_assert_invoice_totals(uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.nz_assert_invoice_totals(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.nz_assert_invoice_totals(uuid) to authenticated;
+grant execute on function public.nz_assert_invoice_totals(uuid) to service_role;
+
+-- ===== nz_cn_inventory_trigger() · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_cn_inventory_trigger() from public, anon, authenticated, service_role;
+grant execute on function public.nz_cn_inventory_trigger() to service_role;
+
+-- ===== nz_collect_cash_invoice_on_approval() · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_collect_cash_invoice_on_approval() from public, anon, authenticated, service_role;
+grant execute on function public.nz_collect_cash_invoice_on_approval() to service_role;
+
+-- ===== nz_cost_blocked_documents() · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.nz_cost_blocked_documents() from public, anon, authenticated, service_role;
+grant execute on function public.nz_cost_blocked_documents() to authenticated;
+grant execute on function public.nz_cost_blocked_documents() to service_role;
+
+-- ===== nz_document_posting_state(text,uuid) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_document_posting_state(text, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.nz_document_posting_state(text, uuid) to service_role;
+
+-- ===== nz_dpl_guard_row() · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_dpl_guard_row() from public, anon, authenticated, service_role;
+grant execute on function public.nz_dpl_guard_row() to service_role;
+
+-- ===== nz_dpl_no_truncate() · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_dpl_no_truncate() from public, anon, authenticated, service_role;
+grant execute on function public.nz_dpl_no_truncate() to service_role;
+
+-- ===== nz_log_posting_failure(text,uuid,text,text,text,text,uuid,timestamp with time zone) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.nz_log_posting_failure(text, uuid, text, text, text, text, uuid, timestamp with time zone) from public, anon, authenticated, service_role;
+grant execute on function public.nz_log_posting_failure(text, uuid, text, text, text, text, uuid, timestamp with time zone) to authenticated;
+grant execute on function public.nz_log_posting_failure(text, uuid, text, text, text, text, uuid, timestamp with time zone) to service_role;
+
+-- ===== nz_payment_requires_approved_invoice() · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_payment_requires_approved_invoice() from public, anon, authenticated, service_role;
+grant execute on function public.nz_payment_requires_approved_invoice() to service_role;
+
+-- ===== nz_post_credit_note_inventory(uuid) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_post_credit_note_inventory(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.nz_post_credit_note_inventory(uuid) to service_role;
+
+-- ===== nz_posting_account_snapshot(uuid,text) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.nz_posting_account_snapshot(uuid, text) from public, anon, authenticated, service_role;
+grant execute on function public.nz_posting_account_snapshot(uuid, text) to authenticated;
+grant execute on function public.nz_posting_account_snapshot(uuid, text) to service_role;
+
+-- ===== nz_posting_state(uuid) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_posting_state(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.nz_posting_state(uuid) to service_role;
+
+-- ===== nz_recompute_journal_totals(uuid) · live_acl=['postgres', 'service_role'] =====
+revoke all on function public.nz_recompute_journal_totals(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.nz_recompute_journal_totals(uuid) to service_role;
+
+-- ===== nz_require_operation(uuid,text,uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.nz_require_operation(uuid, text, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.nz_require_operation(uuid, text, uuid) to authenticated;
+grant execute on function public.nz_require_operation(uuid, text, uuid) to service_role;
+
+-- ===== posting_map_health(uuid) · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.posting_map_health(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.posting_map_health(uuid) to authenticated;
+grant execute on function public.posting_map_health(uuid) to service_role;
+
+-- ===== repair_metrics() · live_acl=['authenticated', 'postgres', 'service_role'] =====
+revoke all on function public.repair_metrics() from public, anon, authenticated, service_role;
+grant execute on function public.repair_metrics() to authenticated;
+grant execute on function public.repair_metrics() to service_role;
+
+-- ===== settle_invoices_atomic(jsonb) · live_acl=['authenticated', 'postgres'] =====
+revoke all on function public.settle_invoices_atomic(jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.settle_invoices_atomic(jsonb) to authenticated;
