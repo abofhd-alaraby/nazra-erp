@@ -62,7 +62,7 @@ function CreditLimitCard({
   const blocked = credit.blocked;
   const tone = blocked
     ? "border-destructive/40 bg-destructive/5"
-    : "border-amber-500/40 bg-amber-500/5";
+    : "border-warning/40 bg-warning/5";
   const title = blocked
     ? "الفاتورة تتجاوز حد الائتمان — الإصدار موقوف"
     : "تجاوز حد الائتمان — تنبيه فقط";
