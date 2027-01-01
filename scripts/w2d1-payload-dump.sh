@@ -111,4 +111,4 @@ emit cross_tenant_excluded "$CLEAN_MONTH
 $CLEAN
 insert into public.invoices(id,invoice_number,status,approval_status,tenant_id,total_amount,subtotal,customer_id,created_at) values ('33333333-0000-0000-0000-0000000000c3','W2-D1-P-XT','approved','approved','$TA',10,10,'88888888-0000-0000-0000-000000000001',now());
 insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,total_price,tenant_id) values (gen_random_uuid(),'33333333-0000-0000-0000-0000000000c3','99999999-0000-0000-0000-000000000003',1,10,10,'$TB');"
-echo "::notice::W2-D1 payload: ٩ حالات اتفَرّغت من رد الخادم نفسه"
+echo "::notice::W2-D1 payload: ١٠ حالات اتفَرّغت من رد الخادم نفسه"

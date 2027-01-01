@@ -250,11 +250,15 @@ BEGIN
   -- (قرار المراجع) الاستبعاد معلن: أي بند على فاتورة شركة الشركة و`ii.tenant_id`
   -- بتاعته شركة تانية بيتعدّ هنا. **مفيش تغيير سلوك**: الفلتر بيفضل زي ما هو،
   -- والعدّاد بيقول إن الصف كان موجود واتستبعد.
+  -- (مراجعة الشريك، البند ١٠) نفس أساس الهامش بالحرف: فاتورة **معتمدة** في نافذة الشهر،
+  -- وبند `ii.tenant_id` مش شركة الشركة. قبل كده كان الأساس أوسع (كل الفواتير) فالعدّاد
+  -- كان بينسب استبعادًا لأسباب أوسع من الحساب اللي بيتكلم عنه.
   SELECT count(*) INTO v_cross_tenant
   FROM invoice_items ii
   JOIN invoices inv ON inv.id = ii.invoice_id
   WHERE inv.tenant_id = v_tenant
     AND inv.created_at >= v_month_start
+    AND public.is_approved_invoice(inv.status, inv.approval_status)
     AND ii.tenant_id IS DISTINCT FROM v_tenant;
 
   -- (مراجعة ١٠١، البند ٤) التكلفة المجهولة بتتقاس **دايمًا**، قبل فرع الحجب.

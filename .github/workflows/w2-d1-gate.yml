@@ -97,7 +97,7 @@ jobs:
               echo "::error::W2-D1: حمولات الواجهة المثبتة مش مطابقة لرد الخادم في التشغيل ده"
               exit 1
             fi
-            echo "::notice::W2-D1: حمولات الواجهة = رد الخادم بالحرف (٩ حالات)"
+            echo "::notice::W2-D1: حمولات الواجهة = رد الخادم بالحرف (١٠ حالات)"
             DB="$DB" bash scripts/w2d1-tests.sh > /tmp/d1-tests.txt 2>&1 || true
             cat /tmp/d1-tests.txt
             GATE=$(grep -m1 "^GATE=" /tmp/d1-tests.txt | cut -d= -f2)
