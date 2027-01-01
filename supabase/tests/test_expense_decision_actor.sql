@@ -42,6 +42,16 @@ INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,cr
  ('eeeeeeee-0000-0000-0000-000000000015','11111111-1111-1111-1111-111111111111','EXP-ADM',500,'cash','aaaaaaaa-0000-0000-0000-000000000003'),
  ('eeeeeeee-0000-0000-0000-000000000016','11111111-1111-1111-1111-111111111111','EXP-AUD',600,'cash','aaaaaaaa-0000-0000-0000-000000000001');
 
+-- A drawer for the cash expenses; EXP-AUD (...16) is deliberately left without one, and
+-- test 15 uses it to prove a cash expense with no register cannot be approved.
+INSERT INTO public.cash_registers(id,tenant_id,name,opening_balance,current_balance)
+ VALUES ('cccccccc-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','خزنة',1000,1000)
+  ON CONFLICT (id) DO NOTHING;
+UPDATE public.expenses SET register_id='cccccccc-0000-0000-0000-000000000001'
+ WHERE id IN ('eeeeeeee-0000-0000-0000-000000000011','eeeeeeee-0000-0000-0000-000000000012',
+              'eeeeeeee-0000-0000-0000-000000000013','eeeeeeee-0000-0000-0000-000000000014',
+              'eeeeeeee-0000-0000-0000-000000000015');
+
 -- 1. REJECT by an accountant who is not the creator: the audit row names that accountant.
 SELECT public.decide_expense('eeeeeeee-0000-0000-0000-000000000011','reject',
         'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','مبلغ مش مطابق') IS NOT NULL AS rejected;
@@ -51,28 +61,35 @@ SELECT public.decide_expense('eeeeeeee-0000-0000-0000-000000000012','approve',
         'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111') IS NOT NULL AS approved;
 
 DO $$
-DECLARE v_log record; v_trail record; v_status text; v_approved_by uuid;
+DECLARE v_status text; v_approved_by uuid;
 BEGIN
-  -- 1 + 2: attribution, on both audit tables, for both actions.
-  SELECT user_id, action INTO v_log FROM public.activity_logs
-   WHERE entity_id = 'eeeeeeee-0000-0000-0000-000000000011' AND action='update'
-   ORDER BY created_at DESC LIMIT 1;
-  IF v_log.user_id IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
-    RAISE EXCEPTION 'FAIL reject: activity_logs.user_id = % (expected the accountant)', v_log.user_id;
+  -- 1 + 2: attribution, on both audit tables, for both actions. Matched on the row that
+  -- says the status changed, because every row written in this transaction shares created_at.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.activity_logs
+     WHERE entity_id = 'eeeeeeee-0000-0000-0000-000000000011' AND action = 'update'
+       AND new_values->>'status' = 'rejected'
+       AND user_id = 'aaaaaaaa-0000-0000-0000-000000000002'::uuid
+  ) THEN
+    RAISE EXCEPTION 'FAIL reject: no activity_logs row for the rejection names the accountant';
   END IF;
-  SELECT user_id INTO v_trail FROM public.audit_trail
-   WHERE record_id = 'eeeeeeee-0000-0000-0000-000000000011' AND operation='UPDATE'
-   ORDER BY created_at DESC LIMIT 1;
-  IF v_trail.user_id IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
-    RAISE EXCEPTION 'FAIL reject: audit_trail.user_id = % (expected the accountant)', v_trail.user_id;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.audit_trail
+     WHERE record_id = 'eeeeeeee-0000-0000-0000-000000000011' AND operation = 'UPDATE'
+       AND after_value->>'status' = 'rejected'
+       AND user_id = 'aaaaaaaa-0000-0000-0000-000000000002'::uuid
+  ) THEN
+    RAISE EXCEPTION 'FAIL reject: no audit_trail row for the rejection names the accountant';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.activity_logs
+     WHERE entity_id = 'eeeeeeee-0000-0000-0000-000000000012' AND action = 'update'
+       AND new_values->>'status' = 'approved'
+       AND user_id = 'aaaaaaaa-0000-0000-0000-000000000002'::uuid
+  ) THEN
+    RAISE EXCEPTION 'FAIL approve: no activity_logs row for the approval names the accountant';
   END IF;
 
-  SELECT user_id INTO v_log FROM public.activity_logs
-   WHERE entity_id = 'eeeeeeee-0000-0000-0000-000000000012' AND action='update'
-   ORDER BY created_at DESC LIMIT 1;
-  IF v_log.user_id IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
-    RAISE EXCEPTION 'FAIL approve: activity_logs.user_id = %', v_log.user_id;
-  END IF;
   SELECT status, approved_by INTO v_status, v_approved_by FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000012';
   IF v_status <> 'approved' OR v_approved_by IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
     RAISE EXCEPTION 'FAIL approve: status=% approved_by=%', v_status, v_approved_by;
@@ -202,8 +219,8 @@ INSERT INTO public.tenants(id,name) VALUES ('22222222-2222-2222-2222-22222222222
 INSERT INTO public.user_roles(user_id,role,tenant_id) VALUES
  ('aaaaaaaa-0000-0000-0000-000000000004','admin','22222222-2222-2222-2222-222222222222')
   ON CONFLICT DO NOTHING;
-INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
- ('eeeeeeee-0000-0000-0000-000000000021','11111111-1111-1111-1111-111111111111','EXP-X1',700,'cash','aaaaaaaa-0000-0000-0000-000000000004')
+INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,register_id,created_by) VALUES
+ ('eeeeeeee-0000-0000-0000-000000000021','11111111-1111-1111-1111-111111111111','EXP-X1',700,'cash','cccccccc-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000004')
   ON CONFLICT (id) DO NOTHING;
 
 DO $$
@@ -250,18 +267,18 @@ DO $$
 DECLARE v_status text;
 BEGIN
   BEGIN
-    PERFORM public.assert_expense_repair_allowed('eeeeeeee-0000-0000-0000-000000000021',
+    PERFORM public.repair_expense_posting('eeeeeeee-0000-0000-0000-000000000021',
       'aaaaaaaa-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111');
     RAISE EXCEPTION 'FAIL: the repair path accepted an admin of another company';
   EXCEPTION WHEN others THEN
     IF SQLERRM NOT LIKE 'PERMISSION_DENIED%' THEN RAISE; END IF;
   END;
   -- the admin of THIS company, who also created the expense: allowed by the one exception
-  PERFORM public.assert_expense_repair_allowed('eeeeeeee-0000-0000-0000-000000000015',
+  PERFORM public.repair_expense_posting('eeeeeeee-0000-0000-0000-000000000015',
     'aaaaaaaa-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111');
   -- an actor with no admin/accountant role in this company: refused
   BEGIN
-    PERFORM public.assert_expense_repair_allowed('eeeeeeee-0000-0000-0000-000000000021',
+    PERFORM public.repair_expense_posting('eeeeeeee-0000-0000-0000-000000000021',
       'aaaaaaaa-0000-0000-0000-000000000005','11111111-1111-1111-1111-111111111111');
     RAISE EXCEPTION 'FAIL: the repair path accepted a non-permitted actor';
   EXCEPTION WHEN others THEN
@@ -272,8 +289,8 @@ END $$;
 
 -- 13. The second audit table is verified too: with track_changes() switched off the
 --     decision fails instead of landing with half an audit trail.
-INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
- ('eeeeeeee-0000-0000-0000-000000000022','11111111-1111-1111-1111-111111111111','EXP-T1',800,'cash','aaaaaaaa-0000-0000-0000-000000000001')
+INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,register_id,created_by) VALUES
+ ('eeeeeeee-0000-0000-0000-000000000022','11111111-1111-1111-1111-111111111111','EXP-T1',800,'cash','cccccccc-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001')
   ON CONFLICT (id) DO NOTHING;
 ALTER TABLE public.expenses DISABLE TRIGGER audit_track_changes;
 DO $$
@@ -308,13 +325,187 @@ BEGIN
       'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
     RAISE EXCEPTION 'FAIL: the approval was accepted without a cash movement';
   EXCEPTION WHEN others THEN
-    IF SQLERRM NOT LIKE 'CASH_MOVEMENT_MISSING%' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE 'CASH_MOVEMENT_%' THEN RAISE; END IF;
   END;
   SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000023';
   IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: approval survived without a movement'; END IF;
   RAISE NOTICE 'PASS 14 an approval without its cash movement is refused and rolled back';
 END $$;
 ALTER TABLE public.expenses ENABLE TRIGGER trg_sync_expense_cash_movement;
+
+
+-- 15. A cash expense is not approved without a drawer behind it.
+DO $$
+DECLARE v_status text;
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000016','approve',
+      'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: a cash expense was approved with no register';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'CASH_MOVEMENT_REQUIRED%' THEN RAISE; END IF;
+  END;
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000016';
+  IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: status changed to %', v_status; END IF;
+
+  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000002',true);
+  BEGIN
+    UPDATE public.expenses SET status='approved', approved_by='aaaaaaaa-0000-0000-0000-000000000002'
+     WHERE id='eeeeeeee-0000-0000-0000-000000000016';
+    RAISE EXCEPTION 'FAIL: the direct write approved a cash expense with no register';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'CASH_MOVEMENT_REQUIRED%' THEN RAISE; END IF;
+  END;
+  PERFORM set_config('app.actor_id','',true);
+  RAISE NOTICE 'PASS 15 a cash expense with no register cannot be approved, on either path';
+END $$;
+
+-- 16. Who decided, and who decided first.
+DO $$
+DECLARE v_decision uuid; v_original uuid;
+BEGIN
+  SELECT decision_by, original_decision_by INTO v_decision, v_original
+    FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000011';  -- rejected by 002 in test 1
+  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid
+     OR v_original IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
+    RAISE EXCEPTION 'FAIL: first decision not recorded (decision_by=%, original=%)', v_decision, v_original;
+  END IF;
+
+  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000003',true);
+  UPDATE public.expenses SET status='approved', approved_by='aaaaaaaa-0000-0000-0000-000000000003'
+   WHERE id='eeeeeeee-0000-0000-0000-000000000011';
+  PERFORM set_config('app.actor_id','',true);
+
+  SELECT decision_by, original_decision_by INTO v_decision, v_original
+    FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000011';
+  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000003'::uuid THEN
+    RAISE EXCEPTION 'FAIL: latest decider not updated (%)', v_decision;
+  END IF;
+  IF v_original IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
+    RAISE EXCEPTION 'FAIL: the original decider was overwritten (%)', v_original;
+  END IF;
+  RAISE NOTICE 'PASS 16 the original decider survives a later change of decision';
+END $$;
+
+-- 17. The repair path checks and posts in one transaction.
+DO $$
+DECLARE v_journal uuid;
+BEGIN
+  BEGIN
+    PERFORM public.repair_expense_posting('eeeeeeee-0000-0000-0000-000000000015',
+      'aaaaaaaa-0000-0000-0000-000000000005','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: the repair path posted for an actor with no role';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'PERMISSION_DENIED%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.repair_expense_posting('eeeeeeee-0000-0000-0000-000000000016',
+      'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: the repair path posted for an expense that is not approved';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
+  END;
+  v_journal := public.repair_expense_posting('eeeeeeee-0000-0000-0000-000000000015',
+    'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
+  IF v_journal IS NULL THEN RAISE EXCEPTION 'FAIL: no journal returned for a permitted repair'; END IF;
+  RAISE NOTICE 'PASS 17 the repair path refuses the wrong actor and the wrong state, in its own transaction';
+END $$;
+
+-- 18. A new expense is born pending: creation is not a way in.
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
+    VALUES ('11111111-1111-1111-1111-111111111111','EXP-N1',50,'cash','approved',
+            'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
+    RAISE EXCEPTION 'FAIL: an expense was created already approved';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,decision_by,created_by)
+    VALUES ('11111111-1111-1111-1111-111111111111','EXP-N2',50,'cash',
+            'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
+    RAISE EXCEPTION 'FAIL: an expense was created with a decider';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS 18 creation cannot carry a decision';
+END $$;
+
+-- 19. A business edit cannot carry the decision columns with it.
+INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
+ ('eeeeeeee-0000-0000-0000-000000000031','11111111-1111-1111-1111-111111111111','EXP-B1',120,'bank','aaaaaaaa-0000-0000-0000-000000000001')
+  ON CONFLICT (id) DO NOTHING;
+DO $$
+DECLARE v_decision uuid; v_amount numeric;
+BEGIN
+  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000002',true);
+  UPDATE public.expenses
+     SET amount = 130,
+         decision_by = 'aaaaaaaa-0000-0000-0000-000000000003',
+         decision_at = now(),
+         original_decision_by = 'aaaaaaaa-0000-0000-0000-000000000003',
+         status = 'approved'
+   WHERE id = 'eeeeeeee-0000-0000-0000-000000000031';
+  PERFORM set_config('app.actor_id','',true);
+  SELECT decision_by, amount INTO v_decision, v_amount FROM public.expenses
+   WHERE id='eeeeeeee-0000-0000-0000-000000000031';
+  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000002'::uuid THEN
+    RAISE EXCEPTION 'FAIL: decision_by was taken from the statement (%)', v_decision;
+  END IF;
+  IF v_amount <> 130 THEN RAISE EXCEPTION 'FAIL: the business edit did not apply'; END IF;
+  RAISE NOTICE 'PASS 19 the decision columns come from the actor, never from the statement';
+END $$;
+
+-- 20. The movement is matched, and the drawer is brought back in line with it.
+DO $$
+DECLARE v_balance numeric; v_expected numeric; v_res jsonb;
+BEGIN
+  UPDATE public.cash_registers SET current_balance = 999999
+   WHERE id='cccccccc-0000-0000-0000-000000000001';
+  v_res := public.decide_expense('eeeeeeee-0000-0000-0000-000000000013','approve',
+    'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
+  IF (v_res->>'drawer_balance_aligned')::boolean IS NOT TRUE THEN
+    RAISE EXCEPTION 'FAIL: the drawer was left inconsistent and the result did not say so';
+  END IF;
+  SELECT r.current_balance INTO v_balance FROM public.cash_registers r
+   WHERE r.id='cccccccc-0000-0000-0000-000000000001';
+  SELECT ROUND(COALESCE(r.opening_balance,0) + COALESCE(SUM(CASE
+           WHEN t.transaction_type IN ('income','transfer_in') THEN t.amount
+           WHEN t.transaction_type IN ('expense','transfer_out') THEN -t.amount
+           ELSE 0 END),0),2) INTO v_expected
+    FROM public.cash_registers r LEFT JOIN public.cash_transactions t ON t.register_id=r.id
+   WHERE r.id='cccccccc-0000-0000-0000-000000000001' GROUP BY r.opening_balance;
+  IF v_balance IS DISTINCT FROM v_expected THEN
+    RAISE EXCEPTION 'FAIL: the drawer balance (%) still disagrees with its movements (%)', v_balance, v_expected;
+  END IF;
+  RAISE NOTICE 'PASS 20 the movement is matched to the drawer and the stored balance is aligned to it';
+END $$;
+
+-- 21. A legacy row keeps its unknown original decider instead of inventing one.
+ALTER TABLE public.expenses DISABLE TRIGGER trg_expense_decision_guard;
+INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,status,approved_by,created_by) VALUES
+ ('eeeeeeee-0000-0000-0000-000000000032','11111111-1111-1111-1111-111111111111','EXP-L1',140,'bank','approved','aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001')
+  ON CONFLICT (id) DO NOTHING;
+ALTER TABLE public.expenses ENABLE TRIGGER trg_expense_decision_guard;
+DO $$
+DECLARE v_original uuid; v_decision uuid;
+BEGIN
+  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000003',true);
+  UPDATE public.expenses SET status='rejected', approved_by='aaaaaaaa-0000-0000-0000-000000000003', rejection_reason='قديم'
+   WHERE id='eeeeeeee-0000-0000-0000-000000000032';
+  PERFORM set_config('app.actor_id','',true);
+  SELECT decision_by, original_decision_by INTO v_decision, v_original
+    FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000032';
+  IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000003'::uuid THEN
+    RAISE EXCEPTION 'FAIL: the new decider was not recorded (%)', v_decision;
+  END IF;
+  IF v_original IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: an original decider was invented for a legacy row (%)', v_original;
+  END IF;
+  RAISE NOTICE 'PASS 21 a legacy row keeps NULL as its original decider, not a guess';
+END $$;
 
 SELECT 'ALL TESTS PASSED' AS result;
 

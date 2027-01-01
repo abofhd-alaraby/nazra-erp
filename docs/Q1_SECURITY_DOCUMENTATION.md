@@ -170,6 +170,7 @@
 - الشاشة → `secureOperations.approveExpense()` → الـEdge Function `approve-expense` → `public.decide_expense()`.
 - مسار استكمال الترحيل (مصروف `approved` والترحيل فشل) → نفس الـEdge، بس بينادي `public.repair_expense_posting()` اللي بتفحص الدور والشركة وقاعدة القرار الذاتي **وتستدعي `post_document_atomic()` في نفس المعاملة** — الفحص عند موضع الأثر نفسه، مش نداء قبله. الفاعل المسجّل بيسري على الصفوف اللي بتتكتب جوّه المعاملة دي بس؛ مفيش توريث لطلب تاني.
 - `public.approve_expense_posted()` مسار قاعدة بيانات مباشر (بيستخدم `auth.uid()`)، مالوش مستدعي على الشجرة، وبيستخدم نفس القاعدتين المشتركتين.
+- **مفيش `assert_expense_repair_allowed()`**: اتشالت في `20270101140000` لأنها كانت بتفحص في معاملة قبل الأثر؛ بديلها `repair_expense_posting()`.
 - أي كتابة مباشرة على `public.expenses` من جلسة عميل بتمر على ترجر `trg_expense_decision_guard` اللي بيفرض نفس القاعدتين.
 
 **التحققات** (نسخة واحدة لكل قاعدة، في `expense_decision_permitted` و`expense_self_decision_allowed`):
@@ -185,7 +186,12 @@
 - `log_activity()` و`track_changes()` بيقروا الفاعل من `private.audit_actor()`، فـ`activity_logs.user_id` و`audit_trail.user_id` بينسبوا الفعل لصاحبه على مسار الرفض والاعتماد الاتنين.
 - التحقق مش على العدد بس: `decide_expense()` بيتأكد إن **صف جديد** اتضاف في نفس المعاملة (`created_at = now()`) في **الاتنين** `activity_logs` و`audit_trail`، ومنسوب للفاعل نفسه، وإلا بيرمي ويترجع كله.
 - الحركة النقدية بتتأكد بعد التحديث (صف `cash_transactions` للمصروف موجود) — مش مفترضة من وجود المحفز.
-- لو أي من دول فشل: القرار بيفشل بالكامل (`AUDIT_WRITE_FAILED` / `CASH_MOVEMENT_MISSING`) — مفيش اعتماد بلا أثر.
+- لو أي من دول فشل: القرار بيفشل بالكامل (`AUDIT_WRITE_FAILED` / `CASH_MOVEMENT_*`) — مفيش اعتماد بلا أثر.
+
+**حدود المعاملة — المسارين مختلفين، ومحدش يفتكر إنهم واحد:**
+- **الاعتماد العادي:** القرار + الحركة النقدية + صفّي التدقيق في **معاملة واحدة** (استدعاء واحد لـ`decide_expense`). **القيد المحاسبي (GL) في طلب ومعاملة تانية** (`post_document_atomic`)، وعشانه فيه `POSTED_FAILED_AFTER_SAVE` ومسار إصلاح.
+- **الاستكمال:** الفحص + الترحيل (`post_document_atomic`) في **معاملة واحدة** (`repair_expense_posting`).
+- **الإنشاء والتعديل:** أي إدخال جديد لازم يبقى `pending` بلا قرار؛ وأي تعديل بيمر على الحارس. حقول القرار (`status`/`approved_by`/`rejection_reason`/`decision_by`/`decision_at`/`original_decision_by`) **مش بتتغيّر** في تعديل مش قرار، وبتتاخد من الفاعل الموثّق مش من البيان.
 
 **العمليات عند الموافقة**:
 - Update expense status → 'approved'
