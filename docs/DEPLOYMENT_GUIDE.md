@@ -31,12 +31,14 @@ bash scripts/deploy/self-check.sh          # فحص ثابت، بلا قاعدة
 
 ```bash
 for f in $(ls supabase/migrations/*.sql | sort); do
-  psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$f" || { echo "STOPPED at $f"; break; }
+  psql "$DB_URL" --single-transaction -v ON_ERROR_STOP=1 -f "$f" || { echo "STOPPED at $f"; break; }
 done
 ```
 
 - **الترتيب بالاسم.** الأسماء `YYYYMMDDHHMMSS_…` فترتيبها الأبجدي هو الزمني.
+- **كل ملف في معاملة واحدة.** `psql --single-transaction` (`-1`) هو مالك المعاملة لكل ملف: أي خطأ بيرجّع الملف ده كله، والملفات السابقة تفضل مطبّقة.
 - **`-v ON_ERROR_STOP=1` مش اختياري.** من غيره `psql` بيكمّل بعد الخطأ وانت فاكر إن النشر نجح.
+- **ما تشغّلاش `psql -f` من غير `--single-transaction` للترحيلات.** ده مسار غير ذري وممكن يسيب أول الملف مطبّق لو جملة بعده فشلت.
 - ملفات `*_live_baseline.sql` هي جسم دالة كان شغّال على القاعدة الحقيقية واتنسخ كترحيل. **مش تصميم** — خدها كما هي.
 
 ### ٢.٢ الإصلاحات — بعد الترحيلات، مش قبلها
