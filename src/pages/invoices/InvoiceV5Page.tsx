@@ -469,7 +469,7 @@ export default function InvoiceV5Page() {
   return (
     <>
       {!taxRateDefined && (
-        <div className="mx-auto max-w-[1400px] px-4 pt-3">
+        <div className="container-wide pt-3">
           <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
             نسبة الضريبة غير محددة لهذه الشركة — الفاتورة هتتحفظ{" "}
             <strong>بدون ضريبة</strong>، والترحيل مقفول لحد ما تحددها من إعدادات
