@@ -304,6 +304,11 @@ serve(async (req) => {
     // failed; nothing else may run again — the status, the cash movement and the register
     // are already written — so the journal is the only work left, and post_document_atomic
     // returns the existing journal for this document instead of writing a second one.
+    //
+    // This path writes a financial effect of its own, so it carries its own check: role and
+    // company, and the same self-decision rule. It must not inherit a check from the main
+    // path, because it does not go through it. assert_expense_repair_allowed() also records
+    // the actor for the audit rows the journal writes.
     if (approvalData.action === "approve" && expense.status === "approved") {
       const repairTenant = (expense as { tenant_id?: string }).tenant_id;
       if (!repairTenant) {
@@ -319,6 +324,38 @@ serve(async (req) => {
           },
         );
       }
+      const { data: allowed, error: allowedError } = await supabaseAdmin.rpc(
+        "assert_expense_repair_allowed",
+        {
+          p_expense_id: expense.id,
+          p_actor: userId,
+          p_tenant_id: repairTenant,
+        },
+      );
+
+      if (allowedError || !allowed) {
+        const failure = decisionFailure(allowedError);
+        console.error(
+          `[approve-expense] [${correlationId}] repair refused: ${allowedError?.message ?? "no actor"}`,
+        );
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: failure.error,
+            code: failure.code,
+            details: { db_code: allowedError?.code ?? null },
+          }),
+          {
+            status: failure.status,
+            headers: {
+              ...corsHeaders,
+              "Content-Type": "application/json",
+              "x-correlation-id": correlationId,
+            },
+          },
+        );
+      }
+
       try {
         const { postDocument } = await import("../_shared/posting.ts");
         const journalId = await postDocument(supabaseAdmin, {

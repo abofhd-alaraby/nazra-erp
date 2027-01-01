@@ -194,6 +194,128 @@ BEGIN
   RAISE NOTICE 'PASS 9b approve_expense_posted lets the admin through the same rule';
 END $$;
 
+
+-- 10. An admin of ANOTHER company is not an admin here: the exception is bound to the
+--     expense's company, not to the word "admin".
+INSERT INTO public.tenants(id,name) VALUES ('22222222-2222-2222-2222-222222222222','شركة تانية')
+  ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.user_roles(user_id,role,tenant_id) VALUES
+ ('aaaaaaaa-0000-0000-0000-000000000004','admin','22222222-2222-2222-2222-222222222222')
+  ON CONFLICT DO NOTHING;
+INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
+ ('eeeeeeee-0000-0000-0000-000000000021','11111111-1111-1111-1111-111111111111','EXP-X1',700,'cash','aaaaaaaa-0000-0000-0000-000000000004')
+  ON CONFLICT (id) DO NOTHING;
+
+DO $$
+DECLARE v_status text;
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000021','approve',
+      'aaaaaaaa-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: an admin of another company decided this expense';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'PERMISSION_DENIED%' THEN RAISE; END IF;
+  END;
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000021';
+  IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: status changed to %', v_status; END IF;
+  RAISE NOTICE 'PASS 10 admin of another company is refused, and nothing changed';
+END $$;
+
+-- 11. A direct write on expenses from a client session meets the same guard.
+DO $$
+DECLARE v_status text;
+BEGIN
+  -- the creator, in their own session, tries to approve their own expense directly
+  -- (EXP-S1, created by user 001 in test 3 and still pending). No recorded actor: this
+  -- block is a plain client session, so auth.uid() is what the guard must read.
+  PERFORM set_config('app.actor_id', '', true);
+  SET LOCAL request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+  BEGIN
+    UPDATE public.expenses SET status='approved', approved_by='aaaaaaaa-0000-0000-0000-000000000001'
+     WHERE id='eeeeeeee-0000-0000-0000-000000000013';
+    RAISE EXCEPTION 'FAIL: the direct write skipped the rule';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'PERMISSION_DENIED%' AND SQLERRM NOT LIKE 'SELF_DECISION%' THEN RAISE; END IF;
+  END;
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000013';
+  IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: direct write changed status to %', v_status; END IF;
+  -- leave the session as it was: the rest of the file runs without a JWT, the way the
+  -- service-role edge function runs.
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  RAISE NOTICE 'PASS 11 a direct client UPDATE of the status meets the same guard';
+END $$;
+
+-- 12. The repair path has its own check: role, company, and the self-decision rule.
+DO $$
+DECLARE v_status text;
+BEGIN
+  BEGIN
+    PERFORM public.assert_expense_repair_allowed('eeeeeeee-0000-0000-0000-000000000021',
+      'aaaaaaaa-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: the repair path accepted an admin of another company';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'PERMISSION_DENIED%' THEN RAISE; END IF;
+  END;
+  -- the admin of THIS company, who also created the expense: allowed by the one exception
+  PERFORM public.assert_expense_repair_allowed('eeeeeeee-0000-0000-0000-000000000015',
+    'aaaaaaaa-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111');
+  -- an actor with no admin/accountant role in this company: refused
+  BEGIN
+    PERFORM public.assert_expense_repair_allowed('eeeeeeee-0000-0000-0000-000000000021',
+      'aaaaaaaa-0000-0000-0000-000000000005','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: the repair path accepted a non-permitted actor';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'PERMISSION_DENIED%' AND SQLERRM NOT LIKE 'SELF_DECISION%' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS 12 the repair path checks role, company and the self-decision rule itself';
+END $$;
+
+-- 13. The second audit table is verified too: with track_changes() switched off the
+--     decision fails instead of landing with half an audit trail.
+INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
+ ('eeeeeeee-0000-0000-0000-000000000022','11111111-1111-1111-1111-111111111111','EXP-T1',800,'cash','aaaaaaaa-0000-0000-0000-000000000001')
+  ON CONFLICT (id) DO NOTHING;
+ALTER TABLE public.expenses DISABLE TRIGGER audit_track_changes;
+DO $$
+DECLARE v_status text;
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000022','approve',
+      'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: the decision was accepted with audit_trail not written';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'AUDIT_WRITE_FAILED%' THEN RAISE; END IF;
+  END;
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000022';
+  IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: decision survived (status %)', v_status; END IF;
+  RAISE NOTICE 'PASS 13 a missing audit_trail row rolls the decision back (not just activity_logs)';
+END $$;
+ALTER TABLE public.expenses ENABLE TRIGGER audit_track_changes;
+
+-- 14. The cash movement is verified, not assumed: with its trigger off, the approval fails.
+INSERT INTO public.cash_registers(id,tenant_id,name,opening_balance,current_balance)
+ VALUES ('cccccccc-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','خزنة',1000,1000)
+  ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,register_id,created_by) VALUES
+ ('eeeeeeee-0000-0000-0000-000000000023','11111111-1111-1111-1111-111111111111','EXP-C1',900,'cash','cccccccc-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001')
+  ON CONFLICT (id) DO NOTHING;
+ALTER TABLE public.expenses DISABLE TRIGGER trg_sync_expense_cash_movement;
+DO $$
+DECLARE v_status text;
+BEGIN
+  BEGIN
+    PERFORM public.decide_expense('eeeeeeee-0000-0000-0000-000000000023','approve',
+      'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
+    RAISE EXCEPTION 'FAIL: the approval was accepted without a cash movement';
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'CASH_MOVEMENT_MISSING%' THEN RAISE; END IF;
+  END;
+  SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000023';
+  IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: approval survived without a movement'; END IF;
+  RAISE NOTICE 'PASS 14 an approval without its cash movement is refused and rolled back';
+END $$;
+ALTER TABLE public.expenses ENABLE TRIGGER trg_sync_expense_cash_movement;
+
 SELECT 'ALL TESTS PASSED' AS result;
 
 ROLLBACK;

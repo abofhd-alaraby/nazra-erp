@@ -166,8 +166,14 @@
 ### `approve-expense`
 **الغرض**: سير عمل الموافقة على المصروفات
 
-**التحققات** (كلها في `public.decide_expense()` — نسخة واحدة، تستدعيها الشاشة من خلال الـEdge و`approve_expense_posted` من قاعدة البيانات، ومفيش نسخة تانية من أي قاعدة فيهم):
-1. ✅ Only admin/accountant can approve or reject
+**مين بينادي إيه** (مطابق للكود):
+- الشاشة → `secureOperations.approveExpense()` → الـEdge Function `approve-expense` → `public.decide_expense()`.
+- مسار استكمال الترحيل (مصروف `approved` والترحيل فشل) → نفس الـEdge، بس بينادي `public.assert_expense_repair_allowed()` قبل أي أثر مالي (دور + شركة + قاعدة القرار الذاتي)، ومش بينادي `decide_expense()`.
+- `public.approve_expense_posted()` مسار قاعدة بيانات مباشر (بيستخدم `auth.uid()`)، مالوش مستدعي على الشجرة، وبيستخدم نفس القاعدتين المشتركتين.
+- أي كتابة مباشرة على `public.expenses` من جلسة عميل بتمر على ترجر `trg_expense_decision_guard` اللي بيفرض نفس القاعدتين.
+
+**التحققات** (نسخة واحدة لكل قاعدة، في `expense_decision_permitted` و`expense_self_decision_allowed`):
+1. ✅ Only admin/accountant of that company can approve or reject (`expense_decision_permitted`; شركة ناقصة = رفض)
 2. ✅ Cannot decide your own expense — **approval AND rejection** (a rejection is not a safe alternative to an approval). One exception, the same everywhere: an admin of that company (`public.expense_self_decision_allowed`)
 3. ✅ Only pending expenses can be processed
 4. ✅ Rejection requires reason
@@ -175,7 +181,9 @@
 **نسبة الفعل للمستخدم** (`20270101120000`):
 - الفاعل بيتاخد من الهوية الموثّقة في الـEdge Function (`claims.sub`)، مش من قيمة في جسم الطلب، وبيتسجل قبل التحديث في `app.actor_id`.
 - `log_activity()` و`track_changes()` بيقروا الفاعل من `private.audit_actor()`، فـ`activity_logs.user_id` و`audit_trail.user_id` بينسبوا الفعل لصاحبه على مسار الرفض والاعتماد الاتنين.
-- لو سجل النشاط ما اتكتبش، القرار بيفشل بالكامل (`AUDIT_WRITE_FAILED`) — مفيش اعتماد بلا أثر.
+- التحقق مش على العدد بس: `decide_expense()` بيتأكد إن **صف جديد** اتضاف في نفس المعاملة (`created_at = now()`) في **الاتنين** `activity_logs` و`audit_trail`، ومنسوب للفاعل نفسه، وإلا بيرمي ويترجع كله.
+- الحركة النقدية بتتأكد بعد التحديث (صف `cash_transactions` للمصروف موجود) — مش مفترضة من وجود المحفز.
+- لو أي من دول فشل: القرار بيفشل بالكامل (`AUDIT_WRITE_FAILED` / `CASH_MOVEMENT_MISSING`) — مفيش اعتماد بلا أثر.
 
 **العمليات عند الموافقة**:
 - Update expense status → 'approved'

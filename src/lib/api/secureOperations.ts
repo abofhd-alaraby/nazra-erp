@@ -430,7 +430,8 @@ export function getErrorMessage(code: string, fallback?: string): string {
     INSUFFICIENT_STOCK: "الكمية المطلوبة غير متوفرة في المخزون",
     AMOUNT_EXCEEDS_BALANCE: "المبلغ يتجاوز رصيد الفاتورة المتبقي",
     INACTIVE_PRODUCTS: "بعض المنتجات غير نشطة",
-    SELF_APPROVAL: "لا يمكنك الموافقة على مصروفاتك الخاصة",
+    SELF_APPROVAL:
+      "لا يمكنك اعتماد أو رفض مصروف أنت اللي أنشأته — لازم حد تاني يقرره",
     INVALID_STATUS: "حالة العنصر لا تسمح بهذا الإجراء",
     MISSING_DATA: "بيانات ناقصة",
     MISSING_REASON: "يجب إدخال سبب الرفض",
@@ -442,6 +443,10 @@ export function getErrorMessage(code: string, fallback?: string): string {
     PERMISSION_ERROR: "تعذر التحقق من الصلاحيات",
     LIMIT_ERROR: "تعذر التحقق من الحد المالي",
     PRODUCTS_ERROR: "تعذر التحقق من المنتجات",
+    INVALID_ACTION: "إجراء غير معروف على المصروف",
+    DECISION_FAILED: "تعذر تنفيذ القرار، يرجى المحاولة لاحقاً",
+    AUDIT_WRITE_FAILED:
+      "القرار لم يُحفظ: تعذر تسجيله في سجل النشاط. لم يتغير المصروف — أعد المحاولة",
   };
 
   return messages[code] || fallback || "حدث خطأ غير متوقع";
