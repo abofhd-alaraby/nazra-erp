@@ -208,8 +208,13 @@ INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,cr
 
 -- A drawer for the cash expenses; EXP-AUD (...16) is deliberately left without one, and
 -- test 15 uses it to prove a cash expense with no register cannot be approved.
+-- The drawer is funded for every approval this file makes from it: 200 (test 2) + 500 (test 5)
+-- + 800 (test 13) + 900 (test 14) + 700 (test 10) + 95 (test 26) + 75 (loader) = 3270. At 1000 the
+-- real overdraw guard (cash_transaction_set_balance_after, 20261205170000) refused test 13 with
+-- INSUFFICIENT_FUNDS before it could reach the failure it measures. The local harness did not
+-- carry that guard, which is why the same file passed here and failed in CI.
 INSERT INTO public.cash_registers(id,tenant_id,name,opening_balance,current_balance)
- VALUES ('cccccccc-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','خزنة',1000,1000)
+ VALUES ('cccccccc-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','خزنة',5000,5000)
   ON CONFLICT (id) DO NOTHING;
 UPDATE public.expenses SET register_id='cccccccc-0000-0000-0000-000000000001'
  WHERE id IN ('eeeeeeee-0000-0000-0000-000000000011','eeeeeeee-0000-0000-0000-000000000012',
@@ -443,7 +448,12 @@ BEGIN
       'aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111');
     RAISE EXCEPTION 'FAIL: the decision was accepted with audit_trail not written';
   EXCEPTION WHEN others THEN
-    IF SQLERRM NOT LIKE 'AUDIT_WRITE_FAILED%' THEN RAISE; END IF;
+    -- The exact failure, not any failure: with the cash guard in play an under-funded drawer
+    -- also raises here, and a test that accepts "some error" would pass without measuring its
+    -- own subject.
+    IF SQLERRM NOT LIKE 'AUDIT_WRITE_FAILED%' THEN
+      RAISE EXCEPTION 'FAIL: expected AUDIT_WRITE_FAILED, got: %', SQLERRM;
+    END IF;
   END;
   SELECT status INTO v_status FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000022';
   IF v_status <> 'pending' THEN RAISE EXCEPTION 'FAIL: decision survived (status %)', v_status; END IF;
@@ -453,7 +463,7 @@ ALTER TABLE public.expenses ENABLE TRIGGER audit_track_changes;
 
 -- 14. The cash movement is verified, not assumed: with its trigger off, the approval fails.
 INSERT INTO public.cash_registers(id,tenant_id,name,opening_balance,current_balance)
- VALUES ('cccccccc-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','خزنة',1000,1000)
+ VALUES ('cccccccc-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','خزنة',5000,5000)
   ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,register_id,created_by) VALUES
  ('eeeeeeee-0000-0000-0000-000000000023','11111111-1111-1111-1111-111111111111','EXP-C1',900,'cash','cccccccc-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001')
