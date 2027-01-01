@@ -253,8 +253,8 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
             />
             {formData.tax_rate == null ? (
               <p className="text-xs text-amber-700">
-                غير محددة: الفواتير بتتحفظ بدون ضريبة، وترحيل أي مستند عليه ضريبة
-                مرفوض لحد ما تحدد النسبة.
+                غير محددة: الفواتير بتتحفظ بدون ضريبة، وترحيل أي مستند عليه
+                ضريبة مرفوض لحد ما تحدد النسبة.
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">

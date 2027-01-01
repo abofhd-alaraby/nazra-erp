@@ -64,7 +64,6 @@ import { useInvoiceV5Items } from "@/components/invoices/v5/useInvoiceV5Items";
 import { LivePreviewPanel } from "@/components/settings/ExportCenter/LivePreviewPanel";
 import { useLivePreviewProfile } from "@/components/settings/ExportCenter/useLivePreviewProfile";
 
-
 export default function InvoiceV5Page() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -478,101 +477,101 @@ export default function InvoiceV5Page() {
         </div>
       )}
       <InvoiceV5View
-      customers={customers}
-      customer={customer}
-      onCustomerChange={setCustomerId}
-      invoiceDate={invoiceDate}
-      onInvoiceDateChange={setInvoiceDate}
-      dueDate={dueDate}
-      onDueDateChange={(value) => {
-        setDueDateTouched(true);
-        setDueDate(value);
-      }}
-      warehouses={warehouses}
-      warehouseId={effectiveWarehouseId}
-      onWarehouseChange={setWarehouseId}
-      salesReps={salesReps}
-      salesRepId={salesRepId}
-      onSalesRepChange={setSalesRepId}
-      customerRef={customerRef}
-      onCustomerRefChange={setCustomerRef}
-      paymentMethod={paymentMethod}
-      onPaymentMethodChange={setPaymentMethod}
-      credit={credit}
-      balanceAfter={round2(
-        (customer?.current_balance ?? 0) +
-          (paymentMethod === "credit" || paymentMethod === "installment"
-            ? finalTotals.total
-            : 0),
-      )}
-      lastPaymentLabel={
-        customer?.preferred_payment_method
-          ? `آخر طريقة دفع: ${customer.preferred_payment_method === "cash" ? "نقدي" : customer.preferred_payment_method}`
-          : null
-      }
-      lines={lines}
-      lineTotals={lineTotals}
-      products={products}
-      priceListName={priceListName}
-      onAdd={handleAddProduct}
-      onUpdate={updateLine}
-      onRemove={removeLine}
-      onRepeatLast={repeatLastLine}
-      onResetPrice={resetToPriceList}
-      notes={notes}
-      onNotesChange={setNotes}
-      internalNotes={internalNotes}
-      onInternalNotesChange={setInternalNotes}
-      templates={templates}
-      onUseTemplate={(template) =>
-        setNotes((current) => appendTemplate(current, template))
-      }
-      totals={finalTotals}
-      extraDiscountMode={extraDiscountMode}
-      extraDiscountValue={extraDiscountValue}
-      onExtraDiscountModeChange={setExtraDiscountMode}
-      onExtraDiscountValueChange={setExtraDiscountValue}
-      vatRate={vatRate}
-      overStockCount={overStockLines.length}
-      warehouseName={
-        warehouses.find((store) => store.id === effectiveWarehouseId)?.name ??
-        null
-      }
-      checks={checks}
-      onJump={jumpTo}
-      ready={ready}
-      creditReason={creditReason}
-      onReasonChange={setCreditReason}
-      reasonPersistenceAvailable={persistence.creditOverrideReason}
-      warehousePersistenceAvailable={persistence.invoiceWarehouse}
-      salesRepPersistenceAvailable={persistence.salesRep}
-      customerReferencePersistenceAvailable={persistence.customerReference}
-      onWhatsApp={handleWhatsApp}
-      onPreview={() => setPreviewOpen(true)}
-      onIssue={handleIssue}
-      issuing={issuing}
-      suggestedNumber={suggestedNumber}
-      onCancel={() => navigate("/invoices")}
-      preview={
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogContent className="max-w-4xl">
-            <DialogHeader>
-              <DialogTitle>معاينة A4</DialogTitle>
-            </DialogHeader>
-            {pdfProfile ? (
-              <LivePreviewPanel
-                profile={pdfProfile}
-                height={720}
-                document={previewDocument}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                ملف الطباعة لسه بيتحمّل...
-              </p>
-            )}
-          </DialogContent>
-        </Dialog>
-      }
+        customers={customers}
+        customer={customer}
+        onCustomerChange={setCustomerId}
+        invoiceDate={invoiceDate}
+        onInvoiceDateChange={setInvoiceDate}
+        dueDate={dueDate}
+        onDueDateChange={(value) => {
+          setDueDateTouched(true);
+          setDueDate(value);
+        }}
+        warehouses={warehouses}
+        warehouseId={effectiveWarehouseId}
+        onWarehouseChange={setWarehouseId}
+        salesReps={salesReps}
+        salesRepId={salesRepId}
+        onSalesRepChange={setSalesRepId}
+        customerRef={customerRef}
+        onCustomerRefChange={setCustomerRef}
+        paymentMethod={paymentMethod}
+        onPaymentMethodChange={setPaymentMethod}
+        credit={credit}
+        balanceAfter={round2(
+          (customer?.current_balance ?? 0) +
+            (paymentMethod === "credit" || paymentMethod === "installment"
+              ? finalTotals.total
+              : 0),
+        )}
+        lastPaymentLabel={
+          customer?.preferred_payment_method
+            ? `آخر طريقة دفع: ${customer.preferred_payment_method === "cash" ? "نقدي" : customer.preferred_payment_method}`
+            : null
+        }
+        lines={lines}
+        lineTotals={lineTotals}
+        products={products}
+        priceListName={priceListName}
+        onAdd={handleAddProduct}
+        onUpdate={updateLine}
+        onRemove={removeLine}
+        onRepeatLast={repeatLastLine}
+        onResetPrice={resetToPriceList}
+        notes={notes}
+        onNotesChange={setNotes}
+        internalNotes={internalNotes}
+        onInternalNotesChange={setInternalNotes}
+        templates={templates}
+        onUseTemplate={(template) =>
+          setNotes((current) => appendTemplate(current, template))
+        }
+        totals={finalTotals}
+        extraDiscountMode={extraDiscountMode}
+        extraDiscountValue={extraDiscountValue}
+        onExtraDiscountModeChange={setExtraDiscountMode}
+        onExtraDiscountValueChange={setExtraDiscountValue}
+        vatRate={vatRate}
+        overStockCount={overStockLines.length}
+        warehouseName={
+          warehouses.find((store) => store.id === effectiveWarehouseId)?.name ??
+          null
+        }
+        checks={checks}
+        onJump={jumpTo}
+        ready={ready}
+        creditReason={creditReason}
+        onReasonChange={setCreditReason}
+        reasonPersistenceAvailable={persistence.creditOverrideReason}
+        warehousePersistenceAvailable={persistence.invoiceWarehouse}
+        salesRepPersistenceAvailable={persistence.salesRep}
+        customerReferencePersistenceAvailable={persistence.customerReference}
+        onWhatsApp={handleWhatsApp}
+        onPreview={() => setPreviewOpen(true)}
+        onIssue={handleIssue}
+        issuing={issuing}
+        suggestedNumber={suggestedNumber}
+        onCancel={() => navigate("/invoices")}
+        preview={
+          <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+            <DialogContent className="max-w-4xl">
+              <DialogHeader>
+                <DialogTitle>معاينة A4</DialogTitle>
+              </DialogHeader>
+              {pdfProfile ? (
+                <LivePreviewPanel
+                  profile={pdfProfile}
+                  height={720}
+                  document={previewDocument}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  ملف الطباعة لسه بيتحمّل...
+                </p>
+              )}
+            </DialogContent>
+          </Dialog>
+        }
       />
     </>
   );
