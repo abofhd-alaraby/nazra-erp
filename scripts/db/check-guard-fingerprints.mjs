@@ -68,6 +68,7 @@ import {
   gitTree,
   gitIsAncestor,
   gitBlobSha256,
+  listDir,
   sha256File,
   finish,
 } from "./gate-contract.mjs";
@@ -93,6 +94,7 @@ const REGISTRY =
 const BASELINE =
   process.env.MIGRATIONS_BASELINE ??
   join(HERE, "migrations-immutability-baseline.txt");
+const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
 const CLEAN_BUILD = /^db-gates\/build-from-scratch@\d+$/;
 
 // the body Postgres stores as prosrc: the text between the dollar-quote tags of
@@ -216,13 +218,28 @@ function realProvenance() {
 }
 
 function check({ registryPath, baselinePath, provenance }) {
-  const errors = [];
+  const errors = []; // a violation was proven
+  const cannot = []; // a check could not run
   const warnings = [];
+  const done = (extra = {}) => {
+    const e = extra.errors ?? errors;
+    const c = extra.cannot ?? cannot;
+    return {
+      ...extra,
+      errors: e,
+      cannot: c,
+      warnings,
+      code: e.length ? EXIT.violation : c.length ? EXIT.cannotCheck : EXIT.clean,
+    };
+  };
+
   const { declared, entries, error: registryError } = readRegistry(registryPath);
   if (registryError)
-    return {
-      cannotCheck: `cannot read the registry ${registryPath}: ${registryError}. 1 means "a violation was found"; a registry this tool cannot read is not a clean registry.`,
-    };
+    return done({
+      cannot: [
+        `cannot read the registry ${registryPath}: ${registryError}. A registry this tool cannot read is not a clean registry.`,
+      ],
+    });
   if (!declared)
     errors.push(
       'the registry has no "# baseline_commit:" line — an undeclared baseline is the H09 break',
@@ -230,89 +247,101 @@ function check({ registryPath, baselinePath, provenance }) {
 
   const baseline = new Map();
   const baseText = readText(baselinePath);
-  if (!baseText.ok) {
-    // Absence of the source is not a violation: nothing was compared, so nothing was
-    // found. 1 says "a violation was found"; 2 says "cannot check". Same convention as
-    // the immutability gate, which exits 2 when its baseline is missing.
-    return {
-      cannotCheck: baseText.error.includes("ENOENT")
-        ? `no migration baseline at ${baselinePath} - provenance cannot be checked, and a gate that cannot check is not a gate. This exits 2 (cannot check), not 1.`
-        : `cannot read ${baselinePath}: ${baseText.error}. A baseline this tool cannot read is not a clean baseline, so this exits 2 (cannot check).`,
-    };
-  }
+  if (!baseText.ok)
+    return done({
+      cannot: [
+        baseText.error.includes("ENOENT")
+          ? `no migration baseline at ${baselinePath} - provenance cannot be checked, and a gate that cannot check is not a gate.`
+          : `cannot read ${baselinePath}: ${baseText.error}. A baseline this tool cannot read is not a clean baseline.`,
+      ],
+    });
   for (const line of baseText.text.split("\n")) {
     const m = line.trim().match(/^([0-9a-f]{64})\s{2}(\S.*)$/);
     if (m) baseline.set(m[2], m[1]);
   }
   if (!baseline.size)
-    return {
-      cannotCheck: `${baselinePath} has no fingerprint lines; there is nothing to check provenance against.`,
-    };
+    return done({
+      cannot: [
+        `${baselinePath} has no fingerprint lines; there is nothing to check provenance against.`,
+      ],
+    });
+
+  // ---- the candidate tree: the last definition of each object is looked for
+  // across every .sql that will be merged, not only across the baseline. A new
+  // migration in this pull request can redefine a registered object, and a
+  // fingerprint that stops at the baseline would keep guarding the old body.
+  const tree = listDir(DIR);
+  let treeFiles = null;
+  if (!tree.ok)
+    cannot.push(
+      `cannot read ${DIR}: ${tree.error}. The last definition of each object across the tree being merged cannot be found.`,
+    );
+  else
+    treeFiles = tree.entries
+      .filter((d) => d.isFile() && d.name.endsWith(".sql"))
+      .map((d) => join(DIR, d.name))
+      .sort();
 
   // ---- the registry's own baseline_commit, compared and not just declared ----
   const prov = provenance ?? realProvenance();
-  if (!prov.ok) return { cannotCheck: prov.error };
+  if (!prov.ok) cannot.push(prov.error);
   let sealSha = null;
-  if (declared) {
+  let sealTree = null;
+  if (declared && prov.ok) {
     const seal = prov.commit(declared);
     if (!seal.ok)
-      return {
-        cannotCheck: `the registry declares baseline_commit ${declared}, which is not a commit in this repository (${seal.error}). Fetch it (fetch-depth: 0) or correct the header.`,
-      };
-    sealSha = seal.sha;
-    const head = prov.commit("HEAD");
-    if (!head.ok) return { cannotCheck: `cannot resolve HEAD: ${head.error}` };
-    const anc = prov.ancestor(sealSha, head.sha);
-    if (!anc.ok) return { cannotCheck: anc.error };
-    if (!anc.ancestor)
-      errors.push(
-        `the registry declares baseline_commit ${sealSha.slice(0, 12)}, which is not in the history of HEAD (${head.sha.slice(0, 12)}). A baseline declared somewhere else is not the baseline this run checks.`,
+      cannot.push(
+        `the registry declares baseline_commit ${declared}, which is not a commit in this repository (${seal.error}). Fetch it (fetch-depth: 0) or correct the header.`,
       );
+    else {
+      sealSha = seal.sha;
+      const head = prov.commit("HEAD");
+      if (!head.ok) cannot.push(`cannot resolve HEAD: ${head.error}`);
+      else {
+        const anc = prov.ancestor(sealSha, head.sha);
+        if (!anc.ok) cannot.push(anc.error);
+        else if (!anc.ancestor)
+          errors.push(
+            `the registry declares baseline_commit ${sealSha.slice(0, 12)}, which is not in the history of HEAD (${head.sha.slice(0, 12)}). A baseline declared somewhere else is not the baseline this run checks.`,
+          );
+      }
+      const t = prov.tree(sealSha);
+      if (!t.ok) cannot.push(t.error);
+      else sealTree = t.tree;
+    }
   }
 
-  const sealTree = sealSha ? prov.tree(sealSha) : null;
-  if (sealTree && !sealTree.ok) return { cannotCheck: sealTree.error };
-
   const migrations = [...new Set(entries.map((e) => e.migration).filter(Boolean))];
-  const atSeal =
-    sealSha && migrations.length
-      ? prov.blobs(sealSha, migrations)
-      : { ok: true, entries: new Map() };
-  if (!atSeal.ok) return { cannotCheck: atSeal.error };
-
-  // one read per head_sha, for every migration at once
+  let atSeal = { ok: true, entries: new Map() };
+  if (sealSha && migrations.length) {
+    atSeal = prov.blobs(sealSha, migrations);
+    if (!atSeal.ok) {
+      cannot.push(atSeal.error);
+      atSeal = { ok: true, entries: new Map() };
+    }
+  }
   const headShas = [
     ...new Set(
-      entries
-        .filter((e) => /^[0-9a-f]{40}$/.test(e.headSha))
-        .map((e) => e.headSha),
+      entries.filter((e) => /^[0-9a-f]{40}$/.test(e.headSha)).map((e) => e.headSha),
     ),
   ];
   const atHead = new Map();
-  for (const h of headShas) {
+  for (const h of prov.ok ? headShas : []) {
     const r = prov.blobs(h, migrations);
-    if (!r.ok) return { cannotCheck: r.error };
-    atHead.set(h, r.entries);
+    if (!r.ok) cannot.push(r.error);
+    else atHead.set(h, r.entries);
   }
 
   const seen = new Map();
-  const lastDefs = lastDefinitions(
-    [...new Set(entries.map((e) => e.object))],
-    [...baseline.keys()],
-  );
-  if (lastDefs.error) return { cannotCheck: lastDefs.error };
-  const lastDef = lastDefs.last;
+  const objects = [...new Set(entries.map((e) => e.object))];
+  const lastDefs = treeFiles ? lastDefinitions(objects, treeFiles) : { last: new Map() };
+  if (lastDefs.error) cannot.push(lastDefs.error);
+  const lastDef = lastDefs.last ?? new Map();
+
   let checked = 0;
   for (const e of entries) {
     const where = `${e.object || "(no object)"} in ${e.migration || "(no migration)"}`;
-    if (
-      !e.object ||
-      !e.status ||
-      !e.md5 ||
-      !e.length ||
-      !e.migration ||
-      !e.migrationSha
-    ) {
+    if (!e.object || !e.status || !e.md5 || !e.length || !e.migration || !e.migrationSha) {
       errors.push(
         `${where}: entry is missing a column (object, status, md5, length, migration, migration_sha256)`,
       );
@@ -320,10 +349,8 @@ function check({ registryPath, baselinePath, provenance }) {
     }
     if (!["guard", "observed"].includes(e.status))
       errors.push(`${where}: status "${e.status}" is not guard|observed`);
-    if (!/^[0-9a-f]{32}$/.test(e.md5))
-      errors.push(`${where}: "${e.md5}" is not an md5`);
-    if (!/^\d+$/.test(e.length))
-      errors.push(`${where}: length "${e.length}" is not a number`);
+    if (!/^[0-9a-f]{32}$/.test(e.md5)) errors.push(`${where}: "${e.md5}" is not an md5`);
+    if (!/^\d+$/.test(e.length)) errors.push(`${where}: length "${e.length}" is not a number`);
 
     const was = seen.get(e.object);
     if (was && was !== e.md5)
@@ -332,9 +359,8 @@ function check({ registryPath, baselinePath, provenance }) {
       );
     seen.set(e.object, e.md5);
 
-    // chain A: the header names a commit; the migration must be that blob there.
-    // A header nobody compares is a claim, and this one is now checked.
-    if (sealSha) {
+    // chain A: the header names a commit; the migration must be that blob there
+    if (sealSha && atSeal.entries.size) {
       const at = atSeal.entries.get(e.migration);
       if (at === undefined)
         errors.push(
@@ -363,14 +389,14 @@ function check({ registryPath, baselinePath, provenance }) {
       );
       continue;
     }
-    let sqlText;
     const sqlRead = readText(e.migration);
-    if (!sqlRead.ok)
-      return {
-        cannotCheck: `cannot read ${e.migration}: ${sqlRead.error}. An unreadable migration is not a matching fingerprint; this exits 2 (cannot check), not 1 (a violation was found).`,
-      };
-    sqlText = sqlRead.text;
-    const body = bodyOf(sqlText, e.object);
+    if (!sqlRead.ok) {
+      cannot.push(
+        `cannot read ${e.migration}: ${sqlRead.error}. An unreadable migration is not a matching fingerprint.`,
+      );
+      continue;
+    }
+    const body = bodyOf(sqlRead.text, e.object);
     if (!body) {
       errors.push(
         `${where}: no definition of ${e.object} in that migration — the fingerprint cannot be recomputed`,
@@ -378,47 +404,41 @@ function check({ registryPath, baselinePath, provenance }) {
       continue;
     }
     checked += 1;
-    if (body.md5 !== e.md5) {
+    if (body.md5 !== e.md5)
       errors.push(
         `${where}: recorded md5 ${e.md5} but the baseline body is ${body.md5} — this fingerprint did not come from the declared baseline`,
       );
-    }
-    if (String(body.length) !== String(e.length)) {
+    if (String(body.length) !== String(e.length))
       errors.push(
         `${where}: recorded length ${e.length} but the baseline body is ${body.length} — the fingerprint is from another body (the #89 shape)`,
       );
-    }
     const latest = lastDef.get(e.object.toLowerCase());
-    if (latest && latest.path !== e.migration) {
+    if (latest && latest.path !== e.migration)
       errors.push(
-        `${where}: stale - the baseline's last definition of ${e.object} is in ${latest.path} (${latest.md5}, ${latest.length}); re-register from there`,
+        `${where}: stale - the last definition of ${e.object} in the tree being merged is in ${latest.path} (${latest.md5}, ${latest.length}); re-register from there`,
       );
-    }
     if (e.status === "guard") {
-      // A run id alone says a build happened somewhere. The commit says which tree it
-      // built. A guard without it is a reference, not evidence (the #90 shape again).
-      if (!/^[0-9a-f]{40}$/.test(e.headSha)) {
+      if (!/^[0-9a-f]{40}$/.test(e.headSha))
         errors.push(
           `${where}: a guard fingerprint must record the head_sha its clean build ran on (40 hex); it says "${e.headSha || "nothing"}"`,
         );
-      }
-      // chain B: the commit, the tree it actually has, and the body it carries.
+      // chain B: the commit, the tree it actually has, and the body it carries
       if (!/^[0-9a-f]{40}$/.test(e.headTree)) {
         errors.push(
           `${where}: a guard fingerprint must record the tree of the commit its clean build ran on (head_tree, 40 hex); it says "${e.headTree || "nothing"}". A commit that is written and never compared is a claim.`,
         );
-      } else if (/^[0-9a-f]{40}$/.test(e.headSha)) {
+      } else if (prov.ok && /^[0-9a-f]{40}$/.test(e.headSha)) {
         const t = prov.tree(e.headSha);
         if (!t.ok)
-          return {
-            cannotCheck: `${where}: ${t.error}. A commit the registry names is not in this repository; fetch it (fetch-depth: 0) or correct the entry. This exits 2 (cannot check), not 1.`,
-          };
-        if (t.tree !== e.headTree)
+          cannot.push(
+            `${where}: ${t.error}. A commit the registry names is not in this repository; fetch it (fetch-depth: 0) or correct the entry.`,
+          );
+        else if (t.tree !== e.headTree)
           errors.push(
             `${where}: recorded head_tree ${e.headTree.slice(0, 12)} but ${e.headSha.slice(0, 12)} has tree ${t.tree.slice(0, 12)}. The tree does not hold.`,
           );
       }
-      const carried = atHead.get(e.headSha);
+      const carried = prov.ok ? atHead.get(e.headSha) : null;
       if (carried) {
         const at = carried.get(e.migration);
         if (at === undefined)
@@ -430,42 +450,67 @@ function check({ registryPath, baselinePath, provenance }) {
             `${where}: at head_sha ${e.headSha.slice(0, 12)} this migration is ${at.slice(0, 12)}, not the recorded ${e.migrationSha.slice(0, 12)}. The clean build did not carry the body the fingerprint was computed from.`,
           );
       }
-      if (!CLEAN_BUILD.test(e.builtFrom)) {
+      if (!CLEAN_BUILD.test(e.builtFrom))
         errors.push(
           `${where}: a guard fingerprint must name the clean build that produced it (db-gates/build-from-scratch@<run id>); it says "${e.builtFrom || "nothing"}" (the #90 shape)`,
         );
-      }
-      if (
-        declared &&
-        e.builtFrom.includes("@") &&
-        !e.builtFrom.endsWith("@0") &&
-        !e.readAt
-      ) {
+      if (declared && e.builtFrom.includes("@") && !e.builtFrom.endsWith("@0") && !e.readAt)
         warnings.push(`${where}: no read date`);
-      }
     }
   }
-  return {
-    errors,
-    warnings,
+
+  return done({
     entries,
     checked,
     declared,
-    seal: sealSha ? { sha: sealSha, tree: sealTree.tree } : null,
+    seal: sealSha ? { sha: sealSha, tree: sealTree } : null,
     builds: [...atHead.keys()].map((sha) => ({
       sha,
       tree: entries.find((e) => e.headSha === sha)?.headTree ?? "",
       count: entries.filter((e) => e.headSha === sha).length,
     })),
-    cannotCheck: null,
-  };
+  });
 }
 
+// Every failure the gate can print, as a kind. A case names the kinds it must
+// produce and the test asserts the SET is exactly that: an exit code plus one
+// phrase is not proof that the phrase caused the exit.
+const KINDS = {
+  md5: /did not come from the declared baseline/,
+  length: /is from another body \(the #89 shape\)/,
+  "edited-migration": /the migration was edited since the fingerprint was recorded/,
+  "no-clean-build": /must name the clean build that produced it/,
+  "no-definition": /no definition of .* in that migration/,
+  "no-head-sha": /must record the head_sha/,
+  "no-head-tree": /must record the tree of the commit/,
+  "head-tree": /The tree does not hold\./,
+  "head-blob": /The clean build did not carry the body/,
+  "one-fingerprint": /one object, one fingerprint/,
+  unregistered: /not in the immutability baseline/,
+  stale: /stale - the last definition of/,
+  h09: /the registry has no "# baseline_commit:" line/,
+  "seal-commit": /which is not a commit in this repository/,
+  "seal-blob": /does not carry this migration|at the declared baseline_commit .* it is/,
+  ancestry: /is not in the history of HEAD/,
+  "no-baseline": /no migration baseline at/,
+  "unreadable-registry": /cannot read the registry/,
+  "not-a-repo": /not a git repository/,
+  shallow: /shallow clone/,
+  "missing-file": /the migration file does not exist/,
+  "unreadable-migration": /cannot read .*\.sql/,
+  "head-not-blob": /is not a blob in this repository/,
+  "write-refuses-rewrite": /this tool will not rewrite it/,
+};
+const kindsOf = (text) =>
+  Object.entries(KINDS)
+    .filter(([, re]) => re.test(text))
+    .map(([k]) => k)
+    .sort();
+
 // The selftest runs THIS GATE as a separate process, on a real git repository, and
-// asserts the exit code AND the message. An earlier version called check() in
-// process with a stand-in for git: that exercised the rules, but not the gate -
-// not its reads, not its git calls, not its summary, not its exit path. A test of
-// a function is not a test of the gate.
+// asserts the exit code AND the exact set of failures. An earlier version called
+// check() in process with a stand-in for git: that exercised the rules, but not
+// the gate - not its reads, not its git calls, not its summary, not its exit path.
 function selftest() {
   const root = mkdtempSync(join(tmpdir(), "guardfp-"));
   const script = fileURLToPath(import.meta.url);
@@ -476,8 +521,7 @@ function selftest() {
     const dir = mkdtempSync(join(root, "r-"));
     const mig = join(dir, "supabase/migrations");
     mkdirSync(mig, { recursive: true });
-    const g = (...args) =>
-      spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    const g = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
     g("init", "-q");
     g("config", "user.email", "selftest@example.invalid");
     g("config", "user.name", "selftest");
@@ -495,11 +539,7 @@ function selftest() {
     const writeBaseline = (entries, header = `# baseline_commit: ${seal}\n`) =>
       writeFileSync(
         baselinePath,
-        header +
-          entries
-            .map(([h, p]) => `${h}  ${p}`)
-            .join("\n") +
-          "\n",
+        header + entries.map(([h, p]) => `${h}  ${p}`).join("\n") + "\n",
       );
     writeBaseline([
       [sha(a), "supabase/migrations/20260101000000_a.sql"],
@@ -519,89 +559,63 @@ function selftest() {
         o.headSha ?? seal,
         o.headTree ?? tree,
       ].join("\t");
-    return {
-      dir,
-      mig,
-      g,
-      a,
-      b,
-      seal,
-      tree,
-      sha,
-      body,
-      entry,
-      baselinePath,
-      registryPath,
-      writeBaseline,
-    };
+    return { dir, mig, g, a, b, seal, tree, sha, body, entry, baselinePath, registryPath, writeBaseline };
   };
 
-  const run = (fx, env = {}) => {
-    const r = spawnSync(process.execPath, [script], {
+  const run = (fx, args = []) => {
+    const r = spawnSync(process.execPath, [script, ...args], {
       cwd: fx.dir,
       encoding: "utf8",
       env: {
         ...process.env,
+        MIGRATIONS_DIR: "supabase/migrations",
         MIGRATIONS_BASELINE: fx.baselinePath,
         GUARD_FINGERPRINTS: fx.registryPath,
         GITHUB_STEP_SUMMARY: "",
-        ...env,
       },
     });
-    return {
-      code: r.status,
-      out: (r.stdout ?? "").trimEnd(),
-      err: (r.stderr ?? "").trimEnd(),
-    };
+    return { code: r.status, out: (r.stdout ?? "").trimEnd(), err: (r.stderr ?? "").trimEnd() };
   };
 
   const GUARD = "db-gates/build-from-scratch@52927797366";
   const cases = [];
-  const add = (name, want, wantOut, mutate) =>
-    cases.push({ name, want, wantOut, mutate });
+  const add = (name, want, wantKinds, mutate) =>
+    cases.push({ name, want, wantKinds: [...wantKinds].sort(), mutate });
+  const reg = (fx, line) =>
+    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${line}\n`);
 
-  add("a clean guard entry passes", 0, "OK: 1 guard fingerprint(s) recomputed from the declared baseline, all match", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ status: "guard", builtFrom: GUARD })}\n`);
-  });
-  add("no declared baseline fails (H09)", 1, 'the registry has no "# baseline_commit:" line', (fx) => {
-    writeFileSync(fx.registryPath, `${fx.entry()}\n`);
-  });
-  add("a hash from another body fails (#89)", 1, "did not come from the declared baseline", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ md5: "eece775e000000000000000000000000" })}\n`);
-  });
-  add("a length from another body fails (#89)", 1, "is from another body (the #89 shape)", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ length: "5219" })}\n`);
-  });
-  add("an edited migration voids the provenance", 1, "the migration was edited since the fingerprint was recorded", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ migrationSha: "0".repeat(64) })}\n`);
-  });
-  add("a guard without a clean build fails (#90)", 1, "must name the clean build that produced it", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ status: "guard", builtFrom: "b5" })}\n`);
-  });
-  add("the key is the signature, not the name", 1, "no definition of public.alpha(text)", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ object: "public.alpha(text)" })}\n`);
-  });
-  add("a guard with no head_sha fails", 1, "must record the head_sha its clean build ran on", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ status: "guard", builtFrom: GUARD, headSha: "" })}\n`);
-  });
-  add("a guard with no head_tree fails", 1, "must record the tree of the commit", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ status: "guard", builtFrom: GUARD, headTree: "" })}\n`);
-  });
-  add("a head_tree that is not that commit's tree fails", 1, "The tree does not hold.", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ status: "guard", builtFrom: GUARD, headTree: "e".repeat(40) })}\n`);
-  });
-  add("a head_sha that is not in the repository cannot be checked", 2, "is not a blob in this repository", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry({ status: "guard", builtFrom: GUARD, headSha: "f".repeat(40) })}\n`);
-  });
-  add("a baseline_commit that is not a commit cannot be checked", 2, "which is not a commit in this repository", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${"9".repeat(40)}\n${fx.entry()}\n`);
-  });
-  add("two fingerprints for one object fail", 1, "one object, one fingerprint", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry()}\n${fx.entry({ md5: "1".repeat(32) })}\n`);
-  });
-  add("an unregistered migration fails", 1, "not in the immutability baseline", (fx) => {
-    // a migration in the tree that the baseline does not record: the fingerprint
-    // would have no declared source at all (the H09 shape)
+  add("a clean guard entry passes", 0, [], (fx) => reg(fx, fx.entry({ status: "guard", builtFrom: GUARD })));
+  add("no declared baseline fails (H09)", 1, ["h09"], (fx) => writeFileSync(fx.registryPath, `${fx.entry()}\n`));
+  add("a hash from another body fails (#89)", 1, ["md5"], (fx) => reg(fx, fx.entry({ md5: "eece775e000000000000000000000000" })));
+  add("a length from another body fails (#89)", 1, ["length"], (fx) => reg(fx, fx.entry({ length: "5219" })));
+  add("an edited migration voids the provenance", 1, ["edited-migration", "seal-blob"], (fx) =>
+    reg(fx, fx.entry({ migrationSha: "0".repeat(64) })),
+  );
+  add("a guard without a clean build fails (#90)", 1, ["no-clean-build"], (fx) =>
+    reg(fx, fx.entry({ status: "guard", builtFrom: "b5" })),
+  );
+  add("the key is the signature, not the name", 1, ["no-definition"], (fx) =>
+    reg(fx, fx.entry({ object: "public.alpha(text)" })),
+  );
+  add("a guard with no head_sha fails", 1, ["no-head-sha"], (fx) =>
+    reg(fx, fx.entry({ status: "guard", builtFrom: GUARD, headSha: "" })),
+  );
+  add("a guard with no head_tree fails", 1, ["no-head-tree"], (fx) =>
+    reg(fx, fx.entry({ status: "guard", builtFrom: GUARD, headTree: "" })),
+  );
+  add("a head_tree that is not that commit's tree fails", 1, ["head-tree"], (fx) =>
+    reg(fx, fx.entry({ status: "guard", builtFrom: GUARD, headTree: "e".repeat(40) })),
+  );
+  add("a head_sha that is not in the repository cannot be checked", 2, ["head-not-blob"], (fx) =>
+    reg(fx, fx.entry({ status: "guard", builtFrom: GUARD, headSha: "f".repeat(40) })),
+  );
+  add("a baseline_commit that is not a commit cannot be checked", 2, ["seal-commit"], (fx) =>
+    writeFileSync(fx.registryPath, `# baseline_commit: ${"9".repeat(40)}\n${fx.entry()}\n`),
+  );
+  add("two fingerprints for one object fail", 1, ["md5", "one-fingerprint"], (fx) =>
+    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry()}\n${fx.entry({ md5: "1".repeat(32) })}\n`),
+  );
+  add("an unregistered migration fails", 1, ["unregistered"], (fx) => {
     const c = join(fx.mig, "20260103000000_c.sql");
     writeFileSync(c, fn("gamma", "BEGIN\n  PERFORM 3;\nEND;"));
     fx.g("add", "-A");
@@ -615,26 +629,15 @@ function selftest() {
       ],
       `# baseline_commit: ${seal2}\n`,
     );
-    const gammaBody = bodyOf(readText(c).text, "public.gamma");
+    const gamma = bodyOf(readText(c).text, "public.gamma");
     writeFileSync(
       fx.registryPath,
       `# baseline_commit: ${seal2}\n` +
-        [
-          "public.gamma",
-          "observed",
-          gammaBody.md5,
-          String(gammaBody.length),
-          "supabase/migrations/20260103000000_c.sql",
-          fx.sha(c),
-          "repo",
-          "2026-12-31",
-          seal2,
-          tree2,
-        ].join("\t") +
+        ["public.gamma", "observed", gamma.md5, String(gamma.length), "supabase/migrations/20260103000000_c.sql", fx.sha(c), "repo", "2026-12-31", seal2, tree2].join("\t") +
         "\n",
     );
   });
-  add("an entry pointing at an earlier body is stale", 1, "stale - the baseline's last definition", (fx) => {
+  add("an entry pointing at an earlier body is stale", 1, ["stale"], (fx) => {
     const c = join(fx.mig, "20260103000000_c.sql");
     writeFileSync(c, fn("alpha", "BEGIN\n  PERFORM 3;\nEND;"));
     fx.g("add", "-A");
@@ -648,12 +651,15 @@ function selftest() {
       ],
       `# baseline_commit: ${seal2}\n`,
     );
-    writeFileSync(fx.registryPath, `# baseline_commit: ${seal2}\n${fx.entry({ headSha: seal2, headTree: fx.g("rev-parse", "HEAD^{tree}").stdout.trim() })}\n`);
+    reg(fx, fx.entry({ headSha: seal2, headTree: fx.g("rev-parse", "HEAD^{tree}").stdout.trim() }));
   });
-  add("a clean build that carried another body fails", 1, "The clean build did not carry the body", (fx) => {
-    // commit 2 rewrites a.sql; the entry keeps the body the seal carries and names
-    // commit 2 as the clean build, so the body the build ran on is not the body the
-    // fingerprint was computed from.
+  // the candidate tree, not just the baseline: a NEW migration that redefines a
+  // registered object makes the old fingerprint stale before it is ever applied
+  add("a new migration in the tree that redefines the object makes the entry stale", 1, ["stale"], (fx) => {
+    writeFileSync(join(fx.mig, "20260103000000_c.sql"), fn("alpha", "BEGIN\n  PERFORM 9;\nEND;"));
+    reg(fx, fx.entry());
+  });
+  add("a clean build that carried another body fails", 1, ["head-blob"], (fx) => {
     const v1 = readText(fx.a).text;
     writeFileSync(fx.a, v1 + "-- rewritten after the seal\n");
     fx.g("add", "-A");
@@ -661,27 +667,26 @@ function selftest() {
     const head2 = fx.g("rev-parse", "HEAD").stdout.trim();
     const tree2 = fx.g("rev-parse", "HEAD^{tree}").stdout.trim();
     fx.g("checkout", "-q", fx.seal, "--", ".");
-    writeFileSync(
-      fx.registryPath,
-      `# baseline_commit: ${fx.seal}\n${fx.entry({ status: "guard", builtFrom: GUARD, headSha: head2, headTree: tree2 })}\n`,
-    );
+    reg(fx, fx.entry({ status: "guard", builtFrom: GUARD, headSha: head2, headTree: tree2 }));
   });
-  add("a missing migration baseline cannot be checked", 2, "no migration baseline at", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry()}\n`);
+  add("a violation is not hidden by a check that could not run (1, not 2)", 1, ["md5", "head-not-blob"], (fx) =>
+    reg(fx, fx.entry({ md5: "eece775e000000000000000000000000", headSha: "f".repeat(40) })),
+  );
+  add("a missing migration baseline cannot be checked", 2, ["no-baseline"], (fx) => {
+    reg(fx, fx.entry());
     fx.baselinePath = join(fx.dir, "does-not-exist.txt");
   });
-  add("an unreadable registry cannot be checked", 2, "cannot read the registry", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry()}\n`);
-    const unreadable = join(fx.dir, "registry-unreadable.txt");
-    writeFileSync(unreadable, `# baseline_commit: ${fx.seal}\n${fx.entry()}\n`);
-    spawnSync("chmod", ["000", unreadable], { encoding: "utf8" });
-    fx.registryPath = unreadable;
+  add("an unreadable registry cannot be checked", 2, ["unreadable-registry"], (fx) => {
+    const p = join(fx.dir, "registry-unreadable.txt");
+    writeFileSync(p, `# baseline_commit: ${fx.seal}\n${fx.entry()}\n`);
+    spawnSync("chmod", ["000", p], { encoding: "utf8" });
+    fx.registryPath = p;
   });
-  add("outside a git repository it cannot check", 2, "not a git repository", (fx) => {
-    writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${fx.entry()}\n`);
+  add("outside a git repository it cannot check", 2, ["not-a-repo"], (fx) => {
+    reg(fx, fx.entry());
     rmSync(join(fx.dir, ".git"), { recursive: true, force: true });
   });
-  add("a shallow clone cannot check", 2, "this is a shallow clone", (fx) => {
+  add("a shallow clone cannot check", 2, ["shallow"], (fx) => {
     const clone = mkdtempSync(join(root, "shallow-"));
     spawnSync("git", ["clone", "-q", "--depth", "1", `file://${fx.dir}`, clone], { encoding: "utf8" });
     writeFileSync(join(clone, "baseline.txt"), readText(fx.baselinePath).text);
@@ -692,30 +697,111 @@ function selftest() {
   });
 
   let failed = 0;
-  for (const [i, c] of cases.entries()) {
-    const fx = makeRepo();
-    if (c.mutate) c.mutate(fx);
-    const got = run(fx);
-    const both = `${got.out}\n${got.err}`;
-    const codeOk = got.code === c.want;
-    const outOk = both.includes(c.wantOut);
-    if (!codeOk || !outOk) failed += 1;
+  const report = (label, want, wantKinds, got) => {
+    const matched = kindsOf(`${got.out}\n${got.err}`);
+    const codeOk = got.code === want;
+    const kindsOk = JSON.stringify(matched) === JSON.stringify(wantKinds);
+    if (!codeOk || !kindsOk) failed += 1;
     const word = (n) => (n === 0 ? "clean" : n === 1 ? "violation" : "cannot check");
     console.log(
-      `CASE ${i + 1}  ${c.name} — expected exit ${c.want} (${word(c.want)}), got ${got.code}${codeOk ? "" : "  <-- wrong exit code"}`,
+      `CASE ${label} — expected exit ${want} (${word(want)}) with ${JSON.stringify(wantKinds)}, got ${got.code} with ${JSON.stringify(matched)}`,
     );
-    console.log(`  expected in the output: ${JSON.stringify(c.wantOut)}`);
     console.log(`  stdout:`);
     for (const line of (got.out || "(nothing)").split("\n")) console.log(`    ${line}`);
     console.log(`  stderr:`);
     for (const line of (got.err || "(nothing)").split("\n")) console.log(`    ${line}`);
-    console.log(`  ${codeOk && outOk ? "PASS" : "FAIL"}${outOk ? "" : "  <-- the expected message is not in the output"}`);
+    console.log(`  ${codeOk && kindsOk ? "PASS" : "FAIL"}`);
+  };
+
+  for (const [i, c] of cases.entries()) {
+    const fx = makeRepo();
+    if (c.mutate) c.mutate(fx);
+    report(`${i + 1}  ${c.name}`, c.want, c.wantKinds, run(fx));
     rmSync(fx.dir, { recursive: true, force: true });
   }
+
+  // ---- the generation cycle: generate, accept, modify, reject ----
+  {
+    const fx = makeRepo();
+    const steps = [];
+    const step = (label, args, want, wantKinds) =>
+      steps.push({ label, got: run(fx, args), want, wantKinds: [...wantKinds].sort() });
+    const n = cases.length;
+    step(`${n + 1}  --write generates a guard entry from the repository`, [
+      "--write",
+      "--object",
+      "public.alpha",
+      "--migration",
+      "supabase/migrations/20260101000000_a.sql",
+      "--status",
+      "guard",
+      "--built-from",
+      GUARD,
+      "--head-sha",
+      fx.seal,
+    ], 0, []);
+    step(`${n + 2}  the gate accepts what --write generated`, [], 0, []);
+    const generated = readText(fx.registryPath).text;
+    writeFileSync(fx.registryPath, generated.replace(/\t([0-9a-f]{32})\t/, "\t" + "1".repeat(32) + "\t"));
+    step(`${n + 3}  a hand-edited md5 in the generated registry is rejected`, [], 1, ["md5"]);
+    writeFileSync(
+      fx.registryPath,
+      generated.replace(/(\t)[0-9a-f]{40}(\n)$/, "$1" + "e".repeat(40) + "$2"),
+    );
+    step(`${n + 4}  a hand-edited head_tree in the generated registry is rejected`, [], 1, ["head-tree"]);
+    writeFileSync(fx.registryPath, generated);
+    step(`${n + 5}  a second --write of the same body is a no-op`, [
+      "--write",
+      "--object",
+      "public.alpha",
+      "--migration",
+      "supabase/migrations/20260101000000_a.sql",
+      "--status",
+      "guard",
+      "--built-from",
+      GUARD,
+      "--head-sha",
+      fx.seal,
+    ], 0, []);
+    step(`${n + 6}  the gate still accepts the untouched entry`, [], 0, []);
+    // --write will not bless a changed body: a new body is a new migration
+    const c = join(fx.mig, "20260103000000_c.sql");
+    writeFileSync(c, fn("alpha", "BEGIN\n  PERFORM 7;\nEND;"));
+    fx.g("add", "-A");
+    fx.g("commit", "-qm", "new body");
+    const seal3 = fx.g("rev-parse", "HEAD").stdout.trim();
+    // the new body has to be in the baseline before --write will look at it: a
+    // fingerprint needs a declared, unmodified migration behind it
+    fx.writeBaseline(
+      [
+        [fx.sha(fx.a), "supabase/migrations/20260101000000_a.sql"],
+        [fx.sha(fx.b), "supabase/migrations/20260102000000_b.sql"],
+        [fx.sha(c), "supabase/migrations/20260103000000_c.sql"],
+      ],
+      `# baseline_commit: ${seal3}\n`,
+    );
+    step(`${n + 7}  --write refuses to rewrite an entry for a new body`, [
+      "--write",
+      "--object",
+      "public.alpha",
+      "--migration",
+      "supabase/migrations/20260103000000_c.sql",
+      "--status",
+      "guard",
+      "--built-from",
+      GUARD,
+      "--head-sha",
+      seal3,
+    ], 1, ["write-refuses-rewrite"]);
+    for (const s of steps) report(s.label, s.want, s.wantKinds, s.got);
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+
+  const total = cases.length + 7;
   console.log(
     failed
-      ? `SELFTEST FAILED: ${failed}/${cases.length}`
-      : `SELFTEST OK: ${cases.length}/${cases.length} (gate run as a process on a real repository; exit code and expected message, every case)`,
+      ? `SELFTEST FAILED: ${failed}/${total}`
+      : `SELFTEST OK: ${total}/${total} (gate run as a process on a real repository; exit code AND the exact set of failures, every case; includes the generate/accept/modify/reject cycle)`,
   );
   rmSync(root, { recursive: true, force: true });
   process.exit(failed ? EXIT.violation : EXIT.clean);
@@ -889,12 +975,17 @@ const result = check({
   registryPath: REGISTRY,
   baselinePath: BASELINE,
 });
-if (result.cannotCheck) {
-  console.error(`FAIL: ${result.cannotCheck}`);
-  finish({ name: GATE, code: EXIT.cannotCheck });
-}
-const { errors, warnings, entries, checked, seal, builds } = result;
+const {
+  errors = [],
+  cannot = [],
+  warnings = [],
+  entries = [],
+  checked = 0,
+  seal = null,
+  builds = [],
+} = result;
 for (const w of warnings) console.log(`WARN: ${w}`);
+for (const m of cannot) console.error(`NOTE: could not check - ${m}`);
 if (errors.length) {
   console.error(
     `FAIL: ${errors.length} problem(s) with the guard fingerprint registry:`,
@@ -916,6 +1007,7 @@ const summary = [
   "## Guard fingerprints",
   "",
   `- ${entries.length} registered, ${checked} recomputed from the baseline`,
+  ...(cannot.length ? ["", "### Could not be checked", ...cannot.map((m) => `- ${m}`)] : []),
   ...(seal ? [`- baseline seal: ${seal.sha} (tree ${seal.tree})`] : []),
   ...builds.map(
     (b) =>
@@ -923,15 +1015,11 @@ const summary = [
   ),
   ...(errors.length ? ["", ...errors.map((e) => `- ${e}`)] : []),
   "",
-  errors.length ? "**FAILED**" : "**OK**",
+  errors.length ? "**FAILED**" : cannot.length ? "**CANNOT CHECK**" : "**OK**",
   "",
 ].join("\n") + "\n";
-if (!errors.length)
+if (!errors.length && !cannot.length)
   console.log(
     `OK: ${checked} guard fingerprint(s) recomputed from the declared baseline, all match`,
   );
-finish({
-  name: GATE,
-  code: errors.length ? EXIT.violation : EXIT.clean,
-  summary,
-});
+finish({ name: GATE, code: result.code, summary });

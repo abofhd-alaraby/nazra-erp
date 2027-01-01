@@ -70,9 +70,9 @@ finish({ name: "my-gate", code: EXIT.clean, summary });
 | البوابة | الملف | `--selftest` |
 |---|---|---|
 | نسخ الترحيلات فريدة | `scripts/db/check-migration-versions.mjs` | — |
-| الترحيل المطبَّق مايتعدّلش | `scripts/db/check-migration-immutability.mjs` | ١٥ حالة، كل حالة بكودها ومخرجها الحرفي |
+| الترحيل المطبَّق مايتعدّلش | `scripts/db/check-migration-immutability.mjs` | ٢٣ حالة، كود الخروج + مجموعة الأسباب + دورة توليد/قبول/تعديل/رفض |
 | مفيش أمر psql في ترحيل | `scripts/db/check-migration-meta-commands.mjs` | — |
-| بصمات الحراس من الأساس المعلن | `scripts/db/check-guard-fingerprints.mjs` | ٢٠ حالة، البوابة كعملية على ريبو حقيقي |
+| بصمات الحراس من الأساس المعلن | `scripts/db/check-guard-fingerprints.mjs` | ٢٩ حالة، البوابة كعملية على ريبو حقيقي، كود + مجموعة أسباب + دورة |
 | `DROP`+`CREATE` بلا `REVOKE` | `scripts/db/check-drop-function-revoke-pattern.mjs` | ٢٠ حالة |
 
 `npm run db:guards:selftest` بيشغّل التلاتة اللي عندها سلبي-تست.
