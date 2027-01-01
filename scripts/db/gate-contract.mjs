@@ -16,9 +16,15 @@
 // finding reads as a reason to go look at the migrations. Measured 2026-12-31 on
 // 259cbd82: five of the five gates exited 1 for an unreadable input and for an
 // unwritable summary.
-import { readFileSync, readdirSync, appendFileSync } from "node:fs";
+import {
+  readFileSync,
+  readdirSync,
+  appendFileSync,
+  statSync,
+} from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { join } from "node:path";
 
 export const EXIT = { clean: 0, violation: 1, cannotCheck: 2 };
 export const MEANING = {
@@ -43,6 +49,52 @@ export function listDir(path) {
   } catch (e) {
     return { ok: false, error: `${path}: ${e.message}` };
   }
+}
+
+// The inventory every gate reads, in one place, so no gate can report a sound
+// inventory it did not have. The type readdir reports is a hint, not evidence: on
+// a filesystem that answers DT_UNKNOWN every entry looks like "not a file", and a
+// .sql skipped that way is a migration the gate did not count. Measured
+// 2027-01-01: check-migration-versions reported "0 .sql files" and exited 0 on
+// such an entry list, i.e. clean without opening a file. Ask the inode instead,
+// and treat an entry that cannot be stat'ed as evidence this run could not read:
+// an incomplete inventory is "cannot check", never a clean one.
+export function classifySqlEntries(dir) {
+  const listing = listDir(dir);
+  if (!listing.ok)
+    return {
+      files: [],
+      others: [],
+      dirs: [],
+      cannotCheck: [
+        `cannot read ${dir}: ${listing.error}. A gate that checked nothing is not a gate.`,
+      ],
+    };
+  const files = [];
+  const others = [];
+  const dirs = [];
+  const cannotCheck = [];
+  for (const entry of listing.entries) {
+    const path = join(dir, entry.name);
+    let stat;
+    try {
+      stat = statSync(path);
+    } catch (e) {
+      cannotCheck.push(
+        `${path}: listed in ${dir} but cannot be stat'ed (${e.message}). It is neither counted nor cleared.`,
+      );
+      continue;
+    }
+    if (stat.isDirectory()) dirs.push(entry.name);
+    else if (stat.isFile() && entry.name.endsWith(".sql")) files.push(entry.name);
+    else others.push(entry.name);
+  }
+  return {
+    files: files.sort(),
+    others: others.sort(),
+    dirs: dirs.sort(),
+    cannotCheck,
+  };
 }
 
 // Same normalisation the baselines use: a checkout that rewrites CRLF must not
@@ -195,12 +247,18 @@ export function writeStepSummary(text) {
 // under one heading makes the log misleading:
 //
 //   NOTE                 a fact about this run that is not a finding (a migration
-//                        removed by a later DROP, a sidecar file, a grandfathered
-//                        exception, a provenance field that is not claimed).
-//   EXPECTED TEST RESULT the output of a selftest case. It is the result we asked
-//                        for, so it must never look like a problem on the run page.
+//                        removed by a later DROP, a sidecar file, an exception that
+//                        is declared and pinned by sha256, a source field the record
+//                        declares as not recorded).
 //   CONFIRMED VIOLATION  the check ran to a verdict and found something wrong.
-//   COULD NOT CHECK      an input was missing or unreadable: no verdict on it.
+//   COULD NOT CHECK      an input that was supposed to be read was missing or
+//                        unreadable: no verdict on it. **This is never a note.**
+//                        A note is for something the record declares up front; an
+//                        input that quietly did not get read is exit 2 in every gate.
+//
+// The fourth lane, EXPECTED TEST RESULT, belongs to the selftest report
+// (selftestResult below), which is where it has a product: the case list and its
+// outcome. A gate run has no expected results, so verdict() does not take them.
 //
 // Measured 2027-01-01 on the DB job page of run 53129409872: a green run carried 16
 // error/warning annotations, every one of them a selftest case printing its
@@ -246,7 +304,6 @@ export function verdict({
   title = name,
   facts = [],
   note = [],
-  expected = [],
   violation = [],
   cannotCheck = [],
 }) {
@@ -258,7 +315,6 @@ export function verdict({
   for (const fact of facts) console.log(fact);
   const lanes = [
     [LANE.note, note],
-    [LANE.expected, expected],
     [LANE.violation, violation],
     [LANE.cannotCheck, cannotCheck],
   ];
@@ -295,7 +351,14 @@ export function verdict({
 
 // Every selftest ends here, so the four counts read the same way in every gate and
 // in the documents: independent cases first, then the steps of a generation cycle.
-export function selftestResult({ name, cases, steps = 0, scope = 0, failed = 0 }) {
+export function selftestResult({
+  name,
+  cases,
+  steps = 0,
+  scope = 0,
+  failed = 0,
+  failures = [],
+}) {
   const total = cases + steps + scope;
   // A scope case tests whether the gate can look at its input at all (a missing
   // directory, an empty one). It is not a case about the rule, so it is counted
@@ -305,6 +368,10 @@ export function selftestResult({ name, cases, steps = 0, scope = 0, failed = 0 }
     ...(scope ? [`${scope} scope cases`] : []),
     ...(steps ? [`${steps} cycle steps`] : []),
   ].join(" + ");
+  // The product of the expected lane: the count and the cases that failed, by name.
+  console.log(`\n${LANE.expected} (${total}):`);
+  console.log(`  ${total - failed}/${total} passed, ${failed} failed (${label})`);
+  for (const f of failures) console.log(`  FAILED: ${f}`);
   console.log(
     `${failed ? "EXPECTED TEST RESULTS: FAILED" : "EXPECTED TEST RESULTS: passed"} — ${total - failed}/${total} (${label})`,
   );

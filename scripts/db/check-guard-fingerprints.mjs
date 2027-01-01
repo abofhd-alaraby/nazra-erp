@@ -64,6 +64,7 @@ import {
   EXIT,
   SELFTEST_ENV,
   annotate,
+  classifySqlEntries,
   readText,
   selftestResult,
   verdict,
@@ -82,6 +83,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
@@ -235,6 +237,7 @@ function check({ registryPath, baselinePath, provenance }) {
   const cannot = []; // a check could not run
   const warnings = [];
   const unrecorded = []; // guard entries that do not claim a read time
+  const sources = []; // the source of every row, stated per row
   const done = (extra = {}) => {
     const e = extra.errors ?? errors;
     const c = extra.cannot ?? cannot;
@@ -296,17 +299,12 @@ function check({ registryPath, baselinePath, provenance }) {
   // across every .sql that will be merged, not only across the baseline. A new
   // migration in this pull request can redefine a registered object, and a
   // fingerprint that stops at the baseline would keep guarding the old body.
-  const tree = listDir(DIR);
-  let treeFiles = null;
-  if (!tree.ok)
-    cannot.push(
-      `cannot read ${DIR}: ${tree.error}. The last definition of each object across the tree being merged cannot be found.`,
-    );
-  else
-    treeFiles = tree.entries
-      .filter((d) => d.isFile() && d.name.endsWith(".sql"))
-      .map((d) => join(DIR, d.name))
-      .sort();
+  // The inventory comes from the shared classifier: an entry that cannot be
+  // classified is "cannot check" here too, because the last definition of an object
+  // may be in the file that was skipped.
+  const tree = classifySqlEntries(DIR);
+  cannot.push(...tree.cannotCheck);
+  const treeFiles = tree.files.map((n) => join(DIR, n));
 
   // ---- the registry's own baseline_commit, compared and not just declared ----
   const prov = provenance ?? realProvenance();
@@ -368,13 +366,23 @@ function check({ registryPath, baselinePath, provenance }) {
 
   const seen = new Map();
   const objects = [...new Set(entries.map((e) => e.object))];
-  const lastDefs = treeFiles ? lastDefinitions(objects, treeFiles) : { last: new Map() };
+  const lastDefs = lastDefinitions(objects, treeFiles);
   if (lastDefs.error) cannot.push(lastDefs.error);
   const lastDef = lastDefs.last ?? new Map();
 
   let checked = 0;
   for (const e of entries) {
     const where = `${e.object || "(no object)"} in ${e.migration || "(no migration)"}`;
+    // Every row states its own source. The registry is not evidence about itself:
+    // the commit, the tree and the migration blob are read out of git, and the run
+    // id is named as a pointer that this gate cannot verify without the network.
+    sources.push(
+      `${where}: source = ${
+        e.status === "guard"
+          ? `run ${e.builtFrom || "(none)"} (a pointer, not verified offline) · head ${e.headSha || "(none)"} tree ${e.headTree || "(none)"} (verified against git) · read_at ${e.readAt || "(none)"}`
+          : `repo text of ${e.migration || "(no migration)"} (fingerprint recomputed)`
+      }`,
+    );
     if (!e.object || !e.status || !e.md5 || !e.length || !e.migration || !e.migrationSha) {
       errors.push(
         `${where}: entry is missing a column (object, status, md5, length, migration, migration_sha256)`,
@@ -383,6 +391,14 @@ function check({ registryPath, baselinePath, provenance }) {
     }
     if (!["guard", "observed"].includes(e.status))
       errors.push(`${where}: status "${e.status}" is not guard|observed`);
+    if (
+      e.status === "observed" &&
+      e.builtFrom !== "repo" &&
+      e.builtFrom !== UNRECORDED
+    )
+      errors.push(
+        `${where}: an observed entry's source is "repo" (the migration text this tool recomputed it from) or "${UNRECORDED}"; it says "${e.builtFrom}". A row with no stated source is a row nobody can check.`,
+      );
     if (!/^[0-9a-f]{32}$/.test(e.md5)) errors.push(`${where}: "${e.md5}" is not an md5`);
     if (!/^\d+$/.test(e.length)) errors.push(`${where}: length "${e.length}" is not a number`);
 
@@ -522,6 +538,7 @@ function check({ registryPath, baselinePath, provenance }) {
     entries,
     checked,
     unrecorded,
+    sources,
     declared,
     seal: sealSha ? { sha: sealSha, tree: sealTree } : null,
     builds: [...atHead.keys()].map((sha) => ({
@@ -565,6 +582,8 @@ const KINDS = {
   "one-run": /name .* different clean builds|name .* different read times/,
   "run-mismatch": /is not the run this process is in/,
   "summary-unwritable": /cannot append to GITHUB_STEP_SUMMARY/,
+  unclassifiable: /cannot be stat'ed/,
+  "source-unknown": /A row with no stated source/,
   "baseline-tree": /the registry names baseline_tree .* does not hold/,
 };
 const kindsOf = (text) =>
@@ -777,6 +796,13 @@ function selftest() {
     fx.registryPath = join(clone, "registry.txt");
   });
 
+  add("an entry that cannot be stat'ed cannot be checked", 2, ["unclassifiable"], (fx) => {
+    reg(fx, fx.entry());
+    symlinkSync(join(fx.mig, "gone.sql"), join(fx.mig, "20260103000000_dangling.sql"));
+  });
+  add("an observed row with no stated source is rejected", 1, ["source-unknown"], (fx) =>
+    reg(fx, fx.entry({ builtFrom: "somewhere" })),
+  );
   add("a registry that is not there cannot be checked", 2, ["registry-missing"], (fx) => {
     rmSync(fx.registryPath, { force: true });
   });
@@ -1137,6 +1163,7 @@ const {
   cannot = [],
   warnings = [],
   unrecorded = [],
+  sources = [],
   entries = [],
   checked = 0,
   seal = null,
@@ -1145,6 +1172,7 @@ const {
 
 const facts = [
   `${entries.length} registered, ${checked} recomputed from the baseline`,
+  ...sources,
   ...(seal ? [`baseline seal: ${seal.sha} (tree ${seal.tree})`] : []),
   ...builds.map(
     (b) => `clean build: ${b.sha} (tree ${b.tree}), ${b.count} fingerprint(s)`,

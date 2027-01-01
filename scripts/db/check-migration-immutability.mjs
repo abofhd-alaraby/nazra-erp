@@ -72,6 +72,7 @@ import {
   EXIT,
   SELFTEST_ENV,
   annotate,
+  classifySqlEntries,
   readText,
   selftestResult,
   verdict,
@@ -92,6 +93,7 @@ import {
   writeFileSync,
   rmSync,
   appendFileSync,
+  symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -230,18 +232,12 @@ function check() {
   // Read first, decide after: a violation found here is reported even when
   // something else in the same run cannot be read. "Cannot check" never hides a
   // finding, and a finding never hides what could not be checked.
-  const listed = listDir(DIR);
-  if (!listed.ok)
-    return done({
-      cannot: [
-        `cannot read ${DIR}: ${listed.error}. A gate that checked nothing is not a gate.`,
-      ],
-    });
-  for (const d of listed.entries)
-    if (d.isDirectory())
-      violations.push(
-        `${join(DIR, d.name)} is a directory. A migration in a subdirectory is neither applied by the runner nor checked here. Move it into ${DIR}/ or delete it.`,
-      );
+  const inventory = classifySqlEntries(DIR);
+  cannot.push(...inventory.cannotCheck);
+  for (const name of inventory.dirs)
+    violations.push(
+      `${join(DIR, name)} is a directory. A migration in a subdirectory is neither applied by the runner nor checked here. Move it into ${DIR}/ or delete it.`,
+    );
 
   const repo = gitRepo();
   const dirRel = repo.ok ? repoDirOf(repo) : { error: repo.error };
@@ -251,12 +247,11 @@ function check() {
 
   const present = new Map(); // repo-relative path -> sha256
   const unreadable = new Set();
-  for (const d of listed.entries) {
-    if (!d.isFile() || !d.name.endsWith(".sql")) continue;
-    const abs = resolve(DIR, d.name);
+  for (const name of inventory.files) {
+    const abs = resolve(DIR, name);
     const rel = root
       ? relative(root, abs).split(sep).join("/")
-      : join(DIR, d.name);
+      : join(DIR, name);
     const text = readText(abs);
     if (!text.ok) {
       unreadable.add(rel);
@@ -385,7 +380,7 @@ function check() {
       );
     notes.push(`declared new migrations: ${declared.size}`);
     notes.push(
-      `inventory: ${present.size} .sql = ${baseline.size} applied + ${declared.size} declared new`,
+      `inventory: ${present.size} .sql = ${baseline.size} applied + ${declared.size} declared new${inventory.cannotCheck.length ? ` · ${inventory.cannotCheck.length} entr(y/ies) in ${DIR} could not be counted` : ""}`,
     );
   }
 
@@ -546,11 +541,11 @@ function write() {
       }
     }
   }
-  const presentNow = listDir(DIR);
-  if (presentNow.ok) {
-    const diff = presentNow.entries
-      .filter((d) => d.isFile() && d.name.endsWith(".sql"))
-      .map((d) => relative(repo.root, resolve(DIR, d.name)).split(sep).join("/"))
+  const presentNow = classifySqlEntries(DIR);
+  for (const m of presentNow.cannotCheck) console.error(`NOTE: ${m}`);
+  if (!presentNow.cannotCheck.length) {
+    const diff = presentNow.files
+      .map((d) => relative(repo.root, resolve(DIR, d)).split(sep).join("/"))
       .filter((p) => !sealed.entries.has(p));
     if (diff.length)
       console.log(
@@ -646,6 +641,7 @@ const KINDS = {
   "unreadable-baseline": /cannot read the baseline/,
   "unreadable-file": /cannot read .*\.sql/,
   "baseline-tree": /the baseline names tree .* this one does not hold/,
+  unclassifiable: /cannot be stat'ed/,
   "summary-unwritable": /cannot append to GITHUB_STEP_SUMMARY/,
 };
 const kindsOf = (text) =>
@@ -805,6 +801,13 @@ function selftest() {
   add("an edited migration with an unreadable declared list is still a violation", 1, ["edited", "unreadable-declared"], (fx) => {
     writeFileSync(fx.a, "create table a();\n-- edited\n");
     spawnSync("chmod", ["000", fx.declaredPath], { encoding: "utf8" });
+  });
+  add("an entry that cannot be stat'ed cannot be checked", 2, ["unclassifiable"], (fx) => {
+    symlinkSync(join(fx.mig, "gone.sql"), join(fx.mig, "20260103000000_dangling.sql"));
+  });
+  add("a violation is not hidden by an entry that cannot be stat'ed (1, not 2)", 1, ["edited", "unclassifiable"], (fx) => {
+    writeFileSync(fx.a, "create table a();\n-- edited\n");
+    symlinkSync(join(fx.mig, "gone.sql"), join(fx.mig, "20260103000000_dangling.sql"));
   });
   // ---- the baseline_tree column: a tree that is written and not compared is a claim
   add("a baseline_tree that does not hold is rejected", 1, ["baseline-tree"], (fx) => {

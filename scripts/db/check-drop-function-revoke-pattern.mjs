@@ -50,6 +50,7 @@ import {
   mkdtempSync,
   writeFileSync,
   rmSync,
+  symlinkSync,
 } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +59,7 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
   annotate,
+  classifySqlEntries,
   readText,
   selftestResult,
   verdict,
@@ -247,96 +249,101 @@ function pattern(files) {
 }
 
 // one entry point for the real directory and for the fixtures, so the scope and
-// read-failure cases below exercise the same code the gate runs
+// read-failure cases below exercise the same code the gate runs.
+//
+// Every problem this run has goes into one of two buckets and the code is computed
+// once, at the end. An earlier version returned early from the baseline checks,
+// which threw away a pattern it had already found: a missing exception list made a
+// proven DROP+CREATE report "cannot check" and the finding disappeared.
 function evaluate(
   dir,
   { baselinePath = UNANALYSED_BASELINE, pinnedSha = BASELINE_SHA256 } = {},
 ) {
-  if (!existsSync(dir))
-    return {
-      code: 2,
-      reason: `cannot read ${dir} - a gate that checked nothing is not a gate`,
-    };
-  let files;
-  try {
-    files = readdirSync(dir)
-      .filter((f) => f.endsWith(".sql"))
-      .sort()
-      .map((f) => join(dir, f));
-  } catch (e) {
-    return { code: 2, reason: `cannot list ${dir}: ${e.message}` };
-  }
+  const cannotCheck = [];
+  const inventory = classifySqlEntries(dir);
+  cannotCheck.push(...inventory.cannotCheck);
+  const files = inventory.files.map((f) => join(dir, f));
   if (!files.length)
-    return {
-      code: 2,
-      reason: `no .sql files in ${dir} - a gate that checked nothing is not a gate`,
-    };
+    cannotCheck.push(
+      `no .sql files in ${dir} - a gate that checked nothing is not a gate`,
+    );
+
   const { readErrors, unanalysed } = scan(files);
   const { bad, removed } = pattern(files);
+
   // a construct this scan cannot parse is not clean. The only exception is a file
   // listed by sha256 in unanalysed-baseline.txt with its reason written next to
   // it, and editing that file takes the exception away.
   const grandfathered = new Map();
+  let baselineUsable = true;
   if (pinnedSha && pinnedSha !== "PINNED") {
     if (!existsSync(baselinePath)) {
-      return {
-        code: 2,
-        reason: `${baselinePath} is missing; the pinned hash in this script says it should exist`,
-      };
-    }
-    let actual = null;
-    try {
-      actual = sha256(baselinePath);
-    } catch (e) {
-      return { code: 2, reason: `cannot read ${baselinePath}: ${e.message}` };
-    }
-    if (actual !== pinnedSha) {
-      return {
-        code: 2,
-        reason: `${baselinePath} changed (pinned ${pinnedSha.slice(0, 12)}, now ${String(actual).slice(0, 12)}). An exception list is edited on purpose: update BASELINE_SHA256 in this script in the same commit and say why in the message.`,
-      };
+      cannotCheck.push(
+        `${baselinePath} is missing; the pinned hash in this script says it should exist. Nothing can be grandfathered until it is back.`,
+      );
+      baselineUsable = false;
+    } else {
+      let actual = null;
+      try {
+        actual = sha256(baselinePath);
+      } catch (e) {
+        cannotCheck.push(`cannot read ${baselinePath}: ${e.message}`);
+        baselineUsable = false;
+      }
+      if (baselineUsable && actual !== pinnedSha) {
+        cannotCheck.push(
+          `${baselinePath} changed (pinned ${pinnedSha.slice(0, 12)}, now ${String(actual).slice(0, 12)}). An exception list is edited on purpose: update BASELINE_SHA256 in this script in the same commit and say why in the message.`,
+        );
+        baselineUsable = false;
+      }
     }
   }
-  if (existsSync(baselinePath)) {
+  if (baselineUsable && existsSync(baselinePath)) {
     const baselineText = readText(baselinePath);
-    if (!baselineText.ok)
-      return { code: 2, reason: `cannot read ${baselinePath}: ${baselineText.error}` };
-    for (const line of baselineText.text.split("\n")) {
-      const t = line.trim();
-      if (!t || t.startsWith("#")) continue;
-      const f = line.split("\t");
-      const [hash, path, addedBy, reason] = f;
-      if (
-        f.length !== 4 ||
-        !/^[0-9a-f]{64}$/.test(hash ?? "") ||
-        !path ||
-        !addedBy ||
-        !reason
-      ) {
-        return {
-          code: 2,
-          reason: `${baselinePath} has a line without four tab-separated fields (sha256, path, added-by, reason): ${t}`,
-        };
+    if (!baselineText.ok) {
+      cannotCheck.push(`cannot read ${baselinePath}: ${baselineText.error}`);
+      baselineUsable = false;
+    } else {
+      for (const line of baselineText.text.split("\n")) {
+        const t = line.trim();
+        if (!t || t.startsWith("#")) continue;
+        const f = line.split("\t");
+        const [hash, path, addedBy, reason] = f;
+        if (
+          f.length !== 4 ||
+          !/^[0-9a-f]{64}$/.test(hash ?? "") ||
+          !path ||
+          !addedBy ||
+          !reason
+        ) {
+          cannotCheck.push(
+            `${baselinePath} has a line without four tab-separated fields (sha256, path, added-by, reason): ${t}`,
+          );
+          baselineUsable = false;
+          break;
+        }
+        if (reason.trim().length < 10) {
+          cannotCheck.push(
+            `${baselinePath}: the reason for ${path} is too short to be a reason: "${reason}"`,
+          );
+          baselineUsable = false;
+          break;
+        }
+        grandfathered.set(path, hash);
       }
-      if (reason.trim().length < 10) {
-        return {
-          code: 2,
-          reason: `${baselinePath}: the reason for ${path} is too short to be a reason: "${reason}"`,
-        };
+      if (baselineUsable && grandfathered.size > MAX_UNANALYSED) {
+        cannotCheck.push(
+          `${baselinePath} has ${grandfathered.size} entries, over the cap of ${MAX_UNANALYSED}. An exception list that keeps growing is a parser that needs work, not a list that needs lines.`,
+        );
+        baselineUsable = false;
       }
-      grandfathered.set(path, hash);
-    }
-    if (grandfathered.size > MAX_UNANALYSED) {
-      return {
-        code: 2,
-        reason: `${baselinePath} has ${grandfathered.size} entries, over the cap of ${MAX_UNANALYSED}. An exception list that keeps growing is a parser that needs work, not a list that needs lines.`,
-      };
     }
   }
+
   const known = [];
   const unknown = [];
   for (const u of unanalysed) {
-    const h = grandfathered.get(u.file);
+    const h = baselineUsable ? grandfathered.get(u.file) : null;
     let current = null;
     try {
       current = sha256(u.file);
@@ -346,13 +353,28 @@ function evaluate(
     if (h && h === current) known.push(u);
     else unknown.push(u);
   }
+  for (const r of readErrors)
+    cannotCheck.push(`${r.file}: ${r.message}`);
+  for (const u of unknown)
+    cannotCheck.push(
+      `${u.file} has ${u.count} ${u.what} statement(s) inside a dollar-quoted body - this scan does not parse them`,
+    );
+
   // A proven violation is not hidden by a file this run could not read, and a
   // file it could not read is not hidden by a violation: both are reported, and
   // the code says the stronger thing that is true (docs/governance/GATE_CONTRACT.md).
-  let code = 0;
-  if (bad.length) code = 1;
-  else if (readErrors.length || unknown.length) code = 2;
-  return { code, bad, removed, readErrors, unanalysed: unknown, known, files };
+  const code = bad.length ? 1 : cannotCheck.length ? 2 : 0;
+  return {
+    code,
+    bad,
+    removed,
+    readErrors,
+    unanalysed: unknown,
+    known,
+    files,
+    dirs: inventory.dirs,
+    cannotCheck,
+  };
 }
 
 function selftest() {
@@ -515,7 +537,7 @@ function selftest() {
           "20260101000000_a.sql",
           `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}`,
         ],
-        ["20260199000000_broken.sql", null],
+        ["20260199000000_broken.sql", "UNREADABLE"],
       ],
       1,
       ["f"],
@@ -524,9 +546,18 @@ function selftest() {
       "an unreadable file is a read failure, not a clean run",
       [
         ["20260101000000_a.sql", fn("f(a uuid)")],
-        ["20260199000000_broken.sql", null],
+        ["20260199000000_broken.sql", "UNREADABLE"],
       ],
       2,
+      [],
+    ],
+    [
+      "a directory whose name ends in .sql is a note, not a scan",
+      [
+        ["20260101000000_a.sql", fn("f(a uuid)")],
+        ["20260199000000_dir.sql", null],
+      ],
+      0,
       [],
     ],
     [
@@ -587,6 +618,29 @@ function selftest() {
         ).join(""),
       }),
     ],
+    [
+      "an entry that cannot be stat'ed cannot be checked",
+      [
+        ["20260101000000_a.sql", fn("f(a uuid)")],
+        ["20260199000000_dangling.sql", "DANGLING"],
+      ],
+      2,
+      [],
+    ],
+    [
+      "a pattern is not hidden by an unusable exception list (1, not 2)",
+      [
+        [
+          "20260101000000_a.sql",
+          `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}`,
+        ],
+      ],
+      1,
+      ["f"],
+      () => ({
+        content: `${"a".repeat(64)}\tsupabase/migrations/20260101000000_a.sql\tno-reason-field\n`,
+      }),
+    ],
     ["an empty migrations directory fails (exit 2)", [], 2, []],
     ["a missing migrations directory fails (exit 2)", null, 2, []],
   ];
@@ -605,6 +659,14 @@ function selftest() {
           // a directory whose name ends in .sql: readdirSync lists it, readFileSync
           // fails on it. That is the unreadable-input case, for real.
           mkdirSync(join(mig, n), { recursive: true });
+        } else if (body === "UNREADABLE") {
+          // a real file the gate cannot open: the read-failure case
+          write(n, "select 1;\n");
+          spawnSync("chmod", ["000", join(mig, n)], { encoding: "utf8" });
+        } else if (body === "DANGLING") {
+          // listed by readdir, and stat cannot follow it: the entry the gate can
+          // neither count nor clear
+          symlinkSync(join(mig, "gone.sql"), join(mig, n));
         } else {
           write(n, body);
         }
@@ -683,21 +745,12 @@ function selftest() {
 
 if (process.argv.includes("--selftest")) selftest();
 
-const { reason, bad, removed, readErrors, unanalysed, known, files } =
-  evaluate(DIR);
+const { bad, removed, known, files, dirs, cannotCheck } = evaluate(DIR);
 
 const violation = (bad ?? []).map(
   (b) =>
     `${b.name} - created in ${b.createdIn}, dropped in ${b.droppedIn.join(", ")}: dropped and re-created with no REVOKE from PUBLIC after the CREATE. Add: revoke all on function ${b.name}(...) from public, anon;`,
 );
-const cannotCheck = [
-  ...(reason ? [reason] : []),
-  ...(readErrors ?? []).map((r) => `${r.file} could not be read: ${r.message}`),
-  ...(unanalysed ?? []).map(
-    (u) =>
-      `${u.file} has ${u.count} ${u.what} statement(s) inside a dollar-quoted body - this scan does not parse them`,
-  ),
-];
 const note = [
   ...(known ?? []).map(
     (k) =>
@@ -706,6 +759,10 @@ const note = [
   ...(removed ?? []).map(
     (r) =>
       `${r.name} was dropped after its last create in ${r.droppedIn.join(", ")} - removed, not a violation`,
+  ),
+  ...(dirs ?? []).map(
+    (d) =>
+      `${join(DIR, d)} is a directory whose name ends in .sql: nothing applies it and this scan does not read it. Not a migration, and not scanned.`,
   ),
 ];
 const facts = [

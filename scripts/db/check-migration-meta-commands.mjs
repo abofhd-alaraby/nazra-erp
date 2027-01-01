@@ -33,13 +33,13 @@
 import {
   SELFTEST_ENV,
   annotate,
-  listDir,
+  classifySqlEntries,
   readText,
   selftestResult,
   verdict,
 } from "./gate-contract.mjs";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,17 +54,11 @@ const argv = process.argv.slice(2);
 function scan(dir) {
   const hits = [];
   const cannot = [];
-  const listing = listDir(dir);
-  if (!listing.ok) {
-    cannot.push(
-      `cannot read ${dir}: ${listing.error}. A gate that checked nothing is not a gate.`,
-    );
-    return { hits, cannot, scanned: 0 };
-  }
-  const files = listing.entries
-    .filter((d) => d.isFile() && d.name.endsWith(".sql"))
-    .map((d) => d.name)
-    .sort();
+  // The inventory comes from the shared classifier, so an entry that cannot be
+  // classified is "cannot check" here too: a gate that skips a .sql it could not
+  // look at would report a clean inventory it did not have.
+  const { files, cannotCheck } = classifySqlEntries(dir);
+  cannot.push(...cannotCheck);
   if (!files.length) {
     cannot.push(`no .sql files in ${dir} — a gate that checked nothing is not a gate`);
     return { hits, cannot, scanned: 0 };
@@ -114,6 +108,13 @@ function selftest() {
       spawnSync("chmod", ["000", p], { encoding: "utf8" });
     },
   );
+  add("an entry that cannot be stat'ed cannot be checked", 2, "cannot be stat'ed", (d) => {
+    symlinkSync(join(d, "gone.sql"), join(d, "20260103000000_dangling.sql"));
+  });
+  add("a hit is not hidden by an entry that cannot be stat'ed (1, not 2)", 1, "starts with \\set", (d) => {
+    writeFileSync(join(d, "20260102000000_b.sql"), "\\set ON_ERROR_STOP on\n");
+    symlinkSync(join(d, "gone.sql"), join(d, "20260103000000_dangling.sql"));
+  });
   add("an unwritable summary turns a clean verdict into 2", 2, "cannot append to GITHUB_STEP_SUMMARY", () => {}, {
     summaryBlocked: true,
   });

@@ -15,7 +15,7 @@ import {
   LANE,
   SELFTEST_ENV,
   annotate,
-  listDir,
+  classifySqlEntries,
   selftestResult,
   verdict,
 } from "./gate-contract.mjs";
@@ -24,7 +24,6 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -40,43 +39,8 @@ const VERSION = /^(\d{14})_/;
 // whether that is a warning or a hard failure belongs to the caller.
 const FAIL_ON_SIDECAR = process.argv.includes("--fail-on-sidecar-collision");
 
-// The type readdir reports is a hint, not evidence. A filesystem that answers
-// DT_UNKNOWN makes every entry look like "not a file", and a .sql skipped that way
-// is a migration the gate did not count - it would report "0 .sql files" and exit
-// clean. Ask the inode, and treat an entry that cannot be stat'ed as evidence this
-// run could not read, not as a file it cleared.
-function classify(dir) {
-  const listing = listDir(dir);
-  if (!listing.ok)
-    return {
-      files: [],
-      others: [],
-      cannotCheck: [
-        `cannot read ${dir}: ${listing.error}. A gate that checked nothing is not a gate.`,
-      ],
-    };
-  const files = [];
-  const others = [];
-  const cannotCheck = [];
-  for (const entry of listing.entries) {
-    const path = join(dir, entry.name);
-    let stat;
-    try {
-      stat = statSync(path);
-    } catch (e) {
-      cannotCheck.push(
-        `${path}: listed in ${dir} but cannot be stat'ed (${e.message}). It is neither counted nor cleared.`,
-      );
-      continue;
-    }
-    if (stat.isFile() && entry.name.endsWith(".sql")) files.push(entry.name);
-    else others.push(entry.name);
-  }
-  return { files: files.sort(), others: others.sort(), cannotCheck };
-}
-
 function evaluate(dir, { failOnSidecar = FAIL_ON_SIDECAR } = {}) {
-  const { files, others, cannotCheck } = classify(dir);
+  const { files, others, dirs, cannotCheck } = classifySqlEntries(dir);
   if (!files.length)
     cannotCheck.push(
       `no .sql files in ${dir} - a gate that checked nothing is not a gate`,
@@ -121,7 +85,7 @@ function evaluate(dir, { failOnSidecar = FAIL_ON_SIDECAR } = {}) {
   );
   const facts = [
     `${files.length} .sql migration(s), ${byVersion.size} distinct version(s)`,
-    `${others.length} other entr(y/ies) in ${dir}, not applied by the CLI`,
+    `${others.length + dirs.length} other entr(y/ies) in ${dir} (not .sql files), not applied by the CLI`,
   ];
   return { files, others, facts, note, violation, cannotCheck };
 }
