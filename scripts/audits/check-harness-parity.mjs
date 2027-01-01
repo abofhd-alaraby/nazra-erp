@@ -18,8 +18,6 @@ const ALLOWED_DIFFERENCES = new Map([
   // name -> reason it may differ from the migration
   ['post_document_atomic', 'stub: the harness has no accounting configuration tables'],
   ['create_journal_for_expense', 'stub: depends on chart_of_accounts, posting_account_map, fiscal_periods and journal_entries'],
-  ['check_permission_item', 'stub: the real body pulls in effective_permission_item and the permission tables, which the harness does not carry'],
-  ['has_role', 'stub: the real body reads user_roles with tenant scoping the harness simplifies'],
   ['get_current_tenant', 'stub: the real body reads a session setting the harness does not model'],
   ['guard_user_roles_custom_role', 'stub: same rule, hand-written; the custom_roles columns it needs are added by the harness'],
   ['pin_cash_register_balance', 'stub: the real body is a trigger on cash_registers the harness replaces'],
@@ -41,16 +39,20 @@ function functionsIn(text, pattern) {
   while ((m = re.exec(text)) !== null) {
     const name = m[1].toLowerCase();
     const start = m.index;
-    // A function body ends at whichever terminator comes first: $function$; or $$;.
-    // The offset belongs to the terminator that was actually found, so it is added per
-    // candidate rather than by position in a filtered array.
-    const ends = [];
-    const a = text.indexOf('$function$;', start);
-    const b = text.indexOf('$$;', start);
-    if (a >= 0) ends.push(a + '$function$;'.length);
-    if (b >= 0) ends.push(b + '$$;'.length);
-    if (ends.length === 0) continue;
-    const end = Math.min(...ends);
+    // The body is delimited by the dollar-quote tag this function opened with, and closes at
+    // the next occurrence of that same tag. Searching for "$function$;" and "$$;" is not the
+    // same thing: a body that ends "$function$" with the ";" on the next line (20261204075100
+    // writes them that way) runs past its own end into the next function, and the comparison
+    // is then made on text that is not the body. The tag is read from AS <tag>.
+    const tagMatch = /\bAS\s+(\$[A-Za-z_]*\$)/i.exec(text.slice(start));
+    if (!tagMatch) continue;
+    const tag = tagMatch[1];
+    const bodyStart = start + tagMatch.index + tagMatch[0].length;
+    const close = text.indexOf(tag, bodyStart);
+    if (close < 0) continue;
+    let end = close + tag.length;
+    while (end < text.length && /\s/.test(text[end])) end += 1;
+    if (text[end] === ';') end += 1;
     if (end <= start) continue;
     out.set(name, text.slice(start, end)); // last definition wins
   }

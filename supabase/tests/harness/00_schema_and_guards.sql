@@ -33,15 +33,106 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
    WHERE ut.user_id = auth.uid() AND ut.is_default = true LIMIT 1
 $$;
 
-CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role public.app_role) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT EXISTS (SELECT 1 FROM public.user_roles
-                  WHERE user_id = _user_id AND role = _role
-                    AND tenant_id = public.get_current_tenant())
+CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role app_role)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles
+    WHERE user_id = _user_id
+      AND role = _role
+      AND tenant_id = public.get_current_tenant()
+  );
 $$;
 
-CREATE OR REPLACE FUNCTION public.check_permission_item(_item text) RETURNS boolean
-LANGUAGE sql STABLE AS $$ SELECT false $$;
+-- The permission chain, verbatim from the migrations: check_permission_item is the gate every
+-- RLS policy and every permission check calls, so a harness that answers a different question
+-- measures nothing. It reads effective_permission_item, which reads these three tables.
+CREATE TABLE IF NOT EXISTS public.permission_catalog (
+  key text PRIMARY KEY,
+  section text,
+  label_ar text,
+  label_en text);
+
+CREATE TABLE IF NOT EXISTS public.role_permission_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL,
+  role_id uuid NOT NULL REFERENCES public.custom_roles(id),
+  item_key text NOT NULL REFERENCES public.permission_catalog(key),
+  allowed boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (role_id, item_key));
+
+CREATE TABLE IF NOT EXISTS public.user_permission_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  item_key text NOT NULL REFERENCES public.permission_catalog(key),
+  allowed boolean NOT NULL,
+  created_by uuid,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, user_id, item_key));
+
+CREATE OR REPLACE FUNCTION public.effective_permission_item(_user_id uuid, _item_key text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_tenant uuid;
+  v_user_allowed boolean;
+  v_role uuid;
+  v_role_allowed boolean;
+begin
+  -- an admin can never be blocked, whatever overrides exist
+  if public.has_role(_user_id, 'admin'::public.app_role) then
+    return true;
+  end if;
+
+  v_tenant := public.get_current_tenant();
+
+  select allowed into v_user_allowed
+    from public.user_permission_items
+   where user_id = _user_id and item_key = _item_key and tenant_id = v_tenant
+   limit 1;
+
+  if v_user_allowed is not null then
+    return v_user_allowed;
+  end if;
+
+  select custom_role_id into v_role
+    from public.user_roles
+   where user_id = _user_id and tenant_id = v_tenant
+   limit 1;
+
+  if v_role is null then
+    return false;
+  end if;
+
+  select allowed into v_role_allowed
+    from public.role_permission_items
+   where role_id = v_role and item_key = _item_key
+   limit 1;
+
+  return coalesce(v_role_allowed, false);
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.check_permission_item(_item_key text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select public.effective_permission_item(auth.uid(), _item_key);
+$function$
+;
 
 CREATE OR REPLACE FUNCTION private.has_posted_journal(_type text, _id uuid) RETURNS boolean
 LANGUAGE sql STABLE AS $$ SELECT false $$;
