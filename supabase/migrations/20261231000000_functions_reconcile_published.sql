@@ -138,7 +138,7 @@ DECLARE
 BEGIN
   PERFORM set_config('app.writer', 'approve_invoice_posted', true);
 
-  SELECT i.id, i.tenant_id, i.invoice_number, i.created_by, i.status, i.approval_status, i.total_amount
+  SELECT i.id, i.tenant_id, i.invoice_number, i.created_by, i.status, i.approval_status, i.total_amount, i.invoice_date
     INTO v_inv
     FROM public.invoices i WHERE i.id = _invoice_id
     FOR UPDATE;
@@ -208,6 +208,7 @@ BEGIN
     _invoice_id,
     jsonb_build_object(
       'tenant_id', v_inv.tenant_id,
+      'journal_date', v_inv.invoice_date,
       'description', 'فاتورة مبيعات رقم ' || COALESCE(v_inv.invoice_number, _invoice_id::text)
                      || ' - ' || COALESCE((SELECT c.name FROM public.customers c
                                               JOIN public.invoices i ON i.customer_id = c.id
