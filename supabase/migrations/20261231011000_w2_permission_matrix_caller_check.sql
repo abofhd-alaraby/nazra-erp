@@ -106,7 +106,9 @@ where n.nspname = 'public' and p.oid::regprocedure::text in (
   'count_users_with_sensitive_access()','get_user_limits(uuid)',
   'has_role(uuid,app_role)','is_admin_equivalent_custom_role(uuid,uuid)');
 
--- ١ب) شركة المستخدم الهدف — قراءة مباشرة من العضوية (الدالة العامة بتحجب عن غير المصرّح)
+-- ١ب) شركة المستخدم الهدف — **حتمية** (مراجعة #93، اعتراض ٧): `limit 1` بلا ترتيب
+--     كان بيدي شركة عشوائية لمستخدم متعدد الشركات، فقرار الإفصاح نفسه بيتغيّر.
+--     الترتيب بقى: شركة الطلب لو المستخدم عضو فيها، وإلا أقدم عضوية (تاريخ ثم معرّف).
 create or replace function private.w2_user_tenant(_user_id uuid)
 returns uuid
 language sql
@@ -114,9 +116,42 @@ stable
 security definer
 set search_path to 'public', 'pg_catalog'
 as $function$
-  select ur.tenant_id from public.user_roles ur where ur.user_id = _user_id limit 1;
+  select coalesce(
+    (select ur.tenant_id from public.user_roles ur
+      where ur.user_id = _user_id and ur.tenant_id = public.get_current_tenant() limit 1),
+    (select ur.tenant_id from public.user_roles ur
+      where ur.user_id = _user_id order by ur.created_at, ur.tenant_id limit 1));
 $function$;
 revoke all on function private.w2_user_tenant(uuid) from public, anon, authenticated;
+
+-- ١ب-٢) مشاركة الشركة بين مستخدمين — وجودية (نعم/لا)، مش صف واحد بالحظ
+create or replace function private.w2_share_tenant(_a uuid, _b uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'public', 'pg_catalog'
+as $function$
+  select exists (
+    select 1 from public.user_roles ra
+      join public.user_roles rb on rb.tenant_id = ra.tenant_id
+     where ra.user_id = _a and rb.user_id = _b);
+$function$;
+revoke all on function private.w2_share_tenant(uuid, uuid) from public, anon, authenticated;
+
+-- ١ب-٣) هوية الخدمة **متحقَّقة** (مراجعة #93، الاعتراض الجديد: فرع `auth.uid() is null`
+--       كان بيرجّع سماح لأي مستدعٍ بلا هوية). الفشل مغلق: مفيش هوية خدمة متحققة ⇒ رفض.
+create or replace function private.w2_service_identity()
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'pg_catalog'
+as $function$
+  select coalesce(auth.role(), '') = 'service_role'                       -- مطالبة JWT موقّعة
+      or session_user in ('postgres', 'supabase_admin', 'service_role');  -- جلسة صيانة معلنة
+$function$;
+revoke all on function private.w2_service_identity() from public, anon, authenticated;
 
 -- ١ج) قاعدة مستوى الشركة (تجميعات بلا هدف مستخدم: عدّ أصحاب الصلاحيات الحساسة)
 create or replace function private.w2_can_read_tenant_permission_data()
@@ -126,11 +161,12 @@ stable
 security definer
 set search_path to 'public', 'pg_catalog'
 as $function$
-  select auth.uid() is null
-      or public.is_platform_admin(auth.uid())
-      or public.has_role(auth.uid(), 'admin'::public.app_role)
-      or public.check_permission_item('users.view')
-      or public.check_permission_item('permissions.view');
+  select case when auth.uid() is null then private.w2_service_identity() else true end
+     and ( auth.uid() is null
+        or public.is_platform_admin(auth.uid())
+        or public.has_role(auth.uid(), 'admin'::public.app_role)
+        or public.check_permission_item('users.view')
+        or public.check_permission_item('permissions.view') );
 $function$;
 revoke all on function private.w2_can_read_tenant_permission_data() from public, anon, authenticated;
 
@@ -142,15 +178,16 @@ stable
 security definer
 set search_path to 'public', 'pg_catalog'
 as $function$
-  select auth.uid() is null                                        -- مسار داخلي بهوية خدمة
-      or _target is null
-      or _target = auth.uid()                                      -- المستخدم نفسه
-      or public.is_platform_admin(auth.uid())                      -- أدمن منصة (عبر الشركات)
-      or (   private.w2_user_tenant(_target) is not null            -- نفس الشركة (تحقق الشركة)
-         and private.w2_user_tenant(_target) = private.w2_user_tenant(auth.uid())
-         and (   public.has_role(auth.uid(), 'admin'::public.app_role)   -- أدمن شركة
-              or public.check_permission_item('users.view')
-              or public.check_permission_item('permissions.view') ) );
+  select case
+           when auth.uid() is null then private.w2_service_identity()   -- هوية خدمة متحققة فقط
+           when _target is null then private.w2_service_identity()      -- التجميع للخدمة فقط
+           when _target = auth.uid() then true                          -- المستخدم نفسه
+           when public.is_platform_admin(auth.uid()) then true           -- أدمن منصة
+           else private.w2_share_tenant(auth.uid(), _target)             -- نفس الشركة (وجودي)
+                and (   public.has_role(auth.uid(), 'admin'::public.app_role)
+                     or public.check_permission_item('users.view')
+                     or public.check_permission_item('permissions.view') )
+         end;
 $function$;
 revoke all on function private.w2_can_read_permission_data(uuid) from public, anon, authenticated;
 
@@ -227,7 +264,10 @@ begin
     RETURN jsonb_build_object('is_admin', true, 'sections', '*'::jsonb);
   END IF;
 
-  SELECT custom_role_id INTO _custom_role_id FROM user_roles WHERE user_id = _user_id LIMIT 1;
+  -- (مراجعة #93، اعتراض ٧) ربط حتمي بشركة الطلب، مش `limit 1` بلا ترتيب
+  SELECT custom_role_id INTO _custom_role_id FROM user_roles
+   WHERE user_id = _user_id AND tenant_id = public.get_current_tenant()
+   ORDER BY created_at, id LIMIT 1;
   IF _custom_role_id IS NULL THEN
     RETURN jsonb_build_object('is_admin', false, 'sections', '{}'::jsonb);
   END IF;
@@ -482,9 +522,13 @@ declare
   v_tenant uuid;
   v_flag boolean;
 begin
-  -- W2-02 (مراجعة #93): قاعدة الإفصاح الموحّدة
+  -- (مراجعة #93، اعتراض ١) `explicit_section_deny` بتتحط **جوّه شرط سياسة**
+  -- (`NOT explicit_section_deny(auth.uid(), …)` على products/quotations/sales_orders…)،
+  -- فمينفعش ترمي: الاستثناء بيوقف الجملة كلها ويحوّل «صفر صفوف» لخطأ.
+  -- الفشل هنا **مغلق في اتجاه المنع**: مش قادر أتحقق من نطاق الهدف ⇒ أرجّع true
+  -- (منع صريح) ⇒ `NOT true` = الصف بيتفلتر. الاتجاه التاني كان هيفتح الصف.
   if not private.w2_can_read_permission_data(_user_id) then
-    raise exception 'PERMISSION_SCOPE_DENIED' using errcode = '42501';
+    return true;
   end if;
 
   -- the admin can never be denied anything, inside the tenant
@@ -572,7 +616,7 @@ begin
   select custom_role_id into v_role_id
   from public.user_roles
   where user_id = _user_id and (v_tenant is null or tenant_id = v_tenant)
-  order by created_at desc limit 1;
+  order by created_at desc, id limit 1;
 
   if v_role_id is not null then
     select max_invoice_amount, max_credit_limit, max_discount_percentage
@@ -618,12 +662,16 @@ security definer
 set search_path to 'public'
 as $function$
 begin
+  -- (مراجعة #93، اعتراض ١) دالة عضوية بتترجع **قرار** لكل صف، مش استثناء:
+  -- استثناء جوّه شرط سياسة بيوقف الجملة كلها ويحوّل «صفر صفوف» لخطأ، فتفشل
+  -- إدارة مصرّح لها. خارج النطاق = false (رفض)، والرفض الصريح في السياسات نفسها.
   if not private.w2_can_read_permission_data(_user_id) then
-    raise exception 'PERMISSION_SCOPE_DENIED' using errcode = '42501';
+    return false;
   end if;
   return exists (
     select 1 from public.user_roles
-     where user_id = _user_id and role = _role and tenant_id = public.get_current_tenant()
+     where user_id = _user_id and role = _role
+       and (public.get_current_tenant() is null or tenant_id = public.get_current_tenant())
   );
 end
 $function$;
@@ -636,7 +684,11 @@ security definer
 set search_path to 'public'
 as $function$
 begin
-  if not private.w2_can_read_tenant_permission_data() then
+  -- (مراجعة #93، اعتراض ٨) التفويض مربوط بشركة **الطلب**: أدمن شركة أ ما يقرأش
+  -- إعداد دور شركة ب. عبر الشركات = أدمن منصة فقط.
+  if not private.w2_can_read_tenant_permission_data()
+     or (_tenant_id is distinct from public.get_current_tenant()
+         and not public.is_platform_admin(auth.uid())) then
     raise exception 'PERMISSION_SCOPE_DENIED' using errcode = '42501';
   end if;
   return exists (
@@ -676,7 +728,7 @@ declare
   _u_sales uuid := 'aaaaaaaa-0000-0000-0000-000000000002';
   _u_other uuid := 'bbbbbbbb-0000-0000-0000-000000000001';
   _probe text;
-  _self uuid; _st text; _msg text;
+  _self uuid; _st text; _msg text; _self_decision boolean;
   _probes text[] := array[
     'select count(*) from public.user_permission_matrix(''%T%'')',
     'select public.compute_permission_matrix(''%T%'')',
@@ -684,9 +736,7 @@ declare
     'select public.effective_section_permission_full(''%T%'',''invoices'',''view'')',
     'select public.effective_section_permission(''%T%'',''invoices'',''view'')',
     'select public.effective_permission_item(''%T%'',''invoices.delete_line'')',
-    'select public.explicit_section_deny(''%T%'',''invoices'',''delete'')',
     'select public.get_user_limits(''%T%'')',
-    'select public.has_role(''%T%'',''admin'')',
     'select public.is_admin_equivalent_custom_role(gen_random_uuid(),''00000000-0000-0000-0000-000000000000'')'
   ];
 begin
@@ -695,6 +745,45 @@ begin
   if (select count(distinct signature) from private.w2_acl_snapshot where run_tag = 'W2-02') <> 11 then
     raise exception 'W2-02 فشل التحقق: لقطة المنح مش ١١ توقيع';
   end if;
+
+  -- (أ-٠) مسار العضوية (مراجعة #93، اعتراض ١): `has_role` بقت **قرار** مش استثناء.
+  --     المطلوب هنا قرار رفض صريح (`false`)، مش استثناء — لأن الاستثناء جوّه شرط
+  --     سياسة بيوقف الجملة كلها ويحوّل «صفر صفوف» لخطأ.
+  begin
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claim.sub', _u_sales::text, true);
+    perform set_config('request.jwt.claim.role', 'authenticated', true);
+    execute format('select public.has_role(%L::uuid, ''admin''::public.app_role)', _u_other::text)
+      into _self_decision;
+    execute 'reset role';
+  exception
+    when others then
+      execute 'reset role';
+      raise exception 'W2-02 فشل التحقق: has_role رمت استثناء على هدف برّه النطاق (%)', sqlerrm;
+  end;
+  if _self_decision is distinct from false then
+    raise exception 'W2-02 فشل التحقق: has_role رجّعت % على هدف برّه النطاق بدل false', _self_decision;
+  end if;
+  _denied := _denied + 1;
+
+  -- (أ-٠-٢) `explicit_section_deny` نفس القاعدة: قرار منع (`true`) بلا استثناء،
+  -- لأنها بتتحط جوّه شرط سياسة على products/quotations/sales_orders…
+  begin
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claim.sub', _u_sales::text, true);
+    perform set_config('request.jwt.claim.role', 'authenticated', true);
+    execute format('select public.explicit_section_deny(%L::uuid,''invoices'',''delete'')', _u_other::text)
+      into _self_decision;
+    execute 'reset role';
+  exception
+    when others then
+      execute 'reset role';
+      raise exception 'W2-02 فشل التحقق: explicit_section_deny رمت استثناء على هدف برّه النطاق (%)', sqlerrm;
+  end;
+  if _self_decision is distinct from true then
+    raise exception 'W2-02 فشل التحقق: explicit_section_deny رجّعت % بدل منع صريح (true)', _self_decision;
+  end if;
+  _denied := _denied + 1;
 
   -- (أ) كل قارئ: نداء حقيقي بهوية مستخدم عادي على هدف برّه نطاقه ⇒ لازم يترفض
   foreach _probe in array _probes loop

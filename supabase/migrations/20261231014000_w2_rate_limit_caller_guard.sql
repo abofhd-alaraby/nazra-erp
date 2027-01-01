@@ -130,22 +130,46 @@ begin
     raise exception 'W2-05 فشل التحقق: مفيش رفض';
   end if;
 
-  -- (٢) تحكم موجب: نفس المستخدم على حدّه هو ⇒ الحارس بيعدّي (أي خطأ تاني مقبول،
-  --     إلا رفض الحارس نفسه: لو طلع W2_FORBIDDEN يبقى الحارس بيمنع الحالة السليمة)
+  -- (٢) تحكم موجب **بمدخل صالح ونتيجة مقصودة** (مراجعة #93، اعتراض ١٢):
+  --     الإعداد بيتعمل جوه بلوك بيترجع (self-rolled-back)، فالحد موجود فعلاً،
+  --     والمطلوب `true` من الدالة — مش «أي خطأ غير W2_FORBIDDEN».
   begin
+    -- كائنات الاختبار جوه البلوك: عضو نشط حقيقي + شركة + حدّ معدّل صالح
+    insert into public.tenants (id, name, slug, is_active)
+      values ('55555555-0000-0000-0000-0000000000c5', 'W2 probe', 'w2-gate-probe', true)
+      on conflict (id) do nothing;
+    insert into auth.users (id, email, email_confirmed_at)
+      values (_u_self, 'w2-probe@local', now()) on conflict (id) do nothing;
+    insert into public.profiles (id, full_name, is_active) values (_u_self, 'W2 probe', true)
+      on conflict (id) do update set is_active = true;
+    insert into public.user_tenants (user_id, tenant_id, role, is_default)
+      values (_u_self, '55555555-0000-0000-0000-0000000000c5', 'admin', true)
+      on conflict do nothing;
+    insert into public.user_roles (user_id, tenant_id, role)
+      values (_u_self, '55555555-0000-0000-0000-0000000000c5', 'admin')
+      on conflict do nothing;
+    insert into public.rate_limit_config (endpoint, tier, max_requests, window_seconds, is_active)
+    values ('w2-gate-probe', 'default', 5, 60, true)
+    on conflict do nothing;
+
     set local role authenticated;
     perform set_config('request.jwt.claim.sub', _u_self::text, true);
-    perform public.check_rate_limit(_u_self, 'w2-gate-probe');
+    perform set_config('request.jwt.claim.role', 'authenticated', true);
+    _allowed := public.check_rate_limit(_u_self, 'w2-gate-probe');
     reset role;
-    _allowed := true;
+
+    if _allowed is not true then
+      raise exception 'W2-05 فشل التحكم الموجب: الاستهلاك على الحد الشخصي رجّع % بدل true', _allowed;
+    end if;
+    raise exception 'W2_05_FIXTURE_ROLLBACK' using errcode = 'W2P05';
   exception
+    when sqlstate 'W2P05' then
+      reset role;
+      _allowed := true;      -- الإعداد اترجع، والنتيجة المقصودة اتقاست
     when others then
       get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
       reset role;
-      if _st = '42501' and _msg like 'W2_FORBIDDEN%' then
-        raise exception 'W2-05 فشل التحكم الموجب: الحارس بيمنع المستخدم على حدّه هو (%)', _msg;
-      end if;
-      _allowed := true;   -- خطأ إعداد (زي RATE_LIMIT_ENDPOINT_NOT_CONFIGURED) = الحارس عدّى
+      raise exception 'W2-05 فشل التحكم الموجب (state=%, msg=%)', _st, _msg;
   end;
   if not _allowed then
     raise exception 'W2-05 فشل التحكم الموجب: الحالة السليمة ما اتقاستش';

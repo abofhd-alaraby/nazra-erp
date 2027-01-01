@@ -1,30 +1,15 @@
 -- ============================================================================
--- W2 · تقاعد جداول لقطات الموجة ٢
+-- W2 · نقطة تقاعد في السلسلة — بقت **إشعار فقط** (مراجعة #93، اعتراض ٤)
 -- ----------------------------------------------------------------------------
--- الموعد: ٢٠٢٧-٠١-١٥ · المسؤول: مالك الموجة ٢ (فريق قاعدة البيانات)
--- الشرط: نافذة التراجع بتقفل بعد قبول الموجة على المنشورة + ١٤ يوم.
--- قبل الموعد: الملف بيتنفّذ كإشعار بس (مفيش حذف) — عشان الترتيب الزمني
--- للترحيلات ما يبقاش سبب في حذف لقطات لسه محتاجينها.
--- بعد الموعد: بيحذف الست جداول. مفيش كائن تاني بيشيلها.
+-- العيب اللي اتشال: الملف كان بيقارن `التاريخ الحالي` بتاريخ مشفّر (2027-01-15)،
+-- فبناء **نفس الشجرة** بيطلع مختلف بالساعة، ومن التاريخ ده كان بيحذف الست جداول
+-- لقطات في السلسلة العادية — وأساس التراجع بيروح معاها وتراجع CI بيفشل.
+--
+-- القرار: السلسلة العادية ما بتحذفش حاجة أبدًا (مفيش شرط وقت ومفيش DDL).
+-- التقاعد بقى ملفًا منفصلًا يُنادى بإيد: scripts/w2-retire-snapshots.sql،
+-- وبيرفض التنفيذ طالما فيه أي سجل تشغيل قائم.
 -- ============================================================================
 do $$
-declare _missing text := ''; _tbl text;
 begin
-  if current_date < date '2027-01-15' then
-    raise notice 'W2 retirement: النافذة مفتوحة لحد ٢٠٢٧-٠١-١٥ — مفيش حذف';
-    return;
-  end if;
-
-  foreach _tbl in array array[
-    'private.w2_definition_snapshot','private.w2_acl_snapshot','private.w2_grant_snapshot',
-    'private.w2_object_snapshot','private.w2_policy_snapshot','private.w2_revoke_decisions'
-  ] loop
-    if to_regclass(_tbl) is null then _missing := _missing || _tbl || ' '; end if;
-  end loop;
-  if _missing <> '' then
-    raise notice 'W2 retirement: كائنات مش موجودة أصلاً (اتشالت قبل كده): %', _missing;
-  end if;
-
-  execute 'drop table if exists private.w2_definition_snapshot, private.w2_acl_snapshot, private.w2_grant_snapshot, private.w2_object_snapshot, private.w2_policy_snapshot, private.w2_revoke_decisions';
-  raise notice 'W2 retirement: الست جداول اتشالت (الموعد ٢٠٢٧-٠١-١٥)';
+  raise notice 'W2 retirement: السلسلة العادية ما بتحذفش جداول اللقطات. التقاعد اليدوي: scripts/w2-retire-snapshots.sql';
 end $$;

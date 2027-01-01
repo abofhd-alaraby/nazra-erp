@@ -10,6 +10,7 @@ DB="${DB:-postgres://postgres@/nazra?host=/tmp/pg/lab}"
 PSQL=(psql "$DB" -X -q -tA -v ON_ERROR_STOP=1)
 TA=11111111-1111-1111-1111-111111111111; TB=22222222-2222-2222-2222-222222222222
 U_ADMIN=aaaaaaaa-0000-0000-0000-000000000001
+U_ADMIN_B=bbbbbbbb-0000-0000-0000-000000000001
 U_SALES=aaaaaaaa-0000-0000-0000-000000000002
 II_A=44444444-0000-0000-0000-000000000001
 II_B=44444444-0000-0000-0000-000000000002
@@ -72,7 +73,9 @@ rollback;"
 
 
 # T25 (مراجعة #93، الجزء ٢/١): has_role بقت محروسة — عضوية الغير مرفوضة، والنفس والأدمن شغالين
-expect "T25 سيلز ما يسألش عن عضوية غيره (لازم رفض)" 'PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select public.has_role('$U_ADMIN','admin');")"
+# (مراجعة #93، اعتراض ١) الرفض بقى **قرار** (`f`) مش استثناء: استثناء جوّه شرط
+# سياسة بيوقف الجملة كلها. الاختبار بقى يقيس القرار نفسه.
+expect "T25 سيلز ما يسألش عن عضوية غيره (قرار f بلا استثناء)" '^f$' "$(as_user $U_SALES "select public.has_role('$U_ADMIN','admin');")" 
 expect "T26 سيلز يسأل عن عضويته هو (موجب)" '^[tf]$' "$(as_user $U_SALES "select public.has_role('$U_SALES','sales');")"
 expect "T27 أدمن يسأل عن عضوية عضو شركته (موجب)" '^[tf]$' "$(as_user $U_ADMIN "select public.has_role('$U_SALES','sales');")"
 expect "T28 سيلز ما يقراش إعداد صلاحيات دور (لازم رفض)" 'PERMISSION_SCOPE_DENIED|PERMISSION_DENIED' "$(as_user $U_SALES "select public.is_admin_equivalent_custom_role(gen_random_uuid(),'$TA');")"
@@ -122,6 +125,27 @@ fi
 # T42 (مراجعة #93، البند ٣) W2-06: security_grant_snapshot — مصرّح بياخد صفوف، وغير المصرّح بيترفض.
 expect "T42a security_grant_snapshot للمصرّح بترجع صفوف (موجب)" '^[1-9][0-9]*$' "begin; set local role service_role; select count(*) from public.security_grant_snapshot(); rollback;"
 expect "T42b security_grant_snapshot بترفض المستخدم العادي" 'permission denied|42501|does not exist' "$(as_user $U_SALES "select count(*) from public.security_grant_snapshot();")"
+
+
+# T43 (مراجعة #93، اعتراض ٧): سؤال العضوية حتمي لمستخدم متعدد الشركات — الهدف في
+# شركة تانية بيرجّع قرار رفض (f) مش نتيجة عشوائية من `limit 1`.
+expect "T43 سؤال عضوية عبر الشركات قرار ثابت (f)" '^f$' "$(as_user $U_ADMIN "select public.has_role('$U_ADMIN_B','admin');")"
+# T44 (مراجعة #93، اعتراض ٨): تفويض قراءة إعداد الدور مربوط بشركة الطلب — أدمن شركة
+# أ ما يقراش إعداد دور بشركة ب.
+expect "T44 إعداد دور شركة تانية مرفوض" 'PERMISSION_SCOPE_DENIED' "$(as_user $U_ADMIN "select public.is_admin_equivalent_custom_role('77777777-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222');")"
+
+
+# T45-T47 (قرار محمد، ١ يناير): مسار السيلز بقى مقيس بصلاحيات فعلية.
+expect "T45 سيلز بيقرا فواتير شركته (موجب)" '^READS [1-9]' "$(as_user $U_SALES "select 'READS '||count(*) from public.invoices where tenant_id='$TA';")"
+expect "T46 سيلز بيعدّل فاتورة شركته (موجب: صف واحد)" '^UPDATED 1$' "$(as_user $U_SALES "update public.invoices set subtotal = coalesce(subtotal,0)+1 where id='33333333-0000-0000-0000-000000000001'; select 'UPDATED '||count(*) from public.invoices where id='33333333-0000-0000-0000-000000000001' and subtotal <> 100;")"
+expect "T47 سيلز ما بيشوفش فواتير شركة تانية (٠ صف)" '^READS 0$' "$(as_user $U_SALES "select 'READS '||count(*) from public.invoices where tenant_id='$TB';")"
+
+
+# T48-T49 (١ يناير ٢٠٢٧): **الدالة والسياسة لازم يدّوا نفس الجواب** — دي كانت
+# أخطر ملاحظة: `_full` كانت بتورّث خط الأساس والسياسة لأ. الاختبار بيقيس الاتنين
+# مع بعض على نفس المستخدم، في قسم ممنوح وقسم مش ممنوح.
+expect "T48 قسم مش ممنوح: الدالة والسياسة الاتنين f" 'false/false' "$(as_user $U_SALES "select public.effective_section_permission_full(auth.uid(),'inventory','view')||'/'||public.check_section_permission(auth.uid(),'inventory','view');")"
+expect "T49 قسم ممنوح: الدالة والسياسة الاتنين t" 'true/true' "$(as_user $U_SALES "select public.effective_section_permission_full(auth.uid(),'customers','view')||'/'||public.check_section_permission(auth.uid(),'customers','view');")"
 
 echo "== النتيجة: نجح $pass · فشل $fail =="
 [ "$fail" -eq 0 ]

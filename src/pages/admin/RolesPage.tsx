@@ -96,6 +96,25 @@ export default function RolesPage() {
     },
   });
 
+  // (١ يناير ٢٠٢٧) إشارة الأدوار اللي اتعملت وملهاش ولا صف صلاحيات أقسام.
+  // العيب اللي اتكشف في مراجعة #93: الدور المخصص بيتعمل بنجاح وبلا صلاحيات، ومفيش
+  // أي إشارة للمستخدم — فبيفتكر إنه خلص. الشارة دي بتمسك الحالة، والأدوار القديمة كمان.
+  const { data: permsByRole } = useQuery({
+    queryKey: ["role-permission-counts"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("role_section_permissions")
+        .select("role_id");
+
+      if (error) throw error;
+      const counts: Record<string, number> = {};
+      data?.forEach((row) => {
+        if (row.role_id) counts[row.role_id] = (counts[row.role_id] || 0) + 1;
+      });
+      return counts;
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: async (data: {
       name: string;
@@ -108,7 +127,13 @@ export default function RolesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["custom-roles"] });
+      queryClient.invalidateQueries({ queryKey: ["role-permission-counts"] });
       toast.success("تم إنشاء الدور بنجاح");
+      // الدور بيتعمل **بلا صلاحيات** — الخطوة اللي بعدها مش إجبارية، بس لازم تبان.
+      toast.warning(
+        "الدور الجديد بلا صلاحيات لحد ما تحددها من شاشة الصلاحيات.",
+        { duration: 10000 },
+      );
       setDialogOpen(false);
       resetForm();
     },
@@ -360,6 +385,11 @@ export default function RolesPage() {
                           style={{ backgroundColor: role.color }}
                         />
                         <span className="font-medium">{role.name}</span>
+                        {!permsByRole?.[role.id] && (
+                          <Badge variant="destructive" className="gap-1">
+                            بلا صلاحيات
+                          </Badge>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">

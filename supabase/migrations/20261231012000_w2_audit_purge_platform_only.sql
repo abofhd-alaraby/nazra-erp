@@ -99,21 +99,28 @@ begin
     raise exception 'W2-03 فشل التحقق: الدالة لسه متاحة لـ authenticated/anon';
   end if;
 
-  -- (١) رفض فعلي، بسبب محدد: 42501 + رسالة W2_PLATFORM_ONLY
+  -- (١) رفض فعلي بسبب **الحارس نفسه**، مش بسبب طبقة المنح.
+  --     (مراجعة #93، اعتراض ٥) القبول القديم بـ`permission denied for function` كان
+  --     بيخلّي الرفض القائم أصلًا (منحة مسحوبة) يعدّي كإثبات للحارس — يعني الحارس
+  --     ما اتقاسش. دلوقتي: النداء بيتعمل من **مالك الدالة** (طبقة المنح مفتوحة)،
+  --     وبمطالبة مستخدم مضبوطة، فالرفض الوحيد الممكن هو شرط الهوية.
   begin
-    set local role authenticated;
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000dd', true);
+    perform set_config('request.jwt.claims',
+      '{"sub":"00000000-0000-0000-0000-0000000000dd","role":"authenticated"}', true);
     perform public.purge_old_audit_records();
-    reset role;
-    raise exception 'W2-03 فشل التحقق: النداء بهوية مستخدم ما اترفضش';
+    perform set_config('request.jwt.claim.sub', '', true);
+    perform set_config('request.jwt.claims', '', true);
+    raise exception 'W2-03 فشل التحقق: النداء بمطالبة مستخدم ما اترفضش';
   exception
     when others then
       get stacked diagnostics _st = returned_sqlstate, _msg = message_text;
-      reset role;
-      -- الرفض من طبقة المنح أو من شرط الهوية — الاتنين مقبولين، وغيرهم فشل
-      if _st <> '42501'
-         or not (_msg like 'W2_PLATFORM_ONLY%' or _msg like 'permission denied for function%') then
-        raise exception 'W2-03 فشل التحقق: الرفض مش بسبب الشرط المقصود (state=%, msg=%)', _st, _msg;
+      perform set_config('request.jwt.claim.sub', '', true);
+      perform set_config('request.jwt.claims', '', true);
+      if _msg like 'W2-03 فشل التحقق%' then raise; end if;
+      -- المطلوب: 42501 من الحارس برسالته. أي رفض تاني (منحة، أو غيره) = مش إثبات.
+      if _st <> '42501' or _msg not like 'W2_PLATFORM_ONLY%' then
+        raise exception 'W2-03 فشل التحقق: الرفض مش من الحارس (state=%, msg=%)', _st, _msg;
       end if;
       _denied := true;
   end;

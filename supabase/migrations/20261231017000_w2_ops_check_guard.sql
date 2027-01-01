@@ -33,16 +33,33 @@ begin
   end if;
 end $$;
 
-insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition)
-select 'W2-07', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_functiondef(p.oid)
+-- (مراجعة #93، اعتراض ٩) غياب الكائن بيتسجّل **صراحةً** (`existed = false`)، ومش
+-- بيتخلط بفشل الالتقاط: الصف بيتكتب بنفس الـinsert، والتحقق بيفرّق بين الحالتين.
+insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition, existed)
+select 'W2-07', p.oid::regprocedure::text, p.oid::regprocedure::text, pg_get_functiondef(p.oid), true
 from pg_proc p where p.oid = to_regprocedure('public.ops_check()');
 
+insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition, existed)
+select 'W2-07', 'ops_check()', 'ops_check()', null, false
+where to_regprocedure('public.ops_check()') is null;
+
 do $$
-declare _n int;
+declare _n int; _absent int; _present int;
 begin
-  select count(*) into _n from private.w2_definition_snapshot where run_tag = 'W2-07';
+  select count(*),
+         count(*) filter (where existed = false),
+         count(*) filter (where existed = true)
+    into _n, _absent, _present
+    from private.w2_definition_snapshot where run_tag = 'W2-07';
+
   if _n <> 1 then
-    raise exception 'W2-07: سجل ناقص — لقطة التعريف % بدل ١', _n;
+    raise exception 'W2-07: **فشل التقاط** — % صف بدل صف واحد بالظبط (مش غياب كائن)', _n;
+  end if;
+  if _absent = 1 then
+    raise exception 'W2-07: الكائن public.ops_check() مش موجود قبل الحزمة — الحارس مفيش أصلاً';
+  end if;
+  if _present <> 1 then
+    raise exception 'W2-07: صف الوجود مكتوب بلا تعريف محفوظ — مش هغيّر بلا أساس للتراجع';
   end if;
 end $$;
 

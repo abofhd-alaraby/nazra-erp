@@ -133,6 +133,34 @@ begin
   end if;
 end $$;
 
+-- ٣ب) (مراجعة #93، الاعتراض الحاجز ٢) فصل المنح الداخلية:
+--     الكاتب الداخلي `private.state_log_write` بيتنادى من المشغّل `private.state_log_trg`
+--     على المستندات. المشغّل كان **invoker**، فالمستخدم العادي محتاج منح تنفيذ على
+--     الكاتب — يعني منح دور عميل على كاتب داخلي. الفصل: المشغّل بقى **definer**
+--     (بصلاحية المالك) والمنح العميل بيتسحب من الكاتب. مفيش ادعاء وصول مقاس هنا:
+--     اللي مقيس هو المنح النهائي + نجاح مسار المشغّل في اختبار السلوك.
+create table if not exists private.w2_definition_snapshot (
+  run_tag text not null, object_name text not null, signature text, definition text,
+  primary key (run_tag, object_name)
+);
+alter table private.w2_definition_snapshot add column if not exists existed boolean not null default true;
+
+insert into private.w2_definition_snapshot (run_tag, object_name, signature, definition, existed)
+select 'W2-01', 'private.state_log_trg()', 'private.state_log_trg()', pg_get_functiondef(p.oid), true
+from pg_proc p where p.oid = to_regprocedure('private.state_log_trg()');
+
+do $$
+declare _n int;
+begin
+  select count(*) into _n from private.w2_definition_snapshot
+   where run_tag = 'W2-01' and object_name = 'private.state_log_trg()';
+  if _n <> 1 then
+    raise exception 'W2-01: سجل المشغّل ناقص (% صف) — مش هغيّر بلا أساس للتراجع', _n;
+  end if;
+  execute 'alter function private.state_log_trg() security definer';
+  execute 'alter function private.state_log_trg() set search_path to pg_catalog, public, pg_temp';
+end $$;
+
 -- ٤) السحب — للقرارات اللي مالهاش اعتماد داخلي بس
 do $$
 declare r record;
@@ -140,19 +168,19 @@ begin
   for r in select signature from private.w2_revoke_decisions
            where run_tag = 'W2-01' and decision = 'revoke'
   loop
-    execute format('revoke all on function %s from authenticated, anon', r.signature);
+    -- (مراجعة #93، اعتراض ١٠) السحب بيشمل المنح العامة كمان: منحة PUBLIC بتخلي
+    -- الدالة قابلة للتنفيذ لأي دور، فسحبها من authenticated وanon لوحده مش سحب.
+    execute format('revoke all on function %s from public, authenticated, anon', r.signature);
     execute format('grant execute on function %s to service_role', r.signature);
   end loop;
 
-  -- (مراجعة #93، الجزء ٢/٥): المحتفظ بها لاعتماد داخلي لازم تفضل قابلة للتنفيذ
-  -- من مسارها الداخلي. **مش بنسحب منها من `authenticated`**: المشغّل
-  -- `state_log_trg` دالة invoker، فبتتنفّذ بصلاحية المستدعي — سحب التنفيذ
-  -- منها بيكسر كتابة سجل الحالة للمستخدم العادي (اتقاس: T24 بيسقط).
-  -- المطلوب بس إنها تكون قابلة للتنفيذ لـservice_role كمان، عشان المنح ما يبقاش
-  -- معتمد على منح افتراضي بيختلف بين البيئات (اتقاس: محليًا ١٢/١٣، على CI ١٣/١٣).
+  -- (مراجعة #93، الاعتراض الحاجز ٢) المنح الداخلية مفصولة عن العميل:
+  -- الكاتب الداخلي بيتنادى من المشغّل اللي بقى definer (خطوة ٣ب)، فمفيش سبب يخلي
+  -- `authenticated` أو `anon` أو `public` تنفّذه. المنح النهائي: service_role بس.
   for r in select signature from private.w2_revoke_decisions
            where run_tag = 'W2-01' and decision = 'kept_internal'
   loop
+    execute format('revoke all on function %s from public, authenticated, anon', r.signature);
     execute format('grant execute on function %s to service_role', r.signature);
   end loop;
 end $$;
@@ -186,6 +214,32 @@ begin
              where not has_function_privilege('service_role', t.oid, 'EXECUTE'));
   if _c > 0 then
     raise exception 'W2-01 فشل التحقق: % دالة محتفظ بها داخليًا ومش قابلة للتنفيذ لـservice_role: %', _c, _names;
+  end if;
+
+  -- (مراجعة #93، الاعتراضان ٢ و١٠) الحالة النهائية للمنح: مفيش منح عميل ولا PUBLIC
+  -- على **أي** هدف في الحزمة (مسحوب أو محتفظ به داخليًا)، والخدمة تنفّذ الاتنين.
+  _c := (select count(*) from _w2_targets t
+         where has_function_privilege('authenticated', t.oid, 'EXECUTE')
+            or has_function_privilege('anon', t.oid, 'EXECUTE'));
+  _names := (select string_agg(t.proname, ', ') from _w2_targets t
+             where has_function_privilege('authenticated', t.oid, 'EXECUTE')
+                or has_function_privilege('anon', t.oid, 'EXECUTE'));
+  if _c > 0 then
+    raise exception 'W2-01 فشل التحقق: % دالة لسه متاحة لدور عميل: %', _c, _names;
+  end if;
+
+  _c := (select count(*) from _w2_targets t
+         where exists (select 1 from aclexplode(coalesce((select proacl from pg_proc where oid = t.oid), acldefault('f',(select proowner from pg_proc where oid=t.oid)))) a
+                        where a.grantee = 0 and a.privilege_type = 'EXECUTE'));
+  _names := (select string_agg(t.proname, ', ') from _w2_targets t
+             where exists (select 1 from aclexplode(coalesce((select proacl from pg_proc where oid = t.oid), acldefault('f',(select proowner from pg_proc where oid=t.oid)))) a
+                            where a.grantee = 0 and a.privilege_type = 'EXECUTE'));
+  if _c > 0 then
+    raise exception 'W2-01 فشل التحقق: % دالة لسه عليها منحة PUBLIC: %', _c, _names;
+  end if;
+
+  if not (select prosecdef from pg_proc where oid = to_regprocedure('private.state_log_trg()')) then
+    raise exception 'W2-01 فشل التحقق: مشغّل سجل الحالة لسه invoker — المنح الداخلية مش مفصولة';
   end if;
 
   _revoked := (select count(*) from private.w2_revoke_decisions where run_tag='W2-01' and decision='revoke');
