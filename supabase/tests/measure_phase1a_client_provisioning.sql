@@ -1,7 +1,10 @@
 -- =====================================================================
 -- قياس: مسار تجهيز شركة كاملة من سطح العميل — قبل وبعد الإغلاق
 --
--- الاستخدام (على نسخة من المنشورة، مش على المنشورة):
+-- بيشتغل على بناء نضيف من ميجريشنات المستودع كمان: بيعيد بناء الحالة المنشورة
+-- بتراجعات الحزمة الأول (قسم أ)، وبعدها بيكمّل منشورة ← #91 ← الإغلاق ← التراجع.
+--
+-- الاستخدام (على نسخة من المنشورة، أو على بناء نضيف — مش على المنشورة):
 --   psql "$DB" -f supabase/tests/measure_phase1a_client_provisioning.sql
 --
 -- السكربت كله في معاملة واحدة وبينتهي بـ ROLLBACK: القاعدة بتفضل زي ما هي.
@@ -37,6 +40,25 @@ $head$;
 
 create temp table m_res (step text, status text, detail text);
 grant all on m_res to public;
+
+-- =====================================================================
+-- أ) حالة المنشورة — بتبني نفسها، مش مفترضة
+--
+-- بناء من الصفر (زي قاعدة الـCI) بيطبّق كل الميجريشنات فبيوصل للحالة النهائية
+-- على طول، ومفيش لحظة تكون فيها الحزمة غير مطبقة. والحالة المنشورة مش موجودة في
+-- أي ميجريشن في المستودع، هي موجودة في تراجعات الحزمة نفسها.
+--
+-- فبنعيد بناءها هنا بتراجعات الحزمة (idempotent)، وبعدها السكربت بيكمّل تسلسله
+-- الطبيعي: منشورة ← #91 (ب) ← الإغلاق (ج) ← تراجع الإغلاق (د).
+-- وده كمان بيقيس التراجع: لو التراجع ناقص، A1/A2/A3 هتفشل وتقول كده.
+--
+-- مقيس على بناء من الصفر (PG 16.2): بعد التلات تراجعات handle_new_user =
+-- 672dc9c5 (len 1192)، وprovision_tenant ممنوحة لauthenticated، والكتابة
+-- المباشرة على tenants مفتوحة.
+-- =====================================================================
+\ir ../rollbacks/20261231070000_phase1a_client_provisioning_close.rollback.sql
+\ir ../rollbacks/20261231060100_provisioning_tenant_context.rollback.sql
+\ir ../rollbacks/20261231060000_phase1_signup_lockdown.rollback.sql
 
 -- =====================================================================
 -- أ) حالة المنشورة
@@ -99,11 +121,16 @@ begin
   v_tid := nullif(v_res ->> 'tenant_id','')::uuid;
   select count(*) into v_acc from public.chart_of_accounts where tenant_id = v_tid;
 
-  -- المطلوب هنا: النداء مابيعملش شركة على المنشورة. سواء رجع بخطأ أو رجع
-  -- بدون شركة، الخطوة ناجحة في توصيف الواقع.
-  insert into m_res values ('A5 المنشورة: نداء provision_tenant من جلسة عميل مابيعملش شركة',
-    case when v_err is not null or coalesce(v_acc,0) = 0 then 'OK' else 'FAIL' end,
-    case when v_err is not null then 'error=' || v_err else 'accounts=' || v_acc end);
+  -- المطلوب هنا: النداء من جلسة عميل **ممنوح** على المنشورة (الثقب).
+  -- المنشورة كان فيها نتيجتين ممكنتين، والاتنين معناهم «الباب مفتوح»:
+  --   * بيفشل بـNO_TENANT_CONTEXT (زي اللي اتقاس على نسخة المنشورة)، أو
+  --   * بيعمل شركة كاملة (زي ما بيحصل على إعادة بناء المستودع، لأن التريجرات
+  --     اللي كانت بتوقفه اتبدلت في ميجريشنات main نفسها ومفيش تراجع بيرجّعها).
+  -- اللي مش مسموح: إنه يترفض بصلاحية — ده معناه إننا مش في الحالة المنشورة.
+  insert into m_res values ('A5 المنشورة: النداء من جلسة عميل ممنوح (مش مرفوض بصلاحية)',
+    case when v_err is null or v_err not like '%permission denied%' then 'OK' else 'FAIL' end,
+    case when v_err is not null then 'error=' || v_err
+         else 'accounts=' || coalesce(v_acc,0) || ' (اتعملت شركة)' end);
 end
 $a5$;
 
@@ -170,13 +197,18 @@ begin
   v_tid := nullif(v_res ->> 'tenant_id','')::uuid;
   select count(*) into v_acc from public.chart_of_accounts where tenant_id = v_tid;
 
+  -- B3 بيفترض إن 070000 لسه ما اتطبقش (ده ترتيب السكربت: الإغلاق في القسم ج).
+  -- يعني بيثبت إن الثقب **موجود قبل الإغلاق**. اللي بيثبت إنه اتقفل بعد 070000
+  -- هو C2 تحت. لو السكربت اشتغل على قاعدة الإغلاق مطبق عليها أصلًا، B3 هيفشل
+  -- لأن الثقب مش موجود — وده مش عيب، ده معناه إن القاعدة مش في الحالة اللي
+  -- السكربت بيفترضها في النقطة دي.
   if current_setting('m.has_pd')::boolean then
-    insert into m_res values ('B3 الثقب: بعد #91 حساب جديد بيعمل شركة متجهزة من المتصفح',
+    insert into m_res values ('B3 قبل الإغلاق: بعد #91 حساب جديد بيعمل شركة متجهزة من المتصفح',
       case when v_err is null and coalesce(v_acc,0) > 0 then 'OK' else 'FAIL' end,
       case when v_err is not null then 'error=' || v_err
            else 'tenant=' || v_tid::text || ' · accounts=' || v_acc end);
   else
-    insert into m_res values ('B3 الثقب: بعد #91 حساب جديد بيعمل شركة متجهزة من المتصفح',
+    insert into m_res values ('B3 قبل الإغلاق: بعد #91 حساب جديد بيعمل شركة متجهزة من المتصفح',
       'SKIP', 'يحتاج ميجريشن القيد 20261231000200 (#92/#99) — النداء وقف عند 23514' ||
       case when v_err is not null then ' · ' || v_err else '' end);
   end if;
@@ -217,8 +249,13 @@ begin
     case when v_err is not null then 'OK' else 'FAIL' end,
     case when v_err is not null then 'error=' || v_err else 'نجح! res=' || v_res::text end);
 
-  -- مسار الموافقة: مالك المنصة بيجهّز للحساب نفسه
-  select user_id into v_pa from public.platform_admins where is_active limit 1;
+  -- مسار الموافقة: مالك المنصة بيجهّز للحساب نفسه.
+  -- تجهيز بيانات: البناء من الصفر مابيزرعش مالك منصة، فـ`select … limit 1` بيرجع
+  -- NULL وauth.uid() بيبقى null والنداء بياخد NOT_AUTHENTICATED. بنزرع واحد هنا.
+  v_pa := gen_random_uuid();
+  insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at, created_at)
+  values (v_pa, 'measure-platform-admin@example.test', '{"full_name":"Platform Admin"}'::jsonb, now(), now());
+  insert into public.platform_admins (user_id) values (v_pa) on conflict (user_id) do nothing;
   perform set_config('request.jwt.claim.sub', v_pa::text, true);
   set local role authenticated;
   v_res := null;
