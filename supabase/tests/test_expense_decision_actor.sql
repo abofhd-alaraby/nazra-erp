@@ -797,9 +797,14 @@ BEGIN
 END $$;
 
 -- 28. The refusal is a privilege, not the guard: with the guard switched off the API role
---     still cannot write a decision column, and can still edit a business one.
+--     still cannot write a decision column, and it keeps its UPDATE privilege on a business one.
+--     The second half is read from the catalogue, not from a row: on a database built from the
+--     real migrations public.expenses is row-gated (20260204082449's "Tenant users can update
+--     expenses" needs get_current_tenant() and check_section_permission(auth.uid(),...)), so a
+--     row UPDATE as the API role with no session matches zero rows and says nothing about the
+--     column. The privilege is the fact this test owns; row visibility belongs to a session.
 DO $$
-DECLARE v_amount numeric; v_sqlstate text;
+DECLARE v_sqlstate text;
 BEGIN
   INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by)
   VALUES ('eeeeeeee-0000-0000-0000-000000000042','11111111-1111-1111-1111-111111111111','EXP-PRIV',90,'bank',
@@ -815,7 +820,6 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
   END;
-  UPDATE public.expenses SET amount = 96 WHERE id='eeeeeeee-0000-0000-0000-000000000042';
   RESET ROLE;
 
   ALTER TABLE public.expenses ENABLE TRIGGER trg_expense_decision_guard;
@@ -823,9 +827,10 @@ BEGIN
   IF v_sqlstate IS DISTINCT FROM '42501' THEN
     RAISE EXCEPTION 'FAIL: expected 42501 from the privilege layer, got %', coalesce(v_sqlstate,'nothing');
   END IF;
-  SELECT amount INTO v_amount FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000042';
-  IF v_amount <> 96 THEN RAISE EXCEPTION 'FAIL: the business column was not writable'; END IF;
-  RAISE NOTICE 'PASS 28 with the guard off, the API role is still refused on a decision column (42501) and can edit a business one';
+  IF NOT has_column_privilege('authenticated','public.expenses','amount','UPDATE') THEN
+    RAISE EXCEPTION 'FAIL: the API role lost UPDATE on the business column amount';
+  END IF;
+  RAISE NOTICE 'PASS 28 with the guard off, the API role is still refused on a decision column (42501) and keeps UPDATE on a business one';
 END $$;
 
 -- 29. Every decision column shows api_can_update = false for the API role.
@@ -1008,26 +1013,34 @@ BEGIN
   RAISE NOTICE 'PASS 39 no decision function is executable by the API roles';
 END $$;
 
--- 40. RLS is a row gate, never a column gate: a permitted row still refuses the decision column.
+-- 40. RLS is a row gate, never a column gate: a row the policy allows still refuses the decision
+--     column. The row part runs only when the API role can actually see the row: without a session
+--     (no jwt claims, so get_current_tenant() is null) the real policy matches nothing, and a
+--     zero-row UPDATE must not be reported as a policy that allowed it.
 DO $$
-DECLARE v_policies int; v_ok boolean := false;
+DECLARE v_policies int; v_ok boolean := false; v_visible int;
 BEGIN
   SELECT count(*) INTO v_policies FROM public.expense_rls_audit;
   IF v_policies = 0 THEN RAISE EXCEPTION 'FAIL: the RLS audit sees no policy'; END IF;
 
   SET LOCAL ROLE authenticated;
-  BEGIN
-    UPDATE public.expenses SET description='من RLS' WHERE id='eeeeeeee-0000-0000-0000-000000000012';
-  EXCEPTION WHEN others THEN
-    RAISE EXCEPTION 'FAIL: RLS blocked a business column (%)', SQLERRM;
-  END;
+  SELECT count(*) INTO v_visible FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+  IF v_visible > 0 THEN
+    BEGIN
+      UPDATE public.expenses SET description='من RLS' WHERE id='eeeeeeee-0000-0000-0000-000000000012';
+    EXCEPTION WHEN others THEN
+      RAISE EXCEPTION 'FAIL: RLS blocked a business column (%)', SQLERRM;
+    END;
+  END IF;
   BEGIN
     UPDATE public.expenses SET status='rejected' WHERE id='eeeeeeee-0000-0000-0000-000000000012';
   EXCEPTION WHEN insufficient_privilege THEN v_ok := true;
   END;
   RESET ROLE;
   IF NOT v_ok THEN RAISE EXCEPTION 'FAIL: RLS let a decision column through'; END IF;
-  RAISE NOTICE 'PASS 40 the policy allows the row and the privilege still refuses the decision column';
+  RAISE NOTICE 'PASS 40 % policies; the privilege refuses the decision column; the row write %',
+    v_policies,
+    CASE WHEN v_visible > 0 THEN 'ran as a visible row' ELSE 'was skipped (no session: the row is not visible)' END;
 END $$;
 
 -- 41. No column is granted by inheritance: the writable set is exactly the business columns.
