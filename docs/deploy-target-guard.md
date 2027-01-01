@@ -714,7 +714,9 @@ breakdown: begin=34, commit=34, rollback=0, abort=0, start transaction=0, end=0,
 
 ### `supabase/rollbacks/*.sql`
 
-المسار هو `scripts/deploy/apply_rollback.sh`. بيتأكد إن الملف جوه `supabase/rollbacks` وإن أول وآخر أمر على المستوى الأعلى هما `BEGIN;` و`COMMIT;` أو `ROLLBACK;`، وبعدها يشغّل نفس الملف بـ`psql -v ON_ERROR_STOP=1 -f "$FILE"`. الغلاف جوه الملف هو اللي يملك المعاملة.
+المسار هو `scripts/deploy/apply_rollback.sh`. بيتأكد إن الملف جوه `supabase/rollbacks` وإن فيه `BEGIN;` واحد بس كأول جملة، و`COMMIT;` أو `ROLLBACK;` واحدة بس كآخر جملة. أي تحكم معاملة علوي تاني مرفوض، بما فيه `SAVEPOINT` و`RELEASE` و`ROLLBACK TO`. بعد الفحص يشغّل الملف بـ`psql -v ON_ERROR_STOP=1 -f "$FILE"`؛ الغلاف جوه الملف هو مالك المعاملة.
+
+الغلاف بيدي ذرّية على مستوى معاملة PostgreSQL فقط. لو الاتصال اتقطع قبل ما PostgreSQL تثبّت التغيير، الـbackend بيرجّع المعاملة المفتوحة. ده مش ضمان استعادة على مستوى النظام لو العملية اتقتلت أو حصل عطل خارج المعاملة.
 
 ما تستخدمش `--single-transaction` مع ملف تراجع ملفوف: أمر `COMMIT;` جوه الملف يقفل معاملة `psql` الخارجية بدري، وساعتها خطأ لاحق مايرجعش الـDDL اللي قبله. `apply_package.sh` forwards to `scripts/deploy/run_package.sh`, and the latter refuses rollback paths.
 

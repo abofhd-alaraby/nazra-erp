@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply one already-wrapped rollback file from this repository.
+# Apply one rollback file from this repository only when its single transaction wrapper is valid.
 set -uo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -20,7 +20,7 @@ case "$FILE" in
 esac
 
 if ! python3 "$PARSER" --wrapped "$FILE" >/dev/null 2>&1; then
-  echo "REFUSED: rollback file must start with BEGIN; and end with COMMIT; or ROLLBACK;" >&2
+  echo "REFUSED: rollback file must have one leading BEGIN; and one final COMMIT; or ROLLBACK;, with no other top-level transaction controls" >&2
   exit 2
 fi
 if [ -z "${DB_URL:-}" ]; then

@@ -24,9 +24,10 @@
 #        supabase/migrations/  docs/DEPLOYMENT_GUIDE.md runs one file per psql --single-transaction
 #          -v ON_ERROR_STOP=1 call; psql owns that file's transaction. The CI supabase db reset
 #          path builds a local validation database. Migrations carry no transaction control.
-#        supabase/rollbacks/  docs/deploy-target-guard.md names apply_package.sh or psql -1; new and
-#          modified rollback files carry BEGIN; ... COMMIT;. A fixed, hash-pinned list warns on the
-#          21 unchanged legacy files. run_package.sh refuses this directory.
+#        supabase/rollbacks/  use scripts/deploy/apply_rollback.sh. New/modified files have one
+#          leading BEGIN; and one final COMMIT;/ROLLBACK;, with no other top-level transaction
+#          controls. The fixed hash-pinned inventory reports 21 unchanged legacy files as warnings.
+#          run_package.sh refuses this directory; apply_package.sh forwards to run_package.sh.
 #        other DDL under supabase/  DDL ships only between BEGIN; and closing COMMIT;/ROLLBACK;.
 #          A read script opens BEGIN;, carries SET TRANSACTION READ ONLY;, and closes ROLLBACK;.
 #      sql-wrap-baseline.txt grandfathers the files that predate the rule, keyed by sha256.
@@ -295,7 +296,7 @@ else
   probe_unwrapped=supabase/rollbacks/20261228160000_h04_rollback.sql
   if [ -f "$probe_unwrapped" ]; then
     probe_out=$(env -u DB_URL "$apply_rb" "$probe_unwrapped" 2>&1); probe_rc=$?
-    if [ "$probe_rc" -ne 2 ] || ! printf '%s' "$probe_out" | grep -Fq 'REFUSED: rollback file must start with BEGIN;'; then
+    if [ "$probe_rc" -ne 2 ] || ! printf '%s' "$probe_out" | grep -Fq 'REFUSED: rollback file must have one leading BEGIN;'; then
       printf 'FAIL %s:1 apply_rollback.sh did not refuse an existing unwrapped rollback before execution\n' "$apply_rb" >> "$out"
     fi
   fi
@@ -346,7 +347,7 @@ for f in "${rollback_files[@]}"; do
       rollback_seen["$f"]=1
       printf 'WARN %s:1 legacy rollback lacks BEGIN/COMMIT; unchanged fingerprint; no supported route until wrapped\n' "$f" >> "$out"
     else
-      printf 'FAIL %s:1 rollback file must open with BEGIN; and close with COMMIT; (not in unchanged legacy baseline)\n' "$f" >> "$out"
+      printf 'FAIL %s:1 rollback file must have exactly one leading BEGIN and one final COMMIT/ROLLBACK, without other top-level transaction controls (not in unchanged legacy baseline)\n' "$f" >> "$out"
     fi
   fi
 done

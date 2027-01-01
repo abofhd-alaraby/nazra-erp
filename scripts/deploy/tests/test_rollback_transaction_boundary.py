@@ -73,12 +73,35 @@ SELECT 'COMMIT;';
     def test_commit_only_synthetic_file_is_not_wrapped(self):
         self.assertFalse(parser.has_outer_transaction("-- legacy file\nCOMMIT;\n"))
 
-
     def test_final_rollback_is_accepted(self):
         self.assertTrue(parser.has_outer_transaction("BEGIN;\nSELECT 1;\nROLLBACK;\n"))
 
     def test_begin_without_final_boundary_is_not_wrapped(self):
-        self.assertFalse(parser.has_outer_transaction("BEGIN;\\nSELECT 1;\\n"))
+        self.assertFalse(parser.has_outer_transaction("BEGIN;\nSELECT 1;\n"))
+
+    def test_interior_or_additional_transaction_controls_are_rejected(self):
+        invalid = {
+            "interior COMMIT followed by another COMMIT": "BEGIN; SELECT 1; COMMIT; SELECT 2; COMMIT;",
+            "additional BEGIN": "BEGIN; SELECT 1; BEGIN; SELECT 2; COMMIT;",
+            "SAVEPOINT": "BEGIN; SAVEPOINT inner; SELECT 1; COMMIT;",
+            "RELEASE": "BEGIN; SAVEPOINT inner; RELEASE inner; COMMIT;",
+            "ROLLBACK TO": "BEGIN; SAVEPOINT inner; ROLLBACK TO inner; COMMIT;",
+        }
+        for label, text in invalid.items():
+            with self.subTest(control=label):
+                self.assertFalse(parser.has_outer_transaction(text))
+
+    def test_transaction_words_inside_dollar_quoted_body_are_ignored(self):
+        text = """BEGIN;
+CREATE FUNCTION public.wrapper_test() RETURNS void LANGUAGE plpgsql AS $body$
+BEGIN;
+  PERFORM 1;
+  COMMIT;
+END;
+$body$;
+COMMIT;
+"""
+        self.assertTrue(parser.has_outer_transaction(text))
 
 
 if __name__ == "__main__":
