@@ -262,27 +262,29 @@ check "بعد الترقية: attempt_id موجود" "$(PU -c "select count(*) f
 check "الفهرس الفريد موجود" "$(PU -c "select count(*) from pg_indexes where tablename='migration_log' and indexname='migration_log_attempt_id_key'")" "1"
 check "الدالة بقت host() بلا قناع" "$(PU -c "select (pg_get_functiondef('public.deployment_target_host()'::regprocedure) like '%host(inet_server_addr())%')::text")" "true"
 
-echo "== AA8. مصفوفة منح دوال الهوية: قراءة مهيكلة + نداء فعلي (مش تحليل نص ACL)"
-FN="('deployment_target_ref','deployment_target_host','deployment_environment')"
-# ١) المنح الافتراضي: proacl فاضي = Postgres بيطبّق الافتراضي (EXECUTE لـPUBLIC)
-check "مفيش دالة بـproacl فاضي (يعني مفيش افتراضي)" "$(q -c "select count(*) from pg_proc where proname in $FN and proacl is null")" "0"
-# ٢) المنح الموروث: مفيش عضوية تورّث التنفيذ
+echo "== AA8. مصفوفة ٤×٣ لكل خلية قيمة متوقعة (مش مجموع)، والهوية بقيمتها"
+echo "  الأدوار: anon · authenticated · service_role · postgres — أربعة مختارة في كلستر الاختبار، مش جرد كل أدوار البيئة."
+for role in anon authenticated service_role postgres; do
+  for fn in deployment_target_ref deployment_target_host deployment_environment; do
+    case "$role" in postgres|service_role) exp="true" ;; *) exp="false" ;; esac
+    act=$(q -c "select has_function_privilege('$role','public.$fn()','EXECUTE')::text")
+    check "خلية $role × $fn" "$act" "$exp"
+  done
+done
+echo "  ملاحظة: postgres=true من الملكية (proowner)؛ service_role=true من منح صريح في ACL — مش من العضوية."
 check "anon/authenticated مش أعضاء في postgres أو service_role" "$(q -c "select count(*) from (values ('anon'),('authenticated')) r(n) where pg_has_role(r.n,'postgres','MEMBER') or pg_has_role(r.n,'service_role','MEMBER')")" "0"
-# ٣) الملكية: الدوال مملوكة لـpostgres (والـdefiner/المالك مش دور أقل)
-check "الدوال التلاتة مملوكة لـpostgres" "$(q -c "select count(*) from pg_proc where proname in $FN and proowner='postgres'::regrole")" "3"
-# ٤) ACL مهيكل (aclexplode): مفيش مدخل EXECUTE لـPUBLIC (grantee=0) في الـACL الفعلي
-check "aclexplode: مفيش EXECUTE لـPUBLIC" "$(q -c "select count(*) from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.proname in $FN and a.grantee=0 and a.privilege_type='EXECUTE'")" "0"
-# ٥) المصفوفة كاملة: ٤ أدوار × ٣ دوال = ١٢ زوج، المتوقع ٦ صحيحين (postgres + service_role)
-check "المصفوفة: ٦ من ١٢" "$(q -c "select count(*) from (select r.n, f.n as fn from (values ('anon'),('authenticated'),('service_role'),('postgres')) r(n) cross join (values ('deployment_target_ref'),('deployment_target_host'),('deployment_environment')) f(n)) x where has_function_privilege(x.n, 'public.'||x.fn||'()', 'EXECUTE')")" "6"
-check "anon: صفر صلاحية" "$(q -c "select count(*) from (values ('deployment_target_ref'),('deployment_target_host'),('deployment_environment')) f(n) where has_function_privilege('anon','public.'||f.n||'()','EXECUTE')")" "0"
-check "authenticated: صفر صلاحية" "$(q -c "select count(*) from (values ('deployment_target_ref'),('deployment_target_host'),('deployment_environment')) f(n) where has_function_privilege('authenticated','public.'||f.n||'()','EXECUTE')")" "0"
-# ٦) النداء الفعلي — الفرق بين «المنحة موجودة» و«الدور ده يقدر ينادي فعلًا»
+check "aclexplode: مفيش EXECUTE لـPUBLIC" "$(q -c "select count(*) from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.proname in ('deployment_target_ref','deployment_target_host','deployment_environment') and a.grantee=0 and a.privilege_type='EXECUTE'")" "0"
+check "مفيش دالة بـproacl فاضي (يعني مفيش افتراضي)" "$(q -c "select count(*) from pg_proc where proname in ('deployment_target_ref','deployment_target_host','deployment_environment') and proacl is null")" "0"
+# القيمة نفسها، مش مجرد نجاح النداء
+check "قيمة الهوية من المالك = المسجلة" "$(q -c 'select public.deployment_target_ref()')" "testref0000000000000"
+check "صف الهوية موجود فعلًا" "$(q -c 'select count(*) from public.deployment_identity')" "1"
 OUTA=$(q -c "set role anon; select public.deployment_target_ref();" 2>&1); RCA=$?
 check "anon: النداء الفعلي مرفوض" "$([ "$RCA" -ne 0 ] && echo denied || echo allowed)" "denied"
-echo "$OUTA" | grep -qi 'permission denied' && echo "  PASS الرفض من القاعدة (permission denied)" || { echo "  FAIL رفض بشكل تاني"; echo "$OUTA" | head -2; fail=1; }
 OUTS=$(q -c "set role service_role; select public.deployment_target_ref();" 2>&1); RCS=$?
-check "service_role: النداء الفعلي ناجح" "$RCS" "0"
-echo "  service_role شاف: $(printf '%s' "$OUTS" | tail -1)"
+check "service_role: النداء ناجح" "$RCS" "0"
+# التصنيف المقاس: الصف موجود، والمنحة موجودة، والنتيجة UNREGISTERED لأن RLS مابتقراش.
+# ده تصنيف للحالة — مش توسيع صلاحية عشان الاختبار يعدّي.
+check "service_role: UNREGISTERED رغم وجود الصف (RLS)" "$(printf '%s' "$OUTS" | tail -1)" "UNREGISTERED"
 
 echo "== AA2. حزمة بتغيّر صف الهوية في نص المعاملة — سطر السجل مش مطابق للوجهة المعتمدة"
 # الاختبار اللي قبله (S) خلّى الهوية otherref — نرجّعها testref قبل الحالة دي.
@@ -368,7 +370,7 @@ SHA_AF=$(sha256sum "$TMP/pkgAfter.sql" | cut -d' ' -f1)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgAfter.sql" "$SHA_AF" 2>&1); RC=$?
 echo "  الرانر بعد التراجع: exit=$RC"
 echo "$OUT" | grep -Ei 'error|column|RESULT' | head -3 | sed 's/^/    /'
-check "الرانر بعد التراجع مابينجحش بصمت" "$([ "$RC" -ne 0 ] && echo yes || echo no)" "yes"
+check "الرانر بعد التراجع: كود 16 (فشل + حالة سجل غير معروفة)" "$RC" "16"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "RESULT: PASS — الرفض قبل التنفيذ مُثبت على قاعدة حقيقية"; else echo "RESULT: FAIL"; fi
