@@ -89,6 +89,62 @@
 --  اللي مابيرجعش — مكتوب صريح: الحسابات اللي الحزمة أنشأتها في chart_of_accounts
 --  (1.1.4 · 1.1.6 · 2.1.5 · 4.2.2) بتفضل. حساب مش مستخدم مالوش أثر محاسبي، وحذفه
 --  بيسحب مرجع من أي قيد اتعمل عليه بعد كده. رجوع بيانات كامل قرار منفصل.
+--  ════════════════════════════════════════════════════════════════════════════
+--  عقد الخروج (مطبّق في الكود؛ الجدول ده مرجع المشغّل)
+--
+--   النجاح = exit 0 + سطر واحد على stdout بالشكل `ROLLBACK_RESULT: <STATE>`.
+--   الفشل/الرفض = exit 3 (مع `psql -v ON_ERROR_STOP=1`) + SQLSTATE من الجدول
+--   (بيظهر بالكود لو شغّلت بـ`\set VERBOSITY verbose`: `ERROR:  RB101: ...`).
+--
+--   حالات النجاح (exit 0):
+--     STEP1_DONE              الخطوة ١ نفّذت التراجع في التشغيل ده
+--     STEP2_DONE              الخطوة ٢ نفّذت التراجع في التشغيل ده
+--     STEP2_ALREADY_COMPLETE  الخطوة ٢ كانت اتنفّذت قبل كده — مفيش كتابة جديدة
+--
+--   أكواد الخطوة ١ (exit 3):
+--     RB100  public.posting_account_map مش موجود
+--     RB101  private.posting_map_backfill_log مش موجود — الحزمة مش مطبقة أو
+--            سجلها اتشال. **لو الخطوة ١ نفّذت قبل كده، سجلها اتشال بنفس الخطوة**:
+--            ساعتها ما تعيدش الخطوة ١ — اكمل بالخطوة ٢.
+--     RB102  صف سجّلته الحزمة اتغيّر بعدها (الخريطة بقت على حساب تاني)
+--     RB103  صف PURCHASE_DISCOUNT مش مسجّل في سجل الحزمة (كتابة مصدر تاني)
+--     RB104  نشاط محاسبي على الحساب بعد ما الحزمة كتبت الربط
+--     RB105  التعريف المستعاد فيه `normal_balance_type` (نوع مش موجود في السكيما)
+--     RB106  التعريف المستعاد مش بيسقط طبيعة الحساب على `balance_type`
+--
+--   أكواد الخطوة ٢ (exit 3):
+--     RB200  public.posting_account_map مش موجود
+--     RB211  سجل التراجع private.posting_package_rollback مش موجود
+--     RB201  السجل موجود وفاضي — **مفيش دليل على محاولة** (مفيش أي صف)
+--     RB204  صف الخطوة ١ موجود **بلا run_id** لأن سجل التعبئة كان فاضي وقتها:
+--            **المحاولة مسجّلة ومفيش روابط مسجّلة** — وده مش «مفيش محاولة».
+--            (الحالتان متفرّقتين: RB201 = مفيش صف · RB204 = فيه صف بلا معرّف)
+--     RB202  آخر صف للحزمة مش 1 ولا 2 (حالة غير متسقة — تدخل يدوي)
+--     RB203  مفيش `nazra.rollback_expected_run` (المدخل الإلزامي ناقص)
+--     RB205  المعرّف المتوقع مش المعرّف المسجّل في الخطوة ١
+--     RB206  بصمة الكائنات اتغيّرت بعد الخطوة ١
+--     RB207  آثار الخطوة ١ لسه موجودة (تراجع التعبئة مش مكتمل)
+--     RB208  صف PURCHASE_DISCOUNT موجود قبل الخطوة ١ (مصدر تاني)
+--     RB209  صف PURCHASE_DISCOUNT اتعمل بعد الخطوة ١
+--     RB210  صف الخطوة ١ مش حامل بصمة الكائنات
+--
+--   أي ERROR بكود تاني أو بنص مختلف = فشل غير مصنّف: وقّف، وماتكمّلش الخطوة
+--   اللي بعدها.
+--
+--  ════════════════════════════════════════════════════════════════════════════
+--  اللي **مش متحقق** و**مش مقيس** (مكتوب صريح، مش مسكوت عنه):
+--   · **ربط مسار المعرّف مش متحقق**: مفيش ربط بين `run_id` وبين ملف أو مسار
+--     تنفيذ بعينه. المقارنة نصّية مع اللي الخطوة ١ سجّلته — يعني المعرّف بيثبت
+--     «نفس القيمة»، مش «نفس التنفيذ».
+--   · **البصمة بتغطي تعريفات، مش بايتات**: مش بتغطي بايتات ملفات التراجع نفسها
+--     ولا المنح (`GRANT`/`REVOKE`) ولا `COMMENT`. التفاصيل في رأس ٢ من ٢.
+--   · **مش مقيس**: تنفيذ الخطوتين بالتوازي · الزمن على قاعدة بحجم إنتاج ·
+--     صلاحية الحالة الوسيطة كحالة تشغيل (موثّقة، مش مقيسة).
+--   · **CI مابيشغّلش ملفَي التراجع**: `db-gates.yml` بيبني القاعدة من
+--     `supabase/migrations/` وبيشغّل بوابة حارس الكتابة، ومفيش أي job بيشغّل
+--     `supabase/rollbacks/` ولا `scripts/deploy/self-check.sh`. اللي اتحقق من
+--     الملفين ده تشغيل محلي بأمر `psql -f`، والسكربتات والسجلات في وصف الـPR.
+--
 -- ============================================================================
 
 BEGIN;
@@ -119,11 +175,13 @@ declare
   _used    int;
 begin
   if to_regclass('public.posting_account_map') is null then
-    raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود';
+    raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود'
+      using errcode = 'RB100';
   end if;
 
   if to_regclass('private.posting_map_backfill_log') is null then
-    raise exception 'ROLLBACK_FAILED: private.posting_map_backfill_log مش موجود — الحزمة مش مطبقة أو اتشال سجلها. مفيش طريقة أعرف بيها اللي الحزمة كتبته.';
+    raise exception 'ROLLBACK_FAILED: private.posting_map_backfill_log مش موجود — الحزمة مش مطبقة أو اتشال سجلها. مفيش طريقة أعرف بيها اللي الحزمة كتبته.'
+      using errcode = 'RB101';
   end if;
 
   select count(*) into _logged from private.posting_map_backfill_log;
@@ -138,7 +196,8 @@ begin
    where m.account_id <> l.account_id;
 
   if _changed > 0 then
-    raise exception 'ROLLBACK_REFUSED: % صف سجّلته الحزمة اتغيّر بعدها (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _changed, _detail2;
+    raise exception 'ROLLBACK_REFUSED: % صف سجّلته الحزمة اتغيّر بعدها (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _changed, _detail2
+      using errcode = 'RB102';
   end if;
 
   -- (ب) أي صف PURCHASE_DISCOUNT مش مسجّل = مصدر تاني
@@ -153,7 +212,8 @@ begin
           and l.account_id = m.account_id);
 
   if _foreign > 0 then
-    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT مش من الحزمة (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _foreign, _detail;
+    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT مش من الحزمة (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _foreign, _detail
+      using errcode = 'RB103';
   end if;
 
   -- (ج) القاعدة بالظبط (المرحلة الأولى) — مكتوبة هنا زي ما الكود بيعملها:
@@ -185,7 +245,8 @@ begin
      and coalesce(j.created_at, j.journal_date::timestamptz) >= l.created_at;
 
   if _used > 0 then
-    raise exception 'ROLLBACK_REFUSED: % ربط من الحزمة عليه نشاط محاسبي بعد ما الحزمة كتبته (%). القاعدة: أي سطر قيد على نفس الحساب، لقيد تاريخه (created_at، أو journal_date لو غايب) ≥ وقت كتابة الربط، لنفس الشركة — مرحّل أو مسودة، وقيد بلا شركة بيتحسب كذلك. الرفض **سياسة تحفّظ**: مفيش إثبات إن حذف الربط هيكسر القيد، بس مش بنشيل ربط من تحت نشاط محاسبي — راجع النشاط ده الأول.', _used, _detail3;
+    raise exception 'ROLLBACK_REFUSED: % ربط من الحزمة عليه نشاط محاسبي بعد ما الحزمة كتبته (%). القاعدة: أي سطر قيد على نفس الحساب، لقيد تاريخه (created_at، أو journal_date لو غايب) ≥ وقت كتابة الربط، لنفس الشركة — مرحّل أو مسودة، وقيد بلا شركة بيتحسب كذلك. الرفض **سياسة تحفّظ**: مفيش إثبات إن حذف الربط هيكسر القيد، بس مش بنشيل ربط من تحت نشاط محاسبي — راجع النشاط ده الأول.', _used, _detail3
+      using errcode = 'RB104';
   end if;
 
   select count(*) into _target
@@ -300,10 +361,12 @@ begin
   _body := pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure);
 
   if position('normal_balance_type' in _body) > 0 then
-    raise exception 'ROLLBACK_FAILED: التعريف المستعاد فيه اسم نوع مش موجود في السكيما (normal_balance_type) — الصح balance_type';
+    raise exception 'ROLLBACK_FAILED: التعريف المستعاد فيه اسم نوع مش موجود في السكيما (normal_balance_type) — الصح balance_type'
+      using errcode = 'RB105';
   end if;
   if position('_normal::balance_type' in _body) = 0 then
-    raise exception 'ROLLBACK_FAILED: التعريف المستعاد مش بيسقط طبيعة الحساب على balance_type';
+    raise exception 'ROLLBACK_FAILED: التعريف المستعاد مش بيسقط طبيعة الحساب على balance_type'
+      using errcode = 'RB106';
   end if;
 
   raise notice 'ROLLBACK (خطوة ١ من ٢): التعريف المستعاد بيسقط على balance_type (مش normal_balance_type)';
@@ -345,5 +408,8 @@ DROP FUNCTION if exists private.ensure_logistics_posting_accounts_for(uuid);
 -- (٤) جدولا السجل
 DROP TABLE if exists private.posting_map_backfill_log;
 DROP TABLE if exists private.posting_map_failure_log;
+
+-- (٥) نتيجة آلية: سطر واحد على stdout.
+select 'ROLLBACK_RESULT: STEP1_DONE' as rollback_result;
 
 COMMIT;

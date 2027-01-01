@@ -112,9 +112,70 @@
 --   ٣) private.posting_keys() بتتشال.
 --
 --  مابيلمسش أي صف بيانات: صفوف PURCHASE_DISCOUNT بتتشال في الخطوة ١.
+--  ════════════════════════════════════════════════════════════════════════════
+--  عقد الخروج (مطبّق في الكود؛ الجدول ده مرجع المشغّل)
+--
+--   النجاح = exit 0 + سطر واحد على stdout بالشكل `ROLLBACK_RESULT: <STATE>`.
+--   الفشل/الرفض = exit 3 (مع `psql -v ON_ERROR_STOP=1`) + SQLSTATE من الجدول
+--   (بيظهر بالكود لو شغّلت بـ`\set VERBOSITY verbose`: `ERROR:  RB101: ...`).
+--
+--   حالات النجاح (exit 0):
+--     STEP1_DONE              الخطوة ١ نفّذت التراجع في التشغيل ده
+--     STEP2_DONE              الخطوة ٢ نفّذت التراجع في التشغيل ده
+--     STEP2_ALREADY_COMPLETE  الخطوة ٢ كانت اتنفّذت قبل كده — مفيش كتابة جديدة
+--
+--   أكواد الخطوة ١ (exit 3):
+--     RB100  public.posting_account_map مش موجود
+--     RB101  private.posting_map_backfill_log مش موجود — الحزمة مش مطبقة أو
+--            سجلها اتشال. **لو الخطوة ١ نفّذت قبل كده، سجلها اتشال بنفس الخطوة**:
+--            ساعتها ما تعيدش الخطوة ١ — اكمل بالخطوة ٢.
+--     RB102  صف سجّلته الحزمة اتغيّر بعدها (الخريطة بقت على حساب تاني)
+--     RB103  صف PURCHASE_DISCOUNT مش مسجّل في سجل الحزمة (كتابة مصدر تاني)
+--     RB104  نشاط محاسبي على الحساب بعد ما الحزمة كتبت الربط
+--     RB105  التعريف المستعاد فيه `normal_balance_type` (نوع مش موجود في السكيما)
+--     RB106  التعريف المستعاد مش بيسقط طبيعة الحساب على `balance_type`
+--
+--   أكواد الخطوة ٢ (exit 3):
+--     RB200  public.posting_account_map مش موجود
+--     RB211  سجل التراجع private.posting_package_rollback مش موجود
+--     RB201  السجل موجود وفاضي — **مفيش دليل على محاولة** (مفيش أي صف)
+--     RB204  صف الخطوة ١ موجود **بلا run_id** لأن سجل التعبئة كان فاضي وقتها:
+--            **المحاولة مسجّلة ومفيش روابط مسجّلة** — وده مش «مفيش محاولة».
+--            (الحالتان متفرّقتين: RB201 = مفيش صف · RB204 = فيه صف بلا معرّف)
+--     RB202  آخر صف للحزمة مش 1 ولا 2 (حالة غير متسقة — تدخل يدوي)
+--     RB203  مفيش `nazra.rollback_expected_run` (المدخل الإلزامي ناقص)
+--     RB205  المعرّف المتوقع مش المعرّف المسجّل في الخطوة ١
+--     RB206  بصمة الكائنات اتغيّرت بعد الخطوة ١
+--     RB207  آثار الخطوة ١ لسه موجودة (تراجع التعبئة مش مكتمل)
+--     RB208  صف PURCHASE_DISCOUNT موجود قبل الخطوة ١ (مصدر تاني)
+--     RB209  صف PURCHASE_DISCOUNT اتعمل بعد الخطوة ١
+--     RB210  صف الخطوة ١ مش حامل بصمة الكائنات
+--
+--   أي ERROR بكود تاني أو بنص مختلف = فشل غير مصنّف: وقّف، وماتكمّلش الخطوة
+--   اللي بعدها.
+--
+--  ════════════════════════════════════════════════════════════════════════════
+--  اللي **مش متحقق** و**مش مقيس** (مكتوب صريح، مش مسكوت عنه):
+--   · **ربط مسار المعرّف مش متحقق**: مفيش ربط بين `run_id` وبين ملف أو مسار
+--     تنفيذ بعينه. المقارنة نصّية مع اللي الخطوة ١ سجّلته — يعني المعرّف بيثبت
+--     «نفس القيمة»، مش «نفس التنفيذ».
+--   · **البصمة بتغطي تعريفات، مش بايتات**: مش بتغطي بايتات ملفات التراجع نفسها
+--     ولا المنح (`GRANT`/`REVOKE`) ولا `COMMENT`. التفاصيل في رأس ٢ من ٢.
+--   · **مش مقيس**: تنفيذ الخطوتين بالتوازي · الزمن على قاعدة بحجم إنتاج ·
+--     صلاحية الحالة الوسيطة كحالة تشغيل (موثّقة، مش مقيسة).
+--   · **CI مابيشغّلش ملفَي التراجع**: `db-gates.yml` بيبني القاعدة من
+--     `supabase/migrations/` وبيشغّل بوابة حارس الكتابة، ومفيش أي job بيشغّل
+--     `supabase/rollbacks/` ولا `scripts/deploy/self-check.sh`. اللي اتحقق من
+--     الملفين ده تشغيل محلي بأمر `psql -f`، والسكربتات والسجلات في وصف الـPR.
+--
 -- ============================================================================
 
 BEGIN;
+
+-- (٠) حالة تنفيذ الملف: 'PROCEED' أو 'ALREADY_COMPLETE'. جدول مؤقت (بينتهي مع
+--     المعاملة) — بلا dynamic SQL، ومقروء بالـSQL العادي.
+create temp table if not exists _rb_state (state text) on commit drop;
+delete from _rb_state;
 
 do $g$
 declare
@@ -129,14 +190,16 @@ declare
   _expected_run text;
 begin
   if to_regclass('public.posting_account_map') is null then
-    raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود';
+    raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود'
+      using errcode = 'RB200';
   end if;
 
   -- (أ) **إثبات** إن الخطوة ١ تمّت — مش استنتاج من غياب آثارها.
   --     سجل التراجع private.posting_package_rollback بيتكتب في الخطوة ١ داخل
   --     معاملتها، وآخر صف ليه لازم يكون `step = 1`. الغياب أو صف خطوة ٢ = رفض.
   if to_regclass('private.posting_package_rollback') is null then
-    raise exception 'ROLLBACK_REFUSED: سجل التراجع private.posting_package_rollback مش موجود — مفيش إثبات إن الخطوة ١ من ٢ نُفّذت. الخطوة ٢ مابتستنتجش الاكتمال من غياب الآثار.';
+    raise exception 'ROLLBACK_REFUSED: سجل التراجع private.posting_package_rollback مش موجود — مفيش إثبات إن الخطوة ١ من ٢ نُفّذت. الخطوة ٢ مابتستنتجش الاكتمال من غياب الآثار.'
+      using errcode = 'RB211';
   end if;
 
   select r.step into _last_step
@@ -149,17 +212,23 @@ begin
     -- (أ) مفيش أي صف: مفيش دليل على محاولة. مابنقولش «مفيش محاولة» — السجل ممكن
     -- يكون فاضي لمحاولة اتعملت وماكتبتش صفوف، والحالتان مش متفرّقين من البيانات
     -- المتاحة هنا.
-    raise exception 'ROLLBACK_REFUSED: مفيش دليل على محاولة سابقة — مفيش أي صف في سجل التراجع للحزمة 20270101_posting_map. لو الخطوة ١ ماتنفّذتش، نفّذ تراجع 20270101100100 الأول. (ملاحظة: سجل فاضي ممكن يعني كمان محاولة اتعملت وماكتبتش روابط — الحالتان مش متفرّقين من البيانات المتاحة.)';
+    raise exception 'ROLLBACK_REFUSED: مفيش دليل على محاولة سابقة — مفيش أي صف في سجل التراجع للحزمة 20270101_posting_map. لو الخطوة ١ ماتنفّذتش، نفّذ تراجع 20270101100100 الأول. (ملاحظة: سجل فاضي ممكن يعني كمان محاولة اتعملت وماكتبتش روابط — الحالتان مش متفرّقين من البيانات المتاحة.)'
+      using errcode = 'RB201';
   end if;
 
   if _last_step = 2 then
-    -- (ب) التراجع اكتمل: مفيش حاجة تتعمل.
-    raise exception 'ROLLBACK_REFUSED: التراجع اكتمل بالفعل — آخر صف مسجّل للحزمة هو الخطوة ٢، مفيش حاجة تتعمل.';
+    -- (ب) التراجع اكتمل: مش رفض — الملف بيخرج بـexit 0 ومابيعملش صف جديد.
+    insert into _rb_state values ('ALREADY_COMPLETE');
+    return;
   end if;
+
+  -- من هنا ورايح الحالة PROCEED: الفحوص اللي فوق كلها عدّت.
+  insert into _rb_state values ('PROCEED');
 
   if _last_step <> 1 then
     -- (ج) أي قيمة تانية: حالة غير متسقة.
-    raise exception 'ROLLBACK_REFUSED: آخر صف مسجّل للحزمة هو % — حالة غير متسقة (المتوقع 1 أو 2). تدخل يدوي.', _last_step;
+    raise exception 'ROLLBACK_REFUSED: آخر صف مسجّل للحزمة هو % — حالة غير متسقة (المتوقع 1 أو 2). تدخل يدوي.', _last_step
+      using errcode = 'RB202';
   end if;
 
   -- (أ٢) الأثر ده بتاع **المحاولة الحالية**؟ بنقارن بصمة الكائنات اللي الخطوة ١
@@ -174,7 +243,8 @@ begin
    limit 1;
 
   if _stored_fp is null then
-    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل بصمة الكائنات — مفيش طريقة أتأكد إنه لسه بيوصف الحالة الحالية. الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني** (هي اللي شالت سجل التعبئة). الحالة مش قابلة للاسترجاع بالملفين: **محتاجة تدخل يدوي**، مش إعادة تشغيل.';
+    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل بصمة الكائنات — مفيش طريقة أتأكد إنه لسه بيوصف الحالة الحالية. الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني** (هي اللي شالت سجل التعبئة). الحالة مش قابلة للاسترجاع بالملفين: **محتاجة تدخل يدوي**، مش إعادة تشغيل.'
+      using errcode = 'RB210';
   end if;
 
   -- (أ٣) المحاولة: run_id متوقع **مدخل إلزامي** من المشغّل، بيتقارن بالمسجّل في
@@ -182,16 +252,19 @@ begin
   _expected_run := nullif(current_setting('nazra.rollback_expected_run', true), '');
 
   if _expected_run is null then
-    raise exception 'ROLLBACK_REFUSED: مفيش run_id متوقع. شغّل الملف بـ: -c "set nazra.rollback_expected_run = ''<run_id>''" قبل -f. الـrun_id مكانه صف الخطوة ١: select detail->>''backfill_run'' from private.posting_package_rollback where package = ''20270101_posting_map'' and step = 1 order by id desc limit 1; (سجل التعبئة نفسه اتشال في الخطوة ١، والاستعلام مقيّد باسم الحزمة زي الفاحص بالحرف). من غير المدخل ده مفيش إثبات إن الأثر بتاع المحاولة اللي انت قاصدها.';
+    raise exception 'ROLLBACK_REFUSED: مفيش run_id متوقع. شغّل الملف بـ: -c "set nazra.rollback_expected_run = ''<run_id>''" قبل -f. الـrun_id مكانه صف الخطوة ١: select detail->>''backfill_run'' from private.posting_package_rollback where package = ''20270101_posting_map'' and step = 1 order by id desc limit 1; (سجل التعبئة نفسه اتشال في الخطوة ١، والاستعلام مقيّد باسم الحزمة زي الفاحص بالحرف). من غير المدخل ده مفيش إثبات إن الأثر بتاع المحاولة اللي انت قاصدها.'
+      using errcode = 'RB203';
   end if;
 
   if _stored_run is null then
-    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل run_id — **سجل التعبئة كان فاضي وقتها** (مفيش صف واحد)، فمفيش قيمة تتقارن بالمدخل (%). الصياغة الدقيقة: **مفيش دليل على محاولة**، مش «مفيش محاولة» — سجل فاضي ممكن يكون محاولة اتعملت وماكتبتش روابط. الحالتان **مش متفرّقين من البيانات المتاحة**، والقرار هنا إداري مش استنتاج.', _expected_run;
+    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل run_id — **سجل التعبئة كان فاضي وقتها** (مفيش صف واحد)، فمفيش قيمة تتقارن بالمدخل (%). الصياغة الدقيقة: **مفيش دليل على محاولة**، مش «مفيش محاولة» — سجل فاضي ممكن يكون محاولة اتعملت وماكتبتش روابط. الحالتان **مش متفرّقين من البيانات المتاحة**، والقرار هنا إداري مش استنتاج.', _expected_run
+      using errcode = 'RB204';
   end if;
 
   if _expected_run <> _stored_run then
     raise exception 'ROLLBACK_REFUSED: run_id المتوقع % مش المحاولة المسجّلة في الخطوة ١ (%). الأثر بتاع محاولة تانية — الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني**: استخدم **معرّف المحاولة الصح**، أو الحالة محتاجة **تدخل يدوي**، مش إعادة تشغيل.',
-      _expected_run, _stored_run;
+      _expected_run, _stored_run
+      using errcode = 'RB205';
   end if;
 
   select md5(
@@ -204,7 +277,8 @@ begin
 
   if _now_fp is distinct from _stored_fp then
     raise exception 'ROLLBACK_REFUSED: بصمة الكائنات اتغيّرت بعد الخطوة ١ (المسجّل % · الحالي %). الأثر أقدم من الحالة الحالية — الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني**: الحالة **محتاجة تدخل يدوي**، مش إعادة تشغيل.',
-      _stored_fp, _now_fp;
+      _stored_fp, _now_fp
+      using errcode = 'RB206';
   end if;
 
   -- (أ٢) تأكيد ثانوي: مفيش أثر من دوال/جداول الحزمة
@@ -229,7 +303,8 @@ begin
   end if;
 
   if coalesce(array_length(_left, 1), 0) > 0 then
-    raise exception 'ROLLBACK_REFUSED: تراجع التعبئة (الخطوة ١ من ٢) مش مكتمل — لسه موجود: %. لو الخطوة ١ ماتنفّذتش، نفّذ تراجع 20270101100100 الأول. ولو اتنفّذت والآثار دي لسه موجودة، دي حالة غير متسقة: إعادة الخطوة ١ مش ممكنة (سجل التعبئة اتشال) — محتاجة تدخل يدوي.', array_to_string(_left, ' · ');
+    raise exception 'ROLLBACK_REFUSED: تراجع التعبئة (الخطوة ١ من ٢) مش مكتمل — لسه موجود: %. لو الخطوة ١ ماتنفّذتش، نفّذ تراجع 20270101100100 الأول. ولو اتنفّذت والآثار دي لسه موجودة، دي حالة غير متسقة: إعادة الخطوة ١ مش ممكنة (سجل التعبئة اتشال) — محتاجة تدخل يدوي.', array_to_string(_left, ' · ')
+      using errcode = 'RB207';
   end if;
 
   -- (ب) صفوف PURCHASE_DISCOUNT — مفصّلة بحسب مصدرها:
@@ -248,7 +323,8 @@ begin
                           where r.package = '20270101_posting_map' and r.step = 1
                           order by r.id desc limit 1);
   if _n > 0 then
-    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT موجود قبل الخطوة ١ — مصدر تاني، والرجوع مابيمسحهوش (%). راجعه الأول.', _n, _detail;
+    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT موجود قبل الخطوة ١ — مصدر تاني، والرجوع مابيمسحهوش (%). راجعه الأول.', _n, _detail
+      using errcode = 'RB208';
   end if;
 
   select count(*) into _n
@@ -258,7 +334,8 @@ begin
                            where r.package = '20270101_posting_map' and r.step = 1
                            order by r.id desc limit 1);
   if _n > 0 then
-    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT اتعمل بعد الخطوة ١ — دالة الزر اللي الخطوة ١ استعادتها بتكتب المفتاح ده، والقيد اللي الملف ده بيرجّعه (١٤ مفتاح) هيرفضه. مفيش مستند بيقرا المفتاح **بترتيب المستودع**: **شيل الصفوف دي** وبعدها نفّذ الخطوة ٢ — ده المسار اللي بيكمّل التراجع. إعادة تطبيق الحزمة مسار تاني: بترجّع القيد ١٥ وبتغيّر الحالة، ومش إكمال للتراجع.', _n;
+    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT اتعمل بعد الخطوة ١ — دالة الزر اللي الخطوة ١ استعادتها بتكتب المفتاح ده، والقيد اللي الملف ده بيرجّعه (١٤ مفتاح) هيرفضه. مفيش مستند بيقرا المفتاح **بترتيب المستودع**: **شيل الصفوف دي** وبعدها نفّذ الخطوة ٢ — ده المسار اللي بيكمّل التراجع. إعادة تطبيق الحزمة مسار تاني: بترجّع القيد ١٥ وبتغيّر الحالة، ومش إكمال للتراجع.', _n
+      using errcode = 'RB209';
   end if;
 end
 $g$;
@@ -276,7 +353,14 @@ DROP FUNCTION if exists private.posting_keys();
 
 -- (٤) تسجيل الخطوة ٢ في سجل التراجع (إثبات للخطوة اللي بعدها، وأثر للمراجعة)
 insert into private.posting_package_rollback (package, step, links_deleted, detail)
-values ('20270101_posting_map', 2, 0,
-        jsonb_build_object('constraint_keys', 14, 'catalog_dropped', true));
+select '20270101_posting_map', 2, 0,
+       jsonb_build_object('constraint_keys', 14, 'catalog_dropped', true)
+ where (select state from _rb_state) = 'PROCEED';
+
+-- (٥) نتيجة آلية: سطر واحد على stdout بيفرّق «تم» عن «كان مكتمل».
+select case (select state from _rb_state)
+         when 'ALREADY_COMPLETE' then 'ROLLBACK_RESULT: STEP2_ALREADY_COMPLETE'
+         else 'ROLLBACK_RESULT: STEP2_DONE'
+       end as rollback_result;
 
 COMMIT;
