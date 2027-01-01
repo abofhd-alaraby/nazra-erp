@@ -69,11 +69,24 @@ PAT="${3:-^(__none__)$}"
 # نافذة يتبدّل فيها الملف بين «اتفحص» و«اتنفذ»، والفحص (تحكم المعاملة، النطاق، الاسم)
 # بيقع على نفس البايتات اللي هتتنفذ. وقبل التشغيل البصمة بتتعاد على النسخة: أي تغيير
 # بعد الفحص = رفض، مش تنفيذ.
+HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d); chmod 700 "$WORK"
 trap 'rm -rf "$WORK"' EXIT
 PKG="$WORK/package.sql"
 cp -- "$FILE" "$PKG" || { echo "FAIL: مش قادر أعمل نسخة خاصة من الحزمة — مفيش تنفيذ."; exit 2; }
 chmod 400 "$PKG"
+
+# ملفات السياسة كمان: نسخة معزولة لكل واحد، البصمة **من النسخة**، وكل قراءة بعد كده من
+# النسخة. مش نفس المسار بس — نفس البايتات. وبنحتفظ بالبصمات عشان نتأكد قبل التشغيل.
+POLICY_DIR="$WORK/policy"
+mkdir -p "$POLICY_DIR" && chmod 700 "$POLICY_DIR"
+declare -A POLICY_HASH=()
+for f in target_assert.sql target_identity.sql backup_gate.sql catalog_signature.sql; do
+  [ -f "$HERE/$f" ] || { echo "FAIL: $HERE/$f مش موجود — بوابة ناقصة، ومفيش تنفيذ."; exit 15; }
+  cp -- "$HERE/$f" "$POLICY_DIR/$f" || { echo "FAIL: مش قادر أعمل نسخة معزولة من $f — مفيش تنفيذ."; exit 2; }
+  chmod 400 "$POLICY_DIR/$f"
+  POLICY_HASH[$f]=$(sha256sum "$POLICY_DIR/$f" | cut -d' ' -f1)
+done
 ACTUAL=$(sha256sum "$PKG" | cut -d' ' -f1)
 if [ "$ACTUAL" != "$EXPECT" ]; then
   echo "FAIL: sha256 mismatch — not connecting."
@@ -85,7 +98,6 @@ fi
 # مفيش فحص نصي لتحكم المعاملة. الفحص ده كان بيرفض 155 ملف من 366 ملف ترحيل/تراجع
 # سليم (سطور END;/BEGIN; جوه أجسام plpgsql) — يعني كان مضر. المنع بقى إنشائي: الحزمة
 # بتتنفذ جوه DO/EXECUTE تحت، ومحرّك القاعدة بيرفض أوامر المعاملة جوه EXECUTE.
-HERE=$(cd "$(dirname "$0")" && pwd)
 for f in target_assert.sql target_guard.sh target_identity.sql catalog_signature.sql package_scope_guard.sh; do
   [ -f "$HERE/$f" ] || { echo "FAIL: $HERE/$f مش موجود — بوابة ناقصة، ومفيش تنفيذ ببوابة ناقصة."; exit 15; }
 done
@@ -94,9 +106,10 @@ done
 # بصمة ملفات السياسة بتتحسب هنا — **قبل** أي قرار على جسم الحزمة وقبل أي اتصال.
 # يعني البصمة اللي في السجل هي نفس البايتات اللي القرارات اتاخدت عليها، مش حساب
 # متأخر بيوصف حاجة تانية.
-POLICY=$(for f in target_assert.sql target_identity.sql backup_gate.sql catalog_signature.sql \
-               package_scope_guard.sh target_guard.sh run_package.sh; do
-           printf '%s=%s ' "$f" "$(sha256sum "$HERE/$f" 2>/dev/null | cut -c1-12)"; done)
+POLICY=$(for f in target_assert.sql target_identity.sql backup_gate.sql catalog_signature.sql; do
+           printf '%s=%s ' "$f" "${POLICY_HASH[$f]:0:12}"; done)
+POLICY="$POLICY$(for f in package_scope_guard.sh target_guard.sh run_package.sh; do
+           printf '%s=%s ' "$f" "$(sha256sum "$HERE/$f" 2>/dev/null | cut -c1-12)"; done)"
 POLICY="$POLICY expected_target=$(sha256sum "$HERE/expected_target" 2>/dev/null | cut -c1-12 || echo none)"
 
 . "$HERE/package_scope_guard.sh"
@@ -126,6 +139,8 @@ fi
 # رفض مبكر: بوابة الوجهة على اتصال منفصل، عشان ما نلمسش قاعدة غلط أصلًا. الحكم
 # النهائي جوه معاملة التنفيذ نفسها (target_assert.sql) — الاتنين، مش واحد.
 . "$HERE/target_guard.sh"
+# استعلام الهوية بيتقري من النسخة المعزولة مش من ملف المستودع.
+TARGET_GUARD_PROBE="$POLICY_DIR/target_identity.sql"
 target_guard_assert
 
 if ! $PSQL -X -At -c 'select 1' >/dev/null 2>&1; then
@@ -134,7 +149,7 @@ if ! $PSQL -X -At -c 'select 1' >/dev/null 2>&1; then
 fi
 
 # D-422: no run without a successful backup newer than the last schema change and < 24h old.
-GATE=$($PSQL -X -At -f "$HERE/backup_gate.sql" 2>&1 | tail -1)
+GATE=$($PSQL -X -At -f "$POLICY_DIR/backup_gate.sql" 2>&1 | tail -1)
 case "$GATE" in
   OK\|*) : ;;
   *) echo "REFUSED (D-422): $GATE"
@@ -144,7 +159,7 @@ esac
 
 # Catalog signature: what the claim covers is what is measured. The SQL lives in
 # catalog_signature.sql so the refusal test measures the same thing this runner does.
-BEFORE=$($PSQL -X -At -f "$HERE/catalog_signature.sql")
+BEFORE=$($PSQL -X -At -f "$POLICY_DIR/catalog_signature.sql")
 # البصمة بوابة مش زينة: قيمة فاضية أو مش md5 بتخلّي أي مقارنة فاضية.
 case "$BEFORE" in
   *[!0-9a-f]*|'') echo "REFUSED (signature): بصمة الكتالوج مش صالحة ('$BEFORE') — المقارنة هتبقى فاضية، ومفيش تنفيذ."; exit 2 ;;
@@ -172,7 +187,7 @@ WRAP=$(mktemp)
   # المعاملة (BEGIN تحت) وهو اللي بيقفلها (COMMIT في آخر اللفافة في مسار التنفيذ).
   # فحص الصياغة اللي فوق بقى طبقة زيادة، مش الأساس.
   printf 'BEGIN;\n'
-  sed "s|__EXPECTED__|$TG_EXPECTED|" "$HERE/target_assert.sql"
+  sed "s|__EXPECTED__|$TG_EXPECTED|" "$POLICY_DIR/target_assert.sql"
   # الحزمة اللي ليها صف بنفس (الاسم، البصمة) متطبقة خلاص. إعادة تنفيذ DDL مطبق
   # مش no-op، والسطر لازم يقابل تنفيذ واحد — فالرفض جوه المعاملة قبل جسم الحزمة.
   printf 'do $dup$ begin\n'
@@ -243,6 +258,16 @@ SQL
 } > "$WRAP"
 
 # الختم قبل التشغيل: النسخة اللي اللفافة اتبنت منها لازم تكون لسه بنفس البصمة.
+for f in target_assert.sql target_identity.sql backup_gate.sql catalog_signature.sql; do
+  NOW=$(sha256sum "$POLICY_DIR/$f" | cut -d' ' -f1)
+  if [ "$NOW" != "${POLICY_HASH[$f]}" ]; then
+    echo "REFUSED (policy): ملف السياسة $f اتغيّر بعد ما بصمته — مفيش تنفيذ."
+    echo "  sealed: ${POLICY_HASH[$f]}"
+    echo "  now   : $NOW"
+    rm -f "$WRAP"
+    exit 2
+  fi
+done
 SEALED=$(sha256sum "$PKG" | cut -d' ' -f1)
 if [ "$SEALED" != "$EXPECT" ]; then
   echo "REFUSED (content): المحتوى اللي هيتنفذ مش المحتوى اللي اتفحص — البصمة اتغيّرت بعد الفحص."
@@ -257,7 +282,7 @@ fi
 OUT=$($PSQL -X -At -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=$?
 rm -f "$WRAP"
 
-AFTER=$($PSQL -X -At -f "$HERE/catalog_signature.sql")
+AFTER=$($PSQL -X -At -f "$POLICY_DIR/catalog_signature.sql")
 case "$AFTER" in
   *[!0-9a-f]*|'') echo "RESULT: FAILED (signature) — بصمة ما بعد التنفيذ مش صالحة ('$AFTER')."; exit 7 ;;
 esac

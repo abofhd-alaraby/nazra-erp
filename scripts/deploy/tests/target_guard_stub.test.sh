@@ -41,6 +41,9 @@ if [ -n "$file" ]; then
       if [ "${STUB_SIG_INVALID:-}" = "1" ]; then echo "not-a-signature"; else echo "0123456789abcdef0123456789abcdef"; fi
       exit 0 ;;
     */backup_gate.sql)
+      if [ "${STUB_TAMPER:-}" = "1" ]; then
+        chmod u+w "$file" 2>/dev/null && printf -- '-- tampered after the hash\n' >> "$file"
+      fi
       echo "OK|2026-12-31 00:00:00+00|stub|1|cond2: skipped"; exit 0 ;;
     *)
       if grep -q 'insert into public.migration_log' "$file" 2>/dev/null; then
@@ -300,6 +303,28 @@ OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/p
 check "exit code (مش مرفوض قبل الاتصال)" "$RC" "0"
 check "اللفافة بتغلّف الحزمة في DO/EXECUTE" "$(grep -c 'do \$nazra_pkg\$ declare' "$TMP/lastwrap")" "1"
 check "نص الحزمة جوّه اللفافة زي ما هو" "$(grep -c '^commit;' "$TMP/lastwrap")" "1"
+
+echo "== Z7. ملف سياسة اتغيّر بين البصمة والقراءة — رفض قبل التشغيل"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_TAMPER=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "2"
+echo "$OUT" | grep -q 'REFUSED (policy)' && echo "  PASS الرسالة بتقول سياسة" || { echo "  FAIL رسالة غلط"; echo "$OUT" | head -4; fail=1; }
+check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
+
+echo "== Z8. إثبات الـcheckout: رأس صح يعدّي، ورأس غلط يفشل"
+PROOF="$TMP/repo/scripts/deploy/checkout_proof.sh"
+git init -q "$TMP/gitrepo" 2>/dev/null && ( cd "$TMP/gitrepo" && git config user.email t@t && git config user.name t && echo x > a && git add a && git commit -qm one ) 2>/dev/null
+GOOD=$(git -C "$TMP/gitrepo" rev-parse HEAD 2>/dev/null)
+OUT=$(bash "$PROOF" "$GOOD" "$TMP/gitrepo" 2>&1); RC=$?
+check "exit code (رأس صح)" "$RC" "0"
+OUT=$(bash "$PROOF" "0000000000000000000000000000000000000000" "$TMP/gitrepo" 2>&1); RC=$?
+check "exit code (رأس غلط)" "$RC" "2"
+echo "$OUT" | grep -q 'مش نفس الشجرة' && echo "  PASS رسالة الرأس الغلط" || { echo "  FAIL مفيش رسالة"; fail=1; }
+OUT=$(env -u NAZRA_EXPECTED_HEAD bash "$PROOF" "" "$TMP/gitrepo" 2>&1); RC=$?
+check "exit code (مفيش رأس معلن)" "$RC" "2"
+OUT=$(env PATH=/nonexistent /bin/bash "$PROOF" "$GOOD" "$TMP/gitrepo" 2>&1); RC=$?
+check "exit code (git مش متاح)" "$RC" "2"
+echo "$OUT" | grep -q 'git مش متاح' && echo "  PASS فشل صريح بلا git" || { echo "  FAIL عدّى بلا git"; fail=1; }
 
 echo "== Z5. حد المعاملة من الرانر: BEGIN/COMMIT في اللفافة، وpsql بلا --single-transaction"
 reset_log
