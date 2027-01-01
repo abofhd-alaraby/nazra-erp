@@ -168,7 +168,7 @@
 
 **مين بينادي إيه** (مطابق للكود):
 - الشاشة → `secureOperations.approveExpense()` → الـEdge Function `approve-expense` → `public.decide_expense()`.
-- مسار استكمال الترحيل (مصروف `approved` والترحيل فشل) → نفس الـEdge، بس بينادي `public.assert_expense_repair_allowed()` قبل أي أثر مالي (دور + شركة + قاعدة القرار الذاتي)، ومش بينادي `decide_expense()`.
+- مسار استكمال الترحيل (مصروف `approved` والترحيل فشل) → نفس الـEdge، بس بينادي `public.repair_expense_posting()` اللي بتفحص الدور والشركة وقاعدة القرار الذاتي **وتستدعي `post_document_atomic()` في نفس المعاملة** — الفحص عند موضع الأثر نفسه، مش نداء قبله. الفاعل المسجّل بيسري على الصفوف اللي بتتكتب جوّه المعاملة دي بس؛ مفيش توريث لطلب تاني.
 - `public.approve_expense_posted()` مسار قاعدة بيانات مباشر (بيستخدم `auth.uid()`)، مالوش مستدعي على الشجرة، وبيستخدم نفس القاعدتين المشتركتين.
 - أي كتابة مباشرة على `public.expenses` من جلسة عميل بتمر على ترجر `trg_expense_decision_guard` اللي بيفرض نفس القاعدتين.
 
@@ -177,6 +177,8 @@
 2. ✅ Cannot decide your own expense — **approval AND rejection** (a rejection is not a safe alternative to an approval). One exception, the same everywhere: an admin of that company (`public.expense_self_decision_allowed`)
 3. ✅ Only pending expenses can be processed
 4. ✅ Rejection requires reason
+5. ✅ مصروف نقدي (`payment_method = 'cash'`) مايتعمدش من غير صندوق (`register_id`) — وإلا `CASH_MOVEMENT_REQUIRED`
+6. ✅ صاحب القرار الأصلي محفوظ: `decision_by` بيتحرك مع آخر قرار، و`original_decision_by` بيتسجل مرة واحدة ومايتغيّرش
 
 **نسبة الفعل للمستخدم** (`20270101120000`):
 - الفاعل بيتاخد من الهوية الموثّقة في الـEdge Function (`claims.sub`)، مش من قيمة في جسم الطلب، وبيتسجل قبل التحديث في `app.actor_id`.

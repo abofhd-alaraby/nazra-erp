@@ -1,27 +1,28 @@
 # تطبيق قرار المصروف: ترتيب وخطوات تحقق
 
 مرجع: `20270101120000_expense_decision_actor_audit.sql` و`20270101130000_expense_decision_guard_hardening.sql`
-و`supabase/functions/approve-expense/index.ts`.
+و`20270101140000_expense_decision_effect_site.sql` و`supabase/functions/approve-expense/index.ts`.
 
 ## الترتيب الإلزامي
 
-1. **الترحيل أولًا، الدالة بعده.** طبّق `20270101120000` ثم `20270101130000`، وبعدها انشر `approve-expense`.
+1. **الترحيل أولًا، الدالة بعده.** طبّق `20270101120000` ثم `20270101130000` ثم `20270101140000`، وبعدها انشر `approve-expense`.
    لو الدالة اتنشرت الأول، هتنادي `decide_expense` و`assert_expense_repair_allowed` مش موجودين → كل قرار بيرجّع فشل.
    الترحيلات آمنة على الدالة القديمة: بتضيف دوال وترجر، ومابتغيّرش سلوك `approve-expense` القديم.
 2. **اتأكد إن الترحيلات نزلت فعلًا** قبل النشر:
-   `select proname from pg_proc where proname in ('decide_expense','assert_expense_repair_allowed','expense_decision_permitted','expense_self_decision_allowed');` → أربعة صفوف.
+   `select proname from pg_proc where proname in ('decide_expense','repair_expense_posting','expense_decision_permitted','expense_self_decision_allowed');` → أربعة صفوف، و`assert_expense_repair_allowed` **مش موجودة** (اتشالت في `20270101140000`).
 3. **حضور الكائنات الفعلية على القاعدة** (مش افتراض):
    - الترجرات: `trg_expense_decision_guard` و`trg_sync_expense_cash_movement` و`audit_expenses` و`audit_track_changes` على `public.expenses`، وكلها `tgenabled = 'O'`:
      `select tgname, tgenabled from pg_trigger where tgrelid='public.expenses'::regclass and not tgisinternal;`
    - الفهرس `ux_cash_transactions_expense_reference` موجود (حركة واحدة لكل مصروف).
    - السياسات الفعلية على `expenses` (admin/accountant `FOR ALL`) — الترحيل مابيغيّرهاش؛ الحارس بيفرض القاعدة فوقيها.
-   - `service_role` فقط على `decide_expense` و`assert_expense_repair_allowed`:
+   - `service_role` فقط على `decide_expense` و`repair_expense_posting`:
      `select has_function_privilege('authenticated','public.decide_expense(uuid,text,uuid,uuid,text)','EXECUTE');` → false.
 4. **شغّل ملف الاختبار** بعد الترحيل وقبل النشر، على قاعدة مبنية من الترحيلات:
    `psql "$DB_URL" -f supabase/tests/test_expense_decision_actor.sql`
-   لازم يطلع 14 سطر `PASS` وآخره `ALL TESTS PASSED`. الملف بيلف كله في `BEGIN … ROLLBACK` فمايكتبش حاجة.
+   لازم يطلع 17 سطر `PASS` وآخره `ALL TESTS PASSED`. الملف بيلف كله في `BEGIN … ROLLBACK` فمايكتبش حاجة.
    تغطيته: نسبة الفعل في الجدولين، منع المُنشئ اعتمادًا ورفضًا، استثناء مدير الشركة، **مدير شركة تانية مرفوض**،
-   الكتابة المباشرة من جلسة عميل، مسار استكمال الترحيل، صف `audit_trail` ناقص، و**حركة نقدية ناقصة**.
+   الكتابة المباشرة من جلسة عميل، مسار استكمال الترحيل (فحص + ترحيل في معاملة واحدة)، صف `audit_trail` ناقص،
+   **حركة نقدية ناقصة**، **مصروف نقدي بلا صندوق**، و**صاحب القرار الأصلي بعد تغيير القرار**.
    بوابة `db-gates` الحالية بتبني القاعدة وتشغّل `check-tenant-guard.mjs` — **مش بتشغّل ملف الاختبار ده**، فتشغيله خطوة يدوية.
 5. **احصر الحالات القديمة قبل النشر**: كل مصروف `status='approved'` ومعاه `register_id` ومالوش صف في `cash_transactions`:
    ```sql

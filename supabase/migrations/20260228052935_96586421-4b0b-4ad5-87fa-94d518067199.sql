@@ -1,1 +1,0 @@
-ALTER TABLE public.company_settings ADD COLUMN IF NOT EXISTS pdf_font TEXT DEFAULT 'cairo';
