@@ -165,7 +165,16 @@ function check({ registryPath, baselinePath }) {
     );
     return { errors, warnings, entries, checked: 0 };
   }
-  for (const line of readFileSync(baselinePath, "utf8").split("\n")) {
+  let rawRegistry;
+  try {
+    rawRegistry = readFileSync(baselinePath, "utf8");
+  } catch (e) {
+    console.error(
+      `FAIL: cannot read ${baselinePath}: ${e.message}. 1 means "a violation was found"; a registry this tool cannot read is not a clean registry, so this exits 2 (cannot check).`,
+    );
+    process.exit(2);
+  }
+  for (const line of rawRegistry.split("\n")) {
     const m = line.trim().match(/^([0-9a-f]{64})\s{2}(\S.*)$/);
     if (m) baseline.set(m[2], m[1]);
   }
@@ -222,7 +231,16 @@ function check({ registryPath, baselinePath }) {
       );
       continue;
     }
-    const body = bodyOf(readFileSync(e.migration, "utf8"), e.object);
+    let sqlText;
+    try {
+      sqlText = readFileSync(e.migration, "utf8");
+    } catch (err) {
+      console.error(
+        `FAIL: cannot read ${e.migration}: ${err.message}. An unreadable migration is not a matching fingerprint; this exits 2 (cannot check), not 1 (a violation was found).`,
+      );
+      process.exit(2);
+    }
+    const body = bodyOf(sqlText, e.object);
     if (!body) {
       errors.push(
         `${where}: no definition of ${e.object} in that migration — the fingerprint cannot be recomputed`,
