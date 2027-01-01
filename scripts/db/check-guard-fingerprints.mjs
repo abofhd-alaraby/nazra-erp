@@ -143,6 +143,7 @@ function readRegistry(path) {
       migrationSha: f[5] ?? "",
       builtFrom: f[6] ?? "",
       readAt: f[7] ?? "",
+      headSha: f[8] ?? "",
       raw: line,
     });
   }
@@ -265,6 +266,13 @@ function check({ registryPath, baselinePath }) {
       );
     }
     if (e.status === "guard") {
+      // A run id alone says a build happened somewhere. The commit says which tree it
+      // built. A guard without it is a reference, not evidence (the #90 shape again).
+      if (!/^[0-9a-f]{40}$/.test(e.headSha)) {
+        errors.push(
+          `${where}: a guard fingerprint must record the head_sha its clean build ran on (40 hex); it says "${e.headSha || "nothing"}"`,
+        );
+      }
       if (!CLEAN_BUILD.test(e.builtFrom)) {
         errors.push(
           `${where}: a guard fingerprint must name the clean build that produced it (db-gates/build-from-scratch@<run id>); it says "${e.builtFrom || "nothing"}" (the #90 shape)`,
@@ -322,6 +330,7 @@ function selftest() {
       o.migrationSha ?? sha(file),
       o.builtFrom ?? "repo",
       o.readAt ?? "2026-12-31",
+      o.headSha ?? "7e8984d7790629ec19cc3a7bcc76fd1b0271b18d",
     ].join("\t");
   const head = "# baseline_commit: 968946d1";
 
@@ -358,6 +367,18 @@ function selftest() {
         }),
       ],
       0,
+    ],
+    [
+      "a guard with no head_sha fails (a run id is not a tree)",
+      [
+        head,
+        entry({
+          status: "guard",
+          builtFrom: "db-gates/build-from-scratch@52927797366",
+          headSha: "",
+        }),
+      ],
+      1,
     ],
     [
       "two fingerprints for one object fail",
