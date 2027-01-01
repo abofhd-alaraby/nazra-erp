@@ -17,7 +17,13 @@ begin
 end;
 $function$;
 
+-- التراجع مايحذفش بيانات الوجهة: الأعمدة بتتنقل باسم قديم بدل ما تتشال، فالسجل
+-- بيفضل يقول الوجهة اللي كل صف اتكتب عليها. الحذف النهائي حزمة تانية صريحة
+-- (متدمّرة للبيانات) وقرار مكتوب.
+alter table public.migration_log rename column target_ref  to legacy_target_ref;
+alter table public.migration_log rename column target_host to legacy_target_host;
+alter table public.migration_log rename column attempt_id  to legacy_attempt_id;
 drop index if exists public.migration_log_attempt_id_key;
-alter table public.migration_log drop column if exists attempt_id;
-alter table public.migration_log drop column if exists target_ref;
-alter table public.migration_log drop column if exists target_host;
+-- ملاحظة توافق: الرانر في نفس الشجرة بيكتب ويقرا target_ref/target_host/attempt_id.
+-- بعد التراجع ده الرانر مش هيشتغل على القاعدة دي — وده مقصود: تراجع عن الحاجز مش
+-- تشغيل بالحاجز نصّ. لو المطلوب رجوع كامل، ده قرار مكتوب في حزمة تانية.

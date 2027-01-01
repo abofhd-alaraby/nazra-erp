@@ -292,6 +292,19 @@ check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 check "محاولة الكتابة وصلت (تسلسل)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
 
 refresh_backup
+echo "== AA5. COMMIT وسط جسم الحزمة — القاعدة بترفض جوه EXECUTE، وصفر صف وقع قبل الرفض"
+printf 'insert into public.canary default values;\ncommit;\ninsert into public.canary default values;\n' > "$TMP/pkgCommit.sql"
+SHA_CM=$(sha256sum "$TMP/pkgCommit.sql" | cut -d' ' -f1)
+BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval); BEFORE_SIG=$(sig)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgCommit.sql" "$SHA_CM" 2>&1); RC=$?
+check "exit code" "$RC" "14"
+echo "$OUT" | grep -q 'transaction commands' && echo "  PASS الرفض من محرّك القاعدة" || { echo "  FAIL مفيش رفض المحرّك"; echo "$OUT" | head -6; fail=1; }
+check "صفر صف (canary|migration_log)" "$(rows)" "$BEFORE_ROWS"
+check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
+# الإدراج الأول اتنفذ فعلًا وبعدين اترجع: التسلسل زاد. يعني الرفض حصل قبل الالتزام.
+check "الإدراج الأول وصل واترجع (تسلسل)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
+
+refresh_backup
 echo "== AA3. توقيع الدالة الكامل في البصمة: دالتين بنفس الاسم وتوقيعين مختلفين"
 q -c "create or replace function public.overload_probe(a integer) returns integer language sql as 'select a';" >/dev/null
 q -c "create or replace function public.overload_probe(a text) returns text language sql as 'select a';" >/dev/null

@@ -43,6 +43,9 @@
 #      signature came back malformed — the package was rolled back
 #  13  log integrity refused inside the transaction: more than one log row in this
 #      transaction (a row without an execution), or our row is not the one we wrote
+#  14  the package issued a transaction command: the engine refuses COMMIT/ROLLBACK inside
+#      EXECUTE, so the package never lands (structural, not a text scan)
+#  15  a required gate file is missing: configuration, not a refused destination
 set -uo pipefail
 # ٢ = «مش قادر يشتغل» (مدخل ناقص)، مش ١: ١ محجوز لاصطلاح «مخالفة» في بوابات تانية
 # في الريبو، والرانر ده مش بيطلّعه.
@@ -79,17 +82,12 @@ if [ "$ACTUAL" != "$EXPECT" ]; then
   exit 2
 fi
 
-# A package must be plain SQL: the runner owns the transaction. -i: case-insensitive.
-# END هو مرادف COMMIT في SQL: لو عدّى، الحزمة بتقفل معاملة الرانر قبل سطر السجل.
-if grep -Eqi '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback|end)[[:space:]]*;' "$PKG"; then
-  echo "FAIL: package contains transaction control (begin/commit/rollback). Remove it — the runner owns the transaction."
-  grep -Eni '^[[:space:]]*(begin|start[[:space:]]+transaction|commit|abort|rollback|end)[[:space:]]*;' "$PKG" | head -5
-  exit 2
-fi
-
+# مفيش فحص نصي لتحكم المعاملة. الفحص ده كان بيرفض 155 ملف من 366 ملف ترحيل/تراجع
+# سليم (سطور END;/BEGIN; جوه أجسام plpgsql) — يعني كان مضر. المنع بقى إنشائي: الحزمة
+# بتتنفذ جوه DO/EXECUTE تحت، ومحرّك القاعدة بيرفض أوامر المعاملة جوه EXECUTE.
 HERE=$(cd "$(dirname "$0")" && pwd)
 for f in target_assert.sql target_guard.sh target_identity.sql catalog_signature.sql package_scope_guard.sh; do
-  [ -f "$HERE/$f" ] || { echo "FAIL: $HERE/$f مش موجود — بوابة ناقصة، ومفيش تنفيذ ببوابة ناقصة."; exit 2; }
+  [ -f "$HERE/$f" ] || { echo "FAIL: $HERE/$f مش موجود — بوابة ناقصة، ومفيش تنفيذ ببوابة ناقصة."; exit 15; }
 done
 # الشرط التاني: نطاق الحزمة هو الاتصال ده والمعاملة دي. الفحص قبل conn.sh، يعني
 # قبل أي اتصال — حزمة بتقدر تخرج من النطاق بتترفض بلا لمسة على أي قاعدة.
@@ -150,6 +148,13 @@ NAME=$(basename "$FILE" .sql)
 case "$NAME" in *[!A-Za-z0-9._-]*|'') echo "FAIL: اسم الملف فيه حروف مش مسموحة (المسموح A-Za-z0-9._-): رفض."; exit 2 ;; esac
 ATTEMPT=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || echo "$(date +%s)-$RANDOM$RANDOM")
 case "$ATTEMPT" in *[!A-Za-z0-9-]*) echo "FAIL: attempt id مش بالشكل المتوقع"; exit 2 ;; esac
+# وسم الاقتباس بيتولّد من المحاولة، وبيترفض لو موجود في الحزمة (وإلا الحزمة تقدر
+# تقفل الوسم وتخرج من اللفافة).
+TAG="nzpkg$(printf '%s' "$ATTEMPT" | tr -cd 'a-z0-9')"
+if grep -q "\$$TAG\$" "$PKG"; then
+  echo "REFUSED (content): الحزمة فيها وسم الاقتباس اللي الرانر بيستخدمه — مفيش تنفيذ."
+  exit 2
+fi
 case "$PAT" in *"'"*|*'\'*) echo "FAIL: النمط فيه ' أو \\ — مش هينلزق في SQL بأمان."; exit 2 ;; esac
 case "$TG_EXPECTED" in *"'"*|*'\'*) echo "FAIL: NAZRA_EXPECTED_TARGET فيه ' أو \\ — مش هينلزق في SQL بأمان."; exit 2 ;; esac
 
@@ -166,7 +171,12 @@ WRAP=$(mktemp)
   printf "  if exists (select 1 from public.migration_log where filename = '%s' and file_sha256 = '%s') then\n" "$NAME" "$ACTUAL"
   printf "    raise exception 'ALREADY_APPLIED: الحزمة %%s ببصمة %%s ليها صف في migration_log — مفيش إعادة تنفيذ.', '%s', '%s';\n" "$NAME" "$ACTUAL"
   printf '  end if;\nend $dup$;\n'
+  # الحزمة بتتنفذ جوه DO/EXECUTE: محرّك القاعدة بيرفض أوامر المعاملة جوه EXECUTE
+  # («EXECUTE of transaction commands is not implemented»)، يعني أي commit/rollback في
+  # نص الحزمة بيفشل **قبل** ما يلزم، مش بعد ما الجسم يكتب. ده منع إنشائي مش كشف.
+  printf 'do $nazra_pkg$ begin execute $%s$' "$TAG"
   cat "$PKG"
+  printf '$%s$; end $nazra_pkg$;\n' "$TAG"
   # التوقيع الكامل: اسم الدالة + توقيع الوسائط. الاسم لوحده بيخلط دالتين بنفس
   # الاسم وتوقيعين مختلفين (ترتيب غير حتمي وتجميع غلط) — والتوقيع هو اللي بيفرّقهم.
   # البصمة شرط قبل السطر، مش زينة بعده: نمط مطلوب ومفيش دالة طابقت = رجوع كامل.
@@ -178,10 +188,13 @@ WRAP=$(mktemp)
   printf "    if _s !~ '^SIG_[A-Za-z0-9_]+[(][^)]*[)]=[0-9a-f]{32}' then raise exception 'SIGNATURE_INVALID: %%', _s; end if;\n"
   printf '  end if;\nend $sig_require$;\n'
   # السطر جوه نفس المعاملة: تنفيذ بلا تدقيق مستحيل.
+  # بصمة ملفات السياسة اللي القرار ده اتعمل عليها: السجل مايثبتش نسخة سياسة مش مسجّلة.
+  POLICY=$(for f in target_assert.sql target_identity.sql backup_gate.sql catalog_signature.sql package_scope_guard.sh target_guard.sh; do
+             printf '%s=%s ' "$f" "$(sha256sum "$HERE/$f" | cut -c1-12)"; done)
   cat <<SQL
 insert into public.migration_log (filename, file_sha256, file_lines, touched_objects, attempt_id, note)
 values ('$NAME', '$ACTUAL', $(wc -l < "$PKG"), '{}', '$ATTEMPT',
-  'run_package.sh v5: attempt=$ATTEMPT expected_target=$TG_EXPECTED expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE signature=[' ||
+  'run_package.sh v6: attempt=$ATTEMPT expected_target=$TG_EXPECTED expected=$EXPECT computed=$ACTUAL policy=[$POLICY] before_catalog=$BEFORE signature=[' ||
   coalesce((select string_agg('SIG_'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')='||md5(p.prosrc), ' ' order by p.proname, pg_get_function_identity_arguments(p.oid))
               from pg_proc p join pg_namespace n on n.oid=p.pronamespace
              where n.nspname='public' and p.proname ~ '$PAT'), '') || ']');
@@ -258,6 +271,11 @@ if [ "${APPLY:-0}" != "1" ]; then
     exit 9
   fi
   # الوجهة المرفوضة حالة ليها كودها، مش «الحزمة كانت هتفشل» (3).
+  if printf '%s' "$OUT" | grep -qE 'EXECUTE of transaction commands is not implemented|invalid transaction termination'; then
+    echo "DRY RUN: REFUSED (transaction command in package) — القاعدة رفضت أمر المعاملة جوه EXECUTE، واللفافة اترجعت."
+    echo "$OUT" | grep -E 'transaction commands|transaction termination' | head -3
+    exit 14
+  fi
   if printf '%s' "$OUT" | grep -q 'TARGET_LOG_INTEGRITY'; then
     echo "DRY RUN: REFUSED (log integrity) — سطر السجل مش سطرنا أو فيه سطر زيادة، واللفافة اترجعت."
     echo "  attempt         : $ATTEMPT"
@@ -321,6 +339,13 @@ if [ $RC -ne 0 ]; then
   fi
   # كل حالة ليها رقمها في المسار الحقيقي كمان، مش في التجريبي بس: القارئ مايفتكرش
   # إن المشكلة في الحزمة وهي في الوجهة أو في البصمة.
+  if printf '%s' "$OUT" | grep -qE 'EXECUTE of transaction commands is not implemented|invalid transaction termination'; then
+    echo "RESULT: REFUSED (transaction command in package) — القاعدة رفضت أمر المعاملة جوه EXECUTE؛ الحزمة اترجعت بالكامل."
+    echo "  attempt         : $ATTEMPT"
+    echo "  target          : $TG_EXPECTED"
+    echo "$OUT" | grep -E 'transaction commands|transaction termination' | head -3
+    exit 14
+  fi
   if printf '%s' "$OUT" | grep -q 'TARGET_LOG_INTEGRITY'; then
     echo "RESULT: REFUSED (log integrity) — سطر السجل مش سطرنا أو فيه سطر زيادة؛ المعاملة اترجعت قبل التثبيت."
     echo "  attempt         : $ATTEMPT"

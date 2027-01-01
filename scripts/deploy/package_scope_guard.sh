@@ -39,9 +39,9 @@ package_scope_assert() {
   hit=$(grep -nEi '^[[:space:]]*(set[[:space:]]+(session[[:space:]]+)?authorization|set[[:space:]]+role|reset[[:space:]]+role)\b' "$f" | head -1)
   [ -n "$hit" ] && package_scope_refuse "الحزمة بتغيّر هوية الجلسة: $hit"
 
-  # ٤) أي أمر psql تاني مش معروف: القائمة المسموحة صريحة، والمجهول بيترفض.
-  hit=$(grep -nE '^[[:space:]]*\\' "$f" | grep -vEi '^[0-9]+:[[:space:]]*\\(set|echo|qecho|timing|pset|if|elif|else|endif|gexec|g|gx|watch|warn|unset|encoding|connect_failed|prompt)\b' | head -1)
-  [ -n "$hit" ] && package_scope_refuse "أمر psql مش في القائمة المسموحة: $hit"
+  # ٤) الحزمة بتتنفذ جوه DO/EXECUTE، فأي أمر psql مش SQL أصلاً — بيترفض كله.
+  hit=$(grep -nE '^[[:space:]]*\\' "$f" | head -1)
+  [ -n "$hit" ] && package_scope_refuse "أمر psql جوه حزمة بتتنفذ في DO/EXECUTE: $hit"
 
   return 0
 }

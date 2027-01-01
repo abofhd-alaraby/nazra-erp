@@ -290,6 +290,15 @@ check "exit code" "$RC" "2"
 check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
 check "اللفافة ما اتبنتش" "$([ -f "$TMP/lastwrap" ] && echo yes || echo no)" "no"
 
+echo "== Z6. مفيش فحص نصي لتحكم المعاملة: الحزمة بتتنفذ في DO، والقاعدة هي اللي بترفض"
+printf 'insert into public.canary default values;\ncommit;\n' > "$TMP/pkgTxn.sql"
+SHA_TX=$(sha256sum "$TMP/pkgTxn.sql" | cut -d' ' -f1)
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgTxn.sql" "$SHA_TX" 2>&1); RC=$?
+check "exit code (مش مرفوض قبل الاتصال)" "$RC" "0"
+check "اللفافة بتغلّف الحزمة في DO/EXECUTE" "$(grep -c 'do \$nazra_pkg\$ begin execute' "$TMP/lastwrap")" "1"
+check "نص الحزمة جوّه اللفافة زي ما هو" "$(grep -c '^commit;' "$TMP/lastwrap")" "1"
+
 echo "== Z5. حد المعاملة من الرانر: BEGIN/COMMIT في اللفافة، وpsql بلا --single-transaction"
 reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
