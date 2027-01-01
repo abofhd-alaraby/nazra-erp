@@ -89,6 +89,15 @@ for (const line of readFileSync(BASELINE, "utf8").split("\n")) {
 }
 
 const present = new Map(); // path -> hash, only .sql under DIR
+// The scan is one directory deep on purpose: the runner applies the files in
+// supabase/migrations/ and nothing under it. A subdirectory is therefore a file
+// that is neither applied nor checked, so it fails here instead of passing unseen.
+for (const d of readdirSync(DIR, { withFileTypes: true })) {
+  if (d.isDirectory())
+    fail(
+      `FAIL: ${join(DIR, d.name)} is a directory. A migration in a subdirectory is neither applied by the runner nor checked here. Move it into ${DIR}/ or delete it.`,
+    );
+}
 for (const f of readdirSync(DIR).sort()) {
   if (!f.endsWith(".sql")) continue;
   const p = join(DIR, f);
