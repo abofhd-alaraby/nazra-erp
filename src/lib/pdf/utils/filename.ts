@@ -44,7 +44,7 @@ export function sanitizeFilename(
 
   // Drop anything outside Letter/Number/_/- to avoid weird shell-meaning chars.
   base = base
-    .replace(/[^\p{L}\p{N}_\-]/gu, "_")
+    .replace(/[^\p{L}\p{N}_-]/gu, "_")
     .replace(REPEAT_UNDERSCORE_RE, "_");
 
   if (!base) base = fallback;

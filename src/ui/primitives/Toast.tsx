@@ -12,9 +12,7 @@ import * as React from "react";
 import { Toaster as SonnerToaster, toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-export interface ToasterProps extends React.ComponentProps<
-  typeof SonnerToaster
-> {}
+export type ToasterProps = React.ComponentProps<typeof SonnerToaster>;
 
 export function Toaster({ className, ...props }: ToasterProps) {
   return (
