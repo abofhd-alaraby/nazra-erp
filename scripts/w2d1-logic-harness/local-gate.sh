@@ -10,6 +10,9 @@ PGDIR=${PGDIR:-/tmp/pg17}; PORT=${PORT:-55433}; DB=${DB:-gate}
 export PGHOST=/tmp PGPORT=$PORT PGUSER=postgres
 psql -q -c "drop database if exists $DB" && psql -q -c "create database $DB" || exit 1
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$(dirname "$0")/supabase_scaffold.sql" || exit 1
+# (مراجعة #101، البند ١) الهدف المؤقت بيتعلّم إيجابيًا قبل أي كتابة: السكربت ده هو اللي
+# بيبني القاعدة، فبيحط العلامة اللي حارس التجهيز بيطلبها، وبيعلن اسم الهدف في نفس الأمر.
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET'); end \$\$" || exit 1
 ANCHOR=$(ls supabase/migrations | grep '_w2_d1_dashboard_tenant_scope.sql$' | head -1)
 for f in $(ls supabase/migrations/*.sql | sort); do
   case "$f" in *"$ANCHOR") continue;; esac
@@ -17,7 +20,7 @@ for f in $(ls supabase/migrations/*.sql | sort); do
     echo "BUILD FAILED: $(basename "$f")"; grep -iE 'ERROR:' /tmp/mig.out | head -2; exit 1; fi
 done
 echo "build: OK"
-psql -q -d "$DB" -v ON_ERROR_STOP=1 -f scripts/w2d1-fixture.sql >/tmp/fix.out 2>&1 || { echo "FIXTURE FAILED"; grep -i ERROR /tmp/fix.out|head -2; exit 1; }
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -v fixture_target="$DB" -f scripts/w2d1-fixture.sql >/tmp/fix.out 2>&1 || { echo "FIXTURE FAILED"; grep -i ERROR /tmp/fix.out|head -2; exit 1; }
 psql -d "$DB" -X -At -f scripts/w2-schema-fingerprint.sql 2>/dev/null | sort > /tmp/before.txt
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "supabase/migrations/$ANCHOR" >/tmp/d1.out 2>&1 || { echo "D1 FAILED"; grep -i ERROR /tmp/d1.out|head -3; exit 1; }
 psql -d "$DB" -X -At -f scripts/w2-schema-fingerprint.sql 2>/dev/null | sort > /tmp/after.txt

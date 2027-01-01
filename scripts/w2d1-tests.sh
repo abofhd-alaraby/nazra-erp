@@ -24,15 +24,18 @@ expect_eq() { # name expected actual
   if [ "$2" = "$3" ]; then echo "PASS  $1 ($3)"; pass=$((pass+1));
   else echo "FAIL  $1  متوقع $2 · جه $3"; fail=$((fail+1)); fi
 }
+# تأكيد على نص جاهز (مش على استعلام): نفس عدّاد النجاح/الفشل.
+expect_out() { # name expected_regex text
+  if printf '%s' "$3" | grep -Eq "$2"; then echo "PASS  $1"; pass=$((pass+1));
+  else echo "FAIL  $1  got: $(printf '%s' "$3" | tr '\n' ' ' | cut -c1-200)"; fail=$((fail+1)); fi
+}
 payload() { # user -> jsonb من اللوحة (نص)
   printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','%s',true); select public.get_dashboard_overview()::text; rollback;" "$1" | "${PSQL[@]}" -f - 2>&1 | tail -1
 }
 # T1 موجب: المستخدم المصرّح بياخد لوحته، والشركة اللي اتقرأت ظاهرة، ومفيش بند مكسور.
 OUT_A=$(payload "$U_ADMIN")
 expect_eq "T1 الشركة اللي اتقرأت = شركة المستخدم" "$TA" "$(printf '%s' "$OUT_A" | grep -o '\"tenant\": {[^}]*}' | grep -o '[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}' | head -1)"
-if printf '%s' "$OUT_A" | grep -q 'customers_count' && printf '%s' "$OUT_A" | grep -q 'integrity'; then
-  echo "PASS  T1b اللوحة فيها العدادات وعلامة سلامة البيانات"; pass=$((pass+1))
-else echo "FAIL  T1b العدادات أو علامة السلامة ناقصة"; fail=$((fail+1)); fi
+expect_out "T1b اللوحة فيها العدادات وعلامة سلامة البيانات" 'integrity.*customers_count|customers_count.*integrity' "$OUT_A"
 
 # T4 عزل رقمي (مراجعة #96: اتشال بالغلط في 20a8c5e2 واترجّع هنا): الشركتين
 # بيشوفوا أرقامهم هم، والأرقام مختلفة. بنضيف عميلين لشركة أ (بمعرّفات ثابتة)
@@ -48,8 +51,7 @@ GOT_A=$(printf '%s' "$OUT_A" | grep -o '\"customers_count\": [0-9]*' | grep -o '
 GOT_B=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','bbbbbbbb-0000-0000-0000-000000000001',true); select public.get_dashboard_overview()::text; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1 | grep -o '\"customers_count\": [0-9]*' | grep -o '[0-9]*$')
 expect_eq "T4 شركة أ شافت عدد عملائها" "$EXP_A" "$GOT_A"
 expect_eq "T4b شركة ب شافت عدد عملائها" "$EXP_B" "$GOT_B"
-if [ "$GOT_A" != "$GOT_B" ]; then echo "PASS  T4c الرقمين مختلفين ($GOT_A ≠ $GOT_B)"; pass=$((pass+1));
-else echo "FAIL  T4c الرقمين متساويين ($GOT_A) — الاختبار مش بيثبت العزل"; fail=$((fail+1)); fi
+expect_eq "T4c الرقمين مختلفين (عزل مقيس مش مفترض)" 'different' "$([ "$GOT_A" != "$GOT_B" ] && echo different || echo same)"
 
 # ---------------------------------------------------------------------------
 # (مراجعة #96، البند ٢) حالات الهامش. كل حالة جوه معاملة بترجع، فالحالة الأساسية
@@ -85,13 +87,9 @@ suspect() { # id tag created [approve]
 # بيتقاس عليه باقي الحالات.
 OUT_C=$(probe "$CLEAN")
 expect_eq "T3 بند سليم ⇒ الهامش رقم" '0' "$(printf '%s' "$OUT_C" | grep -o '\"suspect_rows\": [0-9]*' | grep -o '[0-9]*$')"
-if printf '%s' "$OUT_C" | grep -q '"gross_margin_value": null'; then
-  echo "FAIL  T3b بند سليم وطلع الهامش null"; fail=$((fail+1))
-else echo "PASS  T3b بند سليم والهامش مش null"; pass=$((pass+1)); fi
+expect_eq "T3b بند سليم والهامش مش null" '0' "$(printf '%s' "$OUT_C" | grep -c '"gross_margin_value": null')"
 BASE_MARGIN=$(margin_of "$OUT_C")
-if [ -z "$BASE_MARGIN" ]; then
-  echo "FAIL  T3c مفيش مفتاح gross_margin_value في الرد"; fail=$((fail+1))
-else echo "PASS  T3c الهامش ظاهر كقيمة: $BASE_MARGIN"; pass=$((pass+1)); fi
+expect_eq "T3c الهامش ظاهر كقيمة" 'present' "$([ -n "$BASE_MARGIN" ] && echo present || echo missing)"
 # (مراجعة #96) مش بس المفاتيح بتوصل: **الرقم نفسه صح** لمستخدم عنده صلاحية مال.
 # الصف اللي أدخلناه: كمية ١ × (سعر ١٠ − تكلفة ٠) = ١٠.٠٠.
 expect_eq "T3d قيمة الهامش = ١٠.٠٠ لصف أدخلناه إحنا" '"gross_margin_value": 10.00' "$BASE_MARGIN"
@@ -108,9 +106,7 @@ OUT_OLD=$(probe "$CLEAN
 $(suspect '33333333-0000-0000-0000-0000000000d3' O "now() - interval '2 months'")")
 expect_eq "T7a صف قديم خارج الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_OLD" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T7a2 قيمة الهامش ما اتغيّرتش بسبب صف قديم" "$BASE_MARGIN" "$(margin_of "$OUT_OLD")"
-if printf '%s' "$OUT_OLD" | grep -q '"gross_margin_value":'; then
-  echo "PASS  T7a3 مفتاح الهامش موجود في الرد"; pass=$((pass+1))
-else echo "FAIL  T7a3 مفتاح الهامش غايب"; fail=$((fail+1)); fi
+expect_eq "T7a3 مفتاح الهامش موجود في الرد" '1' "$(printf '%s' "$OUT_OLD" | grep -c '"gross_margin_value":')"
 
 # T7b داخل النافذة **وغير معتمد** ⇒ الهامش يظهر (الفحص على نفس مجموعة صفوف الهامش).
 OUT_PEND=$(probe "$CLEAN
@@ -118,33 +114,35 @@ $(suspect '33333333-0000-0000-0000-0000000000d4' P 'now()' 0)")
 expect_eq "T7b صف غير معتمد داخل الشهر ⇒ مفيش حجب" '"suspect_rows": 0' "$(printf '%s' "$OUT_PEND" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T7c قيمة الهامش ظاهرة زي الأساس" "$BASE_MARGIN" "$(margin_of "$OUT_PEND")"
 
-# T8 (مراجعة #96) ثغرة المقام: بند لشركة تانية **مش** داخل الهامش ولا الفحص (لأن
-# الاتنين بيشترطوا ii.tenant_id = v_tenant)، لكن إجمالي فاتورته **داخل مقام النسبة**
-# (mtd_revenue). القرار (٣١ ديسمبر): **نعلّمها** بنفس علامة الاتساق بدل ما نسيب
-# نسبة بتقارن مجموعتين مختلفتين تبان رقم عادي. الحساب نفسه ما اتلمسش.
+# T8 (مراجعة #101، البند ٥) أساس واحد: فاتورة إجماليها (١٠٠) مش أساس بنودها لشركتنا
+# (بندها من شركة تانية) — النسبة بتتحسب على إيراد البنود، مش على إجمالي الفواتير،
+# فمفيش نسبة من مجموعتين. الفرق بينهم بيتعدّ في `basis_rows` بدل ما يتخبى.
 OUT_DEN=$(probe "$CLEAN
 $(mk_invoice '33333333-0000-0000-0000-0000000000e1' 'W2-D1-DEN' '99999999-0000-0000-0000-000000000001' 100 'now()' 1 "$TA" "$TB")")
 expect_eq "T8a بند شركة تانية مش بيتحسب مشتبهًا" '"suspect_rows": 0' "$(printf '%s' "$OUT_DEN" | grep -o '\"suspect_rows\": [0-9]*')"
 expect_eq "T8b الهامش من صفوف شركتنا بس" '"gross_margin_value": 10.00' "$(margin_of "$OUT_DEN")"
-expect_eq "T8c النسبة محجوبة (البسط والمقام من مجموعتين)" '"gross_margin_pct": null' "$(printf '%s' "$OUT_DEN" | grep -o '\"gross_margin_pct\": [^,}]*')"
-expect_eq "T8d الكود نفسه بيعلّم الحالة" '"code": "DASHBOARD_DATA_INCOMPLETE"' "$(printf '%s' "$OUT_DEN" | grep -o '\"code\": \"[A-Z_]*\"' | head -1)"
-PF=$(printf '%s' "$OUT_DEN" | grep -o '\"partial_fields\": \[[^]]*\]')
-if printf '%s' "$PF" | grep -q 'gross_margin_pct' && ! printf '%s' "$PF" | grep -q 'gross_margin_value'; then
-  echo "PASS  T8e partial_fields بيسمّي النسبة بس مش الهامش: $PF"; pass=$((pass+1))
-else echo "FAIL  T8e partial_fields مش مضبوط: $PF"; fail=$((fail+1)); fi
+expect_eq "T8c النسبة على إيراد البنود (١٠) مش إجمالي الفاتورة (١١٠)" '"gross_margin_pct": 100.0' "$(printf '%s' "$OUT_DEN" | grep -o '\"gross_margin_pct\": [^,}]*')"
+expect_eq "T8d الفاتورة اللي إجماليها مش أساس بنودها بتتعدّ" '"basis_rows": 1' "$(printf '%s' "$OUT_DEN" | grep -o '\"basis_rows\": [0-9]*')"
+expect_eq "T8e الأساس مذكور في الرد" '"margin_basis": "line_items"' "$(printf '%s' "$OUT_DEN" | grep -o '\"margin_basis\": \"[a-z_]*\"')"
 
 # T9 (مراجعة #96) تكلفة معروفة: الصنف '...0003' تكلفته ٤. ١ × (١٠ − ٤) = ٦.٠٠.
 # مع T3d (صنف تكلفته NULL ⇒ ١٠.٠٠) الاتنين بيفرّقوا بين «تكلفة مش معروفة اتحسبت صفر»
 # و«تكلفة صفر فعلًا».
 OUT_COST=$(probe "$(mk_invoice '33333333-0000-0000-0000-0000000000e2' 'W2-D1-K' '99999999-0000-0000-0000-000000000003' 10 'now()')")
 expect_eq "T9 تكلفة معروفة (٤) ⇒ الهامش ٦.٠٠" '"gross_margin_value": 6.00' "$(margin_of "$OUT_COST")"
+# (مراجعة #101، البند ٨) التكلفة المجهولة معلَّمة: الصف اللي تكلفته NULL بيتعدّ في
+# `unknown_cost_rows`، والهامش بيبقى **تقديري** (`estimated_fields`)، مش رقم كامل.
+expect_eq "T9b تكلفة معروفة ⇒ صفر صفوف تكلفتها مجهولة" '"unknown_cost_rows": 0' "$(printf '%s' "$OUT_COST" | grep -o '\"unknown_cost_rows\": [0-9]*')"
+expect_eq "T9c تكلفة معروفة ⇒ مفيش حقل تقديري" '"estimated_fields": []' "$(printf '%s' "$OUT_COST" | grep -o '\"estimated_fields\": \[[^]]*\]')"
+expect_eq "T9d التكلفة المجهولة في الحالة الأساسية = ١" '"unknown_cost_rows": 1' "$(printf '%s' "$OUT_C" | grep -o '\"unknown_cost_rows\": [0-9]*')"
+expect_eq "T9e الهامش اللي فيه تكلفة مجهولة متعلَّم كتقديري" '"estimated_fields": ["gross_margin_value"]' "$(printf '%s' "$OUT_C" | grep -o '\"estimated_fields\": \[[^]]*\]')"
 
 # T10 (مراجعة #96) سطر اللوج مش مكرر: نداءين في نفس المعاملة ⇒ سطر واحد.
 # القياس على stderr بتاع psql بعد ما نرفع client_min_messages لـlog.
 LOG_OUT=$(printf "begin;\nset local client_min_messages to log;\nselect set_config('request.jwt.claim.sub','$U_ADMIN',true);\n%s\n%s\nset local role authenticated;\nselect public.get_dashboard_overview();\nselect public.get_dashboard_overview();\nrollback;" "$CLEAN" "$(suspect '33333333-0000-0000-0000-0000000000e3' L 'now()')" | "${PSQL[@]}" -f - 2>&1)
 # بنعدّ سطور الـLOG بس: الكود نفسه بيظهر في الرد مرتين (نداءين)، فالعدّ الخام بيخلط
 # بين سطر اللوج والحمولة.
-LOG_LINES=$(printf '%s' "$LOG_OUT" | grep -c 'LOG:  DASHBOARD_DATA_INCOMPLETE')
+LOG_LINES=$(printf '%s' "$LOG_OUT" | grep -c 'LOG:  DASHBOARD_INTEGRITY')
 expect_eq "T10 نداءان في معاملة واحدة ⇒ سطر لوج واحد" "1" "$LOG_LINES"
 
 # T11 حدود النافذة والمجموعة:
@@ -165,9 +163,29 @@ expect_eq "T11c صف شركة ب مايأثرش على شركة أ" '"suspect_ro
 # T12 القيم والكود منفصلين: في حالة الحجب النسبة كمان null، والكود في مكانه،
 # والشركة لسه ظاهرة (العلامة مش بديل عن البيانات).
 expect_eq "T12a النسبة null مع الهامش" '"gross_margin_pct": null' "$(printf '%s' "$OUT_B" | grep -o '\"gross_margin_pct\": [^,}]*')"
-if printf '%s' "$OUT_B" | grep -q '"tenant"' && printf '%s' "$OUT_B" | grep -q 'DASHBOARD_DATA_INCOMPLETE'; then
-  echo "PASS  T12b الشركة ظاهرة والكود في مكانه"; pass=$((pass+1))
-else echo "FAIL  T12b الشركة أو الكود ناقص في حالة الحجب"; fail=$((fail+1)); fi
+expect_out "T12b الشركة ظاهرة والكود في مكانه" 'DASHBOARD_DATA_INCOMPLETE' "$(printf '%s' "$OUT_B" | grep -o '\"tenant\": {[^}]*}.*DASHBOARD_DATA_INCOMPLETE')"
+
+# T13 (مراجعة #101، البند ٣ و٩) العضوية بلا عضوية افتراضية: القاعدة نفسها بتمنعها.
+# `trg_user_tenants_single_company` بيحوّل `is_default` لـtrue على كل إدخال، وكل
+# مستخدم في شركة واحدة. يعني الحالة اللي المرجع الجديد بيرفضها (is_default = true)
+# مش قابلة للتكوين من المسار العادي — وده مقيس على القاعدة مش مفترض.
+NODEF_INVARIANT=$("${PSQL[@]}" -c "select count(*) from public.user_tenants where is_default is not true")
+expect_eq "T13 كل العضويات في القاعدة محدَّدة كافتراضية" '0' "$NODEF_INVARIANT"
+
+# T13b الحالة القصوى: لو العضوية اتكتبت بلا افتراضية (بتخطي المشغّل، زي استرجاع
+# نسخة قديمة)، اللوحة بترجّع no_tenant — تغيير سلوكي معلن ومقيس، مش لوحة فاضية.
+OUT_NODEF=$(printf "begin;\nset local session_replication_role = replica;\ninsert into public.profiles(id,full_name,is_active) values ('dddddddd-0000-0000-0000-000000000001','W2 NoDefault',true) on conflict (id) do nothing;
+insert into public.user_tenants(user_id,tenant_id,role,is_default) values ('dddddddd-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','admin',false);\nset local session_replication_role = origin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','dddddddd-0000-0000-0000-000000000001',true);\nselect public.get_dashboard_overview()::text;\nrollback;" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T13b عضوية بلا افتراضية (حالة استرجاع) ⇒ no_tenant" '"error": "no_tenant"' "$OUT_NODEF"
+
+# T14 (مراجعة #101، البند ٩) الحساب الموقوف: is_active = false ⇒ ACCOUNT_INACTIVE،
+# مش لوحة فاضية. التعديل بيترجع بعده في كل الحالات.
+"${PSQL[@]}" -c "update public.profiles set is_active = false where id = '$U_ADMIN'" >/dev/null 2>&1
+OUT_SUSP=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','%s',true); select public.get_dashboard_overview()::text; rollback;" "$U_ADMIN" | "${PSQL[@]}" -f - 2>&1)
+"${PSQL[@]}" -c "update public.profiles set is_active = true where id = '$U_ADMIN'" >/dev/null 2>&1
+expect_out "T14 حساب موقوف ⇒ ACCOUNT_INACTIVE" 'ACCOUNT_INACTIVE' "$OUT_SUSP"
+OUT_BACK=$(payload "$U_ADMIN")
+expect_eq "T14b الحساب رجع نشط ⇒ اللوحة رجعت" "$TA" "$(printf '%s' "$OUT_BACK" | grep -o '"tenant": {[^}]*}' | grep -o '[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}' | head -1)"
 
 # (مراجعة #96) وضع القاعدة: هل الدالة العامة غلاف بوابة مال؟
 # على أساس بلا غلاف (main) قايمة السماح مش في المسار خالص، فأي اختبار بيتحقق من
@@ -194,11 +212,7 @@ elif [ "${SALES_ROWS:-}" != "1" ]; then
   fail=$((fail+1))
 else
   KEYS_SALES=$(printf "begin; set local role authenticated; select set_config('request.jwt.claim.sub','$U_SALES',true); select string_agg(k,',' order by k) from jsonb_object_keys(public.get_dashboard_overview()) k; rollback;" | "${PSQL[@]}" -f - 2>&1 | tail -1)
-  if printf '%s' "$KEYS_SALES" | grep -q 'tenant' && printf '%s' "$KEYS_SALES" | grep -q 'integrity'; then
-    echo "PASS  T5 الشركة وعلامة السلامة ظاهرين لمستخدم بلا صلاحية مال (عبر بوابة المال)"; pass=$((pass+1))
-  else
-    echo "FAIL  T5 بوابة المال بتحجب الشركة/علامة السلامة عن مستخدم بلا صلاحية مال: مفاتيح = $KEYS_SALES"; fail=$((fail+1))
-  fi
+  expect_out "T5 الشركة وعلامة السلامة ظاهرين لمستخدم بلا صلاحية مال (عبر بوابة المال)" 'tenant.*integrity|integrity.*tenant' "$KEYS_SALES"
 fi
 
 # T6 (مراجعة #96، المانع ٢) — إثبات سلوكي إن الغلاف بينادي الجسم الداخلي.
@@ -212,7 +226,8 @@ def_md5() { "${PSQL[@]}" -c "select coalesce(md5(pg_get_functiondef(to_regproced
 acl_snapshot() { "${PSQL[@]}" -c "select coalesce(string_agg(x, '|' order by x),'NULL') from (select p.oid::regprocedure::text || ':' || coalesce(array_to_string(p.proacl, ','), 'NULL') as x from pg_proc p where p.oid in (to_regprocedure('$PUB'), to_regprocedure('$IMPL'))) s"; }
 if [ "$GATE" = "0" ]; then
   echo "SKIP  T6 (وضع بلا غلاف) الدالة العامة مش غلاف على القاعدة دي — الفحص السلوكي مالوش هدف، ومش دليل على الغلاف"
-  skip=$((skip+1))
+  # T6 وT6b نقطتين في وضع الغلاف ⇒ التخطي بيعدّهم الاتنين.
+  skip=$((skip+2))
 else
   ACL_BEFORE=$(acl_snapshot)
   IMPL_BEFORE=$(def_md5 "$IMPL")
@@ -223,19 +238,9 @@ else
   ACL_AFTER=$(acl_snapshot)
   IMPL_AFTER=$(def_md5 "$IMPL")
   PUB_AFTER=$(def_md5 "$PUB")
-  if printf '%s' "$PROBE_OUT" | grep -q 'W2D1_PROBE_OK'; then
-    if [ "$ACL_AFTER" != "$ACL_BEFORE" ]; then
-      echo "FAIL  T6b المنح ما رجعتش زي ما كانت بعد التراجع: قبل=$ACL_BEFORE · بعد=$ACL_AFTER"; fail=$((fail+1))
-    elif [ "$IMPL_AFTER" != "$IMPL_BEFORE" ] || [ "$PUB_AFTER" != "$PUB_BEFORE" ]; then
-      echo "FAIL  T6b التعريف ما رجعش زي ما كان بعد التراجع (impl: $IMPL_BEFORE→$IMPL_AFTER · pub: $PUB_BEFORE→$PUB_AFTER)"; fail=$((fail+1))
-    else
-      echo "PASS  T6 الغلاف بينادي الجسم الداخلي (سلوكي)، والتراجع رجّع التعريف والمنح"; pass=$((pass+1))
-    fi
-  elif printf '%s' "$PROBE_OUT" | grep -q 'W2D1_PROBE_NO_IMPL_CALL'; then
-    echo "FAIL  T6 النداء العام ما وصلش للجسم الداخلي — الغلاف شكله صح وبينادي حاجة تانية"; fail=$((fail+1))
-  else
-    echo "FAIL  T6 الفحص السلوكي ما كملش: $(printf '%s' "$PROBE_OUT" | tr '\n' ' ' | cut -c1-240)"; fail=$((fail+1))
-  fi
+  T6_STATE="$(printf '%s' "$PROBE_OUT" | grep -q 'W2D1_PROBE_OK' && echo probe-ok || echo probe-failed)"
+  expect_eq "T6 الغلاف بينادي الجسم الداخلي (سلوكي)" 'probe-ok' "$T6_STATE"
+  expect_eq "T6b التراجع رجّع المنح والتعريف" 'same' "$([ "$ACL_AFTER" = "$ACL_BEFORE" ] && [ "$IMPL_AFTER" = "$IMPL_BEFORE" ] && [ "$PUB_AFTER" = "$PUB_BEFORE" ] && echo same || echo "changed acl=$ACL_BEFORE→$ACL_AFTER impl=$IMPL_BEFORE→$IMPL_AFTER pub=$PUB_BEFORE→$PUB_AFTER")"
 fi
 
 # SKIP بيتحسب في عدّاد لوحده ومابيدخلش عدّاد النجاح أبدًا.

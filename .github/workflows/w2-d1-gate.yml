@@ -53,75 +53,57 @@ jobs:
       - name: Build the database from this commit's migrations
         run: bash scripts/w2-db-build.sh start+reset
 
-      - name: بصمة → ميجريشن → اختبارات → تراجع → بصمة
+      # (مراجعة #101، البند ١) الهدف المؤقت بيتحدد إيجابيًا قبل أي كتابة: البوابة هي
+      # اللي بتبني القاعدة، فبتحط علامة «هدف تجهيز» على القاعدة، والتجهيز بيسلّم اسم
+      # الهدف المعلن. مفيش استنتاج من العنوان أو الشبكة.
+      - name: تجهيز البيانات على هدف معلن
         run: |
           set -euo pipefail
-          dburl() { npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p'; }
-          fp() { psql "$(dburl)" -X -At -f scripts/w2-schema-fingerprint.sql | sort > "$1"; echo "$1 lines=$(wc -l < "$1")"; }
-
-          DBU=$(dburl)
-          if [ -z "$DBU" ]; then echo "::error::W2-D1: مقدرتش أقرا DB_URL من supabase status"; exit 2; fi
-          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
+          DBU=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DBU" ]; then echo "::error::W2-D1: مقدرتش أقرا DB_URL"; exit 2; fi
+          echo "DB_URL=$DBU" > /tmp/d1-dburl
+          psql "$DBU" -X -q -v ON_ERROR_STOP=1 -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET'); end \$\$"
+          TARGET=$(psql "$DBU" -X -At -c "select current_database()")
+          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -v fixture_target="$TARGET" -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
             echo "::error::W2-D1: بيانات الاختبار فشلت — $(grep -i error /tmp/d1-fixture.txt | head -2 | tr '\n' ' ' | cut -c1-600)"
             exit 1
           fi
-          fp /tmp/d1-before.txt
+          cat /tmp/d1-fixture.txt | tail -3
 
-          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -f /tmp/w2d1/20261231023000_w2_d1_dashboard_tenant_scope.sql > /tmp/d1-mig.txt 2>&1; then
-            echo "::error::W2-D1: الميجريشن فشل — $(grep -i error /tmp/d1-mig.txt | head -2 | tr '\n' ' ' | cut -c1-600)"
-            exit 1
-          fi
-          fp /tmp/d1-after.txt
-
-          # أثر إيجابي سلوكي: الاختبارات على القاعدة اللي بعد الميجريشن.
-          # (مراجعة #96) العدد المتوقع بيتحسب من وضع القاعدة اللي السكربت بيعلنه
-          # (`GATE=0|1`) مش من ملف ثابت: الملف الثابت كان بيوصف حالة واحدة وبيفضل
-          # قديم أول ما الوضع يتغيّر — وده اللي وقّف البوابة على عدّاد ١٠ و١١.
-          DB="$(dburl)" bash scripts/w2d1-tests.sh > /tmp/d1-tests.txt 2>&1 || true
-          cat /tmp/d1-tests.txt
-          GATE=$(grep -m1 '^GATE=' /tmp/d1-tests.txt | cut -d= -f2)
-          case "$GATE" in
-            0) EXPECTED=29 ;;   # بلا بوابة مال: T5 وT6 بيتخطوا
-            1) EXPECTED=31 ;;   # بوابة مال: T5 وT6 بيشتغلوا
-            *) echo "::error::W2-D1: مفيش سطر GATE= في مخرجات الاختبارات — مش هحسب عدّاد متوقع"; exit 1 ;;
-          esac
-          if ! grep -q "فشل 0" /tmp/d1-tests.txt || ! grep -q "نجح $EXPECTED " /tmp/d1-tests.txt; then
-            echo "::error::W2-D1: الاختبارات على القاعدة بعد الميجريشن مش $EXPECTED/0 (وضع GATE=$GATE)"
-            exit 1
-          fi
-          echo "::notice::W2-D1: الاختبارات بعد الميجريشن = $EXPECTED/0 (وضع GATE=$GATE)"
-
-          psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f supabase/rollbacks/20261231023000_w2_d1_dashboard_tenant_scope.rollback.sql
-          fp /tmp/d1-rollback.txt
-
-          if [ -s /tmp/d1-after.txt ] && diff -q /tmp/d1-before.txt /tmp/d1-after.txt >/dev/null; then
-            echo "::error::W2-D1: الميجريشن ما غيّرش البصمة — الأثر الإيجابي مش مقيس"
-            exit 1
-          fi
-
-          diff /tmp/d1-before.txt /tmp/d1-rollback.txt > /tmp/d1-residue.txt || true
-          if [ -s /tmp/d1-residue.txt ]; then
-            echo "::error::W2-D1: التراجع ساب أثر — لازم صفر فرق في البصمة"
-            head -40 /tmp/d1-residue.txt
-            exit 1
-          fi
-          # المقارنة **بالمحتوى** (`diff` على بصمة مرتبة)، والـmd5 في الأنوتيشن عشان
-          # الدليل يبان من غير لوج. عدد السطور سياق مش دليل: سطر يتغيّر وسطر يتشال
-          # والعدد يفضل زي ما هو.
-          echo "::notice::W2-D1: md5 — قبل=$(md5sum < /tmp/d1-before.txt | cut -d' ' -f1) · بعد الميجريشن=$(md5sum < /tmp/d1-after.txt | cut -d' ' -f1) · بعد التراجع=$(md5sum < /tmp/d1-rollback.txt | cut -d' ' -f1)"
-          echo "::notice::W2-D1: أسطر — قبل=$(wc -l < /tmp/d1-before.txt) · بعد=$(wc -l < /tmp/d1-after.txt) · تراجع=$(wc -l < /tmp/d1-rollback.txt)"
-
-          SNAP=$(psql "$(dburl)" -X -At -c "select coalesce(to_regclass('private.w2d1_definition_snapshot')::text,'NULL')")
-          if [ "$SNAP" != "NULL" ]; then
-            echo "::error::W2-D1: جدول اللقطة لسه موجود بعد التراجع ($SNAP)"
-            exit 1
-          fi
-          echo "::notice::W2-D1: جدول اللقطة اتشال"
+      # (مراجعة #101، البندان ٤ و٦) القياس كله في سكربت واحد: حالة قبل الحزمة →
+      # تطبيق → **التعريف النافذ** مقارن بنص الحزمة → الاختبارات → تراجع → مقارنة
+      # الحالة بالأولى. المقارنة من برّه إطار الحزمة، والأمر اللي بين التطبيق
+      # والتراجع هو اللي بيشغّل التعريف النافذ والاختبارات.
+      - name: الحزمة والتراجع — قياس من برّه
+        run: |
+          set -euo pipefail
+          . /tmp/d1-dburl
+          export DB="$DB_URL"
+          export W2D1_BETWEEN='set -euo pipefail
+            bash scripts/w2d1-effective-definition.sh
+            DB="$DB" bash scripts/w2d1-tests.sh > /tmp/d1-tests.txt 2>&1 || true
+            cat /tmp/d1-tests.txt
+            GATE=$(grep -m1 "^GATE=" /tmp/d1-tests.txt | cut -d= -f2)
+            # عدد نقاط التأكيد من السكربت نفسه: أي تأكيد بيتشال بصمت بيخلّي
+            # المجموع (نجح + متخطي) أقل من العدد الثابت ⇒ فشل صريح.
+            TOTAL=$(grep -cE "^[[:space:]]*expect_(eq|out) " scripts/w2d1-tests.sh)
+            LINE=$(grep -m1 "^== النتيجة:" /tmp/d1-tests.txt)
+            PASSED=$(printf "%s" "$LINE" | sed -E "s/.*نجح ([0-9]+).*/\1/")
+            FAILED=$(printf "%s" "$LINE" | sed -E "s/.*فشل ([0-9]+).*/\1/")
+            SKIPPED=$(printf "%s" "$LINE" | sed -E "s/.*متخطي ([0-9]+).*/\1/")
+            if [ -z "$PASSED" ] || [ -z "$FAILED" ]; then echo "::error::W2-D1: مفيش سطر نتيجة في مخرجات الاختبارات"; exit 1; fi
+            if [ "$FAILED" != "0" ]; then echo "::error::W2-D1: الاختبارات فيها $FAILED فشل (وضع GATE=$GATE)"; exit 1; fi
+            if [ "$((PASSED + SKIPPED))" != "$TOTAL" ]; then
+              echo "::error::W2-D1: نجح+متخطي = $((PASSED + SKIPPED)) مش $TOTAL نقطة تأكيد — تأكيد ضاع أو اتخطى بلا عدّ"
+              exit 1
+            fi
+            echo "::notice::W2-D1: الاختبارات = $PASSED نجح · $SKIPPED متخطي · 0 فشل (وضع GATE=$GATE · $TOTAL نقطة تأكيد)"'
+          bash scripts/w2d1-rollback-measure.sh
 
       - name: مخرجات لو فشلت
         if: failure()
         run: |
-          for f in /tmp/d1-tests.txt /tmp/d1-residue.txt; do
+          for f in /tmp/d1-tests.txt; do
             if [ -f "$f" ]; then echo "=== $f"; tail -40 "$f"; fi
           done
 

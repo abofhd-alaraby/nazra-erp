@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# ============================================================================
+# W2-D1 · قياس التراجع من **برّه** إطار الحزمة (مراجعة #101، البند ٦)
+# ----------------------------------------------------------------------------
+# الفحص القديم كان بيقارن تعريفات ومنح في إطار بيثبت إن الحزمة اشتغلت، مش إن
+# التراجع رجّع الحالة. السكربت ده بياخد الحالة الكاملة (بصمة المخطط: دوال، منح،
+# سياسات، جداول، مشغّلات، قيود، فهارس) **قبل** الحزمة، ويطبّق، ويرجع، ويقارن
+# الحالة الأخيرة بالأولى. الأثر الإيجابي مقيس كمان (بعد ≠ قبل)، وجدول اللقطة
+# لازم يكون اتشال. مفيش استنتاج من نجاح خطوة جوّه الحزمة.
+#
+# W2D1_BETWEEN (اختياري): أمر بيتنفّذ بعد التطبيق وقبل التراجع — البوابة بتحط
+# فيه الاختبارات السلوكية، فتبقى نفس القياس ونفس التراجع في المسارين.
+# الاستخدام: DB="postgres://..." [W2D1_BETWEEN='bash scripts/w2d1-tests.sh'] bash scripts/w2d1-rollback-measure.sh
+# ============================================================================
+set -uo pipefail
+DB="${DB:?لازم DB}"
+ANCHOR=$(ls supabase/migrations | grep '_w2_d1_dashboard_tenant_scope.sql$' | head -1)
+[ -n "$ANCHOR" ] || { echo "::error::W2-D1 rollback: مفيش ترحيل الحزمة"; exit 2; }
+fp() { psql "$DB" -X -At -f scripts/w2-schema-fingerprint.sql 2>/dev/null | sort > "$1"; echo "$1 lines=$(wc -l < "$1") md5=$(md5sum < "$1" | cut -d' ' -f1)"; }
+
+fp /tmp/w2d1-rm-before.txt
+if ! psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "supabase/migrations/$ANCHOR" > /tmp/w2d1-rm-apply.txt 2>&1; then
+  echo "::error::W2-D1 rollback: التطبيق فشل — $(grep -i error /tmp/w2d1-rm-apply.txt | head -2 | tr '\n' ' ' | cut -c1-500)"
+  exit 1
+fi
+fp /tmp/w2d1-rm-applied.txt
+
+if [ -n "${W2D1_BETWEEN:-}" ]; then
+  echo "== بين التطبيق والتراجع: $W2D1_BETWEEN"
+  if ! bash -c "$W2D1_BETWEEN"; then echo "::error::W2-D1 rollback: الأمر بين التطبيق والتراجع فشل"; exit 1; fi
+fi
+
+if cmp -s /tmp/w2d1-rm-before.txt /tmp/w2d1-rm-applied.txt; then
+  echo "::error::W2-D1 rollback: الحزمة ما غيّرتش البصمة — الأثر الإيجابي مش مقيس"
+  exit 1
+fi
+
+if ! psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "supabase/rollbacks/${ANCHOR%.sql}.rollback.sql" > /tmp/w2d1-rm-rb.txt 2>&1; then
+  echo "::error::W2-D1 rollback: التراجع فشل — $(grep -i error /tmp/w2d1-rm-rb.txt | head -2 | tr '\n' ' ' | cut -c1-500)"
+  exit 1
+fi
+fp /tmp/w2d1-rm-rolledback.txt
+
+if ! cmp -s /tmp/w2d1-rm-before.txt /tmp/w2d1-rm-rolledback.txt; then
+  echo "::error::W2-D1 rollback: الحالة بعد التراجع مش الحالة اللي كانت قبل الحزمة"
+  diff /tmp/w2d1-rm-before.txt /tmp/w2d1-rm-rolledback.txt | head -40
+  exit 1
+fi
+SNAP=$(psql "$DB" -X -At -c "select coalesce(to_regclass('private.w2d1_definition_snapshot')::text,'NULL')")
+if [ "$SNAP" != "NULL" ]; then echo "::error::W2-D1 rollback: جدول اللقطة لسه موجود ($SNAP)"; exit 1; fi
+echo "::notice::W2-D1 rollback: قبل = بعد التراجع بالحرف · الأثر الإيجابي مقيس · اللقطة اتشالت"

@@ -81,6 +81,29 @@ jobs:
       - name: Lint
         run: npm run lint
 
+  w2d1-guard:
+    name: W2-D1 source guard
+    runs-on: ubuntu-latest
+    # (مراجعة #101، البند ٤) الحارس اللي بيمنع إلغاء إصلاح اللوحة بصمت لازم يبقى
+    # خطوة في التكامل المستمر، مش ملف في الشجرة. الخطوة دي بلا قاعدة وبلا Docker:
+    # اختبار الحارس نفسه + الحارس على شجرة الترحيلات الحقيقية. القياس اللي محتاج
+    # قاعدة (التعريف النافذ + الاختبارات + التراجع) في .github/workflows/w2-d1-gate.yml
+    # وبيشتغل على كل دفع لكل فرع ما عدا main وعلى كل PR.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: حارس المصدر الواحد (اختباره + الشجرة الحقيقية)
+        run: |
+          bash scripts/w2d1-single-source.test.sh
+          node scripts/w2d1-single-source.mjs
+      - name: عدد نقاط تأكيد الحزمة
+        run: |
+          TOTAL=$(grep -cE "^[[:space:]]*expect_(eq|out) " scripts/w2d1-tests.sh)
+          echo "W2-D1: نقاط التأكيد في scripts/w2d1-tests.sh = $TOTAL"
+          if [ "$TOTAL" -lt 1 ]; then echo "::error::W2-D1: مفيش نقاط تأكيد — السكربت اتفرّغ"; exit 1; fi
+
   tenant-guard:
     name: Tenant write guard
     runs-on: ubuntu-latest
