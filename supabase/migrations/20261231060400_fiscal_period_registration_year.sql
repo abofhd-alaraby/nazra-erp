@@ -140,11 +140,14 @@ declare
   v_def text;
   v_md5 text;
 begin
-  -- الحارس ده بيعتمد على posting_map_health، وهي ملك حزمة المصالحة (#92).
-  -- لو #92 مش مطبق، الرسالة بتقول كده بالاسم بدل «function does not exist».
+  -- الحارس ده بيفحص حالة، مش رقم ميجريشن: الدالة موجودة وبتشوف ١٥ مفتاح؟
+  -- 20261231059000 بتنشئ الدالة لو حزمة المصالحة مش في البناء، فغيابها هنا معناه
+  -- إن السلسلة اتكسرت — مش إن ترتيب الدمج مختلف. ولو حزمة المصالحة موجودة بأي
+  -- ترقيم، نسختها هي اللي شغالة (059000 مابتكتبش فوق تعريف موجود)، والحارس ده
+  -- بيحكم عليها هي.
   if to_regprocedure('public.posting_map_health(uuid)') is null then
-    raise exception 'PHASE1_FINAL: #92 مش مطبق — الترحيل 20261231050000 (posting_map_health_final_state) مطلوب قبل الحزمة دي'
-      using hint = 'دمج حزمة المصالحة #92 قبل #91، وبعدها إعادة تطبيق الميجريشنز بالترتيب.';
+    raise exception 'PHASE1_FINAL: public.posting_map_health(uuid) مش موجودة — 20261231059000 كان المفروض تنشئها قبل الملف ده'
+      using hint = 'راجع ترتيب الميجريشنز: 20261231059000 قبل 20261231060400.';
   end if;
 
   v_def := pg_get_functiondef('public.posting_map_health(uuid)'::regprocedure);
