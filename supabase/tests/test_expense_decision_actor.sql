@@ -172,6 +172,32 @@ SELECT pg_temp.fixture_insert('public','user_roles', jsonb_build_object(
   'user_id','aaaaaaaa-0000-0000-0000-000000000003','role','admin',
   'tenant_id','11111111-1111-1111-1111-111111111111'));
 
+-- Temporary: provision_tenant_core seeds only 5 of the 15 posting keys the code calls
+-- (INVENTORY, VAT_RECEIVABLE, GR_IR_CLEARING, PURCHASE_DISCOUNT, SALES_RETURNS), so a freshly
+-- provisioned company cannot post a sales invoice, a payment, an expense or a delivery. The
+-- older seed in 20260424185140 only ran for tenants that existed when it was applied. This
+-- fixture seeds the three keys the expense path needs until that is fixed in its own change;
+-- it is compensation, not a fix.
+SELECT pg_temp.fixture_insert('public','chart_of_accounts', jsonb_build_object(
+  'id','acc00000-0000-0000-0000-000000000590','tenant_id','11111111-1111-1111-1111-111111111111',
+  'code','5900','name','مصروفات أخرى — افتراضي','account_type','expense','normal_balance','debit'));
+SELECT pg_temp.fixture_insert('public','chart_of_accounts', jsonb_build_object(
+  'id','acc00000-0000-0000-0000-000000001110','tenant_id','11111111-1111-1111-1111-111111111111',
+  'code','1110','name','النقدية في الصندوق','account_type','asset','normal_balance','debit'));
+SELECT pg_temp.fixture_insert('public','chart_of_accounts', jsonb_build_object(
+  'id','acc00000-0000-0000-0000-000000001120','tenant_id','11111111-1111-1111-1111-111111111111',
+  'code','1120','name','الحسابات البنكية','account_type','asset','normal_balance','debit'));
+
+SELECT pg_temp.fixture_insert('public','posting_account_map', jsonb_build_object(
+  'tenant_id','11111111-1111-1111-1111-111111111111','posting_key','EXPENSE_DEFAULT',
+  'account_id','acc00000-0000-0000-0000-000000000590','description','مصروفات أخرى — افتراضي'));
+SELECT pg_temp.fixture_insert('public','posting_account_map', jsonb_build_object(
+  'tenant_id','11111111-1111-1111-1111-111111111111','posting_key','CASH',
+  'account_id','acc00000-0000-0000-0000-000000001110','description','النقدية في الصندوق'));
+SELECT pg_temp.fixture_insert('public','posting_account_map', jsonb_build_object(
+  'tenant_id','11111111-1111-1111-1111-111111111111','posting_key','BANK',
+  'account_id','acc00000-0000-0000-0000-000000001120','description','الحسابات البنكية'));
+
 INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
  ('eeeeeeee-0000-0000-0000-000000000011','11111111-1111-1111-1111-111111111111','EXP-R1',100,'cash','aaaaaaaa-0000-0000-0000-000000000001'),
  ('eeeeeeee-0000-0000-0000-000000000012','11111111-1111-1111-1111-111111111111','EXP-A1',200,'cash','aaaaaaaa-0000-0000-0000-000000000001'),
