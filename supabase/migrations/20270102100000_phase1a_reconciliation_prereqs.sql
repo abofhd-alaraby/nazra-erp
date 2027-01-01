@@ -9,12 +9,13 @@
 --     (ميجريشن 20261231040000) والبديل #99 عند 5ec95d9c (ميجريشن 20261231000300).
 --   * `20270102100500` بيقرأ الدالة في حارس الحالة النهائية، فبناء من main + الحزمة
 --     دي كان بيفشل عند 20270102100500 بالرسالة `PHASE1_FINAL: #92 مش مطبق`.
---   * `20270102100300` بيزرع PURCHASE_DISCOUNT في posting_account_map، والقيد
---     `posting_account_map_key_chk` في main (20261230071000، السطر 99) بيسمح بـ14
---     مفتاح من غير PURCHASE_DISCOUNT. يعني التجهيز بيفشل بـ
+--   * القيد `posting_account_map_key_chk` في main (20261230071000، السطر 99) بيسمح
+--     بـ14 مفتاح من غير PURCHASE_DISCOUNT، و`private.provision_tenant_core` في
+--     20261228210000 بيزرع PURCHASE_DISCOUNT — يعني التجهيز بيفشل بـ
 --     `violates check constraint` على أي بناء من غير حزمة المصالحة.
---     ده عيب موجود في main مش أثر الحزمة دي: `private.provision_tenant_core`
---     في 20261228210000 بيزرع PURCHASE_DISCOUNT هو كمان.
+--     التوسيع لـ15 **مش هنا**: ملك 20270102090000_posting_keys_wired.
+--   * مفيش ميجريشن هنا بيزرع خريطة الترحيل ولا الحسابات: ده كله ملك
+--     20270102090000 كمان (20270102100300 اللي كان بيعملها اتشال).
 --
 -- اللي بيعمله الملف:
 --   ١) ينشئ public.posting_map_health(uuid) بقائمة ١٥ مفتاح **لو مش موجودة**.
@@ -66,10 +67,17 @@ AS $function$
       from public.posting_account_map m
       left join public.chart_of_accounts a on a.id = m.account_id
      where m.tenant_id = _tenant_id),
+  -- التشارك المسموح: مجموعتان بس، والاتنين جايين من private.seed_posting_accounts
+  -- في main (20270101211500_provision_all_posting_keys.sql، سطور ٦٦–٨١) — مش اختياري:
+  --   GR_IR + GR_IR_CLEARING → 2.1.5  (نفس الرصيد: بضاعة في الطريق)
+  --   REVENUE + SALES_RETURNS → 4100  (مردودات على حساب الإيراد نفسه — قيد عكسي)
+  -- أي مفتاح تالت ينضم لأي حساب من الاتنين بيخرج بره المجموعتين، فبيتفلتر كتكرار حقيقي.
   dups as (
     select account_id, string_agg(posting_key,'+' order by posting_key) keys
       from have where acct is not null group by account_id
-     having count(*) > 1 and string_agg(posting_key,'+' order by posting_key) <> 'GR_IR+GR_IR_CLEARING')
+     having count(*) > 1
+        and not (array_agg(posting_key) <@ array['GR_IR','GR_IR_CLEARING']::text[])
+        and not (array_agg(posting_key) <@ array['REVENUE','SALES_RETURNS']::text[]))
   select 'MISSING_KEY', e.k, null::text from expected e
    where not exists (select 1 from have h where h.posting_key = e.k)
   union all select 'BROKEN_REF', h.posting_key, h.account_id::text from have h where h.acct is null

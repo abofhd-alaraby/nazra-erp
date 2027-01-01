@@ -619,6 +619,8 @@ declare
   v_members int;
   v_state text;
   v_err text;
+  v_missing_codes text;
+  v_extra_codes text;
 begin
   insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
   values (v_uid, 'provision-me@example.test', now(), '{"full_name":"Provision Me"}'::jsonb);
@@ -630,7 +632,7 @@ begin
   -- بنفس الـclaim بتاع المستخدم زي الأول.
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
   begin
-    v_json := private.provision_tenant_core(v_uid, 'شركة القياس', 'مالك القياس');
+    v_json := private.provision_tenant_core(v_uid, 'شركة القياس', 'مالك القياس', null, 14);
     v_tid := (v_json ->> 'tenant_id')::uuid;
   exception when others then
     v_err := sqlstate || ' ' || sqlerrm;
@@ -651,7 +653,33 @@ begin
     select count(*) into v_keys from public.posting_account_map where tenant_id = v_tid;
     select count(*) into v_members from public.user_tenants where user_id = v_uid and tenant_id = v_tid;
 
-    insert into m_res values ('N2 دليل الحسابات ٣٦ حساب', v_accounts = 36, 'chart_of_accounts=' || v_accounts);
+    -- N2 بالاسم مش بالعدد: العدد لوحده بيعدّي حتى لو الأعضاء نفسهم غلط.
+    -- القائمة متجمّعة من مصادرها في المستودع، مش من مخرَج قياس:
+    --   ٢٧ كود من 20261230021000_h01a_provisioning_foundation.sql سطور ٦٩٤–٧٢٠
+    --   + 1.1.4 · 1.1.6 · 2.1.5 · 4.2.2 من نفس الملف سطور ٧٤٣–٧٤٦
+    --   + 4110 من private.seed_posting_accounts (20270101211500 سطر ٦٢)
+    -- ملاحظة مقيسة: 1140 و1.1.4 الاتنين «المخزون» — تكرار مفهوم قائم في main،
+    -- مسجّل هنا بالاسم لحد ما يتقرر دمجه (مش بيتخفي ورا عدد).
+    select string_agg(c, ' ' order by c) into v_missing_codes
+      from unnest(array['1000','1100','1110','1120','1130','1140','1150',
+                        '2000','2100','2110','2120','2130','3000','3100','3200',
+                        '4000','4100','4200','4900','5000','5100','5200','5300',
+                        '5400','5500','5600','5900',
+                        '1.1.4','1.1.6','2.1.5','4.2.2','4110']) c
+     where not exists (select 1 from public.chart_of_accounts a
+                        where a.tenant_id = v_tid and a.code = c);
+    select string_agg(a.code, ' ' order by a.code) into v_extra_codes
+      from public.chart_of_accounts a
+     where a.tenant_id = v_tid
+       and a.code <> all (array['1000','1100','1110','1120','1130','1140','1150',
+                               '2000','2100','2110','2120','2130','3000','3100','3200',
+                               '4000','4100','4200','4900','5000','5100','5200','5300',
+                               '5400','5500','5600','5900',
+                               '1.1.4','1.1.6','2.1.5','4.2.2','4110']);
+    insert into m_res values ('N2 دليل الحسابات بالأسماء — ٣٢ كود متوقع، مفيش ناقص ومفيش زايد',
+      v_missing_codes is null and v_extra_codes is null,
+      'n=' || v_accounts || ' · ناقص: ' || coalesce(v_missing_codes,'(مفيش)') ||
+      ' · زايد: ' || coalesce(v_extra_codes,'(مفيش)'));
     insert into m_res values ('N3 الخريطة الكاملة ١٥ مفتاح والفترات اتزرعت', v_periods > 0 and v_keys = 15,
       'fiscal_periods=' || v_periods || ' · posting_account_map=' || v_keys);
     insert into m_res values ('N4 المالك بقى عضو وحالته member', v_members = 1 and v_state = 'member',
@@ -687,7 +715,7 @@ begin
   -- الخادم مباشرة، بنفس الـclaim بتاع المستخدم.
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
   begin
-    v_tid := ((private.provision_tenant_core(v_uid, 'شركة الجرد', 'مالك الجرد')) ->> 'tenant_id')::uuid;
+    v_tid := ((private.provision_tenant_core(v_uid, 'شركة الجرد', 'مالك الجرد', null, 14)) ->> 'tenant_id')::uuid;
   exception when others then
     v_tid := null;
     insert into m_res values ('P1 تجهيز شركة للجرد', false, sqlstate || ' ' || sqlerrm);
@@ -707,24 +735,25 @@ begin
     insert into m_res values ('P2b مفيش حساب مكرر غير المسموح',
       not exists (select 1 from public.posting_map_health(v_tid) where problem = 'DUPLICATE_ACCOUNT'),
       'duplicates=0');
-    -- تحكم: لو SALES_RETURNS رجع لـ4100 (زي إجماع الشركتين)، حارس التكرار بيمسكه
+    -- تحكم: 4100 مسموح لـREVENUE+SALES_RETURNS بس. لو SALES_DISCOUNT نزل عليه كمان،
+    -- المجموعة بقت تلاتة — مش ⊆ المجموعة المسموحة — فالحارس لازم يمسكها.
     update public.posting_account_map
        set account_id = (select id from public.chart_of_accounts where tenant_id = v_tid and code = '4100')
-     where tenant_id = v_tid and posting_key = 'SALES_RETURNS';
-    insert into m_res values ('P2d لو SALES_RETURNS رجع 4100 الحارس المكرر بيمسكه',
+     where tenant_id = v_tid and posting_key = 'SALES_DISCOUNT';
+    insert into m_res values ('P2d لو SALES_DISCOUNT نزل 4100 الحارس المكرر بيمسكه',
       exists (select 1 from public.posting_map_health(v_tid) where problem = 'DUPLICATE_ACCOUNT'),
       'duplicate_rows=' || (select count(*) from public.posting_map_health(v_tid) where problem = 'DUPLICATE_ACCOUNT'));
 
     update public.posting_account_map
-       set account_id = (select id from public.chart_of_accounts where tenant_id = v_tid and code = '4120')
-     where tenant_id = v_tid and posting_key = 'SALES_RETURNS';
-    insert into m_res values ('P2e ورجّعناه 4120 والحارس ساكت',
+       set account_id = (select id from public.chart_of_accounts where tenant_id = v_tid and code = '4110')
+     where tenant_id = v_tid and posting_key = 'SALES_DISCOUNT';
+    insert into m_res values ('P2e ورجّعناه 4110 والحارس ساكت',
       not exists (select 1 from public.posting_map_health(v_tid) where problem = 'DUPLICATE_ACCOUNT'),
-      'duplicate_rows=0');
+      'duplicate_rows=' || (select count(*) from public.posting_map_health(v_tid) where problem = 'DUPLICATE_ACCOUNT'));
 
-    insert into m_res values ('P2c دليل الشركة فيه حسابات الخريطة الجديدة',
+    insert into m_res values ('P2c الحسابات الأربعة اللي seed_posting_accounts بتضمنهم موجودة بالاسم',
       (select count(*) from public.chart_of_accounts where tenant_id = v_tid
-        and code in ('1250','1290','3300','4110','4120')) = 5,
+        and code in ('1.1.6','2.1.5','4.2.2','4110')) = 4,
       'accounts=' || (select count(*) from public.chart_of_accounts where tenant_id = v_tid));
 
     -- ١) نداء مباشر لمرجع الحساب: AR بقى موصول بـ1130
@@ -843,7 +872,7 @@ begin
 
   -- تجهيز بيانات للقياس (شركة نحسب عليها الضريبة)، مش قياس التجهيز الذاتي.
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
-  v_tid := ((private.provision_tenant_core(v_uid, 'شركة الضريبة', 'مالك الضريبة')) ->> 'tenant_id')::uuid;
+  v_tid := ((private.provision_tenant_core(v_uid, 'شركة الضريبة', 'مالك الضريبة', null, 14)) ->> 'tenant_id')::uuid;
 
   select tax_rate into v_rate from public.company_settings where tenant_id = v_tid;
   insert into m_res values ('R1 الشركة الجديدة بلا نسبة ضريبة (مفيش افتراضي)',
@@ -945,7 +974,8 @@ $fiscalyear$;
 -- تنظيف المفتاح الموسّع قبل اختبار التراجع (في قاعدة حقيقية التراجع بيرفض
 -- بدل ما يمسح بيانات — وده اللي بنقيسه في K5)
 -- ملاحظة: تراجع 059000 مش بيتشغل هنا بقصد. هو بيضيّق القيد لـ14 لما مفيش صفوف
--- PURCHASE_DISCOUNT، والقياس ده بيقيس الست ملفات 060000–070000 وتراجعها.
+-- PURCHASE_DISCOUNT، والقياس ده بيقيس الخمس ملفات 100000–100500 وتراجعها (100300 اتشال:
+-- التجهيز الكامل ملك 20270102090000).
 delete from public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
 
 -- ---------------------------------------------------------------------
@@ -954,7 +984,6 @@ delete from public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
 \ir ../rollbacks/20270102100500_fiscal_period_registration_year.rollback.sql
 update public.company_settings set tax_rate = null where tax_rate is not null;
 \ir ../rollbacks/20270102100400_company_tax_rate.rollback.sql
-\ir ../rollbacks/20270102100300_provision_full_posting_map.rollback.sql
 \ir ../rollbacks/20270102100200_provisioning_tenant_context.rollback.sql
 \ir ../rollbacks/20270102100100_phase1_signup_lockdown.rollback.sql
 
