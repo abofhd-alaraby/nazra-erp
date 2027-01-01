@@ -32,6 +32,13 @@
 --  الميجريشنز اللي بيحكم بالبصمة؛ ومفيش نسخة احتياطية بتتعمل تلقائيًا. النسخة
 --  الاحتياطية مسؤولية المشغّل قبل التنفيذ.
 --
+--  **المدخل الإلزامي:** الملف ده محتاج `run_id` المحاولة من المشغّل:
+--      psql -v ON_ERROR_STOP=1 \
+--        -c "set nazra.rollback_expected_run = '<run_id>'" \
+--        -f supabase/rollbacks/20270101100000_posting_account_key_catalog_rollback_2of2.sql
+--  الـrun_id هو اللي في `private.posting_map_backfill_log` قبل الخطوة ١ (والخطوة ١
+--  سجّلته في صفّها). من غير المدخل ⇒ رفض. اختلافه عن المسجّل ⇒ رفض بالاتنين.
+--
 --  **الشرط المسبق (إثبات، مش استنتاج):** سجل التراجع `private.posting_package_rollback`
 --  لازم يكون فيه صف `step = 1` هو آخر صف للحزمة، **وحامل بصمة الكائنات اللي
 --  الخطوة ١ سلّمتها** (تعريف القيد + كتالوج المفاتيح + دالة الزر) + **محاولة
@@ -87,6 +94,7 @@ declare
   _stored_fp text;
   _stored_run text;
   _now_fp text;
+  _expected_run text;
 begin
   if to_regclass('public.posting_account_map') is null then
     raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود';
@@ -123,6 +131,23 @@ begin
 
   if _stored_fp is null then
     raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل بصمة الكائنات — مفيش طريقة أتأكد إنه لسه بيوصف الحالة الحالية. أعد تنفيذ الخطوة ١.';
+  end if;
+
+  -- (أ٣) المحاولة: run_id متوقع **مدخل إلزامي** من المشغّل، بيتقارن بالمسجّل في
+  --      الخطوة ١. مفيش مدخل ⇒ رفض (مفيش تعدية بصمت)، واختلاف ⇒ رفض بالاتنين.
+  _expected_run := nullif(current_setting('nazra.rollback_expected_run', true), '');
+
+  if _expected_run is null then
+    raise exception 'ROLLBACK_REFUSED: مفيش run_id متوقع. شغّل الملف بـ: -c "set nazra.rollback_expected_run = ''<run_id>''" قبل -f، والـrun_id هو اللي في private.posting_map_backfill_log قبل الخطوة ١. من غير المدخل ده مفيش إثبات إن الأثر بتاع المحاولة اللي انت قاصدها.';
+  end if;
+
+  if _stored_run is null then
+    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل run_id للمحاولة — مفيش حاجة أقارن بيها المدخل (%). أعد تنفيذ الخطوة ١.', _expected_run;
+  end if;
+
+  if _expected_run <> _stored_run then
+    raise exception 'ROLLBACK_REFUSED: run_id المتوقع % مش المحاولة المسجّلة في الخطوة ١ (%). الأثر بتاع محاولة تانية — أعد تنفيذ الخطوة ١ على الحالة دي، أو استخدم الـrun_id الصح.',
+      _expected_run, _stored_run;
   end if;
 
   select md5(
