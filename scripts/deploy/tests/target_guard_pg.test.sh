@@ -262,6 +262,12 @@ check "بعد الترقية: attempt_id موجود" "$(PU -c "select count(*) f
 check "الفهرس الفريد موجود" "$(PU -c "select count(*) from pg_indexes where tablename='migration_log' and indexname='migration_log_attempt_id_key'")" "1"
 check "الدالة بقت host() بلا قناع" "$(PU -c "select (pg_get_functiondef('public.deployment_target_host()'::regprocedure) like '%host(inet_server_addr())%')::text")" "true"
 
+echo "== AA8. دوال الهوية: مفيش EXECUTE افتراضي لـPUBLIC/anon (بند أمني)"
+check "anon مالوش EXECUTE على deployment_target_ref" "$(q -c "select has_function_privilege('anon','public.deployment_target_ref()','EXECUTE')::text")" "false"
+check "anon مالوش EXECUTE على deployment_target_host" "$(q -c "select has_function_privilege('anon','public.deployment_target_host()','EXECUTE')::text")" "false"
+check "authenticated مالوش EXECUTE على deployment_environment" "$(q -c "select has_function_privilege('authenticated','public.deployment_environment()','EXECUTE')::text")" "false"
+check "postgres عنده EXECUTE" "$(q -c "select has_function_privilege('postgres','public.deployment_target_ref()','EXECUTE')::text")" "true"
+
 echo "== AA2. حزمة بتغيّر صف الهوية في نص المعاملة — سطر السجل مش مطابق للوجهة المعتمدة"
 # الاختبار اللي قبله (S) خلّى الهوية otherref — نرجّعها testref قبل الحالة دي.
 refresh_backup

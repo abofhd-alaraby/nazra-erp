@@ -81,6 +81,18 @@ as $fn$
   select coalesce((select environment from public.deployment_identity where project_ref is not null), 'copy');
 $fn$;
 
+-- الدوال التلاتة بتاخد EXECUTE افتراضي لـPUBLIC (ده سلوك Postgres لكل دالة). الدوال دي
+-- بتقرا صف الهوية وبتحسب عنوان السيرفر، ومش لازم تكون متاحة لـanon/authenticated: بنسحب
+-- التنفيذ منهم وبنمنحه للأدوار اللي محتاجاه بس (postgres + service_role). سحب التنفيذ
+-- مابيكسرش التريجر (صلاحية تنفيذ دالة التريجر بتتفحص وقت CREATE TRIGGER)، لكنه بيتفحص
+-- للـdefault بتاع الأعمدة — وده بيشتغل بدور الكاتب، فالمنح لازم يشمل دور التنفيذ.
+revoke all on function public.deployment_target_host()  from public, anon, authenticated;
+revoke all on function public.deployment_target_ref()   from public, anon, authenticated;
+revoke all on function public.deployment_environment()  from public, anon, authenticated;
+grant execute on function public.deployment_target_host() to postgres, service_role;
+grant execute on function public.deployment_target_ref()  to postgres, service_role;
+grant execute on function public.deployment_environment() to postgres, service_role;
+
 -- الأعمدة: القيمة الافتراضية للصفوف الجديدة من القاعدة. الصفوف القديمة بتاخد
 -- PRE-IDENTITY بصراحة — أحسن من إني أدّيها وجهة النهاردة وأدّعي إنها كانت كده.
 alter table public.migration_log add column if not exists target_ref  text not null default 'PRE-IDENTITY';

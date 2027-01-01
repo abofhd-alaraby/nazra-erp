@@ -61,7 +61,8 @@ if [ -n "$file" ]; then
         fi
         [ "${STUB_ALREADY:-}" = "1" ] && { echo "psql: error: ALREADY_APPLIED: الحزمة pkg ببصمة x ليها صف"; exit 1; }
         [ "${STUB_DUPKEY:-}" = "1" ] && { echo "psql: error: duplicate key value violates unique constraint \"migration_log_filename_sha_key\""; exit 1; }
-        [ "${STUB_EXEC_FAIL:-}" = "1" ] && { echo "psql: error: stub failure"; exit 1; }
+        [ "${STUB_EXEC_FAIL:-}" = "1" ] && { grep -o 'NAZRA_BODY_START:[A-Za-z0-9-]*' "$file" | head -1; echo "psql: error: stub failure"; exit 1; }
+        [ "${STUB_NOBODY:-}" = "1" ] && { echo "psql: error: failed before the body"; exit 1; }
         exit 0
       fi
       printf 'OTHER_F:%s\n' "$(basename "$file")" >> "$PSQL_LOG"; exit 0 ;;
@@ -325,6 +326,12 @@ check "exit code (مفيش رأس معلن)" "$RC" "2"
 OUT=$(env PATH=/nonexistent /bin/bash "$PROOF" "$GOOD" "$TMP/gitrepo" 2>&1); RC=$?
 check "exit code (git مش متاح)" "$RC" "2"
 echo "$OUT" | grep -q 'git مش متاح' && echo "  PASS فشل صريح بلا git" || { echo "  FAIL عدّى بلا git"; fail=1; }
+
+echo "== Z10. جسم مابدا أصلًا — 17 (مش 3 ومش 7)"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_NOBODY=1 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "17"
+echo "$OUT" | grep -q 'REFUSED BEFORE THE BODY' && echo "  PASS الرسالة بتقول الجسم مابدا" || { echo "  FAIL رسالة غلط"; fail=1; }
 
 echo "== Z9. فشل وحالة السجل مش مقروءة — 16 مش 7 (7 معناها «اتنفذ»)"
 reset_log

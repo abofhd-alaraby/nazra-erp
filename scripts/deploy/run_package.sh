@@ -48,6 +48,7 @@
 #  15  a required gate file is missing: configuration, not a refused destination
 #  16  failure, and the log state could not be read: no row proven and no clean rollback
 #      proven. Distinct from 7, which means the change WAS applied and the audit is unconfirmed.
+#  17  refused before the package body started: the body never reached the engine
 set -uo pipefail
 # ٢ = «مش قادر يشتغل» (مدخل ناقص)، مش ١: ١ محجوز لاصطلاح «مخالفة» في بوابات تانية
 # في الريبو، والرانر ده مش بيطلّعه.
@@ -207,6 +208,9 @@ WRAP=$(mktemp)
   # الحزمة بتتنفذ جوه DO/EXECUTE: محرّك القاعدة بيرفض أوامر المعاملة جوه EXECUTE
   # («EXECUTE of transaction commands is not implemented»)، يعني أي commit/rollback في
   # نص الحزمة بيفشل **قبل** ما يلزم، مش بعد ما الجسم يكتب. ده منع إنشائي مش كشف.
+  # علامتان مربوطتان بالمحاولة: بداية الجسم ونهايته. بيهم نقدر نفرّق بين تلات حالات
+  # مختلفة عند الفشل: جسم مابدا · جسم بدا وفشل · جسم خلص والفشل بعده.
+  printf '\ndo $mark$ begin raise notice %s; end $mark$;\n' "'NAZRA_BODY_START:$ATTEMPT'"
   printf 'do $nazra_pkg$ declare _state text; _msg text; begin\n'
   printf '  begin\n'
   printf '    execute $%s$' "$TAG"
@@ -216,6 +220,7 @@ WRAP=$(mktemp)
   printf '    get stacked diagnostics _state = returned_sqlstate, _msg = message_text;\n'
   printf "    raise exception 'NAZRA_PACKAGE_FAILED sqlstate=%% message=%%', _state, _msg;\n"
   printf '  end;\nend $nazra_pkg$;\n' 
+  printf 'do $mark2$ begin raise notice %s; end $mark2$;\n' "'NAZRA_BODY_END:$ATTEMPT'"
   # التوقيع الكامل: اسم الدالة + توقيع الوسائط. الاسم لوحده بيخلط دالتين بنفس
   # الاسم وتوقيعين مختلفين (ترتيب غير حتمي وتجميع غلط) — والتوقيع هو اللي بيفرّقهم.
   # البصمة شرط قبل السطر، مش زينة بعده: نمط مطلوب ومفيش دالة طابقت = رجوع كامل.
@@ -438,7 +443,13 @@ if [ $RC -ne 0 ]; then
   echo "$OUT" | tail -20
   case "$ROW" in
     0) echo "  log row         : none (rolled back with the package)"
-       exit 3 ;;
+       # فرق جوهري: جسم الحزمة بدا ولا لأ. الاتنين مفيش صف، بس الحالة مختلفة للقارئ.
+       if printf '%s' "$OUT" | grep -q "NAZRA_BODY_START:$ATTEMPT"; then
+         echo "RESULT: FAILED IN THE BODY — الحزمة بدأت التنفيذ وفشلت، والمعاملة اترجعت: رجعت الكتابة والسجل."
+         exit 3
+       fi
+       echo "RESULT: REFUSED BEFORE THE BODY — الحزمة ما بدأتش التنفيذ أصلًا، ومفيش صف ومفيش أثر."
+       exit 17 ;;
     ''|*[!0-9]*)
        # مش قادر أقرأ حالة السجل: مش دليل على رجوع نظيف، ومش دليل على صف.
        echo "  log row         : غير مقروء ('$ROW') — مش قادر أتحقق من حالة السجل بعد الفشل."
