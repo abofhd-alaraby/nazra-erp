@@ -236,7 +236,7 @@
     "hex": 8
   },
   "src/lib/themeManager.ts": {
-    "hex": 8
+    "hex": 29
   },
   "src/pages/accounting/ChartOfAccountsPage.tsx": {
     "palette": 18
@@ -345,5 +345,30 @@
   },
   "src/ui/layout/NotificationCenter.tsx": {
     "textpx": 1
-  }
+  },
+  "src/components/settings/appearance/AppearanceEditor.tsx": {
+    "textpx": 5
+  },
+  "src/components/settings/appearance/AppearancePreview.tsx": {
+    "textpx": 29
+  },
+  "src/components/settings/appearance/ColorsSection.tsx": {
+    "textpx": 5
+  },
+  "src/components/settings/appearance/SectionCard.tsx": {
+    "textpx": 2
+  },
+  "src/components/settings/appearance/ShapeSection.tsx": {
+    "textpx": 1
+  },
+  "src/components/settings/appearance/ThemesSection.tsx": {
+    "textpx": 9
+  },
+  "src/components/settings/appearance/TypeSection.tsx": {
+    "textpx": 3
+  },
+  "src/components/settings/appearance/controls.tsx": {
+    "textpx": 1
+  },
+  "_note": "Recorded debt, with the reason. textpx entries at 10px/11px: a literal text-[10px] inherits the line height around it, while text-3xs (10px) sets a 14px line height, so swapping them changes the spacing of every screen. That needs a visual pass, not a rename, so the literals stay and may only shrink. themeManager hex: the theme builder writes palettes as data, which is where a literal colour belongs."
 }

@@ -179,7 +179,7 @@ export function ColorsSection({
                 className="block h-7 rounded-md border border-border"
                 style={{ backgroundColor: step }}
               />
-              <span className="mt-0.5 block text-[9px] text-muted-foreground">
+              <span className="mt-0.5 block text-4xs text-muted-foreground">
                 <Hex value={step} />
               </span>
             </div>
