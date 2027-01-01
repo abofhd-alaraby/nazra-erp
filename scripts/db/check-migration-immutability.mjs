@@ -59,6 +59,11 @@ const BASELINE =
   process.env.MIGRATIONS_BASELINE ??
   join(HERE, "migrations-immutability-baseline.txt");
 const WRITE = process.argv.includes("--write");
+// A migration that is not in the baseline must be DECLARED, with a reason. An
+// undeclared file is a file nothing accounts for: it is neither an applied record
+// (checked) nor a declared addition (reviewed), so it passes by being invisible.
+const DECLARED =
+  process.env.MIGRATIONS_DECLARED ?? join(HERE, "migrations-declared-new.txt");
 const VERSION = /^(\d{14})_/;
 
 // Line endings are normalised before hashing: a checkout that rewrites CRLF must
@@ -88,6 +93,34 @@ for (const line of readFileSync(BASELINE, "utf8").split("\n")) {
   baseline.set(m[2], m[1]);
 }
 
+if (baseline.size === 0) {
+  fail(
+    `FAIL: ${BASELINE} has no fingerprint lines. An empty baseline makes every file "new" and nothing "edited", so the gate would pass while checking nothing. A gate with nothing to compare against cannot pass.`,
+  );
+}
+
+const declared = new Map(); // path -> reason
+if (existsSync(DECLARED)) {
+  let rawDeclared;
+  try {
+    rawDeclared = readFileSync(DECLARED, "utf8");
+  } catch (e) {
+    fail(`FAIL: cannot read ${DECLARED}: ${e.message}`);
+  }
+  for (const line of rawDeclared.split("\n")) {
+    const t = line.replace(/\r$/, "");
+    if (!t.trim() || t.trim().startsWith("#")) continue;
+    const m = t.match(/^(\S.*?)\t+(.+)$/);
+    if (!m) fail(`FAIL: declared-new line is not "<path><TAB><reason>": ${t}`);
+    const reason = m[2].trim();
+    if (reason.length < 10)
+      fail(`FAIL: declared-new entry for ${m[1]} has no reason. A new migration is declared with why it is new, not just that it is.`);
+    if (declared.has(m[1]))
+      fail(`FAIL: ${m[1]} is declared twice in ${DECLARED}`);
+    declared.set(m[1], reason);
+  }
+}
+
 const present = new Map(); // path -> hash, only .sql under DIR
 // The scan is one directory deep on purpose: the runner applies the files in
 // supabase/migrations/ and nothing under it. A subdirectory is therefore a file
@@ -112,6 +145,12 @@ for (const [p, h] of baseline) {
 }
 const added = [...present.keys()].filter((p) => !baseline.has(p));
 
+// The inventory is the point: every .sql in the tree is either an applied record or
+// a declared addition. Nothing else is allowed to exist.
+const undeclared = added.filter((p) => !declared.has(p));
+const declaredMissing = [...declared.keys()].filter((p) => !present.has(p));
+const declaredApplied = [...declared.keys()].filter((p) => baseline.has(p));
+
 // the version lives in the file name, not in the path: match the basename
 const versionOf = (p) => (p.split("/").pop().match(VERSION) ?? [])[1] ?? "";
 const baselineVersions = [...baseline.keys()]
@@ -123,6 +162,27 @@ const backdated = added
   .map((p) => [p, versionOf(p)])
   .filter(([, v]) => v && v < newestBaseline);
 
+if (!WRITE) {
+  if (undeclared.length || declaredMissing.length || declaredApplied.length) {
+    console.error(
+      `FAIL: the inventory does not add up: ${present.size} .sql in ${DIR}, ${baseline.size} applied, ${declared.size} declared new.`,
+    );
+    for (const p of undeclared)
+      console.error(
+        `  undeclared  ${p}\n    not in the baseline and not in ${DECLARED}. Declare it with a reason, or record it with --write once it is applied.`,
+      );
+    for (const p of declaredMissing)
+      console.error(
+        `  declared but not in the tree  ${p}\n    a declaration for a file that does not exist is a line nothing checks.`,
+      );
+    for (const p of declaredApplied)
+      console.error(
+        `  declared and already applied  ${p}\n    remove the declaration: the baseline already covers it.`,
+      );
+    process.exit(1);
+  }
+}
+
 const summary = process.env.GITHUB_STEP_SUMMARY;
 const summaryLines = [];
 const note = (line) => {
@@ -133,7 +193,10 @@ const note = (line) => {
 note(
   `applied migrations: ${baseline.size} in the baseline · ${present.size} .sql in ${DIR}`,
 );
-note(`new migrations (not in the baseline): ${added.length}`);
+note(`declared new migrations: ${declared.size}`);
+note(
+  `inventory: ${present.size} .sql = ${baseline.size} applied + ${declared.size} declared new`,
+);
 
 if (WRITE) {
   if (edited.length || missing.length) {
