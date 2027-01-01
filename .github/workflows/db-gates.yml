@@ -44,9 +44,15 @@ jobs:
       # Fails before Docker starts, and names the files that share a version.
       # `supabase db reset` fails on a duplicate version with only the version
       # number and a schema_migrations_pkey error; this says which two files.
+      # --selftest runs first, so the gate proves it bites before it reports: the
+      # duplicate, the unversioned file, the sidecar note, the entry it cannot
+      # stat, and the case where a duplicate is found next to an entry it could not
+      # read (a violation outranks a cannot-check). Five gates, five selftests.
       - id: versions
         name: Migration versions are unique
-        run: node scripts/db/check-migration-versions.mjs
+        run: |
+          node scripts/db/check-migration-versions.mjs --selftest
+          node scripts/db/check-migration-versions.mjs
 
       # An applied migration is a record, not source: editing one gives two
       # databases two different schemas, decided by when each was built, with no
@@ -72,7 +78,9 @@ jobs:
       # report 29 pre-existing issues on main and stay a separate cleanup item.
       - id: meta
         name: No psql meta-command in a migration
-        run: node scripts/db/check-migration-meta-commands.mjs
+        run: |
+          node scripts/db/check-migration-meta-commands.mjs --selftest
+          node scripts/db/check-migration-meta-commands.mjs
 
       # A guard fingerprint is only worth what its source is worth: read it from a
       # database carrying the leftovers of an experiment and the guard goes green

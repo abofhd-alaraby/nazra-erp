@@ -65,7 +65,7 @@
     "fitness:ds-inventory": "node scripts/fitness/check-design-system-inventory.mjs",
     "db:migrations:baseline": "node scripts/db/check-migration-immutability.mjs --write",
     "db:migrations:check": "node scripts/db/check-migration-versions.mjs && node scripts/db/check-migration-immutability.mjs && node scripts/db/check-migration-meta-commands.mjs && node scripts/db/check-guard-fingerprints.mjs && node scripts/db/check-drop-function-revoke-pattern.mjs",
-    "db:guards:selftest": "node scripts/db/check-migration-immutability.mjs --selftest && node scripts/db/check-guard-fingerprints.mjs --selftest && node scripts/db/check-migration-meta-commands.mjs --selftest && node scripts/db/check-drop-function-revoke-pattern.mjs --selftest"
+    "db:guards:selftest": "node scripts/db/check-migration-versions.mjs --selftest && node scripts/db/check-migration-immutability.mjs --selftest && node scripts/db/check-migration-meta-commands.mjs --selftest && node scripts/db/check-guard-fingerprints.mjs --selftest && node scripts/db/check-drop-function-revoke-pattern.mjs --selftest"
   },
   "overrides": {
     "rolldown": "1.2.1",

@@ -55,7 +55,13 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { EXIT, readText, finish } from "./gate-contract.mjs";
+import { spawnSync } from "node:child_process";
+import {
+  annotate,
+  readText,
+  selftestResult,
+  verdict,
+} from "./gate-contract.mjs";
 
 const GATE = "drop-function-revoke-pattern";
 
@@ -624,94 +630,113 @@ function selftest() {
     );
     if (!ok && r.reason) console.log(`        reason: ${r.reason}`);
   }
-  console.log(
-    failed
-      ? `SELFTEST FAILED: ${failed}/${cases.length}`
-      : `SELFTEST OK: ${cases.length}/${cases.length}`,
-  );
-  process.exit(failed ? 1 : 0);
+  // ---- the summary write: a record that cannot be written is not a clean run ---
+  // finish() decides the exit code after the summary is written, so these two run
+  // the gate as a process instead of calling evaluate().
+  const summaryCases = [
+    [
+      "an unwritable summary turns a clean verdict into 2",
+      fn("f(a uuid)"),
+      2,
+    ],
+    [
+      "an unwritable summary does not hide a pattern",
+      `drop function if exists public.f(uuid);\n${fn("f(a uuid)")}`,
+      1,
+    ],
+  ];
+  for (const [name, body, want] of summaryCases) {
+    const d = mkdtempSync(join(dir, "s-"));
+    writeFileSync(join(d, "20260101000000_a.sql"), body);
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GATE_SELFTEST: "1",
+        MIGRATIONS_DIR: d,
+        GITHUB_STEP_SUMMARY: d,
+      },
+    });
+    const out = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
+    const ok = r.status === want && out.includes("cannot append to GITHUB_STEP_SUMMARY");
+    if (!ok) failed += 1;
+    console.log(
+      `${ok ? "PASS" : "FAIL"}  ${name} — expected exit ${want}, got ${r.status}`,
+    );
+    if (!ok) for (const line of out.trimEnd().split("\n")) console.log(`    ${line}`);
+    rmSync(d, { recursive: true, force: true });
+  }
+  // The last two entries of `cases` are entry conditions, not pattern cases: they
+  // ask whether the gate can look at its input at all.
+  const scopeNames = new Set([
+    "an empty migrations directory fails (exit 2)",
+    "a missing migrations directory fails (exit 2)",
+  ]);
+  const scope = cases.filter((c) => scopeNames.has(c[0])).length;
+  selftestResult({
+    name: GATE,
+    cases: cases.length - scope + summaryCases.length,
+    scope,
+    failed,
+  });
 }
 
 if (process.argv.includes("--selftest")) selftest();
 
-const { code, reason, bad, removed, readErrors, unanalysed, known, files } =
+const { reason, bad, removed, readErrors, unanalysed, known, files } =
   evaluate(DIR);
-const summary = [
-  "## Drop function revoke pattern",
-  "",
-  "- text pattern only; the database's proacl is not read here",
-  `- ${files?.length ?? 0} migrations scanned`,
-  `- ${bad?.length ?? 0} DROP+CREATE site(s) with no following REVOKE`,
-  `- ${removed?.length ?? 0} function(s) removed by a later DROP (not a violation)`,
-  `- ${(readErrors?.length ?? 0) + (unanalysed?.length ?? 0)} unreadable or unanalysed input(s)`,
-  "",
-  code ? "**FAILED**" : "**OK**",
-  "",
-].join("\n") + "\n";
-if (code === 2) {
-  if (reason) {
-    console.error(`FAIL: ${reason}`);
-    finish({ name: GATE, code: EXIT.cannotCheck, summary });
-  }
+
+const violation = (bad ?? []).map(
+  (b) =>
+    `${b.name} - created in ${b.createdIn}, dropped in ${b.droppedIn.join(", ")}: dropped and re-created with no REVOKE from PUBLIC after the CREATE. Add: revoke all on function ${b.name}(...) from public, anon;`,
+);
+const cannotCheck = [
+  ...(reason ? [reason] : []),
+  ...(readErrors ?? []).map((r) => `${r.file} could not be read: ${r.message}`),
+  ...(unanalysed ?? []).map(
+    (u) =>
+      `${u.file} has ${u.count} ${u.what} statement(s) inside a dollar-quoted body - this scan does not parse them`,
+  ),
+];
+const note = [
+  ...(known ?? []).map(
+    (k) =>
+      `${k.file} has ${k.count} ${k.what} this scan does not parse, grandfathered in unanalysed-baseline.txt by sha256 - editing that file takes the exception away`,
+  ),
+  ...(removed ?? []).map(
+    (r) =>
+      `${r.name} was dropped after its last create in ${r.droppedIn.join(", ")} - removed, not a violation`,
+  ),
+];
+const facts = [
+  `${files?.length ?? 0} migration(s) scanned`,
+  "text pattern only; the database's proacl is not read here",
+  `${bad?.length ?? 0} DROP+CREATE site(s) with no following REVOKE`,
+  `${removed?.length ?? 0} function(s) removed by a later DROP (not a violation)`,
+];
+
+if (violation.length) {
   console.error(
-    "FAIL: this run could not reach a verdict. Not analysed is not clean.",
+    `PATTERN PRESENT: ${violation.length} function(s) are dropped and re-created with no REVOKE from PUBLIC after the CREATE:`,
   );
-  for (const r of readErrors) {
-    console.error(`  unreadable: ${r.file}: ${r.message}`);
-    console.error(
-      `::error title=Unreadable migration::${r.file} could not be read: ${r.message}`,
-    );
-  }
-  for (const u of unanalysed) {
-    console.error(
-      `  unanalysed: ${u.file} has ${u.count} ${u.what} statement(s) inside a dollar-quoted body - this scan does not parse them`,
-    );
-    console.error(
-      `::error title=Unanalysed SQL::${u.file} has ${u.count} ${u.what} inside a dollar-quoted body; the pattern check did not look at it.`,
-    );
-  }
-  finish({ name: GATE, code: EXIT.cannotCheck, summary });
-}
-if (code === 1) {
-  console.error(
-    `PATTERN PRESENT: ${bad.length} function(s) are dropped and re-created with no REVOKE from PUBLIC after the CREATE:`,
-  );
-  for (const b of bad) {
-    console.error(
-      `  ${b.name} - created in ${b.createdIn}, dropped in ${b.droppedIn.join(", ")}`,
-    );
-    console.error(
-      `::error title=DROP+CREATE with no following REVOKE::${b.name} (${b.createdIn}) is dropped and re-created with no revoke from PUBLIC after the create. Add: revoke all on function ${b.name}(...) from public, anon;`,
-    );
-  }
+  for (const v of violation)
+    annotate("error", "DROP+CREATE with no following REVOKE", v);
   console.error(
     "\nThis says the pattern is missing, not that the privileges are safe. To prove the privileges,",
   );
   console.error(
     "build from scratch and read proacl for these functions - this gate cannot do that.",
   );
-  if (readErrors.length || unanalysed.length) {
-    console.error(
-      `\nNOTE: ${readErrors.length + unanalysed.length} input(s) could not be checked (this is not why the run failed; the pattern above is):`,
-    );
-    for (const r of readErrors)
-      console.error(`  unreadable: ${r.file}: ${r.message}`);
-    for (const u of unanalysed)
-      console.error(
-        `  unanalysed: ${u.file} has ${u.count} ${u.what} inside a dollar-quoted body`,
-      );
-  }
-  finish({ name: GATE, code: EXIT.violation, summary });
 }
-for (const k of known ?? [])
+if (!violation.length && !cannotCheck.length)
   console.log(
-    `note: ${k.file} has ${k.count} ${k.what} this scan does not parse, grandfathered in unanalysed-baseline.txt by sha256 - editing that file takes the exception away`,
+    `OK: no DROP+CREATE site without a following REVOKE in ${files.length} migrations (text pattern only; proacl is not measured here)`,
   );
-for (const r of removed)
-  console.log(
-    `note: ${r.name} was dropped after its last create in ${r.droppedIn.join(", ")} - removed, not a violation`,
-  );
-console.log(
-  `OK: no DROP+CREATE site without a following REVOKE in ${files.length} migrations (text pattern only; proacl is not measured here)`,
-);
-finish({ name: GATE, code: EXIT.clean, summary });
+verdict({
+  name: GATE,
+  title: "Drop function revoke pattern",
+  facts,
+  note,
+  violation,
+  cannotCheck,
+});

@@ -70,7 +70,11 @@
 // exit: 0 clean · 1 violation · 2 cannot check (docs/governance/GATE_CONTRACT.md)
 import {
   EXIT,
+  SELFTEST_ENV,
+  annotate,
   readText,
+  selftestResult,
+  verdict,
   listDir,
   sha256Text,
   gitRepo,
@@ -78,7 +82,6 @@ import {
   gitTree,
   gitIsAncestor,
   gitTreeSqlHashes,
-  finish,
 } from "./gate-contract.mjs";
 import { join, resolve, relative, sep, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -178,6 +181,7 @@ function check() {
   const cannot = []; // a check could not run
   const warns = [];
   const notes = [];
+  const annotations = []; // run-page annotations, printed as such and never as findings
   // The code is computed from the buckets AFTER any override, so an early return
   // that supplies its own reason cannot report clean: that is exactly the bug a
   // selftest that checks the exit code catches and one that checks a phrase does not.
@@ -190,6 +194,7 @@ function check() {
       cannot: c,
       warns,
       notes,
+      annotations,
       code: v.length
         ? EXIT.violation
         : c.length
@@ -384,14 +389,24 @@ function check() {
     );
   }
 
-  for (const [p, was, now] of edited)
+  for (const [p, was, now] of edited) {
     violations.push(
-      `applied migration was edited: ${p}\n    baseline sha256 ${was}\n    now      sha256 ${now}\n    ::error title=Applied migration edited::${p} is already applied on the published database. Put the change in a NEW migration.`,
+      `applied migration was edited: ${p}\n    baseline sha256 ${was}\n    now      sha256 ${now}`,
     );
-  for (const p of missing)
-    violations.push(
-      `applied migration is gone (deleted or renamed): ${p}\n    ::error title=Applied migration removed::${p} is in the baseline but not in ${DIR}. Renaming an applied migration re-runs it on every database that did not record the new name.`,
-    );
+    annotations.push({
+      level: "error",
+      title: "Applied migration edited",
+      message: `${p} is already applied on the published database. Put the change in a NEW migration.`,
+    });
+  }
+  for (const p of missing) {
+    violations.push(`applied migration is gone (deleted or renamed): ${p}`);
+    annotations.push({
+      level: "error",
+      title: "Applied migration removed",
+      message: `${p} is in the baseline but not in ${DIR}. Renaming an applied migration re-runs it on every database that did not record the new name.`,
+    });
+  }
 
   const versionOf = (p) => (p.split("/").pop().match(VERSION) ?? [])[1] ?? "";
   const newestBaseline = [...baseline.keys()]
@@ -422,38 +437,11 @@ function check() {
   });
 }
 
-function summaryFor(result) {
-  const lines = [
-    "## Migration immutability",
-    "",
-    ...result.notes.map((n) => `- ${n.trim()}`),
-    ...result.warns.map((w) => `- WARN: ${w}`),
-    ...(result.code === EXIT.violation
-      ? ["", "### Violations", ...result.violations.map((l) => `- ${l.split("\n")[0]}`)]
-      : []),
-    ...(result.cannot.length
-      ? ["", "### Could not be checked", ...result.cannot.map((l) => `- ${l}`)]
-      : []),
-    "",
-    result.code === EXIT.clean
-      ? "**OK**"
-      : result.code === EXIT.violation
-        ? "**FAILED**"
-        : "**CANNOT CHECK**",
-    "",
-  ];
-  return lines.join("\n") + "\n";
-}
-
 function print(result) {
-  for (const n of result.notes) console.log(n);
-  for (const w of result.warns) {
-    console.log(`WARN: ${w}`);
-    console.log(`::warning title=New migration is back-dated::${w}`);
-  }
+  for (const w of result.warns)
+    annotate("warning", "New migration is back-dated", w);
+  for (const a of result.annotations ?? []) annotate(a.level, a.title, a.message);
   if (result.code === EXIT.violation) {
-    console.error(`FAIL: ${result.violations.length} problem(s):`);
-    for (const l of result.violations) console.error(`  ${l}`);
     console.error(
       "\nAn applied migration is the record of what a database already did. Editing it makes the same file",
     );
@@ -464,12 +452,6 @@ function print(result) {
       "Write a new migration instead: a new 14-digit version that alters the final state, idempotent so it",
     );
     console.error("runs on a database that has the old file and on a clean build.");
-  }
-  if (result.cannot.length) {
-    console.error(
-      `\nNOTE: ${result.cannot.length} check(s) could not run${result.code === EXIT.violation ? " (this is not why the run failed; the violations above are)" : ""}:`,
-    );
-    for (const m of result.cannot) console.error(`  ${m}`);
   }
   if (result.code === EXIT.clean)
     console.log("OK: every applied migration is unchanged");
@@ -663,6 +645,8 @@ const KINDS = {
   "unreadable-declared": /cannot read .*declared/,
   "unreadable-baseline": /cannot read the baseline/,
   "unreadable-file": /cannot read .*\.sql/,
+  "baseline-tree": /the baseline names tree .* this one does not hold/,
+  "summary-unwritable": /cannot append to GITHUB_STEP_SUMMARY/,
 };
 const kindsOf = (text) =>
   Object.entries(KINDS)
@@ -674,8 +658,8 @@ function selftest() {
   const root = mkdtempSync(join(tmpdir(), "migimm-"));
   const script = fileURLToPath(import.meta.url);
   const cases = [];
-  const add = (name, want, wantKinds, mutate) =>
-    cases.push({ name, want, wantKinds: [...wantKinds].sort(), mutate });
+  const add = (name, want, wantKinds, mutate, extra = {}) =>
+    cases.push({ name, want, wantKinds: [...wantKinds].sort(), mutate, ...extra });
 
   const makeRepo = () => {
     const dir = mkdtempSync(join(root, "r-"));
@@ -712,16 +696,21 @@ function selftest() {
     return { dir, mig, g, seal, tree, a, b, aSha, bSha, baselinePath, declaredPath, writeBaseline };
   };
 
-  const run = (cwd, args = []) => {
+  const run = (cwd, args = [], extraEnv = {}) => {
+    const env = { ...extraEnv };
+    // "unwritable" means a path that exists and is not a file: the append fails
+    if (env.GITHUB_STEP_SUMMARY === "unwritable") env.GITHUB_STEP_SUMMARY = cwd;
     const r = spawnSync(process.execPath, [script, ...args], {
       cwd,
       encoding: "utf8",
       env: {
         ...process.env,
+        ...SELFTEST_ENV,
         MIGRATIONS_DIR: "supabase/migrations",
         MIGRATIONS_BASELINE: join(cwd, "baseline.txt"),
         MIGRATIONS_DECLARED: join(cwd, "declared.txt"),
         GITHUB_STEP_SUMMARY: "",
+        ...env,
       },
     });
     return { code: r.status, out: (r.stdout ?? "").trimEnd(), err: (r.stderr ?? "").trimEnd() };
@@ -817,6 +806,22 @@ function selftest() {
     writeFileSync(fx.a, "create table a();\n-- edited\n");
     spawnSync("chmod", ["000", fx.declaredPath], { encoding: "utf8" });
   });
+  // ---- the baseline_tree column: a tree that is written and not compared is a claim
+  add("a baseline_tree that does not hold is rejected", 1, ["baseline-tree"], (fx) => {
+    writeFileSync(
+      fx.baselinePath,
+      `# baseline_commit: ${fx.seal}\n# baseline_tree: ${"e".repeat(40)}\n` +
+        `${fx.aSha}  supabase/migrations/20260101000000_a.sql\n` +
+        `${fx.bSha}  supabase/migrations/20260102000000_b.sql\n`,
+    );
+  });
+  // ---- the summary write: a record that cannot be written is not a clean run
+  add("an unwritable summary turns a clean verdict into 2", 2, ["summary-unwritable"], () => {}, {
+    env: { GITHUB_STEP_SUMMARY: "unwritable" },
+  });
+  add("an unwritable summary does not hide a violation", 1, ["edited", "summary-unwritable"], (fx) => {
+    writeFileSync(fx.a, "create table a();\n-- edited\n");
+  }, { env: { GITHUB_STEP_SUMMARY: "unwritable" } });
 
   let failed = 0;
   const report = (label, want, wantKinds, got) => {
@@ -839,7 +844,7 @@ function selftest() {
   for (const [i, c] of cases.entries()) {
     const fx = makeRepo();
     if (c.mutate) c.mutate(fx);
-    report(`${i + 1}  ${c.name}`, c.want, c.wantKinds, run(fx.cwd ?? fx.dir));
+    report(`${i + 1}  ${c.name}`, c.want, c.wantKinds, run(fx.cwd ?? fx.dir, [], c.env ?? {}));
     rmSync(fx.dir, { recursive: true, force: true });
     if (fx.cwd) rmSync(fx.cwd, { recursive: true, force: true });
   }
@@ -878,14 +883,8 @@ function selftest() {
     rmSync(fx.dir, { recursive: true, force: true });
   }
 
-  const total = cases.length + 6;
-  console.log(
-    failed
-      ? `SELFTEST FAILED: ${failed}/${total}`
-      : `SELFTEST OK: ${total}/${total} (exit code AND the exact set of failure kinds, every case; includes the generate/accept/modify/reject cycle)`,
-  );
   rmSync(root, { recursive: true, force: true });
-  process.exit(failed ? EXIT.violation : EXIT.clean);
+  selftestResult({ name: GATE, cases: cases.length, steps: 6, failed });
 }
 if (argv.includes("--selftest")) selftest();
 if (DECLARE) declare();
@@ -893,8 +892,11 @@ if (WRITE) write();
 
 const result = check();
 print(result);
-finish({
+verdict({
   name: GATE,
-  code: result.code,
-  summary: result.summary === null ? null : summaryFor(result),
+  title: "Migration immutability",
+  facts: result.notes,
+  note: result.warns,
+  violation: result.violations,
+  cannotCheck: result.cannot,
 });

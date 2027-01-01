@@ -30,7 +30,14 @@
 //
 // exit: 0 clean · 1 a meta-command was found · 2 cannot check
 // (docs/governance/GATE_CONTRACT.md)
-import { EXIT, listDir, readText, finish } from "./gate-contract.mjs";
+import {
+  SELFTEST_ENV,
+  annotate,
+  listDir,
+  readText,
+  selftestResult,
+  verdict,
+} from "./gate-contract.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -83,8 +90,8 @@ function selftest() {
   const root = mkdtempSync(join(tmpdir(), "metacmd-"));
   const script = fileURLToPath(import.meta.url);
   const cases = [];
-  const add = (name, want, wantOut, mutate) =>
-    cases.push({ name, want, wantOut, mutate });
+  const add = (name, want, wantOut, mutate, extra = {}) =>
+    cases.push({ name, want, wantOut, mutate, ...extra });
 
   add("a clean migrations directory passes", 0, "OK: no psql meta-command", () => {});
   add("a backslash line is rejected", 1, "starts with \\set", (d) => {
@@ -107,6 +114,12 @@ function selftest() {
       spawnSync("chmod", ["000", p], { encoding: "utf8" });
     },
   );
+  add("an unwritable summary turns a clean verdict into 2", 2, "cannot append to GITHUB_STEP_SUMMARY", () => {}, {
+    summaryBlocked: true,
+  });
+  add("an unwritable summary does not hide a hit", 1, "starts with \\set", (d) => {
+    writeFileSync(join(d, "20260102000000_b.sql"), "\\set ON_ERROR_STOP on\n");
+  }, { summaryBlocked: true });
 
   let failed = 0;
   for (const [i, c] of cases.entries()) {
@@ -120,8 +133,10 @@ function selftest() {
       encoding: "utf8",
       env: {
         ...process.env,
+        ...SELFTEST_ENV,
         MIGRATIONS_DIR: target,
-        GITHUB_STEP_SUMMARY: "",
+        // a directory the append cannot write to
+        GITHUB_STEP_SUMMARY: c.summaryBlocked ? dir : "",
       },
     });
     const out = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
@@ -135,63 +150,37 @@ function selftest() {
     console.log(`  ${ok ? "PASS" : "FAIL"}`);
     rmSync(dir, { recursive: true, force: true });
   }
-  console.log(
-    failed
-      ? `SELFTEST FAILED: ${failed}/${cases.length}`
-      : `SELFTEST OK: ${cases.length}/${cases.length} (exit code and expected message, every case)`,
-  );
   rmSync(root, { recursive: true, force: true });
-  process.exit(failed ? EXIT.violation : EXIT.clean);
+  selftestResult({ name: GATE, cases: cases.length, failed });
 }
 
 if (argv.includes("--selftest")) selftest();
 
 const { hits, cannot, scanned } = scan(DIR);
-const code = hits.length
-  ? EXIT.violation
-  : cannot.length
-    ? EXIT.cannotCheck
-    : EXIT.clean;
 
-const summary = [
-  "## Migration meta-command check",
-  "",
-  `- ${scanned} .sql migrations scanned`,
-  `- ${hits.length} psql meta-command line(s)`,
-  ...(hits.length
-    ? ["", ...hits.map((h) => `- \`${h.p}\`:${h.line} \`${h.cmd}\``)]
-    : []),
-  ...(cannot.length
-    ? ["", "### Could not be checked", ...cannot.map((m) => `- ${m}`)]
-    : []),
-  "",
-  code === EXIT.clean ? "**OK**" : code === EXIT.violation ? "**FAILED**" : "**CANNOT CHECK**",
-  "",
-].join("\n") + "\n";
-
-if (hits.length) {
+const violation = hits.map(
+  (h) =>
+    `${h.p}:${h.line} starts with ${h.cmd}. A backslash line is a psql client command, not SQL: psql -f runs it, and \`supabase db reset\` fails on it with SQLSTATE 42601.`,
+);
+if (violation.length) {
   console.error(`FAIL: ${hits.length} psql meta-command line(s) in ${DIR}.`);
-  console.error(
-    "A backslash line is a psql client command, not SQL. psql -f runs it;",
-  );
-  console.error(
-    "`supabase db reset` fails on it with SQLSTATE 42601 and the build stops there.",
-  );
-  for (const h of hits) {
-    console.error(`  ${h.p}:${h.line}  ${h.cmd}`);
-    console.error(
-      `::error title=psql meta-command in a migration::${h.p}:${h.line} starts with ${h.cmd}. supabase db reset fails on it with SQLSTATE 42601.`,
+  console.error("Remove the line. The runner already passes ON_ERROR_STOP=1.");
+  for (const h of hits)
+    annotate(
+      "error",
+      "psql meta-command in a migration",
+      `${h.p}:${h.line} starts with ${h.cmd}. supabase db reset fails on it with SQLSTATE 42601.`,
     );
-  }
-  console.error("\nRemove the line. The runner already passes ON_ERROR_STOP=1.");
 }
-if (cannot.length) {
-  console.error(
-    `\nNOTE: ${cannot.length} check(s) could not run${code === EXIT.violation ? " (this is not why the run failed; the hits above are)" : ""}:`,
-  );
-  for (const m of cannot) console.error(`  ${m}`);
-}
-if (code === EXIT.clean)
+if (!violation.length && !cannot.length)
   console.log(`OK: no psql meta-command in ${scanned} migrations`);
-
-finish({ name: GATE, code, summary });
+verdict({
+  name: GATE,
+  title: "Migration meta-command check",
+  facts: [
+    `${scanned} .sql migration(s) scanned`,
+    `${hits.length} psql meta-command line(s)`,
+  ],
+  violation,
+  cannotCheck: cannot,
+});

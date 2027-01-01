@@ -189,6 +189,133 @@ export function writeStepSummary(text) {
   }
 }
 
+// ---- presentation: four lanes, never merged --------------------------------
+//
+// A gate can be saying four different things at once, and putting any two of them
+// under one heading makes the log misleading:
+//
+//   NOTE                 a fact about this run that is not a finding (a migration
+//                        removed by a later DROP, a sidecar file, a grandfathered
+//                        exception, a provenance field that is not claimed).
+//   EXPECTED TEST RESULT the output of a selftest case. It is the result we asked
+//                        for, so it must never look like a problem on the run page.
+//   CONFIRMED VIOLATION  the check ran to a verdict and found something wrong.
+//   COULD NOT CHECK      an input was missing or unreadable: no verdict on it.
+//
+// Measured 2027-01-01 on the DB job page of run 53129409872: a green run carried 16
+// error/warning annotations, every one of them a selftest case printing its
+// expected failure. A reader has no way to tell those from a real finding, which
+// is how a green page teaches people to ignore the annotations.
+export const LANE = {
+  note: "NOTE",
+  expected: "EXPECTED TEST RESULT",
+  violation: "CONFIRMED VIOLATION",
+  cannotCheck: "COULD NOT CHECK",
+};
+
+// A selftest case produces failures on purpose. Anything printed while one is
+// running is an expected result, and says so.
+export function isSelftest() {
+  return (
+    process.env.GATE_SELFTEST === "1" ||
+    process.argv.slice(2).includes("--selftest")
+  );
+}
+
+// The child processes a selftest starts are the gate running normally; the parent
+// marks them so their annotations are labelled as expected results too.
+export const SELFTEST_ENV = { GATE_SELFTEST: "1" };
+
+export function annotate(level, title, message) {
+  // A selftest case fails on purpose. That is not a finding, so it does not become
+  // an annotation on the run page at all: it stays in the log, under the case that
+  // produced it, labelled as expected. Measured 2027-01-01: the green DB job of run
+  // 53129409872 carried 16 error/warning annotations, every one of them an expected
+  // case result. A page that shows expected results as problems is a page people
+  // learn to ignore, and then a real one goes unread.
+  if (isSelftest())
+    return console.log(`expected (selftest): ${title} - ${message}`);
+  return console.log(`::${level} title=${title}::${message}`);
+}
+
+// One exit for every gate: the code is computed from the lanes, so the code and
+// the record cannot disagree, and a proven violation outranks anything that could
+// not be checked.
+export function verdict({
+  name,
+  title = name,
+  facts = [],
+  note = [],
+  expected = [],
+  violation = [],
+  cannotCheck = [],
+}) {
+  const code = violation.length
+    ? EXIT.violation
+    : cannotCheck.length
+      ? EXIT.cannotCheck
+      : EXIT.clean;
+  for (const fact of facts) console.log(fact);
+  const lanes = [
+    [LANE.note, note],
+    [LANE.expected, expected],
+    [LANE.violation, violation],
+    [LANE.cannotCheck, cannotCheck],
+  ];
+  for (const [label, items] of lanes) {
+    if (!items.length) continue;
+    console.log(`\n${label} (${items.length}):`);
+    for (const item of items)
+      for (const line of String(item).split("\n"))
+        // a workflow command has to start at column 0 to be read by the runner
+        console.log(line.startsWith("::") ? line : `  ${line}`);
+  }
+  const summary =
+    [
+      `## ${title}`,
+      "",
+      ...facts.map((f) => `- ${f}`),
+      ...lanes
+        .filter(([, items]) => items.length)
+        .flatMap(([label, items]) => [
+          "",
+          `### ${label} (${items.length})`,
+          ...items.map((i) => `- ${String(i).split("\n")[0]}`),
+        ]),
+      "",
+      code === EXIT.clean
+        ? "**OK** (exit 0)"
+        : code === EXIT.violation
+          ? `**${LANE.violation}** (exit ${code})`
+          : `**${LANE.cannotCheck}** (exit ${code})`,
+      "",
+    ].join("\n") + "\n";
+  finish({ name, code, summary });
+}
+
+// Every selftest ends here, so the four counts read the same way in every gate and
+// in the documents: independent cases first, then the steps of a generation cycle.
+export function selftestResult({ name, cases, steps = 0, scope = 0, failed = 0 }) {
+  const total = cases + steps + scope;
+  // A scope case tests whether the gate can look at its input at all (a missing
+  // directory, an empty one). It is not a case about the rule, so it is counted
+  // apart instead of padding the number that describes the rule.
+  const label = [
+    `${cases} cases`,
+    ...(scope ? [`${scope} scope cases`] : []),
+    ...(steps ? [`${steps} cycle steps`] : []),
+  ].join(" + ");
+  console.log(
+    `${failed ? "EXPECTED TEST RESULTS: FAILED" : "EXPECTED TEST RESULTS: passed"} — ${total - failed}/${total} (${label})`,
+  );
+  console.log(
+    failed
+      ? `SELFTEST FAILED: ${failed}/${total} (${label})`
+      : `SELFTEST OK: ${total}/${total} (${label})`,
+  );
+  process.exit(failed ? EXIT.violation : EXIT.clean);
+}
+
 // One exit path for every gate, so the code and the record cannot disagree.
 // A summary that cannot be written never turns a violation into "cannot check":
 // a violation found is still a violation found. It does stop a clean run from

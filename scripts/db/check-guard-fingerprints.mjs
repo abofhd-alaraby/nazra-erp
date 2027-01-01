@@ -62,7 +62,11 @@
 // exit: 0 clean · 1 violation · 2 cannot check (docs/governance/GATE_CONTRACT.md)
 import {
   EXIT,
+  SELFTEST_ENV,
+  annotate,
   readText,
+  selftestResult,
+  verdict,
   gitRepo,
   gitCommit,
   gitTree,
@@ -70,7 +74,6 @@ import {
   gitBlobSha256,
   listDir,
   sha256File,
-  finish,
 } from "./gate-contract.mjs";
 import {
   readFileSync,
@@ -96,6 +99,12 @@ const BASELINE =
   join(HERE, "migrations-immutability-baseline.txt");
 const DIR = process.env.MIGRATIONS_DIR ?? "supabase/migrations";
 const CLEAN_BUILD = /^db-gates\/build-from-scratch@\d+$/;
+// The read time is the instant the fingerprints were read in the run that produced
+// them, or the word "unrecorded". A date this tool writes from its own clock next
+// to a run id it was handed is two claims that can disagree, and did: measured
+// 2027-01-01, the registry's read date preceded the run it names.
+const ISO_READ_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+const UNRECORDED = "unrecorded";
 
 // the body Postgres stores as prosrc: the text between the dollar-quote tags of
 // the last definition of the function in the file
@@ -165,7 +174,8 @@ function lastDefinitions(objects, migrations) {
 }
 
 function readRegistry(path) {
-  if (!existsSync(path)) return { declared: null, entries: [], lines: [] };
+  if (!existsSync(path))
+    return { missing: true, declared: null, entries: [], lines: [] };
   const r = readText(path);
   if (!r.ok) return { error: r.error, declared: null, entries: [], lines: [] };
   const lines = r.text.split("\n");
@@ -224,6 +234,7 @@ function check({ registryPath, baselinePath, provenance }) {
   const errors = []; // a violation was proven
   const cannot = []; // a check could not run
   const warnings = [];
+  const unrecorded = []; // guard entries that do not claim a read time
   const done = (extra = {}) => {
     const e = extra.errors ?? errors;
     const c = extra.cannot ?? cannot;
@@ -236,8 +247,19 @@ function check({ registryPath, baselinePath, provenance }) {
     };
   };
 
-  const { declared, declaredTree, entries, error: registryError } =
-    readRegistry(registryPath);
+  const {
+    missing: registryMissing,
+    declared,
+    declaredTree,
+    entries,
+    error: registryError,
+  } = readRegistry(registryPath);
+  if (registryMissing)
+    return done({
+      cannot: [
+        `the registry does not exist at ${registryPath}. A registry that is not there has not been read: this is cannot-check, not a violation and not a clean run.`,
+      ],
+    });
   if (registryError)
     return done({
       cannot: [
@@ -385,7 +407,13 @@ function check({ registryPath, baselinePath, provenance }) {
     }
 
     if (!existsSync(e.migration)) {
-      errors.push(`${where}: the migration file does not exist`);
+      // The body cannot be recomputed from a file that is not there, so nothing is
+      // proven about the fingerprint. Absent evidence is "cannot check", not a
+      // finding: calling it a violation sends the reader to look at a body instead
+      // of at the file that went missing.
+      cannot.push(
+        `${where}: the migration file does not exist, so the fingerprint cannot be recomputed. The evidence for this entry is absent, not wrong.`,
+      );
       continue;
     }
     const baseSha = baseline.get(e.migration);
@@ -466,14 +494,34 @@ function check({ registryPath, baselinePath, provenance }) {
         errors.push(
           `${where}: a guard fingerprint must name the clean build that produced it (db-gates/build-from-scratch@<run id>); it says "${e.builtFrom || "nothing"}" (the #90 shape)`,
         );
-      if (declared && e.builtFrom.includes("@") && !e.builtFrom.endsWith("@0") && !e.readAt)
-        warnings.push(`${where}: no read date`);
+      // ---- provenance: the run id, the checkout and the read time -------------
+      // One run reads one tree once. Two run ids, or two read times, mean at least
+      // one entry describes a different read from the one its header names.
+      if (e.readAt && e.readAt !== UNRECORDED && !ISO_READ_AT.test(e.readAt))
+        errors.push(
+          `${where}: read_at "${e.readAt}" is not the run's timestamp. Record the ISO 8601 instant the fingerprints were read in that run, or "${UNRECORDED}". A date typed by hand is not a read time, and it is what let the registry disagree with its own run id.`,
+        );
+      if (e.readAt === UNRECORDED) unrecorded.push(e.object);
     }
   }
+
+  // ---- one run, one read ---------------------------------------------------
+  const guards = entries.filter((e) => e.status === "guard");
+  const runs = [...new Set(guards.map((e) => e.builtFrom))];
+  const reads = [...new Set(guards.map((e) => e.readAt))];
+  if (runs.length > 1)
+    errors.push(
+      `the guard entries name ${runs.length} different clean builds (${runs.join(", ")}). One read of one tree is one run; entries from different runs were not read together and cannot vouch for each other.`,
+    );
+  if (reads.length > 1)
+    errors.push(
+      `the guard entries name ${reads.length} different read times (${reads.join(", ")}). One run reads its fingerprints once; two times means one of them was not read in the run it names.`,
+    );
 
   return done({
     entries,
     checked,
+    unrecorded,
     declared,
     seal: sealSha ? { sha: sealSha, tree: sealTree } : null,
     builds: [...atHead.keys()].map((sha) => ({
@@ -508,10 +556,15 @@ const KINDS = {
   "unreadable-registry": /cannot read the registry/,
   "not-a-repo": /not a git repository/,
   shallow: /shallow clone/,
-  "missing-file": /the migration file does not exist/,
+  "missing-file": /the migration file does not exist, so the fingerprint cannot be recomputed/,
   "unreadable-migration": /cannot read .*\.sql/,
   "head-not-blob": /is not a blob in this repository/,
   "write-refuses-rewrite": /this tool will not rewrite it/,
+  "registry-missing": /the registry does not exist at/,
+  "read-at": /is not the run's timestamp/,
+  "one-run": /name .* different clean builds|name .* different read times/,
+  "run-mismatch": /is not the run this process is in/,
+  "summary-unwritable": /cannot append to GITHUB_STEP_SUMMARY/,
   "baseline-tree": /the registry names baseline_tree .* does not hold/,
 };
 const kindsOf = (text) =>
@@ -568,23 +621,32 @@ function selftest() {
         o.migration ?? "supabase/migrations/20260101000000_a.sql",
         o.migrationSha ?? sha(a),
         o.builtFrom ?? "repo",
-        o.readAt ?? "2026-12-31",
+        o.readAt ?? "2027-01-01T00:00:00.000Z",
         o.headSha ?? seal,
         o.headTree ?? tree,
       ].join("\t");
     return { dir, mig, g, a, b, seal, tree, sha, body, entry, baselinePath, registryPath, writeBaseline };
   };
 
-  const run = (fx, args = []) => {
+  // two placeholders so a case can say "the summary path is a directory" and "the
+  // checkout is this fixture's seal" without reaching into the fixture builder
+  const run = (fx, args = [], extraEnv = {}) => {
+    const env = { ...extraEnv };
+    if (env.GITHUB_STEP_SUMMARY === "unwritable") env.GITHUB_STEP_SUMMARY = fx.dir;
+    if (env.GITHUB_SHA === "SEAL") env.GITHUB_SHA = fx.seal;
     const r = spawnSync(process.execPath, [script, ...args], {
       cwd: fx.dir,
       encoding: "utf8",
       env: {
         ...process.env,
+        ...SELFTEST_ENV,
         MIGRATIONS_DIR: "supabase/migrations",
         MIGRATIONS_BASELINE: fx.baselinePath,
         GUARD_FINGERPRINTS: fx.registryPath,
         GITHUB_STEP_SUMMARY: "",
+        GITHUB_RUN_ID: "",
+        GITHUB_SHA: "",
+        ...env,
       },
     });
     return { code: r.status, out: (r.stdout ?? "").trimEnd(), err: (r.stderr ?? "").trimEnd() };
@@ -592,8 +654,8 @@ function selftest() {
 
   const GUARD = "db-gates/build-from-scratch@52927797366";
   const cases = [];
-  const add = (name, want, wantKinds, mutate) =>
-    cases.push({ name, want, wantKinds: [...wantKinds].sort(), mutate });
+  const add = (name, want, wantKinds, mutate, extra = {}) =>
+    cases.push({ name, want, wantKinds: [...wantKinds].sort(), mutate, ...extra });
   const reg = (fx, line) =>
     writeFileSync(fx.registryPath, `# baseline_commit: ${fx.seal}\n${line}\n`);
 
@@ -715,12 +777,65 @@ function selftest() {
     fx.registryPath = join(clone, "registry.txt");
   });
 
+  add("a registry that is not there cannot be checked", 2, ["registry-missing"], (fx) => {
+    rmSync(fx.registryPath, { force: true });
+  });
+  add("a missing migration is absent evidence, not a violation", 2, ["missing-file"], (fx) => {
+    reg(fx, fx.entry());
+    rmSync(fx.a, { force: true });
+  });
+  add("a bare read date is rejected: it is not the run's timestamp", 1, ["read-at"], (fx) =>
+    reg(fx, fx.entry({ status: "guard", builtFrom: GUARD, readAt: "2026-12-31" })),
+  );
+  add("two guard entries from different runs are rejected", 1, ["one-run"], (fx) => {
+    const beta = bodyOf(readText(fx.b).text, "public.beta");
+    writeFileSync(
+      fx.registryPath,
+      `# baseline_commit: ${fx.seal}\n${fx.entry({ status: "guard", builtFrom: GUARD })}\n${fx.entry({ status: "guard", builtFrom: "db-gates/build-from-scratch@52927797367", object: "public.beta", migration: "supabase/migrations/20260102000000_b.sql", migrationSha: fx.sha(fx.b), md5: beta.md5, length: String(beta.length) })}\n`,
+    );
+  });
+  add("a violation is not hidden by a migration this run cannot read (1, not 2)", 1, ["md5", "unreadable-migration"], (fx) => {
+    writeFileSync(
+      fx.registryPath,
+      `# baseline_commit: ${fx.seal}\n${fx.entry({ md5: "eece775e000000000000000000000000" })}\n${fx.entry({ object: "public.beta", migration: "supabase/migrations/20260102000000_b.sql", migrationSha: fx.sha(fx.b), md5: bodyOf(readText(fx.b).text, "public.beta").md5, length: String(bodyOf(readText(fx.b).text, "public.beta").length) })}\n`,
+    );
+    spawnSync("chmod", ["000", fx.b], { encoding: "utf8" });
+  });
+  add("an unwritable summary turns a clean verdict into 2", 2, ["summary-unwritable"], (fx) => {
+    reg(fx, fx.entry({ status: "guard", builtFrom: GUARD }));
+  }, { env: { GITHUB_STEP_SUMMARY: "unwritable" } });
+  add("an unwritable summary does not hide a violation", 1, ["md5", "summary-unwritable"], (fx) => {
+    reg(fx, fx.entry({ md5: "eece775e000000000000000000000000" }));
+  }, { env: { GITHUB_STEP_SUMMARY: "unwritable" } });
+  add("--write takes the run id, the checkout sha and the read time from one run", 0, [], (fx) => {
+    rmSync(fx.registryPath, { force: true });
+  }, {
+    args: ["--write", "--object", "public.alpha", "--migration", "supabase/migrations/20260101000000_a.sql", "--status", "guard"],
+    env: { GITHUB_RUN_ID: "53120232223", GITHUB_SHA: "SEAL" },
+    after: (fx) => {
+      const line = readText(fx.registryPath).text.split("\n").find((l) => l.startsWith("public.alpha"));
+      const f = (line ?? "").split("\t");
+      if (f[6] !== "db-gates/build-from-scratch@53120232223")
+        return `the run id column is "${f[6]}", not the run this process is in`;
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(f[7] ?? ""))
+        return `the read time column is "${f[7]}", not the run's ISO timestamp`;
+      if (f[8] !== fx.seal) return `the checkout column is "${f[8]}", not this run's sha`;
+      return "";
+    },
+  });
+  add("--write refuses a --built-from that is not this run", 2, ["run-mismatch"], (fx) => {
+    rmSync(fx.registryPath, { force: true });
+  }, {
+    args: ["--write", "--object", "public.alpha", "--migration", "supabase/migrations/20260101000000_a.sql", "--status", "guard", "--built-from", "db-gates/build-from-scratch@99999999999"],
+    env: { GITHUB_RUN_ID: "53120232223" },
+  });
+
   let failed = 0;
-  const report = (label, want, wantKinds, got) => {
+  const report = (label, want, wantKinds, got, extra = "") => {
     const matched = kindsOf(`${got.out}\n${got.err}`);
     const codeOk = got.code === want;
     const kindsOk = JSON.stringify(matched) === JSON.stringify(wantKinds);
-    if (!codeOk || !kindsOk) failed += 1;
+    if (!codeOk || !kindsOk || extra) failed += 1;
     const word = (n) => (n === 0 ? "clean" : n === 1 ? "violation" : "cannot check");
     console.log(
       `CASE ${label} — expected exit ${want} (${word(want)}) with ${JSON.stringify(wantKinds)}, got ${got.code} with ${JSON.stringify(matched)}`,
@@ -729,13 +844,15 @@ function selftest() {
     for (const line of (got.out || "(nothing)").split("\n")) console.log(`    ${line}`);
     console.log(`  stderr:`);
     for (const line of (got.err || "(nothing)").split("\n")) console.log(`    ${line}`);
-    console.log(`  ${codeOk && kindsOk ? "PASS" : "FAIL"}`);
+    if (extra) console.log(`  post-check: ${extra}`);
+    console.log(`  ${codeOk && kindsOk && !extra ? "PASS" : "FAIL"}`);
   };
 
   for (const [i, c] of cases.entries()) {
     const fx = makeRepo();
     if (c.mutate) c.mutate(fx);
-    report(`${i + 1}  ${c.name}`, c.want, c.wantKinds, run(fx));
+    const got = run(fx, c.args ?? [], c.env ?? {});
+    report(`${i + 1}  ${c.name}`, c.want, c.wantKinds, got, c.after ? c.after(fx, got) : "");
     rmSync(fx.dir, { recursive: true, force: true });
   }
 
@@ -816,14 +933,8 @@ function selftest() {
     rmSync(fx.dir, { recursive: true, force: true });
   }
 
-  const total = cases.length + 7;
-  console.log(
-    failed
-      ? `SELFTEST FAILED: ${failed}/${total}`
-      : `SELFTEST OK: ${total}/${total} (gate run as a process on a real repository; exit code AND the exact set of failures, every case; includes the generate/accept/modify/reject cycle)`,
-  );
   rmSync(root, { recursive: true, force: true });
-  process.exit(failed ? EXIT.violation : EXIT.clean);
+  selftestResult({ name: GATE, cases: cases.length, steps: 7, failed });
 }
 
 const argv = process.argv.slice(2);
@@ -838,8 +949,31 @@ if (argv.includes("--write")) {
   const object = opt("--object");
   const migration = opt("--migration");
   const status = opt("--status") ?? "observed";
-  const builtFrom = opt("--built-from") ?? "repo";
-  const headSha = opt("--head-sha") ?? "";
+  // ---- provenance: one process, one run, one read ---------------------------
+  // The run id, the checkout sha and the read time are taken from the same
+  // environment in the same process, so a registry line cannot name a run and a
+  // time that came from somewhere else. A flag that disagrees with the environment
+  // is refused instead of written: two sources for three fields is how the
+  // registry ended up with a read date that preceded the run it names.
+  const runId = (process.env.GITHUB_RUN_ID ?? "").trim();
+  const envSha = (process.env.GITHUB_SHA ?? "").trim();
+  const derivedBuild = runId ? `db-gates/build-from-scratch@${runId}` : null;
+  const builtFrom = opt("--built-from") ?? derivedBuild ?? "repo";
+  let headSha = opt("--head-sha") ?? envSha ?? "";
+  const readAt =
+    status === "guard" && runId ? new Date().toISOString() : "unrecorded";
+  if (runId && opt("--built-from") && opt("--built-from") !== derivedBuild) {
+    console.error(
+      `FAIL: --built-from ${opt("--built-from")} is not the run this process is in (${derivedBuild}). The run id and the read time have to come from the same run; this tool will not write one from each. This exits 2 (cannot check).`,
+    );
+    process.exit(EXIT.cannotCheck);
+  }
+  if (envSha && opt("--head-sha") && opt("--head-sha") !== envSha) {
+    console.error(
+      `FAIL: --head-sha ${opt("--head-sha")} is not the checkout this process is in (${envSha}). A fingerprint recorded against a commit this run did not check out is provenance from somewhere else. This exits 2 (cannot check).`,
+    );
+    process.exit(EXIT.cannotCheck);
+  }
   if (!object || !migration) {
     console.error("FAIL: --write needs --object and --migration");
     process.exit(2);
@@ -971,7 +1105,7 @@ if (argv.includes("--write")) {
       migration,
       baseSha,
       builtFrom,
-      new Date().toISOString().slice(0, 10),
+      readAt,
       headSha,
       headTree,
     ].join("\t"),
@@ -985,8 +1119,12 @@ if (argv.includes("--write")) {
     process.exit(EXIT.cannotCheck);
   }
   console.log(
-    `recorded ${object} ${body.md5} len=${body.length} from ${migration}${headTree ? ` (head ${headSha.slice(0, 12)} tree ${headTree.slice(0, 12)})` : ""}`,
+    `recorded ${object} ${body.md5} len=${body.length} from ${migration}${headTree ? ` (head ${headSha.slice(0, 12)} tree ${headTree.slice(0, 12)})` : ""}${status === "guard" ? ` run ${builtFrom} read_at ${readAt}` : ""}`,
   );
+  if (status === "guard" && readAt === "unrecorded")
+    console.log(
+      "WARN: this write did not run inside a GitHub run, so the entry records read_at unrecorded. It does not claim a read time it cannot attest.",
+    );
   process.exit(0);
 }
 
@@ -998,23 +1136,36 @@ const {
   errors = [],
   cannot = [],
   warnings = [],
+  unrecorded = [],
   entries = [],
   checked = 0,
   seal = null,
   builds = [],
 } = result;
-for (const w of warnings) console.log(`WARN: ${w}`);
-for (const m of cannot) console.error(`NOTE: could not check - ${m}`);
+
+const facts = [
+  `${entries.length} registered, ${checked} recomputed from the baseline`,
+  ...(seal ? [`baseline seal: ${seal.sha} (tree ${seal.tree})`] : []),
+  ...builds.map(
+    (b) => `clean build: ${b.sha} (tree ${b.tree}), ${b.count} fingerprint(s)`,
+  ),
+];
+const note = [
+  ...warnings,
+  ...(unrecorded.length
+    ? [
+        `${unrecorded.length} guard entr(y/ies) record read_at "${UNRECORDED}": the write did not run inside the run whose id the entry names, so no read time is claimed. A run id with a hand-typed date next to it is what made the registry disagree with its own run; the tool now takes the run id, the checkout sha and the read time from one process or records none of them.`,
+      ]
+    : []),
+];
+
+for (const w of warnings) console.log(`note: ${w}`);
 if (errors.length) {
   console.error(
     `FAIL: ${errors.length} problem(s) with the guard fingerprint registry:`,
   );
-  for (const e of errors) {
-    console.error(`  ${e}`);
-    console.error(
-      `::error title=Guard fingerprint not from the declared baseline::${e}`,
-    );
-  }
+  for (const e of errors)
+    annotate("error", "Guard fingerprint not from the declared baseline", e);
   console.error(
     "\nA fingerprint is only worth what its source is worth. Record one with --write so this tool",
   );
@@ -1022,23 +1173,15 @@ if (errors.length) {
     "computes it from the baseline file itself; it will not accept a hash pasted from a database.",
   );
 }
-const summary = [
-  "## Guard fingerprints",
-  "",
-  `- ${entries.length} registered, ${checked} recomputed from the baseline`,
-  ...(cannot.length ? ["", "### Could not be checked", ...cannot.map((m) => `- ${m}`)] : []),
-  ...(seal ? [`- baseline seal: ${seal.sha} (tree ${seal.tree})`] : []),
-  ...builds.map(
-    (b) =>
-      `- clean build: ${b.sha} (tree ${b.tree}), ${b.count} fingerprint(s)`,
-  ),
-  ...(errors.length ? ["", ...errors.map((e) => `- ${e}`)] : []),
-  "",
-  errors.length ? "**FAILED**" : cannot.length ? "**CANNOT CHECK**" : "**OK**",
-  "",
-].join("\n") + "\n";
 if (!errors.length && !cannot.length)
   console.log(
     `OK: ${checked} guard fingerprint(s) recomputed from the declared baseline, all match`,
   );
-finish({ name: GATE, code: result.code, summary });
+verdict({
+  name: GATE,
+  title: "Guard fingerprints",
+  facts,
+  note,
+  violation: errors,
+  cannotCheck: cannot,
+});
