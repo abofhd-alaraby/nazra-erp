@@ -125,10 +125,13 @@ const MARGIN_INVALID_ROWS_REASON =
   "فيه بنود في الشهر غير صالحة للحساب (منتجاتها مش من صفوف شركتنا)، فالهامش محجوب. العدّاد بيقول عددها، والرقم مش صفر.";
 /** (مراجعة 101، البند ٢) بنود موجودة، بس فواتيرها لسه مش معتمدة — الحالة التالتة. */
 const MARGIN_PENDING_REASON =
-  "فيه بنود في الشهر، بس فواتيرها لسه مش معتمدة (مسودة أو معلقة)، فمش داخلة حساب الهامش. ده مش «مفيش بنود»، ومش صفر.";
+  "فيه بنود في الشهر، بس فواتيرها لسه مش معتمدة (مسودة أو معلقة)، فمش داخلة حساب الهامش. الشهر مش فاضي، والرقم مش صفر.";
 /** (مراجعة 101، البند ٤) بنود موجودة وإيرادها صفر: النسبة مش محسوبة أصلًا. */
 const MARGIN_ZERO_REVENUE_REASON =
   "إيراد بنود الشهر صفر، فالنسبة مش محسوبة. النسبة مش ٠٪ — الصفر نسبة حقيقية لبنود ليها إيراد.";
+/** (مراجعة ١٠١، البند ٣) شهر مختلط: بنود معتمدة (داخلة الحساب) وبنود لسه مش معتمدة. */
+const MARGIN_PARTIAL_APPROVAL_REASON =
+  "الهامش محسوب من البنود المعتمدة بس. فيه بنود تانية في الشهر فواتيرها لسه مش معتمدة، ومش داخلة الحساب — الرقم مش كامل للشهر.";
 /** (مراجعة ١٠١، البند ٢) الخادم ما قالش السبب. السبب الغائب مش سبب: ممنوع نألّفه. */
 const MARGIN_UNKNOWN_REASON =
   "الهامش محجوب، بس الرد مش حامل سبب الحجب. الرقم مش صفر، والسبب لازم ييجي من الخادم قبل ما نقول حاجة محددة.";
@@ -143,6 +146,7 @@ type MarginState =
   | "estimated"
   | "suspect_rows"
   | "pending_approval"
+  | "partial_approval"
   | "no_rows"
   | "zero_revenue"
   | "pct_withheld"
@@ -173,6 +177,14 @@ const MARGIN_VIEWS: Record<MarginState, MarginView> = {
     note: "فواتير الشهر لسه مش معتمدة — مش صفر",
     title: MARGIN_PENDING_REASON,
   },
+  // (مراجعة ١٠١، البند ٣) شهر فيه بنود معتمدة **وغير معتمدة** مع بعض: الهامش بيتحسب
+  // من المعتمدة بس، والباقي كان بيتشال بصمت والكارت يقول «كامل». الحالة دي بتعلن
+  // إن فيه بنود مش داخلة الحساب، من غير ما تحجب الرقم السليم.
+  partial_approval: {
+    marker: "ناقص بنود",
+    note: "فيه بنود فواتيرها مش معتمدة — مش داخلة الحساب",
+    title: MARGIN_PARTIAL_APPROVAL_REASON,
+  },
   no_rows: {
     marker: "مفيش بنود",
     note: "مفيش بنود الشهر — مش صفر",
@@ -195,13 +207,19 @@ const MARGIN_VIEWS: Record<MarginState, MarginView> = {
   },
 };
 
+/**
+ * (مراجعة ١٠١، البند ٢) كل الحالات اللي العرض بيعرف يرسمها. أي حالة من الخادم مش
+ * موجودة هنا ⇒ «سبب غير متاح»، **مش** استنتاج من العدّادات.
+ */
 const KNOWN_MARGIN_STATES: MarginState[] = [
   "complete",
   "estimated",
   "suspect_rows",
   "pending_approval",
+  "partial_approval",
   "no_rows",
   "zero_revenue",
+  "pct_withheld",
 ];
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
@@ -321,26 +339,35 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   const marginRows = data.integrity?.margin_rows;
   const invalidRows = data.integrity?.suspect_rows ?? 0;
   const unapprovedRows = data.integrity?.month_items_unapproved ?? 0;
-  // (مراجعة ١٠١، البند ٢) الحالة من الخادم. لو الخادم بعت حالة معروفة، هي الحاكم.
-  // ولو `integrity` موجودة بلا حالة (رد أقدم)، بنستنتج من العدّادات زي الأول.
-  // ولو `integrity` غايبة خالص، السبب **مش معروف** — وممنوع نطبع سببًا محددًا.
+  // (مراجعة ١٠١، البنود ١ و٢) الحالة **من الخادم بس**. مفيش استنتاج من العدّادات:
+  //   • `integrity` موجودة وحالتها غايبة أو مش في القايمة ⇒ «سبب غير متاح».
+  //     (قبل كده كانت بتستنتج «صفوف مشتبهة» — سبب محدّد مُختلق مع عدّاد صفر.)
+  //   • `integrity` غايبة خالص ومفيش حقل ناقص ⇒ مفيش سبب يتقال، والرقم كامل.
+  //   • حالة «كاملة/تقديرية/ناقصة بنود» مع نسبة محجوبة ⇒ السبب بيظهر (البند ٤):
+  //     ممنوع كارت يعرض مبلغ بلا سبب وهو ناقص.
   const explicitState = data.integrity?.margin_state;
   const marginState: MarginState = (() => {
-    if (
-      explicitState &&
-      KNOWN_MARGIN_STATES.includes(explicitState as MarginState)
-    ) {
-      return explicitState as MarginState;
-    }
     if (!data.integrity) {
       return pctWithheld || valueWithheld ? "unknown" : "complete";
     }
-    if (invalidRows > 0) return "suspect_rows";
-    if (marginRows === 0 && unapprovedRows > 0) return "pending_approval";
-    if (marginRows === 0) return "no_rows";
-    if (marginEstimated) return "estimated";
-    if (pctWithheld && !valueWithheld) return "pct_withheld";
-    return pctWithheld ? "suspect_rows" : "complete";
+    if (
+      typeof explicitState !== "string" ||
+      !KNOWN_MARGIN_STATES.includes(explicitState as MarginState)
+    ) {
+      // فيه سلامة بيانات بس الخادم ما قالش حالة نعرفها: بنقول «مش متاح»،
+      // إلا لو مفيش حقل ناقص أصلًا فمفيش سبب محتاج يتقال.
+      return pctWithheld || valueWithheld ? "unknown" : "complete";
+    }
+    const state = explicitState as MarginState;
+    if (
+      state === "complete" ||
+      state === "estimated" ||
+      state === "partial_approval"
+    ) {
+      if (pctWithheld && !valueWithheld) return "pct_withheld";
+      if (valueWithheld) return "unknown";
+    }
+    return state;
   })();
   const marginView = MARGIN_VIEWS[marginState];
   const marginNote = (() => {
@@ -349,6 +376,9 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
     }
     if (marginState === "pending_approval" && unapprovedRows > 0) {
       return `${unapprovedRows} بند فواتيره لسه مش معتمدة — مش صفر`;
+    }
+    if (marginState === "partial_approval" && unapprovedRows > 0) {
+      return `${unapprovedRows} بند فواتيره مش معتمدة — مش داخل الحساب`;
     }
     return marginView.note;
   })();
@@ -393,9 +423,6 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
       ...(!pctWithheld
         ? {
             value: `${data.grossMarginPct}%`,
-            hint: marginEstimated
-              ? `${fmtCurrency(data.grossMarginValue as number)} · ${MARGIN_ESTIMATED_HINT}`
-              : fmtCurrency(data.grossMarginValue as number),
             tone:
               (data.grossMarginPct as number) >= 20
                 ? "success"
@@ -405,14 +432,19 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
             estimated: marginEstimated,
             integrityCode: data.integrity?.code ?? undefined,
             marker: marginView.marker,
-            mobileNote: marginState === "estimated" ? marginNote : undefined,
+            // (البند ٤ و٥) السبب بيظهر مع الرقم على المكتب والموبايل: على الموبايل
+            // السبب الكامل كنص ظاهر، وعلى المكتب سطر مختصر تحت الرقم.
+            mobileNote: marginView.title ?? marginNote,
+            hint: marginNote
+              ? `${fmtCurrency(data.grossMarginValue as number)} · ${marginNote}`
+              : fmtCurrency(data.grossMarginValue as number),
             marginState,
           }
         : !valueWithheld
           ? {
               value: fmtCurrency(data.grossMarginValue as number),
               title: marginView.title,
-              mobileNote: marginNote,
+              mobileNote: marginView.title ?? marginNote,
               hint: marginNote,
               tone: "info",
               estimated: marginEstimated,
@@ -424,7 +456,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
           : {
               value: "غير متاح",
               title: marginView.title ?? MARGIN_BOTH_WITHHELD_REASON,
-              mobileNote: marginNote,
+              mobileNote: marginView.title ?? marginNote,
               hint: marginNote ?? "بيانات ناقصة — مش صفر",
               tone: "info",
               integrityCode:

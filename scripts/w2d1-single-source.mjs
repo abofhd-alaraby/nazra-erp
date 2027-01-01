@@ -33,10 +33,27 @@ const MARKERS = [
 ];
 
 const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
-const D1 = files.find((f) => f.endsWith(ANCHOR_SUFFIX));
-if (!D1) {
+// (مراجعة الشريك، تصادم الأرقام) الاختيار القديم كان `files.find(...)` على قائمة مرتّبة
+// تصاعديًا ⇒ **الأقدم**. لو الشجرة فيها أكتر من حزمة W2-D1 (زي حزمة فرع المصالحة)،
+// القياس كان بيتم على الحزمة القديمة. القاعدة الجديدة:
+//   • نفس الرقم مرتين ⇒ رفض صريح (ترتيب غامض، مش هخمّن).
+//   • أرقام مختلفة ⇒ القياس على **الأعلى رقمًا**، وبيتقال في المخرجات إن فيه أكتر من واحدة.
+const d1Files = files.filter((f) => f.endsWith(ANCHOR_SUFFIX));
+if (d1Files.length === 0) {
   console.error(`W2-D1 single-source: مفيش ترحيل اسمه بينتهي بـ${ANCHOR_SUFFIX} في ${DIR} — مش هخمّن الحزمة`);
   process.exit(2);
+}
+{
+  const nums = d1Files.map((f) => f.slice(0, 14));
+  const dup = nums.filter((n, i) => nums.indexOf(n) !== i);
+  if (dup.length) {
+    console.error(`::error title=W2-D1 single-source::أكتر من حزمة W2-D1 بنفس الرقم (${[...new Set(dup)].join(", ")}): ${d1Files.join(" · ")}`);
+    process.exit(2);
+  }
+}
+const D1 = d1Files[d1Files.length - 1];
+if (d1Files.length > 1) {
+  console.log(`W2-D1 single-source: فيه ${d1Files.length} حزمة W2-D1 — القياس على الأحدث: ${D1} (والأقدم: ${d1Files[0]})`);
 }
 
 // (مراجعة #96) رقم ترحيل الحزمة نفسها لازم يكون توقيت صالح: مولّد المصالحة في #99

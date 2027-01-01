@@ -112,6 +112,20 @@ describe("رد الخادم الفعلي ← الكارت", () => {
     expect(chip(container)?.textContent).toContain("مش معتمد");
   });
 
+  // (مراجعة الشريك، البند ٣) شهر فيه معتمد وغير معتمد: الرقم سليم، بس الحالة مش «كامل».
+  it("شهر مختلط: الهامش بيتعرض ومعلَّم إن فيه بنود مش داخلة الحساب", () => {
+    const { container } = renderPayload("partial_approval");
+    expect(marginAmount(container)?.getAttribute("data-margin-state")).toBe(
+      "partial_approval",
+    );
+    const shown = text(container);
+    expect(shown).toContain("مش داخل الحساب");
+    expect(shown).not.toContain("مفيش بنود");
+    expect(chip(container)?.textContent).toContain("ناقص بنود");
+    // الرقم نفسه لسه ظاهر — الحالة دي مابتحجبش الهامش، بتعلن إنه مش كامل للشهر.
+    expect(shown).toContain("60%");
+  });
+
   it("شهر فاضي فعلًا: «مفيش بنود» — الحالة التالتة منفصلة", () => {
     const { container } = renderPayload("no_rows");
     expect(marginAmount(container)?.getAttribute("data-margin-state")).toBe(
@@ -139,6 +153,7 @@ describe("رد الخادم الفعلي ← الكارت", () => {
       "estimated_unknown_cost",
       "suspect_blocked",
       "pending_approval",
+      "partial_approval",
       "no_rows",
       "zero_revenue",
     ];
@@ -150,8 +165,8 @@ describe("رد الخادم الفعلي ← الكارت", () => {
     });
     // الشهر الفاضي والشهر اللي فيه بنود مش معتمدة **مش نفس النص**: ده كان جوهر
     // شكوى المراجع، والاختبار بيثبت إن الفرق موجود في النص المعروض نفسه.
-    expect(notes[3]).not.toBe(notes[4]);
-    expect(notes[2]).not.toBe(notes[4]);
+    expect(notes[3]).not.toBe(notes[5]);
+    expect(notes[2]).not.toBe(notes[5]);
     expect(new Set(notes.filter((n) => n.length > 0)).size).toBeGreaterThan(4);
   });
 
@@ -161,6 +176,7 @@ describe("رد الخادم الفعلي ← الكارت", () => {
       "estimated_unknown_cost",
       "suspect_blocked",
       "pending_approval",
+      "partial_approval",
       "no_rows",
       "zero_revenue",
     ]) {

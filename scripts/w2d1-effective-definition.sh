@@ -11,10 +11,22 @@
 # ============================================================================
 set -uo pipefail
 DB="${DB:?لازم DB}"
+# (مراجعة الشريك) زي قياس التراجع: **الأعلى رقمًا**، ورفض التكرار بنفس الرقم.
 resolve_migration() {
-  local m="${W2D1_MIGRATION:-}"
-  [ -n "$m" ] || m=$(ls supabase/migrations/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | head -1)
-  [ -n "$m" ] || m=$(ls /tmp/w2d1/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | head -1)
+  local m="${W2D1_MIGRATION:-}" list dir dup
+  if [ -z "$m" ]; then
+    for dir in supabase/migrations /tmp/w2d1; do
+      list=$(ls "$dir"/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | sort)
+      [ -n "$list" ] || continue
+      dup=$(printf '%s\n' "$list" | sed -E 's#.*/([0-9]{14})_.*#\1#' | sort | uniq -d)
+      if [ -n "$dup" ]; then
+        echo "::error::W2-D1 effective: أكتر من حزمة W2-D1 بنفس الرقم ($dup) في $dir — مش هخمّن" >&2
+        return 2
+      fi
+      m=$(printf '%s\n' "$list" | tail -1)
+      break
+    done
+  fi
   printf '%s' "$m"
 }
 # البوابة بتنقل ملف الحزمة برّه supabase/migrations قبل البناء (عشان متتطبقش مرتين)،
@@ -102,6 +114,16 @@ else
   echo "::error::W2-D1 effective: شغّله من scripts/w2d1-rollback-measure.sh (هو اللي بيسجل اللقطة قبل التطبيق) أو مرّر W2D1_ACL_BEFORE=<ملف اللقطة>"
   exit 1
 fi
+
+# (مراجعة الشريك) مقارنة المالك **بمالك محدَّد**، مش بأي مالك: مقارنة «قبل = بعد»
+# بتمسك التغيير، لكنها بتقبل أي مالك ثابت (حتى لو غلط). الشرط هنا: المالك المتوقع
+# (افتراضيًا postgres، وبيتغيّر بـW2D1_EXPECTED_OWNER).
+EXPECTED_OWNER="${W2D1_EXPECTED_OWNER:-postgres}"
+if [ "$OWNER_NOW" != "$EXPECTED_OWNER" ]; then
+  echo "::error::W2-D1 effective: مالك الهدف «$OWNER_NOW» مش المالك المتوقع «$EXPECTED_OWNER»"
+  exit 1
+fi
+echo "EFFECTIVE-DEFINITION: مالك الهدف مطابق للمتوقع ($EXPECTED_OWNER)"
 
 check_prop language plpgsql
 check_prop security_definer true

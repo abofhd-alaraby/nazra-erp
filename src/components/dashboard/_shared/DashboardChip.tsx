@@ -88,15 +88,18 @@ export const DashboardChip = memo(function DashboardChip({
       className={cn(
         "shrink-0 inline-flex px-3 rounded-lg text-xs font-medium border",
         "text-foreground transition-all duration-200 active:scale-95",
+        // (مراجعة الشريك على #101، البند ٥) الشريحة اللي بتحمل سببًا مكتوبًا ليها
+        // **حد أقصى للعرض** والنص بيلفّ جوّاها. قبل كده الشريحة كانت بتتمدد على عرض
+        // النص، فسبب واحد طويل بيوسّع الشريط ويدفن باقي الشرائح برّه الشاشة.
         note
-          ? "flex-col items-start justify-center gap-0.5 py-1"
+          ? "flex-col items-start justify-center gap-1 py-1.5 max-w-[16rem]"
           : "items-center gap-1.5 h-9",
         t.bg,
       )}
       title={hint}
       aria-label={`${label}: ${value}${marker ? ` (${marker})` : ""}${hint ? ` — ${hint}` : ""}`}
     >
-      <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full flex-wrap">
         <Icon className={cn("h-3.5 w-3.5 shrink-0", t.icon)} />
         <span className="truncate max-w-[110px]">{label}</span>
         <span
@@ -129,7 +132,9 @@ export const DashboardChip = memo(function DashboardChip({
         )}
       </span>
       {note && (
-        <span className="text-3xs text-muted-foreground leading-tight text-start">
+        // (البند ٥) السبب **نص ظاهر** بيلفّ على كذا سطر — مش تلميح محتاج وقوف مؤشر
+        // (الموبايل ماعندهوش hover)، وبخط ١١px مش ١٠px.
+        <span className="text-2xs text-muted-foreground leading-snug text-start whitespace-normal break-words max-w-full">
           {note}
         </span>
       )}

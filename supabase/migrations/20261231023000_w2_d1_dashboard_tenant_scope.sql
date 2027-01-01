@@ -11,6 +11,11 @@
 -- **تحذير مالك واحد:** لو فرع المصالحة اتدمج، `get_dashboard_overview` بيبقى
 -- غلاف حول `_money_impl_get_dashboard_overview()` — وده جسم مش موجود في
 -- المستودع، فالإصلاح ده لازم ينتقل للجسم الداخلي وإلا الغلاف هيغطّيه.
+-- **بصمة الحزمة (run_tag): `W2-D1@20261231023000`** — موسومة برقم الحزمة نفسها، مش
+-- `W2-D1` العام. السبب: أي حزمة W2-D1 تانية في نفس الشجرة (زي `20261231016000` أو نسخة
+-- فرع المصالحة) بتستخدم نفس جدول اللقطة؛ بالوسم العام كان الترحيل التاني بيرمي
+-- «اللقطة موجودة بالفعل» ⇒ البناء بيفشل عند التركيب. الوسم الخاص بكل حزمة بيخلي كل
+-- حزمة تتحقق من لقطتها هي بس، والتراجع بيمسح صفوفه هو بس.
 -- تراجع: supabase/rollbacks/20261231023000_w2_d1_dashboard_tenant_scope.rollback.sql
 -- ============================================================================
 begin;
@@ -32,7 +37,7 @@ alter table private.w2d1_definition_snapshot
 -- باستبدال الأساس بتعريف أي حد يعدّله قبل إعادة التطبيق.
 do $$
 begin
-  if exists (select 1 from private.w2d1_definition_snapshot where run_tag = 'W2-D1') then
+  if exists (select 1 from private.w2d1_definition_snapshot where run_tag = 'W2-D1@20261231023000') then
     raise exception 'W2-D1: اللقطة موجودة بالفعل — مش هكتب فوق الأساس';
   end if;
 end $$;
@@ -57,7 +62,7 @@ begin
   _target_def := pg_get_functiondef(to_regprocedure(_target));
   insert into private.w2d1_definition_snapshot
     (run_tag, object_name, signature, definition, target_signature, wrapper_signature)
-  values ('W2-D1', 'get_dashboard_overview', _target, _target_def, _target,
+  values ('W2-D1@20261231023000', 'get_dashboard_overview', _target, _target_def, _target,
           case when _is_wrapper then md5(_pub) else null end);
 end $resolve$;
 
@@ -319,6 +324,9 @@ BEGIN
         WHEN v_margin_rows = 0 AND v_month_items_unapproved > 0 THEN 'pending_approval'
         WHEN v_margin_rows = 0 THEN 'no_rows'
         WHEN v_zero_revenue THEN 'zero_revenue'
+        -- (مراجعة الشريك على #101، البند ٣) شهر فيه معتمد وغير معتمد مع بعض: الهامش
+        -- بيتحسب من المعتمدة بس، وكان بيرجع «كامل» والباقي بيتشال بصمت.
+        WHEN v_month_items_unapproved > 0 THEN 'partial_approval'
         WHEN v_unknown_cost > 0 THEN 'estimated'
         ELSE 'complete' END,
       'partial_fields', CASE
@@ -334,6 +342,7 @@ BEGIN
         WHEN v_margin_rows = 0 AND v_month_items_unapproved > 0 THEN 'DASHBOARD_MARGIN_PENDING_APPROVAL'
         WHEN v_margin_rows = 0 THEN 'DASHBOARD_MARGIN_NO_ROWS'
         WHEN v_zero_revenue THEN 'DASHBOARD_MARGIN_ZERO_REVENUE'
+        WHEN v_month_items_unapproved > 0 THEN 'DASHBOARD_MARGIN_PARTIAL_APPROVAL'
         ELSE NULL END),
     -- البند ١: الشركة اللي اتقرأت أرقامها ظاهرة في النتيجة — قابلة للفحص.
     'tenant', jsonb_build_object('id', v_tenant,
@@ -348,7 +357,7 @@ $body$;
   -- (مراجعة #96، المانع ٢) والهوية بتتقرأ من اللقطة، مش بتتحسب تاني: نفس الهوية
   -- اللي البصمة والتراجع بيشتغلوا عليها.
   select target_signature into _target
-    from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
+    from private.w2d1_definition_snapshot where run_tag = 'W2-D1@20261231023000';
   if _target is null then raise exception 'W2-D1: هوية الهدف مش مسجلة قبل التثبيت'; end if;
 
   -- الهوية المسجلة بالتوقيع الكامل (للـto_regprocedure)، والاسم للتنسيق من غير الأقواس.
@@ -365,16 +374,16 @@ end $install$;
 -- البصمة على **الهدف المسجل**، مش على تعبير بيتحسب تاني وقت القراءة.
 update private.w2d1_definition_snapshot
    set post_fingerprint = md5(pg_get_functiondef(to_regprocedure(target_signature)))
- where run_tag = 'W2-D1';
+ where run_tag = 'W2-D1@20261231023000';
 
 do $$
 declare _defs int; _d text; _post text; _target text; _wrap text; _pub text;
 begin
-  select count(*) into _defs from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
+  select count(*) into _defs from private.w2d1_definition_snapshot where run_tag = 'W2-D1@20261231023000';
   if _defs <> 1 then raise exception 'W2-D1 فشل التحقق: لقطة التعريف % بدل ١', _defs; end if;
   select target_signature, wrapper_signature, post_fingerprint
     into _target, _wrap, _post
-    from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
+    from private.w2d1_definition_snapshot where run_tag = 'W2-D1@20261231023000';
   if _target is null then raise exception 'W2-D1: هوية الهدف مش مسجلة'; end if;
   if to_regprocedure(_target) is null then raise exception 'W2-D1: الهدف المسجل % مش موجود', _target; end if;
   _d := pg_get_functiondef(to_regprocedure(_target));

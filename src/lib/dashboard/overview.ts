@@ -104,6 +104,11 @@ export const DASHBOARD_ERROR_MESSAGES = {
   noTenant: "مفيش شركة مربوطة بحسابك. اطلب من مدير النظام يضيفك لشركة.",
   noDefaultTenant:
     "فيه عضوية ليك بس مش محددة كافتراضية، ومحاولة الإصلاح ما نجحتش. راجع مدير النظام.",
+  /** (مراجعة الشريك، البند ٧) التعدد مش بيتحل بالاختيار: بيتوقف ويسأل. */
+  ambiguousTenants:
+    "حسابك متسجل على أكتر من شركة، والتطبيق مش هيختار شركة بدالك. اطلب من مدير النظام يحدد شركتك.",
+  /** (مراجعة الشريك) ملف شخصي ناقص مش «حساب موقوف». */
+  noProfile: "ملفك الشخصي مش موجود. راجع مدير النظام — حسابك نفسه مش موقوف.",
   unauthenticated: "مش مسجل دخول. سجّل الدخول تاني.",
   generic: "اللوحة مش قادرة تحمّل بياناتها دلوقتي. جرّب تحديث الصفحة.",
 } as const;
@@ -155,6 +160,13 @@ export function describeTenantRepair(status: string | null | undefined): {
       return { retry: false, message: DASHBOARD_ERROR_MESSAGES.inactive };
     case "no_membership":
       return { retry: false, message: DASHBOARD_ERROR_MESSAGES.noTenant };
+    case "ambiguous":
+      return {
+        retry: false,
+        message: DASHBOARD_ERROR_MESSAGES.ambiguousTenants,
+      };
+    case "no_profile":
+      return { retry: false, message: DASHBOARD_ERROR_MESSAGES.noProfile };
     case "unauthenticated":
       return {
         retry: false,

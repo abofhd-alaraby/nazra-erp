@@ -249,9 +249,14 @@ expect_eq "T22b القيمة نفسها محجوبة في نفس الرد" '"gro
 # في الحالات اللي ليها سبب بس.
 # الحالة السليمة = بند معتمد وتكلفته **معروفة** (الصنف ...0003): مفيش تقدير ولا حجب.
 # (OUT_C تكلفته مجهولة فحالته `estimated` — والحالتين مختلفتين بالقصد.)
-expect_eq "T23 الحالة السليمة = complete" '"margin_state": "complete"' "$(printf '%s' "$OUT_COST" | grep -o '\"margin_state\": \"[a-z_]*\"')"
-expect_eq "T23b مفيش كود في الحالة السليمة" 'no-code' "$(printf '%s' "$OUT_COST" | grep -q '\"code\": \"[A-Z_]*\"' && echo has-code || echo no-code)"
-expect_eq "T23c مفيش حقول متخطّية في الحالة السليمة" '"partial_fields": []' "$(printf '%s' "$OUT_COST" | grep -o '\"partial_fields\": \[[^]]*\]')"
+# «كامل» = بنود معتمدة بس وتكلفتها معروفة. فاتورة التجهيز المعلقة بتتشال، وإلا الشهر
+# مختلط (وهي حالة T26 بالقصد).
+OUT_COMPLETE=$(probe "delete from public.invoice_items where tenant_id = '$TA';
+delete from public.invoices where tenant_id = '$TA';
+$(mk_invoice '33333333-0000-0000-0000-0000000000a9' 'W2-D1-OK' '99999999-0000-0000-0000-000000000003' 10 'now()')")
+expect_eq "T23 الحالة السليمة = complete" '"margin_state": "complete"' "$(printf '%s' "$OUT_COMPLETE" | grep -o '\"margin_state\": \"[a-z_]*\"')"
+expect_eq "T23b مفيش كود في الحالة السليمة" 'no-code' "$(printf '%s' "$OUT_COMPLETE" | grep -q '\"code\": \"[A-Z_]*\"' && echo has-code || echo no-code)"
+expect_eq "T23c مفيش حقول متخطّية في الحالة السليمة" '"partial_fields": []' "$(printf '%s' "$OUT_COMPLETE" | grep -o '\"partial_fields\": \[[^]]*\]')"
 
 # T24 (البند ١) مالك الدالة **داخل** بصمة المخطط: آخر خانة في سطر `fn` هي المالك،
 # ومطابقة للمالك الفعلي. الفحص ده هو اللي بيمنع رجوع العمود للغياب بصمت.
@@ -286,6 +291,46 @@ expect_out "T18 العضوية كانت بلا افتراضية فعلًا (نف
 expect_out "T18b الإصلاح رجّع repaired" '"status": "repaired"' "$REPAIR_OUT"
 expect_out "T18c الصف بقى افتراضي" 'AFTER=1' "$REPAIR_OUT"
 expect_out "T18d اللوحة رجعت بعد الإصلاح (مش no_tenant)" '"tenant": \{"id": "11111111' "$REPAIR_OUT"
+
+# T26 (مراجعة الشريك، البند ٣) شهر فيه معتمد **وغير معتمد** مع بعض: الهامش بيتحسب من
+# المعتمد، والحالة `partial_approval` مش `complete` — البنود غير المعتمدة مابتتشالش بصمت.
+OUT_MIXED=$(probe "$CLEAN")
+expect_eq "T26 شهر مختلط ⇒ partial_approval" '"margin_state": "partial_approval"' "$(printf '%s' "$OUT_MIXED" | grep -o '\"margin_state\": \"[a-z_]*\"')"
+expect_eq "T26b الكود بيعلن البنود اللي مش داخلة الحساب" '"code": "DASHBOARD_MARGIN_PARTIAL_APPROVAL"' "$(printf '%s' "$OUT_MIXED" | grep -o '\"code\": \"[A-Z_]*\"')"
+
+# T27 (مراجعة الشريك، البند ٧) التعدد **يفشل مقفولًا**: بنشيل الفهرس الفريد جوه المعاملة
+# (وبيرجع بالـrollback)، فنقدر نكوّن الحالة اللي ممكن تحصل باسترجاع نسخة قديمة.
+TWO_OUT=$(printf "begin;
+set local session_replication_role = replica;
+drop index public.ux_user_tenants_one_per_user;
+insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,created_at,updated_at) values ('ffffffff-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000000','authenticated','authenticated','w2-ambig@w2.test',now(),now(),now()) on conflict (id) do nothing;
+insert into public.profiles(id,full_name,is_active) values ('ffffffff-0000-0000-0000-000000000003','W2 Ambiguous',true) on conflict (id) do nothing;
+insert into public.user_tenants(user_id,tenant_id,role,is_default) values
+ ('ffffffff-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111','admin',false),
+ ('ffffffff-0000-0000-0000-000000000003','22222222-2222-2222-2222-222222222222','admin',false);
+set local session_replication_role = origin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000003',true);
+select 'REPAIR=' || public.ensure_default_tenant()::text;
+reset role;
+select 'DEFAULTS=' || count(*) from public.user_tenants where user_id='ffffffff-0000-0000-0000-000000000003' and is_default is true;
+rollback;" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T27 تعدد العضويات ⇒ ambiguous" '"status": "ambiguous"' "$TWO_OUT"
+expect_out "T27b التعدد مابيخلّيش أي صف افتراضي (فشل مقفول)" 'DEFAULTS=0' "$TWO_OUT"
+
+# T28 (مراجعة الشريك) عضوية نشطة بلا ملف شخصي: `no_profile` مش `inactive`.
+# (الحساب ده مش موقوف، فممنوع المستخدم يقرا «الحساب موقوف».)
+NOPROF_OUT=$(printf "begin;
+insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,created_at,updated_at) values ('ffffffff-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000000','authenticated','authenticated','w2-noprofile@w2.test',now(),now(),now()) on conflict (id) do nothing;
+set local session_replication_role = replica;
+delete from public.profiles where id = 'ffffffff-0000-0000-0000-000000000004';
+insert into public.user_tenants(user_id,tenant_id,role,is_default) values ('ffffffff-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111','admin',false);
+set local session_replication_role = origin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','ffffffff-0000-0000-0000-000000000004',true);
+select 'REPAIR=' || public.ensure_default_tenant()::text;
+rollback;" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T28 عضوية بلا ملف شخصي ⇒ no_profile (مش inactive)" '"status": "no_profile"' "$NOPROF_OUT"
 
 # T19 (البند ٧) مستخدم بلا أي عضوية: الإصلاح **مابيخلقش** عضوية، وبيقول الحقيقة.
 NO_MEMBER_REPAIR=$(printf "begin;

@@ -1,6 +1,6 @@
 {
   "cash_balance": 0,
-  "current_period_invoices": 2,
+  "current_period_invoices": 1,
   "customers_count": 1,
   "dso_days": 90,
   "gross_margin_pct": 100,
@@ -14,12 +14,12 @@
     "margin_basis": "line_items",
     "margin_rows": 1,
     "margin_state": "estimated",
-    "month_items_unapproved": 1,
+    "month_items_unapproved": 0,
     "partial_fields": [],
     "suspect_rows": 0,
     "unknown_cost_rows": 1
   },
-  "invoices_count": 2,
+  "invoices_count": 1,
   "monthly_sales": [
     {
       "month": "YYYY-MM",
@@ -29,7 +29,7 @@
   "mtd_revenue": 10,
   "outstanding_ar": 10,
   "overdue_ar": 0,
-  "pending_approvals": 1,
+  "pending_approvals": 0,
   "previous_period_invoices": 0,
   "products_count": 2,
   "quotations_count": 0,

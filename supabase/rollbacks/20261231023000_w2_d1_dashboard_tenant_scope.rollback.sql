@@ -11,7 +11,7 @@ begin
   end if;
   select definition, post_fingerprint, target_signature, wrapper_signature
     into d, want, _target, _wrap
-    from private.w2d1_definition_snapshot where run_tag = 'W2-D1';
+    from private.w2d1_definition_snapshot where run_tag = 'W2-D1@20261231023000';
   if d is null then raise exception 'W2-D1 rollback: مفيش تعريف محفوظ'; end if;
   if _target is null then raise exception 'W2-D1 rollback: هوية الهدف مش مسجلة — مش هخمّن'; end if;
   if to_regprocedure(_target) is null then
@@ -51,6 +51,16 @@ end $$;
 
 -- (مراجعة #93، نفس المعيار): التراجع بيشيل الجدول اللي الحزمة أنشأته.
 -- سيبان الجدول كان بيسيب تعريف الدالة القديم محفوظ في القاعدة بعد التراجع.
-drop table if exists private.w2d1_definition_snapshot;
+-- (مراجعة الشريك، تنازع اللقطة) الجدول ممكن يكون فيه لقطة حزمة W2-D1 تانية في نفس
+-- الشجرة. التراجع بيمسح **صفوفه هو بس**، والجدول بيتشال لو فضل فاضي — مش بيمسح بيانات
+-- حزمة تانية.
+delete from private.w2d1_definition_snapshot where run_tag = 'W2-D1@20261231023000';
+do $drop$
+begin
+  if to_regclass('private.w2d1_definition_snapshot') is not null
+     and not exists (select 1 from private.w2d1_definition_snapshot) then
+    drop table private.w2d1_definition_snapshot;
+  end if;
+end $drop$;
 
 commit;

@@ -29,25 +29,41 @@ declare
   _tenant uuid;
   _was_default boolean;
   _fixed int := 0;
+  _rows int := 0;
+  _profile_active boolean;
 begin
   if _uid is null then
     return jsonb_build_object('status', 'unauthenticated');
   end if;
 
-  -- نفس شرط `get_current_tenant()`: الحساب الموقوف ما بياخدش شركة. بنقولها صريح
-  -- بدل ما نرجّع خطأ تقني أو نصلّح عضوية حساب مش من حقه يشتغل.
-  if not public.is_active_member(_uid) then
+  -- (مراجعة الشريك، بند إضافي) «مفيش ملف شخصي» مش «حساب موقوف»: `is_active_member`
+  -- بترجّع false في الحالتين، وكانت الدالة بتقول inactive ⇒ المستخدم النشط اللي ملفه
+  -- ناقص بيقرا «الحساب موقوف» وهو مش موقوف. بنفرّق الحالتين صريح.
+  select p.is_active into _profile_active from public.profiles p where p.id = _uid;
+  if _profile_active is null then
+    return jsonb_build_object('status', 'no_profile');
+  end if;
+  if _profile_active is not true then
     return jsonb_build_object('status', 'inactive');
   end if;
 
-  -- العضوية الوحيدة للمستخدم (النموذج: شركة واحدة للمستخدم). لو مفيش، بنقولها —
-  -- ومابنكريش عضوية: الإنشاء مسؤولية `provision_tenant()` مش دالة إصلاح.
+  -- (مراجعة الشريك، البند ٧) **تفشل مقفولة** لو فيه أكتر من عضوية: سيناريو الدالة
+  -- المعلن هو الانحراف (استرجاع نسخة قديمة)، والانحراف ممكن يكون الفهرس الفريد فيه
+  -- غايب. الاختيار بين شركتين بصمت = قرار بياناتي بالنيابة عن المستخدم، وممنوع.
+  -- فبنعدّ الأول، وأي تعدد ⇒ `ambiguous` وبلا أي كتابة.
+  select count(*) into _rows from public.user_tenants ut where ut.user_id = _uid;
+  if _rows = 0 then
+    -- مفيش عضوية: بنقولها ومابنكريش عضوية — الإنشاء مسؤولية `provision_tenant()`.
+    return jsonb_build_object('status', 'no_membership');
+  end if;
+  if _rows > 1 then
+    return jsonb_build_object('status', 'ambiguous', 'rows', _rows);
+  end if;
+
   select ut.tenant_id, ut.is_default
     into _tenant, _was_default
   from public.user_tenants ut
-  where ut.user_id = _uid
-  order by ut.is_default desc, ut.joined_at asc
-  limit 1;
+  where ut.user_id = _uid;
 
   if _tenant is null then
     return jsonb_build_object('status', 'no_membership');
@@ -81,6 +97,8 @@ begin
   if _def !~ 'is_default' then raise exception 'W2-D1 repair: الدالة مش بتلمس is_default'; end if;
   if _def !~ 'auth\.uid\(\)' then raise exception 'W2-D1 repair: الدالة مش مربوطة بهوية المستدعي'; end if;
   if _def ~ 'insert into public\.user_tenants' then raise exception 'W2-D1 repair: الدالة بتخلق عضوية — مش من حقها'; end if;
+  if _def !~ '''ambiguous''' then raise exception 'W2-D1 repair: التعدد مش مرفوض صريح'; end if;
+  if _def !~ '''no_profile''' then raise exception 'W2-D1 repair: غياب الملف الشخصي مش مفروّق عن الإيقاف'; end if;
   if not exists (select 1 from pg_proc p
                   where p.oid = 'public.ensure_default_tenant()'::regprocedure
                     and p.prosecdef

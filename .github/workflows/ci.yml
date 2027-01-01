@@ -100,9 +100,14 @@ jobs:
           node scripts/w2d1-single-source.mjs
       - name: عدد نقاط تأكيد الحزمة
         run: |
+          # (مراجعة الشريك، البند ٦) عقد مثبّت، مش جرد مشتق من الملف.
+          EXPECTED=74
           TOTAL=$(grep -cE "^[[:space:]]*expect_(eq|out) " scripts/w2d1-tests.sh)
-          echo "W2-D1: نقاط التأكيد في scripts/w2d1-tests.sh = $TOTAL"
-          if [ "$TOTAL" -lt 1 ]; then echo "::error::W2-D1: مفيش نقاط تأكيد — السكربت اتفرّغ"; exit 1; fi
+          echo "W2-D1: نقاط التأكيد في scripts/w2d1-tests.sh = $TOTAL (المثبّت = $EXPECTED)"
+          if [ "$TOTAL" != "$EXPECTED" ]; then
+            echo "::error::W2-D1: عدد نقاط التأكيد $TOTAL مش العدد المثبّت $EXPECTED — تغيير التغطية لازم يكون مقصود"
+            exit 1
+          fi
 
   tenant-guard:
     name: Tenant write guard

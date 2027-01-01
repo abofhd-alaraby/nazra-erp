@@ -14,10 +14,25 @@
 # ============================================================================
 set -uo pipefail
 DB="${DB:?لازم DB}"
+# (مراجعة الشريك) اختيار الحزمة: **الأعلى رقمًا**، ورفض صريح لو فيه أكتر من حزمة بنفس
+# الرقم. الاختيار القديم (`ls | head -1`) كان بياخد **الأقدم**، فقياس التراجع والتعريف
+# النافذ كانوا بيشيروا لحزمة تانية لو الشجرة فيها أكتر من واحدة.
 resolve_migration() {
-  local m="${W2D1_MIGRATION:-}"
-  [ -n "$m" ] || m=$(ls supabase/migrations/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | head -1)
-  [ -n "$m" ] || m=$(ls /tmp/w2d1/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | head -1)
+  local m="${W2D1_MIGRATION:-}" list dir
+  if [ -z "$m" ]; then
+    for dir in supabase/migrations /tmp/w2d1; do
+      list=$(ls "$dir"/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | sort)
+      [ -n "$list" ] || continue
+      local dup
+      dup=$(printf '%s\n' "$list" | sed -E 's#.*/([0-9]{14})_.*#\1#' | sort | uniq -d)
+      if [ -n "$dup" ]; then
+        echo "::error::W2-D1: أكتر من حزمة W2-D1 بنفس الرقم ($dup) في $dir — مش هخمّن" >&2
+        return 2
+      fi
+      m=$(printf '%s\n' "$list" | tail -1)
+      break
+    done
+  fi
   printf '%s' "$m"
 }
 MIG=$(resolve_migration)
@@ -105,6 +120,21 @@ if ! cmp -s /tmp/w2d1-fn-owner-before.txt /tmp/w2d1-fn-owner-after.txt; then
 fi
 TARGET_OWNER=$(psql "$DB" -X -At -c "select pg_get_userbyid(proowner) from pg_proc where oid = to_regprocedure('public.get_dashboard_overview()')")
 echo "::notice::W2-D1 rollback: مالك الدوال بعد التراجع = قبل الحزمة بالحرف ($(wc -l < /tmp/w2d1-fn-owner-after.txt) دالة) · مالك دالة اللوحة = $TARGET_OWNER"
-SNAP=$(psql "$DB" -X -At -c "select coalesce(to_regclass('private.w2d1_definition_snapshot')::text,'NULL')")
-if [ "$SNAP" != "NULL" ]; then echo "::error::W2-D1 rollback: جدول اللقطة لسه موجود ($SNAP)"; exit 1; fi
+# (مراجعة الشريك، تنازع اللقطة) الجدول ممكن يفضل موجود لو فيه لقطة حزمة W2-D1 تانية
+# في نفس الشجرة — ده مش أثر لحزمة إحنا. المطلوب: **صفر صفوف بوسم حزمتنا**.
+# خطوتين مش استعلام واحد: لو الجدول اتشال، أي استعلام بيرجع له بيفشل عند التخطيط
+# حتى لو الـCASE مش هياخده — والفشل كان بيطلع «صفوف=?».
+SNAP_TABLE=$(psql "$DB" -X -At -c "select coalesce(to_regclass('private.w2d1_definition_snapshot')::text,'NULL')")
+if [ "$SNAP_TABLE" = "NULL" ]; then
+  SNAP_ROWS=0
+else
+  SNAP_ROWS=$(psql "$DB" -X -At -c "select count(*) from private.w2d1_definition_snapshot where run_tag = 'W2-D1@20261231023000'")
+fi
+if [ "${SNAP_ROWS:-x}" != "0" ]; then
+  echo "::error::W2-D1 rollback: لقطة الحزمة لسه موجودة بعد التراجع (صفوف=${SNAP_ROWS:-?})"
+  exit 1
+fi
+if [ "$SNAP_TABLE" != "NULL" ]; then
+  echo "::notice::W2-D1 rollback: جدول اللقطة موجود وفيه صفوف حزمة تانية — صفر صفوف لحزمتنا"
+fi
 echo "::notice::W2-D1 rollback: قبل = بعد التراجع بالحرف · الأثر الإيجابي مقيس · اللقطة اتشالت"

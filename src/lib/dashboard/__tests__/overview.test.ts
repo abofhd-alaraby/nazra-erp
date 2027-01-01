@@ -50,6 +50,21 @@ describe("مسار إصلاح العضوية الافتراضية", () => {
     expect(out.message).toBe(DASHBOARD_ERROR_MESSAGES.noTenant);
   });
 
+  // (مراجعة الشريك، البند ٧) التعدد بيتوقف ويسأل، ومابيختارش شركة.
+  it("ambiguous ⇒ رسالة التعدد، مش اختيار صامت", () => {
+    const out = describeTenantRepair("ambiguous");
+    expect(out.retry).toBe(false);
+    expect(out.message).toBe(DASHBOARD_ERROR_MESSAGES.ambiguousTenants);
+  });
+
+  // (مراجعة الشريك) ملف ناقص مش «حساب موقوف».
+  it("no_profile ⇒ رسالة الملف الناقص، مش رسالة الإيقاف", () => {
+    const out = describeTenantRepair("no_profile");
+    expect(out.retry).toBe(false);
+    expect(out.message).toBe(DASHBOARD_ERROR_MESSAGES.noProfile);
+    expect(out.message).not.toBe(DASHBOARD_ERROR_MESSAGES.inactive);
+  });
+
   it("inactive ⇒ رسالة الحساب الموقوف", () => {
     expect(describeTenantRepair("inactive").message).toBe(
       DASHBOARD_ERROR_MESSAGES.inactive,

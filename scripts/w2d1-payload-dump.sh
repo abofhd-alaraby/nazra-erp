@@ -70,10 +70,20 @@ UNKNOWN=$(mk_invoice '33333333-0000-0000-0000-0000000000f2' 'W2-D1-P-U' '9999999
 SUSPECT=$(mk_invoice '33333333-0000-0000-0000-0000000000f3' 'W2-D1-P-S' '99999999-0000-0000-0000-000000000002' 10)
 ZERO=$(mk_invoice '33333333-0000-0000-0000-0000000000f4' 'W2-D1-P-Z' '99999999-0000-0000-0000-000000000001' 0)
 
-# ١) شهر سليم: بند معتمد وتكلفته معروفة ⇒ الهامش رقم كامل، ومفيش علامة ولا سبب.
-emit healthy "$CLEAN"
+# (مراجعة الشريك، البند ٣) «سليم» لازم يكون **سليم فعلًا**: فاتورة التجهيز المعلقة
+# بتتشال، وإلا الشهر فيه بند غير معتمد وحالته لازم تبقى `partial_approval` مش `complete`.
+CLEAN_MONTH="delete from public.invoice_items where tenant_id = '$TA';
+delete from public.invoices where tenant_id = '$TA';"
+
+# ١) شهر سليم: بنود معتمدة بس وتكلفتها معروفة ⇒ الهامش رقم كامل، ومفيش علامة ولا سبب.
+emit healthy "$CLEAN_MONTH
+$CLEAN"
 # ٢) تكلفة غير معروفة ⇒ الهامش تقديري (علامة، مش صفر).
-emit estimated_unknown_cost "$UNKNOWN"
+emit estimated_unknown_cost "$CLEAN_MONTH
+$UNKNOWN"
+# ٢ب) شهر مختلط: بند معتمد + فاتورة التجهيز المعلقة ⇒ `partial_approval`، والرقم
+# بيتحسب من المعتمد بس ومابيتشالش بصمت.
+emit partial_approval "$CLEAN"
 # ٣) بند منتجه من شركة تانية ⇒ حجب كامل مع سبب.
 emit suspect_blocked "$CLEAN
 $SUSPECT"
@@ -83,7 +93,6 @@ emit pending_approval ""
 emit no_rows "delete from public.invoice_items where tenant_id = '$TA';
 delete from public.invoices where tenant_id = '$TA';"
 # ٦) بنود موجودة وإيرادها صفر ⇒ النسبة مش محسوبة (مش ٠٪).
-emit zero_revenue "delete from public.invoice_items where tenant_id = '$TA';
-delete from public.invoices where tenant_id = '$TA';
+emit zero_revenue "$CLEAN_MONTH
 $ZERO"
-echo "::notice::W2-D1 payload: ٦ حالات اتفَرّغت من رد الخادم نفسه"
+echo "::notice::W2-D1 payload: ٧ حالات اتفَرّغت من رد الخادم نفسه"

@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { markPhase } from "@/lib/bootMarks";
 import { DSO_PERIOD_DAYS } from "@/lib/dashboard/dso";
 import {
+  DASHBOARD_ERROR_MESSAGES,
   describeDashboardError,
   describeTenantRepair,
   mapOverviewToFinancialKPIs,
@@ -136,7 +137,10 @@ export function useDashboardData() {
       // بدل ما يبعت المستخدم لمدير النظام في حالة التطبيق يقدر يحلها.
       if (overview?.error === "no_tenant") {
         const repair = await supabase.rpc("ensure_default_tenant");
-        if (repair.error) throw describeDashboardError(repair.error);
+        // (مراجعة الشريك، بند الترتيب) لو الترحيل لسه ما اتطبقش، الدالة مش موجودة.
+        // ده ترتيب طرح مش خطأ المستخدم: بنقع على رسالة «مفيش شركة» المفهومة، ومبنرميش
+        // خطأ الدالة الخام على الشاشة.
+        if (repair.error) throw new Error(DASHBOARD_ERROR_MESSAGES.noTenant);
         const outcome = describeTenantRepair(
           (repair.data as { status?: string } | null)?.status,
         );

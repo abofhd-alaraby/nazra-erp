@@ -2,9 +2,10 @@ import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 /**
- * (مراجعة 101، البندان ٢ و٩) الكارت بيقرر **لكل حقل**، مش للكارت كله.
- * الحالة اللي كانت بتضيع: الخادم بيحجب النسبة بس (بسط ومقام من مجموعتين) وبيرجّع
- * قيمة الهامش سليمة — والكارت كان بيحوّلها لـ«غير متاح» ويقول إن الرقم ناقص.
+ * (مراجعة الشريك على #101) الكارت بيقرا **حالة الهامش من الخادم** ومابيستنتجهاش.
+ * الحالات المغطّاة هنا هي نفس الحالات اللي `get_dashboard_overview` بيبعتها،
+ * وكل واحدة ليها علامة وسبب ظاهر مختلف — والسبب الغائب/غير المعروف بيطلع
+ * «سبب غير متاح» مش سبب مُختلق.
  */
 vi.mock("@/hooks/useSectionAccess", () => ({
   useSectionAccess: () => ({ can: () => true, isAdmin: true }),
@@ -29,301 +30,270 @@ const base = {
 };
 
 const marginCard = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll("p")).find(
-    (p) => p.hasAttribute("data-integrity") || p.hasAttribute("data-estimated"),
+  (container.querySelector("[data-margin-state]") as HTMLElement | null) ??
+  null;
+
+const chip = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll("button")).find((b) =>
+    (b.textContent ?? "").includes("الهامش"),
   ) ?? null;
 
-const cardText = (container: HTMLElement) =>
+const text = (container: HTMLElement) =>
   container.textContent?.replace(/\s+/g, " ") ?? "";
 
-describe("FinancialKPIRow — الهامش المحجوب جزئيًا", () => {
-  it("النسبة والقيمة موجودين: الكارت بيعرض النسبة ومفيش علامة نقص", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{ ...base, grossMarginValue: 250, grossMarginPct: 25 }}
-      />,
+const renderWith = (data: Parameters<typeof FinancialKPIRow>[0]["data"]) =>
+  render(<FinancialKPIRow isLoading={false} data={data} />);
+
+describe("الحالة بتتقرا من الخادم", () => {
+  it("complete: مفيش علامة ولا سبب", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: 250,
+      grossMarginPct: 25,
+      integrity: { code: null, margin_state: "complete", margin_rows: 3 },
+    });
+    expect(marginCard(container)?.getAttribute("data-margin-state")).toBe(
+      "complete",
     );
-    expect(cardText(container)).toContain("25%");
-    expect(cardText(container)).not.toContain("غير متاح");
-    expect(
-      marginCard(container)?.getAttribute("data-estimated") ?? null,
-    ).toBeNull();
+    expect(text(container)).not.toContain("تقديري");
+    expect(text(container)).not.toContain("مش صفر");
+    expect(chip(container)?.textContent).not.toContain("محجوب");
   });
 
-  it("النسبة بس محجوبة: القيمة السليمة بتظهر، والنص بيقول إن الناقص هو النسبة", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: 250,
-          grossMarginPct: null,
-          integrity: {
-            code: "DASHBOARD_DATA_INCOMPLETE",
-            partial_fields: ["gross_margin_pct"],
-            basis_rows: 1,
-          },
-        }}
-      />,
-    );
-    const text = cardText(container);
-    // القيمة (٢٥٠) ظاهرة كرقم الكارت نفسه، والناقص المعلن هو النسبة مش الرقم.
-    expect(text).toContain("250");
-    expect(text).toContain("النسبة غير متاحة");
-    expect(text).not.toContain("بيانات ناقصة");
-    expect(marginCard(container)?.textContent).toContain("250");
-    expect(marginCard(container)?.getAttribute("data-integrity")).toBe(
-      "DASHBOARD_DATA_INCOMPLETE",
-    );
-  });
-
-  it("الاتنين محجوبين: «غير متاح» بالسبب، ومفيش صفر", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: null,
-          grossMarginPct: null,
-          integrity: {
-            code: "DASHBOARD_DATA_INCOMPLETE",
-            partial_fields: ["gross_margin_value", "gross_margin_pct"],
-            suspect_rows: 1,
-          },
-        }}
-      />,
-    );
-    const text = cardText(container);
-    expect(text).toContain("غير متاح");
-    expect(text).toContain("مش صفر");
-    expect(text).not.toMatch(/0%/);
-  });
-
-  it("تكلفة غير معروفة: القيمة بتظهر متعلَّمة كتقديرية", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: 250,
-          grossMarginPct: 25,
-          integrity: {
-            code: null,
-            estimated_fields: ["gross_margin_value"],
-            unknown_cost_rows: 2,
-          },
-        }}
-      />,
-    );
-    expect(cardText(container)).toContain("تقديري");
+  it("estimated: علامة تقديري وسبب ظاهر كنص", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: 250,
+      grossMarginPct: 25,
+      integrity: {
+        code: null,
+        margin_state: "estimated",
+        estimated_fields: ["gross_margin_value"],
+        unknown_cost_rows: 2,
+      },
+    });
+    expect(text(container)).toContain("تقديري");
     expect(marginCard(container)?.getAttribute("data-estimated")).toBe("");
   });
-});
 
-describe("FinancialKPIRow — الموبايل والأساس", () => {
-  // (مراجعة ١٠١، البند ٢) العلامة بقت بتسمّي **الحالة** («محجوب») بدل «ناقص» العام اللي
-  // كان بيغطي تلات أسباب مختلفة بنفس الكلمة.
-  it("الشريحة المحمولة بتحمل علامة «محجوب» والسبب في title", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: null,
-          grossMarginPct: null,
-          integrity: {
-            code: "DASHBOARD_DATA_INCOMPLETE",
-            partial_fields: ["gross_margin_value", "gross_margin_pct"],
-            suspect_rows: 1,
-          },
-        }}
-      />,
-    );
-    const chip = Array.from(container.querySelectorAll("button")).find((b) =>
-      (b.textContent ?? "").includes("الهامش"),
-    );
-    expect(chip?.textContent).toContain("محجوب");
-    expect(chip?.textContent).not.toContain("مفيش بنود");
-    expect(chip?.getAttribute("title")).toBeTruthy();
-    expect(chip?.getAttribute("aria-label")).toContain("محجوب");
+  it("suspect_rows: محجوب بسبب مذكور، مش صفر", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: null,
+      grossMarginPct: null,
+      integrity: {
+        code: "DASHBOARD_DATA_INCOMPLETE",
+        margin_state: "suspect_rows",
+        suspect_rows: 1,
+        margin_rows: 2,
+        partial_fields: ["gross_margin_value", "gross_margin_pct"],
+      },
+    });
+    expect(chip(container)?.textContent).toContain("محجوب");
+    expect(text(container)).toContain("غير صالحة للحساب");
+    expect(text(container)).toContain("مش صفر");
+    expect(text(container)).not.toMatch(/0%/);
   });
 
-  it("الشريحة المحمولة بتحمل علامة «تقديري» لما التكلفة مجهولة", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: 250,
-          grossMarginPct: 25,
-          integrity: { code: null, estimated_fields: ["gross_margin_value"] },
-        }}
-      />,
+  // (البند ٣) الشهر المختلط: الهامش سليم لكن فيه بنود مش معتمدة — ممنوع يقول «كامل».
+  it("partial_approval: الرقم بيتعرض، والحالة مش «كامل»", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: 60,
+      grossMarginPct: 60,
+      integrity: {
+        code: "DASHBOARD_MARGIN_PARTIAL_APPROVAL",
+        margin_state: "partial_approval",
+        margin_rows: 1,
+        month_items_unapproved: 2,
+      },
+    });
+    expect(marginCard(container)?.getAttribute("data-margin-state")).toBe(
+      "partial_approval",
     );
-    const chip = Array.from(container.querySelectorAll("button")).find((b) =>
-      (b.textContent ?? "").includes("الهامش"),
-    );
-    expect(chip?.textContent).toContain("تقديري");
+    expect(chip(container)?.textContent).toContain("ناقص بنود");
+    expect(text(container)).toContain("مش داخل الحساب");
+    expect(text(container)).toContain("2");
   });
 
-  it("أساس النسبة مكتوب، وعدد الفواتير المختلفة بيتقال", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: 250,
-          grossMarginPct: 25,
-          integrity: {
-            code: null,
-            margin_basis: "line_items",
-            basis_rows: 3,
-          },
-        }}
-      />,
-    );
-    const note = container.querySelector("[data-margin-basis]");
-    expect(note?.textContent).toContain("إيراد البنود");
-    expect(note?.textContent).toContain("3");
+  it("pending_approval: مش «مفيش بنود»", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: null,
+      grossMarginPct: null,
+      integrity: {
+        code: "DASHBOARD_MARGIN_PENDING_APPROVAL",
+        margin_state: "pending_approval",
+        margin_rows: 0,
+        month_items_unapproved: 1,
+        partial_fields: ["gross_margin_value", "gross_margin_pct"],
+      },
+    });
+    expect(chip(container)?.textContent).toContain("مش معتمد");
+    expect(text(container)).toContain("مش معتمدة");
+    expect(text(container)).not.toContain("مفيش بنود");
   });
 
-  it("شهر بلا بنود: السبب بيقول مفيش بنود مش «بنود شركة تانية»", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: null,
-          grossMarginPct: null,
-          integrity: {
-            code: null,
-            margin_rows: 0,
-            partial_fields: ["gross_margin_value", "gross_margin_pct"],
-          },
-        }}
-      />,
-    );
-    const card = marginCard(container);
-    expect(card?.getAttribute("title")).toContain("مفيش بنود");
-  });
-});
-
-describe("FinancialKPIRow — السبب ظاهر على الموبايل كنص", () => {
-  const chipFor = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll("button")).find((b) =>
-      (b.textContent ?? "").includes("الهامش"),
-    );
-
-  it("بنود مش من شركتنا: السبب نفسه نص ظاهر في الشريحة، مش سمة", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: null,
-          grossMarginPct: null,
-          integrity: {
-            code: "DASHBOARD_DATA_INCOMPLETE",
-            partial_fields: ["gross_margin_value", "gross_margin_pct"],
-            suspect_rows: 1,
-          },
-        }}
-      />,
-    );
-    expect(chipFor(container)?.textContent).toContain("بنود غير صالحة للحساب");
+  it("no_rows: «مفيش بنود» بس لما مفيش بنود فعلًا", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: null,
+      grossMarginPct: null,
+      integrity: {
+        code: "DASHBOARD_MARGIN_NO_ROWS",
+        margin_state: "no_rows",
+        margin_rows: 0,
+        month_items_unapproved: 0,
+        partial_fields: ["gross_margin_value", "gross_margin_pct"],
+      },
+    });
+    expect(text(container)).toContain("مفيش بنود");
+    expect(text(container)).not.toContain("مش معتمدة");
   });
 
-  it("النسبة المحجوبة: الشريحة بتقول إن الرقم هو الهامش", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: 250,
-          grossMarginPct: null,
-          integrity: {
-            code: "DASHBOARD_DATA_INCOMPLETE",
-            partial_fields: ["gross_margin_pct"],
-          },
-        }}
-      />,
-    );
-    expect(chipFor(container)?.textContent).toContain("النسبة غير متاحة");
-  });
-
-  it("شهر بلا بنود: الشريحة بتقول مفيش بنود ومش صفر", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: null,
-          grossMarginPct: null,
-          integrity: {
-            code: null,
-            margin_rows: 0,
-            partial_fields: ["gross_margin_value", "gross_margin_pct"],
-          },
-        }}
-      />,
-    );
-    expect(chipFor(container)?.textContent).toContain("مفيش بنود الشهر");
+  it("zero_revenue: النسبة مش ٠٪", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: 0,
+      grossMarginPct: null,
+      integrity: {
+        code: "DASHBOARD_MARGIN_ZERO_REVENUE",
+        margin_state: "zero_revenue",
+        margin_rows: 1,
+        partial_fields: ["gross_margin_pct"],
+      },
+    });
+    expect(text(container)).toContain("إيراد بنود الشهر صفر");
+    expect(text(container)).not.toContain("0%");
   });
 });
 
-describe("FinancialKPIRow — بنود موجودة بس غير صالحة للحساب", () => {
-  const invalid = {
-    ...base,
-    grossMarginValue: null,
-    grossMarginPct: null,
-    integrity: {
-      code: "DASHBOARD_DATA_INCOMPLETE",
-      margin_rows: 2,
-      suspect_rows: 1,
-      partial_fields: ["gross_margin_value", "gross_margin_pct"],
-    },
-  };
-
-  it("الشريحة بتقول «غير صالحة للحساب» والعدد، مش «مفيش بنود»", () => {
-    const { container } = render(
-      <FinancialKPIRow isLoading={false} data={invalid} />,
+describe("السبب الغائب أو غير المعروف مش سبب", () => {
+  it("integrity موجودة بلا margin_state: «سبب غير متاح» مش «صفوف مشتبهة»", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: null,
+      grossMarginPct: null,
+      integrity: {
+        code: "DASHBOARD_DATA_INCOMPLETE",
+        suspect_rows: 0,
+        partial_fields: ["gross_margin_value", "gross_margin_pct"],
+      },
+    });
+    expect(marginCard(container)?.getAttribute("data-margin-state")).toBe(
+      "unknown",
     );
-    const chip = Array.from(container.querySelectorAll("button")).find((b) =>
-      (b.textContent ?? "").includes("الهامش"),
-    );
-    expect(chip?.textContent).toContain("بنود غير صالحة للحساب");
-    expect(chip?.textContent).toContain("1");
-    expect(chip?.textContent).not.toContain("مفيش بنود");
+    expect(text(container)).toContain("سبب الحجب مش متاح");
+    expect(text(container)).not.toContain("غير صالحة للحساب");
+    expect(text(container)).not.toContain("مش معتمدة");
   });
 
-  it("الكارت بيفرّق بين الحالتين في السبب", () => {
-    const { container } = render(
-      <FinancialKPIRow isLoading={false} data={invalid} />,
+  it("حالة من الخادم مش معروفة للعرض: «سبب غير متاح» مش استنتاج", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: null,
+      grossMarginPct: null,
+      integrity: {
+        code: "DASHBOARD_SOMETHING_NEW",
+        margin_state: "future_state_v2",
+        suspect_rows: 1,
+        partial_fields: ["gross_margin_value", "gross_margin_pct"],
+      },
+    });
+    expect(marginCard(container)?.getAttribute("data-margin-state")).toBe(
+      "unknown",
     );
-    const card = marginCard(container);
-    expect(card?.getAttribute("title")).toContain("غير صالحة للحساب");
-    expect(card?.getAttribute("title")).not.toContain("مفيش بنود");
+    expect(text(container)).toContain("سبب الحجب مش متاح");
+    // العداد بيقول صف مشتبه، وبرضه ممنوع يخترع السبب من العداد.
+    expect(text(container)).not.toContain("غير صالحة للحساب");
   });
 
-  it("صفر بنود فعلًا لسه بيقول «مفيش بنود»", () => {
-    const { container } = render(
-      <FinancialKPIRow
-        isLoading={false}
-        data={{
-          ...base,
-          grossMarginValue: null,
-          grossMarginPct: null,
-          integrity: {
-            code: null,
-            margin_rows: 0,
-            suspect_rows: 0,
-            partial_fields: ["gross_margin_value", "gross_margin_pct"],
-          },
-        }}
-      />,
+  it("integrity غايبة خالص: نفس الشيء", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: null,
+      grossMarginPct: null,
+      integrity: null,
+    });
+    expect(marginCard(container)?.getAttribute("data-margin-state")).toBe(
+      "unknown",
     );
-    const card = marginCard(container);
-    expect(card?.getAttribute("title")).toContain("مفيش بنود");
+    expect(text(container)).toContain("سبب الحجب مش متاح");
+  });
+
+  it("integrity غايبة والرقم سليم: مفيش سبب يتقال", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: 250,
+      grossMarginPct: 25,
+      integrity: null,
+    });
+    expect(marginCard(container)?.getAttribute("data-margin-state")).toBe(
+      "complete",
+    );
+    expect(text(container)).not.toContain("سبب الحجب مش متاح");
+  });
+});
+
+describe("«كامل» مع نسبة محجوبة لازم يبقى معاه سببه", () => {
+  it("حالة complete والنسبة null: السبب بيظهر مع الرقم", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: 250,
+      grossMarginPct: null,
+      integrity: {
+        code: null,
+        margin_state: "complete",
+        partial_fields: ["gross_margin_pct"],
+      },
+    });
+    expect(marginCard(container)?.getAttribute("data-margin-state")).toBe(
+      "pct_withheld",
+    );
+    expect(text(container)).toContain("250");
+    expect(text(container)).toContain("النسبة غير متاحة");
+  });
+});
+
+describe("الشريحة على الموبايل", () => {
+  it("السبب نص ظاهر في الشريحة، والشريحة ليها حد أقصى للعرض", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: null,
+      grossMarginPct: null,
+      integrity: {
+        code: "DASHBOARD_DATA_INCOMPLETE",
+        margin_state: "suspect_rows",
+        suspect_rows: 1,
+        margin_rows: 2,
+        partial_fields: ["gross_margin_value", "gross_margin_pct"],
+      },
+    });
+    const chipEl = chip(container);
+    // السبب الكامل ظاهر كنص (مش في title بس) — الموبايل ماعندهوش hover.
+    expect(chipEl?.textContent).toContain("الهامش محجوب");
+    expect(chipEl?.className).toContain("max-w-");
+    const noteSpan = Array.from(chipEl?.querySelectorAll("span") ?? []).find(
+      (s) => (s.textContent ?? "").includes("الهامش محجوب"),
+    );
+    expect(noteSpan?.className).toContain("whitespace-normal");
+    expect(noteSpan?.className).toContain("text-2xs");
+  });
+
+  it("الكارت على المكتب بيعرض السبب في سطر ظاهر مش في تلميح بس", () => {
+    const { container } = renderWith({
+      ...base,
+      grossMarginValue: null,
+      grossMarginPct: null,
+      integrity: {
+        code: "DASHBOARD_MARGIN_PENDING_APPROVAL",
+        margin_state: "pending_approval",
+        margin_rows: 0,
+        month_items_unapproved: 1,
+        partial_fields: ["gross_margin_value", "gross_margin_pct"],
+      },
+    });
+    expect(text(container)).toContain("مش معتمدة");
+    expect(marginCard(container)?.getAttribute("title")).toBeTruthy();
   });
 });
