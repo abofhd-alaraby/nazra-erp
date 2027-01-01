@@ -36,7 +36,7 @@ function getRating(
   return "poor";
 }
 
-let metricsStore: PerformanceMetrics = {
+const metricsStore: PerformanceMetrics = {
   fcp: null,
   lcp: null,
   cls: null,

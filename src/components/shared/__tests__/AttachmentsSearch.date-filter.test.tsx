@@ -20,10 +20,7 @@ function clickDay(day: string) {
 describe("AttachmentsSearch — date filter", () => {
   it("keeps the calendar closed until the filter panel is opened", () => {
     render(
-      <AttachmentsSearch
-        filters={defaultFilters}
-        onFiltersChange={() => {}}
-      />,
+      <AttachmentsSearch filters={defaultFilters} onFiltersChange={() => {}} />,
     );
     expect(screen.queryAllByRole("gridcell").length).toBe(0);
   });

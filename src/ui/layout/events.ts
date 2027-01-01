@@ -16,7 +16,7 @@ export function createShellEventBus(): ShellEventBus {
           l(payload);
         } catch (err) {
           // Listener failures must never break the Shell.
-          // eslint-disable-next-line no-console -- allow-console: sink/logger
+
           console.error(`[ui-shell] listener for "${event}" threw`, err);
         }
       }

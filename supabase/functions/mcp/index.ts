@@ -3,7 +3,7 @@
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
 // <define:import.meta.env>
-var define_import_meta_env_default = {
+const define_import_meta_env_default = {
   MODE: "production",
   BASE_URL: "/",
   DEV: false,
@@ -28,7 +28,7 @@ function supabaseForUser(ctx) {
     },
   );
 }
-var list_customers_default = defineTool({
+const list_customers_default = defineTool({
   name: "list_customers",
   title: "List customers",
   description:
@@ -103,7 +103,7 @@ function supabaseForUser2(ctx) {
     },
   );
 }
-var list_recent_invoices_default = defineTool2({
+const list_recent_invoices_default = defineTool2({
   name: "list_recent_invoices",
   title: "List recent invoices",
   description:
@@ -170,7 +170,7 @@ function supabaseForUser3(ctx) {
     },
   );
 }
-var search_products_default = defineTool3({
+const search_products_default = defineTool3({
   name: "search_products",
   title: "Search products",
   description:
@@ -221,10 +221,10 @@ var search_products_default = defineTool3({
 });
 
 // src/lib/mcp/index.ts
-var projectRef =
+const projectRef =
   define_import_meta_env_default.VITE_SUPABASE_PROJECT_ID ??
   "project-ref-unset";
-var mcp_default = defineMcp({
+const mcp_default = defineMcp({
   name: "nazra-erp-mcp",
   title: "Nazra ERP",
   version: "0.1.0",

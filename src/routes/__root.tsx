@@ -243,7 +243,6 @@ function RootErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
 
   useEffect(() => {
-    // eslint-disable-next-line no-console
     console.error(error);
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);

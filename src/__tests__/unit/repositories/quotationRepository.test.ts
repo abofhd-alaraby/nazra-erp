@@ -22,12 +22,10 @@ describe("quotationRepository.create — atomic RPC contract", () => {
     fromMock.mockReturnValueOnce({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          single: vi
-            .fn()
-            .mockResolvedValue({
-              data: { id: "new-quote-id", quote_number: "Q-0001" },
-              error: null,
-            }),
+          single: vi.fn().mockResolvedValue({
+            data: { id: "new-quote-id", quote_number: "Q-0001" },
+            error: null,
+          }),
         }),
       }),
     });
@@ -103,12 +101,10 @@ describe("quotationRepository.create — atomic RPC contract", () => {
     fromMock.mockReturnValueOnce({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
-          single: vi
-            .fn()
-            .mockResolvedValue({
-              data: { id: "q", quote_number: "" },
-              error: null,
-            }),
+          single: vi.fn().mockResolvedValue({
+            data: { id: "q", quote_number: "" },
+            error: null,
+          }),
         }),
       }),
     });

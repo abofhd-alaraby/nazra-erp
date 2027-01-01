@@ -45,7 +45,6 @@ export interface InvoicePagination {
   pageSize: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function applyFilters<
   T extends {
     ilike: (...a: any[]) => any;

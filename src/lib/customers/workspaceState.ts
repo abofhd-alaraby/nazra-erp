@@ -124,7 +124,7 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
 /** Removes bidi/zero-width markers and control chars, trims, caps length. */
 export function cleanText(v: unknown, max: number): string | undefined {
   if (typeof v !== "string") return undefined;
-  // eslint-disable-next-line no-control-regex
+
   const s = v
     .replace(
       /[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,

@@ -24,7 +24,7 @@ export class Instant {
 
   static fromISOString(iso: string): Instant {
     // Deserialization boundary — permitted use of `new Date(arg)`.
-    // eslint-disable-next-line no-restricted-syntax
+
     const ms = new Date(iso).getTime();
     if (Number.isNaN(ms)) {
       throw new RangeError(`Instant.fromISOString: invalid ISO-8601: ${iso}`);
@@ -38,7 +38,7 @@ export class Instant {
 
   toISOString(): string {
     // Deserialization/serialization helper — permitted construction with arg.
-    // eslint-disable-next-line no-restricted-syntax
+
     return new Date(this.epochMillis).toISOString();
   }
 

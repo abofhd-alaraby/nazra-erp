@@ -61,7 +61,6 @@ export interface BlockedCustomer {
 // Filter Helper
 // ============================================
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function applyFilters<
   T extends {
     or: (...args: any[]) => any;
@@ -424,7 +423,7 @@ export const customerRepository = {
     const params: Record<string, unknown> = { _customer_id: customerId };
     if (opts.dateFrom) params._date_from = opts.dateFrom;
     if (opts.dateTo) params._date_to = opts.dateTo;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
     const { data, error } = await supabase.rpc(
       "get_customer_statement",
       params as any,
