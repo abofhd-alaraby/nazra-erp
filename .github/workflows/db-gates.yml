@@ -9,13 +9,18 @@ name: DB gates
 # Docker is available on the runner). No secret, no shared database: asking some
 # other database what it looks like goes green on a stale schema.
 
-# push is limited to main on purpose: a push to a branch with an open pull
-# request would start a second identical run on the same commit, and two runs on
-# one runner fight over the fixed Supabase ports (54322/tcp), which turns a gate
-# into a coin flip. Pull requests run on every branch.
+# Every branch push runs the gates, not only main. It used to be main-only, and the
+# effect was that a branch like fix/deploy-target-guard never ran them on push: every
+# run on it was a manual dispatch. A gate that only runs when someone remembers to
+# press a button is not a gate.
+#
+# The hazard that motivated main-only is a second identical run on the same commit
+# (a push plus a pull request) fighting over the fixed Supabase ports (54322/tcp).
+# The concurrency group below is keyed on the commit sha with cancel-in-progress, so
+# one run per commit survives; the two do not race.
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
