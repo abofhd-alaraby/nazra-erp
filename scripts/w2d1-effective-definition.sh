@@ -52,6 +52,45 @@ if ! diff -q /tmp/w2d1-bundle-body.sql /tmp/w2d1-effective-body.sql >/dev/null; 
   exit 1
 fi
 
+# (مراجعة 101) خصائص التوقيع والأمان والمنح والغلاف — التعريف نص مش كفاية:
+# الدالة ممكن تكون بنفس النص وبلا security definer أو بلا search_path مثبّت.
+PROPS=$(psql "$DB" -X -tA -c "
+  select string_agg(k || '=' || v, E'\n' order by k) from (
+    select 'language' k, l.lanname v from pg_proc p join pg_language l on l.oid = p.prolang where p.oid = to_regprocedure('$TARGET')
+    union all select 'security_definer', p.prosecdef::text from pg_proc p where p.oid = to_regprocedure('$TARGET')
+    union all select 'volatility', p.provolatile::text from pg_proc p where p.oid = to_regprocedure('$TARGET')
+    union all select 'config', coalesce(array_to_string(p.proconfig, ','), '') from pg_proc p where p.oid = to_regprocedure('$TARGET')
+    union all select 'arguments', pg_get_function_arguments(p.oid) from pg_proc p where p.oid = to_regprocedure('$TARGET')
+    union all select 'result', pg_get_function_result(p.oid) from pg_proc p where p.oid = to_regprocedure('$TARGET')
+    union all select 'owner', pg_get_userbyid(p.proowner) from pg_proc p where p.oid = to_regprocedure('$TARGET')
+    union all select 'acl', coalesce(array_to_string(p.proacl, ','), 'NULL') from pg_proc p where p.oid = to_regprocedure('$TARGET')
+  ) s")
+echo "EFFECTIVE-DEFINITION: الخصائص النافذة:"
+printf '%s\n' "$PROPS" | sed 's/^/  /'
+check_prop() { # key expected
+  local got
+  got=$(printf '%s\n' "$PROPS" | sed -n "s/^$1=//p")
+  if [ "$got" != "$2" ]; then
+    echo "::error::W2-D1 effective: الخاصية $1 = «$got» مش «$2»"
+    exit 1
+  fi
+}
+check_prop language plpgsql
+check_prop security_definer true
+check_prop volatility s
+check_prop arguments ""
+check_prop result jsonb
+if ! printf '%s\n' "$PROPS" | grep -q '^config=.*search_path=public'; then
+  echo "::error::W2-D1 effective: search_path مش مثبّت على public"; exit 1
+fi
+# الغلاف: لو الدالة العامة غلاف، لازم الهدف يكون الجسم الداخلي والغلاف يفضل بيناديه.
+if psql "$DB" -X -tA -c "select pg_get_functiondef('public.get_dashboard_overview()'::regprocedure)" | grep -q '_money_impl_get_dashboard_overview'; then
+  if [ "$TARGET" != "public._money_impl_get_dashboard_overview()" ]; then
+    echo "::error::W2-D1 effective: الغلاف موجود والهدف النافذ مش الجسم الداخلي ($TARGET)"; exit 1
+  fi
+  echo "EFFECTIVE-DEFINITION: وضع الغلاف — الهدف هو الجسم الداخلي والغلاف بيناديه"
+fi
+
 # العلامات في النص **النافذ**: مش في الملف، ولا في تعليق.
 for pat in "ii.tenant_id = v_tenant" "p.tenant_id = v_tenant" "get_current_tenant()" "'integrity'" "'basis_rows'" "'unknown_cost_rows'" "v_line_revenue"; do
   if ! grep -qF "$pat" /tmp/w2d1-effective-body.sql; then

@@ -58,6 +58,8 @@ export interface DashboardIntegrity {
   basis_rows?: number;
   /** margin rows whose product cost is unknown and entered the margin as zero */
   unknown_cost_rows?: number;
+  /** how many line items the month's margin is computed from (0 = no lines at all) */
+  margin_rows?: number;
   /** which revenue figure the margin percentage is divided by */
   margin_basis?: string | null;
   /** fields the server withheld — these are absent, not zero */

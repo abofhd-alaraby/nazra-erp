@@ -108,6 +108,8 @@ const MARGIN_BOTH_WITHHELD_REASON =
 const MARGIN_PCT_WITHHELD_REASON =
   "النسبة غير متاحة: بسط النسبة ومقامها من مجموعتين مختلفتين. قيمة الهامش نفسها متاحة.";
 const MARGIN_ESTIMATED_HINT = "تقديري — فيه تكلفة غير معروفة";
+const MARGIN_NO_ROWS_REASON =
+  "مفيش بنود في الشهر ده، فالنسبة مش محسوبة. ده مش صفر: صفر هامش معناه بنود موجودة وهامشها صفر.";
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
@@ -218,6 +220,18 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   const pctWithheld = data.grossMarginPct == null || partialFields.includes("gross_margin_pct");
   const valueWithheld = data.grossMarginValue == null || partialFields.includes("gross_margin_value");
   const marginEstimated = estimatedFields.includes("gross_margin_value");
+  const basisRows = data.integrity?.basis_rows ?? 0;
+  const noMarginRows = data.integrity?.margin_rows === 0;
+  // (مراجعة 101) النسبة محسوبة على إيراد البنود، ورقم الإيراد المعروض على الشاشة
+  // إجمالي فواتير. الفرق بيتقال مكتوب بدل ما الرقمين يبانوا من غير تفسير.
+  const marginBasisNote =
+    data.integrity?.margin_basis === "line_items"
+      ? `نسبة الهامش على إيراد البنود (سعر البند × الكمية)، مش على إجمالي الفواتير${
+          basisRows > 0
+            ? ` — و${basisRows} فاتورة إجماليها مختلف عن مجموع بنودها (خصم أو ضريبة أو بنود ناقصة)`
+            : ""
+        }.`
+      : null;
 
   const cards: KpiCard[] = [
     {
@@ -272,7 +286,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
             }
           : {
               value: "غير متاح",
-              title: MARGIN_BOTH_WITHHELD_REASON,
+              title: noMarginRows ? MARGIN_NO_ROWS_REASON : MARGIN_BOTH_WITHHELD_REASON,
               hint: "بيانات ناقصة — مش صفر",
               tone: "info",
               integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",
@@ -375,6 +389,16 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
             icon={c.icon}
             tone={c.tone}
             href={c.href}
+            // (مراجعة 101) تلميح النقص/التقدير لازم يبان على الموبايل كمان:
+            // علامة قصيرة في الشريحة + السبب الكامل في title/aria-label.
+            marker={
+              c.estimated
+                ? "تقديري"
+                : c.integrityCode
+                  ? "ناقص"
+                  : undefined
+            }
+            hint={c.title ?? c.hint}
           />
         ))}
       </div>
@@ -387,6 +411,14 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
           <KpiCardView key={c.label} card={c} />
         ))}
       </div>
+      {marginBasisNote && (
+        <p
+          data-margin-basis={data.integrity?.margin_basis ?? undefined}
+          className="mt-1 text-3xs text-muted-foreground"
+        >
+          {marginBasisNote}
+        </p>
+      )}
       <BasisNote figure="salesOutstanding" className="hidden md:block mt-1" />
     </>
   );

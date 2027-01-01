@@ -137,6 +137,22 @@ expect_eq "T9c تكلفة معروفة ⇒ مفيش حقل تقديري" '"estim
 expect_eq "T9d التكلفة المجهولة في الحالة الأساسية = ١" '"unknown_cost_rows": 1' "$(printf '%s' "$OUT_C" | grep -o '\"unknown_cost_rows\": [0-9]*')"
 expect_eq "T9e الهامش اللي فيه تكلفة مجهولة متعلَّم كتقديري" '"estimated_fields": ["gross_margin_value"]' "$(printf '%s' "$OUT_C" | grep -o '\"estimated_fields\": \[[^]]*\]')"
 
+# T15 (مراجعة 101) شهر بلا بنود مش هامش صفر: الحقلين بيتحجبوا، والرد بيقول
+# `margin_rows = 0` — الصفر الحقيقي ليه بنود، وغياب البنود مش رقم.
+OUT_EMPTY=$(probe "")
+expect_eq "T15 شهر بلا بنود ⇒ الهامش محجوب مش صفر" '"gross_margin_value": null' "$(margin_of "$OUT_EMPTY")"
+expect_eq "T15b النسبة محجوبة كمان" '"gross_margin_pct": null' "$(printf '%s' "$OUT_EMPTY" | grep -o '\"gross_margin_pct\": [^,}]*')"
+expect_eq "T15c عدد بنود الشهر = ٠ في الرد" '"margin_rows": 0' "$(printf '%s' "$OUT_EMPTY" | grep -o '\"margin_rows\": [0-9]*')"
+expect_eq "T15d الحقلين مذكورين كمتخطّيين" '"partial_fields": ["gross_margin_value", "gross_margin_pct"]' "$(printf '%s' "$OUT_EMPTY" | grep -o '\"partial_fields\": \[[^]]*\]')"
+
+# T16 (مراجعة 101) بند بلا منتج: الشيّمة نفسها بتمنع الحالة — `invoice_items.product_id`
+# عمود NOT NULL — فالسطر اللي مالوش منتج مش قابل للتكوين. اللي بيفضل قابل للحصول هو
+# منتج **مش موجود لشركتنا** (وده مسار المشتبه المحجوب، T2) أو صنف تكلفته مش مسجلة
+# (T9d). عدّاد التكلفة المجهولة بيغطي الاتنين: شرطه `p.cost_price IS NULL`، وده صحيح
+# كمان لما p.id فاضي — مش بس لما الصنف موجود وتكلفته ناقصة.
+NOPROD_NULLABLE=$("${PSQL[@]}" -c "select is_nullable from information_schema.columns where table_schema='public' and table_name='invoice_items' and column_name='product_id'")
+expect_eq "T16 الشيّمة بتمنع بند بلا منتج (product_id NOT NULL)" 'NO' "$NOPROD_NULLABLE"
+
 # T10 (مراجعة #96) سطر اللوج مش مكرر: نداءين في نفس المعاملة ⇒ سطر واحد.
 # القياس على stderr بتاع psql بعد ما نرفع client_min_messages لـlog.
 LOG_OUT=$(printf "begin;\nset local client_min_messages to log;\nselect set_config('request.jwt.claim.sub','$U_ADMIN',true);\n%s\n%s\nset local role authenticated;\nselect public.get_dashboard_overview();\nselect public.get_dashboard_overview();\nrollback;" "$CLEAN" "$(suspect '33333333-0000-0000-0000-0000000000e3' L 'now()')" | "${PSQL[@]}" -f - 2>&1)
@@ -172,11 +188,17 @@ expect_out "T12b الشركة ظاهرة والكود في مكانه" 'DASHBOAR
 NODEF_INVARIANT=$("${PSQL[@]}" -c "select count(*) from public.user_tenants where is_default is not true")
 expect_eq "T13 كل العضويات في القاعدة محدَّدة كافتراضية" '0' "$NODEF_INVARIANT"
 
-# T13b الحالة القصوى: لو العضوية اتكتبت بلا افتراضية (بتخطي المشغّل، زي استرجاع
-# نسخة قديمة)، اللوحة بترجّع no_tenant — تغيير سلوكي معلن ومقيس، مش لوحة فاضية.
-OUT_NODEF=$(printf "begin;\nset local session_replication_role = replica;\ninsert into public.profiles(id,full_name,is_active) values ('dddddddd-0000-0000-0000-000000000001','W2 NoDefault',true) on conflict (id) do nothing;
-insert into public.user_tenants(user_id,tenant_id,role,is_default) values ('dddddddd-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','admin',false);\nset local session_replication_role = origin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','dddddddd-0000-0000-0000-000000000001',true);\nselect public.get_dashboard_overview()::text;\nrollback;" | "${PSQL[@]}" -f - 2>&1)
-expect_out "T13b عضوية بلا افتراضية (حالة استرجاع) ⇒ no_tenant" '"error": "no_tenant"' "$OUT_NODEF"
+# T13b الحالة القصوى: عضوية مكتوبة **صراحة** بلا افتراضية، بتخطي المشغّل (زي استرجاع
+# نسخة قديمة). بنثبت أولًا إن الصف اتكتب بلا افتراضية فعلًا، وبعدها نقيس رد اللوحة.
+NODEF_SETUP="begin;
+set local session_replication_role = replica;
+insert into public.profiles(id,full_name,is_active) values ('dddddddd-0000-0000-0000-000000000001','W2 NoDefault',true) on conflict (id) do nothing;
+insert into public.user_tenants(user_id,tenant_id,role,is_default) values ('dddddddd-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','admin',false);
+set local session_replication_role = origin;"
+NODEF_ROW=$(printf "%s\nselect count(*) from public.user_tenants where user_id='dddddddd-0000-0000-0000-000000000001' and is_default = false;\nrollback;" "$NODEF_SETUP" | "${PSQL[@]}" -f - 2>&1 | tail -1)
+expect_eq "T13b العضوية اتكتبت بلا افتراضية فعلًا" '1' "$NODEF_ROW"
+OUT_NODEF=$(printf "%s\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','dddddddd-0000-0000-0000-000000000001',true);\nselect public.get_dashboard_overview()::text;\nrollback;" "$NODEF_SETUP" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T13c عضوية بلا افتراضية ⇒ no_tenant" '"error": "no_tenant"' "$OUT_NODEF"
 
 # T14 (مراجعة #101، البند ٩) الحساب الموقوف: is_active = false ⇒ ACCOUNT_INACTIVE،
 # مش لوحة فاضية. التعديل بيترجع بعده في كل الحالات.

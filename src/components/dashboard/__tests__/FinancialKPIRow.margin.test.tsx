@@ -118,3 +118,88 @@ describe("FinancialKPIRow — الهامش المحجوب جزئيًا", () => {
     expect(marginCard(container)?.getAttribute("data-estimated")).toBe("");
   });
 });
+
+describe("FinancialKPIRow — الموبايل والأساس", () => {
+  it("الشريحة المحمولة بتحمل علامة «ناقص» والسبب في title", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: null,
+          grossMarginPct: null,
+          integrity: {
+            code: "DASHBOARD_DATA_INCOMPLETE",
+            partial_fields: ["gross_margin_value", "gross_margin_pct"],
+            suspect_rows: 1,
+          },
+        }}
+      />,
+    );
+    const chip = Array.from(container.querySelectorAll("button")).find((b) =>
+      (b.textContent ?? "").includes("الهامش"),
+    );
+    expect(chip?.textContent).toContain("ناقص");
+    expect(chip?.getAttribute("title")).toBeTruthy();
+    expect(chip?.getAttribute("aria-label")).toContain("ناقص");
+  });
+
+  it("الشريحة المحمولة بتحمل علامة «تقديري» لما التكلفة مجهولة", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: 250,
+          grossMarginPct: 25,
+          integrity: { code: null, estimated_fields: ["gross_margin_value"] },
+        }}
+      />,
+    );
+    const chip = Array.from(container.querySelectorAll("button")).find((b) =>
+      (b.textContent ?? "").includes("الهامش"),
+    );
+    expect(chip?.textContent).toContain("تقديري");
+  });
+
+  it("أساس النسبة مكتوب، وعدد الفواتير المختلفة بيتقال", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: 250,
+          grossMarginPct: 25,
+          integrity: {
+            code: null,
+            margin_basis: "line_items",
+            basis_rows: 3,
+          },
+        }}
+      />,
+    );
+    const note = container.querySelector("[data-margin-basis]");
+    expect(note?.textContent).toContain("إيراد البنود");
+    expect(note?.textContent).toContain("3");
+  });
+
+  it("شهر بلا بنود: السبب بيقول مفيش بنود مش «بنود شركة تانية»", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: null,
+          grossMarginPct: null,
+          integrity: {
+            code: null,
+            margin_rows: 0,
+            partial_fields: ["gross_margin_value", "gross_margin_pct"],
+          },
+        }}
+      />,
+    );
+    const card = marginCard(container);
+    expect(card?.getAttribute("title")).toContain("مفيش بنود");
+  });
+});

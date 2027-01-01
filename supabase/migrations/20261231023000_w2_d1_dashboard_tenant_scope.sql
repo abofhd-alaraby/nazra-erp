@@ -95,6 +95,7 @@ DECLARE
   v_suspect int := 0;
   v_basis_rows int := 0;
   v_unknown_cost int := 0;
+  v_margin_rows int := 0;
   v_thirty timestamptz := now() - interval '30 days';
   v_sixty timestamptz := now() - interval '60 days';
   v_ninety timestamptz := now() - interval '90 days';
@@ -198,21 +199,16 @@ BEGIN
          FROM invoice_items ii
         WHERE ii.invoice_id = inv.id AND ii.tenant_id = v_tenant);
 
-  -- (مراجعة #96) سطر لوج واحد لكل شركة في المعاملة الواحدة — اللوحة بتتنادى كتير،
-  -- وتكرار نفس السطر مش بيضيف دليل، بيغرق اللي بيدوّر.
-  IF v_suspect > 0 OR v_basis_rows > 0 OR v_unknown_cost > 0 THEN
-    IF coalesce(current_setting('w2d1.integrity_logged', true), '') IS DISTINCT FROM v_tenant::text THEN
-      RAISE LOG 'DASHBOARD_INTEGRITY: شركة % — بنود مشتبهة % · فواتير إجماليها مش أساس بنودها % · صفوف تكلفتها مجهولة %', v_tenant, v_suspect, v_basis_rows, v_unknown_cost;
-      PERFORM set_config('w2d1.integrity_logged', v_tenant::text, true);
-    END IF;
-  END IF;
-
   IF v_suspect = 0 THEN
     -- البسط والمقام من نفس الاستعلام ونفس الصفوف: هامش البنود وإيراد البنود.
+    -- (مراجعة #101) `p.cost_price IS NULL` بيغطي حالتين: صنف تكلفته مش مسجلة، وبند
+    -- **بلا منتج** (p.id فاضي ⇒ تكلفته فاضية). الاتنين بيدخلوا الهامش بصفر، فالاتنين
+    -- بيتعدّوا في `unknown_cost_rows` — مش الأولى بس.
     SELECT COALESCE(SUM((ii.unit_price - COALESCE(p.cost_price, 0)) * ii.quantity), 0),
            COALESCE(SUM(ii.unit_price * ii.quantity), 0),
-           count(*) FILTER (WHERE p.id IS NOT NULL AND p.cost_price IS NULL)
-      INTO v_gross_margin_value, v_line_revenue, v_unknown_cost
+           count(*),
+           count(*) FILTER (WHERE p.cost_price IS NULL)
+      INTO v_gross_margin_value, v_line_revenue, v_margin_rows, v_unknown_cost
     FROM invoice_items ii
     JOIN invoices inv ON inv.id = ii.invoice_id
     LEFT JOIN products p ON p.id = ii.product_id AND p.tenant_id = v_tenant
@@ -221,15 +217,34 @@ BEGIN
       AND inv.created_at >= v_month_start
       AND public.is_approved_invoice(inv.status, inv.approval_status);
 
-    -- نسبة على نفس الأساس: نفس صفوف البسط في المقام.
-    v_gross_margin_pct := CASE WHEN v_line_revenue > 0
-      THEN ROUND((v_gross_margin_value / v_line_revenue * 100)::numeric, 1)
-      ELSE 0 END;
+    -- (مراجعة #101) شهر بلا بنود مش شهر بهامش صفر: الصفر رقم حقيقي، وغياب البنود
+    -- مش رقم. فالحقلين بيتحجبوا، والرد بيقول `margin_rows = 0` بدل ما يطبع ٠٪.
+    IF v_margin_rows = 0 THEN
+      v_gross_margin_value := NULL;
+      v_gross_margin_pct := NULL;
+      v_line_revenue := NULL;
+    ELSE
+      -- نسبة على نفس الأساس: نفس صفوف البسط في المقام.
+      v_gross_margin_pct := CASE WHEN v_line_revenue > 0
+        THEN ROUND((v_gross_margin_value / v_line_revenue * 100)::numeric, 1)
+        ELSE 0 END;
+    END IF;
   ELSE
     v_gross_margin_value := NULL;
     v_gross_margin_pct := NULL;
     v_line_revenue := NULL;
     v_unknown_cost := 0;
+    v_margin_rows := 0;
+  END IF;
+
+
+  -- (مراجعة #101) السطر بيتكتب **بعد** الحساب: العدّادات كانت بتتقرا قبله، فالسطر
+  -- كان بيقول صفر تكلفة مجهولة وهو لسه ما حسبهاش.
+  IF v_suspect > 0 OR v_basis_rows > 0 OR v_unknown_cost > 0 OR v_margin_rows = 0 THEN
+    IF coalesce(current_setting('w2d1.integrity_logged', true), '') IS DISTINCT FROM v_tenant::text THEN
+      RAISE LOG 'DASHBOARD_INTEGRITY: شركة % — بنود مشتبهة % · فواتير إجماليها مش أساس بنودها % · بنود تكلفتها مجهولة % · بنود الشهر %', v_tenant, v_suspect, v_basis_rows, v_unknown_cost, v_margin_rows;
+      PERFORM set_config('w2d1.integrity_logged', v_tenant::text, true);
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -251,9 +266,11 @@ BEGIN
       'suspect_rows', v_suspect,
       'basis_rows', v_basis_rows,
       'unknown_cost_rows', v_unknown_cost,
+      'margin_rows', v_margin_rows,
       'margin_basis', 'line_items',
       'partial_fields', CASE
         WHEN v_suspect > 0 THEN jsonb_build_array('gross_margin_value', 'gross_margin_pct')
+        WHEN v_margin_rows = 0 THEN jsonb_build_array('gross_margin_value', 'gross_margin_pct')
         ELSE '[]'::jsonb END,
       'estimated_fields', CASE
         WHEN v_unknown_cost > 0 THEN jsonb_build_array('gross_margin_value')
@@ -340,6 +357,11 @@ begin
   if _d !~ 'v_line_revenue' then raise exception 'W2-D1: النسبة لسه بتقارن أساسين (مفيش v_line_revenue)'; end if;
   if _d ~ 'v_gross_margin_value / v_mtd_revenue' then raise exception 'W2-D1: النسبة لسه بتقسم على إجمالي الفواتير'; end if;
   if _d !~ '''basis_rows''' then raise exception 'W2-D1: عدد الفواتير اللي إجماليها مش أساس بنودها مش ظاهر'; end if;
+  -- (مراجعة #101) العدّادات بتتقرا بعد الحساب: السطر بييجي بعد حساب الهامش.
+  if strpos(_d, 'DASHBOARD_INTEGRITY') < strpos(_d, 'v_gross_margin_pct :=') then
+    raise exception 'W2-D1: سطر الاتساق بيتكتب قبل حساب الهامش والتكلفة المجهولة';
+  end if;
+  if _d !~ '''margin_rows''' then raise exception 'W2-D1: عدد بنود الشهر مش ظاهر في الرد'; end if;
   -- (مراجعة #101، البند ٨) التكلفة المجهولة معلَّمة، مش صفر صامت.
   if _d !~ '''unknown_cost_rows''' or _d !~ '''estimated_fields''' then
     raise exception 'W2-D1: التكلفة المجهولة مش معلَّمة في الرد';

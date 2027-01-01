@@ -14,6 +14,7 @@
 --   seq   التسلسلات: المالك + علَم المنح
 --   idx   الفهارس: الاسم + التعريف
 --   con   القيود: الاسم + النوع + التعريف
+--   coldef الأعمدة: النوع + إلزامية القيمة + الافتراضي
 --   view  العروض: الاسم + التعريف
 -- مش مغطّى (مقصود، وبيتقال في التقرير): محتوى الجداول · الإحصاءات · الأدوار نفسها ·
 --   سياسات RLS على مستوى الأعمدة (مفيش في القاعدة) · إعدادات الخادم.
@@ -65,6 +66,18 @@ union all
 select 'con|'||n.nspname||'.'||c.relname||'|'||con.conname||'|'||con.contype::text||'|'||md5(pg_get_constraintdef(con.oid))
 from pg_constraint con join pg_class c on c.oid=con.conrelid join pg_namespace n on n.oid=c.relnamespace
 where n.nspname in ('public','private')
+union all
+-- (مراجعة 101) الأعمدة: النوع + إلزامية القيمة + الافتراضي. البصمة كانت بتغطي
+-- الجداول نفسها والقيود، مش شكل الأعمدة — فتغيير نوع عمود أو افتراضي كان بيعدّي.
+select 'coldef|'||n.nspname||'.'||c.relname||'.'||a.attname||'|'||
+       format_type(a.atttypid, a.atttypmod)||'|'||a.attnotnull||'|'||
+       md5(coalesce(pg_get_expr(ad.adbin, ad.adrelid), ''))
+from pg_attribute a
+join pg_class c on c.oid = a.attrelid
+join pg_namespace n on n.oid = c.relnamespace
+left join pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum
+where n.nspname in ('public','private') and c.relkind in ('r','p')
+  and a.attnum > 0 and not a.attisdropped
 union all
 select 'view|'||schemaname||'.'||viewname||'|'||md5(definition) from pg_views where schemaname in ('public','private')
 order by 1;

@@ -62,9 +62,12 @@ jobs:
           DBU=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
           if [ -z "$DBU" ]; then echo "::error::W2-D1: مقدرتش أقرا DB_URL"; exit 2; fi
           echo "DB_URL=$DBU" > /tmp/d1-dburl
-          psql "$DBU" -X -q -v ON_ERROR_STOP=1 -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET'); end \$\$"
+          # (مراجعة 101) العلامة مربوطة بتوكن التشغيل ده: البوابة بتولّده، بتحطه في علامة
+          # القاعدة، وبتسلّمه للتجهيز — فعلامة تشغيل قديم مش بتعدّي.
+          TOKEN="$(date -u +%Y%m%dT%H%M%S)-${GITHUB_RUN_ID:-local}-${RANDOM}"
+          psql "$DBU" -X -q -v ON_ERROR_STOP=1 -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET:' || '$TOKEN'); end \$\$"
           TARGET=$(psql "$DBU" -X -At -c "select current_database()")
-          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -v fixture_target="$TARGET" -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
+          if ! psql "$DBU" -X -q -v ON_ERROR_STOP=1 -v fixture_target="$TARGET" -v fixture_token="$TOKEN" -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
             echo "::error::W2-D1: بيانات الاختبار فشلت — $(grep -i error /tmp/d1-fixture.txt | head -2 | tr '\n' ' ' | cut -c1-600)"
             exit 1
           fi

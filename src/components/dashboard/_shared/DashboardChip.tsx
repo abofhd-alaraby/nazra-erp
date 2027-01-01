@@ -51,6 +51,10 @@ interface DashboardChipProps {
   tone?: ChipTone;
   href?: string;
   trend?: number | null;
+  /** short state badge shown in the chip itself (e.g. «تقديري» / «ناقص») */
+  marker?: string;
+  /** full reason, carried as title + aria-label so the compact strip still says why */
+  hint?: string;
 }
 
 /**
@@ -64,6 +68,8 @@ export const DashboardChip = memo(function DashboardChip({
   tone = "primary",
   href,
   trend,
+  marker,
+  hint,
 }: DashboardChipProps) {
   const navigate = useNavigate();
   const t = toneClasses[tone];
@@ -81,7 +87,8 @@ export const DashboardChip = memo(function DashboardChip({
         "text-foreground transition-all duration-200 active:scale-95",
         t.bg,
       )}
-      aria-label={`${label}: ${value}`}
+      title={hint}
+      aria-label={`${label}: ${value}${marker ? ` (${marker})` : ""}${hint ? ` — ${hint}` : ""}`}
     >
       <Icon className={cn("h-3.5 w-3.5 shrink-0", t.icon)} />
       <span className="truncate max-w-[110px]">{label}</span>
@@ -93,6 +100,11 @@ export const DashboardChip = memo(function DashboardChip({
       >
         {value}
       </span>
+      {marker && (
+        <span className="text-3xs font-bold text-muted-foreground shrink-0">
+          {marker}
+        </span>
+      )}
       {trend !== null && trend !== undefined && (
         <span
           className={cn(

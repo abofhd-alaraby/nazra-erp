@@ -1,23 +1,21 @@
 -- ============================================================================
 -- W2-D1 · بيانات التجهيز
 -- ----------------------------------------------------------------------------
--- حارس (مراجعة #101، البند ١): السكربت بيعدّل بيانات، فمحتاج **هدفًا مؤقتًا
--- محددًا تحديدًا إيجابيًا قبل أي كتابة**. الحارس القديم كان بيستنتج الأمان من
--- خصائص الاتصال (سوكيت محلي / شبكة خاصة)، وده مش تحديد هدف: أي قاعدة على شبكة
--- خاصة كانت بتعدّي، والقاعدة نفسها ما كانتش بتقول إنها هدف تجهيز.
+-- حارس (مراجعة 101، البند ١): السكربت بيعدّل بيانات، فمحتاج **هدفًا مؤقتًا
+-- محددًا تحديدًا إيجابيًا قبل أي كتابة**، وإثبات إن الهدف من نفس التشغيل ده.
 --
--- الشكل الجديد — تلات شروط إيجابية، كلها قبل أول كتابة:
---   ١) المشغّل بيسلّم اسم القاعدة اللي هو فاكر إنه بيكتب عليها:
---        psql -v fixture_target=<اسم القاعدة> -f scripts/w2d1-fixture.sql
---   ٢) الاسم ده لازم يطابق `current_database()` بالحرف.
---   ٣) القاعدة نفسها لازم تكون معلَّمة كهدف تجهيز: تعليق على القاعدة بنص
---      `W2D1-FIXTURE-TARGET`، بيحطه اللي بيبني القاعدة (البوابة/الهارنس)، مش
---      السكربت ده. قاعدة من غير العلامة = مفيش كتابة، حتى لو الاسم مطابق.
---   مفيش أي استنتاج من العنوان أو الشبكة أو اسم الدور.
+-- الشكل — تلات شروط إيجابية قبل أول كتابة:
+--   ١) المشغّل بيسلّم اسم القاعدة اللي فاكر إنه بيكتب عليها:
+--        psql -v fixture_target=<اسم القاعدة> -v fixture_token=<توكن> -f scripts/w2d1-fixture.sql
+--   ٢) الاسم لازم يطابق `current_database()` بالحرف.
+--   ٣) القاعدة لازم تكون معلَّمة **بنفس التوكن**: التعليق على القاعدة لازم يساوي
+--      `W2D1-FIXTURE-TARGET:<التوكن>`. اللي بيبني القاعدة بيحط العلامة بالتوكن ده
+--      في نفس التشغيل، فعلامة من تشغيل قديم مش بتعدّي. مفيش استنتاج من العنوان أو
+--      الشبكة أو اسم الدور.
 --
--- والأثر محصور في صفوف التجهيز: قبل أي كتابة بنقيس عدد الصفوف **اللي مش بتاعت
--- التجهيز** في كل جدول السكربت بيلمسه، وبعد الكتابة بنتأكد إن العدد ما اتغيّرش.
--- لو أي جدول اتغيّر فيه صف مش بتاعنا، المعاملة كلها بتتراجع.
+-- والأثر محصور في صفوف التجهيز: قبل أي كتابة بناخد **بصمة محتوى** (md5 لكل الصفوف
+-- اللي مش بتاعت التجهيز، مرتبة) في كل جدول بنلمسه، وبعد الكتابة بنقارن البصمة
+-- نفسها — مش عدد الصفوف: صف يتغيّر وصف يتضاف ممكن يحافظوا على العدد.
 -- ============================================================================
 \set ON_ERROR_STOP 1
 
@@ -28,12 +26,20 @@
     raise exception 'W2-D1 fixture: مفيش هدف معلن — لازم -v fixture_target=<اسم القاعدة>';
   end $$;
 \endif
+\if :{?fixture_token}
+  set w2d1.fixture_token = :'fixture_token';
+\else
+  do $$ begin
+    raise exception 'W2-D1 fixture: مفيش توكن — لازم -v fixture_token=<توكن التشغيل>';
+  end $$;
+\endif
 
 begin;
 
 do $$
 declare
   _declared text := current_setting('w2d1.fixture_target', true);
+  _token text := current_setting('w2d1.fixture_token', true);
   _marker text;
 begin
   if _declared is null or btrim(_declared) = '' then
@@ -43,41 +49,44 @@ begin
     raise exception 'W2-D1 fixture: الهدف المعلن (%) مش القاعدة المتصلة (%) — مفيش كتابة',
       _declared, current_database();
   end if;
+  if _token is null or btrim(_token) = '' then
+    raise exception 'W2-D1 fixture: توكن التشغيل فاضي — مفيش كتابة';
+  end if;
   select shobj_description(oid, 'pg_database') into _marker
     from pg_database where datname = current_database();
-  if _marker is distinct from 'W2D1-FIXTURE-TARGET' then
-    raise exception 'W2-D1 fixture: القاعدة % مش معلَّمة كهدف تجهيز (العلامة: %) — مفيش كتابة',
+  if _marker is distinct from 'W2D1-FIXTURE-TARGET:' || _token then
+    raise exception 'W2-D1 fixture: القاعدة % مش معلَّمة بتوكن التشغيل ده (العلامة: %) — مفيش كتابة',
       current_database(), coalesce(_marker, 'مفيش');
   end if;
 end $$;
 
--- بصمة الأثر: صفوف مش بتاعت التجهيز في كل جدول بنلمسه. بتتقارن بعد الكتابة.
-create temp table _w2d1_footprint (tbl text primary key, n bigint not null) on commit drop;
-insert into _w2d1_footprint(tbl, n)
-select 'invoice_items', count(*) from public.invoice_items
-  where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'invoices', count(*) from public.invoices
-  where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'products', count(*) from public.products
-  where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'customers', count(*) from public.customers
-  where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'fiscal_periods', count(*) from public.fiscal_periods
-  where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'user_roles', count(*) from public.user_roles
-  where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'custom_roles', count(*) from public.custom_roles
-  where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'user_tenants', count(*) from public.user_tenants
-  where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'tenants', count(*) from public.tenants
-  where id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')
-union all select 'auth.users', count(*) from auth.users
-  where id not in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000001','cccccccc-0000-0000-0000-000000000001')
-union all select 'profiles', count(*) from public.profiles
-  where id not in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000001','cccccccc-0000-0000-0000-000000000001')
-union all select 'rate_limit_config', count(*) from public.rate_limit_config
-  where id not in ('66666666-0000-0000-0000-000000000001');
+-- بصمة محتوى الصفوف اللي مش بتاعت التجهيز — بتتقارن بعد الكتابة.
+create temp table _w2d1_footprint (tbl text primary key, sig text not null) on commit drop;
+insert into _w2d1_footprint(tbl, sig)
+select 'invoice_items', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.invoice_items t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'invoices', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.invoices t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'products', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.products t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'customers', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.customers t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'fiscal_periods', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.fiscal_periods t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'user_roles', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.user_roles t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'custom_roles', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.custom_roles t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'user_tenants', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.user_tenants t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'tenants', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.tenants t where id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s
+union all select 'auth.users', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from auth.users t where id not in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000001','cccccccc-0000-0000-0000-000000000001')) s
+union all select 'profiles', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.profiles t where id not in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000001','cccccccc-0000-0000-0000-000000000001')) s
+union all select 'rate_limit_config', coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY')
+  from (select t::text as x from public.rate_limit_config t where id <> '66666666-0000-0000-0000-000000000001') s;
 
 delete from public.invoice_items where tenant_id in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222');
 delete from public.invoices where tenant_id in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222');
@@ -138,34 +147,31 @@ insert into public.invoice_items(id,invoice_id,product_id,quantity,unit_price,to
 insert into public.rate_limit_config(id,endpoint,tier,max_requests,window_seconds,is_active) values
  ('66666666-0000-0000-0000-000000000001','w2-test','default',1000,60,true);
 
--- التحقق النهائي: مفيش صف مش بتاع التجهيز اتغيّر.
+
+-- التحقق النهائي: مفيش صف مش بتاع التجهيز اتغيّر (بصمة المحتوى، مش العدد).
 do $$
-declare r record;
+declare r record; _now text;
 begin
-  for r in
-    select f.tbl, f.n as before_n,
-           case f.tbl
-             when 'invoice_items' then (select count(*) from public.invoice_items where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'invoices' then (select count(*) from public.invoices where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'products' then (select count(*) from public.products where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'customers' then (select count(*) from public.customers where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'fiscal_periods' then (select count(*) from public.fiscal_periods where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'user_roles' then (select count(*) from public.user_roles where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'custom_roles' then (select count(*) from public.custom_roles where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'user_tenants' then (select count(*) from public.user_tenants where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'tenants' then (select count(*) from public.tenants where id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222'))
-             when 'auth.users' then (select count(*) from auth.users where id not in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000001','cccccccc-0000-0000-0000-000000000001'))
-             when 'profiles' then (select count(*) from public.profiles where id not in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000001','cccccccc-0000-0000-0000-000000000001'))
-             when 'rate_limit_config' then (select count(*) from public.rate_limit_config where id not in ('66666666-0000-0000-0000-000000000001'))
-           end as after_n
-    from _w2d1_footprint f
-  loop
-    if r.before_n is distinct from r.after_n then
-      raise exception 'W2-D1 fixture: % اتغيّر فيه صف مش بتاع التجهيز (% ← %) — المعاملة بترجع',
-        r.tbl, r.before_n, r.after_n;
+  for r in select tbl, sig from _w2d1_footprint loop
+    _now := case r.tbl
+      when 'invoice_items' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.invoice_items t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'invoices' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.invoices t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'products' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.products t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'customers' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.customers t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'fiscal_periods' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.fiscal_periods t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'user_roles' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.user_roles t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'custom_roles' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.custom_roles t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'user_tenants' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.user_tenants t where tenant_id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'tenants' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.tenants t where id not in ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222')) s)
+      when 'auth.users' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from auth.users t where id not in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000001','cccccccc-0000-0000-0000-000000000001')) s)
+      when 'profiles' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.profiles t where id not in ('aaaaaaaa-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000001','cccccccc-0000-0000-0000-000000000001')) s)
+      when 'rate_limit_config' then (select coalesce(md5(string_agg(x, '|' order by x)), 'EMPTY') from (select t::text as x from public.rate_limit_config t where id <> '66666666-0000-0000-0000-000000000001') s)
+    end;
+    if _now is distinct from r.sig then
+      raise exception 'W2-D1 fixture: محتوى صفوف غير التجهيز في % اتغيّر — المعاملة بترجع', r.tbl;
     end if;
   end loop;
-  raise notice 'W2-D1 fixture: الهدف % معلن ومعلَّم · الأثر محصور في صفوف التجهيز', current_database();
+  raise notice 'W2-D1 fixture: الهدف % معلن ومعلَّم بتوكن التشغيل · بصمة صفوف غير التجهيز ما اتغيّرتش في % جدول', current_database(), (select count(*) from _w2d1_footprint);
 end $$;
 
 commit;
