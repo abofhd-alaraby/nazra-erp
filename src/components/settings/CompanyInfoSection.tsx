@@ -252,7 +252,7 @@ export function CompanyInfoSection({ onDataChange }: CompanyInfoSectionProps) {
               dir="ltr"
             />
             {formData.tax_rate == null ? (
-              <p className="text-xs text-amber-700">
+              <p className="text-xs text-warning-text">
                 غير محددة: الفواتير بتتحفظ بدون ضريبة، وترحيل أي مستند عليه
                 ضريبة مرفوض لحد ما تحدد النسبة.
               </p>

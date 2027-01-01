@@ -50,6 +50,9 @@ export const EXEMPTIONS = {
   user_offline_settings: "user-scoped (auth.uid)",
   user_preferences: "user-scoped (auth.uid)",
   user_sidebar_settings: "user-scoped (auth.uid)",
+  signup_attempts:
+    "pre-tenant by design — signup happens before a company exists; keyed by email and ip, " +
+    "no access for anon or authenticated (revoked), service_role only, RLS enabled",
 };
 
 const DB = process.env.SUPABASE_DB_URL || process.env.DB_URL;
