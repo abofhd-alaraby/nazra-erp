@@ -70,9 +70,13 @@ finish({ name: "my-gate", code: EXIT.clean, summary });
 | البوابة | الملف | `--selftest` |
 |---|---|---|
 | نسخ الترحيلات فريدة | `scripts/db/check-migration-versions.mjs` | — |
-| الترحيل المطبَّق مايتعدّلش | `scripts/db/check-migration-immutability.mjs` | ١٥ حالة، كل حالة بمخرجها الحرفي |
+| الترحيل المطبَّق مايتعدّلش | `scripts/db/check-migration-immutability.mjs` | ١٥ حالة، كل حالة بكودها ومخرجها الحرفي |
 | مفيش أمر psql في ترحيل | `scripts/db/check-migration-meta-commands.mjs` | — |
-| بصمات الحراس من الأساس المعلن | `scripts/db/check-guard-fingerprints.mjs` | ١٦ حالة |
+| بصمات الحراس من الأساس المعلن | `scripts/db/check-guard-fingerprints.mjs` | ٢٠ حالة، البوابة كعملية على ريبو حقيقي |
 | `DROP`+`CREATE` بلا `REVOKE` | `scripts/db/check-drop-function-revoke-pattern.mjs` | ٢٠ حالة |
 
 `npm run db:guards:selftest` بيشغّل التلاتة اللي عندها سلبي-تست.
+
+**السلبي-تست إفادة محلية، مش قياس مستقل.** كل الحالات كتبها اللي كتب البوابة، والمدخلات
+صناعية. الاختبار بيثبت إن البوابة بتعض على الحالات دي؛ مش إن التغطية كاملة. القياس
+المستقل حاجة تانية: مراجعة على الشجرة، أو تشغيل على مدخلات حد تاني جهّزها.

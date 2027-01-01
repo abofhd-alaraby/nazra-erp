@@ -481,7 +481,14 @@ function write() {
   ];
   for (const p of [...sealed.entries.keys()].sort())
     lines.push(`${sealed.entries.get(p)}  ${p}`);
-  writeFileSync(BASELINE, lines.join("\n") + "\n");
+  try {
+    writeFileSync(BASELINE, lines.join("\n") + "\n");
+  } catch (e) {
+    console.error(
+      `FAIL: cannot write ${BASELINE}: ${e.message}. The seal was computed and not recorded; this exits 2 (cannot check), not 1.`,
+    );
+    process.exit(EXIT.cannotCheck);
+  }
   console.log(
     `sealed ${BASELINE} at ${seal.sha} (tree ${tree.tree}): ${sealed.entries.size} migrations`,
   );
@@ -560,7 +567,17 @@ function declare() {
   }
   const body = declaredText.ok ? declaredText.text.replace(/\r$/, "") : "";
   const trimmed = body.endsWith("\n") || !body ? body : body + "\n";
-  appendFileSync(DECLARED, `${trimmed.endsWith("\n") ? "" : "\n"}${path}\t${reason}\n`);
+  try {
+    appendFileSync(
+      DECLARED,
+      `${trimmed.endsWith("\n") ? "" : "\n"}${path}\t${reason}\n`,
+    );
+  } catch (e) {
+    console.error(
+      `FAIL: cannot write ${DECLARED}: ${e.message}. The declaration was not recorded; this exits 2 (cannot check), not 1.`,
+    );
+    process.exit(EXIT.cannotCheck);
+  }
   console.log(`declared ${path} in ${DECLARED}`);
   process.exit(EXIT.clean);
 }
@@ -569,7 +586,11 @@ function selftest() {
   const root = mkdtempSync(join(tmpdir(), "migimm-"));
   const script = fileURLToPath(import.meta.url);
   const cases = [];
-  const add = (name, want, mutate) => cases.push({ name, want, mutate });
+  // Every case names the message it must produce. An exit code alone proves that
+  // something failed, not that the right thing failed: two different rules can
+  // both exit 1, and a case that trips the wrong one still reads PASS.
+  const add = (name, want, wantOut, mutate) =>
+    cases.push({ name, want, wantOut, mutate });
 
   const makeRepo = () => {
     const dir = mkdtempSync(join(root, "r-"));
@@ -634,88 +655,146 @@ function selftest() {
         GITHUB_STEP_SUMMARY: "",
       },
     });
-    return { code: r.status, out: (r.stdout ?? "").trimEnd(), err: (r.stderr ?? "").trimEnd() };
+    return {
+      code: r.status,
+      out: (r.stdout ?? "").trimEnd(),
+      err: (r.stderr ?? "").trimEnd(),
+    };
   };
 
-  add("a clean tree passes", 0, () => {});
-  add("an applied migration edited in the tree is rejected", 1, (fx) => {
-    writeFileSync(fx.a, "create table a();\n-- edited\n");
-  });
-  add("an applied migration deleted is rejected", 1, (fx) => {
+  add("a clean tree passes", 0, "OK: every applied migration is unchanged", () => {});
+  add(
+    "an applied migration edited in the tree is rejected",
+    1,
+    "applied migration was edited",
+    (fx) => {
+      writeFileSync(fx.a, "create table a();\n-- edited\n");
+    },
+  );
+  add("an applied migration deleted is rejected", 1, "applied migration is gone", (fx) => {
     rmSync(fx.a);
   });
-  add("a new migration, declared with a reason, passes", 0, (fx) => {
-    const p = join(fx.mig, "20260103000000_c.sql");
-    writeFileSync(p, "create table c();\n");
-    appendFileSync(
-      fx.declaredPath,
-      "supabase/migrations/20260103000000_c.sql\tnew table c, reviewed in this pull request\n",
-    );
-  });
-  add("a new migration that is not declared is rejected", 1, (fx) => {
-    writeFileSync(join(fx.mig, "20260103000000_c.sql"), "create table c();\n");
-  });
-  add("an empty baseline cannot be checked", 2, (fx) => {
+  add(
+    "a new migration, declared with a reason, passes",
+    0,
+    "OK: every applied migration is unchanged",
+    (fx) => {
+      writeFileSync(join(fx.mig, "20260103000000_c.sql"), "create table c();\n");
+      appendFileSync(
+        fx.declaredPath,
+        "supabase/migrations/20260103000000_c.sql\tnew table c, reviewed in this pull request\n",
+      );
+    },
+  );
+  add(
+    "a new migration that is not declared is rejected",
+    1,
+    "undeclared  supabase/migrations/20260103000000_c.sql",
+    (fx) => {
+      writeFileSync(join(fx.mig, "20260103000000_c.sql"), "create table c();\n");
+    },
+  );
+  add("an empty baseline cannot be checked", 2, "has no fingerprint lines", (fx) => {
     fx.writeBaseline([], false);
   });
-  add("a baseline with no declared commit cannot be checked", 2, (fx) => {
-    fx.writeBaseline([[fx.aSha, "supabase/migrations/20260101000000_a.sql"]], false);
-  });
-  add("a sealed commit that is not in this repository cannot be checked", 2, (fx) => {
-    fx.writeBaseline([[fx.aSha, "supabase/migrations/20260101000000_a.sql"]]);
-    const t = readText(fx.baselinePath).text.replace(fx.seal, "0".repeat(40));
-    writeFileSync(fx.baselinePath, t);
-  });
-  add("a baseline hash rewritten to match an edited file is rejected", 1, (fx) => {
-    writeFileSync(fx.a, "create table a();\n-- edited\n");
-    const edited = sha256Text(readText(fx.a).text);
-    fx.writeBaseline([
-      [edited, "supabase/migrations/20260101000000_a.sql"],
-      [fx.bSha, "supabase/migrations/20260102000000_b.sql"],
-    ]);
-  });
-  add("a baseline line the sealed commit does not have is rejected", 1, (fx) => {
-    fx.writeBaseline([
-      [fx.aSha, "supabase/migrations/20260101000000_a.sql"],
-      [fx.bSha, "supabase/migrations/20260102000000_b.sql"],
-      ["b".repeat(64), "supabase/migrations/20250101000000_gone.sql"],
-    ]);
-    writeFileSync(join(fx.mig, "20250101000000_gone.sql"), "create table gone();\n");
-  });
-  add("a sealed migration the baseline omits is rejected", 1, (fx) => {
-    const c = join(fx.mig, "20260103000000_c.sql");
-    writeFileSync(c, "create table c();\n");
-    fx.g("add", "-A");
-    fx.g("commit", "-qm", "third migration");
-    const seal2 = fx.g("rev-parse", "HEAD").stdout.trim();
-    const tree2 = fx.g("rev-parse", "HEAD^{tree}").stdout.trim();
-    // a snapshot that omits a file its own commit has
-    writeFileSync(
-      fx.baselinePath,
-      `# baseline_commit: ${seal2}\n# baseline_tree: ${tree2}\n${fx.aSha}  supabase/migrations/20260101000000_a.sql\n${fx.bSha}  supabase/migrations/20260102000000_b.sql\n`,
-    );
-  });
-  add("a declaration for a file that is not in the tree is rejected", 1, (fx) => {
-    appendFileSync(
-      fx.declaredPath,
-      "supabase/migrations/20260103000000_c.sql\tdeclared but never added\n",
-    );
-  });
-  add("a declaration for a file already in the baseline is rejected", 1, (fx) => {
-    appendFileSync(
-      fx.declaredPath,
-      "supabase/migrations/20260101000000_a.sql\talready applied\n",
-    );
-  });  add("outside a git repository it cannot check", 2, (fx) => {
+  add(
+    "a baseline with no declared commit cannot be checked",
+    2,
+    "does not name the commit it was sealed at",
+    (fx) => {
+      fx.writeBaseline(
+        [
+          [fx.aSha, "supabase/migrations/20260101000000_a.sql"],
+          [fx.bSha, "supabase/migrations/20260102000000_b.sql"],
+        ],
+        false,
+      );
+    },
+  );
+  add(
+    "a sealed commit that is not in this repository cannot be checked",
+    2,
+    "which is not a commit in this repository",
+    (fx) => {
+      const t = readText(fx.baselinePath).text.replace(fx.seal, "0".repeat(40));
+      writeFileSync(fx.baselinePath, t);
+    },
+  );
+  add(
+    "a baseline hash rewritten to match an edited file is rejected",
+    1,
+    "The baseline is not a snapshot of the commit it names.",
+    (fx) => {
+      writeFileSync(fx.a, "create table a();\n-- edited\n");
+      const edited = sha256Text(readText(fx.a).text);
+      fx.writeBaseline([
+        [edited, "supabase/migrations/20260101000000_a.sql"],
+        [fx.bSha, "supabase/migrations/20260102000000_b.sql"],
+      ]);
+    },
+  );
+  add(
+    "a baseline line the sealed commit does not have is rejected",
+    1,
+    "does not exist at the sealed commit",
+    (fx) => {
+      fx.writeBaseline([
+        [fx.aSha, "supabase/migrations/20260101000000_a.sql"],
+        [fx.bSha, "supabase/migrations/20260102000000_b.sql"],
+        ["b".repeat(64), "supabase/migrations/20250101000000_gone.sql"],
+      ]);
+      writeFileSync(join(fx.mig, "20250101000000_gone.sql"), "create table gone();\n");
+    },
+  );
+  add(
+    "a sealed migration the baseline omits is rejected",
+    1,
+    "which the baseline does not record",
+    (fx) => {
+      const c = join(fx.mig, "20260103000000_c.sql");
+      writeFileSync(c, "create table c();\n");
+      fx.g("add", "-A");
+      fx.g("commit", "-qm", "third migration");
+      const seal2 = fx.g("rev-parse", "HEAD").stdout.trim();
+      const tree2 = fx.g("rev-parse", "HEAD^{tree}").stdout.trim();
+      // a snapshot that omits a file its own commit has
+      writeFileSync(
+        fx.baselinePath,
+        `# baseline_commit: ${seal2}\n# baseline_tree: ${tree2}\n${fx.aSha}  supabase/migrations/20260101000000_a.sql\n${fx.bSha}  supabase/migrations/20260102000000_b.sql\n`,
+      );
+    },
+  );
+  add(
+    "a declaration for a file that is not in the tree is rejected",
+    1,
+    "declared but not in the tree",
+    (fx) => {
+      appendFileSync(
+        fx.declaredPath,
+        "supabase/migrations/20260103000000_c.sql\tdeclared but never added\n",
+      );
+    },
+  );
+  add(
+    "a declaration for a file already in the baseline is rejected",
+    1,
+    "declared and already in the baseline",
+    (fx) => {
+      appendFileSync(
+        fx.declaredPath,
+        "supabase/migrations/20260101000000_a.sql\talready applied\n",
+      );
+    },
+  );
+  add("outside a git repository it cannot check", 2, "not a git repository", (fx) => {
     rmSync(join(fx.dir, ".git"), { recursive: true, force: true });
   });
-  add("a shallow clone cannot check", 2, (fx) => {
+  add("a shallow clone cannot check", 2, "this is a shallow clone", (fx) => {
     const clone = mkdtempSync(join(root, "shallow-"));
     spawnSync("git", ["clone", "-q", "--depth", "1", `file://${fx.dir}`, clone], {
       encoding: "utf8",
     });
-    const b = readText(fx.baselinePath).text;
-    writeFileSync(join(clone, "baseline.txt"), b);
+    writeFileSync(join(clone, "baseline.txt"), readText(fx.baselinePath).text);
     writeFileSync(join(clone, "declared.txt"), "# nothing declared\n");
     fx.cwd = clone;
   });
@@ -725,28 +804,31 @@ function selftest() {
     const fx = makeRepo();
     if (c.mutate) c.mutate(fx);
     const got = run(fx.cwd ?? fx.dir);
-    const ok = got.code === c.want;
-    if (!ok) failed += 1;
+    const both = `${got.out}\n${got.err}`;
+    const codeOk = got.code === c.want;
+    const outOk = both.includes(c.wantOut);
+    if (!codeOk || !outOk) failed += 1;
+    const word = (n) => (n === 0 ? "clean" : n === 1 ? "violation" : "cannot check");
     console.log(
-      `CASE ${i + 1}  ${c.name} — expected exit ${c.want} (${c.want === 0 ? "clean" : c.want === 1 ? "violation" : "cannot check"}), got ${got.code}`,
+      `CASE ${i + 1}  ${c.name} — expected exit ${c.want} (${word(c.want)}), got ${got.code}${codeOk ? "" : "  <-- wrong exit code"}`,
     );
+    console.log(`  expected in the output: ${JSON.stringify(c.wantOut)}`);
     console.log(`  stdout:`);
     for (const line of (got.out || "(nothing)").split("\n")) console.log(`    ${line}`);
     console.log(`  stderr:`);
     for (const line of (got.err || "(nothing)").split("\n")) console.log(`    ${line}`);
-    console.log(`  ${ok ? "PASS" : "FAIL"}`);
+    console.log(`  ${codeOk && outOk ? "PASS" : "FAIL"}${outOk ? "" : "  <-- the expected message is not in the output"}`);
     rmSync(fx.dir, { recursive: true, force: true });
     if (fx.cwd) rmSync(fx.cwd, { recursive: true, force: true });
   }
   console.log(
     failed
       ? `SELFTEST FAILED: ${failed}/${cases.length}`
-      : `SELFTEST OK: ${cases.length}/${cases.length}`,
+      : `SELFTEST OK: ${cases.length}/${cases.length} (exit code and expected message, every case)`,
   );
   rmSync(root, { recursive: true, force: true });
   process.exit(failed ? EXIT.violation : EXIT.clean);
 }
-
 if (argv.includes("--selftest")) selftest();
 if (DECLARE) declare();
 if (WRITE) write();
