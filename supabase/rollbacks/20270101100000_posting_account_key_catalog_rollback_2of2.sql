@@ -26,8 +26,10 @@
 --  اللي الحزمة بتقفله. يعني الدالة والقيد متوافقين مع بعض في **الخطوة ١ لوحدها**
 --  (القيد لسه ١٥)، ومش متوافقين بعد **الخطوتين** — وده متوقع ومقصود: الرجوع
 --  بيرجّع حالة main بعيبها، مش حالة تشغيل.
---  **القابلية للعكس**: إعادة تطبيق الحزمتين (idempotent) بترجّع القيد ١٥
---  والتجهيز شغّال — الدورة كاملة مقاسة.
+--  **اختبار القابلية للعكس — مش إصلاح للتراجع**: إعادة تطبيق الحزمتين
+--  (idempotent) بترجّع القيد ١٥ والتجهيز شغّال، والدورة كاملة مقاسة. **إعادة
+--  التطبيق مسار منفصل بيغيّر الحالة** — مش إكمال للتراجع، ومش إصلاح ليه، ومش
+--  بديل عن تشغيل الخطوتين.
 --  **مفيش بوابة بصمة/نسخة احتياطية هنا**: الملف بيتنفّذ بسكربت مشغّل، بره رانر
 --  الميجريشنز اللي بيحكم بالبصمة؛ ومفيش نسخة احتياطية بتتعمل تلقائيًا. النسخة
 --  الاحتياطية مسؤولية المشغّل قبل التنفيذ.
@@ -153,9 +155,24 @@
 --
 --   أي ERROR بكود تاني أو بنص مختلف = فشل غير مصنّف: وقّف، وماتكمّلش الخطوة
 --   اللي بعدها.
+--  الحالات الأربع لسجل التراجع — كل واحدة بنص وكود مختلف، مش صياغة واحدة:
+--    ١) جدول غايب                      → RB211  مفيش إثبات أصلًا.
+--    ٢) سجل موجود وفاضي                → RB201  **مفيش دليل على محاولة**. ودي مش
+--       «مفيش محاولة»: السجل الفاضي مش إثبات إن مفيش محاولة.
+--    ٣) صف بلا معرّف مثبت              → RB204  **محاولة مسجّلة ومفيش روابط
+--       مسجّلة** (سجل التعبئة كان فاضي وقتها) — الصف بيثبت إن محاولة حصلت.
+--    ٤) صف بمعرّف وصفر روابط محذوفة    → مفيش كود: NOTICE «حالة ٤» والملف بيكمّل.
+--  نفس الصياغة دي في نص الرسائل، حرفيًا.
+--
 --
 --  ════════════════════════════════════════════════════════════════════════════
 --  اللي **مش متحقق** و**مش مقيس** (مكتوب صريح، مش مسكوت عنه):
+--  **الأرقام دي إفادة فريق، مش تنفيذ مستقل**: كل القياس على بناء محلي من ملفات
+--  المستودع على Postgres 16 — مش قراءة للقاعدة المنشورة، ومش على بيانات شركات
+--  فعلية، ومفيش تنفيذ مستقل عن الشغل نفسه بيثبتها. **غير مثبت**: التوافق النهائي
+--  على القاعدة المنشورة · صلاحية الحالة الوسيطة · التزامن · وجود نسخة احتياطية ·
+--  بايتات الملفات المنفذة (البصمة بتغطي تعريفات، مش بايتات).
+--
 --   · **ربط مسار المعرّف مش متحقق**: مفيش ربط بين `run_id` وبين ملف أو مسار
 --     تنفيذ بعينه. المقارنة نصّية مع اللي الخطوة ١ سجّلته — يعني المعرّف بيثبت
 --     «نفس القيمة»، مش «نفس التنفيذ».
@@ -186,6 +203,7 @@ declare
   _detail text;
   _stored_fp text;
   _stored_run text;
+  _links  int;
   _now_fp text;
   _expected_run text;
 begin
@@ -198,7 +216,7 @@ begin
   --     سجل التراجع private.posting_package_rollback بيتكتب في الخطوة ١ داخل
   --     معاملتها، وآخر صف ليه لازم يكون `step = 1`. الغياب أو صف خطوة ٢ = رفض.
   if to_regclass('private.posting_package_rollback') is null then
-    raise exception 'ROLLBACK_REFUSED: سجل التراجع private.posting_package_rollback مش موجود — مفيش إثبات إن الخطوة ١ من ٢ نُفّذت. الخطوة ٢ مابتستنتجش الاكتمال من غياب الآثار.'
+    raise exception 'ROLLBACK_REFUSED: [حالة ١ — جدول غايب] سجل التراجع private.posting_package_rollback مش موجود — مفيش إثبات إن الخطوة ١ من ٢ نُفّذت. الخطوة ٢ مابتستنتجش الاكتمال من غياب الآثار.'
       using errcode = 'RB211';
   end if;
 
@@ -209,10 +227,10 @@ begin
    limit 1;
 
   if _last_step is null then
-    -- (أ) مفيش أي صف: مفيش دليل على محاولة. مابنقولش «مفيش محاولة» — السجل ممكن
-    -- يكون فاضي لمحاولة اتعملت وماكتبتش صفوف، والحالتان مش متفرّقين من البيانات
-    -- المتاحة هنا.
-    raise exception 'ROLLBACK_REFUSED: مفيش دليل على محاولة سابقة — مفيش أي صف في سجل التراجع للحزمة 20270101_posting_map. لو الخطوة ١ ماتنفّذتش، نفّذ تراجع 20270101100100 الأول. (ملاحظة: سجل فاضي ممكن يعني كمان محاولة اتعملت وماكتبتش روابط — الحالتان مش متفرّقين من البيانات المتاحة.)'
+    -- (ب) مفيش أي صف: **مفيش دليل على محاولة**. مابنقولش «مفيش محاولة»: السجل
+    -- الفاضي مش إثبات إن مفيش محاولة — محاولة اتعملت ولسه مكتوبش لها صف
+    -- بتسيبه فاضي برضه، والحالتان مش متفرّقين من البيانات المتاحة هنا.
+    raise exception 'ROLLBACK_REFUSED: [حالة ٢ — سجل فاضي] مفيش أي صف في سجل التراجع للحزمة 20270101_posting_map ⇒ **مفيش دليل على محاولة**. وده مش «مفيش محاولة»: السجل الفاضي مش إثبات إن مفيش محاولة — محاولة لسه مكتوبلهاش صف بتسيبه فاضي برضه، والحالتان مش متفرّقين من البيانات المتاحة. لو الخطوة ١ ماتنفّذتش، نفّذ تراجع 20270101100100 الأول.'
       using errcode = 'RB201';
   end if;
 
@@ -229,6 +247,18 @@ begin
     -- (ج) أي قيمة تانية: حالة غير متسقة.
     raise exception 'ROLLBACK_REFUSED: آخر صف مسجّل للحزمة هو % — حالة غير متسقة (المتوقع 1 أو 2). تدخل يدوي.', _last_step
       using errcode = 'RB202';
+  end if;
+
+  -- (حالة ٤) صف بمعرّف مثبت، بس الخطوة ١ ماسجّلتش أي صف محذوف: **محاولة مسجّلة
+  -- بصفر روابط**. مفيش حاجة تترجع، والملف بيكمّل عادي — وبنقولها بصوت عالي
+  -- عشان الفرق بينها وبين الحالات ٢ و٣ يبان في مخرجات التشغيل نفسه.
+  select r.links_deleted into _links
+    from private.posting_package_rollback r
+   where r.package = '20270101_posting_map' and r.step = 1
+   order by r.id desc
+   limit 1;
+  if coalesce(_links, 0) = 0 then
+    raise notice 'STEP2: [حالة ٤ — محاولة مسجّلة بصفر روابط] صف الخطوة ١ بيقول صفر صف محذوف. مفيش حاجة تترجع، والملف بيكمّل عادي.';
   end if;
 
   -- (أ٢) الأثر ده بتاع **المحاولة الحالية**؟ بنقارن بصمة الكائنات اللي الخطوة ١
@@ -257,7 +287,7 @@ begin
   end if;
 
   if _stored_run is null then
-    raise exception 'ROLLBACK_REFUSED: صف الخطوة ١ مش حامل run_id — **سجل التعبئة كان فاضي وقتها** (مفيش صف واحد)، فمفيش قيمة تتقارن بالمدخل (%). الصياغة الدقيقة: **مفيش دليل على محاولة**، مش «مفيش محاولة» — سجل فاضي ممكن يكون محاولة اتعملت وماكتبتش روابط. الحالتان **مش متفرّقين من البيانات المتاحة**، والقرار هنا إداري مش استنتاج.', _expected_run
+    raise exception 'ROLLBACK_REFUSED: [حالة ٣ — صف بلا معرّف مثبت] صف الخطوة ١ موجود، بس مش حامل run_id — **سجل التعبئة كان فاضي وقتها**، يعني **محاولة مسجّلة ومفيش روابط مسجّلة**. دي **مش** «مفيش دليل على محاولة» (دي الحالة ٢)، و**مش** «مفيش محاولة»: الصف بيثبت إن محاولة حصلت، بس مفيش معرّف يتقارن بالمدخل (%). راجع سجل التعبئة، أو نفّذ من غير معرّف لو قررت إن المحاولة دي هي المقصودة.', coalesce(_expected_run, '(مفيش)')
       using errcode = 'RB204';
   end if;
 
@@ -340,27 +370,115 @@ begin
 end
 $g$;
 
--- (١) القيد: نص main بالحرف
-ALTER TABLE public.posting_account_map drop constraint if exists posting_account_map_key_chk;
-ALTER TABLE public.posting_account_map
-  add constraint posting_account_map_key_chk CHECK ((posting_key = ANY (ARRAY['AP'::text, 'AR'::text, 'BANK'::text, 'CASH'::text, 'COGS'::text, 'EXPENSE_DEFAULT'::text, 'GR_IR'::text, 'GR_IR_CLEARING'::text, 'INVENTORY'::text, 'REVENUE'::text, 'SALES_DISCOUNT'::text, 'SALES_RETURNS'::text, 'VAT_PAYABLE'::text, 'VAT_RECEIVABLE'::text])));
+-- (١) القيد: نص main بالحرف — DDL عادي جوه بوابة مستقلة، ومابيتنفّذش خالص لو
+--     الحالة ALREADY_COMPLETE. عشان كده الحالة دي **بلا أثر**: مفيش قيد جديد،
+--     ولا OID جديد، ولا إعادة تحقق، ولا قفل على الجدول.
+do $c1$
+begin
+  if (select state from _rb_state) = 'PROCEED' then
+    ALTER TABLE public.posting_account_map drop constraint if exists posting_account_map_key_chk;
+    ALTER TABLE public.posting_account_map
+      add constraint posting_account_map_key_chk CHECK ((posting_key = ANY (ARRAY['AP'::text, 'AR'::text, 'BANK'::text, 'CASH'::text, 'COGS'::text, 'EXPENSE_DEFAULT'::text, 'GR_IR'::text, 'GR_IR_CLEARING'::text, 'INVENTORY'::text, 'REVENUE'::text, 'SALES_DISCOUNT'::text, 'SALES_RETURNS'::text, 'VAT_PAYABLE'::text, 'VAT_RECEIVABLE'::text])));
+  end if;
+end
+$c1$;
 
 -- (٢) تعليق الحزمة
-COMMENT ON CONSTRAINT posting_account_map_key_chk ON public.posting_account_map IS NULL;
+do $c2$
+begin
+  if (select state from _rb_state) = 'PROCEED' then
+    COMMENT ON CONSTRAINT posting_account_map_key_chk ON public.posting_account_map IS NULL;
+  end if;
+end
+$c2$;
 
 -- (٣) الكتالوج
-DROP FUNCTION if exists private.posting_keys();
+do $c3$
+begin
+  if (select state from _rb_state) = 'PROCEED' then
+    DROP FUNCTION if exists private.posting_keys();
+  end if;
+end
+$c3$;
 
 -- (٤) تسجيل الخطوة ٢ في سجل التراجع (إثبات للخطوة اللي بعدها، وأثر للمراجعة)
+--     الكتابة دي **إضافة صف بس**: مابتلمسش أي صف قديم، ولا بتحدّثه.
 insert into private.posting_package_rollback (package, step, links_deleted, detail)
 select '20270101_posting_map', 2, 0,
        jsonb_build_object('constraint_keys', 14, 'catalog_dropped', true)
  where (select state from _rb_state) = 'PROCEED';
 
--- (٥) نتيجة آلية: سطر واحد على stdout بيفرّق «تم» عن «كان مكتمل».
+-- (٥) بوابة تحقق: الحالة اللي هتتطبع بتتحدد من **الشروط الفعلية في القاعدة**،
+--     مش من التوكن اللي دخل. الشروط: القيد موجود بنصه الـ١٤ مفتاح ·
+--     private.posting_keys() مش موجود · تعليق القيد NULL · وصف الخطوة ٢ موجود
+--     (لو الحالة PROCEED).
+do $v$
+declare
+  _def   text;
+  _com   text;
+  _keys  int;
+  _proc  oid;
+  _rows  int;
+  _state text := (select state from _rb_state);
+begin
+  select pg_get_constraintdef(c.oid), obj_description(c.oid, 'pg_constraint')
+    into _def, _com
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+   where c.conname = 'posting_account_map_key_chk'
+     and t.relname = 'posting_account_map'
+     and n.nspname = 'public';
+
+  if _def is not null then
+    _keys := (select count(*) from regexp_matches(_def, '''([A-Z_]+)''::text', 'g'));
+  end if;
+  _proc := to_regprocedure('private.posting_keys()');
+
+  if _state = 'ALREADY_COMPLETE' then
+    -- الصف بيقول إن الخطوة ٢ اكتملت: لازم الكائنات تقول نفس الحاجة.
+    if _def is null or _keys <> 14 or _proc is not null or _com is not null then
+      raise exception 'ROLLBACK_REFUSED: صف الخطوة ٢ موجود (التراجع مسجّل كمكتمل) لكن الكائنات مش مطابقة: القيد=%, مفاتيح=%, private.posting_keys=%, تعليق=%. ده **تدخل خارجي** على الكائنات بعد التراجع — مش تراجع ناقص. الحالة غير متسقة، والملف واقف قبل أي كتابة.', coalesce(_def, '(مش موجود)'), _keys, coalesce(_proc::text, '(مش موجود)'), coalesce(_com, '(NULL)')
+        using errcode = 'RB212';
+    end if;
+    delete from _rb_state;
+    insert into _rb_state values ('VERIFIED_ALREADY_COMPLETE');
+  else
+    -- الحالة PROCEED: الملف نفّذ دلوقتي، ولازم الحالة النهائية تكون مطابقة.
+    if _def is null or _keys <> 14 or _proc is not null or _com is not null then
+      raise exception 'ROLLBACK_FAILED: الملف نفّذ لكن الحالة النهائية مش مطابقة: القيد=%, مفاتيح=%, private.posting_keys=%, تعليق=%. مفيش COMMIT.', coalesce(_def, '(مش موجود)'), _keys, coalesce(_proc::text, '(مش موجود)'), coalesce(_com, '(NULL)')
+        using errcode = 'RB213';
+    end if;
+    select count(*) into _rows
+      from private.posting_package_rollback
+     where package = '20270101_posting_map' and step = 2;
+    if _rows = 0 then
+      raise exception 'ROLLBACK_FAILED: وصف الخطوة ٢ مش موجود في سجل التراجع بعد التنفيذ. مفيش COMMIT.'
+        using errcode = 'RB213';
+    end if;
+    delete from _rb_state;
+    insert into _rb_state values ('VERIFIED_DONE');
+  end if;
+end
+$v$;
+
+-- (٦) نتيجة آلية: سطر واحد على stdout، مأخوذ من الحالة المتحققة فوق.
 select case (select state from _rb_state)
-         when 'ALREADY_COMPLETE' then 'ROLLBACK_RESULT: STEP2_ALREADY_COMPLETE'
-         else 'ROLLBACK_RESULT: STEP2_DONE'
+         when 'VERIFIED_DONE' then 'ROLLBACK_RESULT: STEP2_DONE'
+         when 'VERIFIED_ALREADY_COMPLETE' then 'ROLLBACK_RESULT: STEP2_ALREADY_COMPLETE'
+         else 'ROLLBACK_RESULT: STEP2_STATE_UNKNOWN'
        end as rollback_result;
+
+-- (٧) بوابة أمان: أي حالة مش من الاتنين المتحققين بتوقف الملف **قبل COMMIT**.
+--     السطر اللي فوق بيطبع STEP2_STATE_UNKNOWN، والبلوك ده بيرفع استثناء فبيطلع
+--     exit 3 والمعاملة بتترجع. يعني مفيش «نجاح» ولا «رجوع مثبت» بيتقال بالغلط.
+do $s$
+begin
+  if coalesce((select state from _rb_state), '') not in ('VERIFIED_DONE', 'VERIFIED_ALREADY_COMPLETE') then
+    raise exception 'ROLLBACK_FAILED: حالة غير معروفة (%). الملف بيتوقف قبل COMMIT — مفيش نجاح ولا رجوع مثبت.', coalesce((select state from _rb_state), '(مفيش صف)')
+      using errcode = 'RB214';
+  end if;
+end
+$s$;
 
 COMMIT;
