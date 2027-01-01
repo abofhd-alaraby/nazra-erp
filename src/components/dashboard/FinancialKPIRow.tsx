@@ -210,7 +210,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
 
   if (!data) return null;
 
-  // (مراجعة #101، البند ٧) القرار **لكل حقل**، مش للكارت كله: الخادم بيسمّي الحقول
+  // (مراجعة 101، البند ٧) القرار **لكل حقل**، مش للكارت كله: الخادم بيسمّي الحقول
   // المحجوبة في `partial_fields`، فحجب النسبة لوحدها مش سبب لإخفاء قيمة الهامش
   // السليمة ولا لقول إن الرقم ناقص وهو كامل.
   const partialFields = data.integrity?.partial_fields ?? [];

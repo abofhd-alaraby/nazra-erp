@@ -11,10 +11,18 @@
 # ============================================================================
 set -uo pipefail
 DB="${DB:?لازم DB}"
-ANCHOR=$(ls supabase/migrations | grep '_w2_d1_dashboard_tenant_scope.sql$' | head -1)
-if [ -z "$ANCHOR" ]; then echo "::error::W2-D1 effective: مفيش ترحيل الحزمة"; exit 2; fi
+resolve_migration() {
+  local m="${W2D1_MIGRATION:-}"
+  [ -n "$m" ] || m=$(ls supabase/migrations/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | head -1)
+  [ -n "$m" ] || m=$(ls /tmp/w2d1/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | head -1)
+  printf '%s' "$m"
+}
+# البوابة بتنقل ملف الحزمة برّه supabase/migrations قبل البناء (عشان متتطبقش مرتين)،
+# فالمسار بيتحدد من W2D1_MIGRATION أو من المكانين.
+MIG=$(resolve_migration)
+if [ -z "$MIG" ]; then echo "::error::W2-D1 effective: مفيش ترحيل الحزمة"; exit 2; fi
 
-python3 - "supabase/migrations/$ANCHOR" > /tmp/w2d1-bundle-body.sql <<'PY'
+python3 - "$MIG" > /tmp/w2d1-bundle-body.sql <<'PY'
 import re, sys
 src = open(sys.argv[1], encoding='utf-8').read()
 m = re.search(r"_body := \$body\$(.*?)\$body\$;", src, re.S)

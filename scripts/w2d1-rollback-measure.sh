@@ -14,12 +14,19 @@
 # ============================================================================
 set -uo pipefail
 DB="${DB:?لازم DB}"
-ANCHOR=$(ls supabase/migrations | grep '_w2_d1_dashboard_tenant_scope.sql$' | head -1)
-[ -n "$ANCHOR" ] || { echo "::error::W2-D1 rollback: مفيش ترحيل الحزمة"; exit 2; }
+resolve_migration() {
+  local m="${W2D1_MIGRATION:-}"
+  [ -n "$m" ] || m=$(ls supabase/migrations/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | head -1)
+  [ -n "$m" ] || m=$(ls /tmp/w2d1/*_w2_d1_dashboard_tenant_scope.sql 2>/dev/null | head -1)
+  printf '%s' "$m"
+}
+MIG=$(resolve_migration)
+[ -n "$MIG" ] || { echo "::error::W2-D1 rollback: مفيش ترحيل الحزمة"; exit 2; }
+ANCHOR=$(basename "$MIG")
 fp() { psql "$DB" -X -At -f scripts/w2-schema-fingerprint.sql 2>/dev/null | sort > "$1"; echo "$1 lines=$(wc -l < "$1") md5=$(md5sum < "$1" | cut -d' ' -f1)"; }
 
 fp /tmp/w2d1-rm-before.txt
-if ! psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "supabase/migrations/$ANCHOR" > /tmp/w2d1-rm-apply.txt 2>&1; then
+if ! psql "$DB" -X -q -v ON_ERROR_STOP=1 -f "$MIG" > /tmp/w2d1-rm-apply.txt 2>&1; then
   echo "::error::W2-D1 rollback: التطبيق فشل — $(grep -i error /tmp/w2d1-rm-apply.txt | head -2 | tr '\n' ' ' | cut -c1-500)"
   exit 1
 fi
