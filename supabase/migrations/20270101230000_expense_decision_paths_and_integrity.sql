@@ -227,6 +227,101 @@ BEGIN
 END;
 $function$;
 
+-- ---------------------------------------------------------------------------
+-- 1c. The repair step is idempotent, on the same guard
+-- ---------------------------------------------------------------------------
+-- With the unique index in place, a second repair of an already-posted expense would fail.
+-- A repair is supposed to be repeatable, so it returns the journal that exists. The index is
+-- still the guard: two callers racing end with one journal, and the loser returns it.
+
+CREATE OR REPLACE FUNCTION public.repair_expense_posting(
+  p_expense_id uuid,
+  p_actor      uuid,
+  p_tenant_id  uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_exp public.expenses%ROWTYPE;
+  v_credit_key text;
+  v_journal uuid;
+BEGIN
+  IF p_actor IS NULL THEN
+    RAISE EXCEPTION 'NO_ACTOR: مفيش فاعل موثّق' USING ERRCODE = '42501';
+  END IF;
+
+  -- Locked here, so the state the check sees is the state the posting acts on.
+  SELECT * INTO v_exp FROM public.expenses WHERE id = p_expense_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'NOT_FOUND: المصروف غير موجود' USING ERRCODE = 'P0002';
+  END IF;
+  IF p_tenant_id IS NOT NULL AND v_exp.tenant_id IS DISTINCT FROM p_tenant_id THEN
+    RAISE EXCEPTION 'NOT_FOUND: المصروف غير موجود في شركتك' USING ERRCODE = 'P0002';
+  END IF;
+  IF NOT public.expense_decision_permitted(p_actor, v_exp.tenant_id) THEN
+    RAISE EXCEPTION 'PERMISSION_DENIED: استكمال ترحيل المصروف يحتاج صلاحية مدير أو محاسب'
+      USING ERRCODE = '42501';
+  END IF;
+  IF NOT public.expense_self_decision_allowed(p_actor, v_exp.created_by, v_exp.tenant_id) THEN
+    RAISE EXCEPTION 'SELF_DECISION: مينفعش تستكمل ترحيل مصروف أنت اللي أنشأته — لا اعتماد ولا رفض من المُنشئ'
+      USING ERRCODE = '42501';
+  END IF;
+  IF v_exp.status IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'INVALID_STATUS: استكمال الترحيل للمصروف المعتمد فقط — الحالة الحالية %', coalesce(v_exp.status,'<NULL>')
+      USING ERRCODE = '23514';
+  END IF;
+
+  -- Only the actor of THIS transaction. Nothing is inherited from an earlier request.
+  PERFORM set_config('app.actor_id', p_actor::text, true);
+  PERFORM set_config('app.writer', 'repair_expense_posting', true);
+
+  v_credit_key := CASE WHEN v_exp.payment_method = 'cash' THEN 'CASH' ELSE 'BANK' END;
+
+  -- Idempotent: a repair on an expense that already has its journal returns that journal
+  -- instead of writing a second one. The unique index below is what makes this safe when two
+  -- callers race: the loser catches the violation and returns the winner's row.
+  SELECT id INTO v_journal
+    FROM public.journals
+   WHERE source_type = 'expense' AND source_id = p_expense_id
+   LIMIT 1;
+  IF v_journal IS NOT NULL THEN
+    RETURN v_journal;
+  END IF;
+
+  BEGIN
+    v_journal := public.post_document_atomic(
+    'expense.approved',
+    'expense',
+    p_expense_id,
+    jsonb_build_object(
+      'tenant_id', v_exp.tenant_id,
+      'journal_date', v_exp.expense_date,
+      'description', 'مصروف رقم ' || COALESCE(v_exp.expense_number, p_expense_id::text),
+      'lines', jsonb_build_array(
+        jsonb_build_object('account_code', 'EXPENSE_DEFAULT', 'side', 'debit',  'amount', COALESCE(v_exp.amount,0), 'memo', 'مصروف — ' || COALESCE(v_exp.expense_number,'')),
+        jsonb_build_object('account_code', v_credit_key,     'side', 'credit', 'amount', COALESCE(v_exp.amount,0), 'memo', 'دفع مصروف — ' || COALESCE(v_exp.expense_number,''))
+      )
+    )
+  );
+  EXCEPTION WHEN unique_violation THEN
+    SELECT id INTO v_journal
+      FROM public.journals
+     WHERE source_type = 'expense' AND source_id = p_expense_id
+     LIMIT 1;
+  END;
+
+  RETURN v_journal;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.repair_expense_posting(uuid, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.repair_expense_posting(uuid, uuid, uuid) FROM anon;
+REVOKE ALL ON FUNCTION public.repair_expense_posting(uuid, uuid, uuid) FROM authenticated;
+GRANT EXECUTE ON FUNCTION public.repair_expense_posting(uuid, uuid, uuid) TO service_role;
+
 BEGIN;
 
 -- ---------------------------------------------------------------------------
@@ -326,50 +421,92 @@ WHERE effective
 COMMENT ON VIEW public.expense_decision_security_audit IS
   'Rows that must never reach anon or authenticated: a decision column they can write, a table-level write grant on expenses, or a decision function they can execute.';
 
+
+-- ---------------------------------------------------------------------------
+-- 1b. The two journal writers share one guard: the database refuses a duplicate
+-- ---------------------------------------------------------------------------
+-- The journal for a decision is written by the edge function's repair step and by
+-- expense_effect_sync. Two writers with two opinions is how a decision ends up with two
+-- journals and two movements. The guard is an index, not a convention: the second write
+-- fails, whichever one it is.
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_journals_expense_source
+  ON public.journals (source_type, source_id)
+  WHERE source_type = 'expense' AND source_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_cash_transactions_expense_reference
+  ON public.cash_transactions (reference_type, reference_id)
+  WHERE reference_type = 'expense' AND reference_id IS NOT NULL;
+
+COMMENT ON INDEX public.ux_journals_expense_source IS
+  'One journal per expense, whichever writer gets there first.';
+COMMENT ON INDEX public.ux_cash_transactions_expense_reference IS
+  'One cash movement per expense, whichever writer gets there first.';
+
+-- Before applying, a duplicate would make this migration fail (loudly, on purpose). This is
+-- the query that shows what would fail:
+--   select source_id, count(*) from public.journals
+--    where source_type='expense' group by 1 having count(*) > 1;
+--   select reference_id, count(*) from public.cash_transactions
+--    where reference_type='expense' group by 1 having count(*) > 1;
+
 -- ---------------------------------------------------------------------------
 -- 2. Decided rows: measured, not assumed
 -- ---------------------------------------------------------------------------
 
 CREATE OR REPLACE VIEW public.expense_decision_integrity_audit AS
-SELECT
-  e.id AS expense_id,
-  e.expense_number,
-  e.status,
-  e.decision_by,
-  e.decision_at,
-  e.decision_attempt_id,
-  e.original_decision_by,
-  COALESCE(c.cash_rows, 0)      AS cash_rows,
-  COALESCE(j.journal_rows, 0)   AS journal_rows,
-  (e.status <> 'pending' AND e.decision_by IS NULL)            AS decided_without_actor,
-  (e.status <> 'pending' AND e.decision_attempt_id IS NULL)    AS decided_without_attempt,
-  (e.status <> 'pending' AND e.original_decision_by IS NULL)   AS decided_without_original,
-  (e.status = 'approved' AND e.register_id IS NOT NULL AND COALESCE(c.cash_rows,0) = 0) AS cash_missing,
-  (e.status = 'approved' AND COALESCE(j.journal_rows,0) = 0)   AS journal_missing,
-  (e.status = 'approved' AND COALESCE(c.amount_mismatch, false)) AS cash_amount_mismatch,
-  (e.status = 'approved' AND COALESCE(c.register_mismatch, false)) AS cash_register_mismatch,
-  (e.decision_at IS NOT NULL AND e.updated_at > e.decision_at) AS touched_after_decision
-FROM public.expenses e
-LEFT JOIN (
-  SELECT t.reference_id,
-         count(*) AS cash_rows,
-         bool_or(t.amount IS DISTINCT FROM e2.amount) AS amount_mismatch,
-         bool_or(t.register_id IS DISTINCT FROM e2.register_id) AS register_mismatch
-    FROM public.cash_transactions t
-    JOIN public.expenses e2 ON e2.id = t.reference_id
-   WHERE t.reference_type = 'expense'
-   GROUP BY t.reference_id
-) c ON c.reference_id = e.id
-LEFT JOIN (
-  SELECT j.source_id, count(*) AS journal_rows
-    FROM public.journals j
-   WHERE j.source_type = 'expense'
-   GROUP BY j.source_id
-) j ON j.source_id = e.id
-WHERE e.status <> 'pending';
+SELECT f.*,
+       CASE
+         -- Something contradicts the row: the effect exists and disagrees, or an approved cash
+         -- expense has no movement at all.
+         WHEN f.cash_amount_mismatch OR f.cash_register_mismatch OR f.cash_missing THEN 'violation'
+         -- Nothing contradicts the row, but the source is incomplete: no journal, no recorded
+         -- decider, no attempt id. That is UNKNOWN, not healthy. A decision whose row is
+         -- complete can still have no effect, and this view cannot tell you it is fine.
+         WHEN f.journal_rows = 0 OR f.decided_without_actor OR f.decided_without_attempt THEN 'unknown'
+         ELSE 'ok'
+       END AS integrity_status
+FROM (
+  SELECT
+    e.id AS expense_id,
+    e.expense_number,
+    e.status,
+    e.decision_by,
+    e.decision_at,
+    e.decision_attempt_id,
+    e.original_decision_by,
+    COALESCE(c.cash_rows, 0)      AS cash_rows,
+    COALESCE(j.journal_rows, 0)   AS journal_rows,
+    (e.status <> 'pending' AND e.decision_by IS NULL)            AS decided_without_actor,
+    (e.status <> 'pending' AND e.decision_attempt_id IS NULL)    AS decided_without_attempt,
+    (e.status <> 'pending' AND e.original_decision_by IS NULL)   AS decided_without_original,
+    (e.status = 'approved' AND e.register_id IS NOT NULL AND COALESCE(c.cash_rows,0) = 0) AS cash_missing,
+    (e.status = 'approved' AND COALESCE(j.journal_rows,0) = 0)   AS journal_missing,
+    (e.status = 'approved' AND COALESCE(c.amount_mismatch, false)) AS cash_amount_mismatch,
+    (e.status = 'approved' AND COALESCE(c.register_mismatch, false)) AS cash_register_mismatch,
+    (e.decision_at IS NOT NULL AND e.updated_at > e.decision_at) AS touched_after_decision
+  FROM public.expenses e
+  LEFT JOIN (
+    SELECT t.reference_id,
+           count(*) AS cash_rows,
+           bool_or(t.amount IS DISTINCT FROM e2.amount) AS amount_mismatch,
+           bool_or(t.register_id IS DISTINCT FROM e2.register_id) AS register_mismatch
+      FROM public.cash_transactions t
+      JOIN public.expenses e2 ON e2.id = t.reference_id
+     WHERE t.reference_type = 'expense'
+     GROUP BY t.reference_id
+  ) c ON c.reference_id = e.id
+  LEFT JOIN (
+    SELECT j.source_id, count(*) AS journal_rows
+      FROM public.journals j
+     WHERE j.source_type = 'expense'
+     GROUP BY j.source_id
+  ) j ON j.source_id = e.id
+  WHERE e.status <> 'pending'
+) f;
 
 COMMENT ON VIEW public.expense_decision_integrity_audit IS
-  'Per decided expense: whether its cash movement and journal exist and match, whether it was decided without an actor or an attempt, and whether the row was touched after the decision (a hint, not proof of what changed). Reports state; it cannot tell you that a legacy decision was correct when it was made.';
+  'Per decided expense: integrity_status is violation (an effect exists and disagrees, or an approved cash expense has none), unknown (nothing disagrees, but the source is incomplete: no journal, no recorded decider, no attempt id), or ok. Unknown is not healthy: a complete decision row does not prove the effect exists, and touched_after_decision is a hint, not proof of what changed.';
 
 -- ---------------------------------------------------------------------------
 -- 3. The gate

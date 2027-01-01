@@ -21,7 +21,9 @@ SET request.headers = '{}';
 \set ON_ERROR_STOP on
 
 -- Fixtures. Fixed ids so the assertions can name them; everything is rolled back at the end.
-INSERT INTO public.tenants(id,name) VALUES ('11111111-1111-1111-1111-111111111111','اختبار قرار المصروف')
+-- tenants.slug is NOT NULL in the real schema (the local harness did not have it, and CI caught
+-- the difference before this line existed).
+INSERT INTO public.tenants(id,name,slug) VALUES ('11111111-1111-1111-1111-111111111111','اختبار قرار المصروف','expense-decision-test')
   ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.user_tenants(user_id,tenant_id,is_default) VALUES
  ('aaaaaaaa-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',true),
@@ -939,7 +941,12 @@ END $$;
 DO $$
 DECLARE v_id uuid := 'eeeeeeee-0000-0000-0000-000000000012';
         v_amount numeric; v_moves int; v_journals int; v_logs_before bigint; v_logs_after bigint;
+        v_journal uuid;
 BEGIN
+  -- A row that already has its journal: the point is that editing the description KEEPS it.
+  PERFORM public.expense_effect_sync(v_id);
+  SELECT id INTO v_journal FROM public.journals WHERE source_type='expense' AND source_id=v_id LIMIT 1;
+  IF v_journal IS NULL THEN RAISE EXCEPTION 'FAIL: no journal to preserve'; END IF;
   SELECT amount INTO v_amount FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id;
   SELECT count(*) INTO v_moves FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id;
   SELECT count(*) INTO v_journals FROM public.journals WHERE source_type='expense' AND source_id=v_id;
@@ -953,10 +960,11 @@ BEGIN
   END IF;
   IF (SELECT count(*) FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id) <> v_moves
      OR (SELECT amount FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id) <> v_amount
-     OR (SELECT count(*) FROM public.journals WHERE source_type='expense' AND source_id=v_id) <> v_journals THEN
+     OR (SELECT count(*) FROM public.journals WHERE source_type='expense' AND source_id=v_id) <> v_journals
+     OR (SELECT id FROM public.journals WHERE source_type='expense' AND source_id=v_id LIMIT 1) <> v_journal THEN
     RAISE EXCEPTION 'FAIL: editing description changed the money';
   END IF;
-  RAISE NOTICE 'PASS 44 description and receipt_url are editable, audited, and move no money';
+  RAISE NOTICE 'PASS 44 on a row that already has its journal, editing description keeps it and moves no money, and is audited';
 END $$;
 
 -- 45. The integrity view reports a decided row whose effect went missing.
@@ -1008,8 +1016,27 @@ BEGIN
   RAISE NOTICE 'PASS 47 default privileges are reported with their own source';
 END $$;
 
+-- 48. The two writers of the journal meet on one row: one journal, one movement, whichever runs first.
+DO $$
+DECLARE v_id uuid := 'eeeeeeee-0000-0000-0000-000000000012';
+        v_journals int; v_moves int;
+BEGIN
+  PERFORM public.expense_effect_sync(v_id);
+  BEGIN
+    PERFORM public.repair_expense_posting(v_id,
+      'aaaaaaaa-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111');
+  EXCEPTION WHEN unique_violation THEN
+    NULL;  -- the shared guard: the second writer is refused instead of writing a second journal
+  END;
 
-
-ROLLBACK;
+  SELECT count(*) INTO v_journals FROM public.journals WHERE source_type='expense' AND source_id=v_id;
+  SELECT count(*) INTO v_moves FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id;
+  IF v_journals <> 1 THEN RAISE EXCEPTION 'FAIL: % journals for one decision', v_journals; END IF;
+  IF v_moves <> 1 THEN RAISE EXCEPTION 'FAIL: % cash movements for one decision', v_moves; END IF;
+  RAISE NOTICE 'PASS 48 the repair step and the effect function on one row leave one journal and one movement';
+END $$;
 
 SELECT 'ALL TESTS PASSED' AS result;
+
+-- The whole file runs in one transaction and is rolled back: it writes nothing.
+ROLLBACK;
