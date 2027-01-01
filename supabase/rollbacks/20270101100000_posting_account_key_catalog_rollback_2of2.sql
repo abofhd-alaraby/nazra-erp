@@ -124,7 +124,11 @@
 --   حالات النجاح (exit 0):
 --     STEP1_DONE              الخطوة ١ نفّذت التراجع في التشغيل ده
 --     STEP2_DONE              الخطوة ٢ نفّذت التراجع في التشغيل ده
---     STEP2_ALREADY_COMPLETE  الخطوة ٢ كانت اتنفّذت قبل كده — مفيش كتابة جديدة
+--     STEP2_ALREADY_COMPLETE  الخطوة ٢ كانت اتنفّذت قبل كده — **مفيش تعريف
+--                             ولا كتابة دايمة على كائنات السكيما**. بس فيه
+--                             **حالة مؤقتة للجلسة** (صف في جدول مؤقت في pg_temp،
+--                             `on commit preserve rows`) بتختفي مع نهاية الجلسة —
+--                             مفيش حاجة منها بتفضل في القاعدة.
 --
 --   أكواد الخطوة ١ (exit 3):
 --     RB100  public.posting_account_map مش موجود
@@ -167,12 +171,15 @@
 --
 --  ════════════════════════════════════════════════════════════════════════════
 --  اللي **مش متحقق** و**مش مقيس** (مكتوب صريح، مش مسكوت عنه):
---  **الأرقام دي إفادة فريق، مش تنفيذ مستقل**: كل القياس على بناء محلي من ملفات
---  المستودع على Postgres 16 — مش قراءة للقاعدة المنشورة، ومش على بيانات شركات
---  فعلية، ومفيش تنفيذ مستقل عن الشغل نفسه بيثبتها. **غير مثبت**: التوافق النهائي
---  على القاعدة المنشورة · صلاحية الحالة الوسيطة · التزامن · وجود نسخة احتياطية ·
---  بايتات الملفات المنفذة (البصمة بتغطي تعريفات، مش بايتات).
---
+--  **الأرقام دي إفادة فريق، مش تنفيذ مستقل** — بالحرف:
+--   · «صفر اختلاف» على تشغيلين متتاليين في نفس الجلسة بلا نشاط بينهما = **إفادة
+--     فريق على صفوف وحقول كتالوج مختارة**، مش إثبات شامل لانعدام الأثر.
+--   · **بصمة التعريفات مش بتثبت منح ولا بايتات ولا حالة كل كائن.**
+--   · **إعادة التطبيق مسار منفصل** — مش إكمال للتراجع ومش إصلاح ليه.
+--   · **غير مثبت**: التوافق النهائي على القاعدة المنشورة · الحالة الوسيطة ·
+--     التزامن · النسخة الاحتياطية · بيانات شركات فعلية · البايتات المنفذة.
+--   · كل القياس على بناء محلي من ملفات المستودع على Postgres 16 — مش قراءة
+--     للقاعدة المنشورة.
 --   · **ربط مسار المعرّف مش متحقق**: مفيش ربط بين `run_id` وبين ملف أو مسار
 --     تنفيذ بعينه. المقارنة نصّية مع اللي الخطوة ١ سجّلته — يعني المعرّف بيثبت
 --     «نفس القيمة»، مش «نفس التنفيذ».
@@ -191,7 +198,7 @@ BEGIN;
 
 -- (٠) حالة تنفيذ الملف: 'PROCEED' أو 'ALREADY_COMPLETE'. جدول مؤقت (بينتهي مع
 --     المعاملة) — بلا dynamic SQL، ومقروء بالـSQL العادي.
-create temp table if not exists _rb_state (state text) on commit drop;
+create temp table if not exists _rb_state (state text) on commit preserve rows;
 delete from _rb_state;
 
 do $g$
@@ -287,12 +294,12 @@ begin
   end if;
 
   if _stored_run is null then
-    raise exception 'ROLLBACK_REFUSED: [حالة ٣ — صف بلا معرّف مثبت] صف الخطوة ١ موجود، بس مش حامل run_id — **سجل التعبئة كان فاضي وقتها**، يعني **محاولة مسجّلة ومفيش روابط مسجّلة**. دي **مش** «مفيش دليل على محاولة» (دي الحالة ٢)، و**مش** «مفيش محاولة»: الصف بيثبت إن محاولة حصلت، بس مفيش معرّف يتقارن بالمدخل (%). راجع سجل التعبئة، أو نفّذ من غير معرّف لو قررت إن المحاولة دي هي المقصودة.', coalesce(_expected_run, '(مفيش)')
+    raise exception 'ROLLBACK_REFUSED: [حالة ٣ — صف بلا معرّف مثبت] صف الخطوة ١ موجود، بس مش حامل run_id — **سجل التعبئة كان فاضي وقتها**، يعني **محاولة مسجّلة ومفيش روابط مسجّلة**. دي **مش** «مفيش دليل على محاولة» (دي الحالة ٢)، و**مش** «مفيش محاولة»: الصف بيثبت إن محاولة حصلت، بس مفيش معرّف يتقارن بالمدخل (%). المدخل الإلزامي (`nazra.rollback_expected_run`) مطلوب دايمًا، ومفيش مسار مدعوم بيتنفّذ من غيره. راجع سجل التعبئة، وحدّد المعرّف الصح قبل أي تشغيل.', coalesce(_expected_run, '(مفيش)')
       using errcode = 'RB204';
   end if;
 
   if _expected_run <> _stored_run then
-    raise exception 'ROLLBACK_REFUSED: run_id المتوقع % مش المحاولة المسجّلة في الخطوة ١ (%). الأثر بتاع محاولة تانية — الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني**: استخدم **معرّف المحاولة الصح**، أو الحالة محتاجة **تدخل يدوي**، مش إعادة تشغيل.',
+    raise exception 'ROLLBACK_REFUSED: run_id المتوقع % مش المحاولة المسجّلة في الخطوة ١ (%). المعرّف المدخل مش اللي في صف الخطوة ١. **السبب غير مثبت** (ممكن يكون معرّف محاولة تانية، أو صف اتغيّر) — اللي مثبت إن القيمتين مختلفتين. الخطوة ١ **اتنفّذت خلاص ومش هتتنفّذ تاني**: استخدم **معرّف المحاولة الصح**، أو الحالة محتاجة **تدخل يدوي**، مش إعادة تشغيل.',
       _expected_run, _stored_run
       using errcode = 'RB205';
   end if;
@@ -353,7 +360,7 @@ begin
                           where r.package = '20270101_posting_map' and r.step = 1
                           order by r.id desc limit 1);
   if _n > 0 then
-    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT موجود قبل الخطوة ١ — مصدر تاني، والرجوع مابيمسحهوش (%). راجعه الأول.', _n, _detail
+    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT موجود قبل الخطوة ١ — مش مسجّل في سجل الحزمة، والرجوع مابيمسحهوش (%). راجعه الأول.', _n, _detail
       using errcode = 'RB208';
   end if;
 
@@ -416,10 +423,12 @@ do $v$
 declare
   _def   text;
   _com   text;
-  _keys  int;
-  _proc  oid;
+  _proc  int;
   _rows  int;
   _state text := (select state from _rb_state);
+  -- النص التاريخي للقيد على main (20261230071000:99) — المقارنة عليه **بالنص
+  -- الكامل**، مش بعدد المفاتيح. عدّ المفاتيح لوحده مش بيثبت التعريف.
+  _want  text := 'CHECK ((posting_key = ANY (ARRAY[''AP''::text, ''AR''::text, ''BANK''::text, ''CASH''::text, ''COGS''::text, ''EXPENSE_DEFAULT''::text, ''GR_IR''::text, ''GR_IR_CLEARING''::text, ''INVENTORY''::text, ''REVENUE''::text, ''SALES_DISCOUNT''::text, ''SALES_RETURNS''::text, ''VAT_PAYABLE''::text, ''VAT_RECEIVABLE''::text])))';
 begin
   select pg_get_constraintdef(c.oid), obj_description(c.oid, 'pg_constraint')
     into _def, _com
@@ -430,23 +439,24 @@ begin
      and t.relname = 'posting_account_map'
      and n.nspname = 'public';
 
-  if _def is not null then
-    _keys := (select count(*) from regexp_matches(_def, '''([A-Z_]+)''::text', 'g'));
-  end if;
-  _proc := to_regprocedure('private.posting_keys()');
+  -- غياب الكائن: **أي دالة** اسمها posting_keys في سكيما private، بأي توقيع —
+  -- مش التوقيع ده بس. (التغطية مكتوبة بالظبط كده، مش أوسع.)
+  select count(*) into _proc
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'private' and p.proname = 'posting_keys';
 
   if _state = 'ALREADY_COMPLETE' then
     -- الصف بيقول إن الخطوة ٢ اكتملت: لازم الكائنات تقول نفس الحاجة.
-    if _def is null or _keys <> 14 or _proc is not null or _com is not null then
-      raise exception 'ROLLBACK_REFUSED: صف الخطوة ٢ موجود (التراجع مسجّل كمكتمل) لكن الكائنات مش مطابقة: القيد=%, مفاتيح=%, private.posting_keys=%, تعليق=%. ده **تدخل خارجي** على الكائنات بعد التراجع — مش تراجع ناقص. الحالة غير متسقة، والملف واقف قبل أي كتابة.', coalesce(_def, '(مش موجود)'), _keys, coalesce(_proc::text, '(مش موجود)'), coalesce(_com, '(NULL)')
+    if _def is distinct from _want or _proc <> 0 or _com is not null then
+      raise exception 'ROLLBACK_REFUSED: [حالة غير متسقة] صف الخطوة ٢ موجود (التراجع مسجّل كمكتمل) لكن الكائنات مش مطابقة للنص المتوقع: القيد=%, دوال posting_keys في private=%, تعليق القيد=%. **السبب غير مثبت**: ممكن يكون تعديل يدوي، أو تنفيذ جزئي، أو كائنات اتغيّرت بعد التراجع. الحالة غير متسقة، والملف واقف قبل أي كتابة — راجع الكائنات قبل أي إجراء.', coalesce(_def, '(مش موجود)'), _proc, coalesce(_com, '(NULL)')
         using errcode = 'RB212';
     end if;
     delete from _rb_state;
     insert into _rb_state values ('VERIFIED_ALREADY_COMPLETE');
   else
     -- الحالة PROCEED: الملف نفّذ دلوقتي، ولازم الحالة النهائية تكون مطابقة.
-    if _def is null or _keys <> 14 or _proc is not null or _com is not null then
-      raise exception 'ROLLBACK_FAILED: الملف نفّذ لكن الحالة النهائية مش مطابقة: القيد=%, مفاتيح=%, private.posting_keys=%, تعليق=%. مفيش COMMIT.', coalesce(_def, '(مش موجود)'), _keys, coalesce(_proc::text, '(مش موجود)'), coalesce(_com, '(NULL)')
+    if _def is distinct from _want or _proc <> 0 or _com is not null then
+      raise exception 'ROLLBACK_FAILED: الملف نفّذ لكن الحالة النهائية مش مطابقة للنص المتوقع: القيد=%, دوال posting_keys في private=%, تعليق القيد=%. مفيش COMMIT.', coalesce(_def, '(مش موجود)'), _proc, coalesce(_com, '(NULL)')
         using errcode = 'RB213';
     end if;
     select count(*) into _rows
@@ -462,23 +472,56 @@ begin
 end
 $v$;
 
--- (٦) نتيجة آلية: سطر واحد على stdout، مأخوذ من الحالة المتحققة فوق.
-select case (select state from _rb_state)
-         when 'VERIFIED_DONE' then 'ROLLBACK_RESULT: STEP2_DONE'
-         when 'VERIFIED_ALREADY_COMPLETE' then 'ROLLBACK_RESULT: STEP2_ALREADY_COMPLETE'
-         else 'ROLLBACK_RESULT: STEP2_STATE_UNKNOWN'
+COMMIT;
+
+-- (٦) نتيجة آلية **بعد COMMIT**: السطر ده بيقرا الحالة المثبّتة فعلًا في القاعدة
+--     (نص القيد الكامل · غياب دوال posting_keys في private · التعليق · وصف
+--     الخطوة ٢) ومعاها الحالة اللي الجلسة سجّلتها في الجدول المؤقت (اللي بيفضل
+--     بعد COMMIT بالـ`preserve rows`). مش توكن مطبوع: لو الشروط مش مطابقة
+--     السطر بيقول كده.
+select case
+         when (select state from _rb_state) = 'VERIFIED_DONE'
+              and (select pg_get_constraintdef(oid) from pg_constraint
+                    where conname = 'posting_account_map_key_chk'
+                      and conrelid = 'public.posting_account_map'::regclass)
+                  = 'CHECK ((posting_key = ANY (ARRAY[''AP''::text, ''AR''::text, ''BANK''::text, ''CASH''::text, ''COGS''::text, ''EXPENSE_DEFAULT''::text, ''GR_IR''::text, ''GR_IR_CLEARING''::text, ''INVENTORY''::text, ''REVENUE''::text, ''SALES_DISCOUNT''::text, ''SALES_RETURNS''::text, ''VAT_PAYABLE''::text, ''VAT_RECEIVABLE''::text])))'
+              and (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                    where n.nspname = 'private' and p.proname = 'posting_keys') = 0
+              and (select obj_description(c.oid, 'pg_constraint') from pg_constraint c
+                    where c.conname = 'posting_account_map_key_chk'
+                      and c.conrelid = 'public.posting_account_map'::regclass) is null
+              and exists (select 1 from private.posting_package_rollback r
+                           where r.package = '20270101_posting_map' and r.step = 2)
+           then 'ROLLBACK_RESULT: STEP2_DONE'
+         when (select state from _rb_state) = 'VERIFIED_ALREADY_COMPLETE'
+              and (select pg_get_constraintdef(oid) from pg_constraint
+                    where conname = 'posting_account_map_key_chk'
+                      and conrelid = 'public.posting_account_map'::regclass)
+                  = 'CHECK ((posting_key = ANY (ARRAY[''AP''::text, ''AR''::text, ''BANK''::text, ''CASH''::text, ''COGS''::text, ''EXPENSE_DEFAULT''::text, ''GR_IR''::text, ''GR_IR_CLEARING''::text, ''INVENTORY''::text, ''REVENUE''::text, ''SALES_DISCOUNT''::text, ''SALES_RETURNS''::text, ''VAT_PAYABLE''::text, ''VAT_RECEIVABLE''::text])))'
+              and (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                    where n.nspname = 'private' and p.proname = 'posting_keys') = 0
+              and (select obj_description(c.oid, 'pg_constraint') from pg_constraint c
+                    where c.conname = 'posting_account_map_key_chk'
+                      and c.conrelid = 'public.posting_account_map'::regclass) is null
+           then 'ROLLBACK_RESULT: STEP2_ALREADY_COMPLETE'
+         else 'ROLLBACK_RESULT: STEP2_UNVERIFIED'
        end as rollback_result;
 
--- (٧) بوابة أمان: أي حالة مش من الاتنين المتحققين بتوقف الملف **قبل COMMIT**.
---     السطر اللي فوق بيطبع STEP2_STATE_UNKNOWN، والبلوك ده بيرفع استثناء فبيطلع
---     exit 3 والمعاملة بتترجع. يعني مفيش «نجاح» ولا «رجوع مثبت» بيتقال بالغلط.
+-- (٧) بوابة أمان بعد COMMIT: لو السطر طلع UNVERIFIED، الملف بيرفع استثناء
+--     فبيطلع exit 3. البيانات ساعتها **مثبّتة** (COMMIT حصل) — والرسالة بتقول ده
+--     صريح، ومابتقولش «نجاح» ولا «رجوع مثبت».
 do $s$
 begin
   if coalesce((select state from _rb_state), '') not in ('VERIFIED_DONE', 'VERIFIED_ALREADY_COMPLETE') then
-    raise exception 'ROLLBACK_FAILED: حالة غير معروفة (%). الملف بيتوقف قبل COMMIT — مفيش نجاح ولا رجوع مثبت.', coalesce((select state from _rb_state), '(مفيش صف)')
+    raise exception 'ROLLBACK_FAILED: الحالة بعد COMMIT مش واحدة من الحالتين المتحققتين (%). البيانات مثبّتة (COMMIT حصل) — راجع الحالة الفعلية قبل أي إجراء. مفيش نجاح ولا رجوع مثبت.', coalesce((select state from _rb_state), '(مفيش صف)')
       using errcode = 'RB214';
+  end if;
+  if (select pg_get_constraintdef(oid) from pg_constraint
+       where conname = 'posting_account_map_key_chk'
+         and conrelid = 'public.posting_account_map'::regclass)
+     is distinct from 'CHECK ((posting_key = ANY (ARRAY[''AP''::text, ''AR''::text, ''BANK''::text, ''CASH''::text, ''COGS''::text, ''EXPENSE_DEFAULT''::text, ''GR_IR''::text, ''GR_IR_CLEARING''::text, ''INVENTORY''::text, ''REVENUE''::text, ''SALES_DISCOUNT''::text, ''SALES_RETURNS''::text, ''VAT_PAYABLE''::text, ''VAT_RECEIVABLE''::text])))' then
+    raise exception 'ROLLBACK_FAILED: نص القيد بعد COMMIT مش النص المتوقع. البيانات مثبّتة — راجع القيد.'
+      using errcode = 'RB215';
   end if;
 end
 $s$;
-
-COMMIT;

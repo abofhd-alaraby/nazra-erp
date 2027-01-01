@@ -134,12 +134,15 @@
 --
 --  ════════════════════════════════════════════════════════════════════════════
 --  اللي **مش متحقق** و**مش مقيس** (مكتوب صريح، مش مسكوت عنه):
---  **الأرقام دي إفادة فريق، مش تنفيذ مستقل**: كل القياس على بناء محلي من ملفات
---  المستودع على Postgres 16 — مش قراءة للقاعدة المنشورة، ومش على بيانات شركات
---  فعلية، ومفيش تنفيذ مستقل عن الشغل نفسه بيثبتها. **غير مثبت**: التوافق النهائي
---  على القاعدة المنشورة · صلاحية الحالة الوسيطة · التزامن · وجود نسخة احتياطية ·
---  بايتات الملفات المنفذة (البصمة بتغطي تعريفات، مش بايتات).
---
+--  **الأرقام دي إفادة فريق، مش تنفيذ مستقل** — بالحرف:
+--   · «صفر اختلاف» على تشغيلين متتاليين في نفس الجلسة بلا نشاط بينهما = **إفادة
+--     فريق على صفوف وحقول كتالوج مختارة**، مش إثبات شامل لانعدام الأثر.
+--   · **بصمة التعريفات مش بتثبت منح ولا بايتات ولا حالة كل كائن.**
+--   · **إعادة التطبيق مسار منفصل** — مش إكمال للتراجع ومش إصلاح ليه.
+--   · **غير مثبت**: التوافق النهائي على القاعدة المنشورة · الحالة الوسيطة ·
+--     التزامن · النسخة الاحتياطية · بيانات شركات فعلية · البايتات المنفذة.
+--   · كل القياس على بناء محلي من ملفات المستودع على Postgres 16 — مش قراءة
+--     للقاعدة المنشورة.
 --   · **ربط مسار المعرّف مش متحقق**: مفيش ربط بين `run_id` وبين ملف أو مسار
 --     تنفيذ بعينه. المقارنة نصّية مع اللي الخطوة ١ سجّلته — يعني المعرّف بيثبت
 --     «نفس القيمة»، مش «نفس التنفيذ».
@@ -203,7 +206,7 @@ begin
    where m.account_id <> l.account_id;
 
   if _changed > 0 then
-    raise exception 'ROLLBACK_REFUSED: % صف سجّلته الحزمة اتغيّر بعدها (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _changed, _detail2
+    raise exception 'ROLLBACK_REFUSED: % صف سجّلته الحزمة اتغيّر بعدها (%). الصف مش من الحزمة (مش مسجّل في سجل التعبئة، أو اتغيّر بعدها) — والتراجع مابيمسحش صفوف مش مسجّلة عنده. راجع الصفوف دي الأول.', _changed, _detail2
       using errcode = 'RB102';
   end if;
 
@@ -219,7 +222,7 @@ begin
           and l.account_id = m.account_id);
 
   if _foreign > 0 then
-    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT مش من الحزمة (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _foreign, _detail
+    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT مش من الحزمة (%). الصف مش من الحزمة (مش مسجّل في سجل التعبئة، أو اتغيّر بعدها) — والتراجع مابيمسحش صفوف مش مسجّلة عنده. راجع الصفوف دي الأول.', _foreign, _detail
       using errcode = 'RB103';
   end if;
 
@@ -416,7 +419,97 @@ DROP FUNCTION if exists private.ensure_logistics_posting_accounts_for(uuid);
 DROP TABLE if exists private.posting_map_backfill_log;
 DROP TABLE if exists private.posting_map_failure_log;
 
--- (٥) نتيجة آلية: سطر واحد على stdout.
-select 'ROLLBACK_RESULT: STEP1_DONE' as rollback_result;
+-- (٤ب) فحص بعدي **قبل COMMIT**: الخطوة ١ نتيجتها ثابتة، والفحص ده بيقابلها
+--      شرطًا شرطًا. أي اختلاف = رفض قبل التثبيت، مش إعلان نجاح.
+--      ملاحظة: `private.posting_keys()` بيتشال في الخطوة ٢، مش هنا.
+do $post$
+declare
+  _proc  int;
+  _body  text;
+  _mark  int;
+  _left  int;
+  _n     int;
+begin
+  select count(*) into _proc
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'private'
+     and p.proname in ('ensure_posting_map_for_tenant', 'ensure_logistics_posting_accounts_for');
+  if _proc <> 0 then
+    raise exception 'ROLLBACK_FAILED: الفحص البعدي: % دالة من دوال الحزمة لسه موجودة في private. مفيش COMMIT.', _proc
+      using errcode = 'RB107';
+  end if;
+
+  if to_regclass('private.posting_map_backfill_log') is not null
+     or to_regclass('private.posting_map_failure_log') is not null then
+    raise exception 'ROLLBACK_FAILED: الفحص البعدي: جدول من جداول سجل الحزمة لسه موجود. مفيش COMMIT.'
+      using errcode = 'RB107';
+  end if;
+
+  _body := pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure);
+  if position('normal_balance_type' in _body) > 0 or position('_normal::balance_type' in _body) = 0 then
+    raise exception 'ROLLBACK_FAILED: الفحص البعدي: التعريف المستعاد مش على balance_type. مفيش COMMIT.'
+      using errcode = 'RB107';
+  end if;
+
+  select count(*) into _mark
+    from private.posting_package_rollback r
+   where r.package = '20270101_posting_map' and r.step = 1 and r.detail ? 'fingerprint';
+  if _mark <> 1 then
+    raise exception 'ROLLBACK_FAILED: الفحص البعدي: وصف الخطوة ١ مش موجود أو مش حامل بصمة (% صف). مفيش COMMIT.', _mark
+      using errcode = 'RB107';
+  end if;
+
+  select count(*) into _left
+    from private.posting_package_rollback r
+    cross join lateral jsonb_array_elements(r.detail->'deleted_links') e
+    join public.posting_account_map m
+      on m.tenant_id = (e->>'tenant_id')::uuid
+     and m.posting_key = e->>'posting_key'
+     and m.account_id = (e->>'account_id')::uuid
+   where r.package = '20270101_posting_map' and r.step = 1;
+  if _left <> 0 then
+    raise exception 'ROLLBACK_FAILED: الفحص البعدي: % ربط مسجّل كمحذوف لسه موجود في posting_account_map. مفيش COMMIT.', _left
+      using errcode = 'RB107';
+  end if;
+
+  select coalesce(jsonb_array_length(detail->'deleted_links'), 0) into _n
+    from private.posting_package_rollback
+   where package = '20270101_posting_map' and step = 1
+   order by id desc limit 1;
+  raise notice 'ROLLBACK (خطوة ١ من ٢): الفحص البعدي عدّى — صفر أثر للحزمة، الدالة المستعادة على balance_type، و% ربط مسجّل اتشال فعلًا.', _n;
+end
+$post$;
 
 COMMIT;
+
+-- (٥) نتيجة آلية **بعد COMMIT**: بتقرا الحالة المثبّتة فعلًا في القاعدة، مش توكن.
+select case
+         when (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'private'
+                  and p.proname in ('ensure_posting_map_for_tenant', 'ensure_logistics_posting_accounts_for')) = 0
+              and to_regclass('private.posting_map_backfill_log') is null
+              and to_regclass('private.posting_map_failure_log') is null
+              and position('normal_balance_type' in pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure)) = 0
+              and position('_normal::balance_type' in pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure)) > 0
+              and exists (select 1 from private.posting_package_rollback r
+                           where r.package = '20270101_posting_map' and r.step = 1)
+           then 'ROLLBACK_RESULT: STEP1_DONE'
+         else 'ROLLBACK_RESULT: STEP1_UNVERIFIED'
+       end as rollback_result;
+
+-- (٦) بوابة أمان بعد COMMIT: البيانات مثبّتة، والرسالة بتقول ده صريح.
+do $s$
+begin
+  if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'private'
+         and p.proname in ('ensure_posting_map_for_tenant', 'ensure_logistics_posting_accounts_for')) <> 0
+     or to_regclass('private.posting_map_backfill_log') is not null
+     or to_regclass('private.posting_map_failure_log') is not null
+     or position('normal_balance_type' in pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure)) > 0
+     or not exists (select 1 from private.posting_package_rollback r
+                     where r.package = '20270101_posting_map' and r.step = 1) then
+    raise exception 'ROLLBACK_FAILED: الحالة بعد COMMIT مش مطابقة لنتيجة الخطوة ١. البيانات مثبّتة (COMMIT حصل) — راجع الحالة الفعلية. مفيش نجاح مثبت.'
+      using errcode = 'RB108';
+  end if;
+end
+$s$;
