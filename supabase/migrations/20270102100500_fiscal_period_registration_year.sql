@@ -160,3 +160,94 @@ begin
   raise notice 'PHASE1_FINAL: posting_map_health بتشوف ١٥ مفتاح (md5=%)', v_md5;
 end
 $final$;
+
+-- ---------------------------------------------------------------------------
+-- حارس السلوك — مش حارس نص
+-- ---------------------------------------------------------------------------
+-- الحارس اللي فوق بيتأكد إن الاسم والقائمة موجودين. النسخة القديمة من الدالة
+-- فيها الـ١٥ مفتاح برضه، فبتعدّي وهي بتعتبر REVENUE وSALES_RETURNS على 4100
+-- تكراراً — يعني كل شركة سليمة بتطلع DUPLICATE_ACCOUNT.
+-- فبنبني خريطة سليمة معروفة (شركة وهمية + الحسابات + الصفوف) جوه معاملة فرعية
+-- بترجع لورا في كل الأحوال، وبنطلب من الدالة ترجّع صفر صفوف. لو رجّعت تكرار،
+-- البناء بيفشل وبيسمّي السبب — مش بيسيب أداة تشخيص بتكدب على اللي بيقراها.
+do $behaviour$
+declare
+  v_tid uuid := gen_random_uuid();
+  v_rows int;
+  v_dups int;
+  v_detail text;
+  v_all15 boolean := false;
+begin
+  if to_regprocedure('public.posting_map_health(uuid)') is null then
+    raise exception 'PHASE1_BEHAVIOUR: الدالة مش موجودة — مفيش سلوك يتقاس';
+  end if;
+
+  begin
+    insert into public.tenants (id, name, slug)
+    values (v_tid, 'شركة فحص السلوك', 'behaviour-' || left(v_tid::text, 8));
+
+    insert into public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
+    select v_tid, v.code, v.code, v.atype::public.account_type, v.nbal::public.balance_type, true
+      from (values
+        ('1110','asset','debit'), ('1120','asset','debit'), ('1130','asset','debit'),
+        ('1.1.4','asset','debit'), ('1.1.6','asset','debit'), ('1140','asset','debit'),
+        ('2110','liability','credit'), ('2120','liability','credit'), ('2.1.5','liability','credit'),
+        ('4100','revenue','credit'), ('4110','revenue','credit'), ('4.2.2','revenue','credit'),
+        ('5100','expense','debit'), ('5900','expense','debit')
+      ) as v(code, atype, nbal);
+
+    insert into public.posting_account_map (tenant_id, posting_key, account_id, description)
+    select v_tid, m.pkey, c.id, m.pkey
+      from (values
+        ('CASH','1110'), ('BANK','1120'), ('AR','1130'), ('AP','2110'),
+        ('REVENUE','4100'), ('SALES_RETURNS','4100'),
+        ('VAT_PAYABLE','2120'), ('COGS','5100'), ('EXPENSE_DEFAULT','5900'),
+        ('SALES_DISCOUNT','4110'), ('INVENTORY','1.1.4'),
+        ('VAT_RECEIVABLE','1.1.6'), ('GR_IR_CLEARING','2.1.5'),
+        ('GR_IR','2.1.5')
+      ) as m(pkey, code)
+      join public.chart_of_accounts c on c.tenant_id = v_tid and c.code = m.code;
+
+    -- PURCHASE_DISCOUNT هو المفتاح رقم ١٥، وتوسيع القيد ملك 20270102090000. لو القيد
+    -- لسه ١٤، الصف بيترفض بـ23514 — وده مش عيب في الدالة، فبنسجّله كحالة مش كفشل.
+    begin
+      insert into public.posting_account_map (tenant_id, posting_key, account_id, description)
+      select v_tid, 'PURCHASE_DISCOUNT', c.id, 'PURCHASE_DISCOUNT'
+        from public.chart_of_accounts c where c.tenant_id = v_tid and c.code = '4.2.2';
+      v_all15 := true;
+    exception when check_violation then
+      v_all15 := false;
+    end;
+
+    select count(*) into v_rows from public.posting_map_health(v_tid);
+    select count(*) into v_dups from public.posting_map_health(v_tid) where problem = 'DUPLICATE_ACCOUNT';
+    select string_agg(problem || '|' || posting_key || '|' || coalesce(detail, ''), ' · ')
+      into v_detail from public.posting_map_health(v_tid);
+
+    raise exception using errcode = 'P0001', message = 'PHASE1_BEHAVIOUR_ROLLBACK';
+  exception
+    when sqlstate 'P0001' then
+      if sqlerrm <> 'PHASE1_BEHAVIOUR_ROLLBACK' then
+        raise;
+      end if;
+  end;
+
+  if v_rows is null then
+    raise exception 'PHASE1_BEHAVIOUR: الفحص ماوصلش لآخره — الخريطة الوهمية مبنيتش';
+  end if;
+
+  -- الشرط الأساسي: مفيش تكرار على حساب مشترك. ده اللي بيفشل على النسخة القديمة،
+  -- لأنها بتعتبر REVENUE+SALES_RETURNS على 4100 تكراراً.
+  if v_dups <> 0 then
+    raise exception 'PHASE1_BEHAVIOUR: posting_map_health بتبلّغ عن % تكرار على خريطة سليمة (REVENUE+SALES_RETURNS على 4100 مسموح بالتصميم): %', v_dups, v_detail
+      using hint = 'النسخة اللي شغالة مابتعرّفش التشارك المسموح — راجع تعريف الدالة في 20270102100000.';
+  end if;
+
+  -- والشرط الكامل لما القيد بيسمح بـ15 مفتاح (20270102090000 موجود): صفر صفوف خالص.
+  if v_all15 and v_rows <> 0 then
+    raise exception 'PHASE1_BEHAVIOUR: posting_map_health رجّعت % صف على خريطة 15 مفتاح سليمة: %', v_rows, v_detail;
+  end if;
+
+  raise notice 'PHASE1_BEHAVIOUR: خريطة سليمة ⇒ تكرار=0 · صفوف=% · القيد بيسمح بـ15=%', v_rows, v_all15;
+end
+$behaviour$;

@@ -18,10 +18,16 @@
 --     20270102090000 كمان (20270102100300 اللي كان بيعملها اتشال).
 --
 -- اللي بيعمله الملف:
---   ١) ينشئ public.posting_map_health(uuid) بقائمة ١٥ مفتاح **لو مش موجودة**.
---      مش CREATE OR REPLACE بقصد: لو حزمة المصالحة موجودة (بأي ترقيم)، نسختها هي
---      اللي تفضل، والملف ده مابيكتبش فوق تعريف أحدث منه. الجسم هنا منسوخ حرفيًا
---      من #99 `20261231000300_posting_map_health_final_state.sql`.
+--   ١) يعرّف public.posting_map_health(uuid) بقائمة ١٥ مفتاح، **ويعيد تعريفها
+--      دايماً** (CREATE OR REPLACE). الجسم أصله من #99
+--      `20261231000300_posting_map_health_final_state.sql`، والتعديل الوحيد عليه
+--      إن التشارك المسموح بقى مجموعتين (شوف تعليق dups تحت).
+--
+--      ليه بنكتب فوق تعريف موجود: قاعدة المنشورة بتتبني من ملفات المستودع
+--      (DEPLOYMENT_GUIDE)، فالنسخة الحيّة هناك إصدار قديم من نفس الملف ده — مش
+--      تعريف حد تاني. الاستبدال هو اللي النشر بيعمله أصلاً، وسيبان النسخة القديمة
+--      معناه إن الشركة السليمة بتطلع DUPLICATE_ACCOUNT على 4100 في أداة التشخيص
+--      الحقيقية، والفرق مايتبلّغش عنه في أي مكان.
 --   ٢) حارس نهاية بيفشل باسمه لو الدالة ما اتعملتش.
 --
 -- **قيد posting_account_map_key_chk مش هنا:** ملك 20270102090000_posting_keys_wired
@@ -45,8 +51,7 @@ begin
   end if;
 
   if to_regprocedure('public.posting_map_health(uuid)') is not null then
-    raise notice 'PHASE1A_PREREQ: public.posting_map_health(uuid) موجودة — مالمستهاش';
-    return;
+    raise notice 'PHASE1A_PREREQ: public.posting_map_health(uuid) موجودة — هتعاد كتابتها بتعريف المستودع (زي ما النشر بيعمل)';
   end if;
 
   execute $ddl$
@@ -91,7 +96,7 @@ AS $function$
 $function$;
 $ddl$;
 
-  raise notice 'PHASE1A_PREREQ: public.posting_map_health(uuid) اتعملت هنا (حزمة المصالحة مش في البناء)';
+  raise notice 'PHASE1A_PREREQ: public.posting_map_health(uuid) اتعملت/اتعادت بتعريف المستودع';
 end
 $health$;
 
