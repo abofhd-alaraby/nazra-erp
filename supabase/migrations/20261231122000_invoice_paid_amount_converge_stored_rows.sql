@@ -42,8 +42,13 @@ begin
 
   v_fn := to_regprocedure('public.recompute_invoice_paid_amount(uuid,uuid)');
   if v_fn is null then
-    raise notice 'CONVERGE_SKIPPED: public.recompute_invoice_paid_amount(uuid,uuid) مش موجودة — مفيش مصدر وحيد أشتغل بيه';
-    return;
+    -- السكوت هنا معناه ترحيل بيقول «تم» وهو ماعملش حاجة: القيمة بتتكتب من الدالة دي
+    -- بس، ولو الدالة مش موجودة بالتوقيع ده مفيش تحويل آمن يتعمل. فشل صريح، مش NOTICE.
+    -- errcode عمداً مش متحدد: أي كود غير الـ5 حروف بيرمي «invalid SQLSTATE» بنفسه.
+    raise exception using
+      message = 'CONVERGE_ABORT: public.recompute_invoice_paid_amount(uuid,uuid) مش موجودة على القاعدة دي',
+      detail  = 'الترحيل ده بيعتمد على الدالة دي كمصدر وحيد لقيمة paid_amount. المتوقع: التوقيع (uuid, uuid) زي ما هو في 20261209142300. غيابها أو تغيّر توقيعها معناه إن التحويل مايقدرش يتعمل بأمان.',
+      hint    = 'لو الدالة اتسمّت أو اتغيّر توقيعها، الترحيل ده محتاج نسخة جديدة تتبع التوقيع الجديد — مش تخطي صامت.';
   end if;
 
   for r in
