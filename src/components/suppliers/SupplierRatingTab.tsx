@@ -19,7 +19,11 @@ interface SupplierRatingTabProps {
   onRatingChange: (rating: number) => void;
 }
 
-const SupplierRatingTab = ({ supplierId, currentRating, onRatingChange }: SupplierRatingTabProps) => {
+const SupplierRatingTab = ({
+  supplierId,
+  currentRating,
+  onRatingChange,
+}: SupplierRatingTabProps) => {
   const { user } = useAuth();
   const { tenantId } = useTenant();
   const { toast } = useToast();
@@ -29,13 +33,13 @@ const SupplierRatingTab = ({ supplierId, currentRating, onRatingChange }: Suppli
   const [showNoteInput, setShowNoteInput] = useState(false);
 
   const { data: notes, isLoading } = useQuery({
-    queryKey: ['supplier-notes', supplierId],
+    queryKey: ["supplier-notes", supplierId],
     queryFn: () => supplierRepository.listNotes(supplierId),
   });
 
   const addNoteMutation = useMutation({
     mutationFn: async (note: string) => {
-      if (!tenantId) throw new Error('No tenant');
+      if (!tenantId) throw new Error("No tenant");
       await supplierRepository.createNote({
         supplierId,
         note,
@@ -44,17 +48,22 @@ const SupplierRatingTab = ({ supplierId, currentRating, onRatingChange }: Suppli
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['supplier-notes', supplierId] });
+      queryClient.invalidateQueries({
+        queryKey: ["supplier-notes", supplierId],
+      });
       setNewNote("");
       setShowNoteInput(false);
       toast({ title: "تم إضافة الملاحظة بنجاح" });
     },
     onError: (error) => {
-      logErrorSafely('SupplierRatingTab', error);
-      toast({ title: "حدث خطأ", description: getSafeErrorMessage(error), variant: "destructive" });
+      logErrorSafely("SupplierRatingTab", error);
+      toast({
+        title: "حدث خطأ",
+        description: getSafeErrorMessage(error),
+        variant: "destructive",
+      });
     },
   });
-
 
   const handleAddNote = () => {
     if (newNote.trim()) {
@@ -83,8 +92,8 @@ const SupplierRatingTab = ({ supplierId, currentRating, onRatingChange }: Suppli
                   <Star
                     className={`h-8 w-8 ${
                       star <= (hoveredRating || currentRating)
-                        ? 'fill-warning text-warning-text'
-                        : 'text-muted-foreground'
+                        ? "fill-warning text-warning-text"
+                        : "text-muted-foreground"
                     }`}
                   />
                 </button>
@@ -157,12 +166,19 @@ const SupplierRatingTab = ({ supplierId, currentRating, onRatingChange }: Suppli
           ) : notes && notes.length > 0 ? (
             <div className="space-y-3">
               {notes.map((note) => (
-                <div key={note.id} className="p-4 border rounded-lg bg-background">
+                <div
+                  key={note.id}
+                  className="p-4 border rounded-lg bg-background"
+                >
                   <p className="text-sm">{note.note}</p>
                   <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                    <span>{'مستخدم'}</span>
+                    <span>{"مستخدم"}</span>
                     <span>•</span>
-                    <span>{format(new Date(note.created_at), "d MMM yyyy HH:mm", { locale: ar })}</span>
+                    <span>
+                      {format(new Date(note.created_at), "d MMM yyyy HH:mm", {
+                        locale: ar,
+                      })}
+                    </span>
                   </div>
                 </div>
               ))}

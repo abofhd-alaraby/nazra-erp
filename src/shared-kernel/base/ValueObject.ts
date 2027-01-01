@@ -12,7 +12,8 @@ export abstract class ValueObject {
   equals(other: unknown): boolean {
     if (other === this) return true;
     if (!(other instanceof ValueObject)) return false;
-    if (Object.getPrototypeOf(other) !== Object.getPrototypeOf(this)) return false;
+    if (Object.getPrototypeOf(other) !== Object.getPrototypeOf(this))
+      return false;
     const fields = this.identityFields();
     const otherFields = (other as ValueObject).identityFields();
     if (fields.length !== otherFields.length) return false;

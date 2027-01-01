@@ -1,16 +1,28 @@
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { Save, Database, RefreshCw, Trash2, HardDrive } from '@/ui/icons';
-import { clearSyncQueue, getCachedData } from '@/lib/offlineStorage';
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { Save, Database, RefreshCw, Trash2, HardDrive } from "@/ui/icons";
+import { clearSyncQueue, getCachedData } from "@/lib/offlineStorage";
 
 interface OfflineSettingsData {
   enabled_tables: string[];
@@ -19,47 +31,53 @@ interface OfflineSettingsData {
 }
 
 const availableTables = [
-  { id: 'customers', label: 'العملاء' },
-  { id: 'products', label: 'المنتجات' },
-  { id: 'invoices', label: 'الفواتير' },
-  { id: 'quotations', label: 'عروض الأسعار' },
-  { id: 'suppliers', label: 'الموردين' },
-  { id: 'employees', label: 'الموظفين' },
-  { id: 'sales_orders', label: 'أوامر البيع' },
-  { id: 'purchase_orders', label: 'أوامر الشراء' },
+  { id: "customers", label: "العملاء" },
+  { id: "products", label: "المنتجات" },
+  { id: "invoices", label: "الفواتير" },
+  { id: "quotations", label: "عروض الأسعار" },
+  { id: "suppliers", label: "الموردين" },
+  { id: "employees", label: "الموظفين" },
+  { id: "sales_orders", label: "أوامر البيع" },
+  { id: "purchase_orders", label: "أوامر الشراء" },
 ];
 
 const syncIntervals = [
-  { value: '0', label: 'يدوي فقط' },
-  { value: '5', label: 'كل 5 دقائق' },
-  { value: '15', label: 'كل 15 دقيقة' },
-  { value: '30', label: 'كل 30 دقيقة' },
-  { value: '60', label: 'كل ساعة' },
+  { value: "0", label: "يدوي فقط" },
+  { value: "5", label: "كل 5 دقائق" },
+  { value: "15", label: "كل 15 دقيقة" },
+  { value: "30", label: "كل 30 دقيقة" },
+  { value: "60", label: "كل ساعة" },
 ];
 
 export function OfflineSettings() {
   const { toast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [localStorageSize, setLocalStorageSize] = useState<string>('0 KB');
+  const [localStorageSize, setLocalStorageSize] = useState<string>("0 KB");
 
   const { data: settings, isLoading } = useQuery({
-    queryKey: ['offline-settings', user?.id],
+    queryKey: ["offline-settings", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
       const { data, error } = await supabase
-        .from('user_offline_settings')
-        .select('*')
-        .eq('user_id', user.id)
+        .from("user_offline_settings")
+        .select("*")
+        .eq("user_id", user.id)
         .maybeSingle();
-      if (error && error.code !== 'PGRST116') throw error;
+      if (error && error.code !== "PGRST116") throw error;
       return data;
     },
     enabled: !!user?.id,
   });
 
   const [formData, setFormData] = useState<OfflineSettingsData>({
-    enabled_tables: ['customers', 'products', 'invoices', 'quotations', 'suppliers'],
+    enabled_tables: [
+      "customers",
+      "products",
+      "invoices",
+      "quotations",
+      "suppliers",
+    ],
     sync_on_login: true,
     auto_sync_interval: 0,
   });
@@ -78,7 +96,13 @@ export function OfflineSettings() {
   useEffect(() => {
     const calculateSize = async () => {
       let totalSize = 0;
-      const tables = ['customers', 'products', 'invoices', 'quotations', 'suppliers'];
+      const tables = [
+        "customers",
+        "products",
+        "invoices",
+        "quotations",
+        "suppliers",
+      ];
       for (const table of tables) {
         try {
           const data = await getCachedData(table as never);
@@ -87,7 +111,7 @@ export function OfflineSettings() {
           // Ignore errors
         }
       }
-      
+
       if (totalSize > 1024 * 1024) {
         setLocalStorageSize(`${(totalSize / (1024 * 1024)).toFixed(2)} MB`);
       } else if (totalSize > 1024) {
@@ -101,33 +125,36 @@ export function OfflineSettings() {
 
   const mutation = useMutation({
     mutationFn: async (data: OfflineSettingsData) => {
-      if (!user?.id) throw new Error('No user');
-      const { error } = await supabase
-        .from('user_offline_settings')
-        .upsert({
+      if (!user?.id) throw new Error("No user");
+      const { error } = await supabase.from("user_offline_settings").upsert(
+        {
           user_id: user.id,
           enabled_tables: data.enabled_tables,
           sync_on_login: data.sync_on_login,
           auto_sync_interval: data.auto_sync_interval,
-        }, {
-          onConflict: 'user_id',
-        });
+        },
+        {
+          onConflict: "user_id",
+        },
+      );
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['offline-settings', user?.id] });
-      toast({ title: 'تم حفظ الإعدادات بنجاح' });
+      queryClient.invalidateQueries({
+        queryKey: ["offline-settings", user?.id],
+      });
+      toast({ title: "تم حفظ الإعدادات بنجاح" });
     },
     onError: () => {
-      toast({ title: 'فشل في حفظ الإعدادات', variant: 'destructive' });
+      toast({ title: "فشل في حفظ الإعدادات", variant: "destructive" });
     },
   });
 
   const handleTableToggle = (tableId: string) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       enabled_tables: prev.enabled_tables.includes(tableId)
-        ? prev.enabled_tables.filter(t => t !== tableId)
+        ? prev.enabled_tables.filter((t) => t !== tableId)
         : [...prev.enabled_tables, tableId],
     }));
   };
@@ -136,12 +163,12 @@ export function OfflineSettings() {
     try {
       await clearSyncQueue();
       // Clear IndexedDB
-      if ('indexedDB' in window) {
-        indexedDB.deleteDatabase('erp-offline-db');
+      if ("indexedDB" in window) {
+        indexedDB.deleteDatabase("erp-offline-db");
       }
-      toast({ title: 'تم مسح البيانات المحلية' });
+      toast({ title: "تم مسح البيانات المحلية" });
     } catch (error) {
-      toast({ title: 'فشل في مسح البيانات', variant: 'destructive' });
+      toast({ title: "فشل في مسح البيانات", variant: "destructive" });
     }
   };
 
@@ -172,7 +199,10 @@ export function OfflineSettings() {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {availableTables.map((table) => (
-              <div key={table.id} className="flex items-center space-x-2 space-x-reverse">
+              <div
+                key={table.id}
+                className="flex items-center space-x-2 space-x-reverse"
+              >
                 <Checkbox
                   id={table.id}
                   checked={formData.enabled_tables.includes(table.id)}
@@ -193,9 +223,7 @@ export function OfflineSettings() {
             <RefreshCw className="h-5 w-5" />
             إعدادات المزامنة
           </CardTitle>
-          <CardDescription>
-            تحكم في كيفية مزامنة البيانات
-          </CardDescription>
+          <CardDescription>تحكم في كيفية مزامنة البيانات</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex items-center justify-between">
@@ -207,8 +235,8 @@ export function OfflineSettings() {
             </div>
             <Switch
               checked={formData.sync_on_login}
-              onCheckedChange={(checked) => 
-                setFormData(prev => ({ ...prev, sync_on_login: checked }))
+              onCheckedChange={(checked) =>
+                setFormData((prev) => ({ ...prev, sync_on_login: checked }))
               }
             />
           </div>
@@ -217,8 +245,11 @@ export function OfflineSettings() {
             <Label>المزامنة التلقائية</Label>
             <Select
               value={formData.auto_sync_interval.toString()}
-              onValueChange={(value) => 
-                setFormData(prev => ({ ...prev, auto_sync_interval: parseInt(value) }))
+              onValueChange={(value) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  auto_sync_interval: parseInt(value),
+                }))
               }
             >
               <SelectTrigger className="w-full md:w-[200px]">
@@ -242,9 +273,7 @@ export function OfflineSettings() {
             <HardDrive className="h-5 w-5" />
             التخزين المحلي
           </CardTitle>
-          <CardDescription>
-            إدارة البيانات المخزنة على جهازك
-          </CardDescription>
+          <CardDescription>إدارة البيانات المخزنة على جهازك</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
@@ -271,7 +300,7 @@ export function OfflineSettings() {
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={mutation.isPending}>
           <Save className="h-4 w-4 ms-2" />
-          {mutation.isPending ? 'جاري الحفظ...' : 'حفظ الإعدادات'}
+          {mutation.isPending ? "جاري الحفظ..." : "حفظ الإعدادات"}
         </Button>
       </div>
     </div>

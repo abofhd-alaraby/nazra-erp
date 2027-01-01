@@ -1,33 +1,35 @@
 /**
  * Favorite Pages Hook Tests
  * اختبارات خطاف الصفحات المفضلة
- * 
+ *
  * Tests for useFavoritePages hook which manages user's favorite navigation pages
  * @module tests/hooks/useFavoritePages
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, waitFor, act } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactNode } from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { renderHook, waitFor, act } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactNode } from "react";
 
 // Mock useAuth hook
-vi.mock('@/hooks/useAuth', () => ({
+vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
-    user: { id: 'test-user-id' },
-    session: { access_token: 'test-token' },
+    user: { id: "test-user-id" },
+    session: { access_token: "test-token" },
     loading: false,
-    userRole: 'admin',
+    userRole: "admin",
   }),
 }));
 
 // Mock Supabase client
-vi.mock('@/integrations/supabase/client', () => ({
+vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: vi.fn(() => ({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
-          maybeSingle: vi.fn(() => Promise.resolve({ data: null, error: null })),
+          maybeSingle: vi.fn(() =>
+            Promise.resolve({ data: null, error: null }),
+          ),
         })),
       })),
       insert: vi.fn(() => Promise.resolve({ error: null })),
@@ -39,21 +41,27 @@ vi.mock('@/integrations/supabase/client', () => ({
 }));
 
 // Import after mocks are set up
-import { useFavoritePages } from '@/hooks/useFavoritePages';
+import { useFavoritePages } from "@/hooks/useFavoritePages";
 
 // Setup localStorage mock with working storage
 let localStorageData: Record<string, string> = {};
 
 const localStorageMock = {
   getItem: vi.fn((key: string) => localStorageData[key] || null),
-  setItem: vi.fn((key: string, value: string) => { localStorageData[key] = value; }),
-  removeItem: vi.fn((key: string) => { delete localStorageData[key]; }),
-  clear: vi.fn(() => { localStorageData = {}; }),
+  setItem: vi.fn((key: string, value: string) => {
+    localStorageData[key] = value;
+  }),
+  removeItem: vi.fn((key: string) => {
+    delete localStorageData[key];
+  }),
+  clear: vi.fn(() => {
+    localStorageData = {};
+  }),
   length: 0,
   key: vi.fn((index: number) => Object.keys(localStorageData)[index] || null),
 };
 
-Object.defineProperty(window, 'localStorage', {
+Object.defineProperty(window, "localStorage", {
   value: localStorageMock,
   writable: true,
 });
@@ -68,15 +76,13 @@ const createWrapper = () => {
       },
     },
   });
-  
+
   return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>
-      {children}
-    </QueryClientProvider>
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
 };
 
-describe('useFavoritePages', () => {
+describe("useFavoritePages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorageData = {};
@@ -86,8 +92,8 @@ describe('useFavoritePages', () => {
     vi.restoreAllMocks();
   });
 
-  describe('Initialization / التهيئة', () => {
-    it('should start with empty favorites', async () => {
+  describe("Initialization / التهيئة", () => {
+    it("should start with empty favorites", async () => {
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
       });
@@ -99,11 +105,12 @@ describe('useFavoritePages', () => {
       expect(result.current.favorites).toEqual([]);
     });
 
-    it('should load favorites from localStorage', async () => {
+    it("should load favorites from localStorage", async () => {
       const savedFavorites = [
-        { href: '/customers', title: 'العملاء', addedAt: Date.now() },
+        { href: "/customers", title: "العملاء", addedAt: Date.now() },
       ];
-      localStorageData['sidebar_favorites_test-user-id'] = JSON.stringify(savedFavorites);
+      localStorageData["sidebar_favorites_test-user-id"] =
+        JSON.stringify(savedFavorites);
 
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
@@ -115,7 +122,7 @@ describe('useFavoritePages', () => {
       });
     });
 
-    it('should have correct max favorites limit', async () => {
+    it("should have correct max favorites limit", async () => {
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
       });
@@ -124,8 +131,8 @@ describe('useFavoritePages', () => {
     });
   });
 
-  describe('Add Favorite / إضافة مفضلة', () => {
-    it('should add a favorite page', async () => {
+  describe("Add Favorite / إضافة مفضلة", () => {
+    it("should add a favorite page", async () => {
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
       });
@@ -135,14 +142,14 @@ describe('useFavoritePages', () => {
       });
 
       act(() => {
-        result.current.addFavorite('/customers', 'العملاء');
+        result.current.addFavorite("/customers", "العملاء");
       });
 
       expect(result.current.favorites.length).toBe(1);
-      expect(result.current.favorites[0].href).toBe('/customers');
+      expect(result.current.favorites[0].href).toBe("/customers");
     });
 
-    it('should not add duplicate favorites', async () => {
+    it("should not add duplicate favorites", async () => {
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
       });
@@ -152,18 +159,18 @@ describe('useFavoritePages', () => {
       });
 
       act(() => {
-        result.current.addFavorite('/customers', 'العملاء');
+        result.current.addFavorite("/customers", "العملاء");
       });
 
       act(() => {
-        const added = result.current.addFavorite('/customers', 'العملاء');
+        const added = result.current.addFavorite("/customers", "العملاء");
         expect(added).toBe(false);
       });
 
       expect(result.current.favorites.length).toBe(1);
     });
 
-    it('should respect max favorites limit', async () => {
+    it("should respect max favorites limit", async () => {
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
       });
@@ -181,7 +188,7 @@ describe('useFavoritePages', () => {
 
       // Try to add 8th favorite - should fail
       act(() => {
-        const added = result.current.addFavorite('/page-8', 'Page 8');
+        const added = result.current.addFavorite("/page-8", "Page 8");
         expect(added).toBe(false);
       });
 
@@ -190,13 +197,14 @@ describe('useFavoritePages', () => {
     });
   });
 
-  describe('Remove Favorite / إزالة مفضلة', () => {
-    it('should remove a favorite page', async () => {
+  describe("Remove Favorite / إزالة مفضلة", () => {
+    it("should remove a favorite page", async () => {
       const savedFavorites = [
-        { href: '/customers', title: 'العملاء', addedAt: Date.now() },
-        { href: '/products', title: 'المنتجات', addedAt: Date.now() },
+        { href: "/customers", title: "العملاء", addedAt: Date.now() },
+        { href: "/products", title: "المنتجات", addedAt: Date.now() },
       ];
-      localStorageData['sidebar_favorites_test-user-id'] = JSON.stringify(savedFavorites);
+      localStorageData["sidebar_favorites_test-user-id"] =
+        JSON.stringify(savedFavorites);
 
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
@@ -207,20 +215,21 @@ describe('useFavoritePages', () => {
       });
 
       act(() => {
-        result.current.removeFavorite('/customers');
+        result.current.removeFavorite("/customers");
       });
 
       expect(result.current.favorites.length).toBe(1);
-      expect(result.current.favorites[0].href).toBe('/products');
+      expect(result.current.favorites[0].href).toBe("/products");
     });
   });
 
-  describe('Check Favorite / التحقق من المفضلة', () => {
-    it('should correctly identify favorites', async () => {
+  describe("Check Favorite / التحقق من المفضلة", () => {
+    it("should correctly identify favorites", async () => {
       const savedFavorites = [
-        { href: '/customers', title: 'العملاء', addedAt: Date.now() },
+        { href: "/customers", title: "العملاء", addedAt: Date.now() },
       ];
-      localStorageData['sidebar_favorites_test-user-id'] = JSON.stringify(savedFavorites);
+      localStorageData["sidebar_favorites_test-user-id"] =
+        JSON.stringify(savedFavorites);
 
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
@@ -230,13 +239,13 @@ describe('useFavoritePages', () => {
         expect(result.current.isLoaded).toBe(true);
       });
 
-      expect(result.current.isFavorite('/customers')).toBe(true);
-      expect(result.current.isFavorite('/products')).toBe(false);
+      expect(result.current.isFavorite("/customers")).toBe(true);
+      expect(result.current.isFavorite("/products")).toBe(false);
     });
   });
 
-  describe('Toggle Favorite / تبديل المفضلة', () => {
-    it('should toggle favorite on', async () => {
+  describe("Toggle Favorite / تبديل المفضلة", () => {
+    it("should toggle favorite on", async () => {
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
       });
@@ -246,41 +255,43 @@ describe('useFavoritePages', () => {
       });
 
       act(() => {
-        result.current.toggleFavorite('/customers', 'العملاء');
+        result.current.toggleFavorite("/customers", "العملاء");
       });
 
-      expect(result.current.isFavorite('/customers')).toBe(true);
+      expect(result.current.isFavorite("/customers")).toBe(true);
     });
 
-    it('should toggle favorite off', async () => {
+    it("should toggle favorite off", async () => {
       const savedFavorites = [
-        { href: '/customers', title: 'العملاء', addedAt: Date.now() },
+        { href: "/customers", title: "العملاء", addedAt: Date.now() },
       ];
-      localStorageData['sidebar_favorites_test-user-id'] = JSON.stringify(savedFavorites);
+      localStorageData["sidebar_favorites_test-user-id"] =
+        JSON.stringify(savedFavorites);
 
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
       });
 
       await waitFor(() => {
-        expect(result.current.isFavorite('/customers')).toBe(true);
+        expect(result.current.isFavorite("/customers")).toBe(true);
       });
 
       act(() => {
-        result.current.toggleFavorite('/customers', 'العملاء');
+        result.current.toggleFavorite("/customers", "العملاء");
       });
 
-      expect(result.current.isFavorite('/customers')).toBe(false);
+      expect(result.current.isFavorite("/customers")).toBe(false);
     });
   });
 
-  describe('Reorder Favorites / إعادة ترتيب المفضلات', () => {
-    it('should reorder favorites', async () => {
+  describe("Reorder Favorites / إعادة ترتيب المفضلات", () => {
+    it("should reorder favorites", async () => {
       const savedFavorites = [
-        { href: '/customers', title: 'العملاء', addedAt: 1 },
-        { href: '/products', title: 'المنتجات', addedAt: 2 },
+        { href: "/customers", title: "العملاء", addedAt: 1 },
+        { href: "/products", title: "المنتجات", addedAt: 2 },
       ];
-      localStorageData['sidebar_favorites_test-user-id'] = JSON.stringify(savedFavorites);
+      localStorageData["sidebar_favorites_test-user-id"] =
+        JSON.stringify(savedFavorites);
 
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
@@ -291,21 +302,21 @@ describe('useFavoritePages', () => {
       });
 
       const reordered = [
-        { href: '/products', title: 'المنتجات', addedAt: 2 },
-        { href: '/customers', title: 'العملاء', addedAt: 1 },
+        { href: "/products", title: "المنتجات", addedAt: 2 },
+        { href: "/customers", title: "العملاء", addedAt: 1 },
       ];
 
       act(() => {
         result.current.reorderFavorites(reordered);
       });
 
-      expect(result.current.favorites[0].href).toBe('/products');
-      expect(result.current.favorites[1].href).toBe('/customers');
+      expect(result.current.favorites[0].href).toBe("/products");
+      expect(result.current.favorites[1].href).toBe("/customers");
     });
   });
 
-  describe('Can Add More / إمكانية الإضافة', () => {
-    it('should allow adding when under limit', async () => {
+  describe("Can Add More / إمكانية الإضافة", () => {
+    it("should allow adding when under limit", async () => {
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),
       });
@@ -317,13 +328,14 @@ describe('useFavoritePages', () => {
       expect(result.current.canAddMore).toBe(true);
     });
 
-    it('should not allow adding when at limit', async () => {
+    it("should not allow adding when at limit", async () => {
       const savedFavorites = Array.from({ length: 7 }, (_, i) => ({
         href: `/page-${i}`,
         title: `Page ${i}`,
         addedAt: Date.now(),
       }));
-      localStorageData['sidebar_favorites_test-user-id'] = JSON.stringify(savedFavorites);
+      localStorageData["sidebar_favorites_test-user-id"] =
+        JSON.stringify(savedFavorites);
 
       const { result } = renderHook(() => useFavoritePages(), {
         wrapper: createWrapper(),

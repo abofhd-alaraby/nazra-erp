@@ -23,7 +23,7 @@ export function Topbar({ className, ...userMenuProps }: TopbarProps) {
     <header
       className={cn(
         "sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/60",
-        className
+        className,
       )}
     >
       {/* Mobile menu */}

@@ -19,18 +19,30 @@ import { walk } from "./_lib/walk.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const FINANCE = resolve(ROOT, "src/domain/finance");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-domain-service-purity.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-domain-service-purity.json",
+);
 const TEST_RE = /\/(__tests__|__integration__|__mocks__)\//;
 const SERVICE_RE = /\/services\//;
 
 const BANS = [
-  { re: /from\s+["']react(?:-dom|-router[^"']*)?["']/g, why: "UI framework import" },
+  {
+    re: /from\s+["']react(?:-dom|-router[^"']*)?["']/g,
+    why: "UI framework import",
+  },
   { re: /from\s+["']@supabase\/[^"']+["']/g, why: "@supabase import" },
   { re: /\bawait\s+fetch\s*\(/g, why: "await fetch(" },
-  { re: /\bMath\.(round|floor|ceil|trunc)\s*\(/g, why: "float-unsafe Math call" },
+  {
+    re: /\bMath\.(round|floor|ceil|trunc)\s*\(/g,
+    why: "float-unsafe Math call",
+  },
   { re: /\.toFixed\s*\(/g, why: ".toFixed(" },
   { re: /\bJSON\.(stringify|parse)\s*\(/g, why: "JSON at domain edge" },
-  { re: /\bRepository\b/g, why: "service references repository (must be pure)" },
+  {
+    re: /\bRepository\b/g,
+    why: "service references repository (must be pure)",
+  },
 ];
 
 const violations = [];

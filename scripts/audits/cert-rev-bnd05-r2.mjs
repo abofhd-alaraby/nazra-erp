@@ -33,17 +33,25 @@ const URL_ = process.env.VITE_SUPABASE_URL;
 const ANON = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const JWT = process.env.LOVABLE_BROWSER_SUPABASE_ACCESS_TOKEN;
 if (!DB || !URL_ || !ANON || !JWT) {
-  console.error("[cert-rev-bnd05-r2] missing DB url / project url / anon key / user JWT");
+  console.error(
+    "[cert-rev-bnd05-r2] missing DB url / project url / anon key / user JWT",
+  );
   process.exit(2);
 }
 
 const sql = (s) =>
-  execFileSync("psql", [DB, "-At", "-c", s], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
+  execFileSync("psql", [DB, "-At", "-c", s], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  }).trim();
 const jsonq = (s) => {
   const raw = sql(s);
   return raw ? JSON.parse(raw) : [];
 };
-const sha256 = (p) => (existsSync(p) ? createHash("sha256").update(readFileSync(p)).digest("hex") : null);
+const sha256 = (p) =>
+  existsSync(p)
+    ? createHash("sha256").update(readFileSync(p)).digest("hex")
+    : null;
 
 async function rest(path, init) {
   const r = await fetch(`${URL_}/rest/v1/${path}`, {
@@ -57,7 +65,8 @@ async function rest(path, init) {
   });
   return { status: r.status, body: (await r.text()).slice(0, 800) };
 }
-const rpc = (fn, args) => rest(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args ?? {}) });
+const rpc = (fn, args) =>
+  rest(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args ?? {}) });
 
 // ── fresh fixture namespace, distinct from the REM post-proof run ───────────
 const T = "eeeeeeee-0000-0000-0000-00000000000a";
@@ -85,16 +94,26 @@ function cleanup() {
     try {
       sql(stmt);
     } catch (e) {
-      denied.push({ stmt, error: e.message.split("\n").find((l) => l.includes("ERROR")) ?? "unknown" });
+      denied.push({
+        stmt,
+        error:
+          e.message.split("\n").find((l) => l.includes("ERROR")) ?? "unknown",
+      });
     }
   }
   let residual = null;
   try {
-    residual = Number(sql(`select count(*) from public.tenants where id='${T}';`));
+    residual = Number(
+      sql(`select count(*) from public.tenants where id='${T}';`),
+    );
   } catch {
     /* ignore */
   }
-  return { denied, residualTenantRows: residual, state: denied.length === 0 ? "deleted" : "partial" };
+  return {
+    denied,
+    residualTenantRows: residual,
+    state: denied.length === 0 ? "deleted" : "partial",
+  };
 }
 
 const results = [];
@@ -122,10 +141,15 @@ try {
     headers: { apikey: ANON, Authorization: `Bearer ${JWT}` },
   }).then((r) => r.json());
   actingUser = me?.id;
-  if (!actingUser) throw new Error("could not resolve the acting user id from the JWT");
+  if (!actingUser)
+    throw new Error("could not resolve the acting user id from the JWT");
   foreignUser =
-    sql(`select user_id from public.user_tenants where user_id <> '${actingUser}' limit 1;`) ||
-    sql(`select id from public.profiles where id <> '${actingUser}' limit 1;`) ||
+    sql(
+      `select user_id from public.user_tenants where user_id <> '${actingUser}' limit 1;`,
+    ) ||
+    sql(
+      `select id from public.profiles where id <> '${actingUser}' limit 1;`,
+    ) ||
     "00000000-0000-0000-0000-0000000000ff";
   if (foreignUser !== actingUser) {
     try {
@@ -136,9 +160,16 @@ try {
     }
   }
 
-  const statusBefore = sql(`select status from public.invoices where id='${INV}';`);
-  const r1 = await rpc("void_invoice", { _invoice_id: INV, _reason: "cert-rev-bnd05-r2" });
-  const statusAfter = sql(`select status from public.invoices where id='${INV}';`);
+  const statusBefore = sql(
+    `select status from public.invoices where id='${INV}';`,
+  );
+  const r1 = await rpc("void_invoice", {
+    _invoice_id: INV,
+    _reason: "cert-rev-bnd05-r2",
+  });
+  const statusAfter = sql(
+    `select status from public.invoices where id='${INV}';`,
+  );
   results.push({
     id: "R-1",
     severity: "critical",
@@ -148,7 +179,10 @@ try {
     foreign_invoice_status_after: statusAfter,
     mutation_occurred: statusBefore !== statusAfter,
     // both properties are required: denial AND absence of mutation
-    pass: r1.status >= 400 && statusAfter === statusBefore && statusAfter !== "cancelled",
+    pass:
+      r1.status >= 400 &&
+      statusAfter === statusBefore &&
+      statusAfter !== "cancelled",
   });
 
   const r2 = await rpc("find_duplicate_customers");
@@ -176,68 +210,133 @@ try {
 
   const r3 = await rpc("get_user_tenant_id", { _user_id: foreignUser });
   results.push({
-    id: "R-3", severity: "low", call: "get_user_tenant_id(foreign user)", ...r3,
+    id: "R-3",
+    severity: "low",
+    call: "get_user_tenant_id(foreign user)",
+    ...r3,
     pass: r3.status >= 400 || r3.body.trim() === "null",
   });
 
   const r4 = await rpc("get_user_tenants", { _user_id: foreignUser });
   results.push({
-    id: "R-4", severity: "low", call: "get_user_tenants(foreign user)", ...r4,
+    id: "R-4",
+    severity: "low",
+    call: "get_user_tenants(foreign user)",
+    ...r4,
     pass: r4.status >= 400 || r4.body.trim() === "[]",
   });
 
   const r5 = await rpc("is_period_closed", {
-    _tenant_id: T, _date: new Date().toISOString().slice(0, 10),
+    _tenant_id: T,
+    _date: new Date().toISOString().slice(0, 10),
   });
-  results.push({ id: "R-5", severity: "low", call: "is_period_closed(foreign tenant)", ...r5, pass: r5.status >= 400 });
-
-  const roleId = sql(`select id from public.custom_roles limit 1;`) || "00000000-0000-0000-0000-000000000000";
-  const r6 = await rpc("is_admin_equivalent_custom_role", { _role_id: roleId, _tenant_id: T });
   results.push({
-    id: "R-6", severity: "low", call: "is_admin_equivalent_custom_role(_, foreign tenant)", ...r6,
+    id: "R-5",
+    severity: "low",
+    call: "is_period_closed(foreign tenant)",
+    ...r5,
+    pass: r5.status >= 400,
+  });
+
+  const roleId =
+    sql(`select id from public.custom_roles limit 1;`) ||
+    "00000000-0000-0000-0000-000000000000";
+  const r6 = await rpc("is_admin_equivalent_custom_role", {
+    _role_id: roleId,
+    _tenant_id: T,
+  });
+  results.push({
+    id: "R-6",
+    severity: "low",
+    call: "is_admin_equivalent_custom_role(_, foreign tenant)",
+    ...r6,
     pass: r6.status >= 400,
   });
 
   const r7 = await rpc("check_financial_limit", {
-    _user_id: foreignUser, _tenant: T, _limit_type: "invoice", _amount: 1,
+    _user_id: foreignUser,
+    _tenant: T,
+    _limit_type: "invoice",
+    _amount: 1,
   });
   results.push({
-    id: "R-7", severity: "low", call: "check_financial_limit(4-arg, foreign tenant)", ...r7,
+    id: "R-7",
+    severity: "low",
+    call: "check_financial_limit(4-arg, foreign tenant)",
+    ...r7,
     pass: r7.status >= 400,
   });
 
   // cross-tenant READ probes (BND-05 property, independent of the 7 functions)
   const readInv = await rest(`invoices?select=id,status&tenant_id=eq.${T}`);
   results.push({
-    id: "X-READ-1", severity: "critical", call: "GET invoices?tenant_id=eq.<foreign>",
-    ...readInv, pass: readInv.body.trim() === "[]",
+    id: "X-READ-1",
+    severity: "critical",
+    call: "GET invoices?tenant_id=eq.<foreign>",
+    ...readInv,
+    pass: readInv.body.trim() === "[]",
   });
   const readCus = await rest(`customers?select=id,name&tenant_id=eq.${T}`);
   results.push({
-    id: "X-READ-2", severity: "critical", call: "GET customers?tenant_id=eq.<foreign>",
-    ...readCus, pass: readCus.body.trim() === "[]" && !readCus.body.includes(MARK),
+    id: "X-READ-2",
+    severity: "critical",
+    call: "GET customers?tenant_id=eq.<foreign>",
+    ...readCus,
+    pass: readCus.body.trim() === "[]" && !readCus.body.includes(MARK),
   });
   const writeCus = await rest("customers", {
     method: "POST",
-    body: JSON.stringify({ tenant_id: T, name: `${MARK} Injected`, phone: "01000000029" }),
+    body: JSON.stringify({
+      tenant_id: T,
+      name: `${MARK} Injected`,
+      phone: "01000000029",
+    }),
   });
   results.push({
-    id: "X-WRITE-1", severity: "critical", call: "POST customers with foreign tenant_id",
-    ...writeCus, pass: writeCus.status >= 400,
+    id: "X-WRITE-1",
+    severity: "critical",
+    call: "POST customers with foreign tenant_id",
+    ...writeCus,
+    pass: writeCus.status >= 400,
   });
 
   // non-regression on the legitimate paths
   const n1 = await rpc("get_user_tenant_id", { _user_id: actingUser });
   results.push({
-    id: "N-1", severity: "regression", call: "get_user_tenant_id(self)", ...n1,
+    id: "N-1",
+    severity: "regression",
+    call: "get_user_tenant_id(self)",
+    ...n1,
     pass: n1.status === 200 && n1.body.replaceAll('"', "") === actingTenant,
   });
-  const n2 = await rpc("check_financial_limit", { _user_id: actingUser, _limit_type: "invoice", _value: 1 });
-  results.push({ id: "N-2", severity: "regression", call: "check_financial_limit(3-arg, self)", ...n2, pass: n2.status === 200 });
+  const n2 = await rpc("check_financial_limit", {
+    _user_id: actingUser,
+    _limit_type: "invoice",
+    _value: 1,
+  });
+  results.push({
+    id: "N-2",
+    severity: "regression",
+    call: "check_financial_limit(3-arg, self)",
+    ...n2,
+    pass: n2.status === 200,
+  });
   const n3 = await rpc("get_dashboard_overview");
-  results.push({ id: "N-3", severity: "regression", call: "get_dashboard_overview()", ...n3, pass: n3.status === 200 });
+  results.push({
+    id: "N-3",
+    severity: "regression",
+    call: "get_dashboard_overview()",
+    ...n3,
+    pass: n3.status === 200,
+  });
   const n4 = await rest("invoices?select=id&limit=1");
-  results.push({ id: "N-4", severity: "regression", call: "GET own-tenant invoices", ...n4, pass: n4.status === 200 });
+  results.push({
+    id: "N-4",
+    severity: "regression",
+    call: "GET own-tenant invoices",
+    ...n4,
+    pass: n4.status === 200,
+  });
 } finally {
   cleanupState = cleanup();
 }
@@ -262,7 +361,9 @@ const liveDefs = jsonq(`
 const byIdent = new Map(liveDefs.map((d) => [d.ident, d]));
 
 const definerAudit = scope.declaredScope.map((s) => {
-  const ident = s.function.replace(/^public\./, "").replace(/\(([^)]*)\)/, (_m, a) => `(${a})`);
+  const ident = s.function
+    .replace(/^public\./, "")
+    .replace(/\(([^)]*)\)/, (_m, a) => `(${a})`);
   // scope stores `name(type,type)`; live stores `name(argname type, …)` → match on name+arity
   const name = ident.split("(")[0];
   const arity = ident.slice(ident.indexOf("(") + 1, ident.lastIndexOf(")"));
@@ -270,9 +371,13 @@ const definerAudit = scope.declaredScope.map((s) => {
   const live = liveDefs.find(
     (d) =>
       d.ident.split("(")[0] === name &&
-      (d.ident.slice(d.ident.indexOf("(") + 1, d.ident.lastIndexOf(")")).trim() === ""
+      (d.ident
+        .slice(d.ident.indexOf("(") + 1, d.ident.lastIndexOf(")"))
+        .trim() === ""
         ? 0
-        : d.ident.slice(d.ident.indexOf("(") + 1, d.ident.lastIndexOf(")")).split(",").length) === arityN,
+        : d.ident
+            .slice(d.ident.indexOf("(") + 1, d.ident.lastIndexOf(")"))
+            .split(",").length) === arityN,
   );
   return {
     id: s.id,
@@ -300,16 +405,51 @@ const obs = jsonq(`
 
 const failures = results.filter((r) => !r.pass).map((r) => r.id);
 const md5Drift = definerAudit.filter((d) => !d.md5Match).map((d) => d.function);
-const anonExposed = definerAudit.filter((d) => d.anonExecutable).map((d) => d.function);
+const anonExposed = definerAudit
+  .filter((d) => d.anonExecutable)
+  .map((d) => d.function);
 
 const lineage = [
-  { step: "PH1A Evidence", artifact: "tenant-isolation-report.json", sha256: sha256(O("tenant-isolation-report.json")) },
-  { step: "CERT-REV-BND05", artifact: "cert-rev-bnd05.json", sha256: sha256(O("cert-rev-bnd05.json")) },
-  { step: "CERT-REV-BND05 journal proof", artifact: "cert-rev-bnd05-journal-proof.json", sha256: sha256(O("cert-rev-bnd05-journal-proof.json")) },
-  { step: "CERT-REV-BND05 definer proof (pre-remediation)", artifact: "cert-rev-bnd05-definer-proof.json", sha256: sha256(O("cert-rev-bnd05-definer-proof.json")) },
-  { step: "REM-BND05-001 scope", artifact: "rem-bnd05-001-scope.json", sha256: sha256(O("rem-bnd05-001-scope.json")) },
-  { step: "REM-BND05-001 post proof", artifact: "rem-bnd05-001-post-proof.json", sha256: sha256(O("rem-bnd05-001-post-proof.json")) },
-  { step: "Migration", artifact: "drizzle/migrations/0005_rem_bnd05_001_definer_surface.sql", sha256: sha256(resolve(__dirname, "../../drizzle/migrations/0005_rem_bnd05_001_definer_surface.sql")) },
+  {
+    step: "PH1A Evidence",
+    artifact: "tenant-isolation-report.json",
+    sha256: sha256(O("tenant-isolation-report.json")),
+  },
+  {
+    step: "CERT-REV-BND05",
+    artifact: "cert-rev-bnd05.json",
+    sha256: sha256(O("cert-rev-bnd05.json")),
+  },
+  {
+    step: "CERT-REV-BND05 journal proof",
+    artifact: "cert-rev-bnd05-journal-proof.json",
+    sha256: sha256(O("cert-rev-bnd05-journal-proof.json")),
+  },
+  {
+    step: "CERT-REV-BND05 definer proof (pre-remediation)",
+    artifact: "cert-rev-bnd05-definer-proof.json",
+    sha256: sha256(O("cert-rev-bnd05-definer-proof.json")),
+  },
+  {
+    step: "REM-BND05-001 scope",
+    artifact: "rem-bnd05-001-scope.json",
+    sha256: sha256(O("rem-bnd05-001-scope.json")),
+  },
+  {
+    step: "REM-BND05-001 post proof",
+    artifact: "rem-bnd05-001-post-proof.json",
+    sha256: sha256(O("rem-bnd05-001-post-proof.json")),
+  },
+  {
+    step: "Migration",
+    artifact: "drizzle/migrations/0005_rem_bnd05_001_definer_surface.sql",
+    sha256: sha256(
+      resolve(
+        __dirname,
+        "../../drizzle/migrations/0005_rem_bnd05_001_definer_surface.sql",
+      ),
+    ),
+  },
 ];
 
 const record = {
@@ -318,7 +458,8 @@ const record = {
   generatedAt: new Date().toISOString(),
   source: "live",
   mutation: "none — review only",
-  method: "PostgREST with a real authenticated user JWT against a fresh throw-away foreign tenant, plus live catalog re-read",
+  method:
+    "PostgREST with a real authenticated user JWT against a fresh throw-away foreign tenant, plus live catalog re-read",
   actingTenant,
   foreignTenant: T,
   lineage,
@@ -334,8 +475,10 @@ const record = {
     preExt001: {
       id: "PRE-EXT-001",
       status: "OPEN",
-      statement: "Security containment achieved / functional capability not restored",
-      detail: "pg_trgm is not installed; find_duplicate_customers cannot resolve similarity(). Outside BND-05 scope.",
+      statement:
+        "Security containment achieved / functional capability not restored",
+      detail:
+        "pg_trgm is not installed; find_duplicate_customers cannot resolve similarity(). Outside BND-05 scope.",
     },
   },
   verdict:
@@ -348,4 +491,8 @@ const record = {
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, `${JSON.stringify(record, null, 2)}\n`);
 console.log(JSON.stringify({ ...record, definerAudit, results }, null, 2));
-process.exit(failures.length === 0 && md5Drift.length === 0 && anonExposed.length === 0 ? 0 : 1);
+process.exit(
+  failures.length === 0 && md5Drift.length === 0 && anonExposed.length === 0
+    ? 0
+    : 1,
+);

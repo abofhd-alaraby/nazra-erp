@@ -1,24 +1,24 @@
-import { useState, useEffect, useCallback } from 'react';
-import { 
-  measureWebVitals, 
-  onMetric, 
-  getMetrics, 
+import { useState, useEffect, useCallback } from "react";
+import {
+  measureWebVitals,
+  onMetric,
+  getMetrics,
   getPerformanceSummary,
   logBundleInfo,
-  type PerformanceMetrics 
-} from '@/lib/performanceMonitor';
+  type PerformanceMetrics,
+} from "@/lib/performanceMonitor";
 
 interface MetricUpdate {
   name: string;
   value: number;
-  rating: 'good' | 'needs-improvement' | 'poor';
+  rating: "good" | "needs-improvement" | "poor";
 }
 
 interface UsePerformanceMetricsReturn {
   metrics: PerformanceMetrics;
   summary: {
     score: number;
-    ratings: Record<string, 'good' | 'needs-improvement' | 'poor' | 'unknown'>;
+    ratings: Record<string, "good" | "needs-improvement" | "poor" | "unknown">;
   };
   isCollecting: boolean;
   latestUpdate: MetricUpdate | null;
@@ -40,9 +40,9 @@ export function usePerformanceMetrics(): UsePerformanceMetricsReturn {
   useEffect(() => {
     // Start measuring
     measureWebVitals();
-    
+
     // Log bundle info after load
-    window.addEventListener('load', () => {
+    window.addEventListener("load", () => {
       setTimeout(logBundleInfo, 1000);
     });
 
@@ -87,10 +87,10 @@ export function usePerformanceMetrics(): UsePerformanceMetricsReturn {
 export function usePerformanceMonitoring(): void {
   useEffect(() => {
     measureWebVitals();
-    
+
     // Log bundle info after load
-    if (typeof window !== 'undefined') {
-      window.addEventListener('load', () => {
+    if (typeof window !== "undefined") {
+      window.addEventListener("load", () => {
         setTimeout(logBundleInfo, 1000);
       });
     }

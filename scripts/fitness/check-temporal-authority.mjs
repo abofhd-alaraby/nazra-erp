@@ -19,7 +19,10 @@ import { walk } from "./_lib/walk.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-temporal-authority.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-temporal-authority.json",
+);
 
 const SCAN_DIRS = [
   "src/domain",
@@ -42,14 +45,18 @@ const ALLOW_DESERIALIZATION_PREFIXES = [
 
 const FORBIDDEN_ALWAYS = [
   { pattern: /\bDate\.now\s*\(/, why: "Date.now() — use ClockPort.now()" },
-  { pattern: /\bperformance\.now\s*\(/, why: "performance.now() — wall-clock read" },
+  {
+    pattern: /\bperformance\.now\s*\(/,
+    why: "performance.now() — wall-clock read",
+  },
   { pattern: /\bprocess\.hrtime\b/, why: "process.hrtime — wall-clock read" },
   {
     pattern: /\bnew\s+Date\s*\(\s*\)/,
     why: "new Date() with no args — use ClockPort.now()",
   },
   {
-    pattern: /\bnew\s+Intl\.DateTimeFormat\b[\s\S]{0,80}\bformat\s*\(\s*new\s+Date\s*\(\s*\)/,
+    pattern:
+      /\bnew\s+Intl\.DateTimeFormat\b[\s\S]{0,80}\bformat\s*\(\s*new\s+Date\s*\(\s*\)/,
     why: "Intl.DateTimeFormat current-time read",
   },
 ];
@@ -83,7 +90,9 @@ for (const f of files) {
   }
 }
 
-violations.sort((a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why));
+violations.sort(
+  (a, b) => a.file.localeCompare(b.file) || a.why.localeCompare(b.why),
+);
 
 const report = {
   schemaVersion: 1,

@@ -3,10 +3,9 @@ import { ClipboardList, Plus, Calendar } from "@/ui/icons";
 import { DataCard } from "@/components/mobile/DataCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import type { Database } from "@/integrations/supabase/types";
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatMoney } from "@/lib/format";
 
-
-type PurchaseOrder = Database['public']['Tables']['purchase_orders']['Row'] & {
+type PurchaseOrder = Database["public"]["Tables"]["purchase_orders"]["Row"] & {
   suppliers: { name: string } | null;
 };
 
@@ -21,7 +20,13 @@ interface PurchaseOrderMobileListProps {
 }
 
 export const PurchaseOrderMobileList = ({
-  orders, canEdit, canDelete, onEdit, onDelete, onNew, statusLabels,
+  orders,
+  canEdit,
+  canDelete,
+  onEdit,
+  onDelete,
+  onNew,
+  statusLabels,
 }: PurchaseOrderMobileListProps) => {
   const navigate = useNavigate();
 
@@ -42,15 +47,27 @@ export const PurchaseOrderMobileList = ({
         <DataCard
           key={order.id}
           title={order.order_number}
-          subtitle={order.suppliers?.name || 'بدون مورد'}
+          subtitle={order.suppliers?.name || "بدون مورد"}
           badge={{
             text: statusLabels[order.status],
-            variant: order.status === 'completed' ? 'default' : order.status === 'pending' ? 'secondary' : 'outline',
+            variant:
+              order.status === "completed"
+                ? "default"
+                : order.status === "pending"
+                  ? "secondary"
+                  : "outline",
           }}
           icon={<ClipboardList className="h-5 w-5" />}
           fields={[
-            { label: 'الإجمالي', value: `${formatNumber(Number(order.total_amount))} ج.م` },
-            { label: 'التاريخ', value: formatDate(new Date(order.created_at)), icon: <Calendar className="h-4 w-4" /> },
+            {
+              label: "الإجمالي",
+              value: `${formatMoney(Number(order.total_amount))}`,
+            },
+            {
+              label: "التاريخ",
+              value: formatDate(new Date(order.created_at)),
+              icon: <Calendar className="h-4 w-4" />,
+            },
           ]}
           onClick={() => navigate(`/purchase-orders/${order.id}`)}
           onView={() => navigate(`/purchase-orders/${order.id}`)}

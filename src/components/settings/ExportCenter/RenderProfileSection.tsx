@@ -6,42 +6,56 @@
  *  - معاينة فورية على الجانب الأيمن (desktop) أو في تبويب (mobile).
  *  - حفظ في tenant_pdf_profiles عبر usePdfProfile.
  */
-import { useState, useEffect } from 'react';
-import { Save, RotateCcw, Eye, Sliders } from '@/ui/icons';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Slider } from '@/components/ui/slider';
-import { Switch } from '@/components/ui/switch';
+import { useState, useEffect } from "react";
+import { Save, RotateCcw, Eye, Sliders } from "@/ui/icons";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
-import { usePdfProfile } from '@/hooks/usePdfProfile';
-import { LivePreviewPanel } from './LivePreviewPanel';
-import { AssetUploader } from './AssetUploader';
-import { validateProfile, createDefaultProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
-import type { DocumentRenderProfile } from '@/domain/pdf/entities/DocumentRenderProfile';
-import type { PaperSize, PageOrientation } from '@/domain/pdf/value-objects/PdfLayout';
-import type { PdfFontKey } from '@/domain/pdf/value-objects/PdfTypography';
-import type { WatermarkType } from '@/domain/pdf/value-objects/PdfWatermark';
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import {
-  RadioGroup, RadioGroupItem,
-} from '@/components/ui/radio-group';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { usePdfProfile } from "@/hooks/usePdfProfile";
+import { LivePreviewPanel } from "./LivePreviewPanel";
+import { AssetUploader } from "./AssetUploader";
+import {
+  validateProfile,
+  createDefaultProfile,
+} from "@/domain/pdf/entities/DocumentRenderProfile";
+import type { DocumentRenderProfile } from "@/domain/pdf/entities/DocumentRenderProfile";
+import type {
+  PaperSize,
+  PageOrientation,
+} from "@/domain/pdf/value-objects/PdfLayout";
+import type { PdfFontKey } from "@/domain/pdf/value-objects/PdfTypography";
+import type { WatermarkType } from "@/domain/pdf/value-objects/PdfWatermark";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
-const PAPER_SIZES: PaperSize[] = ['A4', 'A5', 'A3', 'Letter', 'Legal'];
+const PAPER_SIZES: PaperSize[] = ["A4", "A5", "A3", "Letter", "Legal"];
 const FONTS: { key: PdfFontKey; label: string }[] = [
-  { key: 'cairo', label: 'Cairo' },
-  { key: 'tajawal', label: 'Tajawal' },
-  { key: 'amiri', label: 'Amiri' },
-  { key: 'noto-naskh', label: 'Noto Naskh' },
+  { key: "cairo", label: "Cairo" },
+  { key: "tajawal", label: "Tajawal" },
+  { key: "amiri", label: "Amiri" },
+  { key: "noto-naskh", label: "Noto Naskh" },
 ];
 
 export function RenderProfileSection() {
-  const { profile, isLoading, save, isSaving } = usePdfProfile('global');
+  const { profile, isLoading, save, isSaving } = usePdfProfile("global");
   const [draft, setDraft] = useState<DocumentRenderProfile>(profile);
   const [dirty, setDirty] = useState(false);
 
@@ -68,8 +82,17 @@ export function RenderProfileSection() {
   };
 
   const handleReset = () => {
-    if (!window.confirm('سيتم إعادة إعدادات تصيير المستندات إلى الافتراضي. متابعة؟')) return;
-    const def = { ...createDefaultProfile('global'), id: draft.id, tenantId: draft.tenantId };
+    if (
+      !window.confirm(
+        "سيتم إعادة إعدادات تصيير المستندات إلى الافتراضي. متابعة؟",
+      )
+    )
+      return;
+    const def = {
+      ...createDefaultProfile("global"),
+      id: draft.id,
+      tenantId: draft.tenantId,
+    };
     setDraft(def);
     setDirty(true);
   };
@@ -94,15 +117,29 @@ export function RenderProfileSection() {
                 <Sliders className="h-5 w-5 text-primary" />
                 ملف تصيير المستندات
               </CardTitle>
-              <CardDescription>تنسيق موحَّد لكل ملفات PDF المُصدَّرة في النظام.</CardDescription>
+              <CardDescription>
+                تنسيق موحَّد لكل ملفات PDF المُصدَّرة في النظام.
+              </CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              {dirty && <Badge variant="outline" className="text-amber-700 border-amber-500/40">تغييرات غير محفوظة</Badge>}
+              {dirty && (
+                <Badge
+                  variant="outline"
+                  className="text-amber-700 border-amber-500/40"
+                >
+                  تغييرات غير محفوظة
+                </Badge>
+              )}
               <Button variant="outline" size="sm" onClick={handleReset}>
                 <RotateCcw className="h-4 w-4 ms-1" /> افتراضي
               </Button>
-              <Button size="sm" onClick={handleSave} disabled={!dirty || isSaving || !validation.valid}>
-                <Save className="h-4 w-4 ms-1" /> {isSaving ? 'جارٍ الحفظ…' : 'حفظ'}
+              <Button
+                size="sm"
+                onClick={handleSave}
+                disabled={!dirty || isSaving || !validation.valid}
+              >
+                <Save className="h-4 w-4 ms-1" />{" "}
+                {isSaving ? "جارٍ الحفظ…" : "حفظ"}
               </Button>
             </div>
           </CardHeader>
@@ -122,11 +159,21 @@ export function RenderProfileSection() {
                     <Label>حجم الصفحة</Label>
                     <Select
                       value={draft.layout.pageSize}
-                      onValueChange={(v) => update({ layout: { ...draft.layout, pageSize: v as PaperSize } })}
+                      onValueChange={(v) =>
+                        update({
+                          layout: { ...draft.layout, pageSize: v as PaperSize },
+                        })
+                      }
                     >
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent>
-                        {PAPER_SIZES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                        {PAPER_SIZES.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -134,9 +181,18 @@ export function RenderProfileSection() {
                     <Label>الاتجاه</Label>
                     <Select
                       value={draft.layout.orientation}
-                      onValueChange={(v) => update({ layout: { ...draft.layout, orientation: v as PageOrientation } })}
+                      onValueChange={(v) =>
+                        update({
+                          layout: {
+                            ...draft.layout,
+                            orientation: v as PageOrientation,
+                          },
+                        })
+                      }
                     >
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="portrait">طولي</SelectItem>
                         <SelectItem value="landscape">عرضي</SelectItem>
@@ -146,16 +202,36 @@ export function RenderProfileSection() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
+                  {(["top", "right", "bottom", "left"] as const).map((side) => (
                     <div key={side}>
                       <Label className="flex justify-between">
-                        <span>هامش {side === 'top' ? 'علوي' : side === 'right' ? 'أيمن' : side === 'bottom' ? 'سفلي' : 'أيسر'}</span>
-                        <span className="text-xs text-muted-foreground">{draft.layout.margins[side]}mm</span>
+                        <span>
+                          هامش{" "}
+                          {side === "top"
+                            ? "علوي"
+                            : side === "right"
+                              ? "أيمن"
+                              : side === "bottom"
+                                ? "سفلي"
+                                : "أيسر"}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {draft.layout.margins[side]}mm
+                        </span>
                       </Label>
                       <Slider
-                        min={0} max={50} step={1}
+                        min={0}
+                        max={50}
+                        step={1}
                         value={[draft.layout.margins[side]]}
-                        onValueChange={([v]) => update({ layout: { ...draft.layout, margins: { ...draft.layout.margins, [side]: v } } })}
+                        onValueChange={([v]) =>
+                          update({
+                            layout: {
+                              ...draft.layout,
+                              margins: { ...draft.layout.margins, [side]: v },
+                            },
+                          })
+                        }
                       />
                     </div>
                   ))}
@@ -168,34 +244,63 @@ export function RenderProfileSection() {
                   <Label>الخط الأساسي</Label>
                   <Select
                     value={draft.typography.fontKey}
-                    onValueChange={(v) => update({ typography: { ...draft.typography, fontKey: v as PdfFontKey } })}
+                    onValueChange={(v) =>
+                      update({
+                        typography: {
+                          ...draft.typography,
+                          fontKey: v as PdfFontKey,
+                        },
+                      })
+                    }
                   >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      {FONTS.map((f) => <SelectItem key={f.key} value={f.key}>{f.label}</SelectItem>)}
+                      {FONTS.map((f) => (
+                        <SelectItem key={f.key} value={f.key}>
+                          {f.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
                   <Label className="flex justify-between">
                     <span>حجم الخط</span>
-                    <span className="text-xs text-muted-foreground">{draft.typography.baseFontSizePx}px</span>
+                    <span className="text-xs text-muted-foreground">
+                      {draft.typography.baseFontSizePx}px
+                    </span>
                   </Label>
                   <Slider
-                    min={8} max={24} step={1}
+                    min={8}
+                    max={24}
+                    step={1}
                     value={[draft.typography.baseFontSizePx]}
-                    onValueChange={([v]) => update({ typography: { ...draft.typography, baseFontSizePx: v } })}
+                    onValueChange={([v]) =>
+                      update({
+                        typography: { ...draft.typography, baseFontSizePx: v },
+                      })
+                    }
                   />
                 </div>
                 <div>
                   <Label className="flex justify-between">
                     <span>ارتفاع السطر</span>
-                    <span className="text-xs text-muted-foreground">{draft.typography.lineHeight}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {draft.typography.lineHeight}
+                    </span>
                   </Label>
                   <Slider
-                    min={1} max={3} step={0.1}
+                    min={1}
+                    max={3}
+                    step={0.1}
                     value={[draft.typography.lineHeight]}
-                    onValueChange={([v]) => update({ typography: { ...draft.typography, lineHeight: v } })}
+                    onValueChange={([v]) =>
+                      update({
+                        typography: { ...draft.typography, lineHeight: v },
+                      })
+                    }
                   />
                 </div>
               </TabsContent>
@@ -205,16 +310,30 @@ export function RenderProfileSection() {
                 <div>
                   <Label>اسم الشركة</Label>
                   <Input
-                    value={draft.branding.companyName ?? ''}
-                    onChange={(e) => update({ branding: { ...draft.branding, companyName: e.target.value } })}
+                    value={draft.branding.companyName ?? ""}
+                    onChange={(e) =>
+                      update({
+                        branding: {
+                          ...draft.branding,
+                          companyName: e.target.value,
+                        },
+                      })
+                    }
                     placeholder="اسم الشركة كما يظهر في رأس المستند"
                   />
                 </div>
                 <div>
                   <Label>الرقم الضريبي</Label>
                   <Input
-                    value={draft.branding.taxNumber ?? ''}
-                    onChange={(e) => update({ branding: { ...draft.branding, taxNumber: e.target.value } })}
+                    value={draft.branding.taxNumber ?? ""}
+                    onChange={(e) =>
+                      update({
+                        branding: {
+                          ...draft.branding,
+                          taxNumber: e.target.value,
+                        },
+                      })
+                    }
                     placeholder="100000000000003"
                     dir="ltr"
                   />
@@ -225,7 +344,14 @@ export function RenderProfileSection() {
                     <Input
                       type="color"
                       value={draft.branding.primaryColor}
-                      onChange={(e) => update({ branding: { ...draft.branding, primaryColor: e.target.value } })}
+                      onChange={(e) =>
+                        update({
+                          branding: {
+                            ...draft.branding,
+                            primaryColor: e.target.value,
+                          },
+                        })
+                      }
                       className="h-10 p-1"
                     />
                   </div>
@@ -234,7 +360,14 @@ export function RenderProfileSection() {
                     <Input
                       type="color"
                       value={draft.branding.secondaryColor}
-                      onChange={(e) => update({ branding: { ...draft.branding, secondaryColor: e.target.value } })}
+                      onChange={(e) =>
+                        update({
+                          branding: {
+                            ...draft.branding,
+                            secondaryColor: e.target.value,
+                          },
+                        })
+                      }
                       className="h-10 p-1"
                     />
                   </div>
@@ -243,7 +376,14 @@ export function RenderProfileSection() {
                     <Input
                       type="color"
                       value={draft.branding.textColor}
-                      onChange={(e) => update({ branding: { ...draft.branding, textColor: e.target.value } })}
+                      onChange={(e) =>
+                        update({
+                          branding: {
+                            ...draft.branding,
+                            textColor: e.target.value,
+                          },
+                        })
+                      }
                       className="h-10 p-1"
                     />
                   </div>
@@ -255,7 +395,9 @@ export function RenderProfileSection() {
                   description="يظهر في رأس كل مستند PDF."
                   value={draft.branding.logoAssetId ?? null}
                   onChange={(assetId) =>
-                    update({ branding: { ...draft.branding, logoAssetId: assetId } })
+                    update({
+                      branding: { ...draft.branding, logoAssetId: assetId },
+                    })
                   }
                 />
               </TabsContent>
@@ -265,15 +407,21 @@ export function RenderProfileSection() {
                 <div className="flex items-center justify-between border rounded p-3">
                   <div>
                     <Label className="text-base">تفعيل العلامة المائية</Label>
-                    <p className="text-xs text-muted-foreground">تظهر خلف محتوى الصفحة.</p>
+                    <p className="text-xs text-muted-foreground">
+                      تظهر خلف محتوى الصفحة.
+                    </p>
                   </div>
                   <div>
                     <Label className="text-base">تفعيل العلامة المائية</Label>
-                    <p className="text-xs text-muted-foreground">تظهر خلف محتوى الصفحة.</p>
+                    <p className="text-xs text-muted-foreground">
+                      تظهر خلف محتوى الصفحة.
+                    </p>
                   </div>
                   <Switch
                     checked={draft.watermark.enabled}
-                    onCheckedChange={(c) => update({ watermark: { ...draft.watermark, enabled: c } })}
+                    onCheckedChange={(c) =>
+                      update({ watermark: { ...draft.watermark, enabled: c } })
+                    }
                   />
                 </div>
                 {draft.watermark.enabled && (
@@ -284,26 +432,42 @@ export function RenderProfileSection() {
                         className="flex gap-4 mt-1"
                         value={draft.watermark.type}
                         onValueChange={(v) =>
-                          update({ watermark: { ...draft.watermark, type: v as WatermarkType } })
+                          update({
+                            watermark: {
+                              ...draft.watermark,
+                              type: v as WatermarkType,
+                            },
+                          })
                         }
                       >
                         <div className="flex items-center gap-2">
                           <RadioGroupItem value="text" id="wm-text" />
-                          <Label htmlFor="wm-text" className="cursor-pointer">نص</Label>
+                          <Label htmlFor="wm-text" className="cursor-pointer">
+                            نص
+                          </Label>
                         </div>
                         <div className="flex items-center gap-2">
                           <RadioGroupItem value="image" id="wm-image" />
-                          <Label htmlFor="wm-image" className="cursor-pointer">صورة</Label>
+                          <Label htmlFor="wm-image" className="cursor-pointer">
+                            صورة
+                          </Label>
                         </div>
                       </RadioGroup>
                     </div>
 
-                    {draft.watermark.type === 'text' ? (
+                    {draft.watermark.type === "text" ? (
                       <div>
                         <Label>نص العلامة</Label>
                         <Input
-                          value={draft.watermark.text ?? ''}
-                          onChange={(e) => update({ watermark: { ...draft.watermark, text: e.target.value } })}
+                          value={draft.watermark.text ?? ""}
+                          onChange={(e) =>
+                            update({
+                              watermark: {
+                                ...draft.watermark,
+                                text: e.target.value,
+                              },
+                            })
+                          }
                           placeholder="مسودة / سري / DRAFT"
                         />
                       </div>
@@ -314,7 +478,12 @@ export function RenderProfileSection() {
                         description="ستظهر مكبَّرة وبشفافية خلف المحتوى."
                         value={draft.watermark.imageAssetId ?? null}
                         onChange={(assetId) =>
-                          update({ watermark: { ...draft.watermark, imageAssetId: assetId } })
+                          update({
+                            watermark: {
+                              ...draft.watermark,
+                              imageAssetId: assetId,
+                            },
+                          })
                         }
                       />
                     )}
@@ -322,34 +491,58 @@ export function RenderProfileSection() {
                     <div>
                       <Label className="flex justify-between">
                         <span>الشفافية</span>
-                        <span className="text-xs text-muted-foreground">{Math.round(draft.watermark.opacity * 100)}%</span>
+                        <span className="text-xs text-muted-foreground">
+                          {Math.round(draft.watermark.opacity * 100)}%
+                        </span>
                       </Label>
                       <Slider
-                        min={5} max={50} step={5}
+                        min={5}
+                        max={50}
+                        step={5}
                         value={[draft.watermark.opacity * 100]}
-                        onValueChange={([v]) => update({ watermark: { ...draft.watermark, opacity: v / 100 } })}
+                        onValueChange={([v]) =>
+                          update({
+                            watermark: { ...draft.watermark, opacity: v / 100 },
+                          })
+                        }
                       />
                     </div>
                     <div>
                       <Label className="flex justify-between">
                         <span>الدوران</span>
-                        <span className="text-xs text-muted-foreground">{draft.watermark.rotation}°</span>
+                        <span className="text-xs text-muted-foreground">
+                          {draft.watermark.rotation}°
+                        </span>
                       </Label>
                       <Slider
-                        min={-90} max={90} step={5}
+                        min={-90}
+                        max={90}
+                        step={5}
                         value={[draft.watermark.rotation]}
-                        onValueChange={([v]) => update({ watermark: { ...draft.watermark, rotation: v } })}
+                        onValueChange={([v]) =>
+                          update({
+                            watermark: { ...draft.watermark, rotation: v },
+                          })
+                        }
                       />
                     </div>
                     <div>
                       <Label className="flex justify-between">
                         <span>الحجم</span>
-                        <span className="text-xs text-muted-foreground">{draft.watermark.scale.toFixed(2)}×</span>
+                        <span className="text-xs text-muted-foreground">
+                          {draft.watermark.scale.toFixed(2)}×
+                        </span>
                       </Label>
                       <Slider
-                        min={0.3} max={3} step={0.1}
+                        min={0.3}
+                        max={3}
+                        step={0.1}
                         value={[draft.watermark.scale]}
-                        onValueChange={([v]) => update({ watermark: { ...draft.watermark, scale: v } })}
+                        onValueChange={([v]) =>
+                          update({
+                            watermark: { ...draft.watermark, scale: v },
+                          })
+                        }
                       />
                     </div>
                   </>
@@ -358,11 +551,15 @@ export function RenderProfileSection() {
                 <div className="flex items-center justify-between border rounded p-3 mt-6">
                   <div>
                     <Label className="text-base">تذييل + أرقام صفحات</Label>
-                    <p className="text-xs text-muted-foreground">يظهر في أسفل كل صفحة.</p>
+                    <p className="text-xs text-muted-foreground">
+                      يظهر في أسفل كل صفحة.
+                    </p>
                   </div>
                   <Switch
                     checked={draft.footer.enabled}
-                    onCheckedChange={(c) => update({ footer: { ...draft.footer, enabled: c } })}
+                    onCheckedChange={(c) =>
+                      update({ footer: { ...draft.footer, enabled: c } })
+                    }
                   />
                 </div>
               </TabsContent>
@@ -373,7 +570,9 @@ export function RenderProfileSection() {
               <div className="mt-4 p-3 rounded border border-destructive/40 bg-destructive/10 text-sm text-destructive">
                 <p className="font-medium mb-1">أخطاء يجب إصلاحها قبل الحفظ:</p>
                 <ul className="list-disc pe-5 space-y-0.5">
-                  {validation.errors.map((e, i) => <li key={i}>{e}</li>)}
+                  {validation.errors.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
                 </ul>
               </div>
             )}
@@ -381,7 +580,9 @@ export function RenderProfileSection() {
               <div className="mt-3 p-3 rounded border border-amber-500/40 bg-amber-500/10 text-sm text-amber-800 dark:text-amber-200">
                 <p className="font-medium mb-1">تنبيهات:</p>
                 <ul className="list-disc pe-5 space-y-0.5">
-                  {validation.warnings.map((w, i) => <li key={i}>{w}</li>)}
+                  {validation.warnings.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
                 </ul>
               </div>
             )}

@@ -23,7 +23,10 @@ import { walk } from "./_lib/walk.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SCOPE = resolve(ROOT, "src/domain/finance");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-error-mapping.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-error-mapping.json",
+);
 const TEST_RE = /\/(__tests__|__integration__|__mocks__)\//;
 const THROW_RE = /\bthrow\s+new\s+\w*Error\s*\(/g;
 
@@ -68,6 +71,7 @@ console.log(
   `[fitness:error-mapping] ${report.pass ? "PASS" : "FAIL"} — scanned=${scannedFiles} violations=${violations.length}`,
 );
 if (!report.pass) {
-  for (const v of violations) console.log(`  ${v.file}:${v.line} — ${v.snippet}`);
+  for (const v of violations)
+    console.log(`  ${v.file}:${v.line} — ${v.snippet}`);
   process.exit(1);
 }

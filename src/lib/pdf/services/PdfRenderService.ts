@@ -9,31 +9,34 @@
  *
  * الـ Loader قابل للحقن لاختبار routePdfRequest بدون قاعدة بيانات.
  */
-import type { PdfConfigInput } from '@/lib/pdf/config/pdfConfigSchema';
+import type { PdfConfigInput } from "@/lib/pdf/config/pdfConfigSchema";
 import type {
   DocumentRenderProfile,
   ProfileScope,
-} from '@/domain/pdf/entities/DocumentRenderProfile';
-import { mergeProfiles } from '@/domain/pdf/services/ProfileMerger';
+} from "@/domain/pdf/entities/DocumentRenderProfile";
+import { mergeProfiles } from "@/domain/pdf/services/ProfileMerger";
 import {
   profileToPdfConfigInputAsync,
   type AssetUrlResolver,
-} from '@/domain/pdf/rendering/RenderProfileMapper';
-import { pdfProfilesRepository } from '@/lib/repositories/pdfProfilesRepository';
-import { pdfAssetsRepository } from '@/lib/repositories/pdfAssetsRepository';
-import { getStorageUrl } from '@/lib/storageUrl';
-import type { RoutableDocType } from '@/lib/pdf/routing/routePdfRequest';
+} from "@/domain/pdf/rendering/RenderProfileMapper";
+import { pdfProfilesRepository } from "@/lib/repositories/pdfProfilesRepository";
+import { pdfAssetsRepository } from "@/lib/repositories/pdfAssetsRepository";
+import { getStorageUrl } from "@/lib/storageUrl";
+import type { RoutableDocType } from "@/lib/pdf/routing/routePdfRequest";
 
 const DOCTYPE_TO_SCOPE: Partial<Record<RoutableDocType, ProfileScope>> = {
-  invoice: 'invoice',
-  quotation: 'quotation',
-  purchase_order: 'purchase_order',
-  statement: 'statement',
+  invoice: "invoice",
+  quotation: "quotation",
+  purchase_order: "purchase_order",
+  statement: "statement",
 };
 
 export interface ProfileLoader {
   /** يجلب profile واحد للنطاق المطلوب أو null إن لم يوجد. */
-  (tenantId: string, scope: ProfileScope): Promise<DocumentRenderProfile | null>;
+  (
+    tenantId: string,
+    scope: ProfileScope,
+  ): Promise<DocumentRenderProfile | null>;
 }
 
 interface CacheEntry {
@@ -54,7 +57,7 @@ let loader: ProfileLoader = async (tenantId, scope) =>
 let assetResolver: AssetUrlResolver = async (assetId) => {
   const row = await pdfAssetsRepository.findById(assetId);
   if (!row) return null;
-  return getStorageUrl('pdf-branding', row.file_path, 60 * 60);
+  return getStorageUrl("pdf-branding", row.file_path, 60 * 60);
 };
 
 /** للاختبارات والـ overrides الإدارية. */
@@ -63,11 +66,13 @@ export function setProfileLoader(fn: ProfileLoader | null): void {
 }
 
 export function setAssetUrlResolver(fn: AssetUrlResolver | null): void {
-  assetResolver = fn ?? (async (assetId) => {
-    const row = await pdfAssetsRepository.findById(assetId);
-    if (!row) return null;
-    return getStorageUrl('pdf-branding', row.file_path, 60 * 60);
-  });
+  assetResolver =
+    fn ??
+    (async (assetId) => {
+      const row = await pdfAssetsRepository.findById(assetId);
+      if (!row) return null;
+      return getStorageUrl("pdf-branding", row.file_path, 60 * 60);
+    });
 }
 
 /** إبطال الكاش — يُستدعى بعد حفظ أي profile. */
@@ -99,28 +104,30 @@ export async function resolvePdfConfig(
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.config;
 
-  const scope = DOCTYPE_TO_SCOPE[docType] ?? 'global';
+  const scope = DOCTYPE_TO_SCOPE[docType] ?? "global";
 
   let global: DocumentRenderProfile | null = null;
   let scoped: DocumentRenderProfile | null = null;
   try {
     [global, scoped] = await Promise.all([
-      loader(tenantId, 'global'),
-      scope !== 'global' ? loader(tenantId, scope) : Promise.resolve(null),
+      loader(tenantId, "global"),
+      scope !== "global" ? loader(tenantId, scope) : Promise.resolve(null),
     ]);
   } catch (err) {
     // فشل الجلب لا يجب أن يكسر التصدير — نعود undefined ونترك defaults.
-    if (typeof console !== 'undefined') {
-      console.warn('[PdfRenderService] failed to load profile, using defaults', err);
+    if (typeof console !== "undefined") {
+      console.warn(
+        "[PdfRenderService] failed to load profile, using defaults",
+        err,
+      );
     }
     return undefined;
   }
 
   if (!global && !scoped) return undefined;
 
-  const merged = scoped && global
-    ? mergeProfiles(global, scoped)
-    : (scoped ?? global)!;
+  const merged =
+    scoped && global ? mergeProfiles(global, scoped) : (scoped ?? global)!;
 
   const config = await profileToPdfConfigInputAsync(merged, assetResolver);
   cache.set(key, { config, expiresAt: Date.now() + CACHE_TTL_MS });

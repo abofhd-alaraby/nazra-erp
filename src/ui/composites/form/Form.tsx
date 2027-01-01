@@ -18,8 +18,10 @@ import type {
 } from "@/ui/contracts";
 import { cn } from "@/lib/utils";
 
-export interface FormProps
-  extends Omit<React.FormHTMLAttributes<HTMLFormElement>, "onSubmit" | "onReset"> {
+export interface FormProps extends Omit<
+  React.FormHTMLAttributes<HTMLFormElement>,
+  "onSubmit" | "onReset"
+> {
   id: string;
   phase?: FormLifecyclePhase;
   onEvent?: CompositeEventHandler<FormUIEvent>;

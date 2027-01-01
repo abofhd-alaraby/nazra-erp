@@ -1,5 +1,5 @@
-import { format, formatDistanceToNow, parseISO, isValid } from 'date-fns';
-import { ar } from 'date-fns/locale';
+import { format, formatDistanceToNow, parseISO, isValid } from "date-fns";
+import { ar } from "date-fns/locale";
 
 /**
  * Date Formatter Utility
@@ -13,11 +13,11 @@ export type DateInput = string | Date | null | undefined;
  */
 function parseDate(date: DateInput): Date | null {
   if (!date) return null;
-  
+
   if (date instanceof Date) {
     return isValid(date) ? date : null;
   }
-  
+
   try {
     const parsed = parseISO(date);
     return isValid(parsed) ? parsed : null;
@@ -31,9 +31,9 @@ function parseDate(date: DateInput): Date | null {
  */
 export function formatDate(date: DateInput): string {
   const parsed = parseDate(date);
-  if (!parsed) return '-';
-  
-  return format(parsed, 'dd/MM/yyyy');
+  if (!parsed) return "-";
+
+  return format(parsed, "dd/MM/yyyy");
 }
 
 /**
@@ -41,9 +41,9 @@ export function formatDate(date: DateInput): string {
  */
 export function formatDateArabic(date: DateInput): string {
   const parsed = parseDate(date);
-  if (!parsed) return '-';
-  
-  return format(parsed, 'dd MMMM yyyy', { locale: ar });
+  if (!parsed) return "-";
+
+  return format(parsed, "dd MMMM yyyy", { locale: ar });
 }
 
 /**
@@ -51,9 +51,9 @@ export function formatDateArabic(date: DateInput): string {
  */
 export function formatDateTime(date: DateInput): string {
   const parsed = parseDate(date);
-  if (!parsed) return '-';
-  
-  return format(parsed, 'dd/MM/yyyy HH:mm');
+  if (!parsed) return "-";
+
+  return format(parsed, "dd/MM/yyyy HH:mm");
 }
 
 /**
@@ -61,9 +61,9 @@ export function formatDateTime(date: DateInput): string {
  */
 export function formatDateTimeArabic(date: DateInput): string {
   const parsed = parseDate(date);
-  if (!parsed) return '-';
-  
-  return format(parsed, 'dd MMMM yyyy hh:mm a', { locale: ar });
+  if (!parsed) return "-";
+
+  return format(parsed, "dd MMMM yyyy hh:mm a", { locale: ar });
 }
 
 /**
@@ -71,9 +71,9 @@ export function formatDateTimeArabic(date: DateInput): string {
  */
 export function formatShortDate(date: DateInput): string {
   const parsed = parseDate(date);
-  if (!parsed) return '-';
-  
-  return format(parsed, 'dd MMM', { locale: ar });
+  if (!parsed) return "-";
+
+  return format(parsed, "dd MMM", { locale: ar });
 }
 
 /**
@@ -81,8 +81,8 @@ export function formatShortDate(date: DateInput): string {
  */
 export function formatRelativeTime(date: DateInput): string {
   const parsed = parseDate(date);
-  if (!parsed) return '-';
-  
+  if (!parsed) return "-";
+
   return formatDistanceToNow(parsed, { addSuffix: true, locale: ar });
 }
 
@@ -91,9 +91,9 @@ export function formatRelativeTime(date: DateInput): string {
  */
 export function formatForInput(date: DateInput): string {
   const parsed = parseDate(date);
-  if (!parsed) return '';
-  
-  return format(parsed, 'yyyy-MM-dd');
+  if (!parsed) return "";
+
+  return format(parsed, "yyyy-MM-dd");
 }
 
 /**
@@ -101,9 +101,9 @@ export function formatForInput(date: DateInput): string {
  */
 export function formatTime(date: DateInput): string {
   const parsed = parseDate(date);
-  if (!parsed) return '-';
-  
-  return format(parsed, 'HH:mm');
+  if (!parsed) return "-";
+
+  return format(parsed, "HH:mm");
 }
 
 /**
@@ -112,7 +112,7 @@ export function formatTime(date: DateInput): string {
 export function isToday(date: DateInput): boolean {
   const parsed = parseDate(date);
   if (!parsed) return false;
-  
+
   const today = new Date();
   return (
     parsed.getDate() === today.getDate() &&
@@ -127,7 +127,7 @@ export function isToday(date: DateInput): boolean {
 export function isPast(date: DateInput): boolean {
   const parsed = parseDate(date);
   if (!parsed) return false;
-  
+
   return parsed < new Date();
 }
 
@@ -135,5 +135,5 @@ export function isPast(date: DateInput): boolean {
  * Get current date formatted for input
  */
 export function getCurrentDateForInput(): string {
-  return format(new Date(), 'yyyy-MM-dd');
+  return format(new Date(), "yyyy-MM-dd");
 }

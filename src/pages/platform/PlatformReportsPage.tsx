@@ -1,22 +1,25 @@
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { BarChart3 } from '@/ui/icons';
-import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { BarChart3 } from "@/ui/icons";
+import {
+  formatDateTime,
+  formatDateTimeWithSeconds,
+  formatNumber,
+} from "@/lib/format";
 
-
-type AuditLog = Database['public']['Tables']['platform_audit_logs']['Row'];
+type AuditLog = Database["public"]["Tables"]["platform_audit_logs"]["Row"];
 
 export default function PlatformReportsPage() {
   const { data: auditLogs, isLoading } = useQuery({
-    queryKey: ['platform-audit-all'],
+    queryKey: ["platform-audit-all"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('platform_audit_logs')
-        .select('*')
-        .order('created_at', { ascending: false })
+        .from("platform_audit_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
       return data ?? [];
@@ -24,9 +27,9 @@ export default function PlatformReportsPage() {
   });
 
   const actionLabel: Record<string, string> = {
-    activate_tenant: 'تفعيل شركة',
-    suspend_tenant: 'تعليق شركة',
-    update_subscription: 'تغيير باقة',
+    activate_tenant: "تفعيل شركة",
+    suspend_tenant: "تعليق شركة",
+    update_subscription: "تغيير باقة",
   };
 
   if (isLoading) {
@@ -42,7 +45,9 @@ export default function PlatformReportsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">تقارير المنصة</h1>
-        <p className="text-muted-foreground text-sm">سجل جميع العمليات على مستوى المنصة</p>
+        <p className="text-muted-foreground text-sm">
+          سجل جميع العمليات على مستوى المنصة
+        </p>
       </div>
 
       <Card>
@@ -55,7 +60,10 @@ export default function PlatformReportsPage() {
         <CardContent>
           <div className="divide-y">
             {auditLogs?.map((log: AuditLog) => (
-              <div key={log.id} className="flex items-center justify-between py-3">
+              <div
+                key={log.id}
+                className="flex items-center justify-between py-3"
+              >
                 <div>
                   <p className="text-sm font-medium">
                     {actionLabel[log.action] || log.action}
@@ -65,12 +73,16 @@ export default function PlatformReportsPage() {
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {(log.created_at ? formatDateTimeWithSeconds(new Date(log.created_at)) : '—')}
+                  {log.created_at
+                    ? formatDateTimeWithSeconds(new Date(log.created_at))
+                    : "—"}
                 </span>
               </div>
             ))}
             {(!auditLogs || auditLogs.length === 0) && (
-              <p className="text-center text-muted-foreground py-8">لا توجد عمليات مسجلة بعد</p>
+              <p className="text-center text-muted-foreground py-8">
+                لا توجد عمليات مسجلة بعد
+              </p>
             )}
           </div>
         </CardContent>

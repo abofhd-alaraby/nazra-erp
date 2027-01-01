@@ -1,20 +1,25 @@
 /**
  * Unified one-call PDF entry point for purchase orders (Wave 24).
  */
-import { buildPdfConfig, toPageConfig, type PdfConfigInput, type PdfConfig } from './config/pdfConfigSchema';
-import { preflightPurchaseOrder } from './diagnostics/preflightPurchaseOrder';
-import { safeRender } from './diagnostics/PdfErrorBoundary';
-import { detectTashkeel } from './arabic/typographyRules';
+import {
+  buildPdfConfig,
+  toPageConfig,
+  type PdfConfigInput,
+  type PdfConfig,
+} from "./config/pdfConfigSchema";
+import { preflightPurchaseOrder } from "./diagnostics/preflightPurchaseOrder";
+import { safeRender } from "./diagnostics/PdfErrorBoundary";
+import { detectTashkeel } from "./arabic/typographyRules";
 import {
   renderPurchaseOrderHtml,
   PURCHASE_ORDER_HTML_CSS,
   type PurchaseOrderHtmlData,
-} from './templates/PurchaseOrderHtmlTemplate';
-import { composeRenderPayload } from './templates/TemplateComposer';
-import { htmlPdfEngine } from './engine/HtmlPdfEngine';
-import { buildDocFilename } from './utils/filename';
+} from "./templates/PurchaseOrderHtmlTemplate";
+import { composeRenderPayload } from "./templates/TemplateComposer";
+import { htmlPdfEngine } from "./engine/HtmlPdfEngine";
+import { buildDocFilename } from "./utils/filename";
 
-export type PrintPoOutput = 'save' | 'blob';
+export type PrintPoOutput = "save" | "blob";
 
 export interface PrintPurchaseOrderPdfOptions {
   config?: PdfConfigInput;
@@ -42,8 +47,7 @@ export interface PrintPurchaseOrderPdfFailure {
 }
 
 export type PrintPurchaseOrderPdfResult =
-  | PrintPurchaseOrderPdfSuccess
-  | PrintPurchaseOrderPdfFailure;
+  PrintPurchaseOrderPdfSuccess | PrintPurchaseOrderPdfFailure;
 
 export async function printPurchaseOrderHtmlPdf(
   raw: PurchaseOrderHtmlData,
@@ -51,9 +55,14 @@ export async function printPurchaseOrderHtmlPdf(
 ): Promise<PrintPurchaseOrderPdfResult> {
   const pf = preflightPurchaseOrder(raw);
   if (!pf.valid) {
-    const msg = pf.errors.map((e) => `${e.field}: ${e.message}`).join('؛ ');
+    const msg = pf.errors.map((e) => `${e.field}: ${e.message}`).join("؛ ");
     if (opts.strict) throw new Error(`Preflight failed — ${msg}`);
-    return { ok: false, errorCode: 'invalid-payload', message: msg, details: pf.errors };
+    return {
+      ok: false,
+      errorCode: "invalid-payload",
+      message: msg,
+      details: pf.errors,
+    };
   }
   const data = pf.sanitized;
 
@@ -72,10 +81,10 @@ export async function printPurchaseOrderHtmlPdf(
 
   const tashkeel = detectTashkeel(
     [
-      enriched.notes ?? '',
-      enriched.paymentTerms ?? '',
+      enriched.notes ?? "",
+      enriched.paymentTerms ?? "",
       ...enriched.items.map((i) => i.description),
-    ].join(' '),
+    ].join(" "),
   );
   const { html, css } = composeRenderPayload({
     html: renderPurchaseOrderHtml(enriched),
@@ -84,18 +93,22 @@ export async function printPurchaseOrderHtmlPdf(
     hasTashkeel: tashkeel,
   });
 
-  const filename = opts.filename ?? buildDocFilename('purchase_order', data.orderNumber);
+  const filename =
+    opts.filename ?? buildDocFilename("purchase_order", data.orderNumber);
   const result = await safeRender<Blob>(
     async () => {
       const out = await htmlPdfEngine.render(
-        { page: pageCfg, theme: { fontKey: config.typography.fontKey } as never },
+        {
+          page: pageCfg,
+          theme: { fontKey: config.typography.fontKey } as never,
+        },
         {
           html,
           css,
-          dir: 'rtl',
+          dir: "rtl",
           embedArabicFont: config.behavior.embedFonts,
           fontKey: config.typography.fontKey,
-          documentType: 'purchase_order',
+          documentType: "purchase_order",
         },
         filename,
       );
@@ -114,7 +127,7 @@ export async function printPurchaseOrderHtmlPdf(
     };
   }
 
-  if ((opts.output ?? 'save') === 'save') {
+  if ((opts.output ?? "save") === "save") {
     triggerDownload(result.value, filename);
   }
 
@@ -129,9 +142,9 @@ export async function printPurchaseOrderHtmlPdf(
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
-  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  if (typeof document === "undefined" || typeof URL === "undefined") return;
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);

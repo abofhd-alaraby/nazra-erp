@@ -40,11 +40,30 @@ interface CustomerMobileViewProps {
 }
 
 export const CustomerMobileView = memo(function CustomerMobileView({
-  data, isLoading, canEdit, canDelete, onNavigate, onEdit, onDelete, onRefresh,
-  hasActiveFilters, onClearFilters, onAdd, onImport, onNewInvoice, onNewPayment,
-  hasNextPage, isFetchingNextPage, onLoadMore, sortKey, onSortChange,
-  alertCountByCustomer, errorCustomerIds, searchQuery,
-  selectedIds, onToggleSelect,
+  data,
+  isLoading,
+  canEdit,
+  canDelete,
+  onNavigate,
+  onEdit,
+  onDelete,
+  onRefresh,
+  hasActiveFilters,
+  onClearFilters,
+  onAdd,
+  onImport,
+  onNewInvoice,
+  onNewPayment,
+  hasNextPage,
+  isFetchingNextPage,
+  onLoadMore,
+  sortKey,
+  onSortChange,
+  alertCountByCustomer,
+  errorCustomerIds,
+  searchQuery,
+  selectedIds,
+  onToggleSelect,
   showSort = true,
 }: CustomerMobileViewProps) {
   const observerRef = useRef<HTMLDivElement>(null);
@@ -55,14 +74,17 @@ export const CustomerMobileView = memo(function CustomerMobileView({
     const el = observerRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) onLoadMore(); },
-      { threshold: 0.1, rootMargin: '200px' },
+      ([entry]) => {
+        if (entry.isIntersecting) onLoadMore();
+      },
+      { threshold: 0.1, rootMargin: "200px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, [hasNextPage, onLoadMore, isFetchingNextPage, data.length]);
 
-  if (isLoading && data.length === 0) return <CustomerMobileSkeleton count={6} />;
+  if (isLoading && data.length === 0)
+    return <CustomerMobileSkeleton count={6} />;
 
   if (data.length === 0) {
     return (
@@ -85,12 +107,12 @@ export const CustomerMobileView = memo(function CustomerMobileView({
           aria-label={tooltips.quickSort}
         >
           {[
-            { key: 'created_at', label: 'الأحدث', Icon: Clock },
-            { key: 'last_activity_at', label: 'آخر نشاط', Icon: Activity },
-            { key: 'current_balance', label: 'الأعلى مديونية', Icon: Wallet },
-            { key: 'vip_level', label: 'VIP', Icon: Star },
+            { key: "created_at", label: "الأحدث", Icon: Clock },
+            { key: "last_activity_at", label: "آخر نشاط", Icon: Activity },
+            { key: "current_balance", label: "الأعلى مديونية", Icon: Wallet },
+            { key: "vip_level", label: "VIP", Icon: Star },
           ].map(({ key, label, Icon }) => {
-            const active = (sortKey || 'created_at') === key;
+            const active = (sortKey || "created_at") === key;
             return (
               <Button
                 key={key}
@@ -100,10 +122,10 @@ export const CustomerMobileView = memo(function CustomerMobileView({
                 onClick={() => onSortChange(key)}
                 aria-pressed={active}
                 className={cn(
-                  'shrink-0 gap-1.5 min-h-11 rounded-full text-xs font-medium',
+                  "shrink-0 gap-1.5 min-h-11 rounded-full text-xs font-medium",
                   active
-                    ? 'shadow-sm'
-                    : 'text-muted-foreground active:scale-95',
+                    ? "shadow-sm"
+                    : "text-muted-foreground active:scale-95",
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -111,13 +133,20 @@ export const CustomerMobileView = memo(function CustomerMobileView({
               </Button>
             );
           })}
-          <span className="ms-auto text-2xs text-muted-foreground tabular-nums shrink-0 self-center pe-1" aria-live="polite">
+          <span
+            className="ms-auto text-2xs text-muted-foreground tabular-nums shrink-0 self-center pe-1"
+            aria-live="polite"
+          >
             {data.length} عميل
           </span>
         </div>
       )}
 
-      <div className="space-y-2.5" role="list" aria-label={regions.customerList}>
+      <div
+        className="space-y-2.5"
+        role="list"
+        aria-label={regions.customerList}
+      >
         {data.map((customer) => (
           <div key={customer.id} role="listitem">
             <CustomerListCard
@@ -132,7 +161,11 @@ export const CustomerMobileView = memo(function CustomerMobileView({
               hasErrorAlert={errorCustomerIds?.has(customer.id)}
               selectionMode={selectionMode}
               isSelected={selectedIds?.has(customer.id)}
-              onSelect={onToggleSelect ? (id) => onToggleSelect(id, !selectedIds?.has(id)) : undefined}
+              onSelect={
+                onToggleSelect
+                  ? (id) => onToggleSelect(id, !selectedIds?.has(id))
+                  : undefined
+              }
             />
           </div>
         ))}
@@ -141,9 +174,18 @@ export const CustomerMobileView = memo(function CustomerMobileView({
       {/* Infinite scroll sentinel — skeleton أثناء جلب المزيد */}
       <div ref={observerRef} className="mt-3" aria-hidden={!isFetchingNextPage}>
         {isFetchingNextPage ? (
-          <div className="space-y-2.5" role="status" aria-live="polite" aria-label={regions.loadingMore}>
+          <div
+            className="space-y-2.5"
+            role="status"
+            aria-live="polite"
+            aria-label={regions.loadingMore}
+          >
             <span className="sr-only">جارٍ تحميل المزيد من العملاء…</span>
-            <CustomerMobileSkeleton count={2} showSummary={false} showSortBar={false} />
+            <CustomerMobileSkeleton
+              count={2}
+              showSummary={false}
+              showSortBar={false}
+            />
           </div>
         ) : (
           <div className="h-6" />

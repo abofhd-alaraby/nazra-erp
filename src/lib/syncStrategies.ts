@@ -3,43 +3,43 @@
  * تحدد كيفية حل التعارضات عند المزامنة بين الجهاز والخادم
  */
 
-export type SyncStrategy = 
-  | 'server-first'    // الخادم يفوز دائماً - للبيانات الحساسة
-  | 'client-first'    // العميل يفوز دائماً - للبيانات المحلية
-  | 'last-write-wins' // آخر تحديث يفوز - للبيانات التعاونية
-  | 'merge'           // دمج البيانات - للقوائم
+export type SyncStrategy =
+  | "server-first" // الخادم يفوز دائماً - للبيانات الحساسة
+  | "client-first" // العميل يفوز دائماً - للبيانات المحلية
+  | "last-write-wins" // آخر تحديث يفوز - للبيانات التعاونية
+  | "merge"; // دمج البيانات - للقوائم
 
-export type TableName = 
-  | 'customers'
-  | 'products' 
-  | 'invoices'
-  | 'quotations'
-  | 'suppliers'
-  | 'sales_orders'
-  | 'purchase_orders'
-  | 'payments'
-  | 'expenses'
-  | 'tasks';
+export type TableName =
+  | "customers"
+  | "products"
+  | "invoices"
+  | "quotations"
+  | "suppliers"
+  | "sales_orders"
+  | "purchase_orders"
+  | "payments"
+  | "expenses"
+  | "tasks";
 
 // استراتيجيات المزامنة لكل جدول
 export const syncStrategies: Record<TableName, SyncStrategy> = {
   // البيانات المالية - الخادم يفوز (أكثر أماناً)
-  payments: 'server-first',
-  invoices: 'server-first',
-  expenses: 'server-first',
-  
+  payments: "server-first",
+  invoices: "server-first",
+  expenses: "server-first",
+
   // البيانات الأساسية - العميل يفوز (للعمل offline)
-  customers: 'client-first',
-  products: 'client-first',
-  suppliers: 'client-first',
-  
+  customers: "client-first",
+  products: "client-first",
+  suppliers: "client-first",
+
   // الطلبات - آخر تحديث يفوز
-  sales_orders: 'last-write-wins',
-  purchase_orders: 'last-write-wins',
-  quotations: 'last-write-wins',
-  
+  sales_orders: "last-write-wins",
+  purchase_orders: "last-write-wins",
+  quotations: "last-write-wins",
+
   // المهام - دمج
-  tasks: 'merge',
+  tasks: "merge",
 };
 
 // أولوية المزامنة (الأقل رقماً = الأعلى أولوية)
@@ -72,7 +72,7 @@ export const autoSyncEnabled: Record<TableName, boolean> = {
 
 // الفترة الزمنية للمزامنة التلقائية (بالدقائق)
 export const autoSyncInterval: Record<TableName, number> = {
-  payments: 5,     // كل 5 دقائق
+  payments: 5, // كل 5 دقائق
   invoices: 5,
   expenses: 10,
   sales_orders: 10,
@@ -90,38 +90,40 @@ export const autoSyncInterval: Record<TableName, number> = {
 export function resolveConflict<T extends { updated_at?: string }>(
   localData: T,
   serverData: T,
-  strategy: SyncStrategy
-): { winner: 'local' | 'server'; data: T } {
+  strategy: SyncStrategy,
+): { winner: "local" | "server"; data: T } {
   switch (strategy) {
-    case 'server-first':
-      return { winner: 'server', data: serverData };
-    
-    case 'client-first':
-      return { winner: 'local', data: localData };
-    
-    case 'last-write-wins':
+    case "server-first":
+      return { winner: "server", data: serverData };
+
+    case "client-first":
+      return { winner: "local", data: localData };
+
+    case "last-write-wins":
       const localTime = new Date(localData.updated_at || 0).getTime();
       const serverTime = new Date(serverData.updated_at || 0).getTime();
-      
+
       if (localTime >= serverTime) {
-        return { winner: 'local', data: localData };
+        return { winner: "local", data: localData };
       }
-      return { winner: 'server', data: serverData };
-    
-    case 'merge':
+      return { winner: "server", data: serverData };
+
+    case "merge":
       // دمج بسيط: الخادم كأساس مع تطبيق التغييرات المحلية
       const merged = { ...serverData, ...localData };
-      return { winner: 'local', data: merged };
-    
+      return { winner: "local", data: merged };
+
     default:
-      return { winner: 'server', data: serverData };
+      return { winner: "server", data: serverData };
   }
 }
 
 /**
  * ترتيب العناصر حسب أولوية المزامنة
  */
-export function sortByPriority<T extends { table: TableName }>(items: T[]): T[] {
+export function sortByPriority<T extends { table: TableName }>(
+  items: T[],
+): T[] {
   return [...items].sort((a, b) => {
     const priorityA = syncPriority[a.table] || 999;
     const priorityB = syncPriority[b.table] || 999;

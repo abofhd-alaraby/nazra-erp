@@ -8,8 +8,20 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import * as React from "react";
-import { DataGrid, Form, Pagination, EmptyState, ErrorState, LoadingState } from "@/ui/composites";
-import type { CompositeEvent, EventPayload, GridUIEvent, FormUIEvent } from "@/ui/contracts";
+import {
+  DataGrid,
+  Form,
+  Pagination,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/ui/composites";
+import type {
+  CompositeEvent,
+  EventPayload,
+  GridUIEvent,
+  FormUIEvent,
+} from "@/ui/contracts";
 import { scenarios, scenarioNames, type ScenarioName } from "../scenarios";
 import { createRecorder } from "../events/EventRecorder";
 import { integrationManifest } from "../integration.manifest";
@@ -41,8 +53,18 @@ function isShallowPayload(p: unknown): boolean {
     if (t === "object") {
       for (const vv of Object.values(v as Record<string, unknown>)) {
         const tt = typeof vv;
-        if (vv === null || tt === "string" || tt === "number" || tt === "boolean") continue;
-        if (Array.isArray(vv) && vv.every((x) => x === null || typeof x !== "object")) continue;
+        if (
+          vv === null ||
+          tt === "string" ||
+          tt === "number" ||
+          tt === "boolean"
+        )
+          continue;
+        if (
+          Array.isArray(vv) &&
+          vv.every((x) => x === null || typeof x !== "object")
+        )
+          continue;
         return false;
       }
       continue;
@@ -72,7 +94,8 @@ describe("UX-1E scenario rendering", () => {
     it(`renders DataGrid/Form for ${name} without crashing`, () => {
       const s = scenarios[name];
       const recorder = createRecorder();
-      const onEvent = (e: CompositeEvent<string, EventPayload>) => recorder.record(e);
+      const onEvent = (e: CompositeEvent<string, EventPayload>) =>
+        recorder.record(e);
 
       if (s.rows.length === 0) {
         render(<EmptyState title="No rows" />);
@@ -87,7 +110,11 @@ describe("UX-1E scenario rendering", () => {
             ariaLabel={`grid-${name}`}
             onEvent={onEvent as (e: GridUIEvent) => void}
           />
-          <Pagination page={1} pageCount={5} onEvent={onEvent as (e: GridUIEvent) => void} />
+          <Pagination
+            page={1}
+            pageCount={5}
+            onEvent={onEvent as (e: GridUIEvent) => void}
+          />
         </>,
       );
       const next = screen.getByRole("button", { name: /next/i });

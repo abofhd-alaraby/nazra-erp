@@ -13,14 +13,23 @@
  *   node scripts/fitness/check-rtl-logical-baseline.mjs            # check
  *   node scripts/fitness/check-rtl-logical-baseline.mjs --write     # re-record
  */
-import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+} from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const BASELINE = resolve(__dirname, "rtl-logical-baseline.json");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-rtl-logical-baseline.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-rtl-logical-baseline.json",
+);
 const SCOPES = [resolve(ROOT, "src/components"), resolve(ROOT, "src/pages")];
 
 const PHYSICAL = [
@@ -40,7 +49,9 @@ const PHYSICAL = [
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
-  for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
     if (e.isDirectory()) {
       if (["__tests__", "__demo__", "_internal"].includes(e.name)) continue;
       walk(resolve(dir, e.name), out);
@@ -57,7 +68,9 @@ for (const scope of SCOPES) {
     const rel = relative(ROOT, file).split(sep).join("/");
     let n = 0;
     for (const line of readFileSync(file, "utf8").split("\n")) {
-      const scrub = line.replace(/\bltr:[^\s"`']+/g, " ").replace(/\brtl:[^\s"`']+/g, " ");
+      const scrub = line
+        .replace(/\bltr:[^\s"`']+/g, " ")
+        .replace(/\brtl:[^\s"`']+/g, " ");
       for (const pattern of PHYSICAL) if (pattern.test(scrub)) n += 1;
     }
     if (n > 0) counts[rel] = n;
@@ -66,14 +79,20 @@ for (const scope of SCOPES) {
 
 const write = process.argv.includes("--write");
 if (write) {
-  const sorted = Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+  const sorted = Object.fromEntries(
+    Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)),
+  );
   writeFileSync(BASELINE, JSON.stringify(sorted, null, 2) + "\n");
   const total = Object.values(sorted).reduce((a, b) => a + b, 0);
-  console.log(`[fitness:rtl-baseline] baseline written — files=${Object.keys(sorted).length} values=${total}`);
+  console.log(
+    `[fitness:rtl-baseline] baseline written — files=${Object.keys(sorted).length} values=${total}`,
+  );
   process.exit(0);
 }
 
-const baseline = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, "utf8")) : {};
+const baseline = existsSync(BASELINE)
+  ? JSON.parse(readFileSync(BASELINE, "utf8"))
+  : {};
 const added = [];
 const reduced = [];
 for (const [file, n] of Object.entries(counts)) {
@@ -102,7 +121,12 @@ console.log(
   `[fitness:rtl-baseline] ${report.pass ? "PASS" : "FAIL"} — files=${report.files} values=${total} added=${added.length} reduced=${reduced.length}`,
 );
 if (added.length) {
-  for (const a of added) console.log(`  ${a.file}: ${a.was} -> ${a.now} — use ms/me/ps/pe/start/end`);
-  console.log("  a file went past its recorded count. Convert it, or run with --write only when a batch is finished.");
+  for (const a of added)
+    console.log(
+      `  ${a.file}: ${a.was} -> ${a.now} — use ms/me/ps/pe/start/end`,
+    );
+  console.log(
+    "  a file went past its recorded count. Convert it, or run with --write only when a batch is finished.",
+  );
   process.exit(1);
 }

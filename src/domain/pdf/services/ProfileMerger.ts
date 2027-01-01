@@ -2,7 +2,7 @@
  * ProfileMerger — يدمج Profile خاص بنوع مستند مع الـglobal.
  * استراتيجية: أي حقل في الـscoped يتجاوز الـglobal، وما لا يُحدَّد يُورَّث.
  */
-import type { DocumentRenderProfile } from '../entities/DocumentRenderProfile';
+import type { DocumentRenderProfile } from "../entities/DocumentRenderProfile";
 
 /** دمج عميق (shallow per-section) — كل قسم يُؤخذ كاملاً من scoped إذا وُجد. */
 export function mergeProfiles(
@@ -28,9 +28,9 @@ export function mergeProfiles(
 /** اختار الـprofile الأنسب من قائمة بناءً على scope مطلوب. */
 export function pickProfileForScope(
   profiles: DocumentRenderProfile[],
-  scope: DocumentRenderProfile['scopeType'],
+  scope: DocumentRenderProfile["scopeType"],
 ): { scoped?: DocumentRenderProfile; global?: DocumentRenderProfile } {
-  const global = profiles.find((p) => p.scopeType === 'global' && p.isActive);
+  const global = profiles.find((p) => p.scopeType === "global" && p.isActive);
   const scoped = profiles.find((p) => p.scopeType === scope && p.isActive);
   return { scoped, global };
 }

@@ -25,7 +25,8 @@ import { mapRepoError } from "@/lib/repositories/_base";
 import { getSafeErrorMessage } from "@/lib/errorHandler";
 import type { Database } from "@/integrations/supabase/types";
 
-type ProductCategory = Database["public"]["Tables"]["product_categories"]["Row"];
+type ProductCategory =
+  Database["public"]["Tables"]["product_categories"]["Row"];
 
 const categoryFormSchema = z.object({
   name: z.string().trim().min(1, "اسم التصنيف مطلوب").max(200),
@@ -72,7 +73,9 @@ const CategoryFormDialog = ({
   });
 
   const toast = useMutationToast({
-    successTitle: category ? "تم تحديث التصنيف بنجاح" : "تم إضافة التصنيف بنجاح",
+    successTitle: category
+      ? "تم تحديث التصنيف بنجاح"
+      : "تم إضافة التصنيف بنجاح",
     errorTitle: "حدث خطأ",
   });
 
@@ -105,7 +108,10 @@ const CategoryFormDialog = ({
     }),
     mutationFn: async (payload, { isEditing }) => {
       if (isEditing && category) {
-        await updateMutation.mutateAsync({ id: category.id, payload: payload as never });
+        await updateMutation.mutateAsync({
+          id: category.id,
+          payload: payload as never,
+        });
       } else {
         await createMutation.mutateAsync(payload as never);
       }
@@ -136,7 +142,11 @@ const CategoryFormDialog = ({
         <form onSubmit={submit} className="space-y-4">
           <div>
             <Label htmlFor="name">اسم التصنيف *</Label>
-            <Input id="name" {...register("name")} placeholder="أدخل اسم التصنيف" />
+            <Input
+              id="name"
+              {...register("name")}
+              placeholder="أدخل اسم التصنيف"
+            />
             <FormFieldError error={errors.name} />
           </div>
 
@@ -145,7 +155,9 @@ const CategoryFormDialog = ({
             <Select
               value={watch("parent_id") || ""}
               onValueChange={(value) =>
-                setValue("parent_id", value === "none" ? "" : value, { shouldDirty: true })
+                setValue("parent_id", value === "none" ? "" : value, {
+                  shouldDirty: true,
+                })
               }
             >
               <SelectTrigger>
@@ -180,7 +192,9 @@ const CategoryFormDialog = ({
               {...register("sort_order", { valueAsNumber: true })}
               placeholder="0"
             />
-            <p className="text-xs text-muted-foreground mt-1">الأرقام الأقل تظهر أولاً</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              الأرقام الأقل تظهر أولاً
+            </p>
           </div>
 
           <FormDialogFooter

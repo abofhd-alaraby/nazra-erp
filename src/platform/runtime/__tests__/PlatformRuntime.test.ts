@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { PlatformRuntime } from "../PlatformRuntime";
-import { CounterIdPort, FakeClock, StaticFlagAdapter, ARABIC_SA, SYSTEM_TENANT } from "@/kernel";
+import {
+  CounterIdPort,
+  FakeClock,
+  StaticFlagAdapter,
+  ARABIC_SA,
+  SYSTEM_TENANT,
+} from "@/kernel";
 import { PortRegistry } from "@/platform/ports";
 
 function makeRuntime() {

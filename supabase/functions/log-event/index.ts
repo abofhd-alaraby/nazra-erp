@@ -1,12 +1,10 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
+import { corsHeaders } from "../_shared/cors.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+// H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
 
 interface LogPayload {
-  level: 'debug' | 'info' | 'warn' | 'error';
+  level: "debug" | "info" | "warn" | "error";
   message: string;
   endpoint?: string;
   duration_ms?: number;
@@ -14,38 +12,39 @@ interface LogPayload {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== 'POST') {
-    return new Response(
-      JSON.stringify({ error: 'Method not allowed' }),
-      { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   try {
     const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
     // Required auth — no anonymous writes
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return new Response(
-        JSON.stringify({ error: 'Unauthorized' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
-    const token = authHeader.replace('Bearer ', '');
-    const { data: userData, error: authError } = await supabase.auth.getUser(token);
+    const token = authHeader.replace("Bearer ", "");
+    const { data: userData, error: authError } =
+      await supabase.auth.getUser(token);
     if (authError || !userData?.user) {
-      return new Response(
-        JSON.stringify({ error: 'Unauthorized' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
     const userId = userData.user.id;
 
@@ -53,37 +52,46 @@ Deno.serve(async (req) => {
 
     if (!body.level || !body.message) {
       return new Response(
-        JSON.stringify({ error: 'level and message are required' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: "level and message are required" }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
       );
     }
 
     // Input limits to prevent log flooding
-    if (typeof body.message !== 'string' || body.message.length > 500) {
+    if (typeof body.message !== "string" || body.message.length > 500) {
       return new Response(
-        JSON.stringify({ error: 'message must be a string ≤ 500 chars' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: "message must be a string ≤ 500 chars" }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
       );
     }
     if (body.metadata && JSON.stringify(body.metadata).length > 2048) {
       return new Response(
-        JSON.stringify({ error: 'metadata must be ≤ 2 KB' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: "metadata must be ≤ 2 KB" }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
       );
     }
 
     let tenantId: string | null = null;
     const { data: ut } = await supabase
-      .from('user_tenants')
-      .select('tenant_id')
-      .eq('user_id', userId)
-      .eq('is_default', true)
+      .from("user_tenants")
+      .select("tenant_id")
+      .eq("user_id", userId)
+      .eq("is_default", true)
       .maybeSingle();
     tenantId = ut?.tenant_id ?? null;
 
     // Persist slow queries to dedicated table
     if (body.endpoint && body.duration_ms && body.duration_ms >= 500) {
-      await supabase.from('slow_queries_log').insert({
+      await supabase.from("slow_queries_log").insert({
         tenant_id: tenantId,
         user_id: userId,
         endpoint: body.endpoint,
@@ -94,36 +102,46 @@ Deno.serve(async (req) => {
     }
 
     // Always echo back for stdout capture (cloud log retention)
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const redactPII = (v: unknown): unknown => {
-      if (typeof v === 'string') {
+      if (typeof v === "string") {
         return v
-          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
-          .replace(/\+?\d[\d\s-]{7,}\d/g, '[phone]');
+          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+          .replace(/\+?\d[\d\s-]{7,}\d/g, "[phone]");
       }
       if (Array.isArray(v)) return v.map(redactPII);
-      if (v && typeof v === 'object') {
-        return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, redactPII(x)]));
+      if (v && typeof v === "object") {
+        return Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).map(([k, x]) => [
+            k,
+            redactPII(x),
+          ]),
+        );
       }
       return v;
     };
-    console.log(JSON.stringify({
-      ...(redactPII(body) as Record<string, unknown>),
-      user_id: userId,
-      tenant_id: tenantId,
-      ip,
-      timestamp: new Date().toISOString(),
-    }));
-
-    return new Response(
-      JSON.stringify({ success: true }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    console.log(
+      JSON.stringify({
+        ...(redactPII(body) as Record<string, unknown>),
+        user_id: userId,
+        tenant_id: tenantId,
+        ip,
+        timestamp: new Date().toISOString(),
+      }),
     );
+
+    return new Response(JSON.stringify({ success: true }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (error) {
-    console.error('[log-event] Error:', error);
+    console.error("[log-event] Error:", error);
     return new Response(
-      JSON.stringify({ success: false, error: 'Internal error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      JSON.stringify({ success: false, error: "Internal error" }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
     );
   }
 });

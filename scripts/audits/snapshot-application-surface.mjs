@@ -32,12 +32,7 @@
  * Excluded from hash:
  *   generatedAt.
  */
-import {
-  readFileSync,
-  writeFileSync,
-  mkdirSync,
-  existsSync,
-} from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,7 +75,10 @@ while ((m = exportRe.exec(src)) !== null) {
 }
 // `export * from "./invoice"` → recurse one level via the invoice barrel
 if (/export\s+\*\s+from\s+["']\.\/invoice["']/.test(src)) {
-  const invoiceBarrel = resolve(ROOT, "src/application/finance/invoice/index.ts");
+  const invoiceBarrel = resolve(
+    ROOT,
+    "src/application/finance/invoice/index.ts",
+  );
   const inv = readFileSync(invoiceBarrel, "utf8");
   let im;
   const re = /export\s+(?:type\s+)?\{([\s\S]*?)\}\s+from/g;
@@ -138,8 +136,7 @@ const prevOther = previous?.groups?.other ?? null;
 
 if (groups.other.length > 0) {
   const isNewSet =
-    prevOther === null ||
-    groups.other.some((s) => !prevOther.includes(s));
+    prevOther === null || groups.other.some((s) => !prevOther.includes(s));
   if (isNewSet && previous !== null) {
     exitCode = 1;
     bannerSuffix =

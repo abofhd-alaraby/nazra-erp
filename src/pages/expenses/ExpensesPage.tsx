@@ -1,36 +1,39 @@
-import { WorkspaceTable, type WorkspaceColumn } from "@/components/table/WorkspaceTable";
+import {
+  WorkspaceTable,
+  type WorkspaceColumn,
+} from "@/components/table/WorkspaceTable";
 import { TableViewOptions } from "@/components/table/TableViewOptions";
 import { useTableLayout } from "@/hooks/useTableLayout";
 import { MobileExpandableCard } from "@/components/ui/data/MobileExpandableCard";
 import { Amount, KpiAmount } from "@/components/shared/amount/Amount";
 import { LoadMoreFooter } from "@/components/ui/data/LoadMoreFooter";
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from '@/lib/router-compat';
-import { expenseRepository } from '@/application/queries/expenses';
-import PageHeader from '@/components/navigation/PageHeader';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { useToast } from '@/hooks/use-toast';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { PullToRefresh } from '@/components/mobile/PullToRefresh';
-import { MobileListSkeleton } from '@/components/mobile/MobileListSkeleton';
-import { DataCard } from '@/components/mobile/DataCard';
-import { EmptyState } from '@/components/shared/EmptyState';
-import { ListErrorState } from '@/components/shared/ListErrorState';
-import { 
-  Plus, 
-  Receipt, 
-  CheckCircle, 
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "@/lib/router-compat";
+import { expenseRepository } from "@/application/queries/expenses";
+import PageHeader from "@/components/navigation/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PullToRefresh } from "@/components/mobile/PullToRefresh";
+import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
+import { DataCard } from "@/components/mobile/DataCard";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { ListErrorState } from "@/components/shared/ListErrorState";
+import {
+  Plus,
+  Receipt,
+  CheckCircle,
   XCircle,
   Clock,
   Filter,
-  ShieldCheck
-} from '@/ui/icons';
-import { ExpenseFormDialog } from '@/components/expenses/ExpenseFormDialog';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+  ShieldCheck,
+} from "@/ui/icons";
+import { ExpenseFormDialog } from "@/components/expenses/ExpenseFormDialog";
+import { format } from "date-fns";
+import { ar } from "date-fns/locale";
 import {
   Table,
   TableBody,
@@ -38,14 +41,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,12 +58,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Input } from '@/components/ui/input';
-import { approveExpense, getErrorMessage } from '@/lib/api/secureOperations';
-import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
-import { mapRepoError } from '@/lib/repositories/_base';
-import { usePermissions } from '@/hooks/usePermissions';
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { approveExpense, getErrorMessage } from "@/lib/api/secureOperations";
+import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
+import { mapRepoError } from "@/lib/repositories/_base";
+import { usePermissions } from "@/hooks/usePermissions";
 
 interface Expense {
   id: string;
@@ -76,70 +79,92 @@ interface Expense {
 }
 
 const statusLabels: Record<string, string> = {
-  pending: 'معلق',
-  approved: 'معتمد',
-  rejected: 'مرفوض',
+  pending: "معلق",
+  approved: "معتمد",
+  rejected: "مرفوض",
 };
 
-const statusColors: Record<string, 'default' | 'secondary' | 'destructive'> = {
-  pending: 'secondary',
-  approved: 'default',
-  rejected: 'destructive',
+const statusColors: Record<string, "default" | "secondary" | "destructive"> = {
+  pending: "secondary",
+  approved: "default",
+  rejected: "destructive",
 };
 
 const paymentMethodLabels: Record<string, string> = {
-  cash: 'نقدي',
-  bank: 'تحويل بنكي',
-  card: 'بطاقة',
+  cash: "نقدي",
+  bank: "تحويل بنكي",
+  card: "بطاقة",
 };
 
-const COLUMN_KEYS = ['number', 'category', 'description', 'amount', 'method', 'date', 'status', 'actions'];
+const COLUMN_KEYS = [
+  "number",
+  "category",
+  "description",
+  "amount",
+  "method",
+  "date",
+  "status",
+  "actions",
+];
 
 export default function ExpensesPage() {
   const { hasPermission } = usePermissions();
-  const layout = useTableLayout('expenses', COLUMN_KEYS);
+  const layout = useTableLayout("expenses", COLUMN_KEYS);
   const [visibleCount, setVisibleCount] = useState(25);
   const [searchParams, setSearchParams] = useSearchParams();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  useEffect(() => { setVisibleCount(25); }, [statusFilter]);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  useEffect(() => {
+    setVisibleCount(25);
+  }, [statusFilter]);
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
 
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
-  const [rejectingExpenseId, setRejectingExpenseId] = useState<string | null>(null);
-  const [rejectionReason, setRejectionReason] = useState('');
+  const [rejectingExpenseId, setRejectingExpenseId] = useState<string | null>(
+    null,
+  );
+  const [rejectionReason, setRejectionReason] = useState("");
 
   // Handle action parameter from URL (FAB/QuickActions)
   useEffect(() => {
-    const action = searchParams.get('action');
-    if (action === 'new' || action === 'create') {
+    const action = searchParams.get("action");
+    if (action === "new" || action === "create") {
       // A deep link must not open a form the person cannot submit.
-      if (!hasPermission('expenses', 'create')) return;
+      if (!hasPermission("expenses", "create")) return;
       setIsDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
 
-  const { data: expenses, isLoading, error, refetch } = useQuery({
-    queryKey: ['expenses', statusFilter],
+  const {
+    data: expenses,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["expenses", statusFilter],
     queryFn: async () =>
       (await expenseRepository.list({
-        status: statusFilter as 'all' | 'pending' | 'approved' | 'rejected',
+        status: statusFilter as "all" | "pending" | "approved" | "rejected",
       })) as unknown as Expense[],
   });
 
   const { data: stats } = useQuery({
-    queryKey: ['expenses-stats'],
+    queryKey: ["expenses-stats"],
     queryFn: () => expenseRepository.stats(),
   });
 
   const approveMutation = useMutation({
-    mutationFn: async ({ id, action, rejection_reason }: { 
-      id: string; 
-      action: 'approve' | 'reject';
+    mutationFn: async ({
+      id,
+      action,
+      rejection_reason,
+    }: {
+      id: string;
+      action: "approve" | "reject";
       rejection_reason?: string;
     }) => {
       // Use secure Edge Function for expense approval
@@ -153,28 +178,39 @@ export default function ExpensesPage() {
     },
     onSuccess: (result, variables) => {
       if (!result.success) {
-        toast({ title: 'تعذر معالجة المصروف', description: getErrorMessage(result.code || 'APPROVAL_ERROR'), variant: 'destructive' });
+        toast({
+          title: "تعذر معالجة المصروف",
+          description: getErrorMessage(result.code || "APPROVAL_ERROR"),
+          variant: "destructive",
+        });
         return;
       }
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      queryClient.invalidateQueries({ queryKey: ['expenses-stats'] });
-      toast({ 
-        title: variables.action === 'approve' ? 'تمت الموافقة على المصروف' : 'تم رفض المصروف',
-        description: 'تم التحقق من الصلاحيات وتحديث الرصيد',
+      queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      queryClient.invalidateQueries({ queryKey: ["expenses-stats"] });
+      toast({
+        title:
+          variables.action === "approve"
+            ? "تمت الموافقة على المصروف"
+            : "تم رفض المصروف",
+        description: "تم التحقق من الصلاحيات وتحديث الرصيد",
       });
       setRejectDialogOpen(false);
-      setRejectionReason('');
+      setRejectionReason("");
       setRejectingExpenseId(null);
     },
     onError: (error: unknown) => {
-      logErrorSafely('ExpensesPage.approveMutation', error);
+      logErrorSafely("ExpensesPage.approveMutation", error);
       const mapped = mapRepoError(error, getSafeErrorMessage(error));
-      toast({ title: 'حدث خطأ', description: mapped.message, variant: 'destructive' });
+      toast({
+        title: "حدث خطأ",
+        description: mapped.message,
+        variant: "destructive",
+      });
     },
   });
 
   const handleApprove = (id: string) => {
-    approveMutation.mutate({ id, action: 'approve' });
+    approveMutation.mutate({ id, action: "approve" });
   };
 
   const handleRejectClick = (id: string) => {
@@ -184,10 +220,10 @@ export default function ExpensesPage() {
 
   const handleRejectConfirm = () => {
     if (rejectingExpenseId && rejectionReason.trim()) {
-      approveMutation.mutate({ 
-        id: rejectingExpenseId, 
-        action: 'reject', 
-        rejection_reason: rejectionReason.trim() 
+      approveMutation.mutate({
+        id: rejectingExpenseId,
+        action: "reject",
+        rejection_reason: rejectionReason.trim(),
       });
     }
   };
@@ -207,19 +243,82 @@ export default function ExpensesPage() {
   };
 
   const visibleExpenses = (expenses || []).slice(0, visibleCount);
-  const renderActions = (expense: Expense) => expense.status === 'pending' ? <div className="flex gap-1">
-    <Button size="icon" variant="ghost" className="h-11 w-11 text-success" aria-label="اعتماد المصروف" title="اعتماد المصروف" onClick={() => handleApprove(expense.id)} disabled={approveMutation.isPending}><CheckCircle className="h-4 w-4" /></Button>
-    <Button size="icon" variant="ghost" className="h-11 w-11 text-destructive" aria-label="رفض المصروف" title="رفض المصروف" onClick={() => handleRejectClick(expense.id)} disabled={approveMutation.isPending}><XCircle className="h-4 w-4" /></Button>
-  </div> : null;
+  const renderActions = (expense: Expense) =>
+    expense.status === "pending" ? (
+      <div className="flex gap-1">
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-11 w-11 text-success"
+          aria-label="اعتماد المصروف"
+          title="اعتماد المصروف"
+          onClick={() => handleApprove(expense.id)}
+          disabled={approveMutation.isPending}
+        >
+          <CheckCircle className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-11 w-11 text-destructive"
+          aria-label="رفض المصروف"
+          title="رفض المصروف"
+          onClick={() => handleRejectClick(expense.id)}
+          disabled={approveMutation.isPending}
+        >
+          <XCircle className="h-4 w-4" />
+        </Button>
+      </div>
+    ) : null;
   const columns: WorkspaceColumn<Expense>[] = [
-    { key: 'number', label: 'رقم المصروف', render: expense => <Button variant="link" className="min-h-11 px-0" onClick={() => handleEdit(expense)}>{expense.expense_number}</Button> },
-    { key: 'category', label: 'التصنيف', render: expense => expense.category?.name || '-' },
-    { key: 'description', label: 'الوصف', render: expense => expense.description || '-' },
-    { key: 'amount', label: 'المبلغ', render: expense => <Amount value={Number(expense.amount)} /> },
-    { key: 'method', label: 'طريقة الدفع', render: expense => paymentMethodLabels[expense.payment_method] },
-    { key: 'date', label: 'التاريخ', render: expense => format(new Date(expense.expense_date), 'dd/MM/yyyy') },
-    { key: 'status', label: 'الحالة', render: expense => <Badge variant={statusColors[expense.status]}>{statusLabels[expense.status]}</Badge> },
-    { key: 'actions', label: 'إجراءات', render: renderActions },
+    {
+      key: "number",
+      label: "رقم المصروف",
+      render: (expense) => (
+        <Button
+          variant="link"
+          className="min-h-11 px-0"
+          onClick={() => handleEdit(expense)}
+        >
+          {expense.expense_number}
+        </Button>
+      ),
+    },
+    {
+      key: "category",
+      label: "التصنيف",
+      render: (expense) => expense.category?.name || "-",
+    },
+    {
+      key: "description",
+      label: "الوصف",
+      render: (expense) => expense.description || "-",
+    },
+    {
+      key: "amount",
+      label: "المبلغ",
+      render: (expense) => <Amount value={Number(expense.amount)} />,
+    },
+    {
+      key: "method",
+      label: "طريقة الدفع",
+      render: (expense) => paymentMethodLabels[expense.payment_method],
+    },
+    {
+      key: "date",
+      label: "التاريخ",
+      render: (expense) => format(new Date(expense.expense_date), "dd/MM/yyyy"),
+    },
+    {
+      key: "status",
+      label: "الحالة",
+      render: (expense) => (
+        <Badge variant={statusColors[expense.status]}>
+          {statusLabels[expense.status]}
+        </Badge>
+      ),
+    },
+    { key: "actions", label: "إجراءات", render: renderActions },
   ];
 
   const content = (
@@ -228,7 +327,7 @@ export default function ExpensesPage() {
         title="المصروفات"
         description="إدارة ومتابعة المصروفات"
         actions={
-          hasPermission('expenses', 'create') ? (
+          hasPermission("expenses", "create") ? (
             <Button onClick={() => setIsDialogOpen(true)}>
               <Plus className="h-4 w-4 ms-2" />
               مصروف جديد
@@ -246,8 +345,12 @@ export default function ExpensesPage() {
                 <Clock className="h-5 w-5 text-warning" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">معلقة ({stats?.pendingCount || 0})</p>
-                <p className="text-xl font-bold"><KpiAmount value={stats?.pending || 0} /></p>
+                <p className="text-sm text-muted-foreground">
+                  معلقة ({stats?.pendingCount || 0})
+                </p>
+                <p className="text-xl font-bold">
+                  <KpiAmount value={stats?.pending || 0} />
+                </p>
               </div>
             </div>
           </CardContent>
@@ -261,7 +364,9 @@ export default function ExpensesPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">معتمدة</p>
-                <p className="text-xl font-bold text-success"><KpiAmount value={stats?.approved || 0} /></p>
+                <p className="text-xl font-bold text-success">
+                  <KpiAmount value={stats?.approved || 0} />
+                </p>
               </div>
             </div>
           </CardContent>
@@ -275,7 +380,9 @@ export default function ExpensesPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي المعتمد</p>
-                <p className="text-xl font-bold"><KpiAmount value={stats?.approved || 0} /></p>
+                <p className="text-xl font-bold">
+                  <KpiAmount value={stats?.approved || 0} />
+                </p>
               </div>
             </div>
           </CardContent>
@@ -306,26 +413,79 @@ export default function ExpensesPage() {
       ) : expenses?.length === 0 ? (
         <EmptyState
           icon={Receipt}
-          title={statusFilter !== 'all' ? 'لا توجد نتائج' : 'لا توجد مصروفات'}
-          description={statusFilter !== 'all' ? 'جرّب تغيير الفلتر' : 'ابدأ بإضافة مصروف جديد'}
+          title={statusFilter !== "all" ? "لا توجد نتائج" : "لا توجد مصروفات"}
+          description={
+            statusFilter !== "all"
+              ? "جرّب تغيير الفلتر"
+              : "ابدأ بإضافة مصروف جديد"
+          }
           action={
-            statusFilter !== 'all'
-              ? { label: 'مسح الفلتر', onClick: () => setStatusFilter('all') }
-              : { label: 'إضافة مصروف', onClick: () => setIsDialogOpen(true), icon: Plus }
+            statusFilter !== "all"
+              ? { label: "مسح الفلتر", onClick: () => setStatusFilter("all") }
+              : {
+                  label: "إضافة مصروف",
+                  onClick: () => setIsDialogOpen(true),
+                  icon: Plus,
+                }
           }
         />
       ) : isMobile ? (
-        <div className="space-y-3">{visibleExpenses.map(expense => <MobileExpandableCard key={expense.id}
-          title={<Button variant="link" className="min-h-11 h-auto whitespace-normal px-0 text-start" onClick={() => handleEdit(expense)}>{expense.description || expense.category?.name || expense.expense_number}</Button>}
-          amount={<Amount value={Number(expense.amount)} />}
-          status={<Badge variant={statusColors[expense.status]}>{statusLabels[expense.status]}</Badge>}
-          details={[{ label: 'الرقم', value: expense.expense_number }, { label: 'التاريخ', value: format(new Date(expense.expense_date), 'dd/MM/yyyy') }, { label: 'الدفع', value: paymentMethodLabels[expense.payment_method] }]}
-          actions={renderActions(expense)} />)}</div>
+        <div className="space-y-3">
+          {visibleExpenses.map((expense) => (
+            <MobileExpandableCard
+              key={expense.id}
+              title={
+                <Button
+                  variant="link"
+                  className="min-h-11 h-auto whitespace-normal px-0 text-start"
+                  onClick={() => handleEdit(expense)}
+                >
+                  {expense.description ||
+                    expense.category?.name ||
+                    expense.expense_number}
+                </Button>
+              }
+              amount={<Amount value={Number(expense.amount)} />}
+              status={
+                <Badge variant={statusColors[expense.status]}>
+                  {statusLabels[expense.status]}
+                </Badge>
+              }
+              details={[
+                { label: "الرقم", value: expense.expense_number },
+                {
+                  label: "التاريخ",
+                  value: format(new Date(expense.expense_date), "dd/MM/yyyy"),
+                },
+                {
+                  label: "الدفع",
+                  value: paymentMethodLabels[expense.payment_method],
+                },
+              ]}
+              actions={renderActions(expense)}
+            />
+          ))}
+        </div>
       ) : (
-        <div className="space-y-3"><div className="flex justify-end"><TableViewOptions layout={layout} columns={columns} /></div><WorkspaceTable rows={visibleExpenses} columns={columns} layout={layout} /></div>
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <TableViewOptions layout={layout} columns={columns} />
+          </div>
+          <WorkspaceTable
+            rows={visibleExpenses}
+            columns={columns}
+            layout={layout}
+          />
+        </div>
       )}
-      {!isLoading && !error && <LoadMoreFooter shown={visibleExpenses.length} total={expenses?.length || 0} hasMore={visibleExpenses.length < (expenses?.length || 0)} onLoadMore={() => setVisibleCount(count => count + 25)} />}
-
+      {!isLoading && !error && (
+        <LoadMoreFooter
+          shown={visibleExpenses.length}
+          total={expenses?.length || 0}
+          hasMore={visibleExpenses.length < (expenses?.length || 0)}
+          onLoadMore={() => setVisibleCount((count) => count + 25)}
+        />
+      )}
 
       <ExpenseFormDialog
         open={isDialogOpen}
@@ -350,17 +510,19 @@ export default function ExpensesPage() {
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => {
-              setRejectionReason('');
-              setRejectingExpenseId(null);
-            }}>
+            <AlertDialogCancel
+              onClick={() => {
+                setRejectionReason("");
+                setRejectingExpenseId(null);
+              }}
+            >
               إلغاء
             </AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={handleRejectConfirm}
               disabled={!rejectionReason.trim() || approveMutation.isPending}
             >
-              {approveMutation.isPending ? 'جاري الرفض...' : 'تأكيد الرفض'}
+              {approveMutation.isPending ? "جاري الرفض..." : "تأكيد الرفض"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -371,9 +533,7 @@ export default function ExpensesPage() {
   if (isMobile) {
     return (
       <PullToRefresh onRefresh={handleRefresh}>
-        <div className="p-4">
-          {content}
-        </div>
+        <div className="p-4">{content}</div>
       </PullToRefresh>
     );
   }

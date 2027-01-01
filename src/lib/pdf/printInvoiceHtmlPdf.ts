@@ -11,21 +11,26 @@
  *   4. HtmlPdfEngine            → html2canvas + jsPDF
  *   5. safeRender boundary      → timeout + classified errors
  */
-import { buildPdfConfig, toPageConfig, type PdfConfigInput, type PdfConfig } from './config/pdfConfigSchema';
-import { preflightInvoice } from './diagnostics/preflightValidator';
-import { safeRender } from './diagnostics/PdfErrorBoundary';
-import { detectTashkeel } from './arabic/typographyRules';
+import {
+  buildPdfConfig,
+  toPageConfig,
+  type PdfConfigInput,
+  type PdfConfig,
+} from "./config/pdfConfigSchema";
+import { preflightInvoice } from "./diagnostics/preflightValidator";
+import { safeRender } from "./diagnostics/PdfErrorBoundary";
+import { detectTashkeel } from "./arabic/typographyRules";
 import {
   renderInvoiceHtml,
   INVOICE_HTML_CSS,
   type InvoiceHtmlData,
-} from './templates/InvoiceHtmlTemplate';
-import { composeRenderPayload } from './templates/TemplateComposer';
-import { htmlPdfEngine } from './engine/HtmlPdfEngine';
-import { buildDocFilename } from './utils/filename';
+} from "./templates/InvoiceHtmlTemplate";
+import { composeRenderPayload } from "./templates/TemplateComposer";
+import { htmlPdfEngine } from "./engine/HtmlPdfEngine";
+import { buildDocFilename } from "./utils/filename";
 
-import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
-export type PrintOutput = 'save' | 'blob';
+import { formatDateTime, formatDateTimeWithSeconds } from "@/lib/format";
+export type PrintOutput = "save" | "blob";
 
 export interface PrintInvoicePdfOptions {
   config?: PdfConfigInput;
@@ -53,7 +58,8 @@ export interface PrintInvoicePdfFailure {
   durationMs?: number;
 }
 
-export type PrintInvoicePdfResult = PrintInvoicePdfSuccess | PrintInvoicePdfFailure;
+export type PrintInvoicePdfResult =
+  PrintInvoicePdfSuccess | PrintInvoicePdfFailure;
 
 export async function printInvoiceHtmlPdf(
   raw: InvoiceHtmlData,
@@ -62,9 +68,14 @@ export async function printInvoiceHtmlPdf(
   // 1. Preflight
   const pf = preflightInvoice(raw);
   if (!pf.valid) {
-    const msg = pf.errors.map((e) => `${e.field}: ${e.message}`).join('؛ ');
+    const msg = pf.errors.map((e) => `${e.field}: ${e.message}`).join("؛ ");
     if (opts.strict) throw new Error(`Preflight failed — ${msg}`);
-    return { ok: false, errorCode: 'invalid-payload', message: msg, details: pf.errors };
+    return {
+      ok: false,
+      errorCode: "invalid-payload",
+      message: msg,
+      details: pf.errors,
+    };
   }
   const data = pf.sanitized;
 
@@ -79,7 +90,10 @@ export async function printInvoiceHtmlPdf(
     ...data,
     previousBalance: raw.previousBalance ?? data.previousBalance,
     printedBy: raw.printedBy ?? data.printedBy,
-    printedAt: raw.printedAt ?? data.printedAt ?? formatDateTimeWithSeconds(new Date(), { hour12: false }),
+    printedAt:
+      raw.printedAt ??
+      data.printedAt ??
+      formatDateTimeWithSeconds(new Date(), { hour12: false }),
     company: {
       ...data.company,
       logoUrl: data.company.logoUrl ?? config.header?.logoUrl,
@@ -89,10 +103,9 @@ export async function printInvoiceHtmlPdf(
 
   // 3. Compose HTML + CSS via the shared TemplateComposer.
   const tashkeel = detectTashkeel(
-    [
-      enriched.notes ?? '',
-      ...enriched.items.map((i) => i.description),
-    ].join(' '),
+    [enriched.notes ?? "", ...enriched.items.map((i) => i.description)].join(
+      " ",
+    ),
   );
   const { html, css } = composeRenderPayload({
     html: renderInvoiceHtml(enriched),
@@ -102,18 +115,22 @@ export async function printInvoiceHtmlPdf(
   });
 
   // 4+5. Render under boundary
-  const filename = opts.filename ?? buildDocFilename('invoice', data.invoiceNumber);
+  const filename =
+    opts.filename ?? buildDocFilename("invoice", data.invoiceNumber);
   const result = await safeRender<Blob>(
     async () => {
       const out = await htmlPdfEngine.render(
-        { page: pageCfg, theme: { fontKey: config.typography.fontKey } as never },
+        {
+          page: pageCfg,
+          theme: { fontKey: config.typography.fontKey } as never,
+        },
         {
           html,
           css,
-          dir: 'rtl',
+          dir: "rtl",
           embedArabicFont: config.behavior.embedFonts,
           fontKey: config.typography.fontKey,
-          documentType: 'invoice',
+          documentType: "invoice",
         },
         filename,
       );
@@ -133,7 +150,7 @@ export async function printInvoiceHtmlPdf(
   }
 
   // 6. Deliver
-  if ((opts.output ?? 'save') === 'save') {
+  if ((opts.output ?? "save") === "save") {
     triggerDownload(result.value, filename);
   }
 
@@ -148,9 +165,9 @@ export async function printInvoiceHtmlPdf(
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
-  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  if (typeof document === "undefined" || typeof URL === "undefined") return;
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);

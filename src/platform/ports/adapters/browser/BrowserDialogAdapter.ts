@@ -9,7 +9,9 @@ export class BrowserDialogAdapter implements DialogPort {
     if (typeof window === "undefined" || typeof window.confirm !== "function") {
       return "cancelled";
     }
-    const msg = req.description ? `${req.title}\n\n${req.description}` : req.title;
+    const msg = req.description
+      ? `${req.title}\n\n${req.description}`
+      : req.title;
     return window.confirm(msg) ? "confirmed" : "cancelled";
   }
 }

@@ -14,14 +14,11 @@
  *
  * Body: { "snapshot_id": "<uuid>" }
  */
+import { corsHeaders } from "../_shared/cors.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+// H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
 
 interface TableResult {
   table: string;
@@ -49,12 +46,18 @@ serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !serviceKey || !anonKey) {
-      return jsonResponse({ success: false, error: "Server misconfigured" }, 500);
+      return jsonResponse(
+        { success: false, error: "Server misconfigured" },
+        500,
+      );
     }
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      return jsonResponse({ success: false, error: "Unauthorized", code: "UNAUTHORIZED" }, 401);
+      return jsonResponse(
+        { success: false, error: "Unauthorized", code: "UNAUTHORIZED" },
+        401,
+      );
     }
 
     const supabaseAuth = createClient(supabaseUrl, anonKey, {
@@ -62,9 +65,13 @@ serve(async (req) => {
     });
 
     const token = authHeader.replace("Bearer ", "");
-    const { data: claims, error: claimsErr } = await supabaseAuth.auth.getClaims(token);
+    const { data: claims, error: claimsErr } =
+      await supabaseAuth.auth.getClaims(token);
     if (claimsErr || !claims?.claims) {
-      return jsonResponse({ success: false, error: "Invalid token", code: "INVALID_TOKEN" }, 401);
+      return jsonResponse(
+        { success: false, error: "Invalid token", code: "INVALID_TOKEN" },
+        401,
+      );
     }
     const userId = claims.claims.sub as string;
 
@@ -91,10 +98,15 @@ serve(async (req) => {
       .select("*")
       .eq("id", snapshotId)
       .maybeSingle();
-    const notFound = () => jsonResponse(
-      { success: false, error: "النسخة الاحتياطية غير موجودة", code: "NOT_FOUND" },
-      404,
-    );
+    const notFound = () =>
+      jsonResponse(
+        {
+          success: false,
+          error: "النسخة الاحتياطية غير موجودة",
+          code: "NOT_FOUND",
+        },
+        404,
+      );
     if (snapErr || !snap) return notFound();
 
     // Authorization: Admin OR Owner of the snapshot's tenant.
@@ -114,7 +126,8 @@ serve(async (req) => {
         .maybeSingle();
       isOwner = ut?.role === "owner";
     }
-    const { data: currentTenant } = await supabaseAuth.rpc("get_current_tenant");
+    const { data: currentTenant } =
+      await supabaseAuth.rpc("get_current_tenant");
     const adminOfSnapshotTenant = isAdmin && currentTenant === snap.tenant_id;
     // Same response for missing and unauthorized snapshots so existence/status is not disclosed.
     if (!adminOfSnapshotTenant && !isOwner) return notFound();
@@ -136,7 +149,11 @@ serve(async (req) => {
       .download(snap.storage_path);
     if (dlErr || !fileData) {
       return jsonResponse(
-        { success: false, error: `تعذّر تنزيل ملف النسخة: ${dlErr?.message ?? "unknown"}`, code: "DOWNLOAD_FAILED" },
+        {
+          success: false,
+          error: `تعذّر تنزيل ملف النسخة: ${dlErr?.message ?? "unknown"}`,
+          code: "DOWNLOAD_FAILED",
+        },
         500,
       );
     }
@@ -158,7 +175,9 @@ serve(async (req) => {
     const results: TableResult[] = [];
 
     for (const table of tables) {
-      const rows = Array.isArray(snapshotJson[table]) ? snapshotJson[table] : [];
+      const rows = Array.isArray(snapshotJson[table])
+        ? snapshotJson[table]
+        : [];
       const result: TableResult = { table, restored: 0, errors: 0 };
       const errorSet = new Set<string>();
 
@@ -190,7 +209,10 @@ serve(async (req) => {
         const CHUNK = 500;
         for (let i = 0; i < sanitized.length; i += CHUNK) {
           const slice = sanitized.slice(i, i + CHUNK);
-          const resp = await supabaseAdmin.from(table).insert(slice).select("id");
+          const resp = await supabaseAdmin
+            .from(table)
+            .insert(slice)
+            .select("id");
           if (resp.error) {
             result.errors += slice.length;
             errorSet.add(resp.error.message);
@@ -231,7 +253,11 @@ serve(async (req) => {
       entity_type: "system",
       entity_id: snapshotId,
       entity_name: `rollback snapshot ${snapshotId.slice(0, 8)}`,
-      new_values: { snapshot_id: snapshotId, results, total_restored: totalRestored },
+      new_values: {
+        snapshot_id: snapshotId,
+        results,
+        total_restored: totalRestored,
+      },
     });
 
     return jsonResponse({
@@ -245,6 +271,9 @@ serve(async (req) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : "unknown error";
     console.error("[rollback-restore] unexpected:", message);
-    return jsonResponse({ success: false, error: message, code: "UNEXPECTED" }, 500);
+    return jsonResponse(
+      { success: false, error: message, code: "UNEXPECTED" },
+      500,
+    );
   }
 });

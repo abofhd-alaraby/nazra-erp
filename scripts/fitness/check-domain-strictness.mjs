@@ -37,7 +37,10 @@ const OUT = resolve(
 
 const BANS = [
   { pattern: /@ts-ignore/, rule: "no @ts-ignore in finance domain" },
-  { pattern: /@ts-expect-error/, rule: "no @ts-expect-error in finance domain" },
+  {
+    pattern: /@ts-expect-error/,
+    rule: "no @ts-expect-error in finance domain",
+  },
   { pattern: /@ts-nocheck/, rule: "no @ts-nocheck in finance domain" },
   { pattern: /\bas\s+any\b/, rule: "no `as any` cast in finance domain" },
   {
@@ -81,7 +84,9 @@ for (const f of walk(SCOPE)) {
 
 violations.sort(
   (a, b) =>
-    a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule),
+    a.file.localeCompare(b.file) ||
+    a.line - b.line ||
+    a.rule.localeCompare(b.rule),
 );
 
 const report = {

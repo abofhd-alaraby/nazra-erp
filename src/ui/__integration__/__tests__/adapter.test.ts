@@ -36,7 +36,8 @@ describe("UX-1E adapter boundary", () => {
     const violations: string[] = [];
     for (const f of files) {
       const src = readFileSync(resolve(ADAPTERS_DIR, f), "utf8");
-      for (const r of FORBIDDEN) if (r.test(src)) violations.push(`${f} — ${r}`);
+      for (const r of FORBIDDEN)
+        if (r.test(src)) violations.push(`${f} — ${r}`);
     }
     expect(violations).toEqual([]);
   });
@@ -64,7 +65,9 @@ describe("UX-1E adapter contract conformance", () => {
       const { result } = renderHook(() => useMockForm(name));
       const f = result.current;
       expect(typeof f.id).toBe("string");
-      expect(["idle", "dirty", "submitting", "submitted", "error"]).toContain(f.phase);
+      expect(["idle", "dirty", "submitting", "submitted", "error"]).toContain(
+        f.phase,
+      );
       expect(typeof f.setField).toBe("function");
       expect(typeof f.submit).toBe("function");
       expect(typeof f.reset).toBe("function");

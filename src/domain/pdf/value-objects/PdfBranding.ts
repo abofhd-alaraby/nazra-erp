@@ -4,7 +4,7 @@
  */
 
 export interface PdfBranding {
-  primaryColor: string;   // #RRGGBB
+  primaryColor: string; // #RRGGBB
   secondaryColor: string;
   textColor: string;
   companyName?: string;
@@ -13,16 +13,16 @@ export interface PdfBranding {
 }
 
 export const DEFAULT_BRANDING: PdfBranding = Object.freeze({
-  primaryColor: '#111111',
-  secondaryColor: '#f1f1f2',
-  textColor: '#1a1a1a',
+  primaryColor: "#111111",
+  secondaryColor: "#f1f1f2",
+  textColor: "#1a1a1a",
 });
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 export interface BrandingIssue {
-  field: keyof PdfBranding | 'contrast';
-  severity: 'error' | 'warning';
+  field: keyof PdfBranding | "contrast";
+  severity: "error" | "warning";
   message: string;
 }
 
@@ -58,29 +58,37 @@ export const WCAG_AA_LARGE = 3.0;
 export function validateBranding(b: PdfBranding): BrandingIssue[] {
   const issues: BrandingIssue[] = [];
 
-  (['primaryColor', 'secondaryColor', 'textColor'] as const).forEach((k) => {
+  (["primaryColor", "secondaryColor", "textColor"] as const).forEach((k) => {
     if (!HEX_RE.test(b[k])) {
       issues.push({
         field: k,
-        severity: 'error',
+        severity: "error",
         message: `${k} يجب أن يكون لوناً سداسياً صالحاً (#RRGGBB)`,
       });
     }
   });
 
   if (b.companyName && b.companyName.length > 200) {
-    issues.push({ field: 'companyName', severity: 'error', message: 'اسم الشركة طويل جداً' });
+    issues.push({
+      field: "companyName",
+      severity: "error",
+      message: "اسم الشركة طويل جداً",
+    });
   }
   if (b.taxNumber && b.taxNumber.length > 40) {
-    issues.push({ field: 'taxNumber', severity: 'error', message: 'الرقم الضريبي طويل جداً' });
+    issues.push({
+      field: "taxNumber",
+      severity: "error",
+      message: "الرقم الضريبي طويل جداً",
+    });
   }
 
   if (HEX_RE.test(b.textColor) && HEX_RE.test(b.secondaryColor)) {
     const ratio = contrastRatio(b.textColor, b.secondaryColor);
     if (ratio < WCAG_AA_NORMAL) {
       issues.push({
-        field: 'contrast',
-        severity: 'warning',
+        field: "contrast",
+        severity: "warning",
         message: `تباين النص على الخلفية الثانوية (${ratio.toFixed(2)}) أقل من معيار WCAG AA (${WCAG_AA_NORMAL})`,
       });
     }
@@ -90,5 +98,5 @@ export function validateBranding(b: PdfBranding): BrandingIssue[] {
 }
 
 export function isBrandingValid(b: PdfBranding): boolean {
-  return !validateBranding(b).some((i) => i.severity === 'error');
+  return !validateBranding(b).some((i) => i.severity === "error");
 }

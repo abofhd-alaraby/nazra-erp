@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { RefreshCw } from '@/ui/icons';
-import { emitTelemetry } from '@/lib/runtimeTelemetry';
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { RefreshCw } from "@/ui/icons";
+import { emitTelemetry } from "@/lib/runtimeTelemetry";
 
 /**
  * ReloadPrompt — listens for global chunk-load errors and prompts the user
@@ -21,19 +21,20 @@ export function ReloadPrompt() {
       /ChunkLoadError/i.test(msg);
 
     const onError = (e: ErrorEvent) => {
-      if (isChunkErr(e.message || '')) setShow(true);
+      if (isChunkErr(e.message || "")) setShow(true);
     };
     const onRejection = (e: PromiseRejectionEvent) => {
-      const reason = e.reason as { message?: string; name?: string } | undefined;
-      const msg = reason?.message || reason?.name || '';
+      const reason = e.reason as
+        { message?: string; name?: string } | undefined;
+      const msg = reason?.message || reason?.name || "";
       if (isChunkErr(msg)) setShow(true);
     };
 
-    window.addEventListener('error', onError);
-    window.addEventListener('unhandledrejection', onRejection);
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
     return () => {
-      window.removeEventListener('error', onError);
-      window.removeEventListener('unhandledrejection', onRejection);
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
     };
   }, []);
 
@@ -55,10 +56,14 @@ export function ReloadPrompt() {
         onClick={() => {
           try {
             // Best-effort cache cleanup before reload
-            if ('caches' in window) {
-              caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
+            if ("caches" in window) {
+              caches
+                .keys()
+                .then((keys) => keys.forEach((k) => caches.delete(k)));
             }
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
           window.location.reload();
         }}
         className="gap-1.5 shrink-0"

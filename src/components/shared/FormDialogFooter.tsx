@@ -44,7 +44,11 @@ function FormDialogFooter({
       >
         {cancelLabel}
       </Button>
-      <Button type="submit" disabled={isSubmitting || disabled} className="min-h-11">
+      <Button
+        type="submit"
+        disabled={isSubmitting || disabled}
+        className="min-h-11"
+      >
         {isSubmitting ? submittingLabel : finalSubmitLabel}
       </Button>
     </div>

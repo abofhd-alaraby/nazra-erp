@@ -1,7 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-adapter-coverage",
-  "baselineVersion": "UX-1E",
-  "violations": [],
-  "pass": true
-}

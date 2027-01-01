@@ -34,15 +34,15 @@ jobs:
     name: UX-2A Wave 8 — Finance Domain Verification
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          bun-version: latest
+          node-version: 26
+          cache: npm
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci --no-audit --no-fund
 
       # G0 — Readiness: no TODO/FIXME inside the locked domain.
       - name: G0 — Readiness (no TODO/FIXME)
@@ -53,12 +53,15 @@ jobs:
           fi
 
       # G2 — TS Strictness: dedicated tsconfig.
+      # Runs the repository's own TypeScript (typescript-eslint does not support
+      # TS 7 yet, so the pinned compiler is the reference) instead of a preview
+      # package that is not on npm under the name `tsgo`.
       - name: G2 — TS Strictness (tsconfig.finance.json)
-        run: bunx tsgo --noEmit -p tsconfig.finance.json
+        run: npx --no-install tsc --noEmit -p tsconfig.finance.json
 
       # G1 — Coverage gate (thresholds enforced by vitest config).
       - name: G1 — Coverage Gate (≥95% S/F/L, ≥90% B documented)
-        run: bunx vitest run --config ./vitest.finance.config.ts --coverage
+        run: npx --no-install vitest run --config ./vitest.finance.config.ts --coverage
 
       # G3 — Fitness Suite (17 active checks, including domain-strictness).
       - name: G3 — Fitness Suite (all active)
@@ -66,7 +69,7 @@ jobs:
 
       - name: Upload coverage artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ux2a-finance-coverage
           path: scripts/audits/output/finance-coverage/

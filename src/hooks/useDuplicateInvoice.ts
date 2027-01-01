@@ -1,10 +1,9 @@
-import { useCallback } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { invoiceRepository } from '@/lib/repositories/invoiceRepository';
-import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/useAuth';
-import { getSafeErrorMessage, logErrorSafely } from '@/lib/errorHandler';
-
+import { useCallback } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invoiceRepository } from "@/lib/repositories/invoiceRepository";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { getSafeErrorMessage, logErrorSafely } from "@/lib/errorHandler";
 
 export function useDuplicateInvoice() {
   const { toast } = useToast();
@@ -14,7 +13,7 @@ export function useDuplicateInvoice() {
   const mutation = useMutation({
     mutationFn: async (invoiceId: string) => {
       const original = await invoiceRepository.findById(invoiceId);
-      if (!original) throw new Error('الفاتورة الأصلية غير موجودة');
+      if (!original) throw new Error("الفاتورة الأصلية غير موجودة");
 
       const items = await invoiceRepository.findItems(invoiceId);
 
@@ -28,9 +27,9 @@ export function useDuplicateInvoice() {
         discount_amount: original.discount_amount,
         tax_amount: original.tax_amount,
         total_amount: original.total_amount,
-        status: 'pending',
-        payment_status: 'pending',
-        approval_status: 'draft',
+        status: "pending",
+        payment_status: "pending",
+        approval_status: "draft",
         paid_amount: 0,
         created_by: user?.id || null,
       });
@@ -53,25 +52,32 @@ export function useDuplicateInvoice() {
     },
 
     onSuccess: (newInvoice) => {
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
       toast({
-        title: 'تم نسخ الفاتورة بنجاح',
+        title: "تم نسخ الفاتورة بنجاح",
         description: `تم إنشاء فاتورة جديدة برقم ${newInvoice.invoice_number}`,
       });
     },
     onError: (error) => {
-      logErrorSafely('DuplicateInvoice', error);
+      logErrorSafely("DuplicateInvoice", error);
       toast({
-        title: 'خطأ في نسخ الفاتورة',
+        title: "خطأ في نسخ الفاتورة",
         description: getSafeErrorMessage(error),
-        variant: 'destructive',
+        variant: "destructive",
       });
     },
   });
 
-  const duplicate = useCallback((invoiceId: string) => {
-    mutation.mutate(invoiceId);
-  }, [mutation]);
+  const duplicate = useCallback(
+    (invoiceId: string) => {
+      mutation.mutate(invoiceId);
+    },
+    [mutation],
+  );
 
-  return { duplicate, isDuplicating: mutation.isPending, newInvoice: mutation.data };
+  return {
+    duplicate,
+    isDuplicating: mutation.isPending,
+    newInvoice: mutation.data,
+  };
 }

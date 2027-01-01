@@ -1,6 +1,6 @@
-import { useCallback } from 'react';
-import { toast } from 'sonner';
-import { getSafeErrorMessage } from '@/lib/errorHandler';
+import { useCallback } from "react";
+import { toast } from "sonner";
+import { getSafeErrorMessage } from "@/lib/errorHandler";
 
 interface MutationToastOptions {
   /** Title shown on success (Arabic). */
@@ -29,7 +29,7 @@ interface MutationToastOptions {
  */
 export function useMutationToast(options: MutationToastOptions = {}) {
   const {
-    successTitle = 'تم بنجاح',
+    successTitle = "تم بنجاح",
     successDescription,
     errorTitle,
     errorDescription,
@@ -54,7 +54,7 @@ export function useMutationToast(options: MutationToastOptions = {}) {
         toast.error(description);
       }
     },
-    [errorTitle, errorDescription]
+    [errorTitle, errorDescription],
   );
 
   return { onSuccess, onError };

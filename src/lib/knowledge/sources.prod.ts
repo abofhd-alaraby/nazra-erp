@@ -5,7 +5,7 @@
  * chunks, and every chunk is a public asset. In a production build vite.config.ts
  * maps "@/lib/knowledge/sources" here: same API, no globs, nothing shipped.
  */
-import type { KnowledgeSourceFile } from '@/domain/knowledge';
+import type { KnowledgeSourceFile } from "@/domain/knowledge";
 
 export function knowledgeSourcePaths(): string[] {
   return [];

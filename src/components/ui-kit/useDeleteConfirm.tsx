@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,8 +8,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Loader2 } from '@/ui/icons';
+} from "@/components/ui/alert-dialog";
+import { Loader2 } from "@/ui/icons";
 
 interface UseDeleteConfirmOptions {
   title?: string;
@@ -44,12 +44,14 @@ interface UseDeleteConfirmReturn {
  * // Render once: <ConfirmDialog onConfirm={handleDelete} isDeleting={isPending} />
  * ```
  */
-export function useDeleteConfirm(options: UseDeleteConfirmOptions = {}): UseDeleteConfirmReturn {
+export function useDeleteConfirm(
+  options: UseDeleteConfirmOptions = {},
+): UseDeleteConfirmReturn {
   const {
-    title = 'تأكيد الحذف',
-    description = 'هل أنت متأكد من حذف هذا العنصر؟ لا يمكن التراجع عن هذا الإجراء.',
-    confirmLabel = 'حذف',
-    cancelLabel = 'إلغاء',
+    title = "تأكيد الحذف",
+    description = "هل أنت متأكد من حذف هذا العنصر؟ لا يمكن التراجع عن هذا الإجراء.",
+    confirmLabel = "حذف",
+    cancelLabel = "إلغاء",
   } = options;
 
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -81,7 +83,11 @@ export function useDeleteConfirm(options: UseDeleteConfirmOptions = {}): UseDele
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             disabled={isDeleting}
           >
-            {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : confirmLabel}
+            {isDeleting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              confirmLabel
+            )}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

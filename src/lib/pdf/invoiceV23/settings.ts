@@ -2,7 +2,8 @@
  * Invoice v23 print settings. Phase 1 has no stored settings column, so
  * everything resolves to approved defaults; Phase 2 will persist this shape.
  */
-export type InvoiceColumnId = 'index' | 'item' | 'unit' | 'quantity' | 'price' | 'total';
+export type InvoiceColumnId =
+  "index" | "item" | "unit" | "quantity" | "price" | "total";
 
 export interface InvoiceColumn {
   id: InvoiceColumnId;
@@ -13,7 +14,12 @@ export interface InvoiceColumn {
 
 export interface InvoicePrintSettings {
   primaryColor: string;
-  header: { showLogo: boolean; showActivity: boolean; showAddress: boolean; showPhone: boolean };
+  header: {
+    showLogo: boolean;
+    showActivity: boolean;
+    showAddress: boolean;
+    showPhone: boolean;
+  };
   sections: {
     customer: boolean;
     payment: boolean;
@@ -33,21 +39,26 @@ export interface InvoicePrintSettings {
   };
 }
 
-export const DEFAULT_UNIT = 'قطعة';
-export const DEFAULT_PRIMARY = '#dc2626';
+export const DEFAULT_UNIT = "قطعة";
+export const DEFAULT_PRIMARY = "#dc2626";
 
 export const DEFAULT_COLUMNS: InvoiceColumn[] = [
-  { id: 'index', title: '#', visible: true },
-  { id: 'item', title: 'الصنف', visible: true, locked: true },
-  { id: 'unit', title: 'الوحدة', visible: true },
-  { id: 'quantity', title: 'الكمية', visible: true },
-  { id: 'price', title: 'السعر', visible: true },
-  { id: 'total', title: 'الإجمالي', visible: true },
+  { id: "index", title: "#", visible: true },
+  { id: "item", title: "الصنف", visible: true, locked: true },
+  { id: "unit", title: "الوحدة", visible: true },
+  { id: "quantity", title: "الكمية", visible: true },
+  { id: "price", title: "السعر", visible: true },
+  { id: "total", title: "الإجمالي", visible: true },
 ];
 
 export const DEFAULT_INVOICE_PRINT_SETTINGS: InvoicePrintSettings = {
   primaryColor: DEFAULT_PRIMARY,
-  header: { showLogo: true, showActivity: true, showAddress: true, showPhone: true },
+  header: {
+    showLogo: true,
+    showActivity: true,
+    showAddress: true,
+    showPhone: true,
+  },
   sections: {
     customer: true,
     payment: true,
@@ -59,18 +70,18 @@ export const DEFAULT_INVOICE_PRINT_SETTINGS: InvoicePrintSettings = {
   },
   columns: DEFAULT_COLUMNS,
   texts: {
-    notes: 'شكرا لتعاملكم معنا',
-    terms: '',
-    sellerSignature: 'توقيع البائع',
-    stamp: 'ختم الشركة',
-    receiverSignature: 'توقيع المستلم',
+    notes: "شكرا لتعاملكم معنا",
+    terms: "",
+    sellerSignature: "توقيع البائع",
+    stamp: "ختم الشركة",
+    receiverSignature: "توقيع المستلم",
   },
 };
 
 const COLOR_RE = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/;
 
 export function resolveUnit(unit?: string | null): string {
-  const u = (unit ?? '').trim();
+  const u = (unit ?? "").trim();
   return u || DEFAULT_UNIT;
 }
 
@@ -78,7 +89,7 @@ export function resolveUnit(unit?: string | null): string {
 export function resolveSettings(
   company?: { primary_color?: string | null } | null,
 ): InvoicePrintSettings {
-  const color = (company?.primary_color ?? '').trim();
+  const color = (company?.primary_color ?? "").trim();
   return {
     ...DEFAULT_INVOICE_PRINT_SETTINGS,
     columns: DEFAULT_COLUMNS.map((c) => ({ ...c })),
@@ -88,5 +99,5 @@ export function resolveSettings(
 
 /** Visible columns in order; the item column is always shown. */
 export function visibleColumns(columns: InvoiceColumn[]): InvoiceColumn[] {
-  return columns.filter((c) => c.visible || c.id === 'item');
+  return columns.filter((c) => c.visible || c.id === "item");
 }

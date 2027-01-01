@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-composite-isolation",
-  "baselineVersion": "UX-1",
-  "scannedFiles": 14,
-  "violations": [],
-  "pass": true
-}

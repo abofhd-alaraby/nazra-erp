@@ -28,12 +28,12 @@ if (!process.env.SKIP_ENV_CHECK) {
   if (envCheck.status !== 0) process.exit(envCheck.status ?? 1);
 }
 
-
 const BASE_URL = SITE_URL;
 
 interface SitemapEntry {
   path: string;
-  changefreq?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
+  changefreq?:
+    "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
   priority?: string;
 }
 
@@ -108,7 +108,10 @@ function syncStaticReferences(): void {
   const robotsPath = resolve("public/robots.txt");
   if (existsSync(robotsPath)) {
     const before = readFileSync(robotsPath, "utf8");
-    const after = before.replace(/^Sitemap:.*$/m, `Sitemap: ${absoluteUrl("/sitemap.xml")}`);
+    const after = before.replace(
+      /^Sitemap:.*$/m,
+      `Sitemap: ${absoluteUrl("/sitemap.xml")}`,
+    );
     if (after !== before) {
       writeFileSync(robotsPath, after);
       console.log("[sitemap] updated the Sitemap line in public/robots.txt");
@@ -118,10 +121,15 @@ function syncStaticReferences(): void {
   const llmsPath = resolve("public/llms.txt");
   if (existsSync(llmsPath)) {
     const before = readFileSync(llmsPath, "utf8");
-    const after = before.replace(/\[Published app\]\([^)]*\)/, `[Published app](${absoluteUrl("/")})`);
+    const after = before.replace(
+      /\[Published app\]\([^)]*\)/,
+      `[Published app](${absoluteUrl("/")})`,
+    );
     if (after !== before) {
       writeFileSync(llmsPath, after);
-      console.log("[sitemap] updated the published-app link in public/llms.txt");
+      console.log(
+        "[sitemap] updated the published-app link in public/llms.txt",
+      );
     }
   }
 }
@@ -129,4 +137,6 @@ function syncStaticReferences(): void {
 const xml = buildSitemap(PUBLIC_ROUTES);
 writeFileSync(resolve("public/sitemap.xml"), xml);
 syncStaticReferences();
-console.log(`[sitemap] wrote ${PUBLIC_ROUTES.length} entries to public/sitemap.xml`);
+console.log(
+  `[sitemap] wrote ${PUBLIC_ROUTES.length} entries to public/sitemap.xml`,
+);

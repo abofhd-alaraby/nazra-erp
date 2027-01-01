@@ -37,7 +37,7 @@ export function useAnnouncer(options: AnnouncerOptions = {}) {
         setMessageRaw(next);
       }, debounceMs);
     },
-    [dedupWindow, debounceMs]
+    [dedupWindow, debounceMs],
   );
 
   useEffect(() => {

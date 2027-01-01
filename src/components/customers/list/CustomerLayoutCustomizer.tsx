@@ -4,10 +4,16 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
-  Popover, PopoverContent, PopoverTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@/components/ui/popover";
 import {
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
 } from "@/components/ui/sheet";
 import type { UseCustomerLayoutPrefs } from "@/hooks/customers/useCustomerLayoutPrefs";
 import { tooltips } from "@/lib/uiCopy";
@@ -20,25 +26,52 @@ interface Props {
 }
 
 const Row = ({
-  label, hint, checked, onChange, disabled,
-}: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
+  label,
+  hint,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) => (
   <label className="flex items-start justify-between gap-3 py-2.5 cursor-pointer select-none">
     <div className="min-w-0">
       <div className="text-sm font-medium leading-tight">{label}</div>
-      {hint && <div className="text-2xs text-muted-foreground mt-0.5 leading-snug">{hint}</div>}
+      {hint && (
+        <div className="text-2xs text-muted-foreground mt-0.5 leading-snug">
+          {hint}
+        </div>
+      )}
     </div>
-    <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label={label} />
+    <Switch
+      checked={checked}
+      onCheckedChange={onChange}
+      disabled={disabled}
+      aria-label={label}
+    />
   </label>
 );
 
-const Body = ({ layout, isMobile }: { layout: UseCustomerLayoutPrefs; isMobile: boolean }) => {
-  const { prefs, setMobileSection, setDesktopSection, setCompact, reset } = layout;
+const Body = ({
+  layout,
+  isMobile,
+}: {
+  layout: UseCustomerLayoutPrefs;
+  isMobile: boolean;
+}) => {
+  const { prefs, setMobileSection, setDesktopSection, setCompact, reset } =
+    layout;
   const compact = prefs.compact;
 
   return (
     <div className="space-y-1">
       <p className="text-2xs text-muted-foreground leading-relaxed">
-        تحكّم في ظهور الأقسام أعلى قائمة العملاء. يُحفظ تفضيلك تلقائيًا ولن يُعاد إظهار ما أخفيته إلا بقرارك.
+        تحكّم في ظهور الأقسام أعلى قائمة العملاء. يُحفظ تفضيلك تلقائيًا ولن يُعاد
+        إظهار ما أخفيته إلا بقرارك.
       </p>
 
       <div className="rounded-lg border border-border bg-muted/30 p-3 mt-2 space-y-2">
@@ -47,29 +80,41 @@ const Body = ({ layout, isMobile }: { layout: UseCustomerLayoutPrefs; isMobile: 
             <div className="text-sm font-semibold flex items-center gap-1.5">
               <Focus className="h-3.5 w-3.5" /> وضع التركيز الكامل
             </div>
-            <div className="text-2xs text-muted-foreground mt-0.5">يُخفي كل شيء فوق القائمة عدا شريط البحث.</div>
+            <div className="text-2xs text-muted-foreground mt-0.5">
+              يُخفي كل شيء فوق القائمة عدا شريط البحث.
+            </div>
           </div>
-          <Switch checked={compact} onCheckedChange={setCompact} aria-label={tooltips.focusMode} />
+          <Switch
+            checked={compact}
+            onCheckedChange={setCompact}
+            aria-label={tooltips.focusMode}
+          />
         </div>
       </div>
 
       <Separator className="my-2" />
 
-      <div className={compact ? "opacity-50 pointer-events-none" : ""} aria-disabled={compact}>
+      <div
+        className={compact ? "opacity-50 pointer-events-none" : ""}
+        aria-disabled={compact}
+      >
         {isMobile ? (
           <>
             <Row
-              label="الإحصائيات السريعة" hint="إجمالي العملاء، النشط، المدين…"
+              label="الإحصائيات السريعة"
+              hint="إجمالي العملاء، النشط، المدين…"
               checked={prefs.mobile.stats}
               onChange={(v) => setMobileSection("stats", v)}
             />
             <Row
-              label="الفلاتر" hint="نوع العميل، VIP، الحالة، المحافظة…"
+              label="الفلاتر"
+              hint="نوع العميل، VIP، الحالة، المحافظة…"
               checked={prefs.mobile.filters}
               onChange={(v) => setMobileSection("filters", v)}
             />
             <Row
-              label="الترتيب السريع" hint="الأحدث، آخر نشاط، الأعلى مديونية، VIP."
+              label="الترتيب السريع"
+              hint="الأحدث، آخر نشاط، الأعلى مديونية، VIP."
               checked={prefs.mobile.sort}
               onChange={(v) => setMobileSection("sort", v)}
             />
@@ -77,17 +122,20 @@ const Body = ({ layout, isMobile }: { layout: UseCustomerLayoutPrefs; isMobile: 
         ) : (
           <>
             <Row
-              label="الإحصائيات" hint="بطاقات الأعداد والمبالغ في الأعلى."
+              label="الإحصائيات"
+              hint="بطاقات الأعداد والمبالغ في الأعلى."
               checked={prefs.desktop.stats}
               onChange={(v) => setDesktopSection("stats", v)}
             />
             <Row
-              label="بانر التنبيهات" hint="تنبيهات العملاء (متأخرات، تجاوز سقف…)."
+              label="بانر التنبيهات"
+              hint="تنبيهات العملاء (متأخرات، تجاوز سقف…)."
               checked={prefs.desktop.alerts}
               onChange={(v) => setDesktopSection("alerts", v)}
             />
             <Row
-              label="شريط الفلاتر" hint="بحث وفلاتر العملاء."
+              label="شريط الفلاتر"
+              hint="بحث وفلاتر العملاء."
               checked={prefs.desktop.filters}
               onChange={(v) => setDesktopSection("filters", v)}
             />
@@ -97,7 +145,12 @@ const Body = ({ layout, isMobile }: { layout: UseCustomerLayoutPrefs; isMobile: 
 
       <Separator className="my-2" />
 
-      <Button variant="ghost" size="sm" className="w-full justify-start gap-2" onClick={reset}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="w-full justify-start gap-2"
+        onClick={reset}
+      >
         <RotateCcw className="h-3.5 w-3.5" />
         إعادة الافتراضي (إظهار الكل)
       </Button>
@@ -106,7 +159,9 @@ const Body = ({ layout, isMobile }: { layout: UseCustomerLayoutPrefs; isMobile: 
 };
 
 export const CustomerLayoutCustomizer = memo(function CustomerLayoutCustomizer({
-  layout, isMobile, trigger,
+  layout,
+  isMobile,
+  trigger,
 }: Props) {
   const triggerEl = trigger ?? (
     <Button variant="outline" size="sm" aria-label={tooltips.customizeView}>
@@ -119,7 +174,10 @@ export const CustomerLayoutCustomizer = memo(function CustomerLayoutCustomizer({
     return (
       <Sheet>
         <SheetTrigger asChild>{triggerEl}</SheetTrigger>
-        <SheetContent side="bottom" className="rounded-t-2xl max-h-[80vh] overflow-y-auto">
+        <SheetContent
+          side="bottom"
+          className="rounded-t-2xl max-h-[80vh] overflow-y-auto"
+        >
           <SheetHeader className="text-start">
             <SheetTitle>تخصيص ما يظهر فوق القائمة</SheetTitle>
           </SheetHeader>
@@ -135,7 +193,9 @@ export const CustomerLayoutCustomizer = memo(function CustomerLayoutCustomizer({
     <Popover>
       <PopoverTrigger asChild>{triggerEl}</PopoverTrigger>
       <PopoverContent align="end" className="w-80">
-        <div className="text-sm font-semibold mb-1">تخصيص ما يظهر فوق القائمة</div>
+        <div className="text-sm font-semibold mb-1">
+          تخصيص ما يظهر فوق القائمة
+        </div>
         <Body layout={layout} isMobile={false} />
       </PopoverContent>
     </Popover>

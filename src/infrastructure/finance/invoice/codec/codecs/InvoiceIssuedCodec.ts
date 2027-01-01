@@ -89,7 +89,9 @@ export const InvoiceIssuedCodecV1: EventCodec<InvoiceIssued> = {
     if (isErr(ccStr)) return err(ccStr.error);
     const currR = Currency.of(ccStr.value);
     if (isErr(currR))
-      return err(decodeFailure(row, "payload.currency_code", "UnknownCurrency"));
+      return err(
+        decodeFailure(row, "payload.currency_code", "UnknownCurrency"),
+      );
     const currency = currR.value;
 
     let customerId: CustomerId | undefined;
@@ -147,9 +149,7 @@ export const InvoiceIssuedCodecV1: EventCodec<InvoiceIssued> = {
         taxRate: taxR.value,
       });
       if (isErr(lineR))
-        return err(
-          decodeFailure(row, `payload.lines[${i}]`, lineR.error.kind),
-        );
+        return err(decodeFailure(row, `payload.lines[${i}]`, lineR.error.kind));
       lines.push(lineR.value);
     }
 
@@ -168,9 +168,7 @@ export const InvoiceIssuedCodecV1: EventCodec<InvoiceIssued> = {
         totalGrossMinor: tgmR.value,
         currencyCode: currency.code,
       };
-      return customerId === undefined
-        ? base
-        : { ...base, customerId };
+      return customerId === undefined ? base : { ...base, customerId };
     })();
 
     const ev: InvoiceIssued = Object.freeze({

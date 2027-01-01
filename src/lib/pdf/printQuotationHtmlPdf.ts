@@ -2,20 +2,25 @@
  * Unified one-call PDF entry point for quotations (Wave 23).
  * Mirrors `printInvoiceHtmlPdf` but uses the quotation template + preflight.
  */
-import { buildPdfConfig, toPageConfig, type PdfConfigInput, type PdfConfig } from './config/pdfConfigSchema';
-import { preflightQuotation } from './diagnostics/preflightQuotation';
-import { safeRender } from './diagnostics/PdfErrorBoundary';
-import { detectTashkeel } from './arabic/typographyRules';
+import {
+  buildPdfConfig,
+  toPageConfig,
+  type PdfConfigInput,
+  type PdfConfig,
+} from "./config/pdfConfigSchema";
+import { preflightQuotation } from "./diagnostics/preflightQuotation";
+import { safeRender } from "./diagnostics/PdfErrorBoundary";
+import { detectTashkeel } from "./arabic/typographyRules";
 import {
   renderQuotationHtml,
   QUOTATION_HTML_CSS,
   type QuotationHtmlData,
-} from './templates/QuotationHtmlTemplate';
-import { composeRenderPayload } from './templates/TemplateComposer';
-import { htmlPdfEngine } from './engine/HtmlPdfEngine';
-import { buildDocFilename } from './utils/filename';
+} from "./templates/QuotationHtmlTemplate";
+import { composeRenderPayload } from "./templates/TemplateComposer";
+import { htmlPdfEngine } from "./engine/HtmlPdfEngine";
+import { buildDocFilename } from "./utils/filename";
 
-export type PrintQuotationOutput = 'save' | 'blob';
+export type PrintQuotationOutput = "save" | "blob";
 
 export interface PrintQuotationPdfOptions {
   config?: PdfConfigInput;
@@ -43,8 +48,7 @@ export interface PrintQuotationPdfFailure {
 }
 
 export type PrintQuotationPdfResult =
-  | PrintQuotationPdfSuccess
-  | PrintQuotationPdfFailure;
+  PrintQuotationPdfSuccess | PrintQuotationPdfFailure;
 
 export async function printQuotationHtmlPdf(
   raw: QuotationHtmlData,
@@ -52,9 +56,14 @@ export async function printQuotationHtmlPdf(
 ): Promise<PrintQuotationPdfResult> {
   const pf = preflightQuotation(raw);
   if (!pf.valid) {
-    const msg = pf.errors.map((e) => `${e.field}: ${e.message}`).join('؛ ');
+    const msg = pf.errors.map((e) => `${e.field}: ${e.message}`).join("؛ ");
     if (opts.strict) throw new Error(`Preflight failed — ${msg}`);
-    return { ok: false, errorCode: 'invalid-payload', message: msg, details: pf.errors };
+    return {
+      ok: false,
+      errorCode: "invalid-payload",
+      message: msg,
+      details: pf.errors,
+    };
   }
   const data = pf.sanitized;
 
@@ -73,10 +82,10 @@ export async function printQuotationHtmlPdf(
 
   const tashkeel = detectTashkeel(
     [
-      enriched.notes ?? '',
-      enriched.paymentTerms ?? '',
+      enriched.notes ?? "",
+      enriched.paymentTerms ?? "",
       ...enriched.items.map((i) => i.description),
-    ].join(' '),
+    ].join(" "),
   );
   const { html, css } = composeRenderPayload({
     html: renderQuotationHtml(enriched),
@@ -85,18 +94,22 @@ export async function printQuotationHtmlPdf(
     hasTashkeel: tashkeel,
   });
 
-  const filename = opts.filename ?? buildDocFilename('quotation', data.quotationNumber);
+  const filename =
+    opts.filename ?? buildDocFilename("quotation", data.quotationNumber);
   const result = await safeRender<Blob>(
     async () => {
       const out = await htmlPdfEngine.render(
-        { page: pageCfg, theme: { fontKey: config.typography.fontKey } as never },
+        {
+          page: pageCfg,
+          theme: { fontKey: config.typography.fontKey } as never,
+        },
         {
           html,
           css,
-          dir: 'rtl',
+          dir: "rtl",
           embedArabicFont: config.behavior.embedFonts,
           fontKey: config.typography.fontKey,
-          documentType: 'quotation',
+          documentType: "quotation",
         },
         filename,
       );
@@ -115,7 +128,7 @@ export async function printQuotationHtmlPdf(
     };
   }
 
-  if ((opts.output ?? 'save') === 'save') {
+  if ((opts.output ?? "save") === "save") {
     triggerDownload(result.value, filename);
   }
 
@@ -130,9 +143,9 @@ export async function printQuotationHtmlPdf(
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
-  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  if (typeof document === "undefined" || typeof URL === "undefined") return;
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);

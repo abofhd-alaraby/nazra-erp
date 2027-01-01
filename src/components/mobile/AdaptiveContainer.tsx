@@ -1,5 +1,5 @@
-import { ReactNode } from 'react';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { ReactNode } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface AdaptiveContainerProps {
   desktop: ReactNode;

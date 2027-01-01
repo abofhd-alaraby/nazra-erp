@@ -14,11 +14,18 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SCAN = resolve(ROOT, "src/ui/__integration__");
 const MANIFEST = resolve(SCAN, "integration.manifest.ts");
-const OUT = resolve(ROOT, "docs/architecture/ux1e-evidence/adapter-coverage.json");
+const OUT = resolve(
+  ROOT,
+  "docs/architecture/ux1e-evidence/adapter-coverage.json",
+);
 
 function walk(dir, out = []) {
   let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
   for (const e of entries) {
     const p = resolve(dir, e.name);
     if (e.isDirectory()) walk(p, out);
@@ -40,10 +47,16 @@ const coverage = Object.fromEntries(composites.map((c) => [c, new Set()]));
 
 for (const f of files) {
   const src = readFileSync(f, "utf8");
-  const rel = f.split(ROOT + sep)[1]?.split(sep).join("/") ?? f;
+  const rel =
+    f
+      .split(ROOT + sep)[1]
+      ?.split(sep)
+      .join("/") ?? f;
   // Only count harness + tests as exercising surfaces.
   if (!rel.includes("/harness/") && !rel.includes("/__tests__/")) continue;
-  const mentionedScenarios = scenarios.filter((s) => new RegExp(`["\']${s}["\']`).test(src));
+  const mentionedScenarios = scenarios.filter((s) =>
+    new RegExp(`["\']${s}["\']`).test(src),
+  );
   for (const c of composites) {
     if (new RegExp(`\\b${c}\\b`).test(src)) {
       for (const s of mentionedScenarios) coverage[c].add(s);

@@ -48,7 +48,11 @@ function effectiveBackground(element: Element): [number, number, number] {
   let base: [number, number, number] = [255, 255, 255];
   for (let i = layers.length - 1; i >= 0; i -= 1) {
     const [r, g, b, a] = layers[i];
-    base = [r * a + base[0] * (1 - a), g * a + base[1] * (1 - a), b * a + base[2] * (1 - a)];
+    base = [
+      r * a + base[0] * (1 - a),
+      g * a + base[1] * (1 - a),
+      b * a + base[2] * (1 - a),
+    ];
   }
   return base;
 }
@@ -72,7 +76,11 @@ export function useContrastSummary(
   target: number,
   deps: unknown[],
 ): ContrastSummary {
-  const [summary, setSummary] = useState<ContrastSummary>({ under: 0, min: 0, measured: 0 });
+  const [summary, setSummary] = useState<ContrastSummary>({
+    under: 0,
+    min: 0,
+    measured: 0,
+  });
 
   useEffect(() => {
     const node = root.current;
@@ -80,13 +88,21 @@ export function useContrastSummary(
     const ratios: number[] = [];
     node.querySelectorAll<HTMLElement>("*").forEach((element) => {
       const ownText = Array.from(element.childNodes)
-        .filter((child) => child.nodeType === Node.TEXT_NODE && child.textContent?.trim())
+        .filter(
+          (child) =>
+            child.nodeType === Node.TEXT_NODE && child.textContent?.trim(),
+        )
         .map((child) => child.textContent?.trim() ?? "")
         .join(" ")
         .trim();
       if (!ownText) return;
       const style = getComputedStyle(element);
-      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return;
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        Number(style.opacity) === 0
+      )
+        return;
       const colour = parseColour(style.color);
       if (!colour) return;
       const bg = effectiveBackground(element);

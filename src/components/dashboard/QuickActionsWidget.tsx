@@ -1,13 +1,13 @@
-import React, { memo } from 'react';
-import { CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import React, { memo } from "react";
+import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 export interface QuickAction {
   title: string;
@@ -23,7 +23,8 @@ interface QuickActionsWidgetProps {
 }
 
 export const QuickActionsWidget = memo(function QuickActionsWidget({
-  quickActions, onAction,
+  quickActions,
+  onAction,
 }: QuickActionsWidgetProps) {
   return (
     <>
@@ -44,10 +45,17 @@ export const QuickActionsWidget = memo(function QuickActionsWidget({
                       onClick={() => onAction(action)}
                       aria-label={action.title}
                     >
-                      <div className={cn('h-10 w-10 rounded-lg flex items-center justify-center', action.tone)}>
+                      <div
+                        className={cn(
+                          "h-10 w-10 rounded-lg flex items-center justify-center",
+                          action.tone,
+                        )}
+                      >
                         <Icon className="h-5 w-5" />
                       </div>
-                      <span className="text-sm font-medium">{action.title}</span>
+                      <span className="text-sm font-medium">
+                        {action.title}
+                      </span>
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top">{action.title}</TooltipContent>

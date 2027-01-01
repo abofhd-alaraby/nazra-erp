@@ -1,6 +1,6 @@
-import { useNavigate } from '@/lib/router-compat';
-import { Button } from '@/components/ui/button';
-import { ShieldAlert, ArrowRight } from '@/ui/icons';
+import { useNavigate } from "@/lib/router-compat";
+import { Button } from "@/components/ui/button";
+import { ShieldAlert, ArrowRight } from "@/ui/icons";
 
 export default function ForbiddenPage() {
   const navigate = useNavigate();
@@ -12,9 +12,10 @@ export default function ForbiddenPage() {
         </div>
         <h1 className="text-2xl font-bold mb-2">غير مصرّح بالوصول</h1>
         <p className="text-muted-foreground mb-6">
-          ليس لديك الصلاحيات اللازمة لعرض هذه الصفحة. تواصل مع مسؤول النظام إن كنت تعتقد أن هذا خطأ.
+          ليس لديك الصلاحيات اللازمة لعرض هذه الصفحة. تواصل مع مسؤول النظام إن
+          كنت تعتقد أن هذا خطأ.
         </p>
-        <Button onClick={() => navigate('/dashboard')} variant="default">
+        <Button onClick={() => navigate("/dashboard")} variant="default">
           <ArrowRight className="ms-2 h-4 w-4" />
           العودة إلى لوحة القيادة
         </Button>

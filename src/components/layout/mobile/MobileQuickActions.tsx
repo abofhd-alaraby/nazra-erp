@@ -1,25 +1,43 @@
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { tooltips } from '@/lib/uiCopy';
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { tooltips } from "@/lib/uiCopy";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  Receipt,
-  Users,
-  ShoppingCart,
-  Package,
-  Plus,
-} from '@/ui/icons';
+} from "@/components/ui/tooltip";
+import { Receipt, Users, ShoppingCart, Package, Plus } from "@/ui/icons";
 
 const quickActions = [
-  { title: 'فاتورة', icon: Receipt, href: '/invoices?action=new&t=' + Date.now(), color: 'text-blue-600', bgColor: 'bg-blue-500/10' },
-  { title: 'عميل', icon: Users, href: '/customers?action=new&t=' + Date.now(), color: 'text-emerald-600', bgColor: 'bg-emerald-500/10' },
-  { title: 'أمر بيع', icon: ShoppingCart, href: '/sales-orders?action=new&t=' + Date.now(), color: 'text-violet-600', bgColor: 'bg-violet-500/10' },
-  { title: 'منتج', icon: Package, href: '/products?action=new&t=' + Date.now(), color: 'text-rose-600', bgColor: 'bg-rose-500/10' },
+  {
+    title: "فاتورة",
+    icon: Receipt,
+    href: "/invoices?action=new&t=" + Date.now(),
+    color: "text-blue-600",
+    bgColor: "bg-blue-500/10",
+  },
+  {
+    title: "عميل",
+    icon: Users,
+    href: "/customers?action=new&t=" + Date.now(),
+    color: "text-emerald-600",
+    bgColor: "bg-emerald-500/10",
+  },
+  {
+    title: "أمر بيع",
+    icon: ShoppingCart,
+    href: "/sales-orders?action=new&t=" + Date.now(),
+    color: "text-violet-600",
+    bgColor: "bg-violet-500/10",
+  },
+  {
+    title: "منتج",
+    icon: Package,
+    href: "/products?action=new&t=" + Date.now(),
+    color: "text-rose-600",
+    bgColor: "bg-rose-500/10",
+  },
 ];
 
 interface MobileQuickActionsProps {
@@ -43,9 +61,9 @@ export function MobileQuickActions({ onNavigate }: MobileQuickActionsProps) {
                   <Button
                     variant="ghost"
                     className={cn(
-                      'flex-col h-auto py-2 gap-1',
+                      "flex-col h-auto py-2 gap-1",
                       action.bgColor,
-                      action.color
+                      action.color,
                     )}
                     onClick={() => onNavigate(action.href)}
                     aria-label={tooltips.quickCreate(action.title)}
@@ -54,7 +72,9 @@ export function MobileQuickActions({ onNavigate }: MobileQuickActionsProps) {
                     <span className="text-3xs">{action.title}</span>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="top">{tooltips.quickCreate(action.title)}</TooltipContent>
+                <TooltipContent side="top">
+                  {tooltips.quickCreate(action.title)}
+                </TooltipContent>
               </Tooltip>
             );
           })}

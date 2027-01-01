@@ -5,7 +5,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { unwrap } from "./_base";
 
-export type SavedViewSection = "customers" | "suppliers" | "invoices" | "products";
+export type SavedViewSection =
+  "customers" | "suppliers" | "invoices" | "products";
 
 export interface SavedViewRow<F = Record<string, unknown>> {
   id: string;
@@ -65,6 +66,11 @@ export const savedViewsRepository = {
     if (patch.name !== undefined) row.name = patch.name;
     if (patch.filters !== undefined) row.filters = patch.filters;
     if (!Object.keys(row).length) return;
-    await unwrap(supabase.from("user_saved_views").update(row as never).eq("id", id));
+    await unwrap(
+      supabase
+        .from("user_saved_views")
+        .update(row as never)
+        .eq("id", id),
+    );
   },
 };

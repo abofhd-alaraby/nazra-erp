@@ -3,22 +3,23 @@
  * Mirrors `preflightInvoice` semantics: zod schema, bidi strip,
  * non-fatal layout warnings.
  */
-import { z } from 'zod';
-import type { QuotationHtmlData } from '../templates/QuotationHtmlTemplate';
-import type { PreflightIssue, PreflightResult } from './preflightValidator';
+import { z } from "zod";
+import type { QuotationHtmlData } from "../templates/QuotationHtmlTemplate";
+import type { PreflightIssue, PreflightResult } from "./preflightValidator";
 
 const BIDI_RE = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
 function stripBidi(s: string): string {
-  return s.replace(BIDI_RE, '');
+  return s.replace(BIDI_RE, "");
 }
 
 function deepStripBidi<T>(v: T): T {
-  if (typeof v === 'string') return stripBidi(v) as unknown as T;
+  if (typeof v === "string") return stripBidi(v) as unknown as T;
   if (Array.isArray(v)) return v.map(deepStripBidi) as unknown as T;
-  if (v && typeof v === 'object') {
+  if (v && typeof v === "object") {
     const o: Record<string, unknown> = {};
-    for (const [k, val] of Object.entries(v as Record<string, unknown>)) o[k] = deepStripBidi(val);
+    for (const [k, val] of Object.entries(v as Record<string, unknown>))
+      o[k] = deepStripBidi(val);
     return o as unknown as T;
   }
   return v;
@@ -55,7 +56,9 @@ const quotationSchema = z.object({
   notes: z.string().max(2000).optional(),
 });
 
-export function preflightQuotation(raw: unknown): PreflightResult<QuotationHtmlData> {
+export function preflightQuotation(
+  raw: unknown,
+): PreflightResult<QuotationHtmlData> {
   const cleaned = deepStripBidi(raw);
   const parsed = quotationSchema.safeParse(cleaned);
   const errors: PreflightIssue[] = [];
@@ -64,12 +67,17 @@ export function preflightQuotation(raw: unknown): PreflightResult<QuotationHtmlD
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       errors.push({
-        field: issue.path.join('.') || '(root)',
+        field: issue.path.join(".") || "(root)",
         message: issue.message,
-        severity: 'error',
+        severity: "error",
       });
     }
-    return { valid: false, errors, warnings, sanitized: cleaned as QuotationHtmlData };
+    return {
+      valid: false,
+      errors,
+      warnings,
+      sanitized: cleaned as QuotationHtmlData,
+    };
   }
 
   const data = parsed.data as QuotationHtmlData;
@@ -79,8 +87,8 @@ export function preflightQuotation(raw: unknown): PreflightResult<QuotationHtmlD
     if (it.description.length > 200) {
       warnings.push({
         field: `items[${i}].description`,
-        message: 'وصف طويل قد يسبب التفاف نص داخل الخلية',
-        severity: 'warning',
+        message: "وصف طويل قد يسبب التفاف نص داخل الخلية",
+        severity: "warning",
       });
     }
     const computed = it.quantity * it.unitPrice;
@@ -88,7 +96,7 @@ export function preflightQuotation(raw: unknown): PreflightResult<QuotationHtmlD
       warnings.push({
         field: `items[${i}].total`,
         message: `الإجمالي المخزن (${it.total}) لا يطابق الكمية×السعر (${computed})`,
-        severity: 'warning',
+        severity: "warning",
       });
     }
   }
@@ -99,9 +107,9 @@ export function preflightQuotation(raw: unknown): PreflightResult<QuotationHtmlD
     const is = Date.parse(data.issueDate);
     if (!Number.isNaN(iv) && !Number.isNaN(is) && iv < is) {
       warnings.push({
-        field: 'validUntil',
-        message: 'تاريخ انتهاء الصلاحية قبل تاريخ الإصدار',
-        severity: 'warning',
+        field: "validUntil",
+        message: "تاريخ انتهاء الصلاحية قبل تاريخ الإصدار",
+        severity: "warning",
       });
     }
   }

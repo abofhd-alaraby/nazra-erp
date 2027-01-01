@@ -20,6 +20,7 @@ export interface Right<R> {
 export const left = <L>(l: L): Left<L> => ({ _tag: "left", left: l });
 export const right = <R>(r: R): Right<R> => ({ _tag: "right", right: r });
 
-export const isLeft = <L, R>(e: Either<L, R>): e is Left<L> => e._tag === "left";
+export const isLeft = <L, R>(e: Either<L, R>): e is Left<L> =>
+  e._tag === "left";
 export const isRight = <L, R>(e: Either<L, R>): e is Right<R> =>
   e._tag === "right";

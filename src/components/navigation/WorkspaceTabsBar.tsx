@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -8,14 +8,14 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
-} from '@dnd-kit/core';
+} from "@dnd-kit/core";
 import {
   SortableContext,
   horizontalListSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   BarChart3,
   Boxes,
@@ -33,11 +33,15 @@ import {
   Users,
   Wallet,
   X,
-} from '@/ui/icons';
-import { useLocation, useNavigate } from '@/lib/router-compat';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
-import { routeLabels } from './SmartBreadcrumbs';
+} from "@/ui/icons";
+import { useLocation, useNavigate } from "@/lib/router-compat";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { routeLabels } from "./SmartBreadcrumbs";
 import {
   MAX_TABS,
   STORAGE_KEY,
@@ -54,17 +58,17 @@ import {
   subscribeTabs,
   trackScreen,
   type WorkspaceTab,
-} from '@/lib/workspace/workspaceTabs';
+} from "@/lib/workspace/workspaceTabs";
 
 /**
  * Screens that keep their own chrome for now. The permissions screens are on a
  * separate review path, so the bar is not mounted on them (17 Dec 2026).
  */
-const HIDDEN_PREFIXES = ['/admin/permissions', '/admin/user-permissions'];
+const HIDDEN_PREFIXES = ["/admin/permissions", "/admin/user-permissions"];
 
 export function labelFor(pathname: string): string {
-  const segs = pathname.split('/').filter(Boolean);
-  if (segs.length === 0) return 'الرئيسية';
+  const segs = pathname.split("/").filter(Boolean);
+  if (segs.length === 0) return "الرئيسية";
   const base = routeLabels[segs[0]] || segs[0];
   if (segs.length === 1) return base;
   const last = segs[segs.length - 1];
@@ -73,7 +77,7 @@ export function labelFor(pathname: string): string {
 
 /** A compact chip carries an icon and the shortest label that still names the screen. */
 function shortLabel(label: string): string {
-  const [head] = label.split('·');
+  const [head] = label.split("·");
   return head.trim() || label;
 }
 
@@ -83,14 +87,18 @@ const TAB_ICONS: { match: RegExp; Icon: typeof FileText }[] = [
   { match: /^\/(customers|collections)/, Icon: Users },
   { match: /^\/(products|inventory|categories|price-lists)/, Icon: Package },
   { match: /^\/(quotations|quotes|sales-orders|sales-pipeline)/, Icon: Store },
-  { match: /^\/(purchase-orders|purchase-invoices|goods-receipts|delivery-notes|suppliers)/, Icon: Truck },
+  {
+    match:
+      /^\/(purchase-orders|purchase-invoices|goods-receipts|delivery-notes|suppliers)/,
+    Icon: Truck,
+  },
   { match: /^\/(payments|supplier-payments|treasury|expenses)/, Icon: Wallet },
   { match: /^\/(reports|kpis)/, Icon: BarChart3 },
   { match: /^\/settings/, Icon: Settings },
 ];
 
 function iconFor(pathname: string) {
-  const path = pathname.split('?')[0];
+  const path = pathname.split("?")[0];
   return TAB_ICONS.find(({ match }) => match.test(path))?.Icon ?? FileText;
 }
 
@@ -102,7 +110,7 @@ export function useWorkspaceTabTracking(): void {
   const location = useLocation();
 
   useEffect(() => {
-    const full = location.pathname + (location.search ?? '');
+    const full = location.pathname + (location.search ?? "");
     trackScreen(full, labelFor(location.pathname));
   }, [location.pathname, location.search]);
 
@@ -110,14 +118,14 @@ export function useWorkspaceTabTracking(): void {
     const onStorage = (event: StorageEvent) => {
       if (!event.key || event.key === STORAGE_KEY) refreshTabsFromStorage();
     };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 }
 
 interface WorkspaceTabsBarProps {
   /** `compact` is the phone bar: icon + short name, three chips and a "+N". */
-  variant?: 'desktop' | 'compact';
+  variant?: "desktop" | "compact";
 }
 
 /**
@@ -126,32 +134,45 @@ interface WorkspaceTabsBarProps {
  * instead of overlaying content, keeps the pinned home tab, and persists the
  * rest across browser and app restarts.
  */
-export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps) {
+export function WorkspaceTabsBar({
+  variant = "desktop",
+}: WorkspaceTabsBarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const tabs = useSyncExternalStore(subscribeTabs, getTabsSnapshot, getServerTabsSnapshot);
+  const tabs = useSyncExternalStore(
+    subscribeTabs,
+    getTabsSnapshot,
+    getServerTabsSnapshot,
+  );
   const [menuOpen, setMenuOpen] = useState(false);
 
   const current = location.pathname;
-  const compact = variant === 'compact';
+  const compact = variant === "compact";
 
   const pinned = useMemo(() => tabs.filter((t) => t.pinned), [tabs]);
   const movable = useMemo(() => tabs.filter((t) => !t.pinned), [tabs]);
   const compactTabs = useMemo(
-    () => (compact ? compactVisible(tabs, current, 3) : { visible: [], hidden: 0 }),
+    () =>
+      compact ? compactVisible(tabs, current, 3) : { visible: [], hidden: 0 },
     [compact, tabs, current],
   );
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
-  if (HIDDEN_PREFIXES.some((prefix) => current === prefix || current.startsWith(`${prefix}/`))) {
+  if (
+    HIDDEN_PREFIXES.some(
+      (prefix) => current === prefix || current.startsWith(`${prefix}/`),
+    )
+  ) {
     return null;
   }
 
-  const isActive = (tab: WorkspaceTab) => tab.path.split('?')[0] === current;
+  const isActive = (tab: WorkspaceTab) => tab.path.split("?")[0] === current;
 
   const go = (path: string) => {
     setMenuOpen(false);
@@ -172,10 +193,10 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
   };
 
   const closeEverything = () => {
-    const wasHome = current === '/' || current === '/dashboard';
+    const wasHome = current === "/" || current === "/dashboard";
     commitTabs(closeAll(tabs));
     setMenuOpen(false);
-    if (!wasHome) navigate('/dashboard');
+    if (!wasHome) navigate("/dashboard");
   };
 
   const onDragEnd = (event: DragEndEvent) => {
@@ -210,13 +231,23 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
             <span className="rounded-full bg-primary/12 px-1.5 text-2xs font-bold tabular-nums text-primary-text">
               {tabs.length}/{MAX_TABS}
             </span>
-            <ChevronDown className="h-3 w-3 text-muted-foreground" aria-hidden />
+            <ChevronDown
+              className="h-3 w-3 text-muted-foreground"
+              aria-hidden
+            />
           </button>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" side="bottom" sideOffset={6} className="w-72 p-0">
+      <PopoverContent
+        align="start"
+        side="bottom"
+        sideOffset={6}
+        className="w-72 p-0"
+      >
         <div className="flex items-center justify-between border-b px-3 py-2">
-          <span className="text-xs font-semibold text-foreground">التابات المفتوحة</span>
+          <span className="text-xs font-semibold text-foreground">
+            التابات المفتوحة
+          </span>
           <span className="text-2xs text-muted-foreground">
             {tabs.length} من {MAX_TABS}
           </span>
@@ -228,26 +259,38 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
               <li key={tab.path}>
                 <div
                   className={cn(
-                    'flex items-center gap-1 rounded-md px-1.5 py-1',
-                    active ? 'bg-primary-soft' : 'hover:bg-muted',
+                    "flex items-center gap-1 rounded-md px-1.5 py-1",
+                    active ? "bg-primary-soft" : "hover:bg-muted",
                   )}
                 >
                   <button
                     type="button"
                     onClick={() => go(tab.path)}
-                    aria-current={active ? 'page' : undefined}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
-                      'flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-0.5 text-start text-xs',
-                      active ? 'font-bold text-primary-text' : 'text-foreground',
+                      "flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-0.5 text-start text-xs",
+                      active
+                        ? "font-bold text-primary-text"
+                        : "text-foreground",
                     )}
                   >
                     {tab.pinned ? (
-                      <Pin className="h-3 w-3 flex-none text-primary" aria-hidden />
+                      <Pin
+                        className="h-3 w-3 flex-none text-primary"
+                        aria-hidden
+                      />
                     ) : (
-                      <FileText className="h-3 w-3 flex-none text-muted-foreground" aria-hidden />
+                      <FileText
+                        className="h-3 w-3 flex-none text-muted-foreground"
+                        aria-hidden
+                      />
                     )}
                     <span className="truncate">{tab.label}</span>
-                    {active && <span className="ms-auto flex-none text-3xs text-primary-text">الحالية</span>}
+                    {active && (
+                      <span className="ms-auto flex-none text-3xs text-primary-text">
+                        الحالية
+                      </span>
+                    )}
                   </button>
                   {!tab.pinned && (
                     <button
@@ -300,21 +343,30 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
               <div
                 key={tab.path}
                 className={cn(
-                  'flex h-6 flex-none items-center gap-1 rounded-md border px-1.5 text-2xs',
+                  "flex h-6 flex-none items-center gap-1 rounded-md border px-1.5 text-2xs",
                   active
-                    ? 'border-primary/35 bg-primary-soft font-bold text-primary-text'
-                    : 'border-transparent text-muted-foreground',
+                    ? "border-primary/35 bg-primary-soft font-bold text-primary-text"
+                    : "border-transparent text-muted-foreground",
                 )}
               >
-                {tab.pinned && <Pin className="h-2.5 w-2.5 flex-none text-primary" aria-hidden />}
+                {tab.pinned && (
+                  <Pin
+                    className="h-2.5 w-2.5 flex-none text-primary"
+                    aria-hidden
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => go(tab.path)}
-                  aria-current={active ? 'page' : undefined}
+                  aria-current={active ? "page" : undefined}
                   className="flex min-w-0 items-center gap-1"
                 >
-                  {!tab.pinned && <Icon className="h-3 w-3 flex-none" aria-hidden />}
-                  <span className="max-w-[92px] truncate font-semibold">{shortLabel(tab.label)}</span>
+                  {!tab.pinned && (
+                    <Icon className="h-3 w-3 flex-none" aria-hidden />
+                  )}
+                  <span className="max-w-[92px] truncate font-semibold">
+                    {shortLabel(tab.label)}
+                  </span>
                 </button>
                 {!tab.pinned && active && (
                   <button
@@ -350,7 +402,11 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
       aria-label="الشاشات المفتوحة"
       className="sticky top-16 z-20 flex h-[38px] items-center gap-2 border-b border-border-strong bg-surface-sunken px-3"
     >
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={onDragEnd}
+      >
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
           {pinned.map((tab) => {
             const active = isActive(tab);
@@ -358,17 +414,17 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
               <div
                 key={tab.path}
                 className={cn(
-                  'flex h-[26px] flex-none items-center gap-1.5 rounded-lg border px-2 text-xs',
+                  "flex h-[26px] flex-none items-center gap-1.5 rounded-lg border px-2 text-xs",
                   active
-                    ? 'border-primary/35 bg-primary-soft font-bold text-primary-text shadow-xs'
-                    : 'border-border bg-card font-semibold text-foreground shadow-xs',
+                    ? "border-primary/35 bg-primary-soft font-bold text-primary-text shadow-xs"
+                    : "border-border bg-card font-semibold text-foreground shadow-xs",
                 )}
               >
                 <Pin className="h-3 w-3 flex-none text-primary" aria-hidden />
                 <button
                   type="button"
                   onClick={() => go(tab.path)}
-                  aria-current={active ? 'page' : undefined}
+                  aria-current={active ? "page" : undefined}
                   className="max-w-[160px] truncate"
                 >
                   {tab.label}
@@ -376,7 +432,10 @@ export function WorkspaceTabsBar({ variant = 'desktop' }: WorkspaceTabsBarProps)
               </div>
             );
           })}
-          <SortableContext items={movable.map((t) => t.path)} strategy={horizontalListSortingStrategy}>
+          <SortableContext
+            items={movable.map((t) => t.path)}
+            strategy={horizontalListSortingStrategy}
+          >
             {movable.map((tab) => (
               <SortableTab
                 key={tab.path}
@@ -405,18 +464,25 @@ interface SortableTabProps {
 }
 
 function SortableTab({ tab, active, onOpen, onClose }: SortableTabProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.path });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: tab.path });
 
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        'group/tab flex h-[26px] flex-none items-center gap-1 rounded-lg border ps-1 pe-2 text-xs',
+        "group/tab flex h-[26px] flex-none items-center gap-1 rounded-lg border ps-1 pe-2 text-xs",
         active
-          ? 'border-primary/35 bg-primary-soft font-bold text-primary-text shadow-xs'
-          : 'border-transparent font-medium text-muted-foreground hover:bg-card/70 hover:text-foreground',
-        isDragging && 'z-10 opacity-80 shadow-md',
+          ? "border-primary/35 bg-primary-soft font-bold text-primary-text shadow-xs"
+          : "border-transparent font-medium text-muted-foreground hover:bg-card/70 hover:text-foreground",
+        isDragging && "z-10 opacity-80 shadow-md",
       )}
     >
       <button
@@ -431,7 +497,7 @@ function SortableTab({ tab, active, onOpen, onClose }: SortableTabProps) {
       <button
         type="button"
         onClick={onOpen}
-        aria-current={active ? 'page' : undefined}
+        aria-current={active ? "page" : undefined}
         className="max-w-[170px] truncate"
       >
         {tab.label}
@@ -441,8 +507,10 @@ function SortableTab({ tab, active, onOpen, onClose }: SortableTabProps) {
         onClick={onClose}
         aria-label={`إغلاق ${tab.label}`}
         className={cn(
-          'grid h-3.5 w-3.5 flex-none place-items-center rounded transition-opacity hover:bg-muted',
-          active ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100',
+          "grid h-3.5 w-3.5 flex-none place-items-center rounded transition-opacity hover:bg-muted",
+          active
+            ? "opacity-70 hover:opacity-100"
+            : "opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100",
         )}
       >
         <X className="h-2.5 w-2.5" aria-hidden />

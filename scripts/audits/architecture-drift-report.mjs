@@ -5,7 +5,14 @@
  * BASELINE-UX3A-000 and emits a JSON + Markdown summary. Non-fatal in Wave 1
  * (report-only) but wired into the gate so drift is visible.
  */
-import { readdirSync, readFileSync, statSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  statSync,
+  existsSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve, dirname, extname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,7 +20,17 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..", "..");
 const SRC = join(ROOT, "src");
 const OUT = join(ROOT, "scripts", "audits", "output", "ux3a-drift");
-const LAYERS = ["kernel", "platform", "design-system", "ui-contracts", "ux", "features", "pages", "ui", "components"];
+const LAYERS = [
+  "kernel",
+  "platform",
+  "design-system",
+  "ui-contracts",
+  "ux",
+  "features",
+  "pages",
+  "ui",
+  "components",
+];
 const EXT = new Set([".ts", ".tsx", ".js", ".jsx"]);
 
 function walk(dir, out = []) {
@@ -69,7 +86,10 @@ const report = {
 };
 
 function countImports(spec) {
-  const rx = new RegExp(`from\\s+["']${spec.replace(/[/]/g, "\\/")}(?:["']|\\/)`, "g");
+  const rx = new RegExp(
+    `from\\s+["']${spec.replace(/[/]/g, "\\/")}(?:["']|\\/)`,
+    "g",
+  );
   let count = 0;
   for (const rel of files) {
     const src = readFileSync(join(SRC, rel), "utf8");
@@ -93,7 +113,9 @@ const md = [
   ``,
   `## Cross-layer edges (import count)`,
   ``,
-  ...Object.entries(report.crossLayerEdges).sort().map(([k, v]) => `- ${k}: ${v}`),
+  ...Object.entries(report.crossLayerEdges)
+    .sort()
+    .map(([k, v]) => `- ${k}: ${v}`),
   ``,
   `## Public façade usage`,
   ``,
@@ -101,4 +123,6 @@ const md = [
   ``,
 ].join("\n");
 writeFileSync(join(OUT, "wave1.md"), md);
-console.log(`[audit:architecture-drift-report] wrote ${relative(ROOT, join(OUT, "wave1.json"))}`);
+console.log(
+  `[audit:architecture-drift-report] wrote ${relative(ROOT, join(OUT, "wave1.json"))}`,
+);

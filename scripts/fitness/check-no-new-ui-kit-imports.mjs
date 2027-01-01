@@ -15,7 +15,10 @@ import { join, extname, relative } from "node:path";
 const ROOT = process.cwd();
 const SRC = join(ROOT, "src");
 const ENFORCING = process.env.CHECK_NO_NEW_UIKIT_ENFORCE === "1";
-const ALLOWLIST_PATH = join(ROOT, "scripts/audits/output/wave2-discovery/ui-kit-allowlist.json");
+const ALLOWLIST_PATH = join(
+  ROOT,
+  "scripts/audits/output/wave2-discovery/ui-kit-allowlist.json",
+);
 const IMPORT_RE = /from\s+["']@\/components\/ui-kit(?:\/[^"']*)?["']/;
 const EXTS = new Set([".ts", ".tsx"]);
 
@@ -24,7 +27,11 @@ function walk(dir, acc = []) {
     if (name.startsWith(".")) continue;
     const full = join(dir, name);
     const rel = relative(ROOT, full).replace(/\\/g, "/");
-    if (rel === "src/components/ui-kit" || rel.startsWith("src/components/ui-kit/")) continue;
+    if (
+      rel === "src/components/ui-kit" ||
+      rel.startsWith("src/components/ui-kit/")
+    )
+      continue;
     const s = statSync(full);
     if (s.isDirectory()) walk(full, acc);
     else if (EXTS.has(extname(name))) acc.push(rel);
@@ -32,7 +39,11 @@ function walk(dir, acc = []) {
   return acc;
 }
 
-const allowlist = new Set(existsSync(ALLOWLIST_PATH) ? JSON.parse(readFileSync(ALLOWLIST_PATH, "utf8")) : []);
+const allowlist = new Set(
+  existsSync(ALLOWLIST_PATH)
+    ? JSON.parse(readFileSync(ALLOWLIST_PATH, "utf8"))
+    : [],
+);
 const current = [];
 for (const rel of walk(SRC)) {
   const src = readFileSync(join(ROOT, rel), "utf8");
@@ -41,6 +52,8 @@ for (const rel of walk(SRC)) {
 const newImporters = current.filter((f) => !allowlist.has(f));
 
 const mode = ENFORCING ? "ENFORCING" : "WARN";
-console.log(`[check-no-new-ui-kit-imports] ${mode} — allowlist=${allowlist.size} current=${current.length} new=${newImporters.length}`);
+console.log(
+  `[check-no-new-ui-kit-imports] ${mode} — allowlist=${allowlist.size} current=${current.length} new=${newImporters.length}`,
+);
 for (const f of newImporters.slice(0, 25)) console.log(`  NEW: ${f}`);
 process.exit(ENFORCING && newImporters.length ? 1 : 0);

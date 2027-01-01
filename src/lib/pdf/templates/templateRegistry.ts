@@ -1,8 +1,16 @@
-import type { IPdfEngine, PdfRenderContext, PdfRenderResult } from '../engine/IPdfEngine';
-import { jsPdfEngine, type JsPdfDocumentPayload } from '../engine/JsPdfEngine';
-import { DEFAULT_PAGE_CONFIG, type PageConfig } from '../config/PageConfig';
-import { DEFAULT_THEME, mergeTheme, type PdfTheme } from '../config/ThemeConfig';
-import { buildDocFilename } from '../utils/filename';
+import type {
+  IPdfEngine,
+  PdfRenderContext,
+  PdfRenderResult,
+} from "../engine/IPdfEngine";
+import { jsPdfEngine, type JsPdfDocumentPayload } from "../engine/JsPdfEngine";
+import { DEFAULT_PAGE_CONFIG, type PageConfig } from "../config/PageConfig";
+import {
+  DEFAULT_THEME,
+  mergeTheme,
+  type PdfTheme,
+} from "../config/ThemeConfig";
+import { buildDocFilename } from "../utils/filename";
 
 /**
  * Maps a document type (the same string used throughout the app — invoice,
@@ -15,13 +23,13 @@ import { buildDocFilename } from '../utils/filename';
  * that need rich CSS, edge-function engine for bulk exports).
  */
 export type SupportedDocType =
-  | 'invoice'
-  | 'quotation'
-  | 'sales_order'
-  | 'purchase_order'
-  | 'payment_receipt'
-  | 'expense_receipt'
-  | 'credit_note';
+  | "invoice"
+  | "quotation"
+  | "sales_order"
+  | "purchase_order"
+  | "payment_receipt"
+  | "expense_receipt"
+  | "credit_note";
 
 export interface TemplateBinding {
   docType: SupportedDocType;
@@ -34,11 +42,11 @@ export interface TemplateBinding {
 function defaultFilename(prefix: string) {
   return (data: Record<string, unknown>) => {
     const num =
-      (data['invoice_number'] as string) ||
-      (data['quotation_number'] as string) ||
-      (data['order_number'] as string) ||
-      (data['number'] as string) ||
-      'document';
+      (data["invoice_number"] as string) ||
+      (data["quotation_number"] as string) ||
+      (data["order_number"] as string) ||
+      (data["number"] as string) ||
+      "document";
     return buildDocFilename(prefix, num);
   };
 }
@@ -52,13 +60,13 @@ function register(binding: TemplateBinding): void {
 // Seed with the legacy engine — every document type currently renders
 // through `pdfGenerator.ts` until the v2 templates land.
 const SEED: SupportedDocType[] = [
-  'invoice',
-  'quotation',
-  'sales_order',
-  'purchase_order',
-  'payment_receipt',
-  'expense_receipt',
-  'credit_note',
+  "invoice",
+  "quotation",
+  "sales_order",
+  "purchase_order",
+  "payment_receipt",
+  "expense_receipt",
+  "credit_note",
 ];
 SEED.forEach((docType) =>
   register({
@@ -83,7 +91,7 @@ export function listTemplates(): SupportedDocType[] {
 /** Override a binding (used by tests + future per-tenant customization). */
 export function overrideTemplate(
   docType: SupportedDocType,
-  patch: Partial<Omit<TemplateBinding, 'docType'>>,
+  patch: Partial<Omit<TemplateBinding, "docType">>,
 ): void {
   const current = getTemplate(docType);
   register({

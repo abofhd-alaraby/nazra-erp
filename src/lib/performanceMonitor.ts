@@ -4,15 +4,19 @@
  */
 
 export interface PerformanceMetrics {
-  fcp: number | null;  // First Contentful Paint
-  lcp: number | null;  // Largest Contentful Paint
-  cls: number | null;  // Cumulative Layout Shift
-  fid: number | null;  // First Input Delay
+  fcp: number | null; // First Contentful Paint
+  lcp: number | null; // Largest Contentful Paint
+  cls: number | null; // Cumulative Layout Shift
+  fid: number | null; // First Input Delay
   ttfb: number | null; // Time to First Byte
-  tti: number | null;  // Time to Interactive (estimated)
+  tti: number | null; // Time to Interactive (estimated)
 }
 
-type MetricCallback = (metric: { name: string; value: number; rating: 'good' | 'needs-improvement' | 'poor' }) => void;
+type MetricCallback = (metric: {
+  name: string;
+  value: number;
+  rating: "good" | "needs-improvement" | "poor";
+}) => void;
 
 const thresholds = {
   fcp: { good: 1800, poor: 3000 },
@@ -22,11 +26,14 @@ const thresholds = {
   ttfb: { good: 800, poor: 1800 },
 };
 
-function getRating(name: keyof typeof thresholds, value: number): 'good' | 'needs-improvement' | 'poor' {
+function getRating(
+  name: keyof typeof thresholds,
+  value: number,
+): "good" | "needs-improvement" | "poor" {
   const threshold = thresholds[name];
-  if (value <= threshold.good) return 'good';
-  if (value <= threshold.poor) return 'needs-improvement';
-  return 'poor';
+  if (value <= threshold.good) return "good";
+  if (value <= threshold.poor) return "needs-improvement";
+  return "poor";
 }
 
 let metricsStore: PerformanceMetrics = {
@@ -46,18 +53,22 @@ let callbacks: MetricCallback[] = [];
 export function onMetric(callback: MetricCallback): () => void {
   callbacks.push(callback);
   return () => {
-    callbacks = callbacks.filter(cb => cb !== callback);
+    callbacks = callbacks.filter((cb) => cb !== callback);
   };
 }
 
 function reportMetric(name: string, value: number) {
   const rating = getRating(name as keyof typeof thresholds, value);
-  callbacks.forEach(cb => cb({ name, value, rating }));
-  
+  callbacks.forEach((cb) => cb({ name, value, rating }));
+
   // Log to console in development
   if (import.meta.env.DEV) {
-    const emoji = rating === 'good' ? '✅' : rating === 'needs-improvement' ? '⚠️' : '❌';
-    import.meta.env.DEV && console.log(`[Performance] ${emoji} ${name.toUpperCase()}: ${value.toFixed(2)}ms (${rating})`);
+    const emoji =
+      rating === "good" ? "✅" : rating === "needs-improvement" ? "⚠️" : "❌";
+    import.meta.env.DEV &&
+      console.log(
+        `[Performance] ${emoji} ${name.toUpperCase()}: ${value.toFixed(2)}ms (${rating})`,
+      );
   }
 }
 
@@ -65,19 +76,19 @@ function reportMetric(name: string, value: number) {
  * Measure First Contentful Paint
  */
 function measureFCP() {
-  if (!('PerformanceObserver' in window)) return;
+  if (!("PerformanceObserver" in window)) return;
 
   try {
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        if (entry.name === 'first-contentful-paint') {
+        if (entry.name === "first-contentful-paint") {
           metricsStore.fcp = entry.startTime;
-          reportMetric('fcp', entry.startTime);
+          reportMetric("fcp", entry.startTime);
           observer.disconnect();
         }
       }
     });
-    observer.observe({ type: 'paint', buffered: true });
+    observer.observe({ type: "paint", buffered: true });
   } catch (e) {
     // Safari doesn't support paint observer
   }
@@ -87,7 +98,7 @@ function measureFCP() {
  * Measure Largest Contentful Paint
  */
 function measureLCP() {
-  if (!('PerformanceObserver' in window)) return;
+  if (!("PerformanceObserver" in window)) return;
 
   try {
     const observer = new PerformanceObserver((list) => {
@@ -95,22 +106,22 @@ function measureLCP() {
       const lastEntry = entries[entries.length - 1];
       if (lastEntry) {
         metricsStore.lcp = lastEntry.startTime;
-        reportMetric('lcp', lastEntry.startTime);
+        reportMetric("lcp", lastEntry.startTime);
       }
     });
-    observer.observe({ type: 'largest-contentful-paint', buffered: true });
+    observer.observe({ type: "largest-contentful-paint", buffered: true });
 
     // Disconnect on interaction or visibility change
     const cleanup = () => {
       observer.disconnect();
-      document.removeEventListener('keydown', cleanup);
-      document.removeEventListener('click', cleanup);
-      document.removeEventListener('visibilitychange', cleanup);
+      document.removeEventListener("keydown", cleanup);
+      document.removeEventListener("click", cleanup);
+      document.removeEventListener("visibilitychange", cleanup);
     };
-    
-    document.addEventListener('keydown', cleanup, { once: true });
-    document.addEventListener('click', cleanup, { once: true });
-    document.addEventListener('visibilitychange', cleanup, { once: true });
+
+    document.addEventListener("keydown", cleanup, { once: true });
+    document.addEventListener("click", cleanup, { once: true });
+    document.addEventListener("visibilitychange", cleanup, { once: true });
   } catch (e) {
     // Not supported
   }
@@ -120,7 +131,7 @@ function measureLCP() {
  * Measure Cumulative Layout Shift
  */
 function measureCLS() {
-  if (!('PerformanceObserver' in window)) return;
+  if (!("PerformanceObserver" in window)) return;
 
   let clsValue = 0;
   let sessionValue = 0;
@@ -129,7 +140,10 @@ function measureCLS() {
   try {
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        const layoutShiftEntry = entry as PerformanceEntry & { hadRecentInput: boolean; value: number };
+        const layoutShiftEntry = entry as PerformanceEntry & {
+          hadRecentInput: boolean;
+          value: number;
+        };
         if (!layoutShiftEntry.hadRecentInput) {
           const firstSessionEntry = sessionEntries[0];
           const lastSessionEntry = sessionEntries[sessionEntries.length - 1];
@@ -153,12 +167,12 @@ function measureCLS() {
           if (sessionValue > clsValue) {
             clsValue = sessionValue;
             metricsStore.cls = clsValue;
-            reportMetric('cls', clsValue * 1000); // Convert to ms-like scale for consistency
+            reportMetric("cls", clsValue * 1000); // Convert to ms-like scale for consistency
           }
         }
       }
     });
-    observer.observe({ type: 'layout-shift', buffered: true });
+    observer.observe({ type: "layout-shift", buffered: true });
   } catch (e) {
     // Not supported
   }
@@ -168,7 +182,7 @@ function measureCLS() {
  * Measure First Input Delay
  */
 function measureFID() {
-  if (!('PerformanceObserver' in window)) return;
+  if (!("PerformanceObserver" in window)) return;
 
   try {
     const observer = new PerformanceObserver((list) => {
@@ -176,11 +190,11 @@ function measureFID() {
         const fidEntry = entry as PerformanceEventTiming;
         const value = fidEntry.processingStart - fidEntry.startTime;
         metricsStore.fid = value;
-        reportMetric('fid', value);
+        reportMetric("fid", value);
         observer.disconnect();
       }
     });
-    observer.observe({ type: 'first-input', buffered: true });
+    observer.observe({ type: "first-input", buffered: true });
   } catch (e) {
     // Not supported
   }
@@ -191,11 +205,13 @@ function measureFID() {
  */
 function measureTTFB() {
   try {
-    const navigationEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+    const navigationEntry = performance.getEntriesByType(
+      "navigation",
+    )[0] as PerformanceNavigationTiming;
     if (navigationEntry) {
       const ttfb = navigationEntry.responseStart - navigationEntry.requestStart;
       metricsStore.ttfb = ttfb;
-      reportMetric('ttfb', ttfb);
+      reportMetric("ttfb", ttfb);
     }
   } catch (e) {
     // Not supported
@@ -207,14 +223,19 @@ function measureTTFB() {
  */
 function measureTTI() {
   // Simple estimation based on load event
-  window.addEventListener('load', () => {
+  window.addEventListener("load", () => {
     setTimeout(() => {
-      const navigationEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+      const navigationEntry = performance.getEntriesByType(
+        "navigation",
+      )[0] as PerformanceNavigationTiming;
       if (navigationEntry) {
         const tti = navigationEntry.domInteractive;
         metricsStore.tti = tti;
         if (import.meta.env.DEV) {
-          import.meta.env.DEV && console.log(`[Performance] ℹ️ TTI (estimated): ${tti.toFixed(2)}ms`);
+          import.meta.env.DEV &&
+            console.log(
+              `[Performance] ℹ️ TTI (estimated): ${tti.toFixed(2)}ms`,
+            );
         }
       }
     }, 0);
@@ -225,8 +246,8 @@ function measureTTI() {
  * Initialize all performance measurements
  */
 export function measureWebVitals(): void {
-  if (typeof window === 'undefined') return;
-  
+  if (typeof window === "undefined") return;
+
   measureFCP();
   measureLCP();
   measureCLS();
@@ -245,13 +266,16 @@ export function getMetrics(): PerformanceMetrics {
 /**
  * Get performance summary
  */
-export function getPerformanceSummary(): { 
-  score: number; 
+export function getPerformanceSummary(): {
+  score: number;
   metrics: PerformanceMetrics;
-  ratings: Record<string, 'good' | 'needs-improvement' | 'poor' | 'unknown'>;
+  ratings: Record<string, "good" | "needs-improvement" | "poor" | "unknown">;
 } {
   const metrics = getMetrics();
-  const ratings: Record<string, 'good' | 'needs-improvement' | 'poor' | 'unknown'> = {};
+  const ratings: Record<
+    string,
+    "good" | "needs-improvement" | "poor" | "unknown"
+  > = {};
   let totalScore = 0;
   let measuredCount = 0;
 
@@ -260,10 +284,11 @@ export function getPerformanceSummary(): {
     if (value !== null && key in thresholds) {
       const rating = getRating(key as keyof typeof thresholds, value);
       ratings[key] = rating;
-      totalScore += rating === 'good' ? 100 : rating === 'needs-improvement' ? 50 : 0;
+      totalScore +=
+        rating === "good" ? 100 : rating === "needs-improvement" ? 50 : 0;
       measuredCount++;
     } else {
-      ratings[key] = 'unknown';
+      ratings[key] = "unknown";
     }
   });
 
@@ -280,16 +305,37 @@ export function getPerformanceSummary(): {
 export function logBundleInfo(): void {
   if (import.meta.env.DEV) {
     // Log resource timing
-    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-    const jsResources = resources.filter(r => r.name.endsWith('.js') || r.name.includes('.js?'));
-    const cssResources = resources.filter(r => r.name.endsWith('.css') || r.name.includes('.css?'));
-    
-    const totalJsSize = jsResources.reduce((sum, r) => sum + (r.transferSize || 0), 0);
-    const totalCssSize = cssResources.reduce((sum, r) => sum + (r.transferSize || 0), 0);
-    
-    import.meta.env.DEV && console.log('[Performance] 📦 Bundle Analysis:');
-    import.meta.env.DEV && console.log(`  JS: ${(totalJsSize / 1024).toFixed(2)} KB (${jsResources.length} files)`);
-    import.meta.env.DEV && console.log(`  CSS: ${(totalCssSize / 1024).toFixed(2)} KB (${cssResources.length} files)`);
-    import.meta.env.DEV && console.log(`  Total: ${((totalJsSize + totalCssSize) / 1024).toFixed(2)} KB`);
+    const resources = performance.getEntriesByType(
+      "resource",
+    ) as PerformanceResourceTiming[];
+    const jsResources = resources.filter(
+      (r) => r.name.endsWith(".js") || r.name.includes(".js?"),
+    );
+    const cssResources = resources.filter(
+      (r) => r.name.endsWith(".css") || r.name.includes(".css?"),
+    );
+
+    const totalJsSize = jsResources.reduce(
+      (sum, r) => sum + (r.transferSize || 0),
+      0,
+    );
+    const totalCssSize = cssResources.reduce(
+      (sum, r) => sum + (r.transferSize || 0),
+      0,
+    );
+
+    import.meta.env.DEV && console.log("[Performance] 📦 Bundle Analysis:");
+    import.meta.env.DEV &&
+      console.log(
+        `  JS: ${(totalJsSize / 1024).toFixed(2)} KB (${jsResources.length} files)`,
+      );
+    import.meta.env.DEV &&
+      console.log(
+        `  CSS: ${(totalCssSize / 1024).toFixed(2)} KB (${cssResources.length} files)`,
+      );
+    import.meta.env.DEV &&
+      console.log(
+        `  Total: ${((totalJsSize + totalCssSize) / 1024).toFixed(2)} KB`,
+      );
   }
 }

@@ -1,11 +1,11 @@
-import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 interface MobileListSkeletonProps {
   count?: number;
   className?: string;
-  variant?: 'default' | 'invoice' | 'order' | 'employee' | 'product';
+  variant?: "default" | "invoice" | "order" | "employee" | "product";
 }
 
 /**
@@ -13,9 +13,17 @@ interface MobileListSkeletonProps {
  * Mirrors the actual DataCard layout (icon + title + status chip + meta fields)
  * so the perceived loading transition feels instant and polished.
  */
-export function MobileListSkeleton({ count = 5, className, variant = 'default' }: MobileListSkeletonProps) {
+export function MobileListSkeleton({
+  count = 5,
+  className,
+  variant = "default",
+}: MobileListSkeletonProps) {
   return (
-    <div className={cn('space-y-3', className)} role="status" aria-label="جارٍ تحميل البيانات">
+    <div
+      className={cn("space-y-3", className)}
+      role="status"
+      aria-label="جارٍ تحميل البيانات"
+    >
       {Array.from({ length: count }).map((_, i) => (
         <Card key={i} className="overflow-hidden border-border/60 shadow-xs">
           <CardContent className="p-4">
@@ -36,7 +44,7 @@ export function MobileListSkeleton({ count = 5, className, variant = 'default' }
 
                 {/* Field rows — separated to mirror real DataCard */}
                 <div className="pt-2 space-y-2 border-t border-border/40">
-                  {(variant === 'invoice' || variant === 'order') ? (
+                  {variant === "invoice" || variant === "order" ? (
                     <>
                       <div className="flex items-center justify-between gap-2">
                         <Skeleton className="h-3 w-16 rounded-sm" />
@@ -80,12 +88,12 @@ interface MobileCardSkeletonProps {
 
 export function MobileCardSkeleton({ className }: MobileCardSkeletonProps) {
   return (
-    <Card className={cn('overflow-hidden', className)}>
+    <Card className={cn("overflow-hidden", className)}>
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
           {/* Avatar/Icon skeleton */}
           <Skeleton className="h-12 w-12 rounded-lg shrink-0" />
-          
+
           {/* Content skeleton */}
           <div className="flex-1 space-y-3">
             <div className="flex items-center justify-between">
@@ -140,10 +148,10 @@ export function MobileDetailSkeleton() {
           <Skeleton className="h-4 w-24" />
         </div>
       </div>
-      
+
       {/* Stats */}
       <MobileStatSkeleton count={3} />
-      
+
       {/* Content cards */}
       <Card>
         <CardContent className="p-4 space-y-3">

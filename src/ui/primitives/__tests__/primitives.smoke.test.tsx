@@ -117,7 +117,9 @@ describe("Canonical primitives — smoke", () => {
 
   it("Switch renders with role", () => {
     render(<Switch aria-label="dark mode" />);
-    expect(screen.getByRole("switch", { name: "dark mode" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "dark mode" }),
+    ).toBeInTheDocument();
   });
 
   it("Card composition renders", () => {
@@ -148,7 +150,9 @@ describe("Canonical primitives — smoke", () => {
 
   it("Separator renders with role", () => {
     const { container } = render(<Separator />);
-    expect(container.querySelector("[role=none], [data-orientation]")).toBeTruthy();
+    expect(
+      container.querySelector("[role=none], [data-orientation]"),
+    ).toBeTruthy();
   });
 
   it("Skeleton exposes status role", () => {

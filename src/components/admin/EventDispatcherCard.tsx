@@ -2,12 +2,12 @@
  * EventDispatcherCard
  * Real-time view of the domain-event pipeline (success rate, latency, backlog).
  */
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Activity, AlertTriangle, CheckCircle2, Clock } from '@/ui/icons';
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Activity, AlertTriangle, CheckCircle2, Clock } from "@/ui/icons";
 
 interface MetricRow {
   hour: string;
@@ -29,12 +29,12 @@ interface BacklogRow {
 
 export const EventDispatcherCard = () => {
   const { data: metrics = [], isLoading: loadingMetrics } = useQuery({
-    queryKey: ['event-dispatcher-metrics'],
+    queryKey: ["event-dispatcher-metrics"],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
-        .from('event_dispatcher_metrics')
-        .select('*')
-        .order('hour', { ascending: false })
+        .from("event_dispatcher_metrics")
+        .select("*")
+        .order("hour", { ascending: false })
         .limit(20);
       if (error) throw error;
       return (data || []) as MetricRow[];
@@ -43,11 +43,11 @@ export const EventDispatcherCard = () => {
   });
 
   const { data: backlog = [], isLoading: loadingBacklog } = useQuery({
-    queryKey: ['event-dispatcher-backlog'],
+    queryKey: ["event-dispatcher-backlog"],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
-        .from('event_dispatcher_backlog')
-        .select('*');
+        .from("event_dispatcher_backlog")
+        .select("*");
       if (error) throw error;
       return (data || []) as BacklogRow[];
     },
@@ -62,20 +62,22 @@ export const EventDispatcherCard = () => {
       acc.latencyCount += m.total_count;
       return acc;
     },
-    { success: 0, failure: 0, latencySum: 0, latencyCount: 0 }
+    { success: 0, failure: 0, latencySum: 0, latencyCount: 0 },
   );
   const overallSuccessRate =
     totals.success + totals.failure === 0
       ? 100
       : Math.round((totals.success / (totals.success + totals.failure)) * 100);
   const overallAvgLatency =
-    totals.latencyCount === 0 ? 0 : Math.round(totals.latencySum / totals.latencyCount);
+    totals.latencyCount === 0
+      ? 0
+      : Math.round(totals.latencySum / totals.latencyCount);
 
   const pendingCount = backlog
-    .filter((b) => b.status === 'pending')
+    .filter((b) => b.status === "pending")
     .reduce((sum, b) => sum + b.event_count, 0);
   const failedCount = backlog
-    .filter((b) => b.status === 'failed')
+    .filter((b) => b.status === "failed")
     .reduce((sum, b) => sum + b.event_count, 0);
 
   if (loadingMetrics || loadingBacklog) {
@@ -110,7 +112,7 @@ export const EventDispatcherCard = () => {
           </div>
           <div className="rounded-lg border bg-card p-3 text-center">
             <AlertTriangle
-              className={`h-5 w-5 mx-auto mb-1 ${failedCount > 0 ? 'text-destructive' : 'text-muted-foreground'}`}
+              className={`h-5 w-5 mx-auto mb-1 ${failedCount > 0 ? "text-destructive" : "text-muted-foreground"}`}
             />
             <p className="text-2xl font-bold">{failedCount}</p>
             <p className="text-xs text-muted-foreground">فاشلة</p>
@@ -140,7 +142,9 @@ export const EventDispatcherCard = () => {
                     <td className="p-2 text-destructive">{m.failure_count}</td>
                     <td className="p-2">
                       <Badge
-                        variant={m.success_rate_pct >= 95 ? 'secondary' : 'destructive'}
+                        variant={
+                          m.success_rate_pct >= 95 ? "secondary" : "destructive"
+                        }
                       >
                         {m.success_rate_pct}%
                       </Badge>

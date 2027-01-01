@@ -24,7 +24,7 @@ describe("AppShell", () => {
         <AppShell>
           <div>workspace content</div>
         </AppShell>
-      </ShellProvider>
+      </ShellProvider>,
     );
     expect(screen.getByText("workspace content")).toBeInTheDocument();
     // Workspace switcher exposes the active name.
@@ -41,7 +41,7 @@ describe("AppShell", () => {
         <AppShell>
           <div>rtl</div>
         </AppShell>
-      </ShellProvider>
+      </ShellProvider>,
     );
     expect(document.documentElement.getAttribute("dir")).toBe("rtl");
   });
@@ -62,9 +62,12 @@ describe("AppShell", () => {
       return null;
     }
     render(
-      <ShellProvider workspaces={[financeWorkspace]} initialActiveWorkspaceId="finance">
+      <ShellProvider
+        workspaces={[financeWorkspace]}
+        initialActiveWorkspaceId="finance"
+      >
         <Probe />
-      </ShellProvider>
+      </ShellProvider>,
     );
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(handler).toHaveBeenCalled();
@@ -91,11 +94,13 @@ describe("AppShell", () => {
 
   it("registry adds a third workspace without Shell edits", () => {
     render(
-      <ShellProvider workspaces={[financeWorkspace, suppliersWorkspace, crmWorkspace]}>
+      <ShellProvider
+        workspaces={[financeWorkspace, suppliersWorkspace, crmWorkspace]}
+      >
         <AppShell>
           <div>z</div>
         </AppShell>
-      </ShellProvider>
+      </ShellProvider>,
     );
     // No throw, no edit to AppShell required.
     expect(screen.getByText("z")).toBeInTheDocument();

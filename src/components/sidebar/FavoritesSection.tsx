@@ -1,10 +1,14 @@
-import { memo } from 'react';
-import { useNavigate, useLocation } from '@/lib/router-compat';
-import { Star, GripVertical } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
-import { FavoritePage } from '@/hooks/useFavoritePages';
+import { memo } from "react";
+import { useNavigate, useLocation } from "@/lib/router-compat";
+import { Star, GripVertical } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { FavoritePage } from "@/hooks/useFavoritePages";
 import {
   DndContext,
   closestCenter,
@@ -13,15 +17,15 @@ import {
   useSensor,
   useSensors,
   DragEndEvent,
-} from '@dnd-kit/core';
+} from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 interface SortableFavoriteItemProps {
   favorite: FavoritePage;
@@ -59,12 +63,12 @@ function SortableFavoriteItem({
           <Button
             ref={setNodeRef}
             style={style}
-            variant={isActive ? 'secondary' : 'ghost'}
+            variant={isActive ? "secondary" : "ghost"}
             size="icon"
             className={cn(
-              'w-full h-9',
-              isActive && 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-              isDragging && 'opacity-50'
+              "w-full h-9",
+              isActive && "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+              isDragging && "opacity-50",
             )}
             onClick={() => onNavigate(favorite.href)}
             {...attributes}
@@ -82,8 +86,8 @@ function SortableFavoriteItem({
       ref={setNodeRef}
       style={style}
       className={cn(
-        'group flex items-center gap-1 rounded-md',
-        isDragging && 'opacity-50'
+        "group flex items-center gap-1 rounded-md",
+        isDragging && "opacity-50",
       )}
     >
       <button
@@ -94,10 +98,10 @@ function SortableFavoriteItem({
         <GripVertical className="h-3 w-3 text-muted-foreground" />
       </button>
       <Button
-        variant={isActive ? 'secondary' : 'ghost'}
+        variant={isActive ? "secondary" : "ghost"}
         className={cn(
-          'flex-1 justify-start gap-2 h-8 text-sm',
-          isActive && 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+          "flex-1 justify-start gap-2 h-8 text-sm",
+          isActive && "bg-amber-500/10 text-amber-600 dark:text-amber-400",
         )}
         onClick={() => onNavigate(favorite.href)}
       >
@@ -143,7 +147,7 @@ function FavoritesSection({
     }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
-    })
+    }),
   );
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -165,7 +169,9 @@ function FavoritesSection({
       {!collapsed && (
         <div className="flex items-center gap-2 px-1 mb-1">
           <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-          <span className="text-xs font-medium text-muted-foreground">المفضلة</span>
+          <span className="text-xs font-medium text-muted-foreground">
+            المفضلة
+          </span>
         </div>
       )}
       <DndContext
@@ -177,7 +183,7 @@ function FavoritesSection({
           items={favorites.map((f) => f.href)}
           strategy={verticalListSortingStrategy}
         >
-          <div className={cn('space-y-0.5', collapsed && 'space-y-1')}>
+          <div className={cn("space-y-0.5", collapsed && "space-y-1")}>
             {favorites.map((favorite) => (
               <SortableFavoriteItem
                 key={favorite.href}

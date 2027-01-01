@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { GripVertical } from '@/ui/icons';
+import { useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { GripVertical } from "@/ui/icons";
 
 export interface Column {
   key: string;
@@ -47,7 +47,7 @@ export function ColumnSelector({
           إلغاء الكل
         </Button>
       </div>
-      
+
       <ScrollArea className="h-[200px] border rounded-lg p-3">
         <div className="space-y-2">
           {columns.map((column) => (
@@ -71,7 +71,7 @@ export function ColumnSelector({
           ))}
         </div>
       </ScrollArea>
-      
+
       <p className="text-xs text-muted-foreground">
         تم تحديد {selectedColumns.length} من {columns.length} عمود
       </p>

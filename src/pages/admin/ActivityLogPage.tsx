@@ -1,15 +1,15 @@
-import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -17,29 +17,32 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
-import { ExportButton } from '@/components/reports/ExportButton';
-import { Activity, Search, Eye, ArrowRight, ArrowLeft } from '@/ui/icons';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useActivityLog } from '@/hooks/admin';
-import type { ActivityLogEntry } from '@/application/queries/admin';
-import { formatDateTime, formatDateTimeWithSeconds, formatNumber } from '@/lib/format';
-
+import { ExportButton } from "@/components/reports/ExportButton";
+import { Activity, Search, Eye, ArrowRight, ArrowLeft } from "@/ui/icons";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useActivityLog } from "@/hooks/admin";
+import type { ActivityLogEntry } from "@/application/queries/admin";
+import {
+  formatDateTime,
+  formatDateTimeWithSeconds,
+  formatNumber,
+} from "@/lib/format";
 
 const ActivityLogPage = () => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [actionFilter, setActionFilter] = useState('all');
-  const [entityFilter, setEntityFilter] = useState('all');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [actionFilter, setActionFilter] = useState("all");
+  const [entityFilter, setEntityFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   type ActivityLog = ActivityLogEntry;
   const [selectedLog, setSelectedLog] = useState<ActivityLog | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -53,33 +56,33 @@ const ActivityLogPage = () => {
   });
 
   const actionLabels: Record<string, string> = {
-    create: 'إنشاء',
-    update: 'تعديل',
-    delete: 'حذف',
-    login: 'تسجيل دخول',
-    logout: 'تسجيل خروج',
-    export: 'تصدير',
+    create: "إنشاء",
+    update: "تعديل",
+    delete: "حذف",
+    login: "تسجيل دخول",
+    logout: "تسجيل خروج",
+    export: "تصدير",
   };
 
   const entityLabels: Record<string, string> = {
-    customer: 'عميل',
-    invoice: 'فاتورة',
-    product: 'منتج',
-    supplier: 'مورد',
-    quotation: 'عرض سعر',
-    sales_order: 'أمر بيع',
-    purchase_order: 'أمر شراء',
-    payment: 'دفعة',
-    user: 'مستخدم',
+    customer: "عميل",
+    invoice: "فاتورة",
+    product: "منتج",
+    supplier: "مورد",
+    quotation: "عرض سعر",
+    sales_order: "أمر بيع",
+    purchase_order: "أمر شراء",
+    payment: "دفعة",
+    user: "مستخدم",
   };
 
   const actionColors: Record<string, string> = {
-    create: 'bg-emerald-500/10 text-emerald-600',
-    update: 'bg-blue-500/10 text-blue-600',
-    delete: 'bg-destructive/10 text-destructive',
-    login: 'bg-purple-500/10 text-purple-600',
-    logout: 'bg-gray-500/10 text-gray-600',
-    export: 'bg-cyan-500/10 text-cyan-600',
+    create: "bg-emerald-500/10 text-emerald-600",
+    update: "bg-blue-500/10 text-blue-600",
+    delete: "bg-destructive/10 text-destructive",
+    login: "bg-purple-500/10 text-purple-600",
+    logout: "bg-gray-500/10 text-gray-600",
+    export: "bg-cyan-500/10 text-cyan-600",
   };
 
   const handleViewDetails = (log: ActivityLog) => {
@@ -88,11 +91,11 @@ const ActivityLogPage = () => {
   };
 
   const exportHeaders = {
-    action: 'الإجراء',
-    entity_type: 'نوع الكيان',
-    entity_name: 'اسم الكيان',
-    created_at: 'التاريخ والوقت',
-    ip_address: 'عنوان IP',
+    action: "الإجراء",
+    entity_type: "نوع الكيان",
+    entity_name: "اسم الكيان",
+    created_at: "التاريخ والوقت",
+    ip_address: "عنوان IP",
   };
 
   return (
@@ -110,9 +113,9 @@ const ActivityLogPage = () => {
           data={(logs as ActivityLog[]).map((log) => ({
             action: actionLabels[log.action] || log.action,
             entity_type: entityLabels[log.entity_type] || log.entity_type,
-            entity_name: log.entity_name || '-',
+            entity_name: log.entity_name || "-",
             created_at: formatDateTimeWithSeconds(new Date(log.created_at)),
-            ip_address: log.ip_address || '-',
+            ip_address: log.ip_address || "-",
           }))}
           filename="سجل_النشاطات"
           headers={exportHeaders}
@@ -216,7 +219,9 @@ const ActivityLogPage = () => {
                   {(logs as ActivityLog[]).map((log) => (
                     <TableRow key={log.id}>
                       <TableCell>
-                        <Badge className={actionColors[log.action] || 'bg-muted'}>
+                        <Badge
+                          className={actionColors[log.action] || "bg-muted"}
+                        >
                           {actionLabels[log.action] || log.action}
                         </Badge>
                       </TableCell>
@@ -224,14 +229,16 @@ const ActivityLogPage = () => {
                         {entityLabels[log.entity_type] || log.entity_type}
                       </TableCell>
                       <TableCell>
-                        <span className="font-medium">{log.entity_name || '-'}</span>
+                        <span className="font-medium">
+                          {log.entity_name || "-"}
+                        </span>
                       </TableCell>
                       <TableCell>
                         {formatDateTimeWithSeconds(new Date(log.created_at))}
                       </TableCell>
                       <TableCell>
                         <code className="text-xs bg-muted px-2 py-1 rounded">
-                          {log.ip_address || '-'}
+                          {log.ip_address || "-"}
                         </code>
                       </TableCell>
                       <TableCell>
@@ -263,25 +270,38 @@ const ActivityLogPage = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-3 bg-muted rounded-lg">
                   <p className="text-xs text-muted-foreground mb-1">الإجراء</p>
-                  <Badge className={actionColors[selectedLog.action] || 'bg-muted'}>
+                  <Badge
+                    className={actionColors[selectedLog.action] || "bg-muted"}
+                  >
                     {actionLabels[selectedLog.action] || selectedLog.action}
                   </Badge>
                 </div>
                 <div className="p-3 bg-muted rounded-lg">
-                  <p className="text-xs text-muted-foreground mb-1">نوع الكيان</p>
+                  <p className="text-xs text-muted-foreground mb-1">
+                    نوع الكيان
+                  </p>
                   <p className="font-medium">
-                    {entityLabels[selectedLog.entity_type] || selectedLog.entity_type}
+                    {entityLabels[selectedLog.entity_type] ||
+                      selectedLog.entity_type}
                   </p>
                 </div>
                 <div className="p-3 bg-muted rounded-lg">
-                  <p className="text-xs text-muted-foreground mb-1">التاريخ والوقت</p>
+                  <p className="text-xs text-muted-foreground mb-1">
+                    التاريخ والوقت
+                  </p>
                   <p className="font-medium">
-                    {formatDateTimeWithSeconds(new Date(selectedLog.created_at))}
+                    {formatDateTimeWithSeconds(
+                      new Date(selectedLog.created_at),
+                    )}
                   </p>
                 </div>
                 <div className="p-3 bg-muted rounded-lg">
-                  <p className="text-xs text-muted-foreground mb-1">IP Address</p>
-                  <code className="text-sm">{selectedLog.ip_address || '-'}</code>
+                  <p className="text-xs text-muted-foreground mb-1">
+                    IP Address
+                  </p>
+                  <code className="text-sm">
+                    {selectedLog.ip_address || "-"}
+                  </code>
                 </div>
               </div>
 

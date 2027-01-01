@@ -8,12 +8,12 @@
  * Colour is never the only signal: every chip carries its range as text, and
  * the oldest bucket is also heavier in weight.
  */
-import { Clock3 } from '@/ui/icons';
-import { Amount } from '@/components/shared/amount/Amount';
-import { invoiceCountLabel } from '@/lib/invoices/labels';
-import { cn } from '@/lib/utils';
-import { oldestOverdueBucket, orderForDisplay } from '@/lib/invoices/aging';
-import type { AgingBucketKey, AgingBucketResult } from '@/lib/invoices/aging';
+import { Clock3 } from "@/ui/icons";
+import { Amount } from "@/components/shared/amount/Amount";
+import { invoiceCountLabel } from "@/lib/invoices/labels";
+import { cn } from "@/lib/utils";
+import { oldestOverdueBucket, orderForDisplay } from "@/lib/invoices/aging";
+import type { AgingBucketKey, AgingBucketResult } from "@/lib/invoices/aging";
 
 interface InvoiceAgingStripProps {
   buckets: readonly AgingBucketResult[];
@@ -45,51 +45,58 @@ interface BucketSpec {
  * where --warning-text still measures above the 4.5:1 body-text floor.
  */
 /** An empty bucket is not a warning, so it drops the tint. */
-const EMPTY_TONE_CLASS = 'border-border bg-muted/60 text-muted-foreground';
+const EMPTY_TONE_CLASS = "border-border bg-muted/60 text-muted-foreground";
 
 const BUCKET_SPEC: Record<AgingBucketKey, BucketSpec> = {
   not_due: {
-    label: 'غير مستحقة',
-    description: 'لم يحن تاريخ استحقاقها',
-    className: 'border-border bg-muted text-foreground',
+    label: "غير مستحقة",
+    description: "لم يحن تاريخ استحقاقها",
+    className: "border-border bg-muted text-foreground",
   },
   d0_30: {
-    range: '0–30',
-    description: 'متأخرة من يوم إلى 30 يومًا',
-    className: 'border-warning/30 bg-warning/10 text-warning-text',
+    range: "0–30",
+    description: "متأخرة من يوم إلى 30 يومًا",
+    className: "border-warning/30 bg-warning/10 text-warning-text",
   },
   d31_60: {
-    range: '31–60',
-    description: 'متأخرة من 31 إلى 60 يومًا',
-    className: 'border-violet/40 bg-violet/10 text-violet-text',
+    range: "31–60",
+    description: "متأخرة من 31 إلى 60 يومًا",
+    className: "border-violet/40 bg-violet/10 text-violet-text",
   },
   d61_90: {
-    range: '61–90',
-    description: 'متأخرة من 61 إلى 90 يومًا',
-    className: 'border-destructive/30 bg-destructive/5 text-destructive-text',
+    range: "61–90",
+    description: "متأخرة من 61 إلى 90 يومًا",
+    className: "border-destructive/30 bg-destructive/5 text-destructive-text",
   },
   d90_plus: {
-    range: '+90',
-    description: 'متأخرة أكثر من 90 يومًا',
-    className: 'border-destructive/40 bg-destructive/10 text-destructive-text font-semibold',
+    range: "+90",
+    description: "متأخرة أكثر من 90 يومًا",
+    className:
+      "border-destructive/40 bg-destructive/10 text-destructive-text font-semibold",
   },
   no_due_date: {
-    label: 'بدون تاريخ استحقاق',
-    description: 'لا يوجد تاريخ استحقاق مسجّل',
-    className: 'border-dashed border-border bg-background text-muted-foreground',
+    label: "بدون تاريخ استحقاق",
+    description: "لا يوجد تاريخ استحقاق مسجّل",
+    className:
+      "border-dashed border-border bg-background text-muted-foreground",
   },
 };
 
-export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: InvoiceAgingStripProps) {
+export function InvoiceAgingStrip({
+  buckets,
+  canSeeMoney,
+  dense = false,
+}: InvoiceAgingStripProps) {
   const hasDebt = buckets.some((bucket) => bucket.count > 0);
   // The two "not overdue" buckets are shown last only when they carry rows:
   // an empty "no due date" chip would look like a gap in the data.
   const visible = buckets.filter(
-    (bucket) => bucket.count > 0
-      || bucket.key === 'd0_30'
-      || bucket.key === 'd31_60'
-      || bucket.key === 'd61_90'
-      || bucket.key === 'd90_plus',
+    (bucket) =>
+      bucket.count > 0 ||
+      bucket.key === "d0_30" ||
+      bucket.key === "d31_60" ||
+      bucket.key === "d61_90" ||
+      bucket.key === "d90_plus",
   );
   // The oldest bucket that carries debt leads the strip: the partner asked for
   // the number that needs chasing to be readable at first glance, not after a
@@ -100,12 +107,14 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
   return (
     <section
       aria-label="أعمار الدين"
-      className={dense
-        // Narrow screens let the strip take a second line instead of clipping a
-        // range or hiding it behind a sideways scroll. Desktop keeps the single
-        // line the owner approved.
-        ? 'flex min-w-0 flex-wrap items-center gap-1 md:flex-nowrap'
-        : 'rounded-md border border-border/70 bg-card px-3 py-2'}
+      className={
+        dense
+          ? // Narrow screens let the strip take a second line instead of clipping a
+            // range or hiding it behind a sideways scroll. Desktop keeps the single
+            // line the owner approved.
+            "flex min-w-0 flex-wrap items-center gap-1 md:flex-nowrap"
+          : "rounded-md border border-border/70 bg-card px-3 py-2"
+      }
     >
       {dense ? (
         <span
@@ -116,43 +125,49 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
           <span className="sr-only">أعمار الدين</span>
         </span>
       ) : (
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-sm font-medium">
-          <Clock3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          أعمار الدين
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-sm font-medium">
+            <Clock3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            أعمار الدين
+          </div>
+          <p className="text-xs text-muted-foreground">
+            محسوبة من تاريخ الاستحقاق · الأرصدة المتبقية فقط
+          </p>
         </div>
-        <p className="text-xs text-muted-foreground">
-          محسوبة من تاريخ الاستحقاق · الأرصدة المتبقية فقط
-        </p>
-      </div>
       )}
       {hasDebt ? (
-        <ul className={dense
-          // Phones wrap the strip onto a second line instead of hiding ranges
-          // behind a sideways scroll: a clipped range reads as missing data, and
-          // a scroll nobody can see is not an affordance. From md up it stays the
-          // single line the owner approved.
-          ? 'flex min-w-0 flex-wrap items-center gap-0.5 md:shrink-0 md:flex-nowrap md:overflow-visible'
-          : 'flex flex-wrap items-center gap-1.5'}>
+        <ul
+          className={
+            dense
+              ? // Phones wrap the strip onto a second line instead of hiding ranges
+                // behind a sideways scroll: a clipped range reads as missing data, and
+                // a scroll nobody can see is not an affordance. From md up it stays the
+                // single line the owner approved.
+                "flex min-w-0 flex-wrap items-center gap-0.5 md:shrink-0 md:flex-nowrap md:overflow-visible"
+              : "flex flex-wrap items-center gap-1.5"
+          }
+        >
           {ordered.map((bucket) => {
             const spec = BUCKET_SPEC[bucket.key];
-            const toneClass = bucket.count === 0 ? EMPTY_TONE_CLASS : spec.className;
+            const toneClass =
+              bucket.count === 0 ? EMPTY_TONE_CLASS : spec.className;
             const isOldest = bucket.key === oldest;
             return (
               <li
                 key={bucket.key}
                 className={cn(
                   dense
-                    ? 'inline-flex items-center gap-1 whitespace-nowrap rounded border px-1 py-0.5 text-2xs'
-                    : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs',
+                    ? "inline-flex items-center gap-1 whitespace-nowrap rounded border px-1 py-0.5 text-2xs"
+                    : "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs",
                   toneClass,
                   // The lead chip also carries weight and a ring: the oldest debt
                   // must survive a glance, not just a careful read.
-                  isOldest && 'font-bold ring-1 ring-inset ring-current/40 shadow-sm',
+                  isOldest &&
+                    "font-bold ring-1 ring-inset ring-current/40 shadow-sm",
                 )}
-                data-oldest={isOldest ? 'true' : undefined}
-                title={`${isOldest ? 'أقدم شريحة متأخرة · ' : ''}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
-                aria-label={`${isOldest ? 'أقدم شريحة متأخرة · ' : ''}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
+                data-oldest={isOldest ? "true" : undefined}
+                title={`${isOldest ? "أقدم شريحة متأخرة · " : ""}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
+                aria-label={`${isOldest ? "أقدم شريحة متأخرة · " : ""}${spec.description} · ${invoiceCountLabel(bucket.count)}`}
               >
                 {isOldest && (
                   // The lead is said in words, not only in weight and ring: a
@@ -171,11 +186,20 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                   // keeps the range and the money, and the count rides in the
                   // tooltip and the accessible name.
                   <>
-                    <span dir="ltr" className="inline-block tabular-nums">{spec.range ?? spec.label}</span>
+                    <span dir="ltr" className="inline-block tabular-nums">
+                      {spec.range ?? spec.label}
+                    </span>
                     {canSeeMoney && bucket.count > 0 && (
                       <>
-                        <span className="opacity-60" aria-hidden>·</span>
-                        <Amount value={bucket.remaining} withSymbol={false} trimZeros className="font-bold" />
+                        <span className="opacity-60" aria-hidden>
+                          ·
+                        </span>
+                        <Amount
+                          value={bucket.remaining}
+                          withSymbol={false}
+                          trimZeros
+                          className="font-bold"
+                        />
                       </>
                     )}
                   </>
@@ -184,15 +208,29 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
                     <span>
                       {spec.range ? (
                         <>
-                          <span dir="ltr" className="inline-block tabular-nums">{spec.range}</span> يوم
+                          <span dir="ltr" className="inline-block tabular-nums">
+                            {spec.range}
+                          </span>{" "}
+                          يوم
                         </>
-                      ) : spec.label}
+                      ) : (
+                        spec.label
+                      )}
                     </span>
-                    <span className="font-bold">{invoiceCountLabel(bucket.count)}</span>
+                    <span className="font-bold">
+                      {invoiceCountLabel(bucket.count)}
+                    </span>
                     {canSeeMoney && bucket.count > 0 && (
                       <>
-                        <span className="opacity-60" aria-hidden>·</span>
-                        <Amount value={bucket.remaining} withSymbol={false} trimZeros className="font-medium" />
+                        <span className="opacity-60" aria-hidden>
+                          ·
+                        </span>
+                        <Amount
+                          value={bucket.remaining}
+                          withSymbol={false}
+                          trimZeros
+                          className="font-medium"
+                        />
                       </>
                     )}
                   </>
@@ -202,7 +240,9 @@ export function InvoiceAgingStrip({ buckets, canSeeMoney, dense = false }: Invoi
           })}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">مفيش أرصدة متبقية على أي فاتورة.</p>
+        <p className="text-xs text-muted-foreground">
+          مفيش أرصدة متبقية على أي فاتورة.
+        </p>
       )}
       {hasDebt && dense && (
         // «غير مدفوعة» counts one status; the strip counts every invoice that

@@ -1,7 +1,7 @@
-import { Fragment } from 'react';
-import { useLocation, useNavigate, Link } from '@/lib/router-compat';
-import { ChevronLeft, ArrowRight } from '@/ui/icons';
-import { Button } from '@/components/ui/button';
+import { Fragment } from "react";
+import { useLocation, useNavigate, Link } from "@/lib/router-compat";
+import { ChevronLeft, ArrowRight } from "@/ui/icons";
+import { Button } from "@/components/ui/button";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -9,8 +9,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
-import { getRouteLabel } from '@/lib/navigation';
+} from "@/components/ui/breadcrumb";
+import { getRouteLabel } from "@/lib/navigation";
 
 interface PageHeaderProps {
   title?: string;
@@ -31,9 +31,9 @@ export default function PageHeader({
   const navigate = useNavigate();
 
   // Generate breadcrumb items from path
-  const pathSegments = location.pathname.split('/').filter(Boolean);
+  const pathSegments = location.pathname.split("/").filter(Boolean);
   const breadcrumbItems = pathSegments.map((segment, index) => {
-    const path = '/' + pathSegments.slice(0, index + 1).join('/');
+    const path = "/" + pathSegments.slice(0, index + 1).join("/");
     return {
       label: getRouteLabel(path),
       path,
@@ -42,10 +42,10 @@ export default function PageHeader({
   });
 
   // Add home if not on root
-  if (location.pathname !== '/dashboard') {
+  if (location.pathname !== "/dashboard") {
     breadcrumbItems.unshift({
-      label: 'الرئيسية',
-      path: '/dashboard',
+      label: "الرئيسية",
+      path: "/dashboard",
       isLast: false,
     });
   }
@@ -102,9 +102,7 @@ export default function PageHeader({
         </div>
 
         {actions && (
-          <div className="flex items-center gap-2 shrink-0">
-            {actions}
-          </div>
+          <div className="flex items-center gap-2 shrink-0">{actions}</div>
         )}
       </div>
 

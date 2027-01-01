@@ -2,7 +2,13 @@
  * Shared helpers for scripts/fixes/**.
  * All fix scripts are idempotent and default to --dry-run.
  */
-import { readdirSync, readFileSync, writeFileSync, statSync, mkdirSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  statSync,
+  mkdirSync,
+} from "node:fs";
 import { join, extname, relative } from "node:path";
 
 export const ROOT = process.cwd();
@@ -26,14 +32,18 @@ export function walk(dir, exts, excludeDirs = DEFAULT_EXCLUDE_DIRS, acc = []) {
     if (rel.includes("__tests__") || rel.includes("__demo__")) continue;
     const s = statSync(full);
     if (s.isDirectory()) walk(full, exts, excludeDirs, acc);
-    else if (exts.has(extname(name)) && !DEFAULT_EXCLUDE_FILES.has(rel)) acc.push(rel);
+    else if (exts.has(extname(name)) && !DEFAULT_EXCLUDE_FILES.has(rel))
+      acc.push(rel);
   }
   return acc;
 }
 
 export function readArgs() {
   const args = process.argv.slice(2);
-  return { write: args.includes("--write"), verbose: args.includes("--verbose") };
+  return {
+    write: args.includes("--write"),
+    verbose: args.includes("--verbose"),
+  };
 }
 
 export function writeReport(name, data) {

@@ -15,14 +15,10 @@
 // frontend is wired to call it. The client can already enqueue a job and the
 // row + RLS are validated end-to-end against the new `pdf_export_jobs` table.
 
+import { corsHeaders } from "../_shared/cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+// H05 / 4.30: رؤوس CORS من وحدة مشتركة بأصل واحد مسموح
 
 interface RenderRequest {
   docType: string;
@@ -95,7 +91,8 @@ Deno.serve(async (req: Request) => {
         doc_type: body.docType,
         status: "queued",
         requested_by: userRes.user.id,
-        delivered_to_email: body.deliver === "email" ? body.recipientEmail ?? null : null,
+        delivered_to_email:
+          body.deliver === "email" ? (body.recipientEmail ?? null) : null,
         payload: body.data ?? {},
       })
       .select("id")
@@ -125,10 +122,16 @@ Deno.serve(async (req: Request) => {
       },
     );
   } catch (err) {
-    console.error('[render-pdf] Error:', err);
-    return new Response(JSON.stringify({ error: 'Internal server error', code: 'INTERNAL_ERROR' }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    console.error("[render-pdf] Error:", err);
+    return new Response(
+      JSON.stringify({
+        error: "Internal server error",
+        code: "INTERNAL_ERROR",
+      }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
   }
 });

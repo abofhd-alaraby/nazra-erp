@@ -1,15 +1,29 @@
-import { formatDateTime, formatDateTimeWithSeconds } from '@/lib/format';
+import { formatDateTime, formatDateTimeWithSeconds } from "@/lib/format";
 import React, { memo } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
-  Activity, Plus, Edit, Trash2, CreditCard, FileText, UserPlus,
-  Settings, Eye, ArrowUpDown,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import {
+  Activity,
+  Plus,
+  Edit,
+  Trash2,
+  CreditCard,
+  FileText,
+  UserPlus,
+  Settings,
+  Eye,
+  ArrowUpDown,
 } from "@/ui/icons";
 import { ActivityDiffViewer } from "@/components/customers/details/ActivityDiffViewer";
 import type { Database } from "@/integrations/supabase/types";
-import { SURFACE_TONE_CLASS } from '@/ui/composites';
+import { SURFACE_TONE_CLASS } from "@/ui/composites";
 
-type ActivityLog = Database['public']['Tables']['activity_logs']['Row'];
+type ActivityLog = Database["public"]["Tables"]["activity_logs"]["Row"];
 
 const actionIconMap: Record<string, React.ElementType> = {
   create: Plus,
@@ -38,12 +52,12 @@ const actionColorMap: Record<string, string> = {
   update: `${SURFACE_TONE_CLASS.primary.soft}`,
   updated: `${SURFACE_TONE_CLASS.primary.soft}`,
   edit: `${SURFACE_TONE_CLASS.primary.soft}`,
-  delete: 'bg-destructive/10 text-destructive-text',
-  deleted: 'bg-destructive/10 text-destructive-text',
-  remove: 'bg-destructive/10 text-destructive-text',
+  delete: "bg-destructive/10 text-destructive-text",
+  deleted: "bg-destructive/10 text-destructive-text",
+  remove: "bg-destructive/10 text-destructive-text",
   payment: `${SURFACE_TONE_CLASS.warning.soft}`,
   pay: `${SURFACE_TONE_CLASS.warning.soft}`,
-  invoice: 'bg-primary/10 text-primary-text',
+  invoice: "bg-primary/10 text-primary-text",
 };
 
 function getActionIcon(action: string): React.ElementType {
@@ -59,12 +73,16 @@ function getActionColor(action: string): string {
   for (const [key, color] of Object.entries(actionColorMap)) {
     if (lowerAction.includes(key)) return color;
   }
-  return 'bg-primary/10 text-primary-text';
+  return "bg-primary/10 text-primary-text";
 }
 
 // renderChanges replaced by ActivityDiffViewer component
 
-export const CustomerTabActivity = memo(function CustomerTabActivity({ activities }: { activities: ActivityLog[] }) {
+export const CustomerTabActivity = memo(function CustomerTabActivity({
+  activities,
+}: {
+  activities: ActivityLog[];
+}) {
   return (
     <Card>
       <CardHeader>
@@ -90,7 +108,9 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
                 return (
                   <div key={activity.id} className="relative flex gap-4 pe-1">
                     {/* Timeline dot */}
-                    <div className={`relative z-10 p-2 rounded-full shrink-0 ${colorClass}`}>
+                    <div
+                      className={`relative z-10 p-2 rounded-full shrink-0 ${colorClass}`}
+                    >
                       <Icon className="h-4 w-4" />
                     </div>
 
@@ -98,7 +118,9 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
                     <div className="flex-1 pb-4">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="text-sm font-medium">{activity.action}</p>
+                          <p className="text-sm font-medium">
+                            {activity.action}
+                          </p>
                           {activity.entity_name && (
                             <p className="text-xs text-muted-foreground mt-0.5">
                               {activity.entity_type}: {activity.entity_name}
@@ -107,13 +129,19 @@ export const CustomerTabActivity = memo(function CustomerTabActivity({ activitie
                         </div>
                         <time className="text-3xs text-muted-foreground whitespace-nowrap shrink-0">
                           {formatDateTimeWithSeconds(activity.created_at, {
-                            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
                           })}
                         </time>
                       </div>
 
                       {/* Changes diff */}
-                      <ActivityDiffViewer oldValues={activity.old_values} newValues={activity.new_values} />
+                      <ActivityDiffViewer
+                        oldValues={activity.old_values}
+                        newValues={activity.new_values}
+                      />
                     </div>
                   </div>
                 );

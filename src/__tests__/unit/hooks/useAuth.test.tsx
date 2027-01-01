@@ -1,52 +1,62 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter } from '@/test/router-shim';
-import { ReactNode } from 'react';
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { renderHook, act, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter } from "@/test/router-shim";
+import { ReactNode } from "react";
 // Helper to create AuthError-like object
 const createAuthError = (message: string) => {
   const error = new Error(message) as any;
-  error.code = 'auth_error';
+  error.code = "auth_error";
   error.status = 400;
   return error;
 };
 
 // Mock Supabase client
-vi.mock('@/integrations/supabase/client', () => ({
+vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
       onAuthStateChange: vi.fn(() => ({
-        data: { subscription: { unsubscribe: vi.fn(), id: 'sub-1', callback: vi.fn() } }
+        data: {
+          subscription: {
+            unsubscribe: vi.fn(),
+            id: "sub-1",
+            callback: vi.fn(),
+          },
+        },
       })),
-      getSession: vi.fn(() => Promise.resolve({ 
-        data: { session: null }, 
-        error: null 
-      })),
+      getSession: vi.fn(() =>
+        Promise.resolve({
+          data: { session: null },
+          error: null,
+        }),
+      ),
       signInWithPassword: vi.fn(),
       signUp: vi.fn(),
-      signOut: vi.fn()
+      signOut: vi.fn(),
     },
     from: vi.fn(() => ({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
-          maybeSingle: vi.fn(() => Promise.resolve({ data: null, error: null }))
-        }))
-      }))
-    }))
-  }
+          maybeSingle: vi.fn(() =>
+            Promise.resolve({ data: null, error: null }),
+          ),
+        })),
+      })),
+    })),
+  },
 }));
 
-import { AuthProvider, useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 const createWrapper = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
-      mutations: { retry: false }
-    }
+      mutations: { retry: false },
+    },
   });
-  
+
   return ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -56,134 +66,161 @@ const createWrapper = () => {
   );
 };
 
-describe('useAuth Hook', () => {
+describe("useAuth Hook", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe('Initial State', () => {
-    it('should start with loading true', async () => {
-      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+  describe("Initial State", () => {
+    it("should start with loading true", async () => {
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       // Initially loading
       expect(result.current.loading).toBe(true);
-      
+
       await waitFor(() => {
         expect(result.current.loading).toBe(false);
       });
     });
 
-    it('should have null user when not authenticated', async () => {
-      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+    it("should have null user when not authenticated", async () => {
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       await waitFor(() => {
         expect(result.current.loading).toBe(false);
       });
-      
+
       expect(result.current.user).toBeNull();
       expect(result.current.session).toBeNull();
     });
   });
 
-  describe('Sign In', () => {
-    it('should call signInWithPassword with correct credentials', async () => {
+  describe("Sign In", () => {
+    it("should call signInWithPassword with correct credentials", async () => {
       const mockSignIn = vi.fn().mockResolvedValue({ error: null });
-      vi.mocked(supabase.auth.signInWithPassword).mockImplementation(mockSignIn);
+      vi.mocked(supabase.auth.signInWithPassword).mockImplementation(
+        mockSignIn,
+      );
 
-      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       await waitFor(() => {
         expect(result.current.loading).toBe(false);
       });
 
       await act(async () => {
-        await result.current.signIn('test@example.com', 'password123');
+        await result.current.signIn("test@example.com", "password123");
       });
 
       expect(mockSignIn).toHaveBeenCalledWith({
-        email: 'test@example.com',
-        password: 'password123'
+        email: "test@example.com",
+        password: "password123",
       });
     });
 
-    it('should return error on failed sign in', async () => {
-      const mockError = createAuthError('Invalid credentials');
-      vi.mocked(supabase.auth.signInWithPassword).mockResolvedValue({ 
+    it("should return error on failed sign in", async () => {
+      const mockError = createAuthError("Invalid credentials");
+      vi.mocked(supabase.auth.signInWithPassword).mockResolvedValue({
         error: mockError,
-        data: { user: null, session: null }
+        data: { user: null, session: null },
       });
 
-      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       await waitFor(() => {
         expect(result.current.loading).toBe(false);
       });
 
       let signInResult;
       await act(async () => {
-        signInResult = await result.current.signIn('test@example.com', 'wrongpassword');
+        signInResult = await result.current.signIn(
+          "test@example.com",
+          "wrongpassword",
+        );
       });
 
       expect(signInResult?.error).toBeTruthy();
     });
   });
 
-  describe('Sign Up', () => {
-    it('should call signUp with correct data and redirect URL', async () => {
+  describe("Sign Up", () => {
+    it("should call signUp with correct data and redirect URL", async () => {
       const mockSignUp = vi.fn().mockResolvedValue({ error: null });
       vi.mocked(supabase.auth.signUp).mockImplementation(mockSignUp);
 
-      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       await waitFor(() => {
         expect(result.current.loading).toBe(false);
       });
 
       await act(async () => {
-        await result.current.signUp('new@example.com', 'password123', 'New User');
+        await result.current.signUp(
+          "new@example.com",
+          "password123",
+          "New User",
+        );
       });
 
       expect(mockSignUp).toHaveBeenCalledWith({
-        email: 'new@example.com',
-        password: 'password123',
+        email: "new@example.com",
+        password: "password123",
         options: {
-          emailRedirectTo: expect.stringContaining('/'),
+          emailRedirectTo: expect.stringContaining("/"),
           data: {
-            full_name: 'New User'
-          }
-        }
+            full_name: "New User",
+          },
+        },
       });
     });
 
-    it('should return error on failed sign up', async () => {
-      const mockError = createAuthError('User already exists');
-      vi.mocked(supabase.auth.signUp).mockResolvedValue({ 
+    it("should return error on failed sign up", async () => {
+      const mockError = createAuthError("User already exists");
+      vi.mocked(supabase.auth.signUp).mockResolvedValue({
         error: mockError,
-        data: { user: null, session: null }
+        data: { user: null, session: null },
       });
 
-      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       await waitFor(() => {
         expect(result.current.loading).toBe(false);
       });
 
       let signUpResult;
       await act(async () => {
-        signUpResult = await result.current.signUp('existing@example.com', 'password123', 'User');
+        signUpResult = await result.current.signUp(
+          "existing@example.com",
+          "password123",
+          "User",
+        );
       });
 
       expect(signUpResult?.error).toBeTruthy();
     });
   });
 
-  describe('Sign Out', () => {
-    it('should call signOut and clear user state', async () => {
+  describe("Sign Out", () => {
+    it("should call signOut and clear user state", async () => {
       const mockSignOut = vi.fn().mockResolvedValue({ error: null });
       vi.mocked(supabase.auth.signOut).mockImplementation(mockSignOut);
 
-      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       await waitFor(() => {
         expect(result.current.loading).toBe(false);
       });
@@ -199,101 +236,110 @@ describe('useAuth Hook', () => {
     });
   });
 
-  describe('Auth State Change', () => {
-    it('should set up auth state listener on mount', () => {
+  describe("Auth State Change", () => {
+    it("should set up auth state listener on mount", () => {
       renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+
       expect(supabase.auth.onAuthStateChange).toHaveBeenCalled();
     });
 
-    it('should unsubscribe on unmount', () => {
+    it("should unsubscribe on unmount", () => {
       const unsubscribeMock = vi.fn();
       vi.mocked(supabase.auth.onAuthStateChange).mockReturnValue({
-        data: { 
-          subscription: { 
-            unsubscribe: unsubscribeMock, 
-            id: 'sub-1', 
-            callback: vi.fn() 
-          } 
-        }
+        data: {
+          subscription: {
+            unsubscribe: unsubscribeMock,
+            id: "sub-1",
+            callback: vi.fn(),
+          },
+        },
       });
 
-      const { unmount } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+      const { unmount } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       unmount();
-      
+
       expect(unsubscribeMock).toHaveBeenCalled();
     });
   });
 
-  describe('User Role', () => {
-    it('should fetch user role when session exists', async () => {
+  describe("User Role", () => {
+    it("should fetch user role when session exists", async () => {
       const mockSession = {
-        user: { id: 'user-123', email: 'test@example.com' },
-        access_token: 'token'
+        user: { id: "user-123", email: "test@example.com" },
+        access_token: "token",
       };
-      
+
       vi.mocked(supabase.auth.getSession).mockResolvedValue({
         data: { session: mockSession as any },
-        error: null
+        error: null,
       });
 
       const mockFromSelect = vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
           maybeSingle: vi.fn().mockResolvedValue({
-            data: { role: 'admin' },
-            error: null
-          })
-        })
+            data: { role: "admin" },
+            error: null,
+          }),
+        }),
       });
 
       vi.mocked(supabase.from).mockReturnValue({
-        select: mockFromSelect
+        select: mockFromSelect,
       } as any);
 
-      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-      
+      const { result } = renderHook(() => useAuth(), {
+        wrapper: createWrapper(),
+      });
+
       await waitFor(() => {
         expect(result.current.loading).toBe(false);
       });
 
       // Role fetching is deferred with setTimeout
-      await waitFor(() => {
-        expect(supabase.from).toHaveBeenCalledWith('user_roles');
-      }, { timeout: 1000 });
+      await waitFor(
+        () => {
+          expect(supabase.from).toHaveBeenCalledWith("user_roles");
+        },
+        { timeout: 1000 },
+      );
     });
   });
 });
 
-describe('useAuth Error Handling', () => {
+describe("useAuth Error Handling", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('should handle network errors gracefully', async () => {
+  it("should handle network errors gracefully", async () => {
     // Mock rejected session - using a resolved value to avoid unhandled rejection
     vi.mocked(supabase.auth.getSession).mockResolvedValue({
       data: { session: null },
-      error: { message: 'Network error', status: 500 } as any
+      error: { message: "Network error", status: 500 } as any,
     });
 
-    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-    
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: createWrapper(),
+    });
+
     // Should not throw
     await waitFor(() => {
       expect(result.current.user).toBeNull();
     });
   });
 
-  it('should handle role fetch errors gracefully', async () => {
+  it("should handle role fetch errors gracefully", async () => {
     const mockSession = {
-      user: { id: 'user-123' },
-      access_token: 'token'
+      user: { id: "user-123" },
+      access_token: "token",
     };
-    
+
     vi.mocked(supabase.auth.getSession).mockResolvedValue({
       data: { session: mockSession as any },
-      error: null
+      error: null,
     });
 
     vi.mocked(supabase.from).mockReturnValue({
@@ -301,14 +347,16 @@ describe('useAuth Error Handling', () => {
         eq: vi.fn().mockReturnValue({
           maybeSingle: vi.fn().mockResolvedValue({
             data: null,
-            error: new Error('Database error')
-          })
-        })
-      })
+            error: new Error("Database error"),
+          }),
+        }),
+      }),
     } as any);
 
-    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
-    
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: createWrapper(),
+    });
+
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
     });

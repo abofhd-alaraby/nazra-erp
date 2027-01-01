@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-transaction-finality",
-  "adr": "ADR-0008",
-  "scannedFiles": 3,
-  "violations": [],
-  "pass": true
-}

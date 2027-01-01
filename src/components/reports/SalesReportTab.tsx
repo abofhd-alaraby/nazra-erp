@@ -1,18 +1,41 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart3 } from "@/ui/icons";
-import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend, PieChart, Pie, Cell } from "recharts";
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-import { formatPercent } from '@/lib/format';
-const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
+import { formatPercent } from "@/lib/format";
+const COLORS = [
+  "hsl(var(--chart-1))",
+  "hsl(var(--chart-2))",
+  "hsl(var(--chart-3))",
+  "hsl(var(--chart-4))",
+  "hsl(var(--chart-5))",
+];
 
 interface SalesReportTabProps {
-  monthlyTrend: Array<{ month: string; sales: number; purchases: number }> | undefined;
+  monthlyTrend:
+    Array<{ month: string; sales: number; purchases: number }> | undefined;
   paymentDistribution: Array<{ name: string; value: number }> | undefined;
   formatCurrency: (amount: number) => string;
 }
 
-export function SalesReportTab({ monthlyTrend, paymentDistribution, formatCurrency }: SalesReportTabProps) {
+export function SalesReportTab({
+  monthlyTrend,
+  paymentDistribution,
+  formatCurrency,
+}: SalesReportTabProps) {
   const isMobile = useIsMobile();
 
   if (isMobile) {
@@ -32,7 +55,13 @@ export function SalesReportTab({ monthlyTrend, paymentDistribution, formatCurren
                 <XAxis dataKey="month" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 10 }} />
                 <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                <Line type="monotone" dataKey="sales" name="المبيعات" stroke="hsl(var(--primary))" strokeWidth={2} />
+                <Line
+                  type="monotone"
+                  dataKey="sales"
+                  name="المبيعات"
+                  stroke="hsl(var(--primary))"
+                  strokeWidth={2}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -44,7 +73,9 @@ export function SalesReportTab({ monthlyTrend, paymentDistribution, formatCurren
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <Card>
-        <CardHeader><CardTitle>اتجاه المبيعات والمشتريات</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>اتجاه المبيعات والمشتريات</CardTitle>
+        </CardHeader>
         <CardContent>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
@@ -54,8 +85,20 @@ export function SalesReportTab({ monthlyTrend, paymentDistribution, formatCurren
                 <YAxis />
                 <Tooltip formatter={(value: number) => formatCurrency(value)} />
                 <Legend />
-                <Line type="monotone" dataKey="sales" name="المبيعات" stroke="hsl(var(--primary))" strokeWidth={2} />
-                <Line type="monotone" dataKey="purchases" name="المشتريات" stroke="hsl(var(--chart-2))" strokeWidth={2} />
+                <Line
+                  type="monotone"
+                  dataKey="sales"
+                  name="المبيعات"
+                  stroke="hsl(var(--primary))"
+                  strokeWidth={2}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="purchases"
+                  name="المشتريات"
+                  stroke="hsl(var(--chart-2))"
+                  strokeWidth={2}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -63,20 +106,30 @@ export function SalesReportTab({ monthlyTrend, paymentDistribution, formatCurren
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>توزيع حالات الدفع</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>توزيع حالات الدفع</CardTitle>
+        </CardHeader>
         <CardContent>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={paymentDistribution}
-                  cx="50%" cy="50%"
+                  cx="50%"
+                  cy="50%"
                   labelLine={false}
-                  label={({ name, percent }) => `${name} ${formatPercent(percent, 0)}`}
-                  outerRadius={100} fill="#8884d8" dataKey="value"
+                  label={({ name, percent }) =>
+                    `${name} ${formatPercent(percent, 0)}`
+                  }
+                  outerRadius={100}
+                  fill="#8884d8"
+                  dataKey="value"
                 >
                   {paymentDistribution?.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    <Cell
+                      key={`cell-${index}`}
+                      fill={COLORS[index % COLORS.length]}
+                    />
                   ))}
                 </Pie>
                 <Tooltip formatter={(value: number) => formatCurrency(value)} />

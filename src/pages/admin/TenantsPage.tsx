@@ -1,17 +1,29 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { adminRepository } from '@/application/queries/admin';
-import { useAuth } from '@/hooks/useAuth';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
-import { toast } from 'sonner';
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { adminRepository } from "@/application/queries/admin";
+import { useAuth } from "@/hooks/useAuth";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 import {
   Building2,
   Plus,
@@ -22,7 +34,7 @@ import {
   Crown,
   Briefcase,
   Rocket,
-} from '@/ui/icons';
+} from "@/ui/icons";
 
 interface Tenant {
   id: string;
@@ -41,9 +53,9 @@ interface TenantWithCount extends Tenant {
 }
 
 const tierLabels: Record<string, string> = {
-  basic: 'أساسي',
-  professional: 'احترافي',
-  enterprise: 'مؤسسي',
+  basic: "أساسي",
+  professional: "احترافي",
+  enterprise: "مؤسسي",
 };
 
 const tierIcons: Record<string, React.ElementType> = {
@@ -53,16 +65,16 @@ const tierIcons: Record<string, React.ElementType> = {
 };
 
 const tierColors: Record<string, string> = {
-  basic: 'bg-slate-500/10 text-slate-600',
-  professional: 'bg-blue-500/10 text-blue-600',
-  enterprise: 'bg-amber-500/10 text-amber-600',
+  basic: "bg-slate-500/10 text-slate-600",
+  professional: "bg-blue-500/10 text-blue-600",
+  enterprise: "bg-amber-500/10 text-amber-600",
 };
 
 const initialForm = {
-  name: '',
-  slug: '',
-  domain: '',
-  subscription_tier: 'basic',
+  name: "",
+  slug: "",
+  domain: "",
+  subscription_tier: "basic",
   is_active: true,
 };
 
@@ -72,10 +84,10 @@ const TenantsPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(initialForm);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { data: tenantsWithCounts = [], isLoading } = useQuery({
-    queryKey: ['admin-tenants'],
+    queryKey: ["admin-tenants"],
     queryFn: async () => {
       const [tenants, countMap] = await Promise.all([
         adminRepository.listTenants(),
@@ -105,19 +117,19 @@ const TenantsPage = () => {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-tenants'] });
-      toast.success(editingId ? 'تم تحديث الشركة' : 'تم إنشاء الشركة');
+      queryClient.invalidateQueries({ queryKey: ["admin-tenants"] });
+      toast.success(editingId ? "تم تحديث الشركة" : "تم إنشاء الشركة");
       closeDialog();
     },
-    onError: () => toast.error('حدث خطأ أثناء الحفظ'),
+    onError: () => toast.error("حدث خطأ أثناء الحفظ"),
   });
 
   const toggleMutation = useMutation({
     mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) =>
       adminRepository.updateTenant(id, { is_active }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-tenants'] });
-      toast.success('تم تحديث حالة الشركة');
+      queryClient.invalidateQueries({ queryKey: ["admin-tenants"] });
+      toast.success("تم تحديث حالة الشركة");
     },
   });
 
@@ -132,16 +144,17 @@ const TenantsPage = () => {
     setForm({
       name: tenant.name,
       slug: tenant.slug,
-      domain: tenant.domain || '',
+      domain: tenant.domain || "",
       subscription_tier: tenant.subscription_tier,
       is_active: tenant.is_active,
     });
     setDialogOpen(true);
   };
 
-  const filtered = tenantsWithCounts.filter((t) =>
-    t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    t.slug.toLowerCase().includes(searchQuery.toLowerCase())
+  const filtered = tenantsWithCounts.filter(
+    (t) =>
+      t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      t.slug.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const stats = {
@@ -155,7 +168,9 @@ const TenantsPage = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">إدارة الشركات</h1>
-          <p className="text-muted-foreground">عرض وإدارة جميع الشركات المسجلة في النظام</p>
+          <p className="text-muted-foreground">
+            عرض وإدارة جميع الشركات المسجلة في النظام
+          </p>
         </div>
         <Button onClick={() => setDialogOpen(true)} className="gap-2">
           <Plus className="h-4 w-4" />
@@ -202,14 +217,16 @@ const TenantsPage = () => {
       {/* Tenants List */}
       {isLoading ? (
         <div className="space-y-3">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-20 w-full" />
+          ))}
         </div>
       ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Building2 className="h-12 w-12 text-muted-foreground/50 mb-4" />
             <p className="text-muted-foreground">
-              {searchQuery ? 'لا توجد نتائج مطابقة' : 'لا توجد شركات بعد'}
+              {searchQuery ? "لا توجد نتائج مطابقة" : "لا توجد شركات بعد"}
             </p>
           </CardContent>
         </Card>
@@ -218,7 +235,10 @@ const TenantsPage = () => {
           {filtered.map((tenant) => {
             const TierIcon = tierIcons[tenant.subscription_tier] || Briefcase;
             return (
-              <Card key={tenant.id} className={!tenant.is_active ? 'opacity-60' : ''}>
+              <Card
+                key={tenant.id}
+                className={!tenant.is_active ? "opacity-60" : ""}
+              >
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-4 flex-1">
@@ -228,14 +248,21 @@ const TenantsPage = () => {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-semibold">{tenant.name}</h3>
-                          <Badge className={tierColors[tenant.subscription_tier]}>
+                          <Badge
+                            className={tierColors[tenant.subscription_tier]}
+                          >
                             <TierIcon className="h-3 w-3 ms-1" />
-                            {tierLabels[tenant.subscription_tier] || tenant.subscription_tier}
+                            {tierLabels[tenant.subscription_tier] ||
+                              tenant.subscription_tier}
                           </Badge>
-                          {!tenant.is_active && <Badge variant="secondary">معلقة</Badge>}
+                          {!tenant.is_active && (
+                            <Badge variant="secondary">معلقة</Badge>
+                          )}
                         </div>
                         <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
-                          <span className="font-mono text-xs">{tenant.slug}</span>
+                          <span className="font-mono text-xs">
+                            {tenant.slug}
+                          </span>
                           {tenant.domain && (
                             <>
                               <span>•</span>
@@ -254,10 +281,17 @@ const TenantsPage = () => {
                       <Switch
                         checked={tenant.is_active}
                         onCheckedChange={(checked) =>
-                          toggleMutation.mutate({ id: tenant.id, is_active: checked })
+                          toggleMutation.mutate({
+                            id: tenant.id,
+                            is_active: checked,
+                          })
                         }
                       />
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(tenant)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => openEdit(tenant)}
+                      >
                         <Pencil className="h-4 w-4" />
                       </Button>
                     </div>
@@ -273,7 +307,9 @@ const TenantsPage = () => {
       <Dialog open={dialogOpen} onOpenChange={(open) => !open && closeDialog()}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingId ? 'تعديل الشركة' : 'إنشاء شركة جديدة'}</DialogTitle>
+            <DialogTitle>
+              {editingId ? "تعديل الشركة" : "إنشاء شركة جديدة"}
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
@@ -288,7 +324,14 @@ const TenantsPage = () => {
               <Label>المعرف (Slug)</Label>
               <Input
                 value={form.slug}
-                onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    slug: e.target.value
+                      .toLowerCase()
+                      .replace(/[^a-z0-9-]/g, "-"),
+                  })
+                }
                 placeholder="مثال: abc-trading"
                 dir="ltr"
               />
@@ -304,8 +347,15 @@ const TenantsPage = () => {
             </div>
             <div className="space-y-2">
               <Label>الباقة</Label>
-              <Select value={form.subscription_tier} onValueChange={(v) => setForm({ ...form, subscription_tier: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Select
+                value={form.subscription_tier}
+                onValueChange={(v) =>
+                  setForm({ ...form, subscription_tier: v })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="basic">أساسي</SelectItem>
                   <SelectItem value="professional">احترافي</SelectItem>
@@ -315,12 +365,20 @@ const TenantsPage = () => {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={closeDialog}>إلغاء</Button>
+            <Button variant="outline" onClick={closeDialog}>
+              إلغاء
+            </Button>
             <Button
               onClick={() => saveMutation.mutate(form)}
-              disabled={saveMutation.isPending || !form.name.trim() || !form.slug.trim()}
+              disabled={
+                saveMutation.isPending || !form.name.trim() || !form.slug.trim()
+              }
             >
-              {saveMutation.isPending ? 'جاري الحفظ...' : editingId ? 'تحديث' : 'إنشاء'}
+              {saveMutation.isPending
+                ? "جاري الحفظ..."
+                : editingId
+                  ? "تحديث"
+                  : "إنشاء"}
             </Button>
           </DialogFooter>
         </DialogContent>

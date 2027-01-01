@@ -4,7 +4,14 @@
  * @canonicalState Spike
  * @since UX-1E
  */
-import { mulberry32, pick, rngInt, seededId, seededIsoDate, SEED } from "./seed";
+import {
+  mulberry32,
+  pick,
+  rngInt,
+  seededId,
+  seededIsoDate,
+  SEED,
+} from "./seed";
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue" | "cancelled";
 
@@ -18,7 +25,13 @@ export interface MockInvoice {
   readonly dueAt: string;
 }
 
-const STATUSES: InvoiceStatus[] = ["draft", "sent", "paid", "overdue", "cancelled"];
+const STATUSES: InvoiceStatus[] = [
+  "draft",
+  "sent",
+  "paid",
+  "overdue",
+  "cancelled",
+];
 
 export function buildInvoices(count = 500, seed = SEED + 1): MockInvoice[] {
   const rng = mulberry32(seed);

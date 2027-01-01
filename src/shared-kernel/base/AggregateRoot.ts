@@ -10,7 +10,9 @@
 import { Entity } from "./Entity";
 import type { DomainEvent } from "../events/DomainEvent";
 
-export abstract class AggregateRoot<TBrand extends string> extends Entity<TBrand> {
+export abstract class AggregateRoot<
+  TBrand extends string,
+> extends Entity<TBrand> {
   #events: DomainEvent[] = [];
 
   protected record(event: DomainEvent): void {

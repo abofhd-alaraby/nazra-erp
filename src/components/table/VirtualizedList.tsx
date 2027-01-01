@@ -1,6 +1,6 @@
-import React, { useRef, memo } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { cn } from '@/lib/utils';
+import React, { useRef, memo } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { cn } from "@/lib/utils";
 
 interface VirtualizedListProps<T> {
   data: T[];
@@ -47,14 +47,14 @@ function VirtualizedListInner<T>({
   return (
     <div
       ref={parentRef}
-      className={cn('overflow-auto', className)}
+      className={cn("overflow-auto", className)}
       style={{ maxHeight }}
     >
       <div
         style={{
           height: `${rowVirtualizer.getTotalSize()}px`,
-          width: '100%',
-          position: 'relative',
+          width: "100%",
+          position: "relative",
         }}
       >
         {rowVirtualizer.getVirtualItems().map((virtualRow) => {
@@ -64,10 +64,10 @@ function VirtualizedListInner<T>({
               key={getItemKey(item)}
               data-index={virtualRow.index}
               style={{
-                position: 'absolute',
+                position: "absolute",
                 top: 0,
                 left: 0,
-                width: '100%',
+                width: "100%",
                 transform: `translateY(${virtualRow.start}px)`,
                 paddingBottom: gap,
               }}
@@ -81,4 +81,6 @@ function VirtualizedListInner<T>({
   );
 }
 
-export const VirtualizedList = memo(VirtualizedListInner) as typeof VirtualizedListInner;
+export const VirtualizedList = memo(
+  VirtualizedListInner,
+) as typeof VirtualizedListInner;

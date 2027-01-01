@@ -11,7 +11,7 @@ import type {
 } from "./types";
 
 export function createWorkspaceRegistry(
-  initial: readonly WorkspaceDefinition[] = []
+  initial: readonly WorkspaceDefinition[] = [],
 ): WorkspaceRegistry {
   const map = new Map<WorkspaceId, WorkspaceDefinition>();
   const listeners = new Set<() => void>();
@@ -26,7 +26,7 @@ export function createWorkspaceRegistry(
     register(def) {
       if (map.has(def.id)) {
         throw new Error(
-          `[ui-shell] workspace "${def.id}" is already registered. Use replace() to override.`
+          `[ui-shell] workspace "${def.id}" is already registered. Use replace() to override.`,
         );
       }
       map.set(def.id, def);

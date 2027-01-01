@@ -21,7 +21,9 @@ const GUARDS = [
 
 const results = [];
 for (const guard of GUARDS) {
-  const r = spawnSync(process.execPath, [join(HERE, guard)], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [join(HERE, guard)], {
+    encoding: "utf8",
+  });
   process.stdout.write(r.stdout || "");
   process.stderr.write(r.stderr || "");
   results.push({ guard, ok: r.status === 0 });
@@ -29,6 +31,8 @@ for (const guard of GUARDS) {
 
 const failed = results.filter((r) => !r.ok);
 console.log("");
-console.log(`[design-guards] ${results.length - failed.length}/${results.length} passed`);
+console.log(
+  `[design-guards] ${results.length - failed.length}/${results.length} passed`,
+);
 for (const f of failed) console.log(`  FAILED: ${f.guard}`);
 if (failed.length) process.exit(1);

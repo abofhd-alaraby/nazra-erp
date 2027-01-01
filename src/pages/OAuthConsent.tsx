@@ -2,14 +2,26 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Loader2, ShieldCheck, XCircle } from "@/ui/icons";
 
 // Narrow local typing for the beta supabase.auth.oauth namespace.
 type AuthOAuth = {
-  getAuthorizationDetails: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
-  approveAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
-  denyAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
+  getAuthorizationDetails: (
+    id: string,
+  ) => Promise<{ data: any; error: { message: string } | null }>;
+  approveAuthorization: (
+    id: string,
+  ) => Promise<{ data: any; error: { message: string } | null }>;
+  denyAuthorization: (
+    id: string,
+  ) => Promise<{ data: any; error: { message: string } | null }>;
 };
 
 function getOAuth(): AuthOAuth {
@@ -37,7 +49,8 @@ export default function OAuthConsent() {
         navigate(`/auth?next=${encodeURIComponent(next)}`, { replace: true });
         return;
       }
-      const { data, error: gErr } = await getOAuth().getAuthorizationDetails(authorizationId);
+      const { data, error: gErr } =
+        await getOAuth().getAuthorizationDetails(authorizationId);
       if (!active) return;
       if (gErr) {
         setError(gErr.message);
@@ -99,7 +112,8 @@ export default function OAuthConsent() {
     );
   }
 
-  const clientName = details.client?.name ?? details.client?.client_name ?? "تطبيق خارجي";
+  const clientName =
+    details.client?.name ?? details.client?.client_name ?? "تطبيق خارجي";
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-background via-background to-primary/5">
@@ -110,11 +124,16 @@ export default function OAuthConsent() {
           </div>
           <CardTitle>ربط {clientName} بحسابك</CardTitle>
           <CardDescription>
-            سيتمكن {clientName} من استخدام أدوات هذا التطبيق بالنيابة عنك، ضمن صلاحياتك.
+            سيتمكن {clientName} من استخدام أدوات هذا التطبيق بالنيابة عنك، ضمن
+            صلاحياتك.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <Button disabled={busy} onClick={() => decide(true)} className="w-full">
+          <Button
+            disabled={busy}
+            onClick={() => decide(true)}
+            className="w-full"
+          >
             {busy ? <Loader2 className="ms-2 h-4 w-4 animate-spin" /> : null}
             الموافقة والربط
           </Button>

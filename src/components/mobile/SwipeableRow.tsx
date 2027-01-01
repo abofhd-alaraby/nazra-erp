@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
-import { cn } from '@/lib/utils';
+import { useState } from "react";
+import { useNavigate } from "@/lib/router-compat";
+import { cn } from "@/lib/utils";
 
 interface SwipeableRowProps {
   children: React.ReactNode;
@@ -10,7 +10,13 @@ interface SwipeableRowProps {
   className?: string;
 }
 
-export function SwipeableRow({ children, onDelete, onEdit, onCall, className }: SwipeableRowProps) {
+export function SwipeableRow({
+  children,
+  onDelete,
+  onEdit,
+  onCall,
+  className,
+}: SwipeableRowProps) {
   const [translateX, setTranslateX] = useState(0);
   const [startX, setStartX] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
@@ -25,9 +31,9 @@ export function SwipeableRow({ children, onDelete, onEdit, onCall, className }: 
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (!isSwiping) return;
-    
+
     const diff = e.touches[0].clientX - startX;
-    
+
     // Left swipe → show edit/delete actions
     if (diff < 0) {
       const newTranslate = Math.max(diff, -ACTION_WIDTH * 2);
@@ -47,7 +53,7 @@ export function SwipeableRow({ children, onDelete, onEdit, onCall, className }: 
 
   const handleTouchEnd = () => {
     setIsSwiping(false);
-    
+
     if (translateX < -THRESHOLD) {
       setTranslateX(-ACTION_WIDTH);
     } else if (translateX > THRESHOLD && onCall) {
@@ -57,24 +63,24 @@ export function SwipeableRow({ children, onDelete, onEdit, onCall, className }: 
     }
   };
 
-  const handleAction = (action: 'edit' | 'delete' | 'call') => {
+  const handleAction = (action: "edit" | "delete" | "call") => {
     setTranslateX(0);
-    if (action === 'delete' && onDelete) {
+    if (action === "delete" && onDelete) {
       onDelete();
-    } else if (action === 'edit' && onEdit) {
+    } else if (action === "edit" && onEdit) {
       onEdit();
-    } else if (action === 'call' && onCall) {
+    } else if (action === "call" && onCall) {
       onCall();
     }
   };
 
   return (
-    <div className={cn('relative overflow-hidden', className)}>
+    <div className={cn("relative overflow-hidden", className)}>
       {/* Left action buttons (edit/delete — shown on left swipe) */}
       <div className="absolute inset-y-0 end-0 flex items-stretch">
         {onEdit && (
           <button
-            onClick={() => handleAction('edit')}
+            onClick={() => handleAction("edit")}
             className="flex items-center justify-center w-20 bg-primary text-primary-foreground"
           >
             <span className="text-sm font-medium">تعديل</span>
@@ -82,7 +88,7 @@ export function SwipeableRow({ children, onDelete, onEdit, onCall, className }: 
         )}
         {onDelete && (
           <button
-            onClick={() => handleAction('delete')}
+            onClick={() => handleAction("delete")}
             className="flex items-center justify-center w-20 bg-destructive text-destructive-foreground"
           >
             <span className="text-sm font-medium">حذف</span>
@@ -94,7 +100,7 @@ export function SwipeableRow({ children, onDelete, onEdit, onCall, className }: 
       {onCall && (
         <div className="absolute inset-y-0 start-0 flex items-stretch">
           <button
-            onClick={() => handleAction('call')}
+            onClick={() => handleAction("call")}
             className="flex items-center justify-center w-20 bg-emerald-600 text-white"
           >
             <span className="text-sm font-medium">اتصال</span>
@@ -105,8 +111,8 @@ export function SwipeableRow({ children, onDelete, onEdit, onCall, className }: 
       {/* Main content */}
       <div
         className={cn(
-          'relative bg-background',
-          !isSwiping && 'transition-transform duration-200'
+          "relative bg-background",
+          !isSwiping && "transition-transform duration-200",
         )}
         style={{ transform: `translateX(${translateX}px)` }}
         onTouchStart={handleTouchStart}

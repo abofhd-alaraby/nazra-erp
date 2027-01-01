@@ -4,26 +4,33 @@
  * the ONLY module allowed to compose this shell. Removal is scheduled for a
  * later wave. Enforced by `check-no-new-adaptiveshell-imports.mjs`.
  */
-import { Suspense, lazy, useEffect, useState } from 'react';
-import { Outlet, useLocation } from '@/lib/router-compat';
-import SectionGuard from '@/components/shared/SectionGuard';
-import { cn } from '@/lib/utils';
-import { useUserPreferences } from '@/hooks/useUserPreferences';
-import AppSidebar from './AppSidebar';
-import AppHeader from './AppHeader';
-import { WorkspaceTabsBar, useWorkspaceTabTracking } from '@/components/navigation/WorkspaceTabsBar';
-import MobileHeader from './MobileHeader';
-import MobileBottomNav from './MobileBottomNav';
-import MobileDrawer from './MobileDrawer';
-import { FABMenu } from '@/components/mobile/FABMenu';
-import { PageLoadingState } from '@/components/shared/PageLoadingState';
-import { PageErrorBoundary } from '@/components/shared/PageErrorBoundary';
-import { EnvironmentBadge } from '@/components/system/EnvironmentBadge';
-import PageTransition from '@/components/transitions/PageTransition';
+import { Suspense, lazy, useEffect, useState } from "react";
+import { Outlet, useLocation } from "@/lib/router-compat";
+import SectionGuard from "@/components/shared/SectionGuard";
+import { cn } from "@/lib/utils";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
+import AppSidebar from "./AppSidebar";
+import AppHeader from "./AppHeader";
+import {
+  WorkspaceTabsBar,
+  useWorkspaceTabTracking,
+} from "@/components/navigation/WorkspaceTabsBar";
+import MobileHeader from "./MobileHeader";
+import MobileBottomNav from "./MobileBottomNav";
+import MobileDrawer from "./MobileDrawer";
+import { FABMenu } from "@/components/mobile/FABMenu";
+import { PageLoadingState } from "@/components/shared/PageLoadingState";
+import { PageErrorBoundary } from "@/components/shared/PageErrorBoundary";
+import { EnvironmentBadge } from "@/components/system/EnvironmentBadge";
+import PageTransition from "@/components/transitions/PageTransition";
 
-const ShortcutsModal = lazy(() => import('@/components/keyboard/ShortcutsModal'));
+const ShortcutsModal = lazy(
+  () => import("@/components/keyboard/ShortcutsModal"),
+);
 const CommandBar = lazy(() =>
-  import('@/components/dashboard/CommandBar').then((m) => ({ default: m.CommandBar }))
+  import("@/components/dashboard/CommandBar").then((m) => ({
+    default: m.CommandBar,
+  })),
 );
 
 interface AdaptiveShellProps {
@@ -49,7 +56,9 @@ export function AdaptiveShell({
   // the compact phone strip, and both survive a browser or app restart.
   useWorkspaceTabTracking();
   const { preferences, updateSidebarCompact } = useUserPreferences();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(preferences.sidebar_compact);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    preferences.sidebar_compact,
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -62,7 +71,7 @@ export function AdaptiveShell({
     updateSidebarCompact(next);
   };
 
-  const pageContext = (location.pathname.split('/')[1] || 'dashboard');
+  const pageContext = location.pathname.split("/")[1] || "dashboard";
 
   return (
     <>
@@ -91,8 +100,8 @@ export function AdaptiveShell({
             default spacing scale (OPA-UI-003 / DSP-001). */}
         <div
           className={cn(
-            'min-w-0 overflow-x-hidden transition-all duration-300 pb-24 lg:pb-0',
-            sidebarCollapsed ? 'lg:ms-[70px]' : 'lg:ms-[230px]'
+            "min-w-0 overflow-x-hidden transition-all duration-300 pb-24 lg:pb-0",
+            sidebarCollapsed ? "lg:ms-[70px]" : "lg:ms-[230px]",
           )}
         >
           <div className="hidden lg:block">
@@ -127,7 +136,10 @@ export function AdaptiveShell({
       </div>
 
       <Suspense fallback={null}>
-        <ShortcutsModal open={showShortcutsModal} onOpenChange={setShowShortcutsModal} />
+        <ShortcutsModal
+          open={showShortcutsModal}
+          onOpenChange={setShowShortcutsModal}
+        />
         <CommandBar />
       </Suspense>
     </>

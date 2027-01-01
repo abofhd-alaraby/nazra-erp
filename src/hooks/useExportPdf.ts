@@ -10,12 +10,16 @@
  * The hook never throws raw `Error` instances — failures are normalized
  * into `ExportPdfError` so consumers can switch on `kind`.
  */
-import { useMutation, type UseMutationOptions } from '@tanstack/react-query';
-import { preflightInvoice } from '@/lib/pdf/diagnostics/preflightValidator';
-import { printInvoiceHtmlPdf, type PrintInvoicePdfOptions, type PrintInvoicePdfSuccess } from '@/lib/pdf/printInvoiceHtmlPdf';
-import type { InvoiceHtmlData } from '@/lib/pdf/templates/InvoiceHtmlTemplate';
+import { useMutation, type UseMutationOptions } from "@tanstack/react-query";
+import { preflightInvoice } from "@/lib/pdf/diagnostics/preflightValidator";
+import {
+  printInvoiceHtmlPdf,
+  type PrintInvoicePdfOptions,
+  type PrintInvoicePdfSuccess,
+} from "@/lib/pdf/printInvoiceHtmlPdf";
+import type { InvoiceHtmlData } from "@/lib/pdf/templates/InvoiceHtmlTemplate";
 
-export type ExportPdfErrorKind = 'preflight' | 'render';
+export type ExportPdfErrorKind = "preflight" | "render";
 
 export class ExportPdfError extends Error {
   kind: ExportPdfErrorKind;
@@ -29,7 +33,7 @@ export class ExportPdfError extends Error {
     code?: string;
   }) {
     super(opts.message);
-    this.name = 'ExportPdfError';
+    this.name = "ExportPdfError";
     this.kind = opts.kind;
     this.errors = opts.errors;
     this.code = opts.code;
@@ -42,28 +46,35 @@ export interface UseExportPdfVariables {
 }
 
 export type UseExportPdfOptions = Omit<
-  UseMutationOptions<PrintInvoicePdfSuccess, ExportPdfError, UseExportPdfVariables>,
-  'mutationFn'
+  UseMutationOptions<
+    PrintInvoicePdfSuccess,
+    ExportPdfError,
+    UseExportPdfVariables
+  >,
+  "mutationFn"
 >;
 
-async function exportPdf({ data, options }: UseExportPdfVariables): Promise<PrintInvoicePdfSuccess> {
+async function exportPdf({
+  data,
+  options,
+}: UseExportPdfVariables): Promise<PrintInvoicePdfSuccess> {
   // 1. Preflight (cheap, runs before the heavy bundle is loaded).
   const pf = preflightInvoice(data);
   if (!pf.valid) {
     throw new ExportPdfError({
-      kind: 'preflight',
-      message: 'بيانات الفاتورة غير صالحة — لم يتم بدء التوليد.',
+      kind: "preflight",
+      message: "بيانات الفاتورة غير صالحة — لم يتم بدء التوليد.",
       errors: pf.errors.map((e) => ({ field: e.field, message: e.message })),
     });
   }
 
   // Extra tenant-level checks beyond Zod schema.
   const tenantId = (data as unknown as { tenant_id?: string }).tenant_id;
-  if (tenantId != null && typeof tenantId !== 'string') {
+  if (tenantId != null && typeof tenantId !== "string") {
     throw new ExportPdfError({
-      kind: 'preflight',
-      message: 'معرّف المستأجر (tenant_id) غير صالح.',
-      errors: [{ field: 'tenant_id', message: 'يجب أن يكون نصاً' }],
+      kind: "preflight",
+      message: "معرّف المستأجر (tenant_id) غير صالح.",
+      errors: [{ field: "tenant_id", message: "يجب أن يكون نصاً" }],
     });
   }
 
@@ -72,14 +83,18 @@ async function exportPdf({ data, options }: UseExportPdfVariables): Promise<Prin
   if (result.ok === true) return result;
 
   throw new ExportPdfError({
-    kind: 'render',
+    kind: "render",
     message: result.message,
     code: result.errorCode,
   });
 }
 
 export function useExportPdf(options?: UseExportPdfOptions) {
-  return useMutation<PrintInvoicePdfSuccess, ExportPdfError, UseExportPdfVariables>({
+  return useMutation<
+    PrintInvoicePdfSuccess,
+    ExportPdfError,
+    UseExportPdfVariables
+  >({
     mutationFn: exportPdf,
     ...options,
   });

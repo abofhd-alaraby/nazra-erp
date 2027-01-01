@@ -1,15 +1,25 @@
-import { useState } from 'react';
-import { Search, Filter, X, Calendar } from '@/ui/icons';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar as CalendarComponent } from '@/components/ui/calendar';
-import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
-import { ATTACHMENT_CATEGORIES } from './AttachmentUploadForm';
+import { useState } from "react";
+import { Search, Filter, X, Calendar } from "@/ui/icons";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { ar } from "date-fns/locale";
+import { ATTACHMENT_CATEGORIES } from "./AttachmentUploadForm";
 
 export interface AttachmentFilters {
   search: string;
@@ -29,12 +39,12 @@ interface AttachmentsSearchProps {
 }
 
 const FILE_TYPE_OPTIONS = [
-  { value: 'all', label: 'جميع الأنواع' },
-  { value: 'image', label: 'صور' },
-  { value: 'document', label: 'مستندات' },
-  { value: 'spreadsheet', label: 'جداول بيانات' },
-  { value: 'archive', label: 'ملفات مضغوطة' },
-  { value: 'other', label: 'أخرى' },
+  { value: "all", label: "جميع الأنواع" },
+  { value: "image", label: "صور" },
+  { value: "document", label: "مستندات" },
+  { value: "spreadsheet", label: "جداول بيانات" },
+  { value: "archive", label: "ملفات مضغوطة" },
+  { value: "other", label: "أخرى" },
 ];
 
 export function AttachmentsSearch({
@@ -66,7 +76,10 @@ export function AttachmentsSearch({
   };
 
   const toggleExpiringSoon = () => {
-    onFiltersChange({ ...filters, showExpiringSoon: !filters.showExpiringSoon });
+    onFiltersChange({
+      ...filters,
+      showExpiringSoon: !filters.showExpiringSoon,
+    });
   };
 
   const toggleExpired = () => {
@@ -75,9 +88,9 @@ export function AttachmentsSearch({
 
   const clearFilters = () => {
     onFiltersChange({
-      search: '',
-      category: 'all',
-      fileType: 'all',
+      search: "",
+      category: "all",
+      fileType: "all",
       dateFrom: undefined,
       dateTo: undefined,
       showExpiringSoon: false,
@@ -86,8 +99,8 @@ export function AttachmentsSearch({
   };
 
   const activeFiltersCount = [
-    filters.category !== 'all',
-    filters.fileType !== 'all',
+    filters.category !== "all",
+    filters.fileType !== "all",
     filters.dateFrom,
     filters.dateTo,
     filters.showExpiringSoon,
@@ -95,7 +108,7 @@ export function AttachmentsSearch({
   ].filter(Boolean).length;
 
   return (
-    <div className={cn('space-y-3', className)}>
+    <div className={cn("space-y-3", className)}>
       {/* Search Bar */}
       <div className="flex gap-2">
         <div className="relative flex-1">
@@ -109,14 +122,17 @@ export function AttachmentsSearch({
         </div>
         {showAdvanced && (
           <Button
-            variant={showFilters ? 'secondary' : 'outline'}
+            variant={showFilters ? "secondary" : "outline"}
             onClick={() => setShowFilters(!showFilters)}
             className="gap-2"
           >
             <Filter className="h-4 w-4" />
             فلترة
             {activeFiltersCount > 0 && (
-              <Badge variant="secondary" className="h-5 w-5 p-0 flex items-center justify-center">
+              <Badge
+                variant="secondary"
+                className="h-5 w-5 p-0 flex items-center justify-center"
+              >
                 {activeFiltersCount}
               </Badge>
             )}
@@ -131,7 +147,10 @@ export function AttachmentsSearch({
             {/* Category Filter */}
             <div className="space-y-2">
               <label className="text-sm font-medium">التصنيف</label>
-              <Select value={filters.category} onValueChange={handleCategoryChange}>
+              <Select
+                value={filters.category}
+                onValueChange={handleCategoryChange}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="جميع التصنيفات" />
                 </SelectTrigger>
@@ -149,7 +168,10 @@ export function AttachmentsSearch({
             {/* File Type Filter */}
             <div className="space-y-2">
               <label className="text-sm font-medium">نوع الملف</label>
-              <Select value={filters.fileType} onValueChange={handleFileTypeChange}>
+              <Select
+                value={filters.fileType}
+                onValueChange={handleFileTypeChange}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="جميع الأنواع" />
                 </SelectTrigger>
@@ -171,14 +193,14 @@ export function AttachmentsSearch({
                   <Button
                     variant="outline"
                     className={cn(
-                      'w-full justify-start text-start font-normal',
-                      !filters.dateFrom && 'text-muted-foreground'
+                      "w-full justify-start text-start font-normal",
+                      !filters.dateFrom && "text-muted-foreground",
                     )}
                   >
                     <Calendar className="ms-2 h-4 w-4" />
                     {filters.dateFrom
-                      ? format(filters.dateFrom, 'dd MMM yyyy', { locale: ar })
-                      : 'اختر تاريخ'}
+                      ? format(filters.dateFrom, "dd MMM yyyy", { locale: ar })
+                      : "اختر تاريخ"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
@@ -200,14 +222,14 @@ export function AttachmentsSearch({
                   <Button
                     variant="outline"
                     className={cn(
-                      'w-full justify-start text-start font-normal',
-                      !filters.dateTo && 'text-muted-foreground'
+                      "w-full justify-start text-start font-normal",
+                      !filters.dateTo && "text-muted-foreground",
                     )}
                   >
                     <Calendar className="ms-2 h-4 w-4" />
                     {filters.dateTo
-                      ? format(filters.dateTo, 'dd MMM yyyy', { locale: ar })
-                      : 'اختر تاريخ'}
+                      ? format(filters.dateTo, "dd MMM yyyy", { locale: ar })
+                      : "اختر تاريخ"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
@@ -225,20 +247,20 @@ export function AttachmentsSearch({
           {/* Quick Filters */}
           <div className="flex flex-wrap gap-2">
             <Badge
-              variant={filters.showExpiringSoon ? 'default' : 'outline'}
+              variant={filters.showExpiringSoon ? "default" : "outline"}
               className="cursor-pointer hover:bg-primary/80"
               onClick={toggleExpiringSoon}
             >
               قريبة الانتهاء
             </Badge>
             <Badge
-              variant={filters.showExpired ? 'destructive' : 'outline'}
+              variant={filters.showExpired ? "destructive" : "outline"}
               className="cursor-pointer"
               onClick={toggleExpired}
             >
               منتهية الصلاحية
             </Badge>
-            
+
             {activeFiltersCount > 0 && (
               <Button
                 variant="ghost"
@@ -257,28 +279,37 @@ export function AttachmentsSearch({
       {/* Active Filters Display */}
       {activeFiltersCount > 0 && !showFilters && (
         <div className="flex flex-wrap gap-2">
-          {filters.category !== 'all' && (
+          {filters.category !== "all" && (
             <Badge variant="secondary" className="gap-1">
-              {ATTACHMENT_CATEGORIES.find((c) => c.value === filters.category)?.label}
+              {
+                ATTACHMENT_CATEGORIES.find((c) => c.value === filters.category)
+                  ?.label
+              }
               <X
                 className="h-3 w-3 cursor-pointer"
-                onClick={() => handleCategoryChange('all')}
+                onClick={() => handleCategoryChange("all")}
               />
             </Badge>
           )}
-          {filters.fileType !== 'all' && (
+          {filters.fileType !== "all" && (
             <Badge variant="secondary" className="gap-1">
-              {FILE_TYPE_OPTIONS.find((t) => t.value === filters.fileType)?.label}
+              {
+                FILE_TYPE_OPTIONS.find((t) => t.value === filters.fileType)
+                  ?.label
+              }
               <X
                 className="h-3 w-3 cursor-pointer"
-                onClick={() => handleFileTypeChange('all')}
+                onClick={() => handleFileTypeChange("all")}
               />
             </Badge>
           )}
           {filters.showExpiringSoon && (
             <Badge variant="default" className="gap-1">
               قريبة الانتهاء
-              <X className="h-3 w-3 cursor-pointer" onClick={toggleExpiringSoon} />
+              <X
+                className="h-3 w-3 cursor-pointer"
+                onClick={toggleExpiringSoon}
+              />
             </Badge>
           )}
           {filters.showExpired && (
@@ -302,9 +333,9 @@ export function AttachmentsSearch({
 }
 
 export const defaultFilters: AttachmentFilters = {
-  search: '',
-  category: 'all',
-  fileType: 'all',
+  search: "",
+  category: "all",
+  fileType: "all",
   dateFrom: undefined,
   dateTo: undefined,
   showExpiringSoon: false,

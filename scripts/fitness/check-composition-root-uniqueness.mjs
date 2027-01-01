@@ -16,7 +16,10 @@ import { walk } from "./_lib/walk.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SRC = resolve(ROOT, "src");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-composition-root-uniqueness.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-composition-root-uniqueness.json",
+);
 
 // A composition root is recognised by the presence of BOTH a wiring
 // helper (`compose(`, `createContainer(`, `buildAdapters(`) AND

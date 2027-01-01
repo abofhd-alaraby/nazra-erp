@@ -1,21 +1,24 @@
-import React, { memo, useCallback } from 'react';
-import { VirtualizedTable, VirtualColumn } from '@/components/table/VirtualizedTable';
-import { VirtualizedMobileList } from '@/components/table/VirtualizedMobileList';
-import { useIsMobile } from '@/hooks/use-mobile';
+import React, { memo, useCallback } from "react";
+import {
+  VirtualizedTable,
+  VirtualColumn,
+} from "@/components/table/VirtualizedTable";
+import { VirtualizedMobileList } from "@/components/table/VirtualizedMobileList";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface VirtualizedDataSectionProps<T> {
   data: T[];
   getItemKey: (item: T) => string;
-  
+
   // Desktop table config
   columns: VirtualColumn<T>[];
   rowHeight?: number;
   onRowClick?: (item: T) => void;
-  
+
   // Mobile config
   renderMobileItem: (item: T, index: number) => React.ReactNode;
   mobileItemHeight?: number;
-  
+
   // Common
   emptyState?: React.ReactNode;
   isLoading?: boolean;
@@ -47,7 +50,7 @@ function VirtualizedDataSectionInner<T>({
     (item: T) => {
       if (onRowClick) onRowClick(item);
     },
-    [onRowClick]
+    [onRowClick],
   );
 
   // For mobile view
@@ -65,11 +68,11 @@ function VirtualizedDataSectionInner<T>({
         />
       );
     }
-    
+
     // Non-virtualized mobile list
     if (isLoading && mobileSkeleton) return <>{mobileSkeleton}</>;
     if (data.length === 0 && emptyState) return <>{emptyState}</>;
-    
+
     return (
       <div className="space-y-3">
         {data.map((item, index) => (
@@ -100,4 +103,6 @@ function VirtualizedDataSectionInner<T>({
   return null;
 }
 
-export const VirtualizedDataSection = memo(VirtualizedDataSectionInner) as typeof VirtualizedDataSectionInner;
+export const VirtualizedDataSection = memo(
+  VirtualizedDataSectionInner,
+) as typeof VirtualizedDataSectionInner;

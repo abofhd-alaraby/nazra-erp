@@ -13,10 +13,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const SOURCE = resolve(
-  here,
-  "../../repository/SupabaseInvoiceRepository.ts",
-);
+const SOURCE = resolve(here, "../../repository/SupabaseInvoiceRepository.ts");
 
 describe("SupabaseInvoiceRepository purity", () => {
   const src = readFileSync(SOURCE, "utf8");
@@ -27,7 +24,9 @@ describe("SupabaseInvoiceRepository purity", () => {
   });
 
   it("does not import any codec implementation module", () => {
-    expect(src).not.toMatch(/InvoiceIssuedCodec|InvoiceVoidedCodec|InvoicePaymentAppliedCodec/);
+    expect(src).not.toMatch(
+      /InvoiceIssuedCodec|InvoiceVoidedCodec|InvoicePaymentAppliedCodec/,
+    );
   });
 
   it("does not import @supabase/* directly (depends only on injected client type)", () => {

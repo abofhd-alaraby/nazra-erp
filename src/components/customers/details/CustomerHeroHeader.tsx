@@ -7,8 +7,8 @@ import CustomerQuickHistory from "./CustomerQuickHistory";
 import type { Customer } from "@/lib/customerConstants";
 import type { Database } from "@/integrations/supabase/types";
 
-type Invoice = Database['public']['Tables']['invoices']['Row'];
-type Payment = Database['public']['Tables']['payments']['Row'];
+type Invoice = Database["public"]["Tables"]["invoices"]["Row"];
+type Payment = Database["public"]["Tables"]["payments"]["Row"];
 
 interface CustomerHeroHeaderProps {
   customer: Customer;
@@ -43,12 +43,30 @@ interface CustomerHeroHeaderProps {
 }
 
 export const CustomerHeroHeader = memo(function CustomerHeroHeader({
-  customer, customerId, invoices, payments,
-  onBack, onEdit, onNewInvoice, onStatement, onWhatsApp, onImageUpdate,
-  onPrev, onNext, hasPrev, hasNext,
-  currentBalance = 0, balanceIsDebit = false,
-  totalPurchases = 0, totalOutstanding = 0,
-  onNewPayment, onNewQuotation, onNewOrder, onNewCreditNote, onToggleActive, onChangeVip,
+  customer,
+  customerId,
+  invoices,
+  payments,
+  onBack,
+  onEdit,
+  onNewInvoice,
+  onStatement,
+  onWhatsApp,
+  onImageUpdate,
+  onPrev,
+  onNext,
+  hasPrev,
+  hasNext,
+  currentBalance = 0,
+  balanceIsDebit = false,
+  totalPurchases = 0,
+  totalOutstanding = 0,
+  onNewPayment,
+  onNewQuotation,
+  onNewOrder,
+  onNewCreditNote,
+  onToggleActive,
+  onChangeVip,
 }: CustomerHeroHeaderProps) {
   return (
     <>
@@ -60,44 +78,47 @@ export const CustomerHeroHeader = memo(function CustomerHeroHeader({
         hasNext={hasNext}
       />
 
-      <section className="border-y border-border bg-muted/20 py-6" aria-label="ملخص العميل">
-          <div className="flex flex-col lg:flex-row gap-6">
-            <HeroIdentity
-              customer={customer}
-              customerId={customerId}
-              onImageUpdate={onImageUpdate}
-              onWhatsApp={onWhatsApp}
-              onToggleActive={onToggleActive}
-              onChangeVip={onChangeVip}
-            />
+      <section
+        className="border-y border-border bg-muted/20 py-6"
+        aria-label="ملخص العميل"
+      >
+        <div className="flex flex-col lg:flex-row gap-6">
+          <HeroIdentity
+            customer={customer}
+            customerId={customerId}
+            onImageUpdate={onImageUpdate}
+            onWhatsApp={onWhatsApp}
+            onToggleActive={onToggleActive}
+            onChangeVip={onChangeVip}
+          />
 
-            <HeroActions
-              customer={customer}
-              invoices={invoices}
-              payments={payments}
-              onEdit={onEdit}
-              onNewInvoice={onNewInvoice}
-              onStatement={onStatement}
-              onNewPayment={onNewPayment}
-              onNewQuotation={onNewQuotation}
-              onNewOrder={onNewOrder}
-              onNewCreditNote={onNewCreditNote}
-            />
-          </div>
+          <HeroActions
+            customer={customer}
+            invoices={invoices}
+            payments={payments}
+            onEdit={onEdit}
+            onNewInvoice={onNewInvoice}
+            onStatement={onStatement}
+            onNewPayment={onNewPayment}
+            onNewQuotation={onNewQuotation}
+            onNewOrder={onNewOrder}
+            onNewCreditNote={onNewCreditNote}
+          />
+        </div>
 
-          {/* KPI Cards */}
-          <div className="my-4">
-            <CustomerKPICards
-              currentBalance={currentBalance}
-              balanceIsDebit={balanceIsDebit}
-              totalOutstanding={totalOutstanding}
-              totalPurchases={totalPurchases}
-              invoices={invoices}
-              payments={payments}
-            />
-          </div>
+        {/* KPI Cards */}
+        <div className="my-4">
+          <CustomerKPICards
+            currentBalance={currentBalance}
+            balanceIsDebit={balanceIsDebit}
+            totalOutstanding={totalOutstanding}
+            totalPurchases={totalPurchases}
+            invoices={invoices}
+            payments={payments}
+          />
+        </div>
 
-          <CustomerQuickHistory invoices={invoices} payments={payments} />
+        <CustomerQuickHistory invoices={invoices} payments={payments} />
       </section>
     </>
   );

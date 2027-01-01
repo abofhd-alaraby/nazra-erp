@@ -1,27 +1,40 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from '@/lib/router-compat';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { 
-  Loader2, 
-  FileSpreadsheet, 
-  FileText, 
-  Image, 
-  Upload, 
+import { useEffect, useState } from "react";
+import { useNavigate, useLocation } from "@/lib/router-compat";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Loader2,
+  FileSpreadsheet,
+  FileText,
+  Image,
+  Upload,
   Download,
   Table,
   Users,
   Package,
   FileCheck,
-  X
-} from '@/ui/icons';
-import { useFileHandling } from '@/hooks/useFileHandling';
-import { useLaunchQueue } from '@/hooks/useLaunchQueue';
+  X,
+} from "@/ui/icons";
+import { useFileHandling } from "@/hooks/useFileHandling";
+import { useLaunchQueue } from "@/hooks/useLaunchQueue";
 
 export default function OpenFilePage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { files, isProcessing, error, handleFiles, importToSystem, clearFiles } = useFileHandling();
+  const {
+    files,
+    isProcessing,
+    error,
+    handleFiles,
+    importToSystem,
+    clearFiles,
+  } = useFileHandling();
   const { launchParams, clearLaunchParams } = useLaunchQueue();
   const [initialized, setInitialized] = useState(false);
 
@@ -29,7 +42,7 @@ export default function OpenFilePage() {
     const initializeFiles = async () => {
       // Check for files from Launch Queue
       if (launchParams?.files?.length) {
-        const fileList = launchParams.files.map(f => f.file);
+        const fileList = launchParams.files.map((f) => f.file);
         await handleFiles(fileList);
         setInitialized(true);
         return;
@@ -44,7 +57,7 @@ export default function OpenFilePage() {
       }
 
       // Check for stored launch files
-      const storedFiles = sessionStorage.getItem('launchFiles');
+      const storedFiles = sessionStorage.getItem("launchFiles");
       if (storedFiles) {
         // Files metadata only - actual files handled by Launch Queue
         setInitialized(true);
@@ -60,13 +73,17 @@ export default function OpenFilePage() {
   }, [launchParams, location.state, handleFiles, initialized]);
 
   const getFileIcon = (type: string) => {
-    if (type.includes('spreadsheet') || type.includes('excel') || type.includes('csv')) {
+    if (
+      type.includes("spreadsheet") ||
+      type.includes("excel") ||
+      type.includes("csv")
+    ) {
       return FileSpreadsheet;
     }
-    if (type.includes('image')) {
+    if (type.includes("image")) {
       return Image;
     }
-    if (type.includes('pdf')) {
+    if (type.includes("pdf")) {
       return FileText;
     }
     return FileCheck;
@@ -81,7 +98,7 @@ export default function OpenFilePage() {
   const handleCancel = () => {
     clearFiles();
     clearLaunchParams();
-    navigate('/dashboard');
+    navigate("/dashboard");
   };
 
   if (isProcessing || !initialized) {
@@ -146,10 +163,11 @@ export default function OpenFilePage() {
         {/* Files List */}
         {files.map((file, index) => {
           const FileIcon = getFileIcon(file.type);
-          const isSpreadsheet = file.type.includes('spreadsheet') || 
-                                file.type.includes('csv') || 
-                                file.name.endsWith('.xlsx') ||
-                                file.name.endsWith('.xls');
+          const isSpreadsheet =
+            file.type.includes("spreadsheet") ||
+            file.type.includes("csv") ||
+            file.name.endsWith(".xlsx") ||
+            file.name.endsWith(".xls");
 
           return (
             <Card key={index}>
@@ -161,24 +179,27 @@ export default function OpenFilePage() {
                   <div className="flex-1">
                     <CardTitle className="text-lg">{file.name}</CardTitle>
                     <CardDescription>
-                      {file.type || 'نوع غير معروف'} • {formatFileSize(file.size)}
+                      {file.type || "نوع غير معروف"} •{" "}
+                      {formatFileSize(file.size)}
                     </CardDescription>
                   </div>
                 </div>
               </CardHeader>
-              
+
               <CardContent className="space-y-4">
                 {/* Preview */}
                 {file.preview && (
                   <div className="p-4 bg-muted rounded-lg">
-                    {file.type.includes('image') ? (
-                      <img 
-                        src={file.preview} 
+                    {file.type.includes("image") ? (
+                      <img
+                        src={file.preview}
                         alt={file.name}
                         className="max-w-full max-h-64 mx-auto rounded"
                       />
                     ) : (
-                      <p className="text-sm text-muted-foreground">{file.preview}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {file.preview}
+                      </p>
                     )}
                   </div>
                 )}
@@ -189,29 +210,35 @@ export default function OpenFilePage() {
                     <table className="w-full text-sm border-collapse">
                       <thead>
                         <tr className="bg-muted">
-                          {(file.data[0] as unknown[])?.slice(0, 5).map((header: unknown, i: number) => (
-                            <th key={i} className="p-2 text-start border">
-                              {String(header) || `عمود ${i + 1}`}
-                            </th>
-                          ))}
+                          {(file.data[0] as unknown[])
+                            ?.slice(0, 5)
+                            .map((header: unknown, i: number) => (
+                              <th key={i} className="p-2 text-start border">
+                                {String(header) || `عمود ${i + 1}`}
+                              </th>
+                            ))}
                           {(file.data[0] as unknown[])?.length > 5 && (
                             <th className="p-2 text-center border">...</th>
                           )}
                         </tr>
                       </thead>
                       <tbody>
-                        {(file.data as unknown[][]).slice(1, 4).map((row: unknown[], rowIndex: number) => (
-                          <tr key={rowIndex}>
-                            {row.slice(0, 5).map((cell: unknown, cellIndex: number) => (
-                              <td key={cellIndex} className="p-2 border">
-                                {String(cell) || '-'}
-                              </td>
-                            ))}
-                            {row.length > 5 && (
-                              <td className="p-2 text-center border">...</td>
-                            )}
-                          </tr>
-                        ))}
+                        {(file.data as unknown[][])
+                          .slice(1, 4)
+                          .map((row: unknown[], rowIndex: number) => (
+                            <tr key={rowIndex}>
+                              {row
+                                .slice(0, 5)
+                                .map((cell: unknown, cellIndex: number) => (
+                                  <td key={cellIndex} className="p-2 border">
+                                    {String(cell) || "-"}
+                                  </td>
+                                ))}
+                              {row.length > 5 && (
+                                <td className="p-2 text-center border">...</td>
+                              )}
+                            </tr>
+                          ))}
                       </tbody>
                     </table>
                     {file.data.length > 4 && (
@@ -227,25 +254,25 @@ export default function OpenFilePage() {
                   <div className="space-y-3 pt-4 border-t">
                     <p className="font-medium">استيراد البيانات إلى:</p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <Button 
+                      <Button
                         variant="outline"
-                        onClick={() => importToSystem(file, 'products')}
+                        onClick={() => importToSystem(file, "products")}
                         className="flex items-center gap-2"
                       >
                         <Package className="w-4 h-4" />
                         المنتجات
                       </Button>
-                      <Button 
+                      <Button
                         variant="outline"
-                        onClick={() => importToSystem(file, 'customers')}
+                        onClick={() => importToSystem(file, "customers")}
                         className="flex items-center gap-2"
                       >
                         <Users className="w-4 h-4" />
                         العملاء
                       </Button>
-                      <Button 
+                      <Button
                         variant="outline"
-                        onClick={() => importToSystem(file, 'invoices')}
+                        onClick={() => importToSystem(file, "invoices")}
                         className="flex items-center gap-2"
                       >
                         <Table className="w-4 h-4" />

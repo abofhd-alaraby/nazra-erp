@@ -18,11 +18,13 @@ export const supplierPaymentRepository = {
   async list(filters: SupplierPaymentFilters = {}) {
     let q = supabase
       .from("supplier_payments")
-      .select(`
+      .select(
+        `
         *,
         suppliers (id, name),
         purchase_orders (id, order_number)
-      `)
+      `,
+      )
       .order("payment_date", { ascending: false });
 
     if (filters.search?.trim()) {
@@ -30,7 +32,8 @@ export const supplierPaymentRepository = {
       q = q.or(`payment_number.ilike.%${s}%,reference_number.ilike.%${s}%`);
     }
     if (filters.supplierId) q = q.eq("supplier_id", filters.supplierId);
-    if (filters.purchaseOrderId) q = q.eq("purchase_order_id", filters.purchaseOrderId);
+    if (filters.purchaseOrderId)
+      q = q.eq("purchase_order_id", filters.purchaseOrderId);
 
     const { data, error } = await q;
     if (error) throw mapRepoError(error, "تعذّر تحميل مدفوعات الموردين.");

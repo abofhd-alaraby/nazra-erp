@@ -1,11 +1,14 @@
-import { useIsMobile } from '@/hooks/use-mobile';
-import { MobileListSkeleton, MobileStatSkeleton } from '@/components/mobile/MobileListSkeleton';
-import { TableSkeleton } from '@/components/ui/table-skeleton';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  MobileListSkeleton,
+  MobileStatSkeleton,
+} from "@/components/mobile/MobileListSkeleton";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface PageLoadingSkeletonProps {
-  type?: 'list' | 'table' | 'cards' | 'detail';
+  type?: "list" | "table" | "cards" | "detail";
   count?: number;
   showStats?: boolean;
   showSearch?: boolean;
@@ -14,7 +17,7 @@ interface PageLoadingSkeletonProps {
 }
 
 export function PageLoadingSkeleton({
-  type = 'list',
+  type = "list",
   count = 5,
   showStats = true,
   showSearch = true,
@@ -35,8 +38,8 @@ export function PageLoadingSkeleton({
       </div>
 
       {/* Stats Skeleton */}
-      {showStats && (
-        isMobile ? (
+      {showStats &&
+        (isMobile ? (
           <MobileStatSkeleton count={statsCount} />
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -54,8 +57,7 @@ export function PageLoadingSkeleton({
               </Card>
             ))}
           </div>
-        )
-      )}
+        ))}
 
       {/* Search Skeleton */}
       {showSearch && (
@@ -86,7 +88,7 @@ export function PageLoadingSkeleton({
 // Stats-only skeleton for horizontal scroll on mobile
 export function StatsLoadingSkeleton({ count = 4 }: { count?: number }) {
   const isMobile = useIsMobile();
-  
+
   if (isMobile) {
     return <MobileStatSkeleton count={count} />;
   }
@@ -113,7 +115,7 @@ export function StatsLoadingSkeleton({ count = 4 }: { count?: number }) {
 // List-only skeleton
 export function ListLoadingSkeleton({ count = 5 }: { count?: number }) {
   const isMobile = useIsMobile();
-  
+
   if (isMobile) {
     return <MobileListSkeleton count={count} />;
   }

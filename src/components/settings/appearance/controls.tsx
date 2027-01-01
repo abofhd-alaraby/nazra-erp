@@ -1,5 +1,5 @@
-import { Minus, Plus } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+import { Minus, Plus } from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 interface StepperProps {
   label: string;
@@ -11,7 +11,15 @@ interface StepperProps {
   onChange: (value: number) => void;
 }
 
-export function Stepper({ label, value, unit, min, max, step = 1, onChange }: StepperProps) {
+export function Stepper({
+  label,
+  value,
+  unit,
+  min,
+  max,
+  step = 1,
+  onChange,
+}: StepperProps) {
   const clamp = (next: number) => onChange(Math.min(max, Math.max(min, next)));
   return (
     <div className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1">
@@ -27,7 +35,11 @@ export function Stepper({ label, value, unit, min, max, step = 1, onChange }: St
         </button>
         <span className="min-w-12 text-center text-xs font-semibold tabular-nums text-foreground">
           {value}
-          {unit ? <span className="ms-0.5 font-normal text-muted-foreground">{unit}</span> : null}
+          {unit ? (
+            <span className="ms-0.5 font-normal text-muted-foreground">
+              {unit}
+            </span>
+          ) : null}
         </span>
         <button
           type="button"
@@ -52,7 +64,15 @@ interface SliderRowProps {
   onChange: (value: number) => void;
 }
 
-export function SliderRow({ label, value, min, max, step = 1, unit, onChange }: SliderRowProps) {
+export function SliderRow({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  unit,
+  onChange,
+}: SliderRowProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2 py-1">
       <span className="text-xs text-foreground">{label}</span>
@@ -67,7 +87,11 @@ export function SliderRow({ label, value, min, max, step = 1, unit, onChange }: 
       />
       <span className="w-12 text-end text-xs font-semibold tabular-nums text-foreground">
         {value}
-        {unit ? <span className="ms-0.5 font-normal text-muted-foreground">{unit}</span> : null}
+        {unit ? (
+          <span className="ms-0.5 font-normal text-muted-foreground">
+            {unit}
+          </span>
+        ) : null}
       </span>
     </div>
   );
@@ -77,10 +101,15 @@ interface SegmentedProps<T extends string | number> {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  size?: 'sm' | 'md';
+  size?: "sm" | "md";
 }
 
-export function Segmented<T extends string | number>({ options, value, onChange, size = 'sm' }: SegmentedProps<T>) {
+export function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+  size = "sm",
+}: SegmentedProps<T>) {
   return (
     <div className="flex flex-wrap overflow-hidden rounded-md border border-border">
       {options.map((option) => {
@@ -92,9 +121,11 @@ export function Segmented<T extends string | number>({ options, value, onChange,
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'transition',
-              size === 'sm' ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs',
-              active ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted',
+              "transition",
+              size === "sm" ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs",
+              active
+                ? "bg-primary text-primary-foreground"
+                : "bg-card text-muted-foreground hover:bg-muted",
             )}
           >
             {option.label}
@@ -108,7 +139,10 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 /** A colour code always reads left-to-right, even inside an RTL line. */
 export function Hex({ value }: { value: string }) {
   return (
-    <bdi dir="ltr" className="inline-block font-mono text-[inherit] tabular-nums">
+    <bdi
+      dir="ltr"
+      className="inline-block font-mono text-[inherit] tabular-nums"
+    >
       {value}
     </bdi>
   );

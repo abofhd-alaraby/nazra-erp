@@ -16,5 +16,7 @@ export class CounterIdPort implements IdPort {
 }
 
 /** Opaque tagged-string identity used by kernel consumers. */
-export type Id<Brand extends string = "Id"> = string & { readonly __brand: Brand };
+export type Id<Brand extends string = "Id"> = string & {
+  readonly __brand: Brand;
+};
 export const asId = <B extends string = "Id">(v: string): Id<B> => v as Id<B>;

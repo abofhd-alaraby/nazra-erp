@@ -54,7 +54,9 @@ export interface BaseRepository<T, F = unknown, S extends string = string> {
 // Helpers
 // ============================================
 
-export function buildRange(pagination?: RepoPagination): { from: number; to: number } | null {
+export function buildRange(
+  pagination?: RepoPagination,
+): { from: number; to: number } | null {
   if (!pagination) return null;
   const from = Math.max(0, (pagination.page - 1) * pagination.pageSize);
   const to = from + pagination.pageSize - 1;
@@ -67,7 +69,7 @@ const ARABIC_ERRORS: Record<string, string> = {
   "23503": "لا يمكن إتمام العملية: يوجد سجلات مرتبطة.",
   "23514": "البيانات لا تطابق قواعد التحقق.",
   "42501": "غير مصرّح بهذه العملية.",
-  "P0001": "العملية مرفوضة من قبل قواعد العمل.",
+  P0001: "العملية مرفوضة من قبل قواعد العمل.",
 };
 
 /**
@@ -78,8 +80,17 @@ const ARABIC_ERRORS: Record<string, string> = {
  * stack/details are captured for telemetry **without** ever leaking
  * into the Arabic toast shown to end-users.
  */
-function repoLogger(rawError: unknown, friendlyMessage: string, fallback: string): void {
-  const pg = rawError as Partial<PostgrestError> & { message?: string; code?: string; hint?: string; details?: string };
+function repoLogger(
+  rawError: unknown,
+  friendlyMessage: string,
+  fallback: string,
+): void {
+  const pg = rawError as Partial<PostgrestError> & {
+    message?: string;
+    code?: string;
+    hint?: string;
+    details?: string;
+  };
   const payload = {
     code: pg?.code,
     hint: pg?.hint,
@@ -95,10 +106,20 @@ function repoLogger(rawError: unknown, friendlyMessage: string, fallback: string
       return;
     }
     // Production: route through the safe error sink (no PII / no stack to user).
-    void import("@/lib/errorHandler").then(({ logErrorSafely }) => {
-      try { logErrorSafely("[repo]", rawError); } catch { /* never throw from logger */ }
-    }).catch(() => { /* swallow */ });
-  } catch { /* never throw from logger */ }
+    void import("@/lib/errorHandler")
+      .then(({ logErrorSafely }) => {
+        try {
+          logErrorSafely("[repo]", rawError);
+        } catch {
+          /* never throw from logger */
+        }
+      })
+      .catch(() => {
+        /* swallow */
+      });
+  } catch {
+    /* never throw from logger */
+  }
 }
 
 /**
@@ -107,9 +128,15 @@ function repoLogger(rawError: unknown, friendlyMessage: string, fallback: string
  * يُسجّل التفاصيل الأصلية عبر `repoLogger` المعزول قبل التغليف،
  * لإبقاء الـ stack بعيداً عن واجهة المستخدم.
  */
-export function mapRepoError(err: unknown, fallback = "تعذّر إتمام العملية."): Error {
+export function mapRepoError(
+  err: unknown,
+  fallback = "تعذّر إتمام العملية.",
+): Error {
   if (!err) return new Error(fallback);
-  const pgErr = err as Partial<PostgrestError> & { message?: string; code?: string };
+  const pgErr = err as Partial<PostgrestError> & {
+    message?: string;
+    code?: string;
+  };
   const arabic = pgErr.code ? ARABIC_ERRORS[pgErr.code] : undefined;
   const message = arabic ?? pgErr.message ?? fallback;
   repoLogger(err, message, fallback);

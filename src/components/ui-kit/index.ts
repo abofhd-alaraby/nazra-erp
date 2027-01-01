@@ -12,10 +12,13 @@
  * Wave 3 → Replace: migrate call sites to `src/ui/**`.
  * Wave 4 → Delete: this module is removed.
  */
-import { StandardFormDialog as _StandardFormDialog } from './StandardFormDialog';
-import { UnifiedStatsDisplay as _UnifiedStatsDisplay, type StatItem as _StatItem } from './UnifiedStatsDisplay';
-import { StandardPageHeader as _StandardPageHeader } from './StandardPageHeader';
-import { useDeleteConfirm as _useDeleteConfirm } from './useDeleteConfirm';
+import { StandardFormDialog as _StandardFormDialog } from "./StandardFormDialog";
+import {
+  UnifiedStatsDisplay as _UnifiedStatsDisplay,
+  type StatItem as _StatItem,
+} from "./UnifiedStatsDisplay";
+import { StandardPageHeader as _StandardPageHeader } from "./StandardPageHeader";
+import { useDeleteConfirm as _useDeleteConfirm } from "./useDeleteConfirm";
 
 // Dev-only, one-shot deprecation notice. No-op in production builds.
 if (import.meta.env?.DEV) {
@@ -26,7 +29,7 @@ if (import.meta.env?.DEV) {
     console.warn(
       "[ui-kit] `@/components/ui-kit/**` is deprecated (UX-3A Wave 2, ADR-0028). " +
         "Migrate to `@/ui/primitives/**` or `@/ui/composites/**`. " +
-        "This module will be removed in Wave 4."
+        "This module will be removed in Wave 4.",
     );
   }
 }

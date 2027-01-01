@@ -13,23 +13,39 @@
  *  6  رجّع سعر القائمة        → useInvoiceV5Items.resetToPriceList + ItemsCard
  *  7  sales rep, customer reference, balance before → after → CustomerCard
  *  8  WhatsApp from the screen, no thermal print → StickyBar
- *  9  density and order exactly as the mockup → styles/v5/invoice-v5-mockup.css
+ *  9  density and order exactly as the mockup → styles/v5/invoice-v5-screen.css
  *
  * Numbers are Latin, as the mockup prints them (see lib/invoices/v5/format.ts).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@/lib/router-compat';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/useAuth';
-import { useWhatsAppShare } from '@/hooks/useWhatsAppShare';
-import { saveInvoiceWithItems } from '@/lib/services/invoiceService';
-import { evaluateCreditLimit } from '@/lib/invoices/creditLimit';
-import { addDaysIso, dateSlash, round2, todayIso } from '@/lib/invoices/v5/format';
-import { buildReadiness, isInvoiceReady } from '@/lib/invoices/v5/readiness';
-import { appendTemplate, loadNoteTemplates } from '@/lib/invoices/v5/noteTemplates';
-import { probeV5Persistence, V5_PERSISTENCE_MISSING } from '@/lib/invoices/v5/capabilities';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@/lib/router-compat";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { useWhatsAppShare } from "@/hooks/useWhatsAppShare";
+import { saveInvoiceWithItems } from "@/lib/services/invoiceService";
+import { evaluateCreditLimit } from "@/lib/invoices/creditLimit";
+import {
+  addDaysIso,
+  dateSlash,
+  round2,
+  todayIso,
+} from "@/lib/invoices/v5/format";
+import { buildReadiness, isInvoiceReady } from "@/lib/invoices/v5/readiness";
+import {
+  appendTemplate,
+  loadNoteTemplates,
+} from "@/lib/invoices/v5/noteTemplates";
+import {
+  probeV5Persistence,
+  V5_PERSISTENCE_MISSING,
+} from "@/lib/invoices/v5/capabilities";
 import {
   listInvoiceCustomers,
   listInvoicePriceLists,
@@ -39,13 +55,13 @@ import {
   listPriceListEntries,
   listStock,
   peekNextInvoiceNumber,
-} from '@/application/queries/invoiceV5';
-import type { PaymentMethodValue } from '@/components/invoices/v5/CustomerCard';
-import type { ExtraDiscountMode } from '@/components/invoices/v5/SummaryRail';
-import { InvoiceV5View } from '@/components/invoices/v5/InvoiceV5View';
-import { useInvoiceV5Items } from '@/components/invoices/v5/useInvoiceV5Items';
-import { LivePreviewPanel } from '@/components/settings/ExportCenter/LivePreviewPanel';
-import { useLivePreviewProfile } from '@/components/settings/ExportCenter/useLivePreviewProfile';
+} from "@/application/queries/invoiceV5";
+import type { PaymentMethodValue } from "@/components/invoices/v5/CustomerCard";
+import type { ExtraDiscountMode } from "@/components/invoices/v5/SummaryRail";
+import { InvoiceV5View } from "@/components/invoices/v5/InvoiceV5View";
+import { useInvoiceV5Items } from "@/components/invoices/v5/useInvoiceV5Items";
+import { LivePreviewPanel } from "@/components/settings/ExportCenter/LivePreviewPanel";
+import { useLivePreviewProfile } from "@/components/settings/ExportCenter/useLivePreviewProfile";
 
 const VAT_RATE = 0.14;
 
@@ -56,52 +72,54 @@ export default function InvoiceV5Page() {
   const { shareViaWhatsApp } = useWhatsAppShare();
   const { profile: pdfProfile } = useLivePreviewProfile();
 
-  const [customerId, setCustomerId] = useState('');
+  const [customerId, setCustomerId] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(todayIso());
   const [dueDate, setDueDate] = useState(addDaysIso(todayIso(), 30));
   const [dueDateTouched, setDueDateTouched] = useState(false);
-  const [warehouseId, setWarehouseId] = useState('');
-  const [salesRepId, setSalesRepId] = useState('');
-  const [customerRef, setCustomerRef] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>('cash');
-  const [notes, setNotes] = useState('');
-  const [internalNotes, setInternalNotes] = useState('');
-  const [extraDiscountMode, setExtraDiscountMode] = useState<ExtraDiscountMode>('percent');
+  const [warehouseId, setWarehouseId] = useState("");
+  const [salesRepId, setSalesRepId] = useState("");
+  const [customerRef, setCustomerRef] = useState("");
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethodValue>("cash");
+  const [notes, setNotes] = useState("");
+  const [internalNotes, setInternalNotes] = useState("");
+  const [extraDiscountMode, setExtraDiscountMode] =
+    useState<ExtraDiscountMode>("percent");
   const [extraDiscountValue, setExtraDiscountValue] = useState(0);
-  const [creditReason, setCreditReason] = useState('');
+  const [creditReason, setCreditReason] = useState("");
   const [issuing, setIssuing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const { data: customers = [] } = useQuery({
-    queryKey: ['invoice-v5', 'customers'],
+    queryKey: ["invoice-v5", "customers"],
     queryFn: () => listInvoiceCustomers(),
   });
   const { data: products = [] } = useQuery({
-    queryKey: ['invoice-v5', 'products'],
+    queryKey: ["invoice-v5", "products"],
     queryFn: () => listInvoiceProducts(),
   });
   const { data: warehouses = [] } = useQuery({
-    queryKey: ['invoice-v5', 'warehouses'],
+    queryKey: ["invoice-v5", "warehouses"],
     queryFn: listInvoiceWarehouses,
   });
   const { data: salesReps = [] } = useQuery({
-    queryKey: ['invoice-v5', 'reps'],
+    queryKey: ["invoice-v5", "reps"],
     queryFn: listInvoiceSalesReps,
   });
   const { data: priceLists = [] } = useQuery({
-    queryKey: ['invoice-v5', 'price-lists'],
+    queryKey: ["invoice-v5", "price-lists"],
     queryFn: listInvoicePriceLists,
   });
   const { data: templates = [] } = useQuery({
-    queryKey: ['invoice-v5', 'note-templates'],
+    queryKey: ["invoice-v5", "note-templates"],
     queryFn: loadNoteTemplates,
   });
   const { data: suggestedNumber = null } = useQuery({
-    queryKey: ['invoice-v5', 'next-number'],
+    queryKey: ["invoice-v5", "next-number"],
     queryFn: peekNextInvoiceNumber,
   });
   const { data: persistence = V5_PERSISTENCE_MISSING } = useQuery({
-    queryKey: ['invoice-v5', 'persistence'],
+    queryKey: ["invoice-v5", "persistence"],
     queryFn: probeV5Persistence,
     staleTime: 5 * 60 * 1000,
   });
@@ -109,22 +127,29 @@ export default function InvoiceV5Page() {
   const customer = customers.find((option) => option.id === customerId) ?? null;
 
   const { data: listEntries = [] } = useQuery({
-    queryKey: ['invoice-v5', 'price-list-entries', customer?.price_list_id ?? 'none'],
+    queryKey: [
+      "invoice-v5",
+      "price-list-entries",
+      customer?.price_list_id ?? "none",
+    ],
     queryFn: () => listPriceListEntries(customer!.price_list_id!),
     enabled: Boolean(customer?.price_list_id),
   });
 
   const effectiveWarehouseId =
-    warehouseId || warehouses.find((store) => store.is_active !== false)?.id || '';
+    warehouseId ||
+    warehouses.find((store) => store.is_active !== false)?.id ||
+    "";
 
   const { data: stock = [] } = useQuery({
-    queryKey: ['invoice-v5', 'stock', effectiveWarehouseId],
+    queryKey: ["invoice-v5", "stock", effectiveWarehouseId],
     queryFn: () => listStock(effectiveWarehouseId || null),
     enabled: Boolean(effectiveWarehouseId),
   });
 
   const priceListName =
-    priceLists.find((list) => list.id === customer?.price_list_id)?.name ?? null;
+    priceLists.find((list) => list.id === customer?.price_list_id)?.name ??
+    null;
 
   const {
     lines,
@@ -138,18 +163,31 @@ export default function InvoiceV5Page() {
   } = useInvoiceV5Items();
 
   const extraDiscount = useMemo(() => {
-    if (extraDiscountMode === 'percent') {
+    if (extraDiscountMode === "percent") {
       const base = totals.subtotal - totals.itemsDiscount;
       return round2((base * extraDiscountValue) / 100);
     }
     return round2(extraDiscountValue);
-  }, [extraDiscountMode, extraDiscountValue, totals.itemsDiscount, totals.subtotal]);
+  }, [
+    extraDiscountMode,
+    extraDiscountValue,
+    totals.itemsDiscount,
+    totals.subtotal,
+  ]);
 
   const finalTotals = useMemo(() => {
-    const net = round2(Math.max(0, totals.subtotal - totals.itemsDiscount - extraDiscount));
+    const net = round2(
+      Math.max(0, totals.subtotal - totals.itemsDiscount - extraDiscount),
+    );
     const tax = round2(net * VAT_RATE);
     const total = round2(net + tax);
-    return { ...totals, net, tax, total, remaining: round2(total - totals.paid) };
+    return {
+      ...totals,
+      net,
+      tax,
+      total,
+      remaining: round2(total - totals.paid),
+    };
   }, [totals, extraDiscount]);
 
   const credit = useMemo(
@@ -160,14 +198,25 @@ export default function InvoiceV5Page() {
         newAmount: finalTotals.total,
         paymentMethod,
       }),
-    [customer?.credit_limit, customer?.current_balance, finalTotals.total, paymentMethod],
+    [
+      customer?.credit_limit,
+      customer?.current_balance,
+      finalTotals.total,
+      paymentMethod,
+    ],
   );
 
   const overStockLines = useMemo(
     () =>
       lines
-        .filter((line) => line.available != null && line.quantity > line.available)
-        .map((line) => ({ name: line.name, available: line.available ?? 0, quantity: line.quantity })),
+        .filter(
+          (line) => line.available != null && line.quantity > line.available,
+        )
+        .map((line) => ({
+          name: line.name,
+          available: line.available ?? 0,
+          quantity: line.quantity,
+        })),
     [lines],
   );
 
@@ -180,8 +229,11 @@ export default function InvoiceV5Page() {
         dueDate: dueDate || null,
         dueDateLabel: dateSlash(dueDate),
         overStockLines,
-        warehouseName: warehouses.find((store) => store.id === effectiveWarehouseId)?.name ?? null,
-        salesRepName: salesReps.find((rep) => rep.id === salesRepId)?.full_name ?? null,
+        warehouseName:
+          warehouses.find((store) => store.id === effectiveWarehouseId)?.name ??
+          null,
+        salesRepName:
+          salesReps.find((rep) => rep.id === salesRepId)?.full_name ?? null,
         warehousePersistable: persistence.invoiceWarehouse,
         salesRepPersistable: persistence.salesRep,
       }),
@@ -211,7 +263,13 @@ export default function InvoiceV5Page() {
   useEffect(() => {
     const preferred = customer?.preferred_payment_method;
     if (!preferred) return;
-    const known: PaymentMethodValue[] = ['cash', 'bank_transfer', 'credit', 'advance_payment', 'installment'];
+    const known: PaymentMethodValue[] = [
+      "cash",
+      "bank_transfer",
+      "credit",
+      "advance_payment",
+      "installment",
+    ];
     if (known.includes(preferred as PaymentMethodValue)) {
       setPaymentMethod(preferred as PaymentMethodValue);
     }
@@ -222,23 +280,32 @@ export default function InvoiceV5Page() {
       const product = products.find((item) => item.id === productId);
       if (!product) return;
       const entry = listEntries.find((item) => item.product_id === productId);
-      const available = stock.find((row) => row.product_id === productId)?.quantity ?? null;
-      addLine({ product, unit: product.unit, available, entry, listName: priceListName });
+      const available =
+        stock.find((row) => row.product_id === productId)?.quantity ?? null;
+      addLine({
+        product,
+        unit: product.unit,
+        available,
+        entry,
+        listName: priceListName,
+      });
     },
     [products, listEntries, stock, priceListName, addLine],
   );
 
   const jumpTo = useCallback((target: string) => {
-    document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document
+      .getElementById(target)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
 
   const handleWhatsApp = useCallback(() => {
     shareViaWhatsApp({
-      documentNumber: suggestedNumber ?? 'فاتورة جديدة',
-      customerName: customer?.name ?? 'العميل',
+      documentNumber: suggestedNumber ?? "فاتورة جديدة",
+      customerName: customer?.name ?? "العميل",
       customerPhone: customer?.phone ?? null,
       totalAmount: finalTotals.total,
-      documentType: 'invoice',
+      documentType: "invoice",
       dueDate: dueDate || null,
       items: lines.map((line, index) => ({
         name: line.name,
@@ -246,38 +313,47 @@ export default function InvoiceV5Page() {
         price: lineTotals[index] ?? 0,
       })),
     });
-  }, [shareViaWhatsApp, suggestedNumber, customer, finalTotals.total, dueDate, lines, lineTotals]);
+  }, [
+    shareViaWhatsApp,
+    suggestedNumber,
+    customer,
+    finalTotals.total,
+    dueDate,
+    lines,
+    lineTotals,
+  ]);
 
   const handleIssue = useCallback(async () => {
     if (!customer) {
-      toast({ title: 'العميل مطلوب', variant: 'destructive' });
-      jumpTo('nzv5-customer');
+      toast({ title: "العميل مطلوب", variant: "destructive" });
+      jumpTo("nzv5-customer");
       return;
     }
     if (!lines.length) {
-      toast({ title: 'أضف صنفًا واحدًا على الأقل', variant: 'destructive' });
-      jumpTo('nzv5-items');
+      toast({ title: "أضف صنفًا واحدًا على الأقل", variant: "destructive" });
+      jumpTo("nzv5-items");
       return;
     }
     if (!dueDate) {
-      toast({ title: 'تاريخ الاستحقاق مطلوب', variant: 'destructive' });
-      jumpTo('nzv5-due');
+      toast({ title: "تاريخ الاستحقاق مطلوب", variant: "destructive" });
+      jumpTo("nzv5-due");
       return;
     }
     // item 1: a credit or installment invoice over the limit cannot be issued
     if (credit.blocked && !persistence.creditOverrideReason) {
       toast({
-        title: 'السبب لسه مش بيتحفظ',
-        description: 'عمود credit_override_reason لسه مش موجود — السبب مش هيتحفظ',
-        variant: 'destructive',
+        title: "السبب لسه مش بيتحفظ",
+        description:
+          "عمود credit_override_reason لسه مش موجود — السبب مش هيتحفظ",
+        variant: "destructive",
       });
       return;
     }
     if (credit.blocked && !creditReason.trim()) {
       toast({
-        title: 'الفاتورة تتجاوز حد الائتمان',
-        description: 'اكتب سبب التجاوز أو رقم الموافقة في الشريط السفلي',
-        variant: 'destructive',
+        title: "الفاتورة تتجاوز حد الائتمان",
+        description: "اكتب سبب التجاوز أو رقم الموافقة في الشريط السفلي",
+        variant: "destructive",
       });
       return;
     }
@@ -308,8 +384,8 @@ export default function InvoiceV5Page() {
           discount_amount: round2(finalTotals.itemsDiscount + extraDiscount),
           tax_amount: finalTotals.tax,
           total_amount: finalTotals.total,
-          status: 'pending',
-          payment_status: 'pending',
+          status: "pending",
+          payment_status: "pending",
           created_by: user?.id ?? null,
         },
         items: lines.map((line, index) => ({
@@ -320,11 +396,19 @@ export default function InvoiceV5Page() {
           total_price: lineTotals[index] ?? 0,
         })),
       });
-      toast({ title: 'تم حفظ الفاتورة', description: suggestedNumber ?? undefined });
+      toast({
+        title: "تم حفظ الفاتورة",
+        description: suggestedNumber ?? undefined,
+      });
       navigate(`/invoices/${invoiceId}`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'تعذّر حفظ الفاتورة';
-      toast({ title: 'لم تُحفظ الفاتورة', description: message, variant: 'destructive' });
+      const message =
+        error instanceof Error ? error.message : "تعذّر حفظ الفاتورة";
+      toast({
+        title: "لم تُحفظ الفاتورة",
+        description: message,
+        variant: "destructive",
+      });
     } finally {
       setIssuing(false);
     }
@@ -353,7 +437,7 @@ export default function InvoiceV5Page() {
   ]);
 
   const previewDocument = {
-    title: 'فاتورة',
+    title: "فاتورة",
     number: suggestedNumber,
     companyName: null,
     lines: lines.map((line, index) => ({
@@ -390,11 +474,13 @@ export default function InvoiceV5Page() {
       credit={credit}
       balanceAfter={round2(
         (customer?.current_balance ?? 0) +
-          (paymentMethod === 'credit' || paymentMethod === 'installment' ? finalTotals.total : 0),
+          (paymentMethod === "credit" || paymentMethod === "installment"
+            ? finalTotals.total
+            : 0),
       )}
       lastPaymentLabel={
         customer?.preferred_payment_method
-          ? `آخر طريقة دفع: ${customer.preferred_payment_method === 'cash' ? 'نقدي' : customer.preferred_payment_method}`
+          ? `آخر طريقة دفع: ${customer.preferred_payment_method === "cash" ? "نقدي" : customer.preferred_payment_method}`
           : null
       }
       lines={lines}
@@ -411,7 +497,9 @@ export default function InvoiceV5Page() {
       internalNotes={internalNotes}
       onInternalNotesChange={setInternalNotes}
       templates={templates}
-      onUseTemplate={(template) => setNotes((current) => appendTemplate(current, template))}
+      onUseTemplate={(template) =>
+        setNotes((current) => appendTemplate(current, template))
+      }
       totals={finalTotals}
       extraDiscountMode={extraDiscountMode}
       extraDiscountValue={extraDiscountValue}
@@ -419,7 +507,10 @@ export default function InvoiceV5Page() {
       onExtraDiscountValueChange={setExtraDiscountValue}
       vatRate={VAT_RATE}
       overStockCount={overStockLines.length}
-      warehouseName={warehouses.find((store) => store.id === effectiveWarehouseId)?.name ?? null}
+      warehouseName={
+        warehouses.find((store) => store.id === effectiveWarehouseId)?.name ??
+        null
+      }
       checks={checks}
       onJump={jumpTo}
       ready={ready}
@@ -434,7 +525,7 @@ export default function InvoiceV5Page() {
       onIssue={handleIssue}
       issuing={issuing}
       suggestedNumber={suggestedNumber}
-      onCancel={() => navigate('/invoices')}
+      onCancel={() => navigate("/invoices")}
       preview={
         <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
           <DialogContent className="max-w-4xl">
@@ -442,9 +533,15 @@ export default function InvoiceV5Page() {
               <DialogTitle>معاينة A4</DialogTitle>
             </DialogHeader>
             {pdfProfile ? (
-              <LivePreviewPanel profile={pdfProfile} height={720} document={previewDocument} />
+              <LivePreviewPanel
+                profile={pdfProfile}
+                height={720}
+                document={previewDocument}
+              />
             ) : (
-              <p className="text-sm text-muted-foreground">ملف الطباعة لسه بيتحمّل...</p>
+              <p className="text-sm text-muted-foreground">
+                ملف الطباعة لسه بيتحمّل...
+              </p>
             )}
           </DialogContent>
         </Dialog>

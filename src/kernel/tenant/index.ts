@@ -13,7 +13,9 @@ export interface TenantContext {
 }
 
 /** A tenant id whose value came from the server, never from client state. */
-export type ServerDerivedTenantId = string & { readonly __serverDerived: unique symbol };
+export type ServerDerivedTenantId = string & {
+  readonly __serverDerived: unique symbol;
+};
 
 /** Mark a value as server-derived. Call ONLY with an RPC/JWT-sourced value. */
 export function fromServer(tenantId: string): ServerDerivedTenantId {

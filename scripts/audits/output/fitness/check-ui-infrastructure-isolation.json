@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "fitness": "check-ui-infrastructure-isolation",
-  "adr": "ADR-0011",
-  "scannedFiles": 79,
-  "violations": [],
-  "pass": true
-}

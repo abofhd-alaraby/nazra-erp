@@ -1,6 +1,6 @@
-import React, { memo } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import React, { memo } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   TrendingUp,
   Wallet,
@@ -11,13 +11,14 @@ import {
   Hourglass,
   Percent,
   LucideIcon,
-} from '@/ui/icons';
-import { cn } from '@/lib/utils';
-import { useNavigate } from '@/lib/router-compat';
-import { prefetchByPath } from '@/lib/prefetch';
-import { DashboardChip } from './_shared/DashboardChip';
-import { formatCompactEGP, formatEGP } from '@/lib/format/money';
-import { useSectionAccess } from '@/hooks/useSectionAccess';
+} from "@/ui/icons";
+import { cn } from "@/lib/utils";
+import { useNavigate } from "@/lib/router-compat";
+import { prefetchByPath } from "@/lib/prefetch";
+import { DashboardChip } from "./_shared/DashboardChip";
+import { formatCompactEGP, formatEGP } from "@/lib/format/money";
+import { BasisNote } from "@/components/reports/BasisNote";
+import { useSectionAccess } from "@/hooks/useSectionAccess";
 
 export interface FinancialKPIData {
   todayRevenue: number;
@@ -44,27 +45,45 @@ interface KpiCard {
   /** exact amount shown on hover for compact money values */
   exact?: string;
   icon: LucideIcon;
-  tone: 'primary' | 'success' | 'warning' | 'destructive' | 'info';
+  tone: "primary" | "success" | "warning" | "destructive" | "info";
   href?: string;
   hint?: string;
 }
 
-const fmtCurrency = (n: number) =>
-  formatCompactEGP(n);
+const fmtCurrency = (n: number) => formatCompactEGP(n);
 
-const toneClasses: Record<KpiCard['tone'], { ring: string; icon: string; bg: string }> = {
-  primary: { ring: 'border-primary/20', icon: 'text-primary-text', bg: 'bg-primary/10' },
-  success: { ring: 'border-success/20', icon: 'text-success', bg: 'bg-success/10' },
-  warning: { ring: 'border-warning/20', icon: 'text-warning', bg: 'bg-warning/10' },
-  destructive: {
-    ring: 'border-destructive/30',
-    icon: 'text-destructive',
-    bg: 'bg-destructive/10',
+const toneClasses: Record<
+  KpiCard["tone"],
+  { ring: string; icon: string; bg: string }
+> = {
+  primary: {
+    ring: "border-primary/20",
+    icon: "text-primary-text",
+    bg: "bg-primary/10",
   },
-  info: { ring: 'border-accent/30', icon: 'text-accent-foreground', bg: 'bg-accent/40' },
+  success: {
+    ring: "border-success/20",
+    icon: "text-success",
+    bg: "bg-success/10",
+  },
+  warning: {
+    ring: "border-warning/20",
+    icon: "text-warning",
+    bg: "bg-warning/10",
+  },
+  destructive: {
+    ring: "border-destructive/30",
+    icon: "text-destructive",
+    bg: "bg-destructive/10",
+  },
+  info: {
+    ring: "border-accent/30",
+    icon: "text-accent-foreground",
+    bg: "bg-accent/40",
+  },
 };
 
-const MONEY_RESTRICTED_LABEL = 'مش من حقك تشوف المبالغ';
+const MONEY_RESTRICTED_LABEL = "مش من حقك تشوف المبالغ";
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
@@ -75,26 +94,43 @@ const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   return (
     <Card
       className={cn(
-        'border transition-all hover:shadow-md',
+        "border transition-all hover:shadow-md",
         tone.ring,
-        clickable && 'cursor-pointer hover:-translate-y-0.5'
+        clickable && "cursor-pointer hover:-translate-y-0.5",
       )}
       onClick={clickable ? () => navigate(card.href!) : undefined}
-      onMouseEnter={clickable ? () => prefetchByPath(card.href!.split('?')[0]) : undefined}
-      onTouchStart={clickable ? () => prefetchByPath(card.href!.split('?')[0]) : undefined}
-      onFocus={clickable ? () => prefetchByPath(card.href!.split('?')[0]) : undefined}
-      role={clickable ? 'button' : undefined}
+      onMouseEnter={
+        clickable ? () => prefetchByPath(card.href!.split("?")[0]) : undefined
+      }
+      onTouchStart={
+        clickable ? () => prefetchByPath(card.href!.split("?")[0]) : undefined
+      }
+      onFocus={
+        clickable ? () => prefetchByPath(card.href!.split("?")[0]) : undefined
+      }
+      role={clickable ? "button" : undefined}
       tabIndex={clickable ? 0 : undefined}
     >
       <CardContent className="p-2 sm:p-4 flex items-start gap-2 sm:gap-3">
-        <div className={cn('p-1.5 sm:p-2.5 rounded-lg shrink-0', tone.bg)}>
-          <Icon className={cn('h-3.5 w-3.5 sm:h-5 sm:w-5', tone.icon)} />
+        <div className={cn("p-1.5 sm:p-2.5 rounded-lg shrink-0", tone.bg)}>
+          <Icon className={cn("h-3.5 w-3.5 sm:h-5 sm:w-5", tone.icon)} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-3xs sm:text-xs text-muted-foreground truncate leading-tight">{card.label}</p>
-          <p data-amount={card.exact !== undefined ? "" : undefined} title={card.exact} dir={card.exact && card.value !== '—' ? "ltr" : undefined} className="text-sm sm:text-xl font-bold mt-0.5 truncate tabular-nums leading-tight">{card.value}</p>
+          <p className="text-3xs sm:text-xs text-muted-foreground truncate leading-tight">
+            {card.label}
+          </p>
+          <p
+            data-amount={card.exact !== undefined ? "" : undefined}
+            title={card.exact}
+            dir={card.exact && card.value !== "—" ? "ltr" : undefined}
+            className="text-sm sm:text-lg xl:text-xl font-bold mt-0.5 whitespace-nowrap tabular-nums leading-tight"
+          >
+            {card.value}
+          </p>
           {card.hint && (
-            <p className="text-3xs sm:text-2xs text-muted-foreground mt-0.5 truncate leading-tight">{card.hint}</p>
+            <p className="text-3xs sm:text-2xs text-muted-foreground mt-0.5 truncate leading-tight">
+              {card.hint}
+            </p>
           )}
         </div>
       </CardContent>
@@ -111,19 +147,19 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   // the treasury page itself was closed. Each card now follows the same effective
   // permission source as the page guards.
   const { can, isAdmin } = useSectionAccess();
-  const canFinancials = can('accounting', 'view') || can('reports', 'view');
-  const canTreasury = can('treasury', 'view');
-  const canMargin = isAdmin || can('accounting', 'view');
+  const canFinancials = can("accounting", "view") || can("reports", "view");
+  const canTreasury = can("treasury", "view");
+  const canMargin = isAdmin || can("accounting", "view");
   const FINANCIAL_LABELS = new Set([
-    'إيرادات اليوم',
-    'إيرادات الشهر',
-    'مستحقات العملاء',
-    'متأخرات',
-    'DSO (متوسط التحصيل)',
+    "إيرادات اليوم",
+    "إيرادات الشهر",
+    "مستحقات العملاء",
+    "متأخرات",
+    "DSO (متوسط التحصيل)",
   ]);
   const cardAllowed = (label: string) => {
-    if (label === 'رصيد الخزينة') return canTreasury;
-    if (label === 'هامش الربح (شهري)') return canMargin;
+    if (label === "رصيد الخزينة") return canTreasury;
+    if (label === "هامش الربح (شهري)") return canMargin;
     if (FINANCIAL_LABELS.has(label)) return canFinancials;
     return true;
   };
@@ -137,7 +173,7 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
           ))}
         </div>
         {/* Desktop: card grid skeleton */}
-        <div className="hidden md:grid md:grid-cols-4 lg:grid-cols-8 gap-3">
+        <div className="hidden md:grid md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-[92px] rounded-lg" />
           ))}
@@ -150,70 +186,84 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
 
   const cards: KpiCard[] = [
     {
-      label: 'إيرادات اليوم',
+      label: "إيرادات اليوم",
       value: fmtCurrency(data.todayRevenue),
       exact: formatEGP(data.todayRevenue),
       icon: TrendingUp,
-      tone: 'primary',
-      href: '/invoices',
+      tone: "primary",
+      href: "/invoices",
     },
     {
-      label: 'إيرادات الشهر',
+      label: "إيرادات الشهر",
       value: fmtCurrency(data.mtdRevenue),
       exact: formatEGP(data.mtdRevenue),
       icon: Banknote,
-      tone: 'success',
-      href: '/reports',
+      tone: "success",
+      href: "/reports",
     },
     {
-      label: 'هامش الربح (شهري)',
+      label: "هامش الربح (شهري)",
       value: `${data.grossMarginPct}%`,
       icon: Percent,
-      tone: data.grossMarginPct >= 20 ? 'success' : data.grossMarginPct >= 10 ? 'warning' : 'destructive',
-      href: '/reports',
+      tone:
+        data.grossMarginPct >= 20
+          ? "success"
+          : data.grossMarginPct >= 10
+            ? "warning"
+            : "destructive",
+      href: "/reports",
       hint: fmtCurrency(data.grossMarginValue),
     },
     {
-      label: 'مستحقات العملاء',
+      label: "مستحقات العملاء",
       value: fmtCurrency(data.outstandingAR),
       exact: formatEGP(data.outstandingAR),
       icon: Wallet,
-      tone: 'info',
-      href: '/invoices?filter=unpaid',
+      tone: "info",
+      href: "/invoices?filter=unpaid",
     },
     {
-      label: 'متأخرات',
+      label: "متأخرات",
       value: fmtCurrency(data.overdueAR),
       exact: formatEGP(data.overdueAR),
       icon: AlertTriangle,
-      tone: data.overdueAR > 0 ? 'destructive' : 'success',
-      href: '/invoices?filter=overdue',
-      hint: data.overdueAR > 0 ? 'يحتاج متابعة' : 'لا توجد متأخرات',
+      tone: data.overdueAR > 0 ? "destructive" : "success",
+      href: "/invoices?filter=overdue",
+      hint: data.overdueAR > 0 ? "يحتاج متابعة" : "لا توجد متأخرات",
     },
     {
-      label: 'DSO (متوسط التحصيل)',
-      value: data.dsoDays == null ? '—' : `${Math.round(data.dsoDays)} يوم`,
-      ...(data.dsoDays == null ? { exact: 'لا توجد مبيعات كافية في آخر 90 يوم لحساب متوسط التحصيل' } : {}),
+      label: "DSO (متوسط التحصيل)",
+      value: data.dsoDays == null ? "—" : `${Math.round(data.dsoDays)} يوم`,
+      ...(data.dsoDays == null
+        ? { exact: "لا توجد مبيعات كافية في آخر 90 يوم لحساب متوسط التحصيل" }
+        : {}),
       icon: Hourglass,
-      tone: data.dsoDays == null ? 'info' : data.dsoDays <= 30 ? 'success' : data.dsoDays <= 60 ? 'warning' : 'destructive',
-      href: '/reports',
-      hint: 'آخر 90 يوم',
+      tone:
+        data.dsoDays == null
+          ? "info"
+          : data.dsoDays <= 30
+            ? "success"
+            : data.dsoDays <= 60
+              ? "warning"
+              : "destructive",
+      href: "/reports",
+      hint: "آخر 90 يوم",
     },
     {
-      label: 'رصيد الخزينة',
+      label: "رصيد الخزينة",
       value: fmtCurrency(data.cashBalance),
       exact: formatEGP(data.cashBalance),
       icon: Wallet,
-      tone: 'success',
-      href: '/treasury',
+      tone: "success",
+      href: "/treasury",
     },
     {
-      label: 'بانتظار الاعتماد',
+      label: "بانتظار الاعتماد",
       value: String(data.pendingApprovals),
       icon: data.pendingApprovals > 0 ? Clock : CheckCircle2,
-      tone: data.pendingApprovals > 0 ? 'warning' : 'success',
-      href: '/invoices?approval=pending',
-      hint: data.pendingApprovals > 0 ? 'فواتير تنتظر' : 'كل شيء معتمد',
+      tone: data.pendingApprovals > 0 ? "warning" : "success",
+      href: "/invoices?approval=pending",
+      hint: data.pendingApprovals > 0 ? "فواتير تنتظر" : "كل شيء معتمد",
     },
   ];
 
@@ -221,22 +271,28 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   // the card says why instead of showing 0, which would read as a real balance.
   const withRestriction: KpiCard[] = data.moneyRestricted
     ? cards.map((c) =>
-        c.label === 'بانتظار الاعتماد'
+        c.label === "بانتظار الاعتماد"
           ? c
-          : { label: c.label, value: MONEY_RESTRICTED_LABEL, icon: c.icon, tone: c.tone, href: c.href },
+          : {
+              label: c.label,
+              value: MONEY_RESTRICTED_LABEL,
+              icon: c.icon,
+              tone: c.tone,
+              href: c.href,
+            },
       )
     : cards;
 
   // Mobile labels (shorter) for chip strip
   const mobileLabels: Record<string, string> = {
-    'إيرادات اليوم': 'اليوم',
-    'إيرادات الشهر': 'الشهر',
-    'هامش الربح (شهري)': 'الهامش',
-    'مستحقات العملاء': 'مستحقات',
-    'متأخرات': 'متأخرات',
-    'DSO (متوسط التحصيل)': 'DSO',
-    'رصيد الخزينة': 'الخزينة',
-    'بانتظار الاعتماد': 'اعتمادات',
+    "إيرادات اليوم": "اليوم",
+    "إيرادات الشهر": "الشهر",
+    "هامش الربح (شهري)": "الهامش",
+    "مستحقات العملاء": "مستحقات",
+    متأخرات: "متأخرات",
+    "DSO (متوسط التحصيل)": "DSO",
+    "رصيد الخزينة": "الخزينة",
+    "بانتظار الاعتماد": "اعتمادات",
   };
 
   const visibleCards = withRestriction.filter((c) => cardAllowed(c.label));
@@ -258,11 +314,14 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
       </div>
 
       {/* Desktop: original card grid */}
-      <div className="hidden md:grid md:grid-cols-4 lg:grid-cols-8 gap-3">
+      {/* Cards keep a floor width of 11rem, so a card never squeezes its amount
+          into an ellipsis: the row wraps to a second line instead. */}
+      <div className="hidden md:grid md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
         {visibleCards.map((c) => (
           <KpiCardView key={c.label} card={c} />
         ))}
       </div>
+      <BasisNote figure="salesOutstanding" className="hidden md:block mt-1" />
     </>
   );
 });

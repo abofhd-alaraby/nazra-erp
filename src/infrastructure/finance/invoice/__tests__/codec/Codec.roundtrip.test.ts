@@ -22,7 +22,10 @@ import {
   InvoiceVoidedCodecV1,
   createDefaultInvoiceCodecRegistry,
 } from "../../codec";
-import { ApplyInvoicePaymentHandler, VoidInvoiceHandler } from "@/application/finance";
+import {
+  ApplyInvoicePaymentHandler,
+  VoidInvoiceHandler,
+} from "@/application/finance";
 
 async function buildFullStream() {
   const { repository, clock, idPort } = makeDeps();

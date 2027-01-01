@@ -31,7 +31,10 @@ describe("design tokens — freeze v1", () => {
   });
 
   it("typography scale carries 2xs = 11px for compact tables", () => {
-    expect(tokens.typography.fontSize["2xs"]).toEqual(["0.6875rem", { lineHeight: "1rem" }]);
+    expect(tokens.typography.fontSize["2xs"]).toEqual([
+      "0.6875rem",
+      { lineHeight: "1rem" },
+    ]);
   });
 
   it("public elevation tokens exist", () => {

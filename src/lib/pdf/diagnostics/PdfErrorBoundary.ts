@@ -6,14 +6,14 @@
  * UIs can show actionable Arabic messages without inspecting stacks.
  */
 export type PdfErrorCode =
-  | 'timeout'
-  | 'font-load'
-  | 'asset-load'
-  | 'dom-unavailable'
-  | 'engine-missing'
-  | 'invalid-payload'
-  | 'oom'
-  | 'unknown';
+  | "timeout"
+  | "font-load"
+  | "asset-load"
+  | "dom-unavailable"
+  | "engine-missing"
+  | "invalid-payload"
+  | "oom"
+  | "unknown";
 
 export interface PdfError {
   code: PdfErrorCode;
@@ -48,28 +48,48 @@ function readMemoryMb(): number | undefined {
 export function classifyPdfError(err: unknown): PdfError {
   const msg = err instanceof Error ? err.message : String(err);
   const lower = msg.toLowerCase();
-  if (lower.includes('timeout') || lower.includes('timed out')) {
-    return { code: 'timeout', message: 'انتهت مهلة توليد الملف', cause: err };
+  if (lower.includes("timeout") || lower.includes("timed out")) {
+    return { code: "timeout", message: "انتهت مهلة توليد الملف", cause: err };
   }
-  if (lower.includes('font')) {
-    return { code: 'font-load', message: 'تعذّر تحميل الخط العربي', cause: err };
+  if (lower.includes("font")) {
+    return { code: "font-load", message: "تعذّر تحميل الخط العربي", cause: err };
   }
-  if (lower.includes('html2pdf') || lower.includes('jspdf')) {
-    return { code: 'engine-missing', message: 'محرك التوليد غير متاح', cause: err };
+  if (lower.includes("html2pdf") || lower.includes("jspdf")) {
+    return {
+      code: "engine-missing",
+      message: "محرك التوليد غير متاح",
+      cause: err,
+    };
   }
-  if (lower.includes('dom') || lower.includes('document')) {
-    return { code: 'dom-unavailable', message: 'بيئة العرض غير مدعومة', cause: err };
+  if (lower.includes("dom") || lower.includes("document")) {
+    return {
+      code: "dom-unavailable",
+      message: "بيئة العرض غير مدعومة",
+      cause: err,
+    };
   }
-  if (lower.includes('invalid payload') || lower.includes('missing')) {
-    return { code: 'invalid-payload', message: 'بيانات الإدخال غير صالحة', cause: err };
+  if (lower.includes("invalid payload") || lower.includes("missing")) {
+    return {
+      code: "invalid-payload",
+      message: "بيانات الإدخال غير صالحة",
+      cause: err,
+    };
   }
-  if (lower.includes('heap') || lower.includes('memory')) {
-    return { code: 'oom', message: 'ذاكرة غير كافية لإكمال التوليد', cause: err };
+  if (lower.includes("heap") || lower.includes("memory")) {
+    return {
+      code: "oom",
+      message: "ذاكرة غير كافية لإكمال التوليد",
+      cause: err,
+    };
   }
-  if (lower.includes('fetch') || lower.includes('network')) {
-    return { code: 'asset-load', message: 'تعذّر تحميل أحد الأصول الخارجية', cause: err };
+  if (lower.includes("fetch") || lower.includes("network")) {
+    return {
+      code: "asset-load",
+      message: "تعذّر تحميل أحد الأصول الخارجية",
+      cause: err,
+    };
   }
-  return { code: 'unknown', message: msg || 'خطأ غير معروف', cause: err };
+  return { code: "unknown", message: msg || "خطأ غير معروف", cause: err };
 }
 
 function timeoutPromise(ms: number): Promise<never> {
@@ -93,14 +113,16 @@ export async function safeRender<T>(
     const value = await Promise.race([fn(), timeoutPromise(timeoutMs)]);
     const durationMs = performance.now() - t0;
     const endMem = readMemoryMb();
-    const memDeltaMb = startMem != null && endMem != null ? endMem - startMem : undefined;
+    const memDeltaMb =
+      startMem != null && endMem != null ? endMem - startMem : undefined;
     opts.onTelemetry?.({ ok: true, durationMs, memDeltaMb });
     return { ok: true, value, durationMs, memDeltaMb };
   } catch (e) {
     const durationMs = performance.now() - t0;
     const error = classifyPdfError(e);
     const endMem = readMemoryMb();
-    const memDeltaMb = startMem != null && endMem != null ? endMem - startMem : undefined;
+    const memDeltaMb =
+      startMem != null && endMem != null ? endMem - startMem : undefined;
     opts.onTelemetry?.({
       ok: false,
       durationMs,

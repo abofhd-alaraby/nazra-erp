@@ -1,8 +1,8 @@
-import { memo, useRef, useEffect } from 'react';
-import { Search, X, Command } from '@/ui/icons';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { memo, useRef, useEffect } from "react";
+import { Search, X, Command } from "@/ui/icons";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface SidebarSearchProps {
   value: string;
@@ -17,24 +17,24 @@ function SidebarSearch({
   onChange,
   onClear,
   collapsed = false,
-  placeholder = 'ابحث في القائمة...',
+  placeholder = "ابحث في القائمة...",
 }: SidebarSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Handle keyboard shortcut (Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
         inputRef.current?.focus();
       }
-      if (e.key === 'Escape' && value) {
+      if (e.key === "Escape" && value) {
         onClear();
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [value, onClear]);
 
   if (collapsed) {
@@ -51,9 +51,9 @@ function SidebarSearch({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         className={cn(
-          'pe-9 ps-16 h-9 text-sm bg-muted/50 border-transparent',
-          'focus:bg-background focus:border-border',
-          'transition-colors duration-200'
+          "pe-9 ps-16 h-9 text-sm bg-muted/50 border-transparent",
+          "focus:bg-background focus:border-border",
+          "transition-colors duration-200",
         )}
       />
       <div className="absolute end-2 top-1/2 -translate-y-1/2 flex items-center gap-1">

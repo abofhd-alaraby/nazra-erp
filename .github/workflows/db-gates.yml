@@ -1,0 +1,111 @@
+name: DB gates
+
+# Every gate here runs on every push and every pull request, and none of them may
+# be skipped. A gate that is skipped is not a gate: the tenant-guard step in
+# ci.yml reported SKIPPED once, and the run still read as "the guard did not
+# complain" instead of "the guard never ran".
+#
+# The database is built HERE from the migrations in this commit (Supabase CLI,
+# Docker is available on the runner). No secret, no shared database: asking some
+# other database what it looks like goes green on a stale schema.
+
+# push is limited to main on purpose: a push to a branch with an open pull
+# request would start a second identical run on the same commit, and two runs on
+# one runner fight over the fixed Supabase ports (54322/tcp), which turns a gate
+# into a coin flip. Pull requests run on every branch.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One run per commit. A second run for the same commit cancels the first instead
+# of racing it for the runner's ports.
+concurrency:
+  group: db-gates-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  build-from-scratch:
+    name: Build from scratch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Fails before Docker starts, and names the files that share a version.
+      # `supabase db reset` fails on a duplicate version with only the version
+      # number and a schema_migrations_pkey error; this says which two files.
+      - id: versions
+        name: Migration versions are unique
+        run: node scripts/db/check-migration-versions.mjs
+
+      - id: init
+        name: Local Supabase config
+        run: |
+          if [ ! -f supabase/config.toml ]; then npx --yes supabase@2 init; fi
+
+      - id: start
+        name: Start local Supabase
+        run: npx --yes supabase@2 start
+
+      # On failure this prints the migration that was being applied and the
+      # error line, then exits 1. "exit 1" alone tells nobody where to look.
+      - id: reset
+        name: Build the database from this commit's migrations
+        run: |
+          set -o pipefail
+          if npx --yes supabase@2 db reset --yes 2>&1 | tee /tmp/db-reset.log; then
+            echo "db build: OK"
+            exit 0
+          fi
+          echo "::error title=Database build failed::The migrations in this commit do not build on an empty database."
+          echo "--- last migration the CLI reported ---"
+          grep -iE 'applying migration|migration .*\.sql' /tmp/db-reset.log | tail -3 || true
+          echo "--- error ---"
+          grep -iE 'ERROR|FATAL|duplicate key' /tmp/db-reset.log | tail -5 || true
+          exit 1
+
+      - id: guard
+        name: Tenant write guard coverage
+        run: |
+          DB_URL=$(npx --yes supabase@2 status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          if [ -z "$DB_URL" ]; then
+            echo "tenant-guard: could not read DB_URL from supabase status — this gate will not report green without a database."
+            exit 2
+          fi
+          SUPABASE_DB_URL="$DB_URL" node scripts/audits/check-tenant-guard.mjs
+
+      - id: stop
+        name: Stop local Supabase
+        if: always()
+        run: npx --yes supabase@2 stop --no-backup || true
+
+      # The rule, enforced: every gate above must have outcome "success".
+      # skipped, cancelled and failure all fail this step.
+      - name: No gate may be skipped
+        if: always()
+        env:
+          O_VERSIONS: ${{ steps.versions.outcome }}
+          O_INIT: ${{ steps.init.outcome }}
+          O_START: ${{ steps.start.outcome }}
+          O_RESET: ${{ steps.reset.outcome }}
+          O_GUARD: ${{ steps.guard.outcome }}
+        run: |
+          fail=0
+          for pair in \
+            "versions:$O_VERSIONS" \
+            "init:$O_INIT" \
+            "start:$O_START" \
+            "build-from-scratch:$O_RESET" \
+            "tenant-write-guard:$O_GUARD"; do
+            name=${pair%%:*}; outcome=${pair#*:}
+            if [ "$outcome" != "success" ]; then
+              echo "::error title=Gate $name: $outcome::A gate that did not run is not a gate."
+              echo "GATE $name: $outcome"
+              fail=1
+            else
+              echo "GATE $name: success"
+            fi
+          done
+          exit $fail

@@ -1,6 +1,6 @@
-import { resolveUnit } from './settings';
+import { resolveUnit } from "./settings";
 
-import { formatNumber } from '@/lib/format';
+import { formatNumber } from "@/lib/format";
 export interface InvoiceV23Item {
   name: string;
   unit: string;
@@ -38,24 +38,27 @@ const num = (v: unknown) => {
 };
 
 export function formatDate(value?: string | null): string {
-  if (!value) return '';
+  if (!value) return "";
   const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  if (Number.isNaN(d.getTime())) return "";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
 export function formatMoney(v: number): string {
-  return formatNumber(round2(v), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatNumber(round2(v), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 const PAYMENT_LABELS: Record<string, string> = {
-  cash: 'نقداً',
-  bank_transfer: 'تحويل بنكي',
-  credit: 'آجل',
-  installment: 'تقسيط',
-  advance_payment: 'دفعة مقدمة',
+  cash: "نقداً",
+  bank_transfer: "تحويل بنكي",
+  credit: "آجل",
+  installment: "تقسيط",
+  advance_payment: "دفعة مقدمة",
 };
 
 interface RawInvoice {
@@ -93,12 +96,12 @@ export function toInvoiceV23Data(
   const total = round2(num(invoice.total_amount));
   const paid = round2(num(invoice.paid_amount));
   const data: InvoiceV23Data = {
-    company: { name: company?.company_name?.trim() || 'شركتي' },
+    company: { name: company?.company_name?.trim() || "شركتي" },
     invoiceNumber: invoice.invoice_number,
     date: formatDate(invoice.created_at),
-    customer: { name: invoice.customers?.name?.trim() || '—' },
+    customer: { name: invoice.customers?.name?.trim() || "—" },
     items: items.map((it) => ({
-      name: it.products?.name?.trim() || 'منتج',
+      name: it.products?.name?.trim() || "منتج",
       unit: resolveUnit(it.unit ?? it.products?.unit),
       quantity: num(it.quantity),
       price: round2(num(it.unit_price)),
@@ -114,7 +117,9 @@ export function toInvoiceV23Data(
   if (company?.phone) data.company.phone = company.phone;
   if (logoUrl) data.company.logoUrl = logoUrl;
   if (invoice.customers?.phone) data.customer.phone = invoice.customers.phone;
-  const pm = invoice.payment_method ? PAYMENT_LABELS[invoice.payment_method] : undefined;
+  const pm = invoice.payment_method
+    ? PAYMENT_LABELS[invoice.payment_method]
+    : undefined;
   if (pm) data.paymentMethod = pm;
   const due = formatDate(invoice.due_date);
   if (due) data.dueDate = due;

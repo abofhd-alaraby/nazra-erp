@@ -7,18 +7,18 @@
  *   localStorage.pdf_engine_html_types = 'a,b,c' → per-docType opt-in
  *   import.meta.env.VITE_PDF_ENGINE_HTML = 'true'→ build-time opt-in
  */
-import type { IPdfEngine } from './IPdfEngine';
-import { engineRegistry } from './EngineStrategyRegistry';
+import type { IPdfEngine } from "./IPdfEngine";
+import { engineRegistry } from "./EngineStrategyRegistry";
 
 export interface PickEngineOptions {
   docType: string;
   /** Explicit override — bypasses all flag checks. */
-  prefer?: 'jspdf' | 'html2pdf';
+  prefer?: "jspdf" | "html2pdf";
 }
 
 function readLs(key: string): string | null {
   try {
-    return typeof window !== 'undefined'
+    return typeof window !== "undefined"
       ? window.localStorage.getItem(key)
       : null;
   } catch {
@@ -35,21 +35,24 @@ function readEnv(key: string): string | undefined {
 }
 
 export function isHtmlEngineEnabledFor(docType: string): boolean {
-  if (readLs('pdf_engine_html') === '1') return true;
-  if (readEnv('VITE_PDF_ENGINE_HTML') === 'true') return true;
-  const csv = readLs('pdf_engine_html_types') ?? readEnv('VITE_PDF_ENGINE_HTML_TYPES') ?? '';
+  if (readLs("pdf_engine_html") === "1") return true;
+  if (readEnv("VITE_PDF_ENGINE_HTML") === "true") return true;
+  const csv =
+    readLs("pdf_engine_html_types") ??
+    readEnv("VITE_PDF_ENGINE_HTML_TYPES") ??
+    "";
   if (!csv) return false;
   return csv
-    .split(',')
+    .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean)
     .includes(docType.toLowerCase());
 }
 
 export function pickEngine(opts: PickEngineOptions): IPdfEngine {
-  if (opts.prefer === 'html2pdf') return engineRegistry.get('html2pdf');
-  if (opts.prefer === 'jspdf') return engineRegistry.get('jspdf');
+  if (opts.prefer === "html2pdf") return engineRegistry.get("html2pdf");
+  if (opts.prefer === "jspdf") return engineRegistry.get("jspdf");
   return isHtmlEngineEnabledFor(opts.docType)
-    ? engineRegistry.get('html2pdf')
-    : engineRegistry.get('jspdf');
+    ? engineRegistry.get("html2pdf")
+    : engineRegistry.get("jspdf");
 }

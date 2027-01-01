@@ -1,16 +1,16 @@
-import { useNavigate } from '@/lib/router-compat';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Layers, Check, Play, Sparkles } from '@/ui/icons';
+import { useNavigate } from "@/lib/router-compat";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Layers, Check, Play, Sparkles } from "@/ui/icons";
 
 export function HeroSection() {
   const navigate = useNavigate();
 
   const features = [
-    'يعمل بدون إنترنت',
-    'متعدد الشركات',
-    'تقارير لحظية',
-    'أمان مؤسسي',
+    "يعمل بدون إنترنت",
+    "متعدد الشركات",
+    "تقارير لحظية",
+    "أمان مؤسسي",
   ];
 
   return (
@@ -19,11 +19,14 @@ export function HeroSection() {
       <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-primary/5" />
       <div className="absolute top-1/4 start-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl opacity-50" />
       <div className="absolute bottom-1/4 end-1/4 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl opacity-50" />
-      
+
       <div className="container mx-auto px-4 py-20 relative z-10">
         <div className="text-center max-w-4xl mx-auto">
           {/* Badge */}
-          <Badge variant="outline" className="mb-6 py-2 px-4 border-primary/30 bg-primary/5">
+          <Badge
+            variant="outline"
+            className="mb-6 py-2 px-4 border-primary/30 bg-primary/5"
+          >
             <Sparkles className="h-4 w-4 ms-2 text-primary" />
             الإصدار 2.0 - تعدد الشركات والأمان المؤسسي
           </Badge>
@@ -70,7 +73,7 @@ export function HeroSection() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button
               size="lg"
-              onClick={() => navigate('/auth')}
+              onClick={() => navigate("/auth")}
               className="bg-gradient-to-l from-primary to-violet-500 hover:from-primary/90 hover:to-violet-500/90 text-lg px-8 py-6 shadow-lg shadow-primary/25"
             >
               ابدأ مجاناً
@@ -98,24 +101,48 @@ export function HeroSection() {
             <div className="bg-gradient-to-br from-muted/50 to-muted/30 rounded-2xl border shadow-2xl p-4 md:p-6">
               <div className="grid grid-cols-4 gap-3 mb-4">
                 {[
-                  { label: 'العملاء', value: '1,250', color: 'text-blue-500' },
-                  { label: 'الفواتير', value: '3,480', color: 'text-emerald-500' },
-                  { label: 'المنتجات', value: '890', color: 'text-violet-500' },
-                  { label: 'الإيرادات', value: '٤٥٠ ألف', color: 'text-amber-500' },
+                  { label: "العملاء", value: "1,250", color: "text-blue-500" },
+                  {
+                    label: "الفواتير",
+                    value: "3,480",
+                    color: "text-emerald-500",
+                  },
+                  { label: "المنتجات", value: "890", color: "text-violet-500" },
+                  {
+                    label: "الإيرادات",
+                    value: "٤٥٠ ألف",
+                    color: "text-amber-500",
+                  },
                 ].map((stat) => (
-                  <div key={stat.label} className="bg-background/60 rounded-xl p-3 text-center border">
-                    <p className={`text-lg md:text-xl font-bold ${stat.color}`}>{stat.value}</p>
-                    <p className="text-xs text-muted-foreground">{stat.label}</p>
+                  <div
+                    key={stat.label}
+                    className="bg-background/60 rounded-xl p-3 text-center border"
+                  >
+                    <p className={`text-lg md:text-xl font-bold ${stat.color}`}>
+                      {stat.value}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {stat.label}
+                    </p>
                   </div>
                 ))}
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2 bg-background/60 rounded-xl p-4 border h-32 flex items-end gap-1">
-                  {[40, 65, 45, 80, 55, 90, 70, 85, 60, 75, 95, 80].map((h, i) => (
-                    <div key={i} className="flex-1 bg-primary/20 rounded-t" style={{ height: `${h}%` }}>
-                      <div className="w-full bg-primary rounded-t" style={{ height: '60%' }} />
-                    </div>
-                  ))}
+                  {[40, 65, 45, 80, 55, 90, 70, 85, 60, 75, 95, 80].map(
+                    (h, i) => (
+                      <div
+                        key={i}
+                        className="flex-1 bg-primary/20 rounded-t"
+                        style={{ height: `${h}%` }}
+                      >
+                        <div
+                          className="w-full bg-primary rounded-t"
+                          style={{ height: "60%" }}
+                        />
+                      </div>
+                    ),
+                  )}
                 </div>
                 <div className="bg-background/60 rounded-xl p-3 border flex flex-col justify-center items-center gap-2">
                   <div className="w-16 h-16 rounded-full border-4 border-primary flex items-center justify-center">

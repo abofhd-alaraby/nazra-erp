@@ -3,12 +3,15 @@
  * Centralizes all dashboard queries into one place.
  */
 
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { markPhase } from '@/lib/bootMarks';
-import { computeDso, DSO_PERIOD_DAYS } from '@/lib/dashboard/dso';
-import { isMoneyDeniedError, markMoneyDenied } from '@/lib/invoices/moneyAccess';
-import { useMoneyVisibility } from '@/hooks/useMoneyVisibility';
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { markPhase } from "@/lib/bootMarks";
+import { computeDso, DSO_PERIOD_DAYS } from "@/lib/dashboard/dso";
+import {
+  isMoneyDeniedError,
+  markMoneyDenied,
+} from "@/lib/invoices/moneyAccess";
+import { useMoneyVisibility } from "@/hooks/useMoneyVisibility";
 
 // ============================================
 // Types
@@ -71,27 +74,41 @@ export function useDashboardData() {
     refetch: refetchOverview,
     isFetching: isOverviewFetching,
   } = useQuery({
-    queryKey: ['dashboard-overview', canSeeInvoiceMoney],
+    queryKey: ["dashboard-overview", canSeeInvoiceMoney],
     queryFn: async () => {
-      markPhase('first_rpc_start');
-      const { data, error } = await supabase.rpc('get_dashboard_overview');
+      markPhase("first_rpc_start");
+      const { data, error } = await supabase.rpc("get_dashboard_overview");
       if (error) throw error;
-      markPhase('first_rpc_done');
-      const restricted = (data as { money_restricted?: boolean } | null)?.money_restricted === true;
+      markPhase("first_rpc_done");
+      const restricted =
+        (data as { money_restricted?: boolean } | null)?.money_restricted ===
+        true;
       // A restricted caller gets counts only. Asking for invoice money would be
       // refused, and the refusal would turn the whole dashboard into an error page.
       let periodSales = 0;
       if (!restricted && canSeeInvoiceMoney) {
-        const since = new Date(Date.now() - DSO_PERIOD_DAYS * 86400000).toISOString();
+        const since = new Date(
+          Date.now() - DSO_PERIOD_DAYS * 86400000,
+        ).toISOString();
         const { data: periodRows, error: salesError } = await supabase
-          .from('invoices')
-          .select('total_amount')
-          .gte('created_at', since)
-          .neq('status', 'cancelled');
+          .from("invoices")
+          .select("total_amount")
+          .gte("created_at", since)
+          .neq("status", "cancelled");
         if (salesError) throw salesError;
-        periodSales = Math.round((periodRows ?? []).reduce((s, r) => s + Number(r.total_amount ?? 0), 0) * 100) / 100;
+        periodSales =
+          Math.round(
+            (periodRows ?? []).reduce(
+              (s, r) => s + Number(r.total_amount ?? 0),
+              0,
+            ) * 100,
+          ) / 100;
       }
-      return { ...(data as object), period_sales_90: periodSales, money_restricted: restricted } as {
+      return {
+        ...(data as object),
+        period_sales_90: periodSales,
+        money_restricted: restricted,
+      } as {
         period_sales_90: number;
         customers_count: number;
         products_count: number;
@@ -127,7 +144,8 @@ export function useDashboardData() {
         quotationsCount: overview.quotations_count || 0,
         invoiceTrend:
           overview.previous_period_invoices > 0
-            ? ((overview.current_period_invoices - overview.previous_period_invoices) /
+            ? ((overview.current_period_invoices -
+                overview.previous_period_invoices) /
                 overview.previous_period_invoices) *
               100
             : null,
@@ -142,60 +160,93 @@ export function useDashboardData() {
         overdueAR: Number(overview.overdue_ar ?? 0),
         cashBalance: Number(overview.cash_balance ?? 0),
         pendingApprovals: Number(overview.pending_approvals ?? 0),
-        dsoDays: computeDso({ openReceivables: Number(overview.outstanding_ar ?? 0), periodSales: overview.period_sales_90, periodDays: DSO_PERIOD_DAYS }),
+        dsoDays: computeDso({
+          openReceivables: Number(overview.outstanding_ar ?? 0),
+          periodSales: overview.period_sales_90,
+          periodDays: DSO_PERIOD_DAYS,
+        }),
         grossMarginValue: Number(overview.gross_margin_value ?? 0),
         grossMarginPct: Number(overview.gross_margin_pct ?? 0),
         moneyRestricted: overview.money_restricted === true,
       }
     : undefined;
 
-  const monthlyNames = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const monthlyNames = [
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
+  ];
   const monthlySalesData: MonthlySalesPoint[] | undefined = overview
     ? (() => {
-        const map = new Map((overview.monthly_sales ?? []).map(m => [m.month, Number(m.sales)]));
+        const map = new Map(
+          (overview.monthly_sales ?? []).map((m) => [m.month, Number(m.sales)]),
+        );
         const out: MonthlySalesPoint[] = [];
         for (let i = 5; i >= 0; i--) {
           const d = new Date();
           d.setMonth(d.getMonth() - i);
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-          out.push({ name: monthlyNames[d.getMonth()], sales: map.get(key) ?? 0 });
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+          out.push({
+            name: monthlyNames[d.getMonth()],
+            sales: map.get(key) ?? 0,
+          });
         }
         return out;
       })()
     : undefined;
 
-  const { data: tasks } = useQuery({
-    queryKey: ['dashboard-tasks'],
+  const {
+    data: tasks,
+    error: tasksError,
+    refetch: refetchTasks,
+  } = useQuery({
+    queryKey: ["dashboard-tasks"],
     queryFn: async () => {
-      const { data } = await supabase
-        .from('tasks')
-        .select('*')
-        .eq('is_completed', false)
-        .order('due_date', { ascending: true })
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("*")
+        .eq("is_completed", false)
+        .order("due_date", { ascending: true })
         .limit(5);
-      return data || [];
+      if (error) throw error;
+      return data ?? [];
     },
     staleTime: 60000,
     gcTime: 300000,
   });
 
-  const { data: recentInvoices } = useQuery({
-    queryKey: ['dashboard-recent-invoices'],
+  const {
+    data: recentInvoices,
+    error: recentInvoicesError,
+    refetch: refetchRecentInvoices,
+  } = useQuery({
+    queryKey: ["dashboard-recent-invoices"],
     queryFn: async () => {
       // The five rows feed a widget that prints an amount and hands it to the
       // quick actions, so the columns stay until the widget can render without
       // them; it is on the next-batch list in the inventory.
-      const { data } = await supabase
-        .from('invoices')
-        .select('id, invoice_number, total_amount, paid_amount, payment_status, due_date, created_at, customer_id, customers(name)')
-        .order('created_at', { ascending: false })
+      const { data, error } = await supabase
+        .from("invoices")
+        .select(
+          "id, invoice_number, total_amount, paid_amount, payment_status, due_date, created_at, customer_id, customers(name)",
+        )
+        .order("created_at", { ascending: false })
         .limit(5);
-      return (data || []) as unknown as InvoiceWithCustomer[];
+      if (error) throw error;
+      return (data ?? []) as unknown as InvoiceWithCustomer[];
     },
     staleTime: 60000,
     gcTime: 300000,
   });
-
 
   // A refused money read is a permission answer, not a failure: mark the
   // session and stay quiet instead of showing the dashboard error banner.
@@ -213,5 +264,12 @@ export function useDashboardData() {
     monthlySalesData,
     tasks,
     recentInvoices,
+    // A widget whose query failed must say so. The hook never hides the error
+    // behind an empty array: an empty list and a failed read look identical to
+    // the user, and only one of them is worth retrying.
+    tasksError: (tasksError as Error | null) ?? null,
+    refetchTasks,
+    recentInvoicesError: (recentInvoicesError as Error | null) ?? null,
+    refetchRecentInvoices,
   };
 }

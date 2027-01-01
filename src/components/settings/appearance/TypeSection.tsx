@@ -1,10 +1,10 @@
-import { Upload } from '@/ui/icons';
-import { availableFonts } from '@/lib/themeManager';
-import { cn } from '@/lib/utils';
-import type { AppearanceDraft, TypeRoleKey } from './draft';
-import { typeRoles, weightOptions } from './draft';
-import { SectionCard } from './SectionCard';
-import { Segmented, SliderRow, Stepper } from './controls';
+import { Upload } from "@/ui/icons";
+import { availableFonts } from "@/lib/themeManager";
+import { cn } from "@/lib/utils";
+import type { AppearanceDraft, TypeRoleKey } from "./draft";
+import { typeRoles, weightOptions } from "./draft";
+import { SectionCard } from "./SectionCard";
+import { Segmented, SliderRow, Stepper } from "./controls";
 
 interface TypeSectionProps {
   draft: AppearanceDraft;
@@ -12,7 +12,7 @@ interface TypeSectionProps {
 }
 
 const families = availableFonts.filter((font) =>
-  ['Cairo', 'Tajawal', 'IBM Plex Sans Arabic', 'Almarai'].includes(font.value),
+  ["Cairo", "Tajawal", "IBM Plex Sans Arabic", "Almarai"].includes(font.value),
 );
 
 export function TypeSection({ draft, onChange }: TypeSectionProps) {
@@ -20,7 +20,12 @@ export function TypeSection({ draft, onChange }: TypeSectionProps) {
     onChange({ roleSizes: { ...draft.roleSizes, [key]: value } });
 
   return (
-    <SectionCard index={2} title="الخطوط" summary={`${draft.fontFamily} · ${draft.baseSize}px`} hint={`${families.length} عائلات`}>
+    <SectionCard
+      index={2}
+      title="الخطوط"
+      summary={`${draft.fontFamily} · ${draft.baseSize}px`}
+      hint={`${families.length} عائلات`}
+    >
       <div className="grid grid-cols-2 gap-2">
         {families.map((font) => {
           const active = font.value === draft.fontFamily;
@@ -31,12 +36,18 @@ export function TypeSection({ draft, onChange }: TypeSectionProps) {
               aria-pressed={active}
               onClick={() => onChange({ fontFamily: font.value })}
               className={cn(
-                'rounded-lg border px-2 py-1.5 text-center transition',
-                active ? 'border-primary ring-2 ring-primary/25' : 'border-border hover:border-primary/50',
+                "rounded-lg border px-2 py-1.5 text-center transition",
+                active
+                  ? "border-primary ring-2 ring-primary/25"
+                  : "border-border hover:border-primary/50",
               )}
             >
-              <span className="block text-sm font-semibold text-foreground">{font.label}</span>
-              <span className="block text-[10px] text-muted-foreground">عربية · 4 أوزان</span>
+              <span className="block text-sm font-semibold text-foreground">
+                {font.label}
+              </span>
+              <span className="block text-[10px] text-muted-foreground">
+                عربية · 4 أوزان
+              </span>
             </button>
           );
         })}
@@ -51,7 +62,10 @@ export function TypeSection({ draft, onChange }: TypeSectionProps) {
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <span className="text-xs text-foreground">وزن العناوين</span>
         <Segmented
-          options={weightOptions.map((w) => ({ value: w.value, label: w.label }))}
+          options={weightOptions.map((w) => ({
+            value: w.value,
+            label: w.label,
+          }))}
           value={draft.headingWeight}
           onChange={(headingWeight) => onChange({ headingWeight })}
         />
@@ -82,7 +96,8 @@ export function TypeSection({ draft, onChange }: TypeSectionProps) {
         />
       </div>
       <p className="mt-1 text-[11px] text-muted-foreground">
-        الافتراضي 1.75 مقفول للعربية — أقل من كده الحروف بتتقارب. أصغر مقاس مسموح 12px.
+        الافتراضي 1.75 مقفول للعربية — أقل من كده الحروف بتتقارب. أصغر مقاس
+        مسموح 12px.
       </p>
     </SectionCard>
   );

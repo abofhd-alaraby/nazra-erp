@@ -20,7 +20,10 @@ import { walk } from "./_lib/walk.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const APP = resolve(ROOT, "src/application");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-handler-signature.json");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-handler-signature.json",
+);
 const TEST_RE = /\/(__tests__|__integration__|__mocks__)\//;
 const HANDLER_RE = /\/handlers\//;
 

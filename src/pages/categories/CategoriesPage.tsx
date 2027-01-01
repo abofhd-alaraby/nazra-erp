@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX } from "react";
 import { useState, useCallback, useEffect } from "react";
 import { useSearchParams } from "@/lib/router-compat";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Layers, Edit, Trash2, FolderTree, ChevronDown, ChevronUp } from "@/ui/icons";
+import {
+  Plus,
+  Layers,
+  Edit,
+  Trash2,
+  FolderTree,
+  ChevronDown,
+  ChevronUp,
+} from "@/ui/icons";
 import { useToast } from "@/hooks/use-toast";
 import { logErrorSafely, getSafeErrorMessage } from "@/lib/errorHandler";
 import { mapRepoError } from "@/lib/repositories/_base";
@@ -27,20 +35,24 @@ import { ListErrorState } from "@/components/shared/ListErrorState";
 import { useCategories, useDeleteCategory } from "@/hooks/categories";
 import { useListState } from "@/hooks/useListState";
 
-type ProductCategory = Database['public']['Tables']['product_categories']['Row'];
+type ProductCategory =
+  Database["public"]["Tables"]["product_categories"]["Row"];
 
 const CategoriesPage = () => {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<ProductCategory | null>(null);
-  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
+  const [selectedCategory, setSelectedCategory] =
+    useState<ProductCategory | null>(null);
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
+    new Set(),
+  );
 
   // Handle action parameter from URL (FAB/QuickActions)
   useEffect(() => {
-    const action = searchParams.get('action');
-    if (action === 'new' || action === 'create') {
+    const action = searchParams.get("action");
+    if (action === "new" || action === "create") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
@@ -55,7 +67,7 @@ const CategoriesPage = () => {
     deleteMutation.mutate(id, {
       onSuccess: () => toast({ title: "تم حذف التصنيف بنجاح" }),
       onError: (error) => {
-        logErrorSafely('CategoriesPage', error);
+        logErrorSafely("CategoriesPage", error);
         toast({
           title: "حدث خطأ",
           description: mapRepoError(error, getSafeErrorMessage(error)).message,
@@ -80,20 +92,21 @@ const CategoriesPage = () => {
   };
 
   const getParentName = (parentId: string | null) => {
-    if (!parentId) return '-';
-    const parent = categories.find(c => c.id === parentId);
-    return parent?.name || '-';
+    if (!parentId) return "-";
+    const parent = categories.find((c) => c.id === parentId);
+    return parent?.name || "-";
   };
 
   const getSubcategoriesCount = (categoryId: string) => {
-    return categories.filter(c => c.parent_id === categoryId).length;
+    return categories.filter((c) => c.parent_id === categoryId).length;
   };
 
-  const rootCategories = categories.filter(c => !c.parent_id);
-  const getChildren = (parentId: string) => categories.filter(c => c.parent_id === parentId);
+  const rootCategories = categories.filter((c) => !c.parent_id);
+  const getChildren = (parentId: string) =>
+    categories.filter((c) => c.parent_id === parentId);
 
   const toggleExpand = (categoryId: string) => {
-    setExpandedCategories(prev => {
+    setExpandedCategories((prev) => {
       const next = new Set(prev);
       if (next.has(categoryId)) {
         next.delete(categoryId);
@@ -105,7 +118,10 @@ const CategoriesPage = () => {
   };
 
   // Mobile Category Card
-  const renderCategoryCard = (category: ProductCategory, level: number = 0): JSX.Element[] => {
+  const renderCategoryCard = (
+    category: ProductCategory,
+    level: number = 0,
+  ): JSX.Element[] => {
     const children = getChildren(category.id);
     const hasChildren = children.length > 0;
     const isExpanded = expandedCategories.has(category.id);
@@ -116,14 +132,31 @@ const CategoriesPage = () => {
           title={category.name}
           subtitle={category.description || undefined}
           icon={<Layers className="h-5 w-5" />}
-          badge={hasChildren ? { text: `${children.length} فرعي`, variant: "secondary" } : undefined}
-          fields={([
-            category.parent_id ? { label: "التصنيف الأب", value: getParentName(category.parent_id) } : null,
-            { label: "الترتيب", value: category.sort_order || 0 },
-          ] as const).filter(Boolean) as Array<{ label: string; value: string | number | React.ReactNode; icon?: React.ReactNode }>}
+          badge={
+            hasChildren
+              ? { text: `${children.length} فرعي`, variant: "secondary" }
+              : undefined
+          }
+          fields={
+            (
+              [
+                category.parent_id
+                  ? {
+                      label: "التصنيف الأب",
+                      value: getParentName(category.parent_id),
+                    }
+                  : null,
+                { label: "الترتيب", value: category.sort_order || 0 },
+              ] as const
+            ).filter(Boolean) as Array<{
+              label: string;
+              value: string | number | React.ReactNode;
+              icon?: React.ReactNode;
+            }>
+          }
           onEdit={() => handleEdit(category)}
           onDelete={() => {
-            if (confirm('هل أنت متأكد من حذف هذا التصنيف؟')) {
+            if (confirm("هل أنت متأكد من حذف هذا التصنيف؟")) {
               handleDelete(category.id);
             }
           }}
@@ -137,41 +170,57 @@ const CategoriesPage = () => {
                   toggleExpand(category.id);
                 }}
               >
-                {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                {isExpanded ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
               </Button>
             ) : undefined
           }
         />
       </div>,
-      ...(isExpanded ? children.flatMap(child => renderCategoryCard(child, level + 1)) : [])
+      ...(isExpanded
+        ? children.flatMap((child) => renderCategoryCard(child, level + 1))
+        : []),
     ];
   };
 
-  const renderCategoryRow = (category: ProductCategory, level: number = 0): JSX.Element[] => {
+  const renderCategoryRow = (
+    category: ProductCategory,
+    level: number = 0,
+  ): JSX.Element[] => {
     const children = getChildren(category.id);
     return [
       <TableRow key={category.id}>
         <TableCell>
-          <div className="flex items-center gap-2" style={{ paddingRight: `${level * 24}px` }}>
+          <div
+            className="flex items-center gap-2"
+            style={{ paddingRight: `${level * 24}px` }}
+          >
             {level > 0 && <span className="text-muted-foreground">└</span>}
             <Layers className="h-4 w-4 text-primary" />
             <span className="font-medium">{category.name}</span>
           </div>
         </TableCell>
         <TableCell>{getParentName(category.parent_id)}</TableCell>
-        <TableCell>{category.description || '-'}</TableCell>
+        <TableCell>{category.description || "-"}</TableCell>
         <TableCell>{getSubcategoriesCount(category.id)}</TableCell>
         <TableCell>{category.sort_order || 0}</TableCell>
         <TableCell>
           <div className="flex gap-1">
-            <Button variant="ghost" size="icon" onClick={() => handleEdit(category)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => handleEdit(category)}
+            >
               <Edit className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => {
-                if (confirm('هل أنت متأكد من حذف هذا التصنيف؟')) {
+                if (confirm("هل أنت متأكد من حذف هذا التصنيف؟")) {
                   handleDelete(category.id);
                 }
               }}
@@ -181,7 +230,7 @@ const CategoriesPage = () => {
           </div>
         </TableCell>
       </TableRow>,
-      ...children.flatMap(child => renderCategoryRow(child, level + 1))
+      ...children.flatMap((child) => renderCategoryRow(child, level + 1)),
     ];
   };
 
@@ -198,7 +247,7 @@ const CategoriesPage = () => {
         </Button>
       </div>
 
-      <div className={`grid gap-4 ${isMobile ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      <div className={`grid gap-4 ${isMobile ? "grid-cols-2" : "grid-cols-3"}`}>
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -207,7 +256,9 @@ const CategoriesPage = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold">{categories.length}</p>
-                <p className="text-sm text-muted-foreground">إجمالي التصنيفات</p>
+                <p className="text-sm text-muted-foreground">
+                  إجمالي التصنيفات
+                </p>
               </div>
             </div>
           </CardContent>
@@ -233,7 +284,9 @@ const CategoriesPage = () => {
                   <Layers className="h-5 w-5 text-secondary-foreground" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{categories.length - rootCategories.length}</p>
+                  <p className="text-2xl font-bold">
+                    {categories.length - rootCategories.length}
+                  </p>
                   <p className="text-sm text-muted-foreground">تصنيفات فرعية</p>
                 </div>
               </div>
@@ -244,7 +297,7 @@ const CategoriesPage = () => {
 
       {(() => {
         const state = listState;
-        if (state === 'loading') {
+        if (state === "loading") {
           return isMobile ? (
             <MobileListSkeleton count={5} />
           ) : (
@@ -255,10 +308,10 @@ const CategoriesPage = () => {
             </Card>
           );
         }
-        if (state === 'error') {
+        if (state === "error") {
           return <ListErrorState error={error} onRetry={() => refetch()} />;
         }
-        if (state === 'empty') {
+        if (state === "empty") {
           return (
             <EmptyState
               icon={Layers}
@@ -270,7 +323,9 @@ const CategoriesPage = () => {
         }
         return isMobile ? (
           <div className="space-y-3">
-            {rootCategories.flatMap(category => renderCategoryCard(category, 0))}
+            {rootCategories.flatMap((category) =>
+              renderCategoryCard(category, 0),
+            )}
           </div>
         ) : (
           <Card>
@@ -291,7 +346,9 @@ const CategoriesPage = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {rootCategories.flatMap(category => renderCategoryRow(category, 0))}
+                    {rootCategories.flatMap((category) =>
+                      renderCategoryRow(category, 0),
+                    )}
                   </TableBody>
                 </Table>
               </div>
@@ -311,9 +368,7 @@ const CategoriesPage = () => {
 
   if (isMobile) {
     return (
-      <PullToRefresh onRefresh={handleRefresh}>
-        {pageContent}
-      </PullToRefresh>
+      <PullToRefresh onRefresh={handleRefresh}>{pageContent}</PullToRefresh>
     );
   }
 

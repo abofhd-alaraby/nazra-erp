@@ -1,10 +1,14 @@
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { Settings2, GripVertical, RotateCcw } from '@/ui/icons';
-import { ColumnConfig } from '@/hooks/useTableCustomization';
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Settings2, GripVertical, RotateCcw } from "@/ui/icons";
+import { ColumnConfig } from "@/hooks/useTableCustomization";
 import {
   DndContext,
   closestCenter,
@@ -13,15 +17,15 @@ import {
   useSensor,
   useSensors,
   DragEndEvent,
-} from '@dnd-kit/core';
+} from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 interface ColumnCustomizerProps {
   columns: ColumnConfig[];
@@ -89,15 +93,17 @@ export function ColumnCustomizer({
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
-    })
+    }),
   );
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
-      const oldIndex = columns.findIndex(col => col.id === active.id);
-      const newIndex = columns.findIndex(col => col.id === over.id);
-      const newOrder = arrayMove(columns, oldIndex, newIndex).map(col => col.id);
+      const oldIndex = columns.findIndex((col) => col.id === active.id);
+      const newIndex = columns.findIndex((col) => col.id === over.id);
+      const newOrder = arrayMove(columns, oldIndex, newIndex).map(
+        (col) => col.id,
+      );
       onReorder(newOrder);
     }
   };
@@ -119,7 +125,7 @@ export function ColumnCustomizer({
               إعادة
             </Button>
           </div>
-          
+
           <div className="border-t pt-2">
             <DndContext
               sensors={sensors}
@@ -127,7 +133,7 @@ export function ColumnCustomizer({
               onDragEnd={handleDragEnd}
             >
               <SortableContext
-                items={columns.map(c => c.id)}
+                items={columns.map((c) => c.id)}
                 strategy={verticalListSortingStrategy}
               >
                 {columns.map((column) => (

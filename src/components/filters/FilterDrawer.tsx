@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useEffect, useRef } from "react";
 import {
   Sheet,
   SheetContent,
@@ -6,12 +6,12 @@ import {
   SheetTitle,
   SheetFooter,
   SheetDescription,
-} from '@/components/ui/sheet';
-import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import { RotateCcw, Check } from '@/ui/icons';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { RotateCcw, Check } from "@/ui/icons";
+import { cn } from "@/lib/utils";
 
 interface FilterDrawerProps {
   open: boolean;
@@ -27,7 +27,7 @@ interface FilterDrawerProps {
 export function FilterDrawer({
   open,
   onOpenChange,
-  title = 'الفلاتر',
+  title = "الفلاتر",
   children,
   onApply,
   onReset,
@@ -38,13 +38,14 @@ export function FilterDrawer({
 
   useEffect(() => {
     if (open) {
-      previouslyFocusedRef.current = (document.activeElement as HTMLElement) ?? null;
+      previouslyFocusedRef.current =
+        (document.activeElement as HTMLElement) ?? null;
     }
   }, [open]);
 
   const restoreFocus = () => {
     const el = previouslyFocusedRef.current;
-    if (el && typeof el.focus === 'function' && document.contains(el)) {
+    if (el && typeof el.focus === "function" && document.contains(el)) {
       // Defer to ensure DOM is settled after close animation
       requestAnimationFrame(() => el.focus());
     }
@@ -54,7 +55,7 @@ export function FilterDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="left"
-        className={cn('w-80 flex flex-col p-0', className)}
+        className={cn("w-80 flex flex-col p-0", className)}
         onEscapeKeyDown={(e) => {
           e.preventDefault();
           onOpenChange(false);
@@ -79,9 +80,7 @@ export function FilterDrawer({
         </SheetHeader>
 
         <ScrollArea className="flex-1">
-          <div className="p-4 space-y-6">
-            {children}
-          </div>
+          <div className="p-4 space-y-6">{children}</div>
         </ScrollArea>
 
         <SheetFooter className="flex-shrink-0 border-t p-4">
@@ -120,7 +119,11 @@ interface FilterSectionProps {
   className?: string;
 }
 
-export function FilterSection({ title, children, className }: FilterSectionProps) {
+export function FilterSection({
+  title,
+  children,
+  className,
+}: FilterSectionProps) {
   return (
     <div className={className}>
       <h3 className="text-sm font-medium mb-3">{title}</h3>

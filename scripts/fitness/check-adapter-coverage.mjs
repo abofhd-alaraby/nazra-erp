@@ -13,16 +13,31 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
-const OUT = resolve(__dirname, "../audits/output/fitness/check-adapter-coverage.json");
-const COVERAGE = resolve(ROOT, "docs/architecture/ux1e-evidence/adapter-coverage.json");
-const MANIFEST = resolve(ROOT, "src/ui/__integration__/integration.manifest.ts");
+const OUT = resolve(
+  __dirname,
+  "../audits/output/fitness/check-adapter-coverage.json",
+);
+const COVERAGE = resolve(
+  ROOT,
+  "docs/architecture/ux1e-evidence/adapter-coverage.json",
+);
+const MANIFEST = resolve(
+  ROOT,
+  "src/ui/__integration__/integration.manifest.ts",
+);
 
 const violations = [];
 
 if (!existsSync(COVERAGE)) {
-  violations.push({ kind: "missing", detail: "adapter-coverage.json not found" });
+  violations.push({
+    kind: "missing",
+    detail: "adapter-coverage.json not found",
+  });
 } else if (!existsSync(MANIFEST)) {
-  violations.push({ kind: "missing", detail: "integration.manifest.ts not found" });
+  violations.push({
+    kind: "missing",
+    detail: "integration.manifest.ts not found",
+  });
 } else {
   const manifestSrc = readFileSync(MANIFEST, "utf8");
   const composites = [];
@@ -39,7 +54,11 @@ if (!existsSync(COVERAGE)) {
   }
   for (const c of Object.keys(coverage)) {
     if (!composites.includes(c)) {
-      violations.push({ kind: "stale", composite: c, detail: "not in manifest" });
+      violations.push({
+        kind: "stale",
+        composite: c,
+        detail: "not in manifest",
+      });
     }
   }
 }
@@ -53,7 +72,9 @@ const report = {
 };
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(report, null, 2) + "\n");
-console.log(`[fitness:adapter-coverage] ${report.pass ? "PASS" : "FAIL"} — violations=${violations.length}`);
+console.log(
+  `[fitness:adapter-coverage] ${report.pass ? "PASS" : "FAIL"} — violations=${violations.length}`,
+);
 if (!report.pass) {
   for (const v of violations) console.log(`  ${JSON.stringify(v)}`);
   process.exit(1);

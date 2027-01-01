@@ -1,8 +1,8 @@
-import { ReactNode, memo } from 'react';
-import { LucideIcon } from '@/ui/icons';
-import { MobileListSkeleton } from '@/components/mobile/MobileListSkeleton';
-import { ListErrorState } from './ListErrorState';
-import { EmptyState } from './EmptyState';
+import { ReactNode, memo } from "react";
+import { LucideIcon } from "@/ui/icons";
+import { MobileListSkeleton } from "@/components/mobile/MobileListSkeleton";
+import { ListErrorState } from "./ListErrorState";
+import { EmptyState } from "./EmptyState";
 
 interface ListStateRendererProps<T> {
   /** Loaded data array */
@@ -31,7 +31,7 @@ interface ListStateRendererProps<T> {
   children: ReactNode;
 
   /** Skeleton variant + count */
-  skeletonVariant?: 'default' | 'invoice' | 'order' | 'employee' | 'product';
+  skeletonVariant?: "default" | "invoice" | "order" | "employee" | "product";
   skeletonCount?: number;
 }
 
@@ -48,12 +48,14 @@ function ListStateRendererInner<T>({
   onClearFilters,
   empty,
   children,
-  skeletonVariant = 'default',
+  skeletonVariant = "default",
   skeletonCount = 6,
 }: ListStateRendererProps<T>) {
   // 1. Loading
   if (isLoading && data.length === 0) {
-    return <MobileListSkeleton count={skeletonCount} variant={skeletonVariant} />;
+    return (
+      <MobileListSkeleton count={skeletonCount} variant={skeletonVariant} />
+    );
   }
 
   // 2. Error (only if no cached data)
@@ -70,7 +72,11 @@ function ListStateRendererInner<T>({
         description="جرب تعديل أو مسح الفلاتر للعثور على ما تبحث عنه."
         action={
           onClearFilters
-            ? { label: 'مسح الفلاتر', onClick: onClearFilters, variant: 'outline' }
+            ? {
+                label: "مسح الفلاتر",
+                onClick: onClearFilters,
+                variant: "outline",
+              }
             : undefined
         }
         compact
@@ -94,5 +100,7 @@ function ListStateRendererInner<T>({
   return <>{children}</>;
 }
 
-export const ListStateRenderer = memo(ListStateRendererInner) as typeof ListStateRendererInner;
+export const ListStateRenderer = memo(
+  ListStateRendererInner,
+) as typeof ListStateRendererInner;
 export default ListStateRenderer;

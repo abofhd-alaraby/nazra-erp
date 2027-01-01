@@ -4,10 +4,13 @@ import { AlertTriangle, Package } from "@/ui/icons";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 interface InventoryReportTabProps {
-  lowStockProducts: Array<{ name: string; currentStock: number; minStock: number }> | undefined;
+  lowStockProducts:
+    Array<{ name: string; currentStock: number; minStock: number }> | undefined;
 }
 
-export function InventoryReportTab({ lowStockProducts }: InventoryReportTabProps) {
+export function InventoryReportTab({
+  lowStockProducts,
+}: InventoryReportTabProps) {
   const isMobile = useIsMobile();
 
   return (
@@ -25,17 +28,28 @@ export function InventoryReportTab({ lowStockProducts }: InventoryReportTabProps
         {lowStockProducts && lowStockProducts.length > 0 ? (
           <div className="space-y-2">
             {lowStockProducts.map((product, index) => (
-              <div key={index} className="flex items-center justify-between p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800">
+              <div
+                key={index}
+                className="flex items-center justify-between p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800"
+              >
                 <div>
                   <p className="font-medium">{product.name}</p>
-                  <p className={`text-${isMobile ? 'xs' : 'sm'} text-muted-foreground`}>الحد الأدنى: {product.minStock}</p>
+                  <p
+                    className={`text-${isMobile ? "xs" : "sm"} text-muted-foreground`}
+                  >
+                    الحد الأدنى: {product.minStock}
+                  </p>
                 </div>
                 {isMobile ? (
                   <Badge variant="destructive">{product.currentStock}</Badge>
                 ) : (
                   <div className="text-start">
-                    <p className="text-lg font-bold text-amber-600">{product.currentStock}</p>
-                    <p className="text-xs text-muted-foreground">الكمية الحالية</p>
+                    <p className="text-lg font-bold text-amber-600">
+                      {product.currentStock}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      الكمية الحالية
+                    </p>
                   </div>
                 )}
               </div>

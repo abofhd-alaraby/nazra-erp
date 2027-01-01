@@ -1,49 +1,55 @@
-import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { useToast } from '@/hooks/use-toast';
-import { useOnlineStatus } from '@/hooks/useOnlineStatus';
-import { 
-  RefreshCw, 
-  Wifi, 
-  WifiOff, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useToast } from "@/hooks/use-toast";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import {
+  RefreshCw,
+  Wifi,
+  WifiOff,
+  CheckCircle2,
+  XCircle,
+  Clock,
   Database,
   Upload,
   Download,
   Trash2,
   AlertTriangle,
-  HardDrive
-} from '@/ui/icons';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { 
-  getPendingSyncItems, 
-  getSyncQueueCount, 
+  HardDrive,
+} from "@/ui/icons";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  getPendingSyncItems,
+  getSyncQueueCount,
   clearSyncQueue,
-  getCachedData
-} from '@/lib/offlineStorage';
-import { fullSync, refreshCache } from '@/lib/syncManager';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+  getCachedData,
+} from "@/lib/offlineStorage";
+import { fullSync, refreshCache } from "@/lib/syncManager";
+import { format } from "date-fns";
+import { ar } from "date-fns/locale";
 
 const tableLabels: Record<string, string> = {
-  customers: 'العملاء',
-  products: 'المنتجات',
-  invoices: 'الفواتير',
-  quotations: 'عروض الأسعار',
-  suppliers: 'الموردين',
-  employees: 'الموظفين',
-  sales_orders: 'أوامر البيع',
-  purchase_orders: 'أوامر الشراء',
-  payments: 'المدفوعات',
+  customers: "العملاء",
+  products: "المنتجات",
+  invoices: "الفواتير",
+  quotations: "عروض الأسعار",
+  suppliers: "الموردين",
+  employees: "الموظفين",
+  sales_orders: "أوامر البيع",
+  purchase_orders: "أوامر الشراء",
+  payments: "المدفوعات",
 };
 
 export default function SyncStatusPage() {
@@ -53,18 +59,20 @@ export default function SyncStatusPage() {
   const isOnline = useOnlineStatus();
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
-  const [localDataCounts, setLocalDataCounts] = useState<Record<string, number>>({});
+  const [localDataCounts, setLocalDataCounts] = useState<
+    Record<string, number>
+  >({});
 
   // Fetch sync logs
   const { data: syncLogs, refetch: refetchLogs } = useQuery({
-    queryKey: ['sync-logs', user?.id],
+    queryKey: ["sync-logs", user?.id],
     queryFn: async () => {
       if (!user?.id) return [];
       const { data, error } = await supabase
-        .from('sync_logs')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
+        .from("sync_logs")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
       return data || [];
@@ -78,7 +86,13 @@ export default function SyncStatusPage() {
       const count = await getSyncQueueCount();
       setPendingCount(count);
 
-      const tables = ['customers', 'products', 'invoices', 'quotations', 'suppliers'];
+      const tables = [
+        "customers",
+        "products",
+        "invoices",
+        "quotations",
+        "suppliers",
+      ];
       const counts: Record<string, number> = {};
       for (const table of tables) {
         try {
@@ -96,9 +110,9 @@ export default function SyncStatusPage() {
   const handleSync = async () => {
     if (!isOnline) {
       toast({
-        title: 'غير متصل بالإنترنت',
-        description: 'يرجى الاتصال بالإنترنت للمزامنة',
-        variant: 'destructive',
+        title: "غير متصل بالإنترنت",
+        description: "يرجى الاتصال بالإنترنت للمزامنة",
+        variant: "destructive",
       });
       return;
     }
@@ -106,30 +120,30 @@ export default function SyncStatusPage() {
     setIsSyncing(true);
     try {
       const result = await fullSync();
-      
+
       // Log the sync
       if (user?.id) {
-        await supabase.from('sync_logs').insert({
+        await supabase.from("sync_logs").insert({
           user_id: user.id,
-          table_name: 'all',
-          operation: 'full_sync',
-          status: result.success ? 'success' : 'partial',
+          table_name: "all",
+          operation: "full_sync",
+          status: result.success ? "success" : "partial",
           synced_at: new Date().toISOString(),
         });
       }
 
       toast({
-        title: 'تمت المزامنة',
-        description: `تمت مزامنة ${result.synced} عملية${result.failed > 0 ? `، فشلت ${result.failed}` : ''}`,
+        title: "تمت المزامنة",
+        description: `تمت مزامنة ${result.synced} عملية${result.failed > 0 ? `، فشلت ${result.failed}` : ""}`,
       });
-      
+
       refetchLogs();
       queryClient.invalidateQueries();
     } catch (error) {
       toast({
-        title: 'فشلت المزامنة',
-        description: 'حدث خطأ أثناء المزامنة',
-        variant: 'destructive',
+        title: "فشلت المزامنة",
+        description: "حدث خطأ أثناء المزامنة",
+        variant: "destructive",
       });
     } finally {
       setIsSyncing(false);
@@ -139,8 +153,8 @@ export default function SyncStatusPage() {
   const handleRefreshCache = async () => {
     if (!isOnline) {
       toast({
-        title: 'غير متصل بالإنترنت',
-        variant: 'destructive',
+        title: "غير متصل بالإنترنت",
+        variant: "destructive",
       });
       return;
     }
@@ -148,11 +162,11 @@ export default function SyncStatusPage() {
     setIsSyncing(true);
     try {
       await refreshCache();
-      toast({ title: 'تم تحديث البيانات المحلية' });
+      toast({ title: "تم تحديث البيانات المحلية" });
     } catch (error) {
       toast({
-        title: 'فشل التحديث',
-        variant: 'destructive',
+        title: "فشل التحديث",
+        variant: "destructive",
       });
     } finally {
       setIsSyncing(false);
@@ -163,22 +177,22 @@ export default function SyncStatusPage() {
     try {
       await clearSyncQueue();
       setPendingCount(0);
-      toast({ title: 'تم مسح قائمة الانتظار' });
+      toast({ title: "تم مسح قائمة الانتظار" });
     } catch (error) {
       toast({
-        title: 'فشل المسح',
-        variant: 'destructive',
+        title: "فشل المسح",
+        variant: "destructive",
       });
     }
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'success':
+      case "success":
         return <Badge className="bg-success">ناجح</Badge>;
-      case 'partial':
+      case "partial":
         return <Badge className="bg-yellow-500">جزئي</Badge>;
-      case 'failed':
+      case "failed":
         return <Badge variant="destructive">فشل</Badge>;
       default:
         return <Badge variant="secondary">معلق</Badge>;
@@ -199,8 +213,8 @@ export default function SyncStatusPage() {
           disabled={isSyncing || !isOnline}
           className="gap-2"
         >
-          <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
-          {isSyncing ? 'جاري المزامنة...' : 'مزامنة الآن'}
+          <RefreshCw className={`h-4 w-4 ${isSyncing ? "animate-spin" : ""}`} />
+          {isSyncing ? "جاري المزامنة..." : "مزامنة الآن"}
         </Button>
       </div>
 
@@ -220,13 +234,12 @@ export default function SyncStatusPage() {
               )}
               <div>
                 <p className="font-semibold text-lg">
-                  {isOnline ? 'متصل بالإنترنت' : 'غير متصل'}
+                  {isOnline ? "متصل بالإنترنت" : "غير متصل"}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {isOnline 
-                    ? 'يمكنك المزامنة مع السيرفر الآن' 
-                    : 'البيانات محفوظة محلياً وستُزامن عند الاتصال'
-                  }
+                  {isOnline
+                    ? "يمكنك المزامنة مع السيرفر الآن"
+                    : "البيانات محفوظة محلياً وستُزامن عند الاتصال"}
                 </p>
               </div>
             </div>
@@ -263,13 +276,14 @@ export default function SyncStatusPage() {
                   <HardDrive className="h-5 w-5" />
                   البيانات المحلية
                 </CardTitle>
-                <CardDescription>
-                  البيانات المخزنة على جهازك
-                </CardDescription>
+                <CardDescription>البيانات المخزنة على جهازك</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {Object.entries(localDataCounts).map(([table, count]) => (
-                  <div key={table} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
+                  <div
+                    key={table}
+                    className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
+                  >
                     <span>{tableLabels[table] || table}</span>
                     <Badge variant="secondary">{count} سجل</Badge>
                   </div>
@@ -293,9 +307,7 @@ export default function SyncStatusPage() {
                   <RefreshCw className="h-5 w-5" />
                   إجراءات المزامنة
                 </CardTitle>
-                <CardDescription>
-                  أدوات إدارة المزامنة
-                </CardDescription>
+                <CardDescription>أدوات إدارة المزامنة</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <Button
@@ -350,8 +362,13 @@ export default function SyncStatusPage() {
                     <AlertTriangle className="h-5 w-5" />
                     <span>هناك {pendingCount} عملية تنتظر المزامنة</span>
                   </div>
-                  <Button onClick={handleSync} disabled={!isOnline || isSyncing}>
-                    <RefreshCw className={`h-4 w-4 ms-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <Button
+                    onClick={handleSync}
+                    disabled={!isOnline || isSyncing}
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ms-2 ${isSyncing ? "animate-spin" : ""}`}
+                    />
                     مزامنة الآن
                   </Button>
                 </div>
@@ -364,9 +381,7 @@ export default function SyncStatusPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">سجل المزامنة</CardTitle>
-              <CardDescription>
-                آخر 50 عملية مزامنة
-              </CardDescription>
+              <CardDescription>آخر 50 عملية مزامنة</CardDescription>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[400px]">
@@ -378,9 +393,9 @@ export default function SyncStatusPage() {
                         className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
                       >
                         <div className="flex items-center gap-3">
-                          {log.status === 'success' ? (
+                          {log.status === "success" ? (
                             <CheckCircle2 className="h-5 w-5 text-success" />
-                          ) : log.status === 'failed' ? (
+                          ) : log.status === "failed" ? (
                             <XCircle className="h-5 w-5 text-destructive" />
                           ) : (
                             <Clock className="h-5 w-5 text-warning" />
@@ -397,10 +412,17 @@ export default function SyncStatusPage() {
                         <div className="text-end">
                           {getStatusBadge(log.status)}
                           <p className="text-xs text-muted-foreground mt-1">
-                            {log.synced_at 
-                              ? format(new Date(log.synced_at), 'dd MMM HH:mm', { locale: ar })
-                              : format(new Date(log.created_at), 'dd MMM HH:mm', { locale: ar })
-                            }
+                            {log.synced_at
+                              ? format(
+                                  new Date(log.synced_at),
+                                  "dd MMM HH:mm",
+                                  { locale: ar },
+                                )
+                              : format(
+                                  new Date(log.created_at),
+                                  "dd MMM HH:mm",
+                                  { locale: ar },
+                                )}
                           </p>
                         </div>
                       </div>

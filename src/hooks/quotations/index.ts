@@ -32,14 +32,18 @@ export function usePipelineInvoices(enabled = true) {
 export function useSaveLegacyQuotation() {
   const qc = useQueryClient();
   return useMutation({
-    meta: { successMessage: 'تم حفظ عرض السعر' },
+    meta: { successMessage: "تم حفظ عرض السعر" },
     mutationFn: (params: {
       id?: string | null;
       header: LegacyQuotationHeaderPayload;
       items: LegacyQuotationItemInputPayload[];
     }) =>
       params.id
-        ? legacyQuotationsRepository.updateWithItems(params.id, params.header, params.items)
+        ? legacyQuotationsRepository.updateWithItems(
+            params.id,
+            params.header,
+            params.items,
+          )
         : legacyQuotationsRepository
             .create(params.header, params.items)
             .then((r) => r.id),

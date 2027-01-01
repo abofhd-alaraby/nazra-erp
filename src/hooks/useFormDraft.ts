@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from "react";
 
 export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -20,10 +20,18 @@ interface UseFormDraftOptions<T> {
  * On mount, checks for an existing draft and exposes it for restoration.
  * Call `clearDraft()` on successful submit.
  */
-export function useFormDraft<T>({ key, data, enabled = true, autoSave = true, interval = 5000 }: UseFormDraftOptions<T>) {
+export function useFormDraft<T>({
+  key,
+  data,
+  enabled = true,
+  autoSave = true,
+  interval = 5000,
+}: UseFormDraftOptions<T>) {
   const [hasDraft, setHasDraft] = useState(false);
   const [draftData, setDraftData] = useState<T | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(
+    undefined,
+  );
   const storageKey = `draft_${key}`;
 
   // Check for existing draft on mount
@@ -36,7 +44,11 @@ export function useFormDraft<T>({ key, data, enabled = true, autoSave = true, in
       if (saved) {
         const parsed = JSON.parse(saved) as { data: T; savedAt: number };
         // Drafts are kept for 7 days (PRB-NAZRA-002)
-        if (Number.isFinite(parsed.savedAt) && Date.now() - parsed.savedAt >= 0 && Date.now() - parsed.savedAt < DRAFT_TTL_MS) {
+        if (
+          Number.isFinite(parsed.savedAt) &&
+          Date.now() - parsed.savedAt >= 0 &&
+          Date.now() - parsed.savedAt < DRAFT_TTL_MS
+        ) {
           setDraftData(parsed.data);
           setHasDraft(true);
         } else {
@@ -53,7 +65,10 @@ export function useFormDraft<T>({ key, data, enabled = true, autoSave = true, in
     if (!enabled || !autoSave || hasDraft) return;
     timerRef.current = setInterval(() => {
       try {
-        localStorage.setItem(storageKey, JSON.stringify({ data, savedAt: Date.now() }));
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ data, savedAt: Date.now() }),
+        );
       } catch {
         // Ignore quota errors
       }
@@ -64,7 +79,11 @@ export function useFormDraft<T>({ key, data, enabled = true, autoSave = true, in
   }, [data, storageKey, enabled, autoSave, hasDraft, interval]);
 
   const clearDraft = useCallback(() => {
-    try { localStorage.removeItem(storageKey); } catch { /* unavailable storage */ }
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      /* unavailable storage */
+    }
     setHasDraft(false);
     setDraftData(null);
   }, [storageKey]);

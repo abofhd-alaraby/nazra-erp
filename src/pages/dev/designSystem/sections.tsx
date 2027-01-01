@@ -34,12 +34,22 @@ export const editorFonts = availableFonts.filter((font) =>
   ["Cairo", "Tajawal", "IBM Plex Sans Arabic", "Almarai"].includes(font.value),
 );
 
-function Panel({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+function Panel({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-sm font-extrabold text-foreground">{title}</h3>
-        <p className="text-xs font-semibold text-muted-foreground-strong">{note}</p>
+        <p className="text-xs font-semibold text-muted-foreground-strong">
+          {note}
+        </p>
       </div>
       {children}
     </section>
@@ -59,7 +69,9 @@ function OptionGroup<T extends string | number>({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs font-bold text-muted-foreground-strong">{label}</span>
+      <span className="text-xs font-bold text-muted-foreground-strong">
+        {label}
+      </span>
       <div className="flex gap-0.5 rounded-md border border-border bg-surface-sunken/65 p-0.5">
         {options.map((option) => {
           const active = option.value === value;
@@ -71,7 +83,9 @@ function OptionGroup<T extends string | number>({
               onClick={() => onChange(option.value)}
               className={cn(
                 "flex h-[26px] items-center rounded-sm px-[9px] text-xs font-bold",
-                active ? "bg-primary text-primary-foreground" : "text-muted-foreground-strong hover:text-foreground",
+                active
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground-strong hover:text-foreground",
               )}
             >
               {option.label}
@@ -102,7 +116,9 @@ function SliderLine({
 }) {
   return (
     <div className="grid grid-cols-[110px_1fr_54px] items-center gap-[9px]">
-      <span className="text-xs font-bold text-muted-foreground-strong">{label}</span>
+      <span className="text-xs font-bold text-muted-foreground-strong">
+        {label}
+      </span>
       <input
         type="range"
         min={min}
@@ -149,19 +165,32 @@ export function ThemesPanel({
               }}
               className={cn(
                 "flex flex-col gap-1.5 rounded-md border p-2 text-start",
-                active ? "border-primary ring-2 ring-primary/25" : "border-border hover:border-primary/50 hover:bg-muted/40",
+                active
+                  ? "border-primary ring-2 ring-primary/25"
+                  : "border-border hover:border-primary/50 hover:bg-muted/40",
               )}
             >
               <span
                 className="relative block h-14 overflow-hidden rounded-sm border border-border/60"
                 style={{ backgroundColor: palette.background }}
               >
-                <span className="absolute inset-x-2 top-2 h-2 rounded-full" style={{ backgroundColor: palette.primary }} />
-                <span className="absolute inset-x-2 top-5 h-2 rounded-full" style={{ backgroundColor: palette.surface }} />
-                <span className="absolute inset-x-5 top-8 h-2 rounded-full" style={{ backgroundColor: palette.muted }} />
+                <span
+                  className="absolute inset-x-2 top-2 h-2 rounded-full"
+                  style={{ backgroundColor: palette.primary }}
+                />
+                <span
+                  className="absolute inset-x-2 top-5 h-2 rounded-full"
+                  style={{ backgroundColor: palette.surface }}
+                />
+                <span
+                  className="absolute inset-x-5 top-8 h-2 rounded-full"
+                  style={{ backgroundColor: palette.muted }}
+                />
               </span>
               <span className="flex items-center justify-between gap-1">
-                <span className="text-xs font-extrabold text-foreground">{palette.name}</span>
+                <span className="text-xs font-extrabold text-foreground">
+                  {palette.name}
+                </span>
                 {active ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-1.5 py-0.5 text-xs font-bold text-primary-text">
                     <Check className="h-3 w-3" />
@@ -169,7 +198,10 @@ export function ThemesPanel({
                   </span>
                 ) : null}
               </span>
-              <span className="text-xs font-semibold text-muted-foreground-strong" dir="ltr">
+              <span
+                className="text-xs font-semibold text-muted-foreground-strong"
+                dir="ltr"
+              >
                 {palette.primary} · {palette.ratio}:1
               </span>
             </button>
@@ -201,11 +233,17 @@ export function TypePanel({
                 onClick={() => onChange({ fontFamily: font.value })}
                 className={cn(
                   "rounded-md border px-2 py-1.5 text-center",
-                  active ? "border-primary ring-2 ring-primary/25" : "border-border hover:border-primary/50",
+                  active
+                    ? "border-primary ring-2 ring-primary/25"
+                    : "border-border hover:border-primary/50",
                 )}
               >
-                <span className="block text-sm font-extrabold text-foreground">{font.label}</span>
-                <span className="block text-xs text-muted-foreground-strong">عربية</span>
+                <span className="block text-sm font-extrabold text-foreground">
+                  {font.label}
+                </span>
+                <span className="block text-xs text-muted-foreground-strong">
+                  عربية
+                </span>
               </button>
             );
           })}

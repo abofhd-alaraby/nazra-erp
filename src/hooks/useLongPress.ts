@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from "react";
 
 interface UseLongPressOptions {
   onLongPress: () => void;
@@ -36,8 +36,11 @@ export function useLongPress({
   const start = useCallback(
     (e: React.TouchEvent | React.MouseEvent) => {
       // Suppress synthetic mouse events fired by the browser after a touch.
-      if (!('touches' in e)) {
-        if (Date.now() - lastTouchEndAtRef.current < SYNTHETIC_MOUSE_WINDOW_MS) {
+      if (!("touches" in e)) {
+        if (
+          Date.now() - lastTouchEndAtRef.current <
+          SYNTHETIC_MOUSE_WINDOW_MS
+        ) {
           return;
         }
       }
@@ -45,8 +48,11 @@ export function useLongPress({
       // Don't preventDefault — allow native scroll
       longPressTriggeredRef.current = false;
 
-      if ('touches' in e) {
-        startPosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      if ("touches" in e) {
+        startPosRef.current = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+        };
       } else {
         startPosRef.current = { x: e.clientX, y: e.clientY };
       }
@@ -60,7 +66,7 @@ export function useLongPress({
         setIsPressed(false);
       }, delay);
     },
-    [onLongPress, onStart, delay]
+    [onLongPress, onStart, delay],
   );
 
   const move = useCallback(
@@ -75,19 +81,22 @@ export function useLongPress({
         onCancel?.();
       }
     },
-    [moveThreshold, clearTimer, onCancel]
+    [moveThreshold, clearTimer, onCancel],
   );
 
   const cancel = useCallback(
     (e: React.TouchEvent | React.MouseEvent) => {
       // Mark touchend timestamp so we can reject the synthetic mousedown/mouseup
       // events the browser will fire shortly after.
-      const isTouchEvent = 'changedTouches' in e || 'touches' in e;
+      const isTouchEvent = "changedTouches" in e || "touches" in e;
       if (isTouchEvent) {
         lastTouchEndAtRef.current = Date.now();
       } else {
         // If a synthetic mouse event slipped through, ignore it.
-        if (Date.now() - lastTouchEndAtRef.current < SYNTHETIC_MOUSE_WINDOW_MS) {
+        if (
+          Date.now() - lastTouchEndAtRef.current <
+          SYNTHETIC_MOUSE_WINDOW_MS
+        ) {
           return;
         }
       }
@@ -108,7 +117,7 @@ export function useLongPress({
       setIsPressed(false);
       onCancel?.();
     },
-    [onPress, onCancel, clearTimer]
+    [onPress, onCancel, clearTimer],
   );
 
   return {

@@ -12,7 +12,12 @@ export type McpManifestResult =
   | { status: "ok"; expectedIssuer: string }
   | { status: "skipped"; reason: "no-project-id" | "no-manifest" }
   | { status: "invalid"; detail: string }
-  | { status: "mismatch"; expectedIssuer: string; actualIssuer: string; detail: string };
+  | {
+      status: "mismatch";
+      expectedIssuer: string;
+      actualIssuer: string;
+      detail: string;
+    };
 
 export function expectedMcpIssuer(projectId: string): string {
   return `https://${projectId.trim()}.supabase.co/auth/v1`;
@@ -24,14 +29,18 @@ export function checkMcpManifest(input: {
 }): McpManifestResult {
   const projectId = input.projectId.trim();
   if (!projectId) return { status: "skipped", reason: "no-project-id" };
-  if (input.manifestText === null) return { status: "skipped", reason: "no-manifest" };
+  if (input.manifestText === null)
+    return { status: "skipped", reason: "no-manifest" };
 
   const expectedIssuer = expectedMcpIssuer(projectId);
 
   let actualIssuer: string;
   try {
-    const parsed = JSON.parse(input.manifestText) as { auth?: { issuer?: unknown } };
-    actualIssuer = typeof parsed.auth?.issuer === "string" ? parsed.auth.issuer.trim() : "";
+    const parsed = JSON.parse(input.manifestText) as {
+      auth?: { issuer?: unknown };
+    };
+    actualIssuer =
+      typeof parsed.auth?.issuer === "string" ? parsed.auth.issuer.trim() : "";
   } catch (err) {
     return {
       status: "invalid",

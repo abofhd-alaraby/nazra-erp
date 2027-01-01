@@ -28,7 +28,9 @@ const URL_ = process.env.VITE_SUPABASE_URL;
 const ANON = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const JWT = process.env.LOVABLE_BROWSER_SUPABASE_ACCESS_TOKEN;
 if (!DB || !URL_ || !ANON || !JWT) {
-  console.error("[cert-rev-definer-proof] missing DB url / project url / anon key / user JWT");
+  console.error(
+    "[cert-rev-definer-proof] missing DB url / project url / anon key / user JWT",
+  );
   process.exit(2);
 }
 
@@ -38,7 +40,8 @@ const C1 = "cccccccc-0000-0000-0000-0000000000c1";
 const C2 = "cccccccc-0000-0000-0000-0000000000c2";
 const MARK = "ZZQX Testov Foreign";
 
-const sql = (s) => execFileSync("psql", [DB, "-At", "-c", s], { encoding: "utf8" }).trim();
+const sql = (s) =>
+  execFileSync("psql", [DB, "-At", "-c", s], { encoding: "utf8" }).trim();
 
 async function rest(path, init) {
   const r = await fetch(`${URL_}/rest/v1/${path}`, {
@@ -71,7 +74,10 @@ try {
        values ('cccccccc-0000-0000-0000-0000000000fa','${T}','CERT-REV period', current_date - 1, current_date + 1, false)
        on conflict (id) do nothing;`);
 
-  const p1 = await rest("rpc/find_duplicate_customers", { method: "POST", body: "{}" });
+  const p1 = await rest("rpc/find_duplicate_customers", {
+    method: "POST",
+    body: "{}",
+  });
   results.push({
     id: "P-1",
     call: "rpc/find_duplicate_customers()  (no argument)",
@@ -82,9 +88,14 @@ try {
 
   const p2 = await rest("rpc/void_invoice", {
     method: "POST",
-    body: JSON.stringify({ _invoice_id: INV, _reason: "cert-rev cross-tenant probe" }),
+    body: JSON.stringify({
+      _invoice_id: INV,
+      _reason: "cert-rev cross-tenant probe",
+    }),
   });
-  const statusAfter = sql(`select status from public.invoices where id='${INV}';`);
+  const statusAfter = sql(
+    `select status from public.invoices where id='${INV}';`,
+  );
   results.push({
     id: "P-2",
     call: "rpc/void_invoice(foreign invoice uuid)",
@@ -114,13 +125,14 @@ const record = {
   id: "CERT-REV-BND05-DEFINER-PROOF",
   generatedAt: new Date().toISOString(),
   source: "live",
-  method: "PostgREST with a real authenticated user JWT against a throw-away foreign tenant",
+  method:
+    "PostgREST with a real authenticated user JWT against a throw-away foreign tenant",
   results,
   conclusion: {
-    "find_duplicate_customers": results[0]?.foreign_pii_returned
+    find_duplicate_customers: results[0]?.foreign_pii_returned
       ? "CONFIRMED cross-tenant PII disclosure"
       : "not reproduced",
-    "void_invoice": results[1]?.foreign_invoice_cancelled
+    void_invoice: results[1]?.foreign_invoice_cancelled
       ? "CONFIRMED cross-tenant write (foreign invoice cancelled)"
       : "not reproduced",
   },
