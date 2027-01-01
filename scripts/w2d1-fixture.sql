@@ -67,6 +67,23 @@ begin
     raise exception 'W2-D1 fixture: القاعدة % مش معلَّمة بتوكن التشغيل ده (العلامة: %) — مفيش كتابة',
       current_database(), coalesce(_marker, 'مفيش');
   end if;
+  -- (مراجعة 101) إثبات إن الهدف نفسه اتعمل في التشغيل ده: اللي بيبني القاعدة بيسيب
+  -- صف «هدف التشغيل» بالتوكن ووقت الإنشاء جوه القاعدة الجديدة. الصف لازم يكون واحد،
+  -- بالتوكن ده، ومكتوب في آخر ١٥ دقيقة — يعني مش صف قديم في قاعدة قديمة.
+  if to_regclass('public.w2d1_run_target') is null then
+    raise exception 'W2-D1 fixture: مفيش صف هدف تشغيل في القاعدة % — الهدف مش مثبت إنه اتعمل في التشغيل ده', current_database();
+  end if;
+  declare
+    _rows int;
+    _fresh boolean;
+  begin
+    select count(*), bool_and(created_at > now() - interval '15 minutes')
+      into _rows, _fresh
+      from public.w2d1_run_target where token = _token;
+    if _rows <> 1 or _fresh is not true then
+      raise exception 'W2-D1 fixture: صف هدف التشغيل مش مطابق (صفوف=%, حديث=%) — مفيش كتابة', _rows, coalesce(_fresh::text, 'NULL');
+    end if;
+  end;
 end $$;
 
 -- بصمة محتوى الصفوف اللي مش بتاعت التجهيز — بتتقارن بعد الكتابة.
@@ -181,6 +198,8 @@ begin
     end if;
   end loop;
   raise notice 'W2-D1 fixture: الهدف % معلن ومعلَّم بتوكن التشغيل · بصمة صفوف غير التجهيز ما اتغيّرتش في % جدول', current_database(), (select count(*) from _w2d1_footprint);
+  -- علامة التشغيل بتتشال بعد ما اتأكدنا منها: مابتفضلش في الشيّمة بعد التجهيز.
+  drop table if exists public.w2d1_run_target;
 end $$;
 
 commit;

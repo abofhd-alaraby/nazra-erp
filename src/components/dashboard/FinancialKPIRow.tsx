@@ -112,6 +112,9 @@ const MARGIN_PCT_WITHHELD_REASON =
 const MARGIN_ESTIMATED_HINT = "تقديري — فيه تكلفة غير معروفة";
 const MARGIN_NO_ROWS_REASON =
   "مفيش بنود في الشهر ده، فالنسبة مش محسوبة. ده مش صفر: صفر هامش معناه بنود موجودة وهامشها صفر.";
+/** (مراجعة 101) فيه بنود، بس مش صالحة للحساب — مش «مفيش بنود»، ومش صفر. */
+const MARGIN_INVALID_ROWS_REASON =
+  "فيه بنود في الشهر غير صالحة للحساب (منتجاتها مش من صفوف شركتنا)، فالهامش محجوب. العدّاد بيقول عددها، والرقم مش صفر.";
 
 const KpiCardView = memo(function KpiCardView({ card }: { card: KpiCard }) {
   const tone = toneClasses[card.tone];
@@ -223,7 +226,12 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
   const valueWithheld = data.grossMarginValue == null || partialFields.includes("gross_margin_value");
   const marginEstimated = estimatedFields.includes("gross_margin_value");
   const basisRows = data.integrity?.basis_rows ?? 0;
-  const noMarginRows = data.integrity?.margin_rows === 0;
+  const marginRows = data.integrity?.margin_rows;
+  const invalidRows = data.integrity?.suspect_rows ?? 0;
+  // (مراجعة 101) «مفيش بنود» تقال بس لما يكون فيه صفر بنود فعلًا. وجود بنود مش صالحة
+  // للحساب حالة تانية: العدّاد بيفضل صح، والسبب بيقول إنها غير صالحة.
+  const noMarginRows = marginRows === 0 && invalidRows === 0;
+  const marginRowsInvalid = invalidRows > 0;
   // (مراجعة 101) النسبة محسوبة على إيراد البنود، ورقم الإيراد المعروض على الشاشة
   // إجمالي فواتير. الفرق بيتقال مكتوب بدل ما الرقمين يبانوا من غير تفسير.
   const marginBasisNote =
@@ -289,10 +297,16 @@ export const FinancialKPIRow = memo(function FinancialKPIRow({
             }
           : {
               value: "غير متاح",
-              title: noMarginRows ? MARGIN_NO_ROWS_REASON : MARGIN_BOTH_WITHHELD_REASON,
+              title: noMarginRows
+                ? MARGIN_NO_ROWS_REASON
+                : marginRowsInvalid
+                  ? MARGIN_INVALID_ROWS_REASON
+                  : MARGIN_BOTH_WITHHELD_REASON,
               mobileNote: noMarginRows
                 ? "مفيش بنود الشهر — مش صفر"
-                : "بنود مش من شركتنا — الرقم مش كامل",
+                : marginRowsInvalid
+                  ? `بنود غير صالحة للحساب (${invalidRows}) — مش صفر`
+                  : "بنود مش من شركتنا — الرقم مش كامل",
               hint: "بيانات ناقصة — مش صفر",
               tone: "info",
               integrityCode: data.integrity?.code ?? "DASHBOARD_DATA_INCOMPLETE",

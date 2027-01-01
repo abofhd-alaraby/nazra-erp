@@ -99,6 +99,9 @@ OUT_B=$(probe "$CLEAN
 $(suspect '33333333-0000-0000-0000-0000000000d2' S 'now()')")
 expect_eq "T2 الهامش محجوب عند التعارض داخل الشهر" '"gross_margin_value": null' "$(printf '%s' "$OUT_B" | grep -o '\"gross_margin_value\": [^,}]*')"
 expect_eq "T2b عدد البنود المكسورة = ١" '"suspect_rows": 1' "$(printf '%s' "$OUT_B" | grep -o '\"suspect_rows\": [0-9]*')"
+# T17 (مراجعة 101) البنود غير الصالحة للحساب: العدّاد بيفضل صح (بنود فعلية)، والحالة
+# متعلَّمة بـ`suspect_rows` — مش صفر ومش «مفيش بنود». الحالة دي = CLEAN + صف مشتبه ⇒ ٢ بنود.
+expect_eq "T17 عدّاد بنود الشهر بيفضل صح في حالة الحجب" '"margin_rows": 2' "$(printf '%s' "$OUT_B" | grep -o '\"margin_rows\": [0-9]*')"
 expect_eq "T2c الكود المحايد ظاهر للمستدعي" '"code": "DASHBOARD_DATA_INCOMPLETE"' "$(printf '%s' "$OUT_B" | grep -o '\"code\": \"[A-Z_]*\"' | head -1)"
 
 # T7a خارج النافذة (قبل شهرين) ومعتمد ⇒ **قيمة** الهامش زي الأساس بالحرف، والمفتاح موجود.
@@ -188,17 +191,24 @@ expect_out "T12b الشركة ظاهرة والكود في مكانه" 'DASHBOAR
 NODEF_INVARIANT=$("${PSQL[@]}" -c "select count(*) from public.user_tenants where is_default is not true")
 expect_eq "T13 كل العضويات في القاعدة محدَّدة كافتراضية" '0' "$NODEF_INVARIANT"
 
-# T13b الحالة القصوى: عضوية مكتوبة **صراحة** بلا افتراضية، بتخطي المشغّل (زي استرجاع
-# نسخة قديمة). بنثبت أولًا إن الصف اتكتب بلا افتراضية فعلًا، وبعدها نقيس رد اللوحة.
+# T13b/T13c (مراجعة 101) الحالة القصوى في **معاملة واحدة**: نكتب العضوية بلا افتراضية
+# (بتخطي المشغّل، زي استرجاع نسخة قديمة)، ونقرا الصف، وننده اللوحة، وكل ده قبل الرجوع —
+# فإثبات الحالة وقياس الرد على نفس الحالة بالظبط، مش على حالتين متشابهتين.
 NODEF_SETUP="begin;
 set local session_replication_role = replica;
 insert into public.profiles(id,full_name,is_active) values ('dddddddd-0000-0000-0000-000000000001','W2 NoDefault',true) on conflict (id) do nothing;
 insert into public.user_tenants(user_id,tenant_id,role,is_default) values ('dddddddd-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','admin',false);
 set local session_replication_role = origin;"
-NODEF_ROW=$(printf "%s\nselect count(*) from public.user_tenants where user_id='dddddddd-0000-0000-0000-000000000001' and is_default = false;\nrollback;" "$NODEF_SETUP" | "${PSQL[@]}" -f - 2>&1 | tail -1)
-expect_eq "T13b العضوية اتكتبت بلا افتراضية فعلًا" '1' "$NODEF_ROW"
-OUT_NODEF=$(printf "%s\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','dddddddd-0000-0000-0000-000000000001',true);\nselect public.get_dashboard_overview()::text;\nrollback;" "$NODEF_SETUP" | "${PSQL[@]}" -f - 2>&1)
-expect_out "T13c عضوية بلا افتراضية ⇒ no_tenant" '"error": "no_tenant"' "$OUT_NODEF"
+NODEF_OUT=$(printf "%s\nselect 'ROW=' || count(*) from public.user_tenants where user_id='dddddddd-0000-0000-0000-000000000001' and is_default = false;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','dddddddd-0000-0000-0000-000000000001',true);\nselect 'DASH=' || public.get_dashboard_overview()::text;\nrollback;" "$NODEF_SETUP" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T13b العضوية اتكتبت بلا افتراضية فعلًا (نفس المعاملة)" 'ROW=1' "$NODEF_OUT"
+expect_out "T13c عضوية بلا افتراضية ⇒ no_tenant" '"error": "no_tenant"' "$NODEF_OUT"
+
+# T13d (مراجعة 101) **غياب العضوية خالص** حالة تانية: الرد برضه `no_tenant`، فالمستدعي
+# مايفرقش بين «مفيش عضوية» و«فيه عضوية بلا افتراضية» من الرد — والواجهة بتحكي الحالتين
+# بنفس الرسالة. الاختبار بيثبت التطابق ده صريح بدل ما يسيب الفرق غير معروف.
+NO_MEMBER_OUT=$(printf "begin;\nset local session_replication_role = replica;\ninsert into public.profiles(id,full_name,is_active) values ('eeeeeeee-0000-0000-0000-000000000001','W2 NoMembership',true) on conflict (id) do nothing;\nset local session_replication_role = origin;\nselect 'MEMBERSHIPS=' || count(*) from public.user_tenants where user_id='eeeeeeee-0000-0000-0000-000000000001';\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','eeeeeeee-0000-0000-0000-000000000001',true);\nselect 'DASH=' || public.get_dashboard_overview()::text;\nrollback;" | "${PSQL[@]}" -f - 2>&1)
+expect_out "T13d مفيش عضوية خالص ⇒ no_tenant زي الحالة التانية" '"error": "no_tenant"' "$NO_MEMBER_OUT"
+expect_out "T13e الفرق معلن: صفر عضويات قبل النداء" 'MEMBERSHIPS=0' "$NO_MEMBER_OUT"
 
 # T14 (مراجعة #101، البند ٩) الحساب الموقوف: is_active = false ⇒ ACCOUNT_INACTIVE،
 # مش لوحة فاضية. التعديل بيترجع بعده في كل الحالات.

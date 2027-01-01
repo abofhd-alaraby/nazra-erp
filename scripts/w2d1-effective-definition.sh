@@ -79,8 +79,9 @@ check_prop() { # key expected
 # الهدف المتوقع بيجي من قياس التراجع؛ ولو مش موجود (تشغيل مستقل) الفحص بيقوله صريح
 # بدل ما يدّعي إنه غطّى المنح.
 TARGET_OID=$(psql "$DB" -X -At -c "select to_regprocedure('$TARGET')::oid")
+OWNER_NOW=$(psql "$DB" -X -At -c "select pg_get_userbyid(p.proowner) from pg_proc p where p.oid = to_regprocedure('$TARGET')")
 ACL_NOW=$(psql "$DB" -X -At -F'|' -c "
-  select p.oid::text || '|' || coalesce(array_to_string(p.proacl, ','), 'NULL')
+  select p.oid::text || '|' || pg_get_userbyid(p.proowner) || '|' || coalesce(array_to_string(p.proacl, ','), 'NULL')
   from pg_proc p where p.oid = to_regprocedure('$TARGET')")
 if [ -n "${W2D1_ACL_BEFORE:-}" ] && [ -f "${W2D1_ACL_BEFORE}" ]; then
   ACL_WANT=$(grep -F "$TARGET_OID|" "$W2D1_ACL_BEFORE" | head -1)
@@ -89,10 +90,10 @@ if [ -n "${W2D1_ACL_BEFORE:-}" ] && [ -f "${W2D1_ACL_BEFORE}" ]; then
     exit 1
   fi
   if [ "$ACL_NOW" != "$ACL_WANT" ]; then
-    echo "::error::W2-D1 effective: منح الهدف اتغيّرت — قبل: $ACL_WANT · بعد: $ACL_NOW"
+    echo "::error::W2-D1 effective: مالك/منح الهدف اتغيّروا — قبل: $ACL_WANT · بعد: $ACL_NOW"
     exit 1
   fi
-  echo "EFFECTIVE-DEFINITION: منح الهدف زي ما كانت قبل الحزمة ($ACL_NOW)"
+  echo "EFFECTIVE-DEFINITION: مالك الهدف ($OWNER_NOW) ومنحه زي ما كانوا قبل الحزمة"
 else
   echo "EFFECTIVE-DEFINITION: تحذير — مفيش لقطة منح قبل الحزمة (W2D1_ACL_BEFORE)، فالمنح اتطبعوا وما اتقارنوش"
 fi
@@ -110,7 +111,17 @@ if psql "$DB" -X -tA -c "select pg_get_functiondef('public.get_dashboard_overvie
   if [ "$TARGET" != "public._money_impl_get_dashboard_overview()" ]; then
     echo "::error::W2-D1 effective: الغلاف موجود والهدف النافذ مش الجسم الداخلي ($TARGET)"; exit 1
   fi
-  echo "EFFECTIVE-DEFINITION: وضع الغلاف — الهدف هو الجسم الداخلي والغلاف بيناديه"
+  # (مراجعة 101) خصائص الغلاف نفسه شرط في وضع الغلاف — مش مفروضة في وضع بلا غلاف،
+  # وده مكتوب صريح في الوثيقة بدل ما يتقري كإنها مقاسة هناك.
+  WPROPS=$(psql "$DB" -X -tA -F'|' -c "
+    select p.prosecdef::text || '|' || p.provolatile::text || '|' || coalesce(array_to_string(p.proconfig, ','), '') || '|' || pg_get_userbyid(p.proowner)
+    from pg_proc p where p.oid = to_regprocedure('public.get_dashboard_overview()')")
+  WANT_WPROPS=$(printf 'true|s|search_path=public|%s' "$(psql "$DB" -X -At -c "select pg_get_userbyid(p.proowner) from pg_proc p where p.oid = to_regprocedure('$TARGET')")")
+  if [ "$WPROPS" != "$WANT_WPROPS" ]; then
+    echo "::error::W2-D1 effective: خصائص الغلاف مش مطابقة — جه: $WPROPS · المتوقع: $WANT_WPROPS"
+    exit 1
+  fi
+  echo "EFFECTIVE-DEFINITION: وضع الغلاف — الهدف هو الجسم الداخلي، والغلاف security definer/stabel/search_path مثبّت بنفس مالك الهدف"
 fi
 
 # العلامات في النص **النافذ**: مش في الملف، ولا في تعليق.

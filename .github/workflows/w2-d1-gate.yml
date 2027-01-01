@@ -72,6 +72,9 @@ jobs:
           psql "$DBU" -X -q -v ON_ERROR_STOP=1 -c "create database \"$TARGET\" template \"$BASE\""
           NEWURL=$(printf '%s' "$DBU" | sed -E "s#/[^/?]+(\?|$)#/$TARGET\1#")
           psql "$NEWURL" -X -q -v ON_ERROR_STOP=1 -c "do \$\$ begin execute format('comment on database %I is %L', current_database(), 'W2D1-FIXTURE-TARGET:' || '$TOKEN'); end \$\$"
+          # (مراجعة 101) صف «هدف التشغيل» جوه القاعدة الجديدة: التجهيز بيشترطه ليثبت إن
+          # الهدف اتعمل في التشغيل ده، وبيمسحه بعد التحقق.
+          psql "$NEWURL" -X -q -v ON_ERROR_STOP=1 -c "create table public.w2d1_run_target(token text primary key, created_at timestamptz not null default now())" -c "insert into public.w2d1_run_target(token) values ('$TOKEN')"
           { echo "DB_URL=$NEWURL"; echo "W2D1_TOKEN=$TOKEN"; } > /tmp/d1-dburl
           if ! psql "$NEWURL" -X -q -v ON_ERROR_STOP=1 -v fixture_target="$TARGET" -v fixture_token="$TOKEN" -f scripts/w2d1-fixture.sql > /tmp/d1-fixture.txt 2>&1; then
             echo "::error::W2-D1: بيانات الاختبار فشلت — $(grep -i error /tmp/d1-fixture.txt | head -2 | tr '\n' ' ' | cut -c1-600)"

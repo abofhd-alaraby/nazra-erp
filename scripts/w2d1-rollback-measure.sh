@@ -26,11 +26,16 @@ ANCHOR=$(basename "$MIG")
 fp() { psql "$DB" -X -At -f scripts/w2-schema-fingerprint.sql 2>/dev/null | sort > "$1"; echo "$1 lines=$(wc -l < "$1") md5=$(md5sum < "$1" | cut -d' ' -f1)"; }
 
 fp /tmp/w2d1-rm-before.txt
+# بصمة فاضية = الفحص مقاسش حاجة، ومقارنة صفر بصفر بتعدّي كذب. رفض صريح.
+if [ ! -s /tmp/w2d1-rm-before.txt ]; then
+  echo "::error::W2-D1 rollback: بصمة ما قبل الحزمة فاضية — الفحص مش قايس حاجة"
+  exit 1
+fi
 
-# (مراجعة 101) منح الدوال قبل الحزمة: فحص التعريف النافذ بيقارن منح الهدف باللي كان
+# (مراجعة 101) مالك ومنح الدوال قبل الحزمة: فحص التعريف النافذ بيقارن منح الهدف باللي كان
 # قبله — مش بيطبعها بس. الحزمة بتستخدم CREATE OR REPLACE، والمنح لازم تفضل زي ما هي.
 psql "$DB" -X -At -F'|' -c "
-  select p.oid::text || '|' || coalesce(array_to_string(p.proacl, ','), 'NULL')
+  select p.oid::text || '|' || pg_get_userbyid(p.proowner) || '|' || coalesce(array_to_string(p.proacl, ','), 'NULL')
   from pg_proc p
   where p.oid in (to_regprocedure('public.get_dashboard_overview()'),
                   to_regprocedure('public._money_impl_get_dashboard_overview()'))" > /tmp/w2d1-acl-before.txt 2>/dev/null

@@ -226,7 +226,7 @@ describe("FinancialKPIRow — السبب ظاهر على الموبايل كنص
         }}
       />,
     );
-    expect(chipFor(container)?.textContent).toContain("بنود مش من شركتنا");
+    expect(chipFor(container)?.textContent).toContain("بنود غير صالحة للحساب");
   });
 
   it("النسبة المحجوبة: الشريحة بتقول إن الرقم هو الهامش", () => {
@@ -264,5 +264,61 @@ describe("FinancialKPIRow — السبب ظاهر على الموبايل كنص
       />,
     );
     expect(chipFor(container)?.textContent).toContain("مفيش بنود الشهر");
+  });
+});
+
+describe("FinancialKPIRow — بنود موجودة بس غير صالحة للحساب", () => {
+  const invalid = {
+    ...base,
+    grossMarginValue: null,
+    grossMarginPct: null,
+    integrity: {
+      code: "DASHBOARD_DATA_INCOMPLETE",
+      margin_rows: 2,
+      suspect_rows: 1,
+      partial_fields: ["gross_margin_value", "gross_margin_pct"],
+    },
+  };
+
+  it("الشريحة بتقول «غير صالحة للحساب» والعدد، مش «مفيش بنود»", () => {
+    const { container } = render(
+      <FinancialKPIRow isLoading={false} data={invalid} />,
+    );
+    const chip = Array.from(container.querySelectorAll("button")).find((b) =>
+      (b.textContent ?? "").includes("الهامش"),
+    );
+    expect(chip?.textContent).toContain("بنود غير صالحة للحساب");
+    expect(chip?.textContent).toContain("1");
+    expect(chip?.textContent).not.toContain("مفيش بنود");
+  });
+
+  it("الكارت بيفرّق بين الحالتين في السبب", () => {
+    const { container } = render(
+      <FinancialKPIRow isLoading={false} data={invalid} />,
+    );
+    const card = marginCard(container);
+    expect(card?.getAttribute("title")).toContain("غير صالحة للحساب");
+    expect(card?.getAttribute("title")).not.toContain("مفيش بنود");
+  });
+
+  it("صفر بنود فعلًا لسه بيقول «مفيش بنود»", () => {
+    const { container } = render(
+      <FinancialKPIRow
+        isLoading={false}
+        data={{
+          ...base,
+          grossMarginValue: null,
+          grossMarginPct: null,
+          integrity: {
+            code: null,
+            margin_rows: 0,
+            suspect_rows: 0,
+            partial_fields: ["gross_margin_value", "gross_margin_pct"],
+          },
+        }}
+      />,
+    );
+    const card = marginCard(container);
+    expect(card?.getAttribute("title")).toContain("مفيش بنود");
   });
 });

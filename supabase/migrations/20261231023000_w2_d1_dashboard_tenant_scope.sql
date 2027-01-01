@@ -199,6 +199,17 @@ BEGIN
          FROM invoice_items ii
         WHERE ii.invoice_id = inv.id AND ii.tenant_id = v_tenant);
 
+  -- (مراجعة 101) عدد بنود الشهر الحقيقي: بيتقاس **دايمًا**، حتى لو الهامش محجوب.
+  -- قبل كده العدّاد كان بيتصفّر في حالة البنود غير الصالحة، فكان بيقول «مفيش بنود»
+  -- وفيه بنود. العدّاد بيفضل صح، والحالة بتتعلّم بـ`suspect_rows` مش بصفر.
+  SELECT count(*) INTO v_margin_rows
+  FROM invoice_items ii
+  JOIN invoices inv ON inv.id = ii.invoice_id
+  WHERE ii.tenant_id = v_tenant
+    AND inv.tenant_id = v_tenant
+    AND inv.created_at >= v_month_start
+    AND public.is_approved_invoice(inv.status, inv.approval_status);
+
   IF v_suspect = 0 THEN
     -- البسط والمقام من نفس الاستعلام ونفس الصفوف: هامش البنود وإيراد البنود.
     -- (مراجعة #101) `p.cost_price IS NULL` بيغطي حالتين: صنف تكلفته مش مسجلة، وبند
@@ -206,9 +217,8 @@ BEGIN
     -- بيتعدّوا في `unknown_cost_rows` — مش الأولى بس.
     SELECT COALESCE(SUM((ii.unit_price - COALESCE(p.cost_price, 0)) * ii.quantity), 0),
            COALESCE(SUM(ii.unit_price * ii.quantity), 0),
-           count(*),
            count(*) FILTER (WHERE p.cost_price IS NULL)
-      INTO v_gross_margin_value, v_line_revenue, v_margin_rows, v_unknown_cost
+      INTO v_gross_margin_value, v_line_revenue, v_unknown_cost
     FROM invoice_items ii
     JOIN invoices inv ON inv.id = ii.invoice_id
     LEFT JOIN products p ON p.id = ii.product_id AND p.tenant_id = v_tenant
@@ -234,7 +244,6 @@ BEGIN
     v_gross_margin_pct := NULL;
     v_line_revenue := NULL;
     v_unknown_cost := 0;
-    v_margin_rows := 0;
   END IF;
 
 
@@ -362,6 +371,10 @@ begin
     raise exception 'W2-D1: سطر الاتساق بيتكتب قبل حساب الهامش والتكلفة المجهولة';
   end if;
   if _d !~ '''margin_rows''' then raise exception 'W2-D1: عدد بنود الشهر مش ظاهر في الرد'; end if;
+  -- (مراجعة 101) العدّاد بيتقاس قبل فرع الحجب: صفر وهمي في حالة الحجب مرفوض.
+  if strpos(_d, 'v_margin_rows') > strpos(_d, 'IF v_suspect = 0 THEN') then
+    raise exception 'W2-D1: عدّاد بنود الشهر بيتحسب جوه فرع الحجب — بيبقى صفر وهمي';
+  end if;
   -- (مراجعة #101، البند ٨) التكلفة المجهولة معلَّمة، مش صفر صامت.
   if _d !~ '''unknown_cost_rows''' or _d !~ '''estimated_fields''' then
     raise exception 'W2-D1: التكلفة المجهولة مش معلَّمة في الرد';

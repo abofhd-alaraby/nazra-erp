@@ -14,7 +14,8 @@
 --   seq   التسلسلات: المالك + علَم المنح
 --   idx   الفهارس: الاسم + التعريف
 --   con   القيود: الاسم + النوع + التعريف
---   coldef الأعمدة: النوع + إلزامية القيمة + الافتراضي
+--   coldef الأعمدة: الترتيب + النوع + إلزامية القيمة + الهوية + التوليد + الافتراضي + تعليق العمود
+--   cmt    التعليقات: الجداول والعروض والتسلسلات والدوال
 --   view  العروض: الاسم + التعريف
 -- مش مغطّى (مقصود، وبيتقال في التقرير): محتوى الجداول · الإحصاءات · الأدوار نفسها ·
 --   سياسات RLS على مستوى الأعمدة (مفيش في القاعدة) · إعدادات الخادم.
@@ -70,14 +71,25 @@ union all
 -- (مراجعة 101) الأعمدة: النوع + إلزامية القيمة + الافتراضي. البصمة كانت بتغطي
 -- الجداول نفسها والقيود، مش شكل الأعمدة — فتغيير نوع عمود أو افتراضي كان بيعدّي.
 select 'coldef|'||n.nspname||'.'||c.relname||'.'||a.attname||'|'||
-       format_type(a.atttypid, a.atttypmod)||'|'||a.attnotnull||'|'||
-       md5(coalesce(pg_get_expr(ad.adbin, ad.adrelid), ''))
+       a.attnum||'|'||format_type(a.atttypid, a.atttypmod)||'|'||a.attnotnull||'|'||
+       a.attidentity::text||'|'||a.attgenerated::text||'|'||
+       md5(coalesce(pg_get_expr(ad.adbin, ad.adrelid), ''))||'|'||
+       md5(coalesce(col_description(c.oid, a.attnum), ''))
 from pg_attribute a
 join pg_class c on c.oid = a.attrelid
 join pg_namespace n on n.oid = c.relnamespace
 left join pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum
 where n.nspname in ('public','private') and c.relkind in ('r','p')
   and a.attnum > 0 and not a.attisdropped
+union all
+-- (مراجعة 101) التعليقات: تعليق على جدول أو دالة أو عمود كان بيعدّي من غير أثر في البصمة.
+select 'cmt|rel|'||n.nspname||'.'||c.relname||'|'||md5(coalesce(obj_description(c.oid, 'pg_class'), ''))
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname in ('public','private') and c.relkind in ('r','p','v','m','S')
+union all
+select 'cmt|fn|'||p.oid::text||'|'||md5(coalesce(obj_description(p.oid, 'pg_proc'), ''))
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname in ('public','private')
 union all
 select 'view|'||schemaname||'.'||viewname||'|'||md5(definition) from pg_views where schemaname in ('public','private')
 order by 1;
