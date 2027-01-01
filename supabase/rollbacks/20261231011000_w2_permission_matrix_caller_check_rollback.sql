@@ -60,10 +60,15 @@ end $$;
 do $$
 declare _sig text;
 begin
+  -- (مراجعة #102) البوابة بتقيس **كائنات مخطط**، مش صفوف: أي دالة مساعدة
+  -- الحزمة بتعملها لازم تتشال بالتراجع، وإلا تفضل في القاعدة بعد الرجوع.
+  -- الاتنين دول كانوا ناقصين من القايمة، والبوابة لقطتهم كأثر غير متوقع.
   foreach _sig in array array[
     'private.w2_can_read_permission_data(uuid)',
     'private.w2_user_tenant(uuid)',
-    'private.w2_can_read_tenant_permission_data()'
+    'private.w2_can_read_tenant_permission_data()',
+    'private.w2_share_tenant(uuid, uuid)',
+    'private.w2_service_identity()'
   ] loop
     if to_regprocedure(_sig) is not null then
       execute format('drop function %s', _sig);
