@@ -587,8 +587,10 @@ end
 $normal$;
 
 -- ---------------------------------------------------------------------
--- ي٢) التحكم الإيجابي على provision_tenant نفسه: الحالة السليمة لازم تنجح
---     (ده اللي موافقة المرحلة ٢ هتنادي عليه)
+-- ي٢) التحكم الإيجابي على محرّك التجهيز: الحالة السليمة لازم تنجح
+--     (ده اللي موافقة المرحلة ٢ هتنادي عليه) — من مسار الخادم، لأن المتصفح
+--     مقفول بالقصد بعد 20261231070000، وقياس الإغلاق نفسه في
+--     measure_phase1a_client_provisioning.sql
 -- ---------------------------------------------------------------------
 do $prov$
 declare
@@ -605,19 +607,27 @@ begin
   insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
   values (v_uid, 'provision-me@example.test', now(), '{"full_name":"Provision Me"}'::jsonb);
 
-  execute 'set local role authenticated';
+  -- التجهيز نفسه بقى مسار الخادم بعد 20261231070000: المتصفح ممنوع بالقصد،
+  -- والقياس بتاع ده في measure_phase1a_client_provisioning.sql (قسم ج).
+  -- هنا النداء محتاج شركة موجودة عشان N2–N4 تقيس محرّك التجهيز نفسه، فبينده
+  -- private.provision_tenant_core مباشرة بصلاحية المالك (نفس اللي بيشغّل الميجريشنز)،
+  -- بنفس الـclaim بتاع المستخدم زي الأول.
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
   begin
-    v_json := public.provision_tenant('شركة القياس', 'مالك القياس');
+    v_json := private.provision_tenant_core(v_uid, 'شركة القياس', 'مالك القياس');
     v_tid := (v_json ->> 'tenant_id')::uuid;
-    select state into v_state from public.account_identity();
   exception when others then
     v_err := sqlstate || ' ' || sqlerrm;
   end;
-  execute 'reset role';
 
-  insert into m_res values ('N1 التجهيز الكامل لمستخدم جديد بقى شغال',
+  insert into m_res values ('N1 التجهيز الكامل لمستخدم جديد شغال من مسار الخادم',
     v_err is null and v_tid is not null, coalesce(v_err, 'tenant=' || coalesce(v_tid::text,'(null)')));
+
+  -- حالة المالك بتتقاس كالمستخدم نفسه (نفس اللي كان بيحصل قبل الإغلاق).
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_uid::text, true);
+  select state into v_state from public.account_identity();
+  execute 'reset role';
 
   if v_tid is not null then
     select count(*) into v_accounts from public.chart_of_accounts where tenant_id = v_tid;
@@ -656,15 +666,16 @@ begin
   insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
   values (v_uid, 'map-inventory@example.test', now(), '{"full_name":"Map Inventory"}'::jsonb);
 
-  execute 'set local role authenticated';
+  -- تجهيز بيانات للقياس (شركة نجرد عليها خريطة الترحيل)، مش قياس التجهيز
+  -- الذاتي: ده بيتقاس في measure_phase1a_client_provisioning.sql. فبينده مسار
+  -- الخادم مباشرة، بنفس الـclaim بتاع المستخدم.
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
   begin
-    v_tid := ((public.provision_tenant('شركة الجرد', 'مالك الجرد')) ->> 'tenant_id')::uuid;
+    v_tid := ((private.provision_tenant_core(v_uid, 'شركة الجرد', 'مالك الجرد')) ->> 'tenant_id')::uuid;
   exception when others then
     v_tid := null;
     insert into m_res values ('P1 تجهيز شركة للجرد', false, sqlstate || ' ' || sqlerrm);
   end;
-  execute 'reset role';
 
   if v_tid is not null then
     select count(*), string_agg(posting_key, ', ' order by posting_key)
@@ -814,10 +825,9 @@ begin
   insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
   values (v_uid, 'tax-rate@example.test', now(), '{"full_name":"Tax Rate"}'::jsonb);
 
-  execute 'set local role authenticated';
+  -- تجهيز بيانات للقياس (شركة نحسب عليها الضريبة)، مش قياس التجهيز الذاتي.
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
-  v_tid := ((public.provision_tenant('شركة الضريبة', 'مالك الضريبة')) ->> 'tenant_id')::uuid;
-  execute 'reset role';
+  v_tid := ((private.provision_tenant_core(v_uid, 'شركة الضريبة', 'مالك الضريبة')) ->> 'tenant_id')::uuid;
 
   select tax_rate into v_rate from public.company_settings where tenant_id = v_tid;
   insert into m_res values ('R1 الشركة الجديدة بلا نسبة ضريبة (مفيش افتراضي)',
