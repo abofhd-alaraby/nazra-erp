@@ -40,7 +40,7 @@ q -c "create table public.backup_runs(status text, size_bytes bigint, sha256 tex
 refresh_backup() { q -c "update public.backup_runs set status='ok', size_bytes=1024, sha256=repeat('a',64), location='drive:/test', kind='full', finished_at=now();" >/dev/null; }
 q -c "insert into public.backup_runs values ('ok',1024,repeat('a',64),'drive:/test','full',now());" >/dev/null
 # التسلسل مش بيتأثر بالتراجع: قيمته بتثبت إن محاولة كتابة وصلت الجدول حتى لو
-# الصف اترجع. عدّ الصفوف لوحده مش بيثبت «صفر أثر» — دي الطبقة التانية.
+# الصف اترجع. عدّ الصفوف لوحده مش بيثبت «صفر أثر» (العدّاد بيتقدّم) — دي الطبقة التانية.
 q -c "create sequence public.canary_seq; create table public.canary(id int primary key default nextval('public.canary_seq')); insert into public.canary default values;" >/dev/null
 seqval() { "$PSQL" -X -At -c "select last_value from public.canary_seq"; }
 
@@ -85,7 +85,7 @@ BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 echo "$OUT" | grep -q 'مش مسجّلة' && echo "  PASS رسالة 'مش مسجّلة'" || { echo "  FAIL رسالة غلط"; echo "$OUT" | head -3; fail=1; }
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 check "صفر محاولة كتابة (تسلسل)" "$(seqval)" "$BEFORE_SEQ"
 
 echo "== التسجيل (register_target.sh) — الفعل الإنساني الوحيد برّه البوابة"
@@ -107,7 +107,7 @@ BEFORE_SIG=$(sig)
 BEFORE_SEQ=$(seqval)
 OUT=$(env -u NAZRA_EXPECTED_TARGET APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 
 echo "== C. صيغة host — مش اعتماد"
@@ -115,7 +115,7 @@ BEFORE_SIG=$(sig)
 BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET="host:127.0.0.1:$PORT" APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "4"
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 check "صفر محاولة كتابة (تسلسل)" "$(seqval)" "$BEFORE_SEQ"
 check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 
@@ -136,7 +136,7 @@ refresh_backup
 BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgBad.sql" "$SHA_BAD" 2>&1); RC=$?
 check "exit code" "$RC" "3"
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 check "مفيش صف للحزمة الفاشلة" "$(q -c "select count(*) from public.migration_log where file_sha256='$SHA_BAD'")" "0"
 check "التسلسل زاد (محاولة وصلت واترجرعت)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
 
@@ -145,7 +145,7 @@ refresh_backup
 BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" '^no_such_function$' 2>&1); RC=$?
 check "exit code" "$RC" "12"
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 
 echo "== O2. تشغيل جاف سليم على قاعدة حقيقية — نجاح، وصفر صف، وإثبات المحاولة"
 refresh_backup
@@ -175,12 +175,12 @@ check "مش مسجّلة" "$(run_assert ref:testref0000000000000)" "TARGET_UNREG
 q -c "insert into public.deployment_identity (project_ref, environment, host_marker, registered_at, registered_by) values ('testref0000000000000','copy', host(inet_server_addr())||':'||inet_server_port(), now(), 'test')" >/dev/null
 check "بعد الإرجاع: الحالة سليمة" "$(run_assert ref:testref0000000000000)" ""
 
-echo "== N. إعادة تنفيذ حزمة متطبقة — رفض (5) وصفر أثر"
+echo "== N. إعادة تنفيذ حزمة متطبقة — رفض (5) ورجعت الصفوف"
 refresh_backup
 BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
 check "exit code" "$RC" "5"
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 check "لسه صف واحد" "$(q -c "select count(*) from public.migration_log where file_sha256='$SHA'")" "1"
 
 echo "== O. dry run لحزمة هتفشل — بيفشل، ومفيش أثر"
@@ -188,7 +188,7 @@ refresh_backup
 BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 bash "$RUN" "$TMP/pkgBad.sql" "$SHA_BAD" 2>&1); RC=$?
 check "exit code" "$RC" "3"
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 
 echo "== P. حماية السجل بعد التنفيذ — التعديل والحذف والتفريغ لسه مرفوضين"
 q -c "update public.migration_log set note='x'" >/dev/null 2>&1; check "update مرفوض" "$?" "1"
@@ -209,7 +209,7 @@ BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 echo "$OUT" | grep -q 'TARGET_MOVED' && echo "  PASS TARGET_MOVED من جوه المعاملة" || { echo "  FAIL مفيش TARGET_MOVED"; echo "$OUT" | head -4; fail=1; }
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 q -c "update public.deployment_identity set host_marker='127.0.0.1:$PORT'" >/dev/null
 
 echo "== R. علامة العنوان ناقصة — رفض وجهة (4)، مش تخطي"
@@ -219,7 +219,7 @@ BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
 check "exit code" "$RC" "4"
 echo "$OUT" | grep -q 'TARGET_MARKER_MISSING' && echo "  PASS TARGET_MARKER_MISSING" || { echo "  FAIL مفيش رفض"; echo "$OUT" | head -4; fail=1; }
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
 
 echo "== S. تغيير هوية قائمة — لازم --replace"
@@ -306,7 +306,7 @@ echo "== I. الباب القديم apply_package.sh — نفس البوابات
 BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref000000000000 bash "$APPLY" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
 check "exit code (وجهة غلط)" "$RC" "4"
-check "صفر أثر" "$(rows)" "$BEFORE_ROWS"
+check "رجعت الصفوف" "$(rows)" "$BEFORE_ROWS"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "RESULT: PASS — الرفض قبل التنفيذ مُثبت على قاعدة حقيقية"; else echo "RESULT: FAIL"; fi

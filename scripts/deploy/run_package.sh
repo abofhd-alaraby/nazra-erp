@@ -15,7 +15,8 @@
 #   1. no expected hash -> no execution
 #   2. hash mismatch -> stops before opening a connection
 #   3. the package must be plain SQL (no begin/commit) — the runner owns the transaction
-#   4. psql --single-transaction -v ON_ERROR_STOP=1: any error in ANY statement rolls the
+#   4. the runner opens the transaction (BEGIN) and closes it (COMMIT); psql runs with
+#      ON_ERROR_STOP=1: any error in ANY statement rolls the
 #      whole transaction back and psql exits non-zero. Judgement is on the exit code.
 #   5. D-422: no run without a successful backup newer than the last schema change and < 24h old
 #   6. the catalog signature covers functions (with identity arguments, security definer,
@@ -93,7 +94,7 @@ done
 # الشرط التاني: نطاق الحزمة هو الاتصال ده والمعاملة دي. الفحص قبل conn.sh، يعني
 # قبل أي اتصال — حزمة بتقدر تخرج من النطاق بتترفض بلا لمسة على أي قاعدة.
 . "$HERE/package_scope_guard.sh"
-package_scope_assert "$FILE"
+package_scope_assert "$PKG"
 
 if [ ! -f "$HERE/../conn.sh" ]; then
   echo "FAIL: conn.sh مش موجود — انسخه من conn.sh.example:"
@@ -154,6 +155,10 @@ case "$TG_EXPECTED" in *"'"*|*'\'*) echo "FAIL: NAZRA_EXPECTED_TARGET فيه ' �
 
 WRAP=$(mktemp)
 {
+  # حد المعاملة بيتفرض من الرانر، مش بيتستنتج من نص الحزمة: الرانر هو اللي بيفتح
+  # المعاملة (BEGIN تحت) وهو اللي بيقفلها (COMMIT في آخر اللفافة في مسار التنفيذ).
+  # فحص الصياغة اللي فوق بقى طبقة زيادة، مش الأساس.
+  printf 'BEGIN;\n'
   sed "s|__EXPECTED__|$TG_EXPECTED|" "$HERE/target_assert.sql"
   # الحزمة اللي ليها صف بنفس (الاسم، البصمة) متطبقة خلاص. إعادة تنفيذ DDL مطبق
   # مش no-op، والسطر لازم يقابل تنفيذ واحد — فالرفض جوه المعاملة قبل جسم الحزمة.
@@ -193,6 +198,11 @@ SQL
   printf "  if _ref is distinct from '%s' then\n" "${TG_EXPECTED#ref:}"
   printf "    raise exception 'TARGET_LOG_MISMATCH: الوجهة المعتمدة %% واللي في سطر السجل %% — رجوع كامل قبل التثبيت.', '%s', _ref;\n" "${TG_EXPECTED#ref:}"
   printf '  end if;\nend $dest_check$;\n'
+  # حد المعاملة: نفس الـxid اللي اتاخد عند التأكيد — يعني مفيش COMMIT في النص.
+  printf '\ndo $tx_check$ begin\n'
+  printf "  if current_setting('nazra.tx_id', true) is distinct from txid_current()::text then\n"
+  printf '    raise exception %s;\n' "'TRANSACTION_BOUNDARY: المعاملة اتغيّرت في نص التنفيذ — حد الرانر اتكسر.'"
+  printf '  end if;\nend $tx_check$;\n'
   if [ "${APPLY:-0}" != "1" ]; then
     # إثباتان قبل الرفع المقصود: إن جسم الحزمة وصل لآخره (notice بيطلع لو كل اللي
     # قبله عدّى)، وإن الرفع اللي أنهى المحاولة هو رفعنا إحنا — بالـattempt بتاعها.
@@ -202,6 +212,9 @@ SQL
     # ده بالظبط اللي الرانر ده موجود يمنعه، فاتصلح + اتحط فحص أثر بعده.
     printf '\ndo $$ begin raise notice %s; end $$;\n' "'DRYRUN_REACHED_END:$ATTEMPT'"
     printf 'do $$ begin raise exception %s; end $$;\n' "'DRYRUN_ROLLBACK:$ATTEMPT'"
+  else
+    # اللي بيقفل المعاملة هو الرانر، بس لما كل اللي فوق عدّى.
+    printf 'COMMIT;\n'
   fi
 } > "$WRAP"
 
@@ -215,7 +228,9 @@ if [ "$SEALED" != "$EXPECT" ]; then
   exit 2
 fi
 
-OUT=$($PSQL -X -At --single-transaction -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=$?
+# بلا --single-transaction: الحد بقى في اللفافة نفسها (BEGIN/COMMIT من الرانر).
+# ON_ERROR_STOP=1 + قفل الاتصال عند الخروج = أي خطأ بيرجع المعاملة كلها.
+OUT=$($PSQL -X -At -v ON_ERROR_STOP=1 -f "$WRAP" 2>&1); RC=$?
 rm -f "$WRAP"
 
 AFTER=$($PSQL -X -At -f "$HERE/catalog_signature.sql")
@@ -341,7 +356,7 @@ if [ $RC -ne 0 ]; then
   fi
   # الرجوع: مفيش صف. لو فيه صف بالبصمة دي، يبقى الحكم على المعاملة غلط — وده حالة تانية.
   ROW=$($PSQL -X -At -c "select count(*) from public.migration_log where file_sha256 = '$ACTUAL' and attempt_id = '$ATTEMPT'" 2>/dev/null || echo "?")
-  echo "RESULT: FAILED (psql exit $RC) — الحزمة اترجعت، مفيش أثر."
+  echo "RESULT: FAILED (psql exit $RC) — الحزمة اترجعت: رجعت الكتابة والسجل (العدّادات ممكن تكون اتقدّمت)."
   echo "  attempt         : $ATTEMPT"
   echo "  target          : $TG_EXPECTED"
   echo "  catalog unchanged: $([ "$BEFORE" = "$AFTER" ] && echo YES || echo NO)"

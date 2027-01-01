@@ -290,6 +290,15 @@ check "exit code" "$RC" "2"
 check "صفر تنفيذ" "$(grep -c '^EXEC' "$PSQL_LOG" || true)" "0"
 check "اللفافة ما اتبنتش" "$([ -f "$TMP/lastwrap" ] && echo yes || echo no)" "no"
 
+echo "== Z5. حد المعاملة من الرانر: BEGIN/COMMIT في اللفافة، وpsql بلا --single-transaction"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "0"
+check "أول سطر في اللفافة" "$(head -1 "$TMP/lastwrap")" "BEGIN;"
+check "آخر سطر في اللفافة" "$(tail -1 "$TMP/lastwrap")" "COMMIT;"
+check "فحص الحد في اللفافة" "$(grep -c 'TRANSACTION_BOUNDARY' "$TMP/lastwrap")" "1"
+check "psql بلا --single-transaction" "$(grep -c -- '--single-transaction' "$PSQL_LOG" || true)" "0"
+
 echo "== Z3. سطر السجل بيتقارن بالوجهة المعتمدة جوه المعاملة وقبل التثبيت"
 reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
