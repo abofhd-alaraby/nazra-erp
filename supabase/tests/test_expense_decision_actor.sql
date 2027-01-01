@@ -20,31 +20,118 @@ BEGIN;
 SET request.headers = '{}';
 \set ON_ERROR_STOP on
 
+-- The fixture below is generated from the schema, not typed by hand. Three CI runs in a row
+-- failed on the same class of gap — tenants.slug, user_tenants' foreign key to auth.users,
+-- user_roles' custom-role guard — because the local harness is built by hand and the real schema
+-- has more constraints. This helper reads information_schema and fills every NOT NULL column
+-- that has no default, so a new required column shows up as one line here instead of a
+-- constraint error from CI. Anything it cannot fill by type raises FIXTURE_UNSUPPORTED with the
+-- table and column, which is the message to read when the schema moves again.
+CREATE OR REPLACE FUNCTION pg_temp.fixture_insert(
+  p_schema text,
+  p_table  text,
+  p_values jsonb
+) RETURNS void
+LANGUAGE plpgsql
+AS $fn$
+DECLARE
+  v_cols   text[] := '{}';
+  v_vals   text[] := '{}';
+  v_filled text[] := '{}';
+  v_unknown text[] := '{}';
+  r        record;
+  v_val    text;
+BEGIN
+  FOR r IN
+    SELECT c.column_name, c.data_type, c.udt_name
+      FROM information_schema.columns c
+     WHERE c.table_schema = p_schema
+       AND c.table_name   = p_table
+       AND c.is_nullable  = 'NO'
+       AND c.column_default IS NULL
+       AND NOT (p_values ? c.column_name)
+  LOOP
+    v_val := CASE
+      WHEN r.data_type = 'uuid' THEN 'gen_random_uuid()'
+      WHEN r.data_type IN ('text','character varying','character') THEN
+        quote_literal('fx-' || substr(md5(random()::text), 1, 10))
+      WHEN r.data_type = 'boolean' THEN 'false'
+      WHEN r.data_type IN ('integer','bigint','smallint','numeric','double precision','real') THEN '0'
+      WHEN r.data_type = 'date' THEN 'current_date'
+      WHEN r.data_type LIKE 'timestamp%' THEN 'now()'
+      WHEN r.data_type = 'USER-DEFINED' THEN
+        (SELECT quote_literal(e.enumlabel) FROM pg_enum e
+          WHERE e.enumtypid = r.udt_name::regtype ORDER BY e.enumsortorder LIMIT 1)
+      ELSE NULL
+    END;
+
+    IF v_val IS NULL THEN
+      v_unknown := v_unknown || (r.column_name || ' (' || r.data_type || ')');
+    ELSE
+      v_cols   := v_cols || quote_ident(r.column_name);
+      v_vals   := v_vals || v_val;
+      v_filled := v_filled || r.column_name;
+    END IF;
+  END LOOP;
+
+  IF array_length(v_unknown, 1) > 0 THEN
+    RAISE EXCEPTION 'FIXTURE_UNSUPPORTED: %.% needs % — no default, and the fixture cannot generate that type',
+      p_schema, p_table, array_to_string(v_unknown, ', ');
+  END IF;
+
+  FOR r IN SELECT key, value FROM jsonb_each_text(p_values) LOOP
+    v_cols := v_cols || quote_ident(r.key);
+    v_vals := v_vals || quote_literal(r.value);
+  END LOOP;
+
+  IF array_length(v_filled, 1) > 0 THEN
+    RAISE NOTICE 'FIXTURE %.%: generated %', p_schema, p_table, array_to_string(v_filled, ', ');
+  END IF;
+
+  EXECUTE format('INSERT INTO %I.%I (%s) VALUES (%s) ON CONFLICT DO NOTHING',
+                 p_schema, p_table, array_to_string(v_cols, ', '), array_to_string(v_vals, ', '));
+END;
+$fn$;
+
 -- Fixtures. Fixed ids so the assertions can name them; everything is rolled back at the end.
 -- tenants.slug is NOT NULL in the real schema (the local harness did not have it, and CI caught
 -- the difference before this line existed).
--- tenants.slug AND tenants.domain are NOT NULL in the real schema, and slug is UNIQUE. Both are
--- supplied here: the local harness did not have these columns, so only CI could show it.
-INSERT INTO public.tenants(id,name,slug,domain) VALUES ('11111111-1111-1111-1111-111111111111','اختبار قرار المصروف','expense-decision-test','expense-decision-test.example.test')
-  ON CONFLICT (id) DO NOTHING;
--- The real schema has user_tenants.user_id -> auth.users(id) (CI caught the missing rows).
-INSERT INTO auth.users(id,email,aud,role) VALUES
- ('aaaaaaaa-0000-0000-0000-000000000001','decision-test-1@example.test','authenticated','authenticated'),
- ('aaaaaaaa-0000-0000-0000-000000000002','decision-test-2@example.test','authenticated','authenticated'),
- ('aaaaaaaa-0000-0000-0000-000000000003','decision-test-3@example.test','authenticated','authenticated'),
- ('aaaaaaaa-0000-0000-0000-000000000005','decision-test-5@example.test','authenticated','authenticated')
-  ON CONFLICT (id) DO NOTHING;
+SELECT pg_temp.fixture_insert('public','tenants', jsonb_build_object(
+  'id','11111111-1111-1111-1111-111111111111','name','اختبار قرار المصروف',
+  'slug','expense-decision-test','domain','expense-decision-test.example.test'));
+-- user_tenants.user_id references auth.users(id) in the real schema.
+SELECT pg_temp.fixture_insert('auth','users', jsonb_build_object('id','aaaaaaaa-0000-0000-0000-000000000001','email','decision-test-1@example.test'));
+SELECT pg_temp.fixture_insert('auth','users', jsonb_build_object('id','aaaaaaaa-0000-0000-0000-000000000002','email','decision-test-2@example.test'));
+SELECT pg_temp.fixture_insert('auth','users', jsonb_build_object('id','aaaaaaaa-0000-0000-0000-000000000003','email','decision-test-3@example.test'));
+SELECT pg_temp.fixture_insert('auth','users', jsonb_build_object('id','aaaaaaaa-0000-0000-0000-000000000005','email','decision-test-5@example.test'));
 
-INSERT INTO public.user_tenants(user_id,tenant_id,is_default) VALUES
- ('aaaaaaaa-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',true),
- ('aaaaaaaa-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111',true),
- ('aaaaaaaa-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111',true)
-  ON CONFLICT DO NOTHING;
-INSERT INTO public.user_roles(user_id,role,tenant_id) VALUES
- ('aaaaaaaa-0000-0000-0000-000000000001','accountant','11111111-1111-1111-1111-111111111111'),
- ('aaaaaaaa-0000-0000-0000-000000000002','accountant','11111111-1111-1111-1111-111111111111'),
- ('aaaaaaaa-0000-0000-0000-000000000003','admin','11111111-1111-1111-1111-111111111111')
-  ON CONFLICT DO NOTHING;
+SELECT pg_temp.fixture_insert('public','user_tenants', jsonb_build_object(
+  'user_id','aaaaaaaa-0000-0000-0000-000000000001','tenant_id','11111111-1111-1111-1111-111111111111','is_default','true'));
+SELECT pg_temp.fixture_insert('public','user_tenants', jsonb_build_object(
+  'user_id','aaaaaaaa-0000-0000-0000-000000000002','tenant_id','11111111-1111-1111-1111-111111111111','is_default','true'));
+SELECT pg_temp.fixture_insert('public','user_tenants', jsonb_build_object(
+  'user_id','aaaaaaaa-0000-0000-0000-000000000003','tenant_id','11111111-1111-1111-1111-111111111111','is_default','true'));
+-- guard_user_roles_custom_role: a non-admin user_roles row needs a custom role whose base_role
+-- matches. The custom role row is generated from the schema too.
+SELECT pg_temp.fixture_insert('public','custom_roles', jsonb_build_object(
+  'id','dddddddd-0000-0000-0000-000000000001','name','accountant-test','base_role','accountant',
+  'is_system','true','tenant_id','11111111-1111-1111-1111-111111111111'));
+SELECT pg_temp.fixture_insert('public','custom_roles', jsonb_build_object(
+  'id','dddddddd-0000-0000-0000-000000000002','name','admin-test','base_role','admin',
+  'is_system','true','tenant_id','11111111-1111-1111-1111-111111111111'));
+SELECT pg_temp.fixture_insert('public','custom_roles', jsonb_build_object(
+  'id','dddddddd-0000-0000-0000-000000000003','name','accountant-test-other','base_role','accountant',
+  'is_system','true','tenant_id','22222222-2222-2222-2222-222222222222'));
+
+SELECT pg_temp.fixture_insert('public','user_roles', jsonb_build_object(
+  'user_id','aaaaaaaa-0000-0000-0000-000000000001','role','accountant',
+  'tenant_id','11111111-1111-1111-1111-111111111111','custom_role_id','dddddddd-0000-0000-0000-000000000001'));
+SELECT pg_temp.fixture_insert('public','user_roles', jsonb_build_object(
+  'user_id','aaaaaaaa-0000-0000-0000-000000000002','role','accountant',
+  'tenant_id','11111111-1111-1111-1111-111111111111','custom_role_id','dddddddd-0000-0000-0000-000000000001'));
+SELECT pg_temp.fixture_insert('public','user_roles', jsonb_build_object(
+  'user_id','aaaaaaaa-0000-0000-0000-000000000003','role','admin',
+  'tenant_id','11111111-1111-1111-1111-111111111111'));
 
 INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,created_by) VALUES
  ('eeeeeeee-0000-0000-0000-000000000011','11111111-1111-1111-1111-111111111111','EXP-R1',100,'cash','aaaaaaaa-0000-0000-0000-000000000001'),
@@ -210,11 +297,12 @@ END $$;
 
 -- 10. An admin of ANOTHER company is not an admin here: the exception is bound to the
 --     expense's company, not to the word "admin".
-INSERT INTO public.tenants(id,name,slug,domain) VALUES ('22222222-2222-2222-2222-222222222222','شركة تانية','expense-decision-other','expense-decision-other.example.test')
-  ON CONFLICT (id) DO NOTHING;
-INSERT INTO public.user_roles(user_id,role,tenant_id) VALUES
- ('aaaaaaaa-0000-0000-0000-000000000004','admin','22222222-2222-2222-2222-222222222222')
-  ON CONFLICT DO NOTHING;
+SELECT pg_temp.fixture_insert('public','tenants', jsonb_build_object(
+  'id','22222222-2222-2222-2222-222222222222','name','شركة تانية',
+  'slug','expense-decision-other','domain','expense-decision-other.example.test'));
+SELECT pg_temp.fixture_insert('public','user_roles', jsonb_build_object(
+  'user_id','aaaaaaaa-0000-0000-0000-000000000004','role','admin',
+  'tenant_id','22222222-2222-2222-2222-222222222222'));
 INSERT INTO public.expenses(id,tenant_id,expense_number,amount,payment_method,register_id,created_by) VALUES
  ('eeeeeeee-0000-0000-0000-000000000021','11111111-1111-1111-1111-111111111111','EXP-X1',700,'cash','cccccccc-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000004')
   ON CONFLICT (id) DO NOTHING;
