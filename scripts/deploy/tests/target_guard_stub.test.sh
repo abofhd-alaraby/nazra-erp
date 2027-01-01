@@ -326,6 +326,12 @@ OUT=$(env PATH=/nonexistent /bin/bash "$PROOF" "$GOOD" "$TMP/gitrepo" 2>&1); RC=
 check "exit code (git مش متاح)" "$RC" "2"
 echo "$OUT" | grep -q 'git مش متاح' && echo "  PASS فشل صريح بلا git" || { echo "  FAIL عدّى بلا git"; fail=1; }
 
+echo "== Z9. فشل وحالة السجل مش مقروءة — 16 مش 7 (7 معناها «اتنفذ»)"
+reset_log
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 STUB_EXEC_FAIL=1 STUB_ROWS='?' APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?
+check "exit code" "$RC" "16"
+echo "$OUT" | grep -q 'مش 7' && echo "  PASS الرسالة بتفرّق بين الحالتين" || { echo "  FAIL مفيش تفريق"; fail=1; }
+
 echo "== Z5. حد المعاملة من الرانر: BEGIN/COMMIT في اللفافة، وpsql بلا --single-transaction"
 reset_log
 OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkg.sql" "$SHA" 2>&1); RC=$?

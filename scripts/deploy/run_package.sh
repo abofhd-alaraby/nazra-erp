@@ -46,6 +46,8 @@
 #  14  the package issued a transaction command: the engine refuses COMMIT/ROLLBACK inside
 #      EXECUTE, so the package never lands (structural, not a text scan)
 #  15  a required gate file is missing: configuration, not a refused destination
+#  16  failure, and the log state could not be read: no row proven and no clean rollback
+#      proven. Distinct from 7, which means the change WAS applied and the audit is unconfirmed.
 set -uo pipefail
 # ٢ = «مش قادر يشتغل» (مدخل ناقص)، مش ١: ١ محجوز لاصطلاح «مخالفة» في بوابات تانية
 # في الريبو، والرانر ده مش بيطلّعه.
@@ -292,7 +294,9 @@ rm -f "$WRAP"
 
 AFTER=$($PSQL -X -At -f "$POLICY_DIR/catalog_signature.sql")
 case "$AFTER" in
-  *[!0-9a-f]*|'') echo "RESULT: FAILED (signature) — بصمة ما بعد التنفيذ مش صالحة ('$AFTER')."; exit 7 ;;
+  *[!0-9a-f]*|'') echo "RESULT: FAILED (signature) — بصمة ما بعد التنفيذ مش صالحة ('$AFTER')."
+     echo "  التنفيذ نفسه اتقرر من RC ($RC)؛ البصمة بعد التنفيذ مش قابلة للقراءة، فحالة الالتزام غير مؤكدة."
+     exit 16 ;;
 esac
 
 if [ "${APPLY:-0}" != "1" ]; then
@@ -438,8 +442,9 @@ if [ $RC -ne 0 ]; then
     ''|*[!0-9]*)
        # مش قادر أقرأ حالة السجل: مش دليل على رجوع نظيف، ومش دليل على صف.
        echo "  log row         : غير مقروء ('$ROW') — مش قادر أتحقق من حالة السجل بعد الفشل."
-       echo "RESULT: FAILED — تدقيق غير مؤكد بعد الرجوع. راجع migration_log قبل أي حزمة تانية."
-       exit 7 ;;
+       echo "RESULT: FAILED — الرجوع مش مؤكد من ناحية السجل: مفيش دليل على صف، ومفيش دليل على رجوع نظيف."
+       echo "  (مش 7: 7 معناها «اتنفذ والتدقيق غير مؤكد». الحالة دي «فشل والتدقيق غير معروف» — كود 16.)"
+       exit 16 ;;
     *) echo "  log row         : $ROW — الرجوع ساب صف، والحالة دي متناقضة. راجع السجل فورًا."
        exit 8 ;;
   esac

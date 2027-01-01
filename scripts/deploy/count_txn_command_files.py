@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""count_txn_commands.py — عدّ أوامر المعاملة على المستوى الأعلى في ملفات الترحيل/التراجع.
+"""count_txn_command_files.py — عدّ **ملفات** فيها أمر معاملة على المستوى الأعلى، وعدد الأوامر نفسها.
 
 المعيار (ج) في docs/deploy-target-guard.md: بنجرّد كتل $tag$…$tag$ والنصوص والتعليقات،
-وبعدين بنعدّ سطر على المستوى الأعلى بيبدأ بـ begin|start transaction|commit|abort|rollback|end
-متبوع بـ ;. الرقم المتوقع على الشجرة الحالية: 34 (23 ترحيل + 11 تراجع).
+وبعدين بنعدّ سطور المستوى الأعلى اللي بتبدأ بـ begin|start transaction|commit|abort|rollback|end
+متبوع بـ ;.
+
+بيطبع رقمين، وكل واحد باسمه:
+  files   = عدد الملفات اللي فيها أمر واحد على الأقل  (ده اللي بيتقال عنه «٣٤ ملف»)
+  commands= عدد الأوامر نفسها على المستوى الأعلى  (مش نفس الرقم بالضرورة)
+على الشجرة الحالية: files = 34 (23 ترحيل + 11 تراجع).
 
 الرانر مش بيستخدم العدّ ده: الفحص النصي اتشال، والمنع بقى من محرّك القاعدة جوه DO/EXECUTE.
 السكربت ده للتوثيق وإعادة إنتاج الرقم، مش بوابة.
@@ -52,18 +57,22 @@ def strip_bodies(txt):
 def main(root='.'):
     files = sorted(glob.glob(os.path.join(root, 'supabase/migrations/*.sql')) +
                    glob.glob(os.path.join(root, 'supabase/rollbacks/*.sql')))
-    hits = []
+    hits, commands = [], 0
     for f in files:
         try:
             txt = open(f, encoding='utf-8', errors='ignore').read()
         except OSError:
             continue
-        if any(PAT.match(l) for l in strip_bodies(txt).splitlines()):
+        n = sum(1 for l in strip_bodies(txt).splitlines() if PAT.match(l))
+        if n:
             hits.append(f)
+            commands += n
     mig = [f for f in hits if '/migrations/' in f]
     rol = [f for f in hits if '/rollbacks/' in f]
     print('files scanned: %d' % len(files))
-    print('top-level transaction commands: %d (%d migrations + %d rollbacks)' % (len(hits), len(mig), len(rol)))
+    print('files with a top-level transaction command: %d (%d migrations + %d rollbacks)'
+          % (len(hits), len(mig), len(rol)))
+    print('top-level transaction commands: %d' % commands)
     for f in hits:
         print('  ' + f)
     return 0
