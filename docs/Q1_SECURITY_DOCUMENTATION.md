@@ -194,6 +194,9 @@
 - **الإنشاء:** إدخال جديد لازم يبقى `pending` بلا قرار — **إلا التحميل** عبر `public.import_decided_expense()` (مفتوح لـ`service_role` بس)، ووقتها الفاعل اللي بتديه الدالة هو اللي بيتسجل و`original_decision_by` يفضل NULL.
 - **الحذف:** مصروف متخذ فيه قرار **مايتحذفش**؛ الـpending بيتحذف بفاعل مسموح.
 - **التعديل:** أي تعديل بيمر على الحارس، وأي محاولة لتغيير حقل قرار في تعديل مش قرار بترجع `DECISION_FIELDS_READ_ONLY`.
+- **البوابة:** `supabase/tests/expense_decision_gate.sql` بتفشل لو أي منحة (مباشرة/عمود/جدول/دالة/`PUBLIC`/موروثة/افتراضية) بتخلي `anon` أو `authenticated` يكتبوا قرار. غياب صف مش إثبات عدم وجود منحة (superuser والمالك بيتخطوا)، وتعريف RLS مش إثبات نفاذها.
+- **`description` و`receipt_url`** وصفيين: بيتعدّلوا بعد القرار، بيتسجلوا في التدقيق، ومابيأثروش على الحركة النقدية ولا القيد.
+- **مسارات الكتابة:** update/insert/delete كلها بتعدّي على نفس الحارس وتجميد الحقول، ومفيش مسار بيقرر من غير `decide_expense()` (الاختبارات ٤٢/٤٣).
 - **مسار قرار واحد:** `approve_expense_posted()` اتشال (`20270101210000`) — كان تعريف SQL قائم لوحده بلا أي مستدعي، وبيكتب `status`/`approved_by` بقاعدة تانية. القرار بقى في `decide_expense()` بس.
 - **الصف المتقرر متجمّد:** بعد `approved`/`rejected` ممنوع يتغيّر `amount`, `payment_method`, `register_id`, `expense_date`, `supplier_id`, `category_id`, `tenant_id`, `expense_number`, `created_by`. (`description` و`receipt_url` لسه قابلين للتعديل.) **مفيش طريق تصحيح تلقائي للصف المتقرر** — محتاج عكس قرار، وده مش موجود بعد.
 - **الأثر النقدي والقيد ليهم دالة واحدة:** `expense_effect_sync()` — والتحميل بيمشي عليها، لأن `AFTER UPDATE OF status` مابيشتغلش على INSERT.

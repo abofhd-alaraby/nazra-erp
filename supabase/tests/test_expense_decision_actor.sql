@@ -397,16 +397,19 @@ BEGIN
 END $$;
 
 -- 18. From a client, a new expense is born pending: creation is not a way in.
+--     Since 20270101230000 the guard no longer reads request.jwt.claims, so the refusal here
+--     is not a role comparison: it is the missing actor (42501) for a decided row, and for a
+--     real API client it is the INSERT column grant, proved in 24 and 42. Both codes are the
+--     guard; the claims path is gone.
 DO $$
 BEGIN
-  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
   BEGIN
     INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
     VALUES ('11111111-1111-1111-1111-111111111111','EXP-N1',50,'cash','approved',
             'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
     RAISE EXCEPTION 'FAIL: a client created an already-approved expense';
   EXCEPTION WHEN others THEN
-    IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
+    IF SQLSTATE NOT IN ('23514','42501') THEN RAISE; END IF;
   END;
   BEGIN
     INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,decision_by,created_by)
@@ -869,7 +872,143 @@ BEGIN
   RAISE NOTICE 'PASS 41 the API role can write exactly the business columns (% of them)', v_expected;
 END $$;
 
-SELECT 'ALL TESTS PASSED' AS result;
+-- 42. Every write path meets the same constraint at the database, not in a caller.
+DO $$
+DECLARE v_id uuid := 'eeeeeeee-0000-0000-0000-000000000012';
+        v_ok boolean;
+BEGIN
+  SET LOCAL ROLE authenticated;
+  BEGIN
+    UPDATE public.expenses SET status='rejected' WHERE id=v_id;
+    RAISE EXCEPTION 'FAIL: the API role wrote a decision';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RESET ROLE;
+
+  v_ok := false;
+  BEGIN
+    UPDATE public.expenses SET status='rejected' WHERE id=v_id;
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'DECISION_PATH_REQUIRED%' THEN RAISE; END IF;
+    v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION 'FAIL: a direct owner UPDATE changed the decision'; END IF;
+
+  v_ok := false;
+  BEGIN
+    INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,created_by)
+    VALUES ('11111111-1111-1111-1111-111111111111','EXP-P42',10,'bank','approved',
+            'aaaaaaaa-0000-0000-0000-000000000001');
+  EXCEPTION WHEN others THEN
+    -- Refused either because the caller may not write status (23514) or because a decided row
+    -- without an actor is not a load (42501). Both are the guard, not a caller's opinion.
+    IF SQLSTATE NOT IN ('23514','42501') THEN RAISE; END IF;
+    v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION 'FAIL: a direct INSERT created a decided row'; END IF;
+
+  v_ok := false;
+  BEGIN
+    DELETE FROM public.expenses WHERE id=v_id;
+  EXCEPTION WHEN others THEN
+    IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
+    v_ok := true;
+  END;
+  IF NOT v_ok THEN RAISE EXCEPTION 'FAIL: a decided row was deleted'; END IF;
+
+  RAISE NOTICE 'PASS 42 update, insert and delete each hit the same constraint, whoever the caller is';
+END $$;
+
+-- 43. The decision marker alone does not open the path: the privilege still refuses.
+DO $$
+DECLARE v_ok boolean := false;
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('app.decision_path','decide_expense',true);
+  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000002',true);
+  BEGIN
+    UPDATE public.expenses SET status='approved' WHERE id='eeeeeeee-0000-0000-0000-000000000042';
+  EXCEPTION WHEN insufficient_privilege THEN v_ok := true;
+  END;
+  RESET ROLE;
+  IF NOT v_ok THEN RAISE EXCEPTION 'FAIL: setting the marker let the API role decide'; END IF;
+  RAISE NOTICE 'PASS 43 the marker is not the control: the API role is refused even holding it';
+END $$;
+
+-- 44. description and receipt_url stay editable, are audited, and change no money.
+DO $$
+DECLARE v_id uuid := 'eeeeeeee-0000-0000-0000-000000000012';
+        v_amount numeric; v_moves int; v_journals int; v_logs_before bigint; v_logs_after bigint;
+BEGIN
+  SELECT amount INTO v_amount FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id;
+  SELECT count(*) INTO v_moves FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id;
+  SELECT count(*) INTO v_journals FROM public.journals WHERE source_type='expense' AND source_id=v_id;
+  SELECT count(*) INTO v_logs_before FROM public.activity_logs WHERE entity_type='expenses' AND entity_id=v_id::text;
+
+  UPDATE public.expenses SET description='وصف جديد', receipt_url='https://example.test/r.pdf' WHERE id=v_id;
+
+  SELECT count(*) INTO v_logs_after FROM public.activity_logs WHERE entity_type='expenses' AND entity_id=v_id::text;
+  IF v_logs_after <= v_logs_before THEN
+    RAISE EXCEPTION 'FAIL: editing description was not audited';
+  END IF;
+  IF (SELECT count(*) FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id) <> v_moves
+     OR (SELECT amount FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id) <> v_amount
+     OR (SELECT count(*) FROM public.journals WHERE source_type='expense' AND source_id=v_id) <> v_journals THEN
+    RAISE EXCEPTION 'FAIL: editing description changed the money';
+  END IF;
+  RAISE NOTICE 'PASS 44 description and receipt_url are editable, audited, and move no money';
+END $$;
+
+-- 45. The integrity view reports a decided row whose effect went missing.
+DO $$
+DECLARE v_id uuid := 'eeeeeeee-0000-0000-0000-000000000012'; v_flag boolean;
+BEGIN
+  SELECT cash_missing INTO v_flag FROM public.expense_decision_integrity_audit WHERE expense_id=v_id;
+  IF v_flag THEN RAISE EXCEPTION 'FAIL: a healthy decided row is reported as missing its movement'; END IF;
+
+  DELETE FROM public.cash_transactions WHERE reference_type='expense' AND reference_id=v_id;
+
+  SELECT cash_missing INTO v_flag FROM public.expense_decision_integrity_audit WHERE expense_id=v_id;
+  IF NOT v_flag THEN RAISE EXCEPTION 'FAIL: a decided row with no movement was not reported'; END IF;
+
+  PERFORM public.expense_effect_sync(v_id);
+  SELECT cash_missing INTO v_flag FROM public.expense_decision_integrity_audit WHERE expense_id=v_id;
+  IF v_flag THEN RAISE EXCEPTION 'FAIL: the effect function did not repair the movement'; END IF;
+  RAISE NOTICE 'PASS 45 the integrity view reports a missing effect, and the effect function repairs it';
+END $$;
+
+-- 46. The gate is empty, catches a leak, and goes back to empty. It carries privileges only:
+--     the integrity view reports state and is expected to have rows (the journal of a decision
+--     is written by the repair step and by expense_effect_sync, not by decide_expense).
+DO $$
+DECLARE v_rows int;
+BEGIN
+  SELECT count(*) INTO v_rows FROM public.expense_decision_gate;
+  IF v_rows <> 0 THEN RAISE EXCEPTION 'FAIL: the gate is not empty (% rows)', v_rows; END IF;
+
+  GRANT UPDATE (status) ON public.expenses TO PUBLIC;
+  SELECT count(*) INTO v_rows FROM public.expense_decision_gate WHERE check_name='privilege';
+  IF v_rows = 0 THEN RAISE EXCEPTION 'FAIL: the gate missed a PUBLIC grant'; END IF;
+  REVOKE UPDATE (status) ON public.expenses FROM PUBLIC;
+
+  SELECT count(*) INTO v_rows FROM public.expense_decision_gate;
+  IF v_rows <> 0 THEN RAISE EXCEPTION 'FAIL: the gate is not empty after the revoke (% rows)', v_rows; END IF;
+  RAISE NOTICE 'PASS 46 the gate returns zero rows, catches a leak, and returns to zero';
+END $$;
+
+-- 47. Default privileges are reported as their own source.
+DO $$
+DECLARE v_hits int;
+BEGIN
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT UPDATE ON TABLES TO authenticated;
+  SELECT count(*) INTO v_hits FROM public.expense_privilege_audit
+   WHERE role_name='authenticated' AND grant_source='default ACL' AND privilege='UPDATE';
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE UPDATE ON TABLES FROM authenticated;
+  IF v_hits = 0 THEN RAISE EXCEPTION 'FAIL: default privileges were invisible'; END IF;
+  RAISE NOTICE 'PASS 47 default privileges are reported with their own source';
+END $$;
+
+
 
 ROLLBACK;
 
