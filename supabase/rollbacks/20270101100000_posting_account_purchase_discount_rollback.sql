@@ -18,6 +18,7 @@
 --  ومش من التعبئة الرجعية: بيوقّف ويقول العدد بدل ما يمسح بيانات حد.
 -- ============================================================================
 
+BEGIN;
 do $g$
 declare
   _n int;
@@ -32,18 +33,18 @@ end
 $g$;
 
 -- (٤) صفوف المفتاح
-delete from public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
+DELETE FROM public.posting_account_map where posting_key = 'PURCHASE_DISCOUNT';
 
 -- (١) القيد يرجع ١٤ مفتاح
-alter table public.posting_account_map drop constraint if exists posting_account_map_key_chk;
-alter table public.posting_account_map
+ALTER TABLE public.posting_account_map drop constraint if exists posting_account_map_key_chk;
+ALTER TABLE public.posting_account_map
   add constraint posting_account_map_key_chk check (posting_key = any (array[
     'AP','AR','BANK','CASH','COGS','EXPENSE_DEFAULT','GR_IR','GR_IR_CLEARING','INVENTORY',
     'REVENUE','SALES_DISCOUNT','SALES_RETURNS','VAT_PAYABLE','VAT_RECEIVABLE'
   ]::text[]));
 
 -- (٢) الواجهة العامة ترجع نسختها الأصلية
-create or replace function public.ensure_logistics_posting_accounts()
+CREATE OR REPLACE FUNCTION public.ensure_logistics_posting_accounts()
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
@@ -97,5 +98,7 @@ REVOKE EXECUTE ON FUNCTION public.ensure_logistics_posting_accounts() FROM publi
 GRANT EXECUTE ON FUNCTION public.ensure_logistics_posting_accounts() TO authenticated;
 
 -- (٣) الدالتان الجديدتان
-drop function if exists private.ensure_posting_map_for_tenant(uuid);
-drop function if exists private.ensure_logistics_posting_accounts_for(uuid);
+DROP FUNCTION if exists private.ensure_posting_map_for_tenant(uuid);
+DROP FUNCTION if exists private.ensure_logistics_posting_accounts_for(uuid);
+
+COMMIT;
