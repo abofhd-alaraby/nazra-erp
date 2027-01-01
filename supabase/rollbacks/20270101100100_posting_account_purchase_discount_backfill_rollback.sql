@@ -1,0 +1,144 @@
+-- ============================================================================
+--  تراجع عن 20270101100100_posting_account_purchase_discount_backfill
+--
+--  الترتيب: الملف ده بيشتغل **قبل** تراجع 20270101100000. القيد بيرجع ١٤ مفتاح
+--  هناك، والقيد بيرفض صفوف PURCHASE_DISCOUNT — فلو الصفوف لسه موجودة التراجع
+--  التاني هيفشل. عشان كده الصفوف بتتشال هنا الأول.
+--
+--  اللي بيترجع:
+--   ١) صفوف posting_account_map اللي **الحزمة كتبتها بس** — المسجّلة في
+--      private.posting_map_backfill_log (شركة · مفتاح · حساب). مش كل صف بالمفتاح.
+--   ٢) ensure_logistics_posting_accounts ترجع نص تعريف main بالحرف
+--      (20260506052159:1-56)، ومعاها نفس REVOKE/GRANT.
+--   ٣) private.ensure_logistics_posting_accounts_for وprivate.ensure_posting_map_for_tenant
+--      بيتشالوا.
+--   ٤) جدول السجل private.posting_map_backfill_log بيتشال.
+--
+--  الرفض (مش العدّ والمتابعة): لو فيه صف PURCHASE_DISCOUNT في أي شركة مش مسجّل
+--  في السجل — يعني جاي من مصدر تاني (تجهيز شركة بعد الحزمة، أو كتابة يدوية) —
+--  التراجع بيقف ويقول الشركات والمفاتيح بدل ما يمسح كتابة حد تاني.
+--
+--  اللي مابيرجعش — مكتوب صريح: الحسابات اللي الحزمة أنشأتها في chart_of_accounts
+--  (1.1.4 · 1.1.6 · 2.1.5 · 4.2.2) بتفضل. حساب مش مستخدم مالوش أثر محاسبي، وحذفه
+--  بيسحب مرجع من أي قيد اتعمل عليه بعد كده. رجوع بيانات كامل قرار منفصل.
+-- ============================================================================
+
+BEGIN;
+
+do $g$
+declare
+  _foreign int;
+  _detail  text;
+  _logged  int := 0;
+  _target  int;
+begin
+  if to_regclass('public.posting_account_map') is null then
+    raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود';
+  end if;
+
+  if to_regclass('private.posting_map_backfill_log') is null then
+    raise exception 'ROLLBACK_FAILED: private.posting_map_backfill_log مش موجود — الحزمة مش مطبقة أو اتشال سجلها. مفيش طريقة أعرف بيها اللي الحزمة كتبته.';
+  end if;
+
+  select count(*) into _logged from private.posting_map_backfill_log;
+
+  select count(*), string_agg(format('%s/%s', m.tenant_id, m.posting_key), ', ')
+    into _foreign, _detail
+    from public.posting_account_map m
+   where m.posting_key = 'PURCHASE_DISCOUNT'
+     and not exists (
+       select 1 from private.posting_map_backfill_log l
+        where l.tenant_id = m.tenant_id
+          and l.posting_key = m.posting_key
+          and l.account_id = m.account_id);
+
+  if _foreign > 0 then
+    raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT مش من الحزمة (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.',
+      _foreign, _detail;
+  end if;
+
+  select count(*) into _target
+    from public.posting_account_map m
+    join private.posting_map_backfill_log l
+      on l.tenant_id = m.tenant_id
+     and l.posting_key = m.posting_key
+     and l.account_id = m.account_id;
+
+  raise notice 'ROLLBACK: % صف مسجّل في السجل · % صف هيتشال من posting_account_map', _logged, _target;
+end
+$g$;
+
+-- (١) صفوف الحزمة بس
+delete from public.posting_account_map m
+ using private.posting_map_backfill_log l
+ where m.tenant_id = l.tenant_id
+   and m.posting_key = l.posting_key
+   and m.account_id = l.account_id;
+
+-- (٢) نص تعريف main بالحرف
+CREATE OR REPLACE FUNCTION public.ensure_logistics_posting_accounts()
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  _tenant uuid := get_current_tenant();
+  _created jsonb := '[]'::jsonb;
+  _linked  jsonb := '[]'::jsonb;
+  _id uuid;
+  _key text; _code text; _name text; _type text; _normal text;
+  _row record;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
+  IF _tenant IS NULL THEN RAISE EXCEPTION 'No tenant context'; END IF;
+
+  -- Definitions: (posting_key, code, arabic_name, account_type, normal_balance)
+  FOR _row IN
+    SELECT * FROM (VALUES
+      ('INVENTORY',         '1.1.4', 'المخزون',                  'asset',     'debit'),
+      ('GR_IR_CLEARING',    '2.1.5', 'بضاعة في الطريق (وسيط)',   'liability', 'credit'),
+      ('VAT_RECEIVABLE',    '1.1.6', 'ضريبة قيمة مضافة (مدخلات)','asset',     'debit'),
+      ('PURCHASE_DISCOUNT', '4.2.2', 'خصم المشتريات المكتسب',    'revenue',   'credit')
+    ) AS t(key, code, name, atype, nbalance)
+  LOOP
+    _key := _row.key; _code := _row.code; _name := _row.name; _type := _row.atype; _normal := _row.nbalance;
+
+    -- Skip if already mapped
+    IF EXISTS (SELECT 1 FROM public.posting_account_map WHERE tenant_id = _tenant AND posting_key = _key) THEN
+      CONTINUE;
+    END IF;
+
+    -- Try find existing account by code
+    SELECT id INTO _id FROM public.chart_of_accounts
+      WHERE tenant_id = _tenant AND code = _code LIMIT 1;
+
+    -- Create if missing
+    IF _id IS NULL THEN
+      INSERT INTO public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
+      VALUES (_tenant, _code, _name, _type::account_type, _normal::normal_balance_type, true)
+      RETURNING id INTO _id;
+      _created := _created || jsonb_build_object('key', _key, 'code', _code, 'name', _name);
+    END IF;
+
+    -- Map it
+    INSERT INTO public.posting_account_map (tenant_id, posting_key, account_id, description)
+    VALUES (_tenant, _key, _id, _name)
+    ON CONFLICT DO NOTHING;
+    _linked := _linked || jsonb_build_object('key', _key, 'account_id', _id);
+  END LOOP;
+
+  RETURN jsonb_build_object('success', true, 'created', _created, 'linked', _linked);
+EXCEPTION WHEN OTHERS THEN
+  RETURN jsonb_build_object('success', false, 'error', SQLERRM, 'sqlstate', SQLSTATE);
+END $$;
+
+REVOKE EXECUTE ON FUNCTION public.ensure_logistics_posting_accounts() FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.ensure_logistics_posting_accounts() TO authenticated;
+
+-- (٣) الدالتان اللي الحزمة ضافتها
+DROP FUNCTION if exists private.ensure_posting_map_for_tenant(uuid);
+DROP FUNCTION if exists private.ensure_logistics_posting_accounts_for(uuid);
+
+-- (٤) جدول السجل
+DROP TABLE if exists private.posting_map_backfill_log;
+
+COMMIT;
