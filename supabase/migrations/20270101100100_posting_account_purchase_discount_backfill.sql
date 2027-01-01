@@ -33,8 +33,12 @@
 --       والسياق بيتكتبوا في private.posting_map_failure_log تحت نفس الـref.
 --       الصف بيفضل موجود بعد النداء لأن مسار الفشل مابيرميش استثناء: النداء
 --       بينتهي بـreturn، فالمعاملة اللي المستدعي بيكمّلها بتشيل الصف معاها.
---       (لو المستدعي نفسه رجّع معاملته بالكامل، الصف بيروح معاها — ده خارج
---       إيد الدالة، وموثّق هنا.)
+--       نطاق الضمان ده **مسار الزر** (نداء مستخدم في معاملة بتكمّل).
+--       **مسار التعبئة/التجهيز مختلف عن قصد**: الدالة الداخلية بترجّع نتيجة
+--       فشل، لكن private.ensure_posting_map_for_tenant بترفع بعدها، فالميجريشن
+--       كله بيتراجع — وصف السجل بيروح معاه لأنه اتكتب في نفس المعاملة. ده مقصود:
+--       مسار التعبئة مالوش مستخدم بيستنى ref، والصح فيه إن مفيش شركة تتصلّح
+--       والتانية لأ.
 --   (٥) الواجهة العامة public.ensure_logistics_posting_accounts() غلاف رفيع بنفس
 --       العقد القديم. فشل التحقق من الجلسة/الشركة بيرجّع نتيجة فشل، مش استثناء.
 --   (٦) private.ensure_posting_map_for_tenant(_tenant): الأربعة + SALES_RETURNS
@@ -201,17 +205,41 @@ begin
     -- D2: مفيش حالة جزئية مثبتة — بالتراجع اليدوي مش بالاستثناء.
     -- السبب: الاستثناء كان بيتراجع معاه صف سجل التشخيص، فالمرجع اللي بيرجع
     -- للمستخدم ماكانش بيبقى تحته حاجة. دلوقتي النداء بينتهي بـreturn عادي.
-    delete from public.posting_account_map m
-     where m.tenant_id = _tenant
-       and m.posting_key = any(_new_link);
+    --
+    -- ضمان التراجع (ردًا على سؤال «عكس الكتابات مش ضمان»):
+    --  · كل اللي بنعكسه هو اللي النداء ده كتبه بالظبط: `_new_link` (مفاتيح
+    --    اتضافت فعلاً — بنعرفها من `found` بعد INSERT، مش من نيّة الكتابة)،
+    --    و`_new_acct` (حسابات أنشأها النداء ده). مفيش DELETE بشرط عام، فمفيش
+    --    خطر على صفوف سبقت النداء أو كتبها مستدعي تاني.
+    --  · الحذف بشرطين: الحساب مالوش أي ربط متبقّي ولا أي قيد يومية، فمستحيل
+    --    نكسر مرجعًا قائمًا.
+    --  · الخريطة عليها UNIQUE(tenant_id, posting_key): نداان متزامنان على نفس
+    --    الشركة مايقدروش يربطوا نفس المفتاح مرتين؛ اللي بيخسر الـinsert بيرجّع
+    --    found=false فمابيحسبش المفتاح من ضمن كتابته ومايمسحوش.
+    --  · الدليل الحسابات عليه UNIQUE(COALESCE(tenant_id,'000…'), code): نداان
+    --    متزامنان مايقدروش ينشئوا نفس الكود مرتين؛ الخسران بياخد خطأ على مفتاحه
+    --    ويدخل مسار التعويض ده.
+    --  · لو التعويض نفسه فشل (خطأ في الحذف، قفل، أي حاجة): **بنفشّل المعاملة
+    --    كلها** (errcode P0002، بيتعاد رفعه من المعالج الخارجي) بدل ما نرجّع
+    --    «فشل» مع حالة نصية ثابتة. ساعتها القاعدة بترجّع كل حاجة بنفسها —
+    --    مفيش اعتماد على نجاح العكس اليدوي.
+    begin
+      delete from public.posting_account_map m
+       where m.tenant_id = _tenant
+         and m.posting_key = any(_new_link);
 
-    if coalesce(array_length(_new_acct, 1), 0) > 0 then
-      delete from public.chart_of_accounts c
-       where c.tenant_id = _tenant
-         and c.id = any(_new_acct)
-         and not exists (select 1 from public.posting_account_map m where m.account_id = c.id)
-         and not exists (select 1 from public.journal_entries je where je.account_id = c.id);
-    end if;
+      if coalesce(array_length(_new_acct, 1), 0) > 0 then
+        delete from public.chart_of_accounts c
+         where c.tenant_id = _tenant
+           and c.id = any(_new_acct)
+           and not exists (select 1 from public.posting_account_map m where m.account_id = c.id)
+           and not exists (select 1 from public.journal_entries je where je.account_id = c.id);
+      end if;
+    exception when others then
+      raise exception 'POSTING_MAP_ROLLBACK_FAILED: % (%). التعويض فشل — المعاملة بتتراجع بالكامل.',
+        SQLERRM, SQLSTATE
+        using errcode = 'P0002';
+    end;
 
     begin
       insert into private.posting_map_failure_log (ref, tenant_id, sqlstate, message, detail)
@@ -233,7 +261,12 @@ begin
     'created', _created,
     'linked',  _linked,
     'errors',  _errors);
-exception when others then
+exception
+  when sqlstate 'P0002' then
+    -- التعويض فشل: مفيش ضمان حالة نضيفة، فبنفشّل المعاملة كلها بدل ما نرجّع
+    -- نتيجة فشل فوق حالة جزئية. القاعدة بترجّع كل حاجة بنفسها.
+    raise;
+  when others then
   -- (٤) التفصيل التقني في سجل مقيّد، والشاشة بتاخد نص عام + رقم مرجعي.
   begin
     insert into private.posting_map_failure_log (ref, tenant_id, sqlstate, message, detail)
