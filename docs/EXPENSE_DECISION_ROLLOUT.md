@@ -1,12 +1,12 @@
 # تطبيق قرار المصروف: ترتيب وخطوات تحقق
 
 مرجع: `20270101120000_expense_decision_actor_audit.sql` و`20270101130000_expense_decision_guard_hardening.sql`
-و`20270101140000_expense_decision_effect_site.sql` و`20270101150000_expense_decision_eligibility_everywhere.sql` و`20270101160000_expense_decision_import_delete_loud.sql` و`20270101170000_expense_decision_attempt_id.sql` و`20270101180000_expense_decision_single_path.sql` و`20270101190000_expense_decision_column_privileges.sql`
+و`20270101140000_expense_decision_effect_site.sql` و`20270101150000_expense_decision_eligibility_everywhere.sql` و`20270101160000_expense_decision_import_delete_loud.sql` و`20270101170000_expense_decision_attempt_id.sql` و`20270101180000_expense_decision_single_path.sql` و`20270101190000_expense_decision_column_privileges.sql` و`20270101200000_expense_decision_grants_and_loader.sql`
 و`supabase/functions/approve-expense/index.ts`.
 
 ## الترتيب الإلزامي
 
-1. **الترحيل أولًا، الدالة بعده.** طبّق `20270101120000` ثم `20270101130000` ثم `20270101140000` ثم `20270101150000` ثم `20270101160000` ثم `20270101170000` ثم `20270101180000` ثم `20270101190000`، وبعدها انشر `approve-expense`.
+1. **الترحيل أولًا، الدالة بعده.** طبّق `20270101120000` ثم `20270101130000` ثم `20270101140000` ثم `20270101150000` ثم `20270101160000` ثم `20270101170000` ثم `20270101180000` ثم `20270101190000` ثم `20270101200000`، وبعدها انشر `approve-expense`.
    لو الدالة اتنشرت الأول، هتنادي `decide_expense` و`assert_expense_repair_allowed` مش موجودين → كل قرار بيرجّع فشل.
    الترحيلات آمنة على الدالة القديمة: بتضيف دوال وترجر، ومابتغيّرش سلوك `approve-expense` القديم.
 2. **اتأكد إن الترحيلات نزلت فعلًا** قبل النشر:
@@ -16,12 +16,14 @@
      `select tgname, tgenabled from pg_trigger where tgrelid='public.expenses'::regclass and not tgisinternal;`
    - الفهرس `ux_cash_transactions_expense_reference` موجود (حركة واحدة لكل مصروف).
    - السياسات الفعلية على `expenses` (admin/accountant `FOR ALL`) — الترحيل مابيغيّرهاش؛ الحارس بيفرض القاعدة فوقيها.
-   - `service_role` فقط على `decide_expense` و`repair_expense_posting`:
+   - المنح الفعلية على الأعمدة: `select column_name, api_can_update, api_can_insert from public.expense_decision_grant_audit where api_can_update or api_can_insert;` → **مافيش أي عمود قرار في النتيجة**.
+   - `expense_decision_grant_audit` **view عادية** (مش دالة، مفيش تنفيذ كود)، قراءتها ممنوحة لـ`authenticated` و`service_role` ومسحوبة من `anon`. بتعرض أسماء أعمدة و`true/false` بس — مفيش بيانات.
+   - `service_role` فقط على `decide_expense` و`repair_expense_posting` و`import_decided_expense`:
      `select has_function_privilege('authenticated','public.decide_expense(uuid,text,uuid,uuid,text)','EXECUTE');` → false.
 4. **شغّل ملف الاختبار** بعد الترحيل وقبل النشر، على قاعدة مبنية من الترحيلات:
    `psql "$DB_URL" -f supabase/tests/test_expense_decision_actor.sql`
-   لازم يطلع 28 سطر `PASS` وآخره `ALL TESTS PASSED`. الملف بيلف كله في `BEGIN … ROLLBACK` فمايكتبش حاجة.
-   تغطيته (28 بلوك): نسبة الفعل في الجدولين · منع المُنشئ اعتمادًا ورفضًا · استثناء مدير الشركة ·
+   لازم يطلع 29 سطر `PASS` وآخره `ALL TESTS PASSED`. الملف بيلف كله في `BEGIN … ROLLBACK` فمايكتبش حاجة.
+   تغطيته (29 بلوك): نسبة الفعل في الجدولين · منع المُنشئ اعتمادًا ورفضًا · استثناء مدير الشركة ·
    **مدير شركة تانية مرفوض** · الكتابة المباشرة من جلسة عميل · استكمال الترحيل (فحص + ترحيل في معاملة واحدة) ·
    صف `audit_trail` ناقص · **حركة نقدية ناقصة** · **مصروف نقدي بلا صندوق (المسارين)** ·
    **صاحب القرار الأصلي بعد تغيير القرار** · **الإنشاء بحالة قرار مرفوض** · **حقول القرار مش بتتاخد من البيان** ·
@@ -60,10 +62,13 @@
   **فضل NULL** لأن صاحب القرار الأصلي مش مسجل ومش بيتخمّن.
 
 ## ما لا يثبته هذا الملف
-**٢٨ بلوك `DO` · ~١٥ قاعدة سلوكية مستقلة · التكرار مقصود** (نفس القاعدة على مسار مختلف). **مش ٢٨ دليل مستقل.**
+**٢٩ بلوك `DO` · ٢٩ إشعار `PASS` · ~١٦ قاعدة سلوكية مستقلة · التكرار مقصود** (نفس القاعدة على مسار مختلف). **مش ٢٩ دليل مستقل.**
 - **السبب الجذري لفشل البناء على `d0846f88` مثبت من لوج الـjob (`164503348079`: `schema "private" does not exist`)، لكن اختيار شكل الـcheckout (شجرة ناقصة) وسببها مش مثبتين.**
 - **معرّف المحاولة بقى على صفوف التدقيق كمان** (`activity_logs.correlation_id` و`audit_trail.attempt_id`)، و`decide_expense` بيتحقق بيهم مش بالوقت.
 - **الاختبار ٢٨ بيثبت إن الصلاحية مسحوبة، مش إن PostgREST بيمرر نفس الدور:** الاختبار بيعمل `SET LOCAL ROLE authenticated` بنفسه؛ إن الـAPI بيوصل بنفس الدور ده مفترض من إعداد Supabase، مش مقاس هنا.
+- **الضابط هو منحة `EXECUTE` على `import_decided_expense` لـ`service_role` بس. مفيش فحص claims — القيمة بيعلنها الاتصال، ومش دليل هوية.** نفس المنطق على `app.import`: أي دور يقدر يحطها، فهي **مش ضابط**؛ الضابط إن `authenticated` مش قادر يكتب `status` أصلًا (لا INSERT ولا UPDATE)، فالفرع ده مش بيوصله.
+- **ضوابط الأهلية/الشركة/النقدي ونسبة صاحب القرار التاريخي مش مكفولة في مسار التحميل:** الدالة بتتحقق من الشركة والفاعل والحالة بس؛ مفيش فحص أهلية قرار ولا حركة نقدية ولا قاعدة القرار الذاتي لصف محمّل.
+- **ربط صفّي التدقيق والحركة بالـattempt مثبت في القرار المحروس بس** (`decide_expense`) — **مش في قيد GL ولا في التحميل**؛ الصف المحمّل ممكن يوجد **بلا صف تدقيق يقابله** لأن الحارس بيرجع قبل ما يلمس أي حاجة تدقيق.
 - **قياس صفوف القيد** اتعمل على `post_document_atomic` **بديل (stub)** بيكتب في `journals`، مش على دالة الترحيل الحقيقية.
 - **قياس القاعدة المنشورة غير موجود:** كل الأرقام هنا من Postgres 16 محلي بكائنات مطابقة، مش من القاعدة المنشورة.
 - **مفيش تشغيل حقيقي للشاشة** في هذه الجولة: مسار الـEdge والواجهة متحققين بالكود والاختبارات الوحدوية، مش بتجربة مستخدم.
@@ -71,4 +76,4 @@
 ## الضوابط على مستوى القاعدة
 - **أعمدة القرار مش قابلة للكتابة من `anon`/`authenticated`** (`20270101190000`): الضابط صلاحية، مش علامة.
 - **`app.decision_path`** بتتحط في `decide_expense()` بس وبتتستهلك مرة واحدة؛ لكن **`set_config` متاحة لـPUBLIC**، فالعلامة وحدها مش ضابط — الضابط هو الصلاحية على الأعمدة.
-- **تحميل صف معتمد** مسموح من `service_role` (حسب `request.jwt.claims`) أو من اتصال إداري مباشر (مفيش طلب، والدور مش دور الـAPI).
+- **تحميل صف معتمد** مسموح عن طريق `public.import_decided_expense()` بس، وهي مفتوحة لـ`service_role`؛ أو من اتصال إداري مباشر (owner الجدول).

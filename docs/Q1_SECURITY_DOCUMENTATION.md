@@ -191,10 +191,10 @@
 **حدود المعاملة — المسارين مختلفين، ومحدش يفتكر إنهم واحد:**
 - **الاعتماد العادي:** القرار + الحركة النقدية + صفّي التدقيق في **معاملة واحدة** (استدعاء واحد لـ`decide_expense`). **القيد المحاسبي (GL) في طلب ومعاملة تانية** (`post_document_atomic`)، وعشانه فيه `POSTED_FAILED_AFTER_SAVE` ومسار إصلاح.
 - **الاستكمال:** الفحص + الترحيل (`post_document_atomic`) في **معاملة واحدة** (`repair_expense_posting`).
-- **الإنشاء:** إدخال جديد لازم يبقى `pending` بلا قرار — **إلا التحميل** (`app.import = 'true'`)، ووقتها الفاعل هو اللي بيتسجل و`original_decision_by` يفضل NULL.
+- **الإنشاء:** إدخال جديد لازم يبقى `pending` بلا قرار — **إلا التحميل** عبر `public.import_decided_expense()` (مفتوح لـ`service_role` بس)، ووقتها الفاعل اللي بتديه الدالة هو اللي بيتسجل و`original_decision_by` يفضل NULL.
 - **الحذف:** مصروف متخذ فيه قرار **مايتحذفش**؛ الـpending بيتحذف بفاعل مسموح.
 - **التعديل:** أي تعديل بيمر على الحارس، وأي محاولة لتغيير حقل قرار في تعديل مش قرار بترجع `DECISION_FIELDS_READ_ONLY`.
-- **أعمدة القرار** (`status`/`approved_by`/`rejection_reason`/`decision_*`) **مسحوبة من `anon`/`authenticated`** — الكتابة عليها من دور الـAPI بترفض بصلاحية (`20270101190000`).
+- **منحتا UPDATE وINSERT على `expenses` محدودتين بأعمدة العمل** (`20270101200000`): `REVOKE` على الجدول ثم `GRANT (الأعمدة)` — أعمدة القرار مش جوّه المنحة، فالرفض بصلاحية (`42501`) من غير ما نعتمد على الحارس. فحص ما بعد التطبيق: `select column_name from public.expense_decision_grant_audit where api_can_update or api_can_insert;` لازم مايرجّعش أي عمود قرار. والتحميل ليه دالة واحدة `import_decided_expense()` بمنحة `EXECUTE` لـ`service_role` بس، من غير أي فحص claims.
 - **مسار واحد للقرار:** تغيير الحالة من أي كتابة مباشرة بيترفض بـ`DECISION_PATH_REQUIRED`؛ القرار من `decide_expense()` بس (و`approve_expense_posted` بقت بتناديها). حقول القرار (`status`/`approved_by`/`rejection_reason`/`decision_by`/`decision_at`/`original_decision_by`) **مش بتتغيّر** في تعديل مش قرار، وبتتاخد من الفاعل الموثّق مش من البيان.
 
 **العمليات عند الموافقة**:

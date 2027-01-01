@@ -544,40 +544,47 @@ BEGIN
   RAISE NOTICE 'PASS 23 a business edit cannot carry a decision column, and is refused loudly';
 END $$;
 
--- 24. Loading an existing decided row: allowed from the server's own role, refused for a
---     client, and the decider is the actor — never the statement.
+-- 24. Loading a decided row: the loader is the entry point, a client insert is not.
 DO $$
-DECLARE v_decision uuid; v_original uuid;
+DECLARE v_id uuid; v_decision uuid; v_original uuid;
 BEGIN
-  -- a client: refused
-  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
-  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000003',true);
+  -- a client cannot insert a decision, and the refusal is the privilege, not the guard:
+  -- the guard is switched off for this attempt.
+  ALTER TABLE public.expenses DISABLE TRIGGER trg_expense_decision_guard;
+  SET LOCAL ROLE authenticated;
   BEGIN
-    INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
+    INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,created_by)
     VALUES ('11111111-1111-1111-1111-111111111111','EXP-I0',60,'bank','approved',
-            'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
+            'aaaaaaaa-0000-0000-0000-000000000001');
     RAISE EXCEPTION 'FAIL: a client inserted an approved expense';
-  EXCEPTION WHEN others THEN
-    IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  RESET ROLE;
+  ALTER TABLE public.expenses ENABLE TRIGGER trg_expense_decision_guard;
 
-  -- the server's own role: allowed
-  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
-  INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
-  VALUES ('11111111-1111-1111-1111-111111111111','EXP-I1',60,'bank','approved',
-          'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
-  PERFORM set_config('request.jwt.claims','',true);
-  PERFORM set_config('app.actor_id','',true);
+  IF has_function_privilege('authenticated',
+       'public.import_decided_expense(uuid,text,numeric,text,text,uuid,uuid,uuid,date,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: the API role can execute the loader';
+  END IF;
+  IF NOT has_function_privilege('service_role',
+       'public.import_decided_expense(uuid,text,numeric,text,text,uuid,uuid,uuid,date,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: service_role cannot execute the loader';
+  END IF;
+
+  -- the loader: service-role only, records the actor it is given
+  v_id := public.import_decided_expense(
+    '11111111-1111-1111-1111-111111111111', 'EXP-I1', 60, 'bank', 'approved',
+    'aaaaaaaa-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000001');
 
   SELECT decision_by, original_decision_by INTO v_decision, v_original
-    FROM public.expenses WHERE expense_number='EXP-I1';
+    FROM public.expenses WHERE id = v_id;
   IF v_decision IS DISTINCT FROM 'aaaaaaaa-0000-0000-0000-000000000003'::uuid THEN
-    RAISE EXCEPTION 'FAIL: the imported decider came from the statement (%)', v_decision;
+    RAISE EXCEPTION 'FAIL: the loaded decider came from the statement (%)', v_decision;
   END IF;
   IF v_original IS NOT NULL THEN
-    RAISE EXCEPTION 'FAIL: an original decider was invented for an imported row (%)', v_original;
+    RAISE EXCEPTION 'FAIL: an original decider was invented for a loaded row (%)', v_original;
   END IF;
-  RAISE NOTICE 'PASS 24 a decided row loads from the server role only, and takes the decider from the actor';
+  RAISE NOTICE 'PASS 24 a decided row loads through the loader only, the decider comes from the actor, and the loader is service_role only';
 END $$;
 
 -- 25. A decided expense cannot be deleted.
@@ -633,26 +640,48 @@ BEGIN
   RAISE NOTICE 'PASS 27 the journal written by the repair path is attributed to the acting user';
 END $$;
 
--- 28. The decision columns are not writable by the API role at all: the refusal is a
---     privilege, not a convention the statement could satisfy.
+-- 28. The refusal is a privilege, not the guard: with the guard switched off the API role
+--     still cannot write a decision column, and can still edit a business one.
 DO $$
-DECLARE v_amount numeric;
+DECLARE v_amount numeric; v_sqlstate text;
 BEGIN
+  ALTER TABLE public.expenses DISABLE TRIGGER trg_expense_decision_guard;
+
   SET LOCAL ROLE authenticated;
   BEGIN
     UPDATE public.expenses SET status='rejected' WHERE id='eeeeeeee-0000-0000-0000-000000000041';
     RAISE EXCEPTION 'FAIL: the API role updated a decision column';
   EXCEPTION WHEN insufficient_privilege THEN
-    NULL;  -- what we want: permission denied for column status
+    GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
   END;
-  -- a business column is still writable by the same role
   UPDATE public.expenses SET amount = 96 WHERE id='eeeeeeee-0000-0000-0000-000000000041';
   RESET ROLE;
+
+  ALTER TABLE public.expenses ENABLE TRIGGER trg_expense_decision_guard;
+
+  IF v_sqlstate IS DISTINCT FROM '42501' THEN
+    RAISE EXCEPTION 'FAIL: expected 42501 from the privilege layer, got %', coalesce(v_sqlstate,'nothing');
+  END IF;
   SELECT amount INTO v_amount FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000041';
   IF v_amount <> 96 THEN RAISE EXCEPTION 'FAIL: the business column was not writable'; END IF;
-  RAISE NOTICE 'PASS 28 the API role cannot write a decision column (privilege), but can edit a business one';
+  RAISE NOTICE 'PASS 28 with the guard off, the API role is still refused on a decision column (42501) and can edit a business one';
 END $$;
 
-SELECT 'ALL TESTS PASSED' AS result;
+-- 29. Every decision column shows api_can_update = false for the API role.
+DO $$
+DECLARE v_leaks text;
+BEGIN
+  SELECT string_agg(column_name, ', ') INTO v_leaks
+    FROM public.expense_decision_grant_audit
+   WHERE column_name IN ('status','approved_by','rejection_reason','decision_by',
+                         'decision_at','original_decision_by','decision_attempt_id')
+     AND (api_can_update OR api_can_insert);
+  IF v_leaks IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: the API role can still write %', v_leaks;
+  END IF;
+  RAISE NOTICE 'PASS 29 no decision column is writable by the API role, on update or on insert';
+END $$;
+
+SELECT 'ALL TESTS PASSED' AS result;SELECT 'ALL TESTS PASSED' AS result;
 
 ROLLBACK;
