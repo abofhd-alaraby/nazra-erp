@@ -1,0 +1,4 @@
+# Constructs this scan cannot parse, grandfathered by sha256.
+# One line per file: sha256 <TAB> path <TAB> added-by <TAB> reason
+# Editing this file takes two files in one commit: BASELINE_SHA256 in the script.
+46d3bd72be2b4c4674fc904a1bffdc5a3773a92b96f3933507409d5d334f7db6	supabase/migrations/20260422060334_0e218b85-063b-4e02-a8ca-f759d1b1f4e1.sql	Instinct 2026-12-31	creates public.emit_stock_depleted() through dynamic SQL inside DO ... EXECUTE $TRG$
