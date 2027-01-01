@@ -158,9 +158,11 @@ begin
   --     `created_at` بتاعه ≥ وقت كتابة الربط (`l.created_at`)، لنفس الشركة** ⇒
   --     رفض. مرحّل أو مسودة، بأي `source_type`، ووجود سطر في
   --     `document_posting_log` مش شرط (بيستخدم للاسم في الرسالة لو موجود).
-  --     السبب: القيد بيعتمد على الحساب اللي الربط بيشاور عليه، والرجوع بيشيل
-  --     الربط — فالمستند بيفضل قائم على ربط اتشال.
-  --     القيد اللي بلا شركة بيتحسب كذلك: الرفض في اتجاه الأمان.
+  --     السبب **سياسة تحفّظ**، مش اعتماد مثبت: الكود مابيثبتش إن القيد هيتأثر
+  --     بحذف الربط (الحساب بيفضل موجود). اللي بيتثبت: فيه نشاط محاسبي على نفس
+  --     الحساب بعد ما الحزمة كتبت الربط — ومش بنشيل ربط من تحت نشاط زي ده.
+  --     القيد اللي بلا شركة (`journals.tenant_id is null`) بيتحسب كذلك، وتاريخ
+  --     القيد = `coalesce(created_at, journal_date)`.
   --     (الوصف القديم كان بيقول «قيد مرحّل» — أضيق من اللي الكود بيعمله؛
   --     اتوحّدوا على القاعدة اللي فوق.)
   select count(*),
@@ -210,8 +212,10 @@ select '20270101_posting_map', 1, count(*),
             'tenant_id',  tenant_id,
             'posting_key', posting_key,
             'account_id', account_id)), '[]'::jsonb),
-         -- المحاولة اللي الربط اتكتب فيها (run_id من سجل التعبئة) — مش اسم حزمة
-         -- ثابت. لو السجل فاضي، بتتسجل null صريح.
+         -- المحاولة: run_id **من أحدث صف في سجل التعبئة** (order by created_at
+         -- desc, id desc) — مش من محاولة كل صف محذوف، ومش اسم حزمة ثابت. يعني
+         -- لو الصفوف المحذوفة اتكتبت في أكتر من محاولة، المسجّل هو الأخيرة بس.
+         -- لو السجل فاضي، بتتسجل null صريح.
          'backfill_run', (select l.run_id::text from private.posting_map_backfill_log l
                             order by l.created_at desc, l.id desc limit 1),
          -- إصداري الملفين اللي التراجع ده بيخصهم
@@ -313,7 +317,9 @@ declare
   _run text;
 begin
   select md5(
-           coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'posting_account_map_key_chk'), '') || '|' ||
+           coalesce((select pg_get_constraintdef(oid) from pg_constraint
+                      where conname = 'posting_account_map_key_chk'
+                        and conrelid = 'public.posting_account_map'::regclass), '') || '|' ||
            coalesce((select pg_get_functiondef('private.posting_keys()'::regprocedure)), '') || '|' ||
            coalesce((select pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure)), '')
          ) into _fp;
