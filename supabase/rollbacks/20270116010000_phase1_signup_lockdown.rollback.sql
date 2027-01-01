@@ -1,4 +1,4 @@
--- 20270102100100_phase1_signup_lockdown.rollback.sql
+-- 20270116010000_phase1_signup_lockdown.rollback.sql
 --
 -- رجوع حزمة المرحلة ١ (إقفال التسجيل). بيرجّع القاعدة للحالة المنشورة:
 --   * handle_new_user بنص المنشورة حرفيًا (بصمة 672dc9c51f15e54770de0a4b42e91b7e · 1192)

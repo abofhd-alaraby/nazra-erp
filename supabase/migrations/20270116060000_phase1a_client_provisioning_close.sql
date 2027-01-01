@@ -1,4 +1,4 @@
--- 20270102100600_phase1a_client_provisioning_close.sql
+-- 20270116060000_phase1a_client_provisioning_close.sql
 --
 -- الغرض: سد المسار الكامل لتجهيز شركة من سطح العميل.
 --
@@ -18,7 +18,7 @@
 --      لـauthenticated وبتوصل لـprovision_tenant_core أو بتكتب في tenants.
 --
 -- مفيش أي كتابة على المنشورة من الملف ده. بيتطبق على قاعدة قياس أو بناء الأول.
--- التراجع: supabase/rollbacks/20270102100600_phase1a_client_provisioning_close.rollback.sql
+-- التراجع: supabase/rollbacks/20270116060000_phase1a_client_provisioning_close.rollback.sql
 
 -- ---------------------------------------------------------------------------
 -- 0) الحارس: لازم الحزمة اللي قبله تكون مطبقة (handle_new_user نسخة #91)
@@ -37,7 +37,7 @@ begin
   if v_md5 not in ('8f3ce1db88da13ad3cec09116968cf03',
                    '44ee4017256e80aff75f319cf064489b') then
     raise exception 'PHASE1A_CLOSE_GUARD: handle_new_user مش نسخة #91 (md5=%) — الملف ده فوق #91 بس', v_md5
-      using hint = 'طبق 20270102100100_phase1_signup_lockdown.sql الأول.';
+      using hint = 'طبق 20270116010000_phase1_signup_lockdown.sql الأول.';
   end if;
 
   if to_regprocedure('private.provision_tenant_core(uuid,text,text,text,integer)') is null then

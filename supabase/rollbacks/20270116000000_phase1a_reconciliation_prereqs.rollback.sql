@@ -1,4 +1,4 @@
--- 20270102100000_phase1a_reconciliation_prereqs.rollback.sql
+-- 20270116000000_phase1a_reconciliation_prereqs.rollback.sql
 --
 -- بيرجّع القيد posting_account_map_key_chk لـ14 مفتاح (حالة main قبل 059000).
 --
@@ -23,16 +23,16 @@ begin
      and c.conname = 'posting_account_map_key_chk';
 
   if v_def is null then
-    raise notice 'ROLLBACK_20270102100000: القيد مش موجود — مفيش حاجة تترجع';
+    raise notice 'ROLLBACK_20270116000000: القيد مش موجود — مفيش حاجة تترجع';
   elsif position('PURCHASE_DISCOUNT' in v_def) = 0 then
-    raise notice 'ROLLBACK_20270102100000: القيد أصلاً 14 مفتاح — مفيش تغيير';
+    raise notice 'ROLLBACK_20270116000000: القيد أصلاً 14 مفتاح — مفيش تغيير';
   else
     select count(*) into v_rows
       from public.posting_account_map
      where posting_key = 'PURCHASE_DISCOUNT';
 
     if v_rows > 0 then
-      raise exception 'ROLLBACK_20270102100000: فيه % صف PURCHASE_DISCOUNT في posting_account_map — التضييق لـ14 هيفشل، وقرار إنسان مطلوب (امسح الصفوف أو سيب القيد 15)', v_rows;
+      raise exception 'ROLLBACK_20270116000000: فيه % صف PURCHASE_DISCOUNT في posting_account_map — التضييق لـ14 هيفشل، وقرار إنسان مطلوب (امسح الصفوف أو سيب القيد 15)', v_rows;
     end if;
 
     alter table public.posting_account_map drop constraint posting_account_map_key_chk;
@@ -42,11 +42,11 @@ begin
         'INVENTORY','REVENUE','SALES_DISCOUNT','SALES_RETURNS',
         'VAT_PAYABLE','VAT_RECEIVABLE'
       ]));
-    raise notice 'ROLLBACK_20270102100000: القيد رجع 14 مفتاح';
+    raise notice 'ROLLBACK_20270116000000: القيد رجع 14 مفتاح';
   end if;
 
   if to_regprocedure('public.posting_map_health(uuid)') is not null then
-    raise notice 'ROLLBACK_20270102100000: posting_map_health سايبها زي ما هي (مش من حق الرجوع ده يمسحها)';
+    raise notice 'ROLLBACK_20270116000000: posting_map_health سايبها زي ما هي (مش من حق الرجوع ده يمسحها)';
   end if;
 end
 $rb$;

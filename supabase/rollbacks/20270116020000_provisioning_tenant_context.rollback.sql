@@ -1,4 +1,4 @@
--- 20270102100200_provisioning_tenant_context.rollback.sql
+-- 20270116020000_provisioning_tenant_context.rollback.sql
 --
 -- رجوع تعديل سياق التجهيز: بيرجّع set_tenant_id_default وguard_tenant_write لنص
 -- المنشورة حرفيًا (b4e6e3919b604fe53f513c3c38639a3a · ccfee9a62b9df786064e143563861230)،
