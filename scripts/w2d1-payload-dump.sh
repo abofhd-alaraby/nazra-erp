@@ -54,7 +54,13 @@ emit() { # name setup_sql
     exit 1
   fi
   printf '%s' "$out" | normalize > "$OUT/$name.json"
-  echo "PAYLOAD $name → $OUT/$name.json ($(wc -c < "$OUT/$name.json") بايت)"
+  # (مراجعة الشريك، البند ٤) السجل بيفرّق بين الاتنين: الخام اللي رجع من الخادم،
+  # والمطبَّع اللي الملف المثبت متقارن بيه. بصمة الخام بتتغيّر مع الشهر (مفتاح
+  # الشهر جوه الرد)، وبصمة المطبَّع هي اللي مستقرة ومربوطة بالملف.
+  local raw_b norm_b
+  raw_b=$(printf '%s' "$out" | wc -c)
+  norm_b=$(wc -c < "$OUT/$name.json")
+  echo "PAYLOAD $name · خام $raw_b بايت sha256=$(printf '%s' "$out" | sha256sum | cut -c1-16) · مطبَّع $norm_b بايت sha256=$(sha256sum < "$OUT/$name.json" | cut -c1-16) → $OUT/$name.json"
 }
 
 # إدخال فاتورة زي التطبيق: pending ← البنود ← الاعتماد.
