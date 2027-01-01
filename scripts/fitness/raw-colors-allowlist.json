@@ -1,0 +1,74 @@
+[
+  {
+    "file": "src/lib/themeManager.ts",
+    "reason": "palette builder: these literals are the theme data it writes, not a style - there is no token to replace them with, the token is what they produce"
+  },
+  {
+    "file": "src/components/settings/ThemeCustomizer.tsx",
+    "reason": "theme customiser: the swatches are the colour values the user picks, shown as themselves"
+  },
+  {
+    "file": "src/pages/Auth.tsx",
+    "reason": "provider-imposed value: Google's brand colours on the sign-in button; a token here would show the wrong colour the day Google changes theirs"
+  },
+  {
+    "file": "src/lib/printDocument.ts",
+    "reason": "print/PDF: these colours are written into the printed document, not into the DOM, so a CSS token cannot reach them"
+  },
+  {
+    "file": "src/domain/pdf/value-objects/PdfBranding.ts",
+    "reason": "PDF branding: the colour is written into the generated file, outside the stylesheet"
+  },
+  {
+    "file": "src/components/settings/CompanyInfoSection.tsx",
+    "reason": "company identity, not the system palette: the brand blue is the tenant's own colour and must not follow the app theme"
+  },
+  {
+    "file": "src/components/ui/chart.tsx",
+    "reason": "selector match, not a colour we apply: the #ccc is the stroke value Recharts emits, used here to target its lines"
+  },
+  {
+    "file": "src/components/settings/ExportCenter/LivePreviewPanel.tsx",
+    "reason": "preview mock of a printed page: the hairline grey belongs to the mock, not to the app surface"
+  },
+  {
+    "file": "src/hooks/useUserPreferences.ts",
+    "reason": "default stored preference values: data written to storage, not a style applied to an element"
+  },
+  {
+    "file": "src/pages/admin/RolesPage.tsx",
+    "reason": "role colour is data the admin picks and stores, not a theme role"
+  },
+  {
+    "file": "src/components/reports/templateEditor/TemplateEditorDialog.tsx",
+    "reason": "default template styling: a value saved with the template, rendered outside the app theme"
+  },
+  {
+    "file": "src/components/reports/ReportTemplateEditor.tsx",
+    "reason": "default template styling: a value saved with the template, rendered outside the app theme"
+  },
+  {
+    "file": "src/pages/dev/designSystem/useContrastSummary.ts",
+    "reason": "canvas probe: a value set and read back to read the canvas normalisation, never displayed"
+  },
+  {
+    "file": "src/components/reports/SalesReportTab.tsx",
+    "reason": "chart series colour with no matching role: the Recharts default fill, kept until the chart palette is designed"
+  },
+  {
+    "file": "src/test/mocks/handlers.ts",
+    "reason": "test mock: a fixture value, never rendered in the app"
+  },
+  {
+    "file": "src/domain/pdf/value-objects/PdfBranding.test.ts",
+    "reason": "test fixture: asserts the PDF branding value, never rendered in the app"
+  },
+  {
+    "file": "src/lib/arabicFont.test.ts",
+    "reason": "test fixture: a colour used to assert font/colour parsing, never rendered in the app"
+  },
+  {
+    "file": "src/domain/pdf/services/ProfileMerger.test.ts",
+    "reason": "test fixture: asserts merged profile colours, never rendered in the app"
+  }
+]

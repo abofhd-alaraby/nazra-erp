@@ -370,5 +370,11 @@
   "src/components/settings/appearance/controls.tsx": {
     "textpx": 1
   },
-  "_note": "Recorded debt, with the reason. textpx entries at 10px/11px: a literal text-[10px] inherits the line height around it, while text-3xs (10px) sets a 14px line height, so swapping them changes the spacing of every screen. That needs a visual pass, not a rename, so the literals stay and may only shrink. themeManager hex: the theme builder writes palettes as data, which is where a literal colour belongs."
+  "_note": "Recorded debt, with the reason. textpx entries at 10px/11px: a literal text-[10px] inherits the line height around it, while text-3xs (10px) sets a 14px line height, so swapping them changes the spacing of every screen. That needs a visual pass, not a rename, so the literals stay and may only shrink. themeManager hex: the theme builder writes palettes as data, which is where a literal colour belongs. Recorded debt, with the reason. InvoiceFormHeader palette 1: text-amber-700 (#b45309) has no role - --warning-text is 38 92% 31.5%, a different colour - so it stays until the warning text ramp is designed. border-amber-500 and bg-amber-500 were exactly --warning and are converted. useContrastSummary hex 1: #010203 is a canvas probe value, set and read back to normalise, never displayed.",
+  "src/components/invoices/InvoiceFormHeader.tsx": {
+    "palette": 1
+  },
+  "src/pages/dev/designSystem/useContrastSummary.ts": {
+    "hex": 1
+  }
 }

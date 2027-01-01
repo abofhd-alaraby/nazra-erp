@@ -20,10 +20,11 @@ import { join, extname, relative } from "node:path";
 
 const ROOT = process.cwd();
 const SRC = join(ROOT, "src");
-const ALLOWLIST_PATH = join(
-  ROOT,
-  "scripts/audits/output/wave2-discovery/raw-colors-allowlist.json",
-);
+// The allowlist used to live under scripts/audits/output/, which .gitignore excludes
+// (audit outputs are measurements, not sources). A file that cannot be committed is
+// an allowlist that is always empty, which is why this guard read allowlist=0 on
+// every file it ever ran on. It sits next to the other guard baselines now.
+const ALLOWLIST_PATH = join(ROOT, "scripts/fitness/raw-colors-allowlist.json");
 const EXCLUDE = [
   "src/ui/tokens",
   "src/kernel",
