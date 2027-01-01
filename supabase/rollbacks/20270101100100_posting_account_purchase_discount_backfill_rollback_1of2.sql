@@ -18,17 +18,26 @@
 --   ١) صفوف posting_account_map اللي **الحزمة كتبتها بس** — المسجّلة في
 --      private.posting_map_backfill_log (شركة · مفتاح · حساب). مش كل صف بالمفتاح.
 --   ٢) ensure_logistics_posting_accounts ترجع نص تعريف main بالحرف
---      (20260506052159:1-56)، ومعاها نفس REVOKE/GRANT.
+--      (20260506052159:1-56)، ومعاها نفس REVOKE/GRANT — **بفرق واحد مقصود
+--      ومقيس**: main بيسقط `_normal::normal_balance_type`، والاسم ده مش نوع
+--      موجود في السكيما (النوع `balance_type`). التعريف المستعاد بيستخدم
+--      `balance_type`، والفحص (٢ب) بعد الإنشاء بيمنع رجوع الاسم الغلط.
+--      باقي النص مطابق بالحرف — القياس في scripts/deploy/measure-restored-definition.sh.
 --   ٣) private.ensure_logistics_posting_accounts_for وprivate.ensure_posting_map_for_tenant
 --      بيتشالوا.
 --   ٤) جدولا السجل private.posting_map_backfill_log وprivate.posting_map_failure_log
 --      بيتشالوا.
 --
---  الرفض (مش العدّ والمتابعة) — شرطان، ونطاقهم نفس نطاق الصفوف اللي الرجوع
+--  الرفض (مش العدّ والمتابعة) — تلات شروط، ونطاقهم نفس نطاق الصفوف اللي الرجوع
 --  بيمسّها، مش أضيق منه:
 --   (أ) أي صف سجّلته الحزمة واتغيّر بعدها (الخريطة عند نفس الشركة/المفتاح بقت
 --       على حساب تاني) ⇒ الصف بقى كتابة مصدر تاني ⇒ رفض بالاسم.
 --   (ب) أي صف PURCHASE_DISCOUNT مش مسجّل في السجل ⇒ رفض بالاسم.
+--   (ج) أي صف من صفوف الحزمة **اتعمل عليه ترحيل بعد ما الحزمة كتبته** (قيد مرحّل
+--       أو سطر في document_posting_log على نفس الحساب بعد `created_at` للسجل) ⇒
+--       رفض بالاسم. السبب: الرجوع بيشيل الربط، والمستند بيفضل قائم ومعتمد على
+--       الربط اللي اترحّل عليه — زي إشعار دائن اتعمل على SALES_RETURNS بعد
+--       الحزمة. الرجوع مابيكسرش سلسلة مستند؛ بيرفض ويقول المستند إيه.
 --  وده نتيجة عملية مقصودة: **وجود رابط بالمفتاح غير مسجّل وقت تشغيل التراجع
 --  بيمنع الرجوع** لحد ما يتراجع عن الصف ده أو يتسجل مصدره — مش افتراض مهلة.
 --
@@ -52,8 +61,10 @@ declare
   _changed int;
   _detail  text;
   _detail2 text;
+  _detail3 text;
   _logged  int := 0;
   _target  int;
+  _used    int;
 begin
   if to_regclass('public.posting_account_map') is null then
     raise exception 'ROLLBACK_FAILED: public.posting_account_map مش موجود';
@@ -91,6 +102,36 @@ begin
 
   if _foreign > 0 then
     raise exception 'ROLLBACK_REFUSED: % صف PURCHASE_DISCOUNT مش من الحزمة (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _foreign, _detail;
+  end if;
+
+  -- (ج) مستند اترحّل على ربط الحزمة بعد ما الحزمة كتبته (ملاحظات المراجع ٢).
+  --     الرجوع بيشيل الربط، والمستند بيفضل قائم ومعتمد على الربط ده (مثال:
+  --     إشعار دائن اتعمل بعد الحزمة على SALES_RETURNS). بنرفض بالاسم، مش بنكسر
+  --     سلسلة مستند.
+  --     النطاق: نفس صفوف السجل اللي الرجوع بيمسحها — مش أوسع ولا أضيق.
+  --     الدليل: قيد مرحّل (أو سطر في document_posting_log) بعد `l.created_at`،
+  --     وفيه سطر على نفس الحساب.
+  select count(*),
+         string_agg(format('%s/%s ← %s', l.tenant_id, l.posting_key, d.doc), ', ')
+    into _used, _detail3
+    from private.posting_map_backfill_log l
+    join public.journal_entries je on je.account_id = l.account_id
+    join public.journals j on j.id = je.journal_id
+    left join lateral (
+      select coalesce(
+        (select dp.document_type || ':' || dp.document_id::text
+           from public.document_posting_log dp
+          where dp.journal_id = j.id
+          limit 1),
+        coalesce(j.source_type, 'journal') || ':' || j.id::text) as doc
+    ) d on true
+   where (j.is_posted or d.doc is not null)
+     -- قيد بلا شركة (صفوف قديمة) بيتحسب كذلك: الرفض في اتجاه الأمان.
+     and (j.tenant_id = l.tenant_id or j.tenant_id is null)
+     and coalesce(j.created_at, j.journal_date::timestamptz) >= l.created_at;
+
+  if _used > 0 then
+    raise exception 'ROLLBACK_REFUSED: % ربط من الحزمة اتعمل عليه ترحيل بعد ما الحزمة كتبته (%). الرجوع بيشيل الربط والمستند بيفضل معتمد عليه — راجع المستندات دي الأول.', _used, _detail3;
   end if;
 
   select count(*) into _target
@@ -150,7 +191,7 @@ BEGIN
     -- Create if missing
     IF _id IS NULL THEN
       INSERT INTO public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
-      VALUES (_tenant, _code, _name, _type::account_type, _normal::normal_balance_type, true)
+      VALUES (_tenant, _code, _name, _type::account_type, _normal::balance_type, true)
       RETURNING id INTO _id;
       _created := _created || jsonb_build_object('key', _key, 'code', _code, 'name', _name);
     END IF;
@@ -169,6 +210,30 @@ END $$;
 
 REVOKE EXECUTE ON FUNCTION public.ensure_logistics_posting_accounts() FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.ensure_logistics_posting_accounts() TO authenticated;
+
+-- (٢ب) فحص التعريف المستعاد: الدالة دي بتنشئ حسابات جديدة، فاسم النوع اللي
+--      بتسقط عليه لازم يكون نوع موجود في السكيما. نسخة main فيها
+--      `_normal::normal_balance_type` — و`normal_balance_type` **مش نوع موجود**
+--      (النوع `balance_type`، 20260203063444:7؛ والفرق موثّق في
+--      manifest 20261228210000 سطر ٦٤: العمود ده موجود في نسخة القياس مش في
+--      المنشورة). التعريف المستعاد هنا بيسقط على `balance_type`، والفحص ده بيمنع
+--      رجوع الاسم الغلط تاني بأي نسخة قديمة.
+do $v$
+declare
+  _body text;
+begin
+  _body := pg_get_functiondef('public.ensure_logistics_posting_accounts()'::regprocedure);
+
+  if position('normal_balance_type' in _body) > 0 then
+    raise exception 'ROLLBACK_FAILED: التعريف المستعاد فيه اسم نوع مش موجود في السكيما (normal_balance_type) — الصح balance_type';
+  end if;
+  if position('_normal::balance_type' in _body) = 0 then
+    raise exception 'ROLLBACK_FAILED: التعريف المستعاد مش بيسقط طبيعة الحساب على balance_type';
+  end if;
+
+  raise notice 'ROLLBACK (خطوة ١ من ٢): التعريف المستعاد بيسقط على balance_type (مش normal_balance_type)';
+end
+$v$;
 
 -- (٣) الدالتان اللي الحزمة ضافتها
 DROP FUNCTION if exists private.ensure_posting_map_for_tenant(uuid);
