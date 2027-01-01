@@ -27,6 +27,10 @@
 --       الدالة بتمسح بإيدها كل اللي كتبته في النداء ده (روابط + حسابات أنشأتها)
 --       وبترجّع نتيجة فشل. مفيش حالة جزئية مثبتة، ومفيش استثناء بيوصل للمستدعي —
 --       وده اللي بيخلّي صف سجل التشخيص يعيش بعد النداء بدل ما يروح مع التراجع.
+--       **ولو التعويض نفسه فشل**: الدالة بتمسك الاستثناء (errcode P0002) بدل ما
+--       ترفعه، والقاعدة بترجّع كل كتابات النداء (بلوك فيه معالج استثناء = نقطة
+--       حفظ)، وبترجّع نتيجة فشل فيها نص مفهوم + مرجع حقيقي. مش استثناء بيقطع
+--       معاملة المستدعي ويسيبه بخطأ قاعدة خام أو بلا رسالة.
 --   (٤) **الرد عند الفشل (D5 + ملاحظات المراجع ٥)**: الشاشة بتشوف نص عام قصير
 --       و«رقم مرجعي» (ref) وقايمة المفاتيح اللي فشلت مع رمز SQLSTATE — **مفيش
 --       رسالة قاعدة بيانات خام على الشاشة**. الرسالة الخام ورمز الخطأ
@@ -62,10 +66,15 @@
 --         بتتقارن بالكتالوج، وأي اختلاف بيفشل الملف.
 --
 --  قاعدة اختيار الحساب (ملاحظات المراجع ١ و٢ و٦) — قاعدة واحدة في كل المسارات:
+--   ٠) **الكود + النوع + الطبيعة فلتر في الاستعلام نفسه**، مش اختيار وبعده فحص:
+--      `c.code = الكتالوج and c.account_type = ... and c.normal_balance = ...`
+--      وحساب مش مطابق (نوع/طبيعة/مقفول) **مش مرشّح**، ومابيتحوّلش لحساب تاني.
 --   ١) حساب الشركة (tenant_id = الشركة) الأول — بند صريح: `order by (tenant_id is null)`
 --      عشان NULL في DESC بيتقدّم في Postgres، وده كان بيقلب الترتيب قبل كده.
 --   ٢) ولو مفيش، حساب مشترك على مستوى المنصة (tenant_id IS NULL).
 --   ٣) ولو مفيش، إنشاء حساب جديد بكود الكتالوج ونوعه وطبيعته.
+--   ٤) ولو الكود موجود بحساب مش مطابق: **المفتاح بيفشل بالاسم** (ACCOUNT_CONFLICT)
+--      بالحساب الموجود — مفيش إعادة توجيه ومفيش حساب تاني بنفس الكود.
 --  نفس القاعدة بالحرف في الفحص البعدي: صف الحزمة بيتقبل على حساب الشركة أو المشترك
 --  (بكوده ونوعه وطبيعته وشغّال) — يعني الاختيار والفحص مابيتعارضوش أبدًا.
 --
@@ -137,6 +146,7 @@ declare
   _new_link text[] := '{}';         -- المفاتيح اللي اتربطت في النداء ده
   _id       uuid;
   _row      record;
+  _conflict text;
 begin
   -- (٥) فشل التحقق نتيجة فشل، مش استثناء، ومفيش تفصيل تقني فيه
   if _tenant is null then
@@ -168,15 +178,37 @@ begin
       -- `tenant_id is null` بيرتّب تصاعديًا: false (حساب الشركة) قبل true (المشترك).
       -- (الترتيب القديم بـ `(tenant_id = _tenant) desc` كان بيقدّم المشترك لأن NULL
       -- في DESC بيتقدّم — ده العيب اللي اتصلح.)
+      -- الفلتر على النوع والطبيعة **في الاختيار نفسه** (ملاحظات المراجع ١):
+      -- حساب بكود صح ونوع أو طبيعة غلط مش مرشّح من الأول، مش بيُختار وبعدين
+      -- الفحص يرفضه ويوقف الملف.
       select c.id into _id
         from public.chart_of_accounts c
        where c.code = _row.account_code
+         and c.account_type = _row.account_type::public.account_type
+         and c.normal_balance = _row.normal_balance::public.balance_type
          and (c.tenant_id = _tenant or c.tenant_id is null)
          and coalesce(c.is_active, true)
        order by (c.tenant_id is null), c.id
        limit 1;
 
       if _id is null then
+        -- الكود موجود، بس مش مطابق للكتالوج (نوع/طبيعة/مقفول): بنرفض المفتاح
+        -- برسالة بتسمّي السبب. البدائل أسوأ: نربط حساب غلط (الفحص البعدي هيرفض
+        -- الملف كله)، أو نعمل حساب تاني بنفس الكود (الفهرس الفريد هيرفضه برسالة
+        -- غامضة).
+        select string_agg(format('%s · %s/%s · نشط=%s',
+                                 case when c.tenant_id is null then 'مشترك' else 'ملك الشركة' end,
+                                 c.account_type, c.normal_balance, coalesce(c.is_active, true)), ' | ')
+          into _conflict
+          from public.chart_of_accounts c
+         where c.code = _row.account_code
+           and (c.tenant_id = _tenant or c.tenant_id is null);
+
+        if _conflict is not null then
+          raise exception 'ACCOUNT_CONFLICT: الكود % مستخدم بحساب مش مطابق للكتالوج (%). المطلوب %/% — الحزمة مابتعيدش توجيه حساب موجود ومابتعملش حساب تاني بنفس الكود.',
+            _row.account_code, _conflict, _row.account_type, _row.normal_balance;
+        end if;
+
         insert into public.chart_of_accounts (tenant_id, code, name, account_type, normal_balance, is_active)
         values (_tenant, _row.account_code, _row.account_name,
                 _row.account_type::public.account_type, _row.normal_balance::public.balance_type, true)
@@ -221,10 +253,11 @@ begin
     --  · الدليل الحسابات عليه UNIQUE(COALESCE(tenant_id,'000…'), code): نداان
     --    متزامنان مايقدروش ينشئوا نفس الكود مرتين؛ الخسران بياخد خطأ على مفتاحه
     --    ويدخل مسار التعويض ده.
-    --  · لو التعويض نفسه فشل (خطأ في الحذف، قفل، أي حاجة): **بنفشّل المعاملة
-    --    كلها** (errcode P0002، بيتعاد رفعه من المعالج الخارجي) بدل ما نرجّع
-    --    «فشل» مع حالة نصية ثابتة. ساعتها القاعدة بترجّع كل حاجة بنفسها —
-    --    مفيش اعتماد على نجاح العكس اليدوي.
+    --  · لو التعويض نفسه فشل (خطأ في الحذف، قفل، أي حاجة): **المعاملة بترجع كل
+    --    حاجة** — بنرفع P0002 من البلوك ده، والمعالج الخارجي بيمسكه، والقاعدة
+    --    بترجّع لـsavepoint البلوك كل اللي النداء كتبه. مفيش اعتماد على نجاح
+    --    العكس اليدوي، ومفيش استثناء بيوصل للمستدعي (المعالج بيرجّع نتيجة فشل
+    --    فيها مرجع حقيقي).
     begin
       delete from public.posting_account_map m
        where m.tenant_id = _tenant
@@ -255,7 +288,10 @@ begin
       'success', false,
       'error', 'تعذر تجهيز حسابات الترحيل — مفيش أي حساب أو ربط اتثبت. ابعت الرقم المرجعي للدعم.',
       'ref', _ref,
-      'errors', _errors);
+      'errors', _errors,
+      -- التفصيل الخام للمستدعي الداخلي بس (مسار التعبئة بيحطه في DETAIL).
+      -- الواجهة العامة بتشيله قبل ما ترجّع (شوف public.ensure_logistics_posting_accounts).
+      'detail', _detail);
   end if;
 
   return jsonb_build_object(
@@ -265,9 +301,30 @@ begin
     'errors',  _errors);
 exception
   when sqlstate 'P0002' then
-    -- التعويض فشل: مفيش ضمان حالة نضيفة، فبنفشّل المعاملة كلها بدل ما نرجّع
-    -- نتيجة فشل فوق حالة جزئية. القاعدة بترجّع كل حاجة بنفسها.
-    raise;
+    -- التعويض نفسه فشل. القاعدة رجّعت كل اللي النداء ده كتبه (أي بلوك فيه معالج
+    -- استثناء = نقطة حفظ)، فمفيش حالة جزئية — وبناخد الضمان ده من القاعدة نفسها
+    -- مش من نجاح العكس اليدوي.
+    --
+    -- (ملاحظات المراجع) قبل كده كنا بنعيد رفع الاستثناء، وده كان بيقطع معاملة
+    -- مستدعي الزر: المستخدم كان بياخد خطأ قاعدة خام أو مفيش رسالة، ومن غير مرجع.
+    -- دلوقتي بنمسك الاستثناء هنا، وبنسجّل الرسالة الخام في السجل المقيّد (الصف
+    -- بيفضل لأن الكتابة بتحصل بعد الرجوع للـsavepoint)، والمستخدم بياخد نص مفهوم
+    -- + رقم مرجعي حقيقي.
+    begin
+      insert into private.posting_map_failure_log (ref, tenant_id, sqlstate, message, detail)
+      values (_ref, _tenant, 'P0002', SQLERRM,
+              jsonb_build_object('rolled_back', true, 'keys', _detail));
+    exception when others then
+      null;  -- السجل نفسه فشل: مابنمنعش الرد، بس بنرجّع مرجع من غير تفصيل
+    end;
+
+    return jsonb_build_object(
+      'success', false,
+      'rolled_back', true,
+      'error', 'تعذر تجهيز حسابات الترحيل — العملية اتلغت بالكامل ومفيش أي تغيير اتثبت. جرّب تاني؛ ولو تكرر ابعت الرقم المرجعي للدعم.',
+      'ref', _ref,
+      'errors', _errors,
+      'detail', _detail);
   when others then
   -- (٤) التفصيل التقني في سجل مقيّد، والشاشة بتاخد نص عام + رقم مرجعي.
   begin
@@ -307,7 +364,9 @@ begin
     return jsonb_build_object('success', false, 'error', 'No tenant context', 'errors', '[]'::jsonb);
   end if;
 
-  return private.ensure_logistics_posting_accounts_for(_tenant);
+  -- الشاشة مابتشوفش نص قاعدة بيانات خام: التفصيل بيروح للسجل المقيّد بس،
+  -- والمسار الداخلي (التعبئة) هو اللي بيستخدمه.
+  return private.ensure_logistics_posting_accounts_for(_tenant) - 'detail';
 end
 $fn$;
 
@@ -322,11 +381,14 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $fn$
 declare
-  _res  jsonb;
-  _id   uuid;
-  _code text;
-  _name text;
-  _n    int;
+  _res      jsonb;
+  _id       uuid;
+  _code     text;
+  _name     text;
+  _type     text;
+  _normal   text;
+  _conflict text;
+  _n        int;
 begin
   if _tenant is null then
     raise exception 'NO_TENANT: الشركة وسيط إجباري' using errcode = '22023';
@@ -342,26 +404,49 @@ begin
     raise exception 'POSTING_MAP_FAILED: الشركة % — المفاتيح: %', _tenant,
       coalesce((select string_agg(format('%s(%s)', e->>'key', coalesce(e->>'sqlstate', '-')), ', ')
                   from jsonb_array_elements(coalesce(_res->'errors', '[]'::jsonb)) as e),
-               'بدون تفصيل مفاتيح');
+               'بدون تفصيل مفاتيح')
+      -- السبب الخام في DETAIL (بيطلع في لوج التشغيل)، مش في نص الرسالة:
+      -- الرسالة اسمها واسم الشركة والرموز بس، ومفيش رقم مرجعي هنا.
+      using detail = coalesce((select string_agg(format('%s: %s', d->>'key', coalesce(d->>'message', '-')), ' | ')
+                                 from jsonb_array_elements(coalesce(_res->'detail', '[]'::jsonb)) as d),
+                              'بدون تفصيل');
   end if;
 
   -- SALES_RETURNS → حساب 4100 «إيرادات المبيعات»، من الكتالوج مش مكتوب هنا.
   -- نفس قاعدة الحساب المشترك: الشركة أولًا، وبعدها حساب مشترك، وبعدهم رفع.
   if not exists (select 1 from public.posting_account_map m
                   where m.tenant_id = _tenant and m.posting_key = 'SALES_RETURNS') then
-    select k.account_code, k.account_name into _code, _name
+    select k.account_code, k.account_name, k.account_type, k.normal_balance
+      into _code, _name, _type, _normal
       from private.posting_keys() k
      where k.posting_key = 'SALES_RETURNS';
 
+    -- نفس قاعدة الاختيار في الدالة اللي فوق: النوع والطبيعة في الفلتر نفسه،
+    -- والشركة قبل المشترك. مفيش اختيار وبعده رفض.
     select c.id into _id
       from public.chart_of_accounts c
      where c.code = _code
+       and c.account_type = _type::public.account_type
+       and c.normal_balance = _normal::public.balance_type
        and (c.tenant_id = _tenant or c.tenant_id is null)
        and coalesce(c.is_active, true)
      order by (c.tenant_id is null), c.id
      limit 1;
 
     if _id is null then
+      select string_agg(format('%s · %s/%s · نشط=%s',
+                               case when c.tenant_id is null then 'مشترك' else 'ملك الشركة' end,
+                               c.account_type, c.normal_balance, coalesce(c.is_active, true)), ' | ')
+        into _conflict
+        from public.chart_of_accounts c
+       where c.code = _code
+         and (c.tenant_id = _tenant or c.tenant_id is null);
+
+      if _conflict is not null then
+        raise exception 'POSTING_MAP_FAILED: الشركة % — الكود % مستخدم بحساب مش مطابق (%، المطلوب %/%)، SALES_RETURNS مش هيتزرع',
+          _tenant, _code, _conflict, _type, _normal;
+      end if;
+
       raise exception 'POSTING_MAP_FAILED: الشركة % — حساب % مش موجود (لا ملك الشركة ولا مشترك)، SALES_RETURNS مش هيتزرع',
         _tenant, _code;
     end if;
