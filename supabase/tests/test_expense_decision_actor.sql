@@ -416,14 +416,15 @@ BEGIN
   RAISE NOTICE 'PASS 17 the repair path refuses the wrong actor and the wrong state, in its own transaction';
 END $$;
 
--- 18. A new expense is born pending: creation is not a way in.
+-- 18. From a client, a new expense is born pending: creation is not a way in.
 DO $$
 BEGIN
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
   BEGIN
     INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
     VALUES ('11111111-1111-1111-1111-111111111111','EXP-N1',50,'cash','approved',
             'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
-    RAISE EXCEPTION 'FAIL: an expense was created already approved';
+    RAISE EXCEPTION 'FAIL: a client created an already-approved expense';
   EXCEPTION WHEN others THEN
     IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
   END;
@@ -431,11 +432,12 @@ BEGIN
     INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,decision_by,created_by)
     VALUES ('11111111-1111-1111-1111-111111111111','EXP-N2',50,'cash',
             'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
-    RAISE EXCEPTION 'FAIL: an expense was created with a decider';
+    RAISE EXCEPTION 'FAIL: a client created an expense with a decider';
   EXCEPTION WHEN others THEN
     IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
   END;
-  RAISE NOTICE 'PASS 18 creation cannot carry a decision';
+  PERFORM set_config('request.jwt.claims','',true);
+  RAISE NOTICE 'PASS 18 a client cannot create a decided expense';
 END $$;
 
 -- 19. A business edit leaves the decision columns exactly as they were.
@@ -542,25 +544,29 @@ BEGIN
   RAISE NOTICE 'PASS 23 a business edit cannot carry a decision column, and is refused loudly';
 END $$;
 
--- 24. Loading existing data: allowed only through app.import, and the decider is the actor.
+-- 24. Loading an existing decided row: allowed from the server's own role, refused for a
+--     client, and the decider is the actor — never the statement.
 DO $$
 DECLARE v_decision uuid; v_original uuid;
 BEGIN
+  -- a client: refused
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
+  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000003',true);
   BEGIN
     INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
     VALUES ('11111111-1111-1111-1111-111111111111','EXP-I0',60,'bank','approved',
             'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
-    RAISE EXCEPTION 'FAIL: an approved expense was inserted outside an import';
+    RAISE EXCEPTION 'FAIL: a client inserted an approved expense';
   EXCEPTION WHEN others THEN
     IF SQLERRM NOT LIKE 'INVALID_STATUS%' THEN RAISE; END IF;
   END;
 
-  PERFORM set_config('app.import','true',true);
-  PERFORM set_config('app.actor_id','aaaaaaaa-0000-0000-0000-000000000003',true);
+  -- the server's own role: allowed
+  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
   INSERT INTO public.expenses(tenant_id,expense_number,amount,payment_method,status,approved_by,created_by)
   VALUES ('11111111-1111-1111-1111-111111111111','EXP-I1',60,'bank','approved',
           'aaaaaaaa-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001');
-  PERFORM set_config('app.import','',true);
+  PERFORM set_config('request.jwt.claims','',true);
   PERFORM set_config('app.actor_id','',true);
 
   SELECT decision_by, original_decision_by INTO v_decision, v_original
@@ -571,7 +577,7 @@ BEGIN
   IF v_original IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL: an original decider was invented for an imported row (%)', v_original;
   END IF;
-  RAISE NOTICE 'PASS 24 import can carry a decision, and takes the decider from the actor';
+  RAISE NOTICE 'PASS 24 a decided row loads from the server role only, and takes the decider from the actor';
 END $$;
 
 -- 25. A decided expense cannot be deleted.
@@ -625,6 +631,26 @@ BEGIN
     RAISE EXCEPTION 'FAIL: the journal row written by the repair path carries no actor';
   END IF;
   RAISE NOTICE 'PASS 27 the journal written by the repair path is attributed to the acting user';
+END $$;
+
+-- 28. The decision columns are not writable by the API role at all: the refusal is a
+--     privilege, not a convention the statement could satisfy.
+DO $$
+DECLARE v_amount numeric;
+BEGIN
+  SET LOCAL ROLE authenticated;
+  BEGIN
+    UPDATE public.expenses SET status='rejected' WHERE id='eeeeeeee-0000-0000-0000-000000000041';
+    RAISE EXCEPTION 'FAIL: the API role updated a decision column';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;  -- what we want: permission denied for column status
+  END;
+  -- a business column is still writable by the same role
+  UPDATE public.expenses SET amount = 96 WHERE id='eeeeeeee-0000-0000-0000-000000000041';
+  RESET ROLE;
+  SELECT amount INTO v_amount FROM public.expenses WHERE id='eeeeeeee-0000-0000-0000-000000000041';
+  IF v_amount <> 96 THEN RAISE EXCEPTION 'FAIL: the business column was not writable'; END IF;
+  RAISE NOTICE 'PASS 28 the API role cannot write a decision column (privilege), but can edit a business one';
 END $$;
 
 SELECT 'ALL TESTS PASSED' AS result;
