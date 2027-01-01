@@ -11,6 +11,47 @@
 --   * ii.tenant_id = v_tenant
 --   * 'integrity'
 -- ============================================================================
+-- ----------------------------------------------------------------------------
+-- (مراجعة #100، البند ٤) لقطة التراجع: تعريف الجسم الداخلي **قبل** الاستبدال،
+-- وبصمة الغلاف العام بعد الحزمة. البصمة بتتسجل وقت التطبيق، مش ثابت مكتوب
+-- بالإيد في التراجع — الثابت المكتوب بالإيد بيبقى قديم أول ما الغلاف يتولّد من
+-- جديد، والتراجع ساعتها بيرفض غلط أو (أسوأ) بيمرّ على تعريف اتغيّر.
+-- ----------------------------------------------------------------------------
+create table if not exists private.w2money_impl_snapshot (
+  run_tag             text primary key,
+  target_signature    text not null,
+  wrapper_signature   text,
+  existed             boolean not null,
+  definition          text,
+  post_fingerprint    text,
+  wrapper_fingerprint text
+);
+revoke all on private.w2money_impl_snapshot from public, anon, authenticated;
+
+do $$
+declare
+  _tag     constant text := 'MONEY-IMPL-20261231130000';
+  _target  constant text := 'public._money_impl_get_dashboard_overview()';
+  _wrapper constant text := 'public.get_dashboard_overview()';
+  _def     text;
+  _wrap    text;
+begin
+  if exists (select 1 from private.w2money_impl_snapshot where run_tag = _tag) then
+    raise exception '20261231130000: لقطة التشغيل موجودة بالفعل (%) — مش هكتب فوق أساس', _tag;
+  end if;
+
+  if to_regprocedure(_target) is not null then
+    _def := pg_get_functiondef(to_regprocedure(_target));
+  end if;
+  if to_regprocedure(_wrapper) is not null then
+    _wrap := md5(pg_get_functiondef(to_regprocedure(_wrapper)));
+  end if;
+
+  insert into private.w2money_impl_snapshot
+    (run_tag, target_signature, wrapper_signature, existed, definition, wrapper_fingerprint)
+  values (_tag, _target, _wrapper, _def is not null, _def, _wrap);
+end $$;
+
 CREATE OR REPLACE FUNCTION public._money_impl_get_dashboard_overview()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -193,3 +234,7 @@ BEGIN
   );
 END;
 $function$;
+
+update private.w2money_impl_snapshot
+   set post_fingerprint = md5(pg_get_functiondef(to_regprocedure(target_signature)))
+ where run_tag = 'MONEY-IMPL-20261231130000';
