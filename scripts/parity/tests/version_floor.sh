@@ -39,7 +39,17 @@ else
 fi
 
 # ٣) أرضية أعلى بتغلب
-hi=20261231140000
+# (مراجعة #100، البند ٢) الأرضية العالية كانت رقمًا ثابتًا (20261231140000)؛ أول ما
+# الشجرة عدّت الرقم ده بقى الاختبار بيفشل لأن أعلى رقم في الشجرة بيغلب الأرضية —
+# وده سلوك صح، والثابت هو الغلط. بقت بتتحسب من أعلى رقم في الشجرة + ساعة.
+top=$(ls supabase/migrations/*.sql | xargs -n1 basename | sed 's/_.*//' | sort | tail -1)
+hi=$(python3 - "$top" <<'PYEOF'
+import sys, datetime
+v = sys.argv[1]
+dt = datetime.datetime.strptime(v, "%Y%m%d%H%M%S") + datetime.timedelta(hours=1)
+print(dt.strftime("%Y%m%d%H%M%S"))
+PYEOF
+)
 python3 "$GEN" --source-dsn "$SRC" --current-dsn "$CUR" --after-dsn "$CUR" --version auto --min-version "$hi" \
   --outdir "$TMP/migrations" --name floor_probe >"$TMP/hi.out" 2>&1
 got2=$(ls "$TMP/migrations" | sed 's/_.*//' | head -1)
