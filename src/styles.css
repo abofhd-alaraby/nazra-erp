@@ -54,6 +54,14 @@
   --text-body--line-height: 1.25rem;
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
+  /* The two sizes the dense screens already use, and they set the size only. A
+     literal pixel size inherits the line height around it; a token that also set
+     one would change the spacing of every screen that adopts it, so 5xs (8px) and
+     4xs (9px) carry no line height on purpose. 3xs (10px) and 2xs (11px) keep the
+     line height they already had, and the literals at those two sizes stay as they
+     are: swapping them would change the spacing, and that needs a visual pass. */
+  --text-5xs: 0.5rem;
+  --text-4xs: 0.5625rem;
   /* Micro labels: badges and counters. Same value the screens already used. */
   --text-3xs: 0.625rem;
   --text-3xs--line-height: 0.875rem;
