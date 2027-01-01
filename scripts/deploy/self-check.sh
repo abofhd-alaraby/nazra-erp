@@ -16,16 +16,20 @@
 #      text, and the check prints that file's body md5 and length next to the live one.
 #   7. an example file (*.example) may name a secret variable but must leave it empty
 #   8. no psql meta-command (a line starting with a backslash) in a migration
+#   9. rollback files are wrapped and use the documented apply_package.sh or direct psql -1 route;
+#      the fixed fingerprint allowlist warns on 21 unchanged legacy rollbacks. run_package.sh
+#      refuses rollback paths; migration deployment uses psql -1 per file.
 #   5. who owns the transaction, for files under supabase/ only (a script under scripts/ is an
 #      operator query read with psql -f, not a migration):
-#        supabase/migrations/  the runner owns the transaction. A BEGIN;/COMMIT;/ROLLBACK;/START
-#          TRANSACTION; of its own commits the runner's transaction early, and that is the incident
-#          the runner was born from. A migration that fails mid-file under supabase db reset fails
-#          loudly, which is what we want - not a silent partial apply. So: transaction control in a
-#          migration is a FAIL.
-#        everything else under supabase/  DDL ships only between BEGIN; and a closing COMMIT;/ROLLBACK; ,
-#          nothing changes after that closer. A read script (no DDL) opens BEGIN; , carries
-#          SET TRANSACTION READ ONLY; and closes with ROLLBACK;.
+#        supabase/migrations/  docs/DEPLOYMENT_GUIDE.md runs one file per psql --single-transaction
+#          -v ON_ERROR_STOP=1 call; psql owns that file's transaction. The CI supabase db reset
+#          path builds a local validation database. Migrations carry no transaction control.
+#        supabase/rollbacks/  use scripts/deploy/apply_rollback.sh. New/modified files have one
+#          leading BEGIN; and one final COMMIT;/ROLLBACK;, with no other top-level transaction
+#          controls. The fixed hash-pinned inventory reports 21 unchanged legacy files as warnings.
+#          run_package.sh refuses this directory; apply_package.sh forwards to run_package.sh.
+#        other DDL under supabase/  DDL ships only between BEGIN; and closing COMMIT;/ROLLBACK;.
+#          A read script opens BEGIN;, carries SET TRANSACTION READ ONLY;, and closes ROLLBACK;.
 #      sql-wrap-baseline.txt grandfathers the files that predate the rule, keyed by sha256.
 #
 # exit: 0 clean · 1 issues found · 2 nothing to check
@@ -35,8 +39,8 @@ trap 'rm -f "$out"' EXIT
 
 files=("$@")
 if [ ${#files[@]} -eq 0 ]; then
-  mapfile -t files < <(ls -1 supabase/migrations/*.sql supabase/repairs/*.sql supabase/pending/*.sql \
-    docs/DEPLOYMENT_GUIDE.md docs/deployment/*.md \
+  mapfile -t files < <(ls -1 supabase/migrations/*.sql supabase/rollbacks/*.sql supabase/repairs/*.sql supabase/pending/*.sql \
+    docs/DEPLOYMENT_GUIDE.md docs/deploy-target-guard.md docs/deployment/*.md \
     scripts/deploy/*.sh scripts/deploy/*.sql 2>/dev/null | sort)
 fi
 if [ ${#files[@]} -eq 0 ]; then printf 'nothing to check\n'; exit 2; fi
@@ -127,6 +131,11 @@ for f in "${files[@]}"; do
   h=$(sha256sum "$f" | cut -d' ' -f1)
   msgs=$(mktemp) || exit 2
   case "$f" in
+    supabase/rollbacks/*)
+      # Rollbacks use the stricter fingerprinted contract checked below in rule 9.
+      rm -f "$msgs"
+      continue
+      ;;
     supabase/migrations/*)
       # the runner owns the transaction. a migration that opens or closes one of its own commits
       # the runner's transaction early - that is the incident the runner was born from.
@@ -251,7 +260,103 @@ for f in "${files[@]}"; do
   done >> "$out"
 done
 
+# 9) rollback route and fixed legacy baseline. The fingerprint file is pinned as a whole so
+#    this check cannot silently expand its allowlist. The helper ignores blank/comment/psql lines.
+rollback_doc=docs/deploy-target-guard.md
+migration_doc=docs/DEPLOYMENT_GUIDE.md
+run_pkg=scripts/deploy/run_package.sh
+apply_rb=scripts/deploy/apply_rollback.sh
+boundary_parser=scripts/deploy/rollback_transaction_boundary.py
+rollback_baseline=scripts/deploy/rollback-unwrapped-baseline.txt
+expected_baseline_sha256=21a03f9c5642f2b87808ee9f44b60a1b8ea2791541947246468210184949a1c5
+if [ ! -f "$rollback_doc" ]; then
+  printf 'FAIL %s:1 missing rollback transaction-route document\n' "$rollback_doc" >> "$out"
+else
+  for marker in '`supabase/rollbacks/*.sql`' '`scripts/deploy/apply_rollback.sh`' '`scripts/deploy/run_package.sh`' '`apply_package.sh`' 'psql -v ON_ERROR_STOP=1 -f "$FILE"'; do
+    grep -Fq "$marker" "$rollback_doc" \
+      || printf 'FAIL %s:1 rollback route is missing documented marker %s\n' "$rollback_doc" "$marker" >> "$out"
+  done
+fi
+if [ ! -f "$migration_doc" ] || ! grep -Fq 'psql "$DB_URL" --single-transaction -v ON_ERROR_STOP=1 -f "$f"' "$migration_doc"; then
+  printf 'FAIL %s:1 migration route must document per-file psql --single-transaction with ON_ERROR_STOP\n' "$migration_doc" >> "$out"
+fi
+if [ ! -f "$run_pkg" ] || ! grep -Fq 'REFUSED: paths under supabase/rollbacks must use scripts/deploy/apply_rollback.sh, not run_package.sh.' "$run_pkg"; then
+  printf 'FAIL %s:1 run_package must explicitly refuse rollback paths\n' "$run_pkg" >> "$out"
+fi
+if [ ! -x "$apply_rb" ]; then
+  printf 'FAIL %s:1 apply_rollback.sh must exist and be executable\n' "$apply_rb" >> "$out"
+else
+  if grep -Eq -- '--single-transaction|(^|[[:space:]])-1([[:space:]]|$)' "$apply_rb"; then
+    printf 'FAIL %s:1 apply_rollback.sh must not use an outer transaction flag\n' "$apply_rb" >> "$out"
+  fi
+  grep -Fq 'psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$FILE"' "$apply_rb" \
+    || printf 'FAIL %s:1 apply_rollback.sh must execute the checked file with ON_ERROR_STOP\n' "$apply_rb" >> "$out"
+  grep -Fq 'python3 "$PARSER" --wrapped "$FILE"' "$apply_rb" \
+    || printf 'FAIL %s:1 apply_rollback.sh must reject files without a top-level wrapper before psql\n' "$apply_rb" >> "$out"
+  probe_unwrapped=supabase/rollbacks/20261228160000_h04_rollback.sql
+  if [ -f "$probe_unwrapped" ]; then
+    probe_out=$(env -u DB_URL "$apply_rb" "$probe_unwrapped" 2>&1); probe_rc=$?
+    if [ "$probe_rc" -ne 2 ] || ! printf '%s' "$probe_out" | grep -Fq 'REFUSED: rollback file must have one leading BEGIN;'; then
+      printf 'FAIL %s:1 apply_rollback.sh did not refuse an existing unwrapped rollback before execution\n' "$apply_rb" >> "$out"
+    fi
+  fi
+  probe_outside=$migration_doc
+  if [ -f "$probe_outside" ]; then
+    probe_out=$(env -u DB_URL "$apply_rb" "$probe_outside" 2>&1); probe_rc=$?
+    if [ "$probe_rc" -ne 2 ] || ! printf '%s' "$probe_out" | grep -Fq 'REFUSED: file must be under supabase/rollbacks'; then
+      printf 'FAIL %s:1 apply_rollback.sh did not refuse a path outside supabase/rollbacks\n' "$apply_rb" >> "$out"
+    fi
+  fi
+fi
+if [ ! -x "$boundary_parser" ] && [ ! -f "$boundary_parser" ]; then
+  printf 'FAIL %s:1 missing rollback transaction-boundary parser\n' "$boundary_parser" >> "$out"
+fi
+if [ ! -f "$rollback_baseline" ]; then
+  printf 'FAIL %s:1 missing fixed legacy rollback fingerprint baseline\n' "$rollback_baseline" >> "$out"
+elif [ "$(sha256sum "$rollback_baseline" | cut -d' ' -f1)" != "$expected_baseline_sha256" ]; then
+  printf 'FAIL %s:1 legacy rollback baseline changed; additions or edits require reviewed code changes\n' "$rollback_baseline" >> "$out"
+fi
+
+declare -A rollback_legacy=()
+declare -A rollback_seen=()
+if [ -f "$rollback_baseline" ] && [ "$(sha256sum "$rollback_baseline" | cut -d' ' -f1)" = "$expected_baseline_sha256" ]; then
+  while read -r h p; do
+    [ -n "${h:-}" ] && [ "${h#\#}" = "$h" ] || continue
+    if [[ ! "$h" =~ ^[0-9a-f]{64}$ ]] || [[ "$p" != supabase/rollbacks/*.sql ]] || [ -n "${rollback_legacy[$p]+x}" ]; then
+      printf 'FAIL %s:1 malformed or duplicate legacy rollback baseline entry\n' "$rollback_baseline" >> "$out"
+      continue
+    fi
+    rollback_legacy["$p"]="$h"
+  done < "$rollback_baseline"
+fi
+shopt -s nullglob
+rollback_files=(supabase/rollbacks/*.sql)
+wrapped_count=0
+legacy_count=0
+for f in "${rollback_files[@]}"; do
+  if [ ! -f "$boundary_parser" ]; then continue; fi
+  if python3 "$boundary_parser" --wrapped "$f" >/dev/null 2>&1; then
+    wrapped_count=$((wrapped_count + 1))
+    if [ -n "${rollback_legacy[$f]:-}" ]; then
+      printf 'FAIL %s:1 now has a wrapper but remains in the fixed legacy baseline\n' "$f" >> "$out"
+    fi
+  else
+    h=$(sha256sum "$f" | cut -d' ' -f1)
+    if [ "${rollback_legacy[$f]:-}" = "$h" ]; then
+      legacy_count=$((legacy_count + 1))
+      rollback_seen["$f"]=1
+      printf 'WARN %s:1 legacy rollback lacks BEGIN/COMMIT; unchanged fingerprint; no supported route until wrapped\n' "$f" >> "$out"
+    else
+      printf 'FAIL %s:1 rollback file must have exactly one leading BEGIN and one final COMMIT/ROLLBACK, without other top-level transaction controls (not in unchanged legacy baseline)\n' "$f" >> "$out"
+    fi
+  fi
+done
+for f in "${!rollback_legacy[@]}"; do
+  [ -n "${rollback_seen[$f]:-}" ] || printf 'FAIL %s:1 legacy baseline path is missing or no longer matches its fingerprint\n' "$f" >> "$out"
+done
+
 issues=$(grep -c '^FAIL' "$out" || true)
 cat "$out"
-printf 'SUMMARY files=%d issues=%d\n' "${#files[@]}" "${issues:-0}"
+printf 'SUMMARY files=%d rollback_files=%d wrapped=%d legacy_unwrapped=%d issues=%d\n' \
+  "${#files[@]}" "${#rollback_files[@]}" "$wrapped_count" "$legacy_count" "${issues:-0}"
 if [ "${issues:-0}" -eq 0 ]; then printf 'OK\n'; exit 0; else exit 1; fi
