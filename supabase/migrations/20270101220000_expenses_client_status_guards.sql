@@ -1,12 +1,19 @@
 -- 20270101220000_expenses_client_status_guards.sql
--- For a fresh migration-history application, this adds the client-status guard.
--- Applying it over existing objects uses CREATE OR REPLACE and named-trigger
--- replacement; prior definitions/grants are not preserved, and that path is
--- unverified. The current state of any published database has not been checked.
--- Scope limits: no transition policy, actor-identity validation, complete
--- decision-field coverage, or financial-effect consistency across write paths.
--- 20270101210000 is reserved by a concurrent change; this uses the next checked
--- number after the required 20270101200000 threshold.
+-- The migration route in docs/DEPLOYMENT_GUIDE.md runs one file at a time with
+-- psql --single-transaction -v ON_ERROR_STOP=1 -f "$f"; psql owns this file's
+-- transaction. Bare psql -f is unsupported. CI's supabase db reset is local
+-- validation, not a published deployment.
+-- run_package.sh is a separate hashed-package route; it records migration_log,
+-- not the Supabase CLI migration ledger.
+-- Existing-database replacement by CREATE OR REPLACE/named triggers is not
+-- verified: prior bodies and grants are not restored, and repository contents
+-- do not establish a published database's state.
+-- This limited guard does not enforce allowed status transitions, actor identity,
+-- every decision field, or consistent financial effects across write paths.
+-- An earlier merge simulation against PR #106 was a conflict check, not a runtime
+-- coexistence test. The current PR #106 head is 217d5fbc; its migration is
+-- 20270101210000, while this candidate is 20270101220000.
+
 
 CREATE OR REPLACE FUNCTION public.block_client_expense_status_change()
 RETURNS trigger
