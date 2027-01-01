@@ -33,12 +33,19 @@ jobs:
           bash scripts/w2-db-build.sh start
 
           # (أ) بلا حزم الموجة
-          mkdir -p /tmp/w2pkg && mv supabase/migrations/2026123101*.sql /tmp/w2pkg/
+          mkdir -p /tmp/w2pkg
+          while read -r f; do
+            case "$f" in ''|'#'*) continue;; esac
+            mv "$f" /tmp/w2pkg/
+          done < scripts/w2-bundle-files.txt
           npx --yes supabase@2 db reset --yes
           fp /tmp/p0.txt
 
           # (ب) بالحزم
-          mv /tmp/w2pkg/2026123101*.sql supabase/migrations/
+          while read -r f; do
+            case "$f" in ''|'#'*) continue;; esac
+            mv "/tmp/w2pkg/$(basename "$f")" "$(dirname "$f")/"
+          done < scripts/w2-bundle-files.txt
           npx --yes supabase@2 db reset --yes
           fp /tmp/p1.txt
 
@@ -58,11 +65,28 @@ jobs:
           echo "::notice::positive effect: السويت على p1 = $EXPECTED/0"
 
           # (ج) بعد الست تراجعات
-          for f in $(ls supabase/rollbacks/2026123101*_rollback.sql | sort); do
+          while read -r f; do
+            case "$f" in ''|'#'*) continue;; esac
             echo "rollback $(basename "$f")"
             psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f "$f"
-          done
+          done < scripts/w2-bundle-rollbacks.txt
           fp /tmp/p2.txt
+
+          # (د) إعادة التطبيق — (مراجعة #93، اعتراض ٣) نهاية الرجوع معرّفة: مفيش سجل
+          # تشغيل قائم، فإعادة التطبيق لازم تنجح. قبل الإصلاح كانت تترفض.
+          echo '=== re-apply ==='
+          while read -r f; do
+            case "$f" in ''|'#'*) continue;; esac
+            echo "re-apply $(basename "$f")"
+            psql "$(dburl)" -X -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null
+          done < scripts/w2-bundle-files.txt
+          fp /tmp/p3.txt
+          if ! diff -q /tmp/p1.txt /tmp/p3.txt >/dev/null; then
+            echo '::error::re-apply: الحالة بعد إعادة التطبيق مش مطابقة لحالة ما بعد الحزم'
+            diff /tmp/p1.txt /tmp/p3.txt | head -10
+            exit 1
+          fi
+          echo '::notice::re-apply: الحالة بعد الرجوع وإعادة التطبيق مطابقة بالحرف'
 
       - name: المقارنة — التراجع ما بيسيبش أثر غير جداول اللقطات
         run: |
