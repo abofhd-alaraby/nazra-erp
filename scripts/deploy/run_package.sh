@@ -37,6 +37,7 @@
 #   9  a dry run committed: a row exists for this attempt, which must never happen
 #  10  the log row's destination does not match the approved one: refused inside the
 #      executing transaction, before commit, and the whole transaction rolled back
+#  11  backup gate (D-422) refused: no run without a recent successful backup
 set -uo pipefail
 FILE="${1:?usage: run_package.sh <file.sql> <expected_sha256> [fn_regex]}"
 EXPECT="${2:?expected sha256 is required - no hash, no execution}"
@@ -105,7 +106,7 @@ case "$GATE" in
   OK\|*) : ;;
   *) echo "REFUSED (D-422): $GATE"
      echo "  اعمل نسخة احتياطية ناجحة الأول، وبعدها أعد المحاولة."
-     exit 4 ;;
+     exit 11 ;;
 esac
 
 # Catalog signature: what the claim covers is what is measured. The SQL lives in
@@ -135,20 +136,22 @@ WRAP=$(mktemp)
   printf "    raise exception 'ALREADY_APPLIED: الحزمة %%s ببصمة %%s ليها صف في migration_log — مفيش إعادة تنفيذ.', '%s', '%s';\n" "$NAME" "$ACTUAL"
   printf '  end if;\nend $dup$;\n'
   cat "$FILE"
+  # التوقيع الكامل: اسم الدالة + توقيع الوسائط. الاسم لوحده بيخلط دالتين بنفس
+  # الاسم وتوقيعين مختلفين (ترتيب غير حتمي وتجميع غلط) — والتوقيع هو اللي بيفرّقهم.
   # البصمة شرط قبل السطر، مش زينة بعده: نمط مطلوب ومفيش دالة طابقت = رجوع كامل.
   printf 'do $sig_require$ declare _s text; begin\n'
-  printf "  select coalesce(string_agg('SIG_'||p.proname||'='||md5(p.prosrc), ' ' order by p.proname), '') into _s\n"
+  printf "  select coalesce(string_agg('SIG_'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')='||md5(p.prosrc), ' ' order by p.proname, pg_get_function_identity_arguments(p.oid)), '') into _s\n"
   printf "    from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname ~ '%s';\n" "$PAT"
   printf "  if '%s' <> '^(__none__)$' then\n" "$PAT"
   printf "    if coalesce(_s,'') = '' then raise exception 'SIGNATURE_UNMEASURED: مفيش دالة طابقت النمط %%s — الحزمة اترجعت.', '%s'; end if;\n" "$PAT"
-  printf "    if _s !~ '^SIG_[A-Za-z0-9_]+=[0-9a-f]{32}' then raise exception 'SIGNATURE_INVALID: %%', _s; end if;\n"
+  printf "    if _s !~ '^SIG_[A-Za-z0-9_]+[(][^)]*[)]=[0-9a-f]{32}' then raise exception 'SIGNATURE_INVALID: %%', _s; end if;\n"
   printf '  end if;\nend $sig_require$;\n'
   # السطر جوه نفس المعاملة: تنفيذ بلا تدقيق مستحيل.
   cat <<SQL
 insert into public.migration_log (filename, file_sha256, file_lines, touched_objects, attempt_id, note)
 values ('$NAME', '$ACTUAL', $(wc -l < "$FILE"), '{}', '$ATTEMPT',
   'run_package.sh v5: attempt=$ATTEMPT expected_target=$TG_EXPECTED expected=$EXPECT computed=$ACTUAL before_catalog=$BEFORE signature=[' ||
-  coalesce((select string_agg('SIG_'||p.proname||'='||md5(p.prosrc), ' ' order by p.proname)
+  coalesce((select string_agg('SIG_'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')='||md5(p.prosrc), ' ' order by p.proname, pg_get_function_identity_arguments(p.oid))
               from pg_proc p join pg_namespace n on n.oid=p.pronamespace
              where n.nspname='public' and p.proname ~ '$PAT'), '') || ']');
 SQL

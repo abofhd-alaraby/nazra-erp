@@ -262,6 +262,33 @@ check "بعد الترقية: attempt_id موجود" "$(PU -c "select count(*) f
 check "الفهرس الفريد موجود" "$(PU -c "select count(*) from pg_indexes where tablename='migration_log' and indexname='migration_log_attempt_id_key'")" "1"
 check "الدالة بقت host() بلا قناع" "$(PU -c "select (pg_get_functiondef('public.deployment_target_host()'::regprocedure) like '%host(inet_server_addr())%')::text")" "true"
 
+echo "== AA2. حزمة بتغيّر صف الهوية في نص المعاملة — سطر السجل مش مطابق للوجهة المعتمدة"
+# الاختبار اللي قبله (S) خلّى الهوية otherref — نرجّعها testref قبل الحالة دي.
+refresh_backup
+OUT=$(bash "$REG" --ref testref0000000000000 --environment copy --confirm testref0000000000000 --replace otherref000000000000 2>&1); RC=$?
+check "رجوع الهوية لـtestref" "$RC" "0"
+printf 'insert into public.canary default values;\nupdate public.deployment_identity set project_ref = %s;\n' "'otherref000000000000'" > "$TMP/pkgMoveTarget.sql"
+SHA_MT=$(sha256sum "$TMP/pkgMoveTarget.sql" | cut -d' ' -f1)
+BEFORE_ROWS=$(rows); BEFORE_SEQ=$(seqval); BEFORE_SIG=$(sig)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgMoveTarget.sql" "$SHA_MT" 2>&1); RC=$?
+check "exit code" "$RC" "10"
+echo "$OUT" | grep -q 'TARGET_LOG_MISMATCH' && echo "  PASS الرسالة بتقول الوجهة" || { echo "  FAIL رسالة غلط"; echo "$OUT" | head -5; fail=1; }
+check "صفر صف (canary|migration_log)" "$(rows)" "$BEFORE_ROWS"
+check "صف الهوية رجع زي ما كان" "$(q -c 'select project_ref from public.deployment_identity')" "testref0000000000000"
+check "بصمة الكتالوج (واسعة)" "$(sig)" "$BEFORE_SIG"
+check "محاولة الكتابة وصلت (تسلسل)" "$([ "$(seqval)" -gt "$BEFORE_SEQ" ] && echo yes || echo no)" "yes"
+
+refresh_backup
+echo "== AA3. توقيع الدالة الكامل في البصمة: دالتين بنفس الاسم وتوقيعين مختلفين"
+q -c "create or replace function public.overload_probe(a integer) returns integer language sql as 'select a';" >/dev/null
+q -c "create or replace function public.overload_probe(a text) returns text language sql as 'select a';" >/dev/null
+printf 'select 1;\n' > "$TMP/pkgOver.sql"
+SHA_OV=$(sha256sum "$TMP/pkgOver.sql" | cut -d' ' -f1)
+OUT=$(NAZRA_EXPECTED_TARGET=ref:testref0000000000000 APPLY=1 bash "$RUN" "$TMP/pkgOver.sql" "$SHA_OV" '^overload_probe$' 2>&1); RC=$?
+check "exit code (توقيعين)" "$RC" "0"
+SIGS=$(q -c "select note from public.migration_log where filename='pkgOver' order by applied_at desc limit 1" | grep -o 'SIG_overload_probe[(][^)]*[)]=' | sort -u | tr '\n' ' ')
+check "التوقيعين مختلفين في البصمة" "$SIGS" "SIG_overload_probe(a integer)= SIG_overload_probe(a text)= "
+
 echo "== I. الباب القديم apply_package.sh — نفس البوابات"
 BEFORE_ROWS=$(rows)
 OUT=$(NAZRA_EXPECTED_TARGET=ref:otherref000000000000 bash "$APPLY" "$TMP/pkgB.sql" "$SHA_B" 2>&1); RC=$?
