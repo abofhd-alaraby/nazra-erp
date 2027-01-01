@@ -15,6 +15,17 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 
+-- القياس ده بيتعمل على بناء مؤقت (CI). قاعدة الـCI اسمها postgres، فالسكربت
+-- بيرفضها إلا لما الـflag يتقال صريحًا:
+--   psql -v measure_allow_postgres=1 -f supabase/tests/measure_phase1_signup_lockdown.sql
+-- الضمان الحقيقي مش اسم القاعدة: كل الكتابة (INSERT/UPDATE/DELETE + الميجريشنز
+-- والتراجعات اللي تحت) جوّه المعاملة اللي بتفتح تحت وبترجع في آخر الملف.
+\if :{?measure_allow_postgres}
+\else
+\set measure_allow_postgres 0
+\endif
+select set_config('measure.allow_postgres', :'measure_allow_postgres', false) as measure_flag \gset
+
 begin;
 
 select set_config('m.db', current_database(), true);
@@ -22,7 +33,8 @@ select set_config('m.db', current_database(), true);
 do $head$
 begin
   raise notice 'MEASURE db=% · server=%', current_database(), current_setting('server_version');
-  if current_database() = 'postgres' then
+  if current_database() = 'postgres'
+     and coalesce(current_setting('measure.allow_postgres', true), '0') <> '1' then
     raise exception 'MEASURE ABORTED: القاعدة دي اسمها postgres — دي المنشورة، والقياس بيتعمل على نسخة.';
   end if;
 end
