@@ -88,7 +88,8 @@ const PENDING = [
   "check-ui-api-uniformity.mjs",
 ];
 
-for (const m of MOVED) console.log(`[fitness:run-all] MOVED ${m.name} → ${m.to} — ${m.why}`);
+for (const m of MOVED)
+  console.log(`[fitness:run-all] MOVED ${m.name} → ${m.to} — ${m.why}`);
 
 let failed = 0;
 for (const name of [...ACTIVE, ...PENDING]) {

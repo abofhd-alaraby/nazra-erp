@@ -121,11 +121,7 @@ ratchet("tenant-scoped tables", n, MEASURED.tenantScopedTables);
 ratchet("recorded findings", failures.length, MEASURED.findings);
 for (const [cat, recorded] of Object.entries(MEASURED))
   if (cat.startsWith("X-"))
-    ratchet(
-      cat,
-      failures.filter((f) => f.endsWith(cat)).length,
-      recorded,
-    );
+    ratchet(cat, failures.filter((f) => f.endsWith(cat)).length, recorded);
 
 if (tables.length !== n)
   violations.push(
@@ -160,8 +156,11 @@ if (probes.length === 0) violations.push("X-7 no cross-tenant probe evidence");
 const notDenied = probes
   .filter(
     (p) =>
-      !(p.select_denied === true && p.update_denied === true && p.delete_denied === true) ||
-      p.insert_denied === false,
+      !(
+        p.select_denied === true &&
+        p.update_denied === true &&
+        p.delete_denied === true
+      ) || p.insert_denied === false,
   )
   .map((p) => p.table_name);
 if (notDenied.length > 0)

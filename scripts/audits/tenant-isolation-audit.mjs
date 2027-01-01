@@ -410,7 +410,9 @@ if (write) {
       2,
     ) + "\n",
   );
-  console.log(`[tenant-isolation-audit] wrote ${BASELINE} (total=${failures.length})`);
+  console.log(
+    `[tenant-isolation-audit] wrote ${BASELINE} (total=${failures.length})`,
+  );
 }
 
 console.log(
