@@ -55,3 +55,24 @@ locally and passes in CI with no schema difference at all.
   signature and `md5(prosrc)`, tables and columns, policies in full (`qual`, `with_check`,
   roles), triggers. It runs in `db-gates.yml` between the CI build and the local build. A local
   green and a CI green that are built differently do not mean the same thing.
+
+## A green pipeline is not a deployment
+
+Pushing to `main` does not touch the published database. Checked on 2027-01-01:
+
+- five workflows (`ci.yml`, `db-gates.yml`, `secret-scan.yml`, `ux2a-exit-gate.yml`,
+  `ux3a-wave1-gate.yml`), none of them runs `supabase db push` or `supabase link`, and
+  `grep -rhno 'secrets\.[A-Za-z_]*' .github/workflows/` returns nothing: no workflow holds a
+  credential for a remote database;
+- every `supabase` call in them is local - `init`, `start`, `db reset --yes`, `status`, `stop`;
+- there is no `vercel.json`, `netlify.toml`, `fly.toml`, `render.yaml` or `.husky` in the repo.
+
+Deployment is the manual sequence in `docs/DEPLOYMENT_GUIDE.md`: `psql` over
+`supabase/migrations`, then `repairs`, then `pending`, each step recorded in
+`docs/deployment/DEPLOYMENT-LOG.md`. That guide says why there is no `db push` (the migration
+history table does not match the files).
+
+So merging a migration is not running it. It does make the file part of `main`, which means any
+future build of a database - a fresh local one, or a rebuild of the published one - will apply
+it. A merge is a commitment, not an execution, and the two must not be confused in either
+direction.
