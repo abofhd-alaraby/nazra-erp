@@ -150,7 +150,9 @@ export default function MultiInvoiceSettlement({
       if (error) throw new Error(error.message);
       if (data && (data as { success?: boolean }).success === false) {
         const payload = data as { error?: string; message?: string };
-        throw new Error(payload.message ?? payload.error ?? "SETTLEMENT_FAILED");
+        throw new Error(
+          payload.message ?? payload.error ?? "SETTLEMENT_FAILED",
+        );
       }
       return data;
     },

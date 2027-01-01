@@ -91,7 +91,11 @@ describe("Inventory Workflow Integration", () => {
     });
 
     it("should update stock quantity", () => {
-      let stock = { product_id: "prod-1", warehouse_id: "wh-1", quantity: 50 };
+      const stock = {
+        product_id: "prod-1",
+        warehouse_id: "wh-1",
+        quantity: 50,
+      };
       const addedQuantity = 25;
       stock.quantity += addedQuantity;
 

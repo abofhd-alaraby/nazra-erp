@@ -187,13 +187,10 @@ export function emitTelemetry(
 
     // 1. console — perf markers are diagnostics, not failures: keep them out of the error stream
     if (import.meta.env.DEV) {
-      // eslint-disable-next-line no-console
       console.warn(`[telemetry:${type}]`, message, extra);
     } else if (type === "perf_mark") {
-      // eslint-disable-next-line no-console
       console.debug(JSON.stringify(event));
     } else {
-      // eslint-disable-next-line no-console
       console.error(JSON.stringify(event));
     }
 

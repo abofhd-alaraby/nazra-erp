@@ -22,8 +22,8 @@ export async function assertXlsxRtl(buffer: Buffer) {
   // unzipper is loaded lazily so the helper works even when the dep is absent.
   let unzipper: any;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    unzipper = require("unzipper");
+    const mod: unknown = await import("unzipper");
+    unzipper = (mod as { default?: unknown }).default ?? mod;
   } catch {
     // Fallback: just sniff the raw bytes for the RTL marker.
     const text = buffer.toString("binary");
@@ -43,8 +43,8 @@ export async function assertPdfArabic(buffer: Buffer) {
   // pdf-parse is optional — fall back to a binary sniff if it is not installed.
   let pdfParse: any;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    pdfParse = require("pdf-parse");
+    const mod: unknown = await import("pdf-parse");
+    pdfParse = (mod as { default?: unknown }).default ?? mod;
   } catch {
     // Look for the embedded Amiri font marker which our pipeline always uses.
     const head = buffer.toString("binary");

@@ -1,0 +1,384 @@
+{
+  "note": "per-rule totals and per-file counts; the check fails on any growth, per rule and per file",
+  "totals": {
+    "@typescript-eslint/no-explicit-any": 227,
+    "react-refresh/only-export-components": 62,
+    "react-hooks/exhaustive-deps": 39
+  },
+  "files": {
+    "e2e/helpers/exportAssertions.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "scripts/audits/.vite.audit.config.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "scripts/preview-invoices/mockup-details.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "scripts/preview-invoices/stubs/router-compat.tsx": {
+      "react-refresh/only-export-components": 6
+    },
+    "scripts/preview-invoices/stubs/useAuth.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/__tests__/integration/data-flow.test.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/__tests__/integration/export-print.test.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/__tests__/integration/financial-calculations.test.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/__tests__/integration/pwa-offline.test.ts": {
+      "@typescript-eslint/no-explicit-any": 8
+    },
+    "src/__tests__/unit/hooks/useAuth.test.tsx": {
+      "@typescript-eslint/no-explicit-any": 6
+    },
+    "src/__tests__/unit/hooks/useLongPress.test.tsx": {
+      "@typescript-eslint/no-explicit-any": 19
+    },
+    "src/__tests__/unit/hooks/useOfflineData.test.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/__tests__/unit/hooks/usePermissions.test.tsx": {
+      "@typescript-eslint/no-explicit-any": 8
+    },
+    "src/__tests__/unit/hooks/useSidebarCounts.test.tsx": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/__tests__/unit/hooks/useUserPreferences.test.tsx": {
+      "@typescript-eslint/no-explicit-any": 11
+    },
+    "src/__tests__/unit/lib/syncManager.test.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/components/admin/EventDispatcherCard.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/components/credit-notes/CreditNoteFormDialog.tsx": {
+      "react-hooks/exhaustive-deps": 1,
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/components/customers/charts/AgingDonutChart.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/components/customers/details/CustomerHealthBadge.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/customers/details/CustomerTimelineDrawer.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/components/customers/details/StatementOfAccount.tsx": {
+      "react-hooks/exhaustive-deps": 2
+    },
+    "src/components/customers/dialogs/CustomerFormDialog.tsx": {
+      "react-hooks/exhaustive-deps": 2
+    },
+    "src/components/customers/list/CustomerColumnSettings.tsx": {
+      "react-refresh/only-export-components": 3
+    },
+    "src/components/customers/profile/CustomerBottomSections.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/components/customers/profile/CustomerProfileSidebar.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/customers/profile/CustomerSummaryBanner.tsx": {
+      "react-refresh/only-export-components": 2
+    },
+    "src/components/customization/InlineCustomizer.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/dashboard/InvoiceQuickActions.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/components/employees/EmployeeFormDialog.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/components/errors/AppErrorBoundary.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/export/ExportWithTemplateButton.tsx": {
+      "@typescript-eslint/no-explicit-any": 5
+    },
+    "src/components/invoices/v5/CustomerCard.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/layout/sidebar/SidebarNavSections.tsx": {
+      "react-refresh/only-export-components": 2
+    },
+    "src/components/logistics/LogisticsItemsTable.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/components/navigation/SmartBreadcrumbs.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/navigation/WorkspaceTabsBar.tsx": {
+      "react-refresh/only-export-components": 2
+    },
+    "src/components/offline/ConflictResolver.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/components/print/UnifiedExportMenu.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/components/print/__tests__/UnifiedExportMenu.rtl.test.tsx": {
+      "@typescript-eslint/no-explicit-any": 28
+    },
+    "src/components/products/ProductFormDialog.tsx": {
+      "react-hooks/exhaustive-deps": 2
+    },
+    "src/components/reports/CashFlowReport.tsx": {
+      "react-hooks/exhaustive-deps": 3
+    },
+    "src/components/reports/ExportButton.tsx": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/components/settings/BackupTab.tsx": {
+      "@typescript-eslint/no-explicit-any": 6
+    },
+    "src/components/settings/PersonalInfoSection.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/components/settings/SecuritySection.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/components/settings/SettingsNavigation.tsx": {
+      "react-refresh/only-export-components": 2
+    },
+    "src/components/shared/AttachmentUploadForm.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/shared/AttachmentsSearch.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/shared/LogoUpload.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/components/suppliers/SupplierActivityTab.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/components/suppliers/SupplierFormDialog.tsx": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/components/suppliers/charts/SupplierAgingChart.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/components/suppliers/hero/SupplierHeroIdentity.tsx": {
+      "@typescript-eslint/no-explicit-any": 8
+    },
+    "src/components/suppliers/hero/SupplierTimelineDrawer.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/components/ui/badge.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/ui/button.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/ui/column-filter.tsx": {
+      "react-refresh/only-export-components": 4
+    },
+    "src/components/ui/form.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/ui/navigation-menu.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/ui/sidebar.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/ui/sonner.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/components/ui/tap-tooltip.tsx": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/components/ui/toggle.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/hooks/customers/useCustomerDetail.ts": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/hooks/customers/useCustomerProfileV19.ts": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/hooks/invoices/useInvoicesList.ts": {
+      "react-hooks/exhaustive-deps": 2
+    },
+    "src/hooks/useAuth.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/hooks/useCurrency.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/hooks/useDashboardRealtime.ts": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/hooks/useKeyboardShortcuts.ts": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/hooks/useNotificationPreferences.ts": {
+      "react-hooks/exhaustive-deps": 3
+    },
+    "src/hooks/useTableCustomization.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/hooks/useTableSort.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/lib/pdf/diagnostics/PdfLogger.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/lib/pdfGenerator.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/lib/repositories/customerRepository.ts": {
+      "@typescript-eslint/no-explicit-any": 9
+    },
+    "src/lib/repositories/employeeRepository.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/lib/repositories/invoiceRepository.ts": {
+      "@typescript-eslint/no-explicit-any": 8
+    },
+    "src/lib/repositories/productRepository.ts": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/lib/repositories/reportTemplateRepository.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/lib/repositories/reportsRepository.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/lib/repositories/supplierRepository.ts": {
+      "@typescript-eslint/no-explicit-any": 7
+    },
+    "src/lib/router-compat.tsx": {
+      "react-refresh/only-export-components": 6
+    },
+    "src/lib/sentry.ts": {
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/lib/statementPdfGenerator.test.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/pages/OAuthConsent.tsx": {
+      "@typescript-eslint/no-explicit-any": 4
+    },
+    "src/pages/admin/BackupPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/pages/admin/DispatcherBatchDetailPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/pages/admin/DispatcherBatchesPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/pages/admin/DomainEventsPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/pages/collections/CollectionDashboard.tsx": {
+      "react-hooks/exhaustive-deps": 2
+    },
+    "src/pages/credit-notes/CreditNoteDetailsPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/pages/customers/CustomersPage.tsx": {
+      "react-hooks/exhaustive-deps": 2
+    },
+    "src/pages/dev/PdfTelemetryPage.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/pages/dev/designSystem/sections.tsx": {
+      "react-refresh/only-export-components": 2
+    },
+    "src/pages/expenses/ExpensesPage.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/pages/inventory/InventoryPage.tsx": {
+      "react-hooks/exhaustive-deps": 1,
+      "@typescript-eslint/no-explicit-any": 3
+    },
+    "src/pages/invoices/InvoiceV5Page.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/pages/logistics/LogisticsDocumentDetailsPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/pages/products/ProductsPage.tsx": {
+      "react-hooks/exhaustive-deps": 2
+    },
+    "src/pages/purchase-orders/components/PurchaseOrderStats.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/pages/quotations/QuotationDetailsPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/pages/quotes/SalesPipelinePage.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/pages/reports/KPIDashboard.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/pages/reports/ReportsPage.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/pages/reports/SalesReportsPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 6
+    },
+    "src/pages/sales-orders/SalesOrderDetailsPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "src/pages/sales-orders/SalesOrdersPage.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/pages/suppliers/SupplierDetailsPage.tsx": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "src/pages/tasks/TasksPage.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/pages/treasury/TreasuryPage.tsx": {
+      "react-hooks/exhaustive-deps": 1
+    },
+    "src/routes/index.tsx": {
+      "react-hooks/exhaustive-deps": 2
+    },
+    "src/test/utils.tsx": {
+      "react-refresh/only-export-components": 2
+    },
+    "src/ui/composites/form/FormDialog.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/ui/primitives/Button.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/ui/primitives/Toast.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/ui/providers/LayoutProvider.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/ui/providers/ShellProvider.tsx": {
+      "react-refresh/only-export-components": 5
+    },
+    "src/ui/providers/ShortcutProvider.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "src/ui/providers/WorkspaceProvider.tsx": {
+      "react-refresh/only-export-components": 1
+    },
+    "supabase/functions/_shared/denialHook.ts": {
+      "@typescript-eslint/no-explicit-any": 2
+    },
+    "supabase/functions/_shared/idempotency.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    },
+    "supabase/functions/_shared/posting.ts": {
+      "@typescript-eslint/no-explicit-any": 1
+    }
+  }
+}
