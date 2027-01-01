@@ -2,17 +2,6 @@
 -- مصالحة دوال: نقل نسخ المنشورة إلى الريبو كميجريشن تقدّمي (مش رجوع لنسخة أقدم).
 -- كل تعريف هنا منقول بالحرف من pg_get_functiondef على المنشورة.
 -- العدد: 39 دالة.
---
--- انحرافان معلنان عن نص المنشورة بالحرف (الباقي حرفي):
---   ١) approve_invoice_posted(uuid): سطر journal_date = invoice_date من تعريف main
---      (hdate_a). نسخة المنشورة بتحسب القيد بتاريخ الاعتماد، وده يرجّع إصلاح main.
---   ٢) _has_posted_journal(text,uuid,uuid): الـDEFAULT على _tenant_id متشال في
---      20261231000100 — انظر التعليق في scripts/parity/build_published_only.py
---      (النداء الثنائي بيبقى ملتبسًا بين توقيعين).
---
--- save_invoice_with_items: الجسم المنقول مبني على جسم المنشورة
--- md5=3b0d0a3081a769ddefa80838bdaa6eb9 len=11567 (docs/measurements/PUBLISHED_FUNCTIONS.sql)،
--- مش على نسخة main — الفرق بينهم هو التعديلات اللي نزلت على المنشورة بعد تصدير 30 ديسمبر.
 
 -- ===== private.doc_state(text,uuid) =====
 CREATE OR REPLACE FUNCTION private.doc_state(_parent text, _id uuid, OUT _status text, OUT _tenant uuid)
@@ -149,7 +138,7 @@ DECLARE
 BEGIN
   PERFORM set_config('app.writer', 'approve_invoice_posted', true);
 
-  SELECT i.id, i.tenant_id, i.invoice_number, i.created_by, i.status, i.approval_status, i.total_amount, i.invoice_date
+  SELECT i.id, i.tenant_id, i.invoice_number, i.created_by, i.status, i.approval_status, i.total_amount
     INTO v_inv
     FROM public.invoices i WHERE i.id = _invoice_id
     FOR UPDATE;
@@ -219,11 +208,6 @@ BEGIN
     _invoice_id,
     jsonb_build_object(
       'tenant_id', v_inv.tenant_id,
-      -- (مراجعة #100، البند ١) تاريخ المستند مش تاريخ الاعتماد: post_document_atomic
-      -- بتاخد CURRENT_DATE لما journal_date متتبعتش، وده اللي كوّم إيراد ست شهور في
-      -- 2026-12-26. السطر ده من تعريف main (20261228194500_hdate_a_invoice_date)،
-      -- ومنسوخ هنا بالقصد: نسخة المنشورة أقدم في النقطة دي، والمصالحة بترجّعها.
-      'journal_date', v_inv.invoice_date,
       'description', 'فاتورة مبيعات رقم ' || COALESCE(v_inv.invoice_number, _invoice_id::text)
                      || ' - ' || COALESCE((SELECT c.name FROM public.customers c
                                               JOIN public.invoices i ON i.customer_id = c.id
