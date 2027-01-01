@@ -24,11 +24,20 @@
 --   ٤) جدولا السجل private.posting_map_backfill_log وprivate.posting_map_failure_log
 --      بيتشالوا.
 --
---  الرفض (مش العدّ والمتابعة): لو فيه صف PURCHASE_DISCOUNT في أي شركة مش مسجّل
---  في السجل — يعني جاي من مصدر تاني (تجهيز شركة بعد الحزمة، أو كتابة يدوية) —
---  التراجع بيقف ويقول الشركات والمفاتيح بدل ما يمسح كتابة حد تاني.
+--  الرفض (مش العدّ والمتابعة) — شرطان، ونطاقهم نفس نطاق الصفوف اللي الرجوع
+--  بيمسّها، مش أضيق منه:
+--   (أ) أي صف سجّلته الحزمة واتغيّر بعدها (الخريطة عند نفس الشركة/المفتاح بقت
+--       على حساب تاني) ⇒ الصف بقى كتابة مصدر تاني ⇒ رفض بالاسم.
+--   (ب) أي صف PURCHASE_DISCOUNT مش مسجّل في السجل ⇒ رفض بالاسم.
 --  وده نتيجة عملية مقصودة: **وجود رابط بالمفتاح غير مسجّل وقت تشغيل التراجع
 --  بيمنع الرجوع** لحد ما يتراجع عن الصف ده أو يتسجل مصدره — مش افتراض مهلة.
+--
+--  الحالة الوسيطة (موثّقة صريح): لو الملف ده نجح والخطوة ٢ رفضت — لأي صف
+--  PURCHASE_DISCOUNT ظهر بين الخطوتين من مصدر تاني — تبقى القاعدة في حالة:
+--  دالة الزر رجعت لنسخة main، وجداول السجل اتشالت، والقيد لسه ١٥ مفتاح،
+--  والكتالوج لسه موجود ومش بيستخدمه حد. دي حالة قابلة للإصلاح: إما تشيل/تسجّل
+--  الصف الغريب وتكمّل الخطوة ٢، أو تعيد تطبيق الحزمة (الميجريشنين idempotent
+--  وبيرجعوا يزرعوا السجل والتعبئة). التجهيز شغّال في الحالتين لأن القيد لسه ١٥.
 --
 --  اللي مابيرجعش — مكتوب صريح: الحسابات اللي الحزمة أنشأتها في chart_of_accounts
 --  (1.1.4 · 1.1.6 · 2.1.5 · 4.2.2) بتفضل. حساب مش مستخدم مالوش أثر محاسبي، وحذفه
@@ -40,7 +49,9 @@ BEGIN;
 do $g$
 declare
   _foreign int;
+  _changed int;
   _detail  text;
+  _detail2 text;
   _logged  int := 0;
   _target  int;
 begin
@@ -54,6 +65,20 @@ begin
 
   select count(*) into _logged from private.posting_map_backfill_log;
 
+  -- (أ) صفوف الحزمة اللي اتغيّرت بعدها — نطاقها كل صف مسجّل، مش المفتاح الجديد بس
+  select count(*), string_agg(format('%s/%s', l.tenant_id, l.posting_key), ', ')
+    into _changed, _detail2
+    from private.posting_map_backfill_log l
+    join public.posting_account_map m
+      on m.tenant_id = l.tenant_id
+     and m.posting_key = l.posting_key
+   where m.account_id <> l.account_id;
+
+  if _changed > 0 then
+    raise exception 'ROLLBACK_REFUSED: % صف سجّلته الحزمة اتغيّر بعدها (%). الحزمة مابتمسحش كتابة مصدر تاني — راجع الصفوف دي الأول.', _changed, _detail2;
+  end if;
+
+  -- (ب) أي صف PURCHASE_DISCOUNT مش مسجّل = مصدر تاني
   select count(*), string_agg(format('%s/%s', m.tenant_id, m.posting_key), ', ')
     into _foreign, _detail
     from public.posting_account_map m
