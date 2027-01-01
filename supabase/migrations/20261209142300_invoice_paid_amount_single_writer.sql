@@ -1,6 +1,6 @@
 -- 20261209142300_invoice_paid_amount_single_writer.sql
--- sha256(body, before the identifiers were redacted) = 3ba684258d3b12509f0448176c922c7873b7695498dbb26351f1f494ac1fc814
--- sha256(body, now)                                 = 6e6d69e0ca33d24c9dfb7dcd775f8131ae40c06a2e47dd3bc848818d03bf0970
+-- sha256(body, before the split) = 3ba684258d3b12509f0448176c922c7873b7695498dbb26351f1f494ac1fc814
+-- sha256(body, now)             = 2dabb920d67fa19894df3d343fc7117f3e6fdb917abde3fa2a912cad6f1ec3c5
 --
 -- Single writer for public.invoices.paid_amount, and the BEFORE UPDATE guard that neutralises every other writer.
 -- APPLIED to the published database on 2026-12-09 12:23 UTC (14:23 EET), one transaction, on the order of the user's team.
@@ -671,92 +671,8 @@ BEGIN
 END
 $trg_total$;
 
--- ---------------------------------------------------------------------------------------------
--- 8  ONE-TIME CORRECTION - two rows, by id, and only if both are the rows we mean.
---    The triggers in parts 2, 3 and 7 only fire on a new payments, credit_notes or total_amount
---    event, so an invoice that is already stored wrong stays wrong. This part recomputes exactly
---    two rows.
---    It is not a scope query on purpose: an invoice with only a draft credit note, or a cancelled
---    invoice, must not be touched by a repair, and a wider scope would do exactly that.
---    BOTH ROWS MUST BE THERE, WITH THE INVOICE NUMBER WE EXPECT, or the whole transaction aborts:
---    recompute returns silently when the id is not found, so without this check a missing row
---    would print "changed 0" and read like success.
---    The guard in part 5 is already installed here, so these two writes go through
---    recompute_invoice_paid_amount, which is the only thing allowed to write the two columns.
---    Every change is printed as a NOTICE, and any change outside these two ids aborts the whole
---    transaction.
--- ---------------------------------------------------------------------------------------------
-DO $onetime$
-DECLARE
-  v_found   integer;
-  v_required integer := 2;
-  v_changed integer;
-  v_outside integer;
-  r         record;
-BEGIN
-  CREATE TEMP TABLE _paid_before ON COMMIT DROP AS
-    SELECT i.id, i.invoice_number, i.paid_amount, i.payment_status FROM public.invoices i;
 
-  -- REDACTED: the live id and invoice number of the two target rows are replaced with
-  -- explicit fake values (00000000-0000-4000-8000-000000000000 / INV-0000-00000) so this file stays valid, executable SQL.
-  -- Substitute the real values at run time: as written this finds no rows and aborts
-  -- with ONETIME_TARGET_ROWS_MISSING before it changes anything.
-  -- both target rows, with the invoice number each one is supposed to carry
-  SELECT count(*) INTO v_found
-    FROM public.invoices i
-   WHERE (i.id = '00000000-0000-4000-8000-000000000000'::uuid AND i.invoice_number = 'INV-0000-00000')
-      OR (i.id = '7e577012-0000-4000-8000-000000000000'::uuid AND i.invoice_number = 'TEST-INV-012');
-
-  RAISE NOTICE 'ONETIME required_rows=% found_rows=%', v_required, v_found;
-
-  IF v_found <> v_required THEN
-    RAISE EXCEPTION 'ONETIME_TARGET_ROWS_MISSING'
-      USING ERRCODE = '42501',
-            DETAIL  = format('required %s row(s), found %s: every target id must exist with its expected invoice number before this file runs', v_required, v_found);
-  END IF;
-
-  PERFORM public.recompute_invoice_paid_amount('00000000-0000-4000-8000-000000000000'::uuid, NULL);
-  PERFORM public.recompute_invoice_paid_amount('7e577012-0000-4000-8000-000000000000'::uuid, NULL);
-
-  FOR r IN
-    SELECT b.invoice_number,
-           b.paid_amount    AS before_paid,
-           i.paid_amount    AS after_paid,
-           b.payment_status AS before_status,
-           i.payment_status AS after_status
-      FROM _paid_before b
-      JOIN public.invoices i ON i.id = b.id
-     WHERE b.paid_amount    IS DISTINCT FROM i.paid_amount
-        OR b.payment_status IS DISTINCT FROM i.payment_status
-     ORDER BY b.invoice_number
-  LOOP
-    RAISE NOTICE 'ONETIME changed % : paid % -> % | status % -> %',
-      r.invoice_number, r.before_paid, r.after_paid, r.before_status, r.after_status;
-  END LOOP;
-
-  SELECT count(*) INTO v_changed
-    FROM _paid_before b
-    JOIN public.invoices i ON i.id = b.id
-   WHERE b.paid_amount    IS DISTINCT FROM i.paid_amount
-      OR b.payment_status IS DISTINCT FROM i.payment_status;
-
-  SELECT count(*) INTO v_outside
-    FROM _paid_before b
-    JOIN public.invoices i ON i.id = b.id
-   WHERE (b.paid_amount    IS DISTINCT FROM i.paid_amount
-       OR b.payment_status IS DISTINCT FROM i.payment_status)
-     AND i.id NOT IN ('00000000-0000-4000-8000-000000000000'::uuid,
-                      '7e577012-0000-4000-8000-000000000000'::uuid);
-
-  RAISE NOTICE 'ONETIME required_rows=% changed_rows=% changed_outside_the_two_ids=%',
-    v_required, v_changed, v_outside;
-
-  IF v_outside > 0 THEN
-    RAISE EXCEPTION 'ONETIME_CORRECTION_TOUCHED_OTHER_ROWS'
-      USING ERRCODE = '42501',
-            DETAIL  = v_outside || ' invoice row(s) outside the two target ids changed - transaction aborted';
-  END IF;
-END
-$onetime$;
+-- part 8 (the one-time data correction) moved to supabase/repairs/20261209142300_invoice_paid_amount_data_fix.sql:
+-- it touches rows by id, and this repository is public. This file stays structural only.
 
 COMMIT;
